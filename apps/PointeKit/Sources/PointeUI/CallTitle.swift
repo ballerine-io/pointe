@@ -1,3 +1,4 @@
+import PointeKit
 import Foundation
 
 /// The state line, in one place: the call screen's title, and on the Mac the menu bar item's and the bubble's. The first
@@ -11,18 +12,20 @@ enum CallTitle {
         case .connecting: return ConnectCopy.connecting(macName)
         case .reconnecting: return "Reconnecting…"
         case .live:
+            let writing = MuteChoice.writing(status: status, stored: false)  // muted: shown where it would have spoken
             if let refused = status?.key_refused ?? status?.vendor_fault { return refused.ears ? ConnectCopy.cannotHear : ConnectCopy.cannotAnswer }
             if status?.challenge?.on == true { return ChallengeCopy.state }
             if dumping { return BrainDumpCopy.state }
             if status?.hold != nil { return TurnsCopy.holding }
             if call.talk.ptt {
                 if talking { return talkingLine(call) }
-                if speaking { return "Speaking" }
+                if speaking { return MuteCopy.speaking }
+                if writing { return MuteCopy.writing }
                 if let note = call.talkNote { return note }
                 if let why = call.talkClosedWhy { return TalkGate.closedLine(why, style: call.talkStyle) }
                 return call.talk.roomHeard ? "Meeting: room is heard · \(call.talkStyle.label.lowercased())" : call.talkStyle.label
             }
-            return muted ? "Muted" : speaking ? "Speaking" : "Listening"
+            return muted ? MicCopy.off : speaking ? MuteCopy.speaking : writing ? MuteCopy.writing : "Listening"
         }
     }
 
@@ -43,6 +46,8 @@ enum CallTitle {
 protocol CallShell: AnyObject {
     func polled(_ status: API.Status?, reach: Reach)
     var request: ShellRequest? { get }
+    /// A demo's "Speaking…" line was skipped, in the window or by the shell's key: both stop showing it.
+    var demoSkipped: Bool { get set }
 }
 
 /// One thing a menu or a shortcut asked the call screen for. `id` makes the same command twice two requests.

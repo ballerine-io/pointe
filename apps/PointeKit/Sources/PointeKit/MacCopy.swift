@@ -17,7 +17,7 @@ public enum MacCopy {
     public static let idleHangup = "The Mac hung up after 30 minutes of quiet. Press Connect to talk again."
     public static let typeLater = "Or type below once connected"
     public static let pressConnect = "Press Connect to start talking"
-    public static let typeToo = "Or type below · Press Space to mute"
+    public static let typeToo = "Or type below · Press Space to turn the mic off"
     public static func connecting(_ place: String) -> String { "Connecting to \(place)…" }
     public static func micFailed(_ why: String) -> String { "The microphone could not start: \(why)" }
     public static func failed(_ why: String) -> String { "The call did not connect\(why.isEmpty ? "" : ": " + why)." }
@@ -26,7 +26,7 @@ public enum MacCopy {
     public static let notAnswering = "Pointe is not answering"
     public static let reconnecting = "Reconnecting…"
     public static let cannotHear = "Cannot hear you"
-    public static let muted = "Muted"
+    public static let muted = "Mic off"
     public static let speaking = "Speaking"
     public static let hearingYou = "Hearing you"
     public static let listening = "Listening"
@@ -52,6 +52,8 @@ public enum MacCopy {
     public static let squatter = "Another program is answering on Pointe's port, so this app sent it nothing."
     public static let node = "This Mac is a node: the call is on its hub. Open Pointe there, or use the phone app."
     public static let noPlugin = "Pointe is not installed on this Mac yet."
+    /// The daemon is coming up. It downloads nothing: the installer put the packages there first (Installer.swift).
+    public static let starting = "Starting Pointe…"
     public static let installCommand = "claude plugin marketplace add https://github.com/ballerine-io/pointe.git && claude plugin install pointe@pointe"
     public static let approveReason = "approve a session's request"
     public static let lowerLockReason = "lower the voice lock"
@@ -65,6 +67,8 @@ public enum MacCopy {
     public static let typeHere = "Type to Pointe"
     public static let openPage = "Open the page"
     public static let thisMac = "This Mac"
+    /// The bubble's skip button, with the key that does the same from any app: "Skip this message (⌃⌥S)".
+    public static func skip(shortcut: String?) -> String { "Skip this message" + (shortcut.map { " (\($0))" } ?? "") }
     public static func needYou(_ n: Int) -> String { n == 1 ? "1 session needs you" : "\(n) sessions need you" }
     public static func unreachable(_ place: String) -> String { "Pointe on this Mac is not answering at \(place)." }
     public static func versions(daemon: String, app: String) -> String { "Pointe on this Mac is \(daemon); this app is \(app)." }

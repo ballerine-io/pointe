@@ -30,9 +30,9 @@ vl-cancel vl-devices vl-needcall vl-actions vl-enrolbtn vl-deleteall vl-confirm 
 mach-invite mach-code mach-link mach-left mach-invitebtn mach-cancel mach-err phone ph-h ph-list ph-pick ph-routes ph-hostform ph-host
 ph-check ph-advice ph-cert ph-show ph-qr ph-svg ph-link ph-left ph-cancel ph-done ph-actions ph-connect ph-unpair ph-rule ph-err
 ph-copy ph-foot ph-fp ph-route-check topconnect connectempty connectbtn connectbtn-label connect-title connect-why connect-hint connect-phone
-mic hangup listen listen-label meetbtn meet-label briefbtn chlbtn chl-label whisperbtn whisper-label readingbtn reading-label typebtn sessbtn keyhint
-state sub problem vlproblem vlignored polish talk newpill compose typed typed-send caption caption-text attention conflicts briefalert
-whispercard readingcard heldnews drivebar drive-line drive-stop dump dump-h dump-list dump-hearing dump-note dump-done dump-discard dump-hint dumpsheet dumprev-h
+mic hangup listen listen-label meetbtn meet-label briefbtn chlbtn chl-label whisperbtn whisper-label typebtn sessbtn keyhint
+state mutebtn sub problem vlproblem vlignored polish talk newpill compose typed typed-send caption caption-text attention conflicts briefalert
+whispercard heldnews drivebar drive-line drive-stop dump dump-h dump-list dump-hearing dump-note dump-done dump-discard dump-hint dumpsheet dumprev-h
 dump-fallback dump-text dump-session dump-send dump-ok dump-err dump-more dump-read dump-challenge dump-discard2 challenge chl-h chl-plan chl-items chl-end chl-close
 chl-hint chl-err meetbar meetwhat meetsub speakers mm-listening mm-participating meetredial meetend notes endbar closenotes hand handline
 handspeak notelist meetsay meetsheet meet-h meetstep1 meetstep2 meetbrief meetsessions meetlookups meeterr1 meetvendors meetconsent
@@ -234,7 +234,7 @@ def test_dock_keeps_the_mic_centred_and_fits_at_every_width():
     assert got[1024]["labelsShown"]  # they fit there (tests/test_ui_layout.py measures it)
     assert got[760]["labelsShown"] and got[390]["labelsShown"]  # the app's four, labelled (tests/test_ui_layout.py)
     for w in (760, 390):
-        assert got[w]["more"] and got[w]["inMore"] == ["meetbtn", "briefbtn", "chlbtn", "whisperbtn", "readingbtn", "polishrow"], (w, got[w])  # and Clean up my words, with its label
+        assert got[w]["more"] and got[w]["inMore"] == ["meetbtn", "briefbtn", "chlbtn", "whisperbtn", "polishrow"], (w, got[w])  # and Clean up my words, with its label
         assert [i for i in got[w]["inDock"] if not i.startswith("micmode")] == ["listen", "typebtn", "mic", "sessbtn", "hangup"], (w, got[w])
     wide = [i for i in got[1440]["inDock"] if i]
     assert wide.index("listen") < wide.index("mic") < wide.index("chlbtn") < wide.index("sessbtn")
@@ -316,7 +316,7 @@ def test_connect_is_its_own_control_and_says_why_it_failed():
     assert got["failed"]["why"] == "The call did not connect." and got["failed"]["button"] == "Try again"
     live = got["live"]
     assert live["state"] == "live" and live["button"] is None and live["pill"] is None  # one Hang up: the dock's, as in the apps
-    assert live["mic"] == ["Mute", "Mute", "false", "Space or AirPods to mute"] and live["hint"] == "Or type below · Press Space to mute"
+    assert live["mic"] == ["Mic off", "Turn mic off", "false", "Space or AirPods turn the mic off"] and live["hint"] == "Or type below · Press Space to turn the mic off"
     dropped = got["dropped"]
     assert not dropped["panelShown"] and dropped["pill"] == "Try again" and dropped["problem"] == "The call did not connect."
     assert "hang" not in dropped["pillClass"]

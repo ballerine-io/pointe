@@ -60,10 +60,12 @@ from harnesses import FINISHED_MARK
 import local
 import meeting as meetings
 import modes
-import reading
+import mute
 import scope
+import skip
 import speaker
 import turns
+import turnsound
 from ptt import Ptt
 import setups
 import vendors
@@ -465,6 +467,7 @@ PERMISSION_VOICE_CHARS = 500
 REQUEST_NOTE_CHARS = 200  # the agent's note on an approval card: one line, this long at most
 CHECK_TIMEOUT_SECS = 5.0  # a stuck Flash-Lite call must not freeze the voice
 REPLY_WAIT_SECS = 4.0  # how long a reply the bot was asked for may take to start before held speech goes anyway
+SKIP_NEXT_SECS = 10.0  # after a skip, what waits may follow without the quiet gap for this long
 NUDGE_CONNECT_GRACE_SECS = 30.0
 THREAD_SECS = 10 * 60  # how long the session last talked with stays the topic of an unnamed follow-up
 
@@ -853,6 +856,8 @@ class FeedInjector(FrameProcessor):
     conversation (_floor_blocked) and are then said as one turn, however many there are.
     """
 
+    _skipped_at = 0.0  # the owner skipped a line: what waits follows at once (skip_ahead)
+
     def __init__(self):
         super().__init__()
         self.bot_started_at = 0.0
@@ -943,6 +948,11 @@ class FeedInjector(FrameProcessor):
         """Updates waiting for a gap in the conversation."""
         return len(self._updates)
 
+    @property
+    def waiting(self) -> int:
+        """Everything that waits to be said: the updates, and what is held behind the line being said."""
+        return len(self._updates) + len(self._held)
+
     def queued_reports(self) -> dict[str, str]:
         """The finished-turn reports that wait in the queue, by session."""
         return {key: text for key, text in self._updates.items if key}
@@ -950,6 +960,24 @@ class FeedInjector(FrameProcessor):
     def forget_report(self) -> None:
         """The owner moved to another session by a click: a report being read, or one they cut off, is not offered again."""
         self._report, self._report_speaking, self._cut = None, False, None
+
+    def drop_queued(self) -> list[str]:
+        """The owner moved to another session or mode (_drop_old_topic): nothing that waited to be said for the place
+        they left is said. Returns what waited, most important first, so its words can be kept as text."""
+        waited = self._updates.take() + sorted(self._held, key=_feed_priority)
+        self._held, self._offered, self._cut = [], [], None
+        if self._deliverer is not None:
+            self._deliverer.cancel()
+            self._deliverer = None
+        return waited
+
+    def skip_ahead(self) -> None:
+        """The owner skipped the line being said (skip_speech): it is not offered again, and the next thing that waits
+        goes after a breath instead of after the quiet gap news waits for."""
+        self.forget_report()
+        self._skipped_at = time.time()
+        if self._updates and (self._deliverer is None or self._deliverer.done()):
+            self._deliverer = asyncio.create_task(self._deliver_updates())
 
     def _parked(self, text: str) -> bool:
         """True when the mode keeps this for its end: it is added to what waits there. In session mode, news about
@@ -998,10 +1026,12 @@ class FeedInjector(FrameProcessor):
         if state.news_held and not awaited:
             return False  # "hold the reports": the user's next words release them (_release_news)
         # One answer at a time: the next waits until the last one offered has had time to start being said.
-        if self._bot_speaking or self._held or (not awaited and time.time() - self._asked_at < REPLY_WAIT_SECS) \
+        skipped = time.time() - self._skipped_at < SKIP_NEXT_SECS  # the owner asked for the next one: no quiet gap
+        if self._bot_speaking or self._held or (not awaited and not skipped and time.time() - self._asked_at < REPLY_WAIT_SECS) \
                 or (awaited and time.time() - self._offered_at < REPLY_WAIT_SECS) \
-                or _floor_blocked(awaited=awaited) is not None:
+                or _floor_blocked(urgent=skipped, awaited=awaited) is not None:
             return False
+        self._skipped_at = 0.0
         taken = self._updates.take_awaited() if awaited else self._updates.take()
         items = [text for text in taken if not self._parked(text) and not _gone_since(text)]
         if not items:
@@ -1200,8 +1230,8 @@ def _brain_context() -> str:
         parts.append(names)
     if _whispering():
         parts.append(whisper.REPLY_RULE)
-    if _reading():
-        parts.append(reading.RULE)
+    if _muted():
+        parts.append(mute.RULE)
     if machines := _machines_line():
         parts.append(machines)
     parts.append(_needs_now())
@@ -1796,7 +1826,7 @@ class BrainFront(FrameProcessor):
             await self.push_frame(TTSSpeakFrame(rest))
 
     async def _filler(self) -> None:
-        if current_mode().speech == "never" or state.meeting is not None or _reading():  # never a "one sec" into the room
+        if current_mode().speech == "never" or state.meeting is not None or _muted():  # never a "one sec" into the room
             return
         hebrew = re.search(r"[\u0590-\u05ff]", state.last_utterance)
         text = "רגע." if hebrew else "One sec."
@@ -1902,16 +1932,18 @@ class SonioxEars(FrameProcessor):
             state.user_started_at = state.ptt.speech_began(time.time(), PREFS.get("microphone"))
             state.floor.user_started(time.time())
             self._voiced = True
+            state.turn_sound = None  # the voice is back: what its last stop sounded like says nothing now
+            if not self._held:
+                self._audio.begin(ECHO.speaking)
         elif isinstance(frame, VADUserStoppedSpeakingFrame):
             state.user_stopped_at = time.time()
             state.floor.user_stopped(state.user_stopped_at)
             self._voiced = False
+            if _patience() != "patient" and not state.ptt.collecting and (pcm := self._audio.audio()):
+                self._judging_sound = asyncio.ensure_future(self._judge_sound(pcm, state.user_stopped_at))
             # The live words are usually whole when the voice detector hears the silence, about half a second before
             # their final: the model starts reading them now, and the final keeps that step if its words are the same.
-            live = state.hearing[1] if state.hearing else ""
-            if (FRONT == "brain" and isinstance(state.front, BrainFront) and live and not self._held and not ECHO.speaking
-                    and not state.ptt.collecting and _foreseeable(live)):
-                state.front.brain.foresee(live)
+            self._foresee_live()
         if isinstance(frame, BotStartedSpeakingFrame):
             ECHO.bot_started()
             if state.meeting is not None:  # what the page and the app show as "speaking to the room"
@@ -1924,6 +1956,7 @@ class SonioxEars(FrameProcessor):
         elif isinstance(frame, InputAudioRawFrame) and direction == FrameDirection.DOWNSTREAM:
             pcm = np.frombuffer(frame.audio, dtype=np.int16).astype(np.float32)
             LEVEL.frame(float(np.sqrt(np.mean(pcm * pcm))) if pcm.size else 0.0, ECHO.speaking)
+            self._audio.frame(frame.audio, ECHO.speaking)
             if _scores_voices():  # the lock, or drive mode with a voiceprint, scores the next utterance on this
                 VOICE.collector.frame(frame.audio, voiced=self._voiced)
             return  # the model gets words, not audio
@@ -2002,14 +2035,13 @@ class SonioxEars(FrameProcessor):
                     self._began = spoken[0] if spoken else 0.0
                 self._ended = spoken[1] if spoken else max(state.user_stopped_at, state.user_heard_at)
                 self._final_at, self._clocked = time.time(), spoken is not None
-                wait = turns.settle(heard, held, _patience(), answering=_answer_awaited()) \
-                    if not _dumping() and state.hold is None else 0.0
+                wait = self._settle(heard, held) if not _dumping() and state.hold is None else 0.0
                 if wait > 0:  # Soniox's endpoint is a candidate: the turn is the text once the user has been quiet this long
                     self._held = re.sub(r"[\s.—–…,-]+$", "", heard) if unfinished(heard) else heard
                     if isinstance(state.front, BrainFront):
                         # A whole sentence: the model reads it while it settles. More words, and it reads again.
                         state.front.brain.foresee(heard) if _foreseeable(heard) else state.front.brain.forget()
-                    logger.info(f"settling {wait:.1f} s: {heard!r}")
+                    logger.info(f"settling {wait:.1f} s ({self._signals()}): {heard!r}")
                     self.create_task(self._release_held(self._held, time.time(), wait), f"held-{time.time()}")
                     return
                 await self._take_timed(heard)
@@ -2042,13 +2074,51 @@ class SonioxEars(FrameProcessor):
         logger.info("barge-in: voice well above the echo")
         await self.broadcast_interruption()
 
+    def _foresee_live(self) -> None:
+        live = state.hearing[1] if state.hearing else ""
+        if (FRONT == "brain" and isinstance(state.front, BrainFront) and live and not self._held and not ECHO.speaking
+                and not state.ptt.collecting and _foreseeable(live)):
+            state.front.brain.foresee(live)
+
+    async def _judge_sound(self, pcm: bytes, stopped: float) -> None:
+        """How finished the voice sounded at this stop, on this Mac (turnsound.py, about 40 ms), off the call's loop.
+        Kept only while that silence lasts: a voice that came back is judged again at its next stop."""
+        sound = await asyncio.get_running_loop().run_in_executor(None, turnsound.score, pcm)
+        if state.user_stopped_at == stopped and not self._voiced:
+            state.turn_sound = sound
+
+    def _settle(self, heard: str, held: bool) -> float:
+        """The settle time of these words, from the three signals (turns.settle): how they read, whether Soniox ended
+        them itself (no finalize was asked of it since the voice last started), and how the voice sounded."""
+        endpoint = _soniox_ears() and 0.0 < state.user_started_at and state.finalize_asked_at < state.user_started_at
+        sound = state.turn_sound if turnsound.judged(heard) else None
+        wait = turns.settle(heard, held, _patience(), answering=_answer_awaited(), endpoint=endpoint, sound=sound)
+        state.turn_signals = {"wait": int(wait * 1000), "endpoint": endpoint,
+                              **({"sound": round(sound, 2)} if sound is not None else {})}
+        return wait
+
+    @staticmethod
+    def _signals() -> str:
+        said = state.turn_signals
+        sound = f"sounds {said['sound']:.2f} finished" if "sound" in said else "sound not judged"
+        return f"{'Soniox ended it' if said.get('endpoint') else 'ended on request'}, {sound}"
+
     _held_words = ""
+    _audio_heard: turnsound.Heard | None = None
+    _judging_sound: asyncio.Future | None = None  # kept so the judgment under way is not collected
     _judging = 0  # finals waiting out the echo's settle time
     _began = 0.0  # when the first word of the turn being put together was said, if the ears tell (state.words_began_at)
     _ended = 0.0  # when its last word ended, and when the final transcript with it arrived (state.timing)
     _final_at = 0.0
     _clocked = False  # the ears timed those words themselves (Soniox does)
     _voiced = False  # the voice detector's own state: a push-to-talk press moves user_started_at, not this
+
+    @property
+    def _audio(self) -> turnsound.Heard:
+        """The microphone audio of the turn being put together, for the judgment of its sound."""
+        if self._audio_heard is None:
+            self._audio_heard = turnsound.Heard()
+        return self._audio_heard
 
     @property
     def _held(self) -> str:
@@ -2132,6 +2202,7 @@ class SonioxEars(FrameProcessor):
             await self._take(heard)
         finally:
             state.words_began_at = state.words_ended_at = state.final_at = 0.0
+            state.turn_signals = {}
 
     async def _start_hold(self, heard: str) -> None:
         """"Don't interrupt me": the bot stops talking and answers nothing until a release phrase or a long silence."""
@@ -2185,6 +2256,8 @@ class SonioxEars(FrameProcessor):
             await _no_also_denies(heard)
             await briefing_control(steer)
             return
+        if not _dumping() and state.meeting is None and skip.intent(heard) and await _skip_by_voice(heard):
+            return
         if not _dumping() and state.meeting is None and state.challenge is None and await _night_words(heard):
             return
         if not _dumping() and nightshift.stop_intent(heard):
@@ -2229,10 +2302,10 @@ class SonioxEars(FrameProcessor):
                 and not (state.challenge is not None and challenge.end_intent(heard)):
             await _whisper_by_voice(heard, quiet)
             return
-        # Then reading mode: "talk again" (or "back to normal" with whisper mode off) only while it is on.
-        if not _dumping() and state.meeting is None and (text_only := reading.intent(heard)) is not None \
-                and (text_only or state.reading) and not (state.challenge is not None and challenge.end_intent(heard)):
-            await _reading_by_voice(heard, text_only)
+        # Then mute: "talk again" (or "back to normal" with whisper mode off) only while Pointe is muted.
+        if not _dumping() and state.meeting is None and (text_only := mute.intent(heard)) is not None \
+                and (text_only or state.mute) and not (state.challenge is not None and challenge.end_intent(heard)):
+            await _mute_by_voice(heard, text_only)
             return
         wanted = meeting_intent(heard)
         if wanted and not _dumping():
@@ -2558,6 +2631,9 @@ class State:
     recent_said: deque = field(default_factory=lambda: deque(maxlen=6))  # (when, what): the user's last few sentences
     hearing: tuple[float, str] = (0.0, "")  # the user's words as they speak, echo removed: the live transcript
     unfinalized: bool = False  # the ears gave words with no final transcript yet (PttGate asks for them, turns.finalize_due)
+    turn_sound: float | None = None  # how finished the voice sounded at its last stop (turnsound.score); None: not judged
+    finalize_asked_at: float = 0.0  # when Soniox was last asked for the words it held: a final after it is not its own endpoint
+    turn_signals: dict = field(default_factory=dict)  # what set the settle time of the turn being taken, for its timing line
     last_message: str = ""  # the last delivered request, word for word
     sidetracked: str | None = None  # a permission the user turned away from with another question
     early_yeses: tuple[str | None, int] = (None, 0)  # (request, yeses refused for coming over the bot)
@@ -2622,8 +2698,10 @@ class State:
     briefing_task: object = None
     briefing_building: bool = False
     drive: drives.Drive = field(default_factory=drives.Drive)  # drive & walk mode: on only while asked, during a call
-    reading: bool = False  # reading mode (reading.py): this call's device asked for text only; nothing is synthesised
+    mute: bool = False  # mute (mute.py): this call's device asked for text only; nothing is synthesised
     read_through: int = -1  # the newest of Pointe's turns the owner has read: talk ids up to it are read
+    wrote_at: float = 0.0  # when a line was last shown instead of spoken (mute): the status says "Writing…" for a moment
+    mouth_gate: object = None  # the call's MuteOut: muting mid-speech flushes the mouth through it
 
 
 state = State()
@@ -4688,8 +4766,9 @@ class PttGate(FrameProcessor):
             await self._finalize()  # the words the meeting cut off finish now, inside it, where they are dropped
         if self._soniox and not room and not state.ptt.collecting and turns.finalize_due(
                 state.unfinalized, state.user_started_at > state.user_stopped_at,
-                state.user_stopped_at - VAD_STOP_SECS, self._asked, now, _patience()):
-            self._asked = now
+                state.user_stopped_at - VAD_STOP_SECS, self._asked, now, _patience(),
+                sound=state.turn_sound if turnsound.judged(state.hearing[1] if state.hearing else "") else None):
+            self._asked = state.finalize_asked_at = now
             logger.info("ears: silence, asking Soniox for the words it holds")
             await self._finalize()
         for event in state.ptt.tick(PREFS.get("microphone"), now):
@@ -5378,6 +5457,7 @@ async def on_user_utterance(text: str, typed: bool = False) -> None:
         state.timing.mark("last_word", min(state.words_ended_at, state.final_at))
         state.timing.mark("stt_final", state.final_at)
     state.timing.mark("settled", time.time())
+    state.timing.info.update(state.turn_signals)
     state.floor.user_turn(time.time())  # an answer, or a new topic: a question of Pointe's is no longer open
     _briefing_heard(text)
     state.last_utterance, state.last_user_speech_at = text, time.time()
@@ -6580,6 +6660,8 @@ async def switch_session(params: FunctionCallParams):
 async def _focus_by_voice(session: Session) -> dict:
     """A spoken switch ends where a tap on the session ends, on the page and in the apps: session mode on it. Every
     screen shows it, and "orchestrator mode" goes back."""
+    if session is not REGISTRY.active or REGISTRY.mode != "session":
+        await _drop_old_topic(by_voice=True)
     note = await activate(session)
     if REGISTRY.mode != "session":
         _apply_mode("session")
@@ -7335,8 +7417,13 @@ async def set_mode(params: FunctionCallParams):
             options = ", ".join(s.name for g in groups for s in g)
             await params.result_callback({"error": f"Not changed. Which session to focus on: {options}?"})
             return
-        if groups and groups[0][0] is not REGISTRY.active:
+        moved = bool(groups) and groups[0][0] is not REGISTRY.active
+        if moved or REGISTRY.mode != "session":
+            await _drop_old_topic(by_voice=True)
+        if moved:
             await activate(groups[0][0])
+    elif REGISTRY.mode != wanted:
+        await _drop_old_topic(by_voice=True)
     state.last_switch_at = time.time()
     await params.result_callback(_apply_mode(wanted))
 
@@ -8440,6 +8527,52 @@ async def hung_up():
     return {}
 
 
+# ---------- skip: the line being said, then the next one (skip.py) ----------
+
+async def skip_speech(how: str) -> dict:
+    """The button beside the status line, the Mac's key, or the word: what Pointe is saying stops, is not offered again,
+    and the next line that waits follows after a breath. `skipped`: there was a line to skip; `waiting`: how many lines
+    waited behind it. A briefing skips its own part. A skip answers nothing: a request whose read-out was skipped is
+    read out again before a yes can count."""
+    if await briefing_control("skip"):
+        return {"skipped": True, "waiting": 0}
+    conn = state.conn
+    if conn is None:
+        return {"skipped": False, "waiting": 0}
+    injector = conn.injector
+    waiting = injector.waiting
+    speaking = ECHO.speaking or state.floor.bot_speaking
+    if not speaking and how != "voice":  # by voice the owner's own word already cut the line (_skip_by_voice)
+        return {"skipped": False, "waiting": waiting}
+    logger.info(f"skip ({how}): {waiting} line(s) wait behind it")
+    if state.front is not None:
+        state.front.brain.interrupt()  # the rest of the reply is not said
+    _read_out_cut_off()
+    injector.skip_ahead()
+    cut = getattr(injector, "broadcast_interruption", None)
+    if speaking and cut is not None:
+        await cut()
+    return {"skipped": True, "waiting": waiting}
+
+
+async def _skip_by_voice(heard: str) -> bool:
+    """"Skip" or "next" over a line Pointe is saying, or one their voice cut a moment ago. With nothing being said the
+    word is the brain's, like any other. False when it was not taken."""
+    said = ECHO.speaking or state.floor.bot_speaking or time.time() - state.floor.bot_stopped_at < skip.JUST_STOPPED_SECS
+    if state.conn is None or not said:
+        return False
+    _remember("user", heard)
+    state.last_utterance = heard  # its language; not fresh speech for a send, and no answer to a prompt
+    await skip_speech("voice")
+    return True
+
+
+@app.post("/voice/skip")
+async def skip_route(request: Request):
+    """The skip button on the page and in both apps, and the Mac app's skip key. Same-origin only (remote.Remote.guard)."""
+    return await skip_speech("button")
+
+
 FOCUS_SETTLE_SECS = 0.35  # a burst of clicks is announced once, for the last; and the cut reaches the mouth before the line
 FOCUS_LINE = "I'm now in session {name}."  # the owner's fixed words for a click
 
@@ -8467,16 +8600,57 @@ def _focus_line(s: Session) -> str:
     return " ".join(parts)
 
 
-async def _drop_old_topic() -> None:
-    """The owner moved on by a click: what the bot is saying, the reply being generated, and a report it would come
-    back to all belong to the session before. The same cut as a barge-in."""
-    if state.front is not None:
-        state.front.brain.interrupt()
+UNSAID = "Not said, from {name}: {line}"  # a line dropped by a switch, as the conversation keeps it
+
+
+async def _keep_unsaid(waited: list[str]) -> None:
+    """Lines a switch dropped before they were said stay readable: each one about a session is written into the
+    conversation, and the brain is given them so "what did billing say?" still has an answer. A reminder or a prompt
+    with no line of its own (a nudge, a resume) is only dropped: the nudger brings a wait up again."""
+    kept = []
+    for text in waited:
+        about = _SUBJECTS.get(text)
+        if about is None or not about[2].strip():
+            logger.info(f"dropped at a switch, nothing to keep: {text[:60]!r}")
+            continue
+        names, _, line = about
+        kept.append(UNSAID.format(name=", ".join(n for n in names if n) or "the sessions", line=_sentence(line)))
+    if not kept:
+        return
+    logger.info(f"a switch dropped {len(kept)} line(s) before they were said: kept as text")
+    state.call_break = True  # each a turn of its own in the conversation, not the tail of what was being said
+    _remember("assistant", "\n".join(kept) + " ")
+    state.call_break = True
     if state.conn is not None:
-        state.conn.injector.forget_report()
-        cut = getattr(state.conn.injector, "broadcast_interruption", None)
-        if cut is not None:
-            await cut()
+        await state.conn.injector.inject(
+            "[not said: the user switched away before these were spoken. They are on the screen as text. Do not say "
+            "them unless the user asks]\n" + "\n".join(kept), False)
+
+
+async def _drop_old_topic(by_voice: bool = False) -> None:
+    """The owner moved to another session or to the other mode, by a click or by voice, from any surface: what the bot
+    is saying, the reply being generated, a report it would come back to, and everything that waited to be said all
+    belong to the place they left. Nothing queued plays after the switch; what was dropped is kept as text
+    (_keep_unsaid).
+
+    A click is cut as a barge-in is. `by_voice`: the switch runs inside the turn the owner's words started, and their
+    words already cut the bot, so the brain is left alone to say where it landed; the mouth is flushed downstream only
+    (an interruption from the injector reaches the brain and ends that turn)."""
+    if state.front is not None and not by_voice:
+        state.front.brain.interrupt()
+    _stop_briefing()  # what is left of a briefing was for the place the owner left
+    if state.conn is None:
+        return
+    injector = state.conn.injector
+    injector.forget_report()
+    await _keep_unsaid(injector.drop_queued())
+    if by_voice:
+        if state.mouth_gate is not None:
+            await state.mouth_gate.hush()
+        return
+    cut = getattr(injector, "broadcast_interruption", None)
+    if cut is not None:
+        await cut()
 
 
 async def focus_by_click(session: Session) -> None:
@@ -8487,7 +8661,6 @@ async def focus_by_click(session: Session) -> None:
     state.focus_clicks += 1
     click = state.focus_clicks
     await _drop_old_topic()
-    _stop_briefing()  # what is left of a briefing is about the sessions the owner just moved away from
     REGISTRY.set_active(session.id)
     if REGISTRY.mode != "session":  # a click focuses one session, on the page as in the phone app
         _apply_mode("session")
@@ -8758,8 +8931,8 @@ async def _user_text(text: str) -> None:
         return
     if await _asked_for_held(text):
         return
-    if (wanted := reading.intent(text)) is not None and (wanted or state.reading):  # "talk again" typed works too
-        await _reading_by_voice(text, wanted)
+    if (wanted := mute.intent(text)) is not None and (wanted or state.mute):  # "talk again" typed works too
+        await _mute_by_voice(text, wanted)
         return
     state.heard_own_words, state.last_speaker = True, None
     await on_user_utterance(text, typed=True)  # state.heard keeps it typed after the flag is cleared: no yes to a read-back
@@ -8941,6 +9114,7 @@ async def mode_by_click(request: Request):
     if mode not in ("orchestrator", "session"):
         raise HTTPException(status_code=400, detail="mode must be orchestrator or session")
     if mode != REGISTRY.mode:
+        await _drop_old_topic()  # before the mode moves: the news held for the way back is said after the cut
         result = _apply_mode(mode)
         target = f" pinned to {result['pinned_to']}" if result.get("pinned_to") else ""
         if state.conn is not None:
@@ -9087,7 +9261,7 @@ async def _status(request: Request) -> dict:
             "talk_command": None if _off_the_mac(request) else TALK_COMMAND,  # Settings: the recipe shows a path of this Mac's
             "whisper": whisper.status(PREFS.get("whisper"), lock_level(), PREFS.get("microphone"),
                                       held="drive" if state.drive.on() else None),
-            "reading": reading.status(state.reading, "drive" if state.drive.on() else None, state.read_through),
+            "reading": _mute_status(),
             "mode_state": {"mode": current_mode().name, "speech": current_mode().speech, "approvals": current_mode().approvals},
             "drive": _drive_status(),
             "local": _local_status(),
@@ -9593,7 +9767,8 @@ async def page():
     html = ((here / "ui.html").read_text().replace("{{LOGO}}", (REPO / "assets" / "logo.svg").read_text())
             .replace("{{DICTIONARY}}", (here / "ui_dictionary.html").read_text())
             .replace("{{WHISPER}}", (here / "ui_whisper.html").read_text())
-            .replace("{{READING}}", (here / "ui_reading.html").read_text()))
+            .replace("{{MUTE}}", (here / "ui_mute.html").read_text())
+            .replace("{{SKIP}}", (here / "ui_skip.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
 
 
@@ -9924,8 +10099,8 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
 
     pinger = asyncio.create_task(keep_alive())
     state.call_socket = link
-    # Reading mode is each device's own choice: the device says it as it calls, before the greeting could be spoken.
-    state.reading = websocket.query_params.get("reading") == "1"
+    # Mute is each device's own choice: the device says it as it calls, before the greeting could be spoken.
+    state.mute = websocket.query_params.get("reading") == "1"
     state.call_from_elsewhere = who == "phone" or remote.Remote.on_tls_listener(link.scope)
     if who == "phone":
         state.phone_socket = link
@@ -9971,6 +10146,11 @@ def _tell_finalized(stt) -> None:
         return messages()
 
     stt._get_websocket = websocket
+
+
+def _soniox_ears() -> bool:
+    """The call's ears are Soniox: only its finals come from an endpoint it judged itself."""
+    return EARS != "native" and (setup().ears or "").split(":")[0] == "soniox"
 
 
 def _is_soniox(stt) -> bool:
@@ -10054,7 +10234,7 @@ async def run_call(transport) -> None:
         async def on_tts_request(_mouth, _context_id, _text):
             _stage("tts_request")
 
-        pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, ReadingOut(), mouth,
+        pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), mouth,
                              BotSpeechTap(), *mirror, WhisperOut(), transport.output()])
     else:
         context = LLMContext(opening, tools=TOOLS)
@@ -10084,7 +10264,7 @@ async def run_call(transport) -> None:
 
     @transport.event_handler("on_client_disconnected")
     async def on_disconnected(transport, client):
-        state.conn = None
+        state.conn = state.mouth_gate = None
         injector.call_over()
         state.floor, state.settling = flow.Floor(), False  # the next call starts with nobody mid-sentence
         _call_ended()
@@ -10258,27 +10438,42 @@ async def _whisper_by_voice(heard: str, on: bool) -> None:
               "[whisper mode off] The user turned whisper mode off. Say in at most four words that you are back to normal.")
 
 
-# ---------- reading mode (reading.py holds the rules) ----------
+# ---------- mute (mute.py holds the rules) ----------
 
-def _reading() -> bool:
-    """Reading mode in effect. Drive mode holds it: no screen to read on the road. The choice stays, and applies again
-    when drive mode ends."""
-    return state.reading and not state.drive.on()
+def _muted() -> bool:
+    """Mute in effect. Drive mode holds it: no screen to read on the road. The choice stays, and applies again when
+    drive mode ends."""
+    return state.mute and not state.drive.on()
 
 
-class ReadingOut(FrameProcessor):
-    """Between the brain and the mouth. In reading mode a line for the mouth never reaches it: nothing is synthesised, and
-    the words are already in the conversation (_bot_says). The bot's turn starts and stops at once, upstream, so the yes
+def _mute_status() -> dict:
+    return mute.status(state.mute, "drive" if state.drive.on() else None, state.read_through,
+                       writing=_muted() and time.time() - state.wrote_at < mute.WRITING_SECS)
+
+
+class MuteOut(FrameProcessor):
+    """Between the brain and the mouth. Muted, a line for the mouth never reaches it: nothing is synthesised, and the
+    words are already in the conversation (_bot_says). The bot's turn starts and stops at once, upstream, so the yes
     window, the floor and the echo guard see a turn of no length, as if it had been said in no time. Chimes pass."""
+
+    def __init__(self):
+        super().__init__()
+        state.mouth_gate = self
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
-        if isinstance(frame, TTSSpeakFrame) and direction == FrameDirection.DOWNSTREAM and _reading():
-            logger.info(f"reading mode: shown, not spoken ({len(frame.text)} chars)")
+        if isinstance(frame, TTSSpeakFrame) and direction == FrameDirection.DOWNSTREAM and _muted():
+            logger.info(f"muted: shown, not spoken ({len(frame.text)} chars)")
+            state.wrote_at = time.time()
             await self.push_frame(BotStartedSpeakingFrame(), FrameDirection.UPSTREAM)
             await self.push_frame(BotStoppedSpeakingFrame(), FrameDirection.UPSTREAM)
             return
         await self.push_frame(frame, direction)
+
+    async def hush(self) -> None:
+        """Muted in the middle of a reply: what the mouth holds and what the speakers still play is dropped, here and
+        on the calling device. Downstream only: the brain is upstream and keeps writing the rest of the reply."""
+        await self.push_frame(InterruptionFrame(), FrameDirection.DOWNSTREAM)
 
 
 def _last_reply_id() -> int:
@@ -10294,49 +10489,54 @@ def _mark_read(through: int | None = None) -> None:
     state.read_through = max(state.read_through, newest if through is None else min(through, newest))
 
 
-async def _set_reading(on: bool, how: str) -> None:
+async def _set_mute(on: bool, how: str) -> None:
     """The call's choice; the device on the call is told, so it keeps it for its next call (each device its own)."""
-    state.reading = on
-    logger.info(f"reading mode {'on' if on else 'off'} ({how})")
+    state.mute = on
+    logger.info(f"mute {'on' if on else 'off'} ({how})")
+    if _muted() and state.mouth_gate is not None:
+        if ECHO.speaking:
+            state.wrote_at = time.time()  # cut mid-sentence: the rest of what it was saying is on the screen
+        await state.mouth_gate.hush()
     sock = state.call_socket
     if sock is not None:
         with contextlib.suppress(Exception):
             await sock.send_text(json.dumps({"type": "reading", "on": on}))
 
 
-async def _reading_by_voice(heard: str, on: bool) -> None:
+async def _mute_by_voice(heard: str, on: bool) -> None:
     """"Stop talking, I'll read" / "talk again", spoken or typed, caught in code like whisper mode's phrases. It changes
     how Pointe answers, never what a yes can do."""
     _remember("user", heard)
     state.last_utterance = heard  # its language; not fresh speech for a send
-    await _set_reading(on, "voice")
-    line = (reading.HELD_LINE if state.drive.on() else reading.ON_LINE) if on else reading.OFF_LINE
-    await _say_exactly(line, f"reading mode {'on' if on else 'off'}")
+    await _set_mute(on, "voice")
+    line = (mute.HELD_LINE if state.drive.on() else mute.ON_LINE) if on else mute.OFF_LINE
+    await _say_exactly(line, f"mute {'on' if on else 'off'}")
 
 
 @app.post("/voice/reading")
 async def reading_route(request: Request):
-    """The Read button on the page and in both apps. Each device keeps its own choice; this sets the call's. With no call
+    """The mute button on the page and in both apps. Each device keeps its own choice; this sets the call's. With no call
     up nothing changes here (`applied: false`): the device keeps the choice and says it when it calls."""
     body = await _body(request)
     if not isinstance(body.get("on"), bool):
         raise HTTPException(status_code=400, detail="on must be true or false")
     applied = state.conn is not None
     if applied:
-        await _set_reading(body["on"], "button")
-    return {"reading": reading.status(state.reading, "drive" if state.drive.on() else None, state.read_through),
+        await _set_mute(body["on"], "button")
+    return {"reading": _mute_status(),
             "applied": applied}
 
 
 @app.post("/voice/read")
 async def read_route(request: Request):
-    """A tap on one of Pointe's lines (it and every line before it are read), or Mark all read (no `through`)."""
+    """An app from before the mute button: a tap on one of Pointe's lines (it and every line before it are read), or
+    Mark all read (no `through`). Nothing shows it now."""
     body = await _body(request)
     through = body.get("through")
     if through is not None and (isinstance(through, bool) or not isinstance(through, int)):
         raise HTTPException(status_code=400, detail="through must be a talk id")
     _mark_read(through)
-    return {"reading": reading.status(state.reading, "drive" if state.drive.on() else None, state.read_through)}
+    return {"reading": _mute_status()}
 
 
 if __name__ == "__main__":
