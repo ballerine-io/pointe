@@ -46,6 +46,7 @@ class Call:
         self.tasks: list = []
         self.socket = None
         self.interrupts = 0
+        self.closed: str | None = None  # why the call's audio stopped flowing, when it did
 
     async def connect(self):
         from websockets.asyncio.client import connect
@@ -83,7 +84,8 @@ class Call:
                 await asyncio.sleep(self.rng.random() * self.net["jitter"])  # a late burst
             try:
                 await self.socket.send(pcm.tobytes())
-            except Exception:
+            except Exception as e:
+                self.closed = f"send: {type(e).__name__}: {str(e)[:120]}"
                 return
 
     async def _receive(self):
@@ -98,7 +100,9 @@ class Call:
                 up = np.interp(np.linspace(0, len(pcm), len(pcm) * RATE // self.OUT_RATE, endpoint=False),
                                np.arange(len(pcm)), pcm).astype(np.int16)
                 self.playback = np.concatenate([self.playback, up])
-        except Exception:
+            self.closed = self.closed or "receive: the daemon closed the call"
+        except Exception as e:
+            self.closed = self.closed or f"receive: {type(e).__name__}: {str(e)[:120]}"
             return
 
     async def _play(self):
@@ -149,6 +153,7 @@ class Pointe(Base):
         self.port, self.tls = worker_port, worker_port + 1
         self.call: Call | None = None
         self._log_pos = 0
+        self.log_restarts = 0  # times daemon.log was found shorter than what was already read
         self.log_lines: list = []
         self.state: Path | None = None
         self.started_at = 0.0
@@ -196,11 +201,19 @@ class Pointe(Base):
     def lines(self) -> list:
         path = self.state / "daemon.log"
         if path.exists():
-            with open(path, errors="replace") as f:
+            # Bytes, not text: a text file's tell() is a cookie that also holds the decoder's state, and a read that
+            # ended inside a multi-byte character (Hebrew, a dash) left one this reader could not seek back to: the log
+            # then read as empty for the rest of the dialogue, and the harness went blind to what the voice said.
+            with open(path, "rb") as f:
+                size = f.seek(0, 2)
+                if size < self._log_pos:  # a new file under the same name: the daemon was started again
+                    self.log_restarts += 1
+                    self._log_pos = 0
                 f.seek(self._log_pos)
                 data = f.read()
-                self._log_pos = f.tell()
-            self.log_lines += data.splitlines()
+            end = data.rfind(b"\n") + 1  # whole lines only: a line still being written is read next time
+            self._log_pos += end
+            self.log_lines += data[:end].decode("utf-8", "replace").splitlines()
         return self.log_lines
 
     def start(self, sessions, env):
@@ -268,6 +281,24 @@ class Pointe(Base):
     def speech(self):
         return self.call.spans() if self.call else []
 
+    def health(self) -> dict:
+        """For a silent turn: was the daemon up, and was the call's audio still flowing, when the dialogue ended."""
+        tasks = self.call.tasks if self.call else []
+        return {"daemon_up": bool(self.status()), "call_tasks_done": [t.done() for t in tasks],
+                "call_errors": [type(t.exception()).__name__ for t in tasks if t.done() and not t.cancelled() and t.exception()],
+                "socket_closed": getattr(self.call, "closed", None),
+                "log_read": self._log_pos, "log_restarts": self.log_restarts}
+
+    def _said_events(self) -> list:
+        out = []
+        for line in self.lines():
+            if m := re.search(r" - speak: (.*)", line):
+                try:
+                    out.append((time.mktime(time.strptime(line[:19], "%Y-%m-%d %H:%M:%S")), m.group(1)))
+                except ValueError:
+                    pass
+        return out
+
     def thinking(self) -> bool:
         """The voice is mid-step: a brain step or a send logged in the last 2.5 seconds."""
         lines = self.lines()[-5:]
@@ -324,7 +355,7 @@ class Pointe(Base):
         chars = sum(len(m.group(1)) for line in lines if (m := re.search(r"speak: '(.*)'", line)))
         reports = sum(1 for line in lines if re.search(r"notes on .* updated|brain:read:", line))
         checks = sum(1 for line in lines if re.search(r" - -> \S+: |permission \S+ -> ", line))
-        secs = max(0.0, time.time() - self.started_at)
+        secs = max(0.0, time.time() - self.started_at) if self.started_at else 0.0  # a daemon that never started heard nothing
         return [SpendRow("anthropic", brain, "computed", f"{steps} brain steps from daemon.log"),
                 SpendRow("anthropic", reports * PRICES["pointe_reader_report"], "computed", f"{reports} reader reports"),
                 SpendRow("gemini", checks * PRICES["pointe_checker_call"], "computed", f"{checks} checker lines"),

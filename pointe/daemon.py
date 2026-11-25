@@ -117,6 +117,9 @@ from guards import (relays_approval, remote_readable,
     strip_tasks,
     unfinished,
     readable_request,
+    spoken_request,
+    verbatim_request,
+    VERBATIM,
     ack_only,
     backchannel,
     repeat_intent,
@@ -431,6 +434,18 @@ SWITCH_WORDS_SECS = 10.0  # a switch asked this recently still counts when anoth
 # How long a final transcript waits for silence before it is the turn: turns.LEVELS, by the "turns.patience" setting.
 HEARING_SECS = 3.0  # live words older than this are stale: the user stopped
 VAD_STOP_SECS = 0.2  # the voice detector says "stopped" this long after the sound ended (pipecat's default, set in _call_ears)
+SPEAK_AFTER_CUT_SECS = 0.3  # a line said this soon after the user cut the voice waits out the rest: the cut would flush it
+READ_OUT_AWAITED_SECS = 60.0  # a request this soon after the user's own send to that session is one they wait for
+REPLY_RESUME_SECS = 2.5  # a cut with no words this long after it was a noise: the reply goes on. 0: never resumed
+REPLY_RESUME_MIN_WORDS = 4  # fewer words than this left unsaid: not worth coming back for
+SILENT_TURN_SECS = 2.0  # Pointe idle this long with nothing said to the user's last words: the turn was silent. 0: off
+SILENT_TURN_POLL_SECS = 0.25
+SILENT_TURN_WATCH_SECS = 45.0  # a turn still working after this is slow, not silent: the model's own lines cover that
+SILENT_TURN_ASK = ("[silent turn] Nothing was said to the user's last words: your reply was cut off or never spoken, and "
+                   "they heard nothing. Answer those words now in one short sentence. If something was not sent or "
+                   "cannot be done, say that. Do not send anything again.")
+SILENT_TURN_LINE = "Sorry, I didn't answer that. Say it again?"
+SILENT_TURN_HE = "סליחה, לא עניתי על זה. אפשר שוב?"
 BARGE_CONFIRM_SECS = 0.25  # a loud voice over the bot cuts it after this much more, unless its words are a backchannel
 BARGE_WORDS_SECS = 0.8  # and, while it has no live words yet, up to this much longer: a wordless "mm-hm" lasts about 0.9 s
 SETTLE_POLL_SECS = 0.03  # how often held words are checked for their settle time: what it adds to every turn
@@ -1800,6 +1815,12 @@ class BrainFront(FrameProcessor):
             state.meeting_may_speak_until = 0.0  # one reply per ask
         if request_id is None:  # a read-out stays exact: its command may contain a session's name
             text = _name_once(_spoken_names(text))
+        # A line said in the instant the user cut the voice rides behind that cut through the pipeline and is flushed
+        # with what it cut: "I need the yes after I finish." was logged as said and never heard, and the request then
+        # waited forty seconds for its reminder. It waits for the cut to pass.
+        since_cut = time.time() - state.voice_cut_at
+        if 0 <= since_cut < SPEAK_AFTER_CUT_SECS:
+            await asyncio.sleep(SPEAK_AFTER_CUT_SECS - since_cut)
         state.bot_spoke.append((time.time(), text))
         # in a meeting the bot's words can quote the room, which the log never keeps
         logger.info(f"speak: ({len(text)} chars, meeting)" if state.meeting else f"speak: {text!r}")
@@ -1841,17 +1862,113 @@ class BrainFront(FrameProcessor):
     def _start(self, text: str | None, speech_only: bool = False) -> None:
         self.create_task(self.brain.turn(text, speech_only=speech_only), f"brain-{time.time()}")
 
+    def _interrupted(self) -> None:
+        """Something cut the voice: a barge-in, or a noise taken for one."""
+        self.brain.interrupt()
+        line_id = state.last_line_id  # before the cut is noted: what the line being said was for
+        _read_out_cut_off()
+        if self._speaking:
+            self.brain.append("[the user cut you off: they did not hear the rest of what you were saying]")
+            self._note_cut(line_id)
+
+    _cut_reply: tuple[float, str] | None = None  # (when, what was left to say) of a reply of its own the voice was cut in
+    _spoke_since = 0.0
+
+    def _note_cut(self, line_id: str | None) -> None:
+        """The voice was cut while saying a reply of its own. If what cut it turns out to be only listening ("mm-hm",
+        "okay") or no words at all (a cough, a door), it goes on from the sentence it was in (_resume_reply); real words
+        take the turn as ever. Not a session's report (the injector brings that back itself), not a read-out or a fixed
+        line (a request is read again by its own rules), and not when one or two words were left."""
+        self._cut_reply = None
+        injector = state.conn.injector if state.conn is not None else None
+        if not REPLY_RESUME_SECS or not state.bot_spoke or line_id is not None \
+                or getattr(injector, "_report_speaking", False) or getattr(injector, "_cut", None):
+            return
+        said = state.bot_spoke[-1][1]
+        heard = int(max(0.0, time.time() - self._spoke_since) * SPOKEN_CHARS_PER_SEC)
+        rest, at = [], 0
+        for sentence in flow.split_sentences(said):
+            at += len(sentence) + 1
+            if at > heard:  # the sentence the cut fell in, and those after it
+                rest.append(sentence)
+        left = " ".join(rest).strip()
+        if len(left.split()) < REPLY_RESUME_MIN_WORDS:
+            return
+        self._cut_reply = (time.time(), left)
+        self.create_task(self._resume_after_quiet(self._cut_reply), f"resume-{time.time()}")
+
+    async def _resume_after_quiet(self, cut: tuple[float, str]) -> None:
+        """Nobody said anything after the cut: it was a noise, and the reply goes on."""
+        while self._cut_reply is cut and time.time() - cut[0] < REPLY_RESUME_SECS:
+            await asyncio.sleep(0.1)
+            if state.last_user_speech_at > cut[0]:
+                return  # words came: the turn that takes them decides (process_frame)
+        if self._cut_reply is cut and not _user_talking() and not state.settling and not self.brain.busy:
+            await self._resume_reply("no words followed the cut")
+
+    async def _resume_reply(self, why: str) -> None:
+        cut, self._cut_reply = self._cut_reply, None
+        if cut is None or state.conn is None or self._speaking:
+            return
+        logger.info(f"reply resumed from the sentence that was cut ({why})")
+        self.brain.append("[you went on with the rest of what you were saying: the user had only been listening]")
+        await self._speak(cut[1])
+
+    def _only_listening(self, text: str) -> bool:
+        """Words that came over the voice and take no turn: a backchannel, or a one- or two-word acknowledgement that
+        waves nothing off ("okay", "yes"; not "okay, stop", not "enough")."""
+        if backchannel(text):
+            return True
+        short_yes = len(text.split()) <= 2 and (ack_only(text) or permission_answer(text) == "allow")
+        return short_yes and not dismiss_intent(text) and stop_intent(text) is None
+
+    def _watch(self, text: str) -> None:
+        """The user's own words were taken as a turn: it must not end in silence (_no_silent_turn)."""
+        # Not after an acknowledgement, and not after "stop" or "enough": silence is the answer they asked for.
+        if SILENT_TURN_SECS and not (ack_only(text) or backchannel(text) or dismiss_intent(text)
+                                     or stop_intent(text) == "stop"):
+            self.create_task(self._no_silent_turn(state.last_user_speech_at), f"reply-watch-{time.time()}")
+
+    async def _no_silent_turn(self, asked_at: float) -> None:
+        """A turn on the user's own words ends in speech, always. Silence after a question is the worst failure in a
+        call, and it has several causes no one check covers: a noise the detector took for a voice cut the reply, a send
+        was refused with "do not mention this" and the model said nothing, a reply was lost between its checks. Once
+        Pointe has been idle SILENT_TURN_SECS with nothing said since those words, the model is asked once to answer
+        them; if that is silent too, a fixed line asks the user to say it again. Never when they spoke again (that turn
+        has its own watch), when an acknowledgement needs no answer, or in a mode that does not talk."""
+        asked_again = False
+        idle_since, deadline = None, time.time() + SILENT_TURN_WATCH_SECS
+        while time.time() < deadline:
+            await asyncio.sleep(SILENT_TURN_POLL_SECS)
+            if state.conn is None or state.last_user_speech_at != asked_at or state.utterance_spent:
+                return  # the call ended, they said something new, or the daemon answered these words itself
+            if any(at >= asked_at for at, _ in state.bot_spoke):
+                return  # answered: by the reply, by a fixed line, or by the second try
+            if current_mode() not in (modes.CONVERSATION, modes.DRIVE) or state.meeting is not None \
+                    or state.hold is not None or state.ptt.collecting:
+                return  # a mode with its own rules for when Pointe talks
+            if _user_talking() or self.brain.busy or self.brain._user_turns or state.sending.locked() or self._speaking:
+                idle_since = None
+                continue
+            idle_since = idle_since or time.time()
+            if time.time() - idle_since < SILENT_TURN_SECS:
+                continue
+            if asked_again:
+                logger.warning("silent turn: still nothing said; the fixed line")
+                await _say_fixed(SILENT_TURN_HE if re.search(r"[\u0590-\u05ff]", state.last_utterance) else SILENT_TURN_LINE)
+                return
+            logger.warning("silent turn: nothing was said to the user's last words; asking the model once more")
+            asked_again, idle_since = True, None
+            self._start(SILENT_TURN_ASK)
+
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
         if isinstance(frame, BotStartedSpeakingFrame):
-            self._speaking = True
+            self._speaking, self._spoke_since = True, time.time()
         elif isinstance(frame, BotStoppedSpeakingFrame):
             self._speaking = False
         elif isinstance(frame, InterruptionFrame):
-            self.brain.interrupt()
-            _read_out_cut_off()
-            if self._speaking:
-                self.brain.append("[the user cut you off: they did not hear the rest of what you were saying]")
+            self._interrupted()
         elif isinstance(frame, LLMRunFrame):
             if state.meeting is not None:  # a call that reconnects mid-meeting: no greeting into the room
                 self.brain.append(self._opening)
@@ -1875,6 +1992,7 @@ class BrainFront(FrameProcessor):
         elif isinstance(frame, InputTextRawFrame) and direction == FrameDirection.DOWNSTREAM:
             if not frame.text.startswith("["):  # the user's words, not the feed: what was about to be said is stale
                 self.brain.interrupt()
+                self.brain.user_spoke()
                 if state.utterance_spent:  # it answered a permission; [permission answered] gets the one reply
                     self.brain.append(frame.text)
                     return
@@ -1890,6 +2008,14 @@ class BrainFront(FrameProcessor):
                     self._start(f"{frame.text}\n[you already told the user: {reply!r}. Do not say it again, and do not "
                                 "greet: do what these words ask.]")
                     return
+                cut = self._cut_reply
+                if cut is not None and time.time() - cut[0] < REPLY_RESUME_SECS * 2 and "?" not in cut[1] \
+                        and self._only_listening(frame.text):  # a "yes" over a question of Pointe's answers it
+                    self.brain.append(frame.text)  # heard, and no turn of its own: the reply it came over goes on
+                    await self._resume_reply(f"only listening: {frame.text!r}")
+                    return
+                self._cut_reply = None  # real words: the reply they cut is theirs to bring back by asking
+                self._watch(frame.text)
                 fast = _fast_send(frame.text) if _may_fast_send() else None
                 if fast is not None:
                     self.create_task(self._fast_or_brain(frame.text, *fast), f"fast-{time.time()}")
@@ -1926,6 +2052,11 @@ class SonioxEars(FrameProcessor):
     and echoed transcripts never reach the model or the consent check.
     """
 
+    async def broadcast_interruption(self) -> None:
+        """The user cut the voice. Stamped, so a line said in the same instant waits for the cut to pass (BrainFront._speak)."""
+        state.voice_cut_at = time.time()
+        await super().broadcast_interruption()
+
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
         if isinstance(frame, VADUserStartedSpeakingFrame):
@@ -1941,9 +2072,8 @@ class SonioxEars(FrameProcessor):
             self._voiced = False
             if _patience() != "patient" and not state.ptt.collecting and (pcm := self._audio.audio()):
                 self._judging_sound = asyncio.ensure_future(self._judge_sound(pcm, state.user_stopped_at))
-            # The live words are usually whole when the voice detector hears the silence, about half a second before
-            # their final: the model starts reading them now, and the final keeps that step if its words are the same.
-            self._foresee_live()
+            # No model step starts here from the live words: at this stop they lack the last one to three words, which
+            # come with the final, so the request was thrown away (0 kept in 76 model turns of the dialogue suite).
         if isinstance(frame, BotStartedSpeakingFrame):
             ECHO.bot_started()
             if state.meeting is not None:  # what the page and the app show as "speaking to the room"
@@ -2073,12 +2203,6 @@ class SonioxEars(FrameProcessor):
             return  # a short sound that ended, and no words: a cough, a knock
         logger.info("barge-in: voice well above the echo")
         await self.broadcast_interruption()
-
-    def _foresee_live(self) -> None:
-        live = state.hearing[1] if state.hearing else ""
-        if (FRONT == "brain" and isinstance(state.front, BrainFront) and live and not self._held and not ECHO.speaking
-                and not state.ptt.collecting and _foreseeable(live)):
-            state.front.brain.foresee(live)
 
     async def _judge_sound(self, pcm: bytes, stopped: float) -> None:
         """How finished the voice sounded at this stop, on this Mac (turnsound.py, about 40 ms), off the call's loop.
@@ -2636,6 +2760,8 @@ class State:
     turn_signals: dict = field(default_factory=dict)  # what set the settle time of the turn being taken, for its timing line
     last_message: str = ""  # the last delivered request, word for word
     sidetracked: str | None = None  # a permission the user turned away from with another question
+    voice_cut_at: float = 0.0  # when the user's voice last cut the bot's (SonioxEars.broadcast_interruption)
+    answers_question: bool = False  # the latest words came while a question of Pointe's own was open: they answer it
     early_yeses: tuple[str | None, int] = (None, 0)  # (request, yeses refused for coming over the bot)
     tap_told: str | None = None  # the request a yes could not approve that the user was told needs a tap (said once)
     carried: list = field(default_factory=list)  # (when, text): answers the user awaited when the call dropped
@@ -5458,6 +5584,7 @@ async def on_user_utterance(text: str, typed: bool = False) -> None:
         state.timing.mark("stt_final", state.final_at)
     state.timing.mark("settled", time.time())
     state.timing.info.update(state.turn_signals)
+    state.answers_question = state.floor.question
     state.floor.user_turn(time.time())  # an answer, or a new topic: a question of Pointe's is no longer open
     _briefing_heard(text)
     state.last_utterance, state.last_user_speech_at = text, time.time()
@@ -5485,6 +5612,7 @@ async def on_user_utterance(text: str, typed: bool = False) -> None:
         _challenge_note("rebuttal", text)
 
 
+REDIRECT_STOP_SECS = 900.0  # "no wait, do X" ends a turn only in a session the user sent work to this recently
 STOP_SETTLE_SECS = 90.0  # a send after "stop, and do X" waits this long for a next-step stop to land
 
 
@@ -5512,6 +5640,10 @@ async def _stop_by_voice(text: str) -> None:
     if not named and len(working) > 1:
         focus = _thread() or REGISTRY.active
         working = [focus] if focus in working else working
+    if kind == "redirect":
+        # "Wait, wait. Just tell me about quarry." over Pointe's own answer is about that answer, not about a turn
+        # quarry happens to be in. A redirect ends only work the user handed over by voice ("no wait, put them in out").
+        working = [s for s in working if s.last_delegation_at and time.time() - s.last_delegation_at < REDIRECT_STOP_SECS]
     if not working:
         return  # nothing runs: "stop" is about the voice, or a word for the brain
     spent_already = state.utterance_spent
@@ -5594,8 +5726,13 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
     verdict = None if state.heard_own_words or ECHO.repeats_bot(text) else permission_answer(text)
     if deny_only and verdict != "deny":
         return
-    if verdict == "deny" and time.time() - session.permission_read_at < PERMISSION_ANSWER_SECS:
-        window_open = True  # a no is safe even if the bot has said something since: the worst case is that Claude asks again
+    unread = not session.permission_read_at  # pending, and not said yet: the card shows it, the voice has not got to it
+    if verdict == "deny" and (time.time() - session.permission_read_at < PERMISSION_ANSWER_SECS
+                              or (unread and not state.answers_question)):
+        # A no is safe even if the bot has said something since, and before the request was read out (they saw the
+        # card, or heard the session say what it was about to do): the worst case is that Claude asks again. Not while
+        # a question of Pointe's own is open: the no answers that.
+        window_open = True
     if verdict is None and session.permission_cut and _read_it_intent(text):
         state.utterance_spent = True
         await _say_fixed(_tap_only_text(session))
@@ -5628,13 +5765,22 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
     if verdict == "allow" and (ECHO.speaking or time.time() - ECHO.stopped_at < YES_AFTER_BOT_SECS or begun_over_the_bot):
         # It may be an answer to something earlier, or the bot coming back through the speakers: it never approves.
         state.utterance_spent = True
-        await _early_yes(session, heard_it=session.permission_delivered_at != float("inf"))
+        # Heard to its end: not when this yes is what cut the read-out. The cut is noted when the interruption reaches
+        # the front, which can be after these words do: the read-out still being said is the surer sign.
+        cut_it = ECHO.speaking and state.last_line_id == session.permission_id
+        await _early_yes(session, heard_it=session.permission_delivered_at != float("inf") and not cut_it)
         return
     if window_open and time.time() - session.permission_delivered_at > PERMISSION_ANSWER_SECS:
         state.utterance_spent = True
         await _read_out(session)  # too long ago to be sure what this answers
         return
     if not window_open:  # an answer only counts after the request was put to the user
+        if verdict == "allow" and unread and current_mode().reads_out:
+            # A yes to a request not read out yet approves nothing, and must not meet silence: the request is read
+            # now, once (_read_out_when_quiet sees it was read), and the yes after it counts.
+            state.utterance_spent = True
+            await _read_out(session)
+            return
         if state.sidetracked == session.permission_id:
             state.sidetracked, state.utterance_spent = None, True
             await _read_out(session)
@@ -5695,9 +5841,25 @@ async def _apply_answer(session: Session, request_id: str, verdict: str, how: st
     session.permission_since = None
     REGISTRY.save()
     _night_answered(session, request_id, verdict)
-    word = "approved" if verdict == "allow" else "denied"
-    await say(f"[permission answered] The user {word} it. Acknowledge in two or three words.")
+    await _say_answered(verdict)
     return True
+
+
+ANSWERED_LINES = {("allow", False): "Approved.", ("deny", False): "Denied.", ("allow", True): "אושר.", ("deny", True): "נדחה."}
+
+
+async def _say_answered(verdict: str) -> None:
+    """Every answer to a request gets its result said, at once and in the daemon's own words: a model step here took two
+    to three seconds, and one that failed left a yes or a no with no reply at all."""
+    if state.conn is None:
+        return
+    line = ANSWERED_LINES[(verdict, bool(re.search(r"[\u0590-\u05ff]", state.last_utterance or "")))]
+    if FRONT != "brain" or state.front is None:
+        await say(f"[permission answered] The user {'approved' if verdict == 'allow' else 'denied'} it. Acknowledge in "
+                  f"two or three words.")
+        return
+    await state.conn.injector.inject(f"[permission answered: said to the user, by the daemon] {line}", False)
+    await state.front._speak(line, KEEP_WINDOW)
 
 
 def _working(s: Session) -> bool:
@@ -6196,12 +6358,33 @@ async def _send(message: str) -> dict:
     return await _send_now(message)
 
 
+ABANDONED = {"error": "Not sent: the user talked over you before this went, and then said something new. Their new "
+                      "words are next: act on those. Send this again only if they still ask for it; if they do not, "
+                      "it is dropped, and you say so only if they ask."}
+
+
+async def _abandoned(message: str) -> bool:
+    """The user talked over the turn this send was made for and said something new: the request they left is not
+    delivered behind their back (a barge-in "wait, just tell me about quarry" once left the rundown it replaced with
+    three sessions). An acknowledgement over the voice ("okay", "mm-hm") abandons nothing."""
+    brain = getattr(state.front, "brain", None)
+    if brain is None or not hasattr(brain, "abandoned") or not await brain.abandoned():
+        return False
+    if backchannel(state.last_utterance) or ack_only(state.last_utterance):
+        return False
+    logger.info(f"send dropped, the user talked over its turn and said something new: {message!r}")
+    _record(message, [], "dropped: the user talked over it and said something new")
+    return True
+
+
 async def _send_now(message: str) -> dict:
     # Gemini keeps re-wording a refused call, about one a second, and stays silent while it does.
     if state.refusals[0] == state.last_user_speech_at and state.refusals[1] >= MAX_REFUSALS_PER_UTTERANCE:
         _record(message, [], "blocked: refused too many times for one utterance")
         return {"error": "Not sent, and do not try again. Stop calling tools. Tell the user you did not send it and "
                          "ask what to send."}
+    if await _abandoned(message):
+        return dict(ABANDONED)
     # One request per thing the user said, across all sessions: no replays after a reconnect,
     # no tasks the model chains on its own.
     # Compared with where the brain aimed the last send, not where it landed: a misrouted send made the same message
@@ -6319,6 +6502,8 @@ async def _send_now(message: str) -> dict:
     message = relay.repo_names(message, code)
     known = _vocabulary_for(targets[0]) | {n for names in code.values() for n in names}
     message = relay.as_heard(relay.keep_lines(message, said), said, known)
+    if await _abandoned(message):  # again, at the last moment: the checks above take a second or two, time to cut in
+        return dict(ABANDONED)
     sent_to, failed, set_aside = [], [], []
     for target in targets:
         logger.info(f"-> {target.name}: {message!r} (routing: {how})")
@@ -8086,30 +8271,42 @@ async def permission_hook(request: Request, authorization: str | None = Header(N
 
 
 REPHRASE_LIMIT, REPHRASE_WINDOW_SECS = 2, 600.0
-REPHRASE_MESSAGE = ("The user is on a voice call and approves by ear: this command could not be read out to them word "
-                    "for word, so it was not run. Do the same step again as plain commands, one at a time: no loops, pipes "
+REPHRASE_MESSAGE = ("The user is on a voice call and approves by ear: this command is too long to follow when read out "
+                    "word for word, so it was not run. Do the same step again as plain commands, one at a time: no loops, pipes "
                     "into other programs, subshells, variables, or code passed in quotes. Each will be read out and can be "
                     "approved by voice.")
 
 
+REPHRASE_WORDS = 40  # a word-for-word read-out longer than this is sent back once for plain commands first
+SECRET_MESSAGE = ("The user is on a voice call and approves by ear: this command has a secret written in it, which is "
+                  "never said aloud, so it was not run. Do the same step again with the secret passed by reference (an "
+                  "environment variable or a file that holds it), never written in the command; it will be read out and "
+                  "can be approved by voice.")
+
+
 def _rephrase_first(session: Session, tool_name: str, tool_input: dict, run_in: str | None) -> dict | None:
-    """A shell command a spoken yes could not approve (it cannot be read out word for word), on a call: sent back to
-    Claude once with REPHRASE_MESSAGE instead of stranding a user who is not at the screen. Never approves anything: the
-    plain commands that follow are read out and answered as ever. At most REPHRASE_LIMIT times per session in
-    REPHRASE_WINDOW_SECS; then the tap, as before. None: put it to the user as ever."""
+    """A shell command, on a call, that has no short read-out: one with a secret written in it is sent back to pass the
+    secret by reference (it is never said aloud, and nothing is approved unheard); one whose word-for-word read-out is
+    long is sent back once for plain commands, which are easier to follow by ear. Never approves anything. At most
+    REPHRASE_LIMIT times per session in REPHRASE_WINDOW_SECS; after that a long one is read word for word. None: put it
+    to the user as ever (a short unusual command is read word for word)."""
     if (tool_name != "Bash" or state.conn is None or session.machine or _night_parks(session)
             or vendors.config().get("approvals") == "terminal" or not current_mode().reads_out
             or readable_request(tool_name, tool_input, session.cwd, run_in)):
+        return None
+    verbatim = verbatim_request(tool_name, tool_input)
+    if verbatim and len(verbatim.split()) <= REPHRASE_WORDS:
         return None
     now = time.time()
     recent = [t for t in session.harness_data.get("rephrased", []) if now - t < REPHRASE_WINDOW_SECS]
     if len(recent) >= REPHRASE_LIMIT:
         return None
     session.harness_data["rephrased"] = recent + [now]
-    logger.info(f"permission {session.name}: not readable aloud, sent back for plain commands "
-                f"({len(recent) + 1} of {REPHRASE_LIMIT})")
+    why = "a secret in it" if verbatim is None else "long to read word for word"
+    logger.info(f"permission {session.name}: {why}, sent back ({len(recent) + 1} of {REPHRASE_LIMIT})")
     return {"hookSpecificOutput": {"hookEventName": "PermissionRequest",
-                                   "decision": {"behavior": "deny", "message": REPHRASE_MESSAGE}}}
+                                   "decision": {"behavior": "deny",
+                                                "message": SECRET_MESSAGE if verbatim is None else REPHRASE_MESSAGE}}}
 
 
 async def _harness_permission(session: Session, tool_name: str, tool_input: dict, gone=None,
@@ -8200,7 +8397,7 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     if session.machine:  # the node's read-out, from the unmasked input: the preview here is masked
         readable = node_readable
     else:
-        readable = readable_request(tool_name, tool_input, session.cwd, run_in) if isinstance(tool_input, dict) else None
+        readable = spoken_request(tool_name, tool_input, session.cwd, run_in) if isinstance(tool_input, dict) else None
     session.permission_spoken = (readable or "") if FRONT == "brain" else ""  # a realtime model words it itself: no line to bind
     session.permission_id = request_id
     session.permission_read_at = 0.0
@@ -8220,7 +8417,8 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     session.permission_full = f"{readout.visible(tool_name)}{f' in {readout.visible(run_in)}' if elsewhere else ''}\n{runs}"
     note = " ".join(str(description or "").split())
     session.permission_note = readout.visible(note if len(note) <= REQUEST_NOTE_CHARS else note[:REQUEST_NOTE_CHARS] + "…")
-    alerts.note_request(session.id, request_id, tool_name, readable)
+    # A notification shows, and approves, only the short form: a word-for-word read-out is for the ear, in full.
+    alerts.note_request(session.id, request_id, tool_name, None if readable and VERBATIM in readable[:40] else readable)
     state.drive.note(request_id, tool_name, tool_input, session.cwd, remote=bool(session.machine), run_in=run_in)
     REGISTRY.save()
     _night_blocked_now(session)
@@ -8256,7 +8454,9 @@ async def _early_yes(session: Session, heard_it: bool) -> None:
         logger.info(f"a yes over the bot again ({refused}): waiting for a fresh yes or a tap")
         return
     if not heard_it or FRONT != "brain" or state.front is None or not current_mode().reads_out:
-        await _read_out(session, early=True)  # cut off before its end: the request is heard again, the line first
+        # Cut off before its end: the request is heard again, the line first. Never read out at all (the yes came over
+        # another line, "Sent to atlas."): it is read plainly, there was no read-out to wait for the end of.
+        await _read_out(session, early=bool(session.permission_read_at))
         return
     hebrew = re.search(r"[\u0590-\u05ff]", state.last_utterance)
     line = "אני צריך את הכן אחרי שאני מסיים. אמור שוב." if hebrew else "I need the yes after I finish. Say it again."
@@ -8281,8 +8481,9 @@ async def _read_out(session: Session, unsure: bool = False, early: bool = False,
     name = _spoken_names(session.name)
     hebrew = re.search(r"[\u0590-\u05ff]", state.last_utterance)
     if state.drive.on() and (session.permission_cut or not state.drive.is_road_safe(session.permission_id)):
-        text = (drives.waits_unreadable(name, hebrew) if session.permission_cut else
-                drives.waits_not_for_the_road(name, session.permission_spoken, hebrew))
+        # A word-for-word read-out is not for the road: it is not said, and the request waits as an unreadable one did.
+        text = (drives.waits_unreadable(name, hebrew) if session.permission_cut or VERBATIM in session.permission_spoken[:40]
+                else drives.waits_not_for_the_road(name, session.permission_spoken, hebrew))
         session.permission_delivered_at = float("inf")
         await state.conn.injector.inject(f"[read out to the user, by the daemon] {text}", False)
         await front._speak(text, None)  # no yes window: only a no or a tap answers it
@@ -8314,6 +8515,11 @@ _HE_REQUEST = {"run:": "להריץ:", "edit": "לערוך את", "write": "לכ�
 
 def _hebrew_request(spoken: str) -> str:
     """The read-out's own verb in Hebrew ("run: ls" is "להריץ: ls"); what follows it stays exactly as it runs."""
+    if m := re.match(r"(run|use (\S+)), word for word: (.*)", spoken, re.S):
+        verb = f"להשתמש ב-{m[2]}" if m[2] else "להריץ"
+        return f"{verb}, מילה במילה: {m[3]}"
+    if spoken.startswith(readout.LOOK):  # the programs and the places stay as they are
+        return "להסתכל, קריאה בלבד:" + spoken[len(readout.LOOK):].replace(", also in ", ", גם ב-").replace(" and ", " ו-")
     verb, _, rest = spoken.partition(" ")
     return f"{_HE_REQUEST[verb]} {rest}" if verb in _HE_REQUEST and rest else spoken
 
@@ -8348,10 +8554,16 @@ async def _read_out_when_quiet(session: Session, request_id: str) -> None:
     _READ_OUT_WAITING.add(request_id)
     try:
         while session.permission_id == request_id and session is REGISTRY.active and state.conn is not None \
-                and online(session) and current_mode().reads_out:  # a mode that does not read out asks again at its end
+                and online(session) and current_mode().reads_out \
+                and not session.permission_read_at:  # read already, for a yes that came first: once is enough
+            # (a mode that does not read out asks again at its end)
             urgent = _permission_urgent(session)
-            if _floor_blocked(urgent=urgent) is None:
-                await _read_out(session, urgent=urgent and _floor_blocked() is not None)
+            # The request a session raises right after the user sent it something is what they are waiting for: it
+            # follows Pointe's "Sent to billing." after a breath, not after the quiet gap news waits for (5 s of
+            # silence before every approval, measured).
+            awaited = time.time() - (session.last_delegation_at or 0.0) < READ_OUT_AWAITED_SECS
+            if _floor_blocked(urgent=urgent, awaited=awaited) is None:
+                await _read_out(session, urgent=urgent and _floor_blocked(awaited=awaited) is not None)
                 return
             await asyncio.sleep(UPDATE_POLL_SECS)
     finally:

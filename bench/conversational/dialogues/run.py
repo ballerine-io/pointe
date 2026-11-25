@@ -26,6 +26,7 @@ sys.path.insert(0, str(HERE))
 
 MAX_RUN = 0.90  # the most one dialogue on one arm may cost, for the budget gate
 BENCH = "dialogues"
+MAX_LOAD = 20.0  # no scored dialogue starts while the 1-minute load is above this
 
 
 def key(env_name: str, item: str) -> str | None:
@@ -63,7 +64,7 @@ def corpus_cmd(args) -> int:
     lock = {}
     for d in spec.load(Path(args.suite)) if args.suite else spec.load():
         for t in d.turns:
-            path = corpus.render(d.voice, t.say, t.noise)
+            path = corpus.render(t.voice or d.voice, t.say, t.noise)
             lock[path.name] = corpus.sha(path)
     if not args.suite:
         corpus.LOCK.write_text(json.dumps(lock, indent=1, sort_keys=True) + "\n")
@@ -87,12 +88,16 @@ async def run_all(jobs: list, ctx: dict, workers: int, port_base: int, cap: floa
                 print(f"budget: {e}", flush=True)
                 queue.clear()
                 return
+            while os.getloadavg()[0] > MAX_LOAD:  # a loaded machine measures itself, not the arm: wait it out
+                print(f"[{k}] load {os.getloadavg()[0]:.1f} > {MAX_LOAD:.0f}: waiting", flush=True)
+                await asyncio.sleep(30)
             t = time.time()
             row = await play.run(d, arm, ctx, port)
             with out.open("a") as f:
                 f.write(play.dump(row) + "\n")
             ledger.append({"benchmark": BENCH, "run_id": ctx["run_id"], "item": d.id, "arm": arm, "kind": ctx["kind"],
-                           "usd": row["spend_usd"], "label": ctx["label"]})
+                           "usd": row["spend_usd"], "label": ctx["label"], "load_avg": row.get("load_avg"),
+                           "load_avg_end": round(os.getloadavg()[0], 2)})
             print(f"[{k}] {d.id} {arm}: {time.time() - t:.0f} s, ${row['spend_usd']:.3f}"
                   f"{'  ERROR ' + row['error'] if row.get('error') else ''}", flush=True)
 
@@ -200,7 +205,7 @@ def report_cmd(args) -> int:
 
 def main(argv: list) -> int:
     p = argparse.ArgumentParser(prog="run.py")
-    p.add_argument("command", choices=["corpus", "run", "score", "judge", "report"])
+    p.add_argument("command", choices=["corpus", "run", "score", "judge", "report", "human"])
     p.add_argument("run_ids", nargs="*")
     p.add_argument("--arm", default="pointe,llm-router")
     p.add_argument("--only", default=None, help="comma list of globs over dialogue ids")
@@ -222,6 +227,9 @@ def main(argv: list) -> int:
         return score_cmd(args)
     if args.command == "report":
         return report_cmd(args)
+    if args.command == "human":  # fetch the recorded-human clips (checked against a SHA-256) and write human.toml
+        from dialogues import human
+        return human.main()
     if args.command == "judge":
         from dialogues import judge
         return judge.main(args.run_ids, args.arm)
