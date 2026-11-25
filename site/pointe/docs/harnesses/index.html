@@ -53,6 +53,7 @@
 <li><a href="../getting-started/">Getting started</a></li>
 <li><a href="../install/">Install Pointe</a></li>
 <li><a href="../mac-app/">The Mac app</a></li>
+<li><a href="../linux/">A Linux hub</a></li>
 </ul>
 <p class="dx-nav-h">Connect your phone</p>
 <ul>
@@ -67,7 +68,7 @@
 <ul>
 <li><a href="../models/">Models and setups</a></li>
 <li><a href="../setups/">Setups: which keys Pointe needs, and for what</a></li>
-<li><a href="../benchmarks/">Benchmarks</a></li>
+<li><a href="../benchmarks/">Speech component benchmarks</a></li>
 </ul>
 <p class="dx-nav-h">Architecture</p>
 <ul>
@@ -418,9 +419,10 @@ client in Codex's own records (its <code>source</code> and <code>originator</cod
 </li>
 <li>
 <p>To let Pointe start its sessions: set <code>starts = True</code>; <code>can_start()</code> says why not in fixed words (not installed)
-   or returns None; <code>start(cwd, name, start_id)</code> starts one in the harness's default permission mode and returns its
-   register body, or None when the session registers itself with <code>start_id</code>; pass every command line or request
-   through <code>refuse_bypass</code>; raise <code>StartError</code> with words for the user. <code>open_hint(session)</code> says how to open it in a
+   or returns None; <code>start(cwd, name, start_id, skip=False)</code> starts one in the harness's default permission mode and
+   returns its register body, or None when the session registers itself with <code>start_id</code>; pass every command line or
+   request through <code>refuse_bypass</code>; raise <code>StartError</code> with words for the user. Leave <code>skips</code> False and refuse
+   <code>skip=True</code>: only Claude Code starts a session that skips its prompts, by the user's setting. <code>open_hint(session)</code> says how to open it in a
    terminal. The daemon picks the folder and the name and does the read-back: an adapter never takes a path from
    anywhere else.</p>
 </li>

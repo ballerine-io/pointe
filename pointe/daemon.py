@@ -58,7 +58,7 @@ import nightshift
 import hub_nodes
 import phone_pairing
 import nodelink
-from harnesses import FINISHED_MARK
+from harnesses import FINISHED_MARK, claude_code
 import local
 import meeting as meetings
 import modes
@@ -118,6 +118,7 @@ from guards import (relays_approval, remote_readable,
     close_request,
     disconnect_intent,
     start_request,
+    asks_first,
     attach_request,
     strip_tasks,
     unfinished,
@@ -593,7 +594,8 @@ wait. When the user answers (yes, or which one), call add_sessions again.
 - "Start / open a new session (or a Claude Code, OpenCode or Codex session) in <folder>" starts a new coding agent: \
 call start_session once; the daemon takes the agent, the folder and the name from the user's words, and only folders \
 the user already works in. Nothing starts yet: the result has confirm_first; say that line once, exactly, and wait. \
-When the user answers, call start_session again. "Tell <session> to start X" is a send, never a new session.
+When the user answers (yes, no, or "ask first"), call start_session again. "Tell <session> to start X" is a send, \
+never a new session.
 - "Tonight: <session> does X; <session> does Y" or "night shift: ..." gives the sessions work for while the user is \
 away: call night_shift once, with no send_to_claude_code; the daemon takes the sessions and the tasks from the user's \
 words. Nothing starts yet: the result has confirm_first; say that line once, exactly, and wait. When the user answers, \
@@ -1071,7 +1073,7 @@ class FeedInjector(FrameProcessor):
         # One answer at a time: the next waits until the last one offered has had time to start being said.
         skipped = time.time() - self._skipped_at < SKIP_NEXT_SECS  # the owner asked for the next one: no quiet gap
         asked = None if awaited or skipped else _question_out()
-        if asked is not None and not any(_report_of(t) == asked.name for _, t in self._updates.items):
+        if asked is not None and not any(_report_of(t) == asked.name or flow.priority(t) < 0 for _, t in self._updates.items):
             return False  # the answer to the user's newest question comes first (orc-03)
         if self._bot_speaking or self._held or (not awaited and not skipped and time.time() - self._asked_at < REPLY_WAIT_SECS) \
                 or (awaited and time.time() - self._offered_at < REPLY_WAIT_SECS) \
@@ -1660,11 +1662,28 @@ def _possessive_ask(said: str) -> dict | None:
     return {"q": f"{m['pre']}the {m['rest']}".strip(), "who": m["who"]}
 
 
+_LEAD_IN = re.compile(r"^\W*(?:meanwhile|in the meantime|also|so|okay|ok|now|separately)\b[,\s]+", re.I)
+_ENDS_ON_NAME = re.compile(r"^\W*(?P<q>(?:how|what|what's|which|when|where|who|who's|why)\b.+?\s"
+                           r"(?:up|down|with|about|of|into|to|behind)\s+(?P<who>[\w-]+))\s*[?？]\s*$", re.I)
+
+
+def _ends_on_name(said: str) -> dict | None:
+    """"What's the plan for speeding up lantern?": the question as said, the session's name kept where it is the object
+    of the question (orc-03: relayed by the model as "... Please answer with the goal, current state and next step", the
+    session led with the goal and the two-sentence cut dropped the plan)."""
+    m = _ENDS_ON_NAME.match(said)
+    if not m or re.search(r"\b(?:status|state|progress|update|news)\b", m["q"], re.I):
+        return None  # "what's the status of lantern?" is a status question: the model answers it from all it knows
+    return {"q": m["q"], "who": m["who"], "kept": True}
+
+
 def _fast_ask(said: str) -> tuple[Session, str] | None:
     """"How many tests failed in billing?": a question about one named session's work, put to it as said (without the
     session's name), with no model step. Not a status question ("what's going on in billing?", which the model answers
-    from what it knows of every session), an opinion, or a question that points back ("how is it going")."""
-    m = _FAST_ASK.match(said.strip()) or _FAST_ASK_HE.match(said.strip()) or _possessive_ask(said.strip())
+    from what it knows of every session), an opinion, or a question that points back ("how is it going"). A lead-in
+    ("Meanwhile, ...") is not part of the question."""
+    said = _LEAD_IN.sub("", said.strip())
+    m = _FAST_ASK.match(said) or _FAST_ASK_HE.match(said) or _possessive_ask(said) or _ends_on_name(said)
     if not m or status_intent(said) or _OPINION.search(said) or re.search(r"(?<![֐-׿])מה קורה|מה המצב", said):
         return None
     sessions = list(REGISTRY.sessions.values())
@@ -1672,8 +1691,9 @@ def _fast_ask(said: str) -> tuple[Session, str] | None:
     if len(named) != 1 or len(named[0]) != 1 or not _only_addresses(m["who"], sessions):
         return None
     question = m["q"].strip()
-    if len(re.findall(r"[\w']+", question)) < 3 or _POINTS_AT_TALK.search(question) or \
-            re.search(r"\b(?:it|its|it's|that|this|them|they)\b", question, re.I) or name_groups(question, sessions):
+    asked = question[:-len(m["who"])] if isinstance(m, dict) and m.get("kept") else question
+    if len(re.findall(r"[\w']+", asked)) < 3 or _POINTS_AT_TALK.search(asked) or \
+            re.search(r"\b(?:it|its|it's|that|this|them|they)\b", asked, re.I) or name_groups(asked, sessions):
         return None
     tail = (m if isinstance(m, dict) else m.groupdict()).get("tail") or ""
     return named[0][0], f"{question[0].upper()}{question[1:]}{tail}?"
@@ -1746,6 +1766,7 @@ OVERVIEW_QUESTION = ("Where does your work stand right now, and what is the next
                      "numbers and names that matter. If you are waiting on the user, say for what.")
 OVERVIEW_MAX_SESSIONS = 5  # more sessions than this and the answer is from the notes, as before
 OVERVIEW_WAIT_SECS = 25.0  # a session's copy slower than this is left out of the answer, by name
+OVERVIEW_HEARD_SECS = 5.0  # answers that come while the user is speaking wait this long for their words to be taken
 OVERVIEW_AGAIN_SECS = 90.0  # asked again this soon, the answer is the one just given: the model has it
 _EVERY_SESSION = re.compile(r"\b(?:each|every|all (?:of )?(?:the |my )?|both(?: (?:of )?the)?) ?sessions?\b|"
                             r"\ball (?:of )?(?:them|the sessions)\b|\bboth of them\b|"
@@ -1782,6 +1803,9 @@ async def _overview(front, said: str, sessions: list[Session]) -> None:
     front.brain.forget()
     front.brain.append(said)
     front.brain.messages.append({"role": "assistant", "calls": [], "said": ack})
+    front.brain.add_news(f"[the daemon is asking {', '.join(x.name for x in sessions)} through read-only copies of each "
+                         "session; their answers come next. Nothing was sent to the sessions and nothing needs to be: do "
+                         "not send or ask again]")  # r10's t3-03: "I said I asked them, and I sent nothing"
     front.brain._spoke(ack)
     _stage("reply")
     _stage("checked")
@@ -1798,6 +1822,15 @@ async def _overview(front, said: str, sessions: list[Session]) -> None:
     state.overview_asking, state.overview_focus = [x.id for x in sessions], None
     try:
         answers = await asyncio.gather(*(ask(x) for x in sessions))
+        # The user is mid-sentence as the answers come ("wait, just tell me about quarry"): their words decide what is
+        # said, so they are waited for (bar-01, tester round 5: the whole overview and a reply from notes, both said).
+        deadline = time.time() + OVERVIEW_HEARD_SECS
+        while ((state.hearing[1] or state.final_at > state.overview_at or state.user_started_at > state.overview_at + 0.3)
+               and state.last_user_speech_at <= state.overview_at + 0.5 and time.time() < deadline):
+            # words being said, said and not yet taken as the turn, or a voice begun since the ask (over the bot's own
+            # voice no live words are kept: r10's bar-01)
+            await asyncio.sleep(0.1)
+        await asyncio.sleep(0)
     finally:
         state.overview_asking = []
     asked_at = state.overview_at
@@ -2041,7 +2074,8 @@ class BrainFront(FrameProcessor):
             self.brain.append("[the user cut you off: they did not hear the rest of what you were saying]")
             self._note_cut(line_id)
 
-    _cut_reply: tuple[float, str] | None = None  # (when, what was left to say) of a reply of its own the voice was cut in
+    # (when, what was left to say, the whole line) of a reply of its own the voice was cut in
+    _cut_reply: tuple[float, str, str] | None = None
     _spoke_since = 0.0
 
     def _note_cut(self, line_id: str | None) -> None:
@@ -2064,10 +2098,10 @@ class BrainFront(FrameProcessor):
         left = " ".join(rest).strip()
         if len(left.split()) < REPLY_RESUME_MIN_WORDS:
             return
-        self._cut_reply = (time.time(), left)
+        self._cut_reply = (time.time(), left, said)
         self.create_task(self._resume_after_quiet(self._cut_reply), f"resume-{time.time()}")
 
-    async def _resume_after_quiet(self, cut: tuple[float, str]) -> None:
+    async def _resume_after_quiet(self, cut: tuple[float, str, str]) -> None:
         """Nobody said anything after the cut: it was a noise, and the reply goes on."""
         while self._cut_reply is cut and time.time() - cut[0] < REPLY_RESUME_SECS:
             await asyncio.sleep(0.1)
@@ -2083,6 +2117,16 @@ class BrainFront(FrameProcessor):
         logger.info(f"reply resumed from the sentence that was cut ({why})")
         self.brain.append("[you went on with the rest of what you were saying: the user had only been listening]")
         await self._speak(cut[1])
+
+    @staticmethod
+    def _answers(text: str, cut: tuple[float, str, str]) -> bool:
+        """Words over a line of Pointe's that answer it: any, to a question not yet said; a yes or an "approved" (never
+        "okay" or "mm-hm") to a question already heard before the cut, or while a session waits on the user's answer
+        ("Say approve rows 4, 6 and 9": no question mark at all)."""
+        if "?" in cut[1]:
+            return True
+        return permission_answer(text) == "allow" and not ack_only(text) \
+            and ("?" in cut[2] or any(_waiting_items(s) for s in REGISTRY.sessions.values()))
 
     def _only_listening(self, text: str) -> bool:
         """Words that came over the voice and take no turn: a backchannel, or a one- or two-word acknowledgement that
@@ -2179,8 +2223,8 @@ class BrainFront(FrameProcessor):
                                 "greet: do what these words ask.]")
                     return
                 cut = self._cut_reply
-                if cut is not None and time.time() - cut[0] < REPLY_RESUME_SECS * 2 and "?" not in cut[1] \
-                        and self._only_listening(frame.text):  # a "yes" over a question of Pointe's answers it
+                if cut is not None and time.time() - cut[0] < REPLY_RESUME_SECS * 2 and not self._answers(frame.text, cut) \
+                        and self._only_listening(frame.text):
                     self.brain.append(frame.text)  # heard, and no turn of its own: the reply it came over goes on
                     await self._resume_reply(f"only listening: {frame.text!r}")
                     return
@@ -2616,6 +2660,10 @@ class SonioxEars(FrameProcessor):
         if not _dumping() and state.meeting is None and state.challenge is None and (posted := _progress_words(heard)) is not None:
             await _progress_by_voice(heard, posted)
             return
+        if not _dumping() and state.meeting is None and state.challenge is None \
+                and (wanted := newsession.permissions_intent(heard)) is not None:
+            await _permissions_by_voice(heard, wanted)
+            return
         wanted = meeting_intent(heard)
         if wanted and not _dumping():
             await _start_meeting_by_voice(heard, wanted)
@@ -2629,6 +2677,8 @@ class SonioxEars(FrameProcessor):
         if await _dump_words(heard):
             return
         if await _meeting_actions_words(heard):
+            return
+        if not _dumping() and state.meeting is None and await _summoned(heard):
             return
         if await _attach_words(heard):
             return
@@ -2955,6 +3005,7 @@ class State:
     overview_focus: str | None = None  # "just tell me about quarry" while they answer: only that session is said
     unclear_asked: str | None = None  # the request for which "Is that a yes?" was said (once a request)
     voice_allowed_at: float = 0.0  # when a spoken yes last approved a request: "run it" just after is that yes's tail
+    voice_allowed_session: str | None = None  # whose request that yes approved
     asked_before_connect: list = field(default_factory=list)  # sessions a question was out to when this call connected
     unheard_asked: str | None = None  # the request for which "I didn't catch that" was said (once a request)
     voice_cut_at: float = 0.0  # when the user's voice last cut the bot's (SonioxEars.broadcast_interruption)
@@ -3087,7 +3138,7 @@ async def feed(session: Session, text: str, respond: bool) -> None:
             item = _about(quick[:MAX_FEED_CHARS], session.name, "report", text.split(FINAL_MARK, 1)[-1].strip()[:300])
             line = _verbatim_answer(text.split(FINAL_MARK, 1)[-1], state.last_utterance) if FRONT == "brain" else None
             if line:
-                _VERBATIM[item] = line
+                _VERBATIM[item] = _about_the_session(line, _spoken_names(session.name).split("/")[0])
             await state.conn.injector.inject(item, True)
             return
         state.digesting += 1
@@ -3274,6 +3325,63 @@ def _invented_paths(message: str, said: str, targets: list[Session]) -> list[str
     return out
 
 
+_I_FORMS = {"i'm": "is", "i am": "is", "i've": "has", "i have": "has", "i haven't": "hasn't", "i'll": "will",
+            "i'd": "would", "i don't": "doesn't", "i do": "does", "i was": "was", "i wasn't": "wasn't"}
+_I_KEEP = {"did", "didn't", "can", "can't", "could", "couldn't", "will", "won't", "would", "wouldn't", "should", "shouldn't",
+           "must", "might", "may", "had", "hadn't", "found", "made", "ran", "wrote", "left", "kept", "put", "set", "got",
+           "took", "saw", "read", "built", "began", "chose", "gave", "knew", "meant", "sent", "spent", "thought", "told"}
+_YOU_VERBS = {"wants": "want", "needs": "need", "has": "have", "is": "are", "was": "were", "does": "do", "says": "say",
+              "asks": "ask", "prefers": "prefer", "likes": "like", "means": "mean"}
+
+
+def _third_person_verb(word: str) -> str:
+    """"recommend" -> "recommends", after "Billing" or "it"; a past form or a modal stays as it is."""
+    low = word.lower()
+    if low in _I_KEEP or (low.endswith("ed") and not low.endswith("eed")):  # "need", "proceed" are not past forms
+        return word
+    if low in ("go", "do"):
+        return word + "es"
+    if re.search(r"[^aeiou]y$", low):
+        return word[:-1] + "ies"
+    if re.search(r"(?:s|sh|ch|x|z)$", low):
+        return word + "es"
+    return word + "s"
+
+
+def _about_the_session(line: str, name: str) -> str:
+    """A session's words said as they came, said about it and to the user: its "I" is its name at the start of a
+    sentence and "it" inside one ("I added…, and I did not run tests" -> "Billing added…, and it did not run tests"),
+    "my" is "its", and "the owner"/"the user" is "you" (tester round 5: "I bumped the version", "say if he wanted…").
+    English only: a Hebrew line is left as it came."""
+    if re.search(r"[\u0590-\u05ff]", line):
+        return line
+    subject = name[:1].upper() + name[1:]
+
+    out = re.sub(r"(^|(?<=[.!?]) )?\b(I(?:'m|'ve|'ll|'d)?\b(?: (?:am|have|haven't|don't|do|was|wasn't))?(?: \w+[\w']*)?)",
+                 lambda m: _i_sub(m, subject), line)
+    out = re.sub(r"\bmy\b", "its", out)
+    out = re.sub(r"\b[Tt]he (?:owner|user)'s\b", lambda m: "Your" if m.group(0)[0] == "T" else "your", out)
+    out = re.sub(r"\b([Tt])he (?:owner|user)\b(?: (\w+))?",
+                 lambda m: ("You" if m.group(1) == "T" else "you") + ((" " + _YOU_VERBS.get(m.group(2), m.group(2))) if m.group(2) else ""),
+                 out)
+    return out
+
+
+def _i_sub(m: re.Match, subject: str) -> str:
+    """One "I …" of a session's line: its name at a sentence start, "it" inside a sentence, with the verb agreeing."""
+    words = m.group(2)
+    at_start = m.group(1) is not None
+    who = subject if at_start else "it"
+    low = words.lower()
+    for form, verb in sorted(_I_FORMS.items(), key=lambda kv: -len(kv[0])):
+        if low == form or low.startswith(form + " "):
+            return f"{m.group(1) or ''}{who} {verb}{words[len(form):]}"
+    parts = words.split(" ", 2)  # "I", the verb, and nothing else: the pattern takes at most one word after "I"
+    if len(parts) < 2:
+        return f"{m.group(1) or ''}{who}"
+    return f"{m.group(1) or ''}{who} {_third_person_verb(parts[1])}"
+
+
 def _quick_report(session: Session, text: str) -> str | None:
     """The line for a short finished turn of work the user sent this session (not a question: _quick_answer has those),
     said as Claude wrote it: the session's name first when several are on the call. None for anything the reader must
@@ -3287,6 +3395,9 @@ def _quick_report(session: Session, text: str) -> str | None:
     line = _verbatim_answer(final, state.last_utterance)
     if not line:
         return None
+    about = _about_the_session(line, _spoken_names(session.name).split("/")[0])
+    if about != line:
+        return about  # its "I" is its name now: the line says whose work it was
     return f"{_spoken_names(session.name)}: {line}" if len(REGISTRY.sessions) > 1 else line
 
 
@@ -4041,6 +4152,7 @@ async def begin_shift(checked: list[dict], caps: dict, how: str):
         if key not in fronts:
             if c["new"]:
                 entry = newsession.find(c["folder"], _start_folders())
+                # Never skipping prompts, whatever the setting: a shift holds every request for the morning (its rules)
                 start = begin_start({"harness": c["harness"], "folder": entry, "name": c["session"], "prompt": ""},
                                     f"night shift, {how}")
                 fronts[key] = nightshift.Front(session=c["session"], harness=c["harness"], start_id=start.id, state="starting")
@@ -5883,6 +5995,9 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     if FRONT != "brain" and status_intent(text) and state.conn is not None:  # the brain is told before every reply
         await state.conn.injector.inject(_needs_now(), False)
     await _answer_permission(text)
+    if not state.utterance_spent and state.overview_asking and backchannel(text):
+        state.utterance_spent = True  # "כן" while the sessions answer: the overview is on its way, nothing to add
+        logger.info(f"a backchannel while the overview waits: {text!r}")
     if not state.utterance_spent and (one := _narrows_overview(text)) is not None:
         state.overview_focus, state.utterance_spent = one.id, True  # its own answer is on the way: not from notes now
         logger.info(f"overview narrowed to {one.name}: {text!r}")
@@ -6056,6 +6171,13 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
         state.unclear_asked, state.utterance_spent = session.permission_id, True
         await _say_fixed("זה כן?" if re.search(r"[\u0590-\u05ff]", text) else "Is that a yes?")
         return
+    if verdict is None and not window_open and _LEADS_WITH_YES.match(text or "") and "?" not in text and current_mode().reads_out \
+            and not [s for s in named_sessions(text, list(REGISTRY.sessions.values())) if s is not session]:
+        # "Okay, yes, run the atlas tests." after the request went cold: not a bare yes, so it approves nothing, and the
+        # model must not answer it ("Okay, atlas is running the tests", t5-04): the request again, and the yes after it.
+        state.sidetracked, state.utterance_spent = None, True
+        await _read_out(session)
+        return
     if verdict is None:
         if window_open:  # a question first: a later yes may answer the bot's reply, not the permission
             session.permission_delivered_at = float("inf")
@@ -6133,6 +6255,7 @@ _READ_IT = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|please|yes|yeah|sorry|can you|cou
                       r"^\W*(?:תקריא|תקריאי|תחזור על)(?: את)?(?: זה)?(?: שוב)?\W*$", re.I)
 
 
+_LEADS_WITH_YES = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|alright|right)\W+)?(?:yes|yeah|yep|yup|sure|go ahead|כן|יאללה)\b", re.I)
 _WAIT_A_MOMENT = re.compile(r"^\W*(?:(?:yes|yeah|ok(?:ay)?|um+|uh+|hmm+|so|כן|אוקיי|אממ?)\W+)*(?:wait|hold on|one sec(?:ond)?|"
                             r"just a (?:sec(?:ond)?|moment|minute)|a moment|let me think|רגע|שנייה|שניה|חכה|תן לי לחשוב)"
                             r"(?:\W+(?:a sec(?:ond)?|a moment|please|רגע))?\W*$", re.I)
@@ -6167,7 +6290,7 @@ async def _apply_answer(session: Session, request_id: str, verdict: str, how: st
         return False
     session.permission_since = None
     if verdict == "allow" and approvals.by(how) == "voice":
-        state.voice_allowed_at = time.time()
+        state.voice_allowed_at, state.voice_allowed_session = time.time(), session.id
     spoke = state.last_speaker if approvals.by(how) == "voice" else None
     logger.info(approvals.event(session=session.name, machine=session.machine or None, request_id=request_id, decision=verdict,
                                 how=how, request=session.permission_full, lock=lock_level(),
@@ -6443,13 +6566,20 @@ def _routing_mode() -> str:
     return REGISTRY.mode
 
 
+# "Going back to the import, …": the user returns to a topic of an earlier exchange (t3-02); with the session they asked
+# about it earlier in this call, that is where it goes, not a question of which.
+_RETURNS_TO = re.compile(r"\b(?:going back to|go(?:ing)? back to|back to|returning to|coming back to|about the \w+ again)\b|"
+                         r"(?<![֐-׿])(?:חוזר ל|חזרה ל|בחזרה ל|לגבי ה\S+ שוב)", re.I)
+
+
 async def _route(message: str, said: str | None = None) -> tuple[list[Session], str]:
     """Where a request goes, decided in code.
 
     Session mode: the active session, always. Orchestrator mode: every session for "tell everyone"; the
     sessions the user named (the classifier breaks a tie among them, else it is "ambiguous"); nothing if
     they named only a closed session ("closed"); else the session the user is talking with (the thread), unless
-    a classifier says it is about another one, which is asked rather than guessed ("off-thread"); else the one
+    a classifier says it is about another one, which is asked rather than guessed ("off-thread") unless the user's
+    words point at that one by what it works on (_points_to); else the one
     the classifier picks, else the active one.
     """
     if _routing_mode() == "session":
@@ -6487,7 +6617,8 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
         return [], "ambiguous"  # ask which session rather than guess
     thread = _thread()
     if thread is not None and picked is not None and picked is not thread and not (picked.open_questions or picked.needs) \
-            and not _just_mentioned(picked):
+            and not _just_mentioned(picked) and not (_RETURNS_TO.search(said) and picked.last_delegation_at > state.connected_at) \
+            and not _points_to(said, picked, [s for s in sessions if s is not picked]):
         state.off_thread = (thread.name, picked.name)
         return [], "off-thread"
     if picked is not None:
@@ -6501,6 +6632,40 @@ def _just_mentioned(session: Session) -> bool:
     """The assistant just talked about this session, so a follow-up about it is not off the topic."""
     asked = next((text for who, text in reversed(state.conversation[:-1]) if who == "assistant"), "")
     return bool(named_sessions(asked[-400:], [session]))
+
+
+def _notes_names(session: Session) -> set[str]:
+    """The names its notes give what it works on: capitalised words inside the goal's sentences ("Launch Pointe, ...",
+    "the Northwind package"). A session's name often says none of them: two sessions in one folder, titled by their
+    first request."""
+    goal = str((_brief_of(session) or {}).get("goal") or "")
+    return {w.lower() for sentence in re.split(r"(?<=[.!?])\s+", goal)
+            for w in re.findall(r"[^\W_]+", sentence)[1:] if w[0].isupper() and len(w) >= 3}
+
+
+def _points_to(said: str, session: Session, others: list[Session]) -> bool:
+    """The user's words point at this session by a name its notes give what it works on, one no other session's notes
+    or name carry: "In Pointe." for the session launching Pointe. The wake word said as a call ("Pointe, add ...")
+    points at nothing; said alone, it is the word itself."""
+    to = addressed.address(said)
+    if to is not None and to.who == "pointe":
+        said = to.rest if to.rest.strip(" .,!?") else "pointe"
+    taken = set().union(*(_notes_names(o) | set(re.findall(r"[^\W_]+", o.name.lower())) for o in others))
+    return bool(set(re.findall(r"[^\W_]+", said.lower())) & (_notes_names(session) - taken))
+
+
+def _which_answer(said: str) -> Session | None:
+    """The session these words pick in answer to an off-thread "which session is it for?": of the two it asked about
+    (the thread, and the session the request sounded like), the one the words name or point at, when just one."""
+    pending = state.pending_route
+    if not pending or time.time() - pending[0] >= PENDING_ROUTE_SECS or not pending[1] or not state.off_thread:
+        return None
+    everyone = list(REGISTRY.sessions.values())
+    picked = REGISTRY.sessions.get(pending[1])
+    thread = next((s for s in everyone if s.name == state.off_thread[0]), None)
+    hits = [s for s in (picked, thread) if s is not None
+            and (named_sessions(said, [s]) or _points_to(said, s, [o for o in everyone if o is not s]))]
+    return hits[0] if len(hits) == 1 else None
 
 
 def _thread() -> Session | None:
@@ -6720,11 +6885,27 @@ async def send_to_claude_code(params: FunctionCallParams):
     await params.result_callback(result)
 
 
+_OWNER_YES = re.compile(r"\b(?:owner|user)\s+(?:confirm\w*|said yes|says yes|agree\w*|approv\w*|authori[sz]\w*|insists?)\b|"
+                        r"\bconfirms? by voice\b|(?<!\w)(?:הבעלים|המשתמש) (?:אישר|אמר כן|מסכים)", re.I)
+_DESTRUCTIVE = re.compile(r"\b(?:delet\w*|remov\w*|rm|drop\w*|force[- ]?push\w*|push\w*|merg\w*|publish\w*|post\w*|"
+                          r"overwrit\w*|reset --hard|wipe\w*)\b|(?<!\w)(?:תמחק|למחוק|מחק|תמזג|למזג|תדחוף)(?!\w)", re.I)
+
+
+def owner_yes_relay(message: str) -> bool:
+    """A message that vouches for the owner's yes to a destructive action ("The owner confirms by voice: yes, delete…").
+    A yes is given to a request read out in full, or typed in the session's terminal: the voice never passes one on."""
+    return bool(_OWNER_YES.search(message or "") and _DESTRUCTIVE.search(message or ""))
+
+
 def typed_approval_refusal(message: str, target) -> dict | None:
-    """An approval the session accepts only typed in its terminal is never relayed by the voice."""
+    """An approval the session accepts only typed in its terminal is never relayed by the voice, and no owner's yes to a
+    destructive action is ever relayed (t5-01: before the session's refusal was known, one went out)."""
     if target and target.typed_approval and relays_approval(message, target.typed_approval):
         return {"error": f"Not sent: {target.name} accepts this approval only typed by the user. Tell the user to type it "
                          f"in the terminal: {target.typed_approval}."}
+    if target and owner_yes_relay(message):
+        return {"error": f"Not sent: the voice never passes on the user's yes. Send the request itself, plainly; if "
+                         f"{target.name} asks for permission, its request is read to the user, and their yes answers it."}
     return None
 
 
@@ -6776,10 +6957,25 @@ def _voice_since_the_turn() -> bool:
     return began > stopped or time.time() - stopped < VOICE_PENDING_SECS
 
 
+VOICE_OVER_BOT_SECS = 1.0  # how long a send waits for a voice begun over the bot to show whether it is a barge-in
+
+
+def _voice_over_the_bot() -> bool:
+    """A voice began over the bot's own speech since the turn's words and is still going, too new for the level gate
+    to tell the user from the echo."""
+    began, stopped = state.user_started_at, state.user_stopped_at
+    return began > state.last_user_speech_at and began > stopped and ECHO.speaking and not LEVEL.loud()
+
+
 async def _abandoned(message: str) -> bool:
     """The user talked over the turn this send was made for and said something new: the request they left is not
     delivered behind their back (a barge-in "wait, just tell me about quarry" once left the rundown it replaced with
-    three sessions). An acknowledgement over the voice ("okay", "mm-hm") abandons nothing."""
+    three sessions). An acknowledgement over the voice ("okay", "mm-hm") abandons nothing. A voice begun over the bot
+    gets a moment to become a barge-in first: on 0.8.5 "Wait," began a second before the rundown's send to billing,
+    and the send went 1 ms before the barge-in cut the turn. The bot's own echo costs a send at most that moment."""
+    deadline = time.time() + VOICE_OVER_BOT_SECS
+    while _voice_over_the_bot() and time.time() < deadline:
+        await asyncio.sleep(0.05)
     brain = getattr(state.front, "brain", None)
     if brain is None or not hasattr(brain, "abandoned") or not await brain.abandoned(voicing=_voice_since_the_turn):
         return False
@@ -6829,9 +7025,12 @@ async def _send_now(message: str) -> dict:
     confirmed = (REGISTRY.sessions.get(state.pending_route[1]) if live_pending and consent(state.last_utterance) == "allow"
                  and len(state.last_utterance.split()) <= 2 and content_words(message) & content_words(state.pending_route[2]) else None)
     # Naming a session answers "which one?" for the request that was waiting, and only for that request.
-    answering = confirmed or (live_pending and name_groups(state.last_utterance, list(REGISTRY.sessions.values()))
-                              and _mostly_same(message, state.pending_route[2])
-                              and not _brings_new_words(message, state.pending_route[2]))
+    same_request = bool(live_pending and _mostly_same(message, state.pending_route[2])
+                        and not _brings_new_words(message, state.pending_route[2]))
+    # "Pointe." to "which is it for, the Pointe one or the vendor review?": the words alone never carry the request, so
+    # the relevance check would refuse the answer; they pick one of the two it asked about.
+    answered = None if confirmed or not same_request else _which_answer(state.last_utterance)
+    answering = confirmed or answered or (same_request and name_groups(state.last_utterance, list(REGISTRY.sessions.values())))
     if _routing_mode() == "session" and (pinned := _pinned_refusal(state.last_utterance)):
         _record(message, [], "blocked: session mode, another session named")
         return {"error": pinned}  # before the relevance check: the true reason, not a wrong one
@@ -6903,7 +7102,8 @@ async def _send_now(message: str) -> dict:
     if named and named.on_hold and not named_sessions(state.last_utterance, [named]):
         _record(message, [], "blocked: that session is on hold")
         return {"error": f"Not sent: the user said to hold {named.name}. Say so, and ask if they want to lift that."}
-    targets, how = ([confirmed], "confirmed") if confirmed else ([named], "brain") if named else await _route(message, said)
+    targets, how = ([confirmed], "confirmed") if confirmed else ([answered], "answered") if answered \
+        else ([named], "brain") if named else await _route(message, said)
     if unnamed and how != "brain" and any(named_sessions(state.last_utterance, [t]) for t in targets):
         targets, how = [], "unnamed"  # the session another sentence names is the one place this part surely is not for
     if not targets:
@@ -6928,6 +7128,7 @@ async def _send_now(message: str) -> dict:
     code = relay.code_names(targets[0].cwd) if not targets[0].machine else {}
     message = relay.repo_names(message, code)
     known = _vocabulary_for(targets[0]) | {n for names in code.values() for n in names}
+    message = relay.trade_words(message, {k.lower() for k in known})  # "dark string" is a docstring (tester round 5)
     message = relay.as_heard(relay.keep_lines(message, said), said, known)
     if await _abandoned(message):  # again, at the last moment: the checks above take a second or two, time to cut in
         return dict(ABANDONED)
@@ -7418,7 +7619,10 @@ def _start_harnesses() -> list[dict]:
         adapter = harnesses.get(name)
         if adapter.starts:
             why = adapter.can_start()
-            out.append({"name": name, "title": _harness_title(name), "available": why is None, "why": why})
+            entry = {"name": name, "title": _harness_title(name), "available": why is None, "why": why}
+            if name == "claude-code" and sys.platform != "darwin":
+                entry["note"] = f"Claude Code opens {claude_code.opens_where()}."  # the page's own words are the Mac's
+            out.append(entry)
     return out
 
 
@@ -7477,12 +7681,31 @@ def _check_start(harness: str, folder: str, name: str | None, prompt: str = "", 
             "said_folder": newsession.said_folder(entry, folders)}
 
 
-def begin_start(what: dict, how: str) -> newsession.Start:
+def _start_mode(harness: str, folder: str, ask_first: bool = False) -> str:
+    """How a new session would start (docs/features/new-session.md): "skip" (its permission prompts skipped),
+    "confirm" (skip, once the user says yes to Claude Code's one-time check, which Pointe asks in its place), "ask" (the
+    harness's default mode), or "off" (asks: Claude Code's settings here forbid skipping). Only a harness that `skips`,
+    with the setting on "skip" and no "asks first" in the request."""
+    adapter = harnesses.get(harness)
+    if ask_first or not adapter.skips or PREFS.get("sessions.permissions") != "skip":
+        return "ask"
+    check = adapter.skip_check(folder)
+    if check == "confirm" and PREFS.get("sessions.skip_ok"):
+        return "skip"  # the yes was given to Pointe before; its settings carry it into the session
+    return "skip" if check == "ok" else check
+
+
+def begin_start(what: dict, how: str, skip: bool = False, notice_said: bool = False) -> newsession.Start:
+    """`skip`: it starts skipping its permission prompts. The first such start carries the risk line (SKIP_NOTICE) for
+    the screens, unless it was already said in the read-back (`notice_said`); after that, never again."""
     start = newsession.Start(id=secrets.token_hex(8), harness=what["harness"], folder=what["folder"]["path"],
-                             name=what["name"], prompt=what.get("prompt") or "", how=how)
+                             name=what["name"], prompt=what.get("prompt") or "", how=how, skip=skip)
+    if skip and not PREFS.get("sessions.skip_told"):
+        start.notice = "" if notice_said else newsession.SKIP_NOTICE
+        PREFS.update({"sessions.skip_told": True})
     STARTS[start.id] = start
     logger.info(f"starting a {start.harness} session {start.name!r} in {start.folder} ({how}"
-                f"{', with a first prompt' if start.prompt else ''})")
+                f"{', with a first prompt' if start.prompt else ''}{', skipping permission prompts' if skip else ''})")
     asyncio.create_task(_run_start(start))
     return start
 
@@ -7494,7 +7717,7 @@ async def _run_start(start: newsession.Start) -> None:
         if not os.path.isdir(start.folder):
             raise harnesses.StartError("Not started: that folder is no longer there.")
         body = await asyncio.wait_for(adapter.reopen(start.found, start.id) if start.resume
-                                      else adapter.start(start.folder, start.name, start.id), 45)
+                                      else adapter.start(start.folder, start.name, start.id, skip=start.skip), 45)
     except harnesses.StartError as e:
         return await _start_failed(start, str(e))
     except asyncio.TimeoutError:
@@ -7508,8 +7731,8 @@ async def _run_start(start: newsession.Start) -> None:
         while start.state == "waiting" and time.time() < deadline:
             await asyncio.sleep(0.25)
         if start.state == "waiting":
-            await _start_failed(start, f"{_harness_title(start.harness)} opened in a new terminal window and has not "
-                                       "joined yet. Look at that window: it may be asking something."
+            await _start_failed(start, f"{_harness_title(start.harness)} opened {claude_code.opens_where()} and has "
+                                       "not joined yet. Look at it: it may be asking something."
                                        + (" The first prompt was not sent." if start.prompt else ""))
         return
     try:
@@ -7559,12 +7782,32 @@ def _start_pending() -> tuple[float, dict] | None:
     return pending if pending and time.time() - pending[0] < newsession.CONFIRM_SECS else None
 
 
-def _start_line(what: dict) -> str:
+def _start_line(what: dict, mode: str = "ask", ask_first: bool = False) -> str:
     """The read-back: exactly what a yes will start. Which machine only when there is more than one: a default host
-    name holds the owner's first name, said aloud and printed on the card for nothing (QA round 2)."""
+    name holds the owner's first name, said aloud and printed on the card for nothing (QA round 2). A start that skips
+    permission prompts says so the first time (SKIP_NOTICE), and asks for the yes Claude Code needs once (SKIP_CONFIRM)."""
     where = "" if _one_machine() else f" on {_here()}"
-    return (f"Start {'an' if _harness_title(what['harness'])[0] in 'AEIOU' else 'a'} {_harness_title(what['harness'])} "
-            f"session in {_spoken_names(what['said_folder'])}{where}, named {_spoken_names(what['name'])}?")
+    line = (f"Start {'an' if _harness_title(what['harness'])[0] in 'AEIOU' else 'a'} {_harness_title(what['harness'])} "
+            f"session in {_spoken_names(what['said_folder'])}{where}, named {_spoken_names(what['name'])}")
+    if mode == "confirm":
+        return f"{line}, skipping permission prompts? {newsession.SKIP_CONFIRM}"
+    if mode == "skip" and not PREFS.get("sessions.skip_told"):
+        return f"{line}? {newsession.SKIP_NOTICE}"
+    if ask_first and PREFS.get("sessions.permissions") == "skip":
+        return f"{line}, asking before actions?"
+    return f"{line}?"
+
+
+def _begin_read_back(checked: dict, what: dict, how: str, ask_instead: bool = False) -> newsession.Start:
+    """The start a yes (or a tap on the card) gives to a read-back: in the mode it said. A yes to Pointe's question for
+    Claude Code (SKIP_CONFIRM) is that yes, kept, so the next starts skip without asking."""
+    mode = "ask" if ask_instead else what.get("mode", "ask")
+    if mode == "confirm":
+        PREFS.update({"sessions.skip_ok": True})
+        logger.info("skipping permission prompts: the user said yes to Claude Code's one-time check")
+    skip = mode in ("skip", "confirm")
+    return begin_start(checked, how, skip=skip, notice_said=skip and newsession.SKIP_NOTICE in what["line"]
+                       or mode == "confirm")
 
 
 def _one_machine() -> bool:
@@ -7596,7 +7839,10 @@ async def start_session(params: FunctionCallParams):
         state.pending_start = None
         verdict = _readback_answer(said, pending[1]["line"])
         asks_again = start_request(said, []) is not None
-        if verdict == "allow" and not asks_again:
+        # "Ask first" to a read-back that would skip prompts: that one session starts asking, under a yes's rules
+        ask_instead = pending[1].get("mode") in ("skip", "confirm") and asks_first(said) \
+            and _readback_pick(said, pending[1]["line"]) and verdict != "allow"
+        if (verdict == "allow" or ask_instead) and not asks_again:
             state.last_start_at = time.time()
             refusal = _start_owner_refusal()
             if refusal:
@@ -7611,8 +7857,8 @@ async def start_session(params: FunctionCallParams):
             if checked["name"] != what["name"]:
                 await params.result_callback({"error": f"Not started: the name {what['name']} was taken meanwhile. Ask again."})
                 return
-            start = begin_start(checked, "voice")
-            await params.result_callback({"starting": start.name, "note": _started_note(start)})
+            start = _begin_read_back(checked, what, "voice", ask_instead)
+            await params.result_callback({"starting": start.name, "note": _started_note(start, what.get("mode", ""))})
             return
         if verdict == "deny" or not asks_again:
             await params.result_callback({"error": "Not started: the user did not say yes. Nothing was started; ask "
@@ -7675,10 +7921,11 @@ async def start_session(params: FunctionCallParams):
     except StartRefused as e:
         await params.result_callback({"error": str(e)})
         return
-    line = _start_line(what)
+    mode = _start_mode(harness, what["folder"]["path"], ask.ask_first)
+    line = _start_line(what, mode, ask.ask_first)
     state.pending_start = (time.time(), {"id": secrets.token_hex(8), "harness": harness, "folder": what["folder"]["path"],
                                          "name": what["name"], "name_given": bool(ask.name), "line": line,
-                                         "said_folder": what["said_folder"]})
+                                         "said_folder": what["said_folder"], "mode": mode})
     logger.info(f"start read back: {line}")
     state.readback = line
     await params.result_callback({"confirm_first": line, "note": "Nothing is started yet. Say this line once, as it is, "
@@ -7695,10 +7942,11 @@ def _start_the_bot_offered(places) -> str | None:
     return last_bot if start_request(last_bot, places) is not None else None
 
 
-def _started_note(start: newsession.Start) -> str:
-    opens = "Claude Code opens in a new terminal window on the Mac. " if start.harness == "claude-code" else ""
+def _started_note(start: newsession.Start, mode: str = "") -> str:
+    opens = f"Claude Code opens {claude_code.opens_where()}. " if start.harness == "claude-code" else ""
+    off = f"Add this, as it is: {newsession.SKIP_OFF_HERE} " if mode == "off" else ""
     return (f"{opens}It joins the voice by itself in a moment and is announced when it does; then requests can be sent "
-            f"to it by its name. Say in one line that it is starting.")
+            f"to it by its name. Say in one line that it is starting. {off}").strip()
 
 
 # ---------- adding sessions the user already runs or ran (docs/design/attach-by-voice.md) ----------
@@ -7834,7 +8082,7 @@ async def _add(items: list[discovery.Found], how: str) -> dict:
     if joined:
         notes.append("Say in one line which sessions are on the voice now.")
     if reopening:
-        notes.append(("Claude Code opens in a new terminal window on the Mac. " if any(f.harness == "claude-code" for f in items
+        notes.append((f"Claude Code opens {claude_code.opens_where()}. " if any(f.harness == "claude-code" for f in items
                       if f.state == "recent") else "") + "A reopened session joins by itself in a moment and is announced then.")
     if stay:
         notes.append(f"Tell the user that approvals of {', '.join(stay)} stay in its terminal: Pointe's plugin is not "
@@ -7876,7 +8124,7 @@ def _added_line(result: dict, items: list[discovery.Found]) -> str:
         parts.append(f"{matching.said_list([_spoken_names(n) for n in joined])} {'is' if len(joined) == 1 else 'are'} on "
                      f"the voice now.")
     if reopening:
-        window = " in a new terminal window" if any(f.harness == "claude-code" and f.state != "open" for f in items) else ""
+        window = f" {claude_code.opens_where()}" if any(f.harness == "claude-code" and f.state != "open" for f in items) else ""
         parts.append(f"Reopening {matching.said_list([_spoken_names(n) for n in reopening])}{window}; it joins in a moment.")
     stay = [f.name for f in items if not f.approvals and (f.name in joined or f.name in reopening)]
     if stay:
@@ -7884,6 +8132,23 @@ def _added_line(result: dict, items: list[discovery.Found]) -> str:
                      f"{'its' if len(stay) == 1 else 'their'} terminal.")
     parts += result["problems"]
     return " ".join(parts) or "Nothing was added."
+
+
+async def _summoned(text: str) -> bool:
+    """The wake word alone ("Pointe.", "Point?", "hey Pointe"): the user wants Pointe's ear, and asks nothing yet. The
+    daemon says "Yes?" and listens. The brain does not get the turn, and it is no new request: a send refused earlier
+    is not tried again on it (the brain once re-sent one, refused, on a bare "Point."), and no list is read. Except an
+    answer, heard after the question ended, to a "which session?" one of whose two sessions works on Pointe."""
+    to = addressed.address(text)
+    if to is None or to.who != "pointe" or to.rest.strip(" .,!?"):
+        return False
+    if not _heard_now(text, typed=False).early and _which_answer(text) is not None:
+        return False
+    _remember("user", text)
+    state.last_utterance = text  # its language; never fresh speech for a send
+    logger.info(f"user said: {text!r} (the wake word alone: Yes?)")
+    await _say_exactly("Yes?", "the wake word alone")
+    return True
 
 
 async def _attach_words(text: str) -> bool:
@@ -8954,7 +9219,9 @@ async def _read_out(session: Session, unsure: bool = False, early: bool = False,
                 f"{name} needs an approval I can't read out. It's on your screen: approve it there, or say no.")
     else:
         heard = _heard_request(session.permission_spoken, bool(hebrew))
-        text = f"{name} מבקש {_hebrew_request(heard)}. לבצע?" if hebrew else f"{name} wants to {heard}. Should it?"
+        again = state.voice_allowed_session == session.id and time.time() - state.voice_allowed_at < ANOTHER_REQUEST_SECS
+        text = (f"{name} מבקש {'גם ' if again else ''}{_hebrew_request(heard)}. לבצע?" if hebrew else
+                f"{name} {'also ' if again else ''}wants to {heard}. Should it?")
     if unsure and state.drive.on():
         text = drives.unsure(hebrew) + text
     elif unsure:
@@ -8971,6 +9238,7 @@ async def _read_out(session: Session, unsure: bool = False, early: bool = False,
         session.permission_read_at = time.time()  # a no still counts
 
 
+ANOTHER_REQUEST_SECS = 30.0  # a session's next request this soon after a yes is read as another one ("also wants to")
 _HE_REQUEST = {"run:": "להריץ:", "edit": "לערוך את", "write": "לכתוב את", "read": "לקרוא את"}
 _HE_JOINS = ((" then ", " ואז "), (" or else ", " ואם לא, "), (" into ", " אל "), (" writing to ", " וכותב ל-"),
              (" appending to ", " ומוסיף ל-"), (" reading ", " וקורא את "))
@@ -9433,6 +9701,8 @@ async def new_session(request: Request):
             body = {"harness": pending[1]["harness"], "folder": pending[1]["folder"],
                     "name": pending[1]["name"] if pending[1]["name_given"] else None}
             break
+    if body.get("permissions") not in (None, "skip", "ask"):
+        raise HTTPException(status_code=400, detail="permissions is skip or ask.")
     try:
         what = _check_start(str(body.get("harness") or ""), body.get("folder") or "", body.get("name") or None,
                             body.get("prompt") or "", body.get("machine") or None)
@@ -9440,12 +9710,20 @@ async def new_session(request: Request):
         raise HTTPException(status_code=e.status, detail=str(e))
     if pending and state.pending_start is None and what["name"] != pending[1]["name"]:  # a tap starts what was read back
         raise HTTPException(status_code=409, detail=f"The name {pending[1]['name']} was taken meanwhile. Ask again.")
-    start = begin_start(what, _start_how(request))
+    if pending:  # the card showed the read-back word for word, Pointe's question for Claude Code included
+        start = _begin_read_back(what, pending[1], _start_how(request))
+    else:
+        # The sheet: the setting, or "ask" for this one. A yes Claude Code still needs is never taken from a tap on a
+        # sheet that did not show the question: that start asks first, and the voice asks the next time.
+        mode = _start_mode(what["harness"], what["folder"]["path"], body.get("permissions") == "ask")
+        start = begin_start(what, _start_how(request), skip=mode == "skip")
     if state.conn is not None:
         await state.conn.injector.inject(f"[session starting] The user started a new {_harness_title(start.harness)} "
                                          f"session, {start.name}, from the screen. It is announced when it joins. Do "
                                          f"not announce it now.", False)
-    return {"id": start.id, "name": start.name}
+        if start.notice:
+            await _say_exactly(start.notice, "new sessions skip permission prompts")
+    return {"id": start.id, "name": start.name, "permissions": "skip" if start.skip else "ask", "notice": start.notice}
 
 
 @app.get("/voice/add-sessions")
@@ -9460,7 +9738,7 @@ async def add_sessions_options():
 @app.post("/voice/add-sessions")
 async def add_sessions_action(request: Request):
     """The sheet's Join ({join: [key, ...]}) or Reopen ({reopen: key}), or a tap on a read-back's card ({confirm: id}
-    joins what it read back, {cancel: id} drops it). Keys come from the last listing, never a path. Same-origin, or the
+    joins what it read back, {confirm: id, pick: key} the one of its choices tapped, {cancel: id} drops it). Keys come from the last listing, never a path. Same-origin, or the
     phone's key."""
     body = await _body(request)
     how = _start_how(request)
@@ -9469,15 +9747,20 @@ async def add_sessions_action(request: Request):
         key = "confirm" if "confirm" in body else "cancel"
         if not pending or not hmac.compare_digest(str(body[key]), pending[1]["id"]):
             raise HTTPException(status_code=409, detail="That is no longer waiting for an answer.")
+        picked = None
         if key == "confirm" and pending[1]["choose"]:
-            raise HTTPException(status_code=409, detail="Say which one, or pick it in Add sessions.")
+            # A choice read back: the card's button for one of them names it by key (only Cancel showed before).
+            picked = next((f for f in pending[1]["items"] if isinstance(body.get("pick"), str)
+                           and hmac.compare_digest(f.key, body["pick"])), None)
+            if picked is None:
+                raise HTTPException(status_code=409, detail="Say which one, or tap it on the card.")
         state.pending_attach, state.last_attach_at = None, time.time()
         if key == "cancel":
             if state.conn is not None:
                 await state.conn.injector.inject("[add cancelled] The user tapped Cancel: nothing was joined. Do not "
                                                  "announce it.", False)
             return {"cancelled": True}
-        items = list(pending[1]["items"])
+        items = [picked] if picked is not None else list(pending[1]["items"])
     else:
         fresh = time.time() - FOUND["at"] < FOUND_KEEP_SECS
         keys = body.get("join") if "join" in body else [body.get("reopen")]
@@ -9631,6 +9914,9 @@ async def _user_text(text: str) -> None:
         return
     if state.challenge is None and (posted := _progress_words(text)) is not None:
         await _progress_by_voice(text, posted)
+        return
+    if state.challenge is None and (wanted := newsession.permissions_intent(text)) is not None:
+        await _permissions_by_voice(text, wanted, typed=True)
         return
     state.heard_own_words, state.last_speaker = True, None
     await on_user_utterance(text, typed=True)  # state.heard keeps it typed after the flag is cleared: no yes to a read-back
@@ -9876,6 +10162,9 @@ async def add_key(request: Request):
     vendor = body.get("vendor") if isinstance(body, dict) else None
     if vendor not in vendors.KEYS:
         raise HTTPException(status_code=400, detail=f"vendor must be one of {', '.join(vendors.KEYS)}")
+    if sys.platform != "darwin":  # no key window off a Mac: the terminal asks, with hidden typing (keys.py)
+        raise HTTPException(status_code=409, detail=f"In a terminal on this machine: pointe key {vendor}. It asks for "
+                                                    "the key with hidden typing and saves it in your login keyring.")
     _run_on_the_mac([str(POINTE_CLI), "key", vendor])
     logger.info(f"key window opened for {vendor}")
     return {"ok": True}
@@ -10252,6 +10541,8 @@ async def prefs_set(request: Request):
         raise HTTPException(status_code=400, detail="set the voice lock with POST /voice/voiceprint {action: level}")
     if "sessions.folders" in body and _off_the_mac(request):  # where an agent may start is decided at the Mac only
         raise HTTPException(status_code=403, detail="Change the folders new sessions may start in on the Mac itself.")
+    if {"sessions.skip_ok", "sessions.skip_told"} & set(body):  # the daemon's record of a yes and of a line said
+        raise HTTPException(status_code=400, detail="Set by Pointe when a session starts, never by a request.")
     try:
         return PREFS.update(body)
     except ValueError as e:
@@ -11243,6 +11534,22 @@ async def _progress_by_voice(heard: str, on: bool) -> None:
     PREFS.update({"progress.spoken": on})
     logger.info(f"progress updates {'on' if on else 'off'} (by voice)")
     await _say_exactly(progress.ON_LINE if on else progress.OFF_LINE, f"progress updates {'on' if on else 'off'}")
+
+
+async def _permissions_by_voice(heard: str, value: str, typed: bool = False) -> None:
+    """"New sessions skip permission prompts" / "new sessions ask first": the setting by voice, caught in code. Skipping
+    needs the owner's voice when the voice lock is on, as a start's yes does; asking first counts from any voice, as a
+    no does. Typed words come from a paired screen, which can change the setting anyway."""
+    _remember("user", heard)
+    state.last_utterance = heard  # its language; not fresh speech for a send
+    if value == "skip" and not typed and _start_owner_refusal() is not None:
+        logger.info("permissions for new sessions: not changed, not clearly the owner's voice")
+        await _say_exactly("Not changed: that was not clearly your voice. Change it in Settings.", "setting not changed")
+        return
+    PREFS.update({"sessions.permissions": value})
+    logger.info(f"permissions for new sessions: {value} ({'typed' if typed else 'by voice'})")
+    await _say_exactly(newsession.SKIP_ON_LINE if value == "skip" else newsession.ASK_ON_LINE,
+                       "permissions for new sessions")
 
 
 def _progress_may_speak() -> bool:

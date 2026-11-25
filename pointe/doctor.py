@@ -37,7 +37,8 @@ MEASURED = {
 NEXT_KEY = [
     ("soniox", "ears get 95.9% of intents right, against 92.0% on Gemini and 90.9% on OpenAI, and the echo guard lets "
                "you use speakers"),
-    ("anthropic", "the brain answers in 1.8 s at the median, against 2.7 s on Gemini; their accuracy is within the margin"),
+    ("anthropic", "the brain's first sentence comes in 2.2 s at the median, against 4.7 s on Gemini, which left 23 of 84 "
+                  "test cases unanswered"),
     ("elevenlabs", "the voice starts in 0.21 s, against 0.44 s on Gemini and 0.80 s on OpenAI"),
     ("gemini", "the check on each send is the fastest measured"),
 ]
@@ -87,9 +88,11 @@ NO_KEY_ABOUT = f"""What do I need?
 
 Setups (choose one: pointe setup <id>):
 {setups.text_table()}"""
-NO_KEY_ELSEWHERE = """Without a Keychain (Linux, CI): export GOOGLE_API_KEY=... (or OPENAI_API_KEY, ANTHROPIC_API_KEY, SONIOX_API_KEY,
-ELEVENLABS_API_KEY). Or no key at all: `pointe local` runs every model on this Mac, and nothing leaves it
-(docs/features/local.md)."""
+NO_KEY_ELSEWHERE = """On Linux, pointe key <vendor> asks in the terminal with hidden typing and keeps the key in your login keyring
+(secret-tool, the Secret Service). With no keyring (a server, CI), give it for one start only, from your own secret
+store: GOOGLE_API_KEY="$(<command that prints it>)" pointe restart (or OPENAI_API_KEY, ANTHROPIC_API_KEY,
+SONIOX_API_KEY, ELEVENLABS_API_KEY); never in a file (docs/linux.md). Or no key at all: `pointe local` runs every model
+on an Apple-silicon Mac, and nothing leaves it (docs/features/local.md)."""
 NO_KEY = f"""No model key yet. {NO_KEY_ABOUT}
 
   In Claude Code: /pointe:setup compares the vendors and saves each key for you.
@@ -192,6 +195,12 @@ def install_lines() -> list[str]:
              for i, (kind, version, path) in enumerate(rows)]
     if not rows:
         lines.append(f"  none: this copy runs from a folder ({root})")
+    try:  # a Pointe plugin, from any marketplace, older than the copy that runs: its /pointe:voice fails against it
+        advice = subprocess.run([str(root / "bin" / "pointe-installs"), "advise"], capture_output=True, text=True,
+                                timeout=10, env=childenv.child_env()).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        advice = ""
+    lines += [f"  {line}" for line in advice.splitlines()]
     try:
         os.kill(int((state_dir() / "daemon.pid").read_text()), 0)
         ran = Path((state_dir() / "daemon.root").read_text().strip()).resolve()

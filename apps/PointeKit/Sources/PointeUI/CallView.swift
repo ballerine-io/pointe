@@ -616,6 +616,7 @@ struct CallView: View {
 
     private var settingsActions: CallSettingsActions {
         CallSettingsActions(setMicrophone: setMicrophone, setTalkStyle: { call.talkStyle = $0 }, setPatience: setPatience, setWaitCue: setWaitCue, setProgress: setProgress, setSessionTones: setSessionTones,
+                            setNewSessionPermissions: setNewSessionPermissions,
                             setPolish: { on in Task { await setPolish(on) } }, setWhisper: { on in Task { await setWhisper(on) } },
                             setDriveSuggest: { sensors.setEnabled($0) },
                             setOutside: { on in
@@ -1053,7 +1054,7 @@ struct CallView: View {
 
     private func loadPrefs() async -> API.Prefs? {
         // A demo's Mac has every setting: the waiting sound on and the progress updates off, as a new Mac has them.
-        demo != nil ? try? JSONDecoder().decode(API.Prefs.self, from: Data(#"{"thinking.cue": true, "progress.spoken": false, "reports.tones": false}"#.utf8)) : try? await call.api.prefs()
+        demo != nil ? try? JSONDecoder().decode(API.Prefs.self, from: Data(#"{"thinking.cue": true, "progress.spoken": false, "reports.tones": false, "sessions.permissions": "skip"}"#.utf8)) : try? await call.api.prefs()
     }
 
     private func savePrefs(_ change: [String: any Sendable]) async -> Bool {
@@ -1296,6 +1297,13 @@ struct CallView: View {
         }
     }
 
+    private func setNewSessionPermissions(_ value: String) {
+        Task {
+            if demo != nil { prefs?.newSessionPermissions = value; return }
+            if !(await savePrefs(["sessions.permissions": value])) { problem = ThinkingCopy.failed }
+        }
+    }
+
     private func setProgress(_ on: Bool) {
         Task {
             if demo != nil { prefs?.progressSpoken = on; return }
@@ -1448,13 +1456,15 @@ struct CallView: View {
     }
 
     /// A tap on the read-back's card. Join needs Face ID (or the passcode), as Start does; Cancel never does.
-    private func answerAttach(_ pending: AddSessions.Pending, _ yes: Bool) async {
+    private func answerAttach(_ pending: AddSessions.Pending, _ yes: Bool, _ pick: String?) async {
         if yes, !(await ownerCheck(AddSessionsSheet.faceIDReason)) { return }
         if demo != nil {
             status?.attach_pending = nil
             return
         }
-        await act { try await call.api.addSessions([yes ? "confirm" : "cancel": pending.id]) }
+        var body = [yes ? "confirm" : "cancel": pending.id]
+        if yes, let pick { body["pick"] = pick }  // one of the choices "which one?" read back
+        await act { try await call.api.addSessions(body) }
     }
 
     /// The demo's start: a row under the sessions, then the session itself, as a Mac would show it.

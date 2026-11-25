@@ -1,4 +1,6 @@
 name: test
+# On every push, whatever changed: the offline suite (`offline` is a required check), the page in Chrome, the Linux hub
+# and the supply-chain gate. The apps' builds and UI tests are path-filtered (apps.yml, ui.yml).
 on: [push, pull_request]
 permissions:
   contents: read
@@ -12,64 +14,55 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
         with:
           version: "0.12.21"  # the version bin/install-uv installs and the e2e images carry
-      - run: uv run --locked pytest -q tests/ --ignore=tests/e2e
-  # The iPhone app: a simulator build, unsigned, the tests that need the app around them (PointeTests), and the shared
-  # module's unit tests. The UI tests need a test daemon or drive the simulator for minutes; they run locally (apps/ios/e2e/,
-  # tests/e2e/ios_app.py).
-  ios:
-    runs-on: macos-26
-    timeout-minutes: 40
+      # Every test but the page's, the slow ones too, on every core of the runner. The slowest 50 are listed in the log: a
+      # new slow test gets @pytest.mark.slow so the inner loop (tools/test-changed) skips it.
+      - run: uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -n auto -m "not chrome and not serial" --durations=50
+      # The tests that time real waits of a second or less, alone: beside other workers a busy runner stretches them.
+      - run: uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -m "serial and not chrome"
+        if: ${{ !cancelled() }}
+  # The page (pointe/ui.html) in the runner's headless Chrome (tests/page_rig.py), beside offline: each test starts a
+  # browser, and together they take longer than the rest of the suite.
+  page:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           persist-credentials: false
-      - name: The newest Xcode on the runner
-        run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-          xcodebuild -version
-      - name: Build for the simulator and run PointeTests
-        working-directory: apps/ios
-        run: |
-          SIM="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")))')"
-          xcodebuild test -project Pointe.xcodeproj -scheme Pointe -destination "id=$SIM" -only-testing:PointeTests \
-            CODE_SIGNING_ALLOWED=NO -quiet
-      # The screens, the call, the models and the rules are the shared module's (apps/PointeKit, PointeUI): the same tests
-      # the macos job runs with `swift test`, here on the iPhone.
-      - name: The shared module's unit tests, in the simulator
-        working-directory: apps/PointeKit
-        run: |
-          SIM="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")))')"
-          xcodebuild test -scheme PointeKit-Package -destination "id=$SIM" -only-testing:PointeUIUnitTests -quiet
-  # The Mac app (docs/design/macos-app.md): the package the two apps share, on its own (swift test, no simulator), then the
-  # Mac app built ad hoc with its unit tests. Its UI tests need a person to unlock macOS's Automation Mode and its live
-  # test needs a microphone and keys: both run locally (apps/macos/test.sh ui, apps/macos/e2e/live.py).
-  macos:
-    runs-on: macos-26
-    timeout-minutes: 30
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          version: "0.12.21"
+      - run: uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -n auto -m chrome --durations=20
+  # A standalone Linux hub (docs/linux.md): install.sh installs this checkout as a test release, checked against its
+  # SHA-256, the hub starts on a synthetic key it never sends (no vendor is called), and its health, status and page
+  # answer. Keys in the login keyring, tmux starts and pairing are in the offline tests above.
+  linux-hub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           persist-credentials: false
-      - name: The newest Xcode on the runner
+      - name: This checkout as a release, installed as a hub
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-          xcodebuild -version
-      # bin/pointe apps (apps.py), on a Mac with no Apple Account and no iPhone: the doctor must still find the Mac app
-      # and the Simulator buildable, and each command must plan its build. Nothing is signed; the team is an invented one.
-      - name: pointe apps, the build-from-source command, without signing
+          python3 -I -c 'import sys; sys.path.insert(0, "tools"); import release_tarball as r; from pathlib import Path; print(r.worktree(Path(sys.argv[1]), "9.9.9"))' "$RUNNER_TEMP/rel"
+          SHA="$(cut -d' ' -f1 "$RUNNER_TEMP/rel/pointe-9.9.9.tar.gz.sha256")"
+          bash install.sh --hub --yes --version 9.9.9 --url "file://$RUNNER_TEMP/rel/pointe-9.9.9.tar.gz" --sha256 "$SHA"
+      - name: The hub starts, and its health, status and page answer
+        env:
+          CLAUDE_VOICE_SKIP_KEY_CHECK: "1"
+          CLAUDE_VOICE_DAEMON_PORT: "7871"
         run: |
-          bin/pointe apps doctor
-          bin/pointe apps mac --dry-run
-          bin/pointe apps ios --sim --dry-run
-          POINTE_TEAM_FILE="$RUNNER_TEMP/team" bin/pointe apps ios --dry-run --team ABCDE12345
-      - name: The package the iPhone and Mac apps share (every screen, the call, the models), on the Mac
-        working-directory: apps/PointeKit
-        run: swift test
-      - name: Build the Mac app and its UI tests, and run PointeMacTests
-        working-directory: apps/macos
-        run: |
-          xcodebuild test -project PointeMac.xcodeproj -scheme PointeMac -destination 'platform=macOS' \
-            -only-testing:PointeMacTests CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= -quiet
+          GOOGLE_API_KEY=synthetic-ci-not-a-key ~/.pointe/9.9.9/bin/voice-daemon ensure
+          ~/.local/bin/pointe status | grep -q '^running'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7871/voice/health)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.claude-voice/token)") http://127.0.0.1:7871/voice/status)" = 200
+          # the page redirects to its own name under localhost and keeps its key as a cookie: follow it, with cookies
+          test "$(curl -sL -b '' -o /dev/null -w '%{http_code}' "http://localhost:7871/voice?key=$(cat ~/.claude-voice/page_key)")" = 200
+      - name: Stop it
+        if: always()
+        env:
+          CLAUDE_VOICE_DAEMON_PORT: "7871"
+        run: ~/.pointe/9.9.9/bin/voice-daemon stop || true
   # docs/security/supply-chain.md. Fails on an unpinned action, a lockfile that drifted from pyproject.toml, a package
   # missing from docs/security/dependencies-allowlist.txt, a URL to a host missing from docs/security/egress-allowlist.txt,
   # an install path that resolves unpinned, a download without a hash, or a known vulnerability in any locked version.

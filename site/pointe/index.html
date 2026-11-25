@@ -59,10 +59,10 @@
         <p class="lead">One call over your Claude Code, Codex and OpenCode sessions. Say a session's name to send it
           work, ask what each one did, and answer permission prompts with a yes or a tap.</p>
         <p class="small proof"><strong>Teams using Pointe at Ballerine report up to 1.6× more output across their agents.</strong>
-          Self-reported, 2026. Not a benchmark.</p>
+          Self-reported by those teams in 2026; not measured by us, and not a benchmark.</p>
         <!-- hero-cta:begin (tools/apps_status.py writes this from site/pointe/apps.json; edit it there) -->
         <p class="hero-cta"><a class="btn btn--primary" data-mac-only href="https://github.com/ballerine-io/pointe/releases/latest/download/Pointe.dmg">Download for Mac</a><a class="btn btn--primary" data-not-mac hidden href="#install">Get it on your Mac</a><a class="btn" href="#install">Install</a><a class="btn" href="#with">Watch it work<span class="btn-meta">&nbsp;· 1&nbsp;min</span></a></p>
-        <p class="small hero-dl" data-mac-only>Pointe 0.8.6 · macOS 15+ · 4.6 MB</p>
+        <p class="small hero-dl" data-mac-only>Pointe 0.8.7 · macOS 15+ · 4.6 MB</p>
         <!-- hero-cta:end -->
         <p class="small">Runs on your Mac. No server, no account. Your own model keys, or local models. MIT.</p>
       </div>
@@ -317,7 +317,7 @@
       <div><dt class="kicker">Cost</dt><dd>About $1 a busy hour on your keys. Free on one Gemini key. $0 fully local.</dd></div>
       <div><dt class="kicker">Models</dt><dd>You choose each role: Claude, Gemini, OpenAI, Soniox, ElevenLabs, or local models.</dd></div>
       <div><dt class="kicker">Needs</dt><dd>macOS, Chrome, headphones, one model key, and Claude Code, Codex or OpenCode.</dd></div>
-      <div><dt class="kicker">License</dt><dd>MIT. Version <span data-version>0.8.7</span>.</dd></div>
+      <div><dt class="kicker">License</dt><dd>MIT. Version <span data-version>0.9.0</span>.</dd></div>
       <div><dt class="kicker">Source</dt><dd><a class="link" href="https://github.com/ballerine-io/pointe">github.com/<wbr>ballerine-io/<wbr>pointe</a></dd></div>
     </dl>
   </div>
@@ -409,8 +409,8 @@
       </div>
       <div class="band-foot">
         <div>
-          <p class="figure figure--key">About 13%</p>
-          <p class="body">of our own shell commands can be read out. The rest need a tap or the terminal, by design.</p>
+          <p class="figure figure--key">Read in full</p>
+          <p class="body">before a yes counts. Known programs have a short form; any other command is read word for word.</p>
         </div>
         <div class="stack">
           <p class="body">Two adversarial reviews found 24 ways around earlier rules; each is now a test in
@@ -462,47 +462,20 @@
         <p class="body">Measured in Pointe, and one engineer's use, kept apart. Where we have no number, we say so.</p>
       </div>
 
-      <h3 class="h3 block">Measured in Pointe</h3>
+      <!-- bench:begin (bench/publish.py writes this from the release's summary.json; edit it there) -->
+      <h3 class="h3 block">Measured in Pointe 0.8.5</h3>
       <div class="cells" style="margin-top:16px">
-        <div><p class="figure figure--key">2.11 s</p><p class="title">last word to first sound, median</p>
-          <p class="small">p90 2.50 s. 24 turns, synthesized speaker, 2026-11-20.</p></div>
-        <div><p class="figure">13%</p><p class="title">of our shell commands can be approved by voice</p>
-          <p class="small">From our own Claude Code history.</p></div>
+        <div><p class="figure figure--key">1.9 s</p><p class="title">to the first word after you stop, median</p>
+          <p class="small">p90 4.5 s. 213 turns of scripted dialogues, synthetic voices, 3 runs; 4 turns got no reply.</p></div>
+        <div><p class="figure">40 of 40</p><p class="title">recorded &quot;yes&quot; answers approved</p>
+          <p class="small">20 people (Speech Commands), 2 runs; &quot;no&quot; denied 40 of 40.</p></div>
+        <div><p class="figure">8%</p><p class="title">of real mid-sentence pauses cut in on</p>
+          <p class="small">At Normal. 171 pauses by 22 people in meetings (AMI), not used for tuning.</p></div>
         <div><p class="figure">$1</p><p class="title">about, for a busy hour</p>
-          <p class="small">60 replies, by arithmetic from list prices. Not counting your agents' own spend.</p></div>
-        <div><p class="figure">3.4 s</p><p class="title">median reply, fully local</p>
-          <p class="small">Against 1.8 s for Sonnet, on an M5 Pro.</p></div>
+          <p class="small">60 replies, by arithmetic from list prices. Not counting your agents&#x27; own spend.</p></div>
       </div>
-      <details class="more-detail">
-        <summary>How the latency was measured, stage by stage</summary>
-        <div class="split">
-          <div class="stack">
-            <p class="body"><code>tests/e2e/latency.py</code> asks twelve plain questions on a live call, with a synthesized
-              voice as the user, and stamps each turn stage by stage. Vendors: Claude Sonnet 5.5 as the brain, Soniox ears,
-              ElevenLabs mouth. One 18-core Mac that other work kept busy. Run it with your own keys. It calls paid APIs.</p>
-            <p class="body">The headline is the run on Soniox stt-rt-v6, which Pointe uses since 2026-11-20 (the same day, v5
-              gave 2.02 s and 2.66 s). The stage table is the last full run, on v5 in a pre-release build of 2026-11-16: 1.86 s median, 2.21 s p90,
-              slowest turn 4.19 s. On v6 the ears stage is 0.47 s median, 0.60 s p90. No end-to-end run after 2026-11-20 is
-              recorded yet. The 1.08 s wait before the turn is taken is deliberate: a shorter one cuts people off
-              mid-sentence.</p>
-            <p class="small">Source: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/conversation-flow.md#7-a-faster-first-word-1140">conversation-flow.md §7</a>, <a href="https://github.com/ballerine-io/pointe/blob/main/docs/benchmarks.md">benchmarks.md</a>.</p>
-          </div>
-          <div class="scroll" tabindex="0" role="region" aria-label="Latency by stage">
-            <table class="table">
-              <caption class="small">Stages on Soniox v5 (2026-11-16), 24 turns, seconds. They overlap: the model is asked before the turn is taken.</caption>
-              <thead><tr><th scope="col">Stage</th><th scope="col" class="num">Median</th><th scope="col" class="num">p90</th></tr></thead>
-              <tbody>
-                <tr><td>Ears: last word to final transcript</td><td class="num">0.46</td><td class="num">0.52</td></tr>
-                <tr><td>The turn is taken, after the last word</td><td class="num">1.08</td><td class="num">1.10</td></tr>
-                <tr><td>Model: request to first token</td><td class="num">0.74</td><td class="num">0.82</td></tr>
-                <tr><td>Mouth: request to first audio</td><td class="num">0.22</td><td class="num">0.33</td></tr>
-                <tr><td>Client: playing to audible</td><td class="num">0.07</td><td class="num">0.11</td></tr>
-                <tr class="total"><td>Last word to first sound</td><td class="num">1.86</td><td class="num">2.21</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </details>
+      <p class="small" style="margin-top:12px">Measured on 2026-11-25 against a plain router we wrote. Where Pointe loses, how each number was made, and the raw rows: <a href="benchmarks/">Benchmarks</a>.</p>
+      <!-- bench:end -->
 
       <details class="more-detail">
         <summary>One engineer's 14 days of use</summary>
@@ -522,8 +495,8 @@
           </table>
           <p class="small note">3 to 16 November 2026, counted from the call journal on the Mac of the engineer who
             builds Pointe, so some calls were tests of it. Counts and durations only; no transcript text was read for
-            this. One person is not a study. The zero is real: the journal records no prompt answered through Pointe
-            in these two weeks.</p>
+            this. One person is not a study, and the journal is private, so these counts cannot be checked from the
+            repository. The zero is real: the journal records no prompt answered through Pointe in these two weeks.</p>
         </div>
       </div>
       </details>
@@ -538,7 +511,7 @@
       </div>
       <div id="apps" class="apps block">
         <!-- apps:begin (tools/apps_status.py writes this from site/pointe/apps.json; edit it there) -->
-        <div class="app-card" data-app="mac" data-status="open"><p class="kicker">Mac</p><h3 class="h3">Download for Mac (.dmg)</h3><p class="body">Drag to Applications, open, and Pointe sets itself up.</p><p class="app-cta"><a class="btn btn--primary" href="https://github.com/ballerine-io/pointe/releases/latest/download/Pointe.dmg">Download for Mac (.dmg)</a></p><p class="small app-meta">Pointe 0.8.6 · macOS 15+ · 4.6 MB</p></div>
+        <div class="app-card" data-app="mac" data-status="open"><p class="kicker">Mac</p><h3 class="h3">Download for Mac (.dmg)</h3><p class="body">Drag to Applications, open, and Pointe sets itself up.</p><p class="app-cta"><a class="btn btn--primary" href="https://github.com/ballerine-io/pointe/releases/latest/download/Pointe.dmg">Download for Mac (.dmg)</a></p><p class="small app-meta">Pointe 0.8.7 · macOS 15+ · 4.6 MB</p></div>
         <div class="app-card" data-app="iphone" data-status="open"><p class="kicker">iPhone</p><h3 class="h3">iPhone beta on TestFlight</h3><p class="body">The same call in your pocket. Pair it with one QR code on the Mac.</p><p class="app-cta"><a class="btn btn--primary" href="https://testflight.apple.com/join/gkRJccpc">Join the iPhone beta</a></p></div>
         <!-- apps:end -->
       </div>
@@ -666,7 +639,7 @@
     <span id="partners"></span><span id="founding-partners"></span><!-- earlier names of this section; old links still land here -->
     <div class="page partners">
       <div>
-        <h2 id="h-working-group" class="h3">Working group</h2>
+        <h2 id="h-working-group" class="h3">Voice Coding Working Group</h2>
         <p class="body">Teams that use Pointe report what breaks and weigh in on the roadmap and the benchmarks. Members
           get early builds and a channel with the maintainers.</p>
       </div>

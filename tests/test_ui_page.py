@@ -19,7 +19,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "pointe" / "ui.html").read_text()
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+from page_rig import CHROME  # noqa: E402
 
 # Every id the page tests (tests/e2e/page_*.py) and the iPhone parity tests look up. Renaming one breaks them silently
 # until the e2e runs; here it fails at once.
@@ -193,6 +193,7 @@ def test_settings_reopens_at_the_top_with_the_first_section_marked():
     assert got["reopened"] == {"top": 0, "marked": "voicelock"}
 
 
+@pytest.mark.skipif(sys.platform == "linux", reason="headless Chrome on Linux lists no microphone")
 @needs_chrome
 def test_mic_mode_toggle_follows_the_daemon_and_sets_the_preference():
     got = asyncio.run(_render("""(async () => {
@@ -285,6 +286,7 @@ CONNECT_STATES = """(async () => {
 })()"""
 
 
+@pytest.mark.skipif(sys.platform == "linux", reason="headless Chrome on Linux lists no microphone")
 @needs_chrome
 def test_connect_is_its_own_control_and_says_why_it_failed():
     got = asyncio.run(_render(CONNECT_STATES))

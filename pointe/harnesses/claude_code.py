@@ -45,6 +45,7 @@ class ClaudeCode(Harness):
     approvals = True
     attach = True
     starts = True
+    skips = True  # --permission-mode bypassPermissions, by the setting "sessions.permissions" (start_argv)
     joins_mid_turn = True  # /pointe:voice runs inside one of its turns
     permission_deadline = 280.0  # under the hook's own timeout, in hooks/hooks.json
     # Claude Code has no supported way for another process to interrupt a running turn (docs/harnesses.md): its inbox
@@ -141,22 +142,29 @@ class ClaudeCode(Harness):
 
     def can_start(self) -> str | None:
         if sys.platform != "darwin":
-            return "Starting Claude Code needs a terminal window, which Pointe opens only on a Mac for now."
+            if not shutil.which("tmux") and not os.environ.get(OPEN_WITH_ENV):
+                return ("Starting Claude Code here needs tmux (sudo apt install tmux). Or start claude yourself in the "
+                        "folder and run /pointe:voice in it.")
+            return None if shutil.which("claude") else "Claude Code is not installed on this machine."
         return None if shutil.which("claude") else "Claude Code is not installed on this Mac."
 
-    async def start(self, cwd: str, name: str, start_id: str) -> dict | None:
-        """A new terminal window running `claude` in `cwd`: a real session the user can type into. Its SessionStart hook
-        registers it with the voice (attach mode: its inbox socket), carrying `start_id`, so this returns None."""
+    async def start(self, cwd: str, name: str, start_id: str, skip: bool = False) -> dict | None:
+        """A new terminal window running `claude` in `cwd`: a real session the user can type into, skipping its
+        permission prompts with `skip`. Its SessionStart hook registers it with the voice (attach mode: its inbox
+        socket), carrying `start_id`, so this returns None."""
         why = self.can_start()
         if why:
             raise StartError(why)
-        script = start_script(cwd, name, start_id)
+        script = start_script(cwd, name, start_id, skip=skip)
         try:
-            await asyncio.to_thread(open_terminal, script)
+            await asyncio.to_thread(open_window, script, name)
         except (OSError, subprocess.SubprocessError) as e:
             logger.warning(f"no terminal window for a new Claude Code session: {type(e).__name__}")
-            raise StartError("Pointe could not open a terminal window for Claude Code.")
+            raise StartError(could_not_open())
         return None
+
+    def skip_check(self, cwd: str) -> str:
+        return skip_check(DEFAULT_HOME, cwd)
 
     reopens_in_terminal = True
 
@@ -207,10 +215,10 @@ class ClaudeCode(Harness):
             raise StartError(f"Not reopened: the folder of {found.name} is no longer there.")
         script = start_script(found.cwd, found.name, start_id, resume=found.id, home=found.home)
         try:
-            await asyncio.to_thread(open_terminal, script)
+            await asyncio.to_thread(open_window, script, found.name)
         except (OSError, subprocess.SubprocessError) as e:
             logger.warning(f"no terminal window to reopen a Claude Code session: {type(e).__name__}")
-            raise StartError("Pointe could not open a terminal window for Claude Code.")
+            raise StartError(could_not_open())
         return None
 
     async def send(self, session, text: str) -> bool:
@@ -317,24 +325,63 @@ def stop_flag(session, transcript: str) -> Path | None:
     return Path(HOST.state_dir) / STOP_DIR / sid
 
 
-def start_argv(name: str, settings: Path, resume: str = "") -> list[str]:
-    """How Pointe starts Claude Code: its default permission mode, said outright (the flag wins over a `defaultMode` in
-    the user's settings), and never a flag that skips prompts. A reopen resumes the session by its id and keeps its
-    own name (the hook still joins it under the name read back)."""
+# The one way Pointe starts a session that skips its permission prompts: a new session, with the setting on "skip"
+# (code.claude.com/docs/en/permission-modes: `--dangerously-skip-permissions` is the same mode).
+SKIP_ARGS = ("--permission-mode", "bypassPermissions")
+ASK_ARGS = ("--permission-mode", "default")
+
+
+def start_argv(name: str, settings: Path, resume: str = "", skip: bool = False) -> list[str]:
+    """How Pointe starts Claude Code: a permission mode always said outright (the flag wins over a `defaultMode` in the
+    user's settings). Its default mode, or with `skip` (a new session only) bypassPermissions; nothing else that skips
+    prompts gets through. A reopen resumes the session by its id in the default mode and keeps its own name (the hook
+    still joins it under the name read back)."""
+    if skip and resume:
+        raise StartError("Not reopened: Pointe reopens a session only in its default permission mode.")
     claude = shutil.which("claude") or "claude"
     if resume:
-        argv = [claude, "--resume", resume, "--permission-mode", "default", "--settings", str(settings)]
+        argv = [claude, "--resume", resume, *ASK_ARGS, "--settings", str(settings)]
     else:
-        argv = [claude, "--permission-mode", "default", "--name", name, "--settings", str(settings)]
-    refuse_bypass(*argv)
+        argv = [claude, *(SKIP_ARGS if skip else ASK_ARGS), "--name", name, "--settings", str(settings)]
+    refuse_bypass(*(argv[:1] + argv[3:] if skip else argv))  # all but the one mode the setting chose
     return argv
 
 
+def _settings(path: Path) -> dict:
+    try:
+        value = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def skip_check(home: Path, cwd: str) -> str:
+    """Whether a new session in `cwd` can skip its permission prompts without stopping at Claude Code's one-time check
+    in its terminal, which a session started by voice may have nobody to answer (code.claude.com/docs/en/permission-modes).
+    "ok": Claude Code recorded the user's yes (`skipDangerousModePermissionPrompt` in the account's user settings, or
+    managed settings). "confirm": no yes recorded; Pointe asks the user once. "off": a settings file sets
+    `permissions.disableBypassPermissionsMode`, so Claude Code would refuse the mode."""
+    user, managed = _settings(home / "settings.json"), _settings(MANAGED_SETTINGS)
+    repo = [_settings(Path(cwd or ".") / ".claude" / n) for n in ("settings.json", "settings.local.json")]
+    for found in (managed, user, *repo):
+        rules = found.get("permissions")
+        if isinstance(rules, dict) and rules.get("disableBypassPermissionsMode") == "disable":
+            return "off"
+    return "ok" if True in (user.get("skipDangerousModePermissionPrompt"), managed.get("skipDangerousModePermissionPrompt")) \
+        else "confirm"
+
+
 def start_script(cwd: str, name: str, start_id: str, root: Path = Path(__file__).resolve().parents[2], resume: str = "",
-                 home: str = "") -> Path:
+                 home: str = "", skip: bool = False) -> Path:
     """The `.command` file a terminal runs for a new session (or a reopened one: `resume`, in account `home`), and the
     settings file with the hook that joins it. No secret is in either: the hook reads the daemon's token from the state
-    dir, as /pointe:voice does."""
+    dir, as /pointe:voice does.
+
+    With `skip`, the daemon has the user's yes (skip_check, or theirs to Pointe's question), so the settings say it for
+    this session alone: no check in the terminal, and nothing written to the user's own settings. They also accept the
+    voice's messages, which Claude Code would otherwise hold for approval in a session that skips prompts. Should
+    Claude Code still end before its session starts (a policy Pointe cannot see refuses the mode), the script starts
+    it again asking first, so a start never waits on a terminal nobody answers."""
     state = Path(HOST.state_dir or os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
     port = str(getattr(HOST, "port", None) or os.environ.get(PORT_ENV, "7860"))
     folder = state / "starts"
@@ -346,17 +393,29 @@ def start_script(cwd: str, name: str, start_id: str, root: Path = Path(__file__)
         except OSError:
             pass
     settings, script = folder / f"{start_id}.json", folder / f"{start_id}.command"
+    started = folder / f"{start_id}.started"  # its session started: written by its own SessionStart hook
     hook = " ".join(shlex.quote(a) for a in [str(root / "bin" / "register-session"), "--quiet", "--name", name, "--start", start_id])
+    hooks = [{"type": "command", "timeout": 10, "command": hook}]
+    extra = {}
+    if skip:
+        hooks.append({"type": "command", "timeout": 5, "command": f"touch {shlex.quote(str(started))}"})
+        extra = {"skipDangerousModePermissionPrompt": True, "crossSessionInbound": "accept"}
     # "startup" only (or "resume" for a reopen): a /clear or /resume later must not register it again under a new id
-    settings.write_text(json.dumps({"hooks": {"SessionStart": [{"matcher": "resume" if resume else "startup", "hooks": [
-        {"type": "command", "timeout": 10, "command": hook}]}]}}))
-    command = " ".join(shlex.quote(a) for a in start_argv(name, settings, resume))
+    settings.write_text(json.dumps({**extra, "hooks": {"SessionStart": [{"matcher": "resume" if resume else "startup",
+                                                                          "hooks": hooks}]}}))
+    command = " ".join(shlex.quote(a) for a in start_argv(name, settings, resume, skip=skip))
     account = f" CLAUDE_CONFIG_DIR={shlex.quote(home)}" if home else ""
+    run = f"exec {command}\n"
+    if skip:
+        asking = " ".join(shlex.quote(a) for a in start_argv(name, settings))
+        run = (f"{command}\nstatus=$?\n[ -e {shlex.quote(str(started))} ] && exit $status\n"
+               f"echo 'Pointe: Claude Code did not start skipping permission prompts. Starting it to ask before actions.'\n"
+               f"exec {asking}\n")
     script.write_text(f"#!/bin/sh\n# Written by Pointe: {'reopens' if resume else 'starts'} Claude Code here and joins it to "
                       f"the voice. Safe to delete.\n"
                       f"cd {shlex.quote(cwd)} || exit 1\n"
                       f"export CLAUDE_VOICE_STATE={shlex.quote(str(state))} {PORT_ENV}={shlex.quote(port)}{account}\n"
-                      f"exec {command}\n")
+                      + run)
     settings.chmod(0o600)
     script.chmod(0o700)
     return script
@@ -384,6 +443,45 @@ def open_terminal(script: Path) -> None:
     subprocess.run(argv, check=True, capture_output=True, timeout=15, env=childenv.child_env())
 
 
+TMUX_SESSION = "pointe"  # the person's own tmux session that holds, one window each, the sessions Pointe starts on Linux
+
+
+def opens_where() -> str:
+    """Where a Claude Code session Pointe starts or reopens shows up, in the words the voice and the page say."""
+    if sys.platform == "darwin":
+        return "in a new terminal window on the Mac"
+    return f"in a tmux window on this machine (to see it: tmux attach -t {TMUX_SESSION})"
+
+
+def could_not_open() -> str:
+    if sys.platform == "darwin" or os.environ.get(OPEN_WITH_ENV):
+        return "Pointe could not open a terminal window for Claude Code."
+    return "Pointe could not open a tmux window for Claude Code: is tmux working (tmux ls)?"
+
+
+def open_in_tmux(script: Path, name: str) -> None:
+    """Linux: the script in a new window of tmux session `pointe`, made by the first start. tmux, not a desktop terminal:
+    the daemon runs detached, often with no display (SSH, a server), and which terminal a desktop has differs; a tmux
+    window outlives any terminal and is reached from anywhere with `tmux attach -t pointe`."""
+    run = f"/bin/sh {shlex.quote(str(script))}"
+    env = childenv.child_env()
+    if subprocess.run(["tmux", "has-session", "-t", TMUX_SESSION], capture_output=True, timeout=10, env=env).returncode != 0:
+        made = subprocess.run(["tmux", "new-session", "-d", "-s", TMUX_SESSION, "-n", name, "-x", "200", "-y", "50", run],
+                              capture_output=True, timeout=15, env=env)
+        if made.returncode == 0:
+            return  # else another start made it first: add a window to it
+    subprocess.run(["tmux", "new-window", "-d", "-t", f"{TMUX_SESSION}:", "-n", name, run], check=True,
+                   capture_output=True, timeout=15, env=env)
+
+
+def open_window(script: Path, name: str) -> None:
+    """Where a started or reopened session runs: a terminal window on a Mac (or the tests' own opener), tmux elsewhere."""
+    if sys.platform == "darwin" or os.environ.get(OPEN_WITH_ENV):
+        open_terminal(script)
+    else:
+        open_in_tmux(script, name)
+
+
 def _own_anthropic_key() -> str | None:
     import vendors
 
@@ -404,7 +502,8 @@ def _env(home: str) -> dict:
 
 # Where Claude Code reads `crossSessionInbound` (its settings reference). The --settings flag sits between managed and
 # user settings and cannot be seen from here.
-MANAGED_SETTINGS = Path("/Library/Application Support/ClaudeCode/managed-settings.json")
+MANAGED_SETTINGS = Path("/Library/Application Support/ClaudeCode/managed-settings.json" if sys.platform == "darwin"
+                        else "/etc/claude-code/managed-settings.json")
 INBOUND_ORDER = {"accept": 0, "hold": 1, "refuse": 2}
 BYPASS_MODES = ("bypassPermissions", "plan")  # plan counts as bypassing when bypass is available: assume it can be
 MODE_TAIL_BYTES = 256 << 10

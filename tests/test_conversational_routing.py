@@ -66,7 +66,8 @@ def test_fixture_names_do_not_collide_with_pointes_own_tests():
     hits = []
     for base in (ROOT / "tests", ROOT / "bench"):
         for path in base.rglob("*"):
-            if not path.is_file() or "conversational" in path.parts or path.name == Path(__file__).name:
+            if not path.is_file() or "conversational" in path.parts or path.name == Path(__file__).name \
+                    or path.is_relative_to(ROOT / "bench" / "results"):  # recorded rows are data, not fixtures
                 continue
             if path.suffix not in (".py", ".md", ".json", ".txt", ".toml", ".sh", ".jsonl", ".html", ""):
                 continue
@@ -181,6 +182,7 @@ def perfect_policy(conv: dict):
     return policy
 
 
+@pytest.mark.slow
 def test_echo_arm_through_the_runner_and_the_null_floor():
     env = RunEnv(run_id="t", root=tmp_root(), checkout=ROOT)
     conv = DS["conversation"][0]
@@ -305,6 +307,7 @@ class _SlowAgentArm(EchoArm):
         self.counts[name] += 1
 
 
+@pytest.mark.slow
 def test_a_turn_waits_for_the_agent_that_got_the_request():
     env = RunEnv(run_id="t", root=tmp_root(), checkout=ROOT)
     conv = DS["conversation"][1]
@@ -316,6 +319,7 @@ def test_a_turn_waits_for_the_agent_that_got_the_request():
     assert [r["correct"] for r in res["rows"]] == [True, True]
 
 
+@pytest.mark.slow
 def test_a_turn_is_read_only_after_the_agent_ends_its_turn():
     env = RunEnv(run_id="t", root=tmp_root(), checkout=ROOT)
     conv = DS["conversation"][1]

@@ -2,10 +2,12 @@ name: ui
 # The tests that put windows on a screen: the iPhone app's UI tests in the Simulator, the Mac smoke (the Accessibility
 # API) and the Mac app's XCUITests. They take the keyboard and the pointer, so on a person's Mac they refuse to start
 # (tools/ui_guard.py); here nobody is at the screen. Each job uploads its screenshots: a release takes them from the run
-# on its version commit (docs/releasing.md), never from a Mac somebody works at.
+# on its version commit (docs/releasing.md), never from a Mac somebody works at. They run when apps/ or this workflow
+# changes, and on a tag push whatever changed (GitHub does not evaluate path filters on tags).
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths: ["apps/**", "tools/ui_guard.py", ".github/workflows/ui.yml"]
   pull_request:
     paths: ["apps/**", "tools/ui_guard.py", ".github/workflows/ui.yml"]
@@ -15,6 +17,12 @@ on:
         description: "Some iPhone suites or tests only, by name (DemoUITests ParityUITests/testDisconnectingASessionAsksFirst); empty runs them all"
         required: false
         default: ""
+# A newer push to main cancels the older main run still going: the iPhone suite alone takes 70 to 80 minutes, and runs
+# for commits already superseded held the few macOS runners for hours. Every other run (a tag, a pull request, a
+# dispatch) is in a group of its own, so nothing cancels it; a release tag's run always finishes.
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'ui-main' || format('ui-{0}', github.run_id) }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -22,7 +30,8 @@ jobs:
   # that need a test daemon or a stand-in Mac skip themselves here (each says which driver in apps/ios/e2e/ runs it).
   ios-ui:
     runs-on: macos-26
-    timeout-minutes: 90
+    # The tests alone take 70 to 80 minutes on a hosted runner; at 90 a busy day timed the job out with no artifacts.
+    timeout-minutes: 120
     env:
       # xcodebuild hands the test runner the variables named TEST_RUNNER_*, without the prefix. CI=true is what the
       # bundle's own guard asks for (apps/ios/PointeUITests/UIGuard.swift).
