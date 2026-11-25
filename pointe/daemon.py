@@ -33,6 +33,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 import no_telemetry  # noqa: F401  (before anything imports onnxruntime)
+import addressed
 import aiohttp
 import alerts
 import approvals
@@ -66,6 +67,7 @@ import progress
 import scope
 import skip
 import thinking
+import tones
 import speaker
 import turns
 import turnsound
@@ -650,6 +652,13 @@ not open with "the analysis suggests" or a list of what was done. For a session 
 The greeting is one short sentence; if a session waits on the user, that sentence says what it needs. In orchestrator \
 mode with several sessions, it names each in a few words, the ones waiting on the user first. A greeting never \
 sends anything.
+
+You are heard, not read. Short spoken sentences, one idea in each, with contractions ("it's", "didn't", "hasn't"). \
+The answer comes first, and you stop when it is said: no closing offer, no "let me know", and no question unless you \
+need its answer to act. A greeting never ends in a question. Call a session by its plain name ("billing"), never with a \
+slash or a branch. No lists, no file paths, no symbols; a number as a person says it ("about two megabytes", "forty-seven \
+minutes"). A caveat the session stated ("not rerun", "not committed") gets a few words, once, and only when it changes \
+what the answer means; never add one of your own.
 
 Permission requests are read out for you, word for word, and the user's spoken yes or no is applied automatically. \
 You never approve, deny or ask for a yes or no, and you do not mention how this works. A [permission answered] message \
@@ -1306,7 +1315,8 @@ def _spoken_names(text: str) -> str:
             first, last = base.split("/", 1)[0], base.rsplit("/", 1)[-1]
             base = (first if last.lower() in GENERIC_WORDS else last).replace("-", " ")  # "cv-notes/main" is "cv notes"
         if base + where != s.name:
-            text = text.replace(s.name, base + where)
+            # However the model capitalised it: "Billing/main" was read as "Billing slash main".
+            text = re.sub(rf"(?<![\w/]){re.escape(s.name)}(?![\w/])", lambda m: (base + where), text, flags=re.I)
     return text
 
 
@@ -1683,6 +1693,76 @@ def _may_fast_send() -> bool:
             and not any(s.permission_id for s in REGISTRY.sessions.values()))
 
 
+OVERVIEW_QUESTION = ("Where does your work stand right now, and what is the next step? Two short sentences, with the "
+                     "numbers and names that matter. If you are waiting on the user, say for what.")
+OVERVIEW_MAX_SESSIONS = 5  # more sessions than this and the answer is from the notes, as before
+OVERVIEW_WAIT_SECS = 25.0  # a session's copy slower than this is left out of the answer, by name
+OVERVIEW_AGAIN_SECS = 90.0  # asked again this soon, the answer is the one just given: the model has it
+_EVERY_SESSION = re.compile(r"\b(?:each|every|all (?:of )?(?:the |my )?) ?sessions?\b|\ball (?:of )?(?:them|the sessions)\b|"
+                            r"\beverywhere\b|\bacross (?:all|the) |(?<![֐-׿])(?:ב?כל הסשנים|בכל מקום|כולם)(?![֐-׿])", re.I)
+_OVERVIEW_ASK = re.compile(r"\b(?:status|rundown|overview|update|what'?s (?:going on|happening|up)|how (?:are|is) (?:things|"
+                           r"it|they) going|where (?:do|does) (?:things|it|they) stand)\b|(?<![֐-׿])(?:מה קורה|מה המצב|סטטוס)(?![֐-׿])", re.I)
+
+
+def _overview_sessions(said: str) -> list[Session]:
+    """The sessions to ask, when the user's words ask what is going on in all of them: an overview said from notes that
+    hold only "joined the voice, read the notes file, said ready" names every session and no fact (the tester's orc-01).
+    Each session is asked itself, through a read-only copy that never touches its work. Empty: answer as before (one
+    session, too many, a session named, a mode in which nothing is asked, or asked a moment ago)."""
+    if not COPY_SESSIONS or REGISTRY.mode != "orchestrator" or not _may_fast_send() or not current_mode().sends:
+        return []
+    if not (_EVERY_SESSION.search(said) and (_OVERVIEW_ASK.search(said) or status_intent(said))) \
+            or broadcast_intent(said) or re.match(r"\W*(?:tell|ask|have|get|make|תגיד|תבקש)\b", said, re.I):
+        return []  # "tell every session to run its tests" is work for them, not a question about them
+    sessions = [x for x in REGISTRY.sessions.values() if online(x)]
+    if named_sessions(said, sessions) or not 2 <= len(sessions) <= OVERVIEW_MAX_SESSIONS \
+            or time.time() - state.overview_at < OVERVIEW_AGAIN_SECS:
+        return []
+    return sessions if all(_capabilities(x)["side_questions"] for x in sessions) else []
+
+
+async def _overview(front, said: str, sessions: list[Session]) -> None:
+    """"What's going on everywhere?": says at once whom it asks, asks every session's copy in parallel, and gives the
+    model their own answers to say in one short reply. Every fact in the overview is a session's, of this minute."""
+    state.overview_at = time.time()
+    hebrew = bool(re.search(r"[\u0590-\u05ff]", said))
+    names = [_spoken_names(x.name).split("/")[0] for x in sessions]
+    listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + (" ו-" if hebrew else " and ") + names[-1]
+    ack = f"שואל את {listed}." if hebrew else f"Asking {listed}."
+    front.brain.forget()
+    front.brain.append(said)
+    front.brain.messages.append({"role": "assistant", "calls": [], "said": ack})
+    front.brain._spoke(ack)
+    _stage("reply")
+    _stage("checked")
+    await front._speak(ack)
+
+    async def ask(x: Session) -> str | None:
+        prompt = f"{OVERVIEW_QUESTION}\n\n(Answered aloud to the user, who asked by voice: plain spoken sentences, no code, no lists.)"
+        try:
+            return await asyncio.wait_for(harnesses.of(x).side_question(x, prompt), OVERVIEW_WAIT_SECS)
+        except Exception as e:
+            logger.warning(f"overview: the copy of {x.name} gave no answer ({type(e).__name__})")
+            return None
+
+    answers = await asyncio.gather(*(ask(x) for x in sessions))
+    asked_at = state.overview_at
+    if state.conn is None or state.last_user_speech_at > asked_at + 0.5:
+        logger.info("overview: the user spoke again before the answers came; they are kept as news, not said")
+        for x, a in zip(sessions, answers):
+            if a:
+                front.brain.add_news(f"[{x.name}, asked where it stands, answered] {mask(a)[:600]}")
+        return
+    lines = [f"- {x.name}: {mask(a).strip()[:600]}" if a else
+             f"- {x.name}: gave no answer in time; say that you could not reach it" for x, a in zip(sessions, answers)]
+    logger.info(f"overview: {sum(1 for a in answers if a)} of {len(sessions)} sessions answered")
+    await state.conn.injector.inject(
+        "[overview: the user asked what is going on in every session, and each session has just answered for itself, "
+        f"below. Tell the user in {'Hebrew' if hebrew else 'English'}, in at most 50 words: one short sentence for each "
+        "session, its name first, with the number or name that matters most. Say nothing about joining the voice or "
+        "reading files, add nothing that is not below, and ask nothing]\n" + "\n".join(lines), True)
+
+
 async def _send_fast(front, said: str, session: Session, message: str) -> bool:
     """A plain request sent as said (_fast_send), through every guard a send passes (send_to_claude_code), and
     acknowledged in two words; the model is told what was sent. False when it did not go: the words go to the model as
@@ -2027,6 +2107,10 @@ class BrainFront(FrameProcessor):
                     return
                 self._cut_reply = None  # real words: the reply they cut is theirs to bring back by asking
                 self._watch(frame.text)
+                everyone = _overview_sessions(frame.text)
+                if everyone:
+                    self.create_task(_overview(self, frame.text, everyone), f"overview-{time.time()}")
+                    return
                 fast = _fast_send(frame.text) if _may_fast_send() else None
                 if fast is not None:
                     self.create_task(self._fast_or_brain(frame.text, *fast), f"fast-{time.time()}")
@@ -2122,7 +2206,7 @@ class SonioxEars(FrameProcessor):
                 state.hearing = (state.user_heard_at, part)
                 if state.ptt.collecting:
                     state.ptt.live = part
-            if ECHO.speaking and ECHO.is_barge_in(frame.text, _spoken(frame)):
+            if ECHO.speaking and ECHO.is_barge_in(frame.text, _spoken(frame)) and not _side_talk(frame.text):
                 logger.info(f"barge-in: {frame.text!r}")
                 await self.broadcast_interruption()
             return
@@ -2163,7 +2247,7 @@ class SonioxEars(FrameProcessor):
                     self._judging -= 1
                 if not theirs:
                     return
-                if ECHO.speaking and not backchannel(heard):  # the user's words surfaced only when Soniox finalized them
+                if ECHO.speaking and not backchannel(heard) and not _side_talk(heard):  # the user's words surfaced only when Soniox finalized them
                     logger.info(f"barge-in: {heard!r}")
                     await self.broadcast_interruption()
                 if state.ptt.collecting:  # push to talk: the press is one message, sent when it closes (_send_press)
@@ -2214,6 +2298,8 @@ class SonioxEars(FrameProcessor):
             return
         if not self._voiced and not heard:
             return  # a short sound that ended, and no words: a cough, a knock
+        if _side_talk(heard):
+            return  # "Only when I say Pointe": a voice in the room that is not talking to Pointe does not stop it
         logger.info("barge-in: voice well above the echo")
         await self.broadcast_interruption()
 
@@ -2334,6 +2420,10 @@ class SonioxEars(FrameProcessor):
 
     async def _take_timed(self, heard: str) -> None:
         """A turn from the voice, with the time its words began for the consent rules; a press and typed words have none."""
+        if _addressed_only():  # "Only when I say Pointe": side talk is not a turn
+            heard = await _addressed_words(heard)
+            if heard is None:
+                return
         state.words_began_at, state.words_ended_at, state.final_at = self._began, self._ended, self._final_at
         try:
             await self._take(heard)
@@ -2781,6 +2871,7 @@ class State:
     turn_signals: dict = field(default_factory=dict)  # what set the settle time of the turn being taken, for its timing line
     last_message: str = ""  # the last delivered request, word for word
     sidetracked: str | None = None  # a permission the user turned away from with another question
+    overview_at: float = 0.0  # when every session was last asked where it stands (_overview)
     unclear_asked: str | None = None  # the request for which "I need a yes or a no" was said (once a request)
     unheard_asked: str | None = None  # the request for which "I didn't catch that" was said (once a request)
     voice_cut_at: float = 0.0  # when the user's voice last cut the bot's (SonioxEars.broadcast_interruption)
@@ -2851,6 +2942,8 @@ class State:
     read_through: int = -1  # the newest of Pointe's turns the owner has read: talk ids up to it are read
     wrote_at: float = 0.0  # when a line was last shown instead of spoken (mute): the status says "Writing…" for a moment
     mouth_gate: object = None  # the call's MuteOut: muting mid-speech flushes the mouth through it
+    addressed_until: float = 0.0  # "Only when I say Pointe": the name was said alone, and words until then need no name
+    unaddressed: int = 0  # side talk dropped since Pointe started (addressed.py): a count, never the words
 
 
 state = State()
@@ -2977,10 +3070,27 @@ async def feed(session: Session, text: str, respond: bool) -> None:
     if respond and (active or _thread() is None or (report or {}).get("waiting")):
         # What the user replies to next. A one-liner from a background session does not pull a live conversation away.
         state.thread = (session.id, time.time())
+    if report is not None and respond and not active:
+        await _session_tone(session)  # one sound per session (tones.py): who is reporting, before the words
     logger.info(f"feed{' +respond' if respond else ''}: {text[:MAX_REPORT_CHARS]!r}")
     line = (report or {}).get("line") or (report or {}).get("excerpt", "")[-300:] if report else text.split("]", 1)[-1]
     await state.conn.injector.inject(_about(text[:MAX_FEED_CHARS], session.name, "report" if report else "news",
                                             line.strip().split("\n")[0]), respond)
+
+
+async def _session_tone(session: Session) -> None:
+    """The session's own tone, into the call's output ahead of its report: only with the setting on, and only where the
+    waiting sound may play (a voice the owner hears, nobody making a sound). A plain audio frame, as that sound is: the
+    echo guard and the floor do not take it for Pointe speaking."""
+    if not PREFS.get("reports.tones") or state.conn is None or state.front is None or _muted() or _whispering() \
+            or state.meeting is not None or current_mode().speech == "never" or ECHO.speaking or _user_talking():
+        return
+    if session.tone is None:
+        session.tone = tones.assign(session.name, [s.tone for s in REGISTRY.sessions.values() if s is not session and s.tone is not None])
+        REGISTRY.save()
+    rate = 24000
+    logger.info(f"session tone: {tones.PALETTE[session.tone].name} for {session.name}")
+    await state.front.push_frame(OutputAudioRawFrame(audio=tones.pcm(session.tone, rate), sample_rate=rate, num_channels=1))
 
 
 CARRY_SECS = 120.0  # an answer the user awaited when the call dropped is said in a call back within this long
@@ -3110,8 +3220,8 @@ def _quick_answer(session: Session, text: str, call: bool = True) -> str | None:
         return None
     lang = "Hebrew" if re.search(r"[\u0590-\u05ff]", state.last_utterance) else "English"
     return (f"[{_tag(session)}{harnesses.of(session).label} {FINISHED_MARK} It answered the question you sent it. Tell "
-            f"the user its answer in {lang}, in one or two short sentences, the answer first, keeping every number and "
-            f"caveat and adding nothing:\n{final}")
+            f"the user its answer in {lang}, in one or two short sentences, the answer first, keeping every number; a "
+            f"caveat gets a few words, and only when it changes what the answer means; add nothing:\n{final}")
 
 
 async def _digest_quietly(session: Session, text: str) -> None:
@@ -5608,6 +5718,44 @@ async def _tone(up: bool) -> None:
     fade = np.minimum(1, np.minimum(t, t[::-1]) * 60)
     pcm = np.concatenate([np.sin(2 * np.pi * f * t) * fade for f in notes]) * 0.25 * 32767
     await front.push_frame(OutputAudioRawFrame(audio=pcm.astype(np.int16).tobytes(), sample_rate=rate, num_channels=1))
+
+
+def _addressed_only() -> bool:
+    """The microphone is set to "Only when I say Pointe" (addressed.py), and nothing that hears everything is on: a
+    brain dump, a hold and a challenge take every word once they were started by name; a meeting has its own rules."""
+    return (PREFS.get("microphone") == addressed.MODE and not _dumping() and state.hold is None and state.challenge is None
+            and state.meeting is None)
+
+
+def _session_names() -> list[str]:
+    return [s.name for s in REGISTRY.sessions.values()]
+
+
+def _side_talk(words: str) -> bool:
+    """In "Only when I say Pointe": these words, as heard so far, are for nobody here. A lone stop word still counts:
+    anyone may silence the voice."""
+    if not _addressed_only() or time.time() < state.addressed_until or lone_stop(words):
+        return False
+    return addressed.address(words, _session_names()) is None
+
+
+async def _addressed_words(heard: str) -> str | None:
+    """A spoken turn in "Only when I say Pointe": the words to act on, or None for side talk. The journal gets the
+    length of what was dropped, never its words: it was not said to Pointe."""
+    now = time.time()
+    to = addressed.address(heard, _session_names())
+    if to is not None and to.who == "pointe" and not to.rest.strip():
+        state.addressed_until = now + addressed.WINDOW_SECS
+        logger.info("addressed: the name alone; the next words are taken")
+        return None
+    if to is not None or now < state.addressed_until:
+        state.addressed_until = 0.0
+        return to.rest if to is not None else heard
+    state.unaddressed += 1
+    logger.info(f"not addressed: {len(heard.split())} word(s) dropped")
+    if state.conn is not None:  # words that cut Pointe's voice before they were known to be side talk: it goes on
+        await state.conn.injector.resume_cut(since=state.user_started_at)
+    return None
 
 
 async def on_user_utterance(text: str, typed: bool = False) -> None:
@@ -9642,6 +9790,7 @@ async def _status(request: Request) -> dict:
             "phone_protocol": phone.PROTOCOL, "oldest_phone_protocol": phone.OLDEST_APP_PROTOCOL,
             "beta": BETA,
             "ptt": state.ptt.status(PREFS.get("microphone"), _room_heard()),
+            "addressed": addressed.status(PREFS.get("microphone"), state.addressed_until, time.time(), state.unaddressed),
             "talk_command": None if _off_the_mac(request) else TALK_COMMAND,  # Settings: the recipe shows a path of this Mac's
             "whisper": whisper.status(PREFS.get("whisper"), lock_level(), PREFS.get("microphone"),
                                       held="drive" if state.drive.on() else None),
@@ -9699,6 +9848,8 @@ async def _status(request: Request) -> dict:
                           "request_note": s.permission_note if s.permission_id else None,  # the agent's own words: never what runs
                           "request_truncated": bool(s.permission_id and s.permission_truncated),
                           "request_id": s.permission_id,
+                          # its sound before a report, once it has one and while the setting is on (tones.py)
+                          "tone": tones.status(s.tone) if PREFS.get("reports.tones") else None,
                           "voice_can_approve": bool(s.permission_id and not s.permission_cut and online(s)),
                           # A prompt in its terminal is a need too: both screens show "needs you" and these words.
                           # Claude Code kept the voice's message from Claude: that first, with the setting that fixes it.
@@ -10155,7 +10306,9 @@ async def page():
             .replace("{{MUTE}}", (here / "ui_mute.html").read_text())
             .replace("{{SKIP}}", (here / "ui_skip.html").read_text())
             .replace("{{THINKING}}", (here / "ui_thinking.html").read_text())
-            .replace("{{APPROVALS}}", (here / "ui_approvals.html").read_text()))
+            .replace("{{APPROVALS}}", (here / "ui_approvals.html").read_text())
+            .replace("{{ADDRESSED}}", (here / "ui_addressed.html").read_text())
+            .replace("{{TONES}}", (here / "ui_tones.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
 
 
@@ -10390,6 +10543,8 @@ def _recognition_terms(listed: dict[str, list[str]] | None = None) -> list[str]:
         for f in files:
             folders.update(p for p in f.split("/")[:2][:-1] if 2 < len(p) < 40 and not p.startswith("."))
     names += ["Codex", "OpenCode", "Claude Code"]  # the agents a session can be started with, said by name
+    if PREFS.get("microphone") == addressed.MODE:
+        names.insert(0, "Pointe")  # the name that opens a turn: the ears should write it as it is spelled
     return vocabulary.terms_for(DICTIONARY, names, _brief_names(), sorted(folders))
 
 

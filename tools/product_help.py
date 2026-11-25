@@ -352,15 +352,27 @@ class Topic:
 
 
 TOPICS = (
-    Topic("mic-mode", "Microphone: Always on or Push to talk",
+    Topic("mic-mode", "Microphone: Always on, Only when I say Pointe, or Push to talk",
           ("push to talk", "always on", "open mic", "microphone mode", "mic mode", "ptt", "hold to talk mode",
            "turn off push to talk", "turn on push to talk", "לחץ ודבר", "לחיצה לדיבור", "פוש טו טוק", "תמיד פתוח",
            "מיקרופון פתוח", "מצב מיקרופון"),
-          "Always on hears you whenever you are not muted; Push to talk hears you only while you press the mic. It is "
-          "one setting, so the page and the app agree.",
-          iphone=(("switch", "Always on|Hold to talk"), ("menu", "Microphone", "Always on|Push to talk")),
-          page=(("settings", "Microphone", "Microphone", "Always on|Push to talk"), ("switch", "Always on|Hold to talk")),
+          "Always on hears you whenever you are not muted; Only when I say Pointe hears everything and acts only on "
+          "words that say Pointe's name or a session's; Push to talk hears you only while you press the mic. It is one "
+          "setting, so the page and the app agree.",
+          iphone=(("switch", "Always on|Say “Pointe”|Hold to talk"), ("menu", "Microphone", "Always on|Only when I say Pointe|Push to talk")),
+          page=(("settings", "Microphone", "Microphone", "Always on|Only when I say Pointe|Push to talk"), ("switch", "Always on|Say “Pointe”|Hold to talk")),
           doc="push-to-talk.md"),
+    Topic("addressed", "Only when I say Pointe: ignore side talk",
+          ("only when i say pointe", "say pointe", "ignore side talk", "side talk", "stop listening to my phone call",
+           "it hears my phone calls", "it answers when i talk to someone else", "wake word", "say your name", "addressed",
+           "רק כשאני אומר פוינט", "מילת השכמה", "הוא עונה כשאני מדבר עם מישהו אחר", "שיחת טלפון"),
+          "With the microphone set to Only when I say Pointe, a spoken turn is acted on only when it starts with "
+          "Pointe's name or a session's, or ends with \", Pointe\": \"Pointe, what's billing doing\", \"billing, run the "
+          "tests\". Anything else is treated as side talk and dropped: not kept, not sent, never a yes to a request. Say "
+          "\"Pointe\" alone and the next words need no name.",
+          iphone=(("switch", "Say “Pointe”"), ("menu", "Microphone", "Only when I say Pointe")),
+          page=(("settings", "Microphone", "Microphone", "Only when I say Pointe"), ("switch", "Say “Pointe”")),
+          doc="addressed-speech.md"),
     Topic("talk-button", "Talk button: hold or tap",
           ("hold to talk", "tap to talk", "hold or tap", "hold vs tap", "hold and tap", "tap or hold", "tap and hold", "talk button", "tap once", "instead of holding", "tap instead of hold",
            "hold instead of tap", "keep holding", "לחיצה ארוכה", "להחזיק", "הקשה", "ללחוץ פעם אחת"),
@@ -438,6 +450,13 @@ TOPICS = (
           "request it says the session is working. When a reply takes long, one soft sound says your words were heard; "
           "it never plays with the reply, while Pointe is muted, in whisper mode or in a meeting.",
           iphone=(("menu", "Waiting sound"),), page=(("settings", "Turn taking", "Waiting sound"),), doc="thinking.md"),
+    Topic("session-tones", "Session tones: one sound per session",
+          ("session tones", "a sound per session", "tone before a report", "what is that tone", "which session is that sound",
+           "different sound for each session", "turn on session tones", "turn off session tones", "צליל לכל סשן", "צלילי סשן"),
+          "With session tones on, a short tone plays before a background session's report, the same tone for that session "
+          "every time, so you know who is reporting before the first word. Off unless you turn it on. A session's row "
+          "names its tone. Never while Pointe is muted, in whisper mode or in a meeting.",
+          iphone=(("menu", "Session tones"),), page=(("settings", "Turn taking", "Session tones"),), doc="session-tones.md"),
     Topic("approvals-record", "Approvals record: what was approved, when and how",
           ("approvals record", "approval history", "what did i approve", "what have i approved", "list of approvals", "audit",
            "who approved", "voice lock score", "היסטוריית אישורים", "מה אישרתי", "רשימת האישורים"),

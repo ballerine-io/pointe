@@ -64,6 +64,7 @@ struct API {
         var dictionary: DictionaryStatus?  // the dictionary (Vocabulary.swift); nil from a Mac without it
         var whisper: WhisperStatus?  // whisper mode (Whisper.swift); nil from a Mac without it
         var reading: ReadingStatus?  // mute, the call's (Mute.swift; the wire's name is reading mode's); nil from a Mac without it
+        var addressed: Addressed?    // "Only when I say Pointe" is on (Addressed.swift); nil otherwise, or from an older Mac
         var phase: Phase?            // thinking, or a session working on a request (Thinking.swift); nil when neither, or from an older Mac
         var held: HeldStatus?        // session mode: the other sessions' news, held and not spoken; nil from an older Mac
         var idle_hangup: Bool?      // the Mac's idle timer ended the last call: not redialled
@@ -259,7 +260,7 @@ struct API {
 
     /// The Mac's microphone gate. `open` is the truth the ring shows.
     struct PTTStatus: Decodable, Equatable {
-        let mode: String?        // "always" or "ptt"
+        let mode: String?        // "always", "addressed" or "ptt"
         let open: Bool?
         let closed_why: String?  // "released", "held too long", "no audio", "switched to push to talk"
         let room_heard: Bool?    // a meeting is on: the room reaches the meeting without a press; talking to Pointe still needs one
@@ -413,6 +414,7 @@ struct API {
         var patience: String    // "turns.patience": quick, normal or patient (Turns.swift)
         var waitCue: Bool?      // "thinking.cue": the waiting sound (Thinking.swift); nil from a Mac without it
         var progressSpoken: Bool?  // "progress.spoken": say how a session is doing while it works; nil from a Mac without it
+        var sessionTones: Bool?    // "reports.tones": one sound per session (Tones.swift); nil from a Mac without it
 
         enum CodingKeys: String, CodingKey {
             case defaultMode = "meeting.default_mode", autoLookups = "meeting.auto_lookups"
@@ -421,7 +423,7 @@ struct API {
             case watchApprove = "alerts.watch_approve"
             case showOnPhone = "show.on_phone"
             case patience = "turns.patience"
-            case waitCue = "thinking.cue", progressSpoken = "progress.spoken"
+            case waitCue = "thinking.cue", progressSpoken = "progress.spoken", sessionTones = "reports.tones"
         }
 
         init(from decoder: Decoder) throws {
@@ -438,6 +440,7 @@ struct API {
             patience = (try? c.decode(String.self, forKey: .patience)) ?? TurnsCopy.defaultLevel  // an older Mac: Normal
             waitCue = try? c.decode(Bool.self, forKey: .waitCue)
             progressSpoken = try? c.decode(Bool.self, forKey: .progressSpoken)
+            sessionTones = try? c.decode(Bool.self, forKey: .sessionTones)
         }
     }
 
@@ -465,6 +468,7 @@ struct API {
         let working: Bool
         let waiting: Bool
         let request: String?       // the exact request: what a tap approves
+        var tone: SessionTone? = nil  // its sound before a report, once it has one (Tones.swift)
         let request_id: String?
         let voice_can_approve: Bool?
         let needs: String?
