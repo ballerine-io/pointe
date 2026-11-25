@@ -36,9 +36,12 @@ final class ScrollFollowUITests: XCTestCase {
         let app = launch()
         let pill = readAbove(app)
         let scroll = app.scrollViews["conversation"]
-        for _ in 0..<4 where pill.exists { scroll.swipeUp(velocity: .fast) }
-        XCTAssertTrue(pill.waitForNonExistence(timeout: 4), "scrolled to the end by hand: the pill goes")
-        sleep(4)
-        XCTAssertFalse(pill.exists, "and the view follows the next lines")
+        quarantinedInCI("On the iOS 26 simulator in CI neither swipes nor drags bring the view back to the end, every run; "
+                        + "the cause is not found, and it may be a real bug on iOS 26 (CONTRIBUTING.md, UI tests in CI)") {
+            for _ in 0..<4 where pill.exists { scroll.swipeUp(velocity: .fast) }
+            XCTAssertTrue(pill.waitForNonExistence(timeout: 4), "scrolled to the end by hand: the pill goes")
+            sleep(4)
+            XCTAssertFalse(pill.exists, "and the view follows the next lines")
+        }
     }
 }

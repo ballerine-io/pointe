@@ -762,6 +762,21 @@ def _floor_blocked(urgent: bool = False, awaited: bool = False) -> str | None:
     return state.floor.blocked(time.time(), busy=busy, pending=pending, urgent=urgent, awaited=awaited)
 
 
+QUESTION_FIRST_SECS = 15.0  # news waits at most this long for the answer to a question the user just had a session asked
+
+
+def _question_out() -> Session | None:
+    """The session a question was put to in the last QUESTION_FIRST_SECS, still unanswered: its answer goes before
+    other news."""
+    now = time.time()
+    for sid, sent in state.unconfirmed.items():
+        session = REGISTRY.sessions.get(sid)
+        if (session is not None and sent and "?" in sent[-1] and sent[-1] not in state.dropped.get(sid, [])
+                and now - (session.last_delegation_at or 0.0) < QUESTION_FIRST_SECS):
+            return session
+    return None
+
+
 def _report_of(text: str) -> str | None:
     """The session a finished-turn report is about, or None for anything else (permissions, nudges, resumes)."""
     labels = "|".join(re.escape(label) for label in harnesses.labels())
@@ -1055,6 +1070,9 @@ class FeedInjector(FrameProcessor):
             return False  # "hold the reports": the user's next words release them (_release_news)
         # One answer at a time: the next waits until the last one offered has had time to start being said.
         skipped = time.time() - self._skipped_at < SKIP_NEXT_SECS  # the owner asked for the next one: no quiet gap
+        asked = None if awaited or skipped else _question_out()
+        if asked is not None and not any(_report_of(t) == asked.name for _, t in self._updates.items):
+            return False  # the answer to the user's newest question comes first (orc-03)
         if self._bot_speaking or self._held or (not awaited and not skipped and time.time() - self._asked_at < REPLY_WAIT_SECS) \
                 or (awaited and time.time() - self._offered_at < REPLY_WAIT_SECS) \
                 or _floor_blocked(urgent=skipped, awaited=awaited) is not None:
@@ -1520,10 +1538,28 @@ def _first_hello_done(why: str = "first hello answered") -> None:
     logger.info(why)
 
 
+WAITING_GREETING_SECS = 300.0  # a question sent this recently and not answered is what a call coming back greets with
+
+
+def _questions_out(now: float) -> list[str]:
+    """The sessions a question was sent to in the last WAITING_GREETING_SECS that have not answered it."""
+    if now - state.last_delegation_at >= WAITING_GREETING_SECS:
+        return []
+    return [sid for sid, sent in state.unconfirmed.items()
+            if any("?" in m and m not in state.dropped.get(sid, []) for m in sent)]
+
+
 def fixed_greeting() -> str | None:
     """Before anything is read there is nothing to say, so no model call and nothing to get wrong."""
     if first_call():
         return FIRST_GREETING
+    if state.carried:  # back from a drop with the answer the user waited for: that answer is the greeting's news
+        return "Back."
+    asked = [x for x in REGISTRY.sessions.values() if x.id in (state.asked_before_connect or _questions_out(time.time()))]
+    if asked:
+        names = [_spoken_names(x.name).split("/")[0] for x in asked]
+        return (f"Back. Still waiting on {names[0]}'s answer." if len(names) == 1 else
+                f"Back. Still waiting on answers from {', '.join(names[:-1])} and {names[-1]}.")
     session = REGISTRY.active
     if session is None:
         return "Connected. Run slash pointe voice in Claude Code, or pointe join in another agent, and I'll pick it up."
@@ -1612,11 +1648,23 @@ _HE_Q = r"(?:כמה|מה|מי|מתי|איפה|למה|איך|האם|איזה|אי
 _FAST_ASK_HE = re.compile(rf"^\W*(?P<q>{_HE_Q}(?![֐-׿]).+?)\s+(?:ב|של|אצל|מ)-?\s*(?P<who>[\w-]+)\s*[?？]\s*$")
 
 
+_POSSESSIVE_ASK = re.compile(r"^\W*(?P<pre>(?:how|what|what's|which|when|where|who|who's|why|did|does|is|are|has|have)\b"
+                             r"(?:.*?\s)?)(?P<who>[\w-]+)'s\s+(?P<rest>.+?)\s*[?？]\s*$", re.I)
+
+
+def _possessive_ask(said: str) -> dict | None:
+    """"What's the plan for lantern's slow import?": the question as said, with "the" for the session's name."""
+    m = _POSSESSIVE_ASK.match(said)
+    if not m or "'s" in m["rest"] or re.match(r"(?:status|state|progress|update)\b", m["rest"], re.I):
+        return None  # "what's lantern's status?" is a status question: the model answers it from all it knows
+    return {"q": f"{m['pre']}the {m['rest']}".strip(), "who": m["who"]}
+
+
 def _fast_ask(said: str) -> tuple[Session, str] | None:
     """"How many tests failed in billing?": a question about one named session's work, put to it as said (without the
     session's name), with no model step. Not a status question ("what's going on in billing?", which the model answers
     from what it knows of every session), an opinion, or a question that points back ("how is it going")."""
-    m = _FAST_ASK.match(said.strip()) or _FAST_ASK_HE.match(said.strip())
+    m = _FAST_ASK.match(said.strip()) or _FAST_ASK_HE.match(said.strip()) or _possessive_ask(said.strip())
     if not m or status_intent(said) or _OPINION.search(said) or re.search(r"(?<![֐-׿])מה קורה|מה המצב", said):
         return None
     sessions = list(REGISTRY.sessions.values())
@@ -1627,7 +1675,8 @@ def _fast_ask(said: str) -> tuple[Session, str] | None:
     if len(re.findall(r"[\w']+", question)) < 3 or _POINTS_AT_TALK.search(question) or \
             re.search(r"\b(?:it|its|it's|that|this|them|they)\b", question, re.I) or name_groups(question, sessions):
         return None
-    return named[0][0], f"{question[0].upper()}{question[1:]}{m.groupdict().get('tail') or ''}?"
+    tail = (m if isinstance(m, dict) else m.groupdict()).get("tail") or ""
+    return named[0][0], f"{question[0].upper()}{question[1:]}{tail}?"
 
 
 FOLLOW_UP_SECS = 45.0  # how long after a session's answer "and what about ...?" is a question for that session
@@ -1698,10 +1747,11 @@ OVERVIEW_QUESTION = ("Where does your work stand right now, and what is the next
 OVERVIEW_MAX_SESSIONS = 5  # more sessions than this and the answer is from the notes, as before
 OVERVIEW_WAIT_SECS = 25.0  # a session's copy slower than this is left out of the answer, by name
 OVERVIEW_AGAIN_SECS = 90.0  # asked again this soon, the answer is the one just given: the model has it
-_EVERY_SESSION = re.compile(r"\b(?:each|every|all (?:of )?(?:the |my )?) ?sessions?\b|\ball (?:of )?(?:them|the sessions)\b|"
-                            r"\beverywhere\b|\bacross (?:all|the) |(?<![֐-׿])(?:ב?כל הסשנים|בכל מקום|כולם)(?![֐-׿])", re.I)
+_EVERY_SESSION = re.compile(r"\b(?:each|every|all (?:of )?(?:the |my )?|both(?: (?:of )?the)?) ?sessions?\b|"
+                            r"\ball (?:of )?(?:them|the sessions)\b|\bboth of them\b|"
+                            r"\beverywhere\b|\bacross (?:all|the) |(?<![֐-׿])(?:ב?כל ה-?(?:סשנים|sessions)|בכל מקום|כולם|שני ה-?(?:סשנים|sessions)|שניהם)(?![֐-׿])", re.I)
 _OVERVIEW_ASK = re.compile(r"\b(?:status|rundown|overview|update|what'?s (?:going on|happening|up)|how (?:are|is) (?:things|"
-                           r"it|they) going|where (?:do|does) (?:things|it|they) stand)\b|(?<![֐-׿])(?:מה קורה|מה המצב|סטטוס)(?![֐-׿])", re.I)
+                           r"it|they) going|where (?:do|does) (?:things|it|they) stand)\b|(?<![֐-׿])(?:מה קורה|מה המצב|סטטוס|סקירה|עדכון)(?![֐-׿])", re.I)
 
 
 def _overview_sessions(said: str) -> list[Session]:
@@ -1745,13 +1795,42 @@ async def _overview(front, said: str, sessions: list[Session]) -> None:
             logger.warning(f"overview: the copy of {x.name} gave no answer ({type(e).__name__})")
             return None
 
-    answers = await asyncio.gather(*(ask(x) for x in sessions))
+    state.overview_asking, state.overview_focus = [x.id for x in sessions], None
+    try:
+        answers = await asyncio.gather(*(ask(x) for x in sessions))
+    finally:
+        state.overview_asking = []
     asked_at = state.overview_at
-    if state.conn is None or state.last_user_speech_at > asked_at + 0.5:
+    focus = next((i for i, x in enumerate(sessions) if x.id == state.overview_focus), None)
+    if focus is not None and state.conn is not None:
+        state.overview_focus = None
+        x, a = sessions[focus], answers[focus]
+        for y, b in zip(sessions, answers):
+            if b and y is not x:
+                front.brain.add_news(f"[{y.name}, asked where it stands, answered] {mask(b)[:600]}")
+        if not a:
+            await _say_fixed(f"{_spoken_names(x.name)} didn't answer just now.")
+            return
+        await state.conn.injector.inject(
+            f"[overview narrowed: the user asked about {x.name} alone, and it has just answered for itself, below. Tell "
+            f"the user in {'Hebrew' if hebrew else 'English'}, in at most 30 words, with the number or name that matters "
+            f"most. Say nothing about joining the voice or reading files, add nothing that is not below, and ask "
+            f"nothing]\n- {x.name}: {mask(a).strip()[:600]}", True)
+        return
+    if state.conn is None or (state.last_user_speech_at > asked_at + 0.5 and not backchannel(state.last_utterance)):
         logger.info("overview: the user spoke again before the answers came; they are kept as news, not said")
         for x, a in zip(sessions, answers):
             if a:
                 front.brain.add_news(f"[{x.name}, asked where it stands, answered] {mask(a)[:600]}")
+        return
+    if not any(answers):
+        state.overview_at = 0.0  # nothing was learned: asked again, the sessions are asked again
+        line = ("אף אחד מהם לא ענה עכשיו. אפשר לשאול אחד בשמו, או לשאול שוב בעוד דקה." if hebrew else
+                "None of them answered just now. Ask one by name, or ask again in a minute.")
+        logger.info(f"overview: no session answered; said {line!r}")
+        front.brain.messages.append({"role": "assistant", "calls": [], "said": line})
+        front.brain._spoke(line)
+        await front._speak(line)
         return
     lines = [f"- {x.name}: {mask(a).strip()[:600]}" if a else
              f"- {x.name}: gave no answer in time; say that you could not reach it" for x, a in zip(sessions, answers)]
@@ -1797,7 +1876,7 @@ def _quick_ack(args: dict, result, asked: str) -> str | None:
     if isinstance(result, dict) and result.get("ask") and state.readback is None:
         return result["ask"]  # the request fit several sessions: the question naming them is the whole reply
     if isinstance(result, dict) and result.get("asking") and set(result) <= {"asking", "say"} and state.readback is None:
-        name = str(result["asking"]).split("/")[0]  # a read-only copy is asked (ask_about_session): its answer comes later
+        name = _spoken_names(str(result["asking"])).split("/")[0]  # a read-only copy is asked: its answer comes later
         return f"שואל את {name}." if re.search(r"[\u0590-\u05ff]", asked) else f"Asking {name}."
     if not isinstance(result, dict) or not result.get("sent_to") or state.readback is not None:
         return None
@@ -1808,7 +1887,7 @@ def _quick_ack(args: dict, result, asked: str) -> str | None:
     if asked.count("?") + asked.count("？") > message.count("?") + message.count("？"):
         return None  # the user asked something the message does not pass on: the model answers it
     reached = result["sent_to"]
-    names = [str(n).split("/")[0] for n in ([reached] if isinstance(reached, str) else reached)]
+    names = [_spoken_names(str(n)).split("/")[0] for n in ([reached] if isinstance(reached, str) else reached)]
     target = " and ".join(names)
     if re.search(r"[\u0590-\u05ff]", asked):
         return f"שאלתי את {target}." if question else f"שלחתי ל-{target}."
@@ -2872,7 +2951,11 @@ class State:
     last_message: str = ""  # the last delivered request, word for word
     sidetracked: str | None = None  # a permission the user turned away from with another question
     overview_at: float = 0.0  # when every session was last asked where it stands (_overview)
-    unclear_asked: str | None = None  # the request for which "I need a yes or a no" was said (once a request)
+    overview_asking: list = field(default_factory=list)  # the sessions an overview waits on, while it waits
+    overview_focus: str | None = None  # "just tell me about quarry" while they answer: only that session is said
+    unclear_asked: str | None = None  # the request for which "Is that a yes?" was said (once a request)
+    voice_allowed_at: float = 0.0  # when a spoken yes last approved a request: "run it" just after is that yes's tail
+    asked_before_connect: list = field(default_factory=list)  # sessions a question was out to when this call connected
     unheard_asked: str | None = None  # the request for which "I didn't catch that" was said (once a request)
     voice_cut_at: float = 0.0  # when the user's voice last cut the bot's (SonioxEars.broadcast_interruption)
     answers_question: bool = False  # the latest words came while a question of Pointe's own was open: they answer it
@@ -3143,6 +3226,7 @@ QUICK_ANSWER_CHARS = 700  # a final message this short, answering the user's que
 VERBATIM_WORDS, VERBATIM_SENTENCES = 40, 3  # an answer this short is said in Claude's own words, without the model
 _VERBATIM: dict[str, str] = {}  # a queued short answer -> the line said for it, word for word
 _CODE_NAME = re.compile(r"`([^`\n]{1,80})`")
+_FILE_LINE = re.compile(r"(\b[\w./-]+\.[A-Za-z]{1,5}):\d+(?:[-–:]\d+)?\b")
 _PATH = re.compile(r"(?<![\w/.])(?:[\w.-]+/)+[\w-]+(?:\.[A-Za-z]{1,5})?(?![\w/])|"
                    r"\b[A-Za-z_][\w-]*\.(?:py|ts|tsx|js|jsx|go|rb|rs|json|ya?ml|sql|sh|md|html|css|txt|toml|ipynb)\b")
 
@@ -3161,6 +3245,7 @@ def _verbatim_answer(final: str, asked: str) -> str | None:
             or readout.redact(text) is None):
         return None
     text = _plain_speech(text)
+    text = _FILE_LINE.sub(r"\1", text)  # "load.py:13" is said "load": a line number heard is not a place found
     text = _CODE_NAME.sub(lambda m: _code_said(m.group(1)), text)
     text = _PATH.sub(lambda m: _code_said(m.group(0)), text)
     text = re.sub(r"\s+", " ", spoken_code(text)).strip()
@@ -3414,9 +3499,9 @@ async def _nudger() -> None:
                 # waits; "read it" or a yes brings the request again before anything is approved.
                 logger.info(f"nudging about {session.name}: a short reminder of its request")
                 name = _spoken_names(session.name)
-                await _say_fixed(f"{name} עדיין מחכה לכן או לא. אמור תקריא כדי לשמוע שוב."
+                await _say_fixed(f"{name} עדיין מחכה לכן או לא."  # a yes brings the request again first
                                  if re.search(r"[\u0590-\u05ff]", state.last_utterance or "") else
-                                 f"{name} is still waiting for your yes or no. Say read it to hear it again.")
+                                 f"{name}'s still waiting on your yes or no.")
                 session.permission_delivered_at, state.sidetracked = float("inf"), session.permission_id  # a yes re-reads it
                 continue
             logger.info(f"nudging about {session.name}: reading its permission out again")
@@ -5798,10 +5883,37 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     if FRONT != "brain" and status_intent(text) and state.conn is not None:  # the brain is told before every reply
         await state.conn.injector.inject(_needs_now(), False)
     await _answer_permission(text)
+    if not state.utterance_spent and (one := _narrows_overview(text)) is not None:
+        state.overview_focus, state.utterance_spent = one.id, True  # its own answer is on the way: not from notes now
+        logger.info(f"overview narrowed to {one.name}: {text!r}")
+    if not state.utterance_spent and _tail_of_a_yes(text):
+        state.utterance_spent = True  # "כן, תריץ" heard as two turns: the second is the first's, and needs no reply
+        logger.info(f"the rest of a yes, said as its own turn: {text!r}")
     _drop_asked(text)
     await _stop_by_voice(text)
     if state.challenge is not None and not state.utterance_spent:  # a yes or no to a permission is not a rebuttal
         _challenge_note("rebuttal", text)
+
+
+YES_TAIL_SECS = 4.0
+_GO_ON = re.compile(r"^\W*(?:(?:ok(?:ay)?|yes|yeah|sure|please)\W+)*(?:go(?: ahead| for it| on)?|run(?: it| them)?|do it|proceed|"
+                    r"please|go go|תריץ|תריצי|תעשה|תעשי|סע|קדימה|בבקשה|יאללה)\W*$", re.I)
+
+
+_NARROW = re.compile(r"\b(?:just|only|what about|how about|tell me about|focus on)\b|^\W*\w+\W*$|(?<![֐-׿])(?:רק|מה עם)(?![֐-׿])", re.I)
+
+
+def _narrows_overview(text: str) -> Session | None:
+    """While an overview waits on its sessions: words that ask about one of them alone ("just tell me about quarry")."""
+    asking = [x for x in REGISTRY.sessions.values() if x.id in state.overview_asking]
+    named = named_sessions(text, asking) if asking and _NARROW.search(text or "") else []
+    return named[0] if len(named) == 1 and len(text.split()) <= 10 else None
+
+
+def _tail_of_a_yes(text: str) -> bool:
+    """Words that only carry on a yes just given ("run it", "go ahead", "תריץ"), a few seconds after it approved."""
+    return time.time() - state.voice_allowed_at < YES_TAIL_SECS and (bool(_GO_ON.match(text or ""))
+                                                                     or permission_answer(text) == "allow")
 
 
 REDIRECT_STOP_SECS = 900.0  # "no wait, do X" ends a turn only in a session the user sent work to this recently
@@ -5933,12 +6045,16 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
         state.utterance_spent = True  # "read it": the request again, in the daemon's own words, and the yes after it counts
         await _read_out(session)
         return
+    if verdict is None and _WAIT_A_MOMENT.match(text or "") and stop_intent(text) is None:
+        state.utterance_spent = True  # "yes, wait": the user is still deciding, and the next words answer the request
+        logger.info(f"a wait over {session.name}'s request: nothing said, nothing answered: {text!r}")
+        return
     if verdict is None and window_open and backchannel(text) and state.unclear_asked != session.permission_id \
             and state.heard is not None and not state.heard.typed and not state.heard_own_words:
         # "Mm-hm" or "okay" right after "Should it?" is an answer of a kind, and not one that may approve: Pointe
         # says which words it needs, once for a request, and the window stays open for them.
         state.unclear_asked, state.utterance_spent = session.permission_id, True
-        await _say_fixed("צריך כן או לא." if re.search(r"[\u0590-\u05ff]", text) else "I need a yes or a no.")
+        await _say_fixed("זה כן?" if re.search(r"[\u0590-\u05ff]", text) else "Is that a yes?")
         return
     if verdict is None:
         if window_open:  # a question first: a later yes may answer the bot's reply, not the permission
@@ -6010,8 +6126,16 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
     await _apply_answer(session, session.permission_id, verdict, f"user said: {text!r}")
 
 
-_READ_IT = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|please|yes|yeah)\W+)*(?:read (?:it|it out|it to me|me (?:it|the command))|"
-                      r"what (?:is it|does it (?:run|do|want))|which command)\W*(?:please\W*)?$|^\W*תקריא(?: את זה)?\W*$", re.I)
+_READ_IT = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|please|yes|yeah|sorry|can you|could you|would you)\W+)*"
+                      r"(?:read (?:it|that|it out|it to me|me (?:it|the command))(?: again| once more)?|"
+                      r"repeat (?:it|that|the (?:command|request))|"
+                      r"what (?:is it|does it (?:run|do|want))|which command)\W*(?:please\W*)?$|"
+                      r"^\W*(?:תקריא|תקריאי|תחזור על)(?: את)?(?: זה)?(?: שוב)?\W*$", re.I)
+
+
+_WAIT_A_MOMENT = re.compile(r"^\W*(?:(?:yes|yeah|ok(?:ay)?|um+|uh+|hmm+|so|כן|אוקיי|אממ?)\W+)*(?:wait|hold on|one sec(?:ond)?|"
+                            r"just a (?:sec(?:ond)?|moment|minute)|a moment|let me think|רגע|שנייה|שניה|חכה|תן לי לחשוב)"
+                            r"(?:\W+(?:a sec(?:ond)?|a moment|please|רגע))?\W*$", re.I)
 
 
 def _read_it_intent(text: str) -> bool:
@@ -6042,6 +6166,8 @@ async def _apply_answer(session: Session, request_id: str, verdict: str, how: st
                   f"line to answer it in that session's terminal.")
         return False
     session.permission_since = None
+    if verdict == "allow" and approvals.by(how) == "voice":
+        state.voice_allowed_at = time.time()
     spoke = state.last_speaker if approvals.by(how) == "voice" else None
     logger.info(approvals.event(session=session.name, machine=session.machine or None, request_id=request_id, decision=verdict,
                                 how=how, request=session.permission_full, lock=lock_level(),
@@ -6717,7 +6843,13 @@ async def _send_now(message: str) -> dict:
     parts, clause = _clauses(), _clause_for(message)
     earlier, talk = state.sent[-5:] + [f"(refused, not sent) {m}" for m in state.blocked if m != message], state.conversation[:-1]
     if answering or _corrects_last_send(message):  # these only re-aim words the user already approved, so those go, exactly
-        message, relevant = (state.pending_route[2] if answering else state.last_message), True
+        draft = state.pending_route[2] if answering else state.last_message
+        # A first draft that named the session the user did not pick ("in the tariff-api project", answered "the web
+        # one") is not sent: the model's call, checked above to bring nothing new, names the one they picked.
+        everyone = list(REGISTRY.sessions.values())
+        picked = {s.id for s in named_sessions(message, everyone)}
+        wrong = bool(answering) and any(s.id not in picked for s in named_sessions(draft, everyone))
+        message, relevant = (message if wrong else draft), True
     elif parts and clause is None:
         # No shared word (a translation, or a paraphrase): each part is asked whether it carries this message.
         # One that fits a part already sent is taken as a reworded replay of it, never handed to an unsent part.
@@ -7021,7 +7153,26 @@ def _own_words(message: str, utterance: str, earlier: list[str], conversation) -
         tail = set(after[2:]) if where else set(after)
         if u[i:i + len(m)] == m and set(u[:i]) <= _ADDRESS_WORDS | names and tail <= _POLITE_WORDS | (names if where else set()):
             return True
-    return False
+    return _one_word_put_back(m, u, conversation)
+
+
+_NEVER_PUT_BACK = {"not", "no", "never", "don't", "dont", "and", "or", "also", "then", "delete", "remove", "rm", "drop",
+                   "force", "all", "every", "לא", "אל", "ו", "גם", "תמחק"}
+
+
+def _one_word_put_back(m: list[str], u: list[str], conversation) -> bool:
+    """The user's words with one word put in, where that word and its neighbour are a phrase already said in this
+    conversation: "going back to the import" sent as "going back to the nightly import" after "the nightly import took
+    47 minutes". The relevance model refused it twice (t3-02); a negation, a conjunction or a destructive verb never
+    counts as put back."""
+    if len(m) != len(u) + 1 or len(u) < 3:
+        return False
+    k = next((i for i in range(len(u)) if m[i] != u[i]), len(u))
+    if m[:k] + m[k + 1:] != u or m[k] in _NEVER_PUT_BACK:
+        return False
+    said = " ".join(w for _, text in list(conversation)[-20:] for w in re.findall(r"[\w']+", text.lower()))
+    pairs = ([f"{m[k]} {m[k + 1]}"] if k + 1 < len(m) else []) + ([f"{m[k - 1]} {m[k]}"] if k else [])
+    return any(re.search(rf"\b{re.escape(p)}\b", said) for p in pairs)
 
 
 async def _is_current_request(message: str, utterance: str, earlier: list[str],
@@ -8802,7 +8953,8 @@ async def _read_out(session: Session, unsure: bool = False, early: bool = False,
         text = (f"{name} צריך אישור שאני לא יכול להקריא. הוא מופיע על המסך: אשר שם, או אמור לא." if hebrew else
                 f"{name} needs an approval I can't read out. It's on your screen: approve it there, or say no.")
     else:
-        text = f"{name} מבקש {_hebrew_request(session.permission_spoken)}. לבצע?" if hebrew else f"{name} wants to {session.permission_spoken}. Should it?"
+        heard = _heard_request(session.permission_spoken, bool(hebrew))
+        text = f"{name} מבקש {_hebrew_request(heard)}. לבצע?" if hebrew else f"{name} wants to {heard}. Should it?"
     if unsure and state.drive.on():
         text = drives.unsure(hebrew) + text
     elif unsure:
@@ -8820,6 +8972,16 @@ async def _read_out(session: Session, unsure: bool = False, early: bool = False,
 
 
 _HE_REQUEST = {"run:": "להריץ:", "edit": "לערוך את", "write": "לכתוב את", "read": "לקרוא את"}
+_HE_JOINS = ((" then ", " ואז "), (" or else ", " ואם לא, "), (" into ", " אל "), (" writing to ", " וכותב ל-"),
+             (" appending to ", " ומוסיף ל-"), (" reading ", " וקורא את "))
+
+
+def _heard_request(spoken: str, hebrew: bool = False) -> str:
+    """The read-out as it is said: a code name's underscores as spaces ("calc total", not "calc underscore total") and a
+    lone "." as "here". A word-for-word read-out is said exactly; the words a yes is bound to are not changed."""
+    if VERBATIM in spoken[:40]:
+        return spoken
+    return re.sub(r"(?<=\s)\.(?=\s|$)", "כאן" if hebrew else "here", re.sub(r"(?<=[A-Za-z0-9])_+(?=[A-Za-z0-9])", " ", spoken))
 
 
 def _hebrew_request(spoken: str) -> str:
@@ -8830,7 +8992,11 @@ def _hebrew_request(spoken: str) -> str:
     if spoken.startswith(readout.LOOK):  # the programs and the places stay as they are
         return "להסתכל, קריאה בלבד:" + spoken[len(readout.LOOK):].replace(", also in ", ", גם ב-").replace(" and ", " ו-")
     verb, _, rest = spoken.partition(" ")
-    return f"{_HE_REQUEST[verb]} {rest}" if verb in _HE_REQUEST and rest else spoken
+    if verb not in _HE_REQUEST or not rest:
+        return spoken
+    for english, hebrew in _HE_JOINS:  # the short form's own words (readout._JOIN, _REDIRECT); the commands stay as they run
+        rest = rest.replace(english, hebrew)
+    return f"{_HE_REQUEST[verb]} {rest}"
 
 
 async def _ask_permission(session: Session) -> None:
@@ -10425,6 +10591,7 @@ async def _on_connect(conn: Connection) -> None:
         if s.machine and s.permission_id and online(s):
             state.remote_held[s.id] = (s.permission_id, getattr(paired_machine(s.machine), "link", 0))
     _notify_call()
+    state.asked_before_connect = _questions_out(now)  # before the reset below: what a call coming back greets with
     state.connected_at = now
     state.last_delegation_at = state.last_switch_at = now
     state.last_utterance = ""

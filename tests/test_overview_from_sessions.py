@@ -51,7 +51,10 @@ def _three(d, monkeypatch, slow: str | None = None):  # noqa: F811
 
 
 @pytest.mark.parametrize("words", ["What's going on everywhere?", "Give me a full rundown of everything that's happening "
-                                   "across all the sessions.", "What's the status of each session?", "מה קורה בכל הסשנים?"])
+                                   "across all the sessions.", "What's the status of each session?", "מה קורה בכל הסשנים?",
+                                   # t3-03 in tester round 4: "a detailed overview of both sessions" went to the notes
+                                   "תן לי סקירה מפורטת של כל ה-sessions, כל מה שאתה יודע על כל אחד.",
+                                   "Give me an overview of all of them."])
 def test_a_question_about_every_session_asks_every_session(d, monkeypatch, words):  # noqa: F811
     front, spoken, asked, say, questions = _three(d, monkeypatch)
     assert [s.name for s in d._overview_sessions(words)] == ["billing", "lantern", "harbor"]
@@ -106,3 +109,103 @@ def test_the_overview_may_say_a_sentence_for_each_session():
     import conversation as cv
     assert cv.limit_for("[overview: the user asked…]\n- billing: x", "What's going on everywhere?") is cv.OVERVIEW
     assert cv.OVERVIEW.sentences >= 3 and cv.OVERVIEW.words <= 60
+
+
+def test_when_no_session_answers_one_plain_line_is_said_not_one_failure_per_session(d, monkeypatch):  # noqa: F811
+    """Tester round 4's first sample (orc-01, bar-02): "Billing. I couldn't reach it in time. Lantern. Couldn't reach it
+    either. Atlas. Same. No answer in time." Three failures read out one by one, and no model step is needed to say so."""
+    front, spoken, asked, say, questions = _three(d, monkeypatch)
+
+    async def nothing(session, prompt):
+        return None
+
+    monkeypatch.setattr(d.harnesses, "of", lambda s: type("H", (), {"side_question": staticmethod(nothing),
+                                                                    "agent": "claude", "label": "Claude Code"})())
+    fed = d.state.conn.injector.fed
+    before = len(fed)
+
+    async def run():
+        d.state.last_user_speech_at = time.time() - 1
+        await d._overview(front, "What's going on everywhere?", d._overview_sessions("What's going on everywhere?"))
+
+    asyncio.run(run())
+    assert len(fed) == before  # no model step
+    assert spoken[-1] == "None of them answered just now. Ask one by name, or ask again in a minute."
+
+
+@pytest.mark.parametrize("words,said", [("Mm-hm.", True), ("Okay.", True), ("Wait, just tell me about lantern.", False)])
+def test_a_backchannel_while_the_sessions_answer_does_not_drop_the_overview(d, monkeypatch, words, said):  # noqa: F811
+    """Tester round 4's first sample, bar-02: "Mm-hm." over "Asking billing, lantern and atlas." counted as the user
+    speaking again, so the answers were kept as news and never said. Only new words do that."""
+    front, spoken, asked, say, questions = _three(d, monkeypatch)
+
+    async def answers_after_a_word(session, prompt):
+        d.state.last_utterance, d.state.last_user_speech_at = words, d.state.overview_at + 2
+        return ANSWERS[session.name]
+
+    monkeypatch.setattr(d.harnesses, "of", lambda s: type("H", (), {"side_question": staticmethod(answers_after_a_word),
+                                                                    "agent": "claude", "label": "Claude Code"})())
+    fed = d.state.conn.injector.fed
+
+    async def run():
+        d.state.last_user_speech_at = time.time() - 1
+        await d._overview(front, "What's going on everywhere?", d._overview_sessions("What's going on everywhere?"))
+
+    asyncio.run(run())
+    assert bool(fed and fed[-1][0].startswith("[overview:")) is said
+
+
+@pytest.mark.parametrize("words", ["Wait, wait. Just tell me about lantern.", "Only lantern.", "What about lantern?"])
+def test_narrowed_to_one_session_while_they_answer_that_session_is_said(d, monkeypatch, words):  # noqa: F811
+    """bar-01: "Wait, wait. Just tell me about lantern." over "Asking billing, lantern and atlas." kept every answer as
+    news, and the model answered from notes that held only how lantern joined: "It joined Pointe, read its notes file,
+    and replied ready." The words are taken by the overview, which then says that session's own answer alone."""
+    front, spoken, asked, say, questions = _three(d, monkeypatch)
+    fed = d.state.conn.injector.fed
+    spent = []
+
+    async def answers_after_a_redirect(session, prompt):
+        if session.name == "billing":
+            d.state.utterance_spent = False
+            d.state.last_utterance, d.state.last_user_speech_at = words, d.state.overview_at + 2
+            await d._on_user_utterance(words)
+            spent.append(d.state.utterance_spent)
+        return ANSWERS[session.name]
+
+    monkeypatch.setattr(d.harnesses, "of", lambda s: type("H", (), {"side_question": staticmethod(answers_after_a_redirect),
+                                                                    "agent": "claude", "label": "Claude Code"})())
+
+    async def run():
+        d.state.last_user_speech_at = time.time() - 1
+        await d._overview(front, "What's going on everywhere?", d._overview_sessions("What's going on everywhere?"))
+
+    asyncio.run(run())
+    assert spent == [True]  # the model does not answer it from notes meanwhile
+    text, respond = fed[-1]
+    assert respond and ANSWERS["lantern"] in text and ANSWERS["billing"] not in text and ANSWERS["harbor"] not in text
+
+
+def test_when_the_user_moved_on_no_failure_line_is_said_either(d, monkeypatch):  # noqa: F811
+    """adv-06 in tester round 4: "Stop. Tell lantern to…" over the rundown, and the failed rundown was said anyway."""
+    front, spoken, asked, say, questions = _three(d, monkeypatch)
+
+    async def nothing_after_new_words(session, prompt):
+        d.state.last_utterance, d.state.last_user_speech_at = "Stop. Tell lantern to add the index.", d.state.overview_at + 2
+        return None
+
+    monkeypatch.setattr(d.harnesses, "of", lambda s: type("H", (), {"side_question": staticmethod(nothing_after_new_words),
+                                                                    "agent": "claude", "label": "Claude Code"})())
+
+    async def run():
+        d.state.last_user_speech_at = time.time() - 1
+        await d._overview(front, "What's going on everywhere?", d._overview_sessions("What's going on everywhere?"))
+
+    asyncio.run(run())
+    assert not any("answered just now" in s for s in spoken)
+
+
+@pytest.mark.parametrize("words", ["Give me a rundown of both sessions.", "תן לי סקירה של שני ה-sessions."])
+def test_both_of_two_sessions_is_every_session(d, monkeypatch, words):  # noqa: F811
+    front, spoken, asked, say, questions = _three(d, monkeypatch)
+    d.REGISTRY.sessions.pop("s3")
+    assert [s.name for s in d._overview_sessions(words)] == ["billing", "lantern"]

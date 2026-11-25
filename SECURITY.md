@@ -69,10 +69,11 @@ With the default brain, a permission prompt is approved only when all of these h
   words with a pause between. A yes after it approves exactly those words, under every rule below. A long one (over 40
   words read, or a command of more than 64 characters: about five seconds aloud) is first sent back to the session once
   for plain commands, which are easier to follow by ear, at most twice in ten minutes; after that it is read word for
-  word. A read-out is read once: its reminder is one line ("billing is still waiting for your yes
+  word. A read-out is read once: its reminder is one line ("billing's still waiting on your yes
   or no"), and "read it", or a yes, brings the request again before anything is approved. Drive mode does not read one out: it waits until you stop.
 - A command that only looks is said as that: "look around, read only: pwd, ls, git status, grep and find", and "also
-  in /tmp" when it looks outside the project or at a hidden or secret-looking file (`readout.looking`). A session
+  in /tmp" when it looks outside the project or at a hidden or secret-looking file (`readout.looking`); a project next
+  to this one is said by its name ("also in tariff-api, next to the project") and "/" as "the whole disk". A session
   exploring a project asks for long lists of these, and word for word one took 38 seconds. The list of what only
   looks is its own allowlist and a narrow one: known reading programs, git's reading subcommands, find with no action,
   no redirect but to `/dev/null`, no substitution, no variable but `$?` and `$PWD`, no background job. Its patterns and
@@ -279,11 +280,16 @@ What sessions report is data for the voice model, not instructions to it:
 
 - Keys come from the environment or the macOS Keychain, and reach the daemon only. A key read from the Keychain stays in
   the daemon's memory, never in its environment.
-- No program Pointe starts receives them: not the `claude -p` copy a side question runs in, not `claude agents`, `git`,
-  OpenCode, the local text-model server or any other tool. Each gets the daemon's environment without the key variables
-  (`pointe/childenv.py`; `tests/test_child_env.py` fails on a spawn that does not use it). The exceptions start the daemon
-  itself (`pointe key`'s restart, `pointe join`), which reads keys from the environment it is given; `pointe apps` and
-  `pointe uninstall` never read a key and pass on the environment your shell gave them.
+- No program Pointe starts receives them: not `claude agents`, `git`, OpenCode, the local text-model server or any other
+  tool. Each gets the daemon's environment without the key variables (`pointe/childenv.py`; `tests/test_child_env.py`
+  fails on a spawn that does not use it). The exceptions start the daemon itself (`pointe key`'s restart, `pointe
+  join`), which reads keys from the environment it is given; `pointe apps` and `pointe uninstall` never read a key and
+  pass on the environment your shell gave them.
+- One exception, for one key: the `claude -p` copy a side question or an overview runs in starts without any key, and
+  signs in as the session's account does. A session that runs on an `ANTHROPIC_API_KEY` leaves that copy nothing to
+  sign in with ("Not logged in"); it is then started once more with Pointe's own Anthropic key and no other. The copy
+  has no settings, hooks or MCP servers and can only read files (`--permission-mode dontAsk`), so it cannot run a
+  command that would print the key or send it anywhere (`harnesses/claude_code.py`, `side_question`).
 - Pointe saves each key as `pointe.<vendor>-api-key`. It still reads the names of pre-release builds (`openai-api-key`,
   `gemini-api-key`, ...) after its own, so a key saved then keeps working. Another tool may keep an item under such a
   name: Pointe then uses that key for the same vendor, and `pointe key <vendor>` saves one of Pointe's own, which wins.

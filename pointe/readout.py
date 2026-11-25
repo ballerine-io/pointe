@@ -166,6 +166,20 @@ def visible(value):
 
 
 PROJECT = "the project folder"
+ROOT = "the whole disk"  # "/" read as "slash" says nothing of how far a search or a delete reaches
+
+
+def beside(full: str, cwd: str) -> str | None:
+    """A place in a project next to this one ("tariff-api, next to the project"), when nothing on the way is hidden or
+    looks like a secret: its name says where it is as well as its full path, in a breath instead of twenty seconds. For a
+    read-only look (looking); what a command acts on outside the project is said whole (place)."""
+    real, home = os.path.realpath(full), os.path.realpath(cwd)
+    rel = os.path.relpath(real, os.path.dirname(home))
+    if rel.startswith("..") or os.path.isabs(rel) or rel == "." or not os.path.relpath(real, home).startswith(".."):
+        return None  # outside the folder above, the folder above itself, or inside the project
+    if any(p.startswith(".") or p == "node_modules" for p in rel.split(os.sep)) or _SENSITIVE.search(rel):
+        return None
+    return f"{rel}, next to the project"
 
 
 def place(path: str, cwd: str | None) -> str:
@@ -176,6 +190,8 @@ def place(path: str, cwd: str | None) -> str:
     full = os.path.normpath(os.path.join(cwd or "/", os.path.expanduser(path))) if cwd else None
     if not full or not cwd:
         return path
+    if full == "/":
+        return ROOT
     inside = os.path.relpath(full, cwd)
     if inside.startswith("..") or path.startswith(("~", "/")) and not full.startswith(cwd.rstrip("/") + "/"):
         # The same folder spelled through another link (/tmp is /private/tmp on a Mac) is still inside: read on.
@@ -598,6 +614,10 @@ def looking(command: str, cwd: str | None, run_in: str | None = None) -> str | N
         said = place(full if base else here, cwd)
         if os.path.realpath(full) == os.path.dirname(os.path.realpath(cwd)):
             note_place(ABOVE)  # ".." from the project: said as that, not as the long path the project sits in
+        elif said == ROOT:
+            note_place(ROOT)
+        elif next_door := beside(full, cwd):  # only looking: a place an action reaches is still said whole (place)
+            note_place(next_door)
         elif said.startswith(("/", "~")) or said == full:
             note_place(base if token.startswith("~") else full)  # outside the project: where, in full
         else:

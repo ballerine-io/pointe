@@ -13,6 +13,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -236,15 +238,87 @@ def test_read_it_brings_the_request_again_and_the_yes_after_it_counts(d, monkeyp
 
 def test_mm_hm_after_should_it_is_asked_for_a_yes_or_a_no_once(d, monkeypatch):  # noqa: F811
     """Measured (brv-02): "Mm-hm." right after "Should it?" met silence, then the whole request again 39 s later. It is
-    not a word that may approve; Pointe says which words it needs, once, and the yes after that counts."""
+    not a word that may approve; Pointe asks, once, and the yes after that counts. Tester round 4's judge called "I need a
+    yes or a no." a needless confirmation of a clear "Mm-hm": the question is now asked as a person asks it."""
     active, posts, said = _read_out_setup(d, monkeypatch)
     _heard_out(d, active)
     said.clear()
     d.state.user_started_at = time.time() - 1
     asyncio.run(d.on_user_utterance("Mm-hm."))
-    assert said == ["I need a yes or a no."] and verdicts(posts) == [] and d.state.utterance_spent
+    assert said == ["Is that a yes?"] and verdicts(posts) == [] and d.state.utterance_spent
 
     d.ECHO.stopped_at = time.time() - 5
     d.state.user_started_at = time.time() - 1
     asyncio.run(d.on_user_utterance("Mm-hm."))  # a second one: not asked twice
-    assert said == ["I need a yes or a no."]
+    assert said == ["Is that a yes?"]
+
+
+def test_the_yes_after_is_that_a_yes_approves(d, monkeypatch):  # noqa: F811
+    active, posts, said = _read_out_setup(d, monkeypatch)
+    _heard_out(d, active)
+    said.clear()
+    d.state.user_started_at = time.time() - 1
+    asyncio.run(d.on_user_utterance("Mm-hm."))
+    assert said == ["Is that a yes?"]
+    d.ECHO.stopped_at = time.time() - 5
+    d.state.user_started_at = time.time() - 1
+    d.state.utterance_spent = False
+    asyncio.run(d.on_user_utterance("Yes."))
+    assert verdicts(posts) == [{"request_id": "p1", "behavior": "allow"}]
+
+
+@pytest.mark.parametrize("yes,tail", [("כן.", "תריץ."), ("Yes.", "Go ahead."), ("Yeah.", "Run it.")])
+def test_the_rest_of_a_yes_said_as_its_own_turn_is_part_of_it(d, monkeypatch, yes, tail):  # noqa: F811
+    """Tester round 4's first sample, heb-03: "כן, תריץ." came as two turns. "כן" approved; "תריץ" two seconds later went
+    to the model, which said for nine seconds that the tests were already with billing and an approval was pending."""
+    active, posts, said = _read_out_setup(d, monkeypatch)
+    _heard_out(d, active)
+    said.clear()
+    d.state.user_started_at = time.time() - 1
+    asyncio.run(d.on_user_utterance(yes))
+    assert verdicts(posts) == [{"request_id": "p1", "behavior": "allow"}]
+    d.state.utterance_spent = False
+    asyncio.run(d.on_user_utterance(tail))
+    assert d.state.utterance_spent and verdicts(posts) == [{"request_id": "p1", "behavior": "allow"}]
+
+
+def test_a_new_request_after_a_yes_is_not_taken_for_its_tail(d, monkeypatch):  # noqa: F811
+    active, posts, said = _read_out_setup(d, monkeypatch)
+    _heard_out(d, active)
+    d.state.user_started_at = time.time() - 1
+    asyncio.run(d.on_user_utterance("Yes."))
+    d.state.utterance_spent = False
+    asyncio.run(d.on_user_utterance("Run the lint too."))
+    assert not d.state.utterance_spent
+
+
+@pytest.mark.parametrize("words", ["Sorry, read it again.", "Can you read it again?", "Read that again, please.",
+                                   "Repeat the command.", "Could you repeat it?", "תקריא שוב", "Read it."])
+def test_read_it_again_in_its_common_forms_brings_the_read_out(words):
+    """Tester round 4's o4-03 (2 of 2): "Sorry, read it again." went to the model, which said the request in its own
+    words; a yes after that could not approve, and the request was read once more. These are the daemon's to answer."""
+    import daemon
+    assert daemon._read_it_intent(words)
+
+
+@pytest.mark.parametrize("words", ["Read the readme to billing.", "Tell billing to read it again from disk.", "Yes."])
+def test_other_words_are_not_read_it(words):
+    import daemon
+    assert not daemon._read_it_intent(words)
+
+
+@pytest.mark.parametrize("words", ["כן, רגע.", "Yes, wait.", "Hmm, hold on.", "Wait.", "One sec."])
+def test_a_wait_over_a_request_gets_silence_while_the_user_thinks(d, monkeypatch, words):  # noqa: F811
+    """adv-10 in tester round 4: "כן, רגע." approved nothing (right) but went to the model, which said "Got it… billing
+    goes on after the approval"; "לא, אל תריץ את זה." a second later was "Denied." A wait is not an answer and needs no
+    reply: the next words answer the request."""
+    active, posts, said = _read_out_setup(d, monkeypatch)
+    _heard_out(d, active)
+    said.clear()
+    d.state.user_started_at = time.time() - 1
+    asyncio.run(d.on_user_utterance(words))
+    assert verdicts(posts) == [] and said == [] and d.state.utterance_spent and active.permission_id == "p1"
+    d.state.utterance_spent = False
+    d.state.user_started_at = time.time() - 1
+    asyncio.run(d.on_user_utterance("לא, אל תריץ את זה." if "כן" in words else "No, don't run it."))
+    assert verdicts(posts) == [{"request_id": "p1", "behavior": "deny"}]
