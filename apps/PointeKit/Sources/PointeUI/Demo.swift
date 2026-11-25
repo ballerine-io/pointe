@@ -11,7 +11,7 @@ struct Demo {
                        whisper, whisperOff, rtl, machines, machinesOne, machinesOffline, machinesDrive, machinesSessions,
                        empty, noSessions, many, longNames, longRequest, hold, speaking, muted,
                        newSession, startPending, longTalk,
-                       nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held }
+                       nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working }
     let screen: Screen
     let status: API.Status
     var notes: [API.Note] = []
@@ -87,6 +87,8 @@ struct Demo {
         case .dictionary, .dictionaryLearned: dictionaryJSON(learned: screen == .dictionaryLearned)
         case .whisper, .whisperOff: whisperJSON(on: screen == .whisper)
         case .writing: writingJSON
+        case .thinking: waitingJSON(working: false)
+        case .working: waitingJSON(working: true)
         case .held: heldJSON
         case .rtl: rtlJSON
         case .empty, .noSessions, .many, .longNames, .longRequest, .hold: stressJSON(screen)
@@ -126,6 +128,20 @@ struct Demo {
          "sessions": \(sessions), "talk": \(talk),
          "dictionary": {"count": 2, "cap": 400, "full": false, "learn": true, "problem": null,
                         "learned_this_call": \(learned ? "[{\"term\": \"Quillfeather\", \"at\": 1}]" : "[]")}}
+        """
+    }
+
+    /// The owner's turn was taken and nothing is said yet ("Thinking…"), or billing has their request ("billing/main is
+    /// working…"): Thinking.swift.
+    private static func waitingJSON(working: Bool) -> String {
+        """
+        {"active": "billing/main", "connected": true, "mode": "orchestrator", "polish": false,
+         "sessions": \(sessions),
+         "talk": [{"id": 40, "who": "user", "text": "what's billing doing", "typed": false, "corrected": false},
+                  {"id": 41, "who": "assistant", "text": "It finished the retry fix. Tests pass. It wants to know if it should open the PR."},
+                  {"id": 42, "who": "user", "text": "Ask it to run the whole suite on the staging copy first.", "typed": false, "corrected": false}
+                  \(working ? #", {"id": 43, "who": "assistant", "text": "Asked billing to run the whole suite on the staging copy."}"# : "")],
+         "phase": \(working ? #"{"name": "working", "session": "billing/main", "since": 1700000000}"# : #"{"name": "thinking", "session": null, "since": 1700000000}"#)}
         """
     }
 
@@ -297,6 +313,15 @@ struct Demo {
     """
 
     // MARK: owner-voice lock
+
+    /// The approvals record's sample: the same invented answers as tests/fixtures/approvals_journal.jsonl.
+    static let approvals: [API.Approval] = (try? JSONDecoder().decode([API.Approval].self, from: Data(#"""
+    [{"at": "2026-11-21 08:00:00.250", "session": "harbor", "request_id": "p5", "decision": "allow", "by": "voice", "request": "Bash\nuv run pytest -q", "cut": true, "lock": "commands", "score": 0.64},
+     {"at": "2026-11-20 11:05:31.900", "session": "bluebell/dev", "request_id": "p4", "decision": "deny", "by": "voice", "request": "Bash\nnpm publish", "lock": "off"},
+     {"at": "2026-11-20 11:02:10.007", "session": "docs", "machine": "devbox", "request_id": "p3", "decision": "allow", "by": "notification", "request": "Edit\ndocs/changelog.md", "lock": "off"},
+     {"at": "2026-11-20 09:20:44.500", "session": "river-lantern/main", "request_id": "p2", "decision": "deny", "by": "tap", "request": "Bash\nrm -rf build", "lock": "approvals"},
+     {"at": "2026-11-20 09:14:02.121", "session": "bluebell/dev", "request_id": "p1", "decision": "allow", "by": "voice", "request": "Bash\ngit push --force-with-lease origin retry-fix", "lock": "approvals", "score": 0.71}]
+    """#.utf8))) ?? []
 
     private static func voiceLockJSON(_ lock: String, request: Bool = false) -> String {
         let billing = request

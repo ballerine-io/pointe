@@ -100,7 +100,7 @@ _ALL_SESSIONS = re.compile(r"\b(?:every|each|all(?: the| of the)?) (?:sessions?|
 _QUESTION_WORDS = re.compile(r"\?\s*$|^\W*(?:who|what|which|when|where|why|how|is|are|did|does|do|has|have|can|was|were)\b|"
                              r"[?？]|^\W*(?:מי|מה|מתי|איפה|למה|איך|כמה|האם)(?![֐-׿])", re.I)
 _UNSPEAKABLE = re.compile(r"`|(?:^|[\s(])[\w.-]*/[\w.-]+\.\w{1,5}\b|\b[\w-]+\.(?:py|ts|tsx|js|jsx|go|rb|rs|json|yaml|yml|sql|sh|md|html|css)\b")
-_BACKSTAGE = re.compile(r"\bmy notes\b|\bthe notes\b(?! file)|\bthe feed\b|\bthe transcript\b|\bin the history\b|\bsession history\b|\bthe system\b|\bthe gate\b|\bthe checker\b|\btool (?:call|result)\b|\blist_sessions\b|\bask_about_session\b|\bsend_to_claude_code\b")
+_BACKSTAGE = re.compile(r"\bthe router\b|\bblocked it\b|\bmy notes\b|\bthe notes\b(?! file)|\bthe feed\b|\bthe transcript\b|\bin the history\b|\bsession history\b|\bthe system\b|\bthe gate\b|\bthe checker\b|\btool (?:call|result)\b|\blist_sessions\b|\bask_about_session\b|\bsend_to_claude_code\b")
 # A question that hands the conversation back with nothing in it. The user knows they can talk.
 _EMPTY_CLOSER = re.compile(r"(?:^|(?<=[.!?…]))\s*(?:(?:so,?\s*)?what(?:'s| is| would you like| do you want)(?: to)?(?: do| tackle| work on)?(?: our)?(?: the)?(?: next)?(?: move| step)?(?: next)?|"
                            r"(?:is there )?anything else(?: i can do)?|let me know[^.!?]*|how can i help[^.!?]*|מה הלאה|מה הצעד הבא[^.!?]*|"
@@ -281,6 +281,7 @@ class Brain:
         self.speak_first: Callable[[str], Awaitable[None]] | None = None
         self.speak_rest: Callable[[str, str], Awaitable[None]] | None = None
         self.may_speak_early: Callable[[], bool] = lambda: True
+        self.early_clauses = False  # say a first clause ahead, not only a first sentence (bench/first_word_bench.py)
         # A plain send's acknowledgement in a few words, said at once instead of a second model step: (the send's
         # arguments, its result, the user's words) -> the line, or None when the model must write the reply.
         self.quick_ack: Callable[[dict, object, str], str | None] = lambda _args, _result, _asked: None
@@ -381,12 +382,14 @@ class Brain:
         the daemon): a tool of the turn they talked over can tell they said something (abandoned)."""
         self._user_seq += 1
 
-    async def abandoned(self, wait: float | None = None) -> bool:
+    async def abandoned(self, wait: float | None = None, voicing: Callable[[], bool] | None = None) -> bool:
         """Asked by a tool before it does something that cannot be taken back (a send): did the user talk over the turn
         this tool runs for, and then say something new? A cut with no words after it (a cough, a noise the detector
-        took for a voice) abandons nothing: after `wait` seconds of that the tool goes on. False outside a turn's tool."""
+        took for a voice) abandons nothing: after `wait` seconds of that the tool goes on. False outside a turn's tool.
+        `voicing`: the user's voice is being heard right now, though no word of it has arrived yet (a recorded "Stop."
+        ended 0.2 s before the send it was meant to stop went out): the tool waits for those words too."""
         turn = TOOL_TURN.get()
-        if turn is None or turn[0] == self._generation:
+        if turn is None or (turn[0] == self._generation and not (voicing is not None and voicing())):
             return False
         deadline = time.time() + (ABANDON_WAIT_SECS if wait is None else wait)
         while self._user_seq == turn[1] and time.time() < deadline:
@@ -433,7 +436,7 @@ class Brain:
             return None
         return trigger
 
-    MORE_ONCE_SECS = 300.0  # "there's more if you want it" is said once in this long: one hearing teaches it
+    MORE_ONCE_SECS = 3600.0  # "there's more if you want it" is said once in this long: one hearing teaches it, a second is padding
 
     def offer_more(self, text: str, now: float) -> str:
         """The cut reply, with its "there's more" line only if none was said in the last MORE_ONCE_SECS."""
@@ -930,7 +933,7 @@ class Brain:
         to it as if it were the whole reply (a claim, a path, a made-up fact, news that is queued, the user's language,
         a repeat, the length), so nothing is heard that would have been sent back. The rest follows once the whole reply
         passed the same checks (_run)."""
-        while not (first := conversation.opening(spoken_code(plain(live.text)), EARLY_MIN_WORDS)) and not live.over:
+        while not (first := conversation.opening(spoken_code(plain(live.text)), EARLY_MIN_WORDS, self.early_clauses)) and not live.over:
             live.grew.clear()
             await live.grew.wait()
         if not first or live.over or generation != self._generation:

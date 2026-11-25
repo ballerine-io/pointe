@@ -160,3 +160,91 @@ def test_a_line_said_in_the_instant_of_a_cut_waits_for_the_cut_to_pass(d, monkey
 
     waited = asyncio.run(run())
     assert spoken == ["I need the yes after I finish. Say it again."] and waited >= 0.18
+
+
+def _heard_out(d, active):  # noqa: F811
+    """The read-out was said and ended three seconds ago; nobody has spoken since."""
+    asyncio.run(d._read_out(active))
+    d.ECHO.bot_started()
+    d.ECHO.bot_stopped()
+    d.ECHO.stopped_at = time.time() - 3
+    d.state.conn.injector.bot_started_at = time.time() - 6
+    active.permission_delivered_at = time.time() - 7
+
+
+def test_a_sound_with_no_words_after_the_read_out_is_asked_about_once(d, monkeypatch):  # noqa: F811
+    """Measured with recorded people: one "yes" in twelve got no words from the recognizer, and nothing happened."""
+    active, posts, said = _read_out_setup(d, monkeypatch)
+    monkeypatch.setattr(d, "UNHEARD_ANSWER_SECS", 0.1)
+    _heard_out(d, active)
+    said.clear()
+    now = time.time()
+    d.state.user_started_at, d.state.user_stopped_at = now - 0.5, now  # half a second of voice, and no transcript
+    assert d._unheard_answer_possible()
+    asyncio.run(d._ask_unheard_answer(d.state.user_started_at, d.state.user_stopped_at))
+    assert said == ["I didn't catch that. Yes or no?"] and verdicts(posts) == []
+
+    d.state.user_started_at, d.state.user_stopped_at = time.time() - 0.5, time.time()  # a second sound: not asked again
+    assert not d._unheard_answer_possible()
+
+    d.ECHO.stopped_at = time.time() - 5  # the line kept the window: the yes after it still answers the request
+    d.state.user_started_at = time.time() - 1
+    asyncio.run(d.on_user_utterance("Yes."))
+    assert verdicts(posts) == [{"request_id": "p1", "behavior": "allow"}]
+
+
+def test_a_sound_that_did_get_words_is_not_asked_about(d, monkeypatch):  # noqa: F811
+    active, posts, said = _read_out_setup(d, monkeypatch)
+    monkeypatch.setattr(d, "UNHEARD_ANSWER_SECS", 0.1)
+    _heard_out(d, active)
+    said.clear()
+    now = time.time()
+    d.state.user_started_at, d.state.user_stopped_at = now - 0.5, now
+
+    async def run():
+        task = asyncio.ensure_future(d._ask_unheard_answer(d.state.user_started_at, d.state.user_stopped_at))
+        await asyncio.sleep(0.02)
+        d.state.last_utterance, d.state.last_user_speech_at = "What does it run?", time.time()  # words came
+        await task
+
+    asyncio.run(run())
+    assert said == []
+
+
+def test_no_request_waiting_means_a_sound_is_just_a_sound(d, monkeypatch):  # noqa: F811
+    active, posts, said = _read_out_setup(d, monkeypatch)
+    active.permission_id = None
+    now = time.time()
+    d.state.user_started_at, d.state.user_stopped_at = now - 0.5, now
+    assert not d._unheard_answer_possible()
+
+
+def test_read_it_brings_the_request_again_and_the_yes_after_it_counts(d, monkeypatch):  # noqa: F811
+    active, posts, said = _read_out_setup(d, monkeypatch)
+    _heard_out(d, active)
+    d._note_bot_speech("Bluebell is still waiting for your yes or no.")  # something else was said since: the window closed
+    said.clear()
+    d.state.user_started_at = time.time() - 1
+    asyncio.run(d.on_user_utterance("Read it."))
+    assert len(said) == 1 and "rm -rf build" in said[0] and verdicts(posts) == []
+    d.ECHO.stopped_at = time.time() - 5
+    d.state.user_started_at = time.time() - 1
+    d.state.conn.injector.bot_started_at = time.time()
+    asyncio.run(d.on_user_utterance("Yes."))
+    assert verdicts(posts) == [{"request_id": "p1", "behavior": "allow"}]
+
+
+def test_mm_hm_after_should_it_is_asked_for_a_yes_or_a_no_once(d, monkeypatch):  # noqa: F811
+    """Measured (brv-02): "Mm-hm." right after "Should it?" met silence, then the whole request again 39 s later. It is
+    not a word that may approve; Pointe says which words it needs, once, and the yes after that counts."""
+    active, posts, said = _read_out_setup(d, monkeypatch)
+    _heard_out(d, active)
+    said.clear()
+    d.state.user_started_at = time.time() - 1
+    asyncio.run(d.on_user_utterance("Mm-hm."))
+    assert said == ["I need a yes or a no."] and verdicts(posts) == [] and d.state.utterance_spent
+
+    d.ECHO.stopped_at = time.time() - 5
+    d.state.user_started_at = time.time() - 1
+    asyncio.run(d.on_user_utterance("Mm-hm."))  # a second one: not asked twice
+    assert said == ["I need a yes or a no."]

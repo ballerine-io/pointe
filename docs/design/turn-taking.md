@@ -48,7 +48,7 @@ much depends on how the text reads:
 | Text reads | Quick | Normal (default) | Patient |
 |---|---|---|---|
 | one or two words, nothing held ("yes", "stop", "run it", "כן") | 0 | 0 | 0 |
-| complete | 0.4 s | 1.0 s | 1.8 s |
+| complete | 0.4 s | 1.3 s (1.0 s until §7) | 1.8 s |
 | unfinished (`guards.unfinished`, widened, §3.2) | 1.5 s | 3.0 s | 4.5 s |
 | hard cap while the user keeps talking (`maximum`) | 6 s | 10 s | 14 s |
 
@@ -246,4 +246,68 @@ candidate: set a level's `agreed` and `likely` in `turns.LEVELS`.
 The live words cannot start the model sooner either. At the voice detector's stop Soniox's live words lack the last
 one to three words ("What time zone is Tel" for "What time zone is Tel Aviv in?", 12 of 12 turns); the whole sentence
 arrives with the final.
+
+### On recorded people (`bench/human_turns.py`, AMI meeting speech)
+
+The same two rules on real mid-sentence pauses of 0.5 to 2.0 s and real ends of turn, rows taken at load 20 or under.
+The first two rows of rules are `human_turns.py report`; the narrower rules and the other levels were replayed from
+the same Soniox rows (the `before` streams) with `turns.settle` and a changed `agreed`, in a script that is not kept.
+
+| Rule | Cut-ins on 205 pauses | 193 ends: taken before 0.95 s | Mean wait at an end |
+|---|---|---|---|
+| Normal today | 47 (22.9%) | 10% | 1.05 s |
+| The candidate as tried (0.3 s, 0.6 s, Soniox asked sooner), 165 pauses and 164 ends heard under both | 65 (39%) against 37 (22%) | median 0.60 s against 1.00 s | |
+| Only when both agree: Soniox ended it itself and the sound is 0.8 or over, then 0.3 s; Soniox asked as today | 48 (23.4%) | 30% | 0.94 s |
+| The same with the sound at 0.98 or over | 47 (22.9%) | 18% | 1.01 s |
+| Quick today | 66 (32.2%) | 83% | 0.68 s |
+| Patient today | 4 (2.0%) | 4% | 1.86 s |
+
+- **The candidate stays off.** On people it cuts in on 39% of pauses against 22%: the 0.6 s wait on the sound alone,
+  with Soniox asked sooner, is what does it. A person's unfinished clause sounds finished to the model 41% of the
+  time (a finished turn: 58%).
+- **A narrower rule is safe on this set and small.** Waiting 0.3 s only when Soniox ended the words itself and the
+  sound agrees adds one cut-in in 205 and takes 30% of ends before 0.95 s instead of 10%. The median end is still
+  taken at 1.00 s, because Soniox rarely ends a person's turn by itself inside the first 0.7 s. On the synthetic
+  clips the same rule doubles the cut-ins (51% against 25%): those voices read half a sentence as a whole one.
+  To try it: `agreed=0.3` on Normal in `turns.LEVELS`, nothing else.
+- **What the people show about today.** Normal takes the turn inside 23% of real pauses of half a second or more
+  (55 to 64% of those of 0.8 s or more, where the words read whole); Patient inside 2%.
+
+## 7. Normal waits 1.3 s (0.8.x): what recorded people showed
+
+The recorded-human set (`bench/human_turns.py`: 291 mid-sentence pauses of 0.5 to 2.0 s and 283 ends of turn, 37
+speakers, AMI meetings) put a number on the complaint this document began with: at Normal the turn was taken inside
+**23% of real pauses**, and 56 of those 68 were a pause of 0.8 s or more after words that read whole.
+
+`bench/turn_rules.py` replays what Soniox heard under any rule, with no new audio. The speakers are split in two by a
+hash of their name; rules were chosen on 15 of them and are reported on the other 22.
+
+| Rule | Cut-ins, 22 held-out speakers (171 pauses) | Cut-ins, all 37 (291) | A real end is taken after |
+|---|---|---|---|
+| Normal before (1.0 s) | 19.9% | 23.4% | 1.00 s |
+| every whole sentence 1.1 s | 12.9% | 17.2% | 1.10 s |
+| every whole sentence 1.2 s | 8.8% | 13.1% | 1.20 s |
+| **Normal now: 1.3 s and the words below** | **7.6%** | **9.3%** | **1.30 s** |
+| every whole sentence 1.4 s | 7.0% | 7.2% | 1.40 s |
+| Patient (1.8 s) | 2.9% | 2.4% | 1.80 s |
+| more words read unfinished (contractions, "its", "every"…), 1.0 s | 19.9% | 22.0% | 1.00 s |
+| a low sound score (under 0.5) waits 1.6 s | 11.7% | 16.2% | 1.00 s median, 1.13 s mean |
+| 1.4 s unless the sound scores 0.9 or over | 11.7% | 14.1% | 1.00 s median, 1.20 s mean |
+| a speaker who paused in the last two minutes waits 1.4 s | 15.8% | 19.6% | 1.00 s median, 1.08 s mean |
+
+- **The wait itself is what works.** Each cleverer rule lands on the same curve as a plain longer wait with the same
+  mean: the sound's score does not tell a pause after a whole-reading clause from an end (median 0.55 there), and a
+  speaker's earlier pause says little about the next one. So the rule stays simple.
+- **1.3 s costs a reply that a model writes little or nothing.** The model step starts at the final transcript, about
+  0.45 s after the sound (Soniox is still asked for held words at 0.7 s: `Patience.ask`), and its first checked
+  sentence is ready 0.9 to 1.3 s after that. Of 59 model turns in two suite runs, one would have started later at
+  1.3 s. On 12 plain questions (`tests/e2e/latency.py`) in an hour when the model's first token took 0.62 s, 7 would
+  have started later, by 0.09 s on average and 0.28 s at most; in an hour when it took 0.93 s, none did. A reply the
+  daemon says itself (a send's two-word acknowledgement) starts 0.3 s later: 1.74 s for 1.44 s.
+- **The words.** `guards.unfinished` also holds a contraction whose verb is still to come ("it's", "I'll", "we're"),
+  "its", "every", "gonna", "wanna", "just", "says", and six Hebrew words (אל, מן, אך, אלא, כאשר, אשר). On the recorded
+  set: four more real pauses held, none of the 283 real ends delayed. It is what holds "Ask atlas to run its".
+  The Hebrew words are not measured: the set has no Hebrew.
+- Limits: people in a meeting talking to each other in English, not to an assistant; a pause while a colleague waits
+  is not a pause while a machine does.
 

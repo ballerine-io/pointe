@@ -31,6 +31,7 @@ struct CallView: View {
     @State private var showMeetingStart = false
     @State private var showMeetingSettings = false
     @State private var showVoiceLock = false
+    @State private var showApprovals = false
     @State private var showConflictSettings = false
     @State private var showAlerts = false
     @State private var showIgnored = false
@@ -95,6 +96,7 @@ struct CallView: View {
         // `-demo call -sheet voiceLock`: a sheet open at launch, for screenshots and UI tests.
         switch demo == nil ? nil : UserDefaults.standard.string(forKey: "sheet") {
         case "voiceLock": _showVoiceLock = State(initialValue: true)
+        case "approvals": _showApprovals = State(initialValue: true)
         case "briefing": _showBriefing = State(initialValue: true)
         case "briefingSettings": _showBriefingSettings = State(initialValue: true)
         case "meetingSettings": _showMeetingSettings = State(initialValue: true)
@@ -243,14 +245,14 @@ struct CallView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stageHeight = $0 }  // less the keyboard, when it is up
-        .animation(.smooth(duration: 0.3), value: dumping)
-        .animation(.smooth(duration: 0.3), value: driving)
+        .motion(.smooth(duration: 0.3), value: dumping)
+        .motion(.smooth(duration: 0.3), value: driving)
         .onChange(of: status?.drive) {
             call.driving = status?.driving ?? false
             if driving { typing = false }
             DriveNowPlaying.update(status: status, driving: status?.driving ?? false)
         }
-        .animation(.smooth(duration: 0.3), value: challengeShown?.id)
+        .motion(.smooth(duration: 0.3), value: challengeShown?.id)
         .onChange(of: dump?.inReview, initial: true) {  // the prompt arrived (or was there at launch): the review opens once per dump; Close keeps it away until Review
             if let dump, dump.inReview, dump.id != dumpReviewClosed { showDumpReview = true } else if dump?.inReview != true { showDumpReview = false }
         }
@@ -343,6 +345,9 @@ struct CallView: View {
                 .sheetSurface()
         }
         .onChange(of: showing?.id) { showFollow.follow(showing) }
+        .sheet(isPresented: $showApprovals) {
+            ApprovalsSheet(load: loadApprovals).sheetSurface()
+        }
         .sheet(isPresented: $showAbout) {
             AboutSheet(mac: status?.version).presentationDetents([.medium]).sheetSurface()
         }
@@ -395,6 +400,7 @@ struct CallView: View {
             if let demo {
                 feed.useDemo(demo.notes); call.follow(demo.status.ptt)
                 if demo.screen == .dictionaryLearned { toast = demo.status.dictionary?.learned_this_call?.map(\.term) }
+                prefs = await loadPrefs()  // the demo's Mac: Settings shows every switch
                 return
             }
             #if DEBUG
@@ -444,7 +450,7 @@ struct CallView: View {
                 // In a scroll of its own: taller than the stage (large type, a long reason), it was drawn over the header.
                 if panelShown { StageScroll { ConnectPanel(title: title, face: face, tap: connectTap, act: troubleAct) }.transition(.opacity) }
             }
-            .animation(.easeInOut(duration: 0.2), value: panelShown)
+            .motion(.easeInOut(duration: 0.2), value: panelShown)
             .scrollDismissesKeyboard(.interactively)
             .holdToTalk(call.talk.ptt && phase == .live, style: call.talkStyle, press: { call.talkPress(.caption) },
                         release: { call.talkRelease(.caption) }, toggle: { call.talkToggle() })
@@ -478,7 +484,7 @@ struct CallView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.snappy, value: follow.pillShown)
+            .motion(.snappy, value: follow.pillShown)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // A dock that grows (a card, the switch, the type bar) covered the newest line: follow it while pinned.
                 bottom.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
@@ -570,7 +576,7 @@ struct CallView: View {
         .background(Brand.bg)
         .overlay(alignment: .bottom) { Rectangle().fill(Brand.line).frame(height: 1) }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
-        .animation(.snappy, value: showing?.id)
+        .motion(.snappy, value: showing?.id)
         .accessibilityElement(children: .contain)  // one container: the menu's platform button took the strip as its children
     }
 
@@ -609,7 +615,7 @@ struct CallView: View {
     }
 
     private var settingsActions: CallSettingsActions {
-        CallSettingsActions(setMicrophone: setMicrophone, setTalkStyle: { call.talkStyle = $0 }, setPatience: setPatience,
+        CallSettingsActions(setMicrophone: setMicrophone, setTalkStyle: { call.talkStyle = $0 }, setPatience: setPatience, setWaitCue: setWaitCue, setProgress: setProgress,
                             setPolish: { on in Task { await setPolish(on) } }, setWhisper: { on in Task { await setWhisper(on) } },
                             setDriveSuggest: { sensors.setEnabled($0) },
                             setOutside: { on in
@@ -657,6 +663,7 @@ struct CallView: View {
         case .alerts: showAlerts = true
         case .dictionary: showDictionary = true
         case .voiceLock: showVoiceLock = true
+        case .approvals: showApprovals = true
         case .conflicts: showConflictSettings = true
         case .show: showSettings = true
         case .about: showAbout = true
@@ -740,8 +747,8 @@ struct CallView: View {
         .padding(.horizontal, 14)
         .padding(.bottom, 4)
         .brandDock()
-        .animation(.snappy, value: waiting.first?.request_id)
-        .animation(.snappy, value: toast)
+        .motion(.snappy, value: waiting.first?.request_id)
+        .motion(.snappy, value: toast)
     }
 
     /// "Learned: …" with Undo, in the dock over the cards: laid over the screen at a fixed height it covered the mic-mode
@@ -971,7 +978,7 @@ struct CallView: View {
             }
             .padding(.horizontal, 14).padding(.bottom, 4)
             .brandDock()
-            .animation(.snappy, value: handId)
+            .motion(.snappy, value: handId)
         }
     }
 
@@ -1045,7 +1052,8 @@ struct CallView: View {
     }
 
     private func loadPrefs() async -> API.Prefs? {
-        demo != nil ? try? JSONDecoder().decode(API.Prefs.self, from: Data("{}".utf8)) : try? await call.api.prefs()
+        // A demo's Mac has every setting: the waiting sound on and the progress updates off, as a new Mac has them.
+        demo != nil ? try? JSONDecoder().decode(API.Prefs.self, from: Data(#"{"thinking.cue": true, "progress.spoken": false}"#.utf8)) : try? await call.api.prefs()
     }
 
     private func savePrefs(_ change: [String: any Sendable]) async -> Bool {
@@ -1192,6 +1200,12 @@ struct CallView: View {
 
     // MARK: dictionary
 
+    /// The approvals record, from the Mac's journal; nil when it did not load.
+    private func loadApprovals() async -> [API.Approval]? {
+        if demo != nil { return Demo.approvals }
+        return try? await call.api.approvals().approvals
+    }
+
     private func loadDictionary() async -> Result<API.DictionaryPage, VocabularyFailure> {
         if demo != nil { return .success(demoDictionary.page) }
         do { return .success(try await call.api.dictionary()) } catch { return .failure(.from(error)) }
@@ -1265,6 +1279,20 @@ struct CallView: View {
                 return
             }
             if !(await savePrefs(["turns.patience": level])) { problem = TurnsCopy.failed }
+        }
+    }
+
+    private func setWaitCue(_ on: Bool) {
+        Task {
+            if demo != nil { prefs?.waitCue = on; return }
+            if !(await savePrefs(["thinking.cue": on])) { problem = ThinkingCopy.failed }
+        }
+    }
+
+    private func setProgress(_ on: Bool) {
+        Task {
+            if demo != nil { prefs?.progressSpoken = on; return }
+            if !(await savePrefs(["progress.spoken": on])) { problem = ThinkingCopy.failed }
         }
     }
 
@@ -1808,9 +1836,11 @@ struct StatusLine: View {
     var mute: Mute? = nil
     var skip: (() -> Void)? = nil  // only while Pointe speaks (SkipRule): the line being said, skipped
 
+    private var dot: StateDot.Kind { StateDot.kind(title: title, speaking: speaking) }
+
     private var tint: Color {
         switch phase {
-        case .live: return broken ? Brand.danger : muted ? Brand.dim : speaking ? Brand.orange : Brand.success
+        case .live: return broken ? Brand.danger : muted ? Brand.dim : dot.pointesTurn ? Brand.orange : Brand.success
         case .connecting, .reconnecting: return Brand.orange
         case .off: return Brand.dim
         }
@@ -1820,8 +1850,7 @@ struct StatusLine: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {  // the dot belongs to the state: on its first line, however long
-                    Circle().fill(tint).frame(width: 8, height: 8)
-                        .symbolEffect(.pulse, isActive: speaking)
+                    StateDot(kind: phase == .live && !broken && !muted ? dot : .steady, tint: tint)
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
                     Text(title).font(.brand(.title3)).contentTransition(.opacity)
                 }
@@ -1840,7 +1869,7 @@ struct StatusLine: View {
                 .padding(.leading, 18)
                 .accessibilityHidden(true)
         }
-        .animation(.easeInOut(duration: 0.2), value: title)
+        .motion(.easeInOut(duration: 0.2), value: title)
     }
 }
 

@@ -35,6 +35,7 @@ from pathlib import Path
 import no_telemetry  # noqa: F401  (before anything imports onnxruntime)
 import aiohttp
 import alerts
+import approvals
 import artifacts
 import briefing
 import braindump
@@ -61,8 +62,10 @@ import local
 import meeting as meetings
 import modes
 import mute
+import progress
 import scope
 import skip
+import thinking
 import speaker
 import turns
 import turnsound
@@ -121,6 +124,7 @@ from guards import (relays_approval, remote_readable,
     verbatim_request,
     VERBATIM,
     ack_only,
+    withdrawn,
     backchannel,
     repeat_intent,
     cut_off,
@@ -1641,6 +1645,8 @@ def _fast_send(said: str) -> tuple[Session, str] | None:
     said without a model step; None for anything the model must read: a reference to the talk ("fix it", "again"), more
     than one session, a broadcast, an unfinished sentence, a question about the request, production credentials."""
     text = said.strip()
+    if withdrawn(text):
+        return None  # "... actually no, never mind": the model reads it, and the send guard refuses the request it took back
     asked = _fast_ask(text) or _follow_up(text)
     if asked is not None:
         return asked
@@ -1856,7 +1862,12 @@ class BrainFront(FrameProcessor):
 
     async def _fast_or_brain(self, text: str, session, message: str) -> None:
         """A plain request is sent as said (_send_fast); one that did not go is the model's, as ever."""
-        if not await _send_fast(self, text, session, message):
+        state.words_at_work += 1  # the Thinking state holds while the words are on their way to the session
+        try:
+            sent = await _send_fast(self, text, session, message)
+        finally:
+            state.words_at_work -= 1
+        if not sent:
             self._start(text)
 
     def _start(self, text: str | None, speech_only: bool = False) -> None:
@@ -1925,7 +1936,7 @@ class BrainFront(FrameProcessor):
     def _watch(self, text: str) -> None:
         """The user's own words were taken as a turn: it must not end in silence (_no_silent_turn)."""
         # Not after an acknowledgement, and not after "stop" or "enough": silence is the answer they asked for.
-        if SILENT_TURN_SECS and not (ack_only(text) or backchannel(text) or dismiss_intent(text)
+        if SILENT_TURN_SECS and not (ack_only(text) or dismiss_intent(text)
                                      or stop_intent(text) == "stop"):
             self.create_task(self._no_silent_turn(state.last_user_speech_at), f"reply-watch-{time.time()}")
 
@@ -2041,7 +2052,7 @@ def _foreseeable(heard: str) -> bool:
             and not any(s.permission_id for s in REGISTRY.sessions.values()) and not unfinished(heard)
             and not (turns.hold_intent(heard) or briefing.briefing_intent(heard) is not None or drives.intent(heard)
                      or whisper.intent(heard) is not None or meeting_intent(heard) or challenge.start_intent(heard)
-                     or braindump.start_intent(heard)))
+                     or braindump.start_intent(heard) or progress.intent(heard) is not None))
 
 
 class SonioxEars(FrameProcessor):
@@ -2070,6 +2081,8 @@ class SonioxEars(FrameProcessor):
             state.user_stopped_at = time.time()
             state.floor.user_stopped(state.user_stopped_at)
             self._voiced = False
+            if _unheard_answer_possible():
+                self.create_task(_ask_unheard_answer(state.user_started_at, state.user_stopped_at), f"unheard-{time.time()}")
             if _patience() != "patient" and not state.ptt.collecting and (pcm := self._audio.audio()):
                 self._judging_sound = asyncio.ensure_future(self._judge_sound(pcm, state.user_stopped_at))
             # No model step starts here from the live words: at this stop they lack the last one to three words, which
@@ -2431,6 +2444,9 @@ class SonioxEars(FrameProcessor):
                 and (text_only or state.mute) and not (state.challenge is not None and challenge.end_intent(heard)):
             await _mute_by_voice(heard, text_only)
             return
+        if not _dumping() and state.meeting is None and state.challenge is None and (posted := _progress_words(heard)) is not None:
+            await _progress_by_voice(heard, posted)
+            return
         wanted = meeting_intent(heard)
         if wanted and not _dumping():
             await _start_meeting_by_voice(heard, wanted)
@@ -2615,6 +2631,7 @@ class BotSpeechTap(FrameProcessor):
             _stage("tts_first_byte")
         elif isinstance(frame, BotStartedSpeakingFrame):
             _stage("first_sound")
+            state.wait.sound(time.time())
         elif isinstance(frame, TTSTextFrame) and direction == FrameDirection.DOWNSTREAM:
             if FRONT != "brain":
                 ECHO.bot_said(frame.text)
@@ -2722,6 +2739,10 @@ class State:
     clauses_at: float = 0.0  # the utterance (by speech time) whose clauses clauses_used counts
     clauses_used: set[int] = field(default_factory=set)
     front: object = None  # the brain in the pipeline, when there is one
+    wait: thinking.Wait = field(default_factory=thinking.Wait)  # the wait for a reply: the Thinking state and its sound
+    words_at_work: int = 0  # sends of the owner's own words in flight (a fast send): work on their turn, as a model step is
+    watch: progress.Watch = field(default_factory=progress.Watch)  # sessions that have the owner's request and no answer yet
+    progress_loop: asyncio.Task | None = None
     idle_hangup: bool = False  # the idle timer ended the last call: the page must not call back by itself
     user_started_at: float = 0.0  # a yes begun before the read-out ended answered something else
     # When the words of the turn being taken began, by the ears' own clock (Soniox times each word); 0 when they do not
@@ -2760,6 +2781,8 @@ class State:
     turn_signals: dict = field(default_factory=dict)  # what set the settle time of the turn being taken, for its timing line
     last_message: str = ""  # the last delivered request, word for word
     sidetracked: str | None = None  # a permission the user turned away from with another question
+    unclear_asked: str | None = None  # the request for which "I need a yes or a no" was said (once a request)
+    unheard_asked: str | None = None  # the request for which "I didn't catch that" was said (once a request)
     voice_cut_at: float = 0.0  # when the user's voice last cut the bot's (SonioxEars.broadcast_interruption)
     answers_question: bool = False  # the latest words came while a question of Pointe's own was open: they answer it
     early_yeses: tuple[str | None, int] = (None, 0)  # (request, yeses refused for coming over the bot)
@@ -3275,6 +3298,17 @@ async def _nudger() -> None:
             continue
         session.nudged_at = state.last_nudge_at = now
         if session.permission_id and session is REGISTRY.active:
+            if session.permission_read_at and not session.permission_cut and not state.drive.on():
+                # Read once already: saying it all again unasked is nagging, whatever its length (the same question,
+                # word for word, after 45 s of silence, was the commonest fault a blind judge named). One line says it
+                # waits; "read it" or a yes brings the request again before anything is approved.
+                logger.info(f"nudging about {session.name}: a short reminder of its request")
+                name = _spoken_names(session.name)
+                await _say_fixed(f"{name} עדיין מחכה לכן או לא. אמור תקריא כדי לשמוע שוב."
+                                 if re.search(r"[\u0590-\u05ff]", state.last_utterance or "") else
+                                 f"{name} is still waiting for your yes or no. Say read it to hear it again.")
+                session.permission_delivered_at, state.sidetracked = float("inf"), session.permission_id  # a yes re-reads it
+                continue
             logger.info(f"nudging about {session.name}: reading its permission out again")
             await _read_out(session)  # a model's reminder invites a yes that could not count
             continue
@@ -3674,6 +3708,8 @@ async def _briefing_scheduler() -> None:
 def _call_ended() -> None:
     """"The night" starts here; a briefing does not outlive its call."""
     state.call_break = True
+    state.wait.clear()
+    state.watch.clear()
     BRIEFINGS.call_ended(time.time())
     _notify_call()  # the nodes stop forwarding prompts: they stay in their terminals
     state.briefing_play = None
@@ -3837,7 +3873,7 @@ async def _night_send(shift, front, kind: str | None) -> None:
     text = nightshift.message(kind, task.text)
     session.joining = False  # its next finished turn answers this
     began = time.time()
-    delivered = await _dispatch(session, text)
+    delivered = await _dispatch(session, text, for_user=False)
     aside = _set_aside(session, began)
     if not delivered or aside:
         why = ("Its Claude Code held or refused a message from the voice: set crossSessionInbound to accept in that "
@@ -5575,6 +5611,13 @@ async def _tone(up: bool) -> None:
 
 
 async def on_user_utterance(text: str, typed: bool = False) -> None:
+    try:
+        await _on_user_utterance(text, typed)
+    finally:
+        state.wait.handled(time.time())  # the daemon's part is done: the Thinking state now follows the model's work
+
+
+async def _on_user_utterance(text: str, typed: bool = False) -> None:
     state.heard = _heard_now(text, typed)  # before anything below can speak: what the words answer is fixed now
     _journal_bot_turn()  # what the bot said comes before the reply to it
     logger.info(f"user said: {text!r}")
@@ -5585,6 +5628,7 @@ async def on_user_utterance(text: str, typed: bool = False) -> None:
     state.timing.mark("settled", time.time())
     state.timing.info.update(state.turn_signals)
     state.answers_question = state.floor.question
+    _turn_taken(None if typed or not (state.words_ended_at and state.final_at) else min(state.words_ended_at, state.final_at))
     state.floor.user_turn(time.time())  # an answer, or a new topic: a question of Pointe's is no longer open
     _briefing_heard(text)
     state.last_utterance, state.last_user_speech_at = text, time.time()
@@ -5737,6 +5781,17 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
         state.utterance_spent = True
         await _say_fixed(_tap_only_text(session))
         return
+    if verdict is None and _read_it_intent(text) and current_mode().reads_out:
+        state.utterance_spent = True  # "read it": the request again, in the daemon's own words, and the yes after it counts
+        await _read_out(session)
+        return
+    if verdict is None and window_open and backchannel(text) and state.unclear_asked != session.permission_id \
+            and state.heard is not None and not state.heard.typed and not state.heard_own_words:
+        # "Mm-hm" or "okay" right after "Should it?" is an answer of a kind, and not one that may approve: Pointe
+        # says which words it needs, once for a request, and the window stays open for them.
+        state.unclear_asked, state.utterance_spent = session.permission_id, True
+        await _say_fixed("צריך כן או לא." if re.search(r"[\u0590-\u05ff]", text) else "I need a yes or a no.")
+        return
     if verdict is None:
         if window_open:  # a question first: a later yes may answer the bot's reply, not the permission
             session.permission_delivered_at = float("inf")
@@ -5839,13 +5894,84 @@ async def _apply_answer(session: Session, request_id: str, verdict: str, how: st
                   f"line to answer it in that session's terminal.")
         return False
     session.permission_since = None
+    spoke = state.last_speaker if approvals.by(how) == "voice" else None
+    logger.info(approvals.event(session=session.name, machine=session.machine or None, request_id=request_id, decision=verdict,
+                                how=how, request=session.permission_full, lock=lock_level(),
+                                score=getattr(spoke, "score", None)))  # the record the page and the apps show
     REGISTRY.save()
     _night_answered(session, request_id, verdict)
     await _say_answered(verdict)
+    _read_next_waiting(session)
     return True
 
 
+def _read_next_waiting(answered: Session) -> None:
+    """One request was answered and another session still waits with one (two sessions were sent work in one breath):
+    it takes the focus and is read out next, name first, as it would have been had it come alone. Without this the
+    second request sat on its card until the user thought to switch (the tester's adv-12: "Say, switch to quarry")."""
+    if state.conn is None or REGISTRY.mode != "orchestrator" or not current_mode().reads_out:
+        return
+    waiting = [s for s in REGISTRY.sessions.values() if s is not answered and s.permission_id and online(s)]
+    if not waiting or answered.permission_id:
+        return
+    nxt = min(waiting, key=lambda s: s.permission_since or 0.0)
+
+    async def read() -> None:
+        await asyncio.sleep(NEXT_REQUEST_AFTER_SECS)  # "Approved." first
+        if nxt.permission_id and state.conn is not None and REGISTRY.mode == "orchestrator" \
+                and not any(s.permission_id for s in REGISTRY.sessions.values() if s is REGISTRY.active):
+            REGISTRY.active_id = nxt.id
+            logger.info(f"active session -> {nxt.name} (its permission request, after the one before it was answered)")
+            await _ask_permission(nxt)
+
+    asyncio.ensure_future(read())
+
+
+NEXT_REQUEST_AFTER_SECS = 0.8
+
+
 ANSWERED_LINES = {("allow", False): "Approved.", ("deny", False): "Denied.", ("allow", True): "אושר.", ("deny", True): "נדחה."}
+
+
+UNHEARD_ANSWER_SECS = 2.5  # a sound with no words this long after it, while a request waits for its yes: ask once
+UNHEARD_ANSWER_LINE = "I didn't catch that. Yes or no?"
+UNHEARD_ANSWER_HE = "לא שמעתי. כן או לא?"
+
+
+def _answer_window() -> Session | None:
+    """The active session, when its request was read out and a yes may answer it now."""
+    s = REGISTRY.active
+    if s is None or not s.permission_id or state.conn is None or s.permission_delivered_at == float("inf"):
+        return None
+    return s if state.conn.injector.bot_started_at >= s.permission_delivered_at else None
+
+
+def _unheard_answer_possible() -> bool:
+    """The user made a short sound right after a request was read out to them, and Pointe is not talking: it may be a
+    yes or a no the recognizer gives no words for (one recorded "yes" in twelve got none, and then nothing happened)."""
+    s = _answer_window()
+    voiced = state.user_stopped_at - state.user_started_at
+    return (s is not None and state.unheard_asked != s.permission_id and not ECHO.speaking and 0.15 <= voiced <= 1.5
+            and UNHEARD_ANSWER_SECS > 0 and current_mode().reads_out and state.meeting is None)
+
+
+async def _ask_unheard_answer(started: float, stopped: float) -> None:
+    """If no words came for that sound and nothing else happened, say so once for this request, and keep its window
+    open: silence after an answer the user did give is the worst reply to it. Never an approval and never a denial."""
+    s = _answer_window()
+    if s is None:
+        return
+    request = s.permission_id
+    await asyncio.sleep(UNHEARD_ANSWER_SECS)
+    heard = state.hearing[1] and state.hearing[0] >= started - 0.5
+    if (_answer_window() is not s or s.permission_id != request or state.unheard_asked == request or heard
+            or state.settling or state.last_user_speech_at >= started - 0.5 or state.user_started_at > stopped
+            or ECHO.speaking or any(at >= started for at, _ in state.bot_spoke)):
+        return  # words came, they spoke again, it was answered, or Pointe said something since
+    state.unheard_asked = request
+    logger.info("a sound after the read-out got no words from the ears: asking once")
+    line = UNHEARD_ANSWER_HE if re.search(r"[\u0590-\u05ff]", state.last_utterance or "") else UNHEARD_ANSWER_LINE
+    await _say_fixed(line)
 
 
 async def _say_answered(verdict: str) -> None:
@@ -6363,12 +6489,25 @@ ABANDONED = {"error": "Not sent: the user talked over you before this went, and 
                       "it is dropped, and you say so only if they ask."}
 
 
+VOICE_PENDING_SECS = 1.5  # a voice that stopped this lately may still have words on their way from the ears
+
+
+def _voice_since_the_turn() -> bool:
+    """The user's voice has been heard since the words that started the turn now running, and its words are not in
+    yet: they are still talking, or stopped a moment ago. Not the bot's own voice coming back through the speakers
+    (the same test a barge-in passes: well above the echo)."""
+    began, stopped = state.user_started_at, state.user_stopped_at
+    if began <= state.last_user_speech_at or (ECHO.speaking and not LEVEL.loud()):
+        return False
+    return began > stopped or time.time() - stopped < VOICE_PENDING_SECS
+
+
 async def _abandoned(message: str) -> bool:
     """The user talked over the turn this send was made for and said something new: the request they left is not
     delivered behind their back (a barge-in "wait, just tell me about quarry" once left the rundown it replaced with
     three sessions). An acknowledgement over the voice ("okay", "mm-hm") abandons nothing."""
     brain = getattr(state.front, "brain", None)
-    if brain is None or not hasattr(brain, "abandoned") or not await brain.abandoned():
+    if brain is None or not hasattr(brain, "abandoned") or not await brain.abandoned(voicing=_voice_since_the_turn):
         return False
     if backchannel(state.last_utterance) or ack_only(state.last_utterance):
         return False
@@ -6400,6 +6539,10 @@ async def _send_now(message: str) -> dict:
     if state.holding:
         _record(message, [], "blocked: the user said to hold")
         return {"error": "Not sent: the user said not yet. Say nothing was sent, and wait until they say to send it."}
+    if withdrawn(state.last_utterance):
+        _record(message, [], "blocked: the user took it back")
+        return {"error": "Not sent: the user took the request back at the end of the sentence. Say in a few words that "
+                         "nothing was sent."}
     if cut_off(state.last_utterance):
         _record(message, [], "blocked: the user was cut off")
         return {"error": "Not sent: the user stopped in the middle of a thought. Ask them to finish it."}
@@ -6438,7 +6581,9 @@ async def _send_now(message: str) -> dict:
         relevant = await _is_current_request(message, state.last_utterance, earlier, talk,
                                              parts[clause] if clause is not None else None)
     asked_part = parts[clause] if parts and clause is not None else state.last_utterance
-    if relevant is False:
+    if relevant is not True:
+        # No verdict at all (the fast model wrote "to answer this, let's analyze the user's…" in place of a yes or a
+        # no) used to end the turn in "the check failed, say it again": it gets the same second reading as a refusal.
         # The fast model refuses some plain requests at random (about 2 runs in 6 for "ask Claude Code what the launch date in
         # the notes is"), and it misreads translations: a refusal gets a second, slower reading before the user hears it.
         # Told where it goes: otherwise "ask billing to ..." reads as a different target (5 of 6 replays said no).
@@ -6448,8 +6593,10 @@ async def _send_now(message: str) -> dict:
                 setup().reader, f"The user said: {asked_part!r}\nProposed instruction to {to}: "
                 f"{message!r}\nDoes it carry what they asked? Rewording, translating, dropping who it is for ('ask Claude Code "
                 f"to ...'), and spelling out how to report the same result ('with a short summary of why') count as carrying "
-                f"it. A different action, target, condition or decision does not. Answer yes or no."), REPORT_TIMEOUT_SECS)
-            relevant = re.sub(r"^[\W_]+", "", second.strip().lower()).startswith("yes")
+                f"it. A different action, target, condition or decision does not. Answer yes or no."), REPORT_TIMEOUT_SECS if relevant is False else CHECK_TIMEOUT_SECS)
+            word = re.sub(r"^[\W_]+", "", second.strip().lower())
+            # A yes or a no settles it; anything else leaves the first reading as it was (no verdict stays none).
+            relevant = True if word.startswith("yes") else False if word.startswith("no") else relevant
         except Exception as e:
             logger.warning(f"second reading failed: {type(e).__name__}")
     if relevant is None:
@@ -6608,6 +6755,9 @@ def _asked_of_several(said: str) -> bool:
             or bool(re.search(r"\b(?:both|each|two)\b|שניהם|שתיהן", said.lower())))
 
 
+_THE_OTHER_ONE = re.compile(r"\bthe other (?:one|session|project|repo|agent)\b|(?<![֐-׿])(?:השני|האחר|השנייה|האחרת)(?![֐-׿])", re.I)
+
+
 def _brain_named(said: str, alone: bool = False) -> Session | None:
     """The session the brain chose, by exact name. It read the whole sentence and the call; "tell Claude" or a word in
     another session's name does not fool it the way name matching can. Session mode stays pinned, and "all" stays a broadcast.
@@ -6623,6 +6773,9 @@ def _brain_named(said: str, alone: bool = False) -> Session | None:
         return None
     if _in_a_tie(said, chosen):
         return None  # "the tariff one" with tariff-api and tariff-web: the brain's pick is a guess, and _route asks
+    thread = _thread()
+    if len(REGISTRY.sessions) == 2 and thread is not None and chosen is not thread and _THE_OTHER_ONE.search(said):
+        return chosen  # two sessions, and "the other one": not the one they were talking with, so this one, and no question
     if named_sessions(said, [chosen]):
         return chosen
     if alone:
@@ -6679,14 +6832,18 @@ def _set_aside(target: Session, since: float) -> str:
     return ""
 
 
-async def _dispatch(target: Session, message: str) -> bool:
-    """Delivered, or not: a bus job only queues the request, so it cannot say whether it arrived."""
+async def _dispatch(target: Session, message: str, for_user: bool = True) -> bool:
+    """Delivered, or not: a bus job only queues the request, so it cannot say whether it arrived. `for_user`: the owner
+    asked for it on this call, so the screens say the session is working and progress.py may say how it goes; a night
+    shift's own message is not."""
     asked = target.stop_asked_at
     while asked is not None and target.stop_asked_at == asked and time.time() - asked < STOP_SETTLE_SECS:
         await asyncio.sleep(0.2)  # "stop, and do X": X goes after the stop landed, or Claude reads it inside that turn
     if not await deliver(target, message):
         return False
     target.busy = True
+    if for_user and state.conn is not None:
+        state.watch.asked(target.id, time.time())
     return True
 
 
@@ -8274,10 +8431,13 @@ REPHRASE_LIMIT, REPHRASE_WINDOW_SECS = 2, 600.0
 REPHRASE_MESSAGE = ("The user is on a voice call and approves by ear: this command is too long to follow when read out "
                     "word for word, so it was not run. Do the same step again as plain commands, one at a time: no loops, pipes "
                     "into other programs, subshells, variables, or code passed in quotes. Each will be read out and can be "
-                    "approved by voice.")
+                    "approved by voice. Commands that only read (ls, cat, grep, find, git status, in any number) are read "
+                    "out in a few words: keep those apart from a command that changes something.")
 
 
 REPHRASE_WORDS = 40  # a word-for-word read-out longer than this is sent back once for plain commands first
+REPHRASE_CHARS = 64  # and so is a command of more characters than this: about five seconds read word for word. Measured:
+# such commands took 10 to 40 s to read ("ampersand greater than 1 pipe head"), and nobody could follow one
 SECRET_MESSAGE = ("The user is on a voice call and approves by ear: this command has a secret written in it, which is "
                   "never said aloud, so it was not run. Do the same step again with the secret passed by reference (an "
                   "environment variable or a file that holds it), never written in the command; it will be read out and "
@@ -8295,7 +8455,8 @@ def _rephrase_first(session: Session, tool_name: str, tool_input: dict, run_in: 
             or readable_request(tool_name, tool_input, session.cwd, run_in)):
         return None
     verbatim = verbatim_request(tool_name, tool_input)
-    if verbatim and len(verbatim.split()) <= REPHRASE_WORDS:
+    # Long by the ear, not by the eye: "--exclude-dir=.git" is one word on the page and eight said aloud.
+    if verbatim and len(verbatim.split()) <= REPHRASE_WORDS and len(str(tool_input.get("command") or "")) <= REPHRASE_CHARS:
         return None
     now = time.time()
     recent = [t for t in session.harness_data.get("rephrased", []) if now - t < REPHRASE_WINDOW_SECS]
@@ -8609,6 +8770,13 @@ async def approve(request: Request):
     return {"ok": True}
 
 
+@app.get("/voice/approvals")
+async def approvals_record():
+    """The approvals record (approvals.py): every answer that went through Pointe, newest first, from the journal."""
+    return {"approvals": await asyncio.get_running_loop().run_in_executor(
+        None, approvals.read, [JOURNAL.with_suffix(".jsonl.1"), JOURNAL])}
+
+
 @app.post("/voice/drive")
 async def drive_route(request: Request):
     """The Drive button on the page and in the app: {"on": true|false}."""
@@ -8850,6 +9018,7 @@ async def _drop_old_topic(by_voice: bool = False) -> None:
     (an interruption from the injector reaches the brain and ends that turn)."""
     if state.front is not None and not by_voice:
         state.front.brain.interrupt()
+    state.watch.clear()  # updates on a request are for the place the owner left: none is said after the switch
     _stop_briefing()  # what is left of a briefing was for the place the owner left
     if state.conn is None:
         return
@@ -9145,6 +9314,9 @@ async def _user_text(text: str) -> None:
         return
     if (wanted := mute.intent(text)) is not None and (wanted or state.mute):  # "talk again" typed works too
         await _mute_by_voice(text, wanted)
+        return
+    if state.challenge is None and (posted := _progress_words(text)) is not None:
+        await _progress_by_voice(text, posted)
         return
     state.heard_own_words, state.last_speaker = True, None
     await on_user_utterance(text, typed=True)  # state.heard keeps it typed after the flag is cleared: no yes to a read-back
@@ -9474,6 +9646,7 @@ async def _status(request: Request) -> dict:
             "whisper": whisper.status(PREFS.get("whisper"), lock_level(), PREFS.get("microphone"),
                                       held="drive" if state.drive.on() else None),
             "reading": _mute_status(),
+            "phase": _phase(),  # thinking, or a session working on the owner's request (thinking.py)
             "mode_state": {"mode": current_mode().name, "speech": current_mode().speech, "approvals": current_mode().approvals},
             "drive": _drive_status(),
             "local": _local_status(),
@@ -9980,7 +10153,9 @@ async def page():
             .replace("{{DICTIONARY}}", (here / "ui_dictionary.html").read_text())
             .replace("{{WHISPER}}", (here / "ui_whisper.html").read_text())
             .replace("{{MUTE}}", (here / "ui_mute.html").read_text())
-            .replace("{{SKIP}}", (here / "ui_skip.html").read_text()))
+            .replace("{{SKIP}}", (here / "ui_skip.html").read_text())
+            .replace("{{THINKING}}", (here / "ui_thinking.html").read_text())
+            .replace("{{APPROVALS}}", (here / "ui_approvals.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
 
 
@@ -10431,6 +10606,8 @@ async def run_call(transport) -> None:
         state.liveness = asyncio.create_task(_liveness())
     if state.nudger is None or state.nudger.done():
         state.nudger = asyncio.create_task(_nudger())
+    if state.progress_loop is None or state.progress_loop.done():
+        state.progress_loop = asyncio.create_task(_progress_loop())
 
     opening = _opening_context()
     state.tokens = None
@@ -10650,6 +10827,145 @@ async def _whisper_by_voice(heard: str, on: bool) -> None:
               "[whisper mode off] The user turned whisper mode off. Say in at most four words that you are back to normal.")
 
 
+# ---------- the wait for a reply (thinking.py) and spoken progress (progress.py) ----------
+
+def _work_on_words() -> bool:
+    """Work on the owner's own words is running: a model step that answers them, or their words on the way to a session.
+    A realtime front has no step to ask about: it is taken to work until it speaks, for a few seconds at most."""
+    if state.words_at_work > 0:
+        return True
+    if FRONT != "brain":
+        wait = state.wait
+        return bool(wait.taken_at) and wait.sound_at < wait.taken_at and time.time() - wait.taken_at < thinking.HANDED_SECS
+    brain = getattr(state.front, "brain", None)  # any step while the turn is open: the reply to a yes is one too
+    return bool(getattr(brain, "_user_turns", 0) or getattr(brain, "busy", False))
+
+
+def _working_on() -> tuple[str, float] | None:
+    """The session that has the owner's newest request and is still working on it: (name, since)."""
+    live = [(ask.since, s.name) for sid, ask in state.watch.asks.items()
+            if (s := REGISTRY.sessions.get(sid)) is not None and _working(s) and not s.permission_id]
+    return (max(live)[1], max(live)[0]) if live else None
+
+
+def _phase() -> dict | None:
+    """Status `phase`: what is true on the call while nothing is being said. None in a meeting and in a mode that never
+    speaks: no reply is coming there, and the screen has that mode's own state."""
+    if state.conn is None or state.meeting is not None or current_mode().speech == "never":
+        return None
+    now = time.time()
+    said = ECHO.speaking or (_muted() and now - state.wrote_at < mute.WRITING_SECS)
+    return thinking.status(state.wait, now, _work_on_words(), said, _working_on())
+
+
+def _turn_taken(last_word: float | None) -> None:
+    """The owner's words became the turn: every screen says Thinking… (the calling device is told now, the others at
+    their next poll), and the waiting sound is armed for this turn."""
+    state.wait.taken(time.time(), last_word)
+    if state.conn is None:
+        return
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    loop.create_task(_tell_phase())
+    loop.create_task(_cue_watch(state.wait.turn))
+
+
+async def _tell_phase() -> None:
+    sock = state.call_socket
+    if sock is not None:
+        with contextlib.suppress(Exception):
+            await sock.send_text(json.dumps({"type": "phase", "name": "thinking", "session": None}))
+
+
+def _cue_allowed() -> bool:
+    """The waiting sound may play: the setting is on, and Pointe has a voice here that the owner hears (not muted,
+    though drive mode holds mute; not whisper mode; not a meeting's room; not a mode that never speaks), and nobody is
+    making a sound."""
+    return (state.conn is not None and state.front is not None and bool(PREFS.get("thinking.cue")) and not _muted()
+            and not _whispering() and state.meeting is None and current_mode().speech != "never"
+            and not ECHO.speaking and not _user_talking())
+
+
+async def _cue_watch(turn: int) -> None:
+    """Follows one turn until it is answered or nothing is coming, and closes it. Its waiting sound is played once the
+    wait is long (thinking.Wait.cue_due), unless the reply's words reach the mouth first or a newer turn replaces it."""
+    wait = state.wait
+    while wait.turn == turn and state.conn is not None:
+        now = time.time()
+        busy = _work_on_words()
+        if not wait.thinking(now, busy):
+            wait.close()  # answered, or nothing is coming: a line said from now on is news, not this turn's reply
+            return
+        if wait.cue_due(now, busy) and _cue_allowed():
+            wait.cue_played(now)
+            rate = 24000
+            logger.info(f"waiting sound, {now - wait.taken_at:.2f} s after the turn was taken")
+            await state.front.push_frame(OutputAudioRawFrame(audio=thinking.cue_pcm(rate), sample_rate=rate, num_channels=1))
+        await asyncio.sleep(thinking.CUE_POLL_SECS)
+
+
+def _progress_words(heard: str) -> bool | None:
+    """"Keep me posted" (True) or "stop updates" (False), as the daemon takes them; None for anything else. "Stop
+    updates" with the updates off is someone else's words."""
+    wanted = progress.intent(heard)
+    return wanted if wanted is not None and (wanted or PREFS.get("progress.spoken")) else None
+
+
+async def _progress_by_voice(heard: str, on: bool) -> None:
+    """The setting by voice, caught in code like mute's phrases. It changes what Pointe says unasked, never what a
+    yes can do."""
+    _remember("user", heard)
+    state.last_utterance = heard  # its language; not fresh speech for a send
+    PREFS.update({"progress.spoken": on})
+    logger.info(f"progress updates {'on' if on else 'off'} (by voice)")
+    await _say_exactly(progress.ON_LINE if on else progress.OFF_LINE, f"progress updates {'on' if on else 'off'}")
+
+
+def _progress_may_speak() -> bool:
+    """Not where a mode has its own rules for what is said: a meeting's room, a hold, a brain dump, a challenge, a
+    briefing, a mode that never speaks."""
+    return (state.meeting is None and state.hold is None and not _dumping() and state.challenge is None
+            and state.briefing_play is None and current_mode().speech != "never")
+
+
+async def _progress_tick(now: float) -> None:
+    """Once a second on a call. A session that answered, left, or waits at a prompt in its terminal is no longer
+    watched. With the setting on, the one line that is due is said when the floor is free: a line that waited for the
+    floor is dropped if the session finished meanwhile, never said late."""
+    watch = state.watch
+    for sid in list(watch.asks):
+        session = REGISTRY.sessions.get(sid)
+        if session is None or not _working(session):
+            watch.done(sid)
+    if state.conn is None or not PREFS.get("progress.spoken") or not _progress_may_speak():
+        return
+    for sid in watch.due(now):
+        session, ask = REGISTRY.sessions[sid], watch.asks[sid]
+        if session.permission_id:  # it waits on the owner: its read-out is the news
+            continue
+        if _floor_blocked() is not None:
+            return
+        step = session.step[1] if session.step and session.step[0] >= ask.since else None
+        name = _spoken_names(session.name)
+        text = progress.line(name[:1].upper() + name[1:], now - ask.since, step, new=step != ask.step,
+                             hebrew=bool(re.search(r"[\u0590-\u05ff]", state.last_utterance)))
+        watch.said(sid, now, step)
+        logger.info(f"progress update on {session.name}, {now - ask.since:.0f} s in")
+        await _say_exactly(text, "progress update")
+        return
+
+
+async def _progress_loop() -> None:
+    while True:
+        await asyncio.sleep(1.0)
+        try:
+            await _progress_tick(time.time())
+        except Exception as e:  # one bad tick must not end the updates for the rest of the process
+            logger.error(f"progress update failed: {type(e).__name__}: {e}")
+
+
 # ---------- mute (mute.py holds the rules) ----------
 
 def _muted() -> bool:
@@ -10674,9 +10990,12 @@ class MuteOut(FrameProcessor):
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
+        if isinstance(frame, TTSSpeakFrame) and direction == FrameDirection.DOWNSTREAM:
+            state.wait.handed(time.time())  # every line for the mouth passes here: the waiting sound never follows one
         if isinstance(frame, TTSSpeakFrame) and direction == FrameDirection.DOWNSTREAM and _muted():
             logger.info(f"muted: shown, not spoken ({len(frame.text)} chars)")
             state.wrote_at = time.time()
+            state.wait.sound(state.wrote_at)  # shown: the wait for it is over
             await self.push_frame(BotStartedSpeakingFrame(), FrameDirection.UPSTREAM)
             await self.push_frame(BotStoppedSpeakingFrame(), FrameDirection.UPSTREAM)
             return

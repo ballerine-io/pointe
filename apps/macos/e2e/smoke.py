@@ -2,7 +2,9 @@
 network, nothing of the room. It is what `apps/macos/test.sh ui` checks with XCUITest, for a Mac where nobody is there to
 unlock Automation Mode: the terminal needs only the Accessibility permission. Run by hand, or by `apps/macos/test.sh smoke`:
 
-    python3 -I apps/macos/e2e/smoke.py [--shots /tmp/parity-shots/mac]
+    POINTE_UI_LOCAL=1 python3 -I apps/macos/e2e/smoke.py [--shots /tmp/parity-shots/mac]
+
+It opens the app's windows, so it refuses to start outside CI without POINTE_UI_LOCAL=1 (tools/ui_guard.py).
 
 It builds the app (apps/macos/build.sh), and for each flow starts the build-folder app fresh with `-demo <screen>` (the
 iPhone UI suite's fixtures: invented sessions), presses its controls by their identifiers, and checks what is on
@@ -11,6 +13,7 @@ screen. The app's own settings are untouched: a demo keeps nothing. Never the in
 
 import os
 import plistlib
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -57,11 +60,12 @@ class App:
     def press(self, ident: str) -> bool:
         return self.ax("press", ident).returncode == 0
 
-    def shot(self, name: str, look: str) -> None:
+    def shot(self, name: str, look: str, panel: bool = False) -> None:
+        """The main window, or with `panel` the call bubble (the app's floating panel)."""
         if SHOTS is None:
             return
         SHOTS.mkdir(parents=True, exist_ok=True)
-        window = self.ax("window").stdout.strip()
+        window = self.ax("panel" if panel else "window").stdout.strip()
         if window:
             subprocess.run(["screencapture", "-x", "-o", "-l", window, str(SHOTS / f"{name}-{look}.png")], check=False)
 
@@ -105,6 +109,7 @@ def shared_bundle_ids(app: Path) -> list[str]:
 
 
 def main() -> int:
+    runpy.run_path(str(ROOT / "tools" / "ui_guard.py"))["require"]("apps/macos/e2e/smoke.py")
     # POINTE_SMOKE_APP: an app already built (apps/macos/build.sh's, or another plain build). A demo keeps nothing, so it needs
     # no bundle ID of its own; never pass PRODUCT_BUNDLE_IDENTIFIER to xcodebuild for it (shared_bundle_ids).
     given = os.environ.get("POINTE_SMOKE_APP")
@@ -246,6 +251,47 @@ def main() -> int:
     finally:
         app.quit()
 
+    # thinking and working: from the end of the owner's turn the line says "Thinking…", not "Listening"; while a session
+    # has their request it names it. The window, the bubble and the small bubble say the same words; the mute button
+    # stays beside the line and there is nothing to skip.
+    for look in ("dark", "light"):
+        for screen, words in (("thinking", "Thinking…"), ("working", "billing/main is working…"), ("call", "Listening")):
+            app = start("-demo", screen, "-demoEnglish", "-pointe.bubble", "YES", "-pointe.bubble.small", "NO", look=look)
+            try:
+                shown = app.wait("muteButton") and app.wait("bubble.state")
+                name = "listening" if screen == "call" else screen
+                app.shot(name, look)
+                app.shot(f"bubble-{name}", look, panel=True)
+                if look == "dark":
+                    check(f"{screen}: the line says {words} with the mute button beside it and no skip button",
+                          shown and words in line(app) and "Listening" not in line(app).replace(words, "") and not app.has("skipButton"), line(app))
+                    said = app.ax("label", "bubble.state").stdout.strip()
+                    check(f"{screen}: the bubble says the same words", said == words and not app.has("bubble.skip"), said)
+            finally:
+                app.quit()
+        for screen, words in (("thinking", "Thinking…"), ("working", "billing/main is working…")):
+            app = start("-demo", screen, "-demoEnglish", "-pointe.bubble", "YES", "-pointe.bubble.small", "YES", look=look)
+            try:
+                shown = app.wait("bubble.small")
+                app.shot(f"bubble-small-{screen}", look, panel=True)
+                if look == "dark":
+                    check(f"{screen}: small, the bubble reads {words}", shown and words in app.ax("labelled", words[:8]).stdout,
+                          app.ax("labelled", words[:8]).stdout[:120])
+            finally:
+                app.quit()
+    app = start("-demo", "call", "-sheet", "settings")
+    try:
+        app.wait("microphoneSetting")
+        cue, posted = (dict(part.split("=") for part in app.ax("state", ident).stdout.split()) for ident in ("waitCueSetting", "progressSetting"))
+        check("Settings has the waiting sound, on, and the progress updates, off", cue.get("value") == "1" and posted.get("value") == "0",
+              f"{cue} {posted}")
+        check("with the page's words", app.ax("label", "waitCueSetting").stdout.strip() == "Waiting sound"
+              and app.ax("label", "progressSetting").stdout.strip() == "Progress updates",
+              app.ax("label", "waitCueSetting").stdout.strip() + " / " + app.ax("label", "progressSetting").stdout.strip())
+        app.shot("settings-wait", "dark")
+    finally:
+        app.quit()
+
     # Settings: every switch takes a press and flips, with the bubble hidden (its × does that) as with it shown. The two
     # under "Show the call bubble" were switched off while it was hidden, and looked the same as switches that were on.
     def switch(app: App, ident: str) -> dict:
@@ -257,7 +303,8 @@ def main() -> int:
             names = app.ax("switches").stdout.split("\n")
             names = [n for n in names if n]
             check(f"Settings lists its switches, each with an identifier (bubble {bubble})",
-                  {"settings.bubble", "settings.bubblePinned", "settings.bubbleSmall", "settings.login", "polishSetting"} <= set(names)
+                  {"settings.bubble", "settings.bubblePinned", "settings.bubbleSmall", "settings.login", "polishSetting", "waitCueSetting",
+                   "progressSetting"} <= set(names)
                   and not [n for n in names if n.startswith("?")], ", ".join(names))
             for name in names:
                 before = switch(app, name)
@@ -396,6 +443,72 @@ def main() -> int:
             app.shot(f"first-launch-{state}", "light")
         finally:
             app.quit()
+
+    # the approvals record (docs/features/approvals-record.md): Settings has its row, and the sheet shows every approval of
+    # the demo's record, newest first, each read with how it was given, its exact request and the voice lock's score.
+    app = start("-demo", "call", "-sheet", "settings")
+    try:
+        check("Settings has the approvals record", app.wait("approvalsItem"))
+    finally:
+        app.quit()
+    for look in ("dark", "light"):
+        app = start("-demo", "call", "-demoEnglish", "-sheet", "approvals", look=look)
+        try:
+            shown = app.wait("approval.p1")
+            app.shot("approvals", look)
+            if look == "dark":
+                rows = [i for i in app.ax("ids").stdout.split() if i.startswith("approval.")]
+                check("the approvals record shows every approval, newest first", shown and rows == [f"approval.p{n}" for n in (5, 4, 3, 2, 1)], str(rows))
+                said = app.ax("label", "approval.p1").stdout.strip()
+                check("a row says how, when, the exact request and the score",
+                      said.startswith("Approved by voice, bluebell/dev, 20 Nov, 09:14, Bash") and "git push --force-with-lease origin retry-fix" in said
+                      and said.endswith("Voice lock approvals: score 0.71"), said)
+                tap = app.ax("label", "approval.p2").stdout.strip()
+                check("a tap has no score", tap.startswith("Denied by a tap") and "Voice lock" not in tap, tap)
+        finally:
+            app.quit()
+
+    # accessibility (docs/features/accessibility.md): VoiceOver has a name for every control of the call window, and
+    # with Reduce Motion (-pointe.reduceMotion YES stands in for the system setting) the window is one still picture.
+    for screen in ("call", "request", "speaking", "thinking", "held"):
+        app = start("-demo", screen, "-demoEnglish")
+        try:
+            app.wait("statusLine")
+            unnamed = app.ax("unnamed")
+            check(f"{screen}: every control of the call window has a name", unnamed.returncode == 0, unnamed.stdout.replace("\n", "; "))
+        finally:
+            app.quit()
+
+    def pictures(app: App, n: int = 6) -> int:
+        """How many different pictures of the window there are over a second and a half."""
+        window, seen = app.ax("window").stdout.strip(), set()
+        for i in range(n):
+            path = work / f"motion-{i}.png"
+            subprocess.run(["screencapture", "-x", "-o", "-l", window, str(path)], check=False)
+            seen.add(path.read_bytes() if path.exists() else b"")
+            time.sleep(0.25)
+        return len(seen)
+
+    for screen in ("thinking", "working"):
+        app = start("-demo", screen, "-demoEnglish")
+        try:
+            app.wait("statusLine")
+            time.sleep(1)
+            moving = pictures(app)
+        finally:
+            app.quit()
+        for look in ("dark", "light"):
+            app = start("-demo", screen, "-demoEnglish", "-pointe.reduceMotion", "YES", look=look)
+            try:
+                app.wait("statusLine")
+                time.sleep(2.5)  # the window has arrived and nothing of its own opening is left
+                still = pictures(app)
+                app.shot(f"reduce-motion-{screen}", look)
+                check(f"{screen}, {look}: with Reduce Motion the window is still, and the line still says the state",
+                      moving > 1 and still == 1 and ("Thinking…" if screen == "thinking" else "is working…") in line(app),
+                      f"{moving} pictures with motion, {still} without; {line(app)}")
+            finally:
+                app.quit()
 
     failed = [name for name, ok in results if not ok]
     print(f"\n{len(results) - len(failed)} of {len(results)} checks passed" + (f"; failed: {failed}" if failed else ""))
