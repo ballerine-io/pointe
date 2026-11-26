@@ -153,18 +153,19 @@ def version_commit(ctx: Ctx) -> str:
     changed = sorted(f for f in sh(["git", "diff", "--name-only", "HEAD"], cwd=ctx.tree).stdout.split() if f)  # porcelain's columns break under strip()
     expected = {".claude-plugin/plugin.json", "pyproject.toml", "uv.lock", "CHANGELOG.md", "apps/ios/Pointe.xcodeproj/project.pbxproj",
                 "apps/macos/tools/make_project.py", "apps/macos/PointeMac.xcodeproj/project.pbxproj"}
-    stray = [f for f in changed if f not in expected and not f.startswith("site/")]
+    expected.add("tests/fixtures/skew_requests.json")
+    stray = [f for f in changed if f not in expected and not f.startswith(("site/", "docs/benchmarks/"))]
     if stray:
         raise Fail(f"the version bump changed files it should not: {stray}")
     checks = ["tests/test_version.py", "tests/test_site.py", "tests/test_site_apps.py"]
-    checks += ["tests/test_skew.py"] if (ctx.tree / "tests" / "test_skew.py").exists() else []
+    checks += [t for t in ("tests/test_skew.py", "tests/test_bench_publish.py", "tests/test_docs_site.py") if (ctx.tree / t).exists()]
     out = sh(preflight.PYTEST[:6] + ["-q", *checks, "-p", "no:cacheprovider"], cwd=ctx.tree, check=False, timeout=900)
     if out.returncode != 0:
         raise Fail(f"the version tests fail on the bump: {out.stdout.strip()[-500:]}")
     git(ctx, "add", "-A")
     git(ctx, "commit", "-q", "-s", "-m", f"Version {ctx.version}: {summary}")
     sha = git(ctx, "rev-parse", "HEAD")
-    ctx.state.set(version_commit=sha, **builds)
+    ctx.state.set(version_commit=sha, **{k: v for k, v in builds.items() if k != "skew"})
     return f"{sha[:10]} Version {ctx.version} (iPhone build {builds['ios_build']}, Mac build {builds['mac_build']}); version tests pass"
 
 
@@ -191,8 +192,20 @@ def dry_push_version(ctx: Ctx) -> str:
     return "dry run: the push to main would be accepted (fast-forward, signed in); nothing pushed"
 
 
+DOCS_ONLY = ("docs/", "site/", "tests/", "tools/", "bench/", "README.md", "CHANGELOG.md")
+
+
 def version_ci(ctx: Ctx) -> str:
-    return github.wait_green(ctx, ctx.state.fact("version_commit"), ("test", "apps"), "main", "CI on the version commit", 45)
+    """test on the commit the tag will name; apps there too, unless that commit is the version commit plus changes apps
+    does not build (docs, site, tests, tools: its path filter skips them), when the version commit's apps run counts."""
+    target, bump = ctx.state.fact("version_commit"), ctx.state.fact("version_commit_bump")
+    out = github.wait_green(ctx, target, ("test",), "main", "CI on the version commit", 45)
+    apps_on = target
+    if bump and bump != target:
+        later = [f for f in sh(["git", "diff", "--name-only", bump, target], cwd=ctx.tree).stdout.split() if f]
+        if all(f.startswith(DOCS_ONLY) for f in later):
+            apps_on = sh(["git", "rev-parse", bump], cwd=ctx.tree).stdout.strip()
+    return out + "; " + github.wait_green(ctx, apps_on, ("apps",), "main", f"apps on {apps_on[:10]}", 45)
 
 
 def tag(ctx: Ctx) -> str:
@@ -359,6 +372,8 @@ def dry_dmg(ctx: Ctx) -> str:
 
 
 def ios(ctx: Ctx) -> str:
+    if without_iphone(ctx):
+        return f"skip: the iPhone app is not in {ctx.version} (--platforms {ctx.state.fact('platforms')})"
     if ctx.state.fact("ios_uploaded"):
         return ctx.state.fact("ios_uploaded")
     need(creds.xcode_tools())
@@ -471,8 +486,18 @@ def dry_linux(ctx: Ctx) -> str:
 
 # ---------- publish ----------
 
+MAC_UI_JOBS = ("mac-smoke", "mac-xcuitest")
+
+
+def without_iphone(ctx: Ctx) -> bool:
+    return "iphone" not in (ctx.state.fact("platforms") or "iphone,mac,linux").split(",")
+
+
 def ui(ctx: Ctx) -> str:
-    """The tag's own ui run (no push cancels a tag's). Red on a real bug: the fix is the next patch; the tag stays."""
+    """The tag's own ui run (no push cancels a tag's). Red on a real bug: the fix is the next patch; the tag stays. A
+    release without the iPhone app (--platforms mac,linux) gates on the Mac jobs only."""
+    if without_iphone(ctx):
+        return github.wait_jobs(ctx, ctx.state.fact("version_commit"), "ui", ctx.tag, MAC_UI_JOBS, "the tag's ui run, Mac jobs", 150)
     return github.wait_green(ctx, ctx.state.fact("version_commit"), ("ui",), ctx.tag, "the tag's ui run", 150)
 
 
@@ -591,7 +616,8 @@ def site(ctx: Ctx) -> str:
         git(ctx, "commit", "-q", "-s", "-m", f"The roadmap's votes at {ctx.version}")
         push_to_main(ctx, git(ctx, "rev-parse", "HEAD"), "the roadmap")
     sh(["site/deploy.sh"], cwd=ctx.tree, timeout=900)
-    return "site deployed to production" + (f" (after the owner's look at {ctx.state.fact('preview')})" if hand else " (only generated changes)")
+    seen = f"the owner's look at {ctx.state.fact('preview')}" if ctx.state.fact("preview") else "the owner's approval (--site-approved)"
+    return "site deployed to production" + (f" ({len(hand)} hand-written page(s), after {seen})" if hand else " (only generated changes)")
 
 
 def dry_site(ctx: Ctx) -> str:
@@ -660,6 +686,8 @@ def dry_live(ctx: Ctx) -> str:
 
 def testflight(ctx: Ctx) -> str:
     """Apple's processing of the upload, read with the keychain's API key: VALID, and the internal group testing it."""
+    if without_iphone(ctx):
+        return f"skip: the iPhone app is not in {ctx.version} (--platforms {ctx.state.fact('platforms')})"
     from . import asc
 
     if not asc.have_key():
@@ -679,6 +707,8 @@ def testflight(ctx: Ctx) -> str:
 
 
 def external(ctx: Ctx) -> str:
+    if without_iphone(ctx):
+        return f"skip: the iPhone app is not in {ctx.version} (--platforms {ctx.state.fact('platforms')})"
     from . import asc
 
     state = ""
@@ -703,6 +733,8 @@ def screenshots_age(tree: Path) -> str:
 def app_store(ctx: Ctx) -> str:
     """The App Store needs the owner's yes each time: the What's New text (the changelog line, never "beta"), the build,
     and screenshots from the tag's ui run when the screens changed."""
+    if without_iphone(ctx):
+        return f"skip: the iPhone app is not in {ctx.version} (--platforms {ctx.state.fact('platforms')})"
     from . import asc
 
     whats_new = getattr(ctx.args, "summary", None) or "(the version's CHANGELOG line)"
@@ -716,12 +748,15 @@ def app_store(ctx: Ctx) -> str:
 
 
 def iphone(ctx: Ctx) -> str:
+    if without_iphone(ctx):
+        return f"skip: the iPhone app is not in {ctx.version} (--platforms {ctx.state.fact('platforms')})"
     probe = creds.iphone()
     if not probe.ok:
         raise Stop(probe.detail, probe.fix, waiting=True)
     need(creds.xcode_account())
     git(ctx, "checkout", "-q", "--detach", ctx.state.fact("pin_commit"))
-    out = sh(["bin/pointe", "apps", "ios", "--team", creds.TEAM, "--no-launch"], cwd=ctx.tree, check=False, timeout=3600, stream=True)
+    device = ["--device", creds.IPHONE] if creds.IPHONE else []
+    out = sh(["bin/pointe", "apps", "ios", "--team", creds.TEAM, "--no-launch", *device], cwd=ctx.tree, check=False, timeout=3600, stream=True)
     if out.returncode != 0:
         raise Fail(f"the iPhone install failed: {preflight_tail(out.stdout)}")
     return f"Pointe {ctx.version} built from the release commit and installed on the owner's iPhone (not opened)"

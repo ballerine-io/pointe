@@ -103,7 +103,36 @@ def fold_changelog(text: str, line: str, shipped_first_lines: list[str]) -> str:
     if at < 0:
         raise Fail("CHANGELOG.md has no entry line to put the new one above")
     entry = line + ("\n\n  What is in it:\n" + "\n".join(items) + "\n" if items else "")
+    version = re.match(r"- \*\*(\d+)\.(\d+)\.", line)
+    heading = f"## {version.group(1)}.{version.group(2)}" if version else ""
+    first = re.search(r"^## .*$", text, re.M)
+    if heading and first and not first.group(0).startswith(heading + " ") and first.group(0) != heading:
+        # a new minor version opens its own section above the newest one ("## 0.10 (beta)" over "## 0.9 (beta)")
+        beta = " (beta)" if version.group(1) == "0" else ""
+        return text[:first.start()] + f"{heading}{beta}\n\n{entry}\n" + text[first.start():]
     return text[:at + 1] + entry + "\n" + text[at + 1:]
+
+
+SKEW = "tests/fixtures/skew_requests.json"
+
+
+def add_skew_entry(tree: Path, version: str) -> str:
+    """tests/test_skew.py needs an entry for the version: when it has none, the newest release's requests are copied under
+    it (what the scripts send changes rarely; a release that changes them edits the entry on main before the cut)."""
+    path = tree / SKEW
+    if not path.exists():
+        return ""
+    text = path.read_text()
+    data = json.loads(text)
+    if json.dumps(data, indent=1, ensure_ascii=False) + "\n" != text:
+        raise Fail(f"{SKEW} is not in the shape bump.py writes back: add the {version} entry by hand")
+    found = [r["release"] for r in data["releases"]]
+    if version in found:
+        return f"{SKEW} has {version}"
+    newest = max(data["releases"], key=lambda r: parse(r["release"]) if VERSION_RE.fullmatch(r["release"]) else (0, 0, 0))
+    data["releases"].append({**json.loads(json.dumps(newest)), "release": version})
+    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+    return f"{SKEW}: {version} added, a copy of {newest['release']}'s requests"
 
 
 def bump(tree: Path, version: str, summary: str, date: str | None = None, last_tag: str = "") -> dict:
@@ -133,6 +162,7 @@ def bump(tree: Path, version: str, summary: str, date: str | None = None, last_t
     mac_build = int(m.group(1)) + 1
     _sub(maker, r'^VERSION, BUILD = "[^"]*", "\d+"', f'VERSION, BUILD = "{version}", "{mac_build}"', 1)
 
+    skew = add_skew_entry(tree, version)
     log = tree / "CHANGELOG.md"
     _, drop = unreleased(tree, last_tag)
     log.write_text(fold_changelog(log.read_text(), changelog_line(version, summary, date), drop))
@@ -140,4 +170,9 @@ def bump(tree: Path, version: str, summary: str, date: str | None = None, last_t
     sh(["uv", "lock", "--offline"], cwd=tree)
     sh(["python3", "apps/macos/tools/make_project.py"], cwd=tree)
     sh(["python3", "tools/site_version.py"], cwd=tree)
-    return {"ios_build": ios_build, "mac_build": mac_build, "date": date}
+    # The benchmark pages say which version is current and that it was not measured (tests/test_bench_publish.py): 0.10.0's
+    # version commit left them at 0.9.0 and turned test red.
+    measured = sorted(p for p in (tree / "bench" / "results").glob("20??-??-??-v*") if (p / "manifest.json").exists())
+    if measured and (tree / "bench" / "publish.py").exists():
+        sh(["uv", "run", "--locked", "python", "-I", "bench/publish.py", str(measured[-1].relative_to(tree))], cwd=tree, timeout=600)
+    return {"ios_build": ios_build, "mac_build": mac_build, "date": date, "skew": skew}

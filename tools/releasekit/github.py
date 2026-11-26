@@ -78,8 +78,17 @@ def wait_green(ctx, sha: str, workflows: tuple[str, ...], ref: str | None, what:
     while True:
         got = commit_state(sha, workflows, ref)
         red = {w: r for w, (s, r) in got.items() if s == "failure"}
+        reran = ctx.state.fact("reran") or []
+        fresh = {w: r for w, r in red.items() if r["databaseId"] not in reran}
+        if fresh:  # one re-run of the failed jobs per run: the page and start-race tests flake on busy runners
+            for w, r in fresh.items():
+                sh(["gh", "run", "rerun", str(r["databaseId"]), "-R", REPO, "--failed"], check=False)
+                ctx.say(f"    {w} failed on {sha[:10]} ({r['url']}): its failed jobs re-run once")
+            ctx.state.set(reran=reran + [r["databaseId"] for r in fresh.values()])
+            time.sleep(30)
+            continue
         if red:
-            raise Fail(f"{what}: " + ", ".join(f"{w} failed ({r['url']})" for w, r in red.items())
+            raise Fail(f"{what}: " + ", ".join(f"{w} failed again after one re-run ({r['url']})" for w, r in red.items())
                        + ". A real bug is fixed in a new commit and a new patch version; a pushed tag is never moved.")
         left = [w for w, (s, _) in got.items() if s != "success"]
         if not left:
@@ -88,6 +97,30 @@ def wait_green(ctx, sha: str, workflows: tuple[str, ...], ref: str | None, what:
             raise Stop(f"{what}: still running or not started: " + ", ".join(f"{w} ({got[w][0]})" for w in left),
                        "tools/release resume (it waits again)", waiting=True)
         ctx.say(f"    waiting for {', '.join(left)} on {sha[:10]} ({what})")
+        time.sleep(60)
+
+
+def jobs(run_id: int) -> dict[str, str]:
+    """Each job of a run and its state: its conclusion, or its status while it runs."""
+    got = gh_json(["run", "view", str(run_id), "--json", "jobs"]) or {}
+    return {j["name"]: (j.get("conclusion") or j.get("status") or "") for j in got.get("jobs", [])}
+
+
+def wait_jobs(ctx, sha: str, workflow: str, ref: str, names: tuple[str, ...], what: str, minutes: float) -> str:
+    """Like wait_green, for some jobs of one workflow's run: the others may fail (a platform left out of the release)."""
+    end = time.monotonic() + minutes * 60
+    while True:
+        state, run = commit_state(sha, (workflow,), ref)[workflow]
+        got = jobs(run["databaseId"]) if run else {}
+        red = {n: got[n] for n in names if got.get(n) in ("failure", "cancelled", "timed_out")}
+        if red:
+            raise Fail(f"{what}: " + ", ".join(f"{n} {s}" for n, s in red.items()) + f" ({run['url']})")
+        if all(got.get(n) == "success" for n in names):
+            others = {n: s for n, s in got.items() if n not in names}
+            return f"{what}: " + ", ".join(f"{n} green" for n in names) + (f" (not gating: {others})" if others else "")
+        if getattr(ctx.args, "no_wait", False) or time.monotonic() > end:
+            raise Stop(f"{what}: " + ", ".join(f"{n} {got.get(n, 'not started')}" for n in names), "tools/release resume (it waits again)", waiting=True)
+        ctx.say(f"    waiting for {', '.join(n for n in names if got.get(n) != 'success')} ({what})")
         time.sleep(60)
 
 

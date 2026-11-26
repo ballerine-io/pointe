@@ -117,12 +117,16 @@ def test_half_done_work_is_refused(tmp_path):
     assert "WIP: the new screen" in str(e.value) and "b.txt" in str(e.value)
 
 
-def test_the_cut_version_needs_its_skew_matrix_entry(tmp_path):
+def test_the_version_commit_adds_the_skew_matrix_entry_when_main_has_none(tmp_path):
     (tmp_path / "tests/fixtures").mkdir(parents=True)
-    (tmp_path / preflight.SKEW_FIXTURE).write_text(json.dumps({"releases": [{"release": "0.9.0"}, {"release": "0.10.0"}]}))
-    assert "0.10.0" in preflight.skew_entry(tmp_path, "0.10.0")
-    with pytest.raises(Fail, match="no entry for 0.9.1"):
-        preflight.skew_entry(tmp_path, "0.9.1")
+    fixture = tmp_path / preflight.SKEW_FIXTURE
+    data = {"what": "x", "releases": [{"release": "0.9.0", "requests": [1]}, {"release": "0.10.0", "requests": [2, 3]}]}
+    fixture.write_text(json.dumps(data, indent=1) + "\n")
+    assert "has an entry for 0.10.0" in preflight.skew_entry(tmp_path, "0.10.0")
+    assert "copies 0.10.0's" in preflight.skew_entry(tmp_path, "0.10.1")
+    assert "added" in bump.add_skew_entry(tmp_path, "0.10.1")
+    assert json.loads(fixture.read_text())["releases"][-1] == {"release": "0.10.1", "requests": [2, 3]}
+    assert "has 0.10.1" in bump.add_skew_entry(tmp_path, "0.10.1")  # once only
 
 
 # ---------- publishing ----------
@@ -240,3 +244,26 @@ def test_a_network_drop_is_a_wait_not_a_defect():
         core.sh(["sh", "-c", "echo \"fatal: unable to access: Failed to connect to github.com port 443\" >&2; exit 128"])
     with pytest.raises(Fail):
         core.sh(["sh", "-c", "exit 3"])
+
+
+def test_a_red_ci_run_gets_one_rerun_of_its_failed_jobs_then_counts(tmp_path, monkeypatch):
+    ctx = ctx_for(tmp_path, no_wait=False)
+    red = ("failure", {**run("test", conclusion="failure"), "databaseId": 7})
+    answers = iter([{"test": red}, {"test": ("success", run("test"))}, {"test": red}, {"test": red}])
+    reruns = []
+    monkeypatch.setattr(github, "commit_state", lambda *a, **k: next(answers))
+    monkeypatch.setattr(github, "sh", lambda cmd, **k: reruns.append(cmd))
+    monkeypatch.setattr(github.time, "sleep", lambda s: None)
+    assert "test green" in github.wait_green(ctx, "a" * 40, ("test",), "main", "CI", 1)
+    assert reruns == [["gh", "run", "rerun", "7", "-R", core.REPO, "--failed"]]
+    with pytest.raises(Fail, match="failed again after one re-run"):  # the same run red again: no second re-run
+        github.wait_green(ctx, "a" * 40, ("test",), "main", "CI", 1)
+    assert len(reruns) == 1
+
+
+def test_a_new_minor_version_opens_its_own_changelog_section_and_a_patch_joins_it():
+    text = "# Changelog\n\n## 0.10 (beta)\n\n- **0.10.0** (2026-11-26, beta): Many machines\n\n## 0.9 (beta)\n\n- **0.9.0** (x, beta): Linux\n"
+    patch = bump.fold_changelog(text, "- **0.10.1** (2026-11-27, beta): The iPhone app", [])
+    assert patch.count("## 0.10 (beta)") == 1 and patch.index("## 0.10 (beta)") < patch.index("- **0.10.1**") < patch.index("- **0.10.0**")
+    minor = bump.fold_changelog(text, "- **0.11.0** (2026-12-01, beta): Next", [])
+    assert minor.index("## 0.11 (beta)") < minor.index("- **0.11.0**") < minor.index("## 0.10 (beta)")
