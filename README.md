@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://eng.ballerine.com/pointe/"><b>Website</b></a> ·
   <a href="https://eng.ballerine.com/pointe/#install"><b>Download for Mac</b></a> ·
-  <a href="https://testflight.apple.com/join/gkRJccpc"><b>iPhone beta (TestFlight)</b></a> ·
+  <a href="https://apps.apple.com/app/id6838678047"><b>iPhone app (App Store)</b></a> ·
   <a href="https://eng.ballerine.com/pointe/docs/"><b>Docs</b></a> ·
   <a href="https://join.slack.com/t/ballerine-oss/shared_invite/zt-4i21px44h-8NJ_ILwisOX~WoRY5xHhVg"><b>Slack</b></a>
 </p>
@@ -44,7 +44,8 @@ Beta, for macOS, and for Linux as a hub ([Linux](docs/linux.md)). Setup takes ab
    [Releases](https://github.com/ballerine-io/pointe/releases/latest) or the
    [website](https://eng.ballerine.com/pointe/#install), drag it to Applications, and open it. The app installs the
    rest, puts your model key in the Keychain and starts your first call.
-2. **iPhone** (optional). Join the [TestFlight beta](https://testflight.apple.com/join/gkRJccpc), or [build the app from source](docs/iphone-app.md#getting-the-app)
+2. **iPhone** (optional). Get [Pointe: Voice Coding](https://apps.apple.com/app/id6838678047) on the App Store, or try the next version early on
+   [TestFlight](https://testflight.apple.com/join/gkRJccpc), or [build it from source](docs/iphone-app.md#getting-the-app)
    with `pointe apps ios`.
 3. **Other ways.**
    - Claude Code plugin: run the command below, then `/pointe:setup` in a new session
@@ -70,7 +71,7 @@ Then join the sessions you want to reach: `/pointe:voice` in a Claude Code sessi
 - **Side questions.** "By the way, why did billing drop the queue idea?" is answered from a read-only copy of the
   session, so the session is not interrupted.
 - **Three harnesses in one call.** Claude Code, Codex CLI and OpenCode v2, and
-  [sessions on your other machines](docs/multi-machine.md).
+  [sessions on your other machines, and on a machine somebody shares with you](docs/multi-machine.md).
 - **Start or join sessions by voice.** "Start a Codex session in shop", "connect to the session about the pentest".
   Pointe reads back what it found and waits for your yes.
 - **Three clients.** A browser page, a Mac menu bar app and an iPhone app, each with a live transcript and Approve and
@@ -97,8 +98,10 @@ More: [docs/architecture.md](docs/architecture.md) and [docs/how-it-works.md](do
 - **Beta.** A small team uses it every day. Expect rough edges.
 - **macOS, or Linux as a hub.** A Linux hub was tested in containers (install, keys, page, a session, pairing, a
   node), but no whole spoken call has been measured there ([Linux](docs/linux.md)). No Windows.
-- **One person's voice.** Everyone paired with a hub acts as its owner, and one call runs at a time. Give each person
-  their own hub.
+- **One voice per person.** Each Pointe is one person's voice, with one call at a time. Several people can share a
+  machine: its owner invites each, and each talks from their own voice. A person invited to a machine can make its
+  agents run commands as that machine's account, and cannot approve its prompts yet
+  ([Machines and people](docs/multi-machine.md#a-shared-machine)).
 - **You bring the model keys.** A Claude subscription cannot run Pointe's own models. A paid key costs about $1 for a
   busy hour of talk. Fully local mode needs a 32 GB Mac and is slower and less accurate.
 - **Claude Code cannot be interrupted from outside.** "Stop" ends its turn at the next tool step, and a command that is

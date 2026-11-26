@@ -35,6 +35,8 @@ github.com                 release assets: Kokoro v1.0, the speaker model (asset
 release-assets.githubusercontent.com where github.com release downloads redirect
 
 # maintainers' tools, never the plugin
+eng.ballerine.com          the site: tools/release reads its live page and /pointe/install.sh after a deploy (release checks only); also the site's own address in link previews and where a person downloads install.sh
+api.appstoreconnect.apple.com  App Store Connect's API, read with the team's key from the keychain: build processing and TestFlight state (tools/release, release checks only)
 api.github.com             the roadmap issues and their 👍 counts, through `gh api` (tools/roadmap.py, site/deploy.sh --roadmap)
 
 # installers
@@ -54,6 +56,7 @@ production.cloudflare.docker.com   twingate/connector:1 (bin/voice-connector onl
 link docs.astral.sh        where to install uv by hand (bin/voice-daemon, bin/voice-doctor, bin/voice-node, node_cli.py)
 link aistudio.google.com   where to get a Gemini key (doctor.py, keys.py opens it for the person, bench)
 link console.anthropic.com where to get an Anthropic key (keys.py opens it for the person)
+link apps.apple.com        the iPhone app's App Store page (README, the site, apps.json, the docs)
 link platform.openai.com   where to get an OpenAI key (keys.py opens it for the person)
 link console.soniox.com    where to get a Soniox key (keys.py opens it for the person)
 link elevenlabs.io         where to get an ElevenLabs key (keys.py opens it for the person)
@@ -63,7 +66,6 @@ link code.claude.com       where to get Claude Code (doctor.py, site)
 link tailscale.com         where to get Tailscale (pair.py)
 link ballerine.com         the makers' site, linked from About (ui.html, apps/PointeKit/Sources/PointeUI/About.swift, site)
 link happy.engineering     a compared tool's voice docs (site)
-link eng.ballerine.com     the site's own address, for link previews and the redirect from the old one (site); where a person downloads install.sh (its usage line, the docs)
 link pointe.ballerine.com  the site's old address: a visitor there is sent to eng.ballerine.com/pointe/ (site)
 link arxiv.org             a cited study, speech against typing (site)
 link doi.org               cited studies: typing speed, interrupted work (site)

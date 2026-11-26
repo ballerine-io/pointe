@@ -13,11 +13,12 @@ import unicodedata
 
 import local_proof
 import readout
+import skew
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlparse
 
 from fastapi import Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection
 from starlette.responses import RedirectResponse
@@ -934,13 +935,37 @@ def loopback_sockets(port: int) -> list[socket.socket]:
 
 LOCAL_COOKIE = "pointe_local"
 _OPEN_PATHS = {"/voice/health"}
-_PHONE_PATHS = {"/voice/phone", "/voice/approve", "/voice/status", "/voice/listen", "/voice/switch", "/voice/skip", "/voice/hung-up", "/voice/disconnect", "/voice/rename", "/voice/new-session", "/voice/add-sessions", "/voice/night-shift", "/voice/mode", "/voice/say", "/voice/correct", "/voice/polish", "/voice/meeting", "/voice/meeting/transcript", "/voice/notes", "/voice/prefs", "/voice/attention", "/voice/voiceprint", "/voice/artifact", "/voice/briefings", "/voice/briefings/latest", "/voice/briefings/schedule", "/voice/conflicts", "/voice/dictionary", "/voice/challenge", "/voice/drive", "/voice/held", "/voice/reading", "/voice/read", "/voice/dump", "/voice/hub/invite", "/voice/hub/nodes", "/voice/hub/revoke"}  # all the phone app needs; nothing else takes its key
+_PHONE_PATHS = {"/voice/phone", "/voice/approve", "/voice/status", "/voice/listen", "/voice/switch", "/voice/skip", "/voice/hung-up", "/voice/disconnect", "/voice/rename", "/voice/new-session", "/voice/add-sessions", "/voice/night-shift", "/voice/mode", "/voice/say", "/voice/correct", "/voice/polish", "/voice/meeting", "/voice/meeting/transcript", "/voice/notes", "/voice/prefs", "/voice/attention", "/voice/voiceprint", "/voice/artifact", "/voice/briefings", "/voice/briefings/latest", "/voice/briefings/schedule", "/voice/conflicts", "/voice/dictionary", "/voice/challenge", "/voice/drive", "/voice/held", "/voice/reading", "/voice/read", "/voice/dump", "/voice/hub/invite", "/voice/hub/nodes", "/voice/hub/revoke", "/voice/machines/add", "/voice/people", "/voice/people/invite", "/voice/people/grant", "/voice/people/remove", "/voice/share"}  # all the phone app needs; nothing else takes its key
 # A node's own routes, and the phone app's pairing: each authenticates in its handler (an HMAC over the hub's nonce; a
 # one-time code), so no page, phone or daemon secret is asked for. On loopback they still need local headers, and a page
 # never reaches them.
-_NODE_PATHS = {"/voice/node": "websocket", "/voice/node/pair": "http", "/voice/phone/pair": "http"}
+_NODE_PATHS = {"/voice/node": "websocket", "/voice/node/pair": "http", "/voice/phone/pair": "http",
+               "/voice/host": "websocket", "/voice/host/pair": "http"}  # a person's voice, on a machine it was invited to
 _NEEDS_KEY = "Open this page with bin/voice-open, or run /pointe:voice in a Claude Code session (pointe join for other agents). It carries the key this address needs."
 _NO_FRAMING = (b"content-security-policy", b"frame-ancestors 'self'")
+NO_KEY = {"error": "This call does not carry the key of the Pointe running on this machine: it comes from another "
+                   "version or another install of Pointe. pointe doctor names every copy and how to update",
+          "how": "pointe doctor"}
+
+
+class ClientSkew:
+    """A caller from another version of Pointe (skew.py) is told so in one sentence, with the command that fixes it.
+    Outside LocalAuth, so before the token is looked at: a refused token is what two versions side by side look
+    like, and the sentence is what the person needs. Only for a request addressed to this machine: a page cannot set
+    the header, and nothing off the machine learns the version."""
+
+    def __init__(self, app, version: str):
+        self.app, self.version = app, version
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            headers = Headers(scope=scope)
+            offered = headers.get(skew.HEADER)
+            if offered is not None and _local_headers(headers):
+                refused = skew.refusal(offered, self.version)
+                if refused is not None:
+                    return await JSONResponse(refused, status_code=skew.STATUS)(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 class LocalAuth:
@@ -1033,6 +1058,10 @@ class LocalAuth:
         if (proof := connection.headers.get(local_proof.HEADER)) is not None:
             return await self._proven(scope, receive, framed, proof)
         if not self._authorized(connection):
+            if scope["type"] == "http" and path != "/voice":
+                # A caller on this machine without the key is most often a script of another Pointe (a plugin left
+                # beside a newer install): it gets a sentence it can print, never a bare status (skew.py).
+                return await JSONResponse(NO_KEY, status_code=403)(scope, receive, send)
             return await self._refuse(scope, receive, send, _NEEDS_KEY if path == "/voice" else "forbidden")
         await self.app(scope, receive, framed)
 
@@ -1208,3 +1237,22 @@ def relays_approval(message: str, pending: str) -> bool:
             if re.search(rf"(?<!\w)(?:{he})(?!\w)", text):
                 return True
     return False
+
+
+_SAID_YES = (r"(?:(?:said|says|told me)\s+(?:yes|ok(?:ay)?|sure|fine|go ahead|to go ahead|it(?:'s| is) (?:ok(?:ay)?|fine))|"
+             r"confirmed|confirms|agreed|agrees|approved|approves|okayed|signed off|allowed|allows|"
+             r"gave (?:the |his |her |their )?(?:ok(?:ay)?|go[- ]ahead|green light|yes))")
+
+
+def claims_consent(message: str, names=(), pending: str = "") -> bool:
+    """Does a send from a person on this machine vouch for somebody's yes ("Avi said yes", "the owner agreed")? The
+    machine refuses such a send (guests.py): a yes is given by the one who gives it, to a request read to them, never
+    passed on. `names`: the machine's owner and the people on it. `pending`: the approval the session accepts only
+    typed in its terminal, when it waits for one; then every relayed approval counts, as for the owner's own voice."""
+    if pending and relays_approval(message, pending):
+        return True
+    text = _lower(message)
+    if _CONSENT_CLAIM.search(text):
+        return True
+    who = "|".join(re.escape(_lower(n)) for n in names if n and n.strip())
+    return bool(who and re.search(rf"(?<!\w)(?:{who})\s+(?:has |have |already |just )*{_SAID_YES}(?!\w)", text))

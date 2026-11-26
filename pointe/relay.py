@@ -68,6 +68,25 @@ def keep_lines(message: str, said: str) -> str:
     return flat[:at] + said.strip() + flat[at + len(flat_said):]
 
 
+_CODE_PLACE = re.compile(r"\b(?:above|below|before|after|in|inside|into|to|from|of|on)\s+(?:the\s+)?([a-z]{3,})\s+([a-z]{3,})\b",
+                         re.I)
+
+
+def _near_names(message: str, known: set[str]) -> list[tuple[str, str]]:
+    """("group rows", "dedupe_rows"): two words in a code place ("above the group rows") that are no name in the code,
+    when exactly one name there ends with the second word. rec-03 in tester round 6: "dedupe rows" heard in babble."""
+    names = {k.lower() for k in known if "_" in k}
+    found = []
+    for m in _CODE_PLACE.finditer(message):
+        first, last = m.group(1).lower(), m.group(2).lower()
+        if f"{first}_{last}" in names or f"{first}{last}" in {k.lower() for k in known}:
+            continue
+        ends = sorted(n for n in names if n.endswith(f"_{last}") and not n.startswith(f"{first}_"))
+        if len(ends) == 1:
+            found.append((f"{m.group(1)} {m.group(2)}", ends[0]))
+    return found
+
+
 def as_heard(message: str, said: str, known: set[str] = frozenset()) -> str:
     """The message with each code name the brain built from the user's words marked with those words as heard, and,
     when the user named something, what the recognizer heard and how to read a homophone hint. The name stays: it may
@@ -93,7 +112,9 @@ def as_heard(message: str, said: str, known: set[str] = frozenset()) -> str:
     for name in list(marked):  # a quoted name gets its words after the closing quote
         message = message.replace(f'"{name}"', f'"{name}" (heard as "{" ".join(_split(name))}")', 1)
     hints = homophone_hints(said)
-    if not (marked or hints or _NAMING_CUE.search(said)):
+    naming = _NAMING_CUE.search(said) or re.search(r"\b(?:renam\w*|call (?:it|that)|name (?:it|that))\b", said, re.I)
+    near = [] if naming else _near_names(message, known)  # "rename it to compute tax" names a new one
+    if not (marked or hints or near or _NAMING_CUE.search(said)):
         return message
     note = f'\n\n(Said by voice. The speech recognizer heard: "{said.strip()}". A name in it may be misheard: a name ' \
            f'that should already exist means the closest one in the code.'
@@ -102,6 +123,9 @@ def as_heard(message: str, said: str, known: set[str] = frozenset()) -> str:
         named = sorted(k for k in known if meant in _split(k))
         if named:
             note += f" This session's names with it: {', '.join(named[:3])}."
+    for heard, name in near:
+        note += f' "{heard}" is not a name in this code; {name} is the closest: if that is what was meant, use it, ' \
+                f'and if unsure, ask.'
     return message + note + ")"
 
 
@@ -164,7 +188,7 @@ _NAME_CUES = (re.compile(r"\b(?:function|method|class|constant|variable|helper)\
 
 
 # The recognizer's spellings of words of the trade (tester round 5: "dark string", "unitist", "Uniris", "UNIREST").
-_TRADE_SPELLINGS = {"docstring": r"\b(?:dark|doc|dock) ?strings?\b", "unittest": r"\b(?:uni(?:tist|ris|rest|t ?test)|unit ?tist)\b"}
+_TRADE_SPELLINGS = {"docstring": r"([\"'“‘])?\b(?:dark|doc|dock)\b[\"'”’]? ?strings?\b(?(1)[\"'”’]?)", "unittest": r"\b(?:uni(?:tist|ris|rest|t ?test)|unit ?tist)\b"}
 # "Convert hero dot png to webp" is heard "to web" (lat-04, by Soniox and by Whisper): an image converted to "web" is WebP,
 # and "web" that is a place ("move it to web", "web folder") or a thing of the web ("a web app", "web-safe") stays.
 _IMAGE_TO_WEB = re.compile(
@@ -179,9 +203,9 @@ def trade_words(message: str, known: set[str]) -> str:
     converted to WebP (whatever the code calls "web")."""
     for word, pattern in _TRADE_SPELLINGS.items():
         def fix(m: re.Match, word: str = word) -> str:
-            heard = m.group(0)
+            heard = re.sub(r"[\"'“”‘’]", "", m.group(0))  # the model may quote the misheard word: 'a "dark" string'
             if heard.lower().replace(" ", "") in known or heard.lower() in known:
-                return heard
+                return m.group(0)
             return word + ("s" if heard.lower().endswith("strings") else "")
         message = re.sub(pattern, fix, message, flags=re.I)
     return _IMAGE_TO_WEB.sub(r"\1WebP", message)
