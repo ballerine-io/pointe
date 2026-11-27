@@ -6,6 +6,11 @@
 #   apps/ios/release.sh --bump          raise CURRENT_PROJECT_VERSION by one in the project first (commit it)
 #   apps/ios/release.sh --build 7       set CURRENT_PROJECT_VERSION to 7 in the project first (commit it)
 #   apps/ios/release.sh --upload        export straight to App Store Connect (needs an Xcode account with upload rights)
+#   apps/ios/release.sh --manual        archive and export the .ipa with manual signing, no Xcode account: the "Apple
+#                                       Distribution" identity in the keychain and the App Store profiles named in
+#                                       POINTE_IOS_PROFILE and POINTE_WIDGET_PROFILE (default "Pointe App Store", "Pointe
+#                                       Widget App Store"); the release workflow (or tools/release) uploads it with the
+#                                       App Store Connect API key
 #
 # Output: apps/ios/build/Pointe.xcarchive and apps/ios/build/export/ (Pointe.ipa, unless uploaded).
 set -euo pipefail
@@ -17,13 +22,15 @@ OUT=build
 DESTINATION=export
 BUILD=""
 BUMP=0
+MANUAL=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --build) BUILD="${2:?--build needs a number}"; shift 2 ;;
     --bump) BUMP=1; shift ;;
     --upload) DESTINATION=upload; shift ;;
-    -h|--help) sed -n '2,10p' release.sh | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --manual) MANUAL=1; shift ;;
+    -h|--help) sed -n '2,15p' release.sh | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "release.sh: unknown argument $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -44,11 +51,46 @@ echo "Pointe $VERSION ($CURRENT): archiving"
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
+APP_PROFILE="${POINTE_IOS_PROFILE:-Pointe App Store}"
+WIDGET_PROFILE="${POINTE_WIDGET_PROFILE:-Pointe Widget App Store}"
+if [ "$MANUAL" = 1 ]; then
+  # Manual from the archive on: a runner has no account and no development profiles. A command-line setting reaches
+  # every target, so each target's profile is looked up by its bundle identifier (io.ballerine.pointe ->
+  # POINTE_PROFILE_io_ballerine_pointe); the package targets find none and need none.
+  SIGNING=(CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=Apple Distribution"
+    'PROVISIONING_PROFILE_SPECIFIER=$(POINTE_PROFILE_$(PRODUCT_BUNDLE_IDENTIFIER:c99extidentifier))'
+    "POINTE_PROFILE_io_ballerine_pointe=$APP_PROFILE" "POINTE_PROFILE_io_ballerine_pointe_widget=$WIDGET_PROFILE")
+else
+  SIGNING=(-allowProvisioningUpdates CODE_SIGN_STYLE=Automatic)
+fi
 xcodebuild archive -project "$PROJECT" -scheme Pointe -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$OUT/Pointe.xcarchive" \
-  -allowProvisioningUpdates DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic POINTE_SHARE_GROUP=YES -quiet
+  DEVELOPMENT_TEAM="$TEAM" "${SIGNING[@]}" POINTE_SHARE_GROUP=YES -quiet
 
 # Written here, not committed: it names the team.
+if [ "$MANUAL" = 1 ]; then
+  [ "$DESTINATION" = export ] || { echo "release.sh: --manual exports the .ipa; tools/release uploads it" >&2; exit 2; }
+  cat > "$OUT/ExportOptions.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>method</key><string>app-store-connect</string>
+	<key>destination</key><string>export</string>
+	<key>teamID</key><string>$TEAM</string>
+	<key>signingStyle</key><string>manual</string>
+	<key>signingCertificate</key><string>Apple Distribution</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>io.ballerine.pointe</key><string>$APP_PROFILE</string>
+		<key>io.ballerine.pointe.widget</key><string>$WIDGET_PROFILE</string>
+	</dict>
+	<key>uploadSymbols</key><true/>
+	<key>manageAppVersionAndBuildNumber</key><false/>
+</dict>
+</plist>
+PLIST
+else
 cat > "$OUT/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -64,9 +106,11 @@ cat > "$OUT/ExportOptions.plist" <<PLIST
 </plist>
 PLIST
 
-echo "Pointe $VERSION ($CURRENT): exporting ($DESTINATION)"
+fi
+echo "Pointe $VERSION ($CURRENT): exporting ($DESTINATION$([ "$MANUAL" = 1 ] && echo ", manual signing"))"
+PROVISIONING=(-allowProvisioningUpdates); [ "$MANUAL" = 1 ] && PROVISIONING=()  # manual: the installed profiles, no account
 xcodebuild -exportArchive -archivePath "$OUT/Pointe.xcarchive" -exportPath "$OUT/export" \
-  -exportOptionsPlist "$OUT/ExportOptions.plist" -allowProvisioningUpdates -quiet
+  -exportOptionsPlist "$OUT/ExportOptions.plist" ${PROVISIONING[@]+"${PROVISIONING[@]}"} -quiet
 
 if [ "$DESTINATION" = upload ]; then
   echo "ok       Pointe $VERSION ($CURRENT) uploaded to App Store Connect; it shows in TestFlight once processed"

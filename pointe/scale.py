@@ -25,10 +25,19 @@ import re
 from dataclasses import dataclass
 
 FOCUS_MAX = 12
+# Up to this many sessions the brain is told exactly what it is told with the rules off: the same block, opening,
+# instructions and list_sessions. The fleet benchmark at four sessions: with the big fleet's guidance in the
+# instructions ("send with no look-up first") the brain sent words for a session nobody has, 9 of 21 against 1 of 21.
+# The routing rules that decide in code (one name on several machines, a machine said, nobody of that name) apply at
+# every size.
+SMALL_FLEET = FOCUS_MAX
 RECENT_PER_MACHINE = 20
 FOCUS_SECS = 600.0  # named, asked about or sent to this long ago: back to the background
 BUDGET_TOKENS = 1800
-CHARS_PER_TOKEN = 3.5  # brain.CHARS_PER_TOKEN, the repo's first guess for English prose; stricter than 4
+# The fleet benchmark's rows: the brain's vendor counted this block at 2.82 to 3.1 characters a token (names with
+# hyphens and digits cost more than prose; brain.CHARS_PER_TOKEN's 3.5 under-counted it, 1,811 tokens against 1,800).
+# 2.6 leaves 8% under the worst row, so the vendor's own count stays under the budget.
+CHARS_PER_TOKEN = 2.6
 CANDIDATES_MAX = 8
 LEXICAL_FIRST = 4  # places kept for the best lexical matches before the focus tier fills the rest
 SCORE_FLOOR = 1.5
@@ -43,6 +52,11 @@ FOCUS, BACKGROUND, QUIET = "focus", "background", "quiet"
 
 def enabled() -> bool:
     return os.environ.get("POINTE_FLEET", "off").strip().lower() in ("on", "1", "true", "yes")
+
+
+def big(sessions: int) -> bool:
+    """The fleet is past SMALL_FLEET and the rules are on: what the brain is told takes the big fleet's form."""
+    return enabled() and sessions > SMALL_FLEET
 
 
 def tokens(text: str) -> int:
@@ -114,11 +128,10 @@ class MachineLine:
     more: bool  # it also has sessions in focus, listed above
 
     def text(self) -> str:
-        idle = self.total - self.working
         need = "none need you" if not self.needs else f"{self.needs} need{'s' if self.needs == 1 else ''} you"
         what = f"{self.total} more" if self.more else f"{self.total} session{'' if self.total == 1 else 's'}"
         where = f"{clip(self.name, 40)} ({self.label})" if self.label else clip(self.name, 40)
-        return f"- {where}: {what}, {self.working} working, {idle} idle, {need}"
+        return f"- {where}: {what}, {self.working} working, {need}"
 
 
 def machine_lines(rows: list[Row], tier: dict[str, str], labels: dict[str, tuple[str, str]]) -> list[MachineLine]:
@@ -168,16 +181,46 @@ def _need_line(names: list[str], chars: int) -> str:
     return f"And {len(names)} more need{'s' if len(names) == 1 else ''} you: {', '.join(said)}{tail}."
 
 
-REST_HEAD = ("The other sessions, by machine. None of them is listed above; list_sessions with a machine, a state or a "
-             "query reads any of them:")
+REST_HEAD = "The other sessions, by machine:"
+# When the call began on a small fleet, the instructions do not have RULES: the block says the part that routes.
+REST_HEAD_UNTOLD = ("The other sessions, by machine (list_sessions reads them; to send to one, send_to_claude_code with the "
+                    "user's words, with no look-up first: the daemon finds it or asks):")
+SENT_BATCH = 4  # sends with no report yet are added to the block this many at a time (daemon._fleet_sent)
+# Said once, in the brain's instructions (a call that starts with the rules on): in the block it was repeated in every
+# copy the history keeps, and the block is appended each time it changes.
+RULES = """
+
+Many sessions: the [right now] message lists in full only the sessions that need the user and the active one, a short \
+line for each one you sent to that has not reported, and one line per machine for the rest. list_sessions reads any of \
+the rest, by machine, state or query. To send to a session that is not listed, call send_to_claude_code with the user's \
+words and no look-up first: the daemon finds the session by its name, its machine or what it works on, and asks when it \
+cannot. Say a session's machine only when it tells two sessions apart, when you move to a session on another machine, \
+and when asked where one runs; machine names come from [right now] and list_sessions, never from memory. An offline \
+session cannot be sent to or approved: say its machine is offline."""
+SENT_SHOWN = 4  # sessions sent to with no report yet that have their own line; the others are named in one
+SENT_CHARS = 140
 
 
-def fit(head: str, lines: list[str], machines: list[MachineLine] = (), needing: list[str] = (),
-        budget: int = BUDGET_TOKENS) -> str:
-    """The whole block, within the budget whatever the fleet's size. Nothing is cut while it fits. Over it: the
-    machines past the first few become one count, then each session's line is shortened, the longest first."""
+def sent_lines(items: list[tuple[str, str, bool, list[str]]], shown: int = SENT_SHOWN) -> list[str]:
+    """A short line for each session that was sent to and has not reported, newest first: (name, where, working,
+    what was sent). It needs nothing from the user, so its notes are left out. Past `shown`, the names in one line."""
+    out = [f"- {clip(name, 40)} ({where + ', ' if where else ''}{'working' if working else 'not working'}). Sent to it, with no "
+           f"report back yet: {clip('; '.join(sent), SENT_CHARS)}" for name, where, working, sent in items[:shown]]
+    more = [clip(name, 40) for name, *_ in items[shown:]]
+    if more:
+        left = len(more) - 8
+        out.append(f"- And {len(more)} more sent to, with no report back yet: {', '.join(more[:8])}"
+                   + (f", and {left} other{'' if left == 1 else 's'}" if left > 0 else "") + ".")
+    return out
+
+
+def fit(head: str, lines: list[str], machines: list[MachineLine] = (), needing: list[str] = (), sent: list[str] = (),
+        told: bool = True, budget: int = BUDGET_TOKENS) -> str:
+    """The whole block, within the budget whatever the fleet's size. The budget is a ceiling: a fleet where little
+    needs the user gets a block of a few hundred tokens. Nothing is cut while it fits. Over it: the machines past the
+    first few become one count, then each session's line is shortened, the longest first."""
     room = int(budget * CHARS_PER_TOKEN)
-    tail: list[str] = []
+    tail: list[str] = list(sent)
     if needing:
         tail.append(_need_line(list(needing), room // 8))
     if machines:
@@ -188,7 +231,7 @@ def fit(head: str, lines: list[str], machines: list[MachineLine] = (), needing: 
             shown.append(m)
             used += len(m.text()) + 1
         left = list(machines)[len(shown):]
-        tail += [REST_HEAD] + [m.text() for m in shown]
+        tail += [REST_HEAD if told else REST_HEAD_UNTOLD] + [m.text() for m in shown]
         if left:
             needs = sum(m.needs for m in left)
             tail.append(f"- and {len(left)} more machine{'' if len(left) == 1 else 's'}: {sum(m.total for m in left)} "
@@ -264,6 +307,28 @@ def scores(request: str, docs: list[Doc]) -> dict[str, float]:
         if total:
             out[sid] = round(total, 3)
     return out
+
+
+_WHO_NOISE = set("working whoever whomever other same agent claude code codex opencode one ones guy folks somebody "
+                 "someone anyone everybody everyone has have having got owns doing does handles handling".split())
+
+
+def who_words(who: str) -> set[str]:
+    """The words of an address that can describe a session ("the session working on the coupon ledger": coupon,
+    ledger). None left: a pronoun or "the other one", which points at the talk and not at a description."""
+    return words(who) - _WHO_NOISE
+
+
+def named_like(who: str) -> bool:
+    """The address is one word, as a name is ("nimbus", "the nimbus session"), and not a description of some work."""
+    return len(who_words(who) - {"session"}) == 1 and len(who.split()) <= 3
+
+
+def singled_out(who: str, docs: list[Doc], sid: str) -> bool:
+    """The words of the address fit this session over the floor, and no other two thirds as well."""
+    score = scores(who, docs)
+    top = score.get(sid, 0.0)
+    return top >= SCORE_FLOOR and all(other * 1.5 <= top for o, other in score.items() if o != sid)
 
 
 def candidates(request: str, docs: list[Doc], thread: str | None = None, active: str | None = None,

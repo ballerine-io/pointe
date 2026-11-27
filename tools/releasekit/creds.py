@@ -48,6 +48,11 @@ def xcode_account() -> Probe:
         return sum(count(y) for y in x.values()) if isinstance(x, dict) else len(x) if isinstance(x, list) else 0
 
     n = count(lists) if lists is not None else 0
+    if n == 0:
+        # Xcode 27 ("Apple Accounts") keeps the account where this key no longer shows it: an empty list proves nothing.
+        # The export and the upload are the real test; they stop with Xcode's own words when the account is missing.
+        return Probe("xcode-account", True, "Xcode's account is not readable from its settings here: the export itself will tell",
+                     "The owner: Xcode, Settings, Apple Accounts, sign in with team " + TEAM + "'s account. Then: tools/release resume")
     return Probe("xcode-account", n > 0, f"Xcode has {n} Apple Account(s)",
                  "The owner: Xcode, Settings, Accounts, +, Apple Account, sign in with the account of team "
                  f"{TEAM} (Account Holder or Admin, for the Developer ID export). Then: tools/release resume")
@@ -64,6 +69,30 @@ def developer_id() -> Probe:
     n = sum(1 for line in out.splitlines() if "Developer ID Application" in line and f"({TEAM})" in line)
     return Probe("developer-id", n > 0, f"{n} Developer ID Application identity of team {TEAM} in the keychain",
                  f"The owner: Xcode, Settings, Accounts, team {TEAM}, Manage Certificates, +, Developer ID Application")
+
+
+PROFILES = {"io.ballerine.pointe": os.environ.get("POINTE_IOS_PROFILE", "Pointe App Store"),
+            "io.ballerine.pointe.widget": os.environ.get("POINTE_WIDGET_PROFILE", "Pointe Widget App Store")}
+
+
+def apple_distribution() -> Probe:
+    """The iPhone export's manual signing: the Apple Distribution identity and the two App Store profiles by name."""
+    out = sh(["/usr/bin/security", "find-identity", "-v", "-p", "codesigning"], check=False, timeout=30).stdout
+    identity = any("Apple Distribution" in line and f"({TEAM})" in line for line in out.splitlines())
+    folder = Path.home() / "Library" / "MobileDevice" / "Provisioning Profiles"
+    names = set()
+    for f in folder.glob("*.mobileprovision") if folder.is_dir() else []:
+        decoded = sh(["/usr/bin/security", "cms", "-D", "-i", str(f)], check=False, timeout=30).stdout
+        try:
+            names.add(plistlib.loads(decoded.encode()).get("Name"))
+        except Exception:  # noqa: BLE001: an unreadable profile is not one of ours
+            continue
+    missing = [n for n in PROFILES.values() if n not in names]
+    ok = identity and not missing
+    return Probe("apple-distribution", ok, "the Apple Distribution identity and both App Store profiles are installed" if ok else
+                 ("no Apple Distribution identity of team " + TEAM if not identity else "") + (f" missing profiles: {missing}" if missing else ""),
+                 'The owner, at developer.apple.com: an "Apple Distribution" certificate in the login keychain, and the App Store '
+                 'profiles "Pointe App Store" and "Pointe Widget App Store" (group.io.ballerine.pointe) installed')
 
 
 def notary_profile() -> Probe:
@@ -118,9 +147,26 @@ def docker() -> Probe:
                  "brew install colima docker (the Linux checks run in a Colima VM of their own, profile pointe-release)")
 
 
+def ci_signing() -> Probe:
+    """The release workflow's secrets in the environment "release" (names only: GitHub never returns a value), and its
+    rule that only tags matching v* deploy to it. With them, the disk image and the iPhone build sign in CI and the
+    local identities below are the fallback (--local-signing)."""
+    from . import ci
+
+    names = ci.secret_names()
+    lacking = sorted({n for p in ci.SECRETS for n in ci.missing(p, names)})
+    ok = not lacking and ci.protected()
+    detail = (f"CI signing: environment {ci.ENVIRONMENT} holds all {len(names)} secrets, deployments from tags {ci.TAG_RULE} only" if ok
+              else f"CI signing: environment {ci.ENVIRONMENT} " + (f"lacks {', '.join(lacking)}" if lacking else f"admits more than tags {ci.TAG_RULE}"))
+    return Probe("ci-signing", ok, detail, "tools/release_secrets.sh on the owner's Mac (docs/releasing.md, \"Where the secrets live\"); "
+                 "until then this Mac signs")
+
+
 def all_probes(network: bool = True) -> list[Probe]:
-    found = [gh_signed_in(), xcode_tools(), xcode_account(), keychain_unlocked(), developer_id()]
-    if network and found[3].ok:
+    found = [gh_signed_in(), xcode_tools(), keychain_unlocked(), developer_id(), apple_distribution()]
+    if network:
+        found.insert(1, ci_signing())
+    if network and next(p for p in found if p.name == "keychain").ok:
         found.append(notary_profile())
     found += [asc_api_key(), docker()]
     if network:

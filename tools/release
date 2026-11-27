@@ -5,12 +5,14 @@
     tools/release cut X.Y.Z --summary "…"       cut it: preflight, version commit, tag, artifacts, verify, publish, distribution
     tools/release cut X.Y.Z --dry-run           every check, nothing published (no push, tag, release, upload or deploy)
     tools/release resume                        go on from where the last run stopped (an outage, a sign-in, a person's step)
-    tools/release status [X.Y.Z]                the steps and their state
+    tools/release status [X.Y.Z | --version X.Y.Z]   the steps and their state
 
 Options for cut and resume: --notes FILE (the release notes; default: the draft, which must be rewritten before the release
 is promoted), --no-wait (stop instead of waiting for CI), --site-approved (the owner has seen the site preview), --adopt
-(take over a tag this clone did not make, after checking it is yours), --platforms mac,linux (leave the iPhone app out:
-no upload, and the tag's ui run gates on its Mac jobs only), --suite-from-ci (when the Mac is too loaded for
+(take over a tag this clone did not make, after checking it is yours), --local-signing (sign the disk image and the iPhone
+build on this Mac, not in the release workflow), --platforms mac,linux (leave the iPhone app out:
+no upload, and the tag's ui run gates on its Mac jobs only), --mac-app PATH (a Pointe.app notarized in Xcode's Organizer
+when xcodebuild cannot use Xcode's account: the image is made from it), --suite-from-ci (when the Mac is too loaded for
 the local suite: CI's full suite on the same commit stands in, and the report says the Mac-only tests did not run).
 
 Idempotent: each step's outcome is kept in a state file per version in the clone's git folder (pointe-release/<version>/),
@@ -112,6 +114,7 @@ def cmd_resume(args) -> int:
 
 
 def cmd_status(args) -> int:
+    args.version = args.version or getattr(args, "version_flag", None)
     names = [args.version] if args.version else sorted(p.name for p in HOME.glob("*") if (p / "state.json").exists())
     for name in names:
         s = State(HOME / name / "state.json")
@@ -248,9 +251,15 @@ def main(argv: list[str]) -> int:
         c.add_argument("--site-approved", action="store_true")
         c.add_argument("--adopt", action="store_true")
         c.add_argument("--suite-from-ci", action="store_true")
+        c.add_argument("--asc-key-file", action="store_true",
+                       help="upload the iPhone build with altool, the API key in a 0600 file removed after: only with the owner's yes")
+        c.add_argument("--mac-app", help="a Pointe.app already notarized (Xcode's Organizer): the disk image is made from it")
+        c.add_argument("--local-signing", action="store_true",
+                       help="sign on this Mac (its keychain) instead of the release workflow in CI; kept for resume")
         c.add_argument("--platforms", help="the platforms this release ships, of iphone,mac,linux (default all); kept for resume")
     st = sub.add_parser("status")
     st.add_argument("version", nargs="?")
+    st.add_argument("--version", dest="version_flag", help="the same as the positional version")
     args = p.parse_args(argv)
     try:
         if args.command == "cut":

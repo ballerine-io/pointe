@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 from . import bump as bumpmod
-from . import creds, github, notes, preflight, verify
+from . import ci, creds, github, notes, preflight, verify
 from .core import REPO, Ctx, Fail, Step, Stop, sh
 
 ORIGIN = f"https://github.com/{REPO}.git"
@@ -323,7 +323,7 @@ def dry_pin(ctx: Ctx) -> str:
 
 
 def _dmg_probes() -> None:
-    for probe in (creds.xcode_tools, creds.keychain_unlocked, creds.xcode_account, creds.developer_id, creds.notary_profile):
+    for probe in (creds.xcode_tools, creds.keychain_unlocked, creds.developer_id, creds.notary_profile):
         need(probe())
 
 
@@ -341,11 +341,19 @@ def dmg(ctx: Ctx) -> str:
         stable.with_name("Pointe.dmg.sha256").write_text(f"{github.sha256(stable.read_bytes())}  Pointe.dmg\n")
         sh(["gh", "release", "upload", ctx.tag, "-R", REPO, str(stable), f"{stable}.sha256"])
         return "Pointe.dmg attached from the versioned image"
-    _dmg_probes()
+    given = getattr(ctx.args, "mac_app", None)
+    if not given and ci.use(ctx, "mac"):
+        return dmg_in_ci(ctx)
+    if given:  # a Pointe.app notarized elsewhere (Xcode's Organizer, when xcodebuild cannot use the account)
+        need(creds.keychain_unlocked())
+        need(creds.notary_profile())
+    else:
+        _dmg_probes()
     if Path("/Volumes/Pointe").exists():
         raise Stop("a volume named Pointe is mounted", "Eject it (Finder lays the new image out by that name), then tools/release resume")
     git(ctx, "checkout", "-q", "--detach", ctx.state.fact("pin_commit"))
-    out = sh(["tools/build_dmg.sh", "--upload"], cwd=ctx.tree, check=False, timeout=7200, stream=True)
+    out = sh(["tools/build_dmg.sh", "--upload", *(["--app", str(Path(given).expanduser())] if given else [])], cwd=ctx.tree,
+             check=False, timeout=7200, stream=True)
     if out.returncode == 3:
         raise Stop("build_dmg.sh stopped before signing or notarizing the image: " + preflight_tail(out.stdout), creds.developer_id().fix, waiting=True)
     if out.returncode != 0:
@@ -358,12 +366,58 @@ def dmg(ctx: Ctx) -> str:
     return f"{versioned} built from {ctx.state.fact('pin_commit')[:10]}: signed, notarized, stapled, attached with Pointe.dmg"
 
 
+def upload_wanted(ctx) -> bool:
+    """The workflow uploads the iPhone build unless the release leaves the iPhone out or App Store Connect has it."""
+    if without_iphone(ctx) or not ci.use(ctx, "iphone"):
+        return False
+    from . import asc
+
+    return not (asc.have_key() and asc.build(ctx.version, ctx.state.fact("ios_build")))
+
+
+def dmg_in_ci(ctx: Ctx) -> str:
+    """The release workflow's mac job: the image it built from the tag plus the pin, checked here (spctl, stapler, a
+    quarantined mount) before it is attached, since a published asset is never replaced."""
+    url = ci.wait_job(ctx, "mac", upload_wanted(ctx))
+    image = ci.download_dmg(ctx, ctx.work / "ci-dmg")
+    checked = verify.dmg(image, ctx.version, ctx.work)
+    dist = ctx.tree / "dist"
+    dist.mkdir(parents=True, exist_ok=True)
+    digest = github.sha256(image.read_bytes())
+    files = []
+    for name in (image.name, "Pointe.dmg"):  # the same bytes under the stable name releases/latest/download/Pointe.dmg needs
+        shutil.copyfile(image, dist / name)
+        (dist / f"{name}.sha256").write_text(f"{digest}  {name}\n")
+        files += [str(dist / name), str(dist / f"{name}.sha256")]
+    sh(["gh", "release", "upload", ctx.tag, "-R", REPO, *files])
+    ctx.state.set(dmg_sha=digest, dmg_bytes=image.stat().st_size, dmg_ci=url)
+    return f"{image.name} built in CI ({url}) from the tag plus the pin; {checked}; attached with Pointe.dmg ({digest[:12]}…)"
+
+
 def preflight_tail(text: str) -> str:
     return " / ".join(line.strip() for line in text.strip().splitlines()[-4:])[:400]
 
 
+def dry_ci(ctx: Ctx, platform: str) -> str | None:
+    """A dry run's word on the CI path: None when this release would sign on this Mac instead."""
+    if getattr(ctx.args, "local_signing", False):
+        return None
+    lacking = ci.missing(platform)
+    if lacking:
+        ctx.say(f"    CI signing for {platform}: the environment {ci.ENVIRONMENT} lacks {', '.join(lacking)}; this Mac signs")
+        return None
+    if not ci.protected():
+        raise Fail(f"the environment {ci.ENVIRONMENT} holds the signing secrets but does not admit only tags matching {ci.TAG_RULE}")
+    return (f"dry run: CI signs it ({ci.WORKFLOW} on the tag, environment {ci.ENVIRONMENT}: all {len(ci.SECRETS[platform])} "
+            f"secrets, deployments from tags {ci.TAG_RULE} only); nothing dispatched")
+
+
 def dry_dmg(ctx: Ctx) -> str:
-    probes = [p() for p in (creds.xcode_tools, creds.keychain_unlocked, creds.xcode_account, creds.developer_id, creds.notary_profile)]
+    sh(["bash", "-n", "tools/build_dmg.sh"], cwd=ctx.tree)
+    said = dry_ci(ctx, "mac")
+    if said:
+        return said
+    probes = [p() for p in (creds.xcode_tools, creds.keychain_unlocked, creds.developer_id, creds.notary_profile)]
     sh(["bash", "-n", "tools/build_dmg.sh"], cwd=ctx.tree)
     missing = [p for p in probes if not p.ok]
     if missing:
@@ -372,33 +426,79 @@ def dry_dmg(ctx: Ctx) -> str:
 
 
 def ios(ctx: Ctx) -> str:
-    if without_iphone(ctx):
-        return f"skip: the iPhone app is not in {ctx.version} (--platforms {ctx.state.fact('platforms')})"
+    if without_iphone(ctx):  # pending, not done: TestFlight and the App Store wait on it, and the report says so
+        raise Stop(f"the iPhone build of {ctx.version} is pending: this run leaves it out (--platforms {ctx.state.fact('platforms')})",
+                   f"When it can be built (the release workflow's secrets, or this Mac's): tools/release resume --version {ctx.version} "
+                   "--platforms iphone,mac,linux", waiting=True)
     if ctx.state.fact("ios_uploaded"):
         return ctx.state.fact("ios_uploaded")
+    from . import asc
+
+    if asc.have_key() and asc.build(ctx.version, ctx.state.fact("ios_build")):  # uploaded already: another run, or Xcode's Organizer
+        done = f"App Store Connect already has {ctx.version} ({ctx.state.fact('ios_build')}); not uploaded again"
+        ctx.state.set(ios_uploaded=done)
+        return done
+    if ci.use(ctx, "iphone"):
+        return ios_in_ci(ctx)
     need(creds.xcode_tools())
     need(creds.keychain_unlocked())
-    need(creds.xcode_account())
-    git(ctx, "checkout", "-q", "--detach", ctx.state.fact("pin_commit"))
-    (ctx.tree / "apps" / "ios" / ".team").write_text(creds.TEAM + "\n")
-    out = sh(["apps/ios/release.sh", "--upload"], cwd=ctx.tree, check=False, timeout=5400, stream=True)
+    need(creds.apple_distribution())
     build = ctx.state.fact("ios_build")
+    ipa = ctx.tree / "apps" / "ios" / "build" / "export" / "Pointe.ipa"
+    if not ipa.exists() or ctx.state.fact("ipa_build") != build:
+        git(ctx, "checkout", "-q", "--detach", ctx.state.fact("pin_commit"))
+        (ctx.tree / "apps" / "ios" / ".team").write_text(creds.TEAM + "\n")
+        # manual signing: the Apple Distribution identity and the App Store profiles installed on this Mac, no Xcode account
+        out = sh(["apps/ios/release.sh", "--manual"], cwd=ctx.tree, check=False, timeout=5400, stream=True)
+        if out.returncode != 0 or not ipa.exists():
+            said = out.stdout + out.stderr
+            if re.search(r"No signing certificate|no .*profile|doesn't match|Provisioning profile", said, re.I):
+                raise Stop("the manual iPhone export needs the Apple Distribution identity and the two App Store profiles",
+                           'The owner: an "Apple Distribution" certificate of team ' + creds.TEAM + ' in the login keychain, and the '
+                           'App Store profiles "Pointe App Store" and "Pointe Widget App Store" installed', waiting=True)
+            raise Fail(f"the iPhone export failed: {preflight_tail(said)}")
+        ctx.state.set(ipa_build=build)
+    if not getattr(ctx.args, "asc_key_file", False):
+        raise Stop(f"Pointe.ipa {ctx.version} ({build}) is exported ({ipa}); the upload needs the API key as a file, which needs the owner's yes",
+                   f"The owner approves it once: tools/release resume --asc-key-file. Or uploads {ipa} with Transporter.", waiting=True)
+    from . import asc as asc_
+
+    out = asc_.upload_ipa(str(ipa))
     said = out.stdout + out.stderr
-    if out.returncode == 0 and "uploaded" in said:
-        done = f"Pointe {ctx.version} ({build}) uploaded to App Store Connect"
+    if out.returncode == 0 and re.search(r"No errors uploading|UPLOAD SUCCEEDED|Delivery UUID", said, re.I):
+        done = f"Pointe {ctx.version} ({build}) uploaded to App Store Connect (manual signing, API key)"
     elif re.search(r"bundle version must be higher|already been (used|uploaded)|redundant binary upload", said, re.I):
         done = f"App Store Connect already has {ctx.version} ({build}): uploaded by another run; not uploaded again"
-    elif re.search(r"App Store Connect access .* is required|No Accounts|not signed in", said, re.I):
-        raise Stop("Xcode cannot reach App Store Connect for the team", creds.xcode_account().fix, waiting=True)
     else:
         raise Fail(f"the iPhone upload failed: {preflight_tail(said)}")
     ctx.state.set(ios_uploaded=done)
     return done
 
 
+def ios_in_ci(ctx: Ctx) -> str:
+    """The release workflow's iphone job: archived, exported with Apple Distribution and uploaded with the API key."""
+    build = ctx.state.fact("ios_build")
+    try:
+        url = ci.wait_job(ctx, "iphone", upload_wanted(ctx))
+    except Fail:
+        from . import asc
+
+        if asc.have_key() and asc.build(ctx.version, build):  # the upload went through before a later step failed
+            url = ctx.state.fact("ci_run_url")
+        else:
+            raise
+    done = (f"Pointe {ctx.version} ({build}) built, signed and uploaded to App Store Connect in CI ({url})" if ctx.state.fact("ci_upload")
+            else f"Pointe {ctx.version} ({build}) built and signed in CI ({url}); App Store Connect had it already, so not uploaded")
+    ctx.state.set(ios_uploaded=done)
+    return done
+
+
 def dry_ios(ctx: Ctx) -> str:
-    probes = [creds.xcode_tools(), creds.keychain_unlocked(), creds.xcode_account()]
     sh(["bash", "-n", "apps/ios/release.sh"], cwd=ctx.tree)
+    said = dry_ci(ctx, "iphone")
+    if said:
+        return said.replace("nothing dispatched", f"build {ctx.state.fact('ios_build')}; nothing dispatched or uploaded")
+    probes = [creds.xcode_tools(), creds.keychain_unlocked(), creds.apple_distribution()]
     missing = [p for p in probes if not p.ok]
     if missing:
         raise Stop("dry run: a cut would stop here: " + "; ".join(p.detail for p in missing), "\n".join(p.fix for p in missing), waiting=True)
@@ -751,14 +851,13 @@ def iphone(ctx: Ctx) -> str:
     if without_iphone(ctx):
         return f"skip: the iPhone app is not in {ctx.version} (--platforms {ctx.state.fact('platforms')})"
     probe = creds.iphone()
-    if not probe.ok:
-        raise Stop(probe.detail, probe.fix, waiting=True)
-    need(creds.xcode_account())
+    if not probe.ok:  # not a blocker: TestFlight's internal group puts the build on the owner's iPhone
+        return f"skip: {probe.detail}; TestFlight's internal group reaches the owner's iPhone"
     git(ctx, "checkout", "-q", "--detach", ctx.state.fact("pin_commit"))
     device = ["--device", creds.IPHONE] if creds.IPHONE else []
     out = sh(["bin/pointe", "apps", "ios", "--team", creds.TEAM, "--no-launch", *device], cwd=ctx.tree, check=False, timeout=3600, stream=True)
     if out.returncode != 0:
-        raise Fail(f"the iPhone install failed: {preflight_tail(out.stdout)}")
+        return f"skip: the direct install failed ({preflight_tail(out.stdout)}); TestFlight's internal group reaches the owner's iPhone"
     return f"Pointe {ctx.version} built from the release commit and installed on the owner's iPhone (not opened)"
 
 

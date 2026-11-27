@@ -201,11 +201,11 @@ def test_the_budget_holds_at_the_plans_sizes_and_the_block_grows_by_machines_not
     assert all(sizes[k] <= 1800 for k in ("1x4", "5x20", "10x30", "30x40"))
     assert sizes["30x40 off"] > 20 * sizes["30x40"]  # without the tiers it is a line per session
     lines = d._needs_now().split("\n")
-    assert "- box-01 (Linux, 23 ms): 40 sessions, 0 working, 40 idle, none need you" in lines
-    assert lines[-1] == "- and 1 more machine: 39 sessions, 0 working, none need you"  # past a third of the budget: a count
+    assert "- box-01 (Linux, 23 ms): 40 sessions, 0 working, none need you" in lines
+    assert lines[-1] == "- and 6 more machines: 239 sessions, 0 working, none need you"  # past a third of the budget: a count
     d.REGISTRY.sessions.clear()
     build(d, node, 2, 7)
-    assert "- box-00 (Linux, 23 ms): 6 more, 0 working, 6 idle, none need you" in d._needs_now()  # the active one is above"
+    assert "- box-00 (Linux, 23 ms): 6 more, 0 working, none need you" in d._needs_now()  # the active one is above"
 
 
 def test_a_machines_latency_does_not_change_the_block_turn_to_turn(d, node, fleet_on):
@@ -356,7 +356,8 @@ def test_shop_on_ten_machines_asks_which_machine_and_shop_on_one_of_them_routes(
         assert (targets, how) == ([s], "named")
     targets, how = route(d, "Curlew.")  # the answer to "which machine?"
     assert (targets, how) == ([shops[8]], "answered")
-    d.state.fleet_ask = (time.time() - d.PENDING_ROUTE_SECS - 1, d.state.fleet_ask[1])
+    assert d.state.fleet_ask is None  # answered once
+    d.state.fleet_ask = (time.time() - d.PENDING_ROUTE_SECS - 1, [s.id for s in shops])
     assert route(d, "Curlew.")[1] != "answered"  # the question is long over: a machine's name alone picks nothing
 
 
@@ -577,6 +578,59 @@ def test_thirty_sessions_finish_in_a_minute_four_lines_are_spoken_and_the_rest_a
         assert await d._asked_for_held("anything from the others?") is True
     asyncio.run(ask())  # "anything else?": told from the held list
     assert len(d.HELD) == 0
+
+
+def test_a_burst_from_other_machines_ends_each_report_said_or_held_and_the_plans_lines_are_said_as_planned(d, node, call,
+                                                                                                         monkeypatch):
+    """The fleet benchmark's burst: sessions on four machines, there when their machines linked, and on this one; thirty
+    finish within a minute while one session waits for a permission. A machine's sessions were not in a turn of their
+    own when the voice first heard of them, so each finished turn is news: said, counted in a said line, or held. The
+    permission goes first, and the plan's lines are said by the daemon as planned, never reworded by the brain."""
+    from types import SimpleNamespace
+
+    from brain import Brain
+    voice, _ = call
+    _reports(d, monkeypatch)
+    spoken: list[str] = []
+
+    async def speak(text, request_id=None):
+        spoken.append(text)
+    brain = Brain("fake:model", "instructions", [], lambda: "", speak)
+    d.state.front = SimpleNamespace(brain=brain, _speak=speak)
+    put(d, "h00", "sentinel")  # the active session
+    here = [put(d, f"h{i:02d}", NAMES[i]) for i in range(1, 7)]
+    conn, d.state.conn = d.state.conn, None  # on the voice before the call: no "joined" news
+    remote = []
+    for m in range(4):
+        box = machine(node, f"box-{m}")
+        for i in range(6):
+            name = NAMES[7 + m * 6 + i]
+            remote.append(asyncio.run(d.register_remote(node.machines[box].id, box, {
+                "id": f"r{m}{i}", "name": name, "name_given": True, "cwd": f"/srv/{name}", "pid": 4242,
+                "harness": "claude-code", "files": [f"{name}.py"]})))
+    d.state.conn = conn
+    everyone = here + remote
+    asker = remote[0]
+    asker.permission_id = "perm-1"
+
+    async def run():
+        for s in everyone:
+            await d.feed(s, finished(d, s.name), True)
+        voice.injector._queue_update(f"[{asker.name} is waiting for a permission, not the active session] Tell the user "
+                                     f"in one line; they can switch to it by name.")
+        for _ in range(3):  # the gaps in the conversation that follow
+            voice.injector._asked_at = 0.0
+            await voice.injector._deliver_if_free()
+    asyncio.run(run())
+    to_brain = [f.text for f in voice.frames if isinstance(f, d.InputTextRawFrame)]
+    assert "waiting for a permission" in to_brain[1] and not any("finished their turns" in t for t in to_brain), to_brain
+    assert len(spoken) == 1 and len(scale.re.findall(r"Six on box-\d finished: \S+, \S+, \S+ and 3 more\b", spoken[0])) == 3, spoken
+    told = " ".join(to_brain + spoken)
+    said = {s.name for s in everyone if scale.re.search(rf"\b{s.name}\b", told)}
+    held = {i.session for i in d.HELD.items}
+    assert said | held == {s.name for s in everyone} and not said & held, (len(said), len(held))
+    stats = d.state.fleet_stats
+    assert stats["reports_spoken"] + stats["reports_held"] == len(everyone) and stats["reports_held"] == len(held)
 
 
 def test_the_speech_plan_coalesces_per_machine_names_a_question_and_never_holds_one():

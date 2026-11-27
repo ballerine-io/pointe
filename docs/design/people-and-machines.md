@@ -204,17 +204,35 @@ session the person marked ("keep tide quiet", lifted by "stop keeping tide quiet
 twenty most recent on its machine. Recent is by a session's activity when it joined and by the person's words since,
 not by its own work.
 
-**The budget.** "What needs me" is at most 1,800 tokens at any size, counted as characters over 3.5. Twelve sessions
-or fewer: a line each, as before. More: a full line for each session in focus, then one line per machine ("avi-box
-(Linux, 23 ms): 18 more, 15 working, 3 idle, none need you"), and "And 4 more need you: a, b, c, d" for sessions that
-wait on the user and found no place in focus. A machine's latency is told again only when it moved a lot, so the
-block is the same text from turn to turn when nothing changed.
+**The budget.** "What needs me" is at most 1,800 tokens at any size, counted as characters over 2.6: the brain's
+vendor counted this block at 2.82 to 3.1 characters a token in the fleet benchmark, so 2.6 keeps its own count under
+the budget with 8% to spare. The budget is a ceiling: a fleet where little needs the user gets a few hundred tokens.
+Twelve sessions or fewer (`scale.SMALL_FLEET`): the brain is told exactly what it is told with the rules off, in the
+block, the opening, its instructions and `list_sessions`. More: a full line for the active session and for each session in
+focus that needs the user; a short line for each of the four sessions last sent to that have not reported, and the
+names of the others, added four sends at a time; one line per machine for the rest ("avi-box (Linux, 23 ms): 18 more, 15 working, none need
+you"); and "And 4 more need you: a, b, c, d" for sessions that wait on the user and found no place in focus.
+
+The block is appended to the brain's history each time it changes, so its size and how often it changes are what the
+brain reads on every later step. A session that is only named or talked with has no line (it changed the block on 49
+of 59 turns of the benchmark). A machine's latency is told again only when it moved a lot. What never changes is said
+once, in the brain's instructions (`scale.RULES`), and the per-machine "Machines:" line is left out on a big fleet. The
+opening of a call counts the other sessions and does not list them. `tests/test_fleet_dataset_routing.py` holds the
+brain's assembled input at 5 machines of 20 within a twentieth of one machine of 4 over a scripted call.
 
 **Routing.** With more than eight sessions the classifier sees eight at most: the thread, the active session, the
 best matches of the request's words against each session's name, goal, title, keywords and file names, then the
 sessions in focus. No match and no thread: Pointe asks. A tie of more than eight (a machine named, with many sessions
 on it) is narrowed the same way. The same name on several machines is a tie unless the words name the machine; a
 session of the user's own on this machine keeps the plain name.
+
+Three rules decide without a model, at every fleet size. A machine said with the name is that machine's session, whatever session the
+brain named ("tell shop on avi-box" never goes to this machine's shop). One name on several machines with no machine
+said is asked, also on the send that takes no model step. Words for a session by a description ("tell the session
+working on the coupon ledger to", "ask whoever has ledger.py to") or by a name no session has are never sent to the
+session talked with: no session fits, and Pointe asks; the model is not sure, and Pointe asks; the model picks the one
+session those words fit, and it is sent, also when the talk was about another session.
+`tests/test_fleet_dataset_routing.py` replays the fleet benchmark's turns against these rules.
 
 **"Which session?"** Three options at most, grouped by machine when they span machines. More: the machine first
 ("Which machine? shop is on avi-box, kestrel and 8 more."), and the machine's name alone answers it.
@@ -229,7 +247,8 @@ end in a question, and its notes are read when it is next named, asked about or 
 **Speech.** Approvals first, then sessions that need the user, then the thread's reports, then the rest. More than two
 background reports waiting become one line per machine ("Three on avi-box finished: tide, harbor and ferry; ferry has
 a question."). Past four background lines in a minute the rest are held for the screen and for "anything from the
-others?". A report with a question for the user is never held.
+others?". A report with a question for the user is never held. The plan's lines are said by the daemon as planned,
+never folded into a batch the brain rewords: what ranks before them goes first, and they follow at the next gap.
 
 **For the benchmark.** `GET /voice/context` has `fleet`: the block and its token estimate, the count of sessions per
 tier, the candidates of the last routing decision with how each was picked, and counters of reader calls made and
@@ -336,15 +355,11 @@ One set for everybody on the machine, in `people.json` under `settings` (only wh
 
 | Setting | Values | Default | Meaning |
 |---|---|---|---|
-| `approve` | `"anyone"`, `"off"` | `"off"` (see below) | People with the send grant may answer prompts, or nobody but the machine's owner may |
-| `start` | `"on"`, `"off"` | `"off"` (see below) | People with the send grant may start sessions here |
+| `approve` | `"anyone"`, `"off"` | `"anyone"` | People with the send grant may answer prompts, or nobody but the machine's owner may |
+| `start` | `"on"`, `"off"` | `"on"` | People with the send grant may start sessions here |
 | `sessions_ask` | `"default"`, `"ask"` | `"default"` | Sessions people start follow the owner's "Permissions for new sessions", or always ask before actions |
 | `owner_first_secs` | 0 to 120 | 20 | How long a prompt waits for its session's owner before the others may answer |
 | `people_hold_secs` | 10 to 280 | 45 | With no call of the machine owner's, how long a prompt waits for people before it goes to its terminal |
-
-**Off as released.** `approve` and `start` are off on every machine until the page and the apps have their screens
-for them (who is asked first, a machine in New session). The owner turns each on by hand with the commands below.
-Both are to be on by default: the default changes in the release that ships those screens.
 
 Set from `pointe people approvals on|off`, `pointe people starts on|off`, `pointe people sessions default|ask`,
 `pointe people window <seconds>`, `pointe people hold <seconds>`, or the route below.
