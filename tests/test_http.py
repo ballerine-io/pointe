@@ -171,6 +171,7 @@ def test_a_page_event_reaches_the_journal_cleaned(tmp_path, monkeypatch):
 def test_a_failure_reaches_the_page_without_the_key(tmp_path, monkeypatch):
     daemon, client = _client(tmp_path)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-value")
+    monkeypatch.setattr(daemon, "_journal_sink", None)  # another test started the journal: its sinks ended with it
     daemon._start_journal()
     daemon.logger.error("x" * 190 + " sk-secret-value")  # cut after masking: never part of a key
     assert "sk-" not in client.get("/voice/status").json()["problem"]
