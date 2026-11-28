@@ -35,7 +35,14 @@ mac.SYSTEM = False  # nor this Mac's idle time, power or sleep
 
 
 def pytest_runtest_setup(item):
-    """A conversational benchmark's tests run with its own harness importable (tests/conv_suite.py)."""
+    """A conversational benchmark's tests run with its own harness importable (tests/conv_suite.py).
+
+    And no test makes a device key in this machine's Keychain: importing the daemon points the agent harnesses at it
+    (agent_routes.install), so each test starts without one; a test that wants one gives its own
+    (tests/test_openclaw_device.py)."""
+    agent = sys.modules.get("harnesses.agent")
+    if agent is not None:
+        agent.DEVICE = lambda _agent: None
     key = getattr(getattr(item, "module", None), "CONV_SUITE", None)
     if key:
         import conv_suite
@@ -49,15 +56,6 @@ def pytest_runtest_teardown(item):
     vendors = sys.modules.get("vendors")
     if vendors is not None:
         vendors._found.clear()
-
-
-def pytest_runtest_setup(item):
-    """Importing the daemon points the agent harnesses at the real Keychain for device keys (agent_routes.install): a
-    test that connects an OpenClaw agent would make pointe.agent.<name>.device on this machine. Each test starts without
-    one; a test that wants a device key gives its own (tests/test_openclaw_device.py)."""
-    agent = sys.modules.get("harnesses.agent")
-    if agent is not None:
-        agent.DEVICE = lambda _agent: None
 
 
 @pytest.fixture
