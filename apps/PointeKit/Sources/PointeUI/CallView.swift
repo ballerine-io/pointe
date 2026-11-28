@@ -650,7 +650,7 @@ struct CallView: View {
 
     private var settingsActions: CallSettingsActions {
         CallSettingsActions(setMicrophone: setMicrophone, setTalkStyle: { call.talkStyle = $0 }, setPatience: setPatience, setWaitCue: setWaitCue, setProgress: setProgress, setSessionTones: setSessionTones,
-                            setNewSessionPermissions: setNewSessionPermissions,
+                            setNewSessionPermissions: setNewSessionPermissions, setNeverForSession: setNeverForSession,
                             setPolish: { on in Task { await setPolish(on) } }, setWhisper: { on in Task { await setWhisper(on) } },
                             setDriveSuggest: { sensors.setEnabled($0) },
                             setOutside: { on in
@@ -766,6 +766,12 @@ struct CallView: View {
                     .transition(.opacity)
                     .accessibilityIdentifier("requestResolved")
             }
+            if !driving {  // what a scoped yes approves again: one line each, with Stop
+                ForEach(approvingAgain, id: \.1.id) { session, scope in
+                    ScopedYesLine(who: machines.label(session), scope: scope) { await stopApprovingAgain(session, scope) }
+                        .transition(.opacity)
+                }
+            }
             if let w = status?.whisper, w.on, w.held == nil, !driving {
                 WhisperCard(status: w, suggestPushToTalk: whisperFollow.suggestsPushToTalk(w) && !call.talk.ptt,
                             pushToTalk: { setMicrophone("ptt") }, notNow: { whisperFollow.notNow() },
@@ -849,6 +855,17 @@ struct CallView: View {
         // never one this person may only watch: its prompt is its owner's to answer
         (status?.sessions.filter { $0.waiting && $0.canApprove && !machines.watchOnly($0) && !demoAnswered.contains($0.request_id ?? "") } ?? []).enumerated()
             .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+    }
+
+    /// Every request a scoped yes approves again, session by session (the Mac sends them only for its own sessions).
+    private var approvingAgain: [(API.Session, API.ApprovingAgain)] {
+        (status?.sessions ?? []).flatMap { s in (s.approving_again ?? []).map { (s, $0) } }
+    }
+
+    /// Stop approving it again. Never asks for Face ID: it only takes approval away.
+    private func stopApprovingAgain(_ s: API.Session, _ scope: API.ApprovingAgain) async -> Bool {
+        if demo != nil { return true }
+        return await act { try await call.api.stopApprovingAgain(session: s.name, id: scope.id) }
     }
 
     /// One this person may answer now, then one somebody else is asked first for, then one whose machine is offline.
@@ -1103,7 +1120,7 @@ struct CallView: View {
 
     private func loadPrefs() async -> API.Prefs? {
         // A demo's Mac has every setting: the waiting sound on and the progress updates off, as a new Mac has them.
-        demo != nil ? try? JSONDecoder().decode(API.Prefs.self, from: Data(#"{"thinking.cue": true, "progress.spoken": false, "reports.tones": false, "sessions.permissions": "skip"}"#.utf8)) : try? await call.api.prefs()
+        demo != nil ? try? JSONDecoder().decode(API.Prefs.self, from: Data(#"{"thinking.cue": true, "progress.spoken": false, "reports.tones": false, "sessions.permissions": "skip", "approvals.never_for_session": false}"#.utf8)) : try? await call.api.prefs()
     }
 
     private func savePrefs(_ change: [String: any Sendable]) async -> Bool {
@@ -1343,6 +1360,13 @@ struct CallView: View {
         Task {
             if demo != nil { prefs?.sessionTones = on; return }
             if !(await savePrefs(["reports.tones": on])) { problem = ThinkingCopy.failed }
+        }
+    }
+
+    private func setNeverForSession(_ on: Bool) {
+        Task {
+            if demo != nil { prefs?.neverForSession = on; return }
+            if !(await savePrefs(["approvals.never_for_session": on])) { problem = ThinkingCopy.failed }
         }
     }
 

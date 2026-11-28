@@ -199,6 +199,8 @@ def _voice_checks(daemon):
         "new-session-permissions": lambda p: daemon.newsession.permissions_intent(p) is not None
         or (guards.start_intent(p) and guards.asks_first(p)),
         "join-session": guards.attach_intent,
+        "scoped-yes": lambda p: daemon.scoped_yes.scoped_answer(p) or daemon.scoped_yes.revoke_intent(p)
+        or daemon.scoped_yes.setting_intent(p) is not None,
         "night-shift": lambda p: nightshift.shift_intent(p) is not None or nightshift.stop_intent(p),
         # "talk to hermes" is a switch; "give hermes's answer to openclaw" a relay, sent only on a spoken yes (agent_relay.py)
         "agents": lambda p: guards.switch_intent(p) or __import__("agent_relay").asks_relay(p),

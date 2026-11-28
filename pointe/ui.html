@@ -335,6 +335,7 @@
   .ask .need.asked { color: var(--muted); font-variant-numeric: tabular-nums; }
   .ask.done { border-color: var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
   .ask.done .what { font-size: 13px; } .ask.done .need { margin-top: 0; }
+  .ask.done.scoped { display: block; } .ask.done.scoped .need { margin-top: 4px; }  /* a scoped yes: its request in full, and Stop */
   #new-there { color: var(--muted); font-size: 12.5px; line-height: 1.45; } #new-there:empty { display: none; }
   .ask .answer.one button { flex: 0 0 auto; min-width: 96px; }
   #mach-add { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
@@ -1336,6 +1337,7 @@
         <button type="button" data-section="g-newsessions" onclick="settingsJump('g-newsessions')">New sessions</button>
         <button type="button" data-section="g-conflicts" onclick="settingsJump('g-conflicts')">Conflict alarm</button>
         <button type="button" data-section="g-alerts" onclick="settingsJump('g-alerts')">Alerts</button>
+        <button type="button" data-section="g-permissions" onclick="settingsJump('g-permissions')">Permissions</button>
         <button type="button" data-section="g-approvals" onclick="settingsJump('g-approvals')">Approvals record</button>
         <button type="button" data-section="g-appearance" onclick="settingsJump('g-appearance')">Appearance</button>
         <button type="button" data-section="g-about" onclick="settingsJump('g-about')">About</button>
@@ -1636,6 +1638,13 @@
           <div class="note foot">A notification shows what Pointe would read out, never the hidden full text. Its Approve needs an
             unlocked iPhone or a watch on your wrist instead of Face ID, and only for a request Pointe can read out; anything
             else opens the app. Phone alerts need the call to be up or the app open.</div>
+        </section>
+        <section class="group" id="g-permissions">
+          <h3>Permissions</h3>
+          <div class="card" id="pref-never-session-card">
+            <label class="tick"><input type="checkbox" id="pref-never-session"> Never approve for the whole session</label>
+            <div class="hint" id="pref-never-session-hint"></div>
+          </div>
         </section>
         <section class="group" id="g-approvals">
           <h3>Approvals record</h3>
@@ -2062,13 +2071,16 @@
     const waiting = s.sessions.filter(x => x.waiting && x.request_id && (x.capabilities || {}).approvals !== false && grantOf(s, x) !== 'watch').sort((a, b) => (a.online === false) - (b.online === false) || (b.name === s.active) - (a.name === s.active));
     const first = waiting[0];
     const answered = s.sessions.filter(answeredNow);  // a person answered a request: one line says who, for a moment
+    const again = s.sessions.flatMap(x => (x.approving_again || []).map(v => [x, v]));  // what a scoped yes approves again
     const key = (first ? first.request_id + waiting.length + ((s.voice_lock || {}).unsure_streak >= 3) + !!(s.drive && s.drive.on)
                          + (first.online === false) + machineView(s).mixed + (first.can_answer === false) + ((first.asked || {}).name || '') : '')
-                + answered.map(x => `|${x.name}|${x.resolved_by.name}|${x.resolved_by.verdict}|${x.resolved_by.at}`).join('');
+                + answered.map(x => `|${x.name}|${x.resolved_by.name}|${x.resolved_by.verdict}|${x.resolved_by.at}`).join('')
+                + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('');
     if (armed.id === undefined) armed = {id: first ? first.request_id : null, until: 0};
     if (key !== attentionShown) {
       attentionShown = key;
-      $('attention').replaceChildren(...(first ? [approvalCard(first, s, waiting.length - 1)] : []), ...answered.map(x => answeredLine(x, s)));
+      $('attention').replaceChildren(...(first ? [approvalCard(first, s, waiting.length - 1)] : []), ...answered.map(x => answeredLine(x, s)),
+                                     ...again.map(([x, v]) => scopedLine(x, v, s)));
     }
     const blocked = s.sessions.filter(needsYou);
     if (!meetOn) document.title = (blocked.length ? `(${blocked.length}) ` : '') + 'Pointe';
@@ -4544,6 +4556,9 @@
     // Permissions for new sessions (prefs "sessions.permissions"): its words in the markup are NEW_SESSION_COPY's (tested)
     text('pref-permissions-hint', NEW_SESSION_COPY.permissionsHint);
     $('pref-permissions').value = prefs['sessions.permissions'] === 'ask' ? 'ask' : 'skip';
+    // The stricter choice for a scoped yes (prefs "approvals.never_for_session", off by default): SCOPED_COPY's words
+    text('pref-never-session-hint', SCOPED_COPY.hint);
+    $('pref-never-session').checked = prefs['approvals.never_for_session'] === true;
     await loadSchedule();
   }
   // Settings' section list: a click scrolls the panel to the group; scrolling marks the group in view. A group the
@@ -4850,6 +4865,36 @@
     const key = `${x.name}|${r.at}`;
     if (!answeredSeen.has(key)) { answeredSeen.set(key, Date.now()); setTimeout(() => { render(); if (answeredSeen.size > 50) answeredSeen.clear(); }, ANSWERED_MS + 50); }
     return Date.now() - answeredSeen.get(key) < ANSWERED_MS;
+  }
+  // A scoped yes (scoped_yes.py): the words, word for word scoped_yes.COPY and ScopedYesCopy in the apps (tests/test_scoped_yes_ui.py).
+  const SCOPED_COPY = {
+    setting: 'Never approve for the whole session',
+    hint: 'Off: answer a request with “yes for this session”, and Pointe approves the exact same request again in that session, saying so each time, until the session ends, the call ends, or you say “stop approving that”. On: every request is asked.',
+    section: 'Permissions',
+    card: 'Approved again for this session',
+    uses: 'Approved again {n} times',
+    unused: 'Not needed again yet',
+    stop: 'Stop approving',
+    failed: 'Not stopped: try again.',
+  };
+  // One line per request a scoped yes approves again: the exact request, how often, and one tap to stop it.
+  function scopedLine(x, v, s) {
+    const c = SCOPED_COPY, b = el('div', 'ask done scoped'); b.dataset.scope = v.id;
+    b.append(el('div', 'what', whoLabel(x, machineView(s))), el('div', 'need', `${c.card} · ${v.uses ? c.uses.replace('{n}', v.uses) : c.unused}`),
+             el('div', 'need exact', v.request));
+    const err = el('div', 'need err', ''); err.setAttribute('role', 'alert'); err.hidden = true;
+    const stop = el('button', 'deny', c.stop);
+    stop.onclick = async e => {
+      e.stopPropagation(); stop.disabled = true;
+      let ok = false;
+      try { ok = (await fetch('/voice/scoped-yes/revoke', {method: 'POST', headers: {'content-type': 'application/json'},
+                                                           body: JSON.stringify({session: x.name, id: v.id})})).ok; } catch (e) {}
+      if (!ok) { err.textContent = c.failed; err.hidden = false; stop.disabled = false; }
+      refresh();
+    };
+    const row = el('div', 'answer one'); row.append(stop);
+    b.append(err, row);
+    return b;
   }
   function answeredLine(x, s) {
     const b = el('div', 'ask done'); b.setAttribute('role', 'status');
@@ -5299,7 +5344,7 @@
       microphone: $('pref-mic').value, 'turns.patience': $('pref-patience').value, 'alerts.watch_approve': $('pref-watch').checked,
       'show.on_phone': $('pref-showphone').checked, 'conflicts.on': $('pref-conflicts').checked,
       'conflicts.spoken': $('pref-conflicts-spoken').value === 'spoken', 'sessions.permissions': $('pref-permissions').value,
-      ...thinkingPrefs(), ...tonesPrefs()})});
+      'approvals.never_for_session': $('pref-never-session').checked, ...thinkingPrefs(), ...tonesPrefs()})});
     if (r.ok) { ptt.key = pendingKey; localStorage.setItem('pointe.pttKey', ptt.key); pttSetStyle($('pref-style').value); refresh(); }
     if (r.ok) localStorage.setItem('pointe.desktopAlerts', $('pref-desktop').checked ? 'on' : 'off');
     if (r.ok) { $('setok').textContent = 'Saved.'; setTimeout(() => closeSheet('settingssheet'), 500); }

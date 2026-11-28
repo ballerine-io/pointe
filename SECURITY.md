@@ -858,6 +858,7 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
     `/voice/people/remove`, and `/voice/share` (keep a session private, or share it again), and what they may do there
     (`/voice/people/settings`: answer prompts, start sessions, how long the owner is asked first);
   - the approvals record (`/voice/approvals`: who answered which request, read only);
+  - Stop approving on a scoped yes's line (`/voice/scoped-yes/revoke`: it only takes approval away);
   - agents (`/voice/agents`: the list, and adding one, its credential going to the machine's Keychain only;
     `/voice/agents/seen`; `/voice/agents/<name>/replies`, an agent's replies; and `/voice/agents/<name>`, taking one
     out). The pattern routes are `guards._PHONE_PATTERNS`: one name, one segment.

@@ -12,6 +12,7 @@ struct CallSettingsModel: Equatable, Sendable {
     var progressSpoken: Bool?  // nil: this Mac has no progress updates
     var sessionTones: Bool?  // nil: this Mac has no session tones
     var newSessionPermissions: String?  // "skip" or "ask"; nil: this Mac has no such setting
+    var neverForSession: Bool?  // Settings → Permissions; nil: this Mac has no scoped yes
     var polish = false
     var whisper: Bool?  // nil: this Mac has no whisper mode
     var machines = false
@@ -42,6 +43,7 @@ struct CallSettingsModel: Equatable, Sendable {
         progressSpoken = prefs?.progressSpoken
         sessionTones = prefs?.sessionTones
         newSessionPermissions = prefs?.newSessionPermissions
+        neverForSession = prefs?.neverForSession
         polish = status?.polish ?? false
         whisper = status?.whisper.map { $0.on }
         machines = status?.machines != nil
@@ -78,6 +80,7 @@ struct CallSettingsActions {
     var setProgress: (Bool) -> Void = { _ in }
     var setSessionTones: (Bool) -> Void = { _ in }
     var setNewSessionPermissions: (String) -> Void = { _ in }
+    var setNeverForSession: (Bool) -> Void = { _ in }
     var setPolish: (Bool) -> Void = { _ in }
     var setWhisper: (Bool) -> Void = { _ in }
     var setDriveSuggest: (Bool) -> Void = { _ in }
@@ -102,6 +105,7 @@ struct CallSettingsSheet: View, Equatable {
     @State private var progressWanted: Bool?
     @State private var tonesWanted: Bool?
     @State private var permissionsWanted: String?
+    @State private var neverWanted: Bool?
     @State private var outsideWanted: Bool?
     @State private var agentsWanted: Bool?
     @State private var unpairAsked = false
@@ -213,6 +217,18 @@ struct CallSettingsSheet: View, Equatable {
                             .accessibilityIdentifier("newSessionPermissionsFooter")
                     }
                 }
+                if let never = model.neverForSession {
+                    Section {
+                        Toggle(isOn: Binding(get: { neverWanted ?? never }, set: { neverWanted = $0; act.setNeverForSession($0) })) {
+                            Label(ScopedYesCopy.setting, systemImage: "checkmark.shield")
+                        }
+                        .accessibilityHint(ScopedYesCopy.hint)
+                        .accessibilityIdentifier("neverForSessionSetting")
+                    } header: { Text(ScopedYesCopy.section).brandKicker() } footer: {
+                        Text(ScopedYesCopy.hint).font(.brand(.footnote)).foregroundStyle(Brand.muted)
+                            .accessibilityIdentifier("neverForSessionFooter")
+                    }
+                }
                 KickerSection("Call") {
                     row("Sessions and mode", "rectangle.stack", .sessions)
                     if model.machines { row(MachinesCopy.title, "desktopcomputer", .machines).accessibilityIdentifier("machinesItem") }
@@ -303,6 +319,7 @@ struct CallSettingsSheet: View, Equatable {
             .onChange(of: model.whisper) { whisperWanted = nil }
             .onChange(of: model.outside) { outsideWanted = nil }
             .onChange(of: model.newSessionPermissions) { permissionsWanted = nil }
+            .onChange(of: model.neverForSession) { neverWanted = nil }
             .onChange(of: model.agentsSetting) { agentsWanted = nil }
             .sheetTitle("Settings")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.buttonStyle(.automatic) } }

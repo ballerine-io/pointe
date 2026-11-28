@@ -516,7 +516,9 @@ def test_the_phone_key_gained_the_three_machines_routes_and_nothing_else():
                                      "/voice/skip", "/voice/held",
                                      # the app's Approvals record, Agents screen and People settings: each called by
                                      # the app and refused until now (tests/test_phone_paths.py reads the app's calls)
-                                     "/voice/approvals", "/voice/agents", "/voice/agents/seen", "/voice/people/settings"}
+                                     "/voice/approvals", "/voice/agents", "/voice/agents/seen", "/voice/people/settings",
+                                     # Stop approving on a scoped yes's line: it only takes approval away (scoped_yes.py)
+                                     "/voice/scoped-yes/revoke"}
     assert before <= _PHONE_PATHS
 
 

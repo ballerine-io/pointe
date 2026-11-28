@@ -75,6 +75,7 @@ import pair
 import progress
 import quick
 import scope
+import scoped_yes
 import skip
 import thinking
 import tones
@@ -977,7 +978,8 @@ class FeedInjector(FrameProcessor):
             if self._cut:
                 if not self._cut_ended:
                     self._cut_ended = True
-                elif state.last_user_speech_at >= self._cut_at and dismiss_intent(state.last_utterance):
+                elif state.last_user_speech_at >= self._cut_at and dismiss_intent(state.last_utterance) \
+                        and not scoped_yes.revoke_intent(state.last_utterance):  # "stop approving that" waves nothing off
                     logger.info("[resume] dropped: the user waved the report off")
                     self._cut = None
                 else:
@@ -4257,6 +4259,7 @@ async def _briefing_scheduler() -> None:
 def _call_ended() -> None:
     """"The night" starts here; a briefing does not outlive its call."""
     state.call_break = True
+    SCOPES.clear()  # a scoped yes ends with its call: the next call may be anyone's
     state.wait.clear()
     state.watch.clear()
     BRIEFINGS.call_ended(time.time())
@@ -6237,13 +6240,19 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     if flow.hold_news_intent(text):
         state.news_held = True
         logger.info("news held until the user speaks again")
+    if scoped_yes.revoke_intent(text):  # "stop approving that": never a no to a request, a stop or a dismissal
+        await _revoke_by_voice(text)
+        return
     if dismiss_intent(text):
         _snooze_nudge()
         _snooze_conflict()
         state.blocked = []  # "leave it": not raised again
     if FRONT != "brain" and status_intent(text) and state.conn is not None:  # the brain is told before every reply
         await state.conn.injector.inject(_needs_now(), False)
-    await _answer_permission(text)
+    if state.meeting is None and (never := scoped_yes.setting_intent(text)) is not None:
+        await _scoped_setting_by_voice(text, never, typed)
+    else:
+        await _answer_permission(text)
     if not state.utterance_spent and state.overview_asking and backchannel(text):
         state.utterance_spent = True  # "כן" while the sessions answer: the overview is on its way, nothing to add
         logger.info(f"a backchannel while the overview waits: {text!r}")
@@ -6391,7 +6400,12 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
         return
     window_open = state.conn.injector.bot_started_at >= session.permission_delivered_at
     # The bot's own read-out heard back is never an answer, a no included (echo.repeats_bot).
-    verdict = None if state.heard_own_words or ECHO.repeats_bot(text) else permission_answer(text)
+    own = state.heard_own_words or ECHO.repeats_bot(text)
+    verdict = None if own else permission_answer(text)
+    # "Yes for this session" (scoped_yes.py): a yes to this request first, with every check below a yes must pass.
+    scoped = verdict is None and not own and scoped_yes.scoped_answer(text)
+    if scoped:
+        verdict = "allow"
     if deny_only and verdict != "deny":
         return
     unread = not session.permission_read_at  # pending, and not said yet: the card shows it, the voice has not got to it
@@ -6494,7 +6508,94 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
         VOICE.unsure_streak = 0
     state.utterance_spent = True
     state.last_delegation_at = time.time()  # this answer is spent: it cannot also authorize a new request
-    await _apply_answer(session, session.permission_id, verdict, f"user said: {text!r}")
+    if not scoped:
+        await _apply_answer(session, session.permission_id, verdict, f"user said: {text!r}")
+        return
+    request_id, request, why = session.permission_id, session.permission_full, _no_scope_why(session)
+    if await _apply_answer(session, request_id, verdict, f"user said: {text!r}", quiet=True):
+        if why is None:
+            SCOPES.grant(session, request, request_id, lock_level())
+            logger.info(f"scoped yes: {session.name}/{request_id} is approved again for this session if asked again")
+        await _say_scoped(*((scoped_yes.GRANTED, scoped_yes.GRANTED_HE) if why is None else _scope_why_words(session, why)))
+
+
+def _no_scope_why(session: Session) -> str | None:
+    """Why a scoped yes approves this request only: the stricter setting, a session on another machine (that machine
+    re-checks each answer), a session somebody else started (they are asked first). None: it may."""
+    if PREFS.get(scoped_yes.PREF):
+        return "setting"
+    if session.machine:
+        return "machine"
+    if PEOPLE.starter(session) is not None:
+        return "person"
+    return None
+
+
+def _scope_why_words(session: Session, why: str) -> tuple[str, str]:
+    english, hebrew = scoped_yes.WHY[why]
+    machine = session.machine or ""
+    return (scoped_yes.ONCE.format(why=english.format(machine=machine)),
+            scoped_yes.ONCE_HE.format(why=hebrew.format(machine=machine)))
+
+
+async def _say_scoped(english: str, hebrew: str) -> None:
+    """One fixed line about a scoped yes, in the user's language; said only where a mode lets Pointe speak (in a
+    meeting the card and the record show it)."""
+    if state.conn is None or not current_mode().reads_out:
+        return
+    await _say_fixed(hebrew if re.search(r"[\u0590-\u05ff]", state.last_utterance or "") else english)
+
+
+SCOPES = scoped_yes.Scopes()  # the scoped yeses of this call (scoped_yes.py): in memory only, never on disk
+
+
+async def _approved_again(session: Session, request_id: str, tool_name: str) -> bool:
+    """A request exactly like one the user said "yes for this session" to, in this session, on this call: approved now,
+    said in one line, recorded as a scoped yes. False when no scope covers it."""
+    if state.conn is None or session.machine or session.permission_cut or session.permission_truncated \
+            or PREFS.get(scoped_yes.PREF) or _night_parks(session) or vendors.config().get("approvals") == "terminal" \
+            or PEOPLE.starter(session) is not None:
+        return False
+    scope = SCOPES.match(session, session.permission_full, lock_level())
+    if scope is None:
+        return False
+    if not await _apply_answer(session, request_id, "allow", f"{approvals.SCOPED}{scope.first}", quiet=True):
+        return True  # it did not reach the session: _apply_answer said so, and the request stays pending
+    SCOPES.used(scope)
+    name = _spoken_names(session.name)
+    await _say_scoped(scoped_yes.AGAIN.format(name=name, what="command" if tool_name == "Bash" else "request"),
+                      scoped_yes.AGAIN_HE.format(name=name))
+    return True
+
+
+async def _revoke_by_voice(heard: str) -> None:
+    """"Stop approving that": the scoped yes used (or given) last ends. From any voice: it only takes approval away."""
+    state.utterance_spent = True
+    scope = SCOPES.last()
+    hebrew = bool(re.search(r"[\u0590-\u05ff]", heard or ""))
+    if scope is None:
+        await _say_fixed(scoped_yes.NOTHING_HE if hebrew else scoped_yes.NOTHING)
+        return
+    SCOPES.revoke(scope.id)
+    session = REGISTRY.sessions.get(scope.session_id)
+    name = _spoken_names(session.name) if session else "That session"
+    logger.info(f"scoped yes: ended by voice ({scope.session_id[:8]}/{scope.first}, used {scope.uses} times)")
+    await _say_fixed(scoped_yes.REVOKED_HE.format(name=name) if hebrew else scoped_yes.REVOKED.format(name=name))
+
+
+async def _scoped_setting_by_voice(heard: str, never: bool, typed: bool) -> None:
+    """"Never approve for the whole session" counts from any voice, as a no does; allowing it again needs the owner's
+    voice when the voice lock is on, as a yes does. Typed words come from a paired screen, which can change it anyway."""
+    state.utterance_spent = True
+    if not never and not typed and _start_owner_refusal() is not None:
+        logger.info("scoped yes setting: not changed, not clearly the owner's voice")
+        await _say_fixed(scoped_yes.NOT_CHANGED)
+        return
+    PREFS.update({scoped_yes.PREF: never}, by="voice")
+    if never:
+        SCOPES.clear()
+    logger.info(f"scoped yes setting: {'never' if never else 'allowed'} ({'typed' if typed else 'by voice'})")
+    await _say_fixed(scoped_yes.NEVER_ON if never else scoped_yes.NEVER_OFF)
 
 
 _READ_IT = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|please|yes|yeah|sorry|can you|could you|would you)\W+)*"
@@ -10622,6 +10723,8 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     session.permission_full = f"{readout.visible(tool_name)}{f' in {readout.visible(run_in)}' if elsewhere else ''}\n{runs}"
     note = " ".join(str(description or "").split())
     session.permission_note = readout.visible(note if len(note) <= REQUEST_NOTE_CHARS else note[:REQUEST_NOTE_CHARS] + "…")
+    if await _approved_again(session, request_id, tool_name):  # the user said "yes for this session" to exactly this
+        return {}
     # A notification shows, and approves, only the short form: a word-for-word read-out is for the ear, in full.
     alerts.note_request(session.id, request_id, tool_name, None if readable and VERBATIM in readable[:40] else readable)
     state.drive.note(request_id, tool_name, tool_input, session.cwd, remote=bool(session.machine), run_in=run_in)
@@ -10847,6 +10950,19 @@ async def approve(request: Request):
         raise HTTPException(status_code=403, detail="approve this one in the app or on the page")
     if not await _apply_answer(session, session.permission_id, decision, "from a notification" if notified else "tapped"):
         raise HTTPException(status_code=502, detail="the answer did not reach the session; answer in its terminal")
+    return {"ok": True}
+
+
+@app.post("/voice/scoped-yes/revoke")
+async def scoped_revoke(request: Request):
+    """Stop approving on the card: {session, id}. It only takes approval away, so any paired screen may."""
+    p = await request.json()
+    session = next((s for s in REGISTRY.sessions.values() if s.name == p.get("session")), None)
+    if session is None or not isinstance(p.get("id"), str):
+        raise HTTPException(status_code=400, detail="session and id are required")
+    if not any(v["id"] == p["id"] for v in SCOPES.view(session)) or SCOPES.revoke(p["id"]) is None:
+        raise HTTPException(status_code=409, detail="that is no longer approved again")
+    logger.info(f"scoped yes: ended by a tap ({session.name})")
     return {"ok": True}
 
 
@@ -11847,6 +11963,8 @@ async def _status(request: Request) -> dict:
                           "request_note": s.permission_note if s.permission_id else None,  # the agent's own words: never what runs
                           "request_truncated": bool(s.permission_id and s.permission_truncated),
                           "request_id": s.permission_id,
+                          # Requests the user said "yes for this session" to: approved again when asked again (scoped_yes.py)
+                          "approving_again": SCOPES.view(s),
                           # its sound before a report, once it has one and while the setting is on (tones.py)
                           "tone": tones.status(s.tone) if PREFS.get("reports.tones") else None,
                           "voice_can_approve": bool(s.permission_id and not s.permission_cut and online(s)),
@@ -12159,6 +12277,8 @@ async def prefs_set(request: Request):
         await _apply_speed()
     if agents.enabled() != was:
         await AGENTS.apply()
+    if body.get(scoped_yes.PREF) is True:
+        SCOPES.clear()  # "Never approve for the whole session": what was approved again ends now
     return prefs
 
 
@@ -12443,6 +12563,7 @@ async def _drop(session: Session) -> bool:
         session.permission_answer.set_result(None)
     pinned = session is REGISTRY.active and REGISTRY.mode == "session"
     state.remote_held.pop(session.id, None)  # a node's prompt: the node hands it back when the session leaves
+    SCOPES.end_session(session.id)  # a scoped yes ends with its session
     REGISTRY.remove(session.id)
     if pinned:  # session mode has nothing left to pin to
         REGISTRY.mode = "orchestrator"

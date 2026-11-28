@@ -449,6 +449,40 @@
    ]
   },
   {
+   "id": "scoped-yes",
+   "title": "Yes for this session: approve the same request again without being asked",
+   "ask": [
+    "yes for this session",
+    "same for this session",
+    "approve for the whole session",
+    "stop asking me the same thing",
+    "approve this every time",
+    "always allow this command",
+    "stop approving that",
+    "scoped yes",
+    "never approve for the whole session",
+    "כן לכל הסשן",
+    "לאשר לכל הסשן",
+    "תפסיק לאשר את זה"
+   ],
+   "how": "Answer a request with \"yes for this session\" and Pointe approves it, then approves the exact same request again in that session, saying so each time, until the session or the call ends. Only an exact match, never a similar command. Say \"stop approving that\" or tap Stop approving to end it. To never allow it, turn on Never approve for the whole session.",
+   "about": "Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score",
+   "iphone": [
+    "Settings (••• at the top) → Never approve for the whole session"
+   ],
+   "page": [
+    "Settings → Permissions → Never approve for the whole session"
+   ],
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Never approve for the whole session"
+   ],
+   "voice": [
+    "yes for this session",
+    "stop approving that",
+    "never approve for the whole session"
+   ]
+  },
+  {
    "id": "accessibility",
    "title": "Accessibility: VoiceOver, Reduce Motion and large text",
    "ask": [
@@ -1724,6 +1758,7 @@
     "Clean up my words": [],
     "Whisper": [],
     "Dictionary": [],
+    "Never approve for the whole session": [],
     "Sessions and mode": [],
     "Machines": [],
     "Agents": [],
@@ -1821,6 +1856,7 @@
     "Clean up my words": [],
     "Whisper": [],
     "Dictionary": [],
+    "Never approve for the whole session": [],
     "Sessions and mode": [],
     "Machines": [],
     "Agents": [],
@@ -1993,6 +2029,9 @@
     "Alerts": [
      "Desktop alerts while this tab is in the background",
      "Approve from notifications (iPhone and Apple Watch)"
+    ],
+    "Permissions": [
+     "Never approve for the whole session"
     ],
     "Approvals record": [],
     "Appearance": [

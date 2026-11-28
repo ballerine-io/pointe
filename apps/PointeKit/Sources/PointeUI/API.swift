@@ -447,6 +447,7 @@ struct API {
         var progressSpoken: Bool?  // "progress.spoken": say how a session is doing while it works; nil from a Mac without it
         var sessionTones: Bool?    // "reports.tones": one sound per session (Tones.swift); nil from a Mac without it
         var newSessionPermissions: String?  // "sessions.permissions": "skip" or "ask"; nil from a Mac without it
+        var neverForSession: Bool?  // "approvals.never_for_session": no scoped yes (ScopedYes.swift); nil from a Mac without it
 
         enum CodingKeys: String, CodingKey {
             case defaultMode = "meeting.default_mode", autoLookups = "meeting.auto_lookups"
@@ -457,6 +458,7 @@ struct API {
             case patience = "turns.patience"
             case waitCue = "thinking.cue", progressSpoken = "progress.spoken", sessionTones = "reports.tones"
             case newSessionPermissions = "sessions.permissions"
+            case neverForSession = "approvals.never_for_session"
         }
 
         init(from decoder: Decoder) throws {
@@ -475,6 +477,7 @@ struct API {
             progressSpoken = try? c.decode(Bool.self, forKey: .progressSpoken)
             sessionTones = try? c.decode(Bool.self, forKey: .sessionTones)
             newSessionPermissions = (try? c.decode(String.self, forKey: .newSessionPermissions)).flatMap { ["skip", "ask"].contains($0) ? $0 : nil }
+            neverForSession = try? c.decode(Bool.self, forKey: .neverForSession)
         }
     }
 
@@ -528,6 +531,8 @@ struct API {
         @Tolerant var resolved_by: ResolvedBy? = nil
         /// The person who started it from their voice.
         @Tolerant var started_by: String? = nil
+        /// Requests the user said "yes for this session" to, approved again when asked again (ScopedYes.swift).
+        @Tolerant var approving_again: [ApprovingAgain]? = nil
         var id: String { name }
         var isMine: Bool { (owner ?? "").isEmpty }
         var isPrivate: Bool { `private` == true }
@@ -633,6 +638,11 @@ struct API {
     func answerFromNotification(session: String, requestId: String, allow: Bool) async throws {
         try await post("voice/approve", ["session": session, "request_id": requestId, "decision": allow ? "allow" : "deny",
                                          "via": "notification"])
+    }
+
+    /// Stop approving a request again (a scoped yes): it is asked again the next time.
+    func stopApprovingAgain(session: String, id: String) async throws {
+        try await post("voice/scoped-yes/revoke", ["session": session, "id": id])
     }
 
     /// Make this session the one the voice talks to. Switching sends nothing to it.

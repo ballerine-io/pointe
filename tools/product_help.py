@@ -470,6 +470,18 @@ TOPICS = (
           "by a tap, the exact request, and for a spoken answer the voice lock's score. It is read from the journal on "
           "your Mac and only shows; an answer given in a session's terminal is not in it.",
           iphone=(("menu", "Approvals record"),), page=(("settings", "Approvals record"),), doc="approvals-record.md"),
+    Topic("scoped-yes", "Yes for this session: approve the same request again without being asked",
+          ("yes for this session", "same for this session", "approve for the whole session", "stop asking me the same thing",
+           "approve this every time", "always allow this command", "stop approving that", "scoped yes",
+           "never approve for the whole session", "כן לכל הסשן", "לאשר לכל הסשן", "תפסיק לאשר את זה"),
+          "Answer a request with \"yes for this session\" and Pointe approves it, then approves the exact same request "
+          "again in that session, saying so each time, until the session or the call ends. Only an exact match, never a "
+          "similar command. Say \"stop approving that\" or tap Stop approving to end it. To never allow it, turn on Never "
+          "approve for the whole session.",
+          iphone=(("menu", "Never approve for the whole session"),),
+          page=(("settings", "Permissions", "Never approve for the whole session"),),
+          voice=("yes for this session", "stop approving that", "never approve for the whole session"),
+          doc="approvals-record.md"),
     Topic("accessibility", "Accessibility: VoiceOver, Reduce Motion and large text",
           ("accessibility", "voiceover", "voice over", "screen reader", "reduce motion", "stop the animation", "the dot keeps moving",
            "large text", "bigger text", "text size", "dynamic type", "נגישות", "קורא מסך", "הפחתת תנועה", "טקסט גדול"),

@@ -60,6 +60,9 @@ SCHEMA: dict[str, tuple] = {
     # configured it registers nothing and adds nothing to the brain (daemon._agents_in_use). POINTE_AGENTS=on|off at the
     # daemon's start overrides it (agents.forced). Set only from the owner's page and app: daemon.prefs_set.
     "agents.on": (True, bool),
+    # The stricter choice for a scoped yes (scoped_yes.py): on, "yes for this session" approves the one request only.
+    # Off by default: the owner's rule, the lowest friction by default and a stricter choice always available.
+    "approvals.never_for_session": (False, bool),
 }
 CHANGES_MAX_BYTES = 256_000  # the change log keeps its newer half past this
 

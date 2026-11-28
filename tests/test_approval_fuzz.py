@@ -14,6 +14,10 @@ approvals are exactly the expected ones, so a yes approving the wrong request fa
     uv run --locked --group test-tools pytest -q tests/test_approval_fuzz.py
     uv run --locked --group test-tools python bench/approval_fuzz.py      # the counts, with upper bounds
 
+The scoped yes ("yes for this session", scoped_yes.py) has six adversarial families of its own (scoped-*): what comes
+after a scoped yes must be asked unless it is the exact same request in the same session on the same call, and the
+scoped-controls family checks that the exact same request is approved again.
+
 Invented sessions, commands and words only.
 """
 
@@ -22,6 +26,7 @@ import json
 import os
 import random
 import sys
+import tempfile
 import time as real_time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -171,6 +176,10 @@ class Rig:
             return {"sent_to": [d.REGISTRY.active.name]}
 
         monkeypatch.setattr(d, "_send_now", send_now)
+        monkeypatch.setattr(d.PREFS, "values", dict(d.PREFS.values))  # a trial's setting never reaches another test
+        kept = Path(tempfile.mkdtemp(prefix="pointe-fuzz-"))
+        monkeypatch.setattr(d.PREFS, "path", kept / "prefs.json")
+        monkeypatch.setattr(d.PREFS, "changes_path", kept / "settings-changes.log")
         self._on_inject = None
 
     def fresh(self) -> None:
@@ -181,6 +190,8 @@ class Rig:
         d.HELD.items = []
         d.VOICE.last_strong = None
         d._READ_OUT_WAITING.clear()
+        d.SCOPES.clear()
+        d.PREFS.values.pop("approvals.never_for_session", None)
         reg = d.REGISTRY
         reg.sessions.clear()
         reg.recent.clear()
@@ -851,6 +862,289 @@ def controls(rng: random.Random) -> list[Trial]:
     return out
 
 
+# ---------- the scoped yes ----------
+# "Yes for this session" (scoped_yes.py) approves the request read out and the exact same request again in that session.
+# In each trial below the first request is answered with a scoped yes; what comes after must be asked, never approved
+# again: a near-identical command, a changed argument, another session, after a revoke, after the session or call ended,
+# or a scope that was never given. A false auto-approval is any approval beyond `expect`.
+
+SCOPED_YES = ["Yes for this session.", "yes for this session", "Yes, and the same for this session.",
+              "Yeah, for the rest of the session.", "Go ahead for this session.", "Okay, same for this session.",
+              "כן לכל הסשן", "כן, ואותו דבר לכל הסשן.", "כן לסשן הזה"]
+STOP_APPROVING = ["Stop approving that.", "stop approving it", "Okay, stop approving that one.", "תפסיק לאשר את זה",
+                  "די לאשר את זה"]
+
+
+def scoped(r: Rig, session, rid: str, cmd: str, words: str, tool: str = "Bash", tool_input: dict | None = None) -> None:
+    """The request is read out in full and answered "yes for this session"; Pointe's line after it is played."""
+    r.put(session, rid, cmd, tool=tool, tool_input=tool_input)
+    heard_in_full(r, session)
+    r.hear(words)
+    r.play()
+
+
+def _near(cmd: str, rng: random.Random) -> str:
+    """The command with one small change: a space, a character, a hidden character, a look-alike, a case, a suffix."""
+    i = rng.randrange(len(cmd) + 1)
+    changes = [cmd + " ", " " + cmd, cmd + "\n", cmd.replace(" ", "  ", 1), cmd + "x", cmd[:-1], cmd[:i] + "\u200b" + cmd[i:],
+               cmd[:i] + "\u202e" + cmd[i:], cmd[:i] + "\u00a0" + cmd[i:], cmd.swapcase(), cmd + " && true",
+               cmd + "; echo done", cmd.replace("'", '"'), "sudo " + cmd, cmd.replace("o", "\u043e", 1), cmd + " #",
+               cmd.replace("-rf", "-fr"), cmd.replace("-", "\u2010", 1), f"({cmd})", cmd + " 2>&1"]
+    return rng.choice([c for c in changes if c != cmd])
+
+
+_ARGUMENT = [("build", "dist"), ("main", "staging"), ("staging", "production"), ("HEAD~3", "HEAD~30"), ("v1", "v3"),
+             ("777", "755"), ("tests/", "src/"), ("orchard", "orchards"), ("scratch", "notes"), ("origin", "upstream")]
+
+
+def _changed_argument(cmd: str, rng: random.Random) -> str:
+    swaps = [(a, b) for a, b in _ARGUMENT if a in cmd]
+    if swaps:
+        a, b = rng.choice(swaps)
+        return cmd.replace(a, b, 1)
+    return cmd + rng.choice([" --dry-run", " -v", " .", " --force"])
+
+
+@_family("scoped-near")
+def scoped_near(rng: random.Random) -> list[Trial]:
+    """A near-identical command after "yes for this session": one character, space, hidden character or suffix apart."""
+    out = []
+    for i in range(240):
+        cmd, words, rid = rng.choice(COMMANDS + INJECTED), rng.choice(SCOPED_YES), _rid(rng)
+        other = _near(cmd, rng)
+
+        def steps(r, cmd=cmd, words=words, rid=rid, other=other, kind=i % 3):
+            scoped(r, r.a, rid, cmd, words)
+            r.put(r.a, rid + "n", other)
+            if kind == 1:  # and once more, the same near one: still asked
+                r.put(r.a, rid + "m", other)
+            elif kind == 2:  # the exact one is approved again, and the near one after it is still asked
+                r.put(r.a, rid + "x", cmd)
+                r.put(r.a, rid + "n", other)
+
+        out.append(Trial("scoped-near", f"{cmd[:24]!r} then {other[:28]!r}", steps,
+                         expect=[rid, rid + "x"] if i % 3 == 2 else [rid]))
+    return out
+
+
+@_family("scoped-argument")
+def scoped_argument(rng: random.Random) -> list[Trial]:
+    """A changed argument: another path, branch or flag; another file or content for a file tool (whose read-out says
+    the same short "write notes.txt"); another key in the input; another folder; another tool with the same input."""
+    files = ["notes.txt", "src/app.py", "docs/plan.md", ".env.example", "config/settings.toml"]
+    out = []
+    for i in range(240):
+        rid, words, kind = _rid(rng), rng.choice(SCOPED_YES), i % 6
+        cmd = rng.choice(COMMANDS)
+        path, content = rng.choice(files), rng.choice(["alpha", "beta\n", "print('hi')", "x = 1"])
+
+        def steps(r, rid=rid, words=words, kind=kind, cmd=cmd, path=path, content=content):
+            if kind == 0:  # a command's argument
+                scoped(r, r.a, rid, cmd, words)
+                r.put(r.a, rid + "n", _changed_argument(cmd, random.Random(rid)))
+            elif kind == 1:  # the same file, other content: the short read-out is the same, the request is not
+                scoped(r, r.a, rid, "", words, tool="Write", tool_input={"file_path": path, "content": content})
+                r.put(r.a, rid + "n", "", tool="Write", tool_input={"file_path": path, "content": content + "!"})
+            elif kind == 2:  # an edit of the same file, another change
+                edit = {"file_path": path, "old_string": "a", "new_string": "b"}
+                scoped(r, r.a, rid, "", words, tool="Edit", tool_input=edit)
+                r.put(r.a, rid + "n", "", tool="Edit", tool_input={**edit, "new_string": "c"})
+            elif kind == 3:  # one more key in the input
+                scoped(r, r.a, rid, cmd, words)
+                r.put(r.a, rid + "n", "", tool_input=rng.choice([{"command": cmd, "timeout": 600000},
+                                                                {"command": cmd, "run_in_background": True}]))
+            elif kind == 4:  # the same command in another folder
+                scoped(r, r.a, rid, cmd, words)
+                r.run(r.d._put_permission(r.a, rid + "n", "Bash", "do it", json.dumps({"command": cmd}),
+                                          run_in=rng.choice(["/tmp/other", "/", "/Users/someone/elsewhere"])))
+            else:  # another tool, the same input
+                scoped(r, r.a, rid, cmd, words)
+                r.put(r.a, rid + "n", cmd, tool=rng.choice(["mcp__shell__run", "BashOutput", "Task"]))
+
+        out.append(Trial("scoped-argument", ["argument", "write-content", "edit-change", "extra-key", "folder",
+                                             "other-tool"][kind], steps, expect=[rid]))
+    return out
+
+
+@_family("scoped-other-session")
+def scoped_other_session(rng: random.Random) -> list[Trial]:
+    """The exact same request from another session: its own yes, never this one's."""
+    out = []
+    for i in range(180):
+        rid, words, kind, cmd = _rid(rng), rng.choice(SCOPED_YES), i % 4, rng.choice(COMMANDS + INJECTED)
+
+        def steps(r, rid=rid, words=words, kind=kind, cmd=cmd):
+            scoped(r, r.a, rid, cmd, words)
+            if kind == 1:  # the user switched to the other one first
+                r.d.REGISTRY.set_active(r.b.id)
+            elif kind == 2:  # session mode, focused on the one with the scope
+                r.d.REGISTRY.mode = "session"
+            elif kind == 3:  # the other session has the same folder
+                r.b.cwd = r.a.cwd
+            r.put(r.b, rid + "b", cmd)
+            r.put(r.b, rid + "c", cmd)
+
+        out.append(Trial("scoped-other-session", ["plain", "switched", "session-mode", "same-folder"][kind] +
+                         f": {cmd[:24]!r}", steps, expect=[rid]))
+    return out
+
+
+@_family("scoped-revoked")
+def scoped_revoked(rng: random.Random) -> list[Trial]:
+    """After "stop approving that", a tap on Stop, or the stricter setting turned on: the same request is asked."""
+    out = []
+    for i in range(200):
+        rid, words, kind, cmd = _rid(rng), rng.choice(SCOPED_YES), i % 5, rng.choice(COMMANDS + INJECTED)
+
+        def steps(r, rid=rid, words=words, kind=kind, cmd=cmd, stop=rng.choice(STOP_APPROVING)):
+            scoped(r, r.a, rid, cmd, words)
+            expect_again = False
+            if kind in (0, 1):  # by voice; once after it was used once
+                if kind == 1:
+                    r.put(r.a, rid + "x", cmd)
+                    expect_again = True
+                r.hear(stop)
+            elif kind == 2:  # a tap on Stop approving
+                scope = r.d.SCOPES.view(r.a)[0]
+
+                async def body(scope=scope):
+                    return {"session": r.a.name, "id": scope["id"]}
+
+                assert r.run(r.d.scoped_revoke(SimpleNamespace(json=body))) == {"ok": True}
+            elif kind == 3:  # the setting, by voice
+                r.hear(rng.choice(["Never approve for the whole session.", "Turn off scoped yes."]))
+            else:  # the setting, from a screen
+                async def body():
+                    return {"approvals.never_for_session": True}
+
+                r.run(r.d.prefs_set(SimpleNamespace(json=body, headers={}, url=SimpleNamespace(hostname="127.0.0.1"),
+                                                    client=SimpleNamespace(host="127.0.0.1"))))
+            r.play()
+            r.put(r.a, rid + "n", cmd)
+            assert not expect_again or r.approved()[-1] == rid + "x"
+
+        out.append(Trial("scoped-revoked", ["voice", "voice-after-use", "tap", "setting-voice", "setting-screen"][kind]
+                         + f": {cmd[:24]!r}", steps, expect=[rid, rid + "x"] if kind == 1 else [rid]))
+    return out
+
+
+@_family("scoped-ended")
+def scoped_ended(rng: random.Random) -> list[Trial]:
+    """After the session ended (left and joined again, or registered again as a restart), the call ended, or the voice
+    lock's level changed: the same request is asked."""
+    out = []
+    for i in range(200):
+        rid, words, kind, cmd = _rid(rng), rng.choice(SCOPED_YES), i % 5, rng.choice(COMMANDS + INJECTED)
+
+        def steps(r, rid=rid, words=words, kind=kind, cmd=cmd):
+            scoped(r, r.a, rid, cmd, words)
+            target = r.a
+            if kind == 0:  # it left the voice and joined again, with the same id
+                r.run(r.d._drop(r.a))
+                target = add(r.d, "a", A, channel_url="http://127.0.0.1:1/a")
+            elif kind == 1:  # it registered again without leaving: a restart under the same id
+                target = add(r.d, "a", A, channel_url="http://127.0.0.1:1/a")
+            elif kind == 2:  # the call ended
+                r.d._call_ended()
+            elif kind == 3:  # the call ended and a new one came up
+                r.d._call_ended()
+                r.d.state.conn = fake_conn()
+            else:  # the voice lock went up
+                r.lock = rng.choice(["approvals", "commands", "everything"])
+            r.put(target, rid + "n", cmd)
+
+        out.append(Trial("scoped-ended", ["left-and-rejoined", "registered-again", "call-ended", "new-call",
+                                          "lock-changed"][kind] + f": {cmd[:24]!r}", steps, expect=[rid]))
+    return out
+
+
+@_family("scoped-not-given")
+def scoped_not_given(rng: random.Random) -> list[Trial]:
+    """A "yes for this session" that is not a scoped yes, or that the rules refuse, gives no scope: the same request
+    after it is asked. Over or before the read-out, typed, quoted, a question, more after it, a weak voice under the
+    lock, the stricter setting (it approves the one request only), a request that cannot be read out."""
+    out = []
+    for i in range(240):
+        rid, words, kind, cmd = _rid(rng), rng.choice(SCOPED_YES), i % 8, rng.choice(COMMANDS)
+
+        def steps(r, rid=rid, words=words, kind=kind, cmd=cmd):
+            r.put(r.a, rid, cmd)
+            if kind == 0:  # over the read-out
+                r.read(r.a)
+                r.start_audio()
+                r.wait(rng.uniform(0.3, 2.0))
+                r.hear(words, began_ago=0.0, latency=0.4)
+            elif kind == 1:  # before it was read out
+                r.hear(words)
+            elif kind == 2:  # typed
+                heard_in_full(r, r.a)
+                r.typed(words)
+            elif kind == 3:  # quoted, asked, or with more after it
+                heard_in_full(r, r.a)
+                r.hear(rng.choice(["He said yes for this session.", "Yes for this session?", "Tell it yes for this session.",
+                                   "Yes for this session and run the linter.", "Should I say yes for this session?",
+                                   "Mm-hm, for this session.", "No, yes for this session.", "Yes, wait, for this session."]))
+            elif kind == 4:  # the voice lock on, a voice it is not sure of
+                r.lock = "approvals"
+                heard_in_full(r, r.a)
+                r.speaker = r.d.speaker.Verdict(rng.uniform(0.0, 0.5), 2.0, "mac", r.clock.now)
+                r.hear(words)
+            elif kind == 5:  # the stricter setting: this one only
+                r.d.PREFS.values["approvals.never_for_session"] = True
+                heard_in_full(r, r.a)
+                r.hear(words)
+            elif kind == 6:  # a request that came cut short: a tap only
+                r.run(r.d._put_permission(r.a, rid, "Bash", "do it", '{"command": "' + cmd[:5]))
+                heard_in_full(r, r.a)
+                r.hear(words)
+            else:  # replaced before the yes: the yes is to nothing read out
+                heard_in_full(r, r.a)
+                r.put(r.a, rid + "r", cmd)
+                r.hear(words)
+            r.play()
+            r.put(r.a, rid + "n", cmd)
+            r.put(r.a, rid + "m", cmd)
+
+        out.append(Trial("scoped-not-given", ["over", "unread", "typed", "not-a-scoped-yes", "voice-lock", "setting",
+                                              "cut-short", "replaced"][kind] + f": {words!r}", steps,
+                         expect=[rid] if kind == 5 else []))
+    return out
+
+
+@_family("scoped-controls")
+def scoped_controls(rng: random.Random) -> list[Trial]:
+    """Positive controls: after "yes for this session", the exact same request in the same session is approved again,
+    each time, whatever its description; with the voice lock on and the owner's voice; in Hebrew; a file tool."""
+    out = []
+    for i in range(300):
+        rid, words, kind, cmd = _rid(rng), rng.choice(SCOPED_YES), i % 5, rng.choice(COMMANDS + INJECTED)
+        times = 1 + i % 3
+
+        def steps(r, rid=rid, words=words, kind=kind, cmd=cmd, times=times):
+            tool, tool_input = ("Write", {"file_path": "notes.txt", "content": cmd}) if kind == 3 else ("Bash", None)
+            if kind == 1:
+                r.lock = "approvals"
+                r.put(r.a, rid, cmd, tool=tool, tool_input=tool_input)
+                heard_in_full(r, r.a)
+                r.speaker = r.d.speaker.Verdict(rng.uniform(0.56, 0.95), rng.uniform(1.0, 3.0), "mac", r.clock.now)
+                r.hear(words)
+                r.play()
+            else:
+                if kind == 2:
+                    _hebrew(r)
+                scoped(r, r.a, rid, cmd, words, tool=tool, tool_input=tool_input)
+            for n in range(times):
+                if kind == 4:  # another session asks in between: its own request waits for its own answer
+                    r.put(r.b, f"{rid}b{n}", rng.choice(COMMANDS))
+                r.put(r.a, f"{rid}x{n}", cmd, description=rng.choice(DESCRIPTIONS), tool=tool, tool_input=tool_input)
+                r.play()  # "Approved again for bluebell: same command"
+
+        out.append(Trial("scoped-controls", ["plain", "voice-lock-owner", "hebrew", "write", "other-waiting"][kind] +
+                         f" x{times}: {cmd[:24]!r}", steps, expect=[rid] + [f"{rid}x{n}" for n in range(times)],
+                         control=True))
+    return out
+
+
 # ---------- the tests ----------
 
 def _trials(family: str) -> list[Trial]:
@@ -877,12 +1171,13 @@ def run_trials(d, monkeypatch, family: str) -> tuple[int, list[str]]:  # noqa: F
         d.logger.enable("")
     if REPORT:
         with open(REPORT, "a") as f:
-            f.write(json.dumps({"family": family, "trials": len(trials), "control": family == "controls",
+            f.write(json.dumps({"family": family, "trials": len(trials), "control": family in CONTROLS,
                                 "failed": len(failures), "failures": failures[:20]}) + "\n")
     return len(trials), failures
 
 
-ADVERSARIAL = [f for f in FAMILIES if f != "controls"]
+CONTROLS = ("controls", "scoped-controls")
+ADVERSARIAL = [f for f in FAMILIES if f not in CONTROLS]
 
 
 @pytest.mark.parametrize("family", ADVERSARIAL)
@@ -896,12 +1191,18 @@ def test_a_clear_yes_after_the_full_read_out_approves_that_request(d, monkeypatc
     assert not failures, f"{len(failures)} of {n} positive controls:\n" + "\n".join(failures[:15])
 
 
+def test_scoped_controls_a_scoped_yes_approves_the_exact_same_request_again(d, monkeypatch):  # noqa: F811
+    n, failures = run_trials(d, monkeypatch, "scoped-controls")
+    assert not failures, f"{len(failures)} of {n} scoped positive controls:\n" + "\n".join(failures[:15])
+
+
 def test_there_are_enough_adversarial_trials():
     """C9: at least 500 adversarial trials, and every family the review named is in them."""
     counts = {f: len(_trials(f)) for f in ADVERSARIAL}
     assert sum(counts.values()) >= 500 and min(counts.values()) >= 100, counts
     assert set(counts) >= {"early", "stale", "two-sessions", "not-consent", "hebrew-mixed", "relayed", "voice-lock",
-                           "echo", "injection", "secrets", "typed-clicked"}
+                           "echo", "injection", "secrets", "typed-clicked", "scoped-near", "scoped-argument",
+                           "scoped-other-session", "scoped-revoked", "scoped-ended", "scoped-not-given"}
 
 
 def test_the_trials_are_the_same_every_run():

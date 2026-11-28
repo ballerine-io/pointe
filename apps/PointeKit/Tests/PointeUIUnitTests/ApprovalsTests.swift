@@ -46,4 +46,10 @@ final class ApprovalsTests: XCTestCase {
         XCTAssertEqual(ApprovalsCopy.when(odd.at), "soon")
         XCTAssertEqual(ApprovalsCopy.head(odd), "Denied by voice")
     }
+
+    func testAScopedYesIsItsOwnMethodWithNoScore() throws {
+        let again = try JSONDecoder().decode(API.Approval.self, from: Data(#"{"at": "2026-11-28 10:00:00.000", "session": "shop", "request_id": "r2", "decision": "allow", "by": "scoped", "request": "Bash\nrm -rf build", "lock": "off", "first": "r1"}"#.utf8))
+        XCTAssertEqual(ApprovalsCopy.head(again), "Approved by a scoped yes")
+        XCTAssertNil(ApprovalsCopy.lock(again), "no voice was heard for it")
+    }
 }
