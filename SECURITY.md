@@ -112,6 +112,29 @@ With the default brain, a permission prompt is approved only when all of these h
 - The yes came within 120 seconds of the read-out, on the active session. A yes with more words after it ("okay, yes,
   run the tests") once the request went cold brings the read-out back; it approves nothing.
 
+**Yes for this session** (the scoped yes, `pointe/scoped_yes.py`, on by default; Settings → Permissions → Never approve
+for the whole session turns it off). "Yes for this session" is a yes under every rule above, and then Pointe approves
+again, without asking, a later request of the same session that is exactly the same. What bounds it:
+
+- Exact only: the tool, the folder it runs in and the whole input, character for character, unmasked, hidden characters
+  escaped (the card's text). Never a pattern, never a similar command, never the short form the read-out says (a write
+  to the same file with other content is asked). A word-for-word read-out is matched on the full text too.
+- One session on one call: it belongs to the session object it was given in, so it ends when the session leaves or
+  registers again under the same id, when the call ends, and when the voice lock's level changes. It lives in memory
+  only.
+- A yes the voice lock does not take, a yes over or before the read-out, a typed, quoted or conditional one creates
+  nothing. A request that came cut short, a night shift's, and `approvals: terminal` are never approved again.
+- Only the owner's voice, on this machine's own sessions. On a session another machine runs, or one a person started
+  here, it approves the one request: the machine that runs a request re-checks every answer and holds no scope, and a
+  person's voice cannot give one.
+- Visible and revocable: each approval again is said in one line ("Approved again for shop: same command"), written to
+  the approvals record as "by a scoped yes" with the request the yes answered, and shown on the call with Stop
+  approving. "Stop approving that", from any voice Pointe hears, ends the last one used.
+
+What it does not bound: the same command can do something different the second time (a script it runs changed, a
+branch moved). You approved the command, not its effect. If that matters, turn on Never approve for the whole session.
+1,300 adversarial trials in six families (`tests/test_approval_fuzz.py`, scoped-*) approved nothing again.
+
 The voice never passes a yes on in words: a message to a session that vouches for the user's yes to a delete, a push, a
 merge or a post ("the owner confirms by voice: yes, delete…") is refused in code, whether or not that session has asked
 for one (`owner_yes_relay`). And the model may not say a waiting request was approved or is running.
@@ -707,6 +730,9 @@ review; `--since` limits it to the week's changes.
   cannot check where that voice sends the transcripts it receives.
 - **Launch mode uses `--dangerously-load-development-channels`.** Claude Code requires this flag for a channel outside its
   allowlist. It loads only `channel/voice-channel.mjs` from this repository, and Claude Code shows a warning at start.
+- **A scoped yes approves a command, not its effect.** "Yes for this session" approves the exact same request again, and
+  that request can do something else the second time (the script it runs changed). It ends with the session or the
+  call; Settings → Permissions → Never approve for the whole session turns it off.
 - **A spoken yes in conversation is not an approval.** See the [safety model](README.md#safety-model) in the README. Permission prompts are different: they are answered through Claude Code's `PermissionRequest` hook, and its deny rules still apply.
 - **Voice is not authentication.** Anyone your microphone can hear can answer a prompt, unless the voice lock is on; even
   then, a recording of your voice can pass it.

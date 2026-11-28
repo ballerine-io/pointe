@@ -40,6 +40,10 @@ What does not work yet, and what was not measured. Each feature page lists its o
   a short form (`pointe/readout.py`); anything else, a compound shell command or an MCP tool call, is read word for
   word, which can take tens of seconds. A request that holds a credential-like value is never read out: it waits for a
   tap on the page, the phone or the terminal.
+- **"Yes for this session" approves a command again, not its effect.** The exact same request is approved again without
+  asking until the session or the call ends; the same command can do something else the second time. Exact matches
+  only, this Mac's own sessions only (another machine's session, or a person's, is asked each time). Turn it off in
+  Settings → Permissions ([Approvals record](features/approvals-record.md#yes-for-this-session)).
 - **Echo.** On laptop speakers, only Soniox ears have the echo guard; with other ears, use headphones. Known echo cases
   that are not solved are listed in [docs/how-it-works.md](how-it-works.md#echo).
 - **Vendor-hosted cloud sessions are out of reach.** Claude Code on the web and Codex Cloud have no public interface to

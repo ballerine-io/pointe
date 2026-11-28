@@ -437,7 +437,7 @@
     "רשימת האישורים"
    ],
    "how": "The approvals record lists every answer to a request that went through Pointe, newest first: when, by voice or by a tap, the exact request, and for a spoken answer the voice lock's score. It is read from the journal on your Mac and only shows; an answer given in a session's terminal is not in it.",
-   "about": "Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score",
+   "about": "Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score; and \"yes for this session\", which approves the exact same request again",
    "iphone": [
     "Settings (••• at the top) → Approvals record"
    ],
@@ -466,7 +466,7 @@
     "תפסיק לאשר את זה"
    ],
    "how": "Answer a request with \"yes for this session\" and Pointe approves it, then approves the exact same request again in that session, saying so each time, until the session or the call ends. Only an exact match, never a similar command. Say \"stop approving that\" or tap Stop approving to end it. To never allow it, turn on Never approve for the whole session.",
-   "about": "Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score",
+   "about": "Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score; and \"yes for this session\", which approves the exact same request again",
    "iphone": [
     "Settings (••• at the top) → Never approve for the whole session"
    ],
