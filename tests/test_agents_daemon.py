@@ -38,9 +38,12 @@ class Stub(base.AgentHarness):
     async def wait(self, session, agent, secret, handle):
         return base.Reply(f"{session.name} got it.")
 
+    needs = None  # what its server still has to approve (OpenClaw: this machine's device)
+
     async def check(self, agent, secret):
         if secret != "good-token":
             raise base.AgentError("The gateway refused that token or password.")
+        return self.needs
 
 
 @pytest.fixture
@@ -55,6 +58,7 @@ def world(d, tmp_path, monkeypatch):
     monkeypatch.setattr(d.AGENTS, "store", store)
     monkeypatch.setattr(base, "CONFIG", store.by_session)
     monkeypatch.setattr(base, "SECRET", lambda agent: "good-token")
+    monkeypatch.setattr(base, "DEVICE", lambda agent: None)
     monkeypatch.setattr(agents, "save_secret", lambda agent, secret: None)
     monkeypatch.setattr(agents, "delete_secret", lambda agent: None)
     return SimpleNamespace(d=d, kinds=kinds, store=store, tmp=tmp_path)
@@ -91,6 +95,17 @@ def test_adding_an_agent_registers_a_private_session_and_says_where_its_words_go
                                               "secret": "good-token"}).status_code == 409, "one name, one agent"
     assert client.delete("/voice/agents/openclaw").status_code == 200
     assert "agent-openclaw" not in world.d.REGISTRY.sessions and world.store.get("openclaw") is None
+
+
+def test_an_agent_its_server_has_not_approved_is_added_and_the_step_is_said(world):
+    world.kinds["openclaw"].needs = "On the server mika runs on, run: openclaw devices approve r-1 (device d-1)."
+    client = client_for(world.d)
+    added = client.post("/voice/agents", json={"kind": "openclaw", "name": "mika", "url": "http://127.0.0.1:28789",
+                                               "secret": "good-token"})
+    assert added.status_code == 200, added.text
+    assert added.json()["needs"] == world.kinds["openclaw"].needs
+    assert world.store.get("mika") is not None, "the token was accepted: the approval is a step on the server"
+    assert "needs" not in client.get("/voice/agents").json()["agents"][0], "the list says it through its state"
 
 
 def test_the_routes_say_the_feature_is_off(world, monkeypatch):

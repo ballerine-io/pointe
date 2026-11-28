@@ -97,7 +97,7 @@ class Agents:
         agent = agents.Agent(name=name, kind=kind, url=url, agent=str(body.get("agent") or "").strip()[:80])
         secret = str(body["secret"]).strip()
         try:
-            await asyncio.wait_for(self.harness(agent).check(agent, secret), 30)
+            needs = await asyncio.wait_for(self.harness(agent).check(agent, secret), 30)
         except agent_harness.AgentError as e:
             return 409, f"Not added: {e}"
         except Exception as e:
@@ -110,7 +110,8 @@ class Agents:
         self.changed()
         self.disclose.add(agent.name)
         logger.info(f"agent {agent.name} added ({kind})")
-        return 200, {**self.entry(agent), "vendors_line": agents.vendors_line(self.host.vendors(), agent.name)}
+        return 200, {**self.entry(agent), "vendors_line": agents.vendors_line(self.host.vendors(), agent.name),
+                     **({"needs": needs} if isinstance(needs, str) and needs else {})}
 
     async def remove(self, name: str) -> bool:
         agent = self.store.remove(name)
@@ -142,6 +143,7 @@ def install(app, host) -> Agents:
     hub = Agents(host)
     agent_harness.CONFIG = hub.store.by_session if agents.enabled() else (lambda _sid: None)
     agent_harness.SECRET = agents.read_secret
+    agent_harness.DEVICE = agents.device_key
 
     def owner(request: Request) -> bool:
         """The page on this machine, a script with its token, or the owner's phone; never a person's key."""

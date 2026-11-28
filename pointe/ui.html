@@ -4600,7 +4600,8 @@
     try { const r = await fetch('/voice/agents'); agentsPage = r.ok ? await r.json() : null; } catch (e) { agentsPage = null; }
   }
   function agentFacts(a) {
-    const state = a.state === 'online' ? 'answers' : a.state === 'offline' ? (a.why ? `offline: ${a.why}` : 'offline') : 'not checked yet';
+    const state = a.state === 'online' ? 'answers' : a.state === 'offline' ? (a.why ? `offline: ${a.why}` : 'offline')
+      : a.state === 'blocked' ? `connected, not allowed to send${a.why ? ': ' + a.why : ''}` : 'not checked yet';
     return [a.title, a.url, state, a.approvals ? 'approvals come to you' : ''].filter(Boolean).join(' · ');
   }
   function showAgents(s) {
@@ -4627,7 +4628,7 @@
       agentsShown = sig;
       $('agents-none').hidden = page.agents.length > 0;
       $('agents-list').replaceChildren(...page.agents.map(a => {
-        const li = el('li'), away = a.state === 'offline';
+        const li = el('li'), away = a.state === 'offline' || a.state === 'blocked';
         li.append(el('span', 'mn', a.name), el('span', 'mmeta' + (away ? ' away' : ''), agentFacts(a)));
         const sure = agentRemoving && agentRemoving.name === a.name && Date.now() < agentRemoving.until;
         const b = el('button', sure ? 'sure' : '', sure ? `Remove ${a.name}?` : 'Remove');
@@ -4680,7 +4681,7 @@
     if (!r || !r.ok) { $('agents-err').textContent = said === 'forbidden' ? "Only the Mac's own page or the app can do this." : said || 'Not added.'; showAgents(status); return; }
     $('agent-secret').value = '';
     const made = await r.json().catch(() => ({}));
-    $('agents-done').textContent = `${made.name} is in your voice.`;
+    $('agents-done').textContent = `${made.name} is in your voice.` + (made.needs ? ` Before it takes a message: ${made.needs}` : '');
     agentsPage = null; agentsShown = '';
     refresh();
   }

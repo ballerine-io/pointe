@@ -26,6 +26,14 @@ says so.
 2. `pointe agent add openclaw http://127.0.0.1:18789 --name openclaw`, or Settings, Agents, Connect an agent.
    Pointe asks for the token with hidden typing and keeps it in your Keychain.
 3. `--agent <id>` picks another of the gateway's agents than its default.
+4. A gateway on another machine, in Docker, or behind a tunnel approves this Mac once. Pointe connects with a device
+   key of its own for this agent (made on first use, kept in your Keychain as `pointe.agent.<name>.device`), and the
+   gateway lets it send only after its owner approves that device. `pointe agent add` and `pointe agents` show the
+   command to run on the server, with the request and this Mac's device id:
+   `openclaw devices approve <request id>` (`docker exec <container> openclaw devices approve <request id>` for
+   OpenClaw in Docker; `openclaw devices list` shows the request too). Until then the agent is "connected, not
+   allowed to send", and asking it something gets "Not sent. <name> needs this Mac approved on its server." A
+   gateway on this Mac's own `127.0.0.1` needs no approval.
 
 Approvals: OpenClaw runs commands without asking unless you tell it to (its default is `security: full`, `ask: off`).
 See "Approvals: a safe default" below.
@@ -84,8 +92,9 @@ behind https (OpenClaw and Hermes both build it from the request) changes only t
 
 ## Manage them
 
-- `pointe agents` lists them and whether each answers.
-- `pointe agent remove <name>` takes one out and deletes its saved credential.
+- `pointe agents` lists them and whether each answers; "connected, not allowed to send" comes with what fixes it.
+- `pointe agent remove <name>` takes one out and deletes its saved credential (and an OpenClaw agent's device key:
+  adding it again asks its server for a new approval).
 - An agent is yours alone: people you invite to this machine do not see it unless you share it (`pointe share <name> --shared`).
 
 ## Privacy

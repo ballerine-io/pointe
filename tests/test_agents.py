@@ -34,6 +34,7 @@ def world(tmp_path, monkeypatch):
     box = {"agent": None, "secret": TOKEN, "holds": [], "verdict": "allow"}
     monkeypatch.setattr(base, "CONFIG", lambda sid: box["agent"] if box["agent"] and box["agent"].session_id == sid else None)
     monkeypatch.setattr(base, "SECRET", lambda agent: box["secret"])
+    monkeypatch.setattr(base, "DEVICE", lambda agent: None)
 
     async def hold(session, tool, tool_input, gone=None, *a, **k):
         box["holds"].append((tool, tool_input))

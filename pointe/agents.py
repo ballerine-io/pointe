@@ -3,13 +3,14 @@ their own conversation surface (docs/design/agents.md). On or off by the saved s
 POINTE_AGENTS=on|off overrides it.
 
     pointe agent add <kind> <url> [--name NAME] [--agent ID]   connect an agent; its credential is asked for, hidden
-    pointe agents                                              the agents, and whether each answers
+    pointe agents                                              the agents, whether each answers, and what to fix
     pointe agent remove <name>                                 take one out, with its saved credential
 
 <kind> is openclaw, hermes, a2a or openai.
 
 This module holds the list ($STATE/agents.json, 0600: names, kinds, addresses, never a credential), the credential's
-place in the Keychain, the checks an address passes, and the routes the screens use. Each agent joins the voice as a
+place in the Keychain (and an OpenClaw agent's device key, next to it), the checks an address passes, and the routes
+the screens use. Each agent joins the voice as a
 session of its kind's harness (pointe/harnesses/agent.py).
 """
 
@@ -17,7 +18,9 @@ import ipaddress
 import json
 import os
 import re
+import subprocess
 import sys
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -34,6 +37,10 @@ KINDS = {  # kind -> (what the screens call it, what the voice calls the agent)
     "openai": ("Any OpenAI-compatible agent", "the agent"),
 }
 ITEM_PREFIX = "pointe.agent."  # the Keychain item of an agent's credential: pointe.agent.<name>
+DEVICE_SUFFIX = ".device"  # its device key (OpenClaw): pointe.agent.<name>.device
+STATES = {"online": "online", "blocked": "connected, not allowed to send", "offline": "offline",
+          "unknown": "not checked yet"}  # what `pointe agents` says for each state
+NOT_FOUND = 44  # `security find-generic-password`: errSecItemNotFound
 OFF = "Agents are off. Turn them on in Settings, Labs, Agents (or start Pointe with POINTE_AGENTS=on)."
 NAME_MAX = 30
 SECRET_MAX = 512
@@ -71,6 +78,10 @@ class Agent:
     @property
     def item(self) -> str:
         return ITEM_PREFIX + self.name
+
+    @property
+    def device_item(self) -> str:
+        return self.item + DEVICE_SUFFIX
 
     @property
     def session_id(self) -> str:
@@ -193,17 +204,52 @@ def save_secret(agent: Agent, secret: str) -> str | None:
     return keys.save(agent.item, secret.strip())
 
 
-def delete_secret(agent: Agent) -> None:
-    import subprocess
+_device_lock = threading.Lock()
 
+
+def device_key(agent: Agent) -> str | None:
+    """The agent's device key (harnesses/openclaw_device.py) from the Keychain as pointe.agent.<name>.device, made and
+    saved there the first time; None when it can be neither read nor saved (the agent is then reached without one).
+    Never replaced while it may exist: a locked or slow Keychain is not an absent key, and a new key would undo the
+    approval its gateway gave the old one."""
+    import keys
+    import vendors
+    from harnesses.openclaw_device import new_key
+
+    with _device_lock:
+        try:
+            if saved := vendors.from_store(agent.device_item):
+                return saved
+            if not _absent(agent.device_item):
+                return None
+            made = new_key()
+            return made if keys.save(agent.device_item, made) is None else None
+        except Exception:  # a timeout, a missing tool: connect without a device identity this time
+            return None
+
+
+def _absent(item: str) -> bool:
+    """The store says there is no such item (not: it did not answer)."""
     import childenv
 
-    command = (["/usr/bin/security", "delete-generic-password", "-s", agent.item] if sys.platform == "darwin"
-               else ["secret-tool", "clear", "service", agent.item])
-    try:
-        subprocess.run(command, capture_output=True, timeout=10, env=childenv.child_env())
-    except (OSError, subprocess.TimeoutExpired):
-        pass
+    if sys.platform != "darwin":
+        return True  # secret-tool cannot tell; saving fails anyway while the keyring is locked
+    got = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", item], capture_output=True, timeout=10,
+                         env=childenv.child_env())
+    return got.returncode == NOT_FOUND
+
+
+def delete_secret(agent: Agent) -> None:
+    """Its credential and its device key."""
+    import childenv
+
+    for item in (agent.item, agent.device_item):
+        command = (["/usr/bin/security", "delete-generic-password", "-s", item] if sys.platform == "darwin"
+                   else ["secret-tool", "clear", "service", item])
+        try:
+            subprocess.run(command, capture_output=True, timeout=10, env=childenv.child_env())
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
 
 def vendors_line(names: list[str], agent: str) -> str:
@@ -219,7 +265,6 @@ def vendors_line(names: list[str], agent: str) -> str:
 def _ask_secret(kind: str) -> str | None:
     """Hidden typing: a Mac dialog, as `pointe key` asks; the terminal's own hidden prompt elsewhere."""
     import getpass
-    import subprocess
 
     import childenv
 
@@ -250,7 +295,8 @@ def main(argv: list[str]) -> None:
         if not listed["agents"]:
             return print("No agents yet. Connect one: pointe agent add openclaw|hermes|a2a|openai <url>")
         for a in listed["agents"]:
-            print(f"{a['name']}  {a['title']}  {a['url']}  {a['state']}" + (f": {a['why']}" if a.get("why") else ""))
+            print(f"{a['name']}  {a['title']}  {a['url']}  {STATES.get(a['state'], a['state'])}" +
+                  (f": {a['why']}" if a.get("why") else ""))
         return
     if command == "add" and len(argv) >= 3 and argv[1] in KINDS:
         kind, url, rest = argv[1], normalized(argv[2]), argv[3:]
@@ -266,6 +312,8 @@ def main(argv: list[str]) -> None:
         secret = None
         print(f"Added {added['name']}: {added['title']} at {added['url']}. Say \"talk to {added['name']}\", or "
               f"\"ask {added['name']} to ...\".")
+        if added.get("needs"):
+            print(f"Before {added['name']} takes a message: {added['needs']}")
         print(added.get("vendors_line", ""))
         _daemon("POST", "/voice/agents/seen", {"name": added["name"]})  # said here: not again on a screen
         return

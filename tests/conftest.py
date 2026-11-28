@@ -51,6 +51,15 @@ def pytest_runtest_teardown(item):
         vendors._found.clear()
 
 
+def pytest_runtest_setup(item):
+    """Importing the daemon points the agent harnesses at the real Keychain for device keys (agent_routes.install): a
+    test that connects an OpenClaw agent would make pointe.agent.<name>.device on this machine. Each test starts without
+    one; a test that wants a device key gives its own (tests/test_openclaw_device.py)."""
+    agent = sys.modules.get("harnesses.agent")
+    if agent is not None:
+        agent.DEVICE = lambda _agent: None
+
+
 @pytest.fixture
 def on_a_mac(monkeypatch):
     """A test of the macOS Keychain path: keys.py, vendors.py and uninstall.py take the login keyring's path on Linux,

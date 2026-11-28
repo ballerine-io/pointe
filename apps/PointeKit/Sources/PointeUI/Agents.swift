@@ -20,10 +20,11 @@ extension API {
         let kind: String
         let url: String
         let title: String
-        var state: String? = nil   // "online", "offline", "unknown"
-        var why: String? = nil     // why it is offline, in the Mac's fixed words
+        var state: String? = nil   // "online", "blocked", "offline", "unknown"
+        var why: String? = nil     // why it is offline or blocked, in the Mac's fixed words
         var approvals: Bool? = nil
         var vendors_line: String? = nil  // only in the answer to Connect: where its words go
+        var needs: String? = nil  // only in the answer to Connect: what its server still has to approve before a message
         var id: String { name }
     }
 
@@ -114,10 +115,15 @@ enum AgentsCopy {
     static func removeAsk(_ name: String) -> String { "Remove \(name)? Its saved credential is deleted from the Mac." }
     static func removed(_ name: String) -> String { "\(name) is no longer in your voice." }
     static func added(_ name: String) -> String { "\(name) is in your voice." }
+    static func added(_ name: String, needs: String?) -> String {
+        guard let needs, !needs.isEmpty else { return added(name) }
+        return "\(added(name)) Before it takes a message: \(needs)"
+    }
     static func state(_ a: API.Agent) -> String {
         switch a.state {
         case "online": return "answers"
         case "offline": return a.why.map { "offline: \($0)" } ?? "offline"
+        case "blocked": return a.why.map { "connected, not allowed to send: \($0)" } ?? "connected, not allowed to send"
         default: return "not checked yet"
         }
     }
@@ -159,7 +165,7 @@ final class AgentsModel {
     }
 
     func added(_ agent: API.Agent) async {
-        done = AgentsCopy.added(agent.name)
+        done = AgentsCopy.added(agent.name, needs: agent.needs)
         if let line = agent.vendors_line, !line.isEmpty { disclosure = (agent.name, line) }
         await load()
     }
@@ -246,7 +252,7 @@ struct AgentsSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(a.name).font(.brand(.body, .semibold))
                 Text(AgentsCopy.facts(a)).font(.brand(.caption))
-                    .foregroundStyle(a.state == "offline" ? Brand.accent : Brand.muted)
+                    .foregroundStyle(a.state == "offline" || a.state == "blocked" ? Brand.accent : Brand.muted)
                     .environment(\.layoutDirection, .leftToRight)  // an address reads left to right
             }
             Spacer()

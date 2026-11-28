@@ -28,6 +28,9 @@ if TYPE_CHECKING:
 # Set by the daemon (agents_host.install): session id -> its agents.Agent, or None when it is no longer configured.
 CONFIG: Callable[[str], object] = lambda session_id: None  # noqa: E731
 SECRET: Callable[[object], str | None] = lambda agent: None  # noqa: E731
+# The agent's device key (agents.device_key: made and kept in the Keychain on first use), for a kind that signs its
+# connect (OpenClaw); None, the default, connects without one.
+DEVICE: Callable[[object], str | None] = lambda agent: None  # noqa: E731
 RELAY_MARK = "[Relayed by the user's voice assistant on the user's spoken yes"
 REPLY_CAP = 200_000  # characters of one reply kept in the record; the reader digests it for the voice
 HEALTH_EVERY_SECS = 30.0
@@ -36,6 +39,24 @@ UNHEARD = "a reply you have not heard yet"
 
 class AgentError(Exception):
     """A turn that could not be handed over or did not finish. Its text is fixed words for the user."""
+
+
+class NotAllowed(AgentError):
+    """The agent answers but will not take a message from Pointe. Its text is the one line the voice says; `fix` is what
+    the screens and `pointe agents` show: the step on the agent's side, with what to type."""
+
+    def __init__(self, line: str, fix: str):
+        super().__init__(line)
+        self.fix = fix
+
+
+class Blocked(str):
+    """A health answer for an agent that is reachable but not allowed to take a message: the state is "blocked"."""
+
+
+def why_not(error: AgentError) -> str:
+    """What the status keeps for a refused turn."""
+    return Blocked(error.fix) if isinstance(error, NotAllowed) else str(error)
 
 
 @dataclass
@@ -75,11 +96,14 @@ class AgentHarness(Harness):
         return {**super().capabilities(), "agent_framework": True}
 
     def state(self, session: Session) -> tuple[str, str]:
-        """("online" | "offline" | "unknown", why not in fixed words)."""
+        """("online" | "blocked" | "offline" | "unknown", why not in fixed words). "blocked": it answers, but would
+        refuse a message (its gateway granted Pointe no permission to send); `why` says what fixes it."""
         checked = self._health.get(session.id)
         if checked is None:
             return "unknown", ""
-        return ("online", "") if not checked[1] else ("offline", checked[1])
+        if not checked[1]:
+            return "online", ""
+        return ("blocked" if isinstance(checked[1], Blocked) else "offline"), str(checked[1])
 
     @staticmethod
     def mirror_path(session_id: str) -> Path:
@@ -158,7 +182,7 @@ class AgentHarness(Harness):
         except asyncio.TimeoutError:
             return self._refused(session, f"Not sent. {session.name} did not take the request in 30 seconds.")
         except AgentError as e:
-            self._health[session.id] = (time.time(), str(e))
+            self._health[session.id] = (time.time(), why_not(e))
             return self._refused(session, f"Not sent. {e}")
         except Exception as e:
             words = _offline_words(session.name, e)
@@ -221,7 +245,8 @@ class AgentHarness(Harness):
         return False
 
     async def health(self, session: Session, agent) -> str:
-        """"" when the agent answers (without spending a model turn), else why not in fixed words."""
+        """"" when the agent answers (without spending a model turn), else why not in fixed words (a `Blocked` when it
+        answers but would refuse a message)."""
         return ""
 
     # ---------- the record ----------

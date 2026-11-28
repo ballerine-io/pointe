@@ -1,6 +1,6 @@
 """OpenClaw through its Gateway WebSocket, protocol 4, as an operator client (docs/design/agents.md).
 
-    connect {role: operator, client.mode: backend, auth.token, caps: [exec-approvals]}   the handshake
+    connect {role: operator, client.mode: backend, auth.token, device, caps: [exec-approvals]}   the handshake
     chat.send {sessionKey, message, idempotencyKey} -> {runId}                          a turn
     event chat {runId, sessionKey, state: final | error | aborted, message}             its reply
     chat.abort {sessionKey, runId}                                                      stop it
@@ -13,12 +13,18 @@ The gateway delivers an approval only to a client that declares the `exec-approv
 the gateway denies at once ("Headless runs cannot wait for interactive exec approval"). Checked against OpenClaw
 2026.11.10, live in the agents lab. One socket per agent, kept open while the daemon runs, so a reply the agent posts
 later on its own (a scheduled job announcing into the conversation) arrives too.
+
+The connect carries the agent's device identity (openclaw_device.py), so a gateway reached over a tunnel or a network
+keeps Pointe's scopes once its owner approved this machine (`openclaw devices approve <requestId>`). Until then the
+gateway answers NOT_PAIRED with the request and device ids: the voice says one line, the screens and `pointe agents` the
+command. A connect the gateway accepted with no `operator.write` is "blocked", never "online".
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
 import uuid
 from urllib.parse import urlparse
@@ -26,12 +32,17 @@ from urllib.parse import urlparse
 import aiohttp
 from loguru import logger
 
-from .agent import AgentError, AgentHarness, Reply
+from . import agent as base
+from .agent import AgentError, AgentHarness, Blocked, NotAllowed, Reply
+from .openclaw_device import Identity
 
 PROTOCOL = 4
-SCOPES = ["operator.read", "operator.write", "operator.approvals", "operator.admin"]
+SCOPES = ["operator.admin", "operator.approvals", "operator.read", "operator.write"]  # sorted: the order signed
+SEND_SCOPE = "operator.write"
 CAPS = ["exec-approvals"]
+CLIENT = {"id": "gateway-client", "version": "1", "platform": "pointe", "mode": "backend"}
 CONNECT_SECS = 30.0  # the gateway's own connect deadline
+MACHINE = "this Mac" if sys.platform == "darwin" else "this computer"
 
 
 def ws_url(url: str) -> str:
@@ -40,8 +51,91 @@ def ws_url(url: str) -> str:
     return parsed._replace(scheme=scheme).geturl().rstrip("/")
 
 
+def _identity(agent) -> Identity | None:
+    """The agent's device identity from the Keychain (made there on first use); None without one."""
+    saved = base.DEVICE(agent)
+    try:
+        return Identity(saved) if saved else None
+    except ValueError:
+        logger.warning(f"agent {agent.name}: its saved device key is damaged; connecting without one")
+        return None
+
+
+def approve_words(name: str, request: str, device: str) -> str:
+    """What `pointe agents` and the screens say while the gateway waits for its owner to approve this machine."""
+    return (f"{name}'s gateway has not approved {MACHINE} yet. On the server {name} runs on, run: openclaw devices approve "
+            f"{request or '<the request id openclaw devices list shows>'} ({MACHINE} is device {device}).")
+
+
+def pairing_needed(name: str, request: str, device: str) -> NotAllowed:
+    return NotAllowed(f"{name} needs {MACHINE} approved on its server.", approve_words(name, request, device))
+
+
+def no_send_scope(name: str, identity: Identity | None) -> NotAllowed:
+    if identity is None:
+        fix = (f"{name}'s gateway gives a connection without a device key no permissions unless it comes from its own "
+               f"machine, and Pointe could not keep a device key for {name} in the Keychain. Check the Keychain, then "
+               f"restart Pointe.")
+    else:
+        fix = (f"{name}'s gateway approved {MACHINE} without permission to send ({SEND_SCOPE}). On its server, run "
+               f"openclaw devices list and approve {MACHINE}'s request (device {identity.device_id}).")
+    return NotAllowed(f"{name}'s gateway gives Pointe no permission to send.", fix)
+
+
+async def hello(ws, agent, secret: str, caps: list[str], not_a_gateway: str) -> tuple[dict, Identity | None]:
+    """The handshake on an open socket: (hello-ok's payload, the identity it was signed with). Raises AgentError with
+    fixed words, NotAllowed when the credential was accepted but this machine is not approved yet."""
+    challenge = await asyncio.wait_for(ws.receive_json(), CONNECT_SECS)
+    if challenge.get("event") != "connect.challenge":
+        raise AgentError(not_a_gateway)
+    nonce, ts = (challenge.get("payload") or {}).get("nonce"), (challenge.get("payload") or {}).get("ts")
+    identity = await asyncio.to_thread(_identity, agent)
+    if not (isinstance(nonce, str) and nonce and isinstance(ts, int) and not isinstance(ts, bool) and ts >= 0):
+        identity = None  # nothing to sign: a gateway from before the challenge carried them
+    params = {"minProtocol": PROTOCOL, "maxProtocol": PROTOCOL, "client": dict(CLIENT), "role": "operator",
+              "scopes": SCOPES, "caps": caps, "commands": [], "permissions": {},
+              "auth": {"token": secret, "password": secret}, "locale": "en-US", "userAgent": "pointe"}
+    if identity is not None:
+        params["device"] = identity.block(client=CLIENT, role="operator", scopes=SCOPES, token=secret, nonce=nonce,
+                                          signed_at=ts)
+    hello_id = uuid.uuid4().hex
+    await ws.send_json({"type": "req", "id": hello_id, "method": "connect", "params": params})
+    params = secret = None
+    deadline = time.time() + CONNECT_SECS
+    while True:
+        frame = await asyncio.wait_for(ws.receive_json(), max(0.1, deadline - time.time()))
+        if frame.get("id") == hello_id:
+            break
+    if frame.get("ok"):
+        return frame.get("payload") or {}, identity
+    error = frame.get("error") or {}
+    details = error.get("details") if isinstance(error.get("details"), dict) else {}
+    code = str(details.get("code") or error.get("code") or "")
+    if code == "PAIRING_REQUIRED" or (error.get("code") == "NOT_PAIRED" and identity is not None):
+        raise pairing_needed(agent.name, str(details.get("requestId") or ""),
+                             str(details.get("deviceId") or (identity.device_id if identity else "")))
+    if error.get("code") == "NOT_PAIRED":  # it wants a device identity, and Pointe has none to give
+        raise no_send_scope(agent.name, None)
+    if code.startswith("DEVICE_AUTH"):
+        raise AgentError(f"{agent.name} refused Pointe's device signature ({code}): update Pointe")
+    if "AUTH" in code or "TOKEN" in code or "UNAUTHORIZED" in code:
+        raise AgentError(f"{agent.name} refused Pointe's credential: connect it again with a current one")
+    if "PROTOCOL" in code:
+        raise AgentError(f"{agent.name} speaks another protocol version: update Pointe or OpenClaw")
+    raise AgentError(f"{agent.name} refused the connection ({code or 'no reason given'})")
+
+
+def may_send(payload: dict) -> bool:
+    """hello-ok.auth.scopes holds operator.write. A gateway that does not report its grant is taken at its word."""
+    scopes = (payload.get("auth") or {}).get("scopes") if isinstance(payload.get("auth"), dict) else None
+    return not isinstance(scopes, list) or SEND_SCOPE in scopes
+
+
 class Link:
-    """One gateway socket: requests by id, events to the harness. Reconnects with backoff while it is wanted."""
+    """One gateway socket: requests by id, events to the harness. Reconnects with backoff while it is wanted (while a
+    pairing waits too: each connect keeps the gateway's request alive, as OpenClaw's own nodes do)."""
+
+    BACKOFF = (1.0, 30.0)  # first wait, longest wait
 
     def __init__(self, harness: "OpenClaw", agent, secret_fn):
         self.harness, self.agent, self.secret_fn = harness, agent, secret_fn
@@ -51,6 +145,7 @@ class Link:
         self.ready = asyncio.Event()
         self.task: asyncio.Task | None = None
         self.why = ""  # the last connect failure, fixed words
+        self.refusal: NotAllowed | None = None  # the gateway answers but lets Pointe send nothing (no approval, no scope)
         self.connects = 0
 
     def start(self) -> None:
@@ -66,26 +161,28 @@ class Link:
             await self.http.close()
 
     async def _run(self) -> None:
-        backoff = 1.0
+        backoff = self.BACKOFF[0]
         while True:
             try:
                 await self._connect_and_read()
-                backoff = 1.0
+                backoff = self.BACKOFF[0]
             except asyncio.CancelledError:
                 raise
+            except NotAllowed as e:
+                self.why, self.refusal = e.fix, e
             except AgentError as e:
-                self.why = str(e)
+                self.why, self.refusal = str(e), None
             except Exception as e:
                 from .agent import _offline_words
 
-                self.why = _offline_words(self.agent.name, e)
+                self.why, self.refusal = _offline_words(self.agent.name, e), None
             self.ready.clear()
             for future in self.pending.values():
                 if not future.done():
                     future.set_exception(ConnectionError("the gateway connection dropped"))
             self.pending.clear()
             await asyncio.sleep(backoff)
-            backoff = min(backoff * 2, 30.0)
+            backoff = min(backoff * 2, self.BACKOFF[1])
 
     async def _connect_and_read(self) -> None:
         secret = await asyncio.to_thread(self.secret_fn, self.agent)
@@ -95,29 +192,10 @@ class Link:
             self.http = aiohttp.ClientSession()
         async with self.http.ws_connect(ws_url(self.agent.url), max_msg_size=0, heartbeat=30,
                                         timeout=aiohttp.ClientWSTimeout(ws_close=5)) as ws:
-            challenge = await asyncio.wait_for(ws.receive_json(), CONNECT_SECS)
-            if challenge.get("event") != "connect.challenge":
-                raise AgentError(f"{self.agent.name} is not an OpenClaw gateway")
-            hello_id = uuid.uuid4().hex
-            await ws.send_json({"type": "req", "id": hello_id, "method": "connect", "params": {
-                "minProtocol": PROTOCOL, "maxProtocol": PROTOCOL,
-                "client": {"id": "gateway-client", "version": "1", "platform": "pointe", "mode": "backend"},
-                "role": "operator", "scopes": SCOPES, "caps": CAPS, "commands": [], "permissions": {},
-                "auth": {"token": secret, "password": secret}, "locale": "en-US", "userAgent": "pointe"}})
+            payload, identity = await hello(ws, self.agent, secret, CAPS, f"{self.agent.name} is not an OpenClaw gateway")
             secret = None
-            deadline = time.time() + CONNECT_SECS
-            while True:
-                frame = await asyncio.wait_for(ws.receive_json(), max(0.1, deadline - time.time()))
-                if frame.get("id") == hello_id:
-                    break
-            if not frame.get("ok"):
-                code = str(((frame.get("error") or {}).get("details") or {}).get("code") or (frame.get("error") or {}).get("code") or "")
-                if "AUTH" in code or "TOKEN" in code or "UNAUTHORIZED" in code:
-                    raise AgentError(f"{self.agent.name} refused Pointe's credential: connect it again with a current one")
-                if "PROTOCOL" in code:
-                    raise AgentError(f"{self.agent.name} speaks another protocol version: update Pointe or OpenClaw")
-                raise AgentError(f"{self.agent.name} refused the connection ({code or 'no reason given'})")
             self.ws, self.why = ws, ""
+            self.refusal = None if may_send(payload) else no_send_scope(self.agent.name, identity)
             self.connects += 1
             self.ready.set()
             if self.connects > 1:
@@ -137,12 +215,21 @@ class Link:
                     self.harness.event(self, str(frame.get("event") or ""), frame.get("payload") or {})
         self.ws = None
 
-    async def request(self, method: str, params: dict, timeout: float = 20) -> dict:
+    async def settled(self, secs: float) -> bool:
+        """Connected (True), or not within `secs`; no waiting while the gateway refuses Pointe (`refusal`)."""
         self.start()
-        try:
-            await asyncio.wait_for(self.ready.wait(), min(timeout, 15))
-        except asyncio.TimeoutError:
-            raise AgentError(self.why or f"{self.agent.name} is not reachable: is its gateway running?")
+        end = asyncio.get_running_loop().time() + secs
+        while not self.ready.is_set():
+            if self.refusal is not None or asyncio.get_running_loop().time() >= end:
+                return False
+            await asyncio.sleep(0.05)
+        return True
+
+    async def request(self, method: str, params: dict, timeout: float = 20) -> dict:
+        if not await self.settled(min(timeout, 15)):
+            raise self.refusal or AgentError(self.why or f"{self.agent.name} is not reachable: is its gateway running?")
+        if method == "chat.send" and self.refusal is not None:
+            raise self.refusal  # connected without permission to send: say why rather than send into a FORBIDDEN
         rid = uuid.uuid4().hex
         future = asyncio.get_running_loop().create_future()
         self.pending[rid] = future
@@ -187,30 +274,24 @@ class OpenClaw(AgentHarness):
 
     async def health(self, session, agent) -> str:
         link = self.link(session, agent)
-        try:
-            await asyncio.wait_for(link.ready.wait(), 3)
-        except asyncio.TimeoutError:
+        if not await link.settled(3) and link.refusal is None:
             return link.why or f"{session.name} is not reachable: is its gateway running?"
-        return ""
+        return Blocked(link.refusal.fix) if link.refusal is not None else ""
 
-    async def check(self, agent, secret: str) -> None:
-        """The credential works: a full handshake on a socket of its own, then closed."""
+    async def check(self, agent, secret: str) -> str | None:
+        """The credential works: a full handshake on a socket of its own, then closed. Returns what the agent's owner
+        still has to do on its server before it takes a message (approve this machine), or None."""
         async with aiohttp.ClientSession() as http:
             async with http.ws_connect(ws_url(agent.url), max_msg_size=0) as ws:
-                challenge = await asyncio.wait_for(ws.receive_json(), CONNECT_SECS)
-                if challenge.get("event") != "connect.challenge":
-                    raise AgentError("That address is not an OpenClaw gateway.")
-                await ws.send_json({"type": "req", "id": "check", "method": "connect", "params": {
-                    "minProtocol": PROTOCOL, "maxProtocol": PROTOCOL,
-                    "client": {"id": "gateway-client", "version": "1", "platform": "pointe", "mode": "backend"},
-                    "role": "operator", "scopes": SCOPES, "caps": [], "commands": [], "permissions": {},
-                    "auth": {"token": secret, "password": secret}, "locale": "en-US", "userAgent": "pointe"}})
-                while True:
-                    frame = await asyncio.wait_for(ws.receive_json(), CONNECT_SECS)
-                    if frame.get("id") == "check":
-                        break
-                if not frame.get("ok"):
-                    raise AgentError("The gateway refused that token or password.")
+                try:
+                    payload, identity = await hello(ws, agent, secret, [], "That address is not an OpenClaw gateway.")
+                except NotAllowed as e:
+                    return e.fix  # the token was accepted (the gateway checks it before the device)
+                except AgentError as e:
+                    if "credential" in str(e):
+                        raise AgentError("The gateway refused that token or password.")
+                    raise
+        return None if may_send(payload) else no_send_scope(agent.name, identity).fix
 
     async def submit(self, session, agent, secret: str, message: str, turn: str) -> dict:
         got = await self.link(session, agent).request("chat.send", {"sessionKey": self.key(session, agent), "message": message,

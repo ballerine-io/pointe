@@ -38,7 +38,7 @@ approvals, people and grants. So each configured agent is registered as a `Sessi
 
 | Harness (`label`) | Surface | Turn | Approvals | Stop |
 |---|---|---|---|---|
-| `openclaw` | Gateway WebSocket, protocol 4, operator client with the gateway token | `chat.send {sessionKey: agent:<id>:pointe-<name>}`, reply = the `chat` event with `state: final` | `exec.approval.requested` → `hold_permission` → `exec.approval.resolve` (`allow-once` / `deny`) | `chat.abort` |
+| `openclaw` | Gateway WebSocket, protocol 4, operator client with the gateway token and a signed device identity (approved once by the gateway's owner when it is not on loopback) | `chat.send {sessionKey: agent:<id>:pointe-<name>}`, reply = the `chat` event with `state: final` | `exec.approval.requested` → `hold_permission` → `exec.approval.resolve` (`allow-once` / `deny`) | `chat.abort` |
 | `hermes` | API server Runs API with the API key | `POST /v1/runs {input, session_id}`, then `GET /v1/runs/{id}` until terminal | `pending_controls` of kind approval → `hold_permission` → `POST /v1/runs/{id}/approval` (`once` / `deny`) | `POST /v1/runs/{id}/stop` |
 | `a2a` | A2A 1.0 JSON-RPC (`SendMessage` with `returnImmediately`, `GetTask`; `message/send`, `tasks/get` for pre-1.0 servers) | one task per turn, `contextId` = the conversation | none on the wire: the agent's own policy decides | `CancelTask` |
 | `openai` | OpenAI-compatible chat completions | the whole conversation in `messages`, a stable `user` | none on the wire | the request is cancelled |
@@ -57,12 +57,16 @@ and `spawn` are false.
 
 `$STATE/agents.json` (0600) holds each agent's name, kind, URL, the agent id within the framework (OpenClaw), and the
 Keychain item that holds its credential (`pointe.agent.<name>`). The credential itself is never in the file, a log, a
-command line or a response. With agents on, the daemon registers a session for each entry at start, when one is
+command line or a response. An OpenClaw agent also has a device key, `pointe.agent.<name>.device` (an Ed25519 private
+key, made on its first connect and never replaced while the Keychain may hold it): OpenClaw keeps a device-less
+backend's scopes only on direct loopback, so a gateway reached through a tunnel, Docker's published port or a network
+grants Pointe nothing until its owner approves that device (`openclaw devices approve <requestId>`). The state is then
+"blocked" ("connected, not allowed to send", with the command and the device id), not "online". With agents on, the daemon registers a session for each entry at start, when one is
 added and when the setting turns on; with it off, nothing is registered and the file is left alone.
 
 - CLI: `pointe agent add <kind> <url> [--name NAME] [--agent ID]` asks for the credential with hidden typing (a Mac
   dialog, as `pointe key` does) and checks it with one cheap authenticated call before saving; `pointe agents` lists
-  them with their state; `pointe agent remove <name>` removes the entry, its session and its Keychain item.
+  them with their state; `pointe agent remove <name>` removes the entry, its session and its Keychain items.
 - HTTP: `GET /voice/agents`, `POST /voice/agents`, `DELETE /voice/agents/{name}`, for the page, the iPhone and the Mac
   (the Agents section of Settings, one shared SwiftUI screen). The credential travels once, over the same
   authenticated local or paired channel as everything else, and goes straight to the Keychain.
