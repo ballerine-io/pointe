@@ -3,6 +3,7 @@ its card says so and offers a notify link, and a link it already has is labelled
 the https address in the file."""
 
 import copy
+import html
 import json
 import subprocess
 import sys
@@ -16,6 +17,7 @@ import apps_status  # noqa: E402
 
 DATA = json.loads(apps_status.DATA.read_text())
 ROWS = {"linux": {"install": "curl -fsSLO https://example.com/install.sh && bash install.sh --hub", "docs_url": "docs/linux/"},
+        "web": {"docs_url": "docs/getting-started/#3-the-first-call"},
         "not_yet": {"Android": "https://github.com/example/issues/15", "Windows": "https://github.com/example/issues/16"}}
 WAITING = {**ROWS, "notify_url": "https://github.com/example/notify", "mac": {"status": "coming-soon", "download_url": ""},
            "iphone": {"status": "opening-soon", "testflight_url": ""}}
@@ -108,10 +110,9 @@ def test_while_the_mac_waits_the_hero_leads_with_install_and_the_nav_has_no_down
 
 def test_once_the_mac_is_open_the_hero_and_the_nav_download_it_with_its_version_and_size():
     out = apps_status.hero(OPEN)
-    assert out.index('data-mac-only href="https://example.com/Pointe-0.8.0.dmg">Download for Mac</a>') < out.index(">Install</a>")
-    assert '<a class="btn" href="#install">Install</a>' in out, "Install steps back: one primary button per device"
+    assert out.startswith('<p class="hero-cta"><a class="btn btn--primary" data-mac-only href="https://example.com/Pointe-0.8.0.dmg">Download for Mac</a>')
     assert 'data-not-mac hidden href="#install">Get it on your Mac</a>' in out
-    assert "Pointe 0.8.0 · macOS 15+ · 4.3 MB" in apps_status.platforms(PLATFORMS), "the line sits in the platforms row"
+    assert '<p class="small hero-dl" data-mac-only>Pointe 0.8.0 · macOS 15+ · 4.3 MB</p>' in out
     assert '<p class="small app-meta">Pointe 0.8.0 · macOS 15+ · 4.3 MB</p>' in apps_status.render(OPEN)
     assert "app-meta" not in apps_status.render(WAITING)
     assert 'href="https://example.com/Pointe-0.8.0.dmg" data-mac-only>Download</a>' in apps_status.nav(OPEN)
@@ -122,7 +123,7 @@ def test_an_open_mac_needs_its_version_and_size():
     data = copy.deepcopy(OPEN)
     del data["mac"]["size"]
     with pytest.raises(ValueError, match="version and size"):
-        apps_status.platforms(data)
+        apps_status.hero(data)
 
 
 def test_the_page_swaps_the_mac_download_for_get_it_on_your_mac_on_other_devices():
@@ -178,54 +179,55 @@ def test_an_app_store_link_must_be_https():
 PLATFORMS = {**OPEN, "iphone": {**OPEN["iphone"], "app_store_url": "https://apps.apple.com/app/id1"}}
 
 
-def _cells(out: str) -> dict[str, str]:
-    import re
-    return dict(re.findall(r'<li data-platform="([a-z]+)"[^>]*>(.*?)</li>', out, re.S))
+def test_the_hero_puts_the_app_store_badge_beside_the_mac_download_at_the_buttons_height():
+    out = apps_status.hero(PLATFORMS)
+    cta = out[:out.index("</p>")]
+    assert cta.index("Download for Mac</a>") < cta.index('<a class="store" href="https://apps.apple.com/app/id1">')
+    assert f'<img src="{apps_status.BADGE}" width="132" height="44" alt="Download on the App Store">' in cta
+    assert "<pre" not in out and "<code" not in out, "no command in the hero"
+    assert out.count("Download for Mac") == 1
 
 
-def test_the_platforms_row_names_every_surface_with_its_action():
-    cells = _cells(apps_status.platforms(PLATFORMS))
-    assert list(cells) == ["mac", "iphone", "linux", "web", "android", "windows"]
-    assert 'href="https://example.com/Pointe-0.8.0.dmg"' in cells["mac"] and "Pointe 0.8.0 · macOS 15+ · 4.3 MB" in cells["mac"]
-    assert 'href="https://apps.apple.com/app/id1"' in cells["iphone"] and 'alt="Download on the App Store"' in cells["iphone"]
-    assert "<code>curl -fsSLO https://example.com/install.sh &amp;&amp; bash install.sh --hub</code>" in cells["linux"]
-    assert 'href="docs/linux/"' in cells["linux"] and "data-cmd" in cells["linux"]
-    assert "Chrome" in cells["web"] and "Mac or Linux" in cells["web"] and "href" not in cells["web"]
-    for name, issue in (("android", "15"), ("windows", "16")):
-        assert "Not yet." in cells[name] and f'href="https://github.com/example/issues/{issue}">Help build it' in cells[name]
+def test_without_a_store_link_the_hero_offers_the_beta_and_never_a_badge():
+    out = apps_status.hero(OPEN)
+    assert 'href="https://testflight.apple.com/join/EXAMPLE1">Join the iPhone beta</a>' in out and "<img" not in out
+    assert "<img" not in apps_status.hero(WAITING) and "testflight" not in apps_status.hero(WAITING)
 
 
-def test_the_platforms_row_follows_the_json():
+def test_one_quiet_line_names_linux_the_browser_and_the_platforms_not_there_yet():
+    out = apps_status.hero(PLATFORMS)
+    line = out[out.index('<p class="small hero-also">'):]
+    assert line == ('<p class="small hero-also"><span>Also on <a href="#install-linux">Linux</a> and '
+                    '<a href="docs/getting-started/#3-the-first-call">in the browser</a></span> · '
+                    '<span><a href="https://github.com/example/issues/15">Android</a> and '
+                    '<a href="https://github.com/example/issues/16">Windows</a>: help build them</span></p>'), "each half wraps whole"
     data = copy.deepcopy(PLATFORMS)
-    data["mac"].update(version="9.9.9", size="7.0 MB")
     data["not_yet"] = {"Windows": "https://github.com/example/issues/16"}
-    cells = _cells(apps_status.platforms(data))
-    assert "Pointe 9.9.9 · macOS 15+ · 7.0 MB" in cells["mac"] and "android" not in cells and "windows" in cells
+    assert apps_status.hero(data).endswith('<a href="https://github.com/example/issues/16">Windows</a>: help build it</span></p>')
+    data["not_yet"] = {}
+    assert apps_status.hero(data).endswith("in the browser</a></span></p>")
 
 
-def test_while_the_iphone_has_no_store_link_its_cell_offers_the_beta_and_never_a_badge():
-    data = copy.deepcopy(PLATFORMS)
-    del data["iphone"]["app_store_url"]
-    cell = _cells(apps_status.platforms(data))["iphone"]
-    assert 'href="https://testflight.apple.com/join/EXAMPLE1">Join the iPhone beta' in cell and "<img" not in cell
-    data["iphone"] = {"status": "opening-soon", "testflight_url": ""}
-    cell = _cells(apps_status.platforms(data))["iphone"]
-    assert "Opening soon" in cell and "href" not in cell
+def test_the_linux_card_carries_the_install_line_with_its_copy_button_and_the_guide():
+    cards = apps_status.render(PLATFORMS)
+    linux = cards[cards.index('data-app="linux"'):]
+    assert cards.index('data-app="mac"') < cards.index('data-app="iphone"') < cards.index('data-app="linux"')
+    assert 'id="install-linux"' in cards[cards.rindex("<div", 0, cards.index('data-app="linux"')):]
+    code = linux[linux.index('<div class="cmd" data-cmd><pre><code>') + 37:linux.index("</code></pre>")]
+    assert html.unescape(code.replace("<wbr>", "")) == PLATFORMS["linux"]["install"], "Copy copies exactly the line"
+    assert "https://example.com/<wbr>install.sh" in code and "https:/<wbr>" not in code
+    assert '</code></pre><button type="button" class="copy" hidden>Copy</button></div>' in linux
+    assert 'href="docs/linux/"' in linux
 
 
-def test_while_the_mac_waits_its_cell_says_so():
-    data = copy.deepcopy(PLATFORMS)
-    data["mac"] = {"status": "coming-soon", "download_url": ""}
-    cell = _cells(apps_status.platforms(data))["mac"]
-    assert "Coming soon" in cell and ".dmg" not in cell and "href" not in cell
-
-
-@pytest.mark.parametrize("key,value", [("not_yet", {"Android": "http://example.com/15"}), ("linux", {"install": "", "docs_url": "docs/linux/"})])
-def test_a_platform_link_must_be_https_and_the_linux_line_must_be_there(key, value):
+@pytest.mark.parametrize("key,value,where", [("not_yet", {"Android": "http://example.com/15"}, "not_yet"),
+                                             ("linux", {"install": "", "docs_url": "docs/linux/"}, "linux"),
+                                             ("web", {}, "web")])
+def test_a_platform_link_must_be_https_and_the_lines_must_be_there(key, value, where):
     data = copy.deepcopy(PLATFORMS)
     data[key] = value
-    with pytest.raises(ValueError, match=key):
-        apps_status.platforms(data)
+    with pytest.raises(ValueError, match=where):
+        apps_status.page(apps_status.PAGE.read_text(), data)
 
 
 def test_the_linux_line_is_the_installer_this_site_serves_as_a_hub():
@@ -236,6 +238,12 @@ def test_the_linux_line_is_the_installer_this_site_serves_as_a_hub():
     assert "--hub)" in (ROOT / "install.sh").read_text()
     assert "curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh" in (ROOT / "docs" / "linux.md").read_text()
     assert (ROOT / "site" / "pointe" / DATA["linux"]["docs_url"] / "index.html").exists()
+
+
+def test_the_browser_link_lands_on_the_call_in_chrome():
+    path, anchor = DATA["web"]["docs_url"].split("#")
+    page = (ROOT / "site" / "pointe" / path / "index.html").read_text()
+    assert f'id="{anchor}"' in page and "The call is a page in Chrome" in page
 
 
 def test_the_not_yet_platforms_are_the_ones_the_docs_rule_out():
@@ -250,9 +258,4 @@ def test_the_page_carries_apples_badge_unmodified_and_the_credit_line():
     text = apps_status.PAGE.read_text()
     assert f'src="{apps_status.BADGE}"' in text
     assert "App Store is a service mark of Apple Inc." in text and "the Apple logo" in text
-
-
-def test_the_platforms_row_sits_in_the_hero():
-    text = apps_status.PAGE.read_text()
-    hero = text[text.index('<section class="hero"'):text.index("</section>", text.index('<section class="hero"'))]
-    assert apps_status.marks("platforms")[0] in hero and apps_status.marks("hero-cta")[0] in hero
+    assert "platforms:begin" not in text
