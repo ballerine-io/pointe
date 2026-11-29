@@ -382,6 +382,9 @@ update it here.</p>
 </tbody>
 </table></div>
 <p>A change to <code>apps.yml</code> or <code>ui.yml</code> (or <code>tools/ui_guard.py</code>, for <code>ui</code>) starts that workflow too.</p>
+<p>A test that runs the system's keychain tool, or code that would with a fake in its place, is marked <code>keychain</code>: it runs in CI, or
+with <code>POINTE_KEYCHAIN_TESTS=1</code>, never by default on a developer's Mac and never from <code>tools/test-changed</code>
+(<code>tests/test_keychain_guard.py</code> fails on one that is not marked).</p>
 <p>UI tests never run on a developer's Mac (see <a href="#the-apps">The apps</a>). A new test that takes more than a second or two,
 or starts Chrome, gets <code>@pytest.mark.slow</code>; CI prints the slowest 50 (<code>--durations=50</code>). A test that times real
 waits of a second or less gets <code>@pytest.mark.serial</code>: CI runs it alone, after the parallel run.</p>

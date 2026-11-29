@@ -65,6 +65,16 @@ def on_a_mac(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
 
 
+KEYCHAIN_OPT_IN = "POINTE_KEYCHAIN_TESTS"
+
+
+def keychain_tests_run(env) -> bool:
+    """Whether tests marked keychain run: in CI, or where a person asked for them (POINTE_KEYCHAIN_TESTS=1). Never by
+    default on somebody's Mac: `security` asked to store an item in a keychain it cannot find puts a system dialog on
+    their screen, whose default button resets their keychain (2026-11-29)."""
+    return str(env.get("CI", "")).lower() in ("1", "true") or env.get(KEYCHAIN_OPT_IN) == "1"
+
+
 def pytest_addoption(parser):
     parser.addoption("--runslow", action="store_true", help="run the tests marked slow too (CI and the release gate do)")
 
@@ -78,6 +88,11 @@ def pytest_collection_modifyitems(config, items):
         if any("headless Chrome" in str(m.kwargs.get("reason", "")) for m in item.iter_markers("skipif")):
             item.add_marker(pytest.mark.chrome)
             item.add_marker(pytest.mark.slow)
+    if not keychain_tests_run(os.environ):
+        off = pytest.mark.skip(reason=f"keychain: runs in CI, or with {KEYCHAIN_OPT_IN}=1")
+        for item in items:
+            if "keychain" in item.keywords:
+                item.add_marker(off)
     if config.getoption("--runslow"):
         return
     skip = pytest.mark.skip(reason="slow: runs in CI and at a release (--runslow)")

@@ -20,6 +20,8 @@ import release_tarball  # noqa: E402
 import terminal_setup  # noqa: E402
 import uninstall  # noqa: E402
 
+pytestmark = pytest.mark.keychain  # the installer runs here with only a fake `security` first on PATH between it and the real tool
+
 INSTALL = ROOT / "install.sh"
 UV = shutil.which("uv")
 pytestmark = pytest.mark.skipif(UV is None, reason="needs uv")
