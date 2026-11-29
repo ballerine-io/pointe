@@ -4,8 +4,8 @@
 - Reply length ("replies.length"): Brief, Concise, Detailed or Thorough. Concise is the length Pointe always had; the
   limits of each level are conversation.LENGTHS. "Tell me more" still lengthens one answer and changes nothing here.
 - Speaking speed ("voice.speed"): 0.8x to 1.2x in steps of 0.1, kept per device (the Mac app, the iPhone app, the
-  page): AirPods on the phone and speakers on the Mac want different speeds. A voice with no speed number (Gemini) and
-  a realtime front hide the control (`speed_shown`).
+  page): AirPods on the phone and speakers on the Mac want different speeds. A voice with no speed number (Gemini)
+  shows the control greyed, with the reason and the key that brings it (`speed_why`); a realtime front hides it.
 - Clean up my words ("polish"): a cleaned line under each thing the user says, on the screen only.
 - Whisper: whisper.py's own setting, shown in the same row.
 
@@ -14,6 +14,8 @@ The phrases are matched in code, on a whole short utterance, before the per-answ
 """
 
 import re
+
+import voice_matrix
 
 LEVELS = ("brief", "concise", "detailed", "thorough")
 DEFAULT_LEVEL = "concise"
@@ -52,6 +54,7 @@ COPY = {
     "speedSay": "Or say it: “speak faster”, “slow down”. The next sentence takes the new speed.",
     "sheetSay": "Or say it: “be more concise”, “speak faster”, “clean up my words”, “whisper mode”.",
     "allSettings": "All settings",
+    "speedGreyed": "not with this voice",
 }
 
 SPEED_NAMES = dict(zip(SPEEDS, ("slowest", "slower", "normal", "faster", "fastest")))
@@ -76,7 +79,18 @@ def speed_for(speeds: dict, surface: str) -> float:
 def speed_shown(front: str, mouth: str) -> bool:
     """The speed control is shown: a cascaded call whose voice takes a speed. Gemini's TTS has only a style prompt, so
     its speed would be approximate; a realtime front speaks with its own voice."""
-    return front == "brain" and (mouth or "").split(":")[0] in ("elevenlabs", "soniox", "openai", "local")
+    row = voice_matrix.mouth(mouth or "")
+    return front == "brain" and row is not None and row.speed is not None
+
+
+def speed_why(front: str, mouth: str, present: set, voice_local: bool = False) -> dict | None:
+    """Why the speed control is greyed, and the key that brings it: for a voice with no speed number, the table's own
+    reason and suggestion (voice_matrix.py). None when the control works, and for a realtime front, whose model speaks
+    with a voice of its own that no key changes."""
+    if front != "brain" or not mouth or speed_shown(front, mouth):
+        return None
+    row = next(f for f in voice_matrix.features(mouth, present, voice_local) if f["id"] == "speed")
+    return {"reason": row["reason"], "line": row["suggest"]["line"]} if row["state"] == "greyed" else None
 
 
 UP, DOWN = "up", "down"

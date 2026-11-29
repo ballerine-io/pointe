@@ -13172,6 +13172,7 @@ async def page():
             .replace("{{APPROVALS}}", (here / "ui_approvals.html").read_text())
             .replace("{{ADDRESSED}}", (here / "ui_addressed.html").read_text())
             .replace("{{TONES}}", (here / "ui_tones.html").read_text())
+            .replace("{{VOICES}}", (here / "ui_voices.html").read_text())
             .replace("{{QUICK}}", (here / "ui_quick.html").read_text())
             .replace("{{DIRECT}}", (here / "ui_direct.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
@@ -13910,7 +13911,10 @@ async def _apply_speed() -> None:
 def _quick_status() -> dict:
     """What the quick-settings row shows on every surface. Speed is per device: each shows its own entry."""
     by = state.by_voice
+    why = None if _speed_shown() else quick.speed_why(FRONT, _voice_mouth(), {v for v in vendors.KEYS if vendors.has(v)},
+                                                      vendors.voice_local())
     return {"length": PREFS.get("replies.length"), "speeds": PREFS.get("voice.speed"), "speed_shown": _speed_shown(),
+            **({"speed_why": why} if why else {}),
             "by_voice": {"key": by[0], "at": by[1]} if by else None}
 
 

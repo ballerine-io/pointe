@@ -32,6 +32,7 @@ struct CallView: View {
     @State private var showMeetingSettings = false
     @State private var showVoiceLock = false
     @State private var showApprovals = false
+    @State private var showVoices = false
     @State private var showConflictSettings = false
     @State private var showAlerts = false
     @State private var showIgnored = false
@@ -379,6 +380,9 @@ struct CallView: View {
         .sheet(isPresented: $showApprovals) {
             ApprovalsSheet(load: loadApprovals).sheetSurface()
         }
+        .sheet(isPresented: $showVoices) {
+            VoicesSheet(load: loadVoices, change: changeVoices).sheetSurface()
+        }
         .sheet(isPresented: $showAbout) {
             AboutSheet(mac: status?.version).presentationDetents([.medium]).sheetSurface()
         }
@@ -700,6 +704,7 @@ struct CallView: View {
         case .dictionary: showDictionary = true
         case .voiceLock: showVoiceLock = true
         case .approvals: showApprovals = true
+        case .voices: showVoices = true
         case .conflicts: showConflictSettings = true
         case .show: showSettings = true
         case .about: showAbout = true
@@ -1271,6 +1276,17 @@ struct CallView: View {
     private func loadApprovals() async -> [API.Approval]? {
         if demo != nil { return Demo.approvals }
         return try? await call.api.approvals().approvals
+    }
+
+    /// Voices: whose voice is whose and what the vendor in use can do; nil when it did not load.
+    private func loadVoices() async -> API.Voices? {
+        if demo != nil { return Demo.voices }
+        return try? await call.api.voices()
+    }
+
+    private func changeVoices(_ body: [String: any Sendable]) async -> Result<API.Voices, VoicesFailure> {
+        if demo != nil, let sample = Demo.voices { return .success(sample) }
+        do { return .success(try await call.api.changeVoices(body)) } catch { return .failure(.from(error)) }
     }
 
     private func loadDictionary() async -> Result<API.DictionaryPage, VocabularyFailure> {

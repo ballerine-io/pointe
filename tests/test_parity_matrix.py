@@ -17,7 +17,11 @@ from generated import same_as_generated  # noqa: E402
 
 # A gap that is known and being closed. Each entry is (feature id, surface). The test fails for a gap that is not
 # listed, and for a listed gap that is closed: delete the entry in the change that closes it. The aim is an empty set.
-KNOWN_GAPS: set[tuple[str, str]] = set()
+KNOWN_GAPS: set[tuple[str, str]] = {
+    # Voices (docs/features/voices.md): the apps have the choices and what is greyed; these three are the page's until
+    # the apps' own Voices screens are built (design/agent-mode, P5).
+    ("voices.previews", "ios"), ("voices.previews", "mac"), ("voices.all", "ios"), ("voices.all", "mac"), ("voices.vendor", "mac"),
+}
 
 MATRIX = parity.scan()
 

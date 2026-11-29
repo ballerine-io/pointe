@@ -968,6 +968,11 @@ def speed_delta(mouth, speed: float):
     """The settings change that sets a running mouth's speed, for a TTSUpdateSettingsFrame; None for a voice with no
     speed number."""
     settings = getattr(mouth, "_settings", None)
-    if settings is None or "speed" not in {f.name for f in dataclasses.fields(settings)}:
+    names = {f.name for f in dataclasses.fields(settings)} if settings is not None else set()
+    if "generation_config" in names:  # Cartesia keeps its speed there
+        from pipecat.services.cartesia.tts import GenerationConfig
+
+        return type(settings)(generation_config=GenerationConfig(speed=speed))
+    if "speed" not in names:
         return None
     return type(settings)(speed=speed)

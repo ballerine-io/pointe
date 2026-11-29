@@ -38,10 +38,10 @@ By the same scan, at a pre-release build (2026-11-21) (kept in `tools/parity_bas
 
 | Surface | yes before | no before | yes now | no now | n/a |
 |---|---|---|---|---|---|
-| Page | 73 | 1 | 131 | 0 | 25 |
-| iPhone | 79 | 1 | 140 | 0 | 16 |
-| Mac | 43 | 40 | 146 | 0 | 10 |
-| Linux hub | (not a surface then) | | 131 | 0 | 25 |
+| Page | 73 | 1 | 139 | 0 | 25 |
+| iPhone | 79 | 1 | 145 | 2 | 17 |
+| Mac | 43 | 40 | 151 | 3 | 10 |
+| Linux hub | (not a surface then) | | 139 | 0 | 25 |
 
 The pre-release Mac app had the call, typing, approvals, sessions by machine, the brain dump and New session. It had none
 of: meetings, briefings, challenge, whisper, the dictionary, the conflict alarm, show while it says, machines and

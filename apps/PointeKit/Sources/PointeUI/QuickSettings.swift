@@ -38,6 +38,7 @@ enum QuickCopy {
     static let speedSay = "Or say it: “speak faster”, “slow down”. The next sentence takes the new speed."
     static let sheetSay = "Or say it: “be more concise”, “speak faster”, “clean up my words”, “whisper mode”."
     static let allSettings = "All settings"
+    static let speedGreyed = "not with this voice"
 }
 
 extension API {
@@ -47,6 +48,15 @@ extension API {
         var speeds: [String: Double]?
         var speed_shown: Bool?  // false on a voice with no speed number (Gemini) or a realtime front: no speed control
         var by_voice: ByVoice?
+        /// With a voice that has no speed number: why, and the key that brings the speed (pointe/voice_matrix.py). The
+        /// control is then shown greyed with these words, not hidden.
+        var speed_why: SpeedWhy? = nil
+
+        struct SpeedWhy: Decodable, Equatable {
+            let reason: String
+            let line: String
+            var spoken: String { "\(reason) \(line)." }
+        }
 
         struct ByVoice: Decodable, Equatable {
             let key: String
@@ -119,6 +129,7 @@ struct QuickModel: Equatable {
     var length = QuickRule.defaultLevel
     var speed = 1.0
     var speedShown = false
+    var speedWhy: API.QuickStatus.SpeedWhy?  // greyed: no speed with this voice, and why
     var polish = false
     var whisper: Bool?  // nil: this Mac has no whisper mode
     var microphone = "always"
@@ -132,6 +143,7 @@ struct QuickModel: Equatable {
         length = quick?.length.map { QuickRule.level($0).value } ?? QuickRule.defaultLevel
         speed = quick?.speeds?[QuickRule.surface] ?? 1
         speedShown = quick?.speed_shown == true
+        speedWhy = speedShown ? nil : quick?.speed_why
         polish = status?.polish ?? false
         whisper = status?.whisper.map(\.on) ?? (quick != nil ? false : nil)
         self.microphone = microphone
@@ -243,6 +255,12 @@ struct QuickSheet: View {
                                 .pickerStyle(.segmented)
                                 .accessibilityIdentifier("quickSpeed")
                                 hint(QuickRule.speed(speed).hint, "quickSpeedHint")
+                            }
+                        } else if let why = model.speedWhy {
+                            section(QuickCopy.speed, "gauge.with.dots.needle.33percent") {
+                                hint(why.reason, "quickSpeedGreyed")
+                                Text(why.line).font(.brand(.footnote)).foregroundStyle(Brand.text).textSelection(.enabled)
+                                    .accessibilityIdentifier("quickSpeedUnlock")
                             }
                         }
                     }
@@ -394,6 +412,14 @@ public struct QuickRow: View {
                     .accessibilityLabel(QuickCopy.speed)
                     .accessibilityValue(QuickRule.speedLabel(model.speed))
                     .accessibilityIdentifier("quickSpeed")
+                } else if let why = model.speedWhy {
+                    QuickChipLabel(symbol: "gauge.with.dots.needle.33percent", text: QuickRule.speedLabel(1), menu: false)
+                        .opacity(0.45)
+                        .help(why.spoken)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(QuickCopy.speed), \(QuickCopy.speedGreyed)")
+                        .accessibilityHint(why.spoken)
+                        .accessibilityIdentifier("quickSpeedGreyed")
                 }
             }
             toggle(QuickCopy.polishChip, label: QuickCopy.polish, symbol: "wand.and.sparkles", on: model.polish, glow: glowing == "polish",

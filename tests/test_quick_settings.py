@@ -285,13 +285,37 @@ def test_a_voice_with_no_speed_number_hides_the_control_and_says_so(d, monkeypat
     ears, reached, said = _ears(d, monkeypatch)
     asyncio.run(ears._take("speak faster"))
     assert d.PREFS.get("voice.speed") == {} and not pushed and said == ["Not with this voice."]
-    assert client_for(d).get("/voice/status").json()["quick"]["speed_shown"] is False
+    shown = client_for(d).get("/voice/status").json()["quick"]
+    assert shown["speed_shown"] is False
+    # not hidden: greyed, with the table's reason and the key that brings a speed (voice_matrix.py)
+    assert shown["speed_why"]["reason"] == "Gemini Flash-Lite has no speed number, only a style prompt, so a speed would be a guess."
+    assert shown["speed_why"]["line"] == "Speaking speed: choose ElevenLabs v4 Turbo in Settings, Voices. Its key is already saved"
 
 
 def test_a_realtime_front_hides_the_speed():
     assert not quick.speed_shown("gemini", "elevenlabs:eleven_v4_turbo")
     assert quick.speed_shown("brain", "elevenlabs:eleven_v4_turbo") and quick.speed_shown("brain", "local:kokoro-mlx")
     assert not quick.speed_shown("brain", "gemini:gemini-3.8-flash-lite-tts")
+    # the table decides (voice_matrix.py): every mouth with a speed number, and none without
+    import vendors
+    import voice_matrix
+    for m in voice_matrix.MOUTHS:
+        if m.built:
+            assert quick.speed_shown("brain", m.id) == (m.speed is not None), m.id
+            assert (m.vendor in vendors.SPEED_VENDORS or m.vendor == "cartesia") == (m.speed is not None), m.id
+    assert quick.speed_why("gemini", "", {"gemini"}) is None, "a realtime front: its model's own voice, nothing to unlock"
+    assert quick.speed_why("brain", "elevenlabs:eleven_v4_turbo", {"elevenlabs"}) is None
+    assert quick.speed_why("brain", "gemini:gemini-3.8-flash-lite-tts", {"gemini"})["line"] == \
+        "Speaking speed: add an ElevenLabs key, pointe key elevenlabs"
+
+
+def test_cartesia_takes_a_new_speed_mid_call_where_it_keeps_one(monkeypatch):
+    import vendors
+    monkeypatch.setenv("CARTESIA_API_KEY", "synthetic")
+    mouth = vendors.build_mouth("cartesia:sonic-3.6:synthetic-voice", 24000, None)
+    delta = vendors.speed_delta(mouth, 1.2)
+    asyncio.run(mouth._update_settings(delta))
+    assert mouth._settings.generation_config.speed == 1.2 and mouth._settings.voice == "synthetic-voice"
 
 
 def test_each_device_sets_its_own_speed_through_the_prefs(d, monkeypatch):

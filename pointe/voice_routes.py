@@ -23,7 +23,7 @@ import voices
 
 def install(app, host) -> None:
     from fastapi import Request
-    from fastapi.responses import PlainTextResponse, Response
+    from fastapi.responses import JSONResponse, Response
 
     from remote import Remote
 
@@ -42,10 +42,11 @@ def install(app, host) -> None:
         """The page on this machine, a script with its token, or the owner's phone; never a person's key."""
         return not Remote.on_tls_listener(request.scope) or bool(request.scope.get("state", {}).get("pointe_phone"))
 
-    refused = PlainTextResponse("forbidden", status_code=403)
+    refused = JSONResponse({"detail": "forbidden"}, status_code=403)
 
     def no(words: str, status: int = 409):
-        return PlainTextResponse(words, status_code=status)
+        """Why not, in words a screen shows as they are: {"detail": ...}, as the apps read a refusal."""
+        return JSONResponse({"detail": words}, status_code=status)
 
     def status() -> dict:
         return voices.status(host.present(), host.voice_local(), host.owner())

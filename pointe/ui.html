@@ -1325,6 +1325,7 @@
         <button type="button" data-section="voicelock" onclick="settingsJump('voicelock')">Voice lock</button>
         <button type="button" data-section="machines" onclick="settingsJump('machines')">Machines</button>
         <button type="button" data-section="agents" onclick="settingsJump('agents')">Agents</button>
+        <button type="button" data-section="g-voices" onclick="settingsJump('g-voices')">Voices</button>
         <button type="button" data-section="phone" onclick="settingsJump('phone')">Phone</button>
         <button type="button" data-section="g-dictionary" onclick="settingsJump('g-dictionary')">Dictionary</button>
         <button type="button" data-section="g-briefings" onclick="settingsJump('g-briefings')">Briefings</button>
@@ -1473,6 +1474,32 @@
           <div class="note foot">Talk to an agent like a session: "talk to hermes", or "ask openclaw to …". Its replies come in when
             it is done, and wait in "what needs me" if you are busy. OpenClaw: the gateway token. Hermes: the API server key. The
             credential goes to this Mac's Keychain and is never shown again.</div>
+        </section>
+        <section class="group" id="g-voices" aria-labelledby="voices-h">
+          <h3 id="voices-h">Voices</h3>
+          <div class="note" id="voices-lede"></div>
+          <div class="card">
+            <div class="vlabel" id="voices-choosing"></div>
+            <div id="voices-who" role="tablist" aria-labelledby="voices-choosing"></div>
+            <div id="voices-line"><span id="voices-sample" dir="auto"></span><button type="button" id="voices-edit"></button></div>
+            <div id="voices-filters">
+              <input id="voices-search" type="search" autocomplete="off" hidden>
+              <button type="button" class="vf" id="voices-f-he" aria-pressed="false"></button>
+              <button type="button" class="vf" id="voices-f-fav" aria-pressed="false"></button>
+              <button type="button" class="vf" id="voices-f-free" aria-pressed="false"></button>
+            </div>
+            <div class="note" id="voices-greyed" role="status" hidden></div>
+            <ul id="voices-list" aria-label="Voices"></ul>
+            <div class="row"><button type="button" id="voices-all" hidden></button></div>
+            <div class="err" id="voices-err" role="alert"></div>
+            <div id="voices-alike"></div>
+          </div>
+          <div class="note foot" id="voices-preview-note"></div>
+          <div class="vlabel" id="voices-features-h"></div>
+          <div class="card"><ul id="voices-features"></ul></div>
+          <div class="vlabel" id="voices-vendors-h"></div>
+          <div class="card"><table id="voices-vendors"></table><div class="ok" id="voices-next" role="status"></div></div>
+          <div class="note foot" id="voices-vendors-hint"></div>
         </section>
         <section id="phone" class="group" aria-labelledby="ph-h">
           <h3 id="ph-h">Phone</h3>
@@ -4548,6 +4575,7 @@
     thinkingPrefsShow(prefs);
     tonesPrefsShow(prefs);
     approvalsShow();
+    voicesShow();
     $('pref-conflicts').checked = prefs['conflicts.on'] !== false;
     $('pref-conflicts-spoken').value = prefs['conflicts.spoken'] === false ? 'card' : 'spoken';
     $('pref-watch').checked = !!prefs['alerts.watch_approve'];
@@ -5805,6 +5833,7 @@
 {{APPROVALS}}
 {{ADDRESSED}}
 {{TONES}}
+{{VOICES}}
 {{QUICK}}
 {{DIRECT}}
 </body>

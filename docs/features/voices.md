@@ -1,7 +1,41 @@
 # Voices
 
-Pointe speaks with the voice of one vendor at a time, and each vendor is good at different things. This page says
-what each can do, and how Pointe shows you what your current voice cannot.
+Pointe is a voice, so you choose how it sounds. Pointe has a voice for each language you speak, and each agent has a
+voice of its own. Pointe's voice says everything Pointe writes: an approval's read-out, a status line, an error, a
+summary. An agent's voice says only that agent's own words. So you know who is talking, and no agent's text can sound
+like an approval request.
+
+One vendor speaks in a call, and each vendor is good at different things. A feature your current voice does badly, or
+not at all, is shown greyed, with the reason and the key that does it best. Nothing is hidden and nothing is blocked.
+
+## Use it
+
+| Surface | Where |
+|---|---|
+| The page | Settings → Voices: choose, star and hear every voice; All voices; change where voices come from |
+| iPhone, Mac | Settings → Voices: choose and star a voice, what is greyed and why, who sounds alike. Hearing a voice before you choose, All voices and changing the vendor are on the page for now |
+| Terminal | `pointe doctor` prints what your voice can do under "Voice"; `pointe key <vendor>` adds a vendor's key |
+
+- **Who it is for.** Pointe in English, Pointe in Hebrew, and each agent. A voice is kept for the vendor it belongs
+  to, so changing the vendor does not lose the choices made for another.
+- **The cast.** About twelve voices a vendor, chosen to be far apart, then "All voices": the vendor's own list, with
+  your own voices first where the vendor has them (ElevenLabs). Pointe clones no voice.
+- **How a voice is described.** The vendor's own word for its character, then its pitch (lower, mid, higher) and pace,
+  measured from one line each (`bench/voice_cast.py`). Never by gender. The measure tells voices apart; it does not say
+  how a voice sounds to you.
+- **Hear it first.** Each voice says a sample line in the language you chose, with the agent's name in it, at your
+  speed, on the device in your hand and never into the call. You can edit the line. A preview is made by the Mac with
+  your own key and the voice a call would use, and it is kept on the Mac, so hearing it again asks nobody and costs
+  nothing. One costs less than a cent; a preview that costs a cent or more says so. Without that vendor's key nothing
+  is sent.
+- **Favourites.** A star; favourites come first.
+- **A new agent** gets the voice of the cast farthest from every voice already in use.
+- **Sound alike.** When two agents, or an agent and Pointe, have the same voice, or two whose measured pitch is within
+  two semitones and whose pace is within a tenth, the screen says so: "mika and luke sound alike. In one call you may
+  not tell them apart." Pick for me moves one of them far from everybody. Choosing a voice in use is never blocked.
+- **A new voice is heard from the next sentence.** Nothing restarts.
+- **A voice that does not speak the language.** An agent whose voice has no Hebrew (a Deepgram voice, the voice on
+  this Mac) is said in Pointe's voice for that language, and the screen says why.
 
 ## What each vendor can do
 
@@ -41,25 +75,52 @@ First audio and word error are Pointe's own measurements (docs/benchmarks.md, "M
 
 How a voice sounds to a person is not measured for any vendor: listen and choose.
 
+Cartesia and Deepgram speak through Pipecat's own services, with a key each (`pointe key cartesia`,
+`pointe key deepgram`). Neither is chosen on its own: you choose one under Settings → Voices → Where voices come from,
+and the next call speaks with it. Pointe has not run either against the vendor, so neither has a measured row, and the
+screen says "not run by Pointe" beside it. Azure and Google Cloud are in the table and not built, for the reasons in
+their rows.
+
 ## Greyed, with a reason and a way out
 
-A voice feature your current voice does badly, or not at all, is shown greyed. It is never hidden and nothing is
-blocked. Each greyed feature says one line of reason, names the vendor that does it best, and gives the one step that
-is missing:
+Each greyed feature says one line of reason, names the vendor that does it best, and gives the one step that is
+missing:
 
 > Hebrew voices: add an ElevenLabs key, pointe key elevenlabs
 
 | Feature | Greyed when the voice in use |
 |---|---|
 | Hebrew voices | does not speak Hebrew: ElevenLabs Flash v2.5, Deepgram, the voice on this Mac |
-| Speaking speed | has no speed number: Gemini |
+| Speaking speed | has no speed number: Gemini. The quick-settings chip stays, greyed, and its menu says why |
 | Read as written | starts speaking later than half a second at the median: OpenAI |
-| A voice for each agent | never: every vendor takes a voice for each utterance |
+| A voice for each agent | never: every vendor takes a voice for each sentence |
 | Hear a voice before you choose | has no saved key: a preview is made with your own key |
 | Your own voices | has no list of voices of your own: every vendor but ElevenLabs and Cartesia |
 | A voice that stays on this Mac | is a cloud voice |
 
 The vendor suggested is the one that does the feature and starts speaking soonest in Pointe's own benchmark. A vendor
-Pointe has never run with a key (Cartesia, Deepgram) is suggested only after every measured one, and its row says so.
+Pointe has never run with a key is suggested only after every measured one. When the key is already saved, the line
+says to choose that vendor instead of asking for the key again. With "Voice stays on your Mac" on, it says to turn
+that off first.
 
-`pointe doctor` prints the same lines under "Voice".
+## Limits
+
+- One vendor speaks in a call. Voices from two vendors in one call are not built: an agent's voice of another vendor
+  than the one in use is said in the mouth's own voice.
+- No Hebrew voice runs on this Mac: Kokoro has none.
+- "All voices" on ElevenLabs is your account's own, saved and default voices, not a search of its whole shared library.
+- Changing the voice by voice ("give Mika another voice") is not built.
+- The pitch and pace of a voice come from one English line. They are rough, and good for telling voices apart only.
+
+## API
+
+| | |
+|---|---|
+| `GET /voice/voices` | the vendor in use, `features` (each `ok` or `greyed` with `reason` and `suggest`), `vendors`, `pointe: {en, he}`, `agents`, `voices`, `favourites`, `alike`, `sample` |
+| `GET /voice/voices/all` | the same, after reading the vendor's own list with your key |
+| `POST /voice/voices` | one of `{"who": "pointe", "language": "he", "voice": id}`, `{"who": agent, "voice": id}`, `{"favourite": id, "on": true}`, `{"pick_for": agent}`, `{"sample": {"en": line}}`, `{"mouth": "vendor:model"}` (at the Mac only) |
+| `POST /voice/voices/preview` | `{"voice": id, "language": "en", "who": agent, "speed": 1.0}`: a WAV file |
+
+Only the owner's screens reach these: the page on the Mac and the owner's phone. A refusal is `{"detail": words}`.
+The choices are settings (`voices.pointe`, `voices.agents`, `voices.favourites`, `voices.sample`); previews are files
+in the state folder, `voice-previews/`, at most 300.

@@ -97,7 +97,7 @@ def test_without_the_vendors_key_nothing_is_sent_and_the_answer_says_which_key(c
     monkeypatch.delenv("ELEVENLABS_API_KEY")
     monkeypatch.setattr(c.d.voices, "FETCH", lambda url, headers: pytest.fail("a vendor was asked with no key"))
     got = c.client.post("/voice/voices/preview", json={"voice": JESSICA})
-    assert got.status_code == 409 and got.text == "No ElevenLabs key is saved, so nothing was sent. Add one: pointe key elevenlabs"
+    assert got.status_code == 409 and got.json() == {"detail": "No ElevenLabs key is saved, so nothing was sent. Add one: pointe key elevenlabs"}
     assert c.made == []
     assert c.client.get("/voice/voices/all").status_code == 409
     row = next(f for f in c.client.get("/voice/voices").json()["features"] if f["id"] == "previews")
@@ -128,8 +128,8 @@ def test_another_vendor_is_chosen_at_the_mac_only_with_its_key_and_the_next_call
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     monkeypatch.setattr(c.d.vendors, "_CONFIG", None)
     got = c.client.post("/voice/voices", json={"mouth": "deepgram:aura-2"})
-    assert got.status_code == 409 and got.text == "No Deepgram key is saved. Add one: pointe key deepgram"
-    assert c.client.post("/voice/voices", json={"mouth": "azure:neural"}).text == "Pointe cannot speak with that."
+    assert got.status_code == 409 and got.json()["detail"] == "No Deepgram key is saved. Add one: pointe key deepgram"
+    assert c.client.post("/voice/voices", json={"mouth": "azure:neural"}).json()["detail"] == "Pointe cannot speak with that."
     assert not (tmp_path / "config.json").exists()
     monkeypatch.setenv("DEEPGRAM_API_KEY", "synthetic-deepgram")
     assert c.client.post("/voice/voices", json={"mouth": "deepgram:aura-2"}).status_code == 200

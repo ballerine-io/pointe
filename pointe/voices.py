@@ -558,10 +558,12 @@ def status(present: set, voice_local: bool = False, owner: str = "") -> dict:
         "vendors": voice_matrix.vendors(choice, present),
         "pointe": {lang: (v.public() if (v := find(vendor, pointe_voice(lang, vendor))) else None) for lang in LANGUAGES},
         "agents": [{"name": name, "voice": voice.public() if voice else None,
+                    "sample": {lang: sample_line(lang, name, owner) for lang in LANGUAGES},
                     **({"fallback": refs[name].fallback} if refs[name].fallback else {})}
                    for name, voice, _ in who if name in refs],
         "voices": listed, "favourites": favourites, "alike": alike_pairs(),
         "sample": {lang: sample_line(lang, owner=owner) for lang in LANGUAGES},
+        "sample_template": {lang: _pref("voices.sample").get(lang) or SAMPLES[lang] for lang in LANGUAGES},
         "all": bool(row and (row.voices == "api" or voice_casts.FIXED.get(vendor))),
         "cost": row.cost_note if row else "", "usd_per_1k": row.usd_per_1k if row else None,
     }

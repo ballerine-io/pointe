@@ -838,6 +838,16 @@ struct API {
 
     // MARK: audio briefings
 
+    /// Voices (Voices.swift): whose voice is whose, and what the vendor in use can do.
+    func voices() async throws -> Voices {
+        try JSONDecoder().decode(Voices.self, from: try await checked(request("voice/voices")))
+    }
+
+    /// One change to the voices; the Mac answers with all of it again.
+    func changeVoices(_ body: [String: any Sendable]) async throws -> Voices {
+        try JSONDecoder().decode(Voices.self, from: try await checked(request("voice/voices", method: "POST", body: body)))
+    }
+
     /// The approvals record (Approvals.swift), newest first.
     func approvals() async throws -> ApprovalsPage {
         try JSONDecoder().decode(ApprovalsPage.self, from: try await checked(request("voice/approvals")))

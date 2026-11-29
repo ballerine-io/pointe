@@ -59,7 +59,7 @@ another vendor. The next sentence takes a new speed (a Pipecat settings frame, q
 | Soniox | `speed` (0.7 to 1.3) |
 | OpenAI | `speed` (0.25 to 4.0); whether `gpt-4o-mini-tts` honours it is not measured |
 | Kokoro (both local builds) | `speed` (0.5 to 2.0) |
-| Gemini | no number, only a style prompt: the speed control is hidden |
+| Gemini | no number, only a style prompt: the speed control is greyed, and says why and which key brings a speed ([Voices](voices.md)) |
 
 A realtime front (`CLAUDE_VOICE_FRONT=gemini|openai`) speaks with its own voice: the speed control is hidden there too.
 At 1× nothing new is sent to any vendor.
@@ -75,5 +75,5 @@ row against real use.
 
 | | |
 |---|---|
-| `GET /voice/status` | `quick: {length, speeds: {mac, iphone, page}, speed_shown, by_voice: {key, at} \| null}`, and `polish` |
+| `GET /voice/status` | `quick: {length, speeds: {mac, iphone, page}, speed_shown, speed_why: {reason, line} (only when greyed), by_voice: {key, at} \| null}`, and `polish` |
 | `POST /voice/prefs` | `{"replies.length": "brief"}`, `{"voice.speed": {"iphone": 1.1}}` (a device sends only its own; the others stay), `{"polish": true}`, `{"whisper": true}` |

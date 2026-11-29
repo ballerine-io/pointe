@@ -161,6 +161,25 @@ COPY = {
     "allVoices": "All voices",
     "favourites": "Favourites",
     "notMeasured": "not run by Pointe",
+    "pointeEn": "Pointe, English",
+    "pointeHe": "Pointe, Hebrew",
+    "choosing": "Choosing the voice of",
+    "speaksHebrew": "Speaks Hebrew",
+    "notInUse": "Not in use",
+    "search": "Search voices",
+    "play": "Play sample",
+    "use": "Use",
+    "inUse": "In use",
+    "yours": "Yours",
+    "editLine": "Edit the line",
+    "previewNote": "A preview is made with your own key and kept on this Mac, so hearing it again is free. One costs less "
+                   "than a cent.",
+    "nextCall": "The next call speaks with it.",
+    "englishOnly": "English only",
+    "hebrewToo": "Hebrew",
+    "free": "free",
+    "noAgents": "No agents yet. Each agent you connect gets a voice of its own here.",
+    "failed": "The voices did not load from the Mac.",
 }
 FEATURES = ("hebrew", "speed", "streaming", "agentVoices", "previews", "ownVoices", "localVoice")
 
