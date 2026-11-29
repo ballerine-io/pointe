@@ -12,7 +12,8 @@ sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(_
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_profile  # noqa: E402
 import agents  # noqa: E402
-from agent_fakes import FakeHermes, FakeOpenAI, FakeOpenClaw, serve  # noqa: E402
+from agent_fakes import FakeA2A, FakeHermes, FakeOpenAI, FakeOpenClaw, serve  # noqa: E402
+from harnesses.a2a import A2A  # noqa: E402
 from harnesses import agent as base  # noqa: E402
 from harnesses.hermes import Hermes  # noqa: E402
 from harnesses.openai_chat import OpenAIChat  # noqa: E402
@@ -230,3 +231,48 @@ def test_an_openai_compatible_server_that_does_not_stream_is_read_whole(world, s
             await runner.cleanup()
         return session
     assert _replies(asyncio.run(scenario())) == ["I have 2 messages from you."] and texts(streamed) == []
+
+
+# ---------- A2A ----------
+
+def test_an_a2a_agent_gets_the_brief_in_front_and_as_metadata_and_streams_when_its_card_says_so(world, streamed):
+    fake = FakeA2A()
+    fake.pieces = ["Three open", " invoices."]
+
+    async def scenario():
+        runner, url = await serve(fake.app())
+        world["agent"] = agent = agents.Agent(name="books", kind="a2a", url=url)
+        session, harness = _session(agent, "a2a"), A2A()
+        try:
+            assert await harness.send(session, WORDS, direct=True)
+            await _until(lambda: _replies(session))
+            assert await harness.send(session, "and the total", direct=True)
+            await _until(lambda: len(_replies(session)) == 2)
+        finally:
+            await harness.leave(session)
+            await runner.cleanup()
+        return session
+    session = asyncio.run(scenario())
+    first, second = [c["params"]["message"] for c in fake.calls if c["method"] == "SendStreamingMessage"]
+    assert first["parts"] == [{"text": f"{BRIEF.text}\n\n{TAG}{WORDS}"}] and second["parts"] == [{"text": f"{TAG}and the total"}]
+    assert first["metadata"]["pointe.voice/v1"]["hash"] == BRIEF.hash and first["metadata"]["pointe.voice/v1"]["brief"] == BRIEF.text
+    assert texts(streamed)[:2] == ["Three open", "Three open invoices."] and _replies(session)[0] == "Three open invoices."
+
+
+def test_an_a2a_agent_whose_card_does_not_stream_is_asked_the_plain_way(world, streamed):
+    fake = FakeA2A()
+
+    async def scenario():
+        runner, url = await serve(fake.app())
+        world["agent"] = agent = agents.Agent(name="books", kind="a2a", url=url)
+        session, harness = _session(agent, "a2a"), A2A()
+        try:
+            assert await harness.send(session, "hello", direct=True)
+            await _until(lambda: _replies(session))
+        finally:
+            await harness.leave(session)
+            await runner.cleanup()
+        return session
+    session = asyncio.run(scenario())
+    assert [c["method"] for c in fake.calls][0] == "SendMessage" and _replies(session) == [fake.answer]
+    assert texts(streamed) == []

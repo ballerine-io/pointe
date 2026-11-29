@@ -323,6 +323,7 @@ class FakeA2A:
         self.calls: list[dict] = []
         self.tasks: dict[str, int] = {}
         self.answer = "The A2A agent says: three open invoices."
+        self.pieces: list[str] = []  # the card says it streams, and SendStreamingMessage sends the reply in these pieces
 
     def app(self):
         app = web.Application()
@@ -334,8 +335,9 @@ class FakeA2A:
         base = f"http://{request.host}"
         if self.old:
             return web.json_response({"name": "old", "url": base + "/rpc", "protocolVersion": "0.3.0"})
-        return web.json_response({"name": "fake", "supportedInterfaces": [{"url": base + "/rpc", "protocolBinding": "JSONRPC",
-                                                                           "protocolVersion": "1.0"}]})
+        return web.json_response({"name": "fake", "capabilities": {"streaming": bool(self.pieces)},
+                                  "supportedInterfaces": [{"url": base + "/rpc", "protocolBinding": "JSONRPC",
+                                                           "protocolVersion": "1.0"}]})
 
     async def rpc(self, request):
         if not _authed(request):
@@ -346,6 +348,21 @@ class FakeA2A:
         new = {"SendMessage", "GetTask", "CancelTask"}
         if self.old and method in new:
             return web.json_response({"jsonrpc": "2.0", "id": body["id"], "error": {"code": -32601, "message": "Method not found"}})
+        if method == "SendStreamingMessage" and self.pieces:
+            response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+            await response.prepare(request)
+            tid = f"task-{len(self.tasks) + 1}"
+            self.tasks[tid] = 0
+
+            async def send(result: dict) -> None:
+                await response.write(f"data: {json.dumps({'jsonrpc': '2.0', 'id': body['id'], 'result': result})}\n\n".encode())
+            await send({"task": {"id": tid, "contextId": params["message"].get("contextId"), "status": {"state": "TASK_STATE_WORKING"}}})
+            for i, piece in enumerate(self.pieces):
+                await send({"artifactUpdate": {"taskId": tid, "artifact": {"artifactId": "a1", "parts": [{"text": piece}]},
+                                               "append": i > 0, "lastChunk": i == len(self.pieces) - 1}})
+                await asyncio.sleep(0.01)
+            await send({"statusUpdate": {"taskId": tid, "status": {"state": "TASK_STATE_COMPLETED"}}})
+            return response
         if method in ("SendMessage", "message/send"):
             tid = f"task-{len(self.tasks) + 1}"
             self.tasks[tid] = 0

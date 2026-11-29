@@ -75,7 +75,7 @@ a correction never changes a sentence already said. The screen shows the final t
 | OpenClaw | yes (`agent` events) | yes (`chat.send`, `queueMode: steer`) | `chat.abort` |
 | Hermes Agent | yes (`/v1/runs/{id}/events`) | yes (`/v1/runs/{id}/steer`) | `/v1/runs/{id}/stop` |
 | OpenAI-compatible | yes, where the server streams | no: they wait behind the turn | not supported |
-| A2A | the finished reply | no: they wait behind the turn | `CancelTask`, where the agent takes it |
+| A2A | yes, where the agent's card says `capabilities.streaming` (`SendStreamingMessage`) | no: they wait behind the turn | `CancelTask`, where the agent takes it |
 
 Speaking while she works adds to the turn or waits behind it. It never cancels.
 
