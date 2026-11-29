@@ -145,6 +145,39 @@ def pytest_runtest_protocol(item, nextitem):
         signal.signal(signal.SIGALRM, before)
 
 
+POINTE = Path(__file__).resolve().parents[1] / "pointe"
+
+
+def _from_pointe(thread: threading.Thread) -> bool:
+    run = getattr(thread, "_target", None) or type(thread).run
+    code = getattr(run, "__code__", None)
+    return code is not None and Path(code.co_filename).is_relative_to(POINTE)
+
+
+def end_daemon_threads(before: set) -> list[str]:
+    """The names of the threads running Pointe's own code (pointe/) started since `before` and still running, each
+    stopped where it has a stop(). Worker threads of an executor run the standard library's code and are not counted."""
+    left = [t for t in threading.enumerate() if t not in before and t.is_alive() and _from_pointe(t)]
+    for thread in left:
+        if callable(getattr(thread, "stop", None)):
+            thread.stop()
+            thread.join(2)
+    return [t.name for t in left]
+
+
+@pytest.fixture(autouse=True)
+def _daemon_threads_end_with_their_test():
+    """A background thread of Pointe's own that a test started ends with it, and the test fails: one left running stays
+    in the xdist worker for every later test. A loop watchdog left by the daemon's lifespan once spun beside a test that
+    made time.sleep a no-op, and that test went from 3 s to over 300 s (tests/test_threads_left.py)."""
+    before = set(threading.enumerate())
+    yield
+    left = end_daemon_threads(before)
+    if left:
+        pytest.fail(f"this test left Pointe's background threads running: {', '.join(left)}. Stop them where they "
+                    "start (the daemon's lifespan stops its watchdog when it ends).", pytrace=False)
+
+
 def no_sleep(monkeypatch, module) -> None:
     """time.sleep in `module` returns at once, and waits as before everywhere else. `monkeypatch.setattr(module.time,
     "sleep", ...)` replaces the shared time module's sleep, for every thread in the worker (tests/test_threads_left.py
