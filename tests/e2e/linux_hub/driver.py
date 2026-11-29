@@ -20,6 +20,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -133,9 +134,12 @@ class Run:
     def log(self) -> str:
         return (self.root / "hub.log").read_text(errors="replace")
 
-    def said(self) -> list[str]:
+    def said_rows(self) -> list[dict]:
         path = self.hub_state / "said.jsonl"
-        return [json.loads(line)["text"] for line in path.read_text().splitlines()] if path.exists() else []
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def said(self) -> list[str]:
+        return [row["text"] for row in self.said_rows()]
 
     async def heard(self, text: str) -> None:
         """Words as the ears hear them, once the voice has been quiet for a moment, as a person answers."""
@@ -323,13 +327,56 @@ APPROVE = "document.querySelector('.ask:not(.done) .answer button.allow')"
 SCOPED = "document.querySelector('.ask.scoped')"
 
 
+STAMP = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(\.\d+)")
+
+
+def quiet_now(log: str, said_at: list[float]) -> bool:
+    """The voice is quiet now: its last event in the hub's log is a stop, and that stop came after the mouth was last
+    given a line. The log is behind the mouth: a line is handed to the mouth (said.jsonl) a few milliseconds before
+    "Bot started speaking" is written, so "the last stop is after the last start" alone took a read-out that had just
+    begun for silence, and the test's yes then landed over it (CI, d022011c)."""
+    last = None
+    for line in log.splitlines():
+        if "Bot started speaking" in line or "Bot stopped speaking" in line:
+            last = line
+    if last is None:
+        return not said_at
+    if "Bot started speaking" in last or not (m := STAMP.match(last)):
+        return False
+    stopped = time.mktime(time.strptime(m[1], "%Y-%m-%d %H:%M:%S")) + float(m[2])
+    return not said_at or stopped >= max(said_at)
+
+
+async def voice_quiet(run: Run, what: str = "the voice is quiet", hold: float = 1.5) -> None:
+    """Quiet, and still quiet `hold` seconds later with no new line for the mouth: when a person answers. A yes begun
+    over the voice approves nothing (daemon.YES_AFTER_BOT_SECS)."""
+    for _ in range(10):
+        await run.until(what, lambda: quiet_now(run.log(), [r["at"] for r in run.said_rows()]))
+        mark = (len(run.said_rows()), run.log().count("Bot started speaking"))
+        await asyncio.sleep(hold)
+        if quiet_now(run.log(), [r["at"] for r in run.said_rows()]) \
+                and mark == (len(run.said_rows()), run.log().count("Bot started speaking")):
+            return
+    raise Failed(f"{what}: the voice kept starting again")
+
+
 async def read_out_done(run: Run, command: str) -> None:
-    """The mouth said the request, and the voice has been quiet for over a second (a yes over the voice counts for
-    nothing: daemon.YES_AFTER_BOT_SECS)."""
+    """The mouth was given the request's read-out, and the voice has since gone quiet."""
     await run.until(f"the voice reads out {command!r}", lambda: any(command in s for s in run.said()))
-    await run.until("the voice is quiet after the read-out", lambda: run.log().rfind("Bot stopped speaking")
-                    > run.log().rfind("Bot started speaking"))
-    await asyncio.sleep(1.5)
+    await voice_quiet(run, "the voice is quiet after the read-out")
+
+
+async def answered(run: Run, task, since: int) -> subprocess.CompletedProcess:
+    """The hook's answer after spoken words. If the daemon heard them over its own voice it asks again, rightly: that is
+    the test speaking too early, said at once instead of a wait for the hold window to end."""
+    end = time.monotonic() + 60
+    while not task.done():
+        if early := [s for s in run.said()[since:] if s.startswith("I need the yes after I finish")]:
+            raise Failed(f"the test spoke over the voice, and the daemon asked again: {early[0]!r}")
+        if time.monotonic() > end:
+            raise Failed("no answer reached the hook 60 s after the spoken words")
+        await asyncio.sleep(0.2)
+    return task.result()
 
 
 async def approvals(run: Run, shop: StandIn) -> None:
@@ -352,8 +399,9 @@ async def approvals(run: Run, shop: StandIn) -> None:
     task = hook(run, shop, command)
     await run.page_has("the second request's card", f"({CARD}?.textContent || '') === {json.dumps(exact(command))}")
     await read_out_done(run, "pytest")
+    since = len(run.said())
     await run.heard("yes for this session")
-    done = await task
+    done = await answered(run, task, since)
     run.check(decision(done) == "allow", "a spoken “yes for this session” allows the request", decision(done))
     await run.until("the voice says the scope", lambda: any("I'll approve the same again in this session" in s for s in run.said()))
     scoped = lambda: [v for s in run.status()["sessions"] if s["name"] == "shop" for v in s.get("approving_again") or []]  # noqa: E731
@@ -403,8 +451,9 @@ async def drive_mode(run: Run, shop: StandIn) -> None:
               "a road-safe request's drive card asks for a spoken answer and has no buttons", hint)
     await run.shot("drive-card")
     await read_out_done(run, "git status")
+    since = len(run.said())
     await run.heard("yes")
-    done = await task
+    done = await answered(run, task, since)
     run.check(decision(done) == "allow", "in drive mode a spoken yes approves a road-safe request", decision(done))
 
     task = hook(run, shop, "rm -rf build")
@@ -415,12 +464,16 @@ async def drive_mode(run: Run, shop: StandIn) -> None:
     run.check(hint == "Not for the road: it waits until you stop. Say no to deny it.",
               "a request that is not road safe says it waits", hint)
     await read_out_done(run, "build")
+    since = len(run.said())
     await run.heard("yes")
     await asyncio.sleep(3)
-    run.check(not task.done(), "a spoken yes does not approve it on the road")
+    early = [s for s in run.said()[since:] if s.startswith("I need the yes after I finish")]
+    run.check(not task.done() and not early, "a spoken yes does not approve it on the road (and not for speaking early)",
+              repr(early))
     await read_quiet(run)
+    since = len(run.said())
     await run.heard("no")
-    done = await task
+    done = await answered(run, task, since)
     run.check(decision(done) == "deny", "a spoken no denies it", decision(done))
 
     await run.click("#drive-stop")
@@ -508,8 +561,7 @@ async def agent_conversation(run: Run) -> None:
 
 
 async def read_quiet(run: Run) -> None:
-    await run.until("the voice is quiet", lambda: run.log().rfind("Bot stopped speaking") >= run.log().rfind("Bot started speaking"))
-    await asyncio.sleep(1.2)
+    await voice_quiet(run)
 
 
 async def quick_settings(run: Run) -> None:

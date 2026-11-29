@@ -5,6 +5,7 @@ itself is CI's `linux-hub-e2e` job; this holds its shape: the release install.sh
 import importlib.util
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import yaml
@@ -74,3 +75,31 @@ def test_the_hub_job_reads_a_key_from_a_real_keyring_after_a_control_without_one
     script = (ROOT / "tests" / "e2e" / "linux_hub" / "keyring.py").read_text()
     assert script.index("(the control)") < script.index("save(ITEM, KEY) is None"), "the hub fails to start before the key is saved"
     assert 'os.environ.get("CI") == "true"' in script and 'sys.platform == "linux"' in script, "never on a person's keyring"
+
+
+def _driver():
+    spec = importlib.util.spec_from_file_location("linux_hub_driver", ROOT / "tests" / "e2e" / "linux_hub" / "driver.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _logged(at: float, what: str) -> str:
+    stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(at)) + f".{int(round(at % 1 * 1000)):03d}"
+    return f"{stamp} | DEBUG    | pipecat.transports.base_output:_bot_x:751 - {what}\n"
+
+
+def test_a_read_out_handed_to_the_mouth_before_its_start_is_logged_is_not_silence():
+    """CI on d022011c: the read-out reached the mouth 12 ms before "Bot started speaking" was logged; the old check
+    (the last stop after the last start) read the previous line's stop as silence, the test's "yes for this session"
+    landed over the read-out, and the daemon rightly asked again."""
+    quiet_now, t0 = _driver().quiet_now, 1_800_000_000.0
+    log = _logged(t0 + 31.804, "Bot stopped speaking")  # "Sent to docs. Approved." ends
+    said = [t0 + 32.225]  # the read-out is handed to the mouth
+    assert log.rfind("Bot stopped speaking") > log.rfind("Bot started speaking"), "the old check: quiet"
+    assert not quiet_now(log, said)
+    log += _logged(t0 + 32.237, "Bot started speaking")
+    assert not quiet_now(log, said)
+    log += _logged(t0 + 34.542, "Bot stopped speaking")
+    assert quiet_now(log, said)
+    assert quiet_now("", []) and not quiet_now("", [t0])
