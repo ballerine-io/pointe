@@ -10,6 +10,7 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.11 (beta)
 
+- **0.11.1** (2026-11-29, beta): Several machines, agents and the fleet rules on by default, a yes for the whole session, and a voice that steps back before it cuts and never sends to a guessed session
 - **0.11.0** (2026-11-29, beta): Several machines, agents and the fleet rules on by default, a yes for the whole session, and a voice that steps back before it cuts and never sends to a guessed session
 ## 0.10 (beta)
 
