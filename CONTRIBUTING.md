@@ -115,7 +115,7 @@ How the parts fit together: [docs/architecture.md](docs/architecture.md). How a 
 
 Which jobs a push to `main` starts (`tests/test_ci_triggers.py` holds the filters to the Swift tests' reads):
 
-| The push changes | `test`: offline, page, linux-hub, keychain-macos, supply-chain | `apps`: ios, macos | `ui`: ios-ui, mac-smoke, mac-xcuitest |
+| The push changes | `test`: offline, page, linux-hub, linux-hub-e2e, keychain-macos, supply-chain | `apps`: ios, macos | `ui`: ios-ui, mac-smoke, mac-xcuitest |
 |---|---|---|---|
 | docs, tests, `bench/`, most of `pointe/` | yes | no | no |
 | a file a Swift test reads (`pointe/daemon.py`, `pointe/ui.html`, `install.sh` and the others in `apps.yml`), `pointe/apps.py` | yes | yes | no |

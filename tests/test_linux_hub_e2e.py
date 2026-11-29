@@ -1,0 +1,66 @@
+"""The Linux hub e2e (tests/e2e/linux_hub/driver.py) as CI runs it, and what docs/linux.md says it covers. The run
+itself is CI's `linux-hub-e2e` job; this holds its shape: the release install.sh installed is what runs, on Ubuntu
+24.04, and the fake hub can never start a keychain tool."""
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+HUB = ROOT / "tests" / "e2e" / "linux_hub" / "hub.py"
+
+
+def job() -> dict:
+    return yaml.safe_load((ROOT / ".github" / "workflows" / "test.yml").read_text())["jobs"]["linux-hub-e2e"]
+
+
+def test_the_job_runs_the_driver_on_ubuntu_24_04_against_the_installed_release():
+    j = job()
+    assert j["runs-on"] == "ubuntu-24.04"
+    steps = "\n".join(str(s.get("run", "")) for s in j["steps"])
+    assert "bash install.sh --hub --yes --version 9.9.9" in steps
+    assert "tests/e2e/linux_hub/driver.py --tree ~/.pointe/9.9.9" in steps
+    assert "--python ~/.pointe/9.9.9/.venv/bin/python" in steps
+    assert 'exit "${PIPESTATUS[0]}"' in steps, "the driver's exit code fails the job, not tee's"
+    uploads = [s for s in j["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
+    assert uploads and uploads[0]["if"] == "${{ !cancelled() }}", "a failed run still leaves its logs and screenshots"
+
+
+def test_the_linux_doc_names_what_ci_runs_and_claims_no_one_off_run():
+    doc = (ROOT / "docs" / "linux.md").read_text()
+    tested = doc[doc.index("**What is tested on Linux.**"):doc.index("## Install")]
+    for named in ("linux-hub-e2e", "tests/e2e/linux_hub/driver.py", "pointe node join", "yes for this session",
+                  "direct conversation", "quick-settings"):
+        assert named in tested, named
+    untested = tested[tested.index("**Not tested on Linux:**"):]
+    assert "real login keyring" in untested and "real tmux" in untested, "fakes in CI are not the real thing"
+    assert "What was tested on Linux" not in doc
+
+
+def test_the_fake_hub_refuses_a_keychain_tool_before_it_starts():
+    """Run in a child process: _refuse_keychains replaces subprocess.run and Popen in the process it runs in. The path
+    does not exist, so an unguarded call would fail too, with another error."""
+    code = ("import importlib.util, subprocess, sys; "
+            "spec = importlib.util.spec_from_file_location('hub', sys.argv[1]); hub = importlib.util.module_from_spec(spec); "
+            "spec.loader.exec_module(hub); hub._refuse_keychains()\n"
+            "for tool in ('security', 'secret-tool'):\n"
+            "    for start in (subprocess.run, subprocess.Popen):\n"
+            "        try:\n"
+            "            start(['/nonexistent/bin/' + tool, 'help'])\n"
+            "        except OSError as e:\n"
+            "            assert 'the e2e hub starts no ' + tool in str(e), e\n"
+            "        else:\n"
+            "            raise SystemExit('started ' + tool)\n"
+            "print(subprocess.run(['true']).returncode)")
+    done = subprocess.run([sys.executable, "-I", "-c", code, str(HUB)], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0 and done.stdout.strip() == "0", done.stderr[-1500:]
+
+
+def test_the_fake_hub_imports_without_a_state_folder():
+    spec = importlib.util.spec_from_file_location("linux_hub_fake", HUB)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)  # nothing runs at import: main() takes the tree and the port
+    assert callable(module.main)

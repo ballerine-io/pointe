@@ -1,0 +1,162 @@
+"""The hub of the Linux hub e2e (driver.py): daemon.py as it runs, from the tree it is given (an installed release in
+CI), with fake vendors. Nothing leaves the machine and no keyring or Keychain is touched.
+
+    python -I tests/e2e/linux_hub/hub.py <pointe tree> <port>     CLAUDE_VOICE_STATE etc. set by driver.py
+
+- Ears: none. `POST /e2e/heard {text}` takes words the way the ears' final transcript does (a spoken yes, not a typed
+  one), as bench/agents/voice.py does. The page's microphone still streams (Chrome's fake device); nothing listens.
+- Brain: a few rules instead of a model (`step`): "tell <session> to <words>" sends, anything else gets a short line.
+- Mouth: audio of a length that grows with the line, so the page and the daemon see the voice start and stop as with a
+  vendor. Every line is written to <state>/said.jsonl.
+- Keys: made up, never sent. Any `security` or `secret-tool` the daemon would start is refused in this process.
+"""
+
+import json
+import math
+import os
+import re
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+LIVE_PORTS = {7860, 7443}
+STATE = Path(os.environ.get("CLAUDE_VOICE_STATE", "/nonexistent"))
+SAID = STATE / "said.jsonl"
+AGENT_TOKEN = os.environ.get("POINTE_E2E_AGENT_TOKEN", "")  # the stand-in agent's made-up token (agent_fakes.TOKEN)
+
+
+def _refuse_keychains() -> None:
+    """A keyring or Keychain tool started from here fails before it runs: this process must never reach one."""
+    real_run, real_popen = subprocess.run, subprocess.Popen
+
+    def checked(argv):
+        first = argv[0] if isinstance(argv, (list, tuple)) and argv else str(argv).split()[0] if argv else ""
+        if Path(str(first)).name in ("security", "secret-tool"):
+            raise OSError(f"the e2e hub starts no {Path(str(first)).name}")
+
+    def run(argv, *a, **k):
+        checked(argv)
+        return real_run(argv, *a, **k)
+
+    class Popen(real_popen):
+        def __init__(self, argv, *a, **k):
+            checked(argv)
+            super().__init__(argv, *a, **k)
+
+    subprocess.run, subprocess.Popen = run, Popen
+
+
+def _brain():
+    """vendors.step and vendors.text without a model."""
+    import vendors
+
+    send = re.compile(r"\btell (?P<who>[\w-]+) to (?P<what>.+?)[.!]?\s*$", re.I | re.S)
+
+    async def step(choice, system, messages, tools, heard=None):
+        last = messages[-1] if messages else {}
+        if last.get("role") == "user" and (m := send.search(str(last.get("content") or ""))):
+            call = {"id": f"send-{len(messages)}", "name": "send_to_claude_code",
+                    "args": {"message": m["what"], "session": m["who"]}}
+            return vendors.Step([call], usage={"context": 1, "reply": 1}, vendor="e2e")
+        line = "Done." if last.get("role") == "tool" else "Okay."
+        return vendors.Step([{"id": f"speak-{len(messages)}", "name": "speak", "args": {"text": line}}],
+                            usage={"context": 1, "reply": 1}, vendor="e2e")
+
+    async def text(choice, prompt, system=None, json_reply=False, *args, **kw):
+        return "{}" if json_reply else ""
+
+    vendors.step, vendors.text = step, text
+    vendors.warm = lambda choices: None
+    vendors._stored = lambda vendor, keep=True: f"made-up-{vendor}-key"  # these keys reach nothing
+    vendors.from_store = lambda name, timeout=5: None
+
+
+def _mouth():
+    """vendors.build_mouth: a voice that is a quiet tone, 0.3 s plus 40 ms a word, at most 2 s."""
+    import vendors
+    from pipecat.frames.frames import TTSAudioRawFrame
+    from pipecat.services.settings import TTSSettings
+    from pipecat.services.tts_service import TTSService
+
+    class Mouth(TTSService):
+        def __init__(self, rate: int):
+            super().__init__(sample_rate=rate, settings=TTSSettings(model="e2e-tone", voice="e2e", language=None))
+
+        async def run_tts(self, text: str, context_id: str):
+            with SAID.open("a") as f:
+                f.write(json.dumps({"at": time.time(), "text": text}) + "\n")
+            secs = min(2.0, 0.3 + 0.04 * len(text.split()))
+            rate = self.sample_rate or 24000
+            n = int(rate * secs)
+            pcm = b"".join(struct.pack("<h", int(800 * math.sin(2 * math.pi * 220 * i / rate))) for i in range(n))
+            chunk = rate // 10 * 2  # 100 ms
+            for i in range(0, len(pcm), chunk):
+                yield TTSAudioRawFrame(pcm[i:i + chunk], rate, 1, context_id=context_id)
+
+    def build_mouth(choice, rate, http, speed=1.0):
+        return Mouth(rate)
+
+    vendors.build_mouth = build_mouth
+
+
+def _keys() -> None:
+    import agents
+    import keys
+    from harnesses import agent as agent_harness
+
+    keys.save = lambda item, secret, keychain=None: None  # "saved": kept nowhere; the stand-in agent's token is below
+    agents._absent = lambda item: True
+    agents.delete_secret = lambda agent: None
+    agent_harness.SECRET = lambda agent: AGENT_TOKEN or None
+    agent_harness.DEVICE = lambda agent: None
+
+
+def _heard_route(daemon) -> None:
+    from fastapi import Request
+    from pipecat.frames.frames import InputTextRawFrame
+
+    @daemon.app.post("/e2e/heard")
+    async def heard(request: Request):
+        """Words as the ears' final transcript gives them (SonioxEars._take's last steps): spoken, so a yes counts."""
+        said = str((await request.json()).get("text") or "").strip()
+        if not said or daemon.state.conn is None:
+            return {"ok": False, "why": "no call"}
+        daemon.state.heard_own_words, daemon.state.last_speaker = False, None
+        if await daemon._go_on_words(said) or await daemon._direct_entry_words(said):
+            return {"ok": True}
+        took = await daemon._direct_take(said)
+        if took is True:
+            return {"ok": True}
+        await daemon.on_user_utterance(said)
+        await daemon.state.conn.injector.push_frame(InputTextRawFrame(text=took or said))
+        return {"ok": True}
+
+
+def main(tree: Path, port: str) -> None:
+    assert "CLAUDE_VOICE_STATE" in os.environ and ".claude-voice" not in str(STATE) and int(port) not in LIVE_PORTS \
+        and int(os.environ["CLAUDE_VOICE_TLS_PORT"]) not in LIVE_PORTS, "never the live daemon"
+    sys.path[0:0] = [str(tree / "pointe"), str(tree)]
+    _refuse_keychains()
+    _brain()
+    _mouth()
+    import harnesses.claude_code
+    import mac
+
+    harnesses.claude_code.ROSTER = False  # never this machine's real `claude agents --json`
+    harnesses.claude_code.DEFAULT_HOME = STATE / "claude-home"
+    harnesses.claude_code.MANAGED_SETTINGS = STATE / "managed-settings.json"
+    mac.SYSTEM = False
+    import daemon
+
+    daemon.COPY_SESSIONS = False
+    _keys()  # after daemon: its import points the agent harness at the Keychain
+    daemon._call_ears = lambda terms=None: ([], [], None)
+    _heard_route(daemon)
+    sys.argv = ["daemon.py", "--port", port]
+    daemon.main()
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]).resolve(), sys.argv[2])
