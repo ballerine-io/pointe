@@ -10697,12 +10697,15 @@ async def _with_housekeeping(_app):
         import kokoro_mlx
 
         asyncio.create_task(asyncio.to_thread(kokoro_mlx.warm, (mouth.split(":") + [""])[2] or kokoro_mlx.DEFAULT_VOICE))
-    watchdog.start(threading.get_ident())  # logs where the loop is stuck when it freezes, which delays every reply
+    watch = watchdog.start(threading.get_ident())  # logs where the loop is stuck when it freezes, which delays every reply
     state.heartbeat = asyncio.create_task(watchdog.heartbeat())
     scheduler = asyncio.create_task(_briefing_scheduler())  # a scheduled briefing is read with no call up too
     keeper = asyncio.create_task(_night_keeper())  # a night shift runs with no call up
-    async with _listeners(_app):
-        yield
+    try:
+        async with _listeners(_app):
+            yield
+    finally:
+        watch.stop()  # it watches this loop only: a process that starts the app again (a test) starts another
     scheduler.cancel()
     keeper.cancel()
 

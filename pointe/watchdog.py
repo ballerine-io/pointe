@@ -22,18 +22,30 @@ async def heartbeat() -> None:
         await asyncio.sleep(0.1)
 
 
-def start(loop_thread_id: int) -> None:
-    """Call from the loop's thread, with its own threading.get_ident()."""
+class Watchdog(threading.Thread):
+    """Runs until stop(): the daemon's lifespan stops it when its loop ends, which may be one of many in a process."""
 
-    def watch() -> None:
+    def __init__(self, loop_thread_id: int):
+        super().__init__(name="loop-watchdog", daemon=True)
+        self.loop_thread_id = loop_thread_id
+        self._stopped = threading.Event()
+
+    def run(self) -> None:
         reported = 0.0
-        while True:
-            time.sleep(0.1)
+        while not self._stopped.wait(0.1):  # not time.sleep: where that returns at once, this would spin on the GIL
             stalled = time.monotonic() - _beat
             if stalled > STALL_SECS and time.monotonic() - reported > 5:
-                frame = sys._current_frames().get(loop_thread_id)
+                frame = sys._current_frames().get(self.loop_thread_id)
                 where = "".join(traceback.format_stack(frame)[-6:]) if frame else "(no frame)"
                 logger.warning(f"event loop stalled {stalled:.1f}s, in:\n{where}")
                 reported = time.monotonic()
 
-    threading.Thread(target=watch, name="loop-watchdog", daemon=True).start()
+    def stop(self) -> None:
+        self._stopped.set()
+
+
+def start(loop_thread_id: int) -> Watchdog:
+    """Call from the loop's thread, with its own threading.get_ident()."""
+    watch = Watchdog(loop_thread_id)
+    watch.start()
+    return watch
