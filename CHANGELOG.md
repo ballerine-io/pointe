@@ -8,6 +8,9 @@ the previous version, hold the detail. Versions are tagged (`git log v0.8.0..v0.
 Pointe is in beta while its major version is 0: it works, it is used every day, and it is still changing. Report what
 breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
+## 0.11 (beta)
+
+- **0.11.0** (2026-11-29, beta): Several machines, agents and the fleet rules on by default, a yes for the whole session, and a voice that steps back before it cuts and never sends to a guessed session
 ## 0.10 (beta)
 
 - **0.10.2** (2026-11-27, beta): People approve and start sessions on machines they were invited to, agents join the voice behind a flag, quick settings for reply length and speed, and no lost reports from other machines

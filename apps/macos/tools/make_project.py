@@ -7,7 +7,7 @@ it; run this again only to change the structure. The ids are fixed, so a rerun c
 
 from pathlib import Path
 
-VERSION, BUILD = "0.10.2", "41"
+VERSION, BUILD = "0.11.0", "42"
 
 
 def i(n: int) -> str:
