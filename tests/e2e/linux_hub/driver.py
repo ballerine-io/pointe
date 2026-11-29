@@ -4,7 +4,8 @@
 The hub is daemon.py from the given tree with fake vendors (hub.py): words come in as the ears' transcript, a rule
 brain, a mouth that is a tone. Everything else is real: the page, its call over the WebSocket with Chrome's fake
 microphone, the TLS listener, `pointe node join` and the node, bin/register-session, bin/voice-permission-hook, and the
-agent harness against a stand-in OpenAI-compatible agent (tests/agent_fakes.py). Each step is checked three ways where
+agent harness against a stand-in OpenAI-compatible agent (tests/agent_fakes.py). Spoken words enter at the ears' final
+transcript (hub.py), so drive mode, "yes for this session" and "talk to wren" are caught as they are on a real call. Each step is checked three ways where
 it can be: what the page shows, what /voice/status says, and what the hub's log says.
 
     uv run --locked --group test-tools python -I tests/e2e/linux_hub/driver.py [--tree DIR] [--python EXE] [--out DIR]
@@ -370,6 +371,70 @@ async def approvals(run: Run, shop: StandIn) -> None:
     print("PASS Stop on the page ends the scope: the same request is asked again, and Deny denies it", flush=True)
 
 
+async def drive_mode(run: Run, shop: StandIn) -> None:
+    """Drive mode by voice (docs/features/drive-mode.md): the card has no buttons, a yes approves only what is safe on
+    the road, and "I've stopped" on the page ends it."""
+    drive = lambda: run.status().get("drive") or {}  # noqa: E731
+    await read_quiet(run)
+    await run.heard("drive mode")
+    await run.until("the status says drive mode is on", lambda: drive().get("on"))
+    await run.page_has("the drive bar", "!document.getElementById('drivebar').hidden && document.body.classList.contains('driving')")
+
+    task = hook(run, shop, "git status")
+    await run.until("the status has the road-safe request", lambda: any(
+        s["name"] == "shop" and s.get("request") == exact("git status") for s in run.status()["sessions"]))
+    await run.js("__fresh()")
+    hint = await run.page_has("a drive card", "document.querySelector('.ask.drive .need.big')?.textContent || ''")
+    run.check(hint == "Say yes or no." and not await run.js("!!document.querySelector('.ask.drive button')"),
+              "a road-safe request's drive card asks for a spoken answer and has no buttons", hint)
+    await run.shot("drive-card")
+    await read_out_done(run, "git status")
+    await run.heard("yes")
+    done = await task
+    run.check(decision(done) == "allow", "in drive mode a spoken yes approves a road-safe request", decision(done))
+
+    task = hook(run, shop, "rm -rf build")
+    await run.until("the status has the risky request", lambda: any(
+        s["name"] == "shop" and s.get("request") == exact("rm -rf build") for s in run.status()["sessions"]))
+    await run.js("__fresh()")
+    hint = await run.page_has("the drive card for a risky request", "document.querySelector('.ask.drive .need.big')?.textContent || ''")
+    run.check(hint == "Not for the road: it waits until you stop. Say no to deny it.",
+              "a request that is not road safe says it waits", hint)
+    await read_out_done(run, "build")
+    await run.heard("yes")
+    await asyncio.sleep(3)
+    run.check(not task.done(), "a spoken yes does not approve it on the road")
+    await read_quiet(run)
+    await run.heard("no")
+    done = await task
+    run.check(decision(done) == "deny", "a spoken no denies it", decision(done))
+
+    await run.click("#drive-stop")
+    await run.until("the status says drive mode is off", lambda: not drive().get("on"))
+    await run.page_has("the drive bar is gone", "document.getElementById('drivebar').hidden")
+    await run.until("the hub's log has drive mode", lambda: "drive" in run.log().lower())
+    print("PASS drive mode: on by voice, cards without buttons, only a road-safe yes approves, off from the page", flush=True)
+
+
+async def voice_only_lines(run: Run) -> None:
+    """"Keep shop quiet" is a control that exists only by voice: the page and the status keep what it did."""
+    lines = lambda: [line["line"] for line in run.status().get("voice_lines") or [] if line.get("kind") == "quiet"]  # noqa: E731
+    await read_quiet(run)
+    await run.heard("keep shop quiet")
+    got = await run.until("the status has the quiet line", lines)
+    run.check(got[-1].startswith("Keeping shop quiet: you asked."), "the status keeps what “keep shop quiet” did", got[-1])
+    await run.page_has("the page shows it", "(document.getElementById('voiceline-quiet')?.textContent || '')"
+                       ".startsWith('Keeping shop quiet: you asked.')")
+    await read_quiet(run)
+    await run.heard("stop keeping shop quiet")
+    await run.page_has("the page shows the undo", "(document.getElementById('voiceline-quiet')?.textContent || '')"
+                       ".startsWith('No longer keeping shop quiet')")
+    await run.until("the hub's log has both", lambda: "fleet: shop kept quiet" in run.log()
+                    and "fleet: shop no longer kept quiet" in run.log())
+    await run.shot("voice-lines")
+    print("PASS a voice-only control (keep shop quiet, and its undo) shows on the page and in the status", flush=True)
+
+
 REPLY = ["Wren here. ", "Friday is clear after noon."]
 
 
@@ -480,6 +545,8 @@ async def main() -> None:
             sessions = await sessions_join(run)
             await send(run, sessions)
             await approvals(run, sessions["shop"])
+            await drive_mode(run, sessions["shop"])
+            await voice_only_lines(run)
             await agent_conversation(run)
             await quick_settings(run)
             await hang_up(run)

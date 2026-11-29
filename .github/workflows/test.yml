@@ -80,12 +80,12 @@ jobs:
   # The Linux hub end to end (tests/e2e/linux_hub/driver.py): the release install.sh installs runs as a hub with fake
   # vendors (no key, nothing leaves the runner), and its page in headless Chrome calls it, invites a node that joins with
   # `pointe node join`, sees two fake Claude Code sessions join, sends to both, answers prompts of the real permission
-  # hook by a tap and by "yes for this session", connects a stand-in OpenAI-compatible agent and talks to it, and changes
-  # a quick setting. Each step is checked on the page, in /voice/status and in the hub's log; the logs and a screenshot of
+  # hook by a tap, by "yes for this session" and in drive mode, sees "keep shop quiet" on the page, connects a stand-in
+  # OpenAI-compatible agent and talks to it, and changes a quick setting. Each step is checked on the page, in /voice/status and in the hub's log; the logs and a screenshot of
   # each step are the artifact.
   linux-hub-e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20  # about 3 minutes
+    timeout-minutes: 20  # about 2 minutes
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:

@@ -31,9 +31,9 @@ def test_the_job_runs_the_driver_on_ubuntu_24_04_against_the_installed_release()
 
 def test_the_linux_doc_names_what_ci_runs_and_claims_no_one_off_run():
     doc = (ROOT / "docs" / "linux.md").read_text()
-    tested = doc[doc.index("**What is tested on Linux.**"):doc.index("## Install")]
+    tested = " ".join(doc[doc.index("**What is tested on Linux.**"):doc.index("## Install")].split())
     for named in ("linux-hub-e2e", "tests/e2e/linux_hub/driver.py", "pointe node join", "yes for this session",
-                  "direct conversation", "quick-settings"):
+                  "drive mode", "keep shop quiet", "direct conversation", "quick-settings", "test_integration_join"):
         assert named in tested, named
     untested = tested[tested.index("**Not tested on Linux:**"):]
     assert "real login keyring" in untested and "real tmux" in untested, "fakes in CI are not the real thing"

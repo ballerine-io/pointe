@@ -3,8 +3,9 @@ CI), with fake vendors. Nothing leaves the machine and no keyring or Keychain is
 
     python -I tests/e2e/linux_hub/hub.py <pointe tree> <port>     CLAUDE_VOICE_STATE etc. set by driver.py
 
-- Ears: none. `POST /e2e/heard {text}` takes words the way the ears' final transcript does (a spoken yes, not a typed
-  one), as bench/agents/voice.py does. The page's microphone still streams (Chrome's fake device); nothing listens.
+- Ears: the daemon's own SonioxEars with no speech-to-text before it. `POST /e2e/heard {text}` gives it a final
+  transcript, so the words take the path Soniox's do (a spoken yes, not a typed one). The page's microphone streams
+  Chrome's fake device; nothing turns it into words.
 - Brain: a few rules instead of a model (`step`): "tell <session> to <words>" sends, anything else gets a short line.
 - Mouth: audio of a length that grows with the line, so the page and the daemon see the voice start and stop as with a
   vendor. Every line is written to <state>/said.jsonl.
@@ -114,23 +115,29 @@ def _keys() -> None:
 
 
 def _heard_route(daemon) -> None:
+    """The call's ears are daemon.SonioxEars with no speech-to-text before it: it still sees the voice start and stop
+    (the echo guard's clock, which times a yes), and `POST /e2e/heard {text}` hands it a final transcript, which it
+    takes as Soniox's: the echo guard, the owner gate, the wait for the end of the turn, every phrase caught in code
+    ("drive mode", "yes for this session", "talk to wren"), then the brain."""
     from fastapi import Request
-    from pipecat.frames.frames import InputTextRawFrame
+    from pipecat.frames.frames import TranscriptionFrame
+    from pipecat.processors.frame_processor import FrameDirection
+
+    ears: list = []
+
+    def call_ears(terms=None):
+        ears[:] = [daemon.SonioxEars()]
+        return list(ears), [], None
+
+    daemon._call_ears = call_ears
 
     @daemon.app.post("/e2e/heard")
     async def heard(request: Request):
-        """Words as the ears' final transcript gives them (SonioxEars._take's last steps): spoken, so a yes counts."""
         said = str((await request.json()).get("text") or "").strip()
-        if not said or daemon.state.conn is None:
+        if not said or daemon.state.conn is None or not ears:
             return {"ok": False, "why": "no call"}
-        daemon.state.heard_own_words, daemon.state.last_speaker = False, None
-        if await daemon._go_on_words(said) or await daemon._direct_entry_words(said):
-            return {"ok": True}
-        took = await daemon._direct_take(said)
-        if took is True:
-            return {"ok": True}
-        await daemon.on_user_utterance(said)
-        await daemon.state.conn.injector.push_frame(InputTextRawFrame(text=took or said))
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+        await ears[0].queue_frame(TranscriptionFrame(said, "e2e", stamp, finalized=True), FrameDirection.DOWNSTREAM)
         return {"ok": True}
 
 
@@ -152,7 +159,6 @@ def main(tree: Path, port: str) -> None:
 
     daemon.COPY_SESSIONS = False
     _keys()  # after daemon: its import points the agent harness at the Keychain
-    daemon._call_ears = lambda terms=None: ([], [], None)
     _heard_route(daemon)
     sys.argv = ["daemon.py", "--port", port]
     daemon.main()
