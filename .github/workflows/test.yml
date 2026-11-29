@@ -1,6 +1,6 @@
 name: test
-# On every push, whatever changed: the offline suite (`offline` is a required check), the page in Chrome, the Linux hub
-# and the supply-chain gate. The apps' builds and UI tests are path-filtered (apps.yml, ui.yml).
+# On every push, whatever changed: the offline suite (`offline` is a required check), the page in Chrome, the Linux hub,
+# the keychain tests on a Mac and the supply-chain gate. The apps' builds and UI tests are path-filtered (apps.yml, ui.yml).
 on: [push, pull_request]
 permissions:
   contents: read
@@ -77,6 +77,33 @@ jobs:
         env:
           CLAUDE_VOICE_DAEMON_PORT: "7871"
         run: ~/.pointe/9.9.9/bin/voice-daemon stop || true
+  # The tests marked keychain, on a Mac: those that need macOS's own `security` (tests/test_key_save.py, each on a
+  # throwaway keychain file under /tmp, never the search list) skip on Linux. The login keychain comes out as it went in
+  # (its search list, default and item count), and no throwaway keychain is left.
+  keychain-macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          version: "0.12.21"
+      - name: The login keychain, before
+        run: |
+          { security list-keychains -d user; security default-keychain -d user
+            security dump-keychain login.keychain | awk '/^keychain:/ {n++} END {print n+0, "items"}'; } | tee "$RUNNER_TEMP/login-before"
+      - run: uv run --locked --group test-tools pytest -v tests/ --ignore=tests/e2e --runslow -m keychain -rs --junitxml=timing/keychain.xml
+        env:
+          POINTE_KEYCHAIN_TESTS: "1"
+      - name: The login keychain as it was, and no throwaway keychain left
+        if: ${{ !cancelled() }}
+        run: |
+          { security list-keychains -d user; security default-keychain -d user
+            security dump-keychain login.keychain | awk '/^keychain:/ {n++} END {print n+0, "items"}'; } | tee "$RUNNER_TEMP/login-after"
+          diff "$RUNNER_TEMP/login-before" "$RUNNER_TEMP/login-after"
+          if ls -d /tmp/pointe-keychain-* 2>/dev/null; then echo "a throwaway keychain was left behind"; exit 1; fi
   # docs/security/supply-chain.md. Fails on an unpinned action, a lockfile that drifted from pyproject.toml, a package
   # missing from docs/security/dependencies-allowlist.txt, a URL to a host missing from docs/security/egress-allowlist.txt,
   # an install path that resolves unpinned, a download without a hash, or a known vulnerability in any locked version.

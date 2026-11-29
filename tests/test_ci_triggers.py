@@ -54,6 +54,16 @@ def test_the_offline_suite_the_page_and_the_supply_chain_gate_run_on_every_push_
     assert "-m chrome" in runs["page"], "between them, every test"
 
 
+def test_the_keychain_tests_run_on_a_mac_on_every_push():
+    """The tests marked keychain that need macOS's own `security` (tests/test_key_save.py) skip on Linux, where the other
+    jobs run: a Mac job runs them, opted in by name rather than by CI alone."""
+    job = yaml.safe_load((WORKFLOWS / "test.yml").read_text())["jobs"]["keychain-macos"]
+    assert job["runs-on"].startswith("macos")
+    tests = [step for step in job["steps"] if "pytest" in step.get("run", "")]
+    assert len(tests) == 1 and "-m keychain" in tests[0]["run"] and "--runslow" in tests[0]["run"]
+    assert tests[0]["env"]["POINTE_KEYCHAIN_TESTS"] == "1"
+
+
 def test_a_newer_push_to_main_cancels_the_older_ui_run_and_nothing_cancels_a_tags_run():
     concurrency = yaml.safe_load((WORKFLOWS / "ui.yml").read_text())["concurrency"]
     group = concurrency["group"]
