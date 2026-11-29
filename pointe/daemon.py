@@ -44,6 +44,7 @@ import challenge
 import childenv
 import conversation as flow  # State has a field named conversation
 import conflicts
+import direct
 import discovery
 import matching
 import drive as drives
@@ -989,8 +990,16 @@ class FeedInjector(FrameProcessor):
                         and not scoped_yes.revoke_intent(state.last_utterance):  # "stop approving that" waves nothing off
                     logger.info("[resume] dropped: the user waved the report off")
                     self._cut = None
+                elif state.last_user_speech_at >= self._cut_at and (said_question(state.last_utterance)
+                                                                    or repeat_intent(state.last_utterance)):
+                    logger.info("[resume] dropped: the user asked what it said, and was just told")
+                    self._cut = None
+                elif state.last_user_speech_at >= self._cut_at and not backchannel(state.last_utterance):
+                    # Real words cut it and were answered. The rest is never said on its own: the reply to those words
+                    # may already have told it, and saying it again made one answer heard three times. "Go on" brings it.
+                    logger.info("[resume] kept for \"go on\": the user's own words cut the report")
                 else:
-                    self._queue_update(self._resume_text(), front=True)  # at the next gap, like any update
+                    self._queue_update(self._resume_text(), front=True)  # a noise or an "okay" cut it: at the next gap
             if held:
                 # One at a time, results first: given a report and a nudge together, the model blends
                 # them and can drop the answer. The rest goes out when it stops talking again.
@@ -1017,6 +1026,27 @@ class FeedInjector(FrameProcessor):
             self._queue_update(self._resume_text(), front=True)
         else:
             self._cut_ended = True  # the stop that is coming ends it
+
+    GO_ON_SECS = 180.0  # a report the user's words cut can be asked for with "go on" for this long
+
+    def go_on(self) -> bool:
+        """"Go on" after the user's own words cut a report: what they did not hear is said now. True when one waited."""
+        if self._cut is None or time.time() - self._cut_at > self.GO_ON_SECS:
+            return False
+        self._queue_update(self._resume_text(), front=True)
+        return True
+
+    def take_reports(self, names: set[str], awaited: bool = True) -> list[str]:
+        """The finished-turn reports of these sessions that wait to be said (in the queue, or behind the line being
+        said), and the answers the user waits for: taken out, for the caller to give the model ahead of the user's
+        words. One record of a reply: what is taken here is not said again from the queue."""
+        def mine(text: str) -> bool:
+            return _report_of(text) in names or (awaited and flow.awaited(text))
+        found = [t for _, t in self._updates.items if mine(t)] + [t for t in self._held if mine(t)]
+        self._updates.items = [(k, t) for k, t in self._updates.items if not mine(t)]
+        self._held = [t for t in self._held if not mine(t)]
+        self._offered = [t for t in self._offered if not mine(t)]
+        return found
 
     @property
     def holding(self) -> bool:
@@ -2863,6 +2893,8 @@ class SonioxEars(FrameProcessor):
         if await _anyway_words(heard):
             return
         if await _asked_for_held(heard):
+            return
+        if await _go_on_words(heard):
             return
         await on_user_utterance(heard)
         await self.push_frame(InputTextRawFrame(text=heard))
@@ -6252,6 +6284,7 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     _fleet_heard(text)
     if state.news_held:
         _release_news()
+    _waiting_replies_first(text)
     if flow.hold_news_intent(text):
         state.news_held = True
         logger.info("news held until the user speaks again")
@@ -6281,6 +6314,48 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     await _stop_by_voice(text)
     if state.challenge is not None and not state.utterance_spent:  # a yes or no to a permission is not a rebuttal
         _challenge_note("rebuttal", text)
+
+
+UNHEARD_REPLY = ("[arrived while the user was speaking: they have NOT heard this yet. If their words that follow ask "
+                 "about it, or it answers them, tell it as the answer. Otherwise answer their words first, then tell it "
+                 "in one short line. Say it once]")
+
+
+def _waiting_replies_first(said: str) -> None:
+    """A reply that arrives while the user is speaking waits in the update queue, where the model cannot see it: asked
+    "what did she say?" a moment later, it answered "no answer yet" from what it knew (the owner's call with an agent).
+    So before the user's words are answered, the reports that wait for the session they are with (session mode), the
+    sessions their words name or their last topic (orchestrator mode), and any answer they were waiting for, are given
+    to the model as not heard yet, and taken out of the queue: one record of a reply, said once. Not for words that
+    take no turn of their own (an "okay", a yes or a no, a stop): those leave the queue as it is."""
+    injector = state.conn.injector if state.conn is not None else None
+    take = getattr(injector, "take_reports", None)
+    if take is None or state.front is None or FRONT != "brain" or current_mode() not in (modes.CONVERSATION, modes.DRIVE) \
+            or backchannel(said) or permission_answer(said) is not None or stop_intent(said) is not None \
+            or dismiss_intent(said) or flow.hold_news_intent(said):
+        return
+    sessions = list(REGISTRY.sessions.values())
+    if REGISTRY.mode == "session" and REGISTRY.active is not None:
+        names = {REGISTRY.active.name}
+    else:
+        names = {s.name for s in named_sessions(said, sessions)} | ({_thread().name} if _thread() is not None else set())
+    for text in take(names):
+        logger.info(f"a reply that waited is given to the model ahead of the user's words: {text[:120]!r}")
+        _VERBATIM.pop(text, None)
+        state.front.brain.append(f"{UNHEARD_REPLY}\n{text}")
+
+
+async def _go_on_words(heard: str) -> bool:
+    """"Go on" after the user's own words cut a session's report: the rest of it, which is never said on its own."""
+    injector = state.conn.injector if state.conn is not None else None
+    wanted = direct.command(heard)
+    if wanted is None or wanted.kind != "go_on" or _dumping() or state.meeting is not None \
+            or not getattr(injector, "go_on", lambda: False)():
+        return False
+    _remember("user", heard)
+    state.last_utterance = heard  # its language; not fresh speech for a send
+    logger.info("go on: the report the user's words cut is said from where they stopped hearing it")
+    return True
 
 
 YES_TAIL_SECS = 4.0
