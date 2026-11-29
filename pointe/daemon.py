@@ -12644,7 +12644,8 @@ async def _status(request: Request) -> dict:
             # Every way to reach this machine, for a paired client to learn (pair.routes_status); never to a page over TLS.
             "routes": _routes() if _shows_invite(request) else [],
             "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
-                          **({"agent": True} if _is_agent(s) else {}),  # an agent framework's: a tap opens a direct conversation "working": _working(s), "waiting": bool(s.permission_id),
+                          **({"agent": True} if _is_agent(s) else {}),  # an agent framework's: a tap opens a direct conversation
+                          "working": _working(s), "waiting": bool(s.permission_id),
                           "machine": _machine_of(s), "online": online(s), "origin": _origin(s),
                           **({"owner": s.owner} if s.owner else {}),  # whose it is, when not this person's
                           "request": s.permission_full if s.permission_id else None,  # word for word: the voice says a short form
