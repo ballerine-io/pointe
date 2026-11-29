@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+import conftest
+
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 
 import local  # noqa: E402
@@ -359,7 +361,7 @@ def _fake_server(monkeypatch, tmp_path, seen, *, warm):
     monkeypatch.setattr(local, "answering", lambda *a: bool(seen))
     monkeypatch.setattr(local, "ours", lambda: True)  # the stand-in server is the one start() launched
     monkeypatch.setattr(local, "_warm", warm)
-    monkeypatch.setattr(local.time, "sleep", lambda s: None)
+    conftest.no_sleep(monkeypatch, local)
     stopped = []
     monkeypatch.setattr(local, "stop", lambda: stopped.append(True))
     return stopped

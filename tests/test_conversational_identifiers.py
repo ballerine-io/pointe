@@ -7,11 +7,11 @@ statistics, the budget gate, the audit, the scrubber and the port guard do what 
 
 import json
 import shutil
-import time
 from pathlib import Path
 
 import pytest
 
+import conftest
 import conv_suite
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -167,15 +167,7 @@ def test_echo_through_the_runner_and_the_scorer(tmp_path):
 
 @pytest.mark.slow
 def test_the_null_policy_scores_zero_right_and_all_no_action(tmp_path, monkeypatch):
-    # bench's own waits only: bench.time is the time module, and a no-op time.sleep there reaches every thread in the
-    # worker. A loop watchdog an earlier test left running (pointe/watchdog.py) then spins without a pause and starves
-    # this test's file copies: 3 s became over 300 s on CI.
-    class NoWait:
-        sleep = staticmethod(lambda s: None)
-
-        def __getattr__(self, name):
-            return getattr(time, name)
-    monkeypatch.setattr(bench, "time", NoWait())
+    conftest.no_sleep(monkeypatch, bench)
     from adapters.null import Null
 
     class OfflineNull(Null):

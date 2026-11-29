@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+import conftest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from releasekit import bump, core, github, notes, preflight, steps  # noqa: E402
@@ -253,7 +255,7 @@ def test_a_red_ci_run_gets_one_rerun_of_its_failed_jobs_then_counts(tmp_path, mo
     reruns = []
     monkeypatch.setattr(github, "commit_state", lambda *a, **k: next(answers))
     monkeypatch.setattr(github, "sh", lambda cmd, **k: reruns.append(cmd))
-    monkeypatch.setattr(github.time, "sleep", lambda s: None)
+    conftest.no_sleep(monkeypatch, github)
     assert "test green" in github.wait_green(ctx, "a" * 40, ("test",), "main", "CI", 1)
     assert reruns == [["gh", "run", "rerun", "7", "-R", core.REPO, "--failed"]]
     with pytest.raises(Fail, match="failed again after one re-run"):  # the same run red again: no second re-run

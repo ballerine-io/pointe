@@ -17,6 +17,7 @@ import faulthandler  # noqa: E402
 import signal  # noqa: E402
 import sys  # noqa: E402
 import threading  # noqa: E402
+import time  # noqa: E402
 
 import pytest  # noqa: E402
 
@@ -142,6 +143,18 @@ def pytest_runtest_protocol(item, nextitem):
         signal.alarm(0)
         faulthandler.cancel_dump_traceback_later()
         signal.signal(signal.SIGALRM, before)
+
+
+def no_sleep(monkeypatch, module) -> None:
+    """time.sleep in `module` returns at once, and waits as before everywhere else. `monkeypatch.setattr(module.time,
+    "sleep", ...)` replaces the shared time module's sleep, for every thread in the worker (tests/test_threads_left.py
+    checks no test does)."""
+    class Time:
+        sleep = staticmethod(lambda secs: None)
+
+        def __getattr__(self, name):
+            return getattr(time, name)
+    monkeypatch.setattr(module, "time", Time())
 
 
 @pytest.fixture(autouse=True)
