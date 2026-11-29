@@ -24,7 +24,7 @@ sys.path[0:0] = [str(ROOT / "tests"), str(Path(__file__).resolve().parent)]
 from fleet import until  # noqa: E402
 from live import Call, Transcript, Voice, mirror, replies  # noqa: E402
 
-LOOPBACK = re.compile(r"^http://127\.0\.0\.1:\d+$")
+LOOPBACK = re.compile("^" + re.escape("http://127.0.0.1") + r":\d+$")  # the address whole: the egress gate reads its host
 ENGLISH = ["What is the capital of Portugal?", "Name one moon of Jupiter.", "What is seven times eight?",
            "Which planet is the largest?", "What colour is a ripe banana?", "How many days are in a week?",
            "What is the opposite of hot?", "Name one ocean."]
