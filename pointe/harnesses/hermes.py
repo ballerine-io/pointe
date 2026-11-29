@@ -1,6 +1,9 @@
 """Hermes Agent (Nous Research) through its API server's Runs API (docs/design/agents.md).
 
-    POST /v1/runs {input, session_id}        a turn; Idempotency-Key makes a retry safe
+    POST /v1/runs {input, session_id, instructions}   a turn; Idempotency-Key makes a retry safe; `instructions` is an
+                                             ephemeral system prompt for that run (the voice brief), not kept
+    GET  /v1/runs/{id}/events                SSE: message.delta, tool.started, tool.completed, run.completed
+    POST /v1/runs/{id}/steer {input}         add words to the running turn
     GET  /v1/runs/{id}                       status, output, pending_controls (approvals), tool in progress
     POST /v1/runs/{id}/approval              {request_id, execution_generation, choice: once | deny}
     POST /v1/runs/{id}/stop                  stop the turn
@@ -13,6 +16,7 @@ Checked against Hermes Agent v0.23.4 (`/v1/capabilities`), live in the agents la
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 
 import aiohttp
@@ -29,6 +33,8 @@ class Hermes(AgentHarness):
     agent = "Hermes"
     approvals = True  # dangerous-command approvals come as pending controls on the run
     interrupts = "now"  # POST /v1/runs/{id}/stop
+    streams = True  # GET /v1/runs/{id}/events
+    steers = True  # POST /v1/runs/{id}/steer
 
     def __init__(self) -> None:
         super().__init__()
@@ -65,14 +71,66 @@ class Hermes(AgentHarness):
             raise AgentError("That server has no Runs API: is it Hermes Agent's API server (API_SERVER_ENABLED=true)?")
 
     async def submit(self, session, agent, secret: str, message: str, turn: str) -> dict:
-        got = await self._call("POST", agent, secret, "/v1/runs", {"input": message, "session_id": self.conversation(session)},
+        brief = self.carried(turn).get("instructions")
+        got = await self._call("POST", agent, secret, "/v1/runs",
+                               {"input": message, "session_id": self.conversation(session),
+                                **({"instructions": brief} if brief else {})},
                                headers={"Idempotency-Key": f"pointe-{turn}"})
         if not got.get("run_id"):
             raise AgentError(f"{session.name} did not start the turn.")
         return {"run": got["run_id"]}
 
+    async def add(self, session, agent, secret: str, carried: dict, handle: dict) -> bool:
+        try:
+            got = await self._call("POST", agent, secret, f"/v1/runs/{handle['run']}/steer", {"input": carried["message"]})
+        except (LookupError, aiohttp.ClientError, asyncio.TimeoutError):
+            return False  # the run ended meanwhile, or a server without the route: the words go as their own turn
+        return bool(got.get("accepted"))
+
+    async def _follow(self, session, agent, secret: str, handle: dict, ended: asyncio.Event) -> None:
+        """The run's events while it runs: the reply as it is written, and the tool it is using. The poll in `wait`
+        stays the source of the result; this only tells it the run ended, so the answer is not a poll late."""
+        text = ""
+        try:
+            timeout = aiohttp.ClientTimeout(total=None, sock_connect=5, sock_read=600)
+            async with self.http().get(agent.url.rstrip("/") + f"/v1/runs/{handle['run']}/events", timeout=timeout,
+                                       headers={"Authorization": f"Bearer {secret}", "Accept": "text/event-stream"}) as r:
+                if r.status != 200:
+                    return
+                async for raw in r.content:
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    try:
+                        event = json.loads(line[5:])
+                    except ValueError:
+                        continue
+                    kind = event.get("event") if isinstance(event, dict) else None
+                    if kind == "message.delta" and isinstance(event.get("delta"), str):
+                        text += event["delta"]
+                        self.streamed(session, handle["turn"], text=text)
+                    elif kind == "tool.started":
+                        self.streamed(session, handle["turn"], activity=f"using {str(event.get('tool') or 'a tool')[:40]}")
+                    elif kind in ("run.completed", "run.failed", "run.cancelled"):
+                        return
+        except (aiohttp.ClientError, OSError, asyncio.TimeoutError):
+            return
+        finally:
+            ended.set()
+
     async def wait(self, session, agent, secret: str, handle: dict) -> Reply:
         began, tools, seen_tool = time.time(), [], None
+        ended = asyncio.Event()
+        follower = asyncio.get_running_loop().create_task(self._follow(session, agent, secret, handle, ended)) \
+            if handle.get("turn") else None
+        try:
+            return await self._poll(session, agent, secret, handle, began, tools, seen_tool, ended)
+        finally:
+            if follower is not None:
+                follower.cancel()
+
+    async def _poll(self, session, agent, secret: str, handle: dict, began: float, tools: list, seen_tool,
+                    ended: asyncio.Event) -> Reply:
         while True:
             try:
                 run = await self._call("GET", agent, secret, f"/v1/runs/{handle['run']}")
@@ -96,7 +154,12 @@ class Hermes(AgentHarness):
                 partial = str(run.get("output") or "").strip()
                 raise AgentError(f"{words}." + (f" What it had: {partial}" if partial else ""))
             elapsed = time.time() - began
-            await asyncio.sleep(POLL_SECS[0] if elapsed < 60 else POLL_SECS[1] if elapsed < 600 else POLL_SECS[2])
+            try:  # the events say when the run ended; without them, the next poll finds out
+                await asyncio.wait_for(ended.wait(), POLL_SECS[0] if elapsed < 60 else POLL_SECS[1] if elapsed < 600 else POLL_SECS[2])
+                ended = asyncio.Event()
+                await asyncio.sleep(0.02)
+            except asyncio.TimeoutError:
+                pass
 
     async def _last_message(self, agent, secret: str, session) -> str:
         got = await self._call("GET", agent, secret, f"/api/sessions/{self.conversation(session)}/messages")

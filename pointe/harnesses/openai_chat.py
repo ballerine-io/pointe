@@ -1,7 +1,8 @@
 """Any agent behind an OpenAI-compatible chat completions endpoint, the second generic adapter (docs/design/agents.md).
 
     GET  <url>/models                 the credential works, and the model to name when none is configured
-    POST <url>/chat/completions       {model, messages: the conversation so far, user: pointe-<name>}
+    POST <url>/chat/completions       {model, messages: the conversation so far, user: pointe-<name>, stream: true}
+                                      the voice brief, when there is one, is the system message at its head
 
 Standard chat completions are stateless: Pointe sends the conversation from its own record (the last turns, capped),
 and a stable `user`, which some servers key a session on (OpenClaw). A server that keeps its own session from the
@@ -26,6 +27,7 @@ class OpenAIChat(AgentHarness):
     name = "openai"
     label = "openai"
     agent = "the agent"
+    streams = True  # `stream: true`; a server that answers whole is read whole
 
     def __init__(self) -> None:
         super().__init__()
@@ -89,7 +91,8 @@ class OpenAIChat(AgentHarness):
         model = agent.agent or next(iter(await self.models(agent, secret)), "")
         if not model:
             raise AgentError(f"{session.name} lists no model to talk to.")
-        self._bodies[turn] = self.history(session, message)
+        system = self.carried(turn).get("system")
+        self._bodies[turn] = ([{"role": "system", "content": system}] if system else []) + self.history(session, message)
         return {"model": model}
 
     async def wait(self, session, agent, secret: str, handle: dict) -> Reply:
@@ -97,13 +100,31 @@ class OpenAIChat(AgentHarness):
         if messages is None:  # a turn from before a restart: a blocking request cannot be picked up again
             raise AgentError("Pointe restarted while it worked, and this kind of agent cannot be asked for the answer again.")
         body = {"model": handle["model"], "messages": messages, "user": f"pointe-{session.id.removeprefix('agent-')}",
-                "stream": False}
+                "stream": True}
         async with self.http().post(self.base(agent) + "/chat/completions", json=body,
                                     headers={"Authorization": f"Bearer {secret}"}) as r:
             r.raise_for_status()
-            got = await r.json(content_type=None)
-        choice = ((got or {}).get("choices") or [{}])[0]
-        text = str((choice.get("message") or {}).get("content") or "").strip()
-        if choice.get("finish_reason") in ("error", "cancelled") and not text:
+            if "text/event-stream" not in r.headers.get("Content-Type", ""):
+                got = await r.json(content_type=None)  # a server that does not stream: the whole answer
+                choice = ((got or {}).get("choices") or [{}])[0]
+                text = str((choice.get("message") or {}).get("content") or "").strip()
+                if choice.get("finish_reason") in ("error", "cancelled") and not text:
+                    raise AgentError("the turn failed.")
+                return Reply(text)
+            text, finish = "", None
+            async for raw in r.content:
+                line = raw.decode("utf-8", "replace").strip()
+                if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+                    continue
+                try:
+                    choice = ((json.loads(line[5:]) or {}).get("choices") or [{}])[0]
+                except (ValueError, AttributeError):
+                    continue
+                piece = (choice.get("delta") or {}).get("content")
+                finish = choice.get("finish_reason") or finish
+                if isinstance(piece, str) and piece:
+                    text += piece
+                    self.streamed(session, handle["turn"], text=text)
+        if finish in ("error", "cancelled") and not text.strip():
             raise AgentError("the turn failed.")
-        return Reply(text)
+        return Reply(text.strip())

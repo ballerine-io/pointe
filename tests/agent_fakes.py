@@ -35,9 +35,16 @@ class FakeHermes:
         self.polls = 2
         self.approve_command = ""  # a run asks this approval before finishing
         self.answer = "Hermes here: the calendar is clear on Friday."
+        self.deltas: list[str] = []  # the reply in pieces, on /events; "" for none (the run is only polled)
+        self.delta_gap = 0.01
+        self.tool = ""  # a tool the run reports using before it answers
+        self.steers: list[tuple[str, dict]] = []
+        self.hold: asyncio.Event | None = None  # set by a test: the run's events wait for it before the reply
 
     def app(self):
         app = web.Application()
+        app.router.add_get("/v1/runs/{rid}/events", self.events)
+        app.router.add_post("/v1/runs/{rid}/steer", self.steer)
         app.router.add_get("/health", self.health)
         app.router.add_get("/v1/capabilities", self.capabilities)
         app.router.add_post("/v1/runs", self.start)
@@ -75,9 +82,44 @@ class FakeHermes:
         if run is None:
             return web.json_response({"error": "not found"}, status=404)
         run["reads"] += 1
-        if run["status"] == "running" and run["reads"] > self.polls:
+        if run["status"] == "running" and run["reads"] > self.polls and not self.deltas:
             run["status"], run["output"] = "completed", self.answer
         return web.json_response({k: v for k, v in run.items() if k != "reads"})
+
+    async def events(self, request):
+        """The run's events as Hermes v0.23.4 sends them: `: open`, then `id:` and `data:` lines, then `: stream closed`."""
+        run = self.runs.get(request.match_info["rid"])
+        if run is None or not _authed(request):
+            return web.json_response({"error": "not found"}, status=404)
+        response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await response.prepare(request)
+        seq = itertools.count()
+
+        async def send(event: dict) -> None:
+            n = next(seq)
+            await response.write(f"id: {n}\ndata: {json.dumps({**event, 'run_id': run['run_id'], 'seq': n})}\n\n".encode())
+        await response.write(b": open\n\n")
+        if self.tool:
+            await send({"event": "tool.started", "tool": self.tool, "preview": "..."})
+            await send({"event": "tool.completed", "tool": self.tool, "error": False})
+        if self.hold is not None:
+            await self.hold.wait()
+        for piece in self.deltas:
+            await send({"event": "message.delta", "delta": piece})
+            await asyncio.sleep(self.delta_gap)
+        if self.deltas:
+            run["status"], run["output"] = "completed", "".join(self.deltas) + "".join(f" {t}" for _, t in run.get("steered", []))
+            await send({"event": "run.completed", "output": run["output"]})
+        await response.write(b": stream closed\n\n")
+        return response
+
+    async def steer(self, request):
+        run = self.runs.get(request.match_info["rid"])
+        body = await request.json()
+        self.steers.append((request.match_info["rid"], body))
+        if run is None or run["status"] != "running":
+            return web.json_response({"error": "not running"}, status=404)
+        return web.json_response({"object": "hermes.run.steer", "run_id": run["run_id"], "accepted": True})
 
     async def approval(self, request):
         run = self.runs[request.match_info["rid"]]
@@ -117,6 +159,10 @@ class FakeOpenClaw:
         self.aborted: list[dict] = []
         self.approve_command = ""
         self.answer = "OpenClaw here: I booked the table for seven."
+        self.pieces: list[str] = []  # the reply as `agent` events, stream "assistant"; none: only the final
+        self.piece_gap = 0.01
+        self.steered: list[dict] = []  # chat.send with queueMode "steer"
+        self.hold: asyncio.Event | None = None  # set by a test: the turn waits for it before it answers
         self.history: list[dict] = []
         self.sockets: list[web.WebSocketResponse] = []
         self._ids = itertools.count(1)
@@ -184,6 +230,12 @@ class FakeOpenClaw:
             elif method in SCOPE_OF and SCOPE_OF[method] not in scopes:
                 await ws.send_json({"type": "res", "id": rid, "ok": False, "error": {
                     "code": "FORBIDDEN", "message": f"missing scope: {SCOPE_OF[method]}"}})
+            elif method == "chat.send" and params.get("queueMode") == "steer":
+                # As 2026.11.10 does: a run id of its own, whose `final` carries no message; the running turn answers.
+                self.steered.append(params)
+                run = f"steer-{len(self.steered)}"
+                await ws.send_json({"type": "res", "id": rid, "ok": True, "payload": {"runId": run, "status": "started"}})
+                await self.broadcast("chat", {"runId": run, "sessionKey": params["sessionKey"], "seq": 1, "state": "final"})
             elif method == "chat.send":
                 self.sent.append(params)
                 run = f"run-{len(self.sent)}"
@@ -216,6 +268,17 @@ class FakeOpenClaw:
             text = "Ran it." if decision == "allow-once" else "The operator declined, so I did not run it."
         else:
             text = self.answer
+        await self.broadcast("chat", {"runId": run, "sessionKey": key, "state": "status", "phase": "starting_model"})
+        if self.hold is not None:
+            await self.hold.wait()
+        if self.pieces:
+            text = "".join(self.pieces) + "".join(f" {s['message'].split('] ')[-1]}" for s in self.steered)
+            for i, piece in enumerate(self.pieces):
+                data = {"text": piece, "delta": piece} if i == 0 else {"delta": piece}
+                await self.broadcast("agent", {"runId": run, "stream": "assistant", "data": data, "agentId": "main"})
+                await asyncio.sleep(self.piece_gap)
+            await self.broadcast("chat", {"runId": run, "sessionKey": key, "state": "delta", "deltaText": "", "replace": True,
+                                          "message": {"role": "assistant", "content": [{"type": "text", "text": ""}]}})
         await self.broadcast("chat", {"runId": run, "sessionKey": key, "state": "delta", "deltaText": text[:5]})
         await self.broadcast("chat", {"runId": run, "sessionKey": key, "state": "final", "message": {
             "role": "assistant", "content": [{"type": "text", "text": text}], "timestamp": 1795734223229}})
@@ -304,6 +367,7 @@ class FakeOpenAI:
 
     def __init__(self):
         self.bodies: list[dict] = []
+        self.pieces: list[str] = []  # with `stream: true`, the reply as server-sent chunks; none: one JSON answer
 
     def app(self):
         app = web.Application()
@@ -321,5 +385,14 @@ class FakeOpenAI:
             return web.json_response({"error": "unauthorized"}, status=401)
         body = await request.json()
         self.bodies.append(body)
+        if self.pieces and body.get("stream"):
+            response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+            await response.prepare(request)
+            for piece in self.pieces:
+                chunk = {"choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": None}]}
+                await response.write(f"data: {json.dumps(chunk)}\n\n".encode())
+                await asyncio.sleep(0.01)
+            await response.write(b'data: {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}\n\ndata: [DONE]\n\n')
+            return response
         return web.json_response({"choices": [{"index": 0, "finish_reason": "stop", "message": {
             "role": "assistant", "content": f"I have {len(body['messages'])} messages from you."}}]})

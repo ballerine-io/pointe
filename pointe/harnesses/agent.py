@@ -31,6 +31,11 @@ SECRET: Callable[[object], str | None] = lambda agent: None  # noqa: E731
 # The agent's device key (agents.device_key: made and kept in the Keychain on first use), for a kind that signs its
 # connect (OpenClaw); None, the default, connects without one.
 DEVICE: Callable[[object], str | None] = lambda agent: None  # noqa: E731
+# Set by the daemon. STREAM(session, turn, event): a turn's reply as it is written ({"text": all of it so far}) and what
+# the agent is doing ({"activity": a few fixed words}); a kind that cannot stream never calls it, and the finished
+# reply is then all there is. OWNER(): the name the owner gave, "" for none.
+STREAM: Callable[[object, str, dict], None] = lambda session, turn, event: None  # noqa: E731
+OWNER: Callable[[], str] = lambda: ""  # noqa: E731
 REPLY_CAP = 200_000  # characters of one reply kept in the record; the reader digests it for the voice
 HEALTH_EVERY_SECS = 30.0
 UNHEARD = "a reply you have not heard yet"
@@ -66,6 +71,7 @@ def why_not(error: AgentError) -> str:
 class Reply:
     text: str
     tools: list[dict] = field(default_factory=list)  # [{name, input}] the agent reported using, in order
+    silent: bool = False  # nothing to record: its words were added to a turn already running, which carries the answer
 
 
 class AgentHarness(Harness):
@@ -78,8 +84,11 @@ class AgentHarness(Harness):
     joins_mid_turn = False
     permission_deadline = 280.0
     framework = True  # an agent built on an agent framework: no folder, no terminal, reached over its own surface
+    streams = False  # its reply can be read while it is written (STREAM)
+    steers = False  # words can be added to a turn that is running (`add`)
 
     def __init__(self) -> None:
+        self._extras: dict[str, dict] = {}  # turn -> what its message carries beside its text (agent_profile.deliver)
         self._running: dict[str, dict[str, asyncio.Task]] = {}  # session id -> turn id -> its task
         self._health: dict[str, tuple[float, str]] = {}  # session id -> (checked at, "" when it answers, else why not)
         self._resumed: set[str] = set()
@@ -96,7 +105,19 @@ class AgentHarness(Harness):
         return None
 
     def capabilities(self) -> dict:
-        return {**super().capabilities(), "agent_framework": True}
+        return {**super().capabilities(), "agent_framework": True, "streams": self.streams, "steers": self.steers}
+
+    def carried(self, turn: str) -> dict:
+        """What this turn's message carries to the framework beside its text: `instructions`, `system` or `metadata`
+        (agent_profile.deliver). Read once, by the kind's submit."""
+        return self._extras.pop(turn, {})
+
+    def streamed(self, session: Session, turn: str, **event) -> None:
+        """From a kind, while a turn runs: `text` (the reply so far, whole) or `activity` (what the agent is doing)."""
+        try:
+            STREAM(session, turn, event)
+        except Exception as e:  # a listener's fault never fails the turn
+            logger.warning(f"agent {session.name}: a streamed piece was not taken ({type(e).__name__})")
 
     def state(self, session: Session) -> tuple[str, str]:
         """("online" | "blocked" | "offline" | "unknown", why not in fixed words). "blocked": it answers, but would
@@ -165,9 +186,14 @@ class AgentHarness(Harness):
 
         return [run()]
 
-    async def send(self, session: Session, text: str, anyway: bool = False, relay_depth: int = 0) -> bool:
+    async def send(self, session: Session, text: str, anyway: bool = False, relay_depth: int = 0,
+                   direct: bool = False) -> bool:
         """Hand the agent the user's words and return: the reply comes later, written to the mirror. False, with
-        `turned_down` saying why in fixed words, when the agent could not take it."""
+        `turned_down` saying why in fixed words, when the agent could not take it.
+
+        `direct` (a direct conversation): the words go exactly as they were said, after the speaker's tag with the
+        brief's hash; the brief travels the way this kind supports; and words said while a turn runs are added to that
+        turn where the kind can (`steers`), else they wait behind it."""
         from agents import owner
         from sessions import speaker_prefix, voice_message
 
@@ -178,11 +204,32 @@ class AgentHarness(Harness):
         if not secret:
             return self._refused(session, f"Not sent. Pointe could not read {session.name}'s credential from the "
                                           f"Keychain: connect it again in Settings, Agents.")
-        # A relay is framed as another agent's output (agent_relay.frame) and carries no speaker's name.
-        message = text if relay_depth else voice_message(text, speaker_prefix(owner(_state_dir())))
         turn = uuid.uuid4().hex[:12]
+        made = None
+        if direct:
+            import agent_profile
+
+            profile = agent_profile.Profile.of(getattr(agent, "profile", None))
+            made = agent_profile.brief(profile, owner(_state_dir()))
+            message = agent_profile.tagged(speaker_prefix(owner(_state_dir())), made.hash, text)
+            due = session.harness_data.get("brief") != made.hash or bool(session.harness_data.get("brief_again"))
+            carried = agent_profile.deliver(agent.kind, made, message, due, profile)
+        else:
+            # A relay is framed as another agent's output (agent_relay.frame) and carries no speaker's name.
+            message = text if relay_depth else voice_message(text, speaker_prefix(owner(_state_dir())))
+            carried = {"message": message}
+        running = list(session.harness_data.get("pending") or [])
         try:
-            handle = await asyncio.wait_for(self.submit(session, agent, secret, message, turn), 30)
+            if direct and running and self.steers and await asyncio.wait_for(
+                    self.add(session, agent, secret, carried, running[-1]), 30):
+                self._health[session.id] = (time.time(), "")
+                self._write(session, {"type": "user", "message": {"role": "user", "content": message},
+                                      "pointeTurn": running[-1].get("turn", ""), "pointeAdded": True})
+                self._sent_brief(session, made)
+                logger.info(f"agent {session.name}: words added to the turn that is running")
+                return True
+            self._extras[turn] = {k: v for k, v in carried.items() if k != "message"}
+            handle = await asyncio.wait_for(self.submit(session, agent, secret, carried["message"], turn), 30)
         except asyncio.TimeoutError:
             return self._refused(session, f"Not sent. {session.name} did not take the request in 30 seconds.")
         except AgentError as e:
@@ -192,8 +239,11 @@ class AgentHarness(Harness):
             words = _offline_words(session.name, e)
             self._health[session.id] = (time.time(), words)
             return self._refused(session, f"Not sent. {words}.")
+        finally:
+            self._extras.pop(turn, None)
         self._health[session.id] = (time.time(), "")
-        handle = {**handle, "turn": turn, "relay": relay_depth, "at": time.time()}
+        self._sent_brief(session, made)
+        handle = {**handle, "turn": turn, "relay": relay_depth, "at": time.time(), **({"direct": True} if direct else {})}
         self._write(session, {"type": "user", "message": {"role": "user", "content": message}, "pointeTurn": turn,
                               "pointeRelay": relay_depth})
         # `_` keys stay in memory: a reply already in hand is not written to sessions.json
@@ -202,6 +252,13 @@ class AgentHarness(Harness):
         session.busy = True
         self._spawn(session, handle)
         return True
+
+    @staticmethod
+    def _sent_brief(session: Session, made) -> None:
+        """The conversation has had this brief: a first-message kind sends it again only when it changes."""
+        if made is not None:
+            session.harness_data["brief"] = made.hash
+            session.harness_data.pop("brief_again", None)
 
     async def interrupt(self, session: Session) -> bool:
         running = list((session.harness_data or {}).get("pending") or [])
@@ -222,6 +279,21 @@ class AgentHarness(Harness):
     async def leave(self, session: Session) -> None:
         for task in (self._running.pop(session.id, {}) or {}).values():
             task.cancel()
+
+    def last_turn(self, session: Session) -> dict | None:
+        """The newest reply in the record: {turn, text, error, unasked}. What a direct conversation reads a finished
+        reply's turn from, so the reply it already said while it was written is the same record."""
+        try:
+            lines = self.mirror_path(session.id).read_text().splitlines()
+        except OSError:
+            return None
+        for line in reversed(lines):
+            entry = _entry(line)
+            if entry and entry.get("pointeAgentReply"):
+                return {"turn": str(entry.get("pointeTurn") or ""), "text": _final_text(line) or "",
+                        "error": bool(entry.get("pointeError")), "unasked": bool(entry.get("pointeUnasked")),
+                        "at": entry.get("timestamp") or ""}
+        return None
 
     def last_reply(self, session: Session) -> tuple[str, int] | None:
         """The agent's last finished reply, verbatim, and its relay depth: what a relay passes on."""
@@ -248,6 +320,11 @@ class AgentHarness(Harness):
     async def stop(self, session: Session, agent, secret: str, handle: dict) -> bool:
         return False
 
+    async def add(self, session: Session, agent, secret: str, carried: dict, handle: dict) -> bool:
+        """Add words to the turn that is running (`handle`), where `steers`. True when the framework took them into
+        that turn; False sends them as a turn of their own, behind it."""
+        return False
+
     async def health(self, session: Session, agent) -> str:
         """"" when the agent answers (without spending a model turn), else why not in fixed words (a `Blocked` when it
         answers but would refuse a message)."""
@@ -268,6 +345,8 @@ class AgentHarness(Harness):
                 return
             secret = await asyncio.to_thread(SECRET, agent) or ""
             reply = await self.wait(session, agent, secret, handle)
+            if reply.silent:
+                return
             for tool in reply.tools:
                 self._write(session, {"type": "assistant", "message": {"role": "assistant", "content": [
                     {"type": "tool_use", "id": uuid.uuid4().hex[:12], "name": str(tool.get("name") or "tool"),
