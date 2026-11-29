@@ -52,3 +52,15 @@ def test_a_hyphenated_name_said_either_way_is_one_name(d):  # noqa: F811
     add(d, "a", "orchid-api/main")
     _say(d, "Sent to orchid-web.")
     assert _say(d, "orchid-web/main. Version bumped to 0.9.1.") == "Version bumped to 0.9.1."
+
+
+def test_an_agents_reply_always_names_the_agent(d):  # noqa: F811
+    """From the v0.11.1 run with two agents: "Sent to luke." then "luke: ready" was said as a bare "Ready", while mika's
+    reply, after a line that did not end on its name, was "mika: ready". An agent's words are another party's: whose
+    they are is said every time."""
+    add(d, "agent-luke", "luke", harness="hermes")
+    add(d, "agent-mika", "mika", harness="openclaw")
+    _say(d, "Sent to luke.")
+    assert _say(d, "luke: ready") == "luke: ready"
+    _say(d, "Asked mika to reply.")
+    assert _say(d, "mika: ready") == "mika: ready"

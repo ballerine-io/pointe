@@ -56,6 +56,8 @@ def world(d, tmp_path, monkeypatch):
         monkeypatch.setitem(harnesses._HARNESSES, k, harness)
     store = agents.Store(tmp_path)
     monkeypatch.setattr(d.AGENTS, "store", store)
+    # The daemon module outlives the test: an agent added here left its "where its words go" line in every later status.
+    monkeypatch.setattr(d.AGENTS, "disclose", set())
     monkeypatch.setattr(base, "CONFIG", store.by_session)
     monkeypatch.setattr(base, "SECRET", lambda agent: "good-token")
     monkeypatch.setattr(base, "DEVICE", lambda agent: None)
@@ -106,6 +108,21 @@ def test_an_agent_its_server_has_not_approved_is_added_and_the_step_is_said(worl
     assert added.json()["needs"] == world.kinds["openclaw"].needs
     assert world.store.get("mika") is not None, "the token was accepted: the approval is a step on the server"
     assert "needs" not in client.get("/voice/agents").json()["agents"][0], "the list says it through its state"
+
+
+def test_the_status_answers_while_an_agents_disclosure_is_shown_with_no_setup(world, monkeypatch):
+    """/voice/status names where a new agent's words go (_vendor_names). With no key at all setup() raised SystemExit
+    there: on CI's keyless runner an agent an earlier test added left its line up, and test_http's status calls answered
+    500 (the test of main at 8964c39a)."""
+    def no_setup(front):
+        raise SystemExit("CLAUDE_VOICE_READER: no key found")
+    monkeypatch.setattr(world.d.vendors, "resolve", no_setup)
+    monkeypatch.setattr(world.d, "_setup", None)
+    world.d.AGENTS.disclose.add("mika")
+    status = client_for(world.d).get("/voice/status")
+    assert status.status_code == 200, status.text
+    assert status.json()["agent_disclosure"] == {"agent": "mika", "vendors": [],
+                                                 "line": agents.vendors_line([], "mika")}
 
 
 def test_the_routes_say_the_feature_is_off(world, monkeypatch):

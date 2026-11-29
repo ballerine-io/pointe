@@ -65,6 +65,19 @@ def test_a_new_request_for_another_session_takes_nothing_back(d, monkeypatch):  
     assert len([m for name, m in sent if name == "billing/main"]) == 1
 
 
+def test_the_same_request_for_another_session_after_the_first_reported_takes_nothing_back(d, monkeypatch):  # noqa: F811
+    """E2E on 0.11.1 with the owner's live agents: "Ask luke to reply with one word: ready." went to luke, luke replied
+    "ready" and it was said; "Ask mika to reply with one word: ready." then told luke "Drop my last request ...", and
+    "What did luke say?" answered with luke's reply to that drop line. A request that already finished is not re-aimed."""
+    import sessions
+
+    billing, lantern, sent, posts = _misrouted(d, monkeypatch)
+    sessions._turn_ended(billing)  # billing finished the request and reported it
+    open_gates(d, monkeypatch, "Tell lantern to add a type hint to load batches.")
+    assert _send(d, "Add a type hint to load batches.", "lantern/main")["sent_to"] == ["lantern/main"]
+    assert [name for name, _ in sent] == ["billing/main", "lantern/main"]
+
+
 def test_the_models_own_disregard_to_the_wrong_session_is_refused_and_the_request_goes(d, monkeypatch):  # noqa: F811
     """r14 sample b at bb36fafb: the model sent "Disregard the earlier request..." aimed at billing first; routing took
     it to lantern, the session the user named, and the request itself was then refused as a second send."""

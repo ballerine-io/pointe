@@ -10,8 +10,9 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.11 (beta)
 
-- **0.11.1** (2026-11-29, beta): Several machines, agents and the fleet rules on by default, a yes for the whole session, and a voice that steps back before it cuts and never sends to a guessed session
-- **0.11.0** (2026-11-29, beta): Several machines, agents and the fleet rules on by default, a yes for the whole session, and a voice that steps back before it cuts and never sends to a guessed session
+- **0.11.2** (2026-11-29, beta): Several machines, agents and the fleet rules on by default, a yes for the whole session, and a voice that steps back before it cuts and never sends to a guessed session
+- **0.11.1** (2026-11-29, beta): Tagged, never released: a request sent to a second agent right after the first one finished was taken as a correction of the first, so this version shipped as 0.11.2
+- **0.11.0** (2026-11-29, beta): Tagged, never released: the tag's tests failed, so this version shipped as 0.11.2
 ## 0.10 (beta)
 
 - **0.10.2** (2026-11-27, beta): People approve and start sessions on machines they were invited to, agents join the voice behind a flag, quick settings for reply length and speed, and no lost reports from other machines

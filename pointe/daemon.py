@@ -1567,10 +1567,14 @@ _VENDOR_LABELS = {"anthropic": "Anthropic", "gemini": "Gemini", "openai": "OpenA
 
 def _vendor_names() -> list[str]:
     """Who a node's transcripts reach through this hub, by company name only (never a model or a key): the roles in
-    use, minus what runs on this Mac. Shown by `pointe node join` and `pointe node status`."""
+    use, minus what runs on this Mac. Shown by `pointe node join` and `pointe node status`. Empty when no setup can run
+    (no key at all): /voice/status asks while an added agent's or machine's line is shown."""
     if vendors.local_only():
         return []
-    s = setup()
+    try:
+        s = setup()
+    except SystemExit:
+        return []
     named = [(getattr(s, role, "") or "").split(":")[0] for role in ("brain", "reader", "checker", "ears", "mouth")]
     return list(dict.fromkeys(_VENDOR_LABELS[v] for v in named if v in _VENDOR_LABELS))
 
@@ -2077,11 +2081,14 @@ NAME_ONCE_SECS = 20.0
 
 def _name_once(text: str) -> str:
     """A line that opens with a session's name right after a line that ended on it ("Sent to atlas." then "Atlas.
-    Nothing converted ...") drops the repeat."""
+    Nothing converted ...") drops the repeat. An agent's reply keeps it: a bare "Ready" after "Sent to luke." was
+    another party's words with nobody's name on them."""
     if not state.bot_spoke or time.time() - state.bot_spoke[-1][0] > NAME_ONCE_SECS:
         return text
     before = _spoken_names(state.bot_spoke[-1][1])
     for s in REGISTRY.sessions.values():
+        if s.harness in agents.KINDS:
+            continue
         # "tariff-web" and "tariff web" are one name: a hyphen or a space between its words
         name = r"[\s_-]+".join(re.escape(w) for w in re.split(r"[\s_-]+", _spoken_names(s.name)) if w)
         opening = re.match(rf"\s*{name}\s*[.:,—-]\s+(?=\S)", text, re.I)
@@ -8146,6 +8153,8 @@ def _sent_by_mistake(message: str, targets: list[Session]) -> Session | None:
     if re.search(r"\b(?:also|too|as well|both)\b|(?<![\u0590-\u05ff])גם(?![\u0590-\u05ff])", state.last_utterance, re.I):
         return None
     wrong = next((s for s in REGISTRY.sessions.values() if s.name == state.last_sent[1]), None)
+    if wrong is not None and wrong.idle_since is not None and wrong.idle_since > state.last_sent[0]:
+        return None  # it already finished that request: the same words for another session are a new request
     return wrong if wrong is not None and wrong not in targets and online(wrong) else None
 
 
