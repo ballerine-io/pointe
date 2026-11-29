@@ -12,6 +12,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+
+import conftest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -1556,7 +1558,7 @@ def cli(monkeypatch, capsys):
         return answer.pop(0) if isinstance(answer, list) else answer
 
     monkeypatch.setattr(hub_nodes, "_daemon", daemon)
-    monkeypatch.setattr(guests.time, "sleep", lambda secs: None)
+    conftest.no_sleep(monkeypatch, guests)
     return SimpleNamespace(calls=calls, answers=answers, out=lambda: capsys.readouterr().out)
 
 
