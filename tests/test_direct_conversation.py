@@ -105,6 +105,12 @@ def talk(d, tmp_path, monkeypatch):
     monkeypatch.setattr(base, "SECRET", lambda agent: "made-up-token")
     monkeypatch.setattr(base, "STREAM", d._direct_stream)
     monkeypatch.setattr(agents, "owner", lambda state_dir: "Dana")
+    # The voices seam alone: no catalog and no saved choices, so a voice is the id the profile holds (CONFIGURED) and
+    # Pointe's own is the mouth's default. Which voice a vendor's catalog picks is tested with the catalog.
+    monkeypatch.setattr(d.voices, "MOUTH", lambda: "")
+    monkeypatch.setattr(d.voices, "PREFS", None)
+    monkeypatch.setattr(d.voices, "AGENTS", lambda: [])
+    monkeypatch.setattr(d.voices, "CONFIGURED", d._profile_voice)
     monkeypatch.setattr(d, "REPLIES", direct.Ledger())
     monkeypatch.setattr(d, "DIRECT", SimpleNamespace(caught=None, activity="", working_since=0.0, presence=None, said={},
                                                      stopped=set(), announced=set(), entered=set(), lock=None, cut_at=0.0,
