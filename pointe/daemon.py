@@ -86,6 +86,8 @@ import turnsound
 from ptt import Ptt
 import setups
 import vendors
+import voice_routes
+import voices
 import vocabulary
 import watchdog
 import whisper
@@ -10307,6 +10309,30 @@ AGENTS = agent_routes.install(app, SimpleNamespace(state_dir=STATE_DIR, registry
                                                    vendors=lambda: _vendor_names(), switched=_agent_tools))
 
 
+def _voice_mouth() -> str:
+    """The mouth the next call speaks with, "" when no setup can run or a realtime model speaks for itself."""
+    if FRONT != "brain":
+        return ""
+    try:
+        return setup().mouth or ""
+    except (Exception, SystemExit):
+        return ""
+
+
+def _mouth_changed() -> None:
+    """Settings, Voices chose another vendor (config.json "mouth"): the next call resolves its setup anew."""
+    global _setup, _keys_cache
+    _setup = _keys_cache = None
+
+
+# Voices (docs/features/voices.md): whose voice is whose, what the vendor in use can do, and previews.
+voice_routes.install(app, SimpleNamespace(
+    state_dir=STATE_DIR, prefs=lambda: PREFS, mouth=_voice_mouth, voice_local=vendors.voice_local,
+    agents=lambda: [a.name for a in sorted(AGENTS.store.agents.values(), key=lambda a: a.added)] if agents.enabled() else [],
+    present=lambda: {v for v in vendors.KEYS if vendors.has(v)}, owner=lambda: agents.owner(STATE_DIR),
+    at_the_mac=lambda request: not _off_the_mac(request), changed=_mouth_changed))
+
+
 async def _end_phone_call(ids: set[str] | None) -> None:
     """Unpair on the page: that phone's call ends now, not when it next reconnects with the revoked key. Another
     phone's call stays up. None: every phone."""
@@ -13069,7 +13095,8 @@ async def run_call(transport) -> None:
     if FRONT == "brain":
         front = BrainFront(opening)
         state.context = front.brain
-        mouth = vendors.build_mouth(setup().mouth, MIRROR_RATE, state.http, speed=_call_speed())
+        mouth = vendors.build_mouth(voices.mouth_choice(setup().mouth), MIRROR_RATE, state.http, speed=_call_speed())
+        mouth._pointe_vendor = setup().mouth.split(":")[0]  # voices.speak_as: a voice of another vendor is not this mouth's to say
         state.mouth, state.speed = mouth, _call_speed()
         state.phrases = phrases.Phrases(mouth)
 
@@ -13077,7 +13104,8 @@ async def run_call(transport) -> None:
         async def on_tts_request(_mouth, _context_id, _text):
             _stage("tts_request")
 
-        pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), mouth,
+        # voice_out: each line reaches the mouth in the voice of whoever wrote it, Pointe's unless speak_as said otherwise
+        pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), voices.voice_out(mouth), mouth,
                              BotSpeechTap(), *mirror, WhisperOut(), transport.output()])
     else:
         context = LLMContext(opening, tools=TOOLS)

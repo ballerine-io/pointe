@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+import pytest  # noqa: E402
 import voices  # noqa: E402
 from pipecat.frames.frames import TTSSpeakFrame, TTSUpdateSettingsFrame  # noqa: E402
 
@@ -19,6 +20,14 @@ class Settings:
 class Mouth:
     def __init__(self, voice="eric"):
         self._settings = Settings(voice=voice)
+
+
+@pytest.fixture(autouse=True)
+def _no_daemon(monkeypatch):
+    """The seam alone: no mouth, no settings and no agents from a daemon another test imported."""
+    monkeypatch.setattr(voices, "MOUTH", lambda: "")
+    monkeypatch.setattr(voices, "PREFS", None)
+    monkeypatch.setattr(voices, "AGENTS", lambda: [])
 
 
 def kinds(frames):

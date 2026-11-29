@@ -79,7 +79,6 @@ class KokoroMLXTTSService(TTSService):
     def __init__(self, *, voice: str = DEFAULT_VOICE, speed: float = 1.0, **kwargs):
         super().__init__(push_start_frame=True, push_stop_frames=True,
                          settings=KokoroMLXSettings(model=MODEL, voice=voice, language=None, speed=speed), **kwargs)
-        self._voice = voice
         self._resampler = create_stream_resampler()
 
     def can_generate_metrics(self) -> bool:
@@ -92,7 +91,8 @@ class KokoroMLXTTSService(TTSService):
 
         def make():
             try:
-                for result in _model().generate(text, voice=self._voice, lang_code=lang_code(self._voice),
+                voice = self._settings.voice or DEFAULT_VOICE  # read for each line: a call may change it (voices.speak_as)
+                for result in _model().generate(text, voice=voice, lang_code=lang_code(voice),
                                                  speed=self._settings.speed, verbose=False):
                     if stop.is_set():
                         break

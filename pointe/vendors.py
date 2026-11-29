@@ -931,8 +931,9 @@ def build_mouth(choice: str, rate: int, http, speed: float = 1.0):
     if vendor == "soniox":
         from pipecat.services.soniox.tts import SonioxTTSService
 
+        chosen = {**({"voice": voice} if voice else {}), **pace}
         return SonioxTTSService(api_key=key("soniox"), sample_rate=rate,
-                                **({"settings": SonioxTTSService.Settings(**pace)} if pace else {}))
+                                **({"settings": SonioxTTSService.Settings(**chosen)} if chosen else {}))
     if vendor == "cartesia":
         # Never run with a key by Pointe (voice_matrix: live=False). Cartesia has no default voice: one is chosen in
         # Settings, Voices, from the list its API gives.
