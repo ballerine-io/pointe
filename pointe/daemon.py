@@ -1567,10 +1567,14 @@ _VENDOR_LABELS = {"anthropic": "Anthropic", "gemini": "Gemini", "openai": "OpenA
 
 def _vendor_names() -> list[str]:
     """Who a node's transcripts reach through this hub, by company name only (never a model or a key): the roles in
-    use, minus what runs on this Mac. Shown by `pointe node join` and `pointe node status`."""
+    use, minus what runs on this Mac. Shown by `pointe node join` and `pointe node status`. Empty when no setup can run
+    (no key at all): /voice/status asks while an added agent's or machine's line is shown."""
     if vendors.local_only():
         return []
-    s = setup()
+    try:
+        s = setup()
+    except SystemExit:
+        return []
     named = [(getattr(s, role, "") or "").split(":")[0] for role in ("brain", "reader", "checker", "ears", "mouth")]
     return list(dict.fromkeys(_VENDOR_LABELS[v] for v in named if v in _VENDOR_LABELS))
 
