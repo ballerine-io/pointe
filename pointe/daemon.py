@@ -8146,6 +8146,8 @@ def _sent_by_mistake(message: str, targets: list[Session]) -> Session | None:
     if re.search(r"\b(?:also|too|as well|both)\b|(?<![\u0590-\u05ff])גם(?![\u0590-\u05ff])", state.last_utterance, re.I):
         return None
     wrong = next((s for s in REGISTRY.sessions.values() if s.name == state.last_sent[1]), None)
+    if wrong is not None and wrong.idle_since is not None and wrong.idle_since > state.last_sent[0]:
+        return None  # it already finished that request: the same words for another session are a new request
     return wrong if wrong is not None and wrong not in targets and online(wrong) else None
 
 
