@@ -338,6 +338,14 @@ def _brain_vendor() -> str:
         return ""
 
 
+def _ears_vendor() -> str:
+    """The ears' vendor, or "" when no setup can run: /voice/status asks while a fault's line is shown."""
+    try:
+        return (setup().ears or "").split(":")[0]
+    except SystemExit:
+        return ""
+
+
 def _brain_answered() -> None:
     """The brain's vendor answered: a quota, rate or outage line about it is over, not shown for its remaining 90 s."""
     global _fault, _problem
@@ -363,7 +371,7 @@ def vendor_fault() -> dict | None:
         return {k: state.lost[k] for k in ("vendor", "ears", "kind")}
     when, kind, vendor = _fault
     if kind and time.time() - when < PROBLEM_SHOWN_SECS:
-        return {"vendor": vendor, "ears": bool(vendor) and vendor == (setup().ears or "").split(":")[0], "kind": kind}
+        return {"vendor": vendor, "ears": bool(vendor) and vendor == _ears_vendor(), "kind": kind}
     return None
 
 
@@ -374,8 +382,7 @@ def key_refused() -> dict | None:
     vendor = vendors.refused_key(shown) if shown else None
     if vendor is None:
         return None
-    ears = (setup().ears or "").split(":")[0]
-    return {"vendor": vendor, "ears": bool(vendor) and vendor == ears}
+    return {"vendor": vendor, "ears": bool(vendor) and vendor == _ears_vendor()}
 
 
 def _journal(message) -> None:

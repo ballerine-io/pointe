@@ -210,3 +210,19 @@ def test_a_brain_error_logged_with_no_setup_names_no_vendor_and_raises_nothing(m
     monkeypatch.setattr(vendors, "resolve", no_setup)
     monkeypatch.setattr(daemon, "_setup", None)
     assert daemon._brain_vendor() == ""
+
+
+def test_a_fault_or_a_refused_key_shown_with_no_setup_still_answers_the_status(monkeypatch):
+    """/voice/status reads both while their line is shown. With no key at all, setup() raised SystemExit there: on CI's
+    keyless machine a fault an earlier test left within its 90 s made test_http's status calls answer 500 (v0.11.0's tag)."""
+    import daemon
+
+    def no_setup(front):
+        raise SystemExit("CLAUDE_VOICE_READER: no key found")
+    monkeypatch.setattr(vendors, "resolve", no_setup)
+    monkeypatch.setattr(daemon, "_setup", None)
+    monkeypatch.setattr(daemon.state, "lost", None)
+    monkeypatch.setattr(daemon, "_fault", (daemon.time.time(), "quota", "gemini"))
+    assert daemon.vendor_fault() == {"vendor": "gemini", "ears": False, "kind": "quota"}
+    monkeypatch.setattr(daemon, "_problem", (daemon.time.time(), "GeminiSTTService#1 exception: API key not valid."))
+    assert daemon.key_refused() == {"vendor": "gemini", "ears": False}
