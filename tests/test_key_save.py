@@ -124,10 +124,14 @@ def offline(monkeypatch):
 
 
 @pytest.mark.usefixtures("on_a_mac")
-def test_the_key_is_never_an_argument_and_the_tools_output_is_never_shown(offline, monkeypatch, capsys):
+def test_the_key_is_never_an_argument_and_the_tools_output_is_never_shown(offline, monkeypatch, capsys, tmp_path):
     """Offline: a stand-in `security` that saves what its standard input says. The key reaches it only there, never
     argv (which `ps` shows), and what it prints, which can hold the key, goes nowhere."""
     store, argvs = {}, []
+    # An account with a login keychain: where there is none, the save is refused before the tool runs (keys.no_keychain).
+    (tmp_path / "Library" / "Keychains").mkdir(parents=True)
+    (tmp_path / "Library" / "Keychains" / "login.keychain-db").write_bytes(b"")
+    monkeypatch.setenv("HOME", str(tmp_path))
 
     def security(cmd, **kw):
         argvs.append(cmd)
