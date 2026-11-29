@@ -113,6 +113,24 @@ def _word(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+NO_KEYCHAIN = "this account has no login keychain to save it in"
+
+
+def no_keychain(keychain: str | None = None) -> str | None:
+    """Why nothing may be saved, or None. `security add-generic-password` with no keychain to write to (a HOME with no
+    ~/Library/Keychains: a test's or a bench's throwaway home, a service account) makes macOS show "Keychain Not Found"
+    with a "Reset To Defaults" button, on the screen of whoever sits at the Mac. Pointe never asks macOS to store
+    anything where no keychain exists: it says why not, and `security` is not run."""
+    if keychain:
+        return None if os.path.isfile(keychain) else "the keychain file to save it in does not exist"
+    folder = os.path.join(os.environ.get("HOME") or os.path.expanduser("~"), "Library", "Keychains")
+    try:
+        found = any(name.startswith("login.keychain") for name in os.listdir(folder))
+    except OSError:
+        found = False
+    return None if found else NO_KEYCHAIN
+
+
 def save(item: str, secret: str, keychain: str | None = None) -> str | None:
     """Save `secret` as the Keychain item `item`, then read it back. None when the Keychain gives back exactly `secret`,
     else why not, in words that hold no part of it. `keychain`: a keychain file instead of the default one (tests).
@@ -124,6 +142,8 @@ def save(item: str, secret: str, keychain: str | None = None) -> str | None:
         return "it has a character no key has (a line break, a tab, or one outside plain ASCII)"
     if not on_a_mac():
         return save_linux(item, secret)
+    if (missing := no_keychain(keychain)) is not None:
+        return missing
     words = ["add-generic-password", "-U", "-s", _word(item), "-a", _word(os.environ.get("USER", "pointe")),
              "-w", _word(secret), *([_word(keychain)] if keychain else [])]
     line = " ".join(words) + "\n"

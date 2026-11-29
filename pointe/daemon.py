@@ -6881,6 +6881,7 @@ def _direct_status() -> dict | None:
             # An open microphone with no voice lock: room talk would reach an agent that can act. Shown once, with
             # "Hold to talk" and "Say Pointe" offered.
             "mic_notice": PREFS.get("microphone") not in ("ptt", addressed.MODE) and lock_level() == "off",
+            "said_twice": len(REPLIES.said_twice()),  # always 0: the ledger's own check, for the bench and the tests
             "timings": list(DIRECT.timings)[-5:]}
 
 
