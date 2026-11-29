@@ -2194,8 +2194,10 @@
       }
       return n;
     };
+    // typeof toneLabel: a status answered before ui_tones.html loaded drew rows without their tone; redraw them once.
     const rowSig = x => JSON.stringify([x, focused && x.name === s.active, focused, grantOf(s, x), canShare(x),
-                                        asking === x.name, x.online === false ? mv.info(mv.of(x)).since : 0]);
+                                        asking === x.name, x.online === false ? mv.info(mv.of(x)).since : 0,
+                                        typeof toneLabel === 'function']);
     const headerSig = g => JSON.stringify([g.m, foldedNames.includes(g.m.name), g.sessions.filter(x => needsYou(x) && x.online !== false).length]);
     const keyed = x => { let key = x.name; while (seen.has(key)) key += ' '; seen.add(key); return [key, rowSig(x), () => row(x)]; };
     // Sessions Pointe is starting, or that just failed to start, sit under the sessions until they join.
