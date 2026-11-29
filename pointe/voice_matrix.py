@@ -180,6 +180,18 @@ COPY = {
     "free": "free",
     "noAgents": "No agents yet. Each agent you connect gets a voice of its own here.",
     "failed": "The voices did not load from the Mac.",
+    "pointesVoice": "Pointe's voice",
+    "agents": "Agents",
+    "english": "English",
+    "hebrewLanguage": "Hebrew",
+    "both": "Both",
+    "higher": "Higher",
+    "lower": "Lower",
+    "voice": "Voice",
+    "stop": "Stop the sample",
+    "useFor": "Use {voice} for {who}",
+    "voiceOf": "Voice of {who}",
+    "previewFailed": "The sample could not be played.",
 }
 FEATURES = ("hebrew", "speed", "streaming", "agentVoices", "previews", "ownVoices", "localVoice")
 

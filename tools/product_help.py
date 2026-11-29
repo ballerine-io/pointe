@@ -456,6 +456,17 @@ TOPICS = (
           "request it says the session is working. When a reply takes long, one soft sound says your words were heard; "
           "it never plays with the reply, while Pointe is muted, in whisper mode or in a meeting.",
           iphone=(("menu", "Waiting sound"),), page=(("settings", "Turn taking", "Waiting sound"),), doc="thinking.md"),
+    Topic("voices", "Voices: Pointe's voice, and a voice for each agent",
+          ("voices", "change your voice", "change the voice", "another voice", "choose a voice", "pick a voice", "voice picker",
+           "pointe's voice", "hebrew voice", "voice for an agent", "give mika another voice", "hear a voice", "preview a voice",
+           "favourite voices", "they sound alike", "sound the same", "which voice vendor", "elevenlabs voices", "all voices",
+           "why is it greyed", "לשנות את הקול", "קול אחר", "לבחור קול", "קול בעברית", "קול לסוכן"),
+          "Pointe has a voice for each language you speak, and each agent has a voice of its own, so you always know who "
+          "is talking. Open Voices, tap who the voice is for, hear each voice say a sample line, star the ones you like "
+          "and choose one; the next sentence takes it. A feature your current voice vendor cannot do is shown greyed, "
+          "with the reason and the key that brings it. Changing the vendor is done on the Mac or its page. A voice "
+          "cannot be changed by voice yet.",
+          iphone=(("menu", "Voices"),), page=(("settings", "Voices"),), doc="voices.md"),
     Topic("session-tones", "Session tones: one sound per session",
           ("session tones", "a sound per session", "tone before a report", "what is that tone", "which session is that sound",
            "different sound for each session", "turn on session tones", "turn off session tones", "צליל לכל סשן", "צלילי סשן"),
@@ -606,7 +617,7 @@ TOPICS = (
                                                "voice speed", "speed of the voice", "too fast", "too slow", "תדבר מהר יותר",
                                                "תדבר לאט יותר", "מהירות דיבור"),
           "Speaking speed is 0.8× to 1.2×, and each device keeps its own: the iPhone, the Mac and the page. A voice "
-          "that takes no speed number (Gemini) has no speed control.",
+          "that takes no speed number (Gemini) shows the control greyed, and says which key brings a speed.",
           iphone=(("header", "Quick settings"),), page=(("top", "Quick settings"),),
           mac_note="The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘5).",
           voice=("speak faster", "slow down", "normal speed"), doc="quick-settings.md"),

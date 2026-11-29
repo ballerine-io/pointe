@@ -157,10 +157,19 @@ def test_the_call_puts_the_voice_decider_right_before_the_mouth():
     assert "vendors.build_mouth(voices.mouth_choice(setup().mouth)" in source
 
 
-def test_the_owners_phone_reaches_its_voices_sheet_and_not_a_preview():
-    """The guard before any route: the phone's key opens what the app's Voices sheet calls, and nothing that spends
-    the owner's vendor key."""
+def test_the_owners_phone_reaches_everything_its_voices_screens_call():
+    """The guard before any route: the phone's key opens the sheet, a preview and All voices, and no other voices path."""
     from guards import phone_path
 
-    assert phone_path("/voice/voices")
-    assert not phone_path("/voice/voices/preview") and not phone_path("/voice/voices/all")
+    assert phone_path("/voice/voices") and phone_path("/voice/voices/preview") and phone_path("/voice/voices/all")
+    assert not phone_path("/voice/voices/anything-else")
+
+
+def test_the_vendor_is_not_changed_from_the_phone(c, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "synthetic-deepgram")
+    monkeypatch.setattr(c.d, "_off_the_mac", lambda request: True)  # the phone app, or a page over the network
+    got = c.client.post("/voice/voices", json={"mouth": "deepgram:aura-2"})
+    assert got.status_code == 403 and got.json()["detail"] == "Change where voices come from on the Mac itself."
+    assert not (tmp_path / "config.json").exists()
+    assert c.client.post("/voice/voices", json={"who": "mika", "voice": BRIAN}).status_code == 200, "a voice is still chosen from it"

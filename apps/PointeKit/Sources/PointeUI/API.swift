@@ -843,6 +843,17 @@ struct API {
         try JSONDecoder().decode(Voices.self, from: try await checked(request("voice/voices")))
     }
 
+    /// "All voices": the same answer once the Mac has read the vendor's own list with the owner's key.
+    func voicesAll() async throws -> Voices {
+        try JSONDecoder().decode(Voices.self, from: try await checked(request("voice/voices/all")))
+    }
+
+    /// A voice saying the sample line, as a WAV file the Mac made (and keeps): played on this device, never into the call.
+    func voicePreview(voice: String, language: String, who: String, speed: Double) async throws -> Data {
+        try await checked(request("voice/voices/preview", method: "POST",
+                                  body: ["voice": voice, "language": language, "who": who, "speed": speed]))
+    }
+
     /// One change to the voices; the Mac answers with all of it again.
     func changeVoices(_ body: [String: any Sendable]) async throws -> Voices {
         try JSONDecoder().decode(Voices.self, from: try await checked(request("voice/voices", method: "POST", body: body)))

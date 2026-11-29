@@ -64,6 +64,51 @@ final class VoicesTests: XCTestCase {
         XCTAssertNil(QuickModel(status: realtime, microphone: "always").speedWhy, "a realtime model's own voice: nothing to unlock, so nothing shown")
     }
 
+    func testThePickersListIsNarrowedByItsChipsAndTheSearch() throws {
+        let voices = try XCTUnwrap(Demo.voices)
+        let who = VoicesRule.Who.agent("juniper")
+        XCTAssertEqual(VoicesRule.listed(voices, who, .init()).count, 12)
+        let higher = VoicesRule.listed(voices, who, .init(pitch: "higher"))
+        XCTAssertTrue(!higher.isEmpty && higher.allSatisfy { $0.pitch == "higher pitch" })
+        XCTAssertTrue(VoicesRule.listed(voices, who, .init(pitch: "lower")).allSatisfy { $0.pitch == "lower pitch" })
+        XCTAssertEqual(VoicesRule.listed(voices, who, .init(search: "jess")).map(\.name), ["Jessica"])
+        XCTAssertEqual(VoicesRule.listed(voices, who, .init(favourites: true)), [], "nothing starred yet")
+    }
+
+    func testAPreviewSaysTheMacsSampleLineForWhoItIsFor() throws {
+        let voices = try XCTUnwrap(Demo.voices)
+        XCTAssertEqual(VoicesRule.sample(voices, .pointe("en"), "en"), "Hi Dana, this is Pointe. I finished, and two things are waiting for you.")
+        XCTAssertTrue(VoicesRule.sample(voices, .agent("juniper"), "en").contains("this is juniper"))
+        XCTAssertEqual(VoicesRule.language(voices, .pointe("he"), picked: "en"), "he", "Pointe's Hebrew voice is heard in Hebrew")
+        XCTAssertEqual(VoicesRule.language(voices, .agent("juniper"), picked: "he"), "he")
+        XCTAssertEqual(VoicesCopy.use("Jessica", for: "juniper"), "Use Jessica for juniper")
+        XCTAssertEqual(VoicesCopy.voice(of: "juniper"), "Voice of juniper")
+    }
+
+    @MainActor func testTheDemoKeepsAChoiceAFavouriteAndAnotherVendorAsTheMacWould() throws {
+        let demo = DemoVoices()
+        let jessica = try XCTUnwrap(demo.now.voices.first { $0.name == "Jessica" })
+        var now = demo.apply(VoicesRule.Who.agent("juniper").body(jessica.id))
+        XCTAssertEqual(VoicesRule.current(now, .agent("juniper"))?.name, "Jessica")
+        XCTAssertEqual(now.voices.first { $0.id == jessica.id }?.used_by, ["juniper"])
+        now = demo.apply(["favourite": jessica.id, "on": true])
+        XCTAssertEqual(VoicesRule.listed(now, .agent("hermes")).first?.name, "Jessica", "favourites first")
+        now = demo.apply(["mouth": "gemini:gemini-3.8-flash-lite-tts"])
+        XCTAssertEqual(now.vendors.filter(\.in_use).map(\.id), ["gemini:gemini-3.8-flash-lite-tts"])
+        XCTAssertEqual(demo.all().voices.last?.own, true, "All voices adds the person's own")
+        XCTAssertEqual(DemoVoices.silence.prefix(4), Data("RIFF".utf8))
+    }
+
+    @MainActor func testOnePreviewPlaysAtATimeAndARefusalIsSaid() async {
+        let player = VoicePlayer()
+        let why = await player.toggle("a") { .failure(VoicesFailure(message: "No ElevenLabs key is saved, so nothing was sent.")) }
+        XCTAssertEqual(why, "No ElevenLabs key is saved, so nothing was sent.")
+        XCTAssertNil(player.playing)
+        let bad = await player.toggle("a") { .success(Data("not audio".utf8)) }
+        XCTAssertEqual(bad, VoicesCopy.previewFailed)
+        XCTAssertNil(player.playing)
+    }
+
     func testARefusalIsSaidInTheMacsOwnWords() {
         XCTAssertEqual(VoicesFailure.from(API.Failure.status(404, "No agent is called mika.")).message, "No agent is called mika.")
         XCTAssertEqual(VoicesFailure.from(API.Failure.status(502, "HTTP 502")).message, VoicesCopy.failed)

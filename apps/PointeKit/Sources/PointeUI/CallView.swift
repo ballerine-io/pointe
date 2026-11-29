@@ -33,6 +33,7 @@ struct CallView: View {
     @State private var showVoiceLock = false
     @State private var showApprovals = false
     @State private var showVoices = false
+    @State private var demoVoices = DemoVoices()
     @State private var showConflictSettings = false
     @State private var showAlerts = false
     @State private var showIgnored = false
@@ -110,6 +111,7 @@ struct CallView: View {
         switch demo == nil ? nil : UserDefaults.standard.string(forKey: "sheet") {
         case "voiceLock": _showVoiceLock = State(initialValue: true)
         case "approvals": _showApprovals = State(initialValue: true)
+        case "voices": _showVoices = State(initialValue: true)
         case "briefing": _showBriefing = State(initialValue: true)
         case "briefingSettings": _showBriefingSettings = State(initialValue: true)
         case "meetingSettings": _showMeetingSettings = State(initialValue: true)
@@ -381,7 +383,7 @@ struct CallView: View {
             ApprovalsSheet(load: loadApprovals).sheetSurface()
         }
         .sheet(isPresented: $showVoices) {
-            VoicesSheet(load: loadVoices, change: changeVoices).sheetSurface()
+            VoicesSheet(actions: voicesActions).sheetSurface()
         }
         .sheet(isPresented: $showAbout) {
             AboutSheet(mac: status?.version).presentationDetents([.medium]).sheetSurface()
@@ -1278,15 +1280,28 @@ struct CallView: View {
         return try? await call.api.approvals().approvals
     }
 
-    /// Voices: whose voice is whose and what the vendor in use can do; nil when it did not load.
-    private func loadVoices() async -> API.Voices? {
-        if demo != nil { return Demo.voices }
-        return try? await call.api.voices()
-    }
-
-    private func changeVoices(_ body: [String: any Sendable]) async -> Result<API.Voices, VoicesFailure> {
-        if demo != nil, let sample = Demo.voices { return .success(sample) }
-        do { return .success(try await call.api.changeVoices(body)) } catch { return .failure(.from(error)) }
+    /// Voices (Voices.swift): what the Voices sheet, and any screen with a voice field in it, asks of the Mac. On the
+    /// demo the answers are the sample's own, changed in memory.
+    var voicesActions: VoicesActions {
+        VoicesActions(
+            load: {
+                if demo != nil { return demoVoices.now }
+                return try? await call.api.voices()
+            },
+            change: { body in
+                if demo != nil { return .success(demoVoices.apply(body)) }
+                do { return .success(try await call.api.changeVoices(body)) } catch { return .failure(.from(error)) }
+            },
+            all: {
+                if demo != nil { return .success(demoVoices.all()) }
+                do { return .success(try await call.api.voicesAll()) } catch { return .failure(.from(error)) }
+            },
+            preview: { voice, language, who in
+                if demo != nil { return .success(DemoVoices.silence) }
+                let speed = status?.quick?.speed_shown == true ? (status?.quick?.speeds?[QuickRule.surface] ?? 1) : 1
+                do { return .success(try await call.api.voicePreview(voice: voice, language: language, who: who, speed: speed)) }
+                catch { return .failure(.from(error)) }
+            })
     }
 
     private func loadDictionary() async -> Result<API.DictionaryPage, VocabularyFailure> {

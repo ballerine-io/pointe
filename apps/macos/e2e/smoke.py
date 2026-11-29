@@ -455,6 +455,14 @@ def main() -> int:
     app = start("-demo", "call", "-sheet", "settings")
     try:
         check("Settings has the approvals record", app.wait("approvalsItem"))
+        check("Settings has Voices", app.wait("voicesItem"))
+    finally:
+        app.quit()
+    # Voices (docs/features/voices.md): the shared sheet opens with Pointe's voice for each language.
+    app = start("-demo", "call", "-demoEnglish", "-sheet", "voices")
+    try:
+        check("the Voices sheet names Pointe's English voice", app.wait("voicesWho.pointe.en")
+              and "Eric" in app.ax("label", "voicesWho.pointe.en").stdout, app.ax("label", "voicesWho.pointe.en").stdout.strip())
     finally:
         app.quit()
     for look in ("dark", "light"):

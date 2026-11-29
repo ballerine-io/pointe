@@ -13,7 +13,8 @@ not at all, is shown greyed, with the reason and the key that does it best. Noth
 | Surface | Where |
 |---|---|
 | The page | Settings → Voices: choose, star and hear every voice; All voices; change where voices come from |
-| iPhone, Mac | Settings → Voices: choose and star a voice, what is greyed and why, who sounds alike. Hearing a voice before you choose, All voices and changing the vendor are on the page for now |
+| iPhone | Settings → Voices: choose, star and hear every voice; All voices; what is greyed and why; who sounds alike. Where voices come from is shown, and changed at the Mac |
+| Mac | The same sheet, and Use beside a vendor whose key is saved: the next call speaks with it |
 | Terminal | `pointe doctor` prints what your voice can do under "Voice"; `pointe key <vendor>` adds a vendor's key |
 
 - **Who it is for.** Pointe in English, Pointe in Hebrew, and each agent. A voice is kept for the vendor it belongs
@@ -121,7 +122,7 @@ that off first.
 | `POST /voice/voices` | one of `{"who": "pointe", "language": "he", "voice": id}`, `{"who": agent, "voice": id}`, `{"favourite": id, "on": true}`, `{"pick_for": agent}`, `{"sample": {"en": line}}`, `{"mouth": "vendor:model"}` (at the Mac only) |
 | `POST /voice/voices/preview` | `{"voice": id, "language": "en", "who": agent, "speed": 1.0}`: a WAV file |
 
-Only the owner's screens reach these: the page on the Mac, and for `/voice/voices` the owner's phone too. A preview
-and All voices spend the owner's vendor key, so the phone's key does not open them yet. A refusal is `{"detail": words}`.
+Only the owner's screens reach these: the page on the Mac, the Mac app and the owner's phone. Changing the vendor
+(`mouth`) is refused off the Mac. A refusal is `{"detail": words}`.
 The choices are settings (`voices.pointe`, `voices.agents`, `voices.favourites`, `voices.sample`); previews are files
 in the state folder, `voice-previews/`, at most 300.

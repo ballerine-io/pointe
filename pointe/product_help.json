@@ -394,6 +394,48 @@
    ]
   },
   {
+   "id": "voices",
+   "title": "Voices: Pointe's voice, and a voice for each agent",
+   "ask": [
+    "voices",
+    "change your voice",
+    "change the voice",
+    "another voice",
+    "choose a voice",
+    "pick a voice",
+    "voice picker",
+    "pointe's voice",
+    "hebrew voice",
+    "voice for an agent",
+    "give mika another voice",
+    "hear a voice",
+    "preview a voice",
+    "favourite voices",
+    "they sound alike",
+    "sound the same",
+    "which voice vendor",
+    "elevenlabs voices",
+    "all voices",
+    "why is it greyed",
+    "לשנות את הקול",
+    "קול אחר",
+    "לבחור קול",
+    "קול בעברית",
+    "קול לסוכן"
+   ],
+   "how": "Pointe has a voice for each language you speak, and each agent has a voice of its own, so you always know who is talking. Open Voices, tap who the voice is for, hear each voice say a sample line, star the ones you like and choose one; the next sentence takes it. A feature your current voice vendor cannot do is shown greyed, with the reason and the key that brings it. Changing the vendor is done on the Mac or its page. A voice cannot be changed by voice yet.",
+   "about": "Pointe's voice for each language and a voice for each agent, heard before you choose; what your voice vendor cannot do is greyed, with the reason and the key that does it best",
+   "iphone": [
+    "Settings (••• at the top) → Voices"
+   ],
+   "page": [
+    "Settings → Voices"
+   ],
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Voices"
+   ]
+  },
+  {
    "id": "session-tones",
    "title": "Session tones: one sound per session",
    "ask": [
@@ -1038,7 +1080,7 @@
     "תדבר לאט יותר",
     "מהירות דיבור"
    ],
-   "how": "Speaking speed is 0.8× to 1.2×, and each device keeps its own: the iPhone, the Mac and the page. A voice that takes no speed number (Gemini) has no speed control.",
+   "how": "Speaking speed is 0.8× to 1.2×, and each device keeps its own: the iPhone, the Mac and the page. A voice that takes no speed number (Gemini) shows the control greyed, and says which key brings a speed.",
    "about": "Reply length, speaking speed, Clean up my words and Whisper, one tap away and by voice; speed is each device's own",
    "iphone": [
     "Quick settings button at the top"
@@ -1649,17 +1691,6 @@
    ]
   },
   {
-   "id": "iphone-menu-voices",
-   "title": "Voices",
-   "ask": [
-    "voices"
-   ],
-   "how": "",
-   "iphone": [
-    "Settings (••• at the top) → Voices"
-   ]
-  },
-  {
    "id": "iphone-menu-add-a-machine",
    "title": "Add a machine",
    "ask": [
@@ -1679,17 +1710,6 @@
    "how": "",
    "iphone": [
     "Settings (••• at the top) → Exit demo"
-   ]
-  },
-  {
-   "id": "page-settings-voices",
-   "title": "Voices",
-   "ask": [
-    "voices"
-   ],
-   "how": "",
-   "page": [
-    "Settings → Voices"
    ]
   },
   {
@@ -1734,17 +1754,6 @@
    "how": "",
    "mac": [
     "Settings (••• at the top, or ⌘,) → The meeting that ended"
-   ]
-  },
-  {
-   "id": "mac-menu-voices",
-   "title": "Voices",
-   "ask": [
-    "voices"
-   ],
-   "how": "",
-   "mac": [
-    "Settings (••• at the top, or ⌘,) → Voices"
    ]
   },
   {
