@@ -2057,6 +2057,7 @@
     if (window.quickFollow) quickFollow(status);
     if (window.muteFollow) muteFollow(status);
     if (window.skipFollow) skipFollow(status);
+    if (window.directFollow) directFollow(status);
     showHeld(status);
     if (!status || renaming) return;  // never redraw the list under an open rename box
     const s = status;
@@ -4636,7 +4637,8 @@
         const b = el('button', sure ? 'sure' : '', sure ? `Remove ${a.name}?` : 'Remove');
         b.id = 'agent-remove-' + a.name; b.title = 'Remove it from your voice and delete its saved credential';
         b.onclick = () => removeAgent(a.name);
-        li.append(b);
+        if (window.agentProfileButton) { const acts = el('span', 'aacts'); acts.append(agentProfileButton(a), b); li.append(acts); }  // ui_direct.html
+        else li.append(b);
         return li;
       }));
     }
@@ -5804,5 +5806,6 @@
 {{ADDRESSED}}
 {{TONES}}
 {{QUICK}}
+{{DIRECT}}
 </body>
 </html>

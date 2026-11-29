@@ -13172,7 +13172,8 @@ async def page():
             .replace("{{APPROVALS}}", (here / "ui_approvals.html").read_text())
             .replace("{{ADDRESSED}}", (here / "ui_addressed.html").read_text())
             .replace("{{TONES}}", (here / "ui_tones.html").read_text())
-            .replace("{{QUICK}}", (here / "ui_quick.html").read_text()))
+            .replace("{{QUICK}}", (here / "ui_quick.html").read_text())
+            .replace("{{DIRECT}}", (here / "ui_direct.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
 
 

@@ -1,0 +1,332 @@
+<!-- A direct conversation with an agent, and the agent's profile (direct.py, agent_profile.py,
+     docs/features/direct-conversation.md). The conversation shows above the call while the status has `direct`: who she
+     is and what she is doing, each reply with the said part sentence by sentence and the rest under "On screen, not read
+     aloud", Continue, Again, Stop and Back, and what Pointe caught with "Send to <name> instead". The profile opens from
+     the agent's row in Settings, Agents: every field, saved as it changes, and the exact brief the agent receives.
+     Served inside ui.html at {{DIRECT}}. Nothing here moves by itself. -->
+<style>
+  #direct { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px var(--gutter) 12px; border-bottom: 1px solid var(--line);
+            background: var(--surface); max-height: 50vh; min-height: 0; }
+  #direct .dtop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  #direct-head { margin: 0; font: 400 22px/1.2 var(--display); letter-spacing: -.02em; color: var(--text); }
+  #direct-sub { color: var(--muted); font-size: 13px; } #direct-sub:empty { display: none; }
+  #direct-pipe { margin-left: auto; font: 500 12.5px var(--font); color: var(--accent); background: var(--tint); border: 1px solid var(--orange-line);
+                 border-radius: 14px; padding: 3px 10px; white-space: nowrap; }
+  #direct-replies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+  #direct-replies:empty { display: none; }
+  #direct-replies > li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; -webkit-user-select: text; user-select: text; }
+  #direct-replies > li.pointe { background: none; border-style: dashed; color: var(--muted); }
+  #direct .dwho { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  #direct .dsaid { margin: 0; font-size: 15.5px; line-height: 1.5; overflow-wrap: anywhere; }
+  #direct .dsent[data-state=speaking] { font-weight: 600; text-decoration: underline; text-decoration-color: var(--orange);
+                                         text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  #direct .dsent[data-state=waiting], #direct .dsent[data-state=cut], #direct .dsent[data-state=shown] { opacity: .55; }
+  #direct .dscreen-label, #direct .dnote { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  #direct .dscreen-label { padding-top: 8px; border-top: 1px dashed var(--line-strong); }
+  #direct .dnote { color: var(--accent); }
+  #direct .dscreen { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  #direct .dscreen > div { white-space: pre-wrap; min-height: 1em; }
+  #direct .dacts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #direct .dacts button, #direct-mic button, #direct-send { min-height: 36px; padding: 0 16px; border-radius: 12px; border: 0; font: 600 13.5px var(--font);
+            cursor: pointer; background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  #direct .dacts button:disabled { opacity: .45; cursor: default; }
+  #direct-continue { background: var(--primary) !important; color: var(--on-primary) !important; box-shadow: none !important; }
+  #direct-adherence { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+  #direct-caught { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--muted); }
+  #direct-send { color: var(--accent); }
+  #direct-mic { border: 1px solid var(--orange-line); border-radius: 12px; padding: 10px 14px; background: var(--card); font-size: 13px;
+                display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #direct-mic-text { flex: 1 1 100%; }
+  @media (max-width: 760px) { #direct .dacts button, #direct-mic button, #direct-send { min-height: 44px; } #direct-adherence { margin-left: 0; flex-basis: 100%; } }
+
+  .mlist .aacts { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 8px; align-items: center; }
+  #agent-profile-box { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--line); }
+  #agent-profile-box h4 { margin: 0; padding: 12px 14px 4px; font: 600 14px var(--font); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  #agent-profile-box h5 { margin: 0; padding: 12px 14px 4px; font: 600 11px var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  #agent-profile-box .prow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 48px; padding: 8px 14px;
+                             border-top: 1px solid var(--line); font-size: 14px; }
+  #agent-profile-box .prow.wide { flex-direction: column; align-items: stretch; }
+  #agent-profile-box .pname { display: flex; flex-direction: column; gap: 2px; }
+  #agent-profile-box .psent { align-self: flex-start; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--tint); border-radius: 8px; padding: 1px 7px; }
+  #agent-profile-box .punit, #agent-profile-box .pfoot, #prof-how, #prof-adherence, #prof-style-count { font-size: 12.5px; color: var(--muted); }
+  #agent-profile-box .pfoot, #prof-how, #prof-adherence { padding: 6px 14px; } #prof-how:empty, #prof-adherence:empty { display: none; }
+  #agent-profile-box .pctl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+  #agent-profile-box .pctl label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  #agent-profile-box input:not([type=checkbox]), #agent-profile-box select, #agent-profile-box textarea {
+    background: var(--raised); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 8px 10px; font: inherit; max-width: 100%; }
+  #agent-profile-box input[type=number] { width: 96px; }
+  #agent-profile-box textarea { width: 100%; min-height: 64px; resize: vertical; }
+  #prof-err { padding: 6px 14px 10px; font-size: 13px; color: var(--danger-text); } #prof-err:empty { display: none; }
+  #prof-brief { margin: 0 14px; padding: 10px 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; font: 12.5px/1.5 var(--mono);
+                white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; -webkit-user-select: text; user-select: text; }
+  #agent-profile-box .pbtns { display: flex; gap: 8px; padding: 10px 14px 14px; }
+  #agent-profile-box .pbtns button, #prof-close { min-height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: var(--text);
+                                    box-shadow: inset 0 0 0 1px var(--line-strong); font: 600 13px var(--font); cursor: pointer; }
+</style>
+<script>
+  const DIRECT_COPY = {
+    speaking: name => `${name}, speaking`,
+    working: name => `${name} is working`,
+    listening: name => `${name}, listening`,
+    screen: 'On screen, not read aloud',
+    silenced: 'Not read aloud: the stop could not be confirmed.',
+    now: 'Being said now: ',
+    pointe: 'Pointe',
+    continue: 'Continue', again: 'Again', stop: 'Stop', back: 'Back',
+    caught: (said, did) => [`Caught by Pointe: “`, said, `”. ${did}.`],
+    notReached: (what, name, why) => `${what} did not reach ${name}: ${why || 'the Mac did not answer.'}`,
+    mic: name => `The microphone is always on and voice lock is off: talk in the room would reach ${name}, who can act on it.`,
+    micPtt: 'Hold to talk', micAddressed: 'Only when I say Pointe', dismiss: 'Dismiss',
+    profile: 'Profile',
+    profileHint: name => `How ${name} talks with you: name, voice, language, reply length, and the brief it receives`,
+    profileTitle: name => `${name}'s profile`,
+    sent: name => `Sent to ${name}`,
+    sentFoot: name => `The fields marked “Sent to ${name}” make up the brief. The rest stay with Pointe.`,
+    receives: name => `What ${name} receives`,
+    briefLabel: name => `The exact brief ${name} receives`,
+    copy: 'Copy for AGENTS.md', copied: 'Copied', done: 'Done',
+    deviceSpeed: "Your device's speed", english: 'English', hebrew: 'Hebrew', seconds: 'seconds (0: never)',
+    voiceHint: 'A voice id of your mouth',
+    notLoaded: 'The profile did not load: the Mac did not answer.', notSaved: 'Not saved: the Mac did not answer.',
+  };
+  const DIRECT_MIC_KEY = 'pointe.direct.micNotice';
+  const direct = {name: '', replies: '', head: ''};
+
+  (function buildDirect() {
+    const box = el('section'); box.id = 'direct'; box.hidden = true; box.setAttribute('aria-labelledby', 'direct-head');
+    const top = el('div', 'dtop'), head = el('h2'), sub = el('span'), pipe = el('span'), say = el('div', 'sr');
+    head.id = 'direct-head'; head.dir = 'auto'; sub.id = 'direct-sub'; sub.dir = 'auto'; pipe.id = 'direct-pipe';
+    say.id = 'direct-say'; say.setAttribute('role', 'status');
+    top.append(head, sub, pipe);
+    const mic = el('div'); mic.id = 'direct-mic'; mic.hidden = true; mic.setAttribute('role', 'note');
+    const micText = el('span'); micText.id = 'direct-mic-text';
+    const micBtn = (key, words, act) => { const b = el('button', '', words); b.type = 'button'; b.id = 'direct-mic-' + key; b.addEventListener('click', act); return b; };
+    mic.append(micText, micBtn('ptt', DIRECT_COPY.micPtt, () => setMicMode('ptt')), micBtn('addressed', DIRECT_COPY.micAddressed, () => setMicMode('addressed')),
+               micBtn('dismiss', DIRECT_COPY.dismiss, () => { try { localStorage.setItem(DIRECT_MIC_KEY, '1'); } catch (e) {} mic.hidden = true; }));
+    const replies = el('ol'); replies.id = 'direct-replies';
+    const caught = el('div'); caught.id = 'direct-caught'; caught.hidden = true;
+    const line = el('span'); line.id = 'direct-caught-line'; line.dir = 'auto';
+    const send = el('button'); send.type = 'button'; send.id = 'direct-send';
+    send.addEventListener('click', () => directDo('send', {do: 'send', text: send.dataset.said || ''}, send.textContent));
+    caught.append(line, send);
+    const acts = el('div', 'dacts');
+    for (const key of ['continue', 'again', 'stop', 'back']) {
+      const b = el('button', '', DIRECT_COPY[key]); b.type = 'button'; b.id = 'direct-' + key;
+      b.addEventListener('click', () => directDo(key, {do: key}, DIRECT_COPY[key]));
+      acts.append(b);
+    }
+    const adherence = el('span'); adherence.id = 'direct-adherence';
+    acts.append(adherence);
+    box.append(top, say, mic, replies, caught, acts);
+    document.querySelector('main .stage').before(box);
+  })();
+
+  async function directDo(key, body, what) {
+    const b = $('direct-' + key), name = direct.name;
+    b.disabled = true;
+    const r = await postSafe('/voice/direct', body);
+    b.disabled = false;
+    if (!r.ok) sayProblem(DIRECT_COPY.notReached(what, name, r.detail));
+    refresh();
+  }
+
+  function directElapsed(secs) {
+    const s = Math.floor(secs);
+    return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+  }
+
+  function directReply(r, name) {
+    const li = el('li', r.error ? 'pointe' : ''); li.id = 'direct-reply-' + r.id;
+    li.append(el('div', 'dwho', r.error ? DIRECT_COPY.pointe : name));
+    const lines = words => { const box = el('div', 'dscreen'); box.append(...String(words).split('\n').map(l => el('div', '', l))); return box; };
+    if (r.error) { li.append(lines(r.screen || r.text || '')); return li; }
+    const said = (r.sentences || []).length ? r.sentences : (!r.screen && r.text ? [{text: r.text, state: 'waiting'}] : []);
+    if (said.length) {
+      const p = el('p', 'dsaid'); p.dir = 'auto';
+      said.forEach((s, i) => {
+        const span = el('span', 'dsent'); span.dataset.state = s.state;
+        if (s.state === 'speaking') { span.setAttribute('aria-current', 'true'); span.append(el('span', 'sr', DIRECT_COPY.now)); }
+        span.append(s.text);
+        p.append(span, i < said.length - 1 ? ' ' : '');
+      });
+      li.append(p);
+    }
+    if (r.silenced) li.append(el('div', 'dnote', DIRECT_COPY.silenced));
+    if (r.screen) li.append(el('div', 'dscreen-label', DIRECT_COPY.screen), lines(r.screen));
+    return li;
+  }
+
+  function directFollow(s) {
+    const d = s && s.direct, box = $('direct');
+    if (!d) { if (!box.hidden) { box.hidden = true; direct.replies = ''; direct.head = ''; } return; }
+    box.hidden = false; direct.name = d.name;
+    const head = (DIRECT_COPY[d.state] || DIRECT_COPY.listening)(d.name);
+    text('direct-head', head);
+    if (head !== direct.head) { direct.head = head; $('direct-say').textContent = head; }
+    text('direct-sub', d.state === 'working' ? [d.working_for != null ? directElapsed(d.working_for) : '', d.activity || ''].filter(Boolean).join(' · ') : '');
+    text('direct-pipe', d.pipe_label || '');
+    let toEnd = false;
+    const key = JSON.stringify([d.name, d.replies]);
+    if (key !== direct.replies) {
+      direct.replies = key;
+      const list = $('direct-replies');
+      toEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 24;  // the newest reply stays in view unless the user scrolled up
+      list.replaceChildren(...(d.replies || []).map(r => directReply(r, d.name)));
+    }
+    const busy = d.state === 'working' || d.state === 'speaking';
+    for (const [id, hide] of [['direct-continue', !d.can_continue], ['direct-stop', !busy], ['direct-adherence', !d.adherence]])
+      if ($(id).hidden !== hide) $(id).hidden = hide;
+    text('direct-adherence', d.adherence || '');
+    const c = d.caught;
+    if ($('direct-caught').hidden !== !c) $('direct-caught').hidden = !c;
+    if (c) {
+      const [before, said, after] = DIRECT_COPY.caught(c.said, c.did);
+      if ($('direct-caught-line').textContent !== before + said + after) $('direct-caught-line').replaceChildren(before, el('bdi', '', said), after);
+      $('direct-send').dataset.said = c.said;
+      text('direct-send', d.send_instead || '');
+    }
+    let dismissed = false;
+    try { dismissed = localStorage.getItem(DIRECT_MIC_KEY) === '1'; } catch (e) {}
+    const notice = !!d.mic_notice && !dismissed;
+    if ($('direct-mic').hidden !== !notice) $('direct-mic').hidden = !notice;
+    if (notice) text('direct-mic-text', DIRECT_COPY.mic(d.name));
+    if (toEnd) $('direct-replies').scrollTop = $('direct-replies').scrollHeight;  // after the notice and the caught line took their room
+  }
+
+  // ---------- the profile: Settings, Agents, the agent's Profile ----------
+  const prof = {name: null, view: null, ctl: {}};
+  const PROF_BOTH = ['say_as', 'voice_fallback'], PROF_FLAGS = ['read_back', 'after_pointe', 'notes'];
+  const profCap = w => String(w).charAt(0).toUpperCase() + String(w).slice(1);
+
+  function agentProfileButton(a) {
+    const b = el('button', '', DIRECT_COPY.profile); b.type = 'button'; b.id = 'agent-profile-' + a.name;
+    b.title = DIRECT_COPY.profileHint(a.name);
+    b.setAttribute('aria-expanded', String(prof.name === a.name)); b.setAttribute('aria-controls', 'agent-profile-box');
+    b.addEventListener('click', () => profToggle(a.name));
+    return b;
+  }
+  function profMarks() {
+    for (const b of document.querySelectorAll('#agents-list [id^="agent-profile-"]'))
+      b.setAttribute('aria-expanded', String(b.id === 'agent-profile-' + prof.name));
+  }
+  function profBox() {
+    let box = $('agent-profile-box');
+    if (!box) { box = el('div'); box.id = 'agent-profile-box'; box.hidden = true; $('agents-list').after(box); }
+    return box;
+  }
+  async function profToggle(name) {
+    const box = profBox();
+    if (prof.name === name) { prof.name = null; box.hidden = true; profMarks(); return; }
+    $('agents-err').textContent = '';
+    let r = null;
+    try { r = await fetch(`/voice/agents/${encodeURIComponent(name)}/profile`); } catch (e) { r = null; }
+    if (!r || !r.ok) { $('agents-err').textContent = r ? await refusal(r) : DIRECT_COPY.notLoaded; return; }
+    prof.name = name; prof.view = await r.json();
+    profBuild(); profFill(); profMarks();
+    box.hidden = false;
+  }
+
+  function profBuild() {
+    const v = prof.view, name = prof.name, box = profBox();
+    prof.ctl = {};
+    const title = el('h4'), words = el('span', '', DIRECT_COPY.profileTitle(name)), close = el('button', '', DIRECT_COPY.done);
+    words.id = 'prof-title'; close.type = 'button'; close.id = 'prof-close'; close.addEventListener('click', () => profToggle(name));
+    title.append(words, close);
+    const rows = Object.keys(v.fields).map(field => {
+      const label = v.fields[field], id = 'prof-' + field, choices = v.choices[field];
+      if (PROF_FLAGS.includes(field)) {
+        const row = el('label', 'tick prow'), box = el('input'); box.type = 'checkbox'; box.id = id;
+        row.dataset.field = field; row.append(box, ' ' + label);
+        box.addEventListener('change', () => profSave(field, box.checked));
+        prof.ctl[field] = [box];
+        return row;
+      }
+      const row = el('div', 'prow'), nameBox = el('div', 'pname'), ctl = el('div', 'pctl'), lab = el('label', '', label);
+      row.dataset.field = field; nameBox.append(lab);
+      if (v.sent.includes(field)) nameBox.append(el('span', 'psent', DIRECT_COPY.sent(name)));
+      row.append(nameBox, ctl);
+      if (PROF_BOTH.includes(field)) {
+        const made = [['en', DIRECT_COPY.english], ['he', DIRECT_COPY.hebrew]].map(([lang, langName]) => {
+          const wrap = el('label', '', langName), input = el('input'); input.type = 'text'; input.id = `${id}-${lang}`; input.dir = 'auto';
+          input.maxLength = 40; input.autocomplete = 'off'; input.setAttribute('aria-label', `${label}, ${langName}`);
+          input.addEventListener('change', () => {
+            const both = Object.fromEntries(made.map(m => [m.dataset.lang, m.value.trim()]).filter(([, said]) => said));
+            profSave(field, Object.keys(both).length ? both : null);
+          });
+          input.dataset.lang = lang; wrap.append(input); ctl.append(wrap);
+          return input;
+        });
+        prof.ctl[field] = made;
+        return row;
+      }
+      let input;
+      if (choices) {
+        input = el('select');
+        if (field === 'speed') input.append(new Option(DIRECT_COPY.deviceSpeed, ''));
+        for (const [value, words] of Array.isArray(choices) ? choices.map(c => [c, field === 'speed' ? `${c}×` : profCap(c)]) : Object.entries(choices).map(([k, w]) => [k, profCap(w)]))
+          input.append(new Option(words, String(value)));
+        input.addEventListener('change', () => profSave(field, field === 'speed' ? (input.value === '' ? null : Number(input.value)) : input.value));
+      } else if (field === 'style') {
+        input = el('textarea'); input.maxLength = 300; input.dir = 'auto'; row.classList.add('wide');
+        const count = el('span'); count.id = 'prof-style-count';
+        input.addEventListener('input', () => { count.textContent = `${input.value.length} of 300`; });
+        input.addEventListener('change', () => profSave(field, input.value));
+        nameBox.append(count);
+      } else if (field === 'leave_after') {
+        input = el('input'); input.type = 'number'; input.min = 0; input.max = 3600; input.step = 1;
+        input.addEventListener('change', () => profSave(field, input.value === '' ? null : Number(input.value)));
+        ctl.append(el('span', 'punit', DIRECT_COPY.seconds));
+      } else {
+        input = el('input'); input.type = 'text'; input.dir = 'auto'; input.maxLength = 80; input.autocomplete = 'off';
+        if (field === 'voice') { input.placeholder = DIRECT_COPY.voiceHint; input.dir = 'ltr'; input.spellcheck = false; }
+        input.addEventListener('change', () => profSave(field, input.value.trim()));
+      }
+      input.id = id; lab.htmlFor = id; ctl.prepend(input);
+      prof.ctl[field] = [input];
+      return row;
+    });
+    const err = el('div'); err.id = 'prof-err'; err.setAttribute('role', 'alert');
+    const brief = el('pre'); brief.id = 'prof-brief'; brief.tabIndex = 0; brief.dir = 'auto'; brief.setAttribute('aria-label', DIRECT_COPY.briefLabel(name));
+    const how = el('div'); how.id = 'prof-how';
+    const adherence = el('div'); adherence.id = 'prof-adherence';
+    const btns = el('div', 'pbtns'), copy = el('button', '', DIRECT_COPY.copy); copy.type = 'button'; copy.id = 'prof-copy';
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(prof.view.agents_md || ''); copy.textContent = DIRECT_COPY.copied; setTimeout(() => { copy.textContent = DIRECT_COPY.copy; }, 2000); }
+      catch (e) { $('prof-err').textContent = 'Not copied: the browser did not allow it.'; }
+    });
+    btns.append(copy);
+    box.replaceChildren(title, ...rows, err, el('div', 'pfoot', DIRECT_COPY.sentFoot(name)), el('h5', '', DIRECT_COPY.receives(name)), brief, how, adherence, btns);
+  }
+
+  // The Mac's values into the controls (never under the cursor), and the brief as it is now.
+  function profFill(only) {
+    const v = prof.view, p = v.profile;
+    for (const [field, made] of Object.entries(prof.ctl)) {
+      if (only && field !== only) continue;
+      for (const input of made) {
+        if (!only && input === document.activeElement) continue;
+        if (input.type === 'checkbox') input.checked = !!p[field];
+        else if (input.dataset.lang) input.value = (p[field] || {})[input.dataset.lang] || '';
+        else input.value = p[field] == null ? '' : String(p[field]);
+      }
+    }
+    if ($('prof-style-count')) $('prof-style-count').textContent = `${$('prof-style').value.length} of 300`;
+    text('prof-brief', v.brief || ''); text('prof-how', v.how || ''); text('prof-adherence', v.adherence || '');
+  }
+
+  async function profSave(field, value) {
+    const name = prof.name, err = $('prof-err');
+    err.textContent = '';
+    let r = null;
+    try {
+      r = await fetch(`/voice/agents/${encodeURIComponent(name)}/profile`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({[field]: value})});
+    } catch (e) { r = null; }
+    if (prof.name !== name) return;
+    if (r && r.ok) { prof.view = await r.json(); profFill(); return; }
+    const row = profBox().querySelector(`[data-field="${field}"]`);
+    row.after(err);
+    err.textContent = r ? await refusal(r) : DIRECT_COPY.notSaved;
+    // A choice the Mac did not take goes back to what it holds; words typed stay, to be fixed.
+    if (prof.ctl[field].some(i => i.tagName === 'SELECT' || i.type === 'checkbox')) profFill(field);
+  }
+</script>

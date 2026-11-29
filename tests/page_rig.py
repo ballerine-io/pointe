@@ -44,6 +44,7 @@ def page_html() -> str:
         .replace("{{ADDRESSED}}", (ROOT / "pointe" / "ui_addressed.html").read_text())
         .replace("{{TONES}}", (ROOT / "pointe" / "ui_tones.html").read_text())
         .replace("{{QUICK}}", (ROOT / "pointe" / "ui_quick.html").read_text())
+        .replace("{{DIRECT}}", (ROOT / "pointe" / "ui_direct.html").read_text())
     )
 
 
