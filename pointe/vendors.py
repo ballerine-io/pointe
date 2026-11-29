@@ -34,6 +34,9 @@ KEYS = {
     "anthropic": ("ANTHROPIC_API_KEY", "pointe.anthropic-api-key"),
     "soniox": ("SONIOX_API_KEY", "pointe.soniox-api-key"),
     "elevenlabs": ("ELEVENLABS_API_KEY", "pointe.elevenlabs-api-key"),
+    # Voices only, and in no role's order: a person chooses one in Settings, Voices (voice_matrix.py says what each does).
+    "cartesia": ("CARTESIA_API_KEY", "pointe.cartesia-api-key"),
+    "deepgram": ("DEEPGRAM_API_KEY", "pointe.deepgram-api-key"),
 }
 # The names of pre-release builds. Still read, after Pointe's own, so a key saved then keeps working; never written or deleted
 # here, because another tool may keep an item of the same name. Not for OpenAI with openai_url set: that key goes to a
@@ -80,7 +83,7 @@ def local_only() -> bool:
 
 VOICE_LOCAL = "Voice stays on your Mac"  # the setup's name, as /pointe:setup and the doctor show it
 LOCAL_MOUTH = "local:kokoro-mlx:af_heart"  # why: docs/features/voice-stays-local.md
-AUDIO_ONLY = ("soniox", "elevenlabs")  # vendors whose only use here is audio: their keys are not read when the voice stays local
+AUDIO_ONLY = ("soniox", "elevenlabs", "cartesia", "deepgram")  # vendors whose only use here is audio: their keys are not read when the voice stays local
 
 
 class CloudAudioRefused(RuntimeError):
@@ -351,7 +354,8 @@ WHAT_YOU_NEED = ("Any one of these is enough to start: (a) one Gemini key (free 
 WHY_KEYS = setups.WHY_KEYS
 # The one key to suggest when a role is empty and no setup is chosen: the ears' measured lead first (docs/benchmarks.md).
 FIX_ORDER = ("soniox", "anthropic", "elevenlabs", "gemini", "openai")
-NAMES = {"gemini": "Gemini", "openai": "OpenAI", "anthropic": "Anthropic", "soniox": "Soniox", "elevenlabs": "ElevenLabs"}
+NAMES = {"gemini": "Gemini", "openai": "OpenAI", "anthropic": "Anthropic", "soniox": "Soniox", "elevenlabs": "ElevenLabs",
+         "cartesia": "Cartesia", "deepgram": "Deepgram"}
 ROLE_WORDS = {"brain": "think", "reader": "read your sessions", "checker": "check each send", "ears": "hear you",
               "mouth": "speak"}
 
@@ -423,7 +427,7 @@ def _out_of_quota(error: Exception) -> bool:
 _REFUSED = ("api key not valid", "invalid api key", "invalid_api_key", "incorrect api key", "invalid x-api-key",
             "invalid bearer token", "authentication_error", "key was refused")
 _VENDOR_NAMES = {"gemini": "gemini", "google": "gemini", "anthropic": "anthropic", "openai": "openai", "soniox": "soniox",
-                 "elevenlabs": "elevenlabs"}
+                 "elevenlabs": "elevenlabs", "cartesia": "cartesia", "deepgram": "deepgram"}
 
 
 def refused_key(text: str) -> str | None:
@@ -793,6 +797,7 @@ async def step(choice: str, system: str, messages: list[dict], tools: list[dict]
 
 DEFAULT_ELEVENLABS_VOICE = "cjVigY5qzO86Huf0OWal"  # Eric
 DEFAULT_GEMINI_VOICE = "Charon"
+DEFAULT_DEEPGRAM_VOICE = "aura-2-thalia-en"  # the first of Deepgram's featured voices; with Deepgram the voice names the model
 
 
 GEMINI_PHRASES = 100  # adaptation phrases sent to Gemini's ears: the session names and the dictionary come first
@@ -894,7 +899,7 @@ def _mlx_ears():
     return MLXWhisperEars(settings=STTSettings(model=LOCAL_EARS_MODEL, language=None))
 
 
-SPEED_VENDORS = ("elevenlabs", "soniox", "openai", LOCAL)  # a speed number; Gemini's TTS has only a style prompt
+SPEED_VENDORS = ("elevenlabs", "soniox", "openai", "deepgram", LOCAL)  # a speed number; Gemini's TTS has only a style prompt
 
 
 def build_mouth(choice: str, rate: int, http, speed: float = 1.0):
@@ -928,6 +933,23 @@ def build_mouth(choice: str, rate: int, http, speed: float = 1.0):
 
         return SonioxTTSService(api_key=key("soniox"), sample_rate=rate,
                                 **({"settings": SonioxTTSService.Settings(**pace)} if pace else {}))
+    if vendor == "cartesia":
+        # Never run with a key by Pointe (voice_matrix: live=False). Cartesia has no default voice: one is chosen in
+        # Settings, Voices, from the list its API gives.
+        if not voice:
+            raise SystemExit(f"CLAUDE_VOICE_MOUTH={choice}: Cartesia needs a voice. Choose one in Settings, Voices, or "
+                             "name it: cartesia:<model>:<voice id>")
+        from pipecat.services.cartesia.tts import CartesiaHttpTTSService, GenerationConfig
+
+        return CartesiaHttpTTSService(
+            api_key=key("cartesia"), aiohttp_session=http, sample_rate=rate,
+            settings=CartesiaHttpTTSService.Settings(
+                voice=voice, model=model, **({"generation_config": GenerationConfig(speed=speed)} if speed != 1.0 else {})))
+    if vendor == "deepgram":
+        from pipecat.services.deepgram.tts import DeepgramHttpTTSService
+
+        return DeepgramHttpTTSService(api_key=key("deepgram"), aiohttp_session=http, sample_rate=rate,
+                                      settings=DeepgramHttpTTSService.Settings(voice=voice or DEFAULT_DEEPGRAM_VOICE, **pace))
     if vendor == LOCAL and model == "kokoro-mlx":
         import kokoro_mlx
 

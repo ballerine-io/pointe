@@ -135,6 +135,8 @@ extension Vendor {
         case .anthropic: "Anthropic"
         case .soniox: "Soniox"
         case .elevenlabs: "ElevenLabs"
+        case .cartesia: "Cartesia"
+        case .deepgram: "Deepgram"
         }
     }
 }

@@ -266,7 +266,7 @@ public struct DaemonLocator: Sendable {
 /// The model vendors a key can be stored for, and each one's Keychain item: `vendors.KEYS`, held to it by
 /// tests/test_macos_parity.py.
 public enum Vendor: String, CaseIterable, Identifiable, Sendable {
-    case gemini, openai, anthropic, soniox, elevenlabs
+    case gemini, openai, anthropic, soniox, elevenlabs, cartesia, deepgram
 
     public var id: String { rawValue }
     public var service: String { "pointe.\(rawValue)-api-key" }
@@ -279,6 +279,8 @@ public enum Vendor: String, CaseIterable, Identifiable, Sendable {
         case .anthropic: "Anthropic"
         case .soniox: "Soniox"
         case .elevenlabs: "ElevenLabs"
+        case .cartesia: "Cartesia"
+        case .deepgram: "Deepgram"
         }
     }
 }

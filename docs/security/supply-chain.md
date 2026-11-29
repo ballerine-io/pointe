@@ -53,6 +53,8 @@ allowlist.
 | `api.openai.com` | OpenAI text, ears, mouth, realtime front | with an OpenAI key |
 | `api.elevenlabs.io` | ElevenLabs ears and mouth | with an ElevenLabs key |
 | `stt-rt.soniox.com`, `tts-rt.soniox.com` | Soniox ears, meeting ears, mouth (WebSocket) | with a Soniox key |
+| `api.cartesia.ai` | Cartesia mouth and its list of voices; one GET to tell whether a saved key works | with a Cartesia key, chosen in Settings, Voices |
+| `api.deepgram.com` | Deepgram mouth; one GET of the key's projects to tell whether a saved key works | with a Deepgram key, chosen in Settings, Voices |
 | `api.soniox.com` | One GET of the models list, to tell whether a saved key works; a redirect is not followed | `pointe key check soniox` only |
 | `huggingface.co`, `us.aws.cdn.hf.co`, `cas-server.xethub.hf.co` | model downloads at the pinned revisions (`huggingface_hub`, `hf-xet`); the second and third are where Hugging Face redirects a file | `pointe local`, `pointe local voice`, first use of `ears: local` |
 | `github.com`, `release-assets.githubusercontent.com` | Kokoro v1.0 and ERes2Net release assets; the `en-core-web-sm` wheel; uv's binaries; Pointe's release tarball and its `.sha256`, and the `/releases/latest` redirect | first use of `mouth: local`, the voice lock; `uv sync --extra local`; `bin/install-uv`; the standalone installer (install.sh) and `pointe update` |

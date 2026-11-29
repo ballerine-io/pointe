@@ -5,7 +5,7 @@ import os
 
 # vendors.KEY_ENVS: each vendor's variable, Google's second name, and the local text-model server's key
 KEY_ENVS = frozenset({"GOOGLE_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "SONIOX_API_KEY",
-                      "ELEVENLABS_API_KEY", "CLAUDE_VOICE_LOCAL_KEY"})
+                      "ELEVENLABS_API_KEY", "CARTESIA_API_KEY", "DEEPGRAM_API_KEY", "CLAUDE_VOICE_LOCAL_KEY"})
 
 
 def child_env(**extra: str) -> dict[str, str]:

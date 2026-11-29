@@ -206,7 +206,7 @@ def test_the_daemons_key_status_marks_unneeded_keys_optional(keys, monkeypatch):
     monkeypatch.setattr(daemon, "_keys_cache", None)
     got = daemon._keys_status()
     assert got["keys"] == {"gemini": "optional", "openai": "optional", "anthropic": "in use", "soniox": "in use",
-                           "elevenlabs": "optional"}
+                           "elevenlabs": "optional", "cartesia": "optional", "deepgram": "optional"}
     assert got["uses"]["anthropic"] == ["brain", "reader", "checker"] and got["uses"]["soniox"] == ["ears", "mouth"]
     assert "not needed with your current keys" in got["line"]
     assert not any("synthetic" in json.dumps(v) for v in got.values()), "presence only, never a value"

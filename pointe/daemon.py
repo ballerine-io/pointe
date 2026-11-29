@@ -1592,7 +1592,7 @@ def _call_state() -> dict:
 
 
 _VENDOR_LABELS = {"anthropic": "Anthropic", "gemini": "Gemini", "openai": "OpenAI", "soniox": "Soniox",
-                  "elevenlabs": "ElevenLabs"}
+                  "elevenlabs": "ElevenLabs", "cartesia": "Cartesia", "deepgram": "Deepgram"}
 
 
 def _vendor_names() -> list[str]:
