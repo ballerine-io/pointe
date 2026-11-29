@@ -31,10 +31,13 @@ SECRET: Callable[[object], str | None] = lambda agent: None  # noqa: E731
 # The agent's device key (agents.device_key: made and kept in the Keychain on first use), for a kind that signs its
 # connect (OpenClaw); None, the default, connects without one.
 DEVICE: Callable[[object], str | None] = lambda agent: None  # noqa: E731
-RELAY_MARK = "[Relayed by the user's voice assistant on the user's spoken yes"
 REPLY_CAP = 200_000  # characters of one reply kept in the record; the reader digests it for the voice
 HEALTH_EVERY_SECS = 30.0
 UNHEARD = "a reply you have not heard yet"
+
+
+def _state_dir() -> Path:
+    return Path(HOST.state_dir or os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
 
 
 class AgentError(Exception):
@@ -107,8 +110,7 @@ class AgentHarness(Harness):
 
     @staticmethod
     def mirror_path(session_id: str) -> Path:
-        state = HOST.state_dir or Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
-        return Path(state) / "harness" / "agents" / f"{session_id}.jsonl"
+        return _state_dir() / "harness" / "agents" / f"{session_id}.jsonl"
 
     async def probe(self, session: Session) -> None:
         """From the daemon's liveness loop: a turn that ran when the daemon stopped is waited on again (once), the
@@ -166,7 +168,8 @@ class AgentHarness(Harness):
     async def send(self, session: Session, text: str, anyway: bool = False, relay_depth: int = 0) -> bool:
         """Hand the agent the user's words and return: the reply comes later, written to the mirror. False, with
         `turned_down` saying why in fixed words, when the agent could not take it."""
-        from sessions import voice_message
+        from agents import owner
+        from sessions import speaker_prefix, voice_message
 
         agent = self.config(session)
         if agent is None:
@@ -175,7 +178,8 @@ class AgentHarness(Harness):
         if not secret:
             return self._refused(session, f"Not sent. Pointe could not read {session.name}'s credential from the "
                                           f"Keychain: connect it again in Settings, Agents.")
-        message = voice_message(text)
+        # A relay is framed as another agent's output (agent_relay.frame) and carries no speaker's name.
+        message = text if relay_depth else voice_message(text, speaker_prefix(owner(_state_dir())))
         turn = uuid.uuid4().hex[:12]
         try:
             handle = await asyncio.wait_for(self.submit(session, agent, secret, message, turn), 30)

@@ -44,8 +44,9 @@ def brief_prompt(name: str, old: dict | None, record: str, owner_said: list[str]
     known = f"Your notes so far:\n{json.dumps(old, ensure_ascii=False)}\n\nWhat happened since:\n" if old else "The record:\n"
     words = ""
     if owner_said:
-        words = ("\n\nThe owner's own words on the voice call, latest last. [Voice request] lines in the record are the "
-                 "assistant's paraphrase: only these words prove a decision.\n" + "\n".join(f"- {w}" for w in owner_said))
+        words = ("\n\nThe owner's own words on the voice call, latest last. [Voice request] lines in the record (in an "
+                 "agent's record, \"by voice through Pointe\" lines) are the assistant's paraphrase: only these words "
+                 "prove a decision.\n" + "\n".join(f"- {w}" for w in owner_said))
     return f"Session: {name}\n\n{known}{record}{words}"
 
 

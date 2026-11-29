@@ -12,6 +12,7 @@ import pytest
 
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import agent_relay  # noqa: E402
 import agents  # noqa: E402
 import harnesses  # noqa: E402
 from harnesses import agent as base  # noqa: E402
@@ -218,7 +219,8 @@ def test_a_relay_is_read_back_and_sent_marked_only_after_a_spoken_yes(world):
 
     asyncio.run(scenario())
     (name, message), = world.kinds["openclaw"].got
-    assert name == "openclaw" and base.RELAY_MARK in message and "another agent" in message
+    assert name == "openclaw" and message.startswith(agent_relay.RELAY_MARK) and "another agent" in message
+    assert "by voice through Pointe" not in message, "another agent's output never goes under the owner's name"
     assert "<<<BEGIN hermes REPLY>>>\nThe deploy window is Thursday at nine, after the freeze lifts.\n<<<END hermes REPLY>>>" in message
     assert json.loads(base.AgentHarness.mirror_path(openclaw.id).read_text().splitlines()[0])["pointeRelay"] == 1
 

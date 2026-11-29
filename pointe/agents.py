@@ -252,6 +252,29 @@ def delete_secret(agent: Agent) -> None:
             pass
 
 
+def _config(state_dir: Path) -> dict:
+    try:
+        loaded = json.loads((Path(state_dir) / "config.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def owner(state_dir: Path) -> str:
+    """The name the owner gave (config.json "owner"), as agents and people's voices read it; "" when none was given."""
+    name = _config(state_dir).get("owner")
+    return " ".join(name.split()) if isinstance(name, str) else ""
+
+
+def save_owner(state_dir: Path, name: str) -> None:
+    """Keeps the owner's name, "" for none: asked once (`pointe agent add`), so "" still counts as answered."""
+    current = _config(state_dir)
+    current["owner"] = " ".join(name.split())[:40]
+    path = Path(state_dir) / "config.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(current, indent=2) + "\n")
+
+
 def vendors_line(names: list[str], agent: str) -> str:
     """What `pointe agent add` and the screens say once: where the agent's words go."""
     if not names:
@@ -282,6 +305,20 @@ def _ask_secret(kind: str) -> str | None:
               f'default button "Save"\ntext returned of result')
     got = subprocess.run(["/usr/bin/osascript", "-e", script], capture_output=True, text=True, env=childenv.child_env())
     return got.stdout.strip() if got.returncode == 0 and got.stdout.strip() else None
+
+
+def _ask_owner(state_dir: Path) -> None:
+    """Once, at the first agent: the name the owner's agents read on each spoken request (sessions.speaker_prefix)."""
+    from sessions import OWNER_FALLBACK
+
+    if "owner" in _config(state_dir) or not sys.stdin.isatty():
+        return
+    try:
+        name = input(f"Your agents see what you say as \"<your name>, by voice through Pointe\". Your name (Enter for "
+                     f"\"{OWNER_FALLBACK}\"): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return
+    save_owner(state_dir, name)
 
 
 def main(argv: list[str]) -> None:
@@ -316,6 +353,7 @@ def main(argv: list[str]) -> None:
             print(f"Before {added['name']} takes a message: {added['needs']}")
         print(added.get("vendors_line", ""))
         _daemon("POST", "/voice/agents/seen", {"name": added["name"]})  # said here: not again on a screen
+        _ask_owner(Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice")))
         return
     if command in ("remove", "rm") and len(argv) > 1:
         name = " ".join(argv[1:])

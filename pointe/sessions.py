@@ -23,6 +23,7 @@ from typing import Awaitable, Callable
 
 from loguru import logger
 
+from agent_relay import RELAY_MARK
 from artifacts import Turn
 from brief import FINAL_MARK, agent_finding, excerpt, human_text
 from echo import NUMBERS
@@ -38,13 +39,33 @@ SENDER: ContextVar[str] = ContextVar("pointe_sender", default="")
 _PERSON_RELAY = re.compile(r"\[Voice request from [^\[\]\n]{1,60}, a person invited to this machine, relayed by ")
 
 
+# An agent framework (harnesses/agent.py) reads who spoke, as a chat names who typed: a spoken request is the speaker's
+# own, as typed text would be (docs/agents.md, "How agents see your voice"). Coding sessions keep the tags above.
+OWNER_FALLBACK = "the owner"
+_SPOKEN = re.compile(r"\[[^\[\]\n]{1,120}, by voice through Pointe[,\] #]")
+
+
 def person_prefix(name: str) -> str:
     return f"[Voice request from {name}, a person invited to this machine, relayed by {name}'s voice assistant"
 
 
+def _label(name: str) -> str:
+    return " ".join(name.replace("[", " ").replace("]", " ").split())[:40]
+
+
+def speaker_prefix(owner: str) -> str:
+    """The tag an agent framework reads on a spoken request: the owner by name ("" is OWNER_FALLBACK), or the person
+    the owner shared the agent with, named as such. Never put on a relay of another agent's reply (agent_relay)."""
+    owner, who = _label(owner) or OWNER_FALLBACK, _label(SENDER.get())
+    if who:
+        return f"[{who}, by voice through Pointe, a person {owner} shared this agent with"
+    return f"[{owner}, by voice through Pointe"
+
+
 def from_a_voice(text: str) -> bool:
     """The line is a relay from a voice, the owner's or a person's: not something typed in the session's terminal."""
-    return VOICE_PREFIX in text or bool(_PERSON_RELAY.search(text))
+    return (VOICE_PREFIX in text or bool(_PERSON_RELAY.search(text)) or bool(_SPOKEN.match(text.lstrip()))
+            or text.lstrip().startswith(RELAY_MARK))
 
 
 LIVENESS_SECS = 5
@@ -735,15 +756,16 @@ def machines_named(utterance: str, sessions: list[Session]) -> list[str]:
 _DETAIL_ASKED = re.compile(r"\b(?:explain|in detail|details?|walk me through|step by step|everything|all of)\b", re.I)
 
 
-def voice_message(text: str) -> str:
+def voice_message(text: str, prefix: str = "") -> str:
     """Identical lines in quick succession are dropped by Claude Code; a tag keeps repeats distinct. A short question
-    asks for a short answer: it is read aloud, and a long one is cut or reworded before the user hears it."""
+    asks for a short answer: it is read aloud, and a long one is cut or reworded before the user hears it. `prefix`
+    replaces the coding sessions' tag (an agent's: speaker_prefix)."""
     # A question, also one the model relayed with a note after it ("…? Please answer from NOTES.md.")
     short = "?" in text and len(text) <= 300 and not _DETAIL_ASKED.search(text)
     hint = ("; the answer is read aloud: one or two short sentences, the answer first, not where you read it, and a "
             "caveat only if it changes the answer") if short else ""
     who = SENDER.get()
-    return f"{person_prefix(who) if who else VOICE_PREFIX} #{secrets.token_hex(2)}{hint}] {text}"
+    return f"{prefix or (person_prefix(who) if who else VOICE_PREFIX)} #{secrets.token_hex(2)}{hint}] {text}"
 
 
 RECEIPT_SECS = 1.5  # Claude Code answers a held or refused message in about 0.2 s; an accepted one gets no answer
