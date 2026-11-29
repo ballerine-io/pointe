@@ -103,3 +103,17 @@ def test_a_read_out_handed_to_the_mouth_before_its_start_is_logged_is_not_silenc
     log += _logged(t0 + 34.542, "Bot stopped speaking")
     assert quiet_now(log, said)
     assert quiet_now("", []) and not quiet_now("", [t0])
+
+
+def test_a_warm_up_the_voice_never_plays_is_not_a_line_waiting_to_be_said():
+    """Local run 2026-11-30: "talk to wren" warmed "Sent to wren." and "Asking wren." (phrases.warm) right after the
+    voice stopped; counted as speech, they kept the voice "about to speak" and the next wait for quiet timed out."""
+    driver, t0 = _driver(), 1_800_000_000.0
+    log = _logged(t0 + 12.830, "Bot stopped speaking")
+    rows = [{"at": t0 + 9.824, "text": "wren. Say back to leave."},
+            {"at": t0 + 12.953, "text": "Sent to wren.", "warm": True}, {"at": t0 + 12.954, "text": "Asking wren.", "warm": True}]
+    assert not driver.quiet_now(log, [r["at"] for r in rows])
+    assert driver.quiet_now(log, [r["at"] for r in driver.spoken(rows)])
+    hub = (ROOT / "tests" / "e2e" / "linux_hub" / "hub.py").read_text()
+    assert 'str(context_id).startswith("warm-")' in hub, "the fake mouth marks phrases.warm's context ids"
+    assert 'context_id = f"warm-' in (ROOT / "pointe" / "phrases.py").read_text(), "phrases.warm still names them so"

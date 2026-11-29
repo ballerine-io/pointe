@@ -135,8 +135,9 @@ class Run:
         return (self.root / "hub.log").read_text(errors="replace")
 
     def said_rows(self) -> list[dict]:
+        """The lines the voice was given to say, in order: not the warm-ups phrases.py makes ahead and never plays."""
         path = self.hub_state / "said.jsonl"
-        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        return spoken([json.loads(line) for line in path.read_text().splitlines()] if path.exists() else [])
 
     def said(self) -> list[str]:
         return [row["text"] for row in self.said_rows()]
@@ -328,6 +329,12 @@ SCOPED = "document.querySelector('.ask.scoped')"
 
 
 STAMP = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(\.\d+)")
+
+
+def spoken(rows: list[dict]) -> list[dict]:
+    """A warm-up goes through the mouth with no sound after it: counted as speech, it kept the voice "about to speak"
+    for ever, and the wait for quiet after "talk to wren" (which warms "Sent to wren.") timed out."""
+    return [row for row in rows if not row.get("warm")]
 
 
 def quiet_now(log: str, said_at: list[float]) -> bool:

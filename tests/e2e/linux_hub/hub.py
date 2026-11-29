@@ -9,7 +9,7 @@ CI), with fake vendors. Nothing leaves the machine and no keyring or Keychain is
 - Brain: a few rules instead of a model (`step`): a session's finished turn is said as the daemon asks (as it is, or
   one line with its name), anything else gets a short line. "Tell shop to ..." needs no model: the daemon sends it as said.
 - Mouth: audio of a length that grows with the line, so the page and the daemon see the voice start and stop as with a
-  vendor. Every line is written to <state>/said.jsonl.
+  vendor. Every line is written to <state>/said.jsonl, a warm-up (phrases.py, made ahead and never played) marked so.
 - Keys: made up, never sent. Any `security` or `secret-tool` the daemon would start is refused in this process.
 """
 
@@ -97,8 +97,9 @@ def _mouth():
             super().__init__(sample_rate=rate, settings=TTSSettings(model="e2e-tone", voice="e2e", language=None))
 
         async def run_tts(self, text: str, context_id: str):
-            with SAID.open("a") as f:
-                f.write(json.dumps({"at": time.time(), "text": text}) + "\n")
+            with SAID.open("a") as f:  # a warm-up (phrases.warm) is made ahead and kept, never played
+                f.write(json.dumps({"at": time.time(), "text": text,
+                                    **({"warm": True} if str(context_id).startswith("warm-") else {})}) + "\n")
             secs = min(2.0, 0.3 + 0.04 * len(text.split()))
             rate = self.sample_rate or 24000
             n = int(rate * secs)
