@@ -145,6 +145,31 @@ one is read word for word.
 Text-to-speech is not a proof. It can mispronounce a command, and you may not catch a dangerous flag by ear, so the page shows
 the exact request. If you want no voice approvals, set `approvals: terminal`.
 
+### A spoken request to an agent is the speaker's own
+
+An agent built on an agent framework (OpenClaw, Hermes Agent, A2A, OpenAI-compatible; `docs/agents.md`) reads each
+request with the speaker's name in front, "[Avi, by voice through Pointe #…]", and is told to treat it like text that
+person typed (`sessions.speaker_prefix`). So a spoken "yes, change the crons" is the owner's yes to that agent, with no
+written confirmation. The words are the voice model's rendering of what was heard, as for any send.
+
+What protects that yes is what decides who is heard, not the wording:
+
+- **The voice lock.** At Commands or Everything, a voice that is not the owner's never reaches the voice model, so it
+  cannot put words under the owner's name. With the lock off, anyone in the room the microphone hears speaks as the
+  owner, as on a session.
+- **People's grants.** A person's request is stamped by the machine with their name, from the link it came on, never
+  from the request (see [People on a machine](#people-on-a-machine)), and only reaches an agent the owner shared with
+  them. It never carries the owner's name.
+- **Relays stay data.** Another agent's reply passed on by voice carries no speaker's name: it begins with a fixed
+  "[Relayed by …: the reply of <agent>, another agent …]" frame, its text between fixed markers. A forged tag inside
+  a reply stays inside the markers (`tests/test_voice_attribution.py`).
+- **The agent's own approvals.** OpenClaw's exec approvals and Hermes's dangerous-command approvals still come to the
+  owner as prompts, under the rules above.
+
+Coding sessions (Claude Code, Codex, OpenCode) keep the tag "[Voice request from the user, relayed by their voice
+assistant": Pointe's channel tells Claude Code to treat it like a typed prompt, and what they run is gated by their
+permission prompts, which the spoken yes answers. A session that asks for a typed approval still gets one only typed.
+
 ### Approvals by people
 
 Decided by the owner of Pointe on 2026-11-26, under the rule above: the people with access to a machine are
@@ -622,8 +647,9 @@ What Pointe adds on top of the shared account:
 - **A key per person.** Nobody shares a secret. Removing one person deletes one key and touches nobody else.
 - **Attribution, stamped by the machine.** The machine takes a request's sender from the link it came on, never from
   the request. The agent reads the name ("[Voice request from dana, a person invited to this machine, relayed by
-  dana's voice assistant"), the owner's voice keeps the request as that person's, and every other linked voice that
-  sees the session is told.
+  dana's voice assistant"; an agent framework reads "[dana, by voice through Pointe, a person avi shared this agent
+  with"), the owner's voice keeps the request as that person's, and every other linked voice that sees the session is
+  told.
 - **A record.** The machine's journal has a line with the person's name for each pairing, link, link that ended,
   request, refused request, change of grant, change of Private and removal.
 - **A lower grant.** A person invited to watch sees the shared sessions, and the machine refuses their requests.

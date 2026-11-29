@@ -148,7 +148,11 @@ approves).
 - **Vendors.** An agent's replies are transcribed into the call like a session's: the brain, the reader and the voice
   vendors of the current setup receive them. After an agent is added, the screens show once which services that is
   (`agent_disclosure` in `/voice/status`, as `disclosure` after a machine is added), and `pointe agent add` prints it.
-- The agent sees each request as a relay from the user's voice assistant (`VOICE_PREFIX`), as a coding session does.
+- The agent reads each request as the speaker's own, named (`sessions.speaker_prefix`): "[Avi, by voice through
+  Pointe #…]" for the owner (config.json `"owner"`, asked once by `pointe agent add`; "the owner" when none), "[Dana,
+  by voice through Pointe, a person Avi shared this agent with #…]" for a person. Agents asked for a "written yes" under
+  the coding sessions' tag (`VOICE_PREFIX`, "relayed by their voice assistant"), which reads as second-hand. A relay
+  (step 4 above) carries no speaker's name.
 
 ## Failure modes
 

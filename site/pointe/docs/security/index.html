@@ -303,6 +303,36 @@ for one (<code>owner_yes_relay</code>). And the model may not say a waiting requ
 one is read word for word.</p>
 <p>Text-to-speech is not a proof. It can mispronounce a command, and you may not catch a dangerous flag by ear, so the page shows
 the exact request. If you want no voice approvals, set <code>approvals: terminal</code>.</p>
+<h3 id="a-spoken-request-to-an-agent-is-the-speakers-own">A spoken request to an agent is the speaker's own</h3>
+<p>An agent built on an agent framework (OpenClaw, Hermes Agent, A2A, OpenAI-compatible; <code>docs/agents.md</code>) reads each
+request with the speaker's name in front, "[Avi, by voice through Pointe #…]", and is told to treat it like text that
+person typed (<code>sessions.speaker_prefix</code>). So a spoken "yes, change the crons" is the owner's yes to that agent, with no
+written confirmation. The words are the voice model's rendering of what was heard, as for any send.</p>
+<p>What protects that yes is what decides who is heard, not the wording:</p>
+<ul>
+<li>
+<p><strong>The voice lock.</strong> At Commands or Everything, a voice that is not the owner's never reaches the voice model, so it
+  cannot put words under the owner's name. With the lock off, anyone in the room the microphone hears speaks as the
+  owner, as on a session.</p>
+</li>
+<li>
+<p><strong>People's grants.</strong> A person's request is stamped by the machine with their name, from the link it came on, never
+  from the request (see <a href="#people-on-a-machine">People on a machine</a>), and only reaches an agent the owner shared with
+  them. It never carries the owner's name.</p>
+</li>
+<li>
+<p><strong>Relays stay data.</strong> Another agent's reply passed on by voice carries no speaker's name: it begins with a fixed
+  "[Relayed by …: the reply of <agent>, another agent …]" frame, its text between fixed markers. A forged tag inside
+  a reply stays inside the markers (<code>tests/test_voice_attribution.py</code>).</p>
+</li>
+<li>
+<p><strong>The agent's own approvals.</strong> OpenClaw's exec approvals and Hermes's dangerous-command approvals still come to the
+  owner as prompts, under the rules above.</p>
+</li>
+</ul>
+<p>Coding sessions (Claude Code, Codex, OpenCode) keep the tag "[Voice request from the user, relayed by their voice
+assistant": Pointe's channel tells Claude Code to treat it like a typed prompt, and what they run is gated by their
+permission prompts, which the spoken yes answers. A session that asks for a typed approval still gets one only typed.</p>
 <h3 id="approvals-by-people">Approvals by people</h3>
 <p>Decided by the owner of Pointe on 2026-11-26, under the rule above: the people with access to a machine are
 legitimate, so the best experience wins, and every answer carries a name.</p>
@@ -885,8 +915,9 @@ back what their voice already received.</p>
 <li>
 <p><strong>Attribution, stamped by the machine.</strong> The machine takes a request's sender from the link it came on, never from
   the request. The agent reads the name ("[Voice request from dana, a person invited to this machine, relayed by
-  dana's voice assistant"), the owner's voice keeps the request as that person's, and every other linked voice that
-  sees the session is told.</p>
+  dana's voice assistant"; an agent framework reads "[dana, by voice through Pointe, a person avi shared this agent
+  with"), the owner's voice keeps the request as that person's, and every other linked voice that sees the session is
+  told.</p>
 </li>
 <li>
 <p><strong>A record.</strong> The machine's journal has a line with the person's name for each pairing, link, link that ended,
@@ -1386,6 +1417,7 @@ uses.</p>
 <li class="dx-l2"><a href="#what-pointe-is">What Pointe is</a></li>
 <li class="dx-l2"><a href="#who-may-connect">Who may connect</a></li>
 <li class="dx-l2"><a href="#what-a-spoken-word-can-do">What a spoken word can do</a></li>
+<li class="dx-l3"><a href="#a-spoken-request-to-an-agent-is-the-speakers-own">A spoken request to an agent is the speaker&#x27;s own</a></li>
 <li class="dx-l3"><a href="#approvals-by-people">Approvals by people</a></li>
 <li class="dx-l3"><a href="#sessions-people-start">Sessions people start</a></li>
 <li class="dx-l3"><a href="#starting-a-session">Starting a session</a></li>

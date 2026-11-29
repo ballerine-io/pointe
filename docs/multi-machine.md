@@ -346,8 +346,9 @@ actions with `pointe people sessions ask`.
 - **Recent requests** on the page lists each person's request as "sent by dana".
 - **The journal** (`~/.claude-voice/journal.jsonl`) has a line, with the person's name, for each pairing, link, link
   that ended, request, refused request, change of grant, change of Private and removal.
-- The owner's name, as people's voices and the agents read it, is `"owner"` in `~/.claude-voice/config.json`, else the
-  name of the OS account.
+- The owner's name, as people's voices and the agents read it, is `"owner"` in `~/.claude-voice/config.json`
+  (`pointe agent add` asks for it once), else the name of the OS account for people's voices and "the owner" for
+  agents.
 
 ### Remove a person, or a machine
 
