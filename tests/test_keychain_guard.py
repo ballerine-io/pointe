@@ -4,6 +4,7 @@ runs only in CI or with POINTE_KEYCHAIN_TESTS=1 (tests/conftest.py). On 2026-11-
 "Keychain Not Found: a keychain cannot be found to store ..." on his screen, with a default button that resets it."""
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -30,18 +31,27 @@ def _sources() -> list[Path]:
     return sorted(p for p in (ROOT / "tests").glob("*.py"))
 
 
+def _collected(paths: list[str], *select: str) -> set[str]:
+    """The test ids pytest collects from `paths` (with `-m ...` in `select`): the marks pytest sees, not the text. A
+    second `pytestmark = ...` in a file replaces the first, so a file can say keychain and not carry it. Collecting
+    imports the files and runs no test."""
+    got = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", *select,
+                          *paths], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert got.returncode in (0, 5), got.stdout[-2000:] + got.stderr[-2000:]  # 5: every test deselected
+    return {line for line in got.stdout.splitlines() if "::" in line}
+
+
 def test_a_test_that_reaches_a_keychain_is_marked_keychain():
-    unmarked = []
-    for path in _sources():
-        name = str(path.relative_to(ROOT))
-        text = path.read_text()
-        if name in ONLY_TEXT or not REACHES.search(text):
-            continue
-        if "pytest.mark.keychain" not in text:
-            line = next(i for i, row in enumerate(text.split("\n"), 1) if REACHES.search(row))
-            unmarked.append(f"{name}:{line}")
-    assert not unmarked, ("these tests run the keychain tool, or code that would, without @pytest.mark.keychain "
-                          "(or pytestmark = pytest.mark.keychain): " + ", ".join(unmarked))
+    reaching = [str(path.relative_to(ROOT)) for path in _sources()
+                if str(path.relative_to(ROOT)) not in ONLY_TEXT and REACHES.search(path.read_text())]
+    assert "tests/test_key_save.py" in reaching  # the scan still finds what it is for
+    marked = {test.split("::")[0] for test in _collected(reaching, "-m", "keychain")}
+    unmarked = [name for name in reaching if name not in marked]
+    assert not unmarked, ("these tests run the keychain tool, or code that would, and pytest collects none of them marked "
+                          "keychain (@pytest.mark.keychain, or pytestmark = pytest.mark.keychain): " + ", ".join(unmarked))
+    whole = [name for name in reaching if re.search(r"^pytestmark = .*pytest\.mark\.keychain", (ROOT / name).read_text(), re.M)]
+    left_out = sorted(_collected(whole, "-m", "not keychain"))
+    assert not left_out, "these files mark every test keychain, yet pytest collects these without it: " + ", ".join(left_out)
     for name in ONLY_TEXT:
         assert (ROOT / name).exists(), f"{name} is gone: take it out of ONLY_TEXT"
 
@@ -70,4 +80,4 @@ def test_the_inner_loop_takes_ci_and_the_opt_in_out_of_its_environment():
 
 @pytest.mark.parametrize("name", ["tests/test_key_save.py", "tests/test_uninstall.py", "tests/test_linux_keys.py"])
 def test_the_files_known_to_reach_one_carry_the_mark(name):
-    assert "pytest.mark.keychain" in (ROOT / name).read_text()
+    assert _collected([name], "-m", "keychain"), name
