@@ -284,7 +284,7 @@ def test_no_list_is_asked_for_without_the_vendors_key(v, monkeypatch):
 def test_a_fixed_list_and_the_voice_on_this_mac_ask_nobody(v, monkeypatch):
     monkeypatch.setattr(v, "FETCH", lambda url, headers: pytest.fail("a fixed list needs no request"))
     monkeypatch.setattr(v, "MOUTH", lambda: "openai:gpt-4o-mini-tts")
-    assert [x.id for x in asyncio.run(v.library())][-1] == "cedar" and len(asyncio.run(v.library())) == 13
+    assert [x.id for x in asyncio.run(v.library())][-1] == voice_casts.FIXED["openai"][-1] and len(asyncio.run(v.library())) == 13
     monkeypatch.setattr(v, "MOUTH", lambda: "local:kokoro-mlx")
     assert len(asyncio.run(v.library())) == 7
 
