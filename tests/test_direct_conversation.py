@@ -310,6 +310,8 @@ def test_the_words_reach_the_agent_byte_for_byte_and_no_model_sees_them(talk, wo
     assert message.endswith("] " + words) and after.encode() == words.encode()
     assert "[Dana, by voice through Pointe #" in message
     assert c.brain.messages == [] and c.brain.turns == 0, "the orchestrator's model is told nothing during the turn"
+    mine = c.d._direct_status()["mine"]  # the screens show the words as said, above the reply they get
+    assert mine["text"].encode() == words.encode() and mine["at"] > 0
 
 
 def test_the_brief_goes_in_front_of_the_first_message_and_then_only_the_tag(talk):

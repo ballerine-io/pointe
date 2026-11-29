@@ -6399,7 +6399,7 @@ DIRECT_SOUND_SECS, DIRECT_LINE_SECS = 4.0, 12.0  # no voice of the agent's yet: 
 DIRECT_ENTERED = STATE_DIR / "direct-entered"  # exists once the owner has been told how to leave a conversation
 DIRECT = SimpleNamespace(caught=None, activity="", working_since=0.0, presence=None, said={}, stopped=set(),
                          announced=set(), entered=set(), lock=None, cut_at=0.0, cut_id=None, timings=deque(maxlen=200),
-                         open=None, waiting=None)
+                         open=None, waiting=None, mine=None)
 
 
 def _is_agent(session: Session | None) -> bool:
@@ -6697,6 +6697,7 @@ async def _direct_send(session: Session, words: str) -> bool:
         await _say_fixed(line)
         return False
     DIRECT.timings.append({"at": began, "agent": session.name, "submit_ms": took})
+    DIRECT.mine = {"agent": session.name, "text": words, "at": began}  # the screens show them, in place, above its reply
     logger.info(f"direct: sent to {session.name} word for word, {len(words.split())} word(s), submit {took} ms")
     session.turn_mine = True
     state.watch.asked(session.id, time.time())
@@ -6879,6 +6880,9 @@ def _direct_status() -> dict | None:
             "replies": [r.view() for r in REPLIES.of(session.name)],
             "can_continue": bool(record and record.state() == "cut"),
             "caught": caught, "send_instead": f"Send to {_direct_name(session)} instead",
+            # The owner's last words to it, as said, and when: a screen puts them above the reply they got.
+            "mine": ({"text": mine["text"], "at": mine["at"]}
+                     if (mine := getattr(DIRECT, "mine", None)) and mine["agent"] == session.name else None),
             "adherence": agent_profile.adherence_line(session.harness_data, profile.refer),
             # An open microphone with no voice lock: room talk would reach an agent that can act. Shown once, with
             # "Hold to talk" and "Say Pointe" offered.
@@ -12644,8 +12648,9 @@ async def _status(request: Request) -> dict:
             # Every way to reach this machine, for a paired client to learn (pair.routes_status); never to a page over TLS.
             "routes": _routes() if _shows_invite(request) else [],
             "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
-                          **({"agent": True} if _is_agent(s) else {}),  # an agent framework's: a tap opens a direct conversation
                           "working": _working(s), "waiting": bool(s.permission_id),
+                          # An agent framework's session: a tap on it opens a direct conversation (direct.py).
+                          **({"is_agent": True} if _is_agent(s) else {}),
                           "machine": _machine_of(s), "online": online(s), "origin": _origin(s),
                           **({"owner": s.owner} if s.owner else {}),  # whose it is, when not this person's
                           "request": s.permission_full if s.permission_id else None,  # word for word: the voice says a short form
