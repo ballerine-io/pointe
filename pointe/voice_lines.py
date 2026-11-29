@@ -1,0 +1,103 @@
+"""What a control that exists only by voice just did, and why, as one line on every screen.
+
+"Keep tide quiet", "send it anyway", a request a busy session did not take, and the read-back before one session's
+reply goes to another are all spoken and answered by voice. Said once, they were gone: the screen showed nothing, so a
+person who looked away could not tell why a request was not sent or why a session went silent. Each of them now
+leaves a line in the status (`voice_lines`), written here once and shown as it came by the page, the iPhone and the
+Mac. A line is only a record: nothing on a screen acts on it, and no tap stands in for the spoken words.
+
+The words are fixed, in code. A session's or an agent's name is the only thing put into them.
+"""
+
+import time
+from dataclasses import dataclass, field
+
+SHOWN_SECS = 45.0  # how long a line that needs nothing stays on the screens
+KEPT = 4  # the newest lines shown at once
+
+QUIET = "quiet"    # "keep tide quiet", and its undo
+BUSY = "busy"      # a request not sent: the session works on another person's
+ANYWAY = "anyway"  # "send it anyway"
+RELAY = "relay"    # the read-back before a reply is passed on, and what became of it
+KINDS = (QUIET, BUSY, ANYWAY, RELAY)
+
+RELAY_SENT = "Sent {source}'s reply to {target}: you said yes to the read-back."
+RELAY_SENT_CUT = "Sent the first part of {source}'s reply to {target}: you said yes to the read-back."
+RELAY_NO = "Not sent to {target}: you said no to the read-back."
+RELAY_NO_YES = "Not sent to {target}: Pointe heard no spoken yes to the read-back."
+RELAY_ASK = "Read back, not sent yet: {line} Say yes to send it."
+ANYWAY_SENT = "Sent to {name}: you said send it anyway."
+ANYWAY_LOST = "Not sent to {name}, though you said send it anyway: {why}"
+ANYWAY_GONE = "Not sent: you said send it anyway, and that session has left."
+
+
+def _listed(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def quiet(names: list[str], on: bool) -> str:
+    """ "keep tide quiet": what it means for the session's reports, and the words that undo it."""
+    who = _listed(names)
+    if on:
+        its = "Its" if len(names) == 1 else "Their"
+        return (f"Keeping {who} quiet: you asked. {its} finished turns are not read aloud, and wait under "
+                f"“updates from other sessions”. Say “stop keeping {names[0]} quiet” to hear it again.")
+    return f"No longer keeping {who} quiet: you asked. Its reports are read aloud again." if len(names) == 1 else \
+        f"No longer keeping {who} quiet: you asked. Their reports are read aloud again."
+
+
+def relay_ask(line: str) -> str:
+    return RELAY_ASK.format(line=line.strip())
+
+
+def relay_done(source: str, target: str, cut: bool = False) -> str:
+    return (RELAY_SENT_CUT if cut else RELAY_SENT).format(source=source, target=target)
+
+
+def relay_refused(target: str, said_no: bool) -> str:
+    return (RELAY_NO if said_no else RELAY_NO_YES).format(target=target)
+
+
+def anyway(name: str) -> str:
+    return ANYWAY_SENT.format(name=name)
+
+
+def anyway_lost(name: str, why: str) -> str:
+    return ANYWAY_LOST.format(name=name, why=why.strip() or "it did not arrive.")
+
+
+@dataclass
+class Line:
+    id: int
+    kind: str
+    line: str
+    at: float
+    until: float
+
+    def view(self) -> dict:
+        return {"id": self.id, "kind": self.kind, "line": self.line, "at": self.at}
+
+
+@dataclass
+class Lines:
+    """The lines on screen now. One per kind: a newer one of the same kind replaces the older (a read-back, then what
+    became of it; a refusal, then "sent anyway")."""
+    clock: callable = time.time
+    _lines: list[Line] = field(default_factory=list)
+    _next: int = 1
+
+    def add(self, kind: str, line: str, secs: float = SHOWN_SECS) -> None:
+        if kind not in KINDS or not line.strip():
+            return
+        now = self.clock()
+        self._lines = [x for x in self._lines if x.kind != kind]
+        self._lines.append(Line(self._next, kind, " ".join(line.split()), now, now + secs))
+        self._next += 1
+
+    def clear(self, kind: str | None = None) -> None:
+        self._lines = [x for x in self._lines if kind is not None and x.kind != kind]
+
+    def view(self) -> list[dict]:
+        now = self.clock()
+        self._lines = [x for x in self._lines if x.until > now]
+        return [x.view() for x in self._lines[-KEPT:]]

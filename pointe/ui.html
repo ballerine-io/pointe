@@ -620,6 +620,9 @@
   #compose textarea:focus { border-color: var(--orange-line); }
   #compose textarea:disabled { opacity: .5; }
   /* Session mode: the other sessions' news, held and shown, never spoken (scope.py). A quiet chip; a click lists it. */
+  #voicelines:empty { display: none; }  /* what a voice-only control just did, and why (voice_lines.py): the Mac's own words */
+  #voicelines { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font: 12.5px/1.45 var(--font); color: var(--muted); }
+  #voicelines li { overflow-wrap: anywhere; } #voicelines li[data-kind=busy], #voicelines li[data-kind=relay] { color: var(--accent); }
   #heldnews:empty { display: none; }
   #heldnews { margin-top: 6px; font: 12.5px var(--font); position: relative; }
   #held-chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 3px 12px;
@@ -1815,6 +1818,7 @@
       <div class="sr" id="statesay" role="status"></div>
       <div class="sub" id="sub">Press the mic to start talking</div>
       <div id="heldnews" role="status"></div>
+      <ul id="voicelines" role="status" aria-label="What Pointe did with your spoken words"></ul>
       <div id="problem" role="alert" dir="auto"></div>
       <button class="pill" id="fixkey" hidden onclick="fixKey()">Fix the key</button>
       <div id="vlproblem" role="alert"></div>
@@ -2086,6 +2090,7 @@
     if (window.skipFollow) skipFollow(status);
     if (window.directFollow) directFollow(status);
     showHeld(status);
+    showVoiceLines(status);
     if (!status || renaming) return;  // never redraw the list under an open rename box
     const s = status;
     text('ctx', s.tokens ? `Context ${(s.tokens.context / 1000).toFixed(1)}k tokens` : 'Context');
@@ -3625,6 +3630,18 @@
   // Session mode: what the other sessions said meanwhile is held, counted here and never spoken. A click lists it; Tell
   // me asks Pointe for it, as "anything from the others?" does. Word for word scope.py and HeldCopy.
   const HELD_COPY = {tell: 'Tell me'};
+  // "Keep tide quiet", "send it anyway", a request a busy session did not take, a relay's read-back: said once by
+  // voice, and kept here for a while in the Mac's own words (voice_lines.py). A record only: nothing here is a control.
+  let voiceLinesShown = '';
+  function showVoiceLines(s) {
+    const lines = (s && s.voice_lines) || [], key = JSON.stringify(lines.map(l => [l.id, l.line]));
+    if (key === voiceLinesShown) return;
+    voiceLinesShown = key;
+    $('voicelines').replaceChildren(...lines.map(l => {
+      const li = el('li', '', l.line); li.id = 'voiceline-' + l.kind; li.dataset.kind = l.kind; li.dir = 'auto';
+      return li;
+    }));
+  }
   let heldOpen = false, heldShown = '';
   function showHeld(s) {
     const h = (s && s.connected && s.held) || {count: 0, items: []};

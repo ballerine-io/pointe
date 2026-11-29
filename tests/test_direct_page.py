@@ -383,3 +383,26 @@ def test_copy_for_agents_md_copies_her_text_and_profile_closes_again():
         await page.eval(OPEN)
         return said, pressed, await page.eval(f"[{SHOWN}('agent-profile-box'), document.getElementById('agent-profile-mika').getAttribute('aria-expanded')]")
     assert asyncio.run(_run(copy_it)) == ("## Voice (Pointe)\nReply length: concise.", "true", [False, "false"])
+
+
+# ---------- what a voice-only control did, on the page (voice_lines.py) ----------
+
+def test_a_voice_only_control_leaves_its_line_on_the_page_in_the_macs_words_and_goes_with_it():
+    busy = "Not sent. shop is working on Noa's request from 14:02. Say send it anyway, and it goes."
+    quiet = "Keeping tide quiet: you asked. Its finished turns are not read aloud, and wait under “updates from other sessions”. Say “stop keeping tide quiet” to hear it again."
+
+    async def look(page, stub):
+        lines = "[...document.querySelectorAll('#voicelines li')].map(li => [li.id, li.dataset.kind, li.textContent])"
+        before = await page.eval(f"[{SHOWN}('voicelines'), {lines}]")
+        stub.status["voice_lines"] = [{"id": 1, "kind": "quiet", "line": quiet, "at": 1.0}, {"id": 2, "kind": "busy", "line": busy, "at": 2.0}]
+        await page.eval("__fresh().then(() => true)")
+        shown = await page.eval(f"[{SHOWN}('voicelines'), document.getElementById('voicelines').getAttribute('role'), {lines}]")
+        buttons = await page.eval("document.querySelectorAll('#voicelines button, #voicelines a').length")
+        stub.status["voice_lines"] = []
+        await page.eval("__fresh().then(() => true)")
+        after = await page.eval(f"[{SHOWN}('voicelines'), {lines}]")
+        return before, shown, buttons, after
+    before, shown, buttons, after = asyncio.run(_run(look))
+    assert before == [False, []] and after == [False, []]
+    assert shown == [True, "status", [["voiceline-quiet", "quiet", quiet], ["voiceline-busy", "busy", busy]]]
+    assert buttons == 0, "a record of what was said: no tap stands in for the spoken words"

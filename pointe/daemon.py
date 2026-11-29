@@ -91,6 +91,7 @@ import vendors
 import voice_routes
 import voices
 import vocabulary
+import voice_lines
 import watchdog
 import whisper
 from jobs import JobRunner
@@ -294,6 +295,7 @@ agents.saved = lambda: bool(PREFS.get(agents.PREF))  # Settings, Labs, Agents; P
 VOICE = speaker.VoiceLock(STATE_DIR / "voiceprint", STATE_DIR / "models")  # who the owner is, by voice: local only
 DICTIONARY = vocabulary.Dictionary(STATE_DIR / "dictionary.json")  # names the user fixed or added: this Mac only
 SHOWS = artifacts.Shows()  # show while it says: what is on screen while the voice reports a turn
+LINES = voice_lines.Lines()  # what a voice-only control just did, on every screen (voice_lines.py)
 HELD = scope.Held()  # session mode: what the other sessions said meanwhile, shown and not spoken (scope.py)
 JOURNAL = STATE_DIR / "journal.jsonl"
 JOURNAL_MAX_BYTES = 20_000_000
@@ -7562,9 +7564,12 @@ def _fleet_heard(text: str) -> None:
     sessions = list(REGISTRY.sessions.values())
     quiet = scale.quiet_intent(text)
     if quiet is not None:
-        for s in named_sessions(quiet[1], sessions):
+        marked = named_sessions(quiet[1], sessions)
+        for s in marked:
             s.quiet = quiet[0]
             logger.info(f"fleet: {s.name} {'kept quiet' if s.quiet else 'no longer kept quiet'}, by the user's words")
+        if marked:  # said, and gone: the screens keep what it did and how to undo it
+            LINES.add(voice_lines.QUIET, voice_lines.quiet([s.name for s in marked], quiet[0]))
         REGISTRY.save()
         return
     _fleet_touch(*named_sessions(text, sessions))
@@ -8958,10 +8963,12 @@ def _turned_down(target: Session, since: float, message: str) -> str:
     down = target.turned_down
     if not down or down.get("at", 0.0) < since:
         return ""
+    m = paired_machine(target.machine)
+    line = machines.refusal(target.name, target.machine, m.owner if m else "", down)
     if down.get("why") == "busy":
         state.pending_anyway = (time.time(), target.id, message)
-    m = paired_machine(target.machine)
-    return machines.refusal(target.name, target.machine, m.owner if m else "", down)
+        LINES.add(voice_lines.BUSY, line, ANYWAY_SECS)  # on screen for as long as "send it anyway" still sends it
+    return line
 
 
 async def _anyway_words(heard: str) -> bool:
@@ -8976,7 +8983,9 @@ async def _anyway_words(heard: str) -> bool:
     state.last_utterance = heard  # its language; not fresh speech for another send
     _, sid, message = pending
     target = REGISTRY.sessions.get(sid)
+    LINES.clear(voice_lines.BUSY)
     if target is None:
+        LINES.add(voice_lines.ANYWAY, voice_lines.ANYWAY_GONE)
         await _say_exactly("That session is gone.", "send anyway: the session left")
         return True
     began = time.time()
@@ -8985,6 +8994,7 @@ async def _anyway_words(heard: str) -> bool:
         line = _turned_down(target, began, message) or (
             f"Not sent. {_offline_line(target)}." if not online(target) else f"Not sent. It did not reach {target.name}.")
         _record(message, [], "sent anyway, and not delivered")
+        LINES.add(voice_lines.ANYWAY, voice_lines.anyway_lost(target.name, line))
         await _say_exactly(line, "send anyway: not delivered")
         return True
     now = time.time()
@@ -8995,6 +9005,7 @@ async def _anyway_words(heard: str) -> bool:
     state.blocked = [m for m in state.blocked if m != message]
     _record(message, [target.name], "sent anyway: the session worked on another person's request")
     state.unconfirmed.setdefault(target.id, []).append(message)
+    LINES.add(voice_lines.ANYWAY, voice_lines.anyway(target.name))
     await _say_exactly(f"Sent to {target.name}.", "sent anyway")
     return True
 
@@ -10465,6 +10476,7 @@ async def relay_reply(params: FunctionCallParams):
         what = pending[1]
         verdict = _readback_answer(said, what["line"])
         if verdict != "allow":
+            LINES.add(voice_lines.RELAY, voice_lines.relay_refused(what["target_name"], verdict == "deny"))
             logger.info(f"relay to {what['target_name']} not sent: {'no' if verdict == 'deny' else 'no spoken yes'}")
             await params.result_callback({"error": "Not sent: the user did not say yes to the read-back. Nothing went "
                                           "to the other session. Say so in a few words."})
@@ -10487,6 +10499,7 @@ async def relay_reply(params: FunctionCallParams):
             await params.result_callback({"error": f"Not sent. Say exactly: {line}"})
             return
         RELAYS.note(target.id, what["text"])
+        LINES.add(voice_lines.RELAY, voice_lines.relay_done(what["source_name"], target.name, what["cut"]))
         _record(f"relay of {what['source_name']}'s reply", [target.name], "relay: the user said yes to the read-back")
         target.last_delegation_at = state.last_delegation_at = time.time()
         state.unconfirmed.setdefault(target.id, []).append(f"{what['source_name']}'s reply, relayed")
@@ -10526,6 +10539,7 @@ async def relay_reply(params: FunctionCallParams):
                                          "target_name": target.name, "text": text, "body": body, "depth": depth,
                                          "cut": cut, "line": line})
     state.readback = line
+    LINES.add(voice_lines.RELAY, voice_lines.relay_ask(line), agent_relay.CONFIRM_SECS)  # while a yes still sends it
     logger.info(f"relay read back: {source.name} -> {target.name}")
     await params.result_callback({"confirm_first": line, "note": "Nothing is sent yet. Say this line once, as it is, and "
                                   "wait. When the user answers, call relay_reply again."})
@@ -12559,6 +12573,7 @@ async def _status(request: Request) -> dict:
             "speaking": "bot" if ECHO.speaking else "user" if time.time() - state.user_heard_at < 1.2 else None,
             "mode": REGISTRY.mode,
             "held": _held_view(),  # session mode: the other sessions' news, shown and not spoken (scope.py)
+            "voice_lines": LINES.view(),  # what a voice-only control just did, and why (voice_lines.py)
             "direct": _direct_status(),  # a direct conversation with an agent: its replies, sentence by sentence
             "version": VERSION,
             "phone_protocol": phone.PROTOCOL, "oldest_phone_protocol": phone.OLDEST_APP_PROTOCOL,
@@ -12628,7 +12643,8 @@ async def _status(request: Request) -> dict:
             "phone_listener": REMOTE.enabled,  # false: no phone can reach this Mac yet; the page's Connect panel says so
             # Every way to reach this machine, for a paired client to learn (pair.routes_status); never to a page over TLS.
             "routes": _routes() if _shows_invite(request) else [],
-            "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s), "working": _working(s), "waiting": bool(s.permission_id),
+            "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
+                          **({"agent": True} if _is_agent(s) else {}),  # an agent framework's: a tap opens a direct conversation "working": _working(s), "waiting": bool(s.permission_id),
                           "machine": _machine_of(s), "online": online(s), "origin": _origin(s),
                           **({"owner": s.owner} if s.owner else {}),  # whose it is, when not this person's
                           "request": s.permission_full if s.permission_id else None,  # word for word: the voice says a short form
