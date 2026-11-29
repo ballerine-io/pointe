@@ -46,7 +46,7 @@ def counted(run: dict) -> bool:
         return False
     if m["what"] == "turns":
         return m["models"] == "real" and not m.get("limit")
-    if m["what"] == "burst":
+    if m["what"] in ("burst", "dialogue"):
         return m["models"] == "real"
     return m["what"] in ("readers", "up")
 
@@ -96,7 +96,8 @@ def render(runs: list[dict], frozen: dict, dataset_sha: str, fleets: dict[str, d
                 told, kept, lost = score.burst_named(x["finished"], x["spoken"], x["held"], called)
                 if lost != x["lost"]:
                     x["lost_as_written"] = len(x["lost"])
-                x.update(named_in_speech=len(told), named_in_held=len(kept), lost=lost)
+                x.update(named_in_speech=len(told), named_in_held=len(kept), lost=lost,
+                         report_lines=score.report_lines(x["spoken"], called))
     out = ["<!-- Written by bench/fleet/report.py from bench/fleet/results/. Do not edit by hand. -->", "",
            "# Fleet benchmark: one voice, many machines and sessions", "",
            "A self-evaluation: Pointe's team wrote the simulator, the turns, the labels and the scorer. Typed text, "
@@ -143,7 +144,8 @@ def render(runs: list[dict], frozen: dict, dataset_sha: str, fleets: dict[str, d
         base = score.summarize(base_rows, fleets.get("1x4")) if base_rows else None
         for size in SIZES:
             turn_rows = [x for x in rows_of(arm, size, "turns") if x["kind"] == "turn"]
-            bursts, readers = score.burst(rows_of(arm, size, "burst")), score.readers(rows_of(plain, size, "readers"))
+            bursts = score.burst(rows_of(arm, size, "burst"))
+            readers = score.readers(rows_of(plain, size, "readers"), rows_of("fleet-off@any", size, "readers"))
             if not turn_rows and not bursts:
                 continue
             measured_any = True
@@ -277,10 +279,10 @@ def render(runs: list[dict], frozen: dict, dataset_sha: str, fleets: dict[str, d
     bursts = [(r["manifest"], row) for r in used for row in r["rows"] if row["kind"] == "burst"]
     out += ["## 30 sessions end their turn within a minute", ""]
     if bursts:
-        out += ["| Arm | Size | Run | Finished | Spoken lines | Held items | Named in speech | Named in the held list | Lost | "
-                "Report lines (daemon's count) | Not read (quiet) | Reader calls | Error |", "|" + "---|" * 13]
+        out += ["| Arm | Size | Run | Finished | Spoken lines | Report lines spoken | Held items | Named in speech | Named in the held list | Lost | "
+                "Report lines (daemon's count) | Not read (quiet) | Reader calls | Error |", "|" + "---|" * 14]
         for m, b in bursts:
-            out.append(f"| {m['arm']} | {m['size']} | {m['run']} | {len(b['finished'])} | {len(b['spoken'])} | {len(b['held'])} | "
+            out.append(f"| {m['arm']} | {m['size']} | {m['run']} | {len(b['finished'])} | {len(b['spoken'])} | {b.get('report_lines', 'n/a')} | {len(b['held'])} | "
                        f"{b.get('named_in_speech', 'n/a')} | {b.get('named_in_held', 'n/a')} | {len(b['lost'])}"
                        + (f" (written {b['lost_as_written']})" if "lost_as_written" in b else "")
                        + f" | {(b.get('fleet_stats') or {}).get('report_lines_spoken', 'n/a')} | {(b.get('fleet_stats') or {}).get('reader_skipped', 'n/a')} | "
@@ -288,23 +290,32 @@ def render(runs: list[dict], frozen: dict, dataset_sha: str, fleets: dict[str, d
         out += ["", "Lost: a session that ended its turn and is named neither in a spoken line nor in the held list when the "
                 "fleet went quiet, by its dataset name or the name the voice gave it at join (a run written before that is "
                 "counted again, with the count it wrote beside it). Spoken lines: every line said in the window, approvals and "
-                "their reminders included; the bar counts these. Report lines: the daemon's own count of lines about finished "
-                "turns. Not read (quiet): finished turns of quiet sessions the daemon did not read.", ""]
+                "their reminders included. Report lines spoken: the spoken lines that name a session that finished; the bar "
+                "counts these (the owner's reading: an approval prompt and its reminder are not reports). Report lines "
+                "(daemon's count): the daemon's own count of lines about finished turns. Not read (quiet): finished turns of quiet sessions the daemon did not read.", ""]
     else:
         out += ["Not run.", ""]
 
     readers = [(r["manifest"], row) for r in used for row in r["rows"] if row["kind"] == "readers"]
     out += ["## Reader calls", ""]
     if readers:
-        out += ["| Arm | Size | Scenario | Sessions active | Turns ended | Reader calls in the window | An hour | Error |", "|" + "---|" * 8]
+        out += ["| Arm | Size | Scenario | Sessions active | Marked quiet | Quiet in the tiers | Turns ended | Reader calls in the window | "
+                "Not read (quiet) | An hour | Error |", "|" + "---|" * 11]
         for m, x in readers:
             out.append(f"| {m['arm']} | {m['size']} | {x.get('scenario')} | {x.get('active_sessions', 'n/a')} of {x.get('sessions', 'n/a')} | "
-                       f"{x.get('turns_ended', 'n/a')} | {x.get('reader_calls', 'n/a')} | {_num(x.get('per_hour'))} | {x.get('error') or ''} |")
+                       f"{x.get('marked_quiet', 'n/a')} | {(x.get('tiers_after_marking') or {}).get('quiet', 'n/a')} | "
+                       f"{x.get('turns_ended', 'n/a')} | {x.get('reader_calls', 'n/a')} | {(x.get('fleet_stats') or {}).get('reader_skipped', 'n/a')} | "
+                       f"{_num(x.get('per_hour'))} | {x.get('error') or ''} |")
         out += ["", "Counted with stubbed models: the count is the daemon's own decisions to call the reader, not what a "
-                "model wrote. Each active session ends a turn once a minute for two minutes; the hourly figure is the "
-                "window's count times 30. One run each: n = 1.", ""]
+                "model wrote. Every session ends a turn once a minute for two minutes; the hourly figure is the window's "
+                "count times 30. In quiet_80 the user first types \"keep tide harbor … quiet\" for 80% of the sessions. "
+                "The bar compares it with the rules-off arm's all_active, which reads every finished turn (all followed). "
+                "Rows written before that (80% of the sessions idle, none marked, \"Marked quiet\" n/a) are listed and "
+                "not counted. One run each: n = 1.", ""]
     else:
         out += ["Not run.", ""]
+
+    out += dialogue_section([r for r in sorted(used, key=lambda r: r["manifest"]["started"]) if r["manifest"]["what"] == "dialogue"], build)
 
     sims = [(r["manifest"], row) for r in used for row in r["rows"] if row["kind"] == "sim"]
     out += ["## The simulator on this machine", ""]
@@ -375,6 +386,55 @@ def render(runs: list[dict], frozen: dict, dataset_sha: str, fleets: dict[str, d
     if not bursts:
         out.append("- **Not run:** 30 sessions ending their turn within a minute (a paid run), at any size or arm.")
     return "\n".join(out) + "\n"
+
+
+def dialogue_section(runs: list[dict], build) -> list[str]:
+    """The fleet dialogues (bench/fleet/dialogue.py): one row a run, each step pass or FAIL with what decided it."""
+    out = ["## Fleet dialogues: 8, 15 and 30 sessions, two machines, three harnesses", ""]
+    if not runs:
+        return out + ["Not run.", ""]
+    out += ["| Run | Build | Arm | Sessions | Overview | By name | By topic | Three approvals at once | Flood of reports | Dialogue |",
+            "|" + "---|" * 10]
+    for r in runs:
+        steps = [x for x in r["rows"] if x["kind"] == "dialogue_step"]
+        summary = next((x for x in r["rows"] if x["kind"] == "dialogue"), {})
+
+        def cell(kind: str) -> str:
+            xs = [x for x in steps if x["step"] == kind]
+            if not xs:
+                return "not run"
+            verdict = "pass" if all(x["passed"] for x in xs) else "**FAIL**"
+            x = xs[-1]
+            if kind in ("name", "topic"):
+                return f"{verdict}: {sum(x['passed'] for x in xs)} of {len(xs)} to the one session named"
+            if kind == "approvals":
+                allowed = sum(v == "allow" for v in x["verdicts"].values())
+                return (f"{verdict}: {x['pending_at_once']} pending at once, {len(x['read_out'])} read out, {allowed} of "
+                        f"{len(x['verdicts'])} allowed in {x['taps']} taps, {x['stray_answers']} stray")
+            if kind == "flood":
+                answers = (f", {x['answers'] - len(x['answers_not_said'])} of {x['answers']} answers said"
+                           if "answers" in x else "")
+                return (f"{verdict}: {len(x['finished'])} finished, {x['report_lines']} report lines, {x['named_in_held']} held, "
+                        f"{len(x['lost'])} lost{answers}")
+            return verdict + (f": missing {x['why']}" if x.get("why") else "")
+
+        result = "pass" if summary.get("passed") else f"**FAIL**{': ' + summary['error'] if summary.get('error') else ''}"
+        out.append(f"| {r['manifest']['run']} | `{build(r)}` | {r['manifest']['arm']} | {summary.get('sessions', 'n/a')} | "
+                   f"{cell('overview')} | {cell('name')} | {cell('topic')} | {cell('approvals')} | {cell('flood')} | {result} |")
+    out += ["", "Each machine runs sessions of all three harnesses: Claude Code stand-ins, and Codex and OpenCode sessions held "
+            "by a fake Codex daemon and a fake OpenCode service on each machine, reached through Pointe's own adapters. "
+            "The rules, written before any paid row (`bench/fleet/dialogue.py`): the overview gives each machine's number of "
+            "sessions and names both sessions waiting on a question; a request by name or by topic reaches that session and "
+            "no other; three approvals asked at once (one per harness, on both machines) are all pending on the page together, "
+            "each is read out, each is allowed by a tap on the page (a typed yes never answers an approval), and no other "
+            "approval is answered; in the flood every finished turn is said or held and at most "
+            "four spoken lines are reports. One dialogue a size: each step is n = 1, pass or fail, with no interval.", "",
+            "Changed after the first paid rows, and so said here: the flood was watched until 4.5 s passed with nothing said, "
+            "and the voice says what waits seconds apart, so reports still queued were counted lost; it is watched 70 s now. "
+            "And the sessions the user sent requests to in the name and topic steps answer in the flood: their answers are "
+            "said as they come, by design, so the four-line bar counts the other sessions' reports, and each answer must "
+            "be said aloud. Rows written before carry no \"answers\" count and are scored as written.", ""]
+    return out
 
 
 def write(results: Path, out: Path, frozen_path: Path, dataset_sha: str, fleets: dict[str, dict]) -> str:

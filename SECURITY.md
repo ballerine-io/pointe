@@ -68,7 +68,9 @@ With the default brain, a permission prompt is approved only when all of these h
   token or `password=`: `readout.redact`) has no short form. Two adversarial reviews found 24
   ways around earlier versions; each is now a test. File tools are read as their path. The line ends in "Should it?",
   with no consent word, so it cannot come back through the speakers as a yes.
-- Everything can be approved by voice, and nothing that was not said in full (Pointe's rule since 1.30.0). A request
+- Everything can be approved by voice, and nothing that was not said in full (Pointe's rule since 0.8.4). One
+  exception: a session on another machine whose read-out is over 1000 characters is approved by a tap only
+  (`hub_nodes.MAX_READABLE_CHARS`). A request
   with no short form is read word for word (`guards.verbatim_request`): "run, word for word:" and the exact command, or
   each argument of another tool, with format and control characters named ("hidden character 202E"), in parts of 18
   words with a pause between. A yes after it approves exactly those words, under every rule below. A long one (over 40
@@ -109,6 +111,29 @@ With the default brain, a permission prompt is approved only when all of these h
   so", and "no worries" do not count.
 - The yes came within 120 seconds of the read-out, on the active session. A yes with more words after it ("okay, yes,
   run the tests") once the request went cold brings the read-out back; it approves nothing.
+
+**Yes for this session** (the scoped yes, `pointe/scoped_yes.py`, on by default; Settings → Permissions → Never approve
+for the whole session turns it off). "Yes for this session" is a yes under every rule above, and then Pointe approves
+again, without asking, a later request of the same session that is exactly the same. What bounds it:
+
+- Exact only: the tool, the folder it runs in and the whole input, character for character, unmasked, hidden characters
+  escaped (the card's text). Never a pattern, never a similar command, never the short form the read-out says (a write
+  to the same file with other content is asked). A word-for-word read-out is matched on the full text too.
+- One session on one call: it belongs to the session object it was given in, so it ends when the session leaves or
+  registers again under the same id, when the call ends, and when the voice lock's level changes. It lives in memory
+  only.
+- A yes the voice lock does not take, a yes over or before the read-out, a typed, quoted or conditional one creates
+  nothing. A request that came cut short, a night shift's, and `approvals: terminal` are never approved again.
+- Only the owner's voice, on this machine's own sessions. On a session another machine runs, or one a person started
+  here, it approves the one request: the machine that runs a request re-checks every answer and holds no scope, and a
+  person's voice cannot give one.
+- Visible and revocable: each approval again is said in one line ("Approved again for shop: same command"), written to
+  the approvals record as "by a scoped yes" with the request the yes answered, and shown on the call with Stop
+  approving. "Stop approving that", from any voice Pointe hears, ends the last one used.
+
+What it does not bound: the same command can do something different the second time (a script it runs changed, a
+branch moved). You approved the command, not its effect. If that matters, turn on Never approve for the whole session.
+1,300 adversarial trials in six families (`tests/test_approval_fuzz.py`, scoped-*) approved nothing again.
 
 The voice never passes a yes on in words: a message to a session that vouches for the user's yes to a delete, a push, a
 merge or a post ("the owner confirms by voice: yes, delete…") is refused in code, whether or not that session has asked
@@ -489,8 +514,9 @@ Pointe is installed from this repository and runs with your keys, so what reache
 leaves it. The inventory, with each source's pin and its verification, is
 [docs/security/supply-chain.md](docs/security/supply-chain.md).
 
-- **How it is built.** There is no build and no package: `claude plugin install` clones `main`, and everything runs
-  from that checkout with `uv run --locked`. Python packages come from PyPI at the exact versions and SHA-256s in
+- **How it is built.** There is no build step. The plugin (`claude plugin install`) clones `main`; the standalone
+  `install.sh` and the Mac app install a release tarball pinned by its SHA-256 into `~/.pointe/<version>`. Everything
+  runs with `uv run --locked`. Python packages come from PyPI at the exact versions and SHA-256s in
   `uv.lock`; uv refuses a mismatch. The Node channel (launch mode only) installs with `npm ci --ignore-scripts` from
   its lockfile. uv itself, when setup installs it, comes from the installer for one version, checked against a SHA-256
   before it runs (`bin/install-uv`). Models are fetched by SHA-256 (release files) or by commit (Hugging Face), pinned
@@ -502,7 +528,7 @@ leaves it. The inventory, with each source's pin and its verification, is
   grouped weekly bumps that a person reviews (`.github/`).
 - **How to report.** A suspicious dependency, download or install step is a vulnerability: use GitHub's private
   vulnerability reporting on this repository or security@ballerine.com, as at the top of this page.
-- **Known limits.** You get `main` at install time (release tags are not signed yet); `bin/voice-connector` pulls
+- **Known limits.** The plugin gets `main` at install time (release tags are not signed yet); `bin/voice-connector` pulls
   `twingate/connector:1`, a moving tag, by design; a model you name by hand (`pointe local --model`) is not pinned.
 
 ## Files
@@ -659,7 +685,8 @@ What Pointe adds on top of the shared account:
   their own voice deletes only their copy: their key stays valid on the machine until the owner removes them.
 - **`pointe pair rotate` and `pointe pair off` remove every person.** Both delete each person's key from
   `people.json`, as they sign out every phone, browser and node, and print who must be invited again. A person
-  linked at that moment is closed with 4401. The list of private sessions stays. A new route chosen with
+  linked at that moment is closed with 4401. The list of private sessions and your settings for people
+  (approvals, starts, sessions, window, hold) stay. A new route chosen with
   `pointe pair tailscale`, `wifi` or `host` does not sign people out. If a pairing code, a link or a key may have
   leaked, run `pointe pair rotate`, then `pointe people` to see that nobody is listed whom you did not invite again.
 - **Files.** On the machine, `people.json` (0600) holds each person's key, name, grant, last address and named
@@ -695,21 +722,24 @@ review; `--since` limits it to the week's changes.
 - **People on a shared machine are not isolated.** A person invited to a machine can make its agents run commands as
   the machine's one account, and through that reach everything the account can, Pointe's own files included. Names on
   requests and journal lines are attribution, not a boundary ([People on a machine](#people-on-a-machine)).
-- **An invited person cannot approve a prompt.** On a shared machine only the owner's voice and the terminal are
-  offered a permission prompt. A session that asks for permission waits for the owner.
+- **Any one invited person with the send grant can approve a prompt** once the session's owner had 20 seconds, and no
+  one else has to agree ([Approvals by people](#approvals-by-people)). `pointe people approvals off` turns it off.
 - **A person who removes the machine from their own voice keeps a valid key on it** until the owner removes them
   (`pointe people remove <name>`) or runs `pointe pair rotate`.
 - **The services next to a person's name are self-declared.** The machine shows what the person's voice named, and
   cannot check where that voice sends the transcripts it receives.
 - **Launch mode uses `--dangerously-load-development-channels`.** Claude Code requires this flag for a channel outside its
   allowlist. It loads only `channel/voice-channel.mjs` from this repository, and Claude Code shows a warning at start.
+- **A scoped yes approves a command, not its effect.** "Yes for this session" approves the exact same request again, and
+  that request can do something else the second time (the script it runs changed). It ends with the session or the
+  call; Settings → Permissions → Never approve for the whole session turns it off.
 - **A spoken yes in conversation is not an approval.** See the [safety model](README.md#safety-model) in the README. Permission prompts are different: they are answered through Claude Code's `PermissionRequest` hook, and its deny rules still apply.
 - **Voice is not authentication.** Anyone your microphone can hear can answer a prompt, unless the voice lock is on; even
   then, a recording of your voice can pass it.
 - **The page key does not rotate by itself.** It lasts until you delete `~/.claude-voice/page_key`. It also passes through a
   command line when `bin/voice-open` runs (`open` on macOS, `xdg-open` and the browser on Linux), and any other user of
   the machine can read a command line with `ps`, on macOS as on Linux.
-- **While the voice holds a prompt, the terminal also shows it**, and either can answer. It waits up to 280 seconds. If you answer in the terminal, the daemon may not notice at once, because of how it reads a closed connection (Low; a known limit).
+- **While the voice holds a prompt, the terminal also shows it**, and either can answer. The voice holds it up to 280 seconds for Claude Code, 600 for Codex and OpenCode. If you answer in the terminal, the daemon may not notice at once, because of how it reads a closed connection (Low; a known limit).
 - **Two pages with the key can both be in a call.** Keep it to one.
 - **A read-back's yes can come a moment early.** A yes to the read-back of a start, a close, a night shift or a meeting's
   action items counts from when the line is queued, not from its first sound, so a stray "okay" in the half second
@@ -851,7 +881,13 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
     somebody invited this person to, from its owner's one-time line: the daemon then connects out to that machine,
     and only to the certificate the line names);
   - the people invited to this machine: `/voice/people`, `/voice/people/invite`, `/voice/people/grant`,
-    `/voice/people/remove`, and `/voice/share` (keep a session private, or share it again).
+    `/voice/people/remove`, and `/voice/share` (keep a session private, or share it again), and what they may do there
+    (`/voice/people/settings`: answer prompts, start sessions, how long the owner is asked first);
+  - the approvals record (`/voice/approvals`: who answered which request, read only);
+  - Stop approving on a scoped yes's line (`/voice/scoped-yes/revoke`: it only takes approval away);
+  - agents (`/voice/agents`: the list, and adding one, its credential going to the machine's Keychain only;
+    `/voice/agents/seen`; `/voice/agents/<name>/replies`, an agent's replies; and `/voice/agents/<name>`, taking one
+    out). The pattern routes are `guards._PHONE_PATTERNS`: one name, one segment.
 
   Not the model's whole context, the page's own routes (phone pairing, keys, setup), or anything a Claude Code session
   uses.
@@ -903,7 +939,7 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
 - **Revoke everything at once** (a lost phone, a QR code, link or invite someone else saw): `pointe pair rotate` makes a
   new certificate and a new browser pairing secret, and signs out every phone (`phones.json`, `phone_key`), every
   browser and every machine of yours (`nodes.json` keeps only the hub's id and the machines this voice was invited to).
-  It does not remove the people invited to this machine: `pointe people remove <name>` does. `pointe pair off` signs
+  It also removes every person invited to this machine and prints who must be invited again. `pointe pair off` signs
   out the same and stops listening. A running daemon refuses the old keys at their next request, because it reads these files at each check;
   within about five seconds it restarts the listener on what is on disk and closes the calls and links that were up.
 - Tested on a real iPhone over Twingate, and in the simulator against a real host name.

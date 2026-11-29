@@ -99,9 +99,18 @@ class FakeHermes:
 
 class FakeOpenClaw:
     """The gateway WebSocket: challenge, connect, chat.send (a final `chat` event after a moment), chat.abort,
-    chat.history, and an exec approval before the reply when `approve_command` is set."""
+    chat.history, and an exec approval before the reply when `approve_command` is set.
 
-    def __init__(self):
+    `remote` makes it enforce OpenClaw's rule for a connection that is not a direct loopback one (2026.9.36 and
+    2026.11.10, src/gateway: resolvePairingLocality, evaluateMissingDeviceIdentity): no device identity -> the token is
+    accepted with scopes []; an identity whose signature does not verify -> DEVICE_AUTH_*; a valid one not yet approved
+    -> NOT_PAIRED with a request id (the same one while it waits); approved (`approve()`) -> the scopes it asked for.
+    Scope-gated methods answer FORBIDDEN "missing scope", as the gateway does."""
+
+    def __init__(self, remote: bool = False):
+        self.remote = remote
+        self.pending: dict[str, dict] = {}  # device id -> its pairing request
+        self.paired: dict[str, list[str]] = {}  # device id -> approved scopes
         self.sent: list[dict] = []
         self.connects: list[dict] = []
         self.resolved: list[dict] = []
@@ -122,10 +131,36 @@ class FakeOpenClaw:
             if not ws.closed:
                 await ws.send_json({"type": "event", "event": event, "payload": payload, "seq": next(self._ids)})
 
+    def approve(self, request_id: str) -> None:
+        """`openclaw devices approve <requestId>`."""
+        device, request = next((d, r) for d, r in self.pending.items() if r["requestId"] == request_id)
+        self.paired[device] = request["scopes"]
+        del self.pending[device]
+
+    def _grant(self, params: dict, nonce: str, ts: int) -> tuple[list[str] | None, dict | None]:
+        """(the scopes this connection gets, or the error that refuses it)."""
+        asked = list(params.get("scopes") or [])
+        device = params.get("device")
+        if not self.remote:
+            return asked, None  # the trusted direct-loopback backend: its scopes, device or not
+        if not device:
+            return [], None
+        if not verify_device(device, params, nonce, ts):
+            return None, {"code": "INVALID_REQUEST", "message": "device signature invalid",
+                          "details": {"code": "DEVICE_AUTH_SIGNATURE_INVALID", "reason": "device-signature"}}
+        if device["id"] in self.paired:
+            return [s for s in asked if s in self.paired[device["id"]]], None
+        request = self.pending.setdefault(device["id"], {"requestId": str(uuid.uuid4()), "scopes": asked})
+        return None, {"code": "NOT_PAIRED", "message": "pairing required: device is not approved yet",
+                      "details": {"code": "PAIRING_REQUIRED", "reason": "not-paired", "requestId": request["requestId"],
+                                  "deviceId": device["id"], "requestedRole": "operator", "requestedScopes": asked}}
+
     async def ws(self, request):
         ws = web.WebSocketResponse()
         await ws.prepare(request)
-        await ws.send_json({"type": "event", "event": "connect.challenge", "payload": {"nonce": "n", "ts": 1}})
+        nonce, ts = uuid.uuid4().hex, 1795734223229
+        await ws.send_json({"type": "event", "event": "connect.challenge", "payload": {"nonce": nonce, "ts": ts}})
+        scopes: list[str] = []
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
                 continue
@@ -138,8 +173,17 @@ class FakeOpenClaw:
                                         "error": {"code": "UNAUTHORIZED", "details": {"code": "AUTH_TOKEN_MISMATCH"}}})
                     await ws.close()
                     break
+                scopes, error = self._grant(params, nonce, ts)
+                if error is not None:
+                    await ws.send_json({"type": "res", "id": rid, "ok": False, "error": error})
+                    await ws.close()
+                    break
                 self.sockets.append(ws)
-                await ws.send_json({"type": "res", "id": rid, "ok": True, "payload": {"type": "hello-ok", "protocol": 4}})
+                await ws.send_json({"type": "res", "id": rid, "ok": True, "payload": {
+                    "type": "hello-ok", "protocol": 4, "auth": {"role": "operator", "scopes": scopes}}})
+            elif method in SCOPE_OF and SCOPE_OF[method] not in scopes:
+                await ws.send_json({"type": "res", "id": rid, "ok": False, "error": {
+                    "code": "FORBIDDEN", "message": f"missing scope: {SCOPE_OF[method]}"}})
             elif method == "chat.send":
                 self.sent.append(params)
                 run = f"run-{len(self.sent)}"
@@ -175,6 +219,37 @@ class FakeOpenClaw:
         await self.broadcast("chat", {"runId": run, "sessionKey": key, "state": "delta", "deltaText": text[:5]})
         await self.broadcast("chat", {"runId": run, "sessionKey": key, "state": "final", "message": {
             "role": "assistant", "content": [{"type": "text", "text": text}], "timestamp": 1795734223229}})
+
+
+SCOPE_OF = {"chat.send": "operator.write", "chat.abort": "operator.write", "chat.history": "operator.read",
+            "exec.approval.resolve": "operator.approvals"}
+
+
+def verify_device(device: dict, params: dict, nonce: str, ts: int) -> bool:
+    """The gateway's checks on connect.params.device: the id is the key's fingerprint, the nonce and time are the
+    challenge's, and the Ed25519 signature verifies over the v3 payload (resolveDeviceSignaturePayloadVersion)."""
+    import base64
+    import hashlib
+
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    def raw(text: str) -> bytes:
+        return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+    try:
+        key = raw(device["publicKey"])
+        if hashlib.sha256(key).hexdigest() != device["id"] or device["nonce"] != nonce or device["signedAt"] != ts:
+            return False
+        client = params["client"]
+        lower = lambda v: v.strip().lower() if isinstance(v, str) else ""  # noqa: E731
+        payload = "|".join(["v3", device["id"], client["id"], client["mode"], params["role"], ",".join(params["scopes"]),
+                            str(ts), (params.get("auth") or {}).get("token") or "", nonce, lower(client.get("platform")),
+                            lower(client.get("deviceFamily"))])
+        Ed25519PublicKey.from_public_bytes(key).verify(raw(device["signature"]), payload.encode())
+        return True
+    except (InvalidSignature, KeyError, ValueError, TypeError):
+        return False
 
 
 class FakeA2A:

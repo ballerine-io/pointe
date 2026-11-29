@@ -18,7 +18,8 @@ from remote import COOKIE, Remote, TLS_PORT  # noqa: E402
 HOST = "phone.example.internal"
 
 
-@pytest.mark.parametrize("said", ["yes", "yes please", "go ahead", "okay, do it", "כן", "no problem"])
+@pytest.mark.parametrize("said", ["yes", "yes please", "go ahead", "okay, do it", "כן", "no problem", "okay", "yes, do it",
+                                  "yes you can"])
 def test_a_plain_yes_approves(said):
     assert permission_answer(said) == "allow"
 
@@ -512,7 +513,12 @@ def test_the_phone_key_gained_the_three_machines_routes_and_nothing_else():
                                      "/voice/people/remove", "/voice/share",
                                      "/voice/new-session",
 "/voice/night-shift", "/voice/add-sessions", "/voice/reading", "/voice/read",
-                                     "/voice/skip", "/voice/held"}
+                                     "/voice/skip", "/voice/held",
+                                     # the app's Approvals record, Agents screen and People settings: each called by
+                                     # the app and refused until now (tests/test_phone_paths.py reads the app's calls)
+                                     "/voice/approvals", "/voice/agents", "/voice/agents/seen", "/voice/people/settings",
+                                     # Stop approving on a scoped yes's line: it only takes approval away (scoped_yes.py)
+                                     "/voice/scoped-yes/revoke"}
     assert before <= _PHONE_PATHS
 
 

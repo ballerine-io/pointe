@@ -50,3 +50,154 @@ def test_the_features_index_lists_clean_up_my_words():
     row = next((l for l in index.splitlines() if "(clean-up-my-words.md)" in l), "")
     assert row.startswith("| [Clean up my words](clean-up-my-words.md) | "), row
     assert (ROOT / "docs" / "features" / "clean-up-my-words.md").exists()
+
+
+def _flat(path: str) -> str:
+    return " ".join((ROOT / path).read_text().split())
+
+
+def test_the_docs_say_invited_people_may_answer_prompts_after_the_owner_first_time():
+    """Since 0.10.2 a person who may send can answer a shared session's prompt (guests.Host.offer); docs said they
+    could not. The owner-first time the README states is the code's default."""
+    import guests
+
+    assert guests.DEFAULTS["approve"] != "off"
+    secs = f"{guests.OWNER_FIRST_SECS:g} seconds"
+    for path in ("README.md", "docs/architecture.md", "docs/multi-machine.md", "SECURITY.md"):
+        text = _flat(path)
+        assert "cannot approve its prompts" not in text and "owner's voice and terminal only" not in text, path
+    assert secs in _flat("README.md") and secs in _flat("docs/architecture.md")
+
+
+def test_the_docs_say_a_request_with_no_short_form_is_read_word_for_word():
+    """guards.spoken_request falls back to verbatim_request: only a credential-like request goes to a tap."""
+    import guards
+
+    command = {"command": "python3 -c 'print(1)'"}
+    assert guards.readable_request("Bash", command) is None and guards.verbatim_request("Bash", command)
+    for path in ("README.md", "docs/architecture.md"):
+        text = _flat(path)
+        assert "A command it cannot read out waits for a tap" not in text, path
+        assert "Anything else waits for a tap" not in text, path
+    assert "word for word" in _flat("docs/architecture.md")
+
+
+def test_the_mac_app_design_names_the_call_protocol_the_daemon_speaks():
+    import phone
+
+    text = (ROOT / "docs" / "design" / "macos-app.md").read_text()
+    current = text[:text.index("## Verification")]  # the dated record below says what was true that day
+    said = set(re.findall(r"protocol (\d+)", current))
+    assert said == {str(phone.PROTOCOL)}, said
+    swift = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeKit" / "Wire.swift").read_text()
+    assert f"protocolVersion = {phone.PROTOCOL}" in swift
+
+
+def test_the_multi_machine_design_does_not_call_the_built_hub_unbuilt():
+    status = next(l for l in (ROOT / "docs" / "design" / "multi-machine.md").read_text().splitlines()
+                  if l.startswith("Status:"))
+    assert "not built;" not in status and (ROOT / "pointe" / "hub_nodes.py").exists(), status
+
+
+def test_the_people_guides_say_a_person_who_may_send_can_answer_prompts_and_start_sessions():
+    """guests.Host.offer puts a prompt to people after the owner-first time, and `start` is on by default."""
+    import guests
+
+    assert guests.DEFAULTS["start"] == "on"
+    stale = ("No approval by an invited person yet", "and no approvals.", "the prompt is the owner's",
+             "offered to Avi's voice and the session's terminal only", "cannot approve a permission prompt or start a session",
+             "not its permission requests", "No new session on another machine.", "An invited person cannot approve a prompt")
+    for path in ("docs/multi-machine.md", "docs/linux.md", "docs/limits.md", "SECURITY.md"):
+        text = _flat(path)
+        assert not [s for s in stale if s in text], path
+    for setting in ("approvals on|off", "starts on|off", "window <seconds>", "hold <seconds>"):
+        assert setting in guests.__doc__ and setting.replace("|", "\\|") in _flat("docs/multi-machine.md"), setting
+
+
+def test_install_names_every_claude_code_hook_the_plugin_adds():
+    import json
+
+    hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]
+    words = {2: "two", 3: "three", 4: "four", 5: "five"}
+    text = _flat("docs/install.md")
+    assert f"Adds {words[len(hooks)]} Claude Code hooks" in text
+    line = text[text.index("Claude Code hooks"):][:700]
+    assert all(f"`{name}`" in line for name in hooks), line
+
+
+def test_the_iphone_app_is_not_described_as_built_from_source_only():
+    for path in ("docs/README.md", "docs/comparison.md", "docs/releasing.md"):
+        text = _flat(path)
+        assert "until it is in the App Store" not in text and "built from source for now" not in text, path
+        assert "Until the iPhone app has a download" not in text, path
+
+
+def test_harnesses_counts_the_capabilities_its_table_lists():
+    text = (ROOT / "docs" / "harnesses.md").read_text()
+    table = text[text.index("| Capability |"):].split("\n\n", 1)[0].splitlines()[2:]
+    words = {5: "five", 6: "six", 7: "seven"}
+    assert f"It needs {words[len(table)]} things from the agent" in " ".join(text.split())
+
+
+def test_the_commands_the_architecture_docs_name_exist():
+    assert (ROOT / "plugin" / "commands" / "voice-review.md").exists()
+    assert "`/pointe:voice-review`" in _flat("docs/how-it-works.md")
+    assert "`pointe share <name> --shared`" in _flat("docs/agents.md")  # a bare `pointe share` makes it private
+
+
+def test_security_says_pair_rotate_removes_the_invited_people():
+    """pair.rotate and pair.off call _sign_everyone_out, which empties people.json's people."""
+    import inspect
+
+    import pair
+
+    assert "_sign_everyone_out()" in inspect.getsource(pair.rotate)
+    text = _flat("SECURITY.md")
+    assert "It does not remove the people invited to this machine" not in text
+    assert "since 1.30.0" not in text  # no such version: verbatim read-outs shipped in 0.8.4
+
+
+def test_design_docs_name_functions_and_keys_that_exist():
+    daemon = (ROOT / "pointe" / "daemon.py").read_text()
+    assert "_attach_line" not in daemon and "_attach_line" not in _flat("docs/design/attach-by-voice.md")
+    assert '"agent_disclosure"' in daemon and "`agent_disclosure`" in _flat("docs/design/agents.md")
+
+
+def test_the_mac_app_guide_names_every_call_menu_item_with_a_key():
+    swift = (ROOT / "apps" / "macos" / "PointeMac" / "PointeMacApp.swift").read_text()
+    menu = swift[swift.index('CommandMenu("Call")'):]
+    menu = menu[:menu.index("\n        }\n")]
+    labels = dict(re.findall(r'static let (\w+) = "([^"]+)"', swift))
+    keyed = [m for m in re.findall(r"Button\(MacMenu\.(\w+)\)[^\n]*keyboardShortcut", menu) if m in labels]
+    assert {"approve", "deny", "sessions", "meeting", "briefing"} <= set(keyed), keyed  # the regex still finds them
+    guide = _flat("docs/mac-app.md")
+    missing = [labels[k] for k in keyed + ["mute"] if labels[k] not in guide]  # mute's Button picks its label by state
+    assert not missing, missing
+    assert "Settings, This Mac, \"Open Pointe at login\"" in guide
+    assert 'Text("This Mac")' in (ROOT / "apps" / "macos" / "PointeMac" / "MacSettings.swift").read_text()
+
+
+def test_push_to_talk_lists_every_microphone_setting_and_close_reason():
+    import prefs
+
+    names = list(prefs.SCHEMA["microphone"][1])
+    doc = _flat("docs/features/push-to-talk.md")
+    assert '`"microphone": ' + " | ".join(f'"{v}"' for v in names) + "`" in doc
+    ptt = (ROOT / "pointe" / "ptt.py").read_text()
+    for why in ("the microphone setting changed", "switched to push to talk"):
+        assert why in ptt and f"`{why}`" in doc, why
+
+
+def test_briefings_and_challenge_state_the_limits_in_code():
+    import briefing
+    import challenge
+
+    assert f"at most {briefing.MAX_SESSIONS} sessions" in _flat("docs/features/briefings.md")
+    assert challenge.PLAN_TURNS == 6 and "last six things you said" in _flat("docs/features/challenge.md")
+
+
+def test_the_site_says_what_a_tap_is_needed_for_and_where_the_iphone_app_is():
+    page = _flat("site/pointe/index.html")
+    assert "cannot read out whole" not in page and "iPhone beta on TestFlight" not in page
+    assert "91.9% for Sonnet" not in page  # withdrawn: no report or raw rows behind it (docs/benchmarks.md)
+    assert "A TestFlight beta, or from source" not in _flat("site/pointe/features/index.html")

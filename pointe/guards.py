@@ -125,6 +125,7 @@ def unfinished(text: str) -> bool:
     before = " ".join(words[:-1])  # "it fails when" is cut; "tell me when" asks (the question word before the last)
     return words[-1] in _DANGLING or words[-1] in _DANGLING_OUTSIDE_QUESTIONS and not _QUESTION.search(before)
 _ASKS_THE_USER = {"AskUserQuestion", "ExitPlanMode"}  # an answer, not an approval: "allow" would send none
+_LISTS = re.compile(r"(?:^|[\s;&|(])(?:find|git\s+ls-files)(?=\s|$)")
 _FILE_VERBS = {"Edit": "edit", "MultiEdit": "edit", "NotebookEdit": "edit", "Write": "write", "Read": "read"}
 
 
@@ -139,9 +140,13 @@ def readable_request(tool: str, tool_input: dict, cwd: str | None = None, run_in
         return None
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
     if tool == "Bash":
-        command = readout.spoken(str(tool_input.get("command") or ""), cwd, run_in)
-        # No short form of what it runs: it may still only look (readout.looking), which is said as that.
-        what = f"run: {command}" if command else readout.looking(str(tool_input.get("command") or ""), cwd, run_in) or ""
+        raw = str(tool_input.get("command") or "")
+        look = readout.looking(raw, cwd, run_in)
+        # No short form of what it runs: it may still only look (readout.looking), which is said as that. A command that
+        # only looks and has a find in it keeps that read-out: it says "the folder above the project" where the short
+        # form of a find says the place in full.
+        command = None if look and _LISTS.search(raw) else readout.spoken(raw, cwd, run_in)
+        what = f"run: {command}" if command else look or ""
     elif tool in _FILE_VERBS and isinstance(path, str) and not readout._hidden(path):
         what = f"{_FILE_VERBS[tool]} {readout.place(path, cwd)}"
     else:
@@ -154,6 +159,7 @@ def readable_request(tool: str, tool_input: dict, cwd: str | None = None, run_in
 
 VERBATIM = "word for word:"  # marks a read-out that is the exact request, not the allowlist's short form
 VERBATIM_CHUNK_WORDS = 18  # a long verbatim read-out is said in parts this long, with a pause between
+CHUNK_JOIN = " … "  # the pause between those parts
 
 
 def _say_hidden(text: str) -> str:
@@ -166,7 +172,7 @@ def _chunked(text: str) -> str:
     words = text.split()
     if len(words) <= VERBATIM_CHUNK_WORDS:
         return " ".join(words)
-    return " … ".join(" ".join(words[i:i + VERBATIM_CHUNK_WORDS]) for i in range(0, len(words), VERBATIM_CHUNK_WORDS))
+    return CHUNK_JOIN.join(" ".join(words[i:i + VERBATIM_CHUNK_WORDS]) for i in range(0, len(words), VERBATIM_CHUNK_WORDS))
 
 
 def verbatim_request(tool: str, tool_input: dict) -> str | None:
@@ -201,7 +207,9 @@ def remote_readable(readable) -> str | None:
     if not isinstance(readable, str) or not readable.strip():
         return None
     if VERBATIM in readable.split(" ", 3)[:3] or f", {VERBATIM}" in readable[:60]:
-        return readable if readout.redact(readable) is not None and not readout._hidden(readable) else None
+        # The parts _chunked joins with CHUNK_JOIN are its own pauses, not the request's: "…" is no hidden character
+        whole = readable.replace(CHUNK_JOIN, " ")
+        return readable if readout.redact(whole) is not None and not readout._hidden(whole) else None
     if len(readable.split()) >= 25:
         return None
     if readout.redact(readable) is None or readout._hidden(readable):
@@ -299,8 +307,12 @@ def content_words(text: str) -> set[str]:
     return {w for w in re.findall(r"\w+", _lower(text)) if len(w) > 2} - {"the", "and", "then", "tell", "ask", "again"}
 
 
-_SWITCH = ("switch", "go to", "move to", "change to", "jump to", "back to", "talk to", "over to", "work on",
-           "תעבור", "עבור ל", "תחליף", "החלף", "לך ל", "תלך ל", "חזור ל", "תחזור ל")
+_SWITCH = ("switch", "go to", "move to", "change to", "jump to", "back to", "talk to", "talk with", "speak to",
+           "speak with", "chat with", "over to", "work on", "connect me to", "connect me with",
+           "תעבור", "עבור ל", "עבור אל", "תחליף", "החלף", "לך ל", "תלך ל", "חזור ל", "תחזור ל",
+           # "talk with hermes": the 1:1 with an agent (docs/agents.md), in each form a speaker uses
+           "דבר עם", "דברי עם", "תדבר עם", "תדברי עם", "לדבר עם", "נדבר עם", "חבר אותי ל", "תחבר אותי ל",
+           "תחברי אותי ל", "העבר אותי ל", "תעביר אותי ל")
 
 
 def switch_intent(text: str) -> bool:
@@ -671,10 +683,12 @@ def attach_intent(text: str) -> bool:
 
 def back_intent(text: str) -> bool:
     """'go back', 'the previous session': the session that was active before."""
-    return bool(re.search(r"\b(?:previous|last session|last one|switch back|go back|הקודם)\b", _lower(text)))
+    return bool(re.search(r"\b(?:previous|last session|last one|switch back|go back|הקודם|ת?חזו?ר(?:י)? אחורה)\b",
+                          _lower(text)))
 
 
-_ORCHESTRATOR = ("orchestrator", "orchestration", "route automatically", "אורקסטרטור")
+_ORCHESTRATOR = ("orchestrator", "orchestration", "route automatically", "אורקסטרטור", "אורקסטרייטור", "אורקסטרציה",
+                 "מתזמר")
 _SESSION = ("session mode", "direct mode", "focus mode", "מצב סשן")
 _FOCUS = ("focus on", "only talk to", "talk only to", "pin to", "רק עם", "תתמקד ב")
 
@@ -802,6 +816,20 @@ def backchannel(text: str) -> bool:
     """Only listener sounds or a word of assent ("mm-hm", "uh-huh", "okay", "right", a lone "yes" or "כן"): no wish to
     take the floor. Over the voice, such a word does not stop it; whether it answers anything is judged elsewhere."""
     return ack_only(text) or bool(_LONE_YES.match(text or ""))
+
+
+_LISTENER_WORDS = {"yeah", "yes", "yep", "yup", "ok", "okay", "right", "sure", "mm", "mhm", "mmhm", "mmhmm", "hm", "hmm",
+                   "uh", "huh", "uhhuh", "m", "h", "כן", "אוקיי", "נכון"}
+
+
+def listener_sounds(text: str) -> bool:
+    """Over the voice: only a listener's sounds, said once or twice or heard half way ("Yeah, yeah", "Mm-h", "Okay,
+    ok"), nothing that asks or turns away. Never an answer here: a yes to a request is judged on the final words, as
+    ever (permission_answer). For the barge-in only: whether these words take the floor."""
+    if backchannel(text):
+        return True
+    words = re.findall(r"[^\W\d_]+", _lower(text or ""))
+    return 0 < len(words) <= 4 and all(w in _LISTENER_WORDS for w in words)
 
 
 _STOP_VERB = re.compile(r"^(?:stop|cancel|abort|halt|kill|hold on|hang on|עצור|תעצור|תפסיק|הפסק|בטל|תבטל)$")
@@ -945,7 +973,15 @@ def loopback_sockets(port: int) -> list[socket.socket]:
 
 LOCAL_COOKIE = "pointe_local"
 _OPEN_PATHS = {"/voice/health"}
-_PHONE_PATHS = {"/voice/phone", "/voice/approve", "/voice/status", "/voice/listen", "/voice/switch", "/voice/skip", "/voice/hung-up", "/voice/disconnect", "/voice/rename", "/voice/new-session", "/voice/add-sessions", "/voice/night-shift", "/voice/mode", "/voice/say", "/voice/correct", "/voice/polish", "/voice/meeting", "/voice/meeting/transcript", "/voice/notes", "/voice/prefs", "/voice/attention", "/voice/voiceprint", "/voice/artifact", "/voice/briefings", "/voice/briefings/latest", "/voice/briefings/schedule", "/voice/conflicts", "/voice/dictionary", "/voice/challenge", "/voice/drive", "/voice/held", "/voice/reading", "/voice/read", "/voice/dump", "/voice/hub/invite", "/voice/hub/nodes", "/voice/hub/revoke", "/voice/machines/add", "/voice/people", "/voice/people/invite", "/voice/people/grant", "/voice/people/remove", "/voice/share"}  # all the phone app needs; nothing else takes its key
+_PHONE_PATHS = {"/voice/phone", "/voice/approve", "/voice/status", "/voice/listen", "/voice/switch", "/voice/skip", "/voice/hung-up", "/voice/disconnect", "/voice/rename", "/voice/new-session", "/voice/add-sessions", "/voice/night-shift", "/voice/mode", "/voice/say", "/voice/correct", "/voice/polish", "/voice/meeting", "/voice/meeting/transcript", "/voice/notes", "/voice/prefs", "/voice/attention", "/voice/voiceprint", "/voice/artifact", "/voice/briefings", "/voice/briefings/latest", "/voice/briefings/schedule", "/voice/conflicts", "/voice/dictionary", "/voice/challenge", "/voice/drive", "/voice/held", "/voice/reading", "/voice/read", "/voice/dump", "/voice/hub/invite", "/voice/hub/nodes", "/voice/hub/revoke", "/voice/machines/add", "/voice/people", "/voice/people/invite", "/voice/people/grant", "/voice/people/remove", "/voice/share",
+                "/voice/approvals", "/voice/scoped-yes/revoke", "/voice/agents", "/voice/agents/seen", "/voice/people/settings"}  # all the phone app needs; nothing else takes its key
+# Routes with a name in them, one segment: an agent's replies, and taking one out (agent_routes.py).
+_PHONE_PATTERNS = (re.compile(r"/voice/agents/[^/]+(?:/replies)?"),)
+
+
+def phone_path(path: str) -> bool:
+    """A route the phone app's key opens (tests/test_phone_paths.py reads the app's own calls against it)."""
+    return path in _PHONE_PATHS or any(p.fullmatch(path) for p in _PHONE_PATTERNS)
 # A node's own routes, and the phone app's pairing: each authenticates in its handler (an HMAC over the hub's nonce; a
 # one-time code), so no page, phone or daemon secret is asked for. On loopback they still need local headers, and a page
 # never reaches them.
@@ -1026,7 +1062,7 @@ class LocalAuth:
                 message["headers"] = [*message["headers"], _NO_FRAMING]
             await send(message)
 
-        if scope["path"] in _PHONE_PATHS:  # the phone app: its own key, on the TLS listener or from this machine
+        if phone_path(scope["path"]):  # the phone app: its own key, on the TLS listener or from this machine
             on_tls = bool(self.remote and self.remote.on_tls_listener(scope))
             wanted = "websocket" if scope["path"] == "/voice/phone" else "http"
             who = self.phone(connection.headers.get("authorization")) if scope["type"] == wanted and self.phone else None

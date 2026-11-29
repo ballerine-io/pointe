@@ -339,6 +339,7 @@ class FakeNode(harnesses.Harness):
         self.link, self.inner = link, inner
         self.name, self.label, self.agent = inner.name, inner.label, inner.agent
         self.side_questions = inner.side_questions
+        self.refusals = link.refusals
 
     def capabilities(self):
         return self.inner.capabilities()
@@ -355,6 +356,8 @@ class FakeNode(harnesses.Harness):
 
     async def answer(self, session, request_id, verdict, how, spoken):
         self.link.answers.append((session.id, request_id, verdict, how, spoken))
+        if not self.link.ok:
+            self.refusals[session.id] = getattr(self.link, "why", "timeout")
         return self.link.ok
 
     async def leave(self, session):
@@ -365,7 +368,7 @@ class FakeNode(harnesses.Harness):
 def node(d, monkeypatch, tmp_path):
     import sessions
 
-    link = SimpleNamespace(sent=[], answers=[], left=set(), ok=True, calls=[])
+    link = SimpleNamespace(sent=[], answers=[], left=set(), ok=True, calls=[], refusals={})
     harnesses.set_remote(lambda session, inner: FakeNode(link, inner))
     table = {"devbox": sessions.Machine(name="devbox", id="n3f2a1aa", os="linux", online=True, rtt_ms=23, key_fp="3f2a9c"),
              "laptop": sessions.Machine(name="laptop", id="n9c0deff", os="macos", online=True, rtt_ms=40)}
@@ -395,7 +398,8 @@ def test_a_remote_session_joins_with_its_machine_and_a_hub_side_id(d, node):
     assert rows["shop"]["machine"] == "studio" and rows["shop"]["online"] is True
     assert rows["api"]["capabilities"]["side_questions"] is False  # no forked copy on the node
     here, devbox, laptop = status["machines"]
-    assert here == {"id": "hub", "name": "studio", "here": True, "os": here["os"], "online": True, "sessions": 1, "need": 0}
+    assert here == {"id": "hub", "name": "studio", "here": True, "os": here["os"], "online": True, "sessions": 1, "need": 0,
+                    "machine_id": d.HUB.nodes.hub_id}
     assert devbox["name"] == "devbox" and devbox["here"] is False and devbox["sessions"] == 1 and devbox["rtt_ms"] == 23
     assert devbox["os"] == "linux" and devbox["key_fp"] == "3f2a9c" and devbox["online"] is True
     assert laptop["sessions"] == 0
@@ -595,11 +599,47 @@ def test_a_verdict_for_a_remote_prompt_goes_to_its_node_with_how_and_the_spoken_
     assert api.permission_id is None
 
 
+
+def test_a_newer_machines_wording_is_read_out_and_sent_back_as_it_came(d, node):
+    """Cross-version: the machine owns the read-out (multi-machine.md, "Version skew": the node's `readable` is the
+    only read-out text). A newer machine words a request differently from this voice's readout.py: the voice says the
+    machine's words and its yes carries them back unchanged, never its own rebuild from the masked preview, so a newer
+    machine's exact check (node.recheck) matches."""
+    from guards import spoken_request
+
+    newer = "run: git status, read only"
+    assert spoken_request("Bash", {"command": "git status"}) != newer  # what this voice would have built itself
+    api, put = _remote_prompt(d, node, readable=newer)
+    assert put is True and api.permission_spoken == newer and not api.permission_cut
+    assert asyncio.run(d._apply_answer(api, "r1", "allow", "user said: 'yes'")) is True
+    assert node.answers[-1][3:] == ("voice", newer)
+
+
+@pytest.mark.parametrize("readable", ["run: " + " ".join(["step"] * 30), "run - word for word: git status \u202e"])
+def test_an_older_voice_that_cannot_read_a_newer_form_makes_it_tap_only_and_sends_no_spoken_yes(d, node, readable):
+    """Cross-version, the other way: a form this voice's checks refuse (too long for a short form, a marker it does
+    not know with a hidden character) is not read out at all; a spoken yes approves nothing, the screen still can."""
+    api, put = _remote_prompt(d, node, readable=readable)
+    assert put is True and api.permission_cut and api.permission_spoken == ""
+    assert "a yes will not count here" in spoken(d.state.conn)
+    asyncio.run(d.on_user_utterance("yes"))
+    assert node.answers == [] and api.permission_id == "r1"
+
 def test_a_verdict_the_node_refuses_is_the_did_not_reach_line(d, node):
     api, _ = _remote_prompt(d, node)
     node.ok = False
     assert asyncio.run(d._apply_answer(api, "r1", "allow", "tapped")) is False
     assert api.permission_id == "r1" and "did not reach api" in spoken(d.state.conn)
+
+
+def test_a_spoken_yes_the_machine_refuses_as_a_mismatch_points_to_the_tap_not_a_terminal(d, node):
+    """The machine re-checks a spoken yes against its own read-out (node.recheck): a person who said yes to other
+    words is told to tap, which they can reach, and never sent to a terminal on a machine that may not be theirs."""
+    api, _ = _remote_prompt(d, node)
+    node.ok, node.why = False, "mismatch"
+    assert asyncio.run(d._apply_answer(api, "r1", "allow", "user said: 'yes'")) is False
+    said = spoken(d.state.conn)
+    assert api.permission_id == "r1" and "tap Approve on your phone or the page" in said and "terminal" not in said
 
 
 def test_a_prompt_answered_at_the_node_clears_the_card(d, node):
@@ -792,3 +832,47 @@ def test_a_hub_shutting_down_does_not_tell_its_nodes_the_call_ended(d, node, mon
     monkeypatch.setattr(d, "SERVER", SimpleNamespace(should_exit=False))
     d._notify_call()
     assert node.calls[-1]["up"] is False  # a real hang-up still tells them
+
+
+def test_the_real_remote_adapter_keeps_why_its_machine_refused_for_the_next_call_to_of(monkeypatch):
+    """harnesses.of builds a new RemoteHarness per call, so the reason must outlive the instance that heard it."""
+    from harnesses.remote import RemoteHarness
+
+    class Hub:
+        async def answer(self, *_a):
+            return False, "mismatch"
+
+    monkeypatch.setattr(RemoteHarness, "refusals", {})
+    s = SimpleNamespace(id="s9", name="api", machine="devbox")
+    assert asyncio.run(RemoteHarness(Hub(), harnesses.get("claude-code")).answer(s, "r1", "allow", "voice", "run: ls")) is False
+    assert RemoteHarness(Hub(), harnesses.get("claude-code")).refusals == {"s9": "mismatch"}
+
+
+def test_a_session_whose_record_is_not_written_yet_is_read_once_it_is(d, tmp_path, monkeypatch):
+    """Fleet dialogues, 2026-11-28: a Codex or OpenCode mirror is written by its watcher, and a remote one arrives over
+    the link, both after the session registers. The one read at register found no file and never tried again, so the
+    overview said "none need you" of two sessions that had asked the user something."""
+    monkeypatch.setattr(d, "BRIEF_RETRY_SECS", 0.05)
+    record = tmp_path / "harness" / "codex" / "late.jsonl"
+    s = Session(id="late", name="harbor", cwd="/repos/harbor", transcript=str(record), harness="codex")
+    d.REGISTRY.add(s)
+    monkeypatch.setattr(d, "current_transcript", lambda session: session.transcript)
+    monkeypatch.setattr(d, "session_record", lambda session, chars: record.read_text())
+    read = []
+
+    async def reader(*a, **k):
+        read.append(1)
+        return {"goal": "Fix the refund cache.", "state": "Asked the user.", "waiting_on_user": "keep the old rows?"}
+
+    monkeypatch.setattr(d, "_read_model", reader)
+
+    async def scenario():
+        task = asyncio.create_task(d._refresh_brief(s))
+        await asyncio.sleep(0.12)
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": "Keep the old rows?"}}) + "\n")
+        await asyncio.wait_for(task, 2)
+
+    asyncio.run(scenario())
+    assert read == [1] and s.brief["waiting_on_user"] == "keep the old rows?"
+    assert d._waiting_items(s) == ["keep the old rows?"]

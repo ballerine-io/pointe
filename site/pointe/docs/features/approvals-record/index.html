@@ -163,8 +163,8 @@ record" and it tells you the path.</p>
 <tbody>
 <tr>
 <td>The answer and how</td>
-<td>Approved by voice · Denied by a tap · Approved from a notification</td>
-<td>"by a tap" is the card on the page, the iPhone or the Mac; "from a notification" is the action on an alert (<a href="../alerts/">Alerts</a>)</td>
+<td>Approved by voice · Denied by a tap · Approved from a notification · Approved by a scoped yes</td>
+<td>"by a tap" is the card on the page, the iPhone or the Mac; "from a notification" is the action on an alert (<a href="../alerts/">Alerts</a>); "by a scoped yes" is a request approved again after "yes for this session" (below), and its line names the request the yes answered (<code>first</code>)</td>
 </tr>
 <tr>
 <td>When</td>
@@ -190,6 +190,66 @@ record" and it tells you the path.</p>
 </table></div>
 <p>The score is the one the <a href="../voice-lock/">voice lock</a> took its decision on: the likeness of the voice to your
 voiceprint, from 0 to 1. A spoken yes that the lock refused approved nothing, so it is not in the record.</p>
+<h2 id="yes-for-this-session">Yes for this session</h2>
+<p>Answer a request with <strong>"yes for this session"</strong> and Pointe approves it, then approves the exact same request again
+each time that session asks for it, until the session or the call ends. Each time, it says one line ("Approved again
+for shop: same command"), the record gets a row "Approved by a scoped yes", and the request is a line on the call with
+<strong>Stop approving</strong>. The rules live in <code>pointe/scoped_yes.py</code> and <code>daemon._answer_permission</code> / <code>daemon._approved_again</code>.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Say it</td>
+<td>"Yes for this session", "yes, and the same for this session", "yes for the rest of the session"; Hebrew "<span lang="he" dir="rtl">כן לכל הסשן</span>", "<span lang="he" dir="rtl">כן</span>, <span lang="he" dir="rtl">ואותו דבר לכל הסשן</span>", "<span lang="he" dir="rtl">כן לסשן הזה</span>"</td>
+</tr>
+<tr>
+<td>Stop one</td>
+<td>"Stop approving that" ("<span lang="he" dir="rtl">תפסיק לאשר את זה</span>"): the one used or given last. Or tap <strong>Stop approving</strong> on its line</td>
+</tr>
+<tr>
+<td>Turn it off</td>
+<td>Settings → Permissions → <strong>Never approve for the whole session</strong>, on the page, the iPhone and the Mac. By voice: "never approve for the whole session" (any voice) or "allow approving for the whole session" (your voice, when the voice lock is on). With it on, "yes for this session" approves the one request and says so</td>
+</tr>
+</tbody>
+</table></div>
+<p>It is on by default: Pointe's rule is the lowest friction by default, with a stricter choice always there. Its bounds
+hold either way:</p>
+<ul>
+<li>
+<p><strong>Exact only.</strong> A later request counts only when its tool, its folder and its whole input are the same, character for
+  character: what the card shows, unmasked, hidden characters included. Never a pattern, never a similar command, and
+  never the short form a read-out says: a write to the same file with other content is asked. A request whose read-out
+  was word for word is matched on its full text, as every request is. The agent's note (its description) is not part
+  of the request, so a new note does not make it another request.</p>
+</li>
+<li>
+<p><strong>One session, one call.</strong> It ends when the session leaves the voice or registers again (a restart under the same
+  id), when the call ends (the next call may be anyone's), and when the voice lock's level changes. Another session's
+  identical request is asked.</p>
+</li>
+<li>
+<p><strong>The yes is a yes first.</strong> It must pass every rule a plain yes passes (<a href="../../security/#what-a-spoken-word-can-do">SECURITY.md</a>):
+  said after the full read-out, in the voice lock's owner voice when the lock is on, on the road only for a request
+  drive mode can approve. A yes the lock refuses, a typed one, a quoted one or one with more after it creates nothing.</p>
+</li>
+<li>
+<p><strong>Only your own voice, on this Mac's sessions.</strong> On a session another machine runs, or one a person started on this
+  machine, "yes for this session" approves the one request and says so: that machine re-checks every answer, and keeps
+  no scope. A person invited to this machine cannot give one.</p>
+</li>
+<li>
+<p><strong>Never in Pointe's absence.</strong> No call, <code>approvals: terminal</code>, a night shift's session, a request that came cut short:
+  nothing is approved again.</p>
+</li>
+</ul>
+<p>Tests: <code>tests/test_scoped_yes.py</code> (each rule through the daemon's real approval path), <code>tests/test_scoped_yes_ui.py</code>
+(the words on every screen, the setting's key), the scoped families of <code>tests/test_approval_fuzz.py</code> (below),
+<code>apps/PointeKit/Tests/PointeUIUnitTests/ScopedYesTests.swift</code>.</p>
 <h2 id="what-it-holds-and-for-how-long">What it holds, and for how long</h2>
 <ul>
 <li>
@@ -218,6 +278,10 @@ voiceprint, from 0 to 1. A spoken yes that the lock refused approved nothing, so
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>A scoped yes: 1,300 adversarial trials in six families (a near-identical command, a changed argument, another session, after a revoke, after the session or call ended, a scope never given) approve nothing again, and 300 positive controls are approved again; <code>uv run --locked --group test-tools python -I bench/approval_fuzz.py</code> prints the counts</td>
+<td><code>tests/test_approval_fuzz.py</code></td>
+</tr>
 <tr>
 <td>Every approval in a fixture journal is in the record, newest first; a tap and a spoken yes are written with the exact request and the score; a lost answer is not; the endpoint is locked like the rest</td>
 <td><code>tests/test_approvals.py</code></td>
@@ -249,6 +313,7 @@ voiceprint, from 0 to 1. A spoken yes that the lock refused approved nothing, so
 <ul>
 <li class="dx-l2"><a href="#use-it">Use it</a></li>
 <li class="dx-l2"><a href="#what-a-row-says">What a row says</a></li>
+<li class="dx-l2"><a href="#yes-for-this-session">Yes for this session</a></li>
 <li class="dx-l2"><a href="#what-it-holds-and-for-how-long">What it holds, and for how long</a></li>
 <li class="dx-l2"><a href="#the-tests">The tests</a></li>
 </ul>

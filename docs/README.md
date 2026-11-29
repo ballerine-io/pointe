@@ -18,7 +18,7 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
 - [Connect your phone](phone.md): which route to use, pairing, the phone's browser, and troubleshooting.
 - Step by step: [Wi-Fi](phone/wifi.md), [Tailscale](phone/tailscale.md), [Twingate](phone/twingate.md),
   [Cloudflare Tunnel with Access](phone/cloudflare.md).
-- [The iPhone app](iphone-app.md): building it from source until it is in the App Store, alerts and the Apple Watch.
+- [The iPhone app](iphone-app.md): the App Store, TestFlight or a build from source, alerts and the Apple Watch.
 
 ## Models and setups
 
@@ -31,8 +31,8 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
 - [Architecture](architecture.md): the components, the data flows, where state lives, and the trust boundaries.
 - [How it works](how-it-works.md): the call pipeline and the rules enforced in code, in detail.
 - [Harnesses](harnesses.md): Claude Code, OpenCode and Codex, and how to add another.
-- [Agents](agents.md): talk to OpenClaw, Hermes Agent and any A2A or OpenAI-compatible agent in the same call (behind
-  `POINTE_AGENTS=on`).
+- [Agents](agents.md): talk to OpenClaw, Hermes Agent and any A2A or OpenAI-compatible agent in the same call (Settings,
+  Labs, Agents).
 - [Machines and people](multi-machine.md): sessions on your other Macs and Linux machines in the same call, and a
   machine several people share, each from their own voice.
 - [Cloud sessions](cloud-sessions.md): what Pointe can and cannot reach in vendor-hosted sessions.

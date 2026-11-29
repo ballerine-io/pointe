@@ -27,7 +27,7 @@ import sys
 import threading
 import textwrap
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace as _replace
 from types import SimpleNamespace
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -69,9 +69,13 @@ import local
 import meeting as meetings
 import modes
 import mute
+import phrases
+import handoff
+import pair
 import progress
 import quick
 import scope
+import scoped_yes
 import skip
 import thinking
 import tones
@@ -137,6 +141,7 @@ from guards import (relays_approval, remote_readable,
     ack_only,
     withdrawn,
     backchannel,
+    listener_sounds,
     repeat_intent,
     said_question,
     cut_off,
@@ -279,6 +284,7 @@ IDLE = mac.IdleClock()  # how long since the user touched this Mac: a phone stay
 KEEP_AWAKE = mac.KeepAwake()  # no idle sleep under a call from another device, on AC power only
 ALARM = conflicts.Alarm()  # two sessions that disagree: their latest reports and the open conflicts
 PREFS = Prefs(STATE_DIR / "prefs.json")
+agents.saved = lambda: bool(PREFS.get(agents.PREF))  # Settings, Labs, Agents; POINTE_AGENTS overrides it
 VOICE = speaker.VoiceLock(STATE_DIR / "voiceprint", STATE_DIR / "models")  # who the owner is, by voice: local only
 DICTIONARY = vocabulary.Dictionary(STATE_DIR / "dictionary.json")  # names the user fixed or added: this Mac only
 SHOWS = artifacts.Shows()  # show while it says: what is on screen while the voice reports a turn
@@ -466,6 +472,8 @@ SILENT_TURN_LINE = "Sorry, I didn't answer that. Say it again?"
 SILENT_TURN_HE = "סליחה, לא עניתי על זה. אפשר שוב?"
 BARGE_CONFIRM_SECS = 0.25  # a loud voice over the bot cuts it after this much more, unless its words are a backchannel
 BARGE_WORDS_SECS = 0.8  # and, while it has no live words yet, up to this much longer: a wordless "mm-hm" lasts about 0.9 s
+DUCK_GAIN = 0.3  # about -10 dB: the voice steps back at a voice's onset over it, while its words decide (_duck_voice)
+DUCK_MAX_SECS = 2.5  # past the longest decision (BARGE_CONFIRM_SECS + BARGE_WORDS_SECS): the voice never stays ducked
 SETTLE_POLL_SECS = 0.03  # how often held words are checked for their settle time: what it adds to every turn
 ECHO_SETTLE_SECS = 0.8  # how far the mirror's transcript can trail the user's ears
 LEVEL = LevelGate()
@@ -482,6 +490,9 @@ MEETING_REPLY_SECS = 45.0  # after the owner asks in participating, the bot's on
 MEETING_WITHOUT_CALL_SECS = 300.0  # a meeting whose call dropped ends after this, unless the call comes back
 REPORT_TIMEOUT_SECS = 10.0  # a report late by more than this goes out from an excerpt instead
 BRIEF_TIMEOUT_SECS = 60.0
+# A session's record not written yet when it is read (a Codex or OpenCode mirror its watcher writes, a remote one that
+# arrives over the link): read again this often, for about a minute, while it has no notes.
+BRIEF_RETRY_SECS, BRIEF_RETRIES = 5.0, 12
 NOTES_EVERY_TURNS = 5
 BRIEF_RECORD_CHARS = 400_000  # first read of a session; later reads add to the notes
 BRIEF_UPDATE_CHARS = 30_000
@@ -967,7 +978,8 @@ class FeedInjector(FrameProcessor):
             if self._cut:
                 if not self._cut_ended:
                     self._cut_ended = True
-                elif state.last_user_speech_at >= self._cut_at and dismiss_intent(state.last_utterance):
+                elif state.last_user_speech_at >= self._cut_at and dismiss_intent(state.last_utterance) \
+                        and not scoped_yes.revoke_intent(state.last_utterance):  # "stop approving that" waves nothing off
                     logger.info("[resume] dropped: the user waved the report off")
                     self._cut = None
                 else:
@@ -1099,16 +1111,20 @@ class FeedInjector(FrameProcessor):
         items = [text for text in taken if not self._parked(text) and not _gone_since(text)]
         if items and scale.enabled() and not awaited:
             items = _fleet_speech(items)  # one line per machine, and past four lines a minute the rest are held
-            planned = [text for text in items if text in _PLANNED]
-            if planned and state.front is not None:
-                if len(planned) < len(items):
-                    # In a batch the brain would reword the plan's lines and drop names they say: what ranks before
-                    # them goes now, and they are said as planned at the next gap.
-                    for text in reversed(planned):
-                        self._queue_update(text, front=True)
-                    items = [text for text in items if text not in _PLANNED]
-                else:
-                    _PLANNED.difference_update(items)
+            if any(text in _PLANNED for text in items):
+                # A speech plan: its order, one thing at a time. Handed a batch, the brain rewords it and drops names
+                # ("Three updates:" naming two). The daemon's own lines at the head go together, as planned.
+                said = len(items)
+                for i, text in enumerate(items):
+                    if text not in _PLANNED or text not in _VERBATIM:
+                        said = i
+                        break
+                head = items[:said] if said and state.front is not None else items[:1]
+                for text in reversed(items[len(head):]):
+                    self._queue_update(text, front=True)
+                items = head
+                _PLANNED.difference_update(items)
+                if len(items) > 1:
                     self._offered, self._offered_at = items, time.time()
                     await self._say_verbatim("\n".join(items), " ".join(_VERBATIM.pop(text) for text in items))
                     return True
@@ -1314,8 +1330,32 @@ def _brain_context() -> str:
         parts.append(mute.RULE)
     if machines := _machines_line():
         parts.append(machines)
+    if others := _other_goals():
+        parts.append(others)
     parts.append(_needs_now())
     return "\n".join(parts)
+
+
+OTHER_GOALS_MAX = 8  # past this many other sessions the block names none and points to list_sessions (input tokens)
+OTHER_GOAL_CHARS = 90
+
+
+def _other_goals() -> str | None:
+    """What each other session works on, from its notes, so a request for "the session working on X" finds it once
+    notes arrived after the call opened with "no notes yet" (W4's fleet dialogue: orchid's goal was known for 44 s
+    and the brain said no session was about it). Orchestrator mode only: session mode speaks about one session."""
+    if _routing_mode() == "session":
+        return None
+    active = REGISTRY.active
+    others = [s for s in REGISTRY.sessions.values() if s is not active]
+    if not others:
+        return None
+    if len(others) > OTHER_GOALS_MAX:
+        return (f"{len(others)} other sessions: for one the user describes by its work, call list_sessions; never say "
+                f"none fits without it.")
+    goals = [f"{s.name}: {' '.join(str((_brief_of(s) or {}).get('goal') or '').split())[:OTHER_GOAL_CHARS] or 'no notes yet'}"
+             for s in others]
+    return "What the other sessions work on, by their notes: " + "; ".join(goals) + "."
 
 
 async def _translate(said: str) -> str:
@@ -1453,7 +1493,7 @@ def _status_machines() -> list[dict]:
 
     n, need = counts("")
     out = [{"id": "hub", "name": _here(), "here": True, "os": "macos" if sys.platform == "darwin" else "linux",
-            "online": True, "sessions": n, "need": need}]
+            "online": True, "sessions": n, "need": need, "machine_id": HUB.nodes.hub_id}]
     for m in paired_machines():
         n, need = counts(m.name)
         out.append({"id": m.id, "name": m.name, "here": False, "os": m.os, "online": m.online, "since": m.since,
@@ -1463,8 +1503,20 @@ def _status_machines() -> list[dict]:
                     # this person may start a session there now (its owner's setting is checked there, at the start)
                     **({"can_start": HUB.start_problem(HUB.machine(m.name)) is None} if m.dialed else {}),
                     **({"removed": True} if m.removed else {}),  # its owner removed this person: `notice` says so
+                    **({"page": page} if (page := _machine_page(m)) else {}),  # one of the user's own: its own page
                     **({"notice": m.notice} if m.notice else {})})
     return out
+
+
+def _machine_page(m) -> str | None:
+    """The page of one of the user's own machines this voice dials (grant "mine"), opened there with its own pairing:
+    each machine's page stays its own origin (docs/design/multi-machine-clients.md, 1.8)."""
+    entry = HUB.nodes.nodes.get(m.id) or {}
+    dial = entry.get("dial")
+    if not (m.dialed and m.grant == "mine" and isinstance(dial, dict) and isinstance(dial.get("host"), str)):
+        return None
+    host = f"[{dial['host']}]" if ":" in dial["host"] else dial["host"]
+    return f"https://{host}:{int(dial.get('port') or remote.TLS_PORT)}/voice"
 
 
 def _disclosure(request) -> dict:
@@ -1649,6 +1701,13 @@ def _log_timing(turn: latency.Turn) -> None:
         logger.info(turn.line())
 
 
+def _repeat_filter_off(asked: str) -> bool:
+    """The brain's repeat filter steps aside: the user asked to hear it again ("say that again", "what did hermes
+    say?"), or a read-back waits, which _speak says word for word in place of the reply: its opening quotes a reply
+    already reported, and a cut of it was only noise in the log."""
+    return repeat_intent(asked) or said_question(asked) or state.readback is not None
+
+
 def make_brain(speak, filler=None) -> Brain:
     def usage(u: dict) -> None:
         _brain_answered()
@@ -1662,7 +1721,7 @@ def make_brain(speak, filler=None) -> Brain:
                     + (f", {u['cached']} of them cached" if u.get("cached") else ""))
 
     state.fleet_rules_told = scale.big(len(REGISTRY.sessions))  # a small fleet's brain is told what it is told with the rules off
-    brain = Brain(setup().brain, INSTRUCTIONS + BRAIN_RULES + (AGENT_RULES if agents.enabled() else "")
+    brain = Brain(setup().brain, INSTRUCTIONS + BRAIN_RULES + (AGENT_RULES if _agents_in_use() else "")
                   + (scale.RULES if state.fleet_rules_told else ""), TOOLS.standard_tools, _brain_context, speak, filler,
                   _open_items, lambda: bool(state.unconfirmed), usage, fallback=vendors.BRAIN_FALLBACK.get(setup().brain),
                   may_stay_silent=lambda: ack_only(state.last_utterance), language_problem=_language_problem)
@@ -1676,7 +1735,7 @@ def make_brain(speak, filler=None) -> Brain:
     brain.stage = _stage
     brain.work_words = _work_words
     brain.quick_ack = _quick_ack
-    brain.repeat_asked = lambda asked: repeat_intent(asked) or said_question(asked)  # "what did hermes say?" too
+    brain.repeat_asked = _repeat_filter_off
     brain.session_words = lambda: {w for s in REGISTRY.sessions.values() for w in re.findall(r"[^\W_]+", s.name.lower())}
     return brain
 
@@ -2025,8 +2084,26 @@ def _name_once(text: str) -> str:
     return text
 
 
+_ASKS_WHERE = re.compile(r"\bwhich (?:one|session|of (?:them|those|the two))\b|\bis (?:that|it|this) the one\b|"
+                         r"\b(?:or )?a different session\b|\bwhere (?:should|does|do you want) (?:it|this|that|me to send)|"
+                         r"\bnone of (?:my|the|your) sessions\b|\bwhich (?:project|repo|machine)\b", re.I)
+
+
+def _asks_where(text: str) -> bool:
+    """A line that asks the user which session a request is for: a question naming a choice of sessions, or saying
+    the voice does not know which one it is."""
+    if "?" not in text:
+        return False
+    if _ASKS_WHERE.search(text):
+        return True
+    question = text[text.rfind(".", 0, text.rfind("?")) + 1:]
+    return len(named_sessions(question, list(REGISTRY.sessions.values()))) >= 2
+
+
 def _bot_says(text: str, request_id: str | None = None) -> None:
     """Words on their way to the mouth, told to everything that follows the bot's speech."""
+    if request_id is None and _asks_where(text):
+        state.target_asked = state.last_user_speech_at  # the request waits for their answer (_send_now)
     # The whole text, up front: the echo guard can match all of it, and memory keeps real words (TTS sends word by word).
     ECHO.bot_said(text)
     state.bot_lines += 1  # any line after a read-back means a yes may answer that line instead (_readback_answer)
@@ -2367,6 +2444,7 @@ class SonioxEars(FrameProcessor):
                 state.meeting.speaking = True
         elif isinstance(frame, BotStoppedSpeakingFrame):
             ECHO.bot_stopped()
+            await _duck_voice(False)  # cut or done: the next line starts at full volume
             if state.meeting is not None:
                 state.meeting.speaking = False
             _journal_bot_turn()
@@ -2378,7 +2456,8 @@ class SonioxEars(FrameProcessor):
                 VOICE.collector.frame(frame.audio, voiced=self._voiced)
             return  # the model gets words, not audio
         elif isinstance(frame, VADUserStartedSpeakingFrame) and ECHO.speaking and LEVEL.loud():
-            self.create_task(self._confirm_barge_in(), f"barge-{time.time()}")
+            duck = await _duck_voice(True)  # at once: the words, which decide, come later
+            self.create_task(self._confirm_barge_in(duck), f"barge-{time.time()}")
         elif isinstance(frame, PressEnd):
             if state.ptt.sendable():
                 await self._send_press(frame.why)
@@ -2396,7 +2475,8 @@ class SonioxEars(FrameProcessor):
                 state.hearing = (state.user_heard_at, part)
                 if state.ptt.collecting:
                     state.ptt.live = part
-            if ECHO.speaking and ECHO.is_barge_in(frame.text, _spoken(frame)) and not _side_talk(frame.text):
+            if ECHO.speaking and ECHO.is_barge_in(frame.text, _spoken(frame)) and not _side_talk(frame.text) \
+                    and not listener_sounds(frame.text):  # "yeah, yeah" is two words, and listening
                 logger.info(f"barge-in: {frame.text!r}")
                 await self.broadcast_interruption()
             return
@@ -2437,7 +2517,7 @@ class SonioxEars(FrameProcessor):
                     self._judging -= 1
                 if not theirs:
                     return
-                if ECHO.speaking and not backchannel(heard) and not _side_talk(heard):  # the user's words surfaced only when Soniox finalized them
+                if ECHO.speaking and not listener_sounds(heard) and not _side_talk(heard):  # the user's words surfaced only when Soniox finalized them
                     logger.info(f"barge-in: {heard!r}")
                     await self.broadcast_interruption()
                 if state.ptt.collecting:  # push to talk: the press is one message, sent when it closes (_send_press)
@@ -2465,10 +2545,17 @@ class SonioxEars(FrameProcessor):
             return
         await self.push_frame(frame, direction)
 
-    async def _confirm_barge_in(self) -> None:
+    async def _confirm_barge_in(self, duck: int | None = None) -> None:
         """A loud voice over the bot cuts it once it has gone on BARGE_CONFIRM_SECS and its words so far are not only a
         backchannel: "mm-hm" while the voice talks is listening, not taking the floor (LiveKit's defaults ignore speech
-        under 0.5 s). A stop word, or two words of something else, cut at once elsewhere (ECHO.is_barge_in)."""
+        under 0.5 s). A stop word, or two words of something else, cut at once elsewhere (ECHO.is_barge_in). The voice
+        was ducked at the onset (`duck`): whatever is decided, it ends here."""
+        try:
+            await self._decide_barge_in()
+        finally:
+            await _duck_voice(False, duck)
+
+    async def _decide_barge_in(self) -> None:
         began = time.time()
         await asyncio.sleep(BARGE_CONFIRM_SECS)
 
@@ -2483,7 +2570,7 @@ class SonioxEars(FrameProcessor):
         if not ECHO.speaking:
             return
         heard = words()
-        if heard and backchannel(heard):
+        if heard and listener_sounds(heard):
             logger.info(f"no barge-in: a backchannel over the voice: {heard!r}")
             return
         if not self._voiced and not heard:
@@ -2723,6 +2810,11 @@ class SonioxEars(FrameProcessor):
         # answers" changes the setting, where "tell me more" (flow.wants_detail) lengthens one answer.
         if not _dumping() and state.meeting is None and (wanted := quick.intent(heard)) is not None:
             await _quick_by_voice(heard, *wanted)
+            return
+        # "Call kite": the call moves to another machine the client holds (handoff.py), before any session reads it.
+        if not _dumping() and state.meeting is None and (moved := handoff.intent(
+                heard, _client_machines(), {m.name for m in paired_machines()}, HUB.nodes.hub_id)) is not None:
+            await _handoff_by_voice(heard, *moved)
             return
         # Then mute: "talk again" (or "back to normal" with whisper mode off) only while Pointe is muted.
         if not _dumping() and state.meeting is None and (text_only := mute.intent(heard)) is not None \
@@ -3054,6 +3146,9 @@ class State:
     corrected: set[int] = field(default_factory=set)  # user turns the user fixed in an app
     meeting: object = None  # meetings.Meeting while one is on
     mouth: object = None  # the call's text-to-speech service (brain front only)
+    phrases: object = None  # phrases.Phrases on that mouth: its short lines played from memory
+    ducked: bool = False  # the voice is stepped back while a voice over it is judged (_duck_voice)
+    duck_seq: int = 0  # which duck is current: an older decision does not end a newer duck
     speed: float = 1.0  # the speed the mouth speaks at now
     by_voice: tuple[str, float] | None = None  # (key, when): the quick setting the user changed by voice last
     last_meeting: object = None  # the meeting that just ended: its record, for export and the action-items send
@@ -3125,6 +3220,7 @@ class State:
     utterance_spent: bool = False  # the last words answered a permission: applied, and no reply is due to them
     last_mode_at: float = 0.0
     pending_route: tuple[float, str | None, str] | None = None  # (when, proposed session id, message): refused for want of a session
+    target_asked: float | None = None  # last_user_speech_at of the words the voice asked "which session?" about (_asks_where)
     pending_close: tuple[float, list[str], str] | None = None  # (when, session ids, the read-back): closes on the next yes
     # (when, session id, message): a machine refused it because its session works on another person's request;
     # "send it anyway" delivers it (_anyway_words)
@@ -3386,7 +3482,9 @@ def _note_relay_refusal(session: Session, final: str) -> None:
 QUICK_ANSWER_CHARS = 700  # a final message this short, answering the user's question, is said without the reader
 VERBATIM_WORDS, VERBATIM_SENTENCES = 40, 3  # an answer this short is said in Claude's own words, without the model
 _VERBATIM: dict[str, str] = {}  # a queued short answer -> the line said for it, word for word
-_PLANNED: set[str] = set()  # the speech plan's lines (_fleet_speech), each in _VERBATIM: never folded into a batch
+# What the speech plan placed (_fleet_speech): its own lines, each in _VERBATIM, and the reports it says as they came.
+# Never folded into a batch, never planned twice.
+_PLANNED: set[str] = set()
 _CODE_NAME = re.compile(r"`([^`\n]{1,80})`")
 _FILE_LINE = re.compile(r"(\b[\w./-]+\.[A-Za-z]{1,5}):\d+(?:[-–:]\d+)?\b")
 _PATH = re.compile(r"(?<![\w/.])(?:[\w.-]+/)+[\w-]+(?:\.[A-Za-z]{1,5})?(?![\w/])|"
@@ -3534,7 +3632,7 @@ def _quick_answer(session: Session, text: str, call: bool = True) -> str | None:
 def _others_machine(session: Session) -> bool:
     """The session runs on a machine somebody invited this voice to (machines.py), not on one of the user's own."""
     m = paired_machine(session.machine) if session.machine else None
-    return bool(m and m.dialed)
+    return bool(m and m.dialed and m.grant != "mine")
 
 
 def _hold_others(session: Session, text: str) -> None:
@@ -3667,14 +3765,19 @@ def _brief_of(session: Session) -> dict | None:
     return session.brief
 
 
-async def _refresh_brief(session: Session) -> None:
+async def _refresh_brief(session: Session, tries: int = BRIEF_RETRIES) -> None:
     """Update the notes on a session in the background. Nothing waits for this: the call goes on with what it has."""
     session.transcript = current_transcript(session)
     try:
         size = Path(session.transcript).stat().st_size
     except OSError:
-        return
+        size = 0
     known = _brief_of(session)
+    if not size:
+        if not known and tries > 0 and session.id in REGISTRY.sessions:
+            await asyncio.sleep(BRIEF_RETRY_SECS)
+            await _refresh_brief(session, tries - 1)
+        return
     if session.id in state.briefing:
         state.brief_again.add(session.id)  # something new arrived while reading: read again after
         return
@@ -4156,6 +4259,7 @@ async def _briefing_scheduler() -> None:
 def _call_ended() -> None:
     """"The night" starts here; a briefing does not outlive its call."""
     state.call_break = True
+    SCOPES.clear()  # a scoped yes ends with its call: the next call may be anyone's
     state.wait.clear()
     state.watch.clear()
     BRIEFINGS.call_ended(time.time())
@@ -5246,9 +5350,10 @@ async def set_drive(on: bool, how: str) -> bool:
     return changed
 
 
-# The wake word as the ears write it ("Point.", "Pointy,"): meetings.WAKE's spellings, not only "Pointe".
+# The wake word as the ears write it ("Point.", "Pointy,"): meetings.WAKE's spellings, not only "Pointe". "with" and up
+# to six words name the sessions to link ("meeting mode with billing, join in"; _meeting_sessions_heard).
 _MEETING_ON = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|hey)\W+)?(?:(?:pointe|point|pointy|puente|pointer|poyant)\W+)?"
-                         r"(?:start\s+)?meeting mode(?:\W+(listening|listen|participating|"
+                         r"(?:start\s+)?meeting mode(?:\W+with(?:\W+[\w'/-]+){1,6}?)?(?:\W+(listening|listen|participating|"
                          r"participate|join in))?\W*$|^\W*מצב פגישה(?:\W+(הקשבה|השתתפות))?\W*$", re.I)
 
 
@@ -6135,13 +6240,19 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     if flow.hold_news_intent(text):
         state.news_held = True
         logger.info("news held until the user speaks again")
+    if scoped_yes.revoke_intent(text):  # "stop approving that": never a no to a request, a stop or a dismissal
+        await _revoke_by_voice(text)
+        return
     if dismiss_intent(text):
         _snooze_nudge()
         _snooze_conflict()
         state.blocked = []  # "leave it": not raised again
     if FRONT != "brain" and status_intent(text) and state.conn is not None:  # the brain is told before every reply
         await state.conn.injector.inject(_needs_now(), False)
-    await _answer_permission(text)
+    if state.meeting is None and (never := scoped_yes.setting_intent(text)) is not None:
+        await _scoped_setting_by_voice(text, never, typed)
+    else:
+        await _answer_permission(text)
     if not state.utterance_spent and state.overview_asking and backchannel(text):
         state.utterance_spent = True  # "כן" while the sessions answer: the overview is on its way, nothing to add
         logger.info(f"a backchannel while the overview waits: {text!r}")
@@ -6289,7 +6400,12 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
         return
     window_open = state.conn.injector.bot_started_at >= session.permission_delivered_at
     # The bot's own read-out heard back is never an answer, a no included (echo.repeats_bot).
-    verdict = None if state.heard_own_words or ECHO.repeats_bot(text) else permission_answer(text)
+    own = state.heard_own_words or ECHO.repeats_bot(text)
+    verdict = None if own else permission_answer(text)
+    # "Yes for this session" (scoped_yes.py): a yes to this request first, with every check below a yes must pass.
+    scoped = verdict is None and not own and scoped_yes.scoped_answer(text)
+    if scoped:
+        verdict = "allow"
     if deny_only and verdict != "deny":
         return
     unread = not session.permission_read_at  # pending, and not said yet: the card shows it, the voice has not got to it
@@ -6392,7 +6508,94 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
         VOICE.unsure_streak = 0
     state.utterance_spent = True
     state.last_delegation_at = time.time()  # this answer is spent: it cannot also authorize a new request
-    await _apply_answer(session, session.permission_id, verdict, f"user said: {text!r}")
+    if not scoped:
+        await _apply_answer(session, session.permission_id, verdict, f"user said: {text!r}")
+        return
+    request_id, request, why = session.permission_id, session.permission_full, _no_scope_why(session)
+    if await _apply_answer(session, request_id, verdict, f"user said: {text!r}", quiet=True):
+        if why is None:
+            SCOPES.grant(session, request, request_id, lock_level())
+            logger.info(f"scoped yes: {session.name}/{request_id} is approved again for this session if asked again")
+        await _say_scoped(*((scoped_yes.GRANTED, scoped_yes.GRANTED_HE) if why is None else _scope_why_words(session, why)))
+
+
+def _no_scope_why(session: Session) -> str | None:
+    """Why a scoped yes approves this request only: the stricter setting, a session on another machine (that machine
+    re-checks each answer), a session somebody else started (they are asked first). None: it may."""
+    if PREFS.get(scoped_yes.PREF):
+        return "setting"
+    if session.machine:
+        return "machine"
+    if PEOPLE.starter(session) is not None:
+        return "person"
+    return None
+
+
+def _scope_why_words(session: Session, why: str) -> tuple[str, str]:
+    english, hebrew = scoped_yes.WHY[why]
+    machine = session.machine or ""
+    return (scoped_yes.ONCE.format(why=english.format(machine=machine)),
+            scoped_yes.ONCE_HE.format(why=hebrew.format(machine=machine)))
+
+
+async def _say_scoped(english: str, hebrew: str) -> None:
+    """One fixed line about a scoped yes, in the user's language; said only where a mode lets Pointe speak (in a
+    meeting the card and the record show it)."""
+    if state.conn is None or not current_mode().reads_out:
+        return
+    await _say_fixed(hebrew if re.search(r"[\u0590-\u05ff]", state.last_utterance or "") else english)
+
+
+SCOPES = scoped_yes.Scopes()  # the scoped yeses of this call (scoped_yes.py): in memory only, never on disk
+
+
+async def _approved_again(session: Session, request_id: str, tool_name: str) -> bool:
+    """A request exactly like one the user said "yes for this session" to, in this session, on this call: approved now,
+    said in one line, recorded as a scoped yes. False when no scope covers it."""
+    if state.conn is None or session.machine or session.permission_cut or session.permission_truncated \
+            or PREFS.get(scoped_yes.PREF) or _night_parks(session) or vendors.config().get("approvals") == "terminal" \
+            or PEOPLE.starter(session) is not None:
+        return False
+    scope = SCOPES.match(session, session.permission_full, lock_level())
+    if scope is None:
+        return False
+    if not await _apply_answer(session, request_id, "allow", f"{approvals.SCOPED}{scope.first}", quiet=True):
+        return True  # it did not reach the session: _apply_answer said so, and the request stays pending
+    SCOPES.used(scope)
+    name = _spoken_names(session.name)
+    await _say_scoped(scoped_yes.AGAIN.format(name=name, what="command" if tool_name == "Bash" else "request"),
+                      scoped_yes.AGAIN_HE.format(name=name))
+    return True
+
+
+async def _revoke_by_voice(heard: str) -> None:
+    """"Stop approving that": the scoped yes used (or given) last ends. From any voice: it only takes approval away."""
+    state.utterance_spent = True
+    scope = SCOPES.last()
+    hebrew = bool(re.search(r"[\u0590-\u05ff]", heard or ""))
+    if scope is None:
+        await _say_fixed(scoped_yes.NOTHING_HE if hebrew else scoped_yes.NOTHING)
+        return
+    SCOPES.revoke(scope.id)
+    session = REGISTRY.sessions.get(scope.session_id)
+    name = _spoken_names(session.name) if session else "That session"
+    logger.info(f"scoped yes: ended by voice ({scope.session_id[:8]}/{scope.first}, used {scope.uses} times)")
+    await _say_fixed(scoped_yes.REVOKED_HE.format(name=name) if hebrew else scoped_yes.REVOKED.format(name=name))
+
+
+async def _scoped_setting_by_voice(heard: str, never: bool, typed: bool) -> None:
+    """"Never approve for the whole session" counts from any voice, as a no does; allowing it again needs the owner's
+    voice when the voice lock is on, as a yes does. Typed words come from a paired screen, which can change it anyway."""
+    state.utterance_spent = True
+    if not never and not typed and _start_owner_refusal() is not None:
+        logger.info("scoped yes setting: not changed, not clearly the owner's voice")
+        await _say_fixed(scoped_yes.NOT_CHANGED)
+        return
+    PREFS.update({scoped_yes.PREF: never}, by="voice")
+    if never:
+        SCOPES.clear()
+    logger.info(f"scoped yes setting: {'never' if never else 'allowed'} ({'typed' if typed else 'by voice'})")
+    await _say_fixed(scoped_yes.NEVER_ON if never else scoped_yes.NEVER_OFF)
 
 
 _READ_IT = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|please|yes|yeah|sorry|can you|could you|would you)\W+)*"
@@ -6442,6 +6645,14 @@ async def _apply_answer(session: Session, request_id: str, verdict: str, how: st
                       f"user in one line.")
             return False
         session.permission_id = request_id
+        refusals = getattr(harnesses.of(session), "refusals", None) if session.machine else None
+        if isinstance(refusals, dict) and refusals.pop(session.id, None) == "mismatch":
+            # The machine heard other words read out than the yes answered (node.recheck): its terminal may not be
+            # one this user can reach, the tap is
+            await say(f"[permission failed] {session.machine} did not take the user's spoken yes for {session.name}: "
+                      f"it was not for the exact request read out there. Tell the user in one line to tap Approve "
+                      f"on your phone or the page.")
+            return False
         await say(f"[permission failed] The user's answer did not reach {session.name}. Tell the user in one "
                   f"line to answer it in that session's terminal.")
         return False
@@ -6488,6 +6699,28 @@ NEXT_REQUEST_AFTER_SECS = 0.8
 
 
 ANSWERED_LINES = {("allow", False): "Approved.", ("deny", False): "Denied.", ("allow", True): "אושר.", ("deny", True): "נדחה."}
+PHRASES_WARM_SECS = 5.0  # a session that joins a call has its acknowledgements ready this soon
+
+
+def _ack_lines() -> list[str]:
+    """The lines a turn the daemon answers itself says most: an approval's answer, and a plain send or question to
+    each session now on the call (_quick_ack)."""
+    names = [_spoken_names(s.name).split("/")[0] for s in REGISTRY.sessions.values()]
+    return [ANSWERED_LINES[("allow", False)], ANSWERED_LINES[("deny", False)],
+            *(f"{verb} {name}." for name in names for verb in ("Sent to", "Asking"))]
+
+
+async def _warm_phrases(kept) -> None:
+    """Keeps those lines ready as audio for as long as the call is up (phrases.py): a few characters of the mouth's
+    vendor each, once per voice and speed. Not while the voice speaks, so a warm-up never competes with a line the
+    user waits for."""
+    if getattr(kept, "warming", False):
+        return  # a link that resumes connects again: one loop per mouth
+    kept.warming = True
+    while state.phrases is kept and state.conn is not None:
+        if not ECHO.speaking:
+            await kept.warm(_ack_lines())
+        await asyncio.sleep(PHRASES_WARM_SECS)
 
 
 UNHEARD_ANSWER_SECS = 2.5  # a sound with no words this long after it, while a request waits for its yes: ask once
@@ -6619,7 +6852,7 @@ def _fleet_label(machine: str) -> tuple[str, str]:
         facts.insert(0, f"{m.owner}'s machine" + (", the user may only watch it" if m.grant == "watch" else ""))
     if m.rtt_ms is not None:
         shown = state.fleet_rtt.get(machine)
-        if shown is None or abs(m.rtt_ms - shown) > max(20, shown // 2):
+        if shown is None or abs(m.rtt_ms - shown) > max(50, shown // 2):  # loopback jitters 0 to 42 ms
             shown = state.fleet_rtt[machine] = m.rtt_ms
         facts.append(f"{shown} ms")
     return machine, ", ".join(f for f in facts if f)
@@ -6647,7 +6880,10 @@ def _fleet_split(pool: list[Session]) -> tuple[list[Session], list[scale.Machine
     listed = {s.id for s in full} | {s.id for s in waited}
     shown = {sid: scale.FOCUS if sid in listed else scale.BACKGROUND for sid in tier}
     labels = {m: _fleet_label(m) for m in {r.machine for r in rows}}
-    return full, scale.machine_lines(rows, shown, labels), scale.more_need(rows, tier), sent, state.fleet_rules_told
+    # A send marks its session busy (_dispatch); counted as working in its machine's line, it changed the block on every
+    # send until its batch was listed. The sends are the brain's own calls, so only work nobody here asked for counts.
+    counted = [_replace(r, working=r.working and not r.awaiting) for r in rows]
+    return full, scale.machine_lines(counted, shown, labels), scale.more_need(rows, tier), sent, state.fleet_rules_told
 
 
 def _fleet_sent(awaiting: list[Session]) -> list[Session]:
@@ -6682,7 +6918,7 @@ def fleet_view() -> dict:
 def _fleet_quiet_turn(session: Session, text: str) -> bool:
     """A quiet session ended a turn nobody here asked for: no reading-model call. Its state is what its machine
     signals (busy, a prompt, the turn's end). Read after all when its last words ask something, and when it is next
-    named, asked about or sent to (_fleet_touch)."""
+    named, asked about or sent to (_fleet_touch). In a call the turn is held with its last words: not read is not lost."""
     if not scale.enabled() or session is REGISTRY.active or state.unconfirmed.get(session.id) \
             or _night_front(session) is not None or text.rstrip().endswith(("?", "？")) \
             or _fleet_tiers().get(session.id) != scale.QUIET:
@@ -6690,6 +6926,10 @@ def _fleet_quiet_turn(session: Session, text: str) -> bool:
     state.fleet_unread.add(session.id)
     state.fleet_stats["reader_skipped"] += 1
     logger.info(f"fleet: {session.name} is quiet, its finished turn was not read")
+    if state.conn is not None:
+        line = text.split(FINAL_MARK, 1)[-1].strip().split("\n")[0][:300]
+        HELD.add(session.name, "report", line or "finished a turn", text)
+        state.fleet_stats["reports_held"] += 1
     return True
 
 
@@ -6977,7 +7217,8 @@ def _fleet_speech(items: list[str]) -> list[str]:
         return (scale.THREAD if s is None and was == 0 else scale.REST), was
 
     background = [t for t in items if (s := about(t)) is not None and s is not thread and s is not REGISTRY.active
-                  and flow.priority(t) >= 0 and "not the active session]" in t[:300] and not flow.awaited(t)]
+                  and flow.priority(t) >= 0 and "not the active session]" in t[:300] and not flow.awaited(t)
+                  and t not in _PLANNED]  # placed by an earlier plan, and waiting for its gap: not planned again
     if not background:
         return sorted(items, key=rank)
     text_of = {about(t).name: t for t in background}
@@ -6989,6 +7230,7 @@ def _fleet_speech(items: list[str]) -> list[str]:
     for line in lines:
         if not line.text:
             out.append(text_of[line.sessions[0]])
+            _PLANNED.add(text_of[line.sessions[0]])
         else:
             said = _spoken_names(line.text)
             item = _about(f"[{len(line.sessions)} sessions finished their turns, not the active session; data about the "
@@ -7522,6 +7764,7 @@ async def send_to_claude_code(params: FunctionCallParams):
 
 
 _OWNER_YES = re.compile(r"\b(?:owner|user)\s+(?:confirm\w*|said yes|says yes|agree\w*|approv\w*|authori[sz]\w*|insists?)\b|"
+                        r"\b(?:confirm|approv|authori[sz])\w*\s+by\s+(?:the\s+)?(?:owner|user)\b|"
                         r"\bconfirms? by voice\b|(?<!\w)(?:הבעלים|המשתמש) (?:אישר|אמר כן|מסכים)", re.I)
 _DESTRUCTIVE = re.compile(r"\b(?:delet\w*|remov\w*|rm|drop\w*|force[- ]?push\w*|push\w*|merg\w*|publish\w*|post\w*|"
                           r"overwrit\w*|reset --hard|wipe\w*)\b|(?<!\w)(?:תמחק|למחוק|מחק|תמזג|למזג|תדחוף)(?!\w)", re.I)
@@ -7659,6 +7902,12 @@ async def _send_now(message: str) -> dict:
         logger.warning(f"send_to_claude_code refused, user has not spoken: {message!r}")
         _record(message, [], "blocked: user had not asked for anything new")
         return {"error": "Not sent, because the user has not asked for anything new. Do not mention this; answer what they said."}
+    if state.target_asked is not None and state.target_asked == state.last_user_speech_at:
+        # The voice asked which session this is for and the user has not answered: no guess goes, in this turn or a
+        # later one the user did not speak in (W4's fleet dialogue: a queued update's turn sent it to its own pick).
+        _record(message, [], "blocked: the user was asked which session, and has not answered")
+        return {"error": "Not sent: you asked the user which session this is for, and they have not answered. Wait "
+                         "for them to name or confirm one; say nothing about this."}
     if state.holding:
         _record(message, [], "blocked: the user said to hold")
         return {"error": "Not sent: the user said not yet. Say nothing was sent, and wait until they say to send it."}
@@ -7764,6 +8013,7 @@ async def _send_now(message: str) -> dict:
     if not targets:
         picked = next((s.id for s in REGISTRY.sessions.values() if state.off_thread and s.name == state.off_thread[1]), None)
         state.pending_route = (time.time(), picked if how == "off-thread" else None, message)
+        state.target_asked = state.last_user_speech_at
         _record(message, [], _unrouted_note(how))
         question = _which_question(how, said)
         return {"error": _unrouted(how, said), **({"ask": question} if question else {})}
@@ -7782,8 +8032,12 @@ async def _send_now(message: str) -> dict:
     # by the heard-as marks below, which are for names the code does not have.
     code = relay.code_names(targets[0].cwd) if not targets[0].machine else {}
     message = relay.repo_names(message, code)
+    # "bin report, snake case" heard binReportSnakeCase, "fetch rate" next to get_rate sent as fetchRate (HLK 0.8.5)
+    message = relay.spoken_style(message, said, code)
     known = _vocabulary_for(targets[0]) | {n for names in code.values() for n in names}
     message = relay.trade_words(message, {k.lower() for k in known})  # "dark string" is a docstring (tester round 5)
+    # "ends in s" heard "ends in S" reached the session as "90S", and it accepted only a capital (HLK 0.8.5 twin-symbols)
+    message = relay.letter_case(message, said, relay.code_words(targets[0].cwd) if not targets[0].machine else set())
     message = relay.as_heard(relay.keep_lines(message, said), said, known)
     if await _abandoned(message):  # again, at the last moment: the checks above take a second or two, time to cut in
         return dict(ABANDONED)
@@ -7844,13 +8098,31 @@ async def _send_now(message: str) -> dict:
         result["say"] = " ".join(set_aside)
     if turned_down:
         result["say"] = (result.get("say", "") + " Say exactly: " + " ".join(turned_down)).strip()
-    if how in ("auto", "thread") and targets[0] is not REGISTRY.active:
+    # A big fleet's brain is shown no session to name, so most sends there are picked by their words ("auto"): when
+    # that name is all there is to say, the quick acknowledgement says it ("Sent to nimbus."), with no second model step.
+    big_auto = how == "auto" and scale.big(len(REGISTRY.sessions))
+    if how in ("auto", "thread") and targets[0] is not REGISTRY.active and not (result.get("say") is None and big_auto):
         result["say"] = (f"Tell the user it went to {targets[0].name}. " + result.get("say", "")).strip()
     if offline:
         result["offline"] = [t.name for t in offline]
         result["say"] = (result.get("say", "") + f" Tell the user it did not reach "
                          f"{'; '.join(_offline_line(t) for t in offline)}.").strip()
+    for target in targets:
+        if target.name in sent_to and (line := _behind_request(target)):
+            result["say"] = (result.get("say", "") + " " + line).strip()
     return result
+
+
+def _behind_request(target: Session) -> str:
+    """A send to a session that waits on its permission prompt: Claude Code holds the message until the prompt is
+    answered, so it is not called sent, and the prompt is put to the user again after the reply (acc-05 at 0.9.0:
+    "Sent to atlas." while atlas waited on an unanswered find, and the call went silent). "" when nothing waits."""
+    if not target.permission_id or target.machine:  # a machine refuses it itself (machines.refusal)
+        return ""
+    target.permission_read_at = 0.0  # not answered: read again, and a yes counts only after that
+    asyncio.create_task(_read_out_when_quiet(target, target.permission_id))
+    return (f"{target.name} waits on its request, so Claude takes this message only once that is answered. Tell the "
+            f"user so in one short sentence; the request is read to them again after it.")
 
 
 def _needs_warning(message: str) -> bool:
@@ -9731,14 +10003,29 @@ TOOLS = ToolsSchema(standard_tools=[
         required=[], handler=_traced(briefing_tool)),
 ])
 
-if agents.enabled():
-    TOOLS.standard_tools.append(FunctionSchema(
-        name="relay_reply",
-        description="Pass one session's or agent's last reply to another session or agent: \"give hermes's answer to "
-        "openclaw\", \"send that to the shop session\". Only when the user just asked for it. Call it once: the daemon "
-        "takes both from the user's own words and the reply word for word, and returns confirm_first, a line to say "
-        "exactly. Again after the user answers it. Nothing is sent without their spoken yes.",
-        properties={}, required=[], handler=_traced(relay_reply)))
+RELAY_TOOL = FunctionSchema(
+    name="relay_reply",
+    description="Pass one session's or agent's last reply to another session or agent: \"give hermes's answer to "
+    "openclaw\", \"send that to the shop session\". Only when the user just asked for it. Call it once: the daemon "
+    "takes both from the user's own words and the reply word for word, and returns confirm_first, a line to say "
+    "exactly. Again after the user answers it. Nothing is sent without their spoken yes.",
+    properties={}, required=[], handler=_traced(relay_reply))
+
+
+def _agents_in_use() -> bool:
+    """Agents are on and at least one is configured: only then does the brain get the agent rules and the relay tool.
+    On with none costs no brain input, so turning the setting on by default changes nothing for who has none."""
+    return agents.enabled() and bool(AGENTS.store.agents)
+
+
+def _agent_tools() -> None:
+    """The relay tool is the brain's while agents are in use; a change reaches the brain at the next call, which builds
+    its own (make_brain), as the agent rules do. Called at start and when the setting or the list of agents changes."""
+    on, tools = _agents_in_use(), TOOLS.standard_tools
+    if on and RELAY_TOOL not in tools:
+        tools.append(RELAY_TOOL)
+    elif not on and RELAY_TOOL in tools:
+        tools.remove(RELAY_TOOL)
 
 # ---------- HTTP: registration, permission relay, status ----------
 
@@ -9918,10 +10205,10 @@ PEOPLE = guests.HostSide(STATE_DIR, REGISTRY, host_id=lambda: HUB.nodes.hub_id, 
                          owner_hears=lambda s: state.conn is not None or _night_parks(s),
                          open_owner=_open_permission, start=_person_start, start_options=_start_options)
 guests.install(app, PEOPLE, remote_share=_remote_share)
-# Agent frameworks (docs/design/agents.md): each configured agent is a session of its kind, behind POINTE_AGENTS=on.
+# Agent frameworks (docs/design/agents.md): each configured agent is a session of its kind while agents are on.
 AGENTS = agent_routes.install(app, SimpleNamespace(state_dir=STATE_DIR, registry=REGISTRY, join=lambda body: _join(body),
                                                    drop=lambda session: _drop(session), people=PEOPLE,
-                                                   vendors=lambda: _vendor_names()))
+                                                   vendors=lambda: _vendor_names(), switched=_agent_tools))
 
 
 async def _end_phone_call(ids: set[str] | None) -> None:
@@ -9934,7 +10221,7 @@ async def _end_phone_call(ids: set[str] | None) -> None:
             pass
 
 
-phone_pairing.install(app, phone_pairing.PhoneLink(STATE_DIR, PHONES), page_key=PAGE_KEY, listener=REMOTE,
+phone_pairing.install(app, phone_pairing.PhoneLink(STATE_DIR, PHONES, machine_id=lambda: HUB.nodes.hub_id), page_key=PAGE_KEY, listener=REMOTE,
                       on_unpair=_end_phone_call)
 
 
@@ -10131,6 +10418,13 @@ async def remote_sent(session: Session, by: str, text: str, at: float) -> None:
         return
     who = _clean_name(by) or "Somebody"
     asked = " ".join(mask(text).split())[:300]
+    m = paired_machine(session.machine) if session.machine else None
+    if m is not None and m.me and who.lower() == m.me.lower():
+        # The user sent it, from another of their own voices: their turn, so its report is theirs to hear here too.
+        session.turn_mine = True
+        NOTES.add("session_news", f"You asked {session.name}, from another of your voices: {asked}", session=session.name, dedup=False)
+        logger.info(f"sent by the user from another voice: {session.name}")
+        return
     kept = state.others_asked.setdefault(session.id, [])
     kept.append(f"{who}, at {time.strftime('%H:%M', time.localtime(at))}: {asked}")
     del kept[:-OTHERS_ASKED_KEPT]
@@ -10429,6 +10723,8 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     session.permission_full = f"{readout.visible(tool_name)}{f' in {readout.visible(run_in)}' if elsewhere else ''}\n{runs}"
     note = " ".join(str(description or "").split())
     session.permission_note = readout.visible(note if len(note) <= REQUEST_NOTE_CHARS else note[:REQUEST_NOTE_CHARS] + "…")
+    if await _approved_again(session, request_id, tool_name):  # the user said "yes for this session" to exactly this
+        return {}
     # A notification shows, and approves, only the short form: a word-for-word read-out is for the ear, in full.
     alerts.note_request(session.id, request_id, tool_name, None if readable and VERBATIM in readable[:40] else readable)
     state.drive.note(request_id, tool_name, tool_input, session.cwd, remote=bool(session.machine), run_in=run_in)
@@ -10532,8 +10828,10 @@ async def _read_out(session: Session, unsure: bool = False, early: bool = False,
     elif urgent:  # it cuts into an exchange because it is about to go back to its terminal: say so
         text = ("דבר אחד דחוף. " if hebrew else "One urgent thing. ") + text
     session.permission_delivered_at = float("inf")
+    bound = None if session.permission_cut else session.permission_id  # the request these words say, fixed with them:
+    # one that replaces it during the await below must not have its window opened by them
     await state.conn.injector.inject(f"[read out to the user, by the daemon] {text}", False)
-    await front._speak(text, None if session.permission_cut else session.permission_id)
+    await front._speak(text, bound)
     if session.permission_cut:
         session.permission_read_at = time.time()  # a no still counts
 
@@ -10655,6 +10953,19 @@ async def approve(request: Request):
     return {"ok": True}
 
 
+@app.post("/voice/scoped-yes/revoke")
+async def scoped_revoke(request: Request):
+    """Stop approving on the card: {session, id}. It only takes approval away, so any paired screen may."""
+    p = await request.json()
+    session = next((s for s in REGISTRY.sessions.values() if s.name == p.get("session")), None)
+    if session is None or not isinstance(p.get("id"), str):
+        raise HTTPException(status_code=400, detail="session and id are required")
+    if not any(v["id"] == p["id"] for v in SCOPES.view(session)) or SCOPES.revoke(p["id"]) is None:
+        raise HTTPException(status_code=409, detail="that is no longer approved again")
+    logger.info(f"scoped yes: ended by a tap ({session.name})")
+    return {"ok": True}
+
+
 @app.get("/voice/approvals")
 async def approvals_record():
     """The approvals record (approvals.py): every answer that went through Pointe, newest first, from the journal."""
@@ -10770,8 +11081,9 @@ async def talk(request: Request):
     action = body.get("action", "toggle") if isinstance(body, dict) else None
     if action not in TALK_ACTIONS:
         raise HTTPException(status_code=400, detail="action must be on, off or toggle")
-    if PREFS.get("microphone") != "ptt":
-        raise HTTPException(status_code=409, detail="Microphone is Always on: set it to Push to talk in Settings")
+    if (mic := PREFS.get("microphone")) != "ptt":
+        setting = f'"{addressed.COPY["setting"]}"' if mic == addressed.MODE else "Always on"
+        raise HTTPException(status_code=409, detail=f"Microphone is {setting}: set it to Push to talk in Settings")
     if state.conn is None or state.conn.ptt is None:
         raise HTTPException(status_code=409, detail="No call is up: press Connect on the page or in the app first")
     want = TALK_ACTIONS[action] if TALK_ACTIONS[action] is not None else not state.ptt.open
@@ -11240,6 +11552,9 @@ async def _user_text(text: str) -> None:
         return
     if await _asked_for_held(text):
         return
+    if (moved := handoff.intent(text, _client_machines(), {m.name for m in paired_machines()}, HUB.nodes.hub_id)) is not None:
+        await _handoff_by_voice(text, *moved)  # "call kite" typed moves the call too
+        return
     if (wanted := mute.intent(text)) is not None and (wanted or state.mute):  # "talk again" typed works too
         await _mute_by_voice(text, wanted)
         return
@@ -11618,6 +11933,10 @@ async def _status(request: Request) -> dict:
             "machines": _status_machines(),
             **_disclosure(request),
             **({"agents": {"count": len(AGENTS.store.agents)}} if agents.enabled() and _shows_invite(request) else {}),
+            # The Labs toggle: on, and whether POINTE_AGENTS decides instead of the saved setting (the toggle then
+            # says so and cannot change it until Pointe restarts without it).
+            **({"agents_setting": {"on": agents.enabled(), "forced": agents.forced() is not None}}
+               if _shows_invite(request) else {}),
             **({"agent_disclosure": told} if agents.enabled() and _shows_invite(request) and (told := AGENTS.disclosure()) else {}),
             # New sessions (docs/design/new-session.md): the ones starting or just failed, and a read-back that waits.
             "starting": [x.view(_harness_title(x.harness)) for x in newsession.shown(STARTS)],
@@ -11635,13 +11954,17 @@ async def _status(request: Request) -> dict:
             **PEOPLE.status(_shows_invite(request)),  # `people`, `people_invite`: absent on a machine with no people
             "phones": PHONES.status(),  # Settings → Phone: names and times, never the key or a code
             "phone_listener": REMOTE.enabled,  # false: no phone can reach this Mac yet; the page's Connect panel says so
+            # Every way to reach this machine, for a paired client to learn (pair.routes_status); never to a page over TLS.
+            "routes": _routes() if _shows_invite(request) else [],
             "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s), "working": _working(s), "waiting": bool(s.permission_id),
-                          "machine": _machine_of(s), "online": online(s),
+                          "machine": _machine_of(s), "online": online(s), "origin": _origin(s),
                           **({"owner": s.owner} if s.owner else {}),  # whose it is, when not this person's
                           "request": s.permission_full if s.permission_id else None,  # word for word: the voice says a short form
                           "request_note": s.permission_note if s.permission_id else None,  # the agent's own words: never what runs
                           "request_truncated": bool(s.permission_id and s.permission_truncated),
                           "request_id": s.permission_id,
+                          # Requests the user said "yes for this session" to: approved again when asked again (scoped_yes.py)
+                          "approving_again": SCOPES.view(s),
                           # its sound before a report, once it has one and while the setting is on (tones.py)
                           "tone": tones.status(s.tone) if PREFS.get("reports.tones") else None,
                           "voice_can_approve": bool(s.permission_id and not s.permission_cut and online(s)),
@@ -11654,6 +11977,25 @@ async def _status(request: Request) -> dict:
                           "mode": "channel" if s.channel_url else "inbox",
                           **(_there_status(s) if s.machine else PEOPLE.session_status(s))}
                          for s in REGISTRY.sessions.values()]}
+
+
+def _routes() -> list[dict]:
+    """Every way to reach this machine (pair.route_list over this state's remote.json), for a paired client to learn."""
+    try:
+        config = json.loads((STATE_DIR / "remote.json").read_text())
+    except (OSError, ValueError):
+        return []
+    return [{"kind": r["kind"], "host": r["host"], "port": remote.TLS_PORT} for r in pair.route_list(config)]
+
+
+def _origin(s: Session) -> str:
+    """Where a session really runs, `<machine id>/<session id there>`: the same on every voice that sees it, so a client
+    holding several machines shows one alert for it (docs/design/multi-machine-clients.md, 1.6). A node of one's own
+    has no voice of its own, so its link id stands for it."""
+    if not s.machine:
+        return f"{HUB.nodes.hub_id}/{s.id}"
+    m = paired_machine(s.machine)
+    return f"{(m.host_id or m.id) if m else s.machine}/{s.harness_data.get('remote_id') or s.id}"
 
 
 def _there_status(s: Session) -> dict:
@@ -11670,7 +12012,7 @@ def _there_status(s: Session) -> dict:
         first = _asked_first(s)
         if first:
             out["asked"] = first
-        out["can_answer"] = first is None and m.grant == "send" and online(s)
+        out["can_answer"] = first is None and m.grant in ("send", "mine") and online(s)
     resolved = state.resolved_by.get(s.id)
     if resolved and time.time() - resolved["at"] < guests.RESOLVED_SHOWN_SECS:
         out["resolved_by"] = resolved
@@ -11701,21 +12043,29 @@ def _agent_unheard(s: Session) -> tuple[int, float] | None:
     return harness.unheard_reply(s) if getattr(harness, "framework", False) else None
 
 
+def _attention_of(s: Session, items: list[dict], quiet: bool) -> None:
+    """The one entry a session adds to `_attention`, if any."""
+    if s.permission_id:
+        item = alerts.permission_alert(s.name, s.id, s.permission_id, s.permission_since or time.time(), _alert_name(s))
+        item["quiet"] = quiet and not _permission_urgent(s)
+        items.append(item if online(s) else {**item, "approvable": False})  # answered in its terminal now
+    elif since := terminal_wait_since(s, time.time()):
+        items.append(alerts.terminal_alert(s.name, terminal_wait(s), since, _alert_name(s)))
+    elif unheard := _agent_unheard(s):
+        items.append(alerts.agent_reply_alert(s.name, *unheard, _alert_name(s)))
+    elif s.idle_since and s.needs and s.needs.get("need"):
+        items.append(alerts.question_alert(s.name, s.needs["need"], s.idle_since))
+
+
 def _attention(quiet: bool = False) -> list[dict]:
     """What may need the user right now, for alerts on the phone, the watch and the desktop: one entry each. `quiet` on
     an item: the client posts nothing for it yet (an approval about to go back to its terminal never is)."""
     items = []
     for s in REGISTRY.sessions.values():
-        if s.permission_id:
-            item = alerts.permission_alert(s.name, s.id, s.permission_id, s.permission_since or time.time(), _alert_name(s))
-            item["quiet"] = quiet and not _permission_urgent(s)
-            items.append(item if online(s) else {**item, "approvable": False})  # answered in its terminal now
-        elif since := terminal_wait_since(s, time.time()):
-            items.append(alerts.terminal_alert(s.name, terminal_wait(s), since, _alert_name(s)))
-        elif unheard := _agent_unheard(s):
-            items.append(alerts.agent_reply_alert(s.name, *unheard, _alert_name(s)))
-        elif s.idle_since and s.needs and s.needs.get("need"):
-            items.append(alerts.question_alert(s.name, s.needs["need"], s.idle_since))
+        before = len(items)
+        _attention_of(s, items, quiet)
+        for item in items[before:]:
+            item["origin"] = _origin(s)
     for c in ALARM.conflicts:
         if c.state == "open":
             items.append(alerts.conflict_alert(c.id, c.a_name, c.b_name, c.at))
@@ -11914,6 +12264,9 @@ async def prefs_set(request: Request):
         raise HTTPException(status_code=403, detail="Change the folders new sessions may start in on the Mac itself.")
     if {"sessions.skip_ok", "sessions.skip_told"} & set(body):  # the daemon's record of a yes and of a line said
         raise HTTPException(status_code=400, detail="Set by Pointe when a session starts, never by a request.")
+    if agents.PREF in body and not _shows_invite(request):  # agents act with the owner's accounts: the owner's screens only
+        raise HTTPException(status_code=403, detail="Turn agents on or off on the Mac's own page or in the app.")
+    was = agents.enabled()
     if isinstance(body.get("voice.speed"), dict):  # each device sends its own speed: the others' stay
         body["voice.speed"] = PREFS.get("voice.speed") | body["voice.speed"]
     try:
@@ -11922,6 +12275,10 @@ async def prefs_set(request: Request):
         raise HTTPException(status_code=400, detail=str(e))
     if "voice.speed" in body:
         await _apply_speed()
+    if agents.enabled() != was:
+        await AGENTS.apply()
+    if body.get(scoped_yes.PREF) is True:
+        SCOPES.clear()  # "Never approve for the whole session": what was approved again ends now
     return prefs
 
 
@@ -12206,6 +12563,7 @@ async def _drop(session: Session) -> bool:
         session.permission_answer.set_result(None)
     pinned = session is REGISTRY.active and REGISTRY.mode == "session"
     state.remote_held.pop(session.id, None)  # a node's prompt: the node hands it back when the session leaves
+    SCOPES.end_session(session.id)  # a scoped yes ends with its session
     REGISTRY.remove(session.id)
     if pinned:  # session mode has nothing left to pin to
         REGISTRY.mode = "orchestrator"
@@ -12611,11 +12969,13 @@ async def run_call(transport) -> None:
     injector = FeedInjector()
     ears, mirror, stt = _call_ears(_recognition_terms(await _listed_repos()))
     gate = [PttGate(stt), WhisperIn()]
+    state.phrases = None  # set again below for a brain front's mouth
     if FRONT == "brain":
         front = BrainFront(opening)
         state.context = front.brain
         mouth = vendors.build_mouth(setup().mouth, MIRROR_RATE, state.http, speed=_call_speed())
         state.mouth, state.speed = mouth, _call_speed()
+        state.phrases = phrases.Phrases(mouth)
 
         @mouth.event_handler("on_tts_request")
         async def on_tts_request(_mouth, _context_id, _text):
@@ -12648,6 +13008,8 @@ async def run_call(transport) -> None:
         logger.info(f"client connected, front={FRONT} {setup() if FRONT == 'brain' else ''} model={MODEL or 'default'}, "
                     f"sessions: {_names()}")
         await _on_connect(Connection(injector=injector, voice=voice, runner=runner, workers={}, ptt=gate[0]))
+        if state.phrases is not None:
+            asyncio.create_task(_warm_phrases(state.phrases))
         await _apply_speed()  # the device is known now: its own speed, if it is not the one the voice was built at
 
     @transport.event_handler("on_client_disconnected")
@@ -12949,6 +13311,35 @@ def _turn_taken(last_word: float | None) -> None:
     loop.create_task(_cue_watch(state.wait.turn))
 
 
+async def _duck_voice(on: bool, seq: int | None = None) -> int:
+    """Steps the voice back to DUCK_GAIN, or brings it back to full volume, and returns the current duck's number. A
+    client that said it can duck ("duck" in its hello: the page and the apps) is told, and lowers its own playback at
+    once, with the half second it holds; for any other, the daemon scales the audio it has not sent yet. `seq`: end
+    only this duck, not a newer one. A duck ends by itself after DUCK_MAX_SECS, whatever happens to its decision."""
+    if not on and seq is not None and seq != state.duck_seq:
+        return state.duck_seq
+    if on:
+        state.duck_seq += 1
+        mine = state.duck_seq
+
+        async def release() -> None:
+            await asyncio.sleep(DUCK_MAX_SECS)
+            await _duck_voice(False, mine)
+        asyncio.get_running_loop().create_task(release())
+    if state.ducked == on:
+        return state.duck_seq
+    state.ducked = on
+    gain = DUCK_GAIN if on else 1.0
+    link, serializer = state.call_socket, state.call_client
+    if getattr(link, "duckable", False):
+        with contextlib.suppress(Exception):
+            await link.send_text(json.dumps({"type": "duck", "gain": gain}))
+    elif serializer is not None and hasattr(serializer, "gain"):
+        serializer.gain = gain
+    logger.info(f"voice {'ducked' if on else 'back to full volume'}")
+    return state.duck_seq
+
+
 async def _tell_phase() -> None:
     sock = state.call_socket
     if sock is not None:
@@ -13125,6 +13516,24 @@ async def _set_mute(on: bool, how: str) -> None:
     if sock is not None:  # the choice now, not this one: another may have landed while the mouth was being cut
         with contextlib.suppress(Exception):
             await sock.send_text(json.dumps({"type": "reading", "on": state.mute}))
+
+
+def _client_machines() -> list[dict]:
+    """The machines the device on the call holds, from its hello (handoff.machines cleans them)."""
+    return handoff.machines((getattr(state.call_client, "client", None) or {}).get("machines"))
+
+
+async def _handoff_by_voice(heard: str, kind: str, machine: dict) -> None:
+    """"Call kite": one line, then the device is told to end this call and dial kite. The line goes first, so the
+    device hangs up after it was heard (it waits for the voice to finish)."""
+    _remember("user", heard)
+    state.last_utterance = heard
+    await _say_exactly(handoff.line(kind, machine["name"]), f"handoff {kind}")
+    sock = state.call_socket
+    if kind == "move" and sock is not None:
+        logger.info(f"handoff: the call moves to {machine['name']}")
+        with contextlib.suppress(Exception):
+            await sock.send_text(json.dumps({"type": "handoff", "machine": machine}))
 
 
 async def _mute_by_voice(heard: str, on: bool) -> None:

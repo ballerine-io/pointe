@@ -26,7 +26,7 @@ cloudpickle                      needed by joblib
 colorama                         needed by loguru, pytest, tqdm
 confection                       needed by spacy, thinc, weasel
 coverage                         needed by pytest-testmon (records which code each test runs)
-cryptography                     node group: the node's TLS link and pairing (nodelink.py); also google-auth
+cryptography                     node group: the node's TLS link and pairing (nodelink.py); OpenClaw device key (harnesses/openclaw_device.py); also google-auth
 csvw                             needed by segments
 ctranslate2                      needed by faster-whisper
 curated-tokenizers               needed by spacy-curated-transformers

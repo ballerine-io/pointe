@@ -1,6 +1,15 @@
 # Agents: talking with agent frameworks by voice
 
-Status: built behind `POINTE_AGENTS=on` (off by default) until the proof on real OpenClaw and Hermes passes.
+Status: a Labs setting (`agents.on` in the daemon's prefs, Settings, Labs, Agents on the page, the iPhone and the
+Mac), on by default since the 2026-11-28 proof; `POINTE_AGENTS=on|off` overrides it. Turning it on or off applies at
+once: the configured agents join or leave the voice, and the brain's relay tool and agent rules follow at the next call.
+On with no agent configured is inert: nothing is registered, and the brain gets neither the agent rules nor the relay
+tool until one is added (`daemon._agents_in_use`), so the default costs nobody brain input.
+
+On by default, because an empty agent list does nothing and the setting was lost at every reboot
+when it lived in the environment. Evidence: a live run on the finished build 2f62a68b (every step passed, the setting turned on without a restart, the Hebrew
+switch and back, no brain failure; judges natural from both vendors), the tests in `tests/test_agents_daemon.py` (on and off without a restart, inert with
+none). If that is wrong for a user, Settings, Labs, Agents turns it off, or `POINTE_AGENTS=off`.
 
 ## The problem
 
@@ -27,7 +36,7 @@ approvals, people and grants. So each configured agent is registered as a `Sessi
 
 | Harness (`label`) | Surface | Turn | Approvals | Stop |
 |---|---|---|---|---|
-| `openclaw` | Gateway WebSocket, protocol 4, operator client with the gateway token | `chat.send {sessionKey: agent:<id>:pointe-<name>}`, reply = the `chat` event with `state: final` | `exec.approval.requested` → `hold_permission` → `exec.approval.resolve` (`allow-once` / `deny`) | `chat.abort` |
+| `openclaw` | Gateway WebSocket, protocol 4, operator client with the gateway token and a signed device identity (approved once by the gateway's owner when it is not on loopback) | `chat.send {sessionKey: agent:<id>:pointe-<name>}`, reply = the `chat` event with `state: final` | `exec.approval.requested` → `hold_permission` → `exec.approval.resolve` (`allow-once` / `deny`) | `chat.abort` |
 | `hermes` | API server Runs API with the API key | `POST /v1/runs {input, session_id}`, then `GET /v1/runs/{id}` until terminal | `pending_controls` of kind approval → `hold_permission` → `POST /v1/runs/{id}/approval` (`once` / `deny`) | `POST /v1/runs/{id}/stop` |
 | `a2a` | A2A 1.0 JSON-RPC (`SendMessage` with `returnImmediately`, `GetTask`; `message/send`, `tasks/get` for pre-1.0 servers) | one task per turn, `contextId` = the conversation | none on the wire: the agent's own policy decides | `CancelTask` |
 | `openai` | OpenAI-compatible chat completions | the whole conversation in `messages`, a stable `user` | none on the wire | the request is cancelled |
@@ -46,17 +55,25 @@ and `spawn` are false.
 
 `$STATE/agents.json` (0600) holds each agent's name, kind, URL, the agent id within the framework (OpenClaw), and the
 Keychain item that holds its credential (`pointe.agent.<name>`). The credential itself is never in the file, a log, a
-command line or a response. With the flag on, the daemon registers a session for each entry at start and when one is
-added; with it off, nothing is registered and the file is left alone.
+command line or a response. An OpenClaw agent also has a device key, `pointe.agent.<name>.device` (an Ed25519 private
+key, made on its first connect and never replaced while the Keychain may hold it): OpenClaw keeps a device-less
+backend's scopes only on direct loopback, so a gateway reached through a tunnel, Docker's published port or a network
+grants Pointe nothing until its owner approves that device (`openclaw devices approve <requestId>`). The state is then
+"blocked" ("connected, not allowed to send", with the command and the device id), not "online". With agents on, the daemon registers a session for each entry at start, when one is
+added and when the setting turns on; with it off, nothing is registered and the file is left alone.
 
 - CLI: `pointe agent add <kind> <url> [--name NAME] [--agent ID]` asks for the credential with hidden typing (a Mac
   dialog, as `pointe key` does) and checks it with one cheap authenticated call before saving; `pointe agents` lists
-  them with their state; `pointe agent remove <name>` removes the entry, its session and its Keychain item.
+  them with their state; `pointe agent remove <name>` removes the entry, its session and its Keychain items.
 - HTTP: `GET /voice/agents`, `POST /voice/agents`, `DELETE /voice/agents/{name}`, for the page, the iPhone and the Mac
   (the Agents section of Settings, one shared SwiftUI screen). The credential travels once, over the same
   authenticated local or paired channel as everything else, and goes straight to the Keychain.
-- A URL must be http(s). A non-loopback `http://` URL is refused unless it is a private address (the credential would
-  cross the network in clear).
+- A URL must be http(s). A non-loopback `http://` URL is refused unless it is a private name or address (the
+  credential would cross the network in clear): a private or CGNAT address (Tailscale, Twingate), `.local`,
+  `.internal` (a Twingate alias), `.ts.net` or a one-word name (Tailscale MagicDNS).
+- A2A: the JSON-RPC address is the card's path at the agent's own scheme, host and port. OpenClaw and Hermes build the
+  card from the Host header and always say `http`, so behind a TLS proxy the advertised address would carry the token
+  in clear; a card may also name another host.
 
 ## Turns are asynchronous
 
@@ -116,8 +133,10 @@ Pointe answers only "once" or "deny", never "always" or "for the session". When 
 nothing and the framework's own timeout applies (OpenClaw: `askFallback`, deny by default; Hermes: 300 s, then deny).
 
 The A2A and chat completions surfaces carry no approvals: the agent's own policy decides. `capabilities.approvals` is
-false for them, so the brain and the screens never promise one. OpenClaw ships with `ask=off`; the docs tell the owner
-how to turn approvals on.
+false for them, so the brain and the screens never promise one. OpenClaw ships with `security: full`, `ask: off` (no
+prompt at all); docs/agents.md recommends `tools.exec.mode: ask` (allowlist, ask on a miss, fallback deny) for OpenClaw
+and Hermes's own default `approvals.mode: manual`, and says why not `full`, `auto` or `smart` (nobody, or a model,
+approves).
 
 ## People and privacy
 
@@ -126,7 +145,7 @@ how to turn approvals on.
   the existing grants (`send`, `watch`) then apply. No new permission system.
 - **Vendors.** An agent's replies are transcribed into the call like a session's: the brain, the reader and the voice
   vendors of the current setup receive them. After an agent is added, the screens show once which services that is
-  (`disclosure` in `/voice/status`, as after a machine is added), and `pointe agent add` prints it.
+  (`agent_disclosure` in `/voice/status`, as `disclosure` after a machine is added), and `pointe agent add` prints it.
 - The agent sees each request as a relay from the user's voice assistant (`VOICE_PREFIX`), as a coding session does.
 
 ## Failure modes

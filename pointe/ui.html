@@ -335,6 +335,7 @@
   .ask .need.asked { color: var(--muted); font-variant-numeric: tabular-nums; }
   .ask.done { border-color: var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
   .ask.done .what { font-size: 13px; } .ask.done .need { margin-top: 0; }
+  .ask.done.scoped { display: block; } .ask.done.scoped .need { margin-top: 4px; }  /* a scoped yes: its request in full, and Stop */
   #new-there { color: var(--muted); font-size: 12.5px; line-height: 1.45; } #new-there:empty { display: none; }
   .ask .answer.one button { flex: 0 0 auto; min-width: 96px; }
   #mach-add { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
@@ -1336,6 +1337,7 @@
         <button type="button" data-section="g-newsessions" onclick="settingsJump('g-newsessions')">New sessions</button>
         <button type="button" data-section="g-conflicts" onclick="settingsJump('g-conflicts')">Conflict alarm</button>
         <button type="button" data-section="g-alerts" onclick="settingsJump('g-alerts')">Alerts</button>
+        <button type="button" data-section="g-permissions" onclick="settingsJump('g-permissions')">Permissions</button>
         <button type="button" data-section="g-approvals" onclick="settingsJump('g-approvals')">Approvals record</button>
         <button type="button" data-section="g-appearance" onclick="settingsJump('g-appearance')">Appearance</button>
         <button type="button" data-section="g-about" onclick="settingsJump('g-about')">About</button>
@@ -1449,6 +1451,9 @@
         <section id="agents" class="group" aria-labelledby="agents-h" hidden>
           <h3 id="agents-h">Agents</h3>
           <div class="card">
+            <label class="tick"><input type="checkbox" id="agents-on" onchange="setAgentsOn(this.checked)"> Agents (Labs): OpenClaw, Hermes and other agents in your call</label>
+            <div class="note" id="agents-forced" hidden></div>
+            <div id="agents-body">
             <ul class="mlist" id="agents-list"></ul>
             <div class="note" id="agents-none" hidden>No agents yet. Connect OpenClaw, Hermes, or any agent that speaks A2A or the OpenAI chat API.</div>
             <div class="ok" id="agents-done" role="status"></div>
@@ -1463,6 +1468,7 @@
               <div id="agent-adding" role="status"></div>
             </form>
             <div id="agent-disclosure"></div>
+            </div>
           </div>
           <div class="note foot">Talk to an agent like a session: "talk to hermes", or "ask openclaw to …". Its replies come in when
             it is done, and wait in "what needs me" if you are busy. OpenClaw: the gateway token. Hermes: the API server key. The
@@ -1632,6 +1638,13 @@
           <div class="note foot">A notification shows what Pointe would read out, never the hidden full text. Its Approve needs an
             unlocked iPhone or a watch on your wrist instead of Face ID, and only for a request Pointe can read out; anything
             else opens the app. Phone alerts need the call to be up or the app open.</div>
+        </section>
+        <section class="group" id="g-permissions">
+          <h3>Permissions</h3>
+          <div class="card" id="pref-never-session-card">
+            <label class="tick"><input type="checkbox" id="pref-never-session"> Never approve for the whole session</label>
+            <div class="hint" id="pref-never-session-hint"></div>
+          </div>
         </section>
         <section class="group" id="g-approvals">
           <h3>Approvals record</h3>
@@ -2058,13 +2071,16 @@
     const waiting = s.sessions.filter(x => x.waiting && x.request_id && (x.capabilities || {}).approvals !== false && grantOf(s, x) !== 'watch').sort((a, b) => (a.online === false) - (b.online === false) || (b.name === s.active) - (a.name === s.active));
     const first = waiting[0];
     const answered = s.sessions.filter(answeredNow);  // a person answered a request: one line says who, for a moment
+    const again = s.sessions.flatMap(x => (x.approving_again || []).map(v => [x, v]));  // what a scoped yes approves again
     const key = (first ? first.request_id + waiting.length + ((s.voice_lock || {}).unsure_streak >= 3) + !!(s.drive && s.drive.on)
                          + (first.online === false) + machineView(s).mixed + (first.can_answer === false) + ((first.asked || {}).name || '') : '')
-                + answered.map(x => `|${x.name}|${x.resolved_by.name}|${x.resolved_by.verdict}|${x.resolved_by.at}`).join('');
+                + answered.map(x => `|${x.name}|${x.resolved_by.name}|${x.resolved_by.verdict}|${x.resolved_by.at}`).join('')
+                + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('');
     if (armed.id === undefined) armed = {id: first ? first.request_id : null, until: 0};
     if (key !== attentionShown) {
       attentionShown = key;
-      $('attention').replaceChildren(...(first ? [approvalCard(first, s, waiting.length - 1)] : []), ...answered.map(x => answeredLine(x, s)));
+      $('attention').replaceChildren(...(first ? [approvalCard(first, s, waiting.length - 1)] : []), ...answered.map(x => answeredLine(x, s)),
+                                     ...again.map(([x, v]) => scopedLine(x, v, s)));
     }
     const blocked = s.sessions.filter(needsYou);
     if (!meetOn) document.title = (blocked.length ? `(${blocked.length}) ` : '') + 'Pointe';
@@ -2919,15 +2935,17 @@
         const sink = call.ctx.createGain(); sink.gain.value = 0;  // a worklet with no path to the speakers may never run
         mic.connect(capture).connect(sink).connect(call.ctx.destination);
         call.player = new AudioWorkletNode(call.ctx, 'player', {outputChannelCount: [1]});
-        call.player.connect(call.ctx.destination);
+        call.duck = call.ctx.createGain();  // the voice steps back while a voice over it is judged ({type: 'duck'})
+        call.player.connect(call.duck).connect(call.ctx.destination);
       }
       await call.ctx.resume();
     } catch (e) { call.state = 'off'; micError = CONNECT_COPY.micFailed(e.message || e.name); showState(); return; }
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/voice/call${muteQuery()}`);
     ws.binaryType = 'arraybuffer'; call.ws = ws;
     ws.onopen = () => { call.state = 'live'; wantCall = true; call.heard = Date.now(); mediaQuiet(); claimMediaKeys(); pttReset(); showState();
+      call.duck.gain.value = 1;  // a duck from the last link never carries over
       // Protocol 5 (phone.py): the token of the call this page is on brings it back over this new link, as it was.
-      ws.send(JSON.stringify({type: 'hello', protocol: 5, device: remotePage ? 'phone browser' : 'page', capabilities: ['ptt', 'resume'],
+      ws.send(JSON.stringify({type: 'hello', protocol: 5, device: remotePage ? 'phone browser' : 'page', capabilities: ['ptt', 'resume', 'duck'],
                               ...(call.token ? {resume: call.token} : {})}));
       // Protocol 4 (phone.py): here, every 2 s, whatever arrives; on a path slower than the bot's voice the pings wait behind it.
       clearInterval(call.alive); call.answered = 0;
@@ -2938,6 +2956,7 @@
       if (typeof e.data === 'string') {
         const m = JSON.parse(e.data);
         if (m.type === 'interrupt') call.player.port.postMessage('flush');
+        if (m.type === 'duck' && typeof m.gain === 'number') call.duck.gain.setTargetAtTime(Math.min(1, Math.max(0, m.gain)), call.ctx.currentTime, 0.015);
         if (m.type === 'ping') { call.rtt = m.rtt_ms; call.answered = m.id; ws.send(JSON.stringify({type: 'pong', id: m.id})); }  // protocol 2 heartbeat
         if (m.type === 'ptt' && typeof m.open === 'boolean') pttRemote(m.open);  // a system-wide shortcut pressed on the Mac
         if (m.type === 'reading' && typeof m.on === 'boolean') muteRemote(m.on);  // said by voice: this browser keeps it
@@ -4537,6 +4556,9 @@
     // Permissions for new sessions (prefs "sessions.permissions"): its words in the markup are NEW_SESSION_COPY's (tested)
     text('pref-permissions-hint', NEW_SESSION_COPY.permissionsHint);
     $('pref-permissions').value = prefs['sessions.permissions'] === 'ask' ? 'ask' : 'skip';
+    // The stricter choice for a scoped yes (prefs "approvals.never_for_session", off by default): SCOPED_COPY's words
+    text('pref-never-session-hint', SCOPED_COPY.hint);
+    $('pref-never-session').checked = prefs['approvals.never_for_session'] === true;
     await loadSchedule();
   }
   // Settings' section list: a click scrolls the panel to the group; scrolling marks the group in view. A group the
@@ -4571,20 +4593,29 @@
     for (const id of SETTINGS_SECTIONS) if (!$(id).hidden && (cur === null || $(id).offsetTop <= top)) cur = id;
     if (cur) settingsMark(cur);
   });
-  // Settings → Agents (docs/design/agents.md): agents built on agent frameworks, shown while the Mac runs them
-  // (POINTE_AGENTS=on). Connect sends the credential once; the Mac checks it and keeps it in its Keychain.
+  // Settings → Agents (docs/design/agents.md): the Labs switch, then agents built on agent frameworks while the Mac runs
+  // them. Connect sends the credential once; the Mac checks it and keeps it in its Keychain.
   let agentsPage = null, agentsShown = '', agentRemoving = null, agentAdding = false, agentSeen = new Set();
   async function loadAgents() {
     try { const r = await fetch('/voice/agents'); agentsPage = r.ok ? await r.json() : null; } catch (e) { agentsPage = null; }
   }
   function agentFacts(a) {
-    const state = a.state === 'online' ? 'answers' : a.state === 'offline' ? (a.why ? `offline: ${a.why}` : 'offline') : 'not checked yet';
+    const state = a.state === 'online' ? 'answers' : a.state === 'offline' ? (a.why ? `offline: ${a.why}` : 'offline')
+      : a.state === 'blocked' ? `connected, not allowed to send${a.why ? ': ' + a.why : ''}` : 'not checked yet';
     return [a.title, a.url, state, a.approvals ? 'approvals come to you' : ''].filter(Boolean).join(' · ');
   }
   function showAgents(s) {
-    const on = !!s.agents && canInvite && !remotePage;
-    $('agents').hidden = !on;
-    if (!on) return;
+    // agents_setting: the Labs toggle, on this Mac's own page; a Mac without it shows the section only while agents run.
+    const setting = s.agents_setting || (s.agents ? {on: true, forced: true} : null);
+    $('agents').hidden = !(setting && canInvite && !remotePage);
+    if ($('agents').hidden) return;
+    const box = $('agents-on');
+    if (!setAgentsOn.busy) box.checked = setting.on;
+    box.disabled = setting.forced || !!setAgentsOn.busy;
+    $('agents-forced').hidden = !setting.forced;
+    text('agents-forced', setting.forced ? `POINTE_AGENTS=${setting.on ? 'on' : 'off'} decides until Pointe restarts without it.` : '');
+    $('agents-body').hidden = !s.agents;
+    if (!s.agents) return;
     const count = s.agents.count || 0;
     if (!agentsPage || (agentsPage.agents || []).length !== count) { if (!showAgents.loading) { showAgents.loading = true; loadAgents().then(() => { showAgents.loading = false; agentsShown = ''; showAgents(status); }); } }
     const page = agentsPage || {agents: [], kinds: []};
@@ -4597,7 +4628,7 @@
       agentsShown = sig;
       $('agents-none').hidden = page.agents.length > 0;
       $('agents-list').replaceChildren(...page.agents.map(a => {
-        const li = el('li'), away = a.state === 'offline';
+        const li = el('li'), away = a.state === 'offline' || a.state === 'blocked';
         li.append(el('span', 'mn', a.name), el('span', 'mmeta' + (away ? ' away' : ''), agentFacts(a)));
         const sure = agentRemoving && agentRemoving.name === a.name && Date.now() < agentRemoving.until;
         const b = el('button', sure ? 'sure' : '', sure ? `Remove ${a.name}?` : 'Remove');
@@ -4619,6 +4650,14 @@
     }
     $('agent-addbtn').disabled = agentAdding;
     text('agent-adding', agentAdding ? 'Checking the agent…' : '');
+  }
+  async function setAgentsOn(on) {
+    setAgentsOn.busy = true; $('agents-err').textContent = '';
+    const r = await postSafe('/voice/prefs', {'agents.on': on});
+    setAgentsOn.busy = false;
+    if (!r.ok) { $('agents-on').checked = !on; $('agents-err').textContent = r.detail || 'Not changed: the Mac did not answer.'; }
+    agentsPage = null; agentsShown = '';
+    refresh();
   }
   function agentKindPicked() {
     const kind = $('agent-kind').value, name = $('agent-name');
@@ -4642,7 +4681,7 @@
     if (!r || !r.ok) { $('agents-err').textContent = said === 'forbidden' ? "Only the Mac's own page or the app can do this." : said || 'Not added.'; showAgents(status); return; }
     $('agent-secret').value = '';
     const made = await r.json().catch(() => ({}));
-    $('agents-done').textContent = `${made.name} is in your voice.`;
+    $('agents-done').textContent = `${made.name} is in your voice.` + (made.needs ? ` Before it takes a message: ${made.needs}` : '');
     agentsPage = null; agentsShown = '';
     refresh();
   }
@@ -4689,6 +4728,12 @@
                        `${m.sessions || 0} session${m.sessions === 1 ? '' : 's'}`, m.key_fp ? `key ${m.key_fp}` : ''].filter(Boolean);
         li.append(el('span', 'mmeta' + (away ? ' away' : ''), facts.join(' · ')));
         if (m.notice) li.append(el('span', 'mmeta away', m.notice));  // a link takeover from another address
+        if (m.page) {  // one of my own machines: its own page, paired there once (pointe pair link on it)
+          const a = el('a', 'mlink', 'Open its page');
+          a.href = m.page; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          a.dataset.machinePage = m.name;
+          li.append(a);
+        }
         if (!m.here && canInvite && !remotePage) {  // the same owner check as an invite; over the phone's listener the Mac refuses a revoke (hub_nodes.owner)
           // A machine I invited is revoked; one I was invited to is removed from my voice (the same route, the daemon knows which).
           const sure = asking === m.name, b = el('button', sure ? 'sure' : '', m.owner ? (sure ? PEOPLE_COPY.removeAsk(m.name) : PEOPLE_COPY.remove) : sure ? `Revoke ${m.name}?` : 'Revoke');
@@ -4821,6 +4866,36 @@
     const key = `${x.name}|${r.at}`;
     if (!answeredSeen.has(key)) { answeredSeen.set(key, Date.now()); setTimeout(() => { render(); if (answeredSeen.size > 50) answeredSeen.clear(); }, ANSWERED_MS + 50); }
     return Date.now() - answeredSeen.get(key) < ANSWERED_MS;
+  }
+  // A scoped yes (scoped_yes.py): the words, word for word scoped_yes.COPY and ScopedYesCopy in the apps (tests/test_scoped_yes_ui.py).
+  const SCOPED_COPY = {
+    setting: 'Never approve for the whole session',
+    hint: 'Off: answer a request with “yes for this session”, and Pointe approves the exact same request again in that session, saying so each time, until the session ends, the call ends, or you say “stop approving that”. On: every request is asked.',
+    section: 'Permissions',
+    card: 'Approved again for this session',
+    uses: 'Approved again {n} times',
+    unused: 'Not needed again yet',
+    stop: 'Stop approving',
+    failed: 'Not stopped: try again.',
+  };
+  // One line per request a scoped yes approves again: the exact request, how often, and one tap to stop it.
+  function scopedLine(x, v, s) {
+    const c = SCOPED_COPY, b = el('div', 'ask done scoped'); b.dataset.scope = v.id;
+    b.append(el('div', 'what', whoLabel(x, machineView(s))), el('div', 'need', `${c.card} · ${v.uses ? c.uses.replace('{n}', v.uses) : c.unused}`),
+             el('div', 'need exact', v.request));
+    const err = el('div', 'need err', ''); err.setAttribute('role', 'alert'); err.hidden = true;
+    const stop = el('button', 'deny', c.stop);
+    stop.onclick = async e => {
+      e.stopPropagation(); stop.disabled = true;
+      let ok = false;
+      try { ok = (await fetch('/voice/scoped-yes/revoke', {method: 'POST', headers: {'content-type': 'application/json'},
+                                                           body: JSON.stringify({session: x.name, id: v.id})})).ok; } catch (e) {}
+      if (!ok) { err.textContent = c.failed; err.hidden = false; stop.disabled = false; }
+      refresh();
+    };
+    const row = el('div', 'answer one'); row.append(stop);
+    b.append(err, row);
+    return b;
   }
   function answeredLine(x, s) {
     const b = el('div', 'ask done'); b.setAttribute('role', 'status');
@@ -5270,7 +5345,7 @@
       microphone: $('pref-mic').value, 'turns.patience': $('pref-patience').value, 'alerts.watch_approve': $('pref-watch').checked,
       'show.on_phone': $('pref-showphone').checked, 'conflicts.on': $('pref-conflicts').checked,
       'conflicts.spoken': $('pref-conflicts-spoken').value === 'spoken', 'sessions.permissions': $('pref-permissions').value,
-      ...thinkingPrefs(), ...tonesPrefs()})});
+      'approvals.never_for_session': $('pref-never-session').checked, ...thinkingPrefs(), ...tonesPrefs()})});
     if (r.ok) { ptt.key = pendingKey; localStorage.setItem('pointe.pttKey', ptt.key); pttSetStyle($('pref-style').value); refresh(); }
     if (r.ok) localStorage.setItem('pointe.desktopAlerts', $('pref-desktop').checked ? 'on' : 'off');
     if (r.ok) { $('setok').textContent = 'Saved.'; setTimeout(() => closeSheet('settingssheet'), 500); }

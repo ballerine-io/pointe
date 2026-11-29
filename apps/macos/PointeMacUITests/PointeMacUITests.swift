@@ -56,18 +56,13 @@ final class PointeMacUITests: XCTestCase {
     @MainActor func testARequestsCardHasTheCommandDenyAndApprove() {
         _ = launch("request")
         XCTAssertTrue(any("requestCommand").waitForExistence(timeout: 5))
-        XCTAssertTrue(any("requestDeny").exists && any("requestApprove").exists)
+        let deny = app.buttons.matching(identifier: "requestDeny").firstMatch
+        XCTAssertTrue(deny.exists && app.buttons.matching(identifier: "requestApprove").firstMatch.exists)
         shot("02-request")
-        func deny() {  // Deny needs no one; the demo's card goes, as a Mac's would
-            any("requestDeny").click()
-            XCTAssertTrue(NSPredicate(format: "exists == false").evaluate(with: any("requestCommand")) || !any("requestCommand").waitForExistence(timeout: 2))
-        }
-        guard ProcessInfo.processInfo.environment["CI"] == "true" else { return deny() }
-        // Quarantined in CI (CONTRIBUTING.md, UI tests in CI): on the hosted macOS 26 XCUITest finds no hit point for the
-        // card's scroll view, every run. The Mac smoke presses the same Deny through the Accessibility API and passes.
-        let options = XCTExpectedFailure.Options()
-        options.isStrict = false
-        XCTExpectFailure("macOS 26 runner: no hit point for the request card's scroll view; the Mac smoke covers Deny", options: options, failingBlock: deny)
+        // A coordinate inside the button: click() first scrolls the element into view, and that step asks the card's
+        // scroll view for a hit point it does not have ("Unable to find hit point for ScrollView", every CI run).
+        deny.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()  // Deny needs no one: the card goes
+        XCTAssertTrue(any("requestCommand").waitForNonExistence(timeout: 5), "the card goes")
     }
 
     @MainActor func testSettingsHaveTheSharedRowsAndThisMacsOwn() {

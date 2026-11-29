@@ -139,6 +139,16 @@ def d(tmp_path, monkeypatch):
     monkeypatch.setattr(daemon, "ECHO", daemon.EchoGuard())
     monkeypatch.setattr(daemon, "DELEGATION_GRACE_SECS", 0.1)
     monkeypatch.setattr(daemon, "COPY_SESSIONS", False)  # never start Claude Code from a test
+    # The stores the daemon keeps in its state folder, each test's own: they are shared by every test in a process, so
+    # a night shift one test began (test_skip_permissions) led every later briefing in that worker, and six briefing
+    # tests failed whenever xdist ran them after it.
+    monkeypatch.setattr(daemon, "NIGHT", daemon.nightshift.Store(tmp_path / "night-shifts.json"))
+    monkeypatch.setattr(daemon, "_NIGHT_WATCH", {})
+    monkeypatch.setattr(daemon, "_NIGHT_SEEN", set())
+    monkeypatch.setattr(daemon, "BRIEFINGS", daemon.briefing.Store(tmp_path / "briefings.json"))
+    monkeypatch.setattr(daemon, "PREFS", daemon.Prefs(tmp_path / "prefs.json"))
+    monkeypatch.setattr(daemon, "DICTIONARY", daemon.vocabulary.Dictionary(tmp_path / "dictionary.json"))
+    monkeypatch.setattr(daemon, "RECENT_FOLDERS", daemon.newsession.Recent(tmp_path / "folders.json"))
     # Past its first call: the state folder is fixed at the daemon's first import, so whether an earlier test left the
     # marker there decided the greeting (test_o125 failed alone). tests/test_first_hello.py points it elsewhere.
     (tmp_path / "past-first-call").mkdir()
@@ -466,7 +476,9 @@ def test_o13_control_a_plain_yes_answers_the_active_session(d, monkeypatch):
 
 
 @pytest.mark.parametrize("said", ["no problem, go ahead", "no worries, do it", "stop asking, just do it", "למה לא",
-                                  "בסדר", "טוב, תעשה את זה", "absolutely", "of course", "yes please"])
+                                  "בסדר", "טוב, תעשה את זה", "absolutely", "of course", "yes please",
+                                  # r02 (control): the phrase alone is a yes
+                                  "why not", "why not?", "no problem", "no worries, go ahead", "טוב", "ברור"])
 def test_o14_everyday_yes(said):
     assert consent(said) == "allow"
 
@@ -1599,12 +1611,6 @@ def test_r01_absolutely_not_does_not_approve(d, monkeypatch):
                                   "למה לא להריץ את זה בסטייג'ינג?", "טוב, תגיד לי מה המצב", "ברור, מה הוא עושה"])
 def test_r02_a_counter_proposal_or_complaint_is_not_a_yes(said):
     assert consent(said) != "allow"
-
-
-@pytest.mark.parametrize("said", ["why not", "why not?", "למה לא", "no problem", "no worries, go ahead", "טוב",
-                                  "ברור", "stop asking, just do it"])
-def test_r02_control_the_phrase_alone_is_a_yes(said):
-    assert consent(said) == "allow"
 
 
 def test_r02_why_not_x_does_not_approve(d, monkeypatch):

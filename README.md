@@ -58,7 +58,7 @@ claude plugin marketplace add https://github.com/ballerine-io/pointe.git && clau
 ```
 
 Then join the sessions you want to reach: `/pointe:voice` in a Claude Code session, `pointe join codex` or
-`pointe join opencode` in a Codex or OpenCode session's folder. `pointe uninstall` removes everything.
+`pointe join opencode` in a Codex or OpenCode session's folder. `pointe uninstall` removes Pointe, and asks before it removes your keys.
 [What the install puts on your Mac](docs/install.md#what-this-does-to-your-mac), and
 [which keys it needs and what they cost](docs/install.md#which-keys).
 
@@ -67,7 +67,7 @@ Then join the sessions you want to reach: `/pointe:voice` in a Claude Code sessi
 - **One call over every session you joined.** Say a session's name to talk to it. The others stay quiet except for
   "finished" and "needs approval".
 - **Approvals by voice, decided by code.** A yes counts only right after Pointe read out the exact command that will
-  run. A command it cannot read out waits for a tap. A no from any voice denies.
+  run, in short for known programs and word for word for the rest. A no from any voice denies.
 - **Side questions.** "By the way, why did billing drop the queue idea?" is answered from a read-only copy of the
   session, so the session is not interrupted.
 - **Three harnesses in one call.** Claude Code, Codex CLI and OpenCode v2, and
@@ -99,16 +99,18 @@ More: [docs/architecture.md](docs/architecture.md) and [docs/how-it-works.md](do
 - **macOS, or Linux as a hub.** A Linux hub was tested in containers (install, keys, page, a session, pairing, a
   node), but no whole spoken call has been measured there ([Linux](docs/linux.md)). No Windows.
 - **One voice per person.** Each Pointe is one person's voice, with one call at a time. Several people can share a
-  machine: its owner invites each, and each talks from their own voice. A person invited to a machine can make its
-  agents run commands as that machine's account, and cannot approve its prompts yet
+  machine: its owner invites each, and each talks from their own voice. An invited person's requests run as that
+  machine's one OS account: Pointe records who asked, it does not isolate them. A prompt goes to the session's owner
+  first; the others may answer it after 20 seconds
   ([Machines and people](docs/multi-machine.md#a-shared-machine)).
 - **You bring the model keys.** A Claude subscription cannot run Pointe's own models. A paid key costs about $1 for a
   busy hour of talk. Fully local mode needs a 32 GB Mac and is slower and less accurate.
 - **Claude Code cannot be interrupted from outside.** "Stop" ends its turn at the next tool step, and a command that is
   already running finishes first. Codex and OpenCode stop at once.
 - **A long command is read word for word before a yes counts.** Every request can be approved by voice once it has
-  been read in full; most have no short form, so the read-out is long. A request that holds a credential-like value
-  is never read out and waits for a tap.
+  been read in full; most have no short form, so the read-out is long. On a call, a long shell command is first
+  sent back to the session to be redone as plain commands. A request that holds a credential-like value is never read
+  out and waits for a tap.
 - **Use headphones.** On laptop speakers the echo guard works only with Soniox as the speech-to-text vendor.
 - **The iPhone reaches your Mac only over a network you set up** (Wi-Fi, Tailscale or a VPN). There is no relay.
 - **Vendor-hosted cloud sessions cannot be joined.** Claude Code on the web and Codex Cloud have no interface for it.

@@ -7,6 +7,7 @@ uv run --locked pytest -q tests/test_fleet_scale.py
 """
 
 import asyncio
+import difflib
 import random
 import sys
 import time
@@ -216,6 +217,40 @@ def test_a_machines_latency_does_not_change_the_block_turn_to_turn(d, node, flee
     assert d._needs_now() == before
     node.machines["box-00"].rtt_ms = 400  # a real change is told
     assert "box-00 (Linux, 400 ms)" in d._needs_now()
+
+
+def test_loopback_jitter_of_a_few_tens_of_ms_does_not_change_the_block(d, node, fleet_on):
+    """Fleet benchmark, 2026-11-28: a link between 0 and 42 ms crossed the old 20 ms floor both ways and made a new
+    copy of the block."""
+    build(d, node, 3, 15)
+    for m in node.machines.values():
+        m.rtt_ms = 0
+    d.state.fleet_rtt.clear()
+    before = d._needs_now()
+    for rtt in (42, 0, 37, 3):
+        node.machines["box-01"].rtt_ms = rtt
+        assert d._needs_now() == before, rtt
+
+
+def test_a_send_changes_the_block_only_when_its_batch_is_listed(d, node, fleet_on):
+    """Fleet benchmark, 2026-11-28: the block was copied into the brain's history on 53 of 60 turns at 10x30. Sends join
+    the block four at a time, but the send marks its session busy, and its machine's line counted it as working until its
+    batch was listed: one new copy per send."""
+    everyone = build(d, node, 3, 15)
+    d.REGISTRY.active_id = everyone[0].id
+
+    def send(s: Session) -> str:
+        d.state.unconfirmed.setdefault(s.id, []).append(f"Run the tests of {s.name}.")
+        s.busy, s.turn_mine, s.last_delegation_at = True, True, 2000.0 + len(d.state.unconfirmed)
+        d.state.fleet_touched[s.id] = time.time()
+        return d._needs_now()
+
+    first = send(everyone[20])  # the first send is listed at once
+    assert f"- {everyone[20].name} (on box-01" in first
+    blocks = [send(s) for s in everyone[30:30 + d.scale.SENT_BATCH - 1]]  # the next ones wait for their batch
+    assert all(b == first for b in blocks), "\n".join(difflib.unified_diff(first.splitlines(), next(b for b in blocks if b != first).splitlines(), lineterm=""))
+    batch = send(everyone[40])
+    assert batch != first and f"- {everyone[40].name} (on box-02" in batch
 
 
 def test_a_line_over_its_share_loses_its_notes_before_what_it_waits_on(d, node, fleet_on):
@@ -517,6 +552,78 @@ def test_a_quiet_sessions_finished_turn_is_not_read_until_it_asks_or_is_named(d,
     assert view["tiers"] == {"focus": 3, "background": 20, "quiet": 7}  # the active one, the thread, the one named
 
 
+def test_a_quiet_sessions_finished_turn_is_held_for_the_screen_and_never_lost(d, node, call, monkeypatch):
+    """The fleet benchmark's burst at 10x30: the quiet sessions' finished turns were neither said nor held (reader
+    skipped 3, 2 and 1 of them). Not read is not lost: the turn is held with its last words."""
+    voice, _ = call
+    read = reader(d, monkeypatch)
+    everyone = build(d, node, 1, 30)
+    tier = d._fleet_tiers()
+    quiet = [s for s in everyone if tier[s.id] == scale.QUIET][:3]
+
+    async def run():
+        for s in quiet:
+            await d.feed(s, finished(d, s.name, "The export queue now drains in order."), True)
+    asyncio.run(run())
+    assert read == [] and d.state.fleet_stats["reader_skipped"] == 3
+    held = {i.session: i.line for i in d.HELD.items}
+    assert set(held) == {s.name for s in quiet} and all("export queue" in held[s.name] for s in quiet), held
+    assert d.state.fleet_stats["reports_held"] == 3 and not any(s.name in voice.told() for s in quiet)
+
+
+def test_with_a_speech_plan_the_brain_never_folds_reports_into_one_line(d, node, call, monkeypatch):
+    """The fleet benchmark's burst at 10x30: three reports from three machines (each one its machine's only one, so
+    each "as it came") went to the brain as one batch, and its "Three updates:" line named two. With a plan, the brain
+    is handed one thing at a time: no batch, so no name to drop."""
+    voice, _ = call
+    _reports(d, monkeypatch)
+    everyone = build(d, node, 3, 2, here=1)
+    one_each = [everyone[1], everyone[3], everyone[5]]
+    assert len({s.machine for s in one_each}) == 3
+    asker = everyone[2]
+
+    async def run():
+        for s in one_each:
+            await d.feed(s, finished(d, s.name), True)
+        voice.injector._queue_update(f"[{asker.name} is waiting for a permission, not the active session] Tell the user "
+                                     f"in one line; they can switch to it by name.")
+        for _ in range(8):  # the gaps in the conversation that follow
+            voice.injector._asked_at = 0.0
+            await voice.injector._deliver_if_free()
+    asyncio.run(run())
+    to_brain = [f.text for f in voice.frames if isinstance(f, d.InputTextRawFrame)]
+    assert not any(t.startswith("[updates:") for t in to_brain), to_brain
+    assert [sum(scale.re.search(rf"\b{s.name}\b", t) is not None for t in to_brain) for s in one_each] == [1, 1, 1], to_brain
+    assert "waiting for a permission" in to_brain[1], to_brain  # after the report said at once, before the ones that waited
+    stats = d.state.fleet_stats
+    assert stats["reports_spoken"] == 3 and stats["report_lines_spoken"] == 3 and not d.HELD.items
+
+
+def test_a_burst_with_quiet_sessions_ends_each_report_said_or_held(d, node, call, monkeypatch):
+    """The 10x30 burst offline: machines of 25, so five on each are quiet, and thirty finish within the minute, every
+    quiet one among them. Each is named in a line said or in the held list, and four report lines at most are said."""
+    voice, _ = call
+    _reports(d, monkeypatch)
+    everyone = build(d, node, 2, 25, here=1)
+    tier = d._fleet_tiers()
+    quiet = [s for s in everyone if tier[s.id] == scale.QUIET]
+    assert len(quiet) == 10
+    done = quiet + [s for s in everyone[1:] if tier[s.id] != scale.QUIET][:20]
+
+    async def run():
+        for s in done:
+            await d.feed(s, finished(d, s.name), True)
+        for _ in range(8):
+            voice.injector._asked_at = 0.0
+            await voice.injector._deliver_if_free()
+    asyncio.run(run())
+    lines = spoken_lines(d, voice)
+    assert 1 <= len(lines) <= 4 and not any(x.startswith("[updates:") for x in lines), lines
+    said = {s.name for s in done if any(scale.re.search(rf"\b{s.name}\b", x) for x in lines)}
+    held = {i.session for i in d.HELD.items}
+    assert said | held == {s.name for s in done} and not said & held, ({s.name for s in done} - said - held)
+
+
 def test_with_the_rules_off_every_finished_turn_is_read(d, node, call, monkeypatch):
     monkeypatch.setenv("POINTE_FLEET", "off")
     read = reader(d, monkeypatch)
@@ -648,6 +755,17 @@ def test_the_speech_plan_coalesces_per_machine_names_a_question_and_never_holds_
     assert scale.coalesced("", [r("a"), r("b"), r("c")], several=False).text == "Three finished: a, b and c."
 
 
+
+@pytest.mark.parametrize("room", [0, 3])
+def test_no_report_with_a_question_is_held_however_many_one_machine_has(room):
+    """The rule in plan_speech's own words: a report with a question for the user is never held. Four questions from one
+    machine and a fifth report: a coalesced line names three sessions, and the fourth question went to `held`."""
+    r = scale.Report
+    reports = [r(f"q{i}", "box", True) for i in range(4)] + [r("a", "box")]
+    lines, held = scale.plan_speech(reports, spoken_lately=room)
+    assert not [h.session for h in held if h.question], (lines, held)
+    assert {s for x in lines for s in x.sessions} | {h.session for h in held} == {x.session for x in reports}
+
 def test_approvals_then_sessions_that_need_the_user_then_the_thread_then_the_rest(d, node, call):
     voice, _ = call
     here = build(d, node, 1, 6, here=1)
@@ -663,12 +781,29 @@ def test_approvals_then_sessions_that_need_the_user_then_the_thread_then_the_res
     assert order == [" line.", "needs", "thread", "rest"]
 
 
-def test_the_fleet_rules_are_off_until_somebody_switches_them_on(monkeypatch):
-    """Released off: nothing about routing, the brain's context or what is spoken changes before the benchmark has
-    measured the rules."""
+def test_the_fleet_rules_are_on_unless_somebody_switches_them_off(monkeypatch):
+    """On since the fleet benchmark measured them (bench/fleet/RESULTS.md, build 04d6850645). They change nothing up to
+    twelve sessions (test_up_to_twelve_sessions_the_brain_is_told_exactly_what_it_is_told_with_the_rules_off), and
+    POINTE_FLEET=off brings back the behaviour from before them."""
     monkeypatch.delenv("POINTE_FLEET", raising=False)
-    assert not scale.enabled()
+    assert scale.enabled()
     monkeypatch.setenv("POINTE_FLEET", "on")
     assert scale.enabled()
     monkeypatch.setenv("POINTE_FLEET", "off")
     assert not scale.enabled()
+
+
+def test_a_route_on_a_big_fleet_reads_config_json_once_at_most(d, node, fleet_on, monkeypatch, tmp_path):
+    """Tests track, 2026-11-28: name matching asked for this Mac's name (config.json) once per session, 900 reads and
+    about 400 ms a send at 300 sessions."""
+    everyone = build(d, node, 10, 30)
+    import vendors
+
+    reads = []
+    real = vendors.json.loads
+    monkeypatch.setattr(vendors.json, "loads", lambda text, *a, **k: (reads.append(1), real(text, *a, **k))[1])
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))  # vendors.config() looks here; the daemon's own state is untouched
+    (tmp_path / "config.json").write_text('{"machine": "studio"}')
+    for _ in range(3):
+        assert asyncio.run(d._route("Run the tests.", f"tell {everyone[150].name} to run the tests"))[0] == [everyone[150]]
+    assert len(reads) <= 1, len(reads)

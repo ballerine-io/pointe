@@ -205,7 +205,9 @@ reopen, and new sessions under Ask before actions.</p>
   with no consent word, so it cannot come back through the speakers as a yes.</p>
 </li>
 <li>
-<p>Everything can be approved by voice, and nothing that was not said in full (Pointe's rule since 1.30.0). A request
+<p>Everything can be approved by voice, and nothing that was not said in full (Pointe's rule since 0.8.4). One
+  exception: a session on another machine whose read-out is over 1000 characters is approved by a tap only
+  (<code>hub_nodes.MAX_READABLE_CHARS</code>). A request
   with no short form is read word for word (<code>guards.verbatim_request</code>): "run, word for word:" and the exact command, or
   each argument of another tool, with format and control characters named ("hidden character 202E"), in parts of 18
   words with a pause between. A yes after it approves exactly those words, under every rule below. A long one (over 40
@@ -262,6 +264,38 @@ reopen, and new sessions under Ask before actions.</p>
   run the tests") once the request went cold brings the read-out back; it approves nothing.</p>
 </li>
 </ul>
+<p><strong>Yes for this session</strong> (the scoped yes, <code>pointe/scoped_yes.py</code>, on by default; Settings → Permissions → Never approve
+for the whole session turns it off). "Yes for this session" is a yes under every rule above, and then Pointe approves
+again, without asking, a later request of the same session that is exactly the same. What bounds it:</p>
+<ul>
+<li>
+<p>Exact only: the tool, the folder it runs in and the whole input, character for character, unmasked, hidden characters
+  escaped (the card's text). Never a pattern, never a similar command, never the short form the read-out says (a write
+  to the same file with other content is asked). A word-for-word read-out is matched on the full text too.</p>
+</li>
+<li>
+<p>One session on one call: it belongs to the session object it was given in, so it ends when the session leaves or
+  registers again under the same id, when the call ends, and when the voice lock's level changes. It lives in memory
+  only.</p>
+</li>
+<li>
+<p>A yes the voice lock does not take, a yes over or before the read-out, a typed, quoted or conditional one creates
+  nothing. A request that came cut short, a night shift's, and <code>approvals: terminal</code> are never approved again.</p>
+</li>
+<li>
+<p>Only the owner's voice, on this machine's own sessions. On a session another machine runs, or one a person started
+  here, it approves the one request: the machine that runs a request re-checks every answer and holds no scope, and a
+  person's voice cannot give one.</p>
+</li>
+<li>
+<p>Visible and revocable: each approval again is said in one line ("Approved again for shop: same command"), written to
+  the approvals record as "by a scoped yes" with the request the yes answered, and shown on the call with Stop
+  approving. "Stop approving that", from any voice Pointe hears, ends the last one used.</p>
+</li>
+</ul>
+<p>What it does not bound: the same command can do something different the second time (a script it runs changed, a
+branch moved). You approved the command, not its effect. If that matters, turn on Never approve for the whole session.
+1,300 adversarial trials in six families (<code>tests/test_approval_fuzz.py</code>, scoped-*) approved nothing again.</p>
 <p>The voice never passes a yes on in words: a message to a session that vouches for the user's yes to a delete, a push, a
 merge or a post ("the owner confirms by voice: yes, delete…") is refused in code, whether or not that session has asked
 for one (<code>owner_yes_relay</code>). And the model may not say a waiting request was approved or is running.</p>
@@ -731,8 +765,9 @@ leaves it. The inventory, with each source's pin and its verification, is
 <a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/supply-chain.md">docs/security/supply-chain.md</a>.</p>
 <ul>
 <li>
-<p><strong>How it is built.</strong> There is no build and no package: <code>claude plugin install</code> clones <code>main</code>, and everything runs
-  from that checkout with <code>uv run --locked</code>. Python packages come from PyPI at the exact versions and SHA-256s in
+<p><strong>How it is built.</strong> There is no build step. The plugin (<code>claude plugin install</code>) clones <code>main</code>; the standalone
+  <code>install.sh</code> and the Mac app install a release tarball pinned by its SHA-256 into <code>~/.pointe/&lt;version&gt;</code>. Everything
+  runs with <code>uv run --locked</code>. Python packages come from PyPI at the exact versions and SHA-256s in
   <code>uv.lock</code>; uv refuses a mismatch. The Node channel (launch mode only) installs with <code>npm ci --ignore-scripts</code> from
   its lockfile. uv itself, when setup installs it, comes from the installer for one version, checked against a SHA-256
   before it runs (<code>bin/install-uv</code>). Models are fetched by SHA-256 (release files) or by commit (Hugging Face), pinned
@@ -750,7 +785,7 @@ leaves it. The inventory, with each source's pin and its verification, is
   vulnerability reporting on this repository or security@ballerine.com, as at the top of this page.</p>
 </li>
 <li>
-<p><strong>Known limits.</strong> You get <code>main</code> at install time (release tags are not signed yet); <code>bin/voice-connector</code> pulls
+<p><strong>Known limits.</strong> The plugin gets <code>main</code> at install time (release tags are not signed yet); <code>bin/voice-connector</code> pulls
   <code>twingate/connector:1</code>, a moving tag, by design; a model you name by hand (<code>pointe local --model</code>) is not pinned.</p>
 </li>
 </ul>
@@ -981,7 +1016,8 @@ through.</p>
 <li>
 <p><strong><code>pointe pair rotate</code> and <code>pointe pair off</code> remove every person.</strong> Both delete each person's key from
   <code>people.json</code>, as they sign out every phone, browser and node, and print who must be invited again. A person
-  linked at that moment is closed with 4401. The list of private sessions stays. A new route chosen with
+  linked at that moment is closed with 4401. The list of private sessions and your settings for people
+  (approvals, starts, sessions, window, hold) stay. A new route chosen with
   <code>pointe pair tailscale</code>, <code>wifi</code> or <code>host</code> does not sign people out. If a pairing code, a link or a key may have
   leaked, run <code>pointe pair rotate</code>, then <code>pointe people</code> to see that nobody is listed whom you did not invite again.</p>
 </li>
@@ -1027,8 +1063,8 @@ review; <code>--since</code> limits it to the week's changes.</p>
   requests and journal lines are attribution, not a boundary (<a href="#people-on-a-machine">People on a machine</a>).</p>
 </li>
 <li>
-<p><strong>An invited person cannot approve a prompt.</strong> On a shared machine only the owner's voice and the terminal are
-  offered a permission prompt. A session that asks for permission waits for the owner.</p>
+<p><strong>Any one invited person with the send grant can approve a prompt</strong> once the session's owner had 20 seconds, and no
+  one else has to agree (<a href="#approvals-by-people">Approvals by people</a>). <code>pointe people approvals off</code> turns it off.</p>
 </li>
 <li>
 <p><strong>A person who removes the machine from their own voice keeps a valid key on it</strong> until the owner removes them
@@ -1043,6 +1079,11 @@ review; <code>--since</code> limits it to the week's changes.</p>
   allowlist. It loads only <code>channel/voice-channel.mjs</code> from this repository, and Claude Code shows a warning at start.</p>
 </li>
 <li>
+<p><strong>A scoped yes approves a command, not its effect.</strong> "Yes for this session" approves the exact same request again, and
+  that request can do something else the second time (the script it runs changed). It ends with the session or the
+  call; Settings → Permissions → Never approve for the whole session turns it off.</p>
+</li>
+<li>
 <p><strong>A spoken yes in conversation is not an approval.</strong> See the <a href="https://github.com/ballerine-io/pointe/blob/main/README.md#safety-model">safety model</a> in the README. Permission prompts are different: they are answered through Claude Code's <code>PermissionRequest</code> hook, and its deny rules still apply.</p>
 </li>
 <li>
@@ -1055,7 +1096,7 @@ review; <code>--since</code> limits it to the week's changes.</p>
   the machine can read a command line with <code>ps</code>, on macOS as on Linux.</p>
 </li>
 <li>
-<p><strong>While the voice holds a prompt, the terminal also shows it</strong>, and either can answer. It waits up to 280 seconds. If you answer in the terminal, the daemon may not notice at once, because of how it reads a closed connection (Low; a known limit).</p>
+<p><strong>While the voice holds a prompt, the terminal also shows it</strong>, and either can answer. The voice holds it up to 280 seconds for Claude Code, 600 for Codex and OpenCode. If you answer in the terminal, the daemon may not notice at once, because of how it reads a closed connection (Low; a known limit).</p>
 </li>
 <li><strong>Two pages with the key can both be in a call.</strong> Keep it to one.</li>
 <li>
@@ -1248,8 +1289,16 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
 </li>
 <li>
 <p>the people invited to this machine: <code>/voice/people</code>, <code>/voice/people/invite</code>, <code>/voice/people/grant</code>,
-  <code>/voice/people/remove</code>, and <code>/voice/share</code> (keep a session private, or share it again).</p>
+  <code>/voice/people/remove</code>, and <code>/voice/share</code> (keep a session private, or share it again), and what they may do there
+  (<code>/voice/people/settings</code>: answer prompts, start sessions, how long the owner is asked first);</p>
 </li>
+<li>
+<p>the approvals record (<code>/voice/approvals</code>: who answered which request, read only);</p>
+</li>
+<li>Stop approving on a scoped yes's line (<code>/voice/scoped-yes/revoke</code>: it only takes approval away);</li>
+<li>agents (<code>/voice/agents</code>: the list, and adding one, its credential going to the machine's Keychain only;
+  <code>/voice/agents/seen</code>; <code>/voice/agents/&lt;name&gt;/replies</code>, an agent's replies; and <code>/voice/agents/&lt;name&gt;</code>, taking one
+  out). The pattern routes are <code>guards._PHONE_PATTERNS</code>: one name, one segment.</li>
 </ul>
 <p>Not the model's whole context, the page's own routes (phone pairing, keys, setup), or anything a Claude Code session
 uses.</p>
@@ -1319,7 +1368,7 @@ uses.</p>
 <p><strong>Revoke everything at once</strong> (a lost phone, a QR code, link or invite someone else saw): <code>pointe pair rotate</code> makes a
   new certificate and a new browser pairing secret, and signs out every phone (<code>phones.json</code>, <code>phone_key</code>), every
   browser and every machine of yours (<code>nodes.json</code> keeps only the hub's id and the machines this voice was invited to).
-  It does not remove the people invited to this machine: <code>pointe people remove &lt;name&gt;</code> does. <code>pointe pair off</code> signs
+  It also removes every person invited to this machine and prints who must be invited again. <code>pointe pair off</code> signs
   out the same and stops listening. A running daemon refuses the old keys at their next request, because it reads these files at each check;
   within about five seconds it restarts the listener on what is on disk and closes the calls and links that were up.</p>
 </li>

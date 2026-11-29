@@ -10,7 +10,7 @@ extension API {
         var machine: String? = nil
         let request_id: String
         let decision: String        // "allow" or "deny"
-        let by: String              // "voice", "tap", "notification", "other"
+        let by: String              // "voice", "tap", "notification", "scoped", "other"
         let request: String         // the tool, then its input, as the card showed it
         var cut: Bool? = nil
         var lock: String? = nil     // the voice lock's level when it was answered
@@ -37,6 +37,7 @@ enum ApprovalsCopy {
     static let tap = "by a tap"
     static let notification = "from a notification"
     static let other = "by Pointe"
+    static let scoped = "by a scoped yes"  // approved again: "yes for this session" to the same request (ScopedYes.swift)
     static func score(_ lock: String, _ score: String) -> String { "Voice lock \(lock): score \(score)" }
     static func unscored(_ lock: String) -> String { "Voice lock \(lock): the voice was not scored" }
     static let lockOff = "Voice lock off: the voice was not checked"
@@ -50,6 +51,7 @@ enum ApprovalsCopy {
         case "voice": voice
         case "tap": tap
         case "notification": notification
+        case "scoped": scoped
         default: other
         }
     }

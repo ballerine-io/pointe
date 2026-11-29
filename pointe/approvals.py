@@ -26,6 +26,7 @@ COPY = {
     "tap": "by a tap",
     "notification": "from a notification",
     "other": "by Pointe",
+    "scoped": "by a scoped yes",
     "score": "Voice lock {lock}: score {score}",
     "unscored": "Voice lock {lock}: the voice was not scored",
     "lock_off": "Voice lock off: the voice was not checked",
@@ -34,6 +35,7 @@ COPY = {
 }
 
 MARK = "approval "
+SCOPED = "scoped yes after "  # how a scoped yes approved a request again, then the id of the request the yes answered
 MAX_REQUEST_CHARS = 4000  # a request longer than this is kept cut, and says so: the card showed the same cut
 LIMIT = 200  # the newest this many are returned
 _BY = {"tapped": "tap", "from a notification": "notification"}
@@ -44,6 +46,8 @@ def by(how: str) -> str:
     """How the answer was given, from the words the daemon's own log line uses."""
     if how.startswith("user said:"):
         return "voice"
+    if how.startswith(SCOPED):
+        return "scoped"
     return _BY.get(how, "other")
 
 
@@ -63,6 +67,8 @@ def event(*, session: str, machine: str | None, request_id: str, decision: str, 
             record["link"] = link
     if len(shown) > MAX_REQUEST_CHARS:
         record["cut"] = True
+    if record["by"] == "scoped":
+        record["first"] = how[len(SCOPED):]
     return MARK + json.dumps(record, ensure_ascii=False, sort_keys=True)
 
 
@@ -82,7 +88,8 @@ def parse(line: dict) -> dict | None:
     return {**who, "at": str(line.get("at") or ""), "session": str(r["session"]), "machine": r.get("machine") or None,
             "request_id": str(r["request_id"]), "decision": r["decision"], "by": str(r.get("by") or "other"),
             "request": str(r.get("request") or ""), "cut": bool(r.get("cut")), "lock": str(r.get("lock") or "off"),
-            "score": float(score) if isinstance(score, (int, float)) and not isinstance(score, bool) else None}
+            "score": float(score) if isinstance(score, (int, float)) and not isinstance(score, bool) else None,
+            **({"first": str(r["first"])} if r.get("first") else {})}
 
 
 def read(paths: list[Path], limit: int = LIMIT) -> list[dict]:

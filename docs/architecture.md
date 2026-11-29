@@ -17,10 +17,10 @@ On a small screen, open the diagram at full size: [architecture.svg](img/archite
 |---|---|
 | **Daemon** | A Python process built on [Pipecat](https://github.com/pipecat-ai/pipecat), listening on `127.0.0.1:7860`. It runs the call pipeline (ears, echo guard, brain, mouth), the approvals, the checker and the reader; it keeps the registry of joined sessions; and it serves the page, the routes the apps use, and the phone listener. Started by `/pointe:voice`, stopped by `/pointe:stop`. |
 | **The page** | `pointe/ui.html`, one file with no build step, served by the daemon and opened in Chrome on the Mac. It holds the call (microphone, echo cancellation, speaker), the conversation, approvals and every setting. The same page works in a phone's browser over the phone listener. |
-| **Plugin and hooks** | The Claude Code plugin: the `/pointe:*` commands, and two hooks active in every session. `PermissionRequest` hands a joined session's permission prompts to the daemon while a call is up, and leaves them in the terminal otherwise. `SessionStart` suggests `/pointe:setup` until setup is done. |
-| **Harness adapters** | One adapter per kind of agent: Claude Code, OpenCode and Codex, and `remote` for a session on another machine. Each follows a session's record, sends to it, and holds its permission prompts, behind one contract ([Harnesses](harnesses.md)). |
+| **Plugin and hooks** | The Claude Code plugin: the `/pointe:*` commands, and four hooks active in every session. `PermissionRequest` hands a joined session's permission prompts to the daemon while a call is up, and leaves them in the terminal otherwise. `PreToolUse` and `PostToolUse` end a joined session's turn at its next tool step after you say "stop". `SessionStart` suggests `/pointe:setup` until setup is done. |
+| **Harness adapters** | One adapter per kind of agent: Claude Code, OpenCode and Codex, and `remote` for a session on another machine; while agents are on (Settings, Labs, Agents), adapters for agent frameworks ([Agents](agents.md)). Each follows a session's record, sends to it, and holds its permission prompts, behind one contract ([Harnesses](harnesses.md)). |
 | **Other machines** | Another Mac or a Linux host of yours that runs the same adapters for its own sessions and links to the machine with your voice. The command line calls the first a node and the second the hub. Such a machine has no audio and no keys ([Machines and people](multi-machine.md)). |
-| **People** | Somebody a machine's owner invited to it. Each person's own daemon (their voice) dials that machine, proves the person's own key, and gets its shared sessions. The machine decides what each person sees and may send (`pointe/guests.py`; [A shared machine](multi-machine.md#a-shared-machine)). |
+| **People** | Somebody a machine's owner invited to it. Each person's own daemon (their voice) dials that machine, proves the person's own key, and gets its shared sessions. The machine decides what each person sees, may send, may approve and may start (`pointe/guests.py`; [A shared machine](multi-machine.md#a-shared-machine)). |
 | **iPhone app and Mac app** | Native clients of the same daemon. The iPhone app reaches it over the phone listener; the Mac app on loopback, and it can start the daemon. ([The iPhone app](iphone-app.md), [The Mac app](mac-app.md).) |
 | **PointeKit** | The Swift package both apps share: `PointeKit` (the wire format and the loopback client), `PointeUI` (the call, the rules, the words and every screen, drawn once for both), and `PointeMacKit` (what only a Mac does: find and start the daemon, the talk shortcut). Apple frameworks only, no other package. |
 | **Model vendors or local models** | Soniox, Anthropic, Gemini, OpenAI and ElevenLabs, each in the roles your setup gives it; or Whisper, Kokoro and a local text model on the Mac ([Models and setups](models.md)). |
@@ -54,15 +54,17 @@ decision or next move. The brain speaks the report; a background session only sa
 
 1. A joined session needs permission. In Claude Code, its `PermissionRequest` hook asks the daemon and waits; OpenCode
    and Codex send their requests to the adapter over their own interfaces.
-2. The daemon builds the read-out itself, from what will run, and only if every part is a known program in a plain
-   pipeline. Anything else waits for a tap.
+2. The daemon builds the read-out itself, from what will run. A known program in a plain pipeline is said in short;
+   anything else is read word for word. A long shell command is first sent back to the session, at most twice in ten
+   minutes, to be redone as plain commands. A request that holds a credential-like value is never read out: it waits
+   for a tap.
 3. The mouth says the read-out. A plain yes of yours, begun after it ended, within 120 seconds, on the active session,
    approves it; a no from any voice denies it. Or you tap **Approve** or **Deny** on the page or in an app (Face ID on
    the iPhone).
 4. The daemon answers the hook, and the session goes on. With no call up, or Pointe stopped, the hook leaves the prompt
    in the terminal.
 
-The exact rules, and what never approves: [README, Safety model](../README.md#safety-model) and
+The exact rules, and what never approves: [Approvals, exactly](how-it-works.md#approvals-exactly) and
 [SECURITY.md](../SECURITY.md#what-a-spoken-word-can-do).
 
 ### Other machines
@@ -78,7 +80,8 @@ The owner of a machine can invite other people to it. Each person's daemon dials
 TLS, pinned to the machine's certificate from the invite, and proves the person's own key with an HMAC. On that link
 the machine is in the node's role: it ships each shared session's transcript with credentials masked, once per linked
 person, and delivers a person's requests with their name on them. The machine decides which sessions cross and who
-may send. It offers a permission prompt to its owner's voice and terminal only. Each person's daemon sends those
+may send. A session's permission prompt goes first to whoever started the session (else the machine's owner); after
+20 seconds the other people who may send can answer it too. Each person's daemon sends those
 transcripts to that person's own vendors ([A shared machine](multi-machine.md#a-shared-machine),
 [SECURITY.md](../SECURITY.md#people-on-a-machine)).
 

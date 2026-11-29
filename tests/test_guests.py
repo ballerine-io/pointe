@@ -383,7 +383,7 @@ def test_each_refusal_is_one_sentence_a_person_can_read(served, monkeypatch):
     assert taken.status_code == 409 and taken.text == "A person called dana is already on this machine."
     assert post("/voice/people/invite", json={"name": "!!"}).status_code == 409
     bad = post("/voice/people/invite", json={"name": "Erin", "grant": "admin"})
-    assert bad.status_code == 409 and "send or watch" in bad.text
+    assert bad.status_code == 409 and all(g in bad.text for g in nodelink.GRANTS)  # "mine" was missing
     assert post("/voice/people/grant", json={"name": "Dana", "grant": "admin"}).status_code == 409
     gone = post("/voice/people/grant", json={"name": "Erin", "grant": "watch"})
     assert gone.status_code == 404 and gone.text == "Nobody called Erin is on this machine."
@@ -526,6 +526,42 @@ def test_a_voice_too_old_or_too_new_is_a_notice_on_its_person_until_it_links(wor
     run(go())
     assert sum("link refused: Dana's voice runs an older Pointe" in e for e in world.events) == 1
 
+
+
+def test_links_waiting_to_prove_a_key_are_capped_per_address_and_in_all(world, monkeypatch):
+    """/voice/host is open before any proof and waits for the hello (SECURITY.md, "at most 8 sockets from one address
+    and 32 in all"): guests.serve keeps its own count, apart from the node listener's. Past the cap a socket is closed
+    at once with 1013; a welcomed link no longer counts as waiting."""
+    monkeypatch.setattr(hub_nodes, "MAX_WAITING_PER_ADDRESS", 2)
+    monkeypatch.setattr(hub_nodes, "MAX_WAITING", 3)
+    who, key = person(world)
+
+    async def go():
+        silent = [Wire("10.0.0.9") for _ in range(2)]
+        tasks = [asyncio.create_task(world.host.serve(p)) for p in silent]
+        await settle()
+        assert all(p.closed is None for p in silent)  # each holds a challenge, waiting for a hello
+        third = Wire("10.0.0.9")
+        await asyncio.wait_for(world.host.serve(third), 1)
+        assert third.closed and third.closed[0] == 1013  # its address holds its share
+        tasks.append(asyncio.create_task(world.host.serve(other := Wire("10.0.0.10"))))
+        await settle()
+        assert other.closed is None
+        fourth = Wire("10.0.0.11")
+        await asyncio.wait_for(world.host.serve(fourth), 1)
+        assert fourth.closed and fourth.closed[0] == 1013  # all of them together hold the rest
+        await silent[0].to_hub.put(None)  # one gives up: its place is free again
+        await settle()
+        voice = FakeVoice(world.host, who, key, address="10.0.0.12")
+        assert (await voice.connect())["t"] == "host.welcome"
+        assert world.host._waiting == {"10.0.0.9": 1, "10.0.0.10": 1}
+        await voice.drop()
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        assert world.host._waiting == {}
+
+    run(go())
 
 def test_one_link_per_person_and_a_silent_one_gives_way(world):
     who, key = person(world)
@@ -1203,8 +1239,9 @@ def test_no_frame_about_a_session_reaches_a_link_that_may_not_see_it_and_no_send
     seen: set[str] = set()  # what the machine answered a send with
     count = iter(range(10_000))
 
-    def shared() -> set[str]:
-        return local - private
+    def shared(name: str | None = None) -> set[str]:
+        """What this person may see: the owner on another of their voices ("mine") sees private sessions too."""
+        return set(local) if name is not None and grants.get(name) == "mine" else local - private
 
     def checker(name: str):
         def check(frame: dict) -> None:
@@ -1218,7 +1255,7 @@ def test_no_frame_about_a_session_reaches_a_link_that_may_not_see_it_and_no_send
                 if t == "session.left":
                     assert sid in knew[name], f"{name} was told {sid} left and never knew it"
                 else:
-                    assert sid in shared(), f"{t} about {sid} to {name}: private, gone, or not this machine's"
+                    assert sid in shared(name), f"{t} about {sid} to {name}: private, gone, or not this machine's"
             if t in ("sessions", "session.joined"):
                 knew[name].update(about)
             if t == "sent":
@@ -1296,15 +1333,16 @@ def test_no_frame_about_a_session_reaches_a_link_that_may_not_see_it_and_no_send
             result = await voices[name].recv("send.result", req=req)
             await settle()
             seen.add(result.get("why") or ("delivered" if result["ok"] else "?"))
-            if sid not in shared():
+            if sid not in shared(name):
                 assert (result["ok"], result.get("why")) == (False, "private"), result
-            elif grants[name] != "send":
+            elif grants[name] == "watch":
                 assert (result["ok"], result.get("why")) == (False, "watch"), result
-            elif not result["ok"]:
-                assert result["why"] == "busy" and not anyway and result["busy"]["by"] in others, result
+            elif not result["ok"]:  # the owner on another voice is never busy against themselves
+                assert grants[name] == "send" and result["why"] == "busy" and not anyway and result["busy"]["by"] in others + [host.owner], result
             if result["ok"]:
                 assert len(agent.got) == before + 1 and agent.got[-1][0] == sid
-                assert agent.got[-1][1].startswith(sessions.person_prefix(name) + " #")
+                tag = sessions.voice_message("x").split(" #")[0] if grants[name] == "mine" else sessions.person_prefix(name)
+                assert agent.got[-1][1].startswith(tag + " #"), agent.got[-1][1]
             else:
                 assert len(agent.got) == before, f"a refused send reached the agent: {result}"
             sending.pop()
@@ -1332,7 +1370,8 @@ def test_no_frame_about_a_session_reaches_a_link_that_may_not_see_it_and_no_send
             await voice.drop()
 
     run(go())
-    assert all(any(text.startswith(sessions.person_prefix(n)) for n in grants) for _, text in agent.got)
+    owners = sessions.voice_message("x").split(" #")[0]  # the owner's own tag, from a "mine" link
+    assert all(text.startswith(owners) or any(text.startswith(sessions.person_prefix(n)) for n in grants) for _, text in agent.got)
     assert seen, "no send was tried"
 
 

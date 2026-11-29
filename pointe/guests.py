@@ -6,7 +6,10 @@ here, never by their voice: which sessions cross, who may send, and whose name a
 
   pointe people                              the people invited to this machine
   pointe people invite <name> [--watch]      a one-time line for that person's voice (--watch: they see and hear only)
-  pointe people grant <name> send|watch      change what a person may do
+  pointe people invite <name> --another-voice  a line for that person's second voice (another machine of theirs): the same person
+  pointe people invite <name> --mine         a line for another machine of your own: its voice reaches this one as you
+                                             (pointe machines link <name> is the same)
+  pointe people grant <name> send|watch|mine change what a person may do (mine: a machine of your own)
   pointe people remove <name>                take a person off: their key is deleted and their link is closed
   pointe people approvals on|off             people who may send can answer a session's permission prompt, or not
   pointe people starts on|off                people who may send can start a session here, or not
@@ -73,6 +76,7 @@ SETTINGS = {"approve": ("anyone", "off"), "start": ("on", "off"), "sessions_ask"
 DEFAULTS = {"approve": "anyone", "start": "on", "sessions_ask": "default", "owner_first_secs": OWNER_FIRST_SECS,
             "people_hold_secs": PEOPLE_HOLD_SECS}
 SECONDS = {"owner_first_secs": (0.0, OWNER_FIRST_MAX_SECS), "people_hold_secs": PEOPLE_HOLD_RANGE}
+GRANT_PROBLEM = f"A grant is one of {', '.join(GRANTS)}: say which."
 SETTING_PROBLEM = ("People's approvals are anyone or off, starts are on or off, their sessions follow default or ask, "
                    f"the owner-first time is 0 to {OWNER_FIRST_MAX_SECS:.0f} seconds, and a prompt is held for people "
                    f"{PEOPLE_HOLD_RANGE[0]:.0f} to {PEOPLE_HOLD_RANGE[1]:.0f} seconds.")
@@ -233,13 +237,14 @@ class People:
     def names(self) -> list[str]:
         return [p["name"] for p in self.people.values()]
 
-    def add(self, name: str, grant: str, address: str, vendors: list[str], now: float) -> dict:
+    def add(self, name: str, grant: str, address: str, vendors: list[str], now: float, of: str | None = None) -> dict:
+        """`of`: another voice of a person already here (their id): the same person, with a key of its own."""
         self.refresh()
         person_id = secrets.token_hex(8)
         while person_id in self.people:
             person_id = secrets.token_hex(8)
         person = {"id": person_id, "name": name, "key": nodelink.new_key(), "grant": grant, "added": now,
-                  "address": address, "vendors": vendors}
+                  "address": address, "vendors": vendors, **({"of": of} if of else {})}
         self.people[person_id] = person
         self.save()
         return person
@@ -356,7 +361,7 @@ class HostSide:
         self._clock, self._mono = clock, monotonic
         self.people = People(state_dir / "people.json")
         self.invites = Invites(monotonic)
-        self.invite_grant = "send"
+        self.invite_grant, self.invite_of = "send", None
         self.links = nodelink.Links()
         self.live: dict[str, Link] = {}
         self.offline_since: dict[str, float] = {p: clock() for p in self.people.people}
@@ -428,7 +433,7 @@ class HostSide:
         session = self.registry.sessions.get(session_id) if isinstance(session_id, str) else None
         if session is None or session.machine:
             return None
-        if session.id in self.people.private:
+        if session.id in self.people.private and not self.mine(self.people.get(person_id) if person_id else None):
             starter = self.starter(session)
             if starter is None or starter["id"] != person_id:
                 return None
@@ -505,7 +510,8 @@ class HostSide:
         starter = _cut(str(by.get("name") or ""), 40) if isinstance(by, dict) else ""
         approves = link is not None and self.may_approve(self.people.get(link.id)) and "approve" in link.features
         return {"id": session.id, "name": session.name, "name_given": session.named_by == "user", "cwd": session.cwd,
-                "harness": session.harness, "title": self._title(session), "owner": starter or self.owner,
+                "harness": session.harness, "title": self._title(session),
+                "owner": starter or ("" if link is not None and self.mine(self.people.get(link.id)) else self.owner),
                 **({"started_by": starter} if starter else {}),
                 "capabilities": {**adapter.capabilities(), "side_questions": False, "approvals": approves},
                 "files": self._files.get(session.id, ("", []))[1],
@@ -546,7 +552,12 @@ class HostSide:
     def name_problem(self, name: str) -> str | None:
         return name_problem(name, self.people.names(), self.owner)
 
-    def invite(self, name: str, grant: str, line: Callable[[str, str], str]) -> dict:
+    def _who(self, person_id: str | None) -> str | None:
+        """The person behind a link: one person's other voices (`of`) are that person (docs/design/multi-machine-clients.md, 2.3)."""
+        person = self.people.get(person_id) if person_id else None
+        return (person or {}).get("of") or person_id
+
+    def invite(self, name: str, grant: str, line: Callable[[str, str], str], of: str | None = None) -> dict:
         """A one-time code for one person, replacing any other. `line(code, machine name)` builds the invite line
         (SystemExit with the fix when no address is paired)."""
         code = self.invites.make(name=name)
@@ -556,6 +567,7 @@ class HostSide:
             self.invites.cancel()
             raise
         self.invite_grant = grant
+        self.invite_of = of
         return {"code": code, "link": self.invites.link, "svg": qr(self.invites.link), "expires_in": INVITE_SECS,
                 "name": name, "grant": grant}
 
@@ -578,12 +590,15 @@ class HostSide:
                 logger.warning(f"a person's pairing from {address}: {refused[1]}")
             return refused if refused[0] == 429 else (403, NO_SUCH_INVITE)
         name = " ".join(str(invites.name or "").split())
-        problem = self.name_problem(name)
+        of = getattr(self, "invite_of", None)
+        same = self.people.get(of) if of else None
+        problem = None if same is not None and same["name"].lower() == name.lower() else self.name_problem(name)
         if problem:
             return 409, problem
         invites.cancel()
         vendors = _vendors(body.get("vendors"))
-        person = self.people.add(name, self.invite_grant, address, vendors, self._clock())
+        person = self.people.add(name, same["grant"] if same else self.invite_grant, address, vendors, self._clock(),
+                                 of=same["id"] if same else None)
         self.offline_since[person["id"]] = self._clock()
         invites.paired = {"name": name, "address": address, "network": network(address), "grant": person["grant"],
                           "key_fp": nodelink.fingerprint(person["key"]), "vendors": vendors}
@@ -861,7 +876,7 @@ class HostSide:
         person's own."""
         ask = self._current_ask(session)
         if ask is not None:
-            return None if ask.by_id == person_id else {"by": ask.by, "since": ask.since}
+            return None if self._who(ask.by_id) == self._who(person_id) else {"by": ask.by, "since": ask.since}
         if not self._working(session):
             return None
         since = self._owner_ask(session) if self._owner_ask is not None else None
@@ -877,13 +892,13 @@ class HostSide:
         from the link's person and this machine's own state: nothing the voice says about itself is read."""
         if person is None or session is None:
             return "private", None
-        if person["grant"] != "send":
+        if person["grant"] == "watch":
             return "watch", None
         if session.permission_id or session.blocked_on in PROMPTS:
             return "prompt", None
         if guards.claims_consent(frame["text"], self._names(), session.typed_approval):
             return "consent", None
-        if frame.get("anyway") is not True and (busy := self.busy(session, person["id"])):
+        if frame.get("anyway") is not True and not self.mine(person) and (busy := self.busy(session, person["id"])):
             return "busy", busy
         return None
 
@@ -891,6 +906,7 @@ class HostSide:
         person = self.people.get(link.id)
         session = self._shared(self._local_id(frame["id"]), link.id)
         name = person["name"] if person else link.name
+        mine = self.mine(person)
         refused = self.refusal(person, session, frame)
         if refused:
             why, busy = refused
@@ -901,7 +917,8 @@ class HostSide:
             return
         text, ok, held, began = frame["text"], False, {}, time.time()
         if text.strip():
-            sender = sessions.SENDER.set(name)  # the tag the agent reads names this person (sessions.voice_message)
+            # The tag the agent reads names this person (sessions.voice_message); the owner's own is the user's.
+            sender = sessions.SENDER.set("" if mine else name)
             try:
                 ok = bool(await asyncio.wait_for(harnesses.of(session).send(session, text), nodelink.SEND_TIMEOUT_SECS))
             except asyncio.TimeoutError:
@@ -917,7 +934,7 @@ class HostSide:
         if ok:
             at = self._clock()
             session.busy = True
-            self.asks[session.id] = Ask(by=name, by_id=link.id, since=at)
+            self.asks[session.id] = Ask(by=self.owner if mine else name, by_id=link.id, since=at)
             said = precise_mask(_cut(text, MAX_SENT_CHARS))  # as its transcript crosses: no credential in a frame or the journal
             self.record(f"{name} asked {session.name}: {_cut(said, 200)!r}")
             for other in [x for x in self.live.values() if x is not link]:
@@ -933,9 +950,20 @@ class HostSide:
 
     # ---------- a session's permission prompt, put to people (phase 3) ----------
 
+    @staticmethod
+    def mine(person: dict | None) -> bool:
+        """The machine's own owner, from another of their voices: the people rules are not theirs."""
+        return person is not None and person.get("grant") == "mine"
+
     def may_approve(self, person: dict | None) -> bool:
-        """This person may answer a prompt: the send grant, and the owner has not turned people's approvals off."""
-        return person is not None and person["grant"] == "send" and self.settings["approve"] != "off"
+        """This person may answer a prompt: the send grant, and the owner has not turned people's approvals off. The
+        owner on another of their voices always may."""
+        return self.mine(person) or (person is not None and person["grant"] == "send" and self.settings["approve"] != "off")
+
+    def _owner_listens(self, session: Session) -> bool:
+        """The owner hears this session's prompt: on this machine's own call, or on another voice of theirs."""
+        return self._owner_hears(session) or any(
+            self.mine(self.people.get(link.id)) and self._eligible(link, session.id) for link in list(self.live.values()))
 
     def _eligible(self, link: Link, session_id: str) -> bool:
         """This link can be offered this session's prompt now: its person may approve, their voice speaks this part
@@ -960,7 +988,7 @@ class HostSide:
 
     def _first_hears(self, offer: Offer, session: Session) -> bool:
         if not offer.first:
-            return self._owner_hears(session)
+            return self._owner_listens(session)
         link = self.live.get(offer.first)
         return link is not None and self._eligible(link, session.id)
 
@@ -974,8 +1002,9 @@ class HostSide:
         old = self.offers.get(session.id)
         if old is not None:
             await self._finish(old, "terminal")
-        if session.machine or not self.people.people or self.settings["approve"] == "off":
-            return False
+        if session.machine or not self.people.people or (
+                self.settings["approve"] == "off" and not any(self.mine(p) for p in self.people.people.values())):
+            return False  # with people's approvals off, only the owner's own other voices are offered it
         readable = spoken = None
         if isinstance(tool_input, dict):
             readable = guards.readable_request(tool_name, tool_input, session.cwd, run_in)
@@ -988,13 +1017,13 @@ class HostSide:
         link = self.live.get(starter["id"]) if starter else None
         first = starter if link is not None and self._eligible(link, session.id) else None
         secs = self.settings["owner_first_secs"]
-        waits = secs > 0 and (first is not None or self._owner_hears(session))
+        waits = secs > 0 and (first is not None or self._owner_listens(session))
         offer = Offer(session_id=session.id, request_id=request_id, frame=frame, readable=readable, spoken=spoken,
                       first=first["id"] if first else "", first_name=first["name"] if first else self.owner,
                       opens_at=now + (secs if waits else 0.0), opened=not waits,
                       deadline=deadline if deadline is not None else now + harnesses.of(session).permission_deadline,
                       summary=_cut(f"{tool_name}: {' '.join(shown.split())}", 300),
-                      away_since=None if self._owner_hears(session) else now)
+                      away_since=None if self._owner_listens(session) else now)
         self.offers[session.id] = offer
         self._spawn(self.tick())  # the frames go out apart: a slow link never delays the owner's own read-out
         self._watch()
@@ -1003,7 +1032,7 @@ class HostSide:
     def _frame_for(self, offer: Offer, link: Link) -> dict:
         now = self._clock()
         frame = {**offer.frame, "deadline_ms": max(0, int((offer.deadline - now) * 1000))}
-        if not (offer.opened or offer.first == link.id):
+        if not (offer.opened or offer.first == link.id or self.mine(self.people.get(link.id))):
             frame["first"] = {"name": _cut(offer.first_name, nodelink.HELLO_CHARS)}
             frame["yours_in_ms"] = max(0, int((offer.opens_at - now) * 1000))
         return frame
@@ -1071,12 +1100,12 @@ class HostSide:
                 self._spawn(_maybe(self._open_owner(session, offer.request_id)))
         await self._reconcile(offer)
         # Held for people only, with no call of the machine owner's: bounded, so an owner at the terminal sees it.
-        offer.away_since = None if self._owner_hears(session) else now if offer.away_since is None else offer.away_since
+        offer.away_since = None if self._owner_listens(session) else now if offer.away_since is None else offer.away_since
         if self._held_too_long(offer):
             self.record(f"{session.name}'s request went back to its terminal: no person answered it in "
                         f"{self.settings['people_hold_secs']:g} seconds, and {self.owner} has no call")
             return await self._hand_back(offer, session)
-        if self._owner_hears(session) or any(self._eligible(link, session.id) for link in list(self.live.values())):
+        if self._owner_listens(session) or any(self._eligible(link, session.id) for link in list(self.live.values())):
             offer.alone_since = None
             return
         if offer.alone_since is None:
@@ -1141,9 +1170,9 @@ class HostSide:
             await self._send(link, encode("permission.answered", request_id=request_id, ok=False, why=why, **more))
 
         person = self.people.get(link.id)
-        if person is None or self.settings["approve"] == "off":
+        if person is None or (self.settings["approve"] == "off" and not self.mine(person)):
             return await refuse("not_offered")
-        if person["grant"] != "send":
+        if person["grant"] == "watch":
             return await refuse("watch")
         session = self._shared(sid, link.id)
         if session is None:
@@ -1155,11 +1184,11 @@ class HostSide:
         if offer.by is not None:
             return await refuse("answered", by=offer.by["name"])
         if offer.done or session.permission_id != request_id or self._clock() >= offer.deadline \
-                or (not self._owner_hears(session) and self._held_too_long(offer)):
+                or (not self._owner_listens(session) and self._held_too_long(offer)):
             return await refuse("stale")
         if not self._eligible(link, sid):
             return await refuse("not_offered")
-        if not (offer.opened or offer.first == link.id):
+        if not (offer.opened or offer.first == link.id or self.mine(person)):
             return await refuse("not_yet")
         why = recheck(_config(self.state_dir), offer, frame)
         if why is not None:
@@ -1188,9 +1217,9 @@ class HostSide:
     # ---------- a person starts a session here (phase 3) ----------
 
     def _start_refusal(self, person: dict | None) -> str | None:
-        if person is None or person["grant"] != "send":
+        if person is None or person["grant"] == "watch":
             return "watch"
-        if self.settings["start"] == "off" or self._start is None:
+        if self._start is None or (self.settings["start"] == "off" and not self.mine(person)):
             return "off"
         return None
 
@@ -1518,12 +1547,15 @@ def install(app, host: HostSide, link: Callable[[str, str], str] | None = None, 
         name = " ".join(str(body.get("name") or "").split())
         grant = body.get("grant", "send")
         if grant not in GRANTS:
-            return PlainTextResponse("A person may send or watch: say which.", status_code=409)
-        problem = host.name_problem(name)
+            return PlainTextResponse(GRANT_PROBLEM, status_code=409)
+        same = host.people.by_name(name) if body.get("another_voice") is True else None
+        if body.get("another_voice") is True and same is None:
+            return PlainTextResponse(f"Nobody called {name} is on this machine yet: invite them first.", status_code=409)
+        problem = None if same else host.name_problem(name)
         if problem:
             return PlainTextResponse(f"{problem}.", status_code=409)
         try:
-            return host.invite(name, grant, link)
+            return host.invite(name, same["grant"] if same else grant, link, of=same["id"] if same else None)
         except SystemExit as e:
             from pair import NOT_SET_UP
             return PlainTextResponse(str(e), status_code=409,
@@ -1547,7 +1579,7 @@ def install(app, host: HostSide, link: Callable[[str, str], str] | None = None, 
         body = await body_of(request)
         name = str(body.get("name") or "")
         if body.get("grant") not in GRANTS:
-            return PlainTextResponse("A person may send or watch: say which.", status_code=409)
+            return PlainTextResponse(GRANT_PROBLEM, status_code=409)
         return {"ok": True} if await host.grant(name, body["grant"]) else no_person(name)
 
     @app.get("/voice/people/settings")
@@ -1618,7 +1650,9 @@ def _people(argv: list[str]) -> None:
             print(f"{p['name']}  may {p['grant']}  {state}  key {p['key_fp']}{uses}")
     elif command == "invite" and len(argv) > 1:
         name = " ".join(a for a in argv[1:] if not a.startswith("--"))
-        made = _daemon("POST", "/voice/people/invite", {"name": name, "grant": "watch" if "--watch" in argv else "send"})
+        grant = "mine" if "--mine" in argv else "watch" if "--watch" in argv else "send"
+        made = _daemon("POST", "/voice/people/invite", {"name": name, "grant": grant,
+                                                        **({"another_voice": True} if "--another-voice" in argv else {})})
         print(made["link"])
         print(f"Valid once, for ten minutes. {name} adds this machine with it: pointe machine add '<the line above>'",
               flush=True)
@@ -1647,7 +1681,7 @@ def _people(argv: list[str]) -> None:
     elif command == "grant" and len(argv) > 2 and argv[-1] in GRANTS:
         name = " ".join(argv[1:-1])
         _daemon("POST", "/voice/people/grant", {"name": name, "grant": argv[-1]})
-        print(f"{name} may now send to this machine's sessions." if argv[-1] == "send" else f"{name} may now watch only.")
+        print(GRANT_SAID[argv[-1]].format(name=name))
     elif command in _SETTING_WORDS and len(argv) == 2 and argv[1] in _SETTING_WORDS[command][1]:
         key, values, said = _SETTING_WORDS[command]
         _daemon("POST", "/voice/people/settings", {key: values[argv[1]]})
@@ -1663,6 +1697,10 @@ def _people(argv: list[str]) -> None:
     else:
         print(__doc__.split("\n\n", 1)[1].rstrip())
 
+
+# pointe people grant <name> <grant>: what is printed, one line per grant in nodelink.GRANTS.
+GRANT_SAID = {"send": "{name} may now send to this machine's sessions.", "watch": "{name} may now watch only.",
+              "mine": "{name} is now a machine of your own: its voice reaches this one as you."}
 
 # pointe people <word> <value>: the setting, the value each word means, and what is printed.
 _SETTING_WORDS = {

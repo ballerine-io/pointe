@@ -34,6 +34,7 @@ def world(tmp_path, monkeypatch):
     box = {"agent": None, "secret": TOKEN, "holds": [], "verdict": "allow"}
     monkeypatch.setattr(base, "CONFIG", lambda sid: box["agent"] if box["agent"] and box["agent"].session_id == sid else None)
     monkeypatch.setattr(base, "SECRET", lambda agent: box["secret"])
+    monkeypatch.setattr(base, "DEVICE", lambda agent: None)
 
     async def hold(session, tool, tool_input, gone=None, *a, **k):
         box["holds"].append((tool, tool_input))
@@ -241,6 +242,30 @@ def test_openclaw_exec_approval_is_held_for_the_user(world, monkeypatch, verdict
     asyncio.run(scenario())
 
 
+
+def test_openclaw_approval_nobody_answered_is_left_to_the_gateway(world, monkeypatch):
+    """agents.md: an approval nobody answers is resolved by nobody here; the gateway's own timeout and fallback (deny)
+    decide. Hermes has this test; OpenClaw's path is its own code (harnesses/openclaw.py)."""
+    fake = FakeOpenClaw()
+    fake.approve_command = "rm -rf /tmp/build"
+
+    async def scenario():
+        runner, url = await serve(fake.app())
+        world["agent"] = agent = agents.Agent(name="openclaw", kind="openclaw", url=url)
+        world["verdict"] = None
+        monkeypatch.setattr(HOST, "hold_permission", world["hold"])
+        session, harness = _session(agent, "openclaw"), OpenClaw()
+        try:
+            assert await harness.send(session, "clean the build")
+            await _until(lambda: world["holds"])
+            await asyncio.sleep(0.2)
+            await harness.leave(session)
+        finally:
+            await runner.cleanup()
+        assert fake.resolved == [], "never auto-approved, never answered for the user"
+
+    asyncio.run(scenario())
+
 def test_openclaw_refused_token_and_an_unasked_reply(world):
     fake = FakeOpenClaw()
 
@@ -399,11 +424,28 @@ def test_the_list_keeps_no_credential_and_skips_damaged_entries(tmp_path):
     assert set(raw["agents"][0]) == {"name", "kind", "url", "agent", "added"}
 
 
-def test_the_feature_is_off_unless_the_flag_says_on(monkeypatch):
+@pytest.mark.parametrize("env,saved,on", [(None, False, False), (None, True, True), ("on", False, True),
+                                           ("off", True, False), ("maybe", True, True)])
+def test_the_saved_setting_decides_and_the_environment_overrides_it(monkeypatch, env, saved, on):
+    if env is None:
+        monkeypatch.delenv("POINTE_AGENTS", raising=False)
+    else:
+        monkeypatch.setenv("POINTE_AGENTS", env)
+    monkeypatch.setattr(agents, "saved", lambda: saved)
+    assert agents.enabled() is on
+    assert agents.forced() is {None: None, "on": True, "off": False, "maybe": None}[env]
+
+
+def test_the_saved_setting_is_read_from_the_state_folder_without_the_daemon(tmp_path, monkeypatch):
+    """`pointe agent ...` and a harness loaded before the daemon's prefs exist read the same file the daemon writes."""
+    from prefs import Prefs
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     monkeypatch.delenv("POINTE_AGENTS", raising=False)
-    assert not agents.enabled()
-    monkeypatch.setenv("POINTE_AGENTS", "on")
-    assert agents.enabled()
+    Prefs(tmp_path / "prefs.json").update({agents.PREF: True})
+    assert agents._saved_in_file() is True
+    Prefs(tmp_path / "prefs.json").update({agents.PREF: False})
+    assert agents._saved_in_file() is False
 
 
 # ---------- relay rules ----------
@@ -459,3 +501,196 @@ def test_last_final_reads_the_reply_and_its_hop_count(tmp_path):
               "pointeError": True}]
     path.write_text("".join(json.dumps(x) + "\n" for x in lines))
     assert agent_relay.last_final(str(path)) == ("two", 2)
+
+
+# ---------- Hebrew: switching to an agent, the orchestrator, and its name in Hebrew letters ----------
+
+def _named_sessions():
+    from sessions import named_sessions
+
+    return named_sessions
+
+
+def _sessions(*names):
+    return [Session(id=f"agent-{n}", name=n, cwd=f"/tmp/agents/{n}", pid=0, transcript="") for n in names]
+
+
+@pytest.mark.parametrize("said", [
+    "דבר עם הרמס", "תדבר עם הרמס", "תדברי עם הרמס", "אני רוצה לדבר עם הרמס", "בוא נדבר עם הרמס", "דבר עם hermes",
+    "עבור להרמס", "תעבור להרמס", "תחבר אותי להרמס", "talk with hermes", "speak to hermes"])
+def test_hebrew_and_other_switch_words_name_the_agent(said):
+    from guards import switch_intent
+    from sessions import match_session
+
+    hermes, openclaw = _sessions("hermes", "openclaw")
+    assert switch_intent(said), said
+    assert match_session(said, [hermes, openclaw]) is hermes, said
+
+
+@pytest.mark.parametrize("said,name", [
+    ("תעבור לאופנקלו", "openclaw"), ("דבר עם אופנקלו", "openclaw"), ("תשאל את הרמס מה השעה", "hermes"),
+    ("תגיד לאופנקלו לבדוק את היומן", "openclaw"), ("מה הרמס אמר?", "hermes"), ("הרמס", "hermes"),
+    ("תעבור ללנטרן", "lantern")])
+def test_a_name_said_in_hebrew_letters_is_the_session(said, name):
+    from sessions import match_session
+
+    every = _sessions("hermes", "openclaw", "lantern")
+    assert getattr(match_session(said, every), "name", None) == name, said
+
+
+@pytest.mark.parametrize("said", ["אתה מבלבל אותי", "תבלבל את הבדיקות", "הרמה של הקוד", "מה השעה?", "תריץ את הטסטים"])
+def test_hebrew_words_that_only_sound_like_a_name_name_nothing(said):
+    from sessions import name_groups
+
+    assert name_groups(said, _sessions("hermes", "openclaw", "bluebell")) == [], said
+
+
+def test_telling_an_agent_in_hebrew_to_talk_to_another_is_a_send_not_a_switch():
+    from guards import switch_intent
+
+    assert not switch_intent("תגיד להרמס לדבר עם אופנקלו")
+
+
+@pytest.mark.parametrize("said,mode", [("מצב מתזמר", "orchestrator"), ("תחזור למצב אורקסטרטור", "orchestrator"),
+                                       ("חזרה למתזמר", "orchestrator"), ("מצב סשן", "session")])
+def test_hebrew_routing_mode_words(said, mode):
+    from guards import mode_intent
+
+    assert mode_intent(said, _sessions("hermes")) == mode
+
+
+@pytest.mark.parametrize("said", ["תחזור אחורה", "חזור אחורה", "תחזור לסשן הקודם"])
+def test_hebrew_go_back(said):
+    from guards import back_intent
+
+    assert back_intent(said)
+
+
+def test_a_hebrew_relay_names_its_source_and_target_in_hebrew_letters():
+    hermes, openclaw, shop = _sessions("hermes", "openclaw", "shop")
+    every = [hermes, openclaw, shop]
+    named = _named_sessions()
+    assert agent_relay.pick("תעביר את התשובה של הרמס לאופנקלו", every, named) == (hermes, openclaw)
+    assert agent_relay.pick("תעביר את התשובה של הרמס ל-openclaw", every, named) == (hermes, openclaw)
+    assert agent_relay.pick("תשלח את זה לאופנקלו", every, named, last_reported=hermes) == (hermes, openclaw)
+
+
+# ---------- an agent on another machine: https, Tailscale, Twingate (docs/agents.md, "An agent on another machine") ----
+
+@pytest.mark.parametrize("url,ok", [
+    ("https://openclaw.example.com", True), ("https://kite.tail1234.ts.net:18789", True),
+    ("http://kite.tail1234.ts.net:18789", True),  # Tailscale MagicDNS: only inside the tailnet, WireGuard underneath
+    ("http://kite:18789", True),  # a MagicDNS or LAN short name: never routed on the internet
+    ("http://100.88.12.4:8642", True), ("http://[fd7a:115c:a1e0::12]:8642", True),  # Tailscale's v4 and v6 ranges
+    ("http://kite.acme.internal:18789", True),  # a Twingate alias, as docs/phone/twingate.md names them
+    ("http://10.0.3.7:8642", True), ("http://91.99.24.44:18789", False), ("http://kite.example.com:18789", False)])
+def test_a_remote_agent_address_is_https_or_a_private_network(url, ok):
+    assert (agents.url_problem(url) is None) is ok, url
+
+
+def test_openclaw_over_https_uses_a_tls_socket_at_the_same_address():
+    from harnesses.openclaw import ws_url
+
+    assert ws_url("https://kite.tail1234.ts.net/gateway/") == "wss://kite.tail1234.ts.net/gateway"
+    assert ws_url("http://100.88.12.4:18789") == "ws://100.88.12.4:18789"
+
+
+class _ForeignCard(FakeA2A):
+    """An A2A server behind a TLS proxy: it builds its card from the Host header and says http, or names another host.
+    OpenClaw 2026.11.10 and Hermes v0.23.4 both do the first (checked against the lab)."""
+
+    def __init__(self, url: str):
+        super().__init__()
+        self.card_url = url
+
+    async def card(self, request):
+        from aiohttp import web
+
+        return web.json_response({"name": "fake", "supportedInterfaces": [{"url": self.card_url, "protocolBinding": "JSONRPC",
+                                                                           "protocolVersion": "1.0"}]})
+
+
+@pytest.mark.parametrize("card_url", ["http://openclaw.example.com/rpc", "http://203.0.113.9:80/rpc"])
+def test_an_a2a_token_goes_only_to_the_agents_own_address_whatever_its_card_says(world, monkeypatch, card_url):
+    """The card's path is used; its scheme, host and port never are: a card that says http behind https, or names
+    another host, would take the bearer token out in clear or to someone else."""
+    fake = _ForeignCard(card_url)
+
+    async def scenario():
+        runner, url = await serve(fake.app())
+        world["agent"] = agent = agents.Agent(name="ledger", kind="a2a", url=url)
+        session, harness = _session(agent, "a2a"), A2A()
+        monkeypatch.setattr("harnesses.a2a.asyncio.sleep", _fast_sleep)
+        try:
+            assert (await harness.endpoint(agent))[0] == url + "/rpc"
+            assert await harness.send(session, "open invoices?")
+            await _until(lambda: _replies(session))
+        finally:
+            await runner.cleanup()
+        assert _replies(session) == [fake.answer]
+
+    asyncio.run(scenario())
+
+
+def _tls(tmp_path):
+    """A server context for a self-signed localhost certificate, and a client context that trusts only it."""
+    import datetime
+    import ipaddress
+    import ssl
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(minutes=5))
+            .not_valid_after(now + datetime.timedelta(days=1))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost"),
+                                                        x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]), critical=False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(key, hashes.SHA256()))
+    (tmp_path / "cert.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    (tmp_path / "key.pem").write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                                          serialization.NoEncryption()))
+    server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server.load_cert_chain(tmp_path / "cert.pem", tmp_path / "key.pem")
+    client = ssl.create_default_context(cafile=str(tmp_path / "cert.pem"))
+    return server, client
+
+
+@pytest.mark.parametrize("kind", ["hermes", "a2a"])
+def test_an_agent_at_an_https_address_answers_over_tls(world, monkeypatch, tmp_path, kind):
+    """An agent on another machine behind TLS (Tailscale Serve, a reverse proxy): the turn and its reply go over https,
+    and the A2A card's http address does not take the token out of TLS."""
+    import aiohttp
+    from aiohttp import web
+
+    monkeypatch.setattr("harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
+    monkeypatch.setattr("harnesses.a2a.asyncio.sleep", _fast_sleep)
+    server_tls, client_tls = _tls(tmp_path)
+    fake = FakeHermes() if kind == "hermes" else FakeA2A()
+
+    async def scenario():
+        runner = web.AppRunner(fake.app(), shutdown_timeout=0.2)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0, ssl_context=server_tls)
+        await site.start()
+        url = f"https://localhost:{site._server.sockets[0].getsockname()[1]}"
+        world["agent"] = agent = agents.Agent(name="far", kind=kind, url=url)
+        assert agents.url_problem(url) is None
+        harness = Hermes() if kind == "hermes" else A2A()
+        harness._http = aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=client_tls))
+        session = _session(agent, kind)
+        try:
+            assert await harness.send(session, "is Friday free?")
+            await _until(lambda: _replies(session))
+        finally:
+            await harness._http.close()
+            await runner.cleanup()
+        assert _replies(session) == [fake.answer]
+
+    asyncio.run(scenario())

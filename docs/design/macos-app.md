@@ -31,7 +31,8 @@ lifecycle, distribution and the security rules.
  notifications ─┘    actions: approve, switch, say, dump, prefs
                      CallLink: one WebSocket, ws://127.0.0.1:<port>/voice/call
                        up: 16-bit PCM 16 kHz, 20 ms chunks      down: 16-bit PCM 24 kHz
-                       text: hello (protocol 4), ping/pong, its own keep-alive, ptt, interrupt
+                       (IMA ADPCM both ways when the app offers it: protocol 5)
+                       text: hello (protocol 5), ping/pong, its own keep-alive, ptt, interrupt
                                   │ loopback only, a proof of the page's key on each request
                      daemon.py on 127.0.0.1:7860 (unchanged)
 ```
@@ -39,7 +40,7 @@ lifecycle, distribution and the security rules.
 ### Which protocol
 
 The page's, on loopback: plain HTTP and one WebSocket on `127.0.0.1:<port>`. `/voice/call` is `socket_call(websocket,
-"page")` in `daemon.py`: the same wire format as the phone's `/voice/phone` (`phone.py`, protocol 4), behind the page's
+"page")` in `daemon.py`: the same wire format as the phone's `/voice/phone` (`phone.py`, protocol 5), behind the page's
 key. The phone's TLS listener is for another device: it needs a certificate, a pairing and an open address, and on the
 same Mac it would only add ways to fail. On loopback the app is "the page on this Mac" to every rule that asks
 (`_off_the_mac` is false: show while it says is allowed, alerts are never held as "at the Mac", the keep-awake rule
@@ -297,16 +298,15 @@ was rejected: it needs Input Monitoring and sees every key.
   copy), a model key (present in the Keychain or the environment as the daemon reports through its preflight, or
   `pointe local`), the daemon (Start), the microphone (Allow), a session (run `/pointe:voice`).
 - **Keys.** The app never reads, shows, stores or logs a key. Whether a key is there is `SecItemCopyMatching` for the
-  service names in `vendors.KEYS` (`gemini-api-key`, `anthropic-api-key`, …) asking for attributes only, which loads
+  service names in `vendors.KEYS` (`pointe.gemini-api-key`, `pointe.anthropic-api-key`, …) asking for attributes only, which loads
   no secret and raises no prompt. "Add…" runs the plugin's `bin/pointe key <vendor>`: the existing hidden-input dialog,
   which saves the key through `security -i` on its standard input and reads it back.
 
 ## Distribution
 
-- **Now:** a Debug build signed with the team in `apps/ios/.team` (gitignored), for the owner's Macs. `apps/macos/build.sh`
-  builds and signs it; nothing is uploaded.
-- **Next, once the Developer ID account is approved:** Developer ID Application signing, hardened runtime, `notarytool`
-  and a stapled DMG (the steps are in `docs/mac-app.md`; no script is shipped before it can be run), then a Homebrew cask in a `ballerine-io/homebrew-tap`
+- **Now:** a Developer ID signed, notarized and stapled `Pointe-X.Y.Z.dmg` on each GitHub release, built by
+  `tools/build_dmg.sh` (in CI by the `release` workflow). From source: `pointe apps mac`.
+- **Planned, not built:** a Homebrew cask in a `ballerine-io/homebrew-tap`
   repository (`brew install --cask ballerine-io/tap/pointe`) whose `url` is the GitHub release's DMG and whose `sha256`
   the release script prints. A cask in homebrew-cask proper needs notarization and some adoption first.
 - **Entitlements, all of them:** `com.apple.security.device.audio-input`. No App Sandbox (it launches the plugin's

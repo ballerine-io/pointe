@@ -4,7 +4,10 @@ Pointe can talk to agents built on agent frameworks, in the same call as your co
 the agent, not a replacement for it: the agent keeps its own memory, tools, schedules and approval rules. Design:
 [design/agents.md](design/agents.md).
 
-Behind a flag while it is proven: start Pointe with `POINTE_AGENTS=on` (for example `POINTE_AGENTS=on pointe restart`).
+It is on by default and does nothing until you connect an agent. Turn it off or on in Settings, Labs, Agents, on
+the page, the iPhone or the Mac; the setting is saved on the Mac.
+`POINTE_AGENTS=on` or `off` in Pointe's environment decides instead, until Pointe restarts without it, and the switch
+says so.
 
 ## What you can say
 
@@ -23,11 +26,17 @@ Behind a flag while it is proven: start Pointe with `POINTE_AGENTS=on` (for exam
 2. `pointe agent add openclaw http://127.0.0.1:18789 --name openclaw`, or Settings, Agents, Connect an agent.
    Pointe asks for the token with hidden typing and keeps it in your Keychain.
 3. `--agent <id>` picks another of the gateway's agents than its default.
+4. A gateway on another machine, in Docker, or behind a tunnel approves this Mac once. Pointe connects with a device
+   key of its own for this agent (made on first use, kept in your Keychain as `pointe.agent.<name>.device`), and the
+   gateway lets it send only after its owner approves that device. `pointe agent add` and `pointe agents` show the
+   command to run on the server, with the request and this Mac's device id:
+   `openclaw devices approve <request id>` (`docker exec <container> openclaw devices approve <request id>` for
+   OpenClaw in Docker; `openclaw devices list` shows the request too). Until then the agent is "connected, not
+   allowed to send", and asking it something gets "Not sent. <name> needs this Mac approved on its server." A
+   gateway on this Mac's own `127.0.0.1` needs no approval.
 
-Approvals: OpenClaw ships with exec approvals off (`tools.exec.ask: off`), so its agent runs commands without asking.
-To have each command asked, set `tools.exec.ask` to `on-miss` or `always` in OpenClaw's config. Pointe then reads each
-request to you like a session's and answers only your yes or no, once. With nobody answering, OpenClaw's own fallback
-decides (deny by default).
+Approvals: OpenClaw runs commands without asking unless you tell it to (its default is `security: full`, `ask: off`).
+See "Approvals: a safe default" below.
 
 ## Connect Hermes Agent
 
@@ -36,7 +45,7 @@ decides (deny by default).
 2. `pointe agent add hermes http://127.0.0.1:8642 --name hermes`, and give the API server key when asked.
 
 Approvals: Hermes's dangerous-command approvals come to you the same way; nobody answering means Hermes denies after
-its own timeout.
+its own timeout (300 seconds).
 
 ## Connect any other agent
 
@@ -48,11 +57,45 @@ its own timeout.
 
 Neither surface carries approvals: the agent's own rules decide, and Pointe says so instead of asking you.
 
+## Approvals: a safe default
+
+An agent acts with your accounts, so let it ask before it runs a command. Pointe reads each request to you like a
+session's and answers only your spoken yes or no (or a tap with Face ID), for that one command: never "always". Nobody
+answering leaves the decision to the agent's own fallback, which denies.
+
+- **OpenClaw:** in its config, set `"tools": {"exec": {"mode": "ask"}}`: commands on OpenClaw's allowlist run, every
+  other one asks. Leave `askFallback` unset (deny). Avoid `full` (never asks) and `auto` (a model approves some
+  commands instead of you). Older configs say the same with `"security": "allowlist", "ask": "on-miss"`;
+  `"ask": "always"` asks for every command, even allowlisted ones. Check the result with
+  `openclaw approvals get --gateway`.
+- **Hermes:** keep `approvals.mode: manual` in `config.yaml` (its default): dangerous commands ask. `smart` lets a
+  model approve the ones it judges low-risk; `off` asks nothing. Not every risky command is flagged by Hermes.
+- **A2A and OpenAI-compatible agents** carry no approvals on the wire: the agent's own rules decide, and Pointe says so.
+
+## An agent on another machine
+
+Pointe reaches an agent at any address it can open from this machine:
+
+- **https**, anywhere: `pointe agent add openclaw https://agent.example.com`. A certificate your Mac trusts is needed.
+- **Tailscale:** the machine's MagicDNS name or address, plain http is fine because Tailscale encrypts the traffic:
+  `http://kite.tail1234.ts.net:18789`, `http://kite:18789` or `http://100.88.12.4:18789`. Tailscale Serve gives the
+  same agent an https address.
+- **Twingate:** a resource for the agent's port with an alias ending in `.internal` (as in
+  [phone/twingate.md](phone/twingate.md)), then `http://kite.<network>.internal:18789`. With another kind of name,
+  use https.
+- **Your own network:** a private address such as `http://192.168.1.20:8642`.
+
+Plain http to an internet address is refused: the agent's credential goes with every request. The agent must listen on
+an address the network reaches, not only its own `127.0.0.1` (OpenClaw: `--bind`; Hermes: `API_SERVER_HOST`). For an
+A2A agent, Pointe sends the token only to the address you gave: an agent card that names another host or says `http`
+behind https (OpenClaw and Hermes both build it from the request) changes only the path Pointe calls.
+
 ## Manage them
 
-- `pointe agents` lists them and whether each answers.
-- `pointe agent remove <name>` takes one out and deletes its saved credential.
-- An agent is yours alone: people you invite to this machine do not see it unless you share it (`pointe share <name>`).
+- `pointe agents` lists them and whether each answers; "connected, not allowed to send" comes with what fixes it.
+- `pointe agent remove <name>` takes one out and deletes its saved credential (and an OpenClaw agent's device key:
+  adding it again asks its server for a new approval).
+- An agent is yours alone: people you invite to this machine do not see it unless you share it (`pointe share <name> --shared`).
 
 ## Privacy
 

@@ -13,7 +13,10 @@ os.environ["POINTE_LINK_DIR"] = str(_STATE / "link")  # a daemon a test starts n
 os.environ["POINTE_SYSTEM_APPLICATIONS"] = str(_STATE / "Applications")  # an uninstall a test runs never reaches /Applications
 os.environ["CLAUDE_VOICE_SKIP_KEY_CHECK"] = "1"  # no test reaches a vendor with its synthetic keys (doctor.check_keys)
 
+import faulthandler  # noqa: E402
+import signal  # noqa: E402
 import sys  # noqa: E402
+import threading  # noqa: E402
 
 import pytest  # noqa: E402
 
@@ -32,7 +35,14 @@ mac.SYSTEM = False  # nor this Mac's idle time, power or sleep
 
 
 def pytest_runtest_setup(item):
-    """A conversational benchmark's tests run with its own harness importable (tests/conv_suite.py)."""
+    """A conversational benchmark's tests run with its own harness importable (tests/conv_suite.py).
+
+    And no test makes a device key in this machine's Keychain: importing the daemon points the agent harnesses at it
+    (agent_routes.install), so each test starts without one; a test that wants one gives its own
+    (tests/test_openclaw_device.py)."""
+    agent = sys.modules.get("harnesses.agent")
+    if agent is not None:
+        agent.DEVICE = lambda _agent: None
     key = getattr(getattr(item, "module", None), "CONV_SUITE", None)
     if key:
         import conv_suite
@@ -74,3 +84,63 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "slow" in item.keywords:
             item.add_marker(skip)
+
+
+TEST_LIMIT_SECS = 300  # the slowest test takes about 100 s on CI's runner
+REPORT_SECS = 240  # for pytest to write the ran-over failure: a deep asyncio traceback took over a minute in CI
+
+
+class RanOver(BaseException):
+    """A BaseException, so a test's own `except Exception` (a probe retried until it answers) cannot swallow it."""
+
+
+_stderr = []
+
+
+def _uncaptured_stderr(config):
+    """The terminal's stderr, not the file pytest captures the test's into: that one is lost when faulthandler exits."""
+    if not _stderr:
+        capman = config.pluginmanager.getplugin("capturemanager")
+        fd = getattr(getattr(getattr(capman, "_global_capturing", None), "err", None), "targetfd_save", None)
+        _stderr.append(os.fdopen(os.dup(fd), "w") if isinstance(fd, int) else sys.__stderr__)
+    return _stderr[0]
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item, nextitem):
+    """A test that waits forever fails instead: a hung link once held CI's offline job for six hours. The alarm fails
+    the test with the stack it was in; a test stuck where the alarm cannot reach it (a task that swallows its cancel
+    while asyncio.run shuts down) is ended REPORT_SECS later by faulthandler, which prints every thread's stack and exits
+    the process: under xdist that is one worker, reported as crashed in this test, and replaced."""
+    if not hasattr(signal, "SIGALRM") or threading.current_thread() is not threading.main_thread():
+        return (yield)
+
+    def ran_over(signum, frame):
+        raise RanOver(f"{item.nodeid} ran over {TEST_LIMIT_SECS} s: something it waits on never comes")
+
+    before = signal.signal(signal.SIGALRM, ran_over)
+    signal.alarm(TEST_LIMIT_SECS)
+    faulthandler.dump_traceback_later(TEST_LIMIT_SECS + REPORT_SECS, exit=True, file=_uncaptured_stderr(item.config))
+    try:
+        return (yield)
+    finally:
+        signal.alarm(0)
+        faulthandler.cancel_dump_traceback_later()
+        signal.signal(signal.SIGALRM, before)
+
+
+@pytest.fixture(autouse=True)
+def _log_sinks_end_with_their_test():
+    """A loguru sink a test added, directly or through the daemon (`_start_journal` adds its journal and problem sinks),
+    is removed when the test ends, and the patcher put back. Loguru is one per process: three journal sinks left by
+    tests/test_http.py wrote each line of tests/test_approvals.py's journal four times. A stderr sink stays: the daemon
+    puts one in place of loguru's default when it is first imported, which may happen inside any test."""
+    from loguru import logger
+
+    core = logger._core
+    before, patcher = set(core.handlers), core.patcher
+    yield
+    for sink_id, handler in list(core.handlers.items()):
+        if sink_id not in before and "sink=<stderr>" not in repr(handler):
+            logger.remove(sink_id)
+    core.patcher = patcher

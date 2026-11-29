@@ -77,6 +77,8 @@ struct API {
         var vendor_fault: KeyRefused?  // a vendor out of quota, failing, or gone for the call: the same, Cannot hear you
         var keep_awake: KeepAwake?  // the Mac holds off idle sleep under this call (mac.py); nil from an older Mac
         var machines: [Machine]?    // every machine with sessions on this voice, this Mac included; nil from a Mac without them
+        /// Every way to reach this machine, for a client that holds several (an older machine sends none).
+        @Tolerant var routes: [Pairing.Route]? = nil
         var invite: Invite?         // the one-time code to pair another machine, while one is outstanding
         var invite_ended: String?   // why the last invite ended early: wrong codes, and the addresses they came from
         var starting: [NewSession.Starting]?    // sessions Pointe is starting, or that just failed to; nil from an older Mac
@@ -92,6 +94,7 @@ struct API {
         @Tolerant var people_settings: PeopleSettings?
         @Tolerant var disclosure: Disclosure? // once after a machine is added: where your voice sends its transcripts, until dismissed
         @Tolerant var agents: AgentsFlag?     // the Mac runs agents (Agents.swift); nil from a Mac without them or with them off
+        @Tolerant var agents_setting: AgentsSetting?  // Settings, Labs, Agents: the owner's switch; nil from an older Mac
         @Tolerant var agent_disclosure: AgentDisclosure?  // once after an agent is added: which services hear it, until OK
         var night_shift: NightShift.Summary?    // the running or the last night shift; nil when there was none, or from an older Mac
         var shift_pending: NightShift.Pending?  // a night shift's read-back that waits for a yes or a tap; nil when none
@@ -114,6 +117,8 @@ struct API {
         let rtt_ms: Int?
         let key_fp: String?         // the first hex of the node key's SHA-256, as `pointe node status` prints it
         let notice: String?         // one line about its link, e.g. a takeover from another address
+        /// This machine's own lasting id, on its own entry (an older machine sends none).
+        @Tolerant var machine_id: String? = nil
         /// Whose machine it is, on one this person was invited to (docs/design/people-and-machines.md); nil on their own.
         @Tolerant var owner: String? = nil
         /// "send" or "watch", on a machine they were invited to.
@@ -365,7 +370,7 @@ struct API {
     }
 
     struct Attention: Decodable, Equatable, Identifiable {
-        let id: String
+        var id: String
         let kind: String?
         let text: String?
         let session: String?
@@ -376,6 +381,10 @@ struct API {
         var approvable: Bool? = nil
         // The user is at the Mac: post nothing for it yet (the Mac decides; an older Mac sends none).
         var quiet: Bool? = nil
+        /// Where the session really runs, `<machine id>/<session id there>` (an older machine sends none).
+        var origin: String? = nil
+        /// The paired machine this phone answers it through, set when several are merged (AlertMerge). Never sent.
+        var via: String? = nil
     }
 
     struct Note: Decodable, Equatable, Identifiable {
@@ -438,6 +447,7 @@ struct API {
         var progressSpoken: Bool?  // "progress.spoken": say how a session is doing while it works; nil from a Mac without it
         var sessionTones: Bool?    // "reports.tones": one sound per session (Tones.swift); nil from a Mac without it
         var newSessionPermissions: String?  // "sessions.permissions": "skip" or "ask"; nil from a Mac without it
+        var neverForSession: Bool?  // "approvals.never_for_session": no scoped yes (ScopedYes.swift); nil from a Mac without it
 
         enum CodingKeys: String, CodingKey {
             case defaultMode = "meeting.default_mode", autoLookups = "meeting.auto_lookups"
@@ -448,6 +458,7 @@ struct API {
             case patience = "turns.patience"
             case waitCue = "thinking.cue", progressSpoken = "progress.spoken", sessionTones = "reports.tones"
             case newSessionPermissions = "sessions.permissions"
+            case neverForSession = "approvals.never_for_session"
         }
 
         init(from decoder: Decoder) throws {
@@ -466,6 +477,7 @@ struct API {
             progressSpoken = try? c.decode(Bool.self, forKey: .progressSpoken)
             sessionTones = try? c.decode(Bool.self, forKey: .sessionTones)
             newSessionPermissions = (try? c.decode(String.self, forKey: .newSessionPermissions)).flatMap { ["skip", "ask"].contains($0) ? $0 : nil }
+            neverForSession = try? c.decode(Bool.self, forKey: .neverForSession)
         }
     }
 
@@ -519,6 +531,8 @@ struct API {
         @Tolerant var resolved_by: ResolvedBy? = nil
         /// The person who started it from their voice.
         @Tolerant var started_by: String? = nil
+        /// Requests the user said "yes for this session" to, approved again when asked again (ScopedYes.swift).
+        @Tolerant var approving_again: [ApprovingAgain]? = nil
         var id: String { name }
         var isMine: Bool { (owner ?? "").isEmpty }
         var isPrivate: Bool { `private` == true }
@@ -624,6 +638,11 @@ struct API {
     func answerFromNotification(session: String, requestId: String, allow: Bool) async throws {
         try await post("voice/approve", ["session": session, "request_id": requestId, "decision": allow ? "allow" : "deny",
                                          "via": "notification"])
+    }
+
+    /// Stop approving a request again (a scoped yes): it is asked again the next time.
+    func stopApprovingAgain(session: String, id: String) async throws {
+        try await post("voice/scoped-yes/revoke", ["session": session, "id": id])
     }
 
     /// Make this session the one the voice talks to. Switching sends nothing to it.

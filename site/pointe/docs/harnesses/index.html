@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Harnesses: Claude Code, OpenCode, Codex, and how to add another · Pointe docs</title>
-<meta name="description" content="Pointe&#x27;s voice side (ears, brain, mouth, approvals, routing) does not care which coding agent runs a session. It needs five things from the agent, and each…">
+<meta name="description" content="Pointe&#x27;s voice side (ears, brain, mouth, approvals, routing) does not care which coding agent runs a session. It needs six things from the agent, and each…">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Harnesses: Claude Code, OpenCode, Codex, and how to add another">
-<meta property="og:description" content="Pointe&#x27;s voice side (ears, brain, mouth, approvals, routing) does not care which coding agent runs a session. It needs five things from the agent, and each…">
+<meta property="og:description" content="Pointe&#x27;s voice side (ears, brain, mouth, approvals, routing) does not care which coding agent runs a session. It needs six things from the agent, and each…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/harnesses/">
 <meta name="twitter:card" content="summary_large_image">
@@ -122,7 +122,7 @@
 <article class="dx-doc">
 <h1 id="harnesses-claude-code-opencode-codex-and-how-to-add-another">Harnesses: Claude Code, OpenCode, Codex, and how to add another</h1>
 <p>Pointe's voice side (ears, brain, mouth, approvals, routing) does not care which coding agent runs a session. It needs
-five things from the agent, and each harness adapter in <code>pointe/harnesses/</code> provides them:</p>
+six things from the agent, and each harness adapter in <code>pointe/harnesses/</code> provides them:</p>
 <div class="dx-table"><table>
 <thead>
 <tr>
@@ -393,7 +393,7 @@ finished meanwhile are read from <code>thread/turns/list</code>. Resuming a thre
 client in Codex's own records (its <code>source</code> and <code>originator</code>). Each Codex turn costs Codex about 95k input tokens.</p>
 <h2 id="agents-built-on-agent-frameworks">Agents built on agent frameworks</h2>
 <p>OpenClaw, Hermes Agent and any A2A or OpenAI-compatible agent join as sessions of four more harnesses (<code>openclaw</code>,
-<code>hermes</code>, <code>a2a</code>, <code>openai</code>, in <code>pointe/harnesses/</code>, sharing <code>agent.py</code>), behind <code>POINTE_AGENTS=on</code>. They are configured
+<code>hermes</code>, <code>a2a</code>, <code>openai</code>, in <code>pointe/harnesses/</code>, sharing <code>agent.py</code>), while Settings, Labs, Agents is on. They are configured
 with <code>pointe agent add</code>, not joined from a folder; their record is a mirror Pointe writes as turns finish in the
 background. How-to: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">agents.md</a>. Design: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/agents.md">design/agents.md</a>.</p>
 <h2 id="adding-a-harness">Adding a harness</h2>

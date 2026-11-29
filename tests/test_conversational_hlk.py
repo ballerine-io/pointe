@@ -26,6 +26,7 @@ from core import audit, ledger, scrub, stats, verify  # noqa: E402
 from core.user import is_question  # noqa: E402
 from hlk import score  # noqa: E402
 from hlk.common import CANARY  # noqa: E402
+from generated import same_as_generated  # noqa: E402
 
 INSTANCES = hlk.public()
 
@@ -173,6 +174,14 @@ def test_pointe_adapter_refuses_the_live_ports_and_a_state_under_home():
         p.denv()
 
 
+def test_a_daemon_that_never_started_costs_no_soniox_time():
+    """A run whose daemon refused to start (its port held by an orphan) was charged two Soniox streams for the whole
+    epoch, $119,724 a row, and the budget gate then refused every later run. The dialogue adapter already guarded this."""
+    from adapters.pointe import Pointe
+    soniox = next(r for r in Pointe(9300).spend() if r.vendor == "soniox")
+    assert soniox.usd == 0.0 and soniox.what == "2 streams x 0 s"
+
+
 def test_committed_rows_hold_no_home_path_or_key_shaped_text():
     for path in sorted((BENCH / "results").glob("*/*.jsonl")) + [BENCH / "results" / "ledger.jsonl"]:
         if path.exists():
@@ -185,9 +194,9 @@ def test_generated_pages_match_the_rows():
         pytest.skip("no frozen run yet")
     from core import report
     text, page, data = report.build_all()
-    assert report.DOC.read_text() == text, "run: uv run --locked python bench/conversational/hlk/run.py report"
-    assert report.PAGE.read_text() == page
-    assert report.SUMMARY.read_text() == data
+    fix = "run: uv run --locked python bench/conversational/hlk/run.py report"
+    for path, made in ((report.DOC, text), (report.PAGE, page), (report.SUMMARY, data)):
+        same_as_generated(path.read_text(), made, fix, path.name)
     for body in (text, page):
         assert "Humanity's Last Keystroke" in body and report.SUBTITLE in body
         assert "36 instances in 12 families" in body
