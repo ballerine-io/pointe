@@ -110,8 +110,28 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
 .hero-copy .proof { font-size: 14px; line-height: 21px; }
 .hero-copy .proof strong { display: block; font-size: 15px; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
-.hero-dl, .app-meta { margin-top: 10px; color: var(--muted); }
-.btn[hidden], .hero-dl[hidden], .site-header nav a[hidden] { display: none; }
+.app-meta { margin-top: 10px; color: var(--muted); }
+.btn[hidden], .site-header nav a[hidden] { display: none; }
+/* Where Pointe runs, under the hero on every device: hairline cells, as in the strip. The Linux line wraps at its spaces,
+   and its copy button sits on the label row, above it. The badge keeps Apple's clear space (a quarter of
+   its height). */
+.platforms { grid-column: 1 / -1; display: grid; margin-top: -12px; padding-top: 18px; border-top: 1px solid var(--line);
+             grid-template-columns: minmax(0, 1.1fr) auto minmax(352px, 2.4fr) minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, .8fr); }
+.platforms > li { padding: 0 16px; border-left: 1px solid var(--line); min-width: 0; }
+.platforms > li:first-child { padding-left: 0; border-left: 0; }
+.platforms .kicker { margin-bottom: 8px; text-transform: none; letter-spacing: .02em; font-size: 12.5px; }
+.platforms .kicker a { font-weight: 500; }
+.platforms .body { font-size: 14px; line-height: 20px; }
+.platforms .small { margin-top: 6px; }
+.platforms .store { display: inline-block; margin-top: 2px; }
+.platforms .store img { display: block; height: 40px; width: auto; }
+.platforms .cmd pre { padding: 7px 10px; line-height: 19px; }
+.platforms .cmd code { font-size: 11.5px; }
+.platforms .copy { top: -29px; right: 0; height: 22px; padding: 0 8px; font-size: 12px; }
+@media (max-width: 1240px) and (min-width: 1081px) {
+  .platforms { grid-template-columns: minmax(0, 1fr) auto minmax(352px, 2fr); row-gap: 18px; }
+  .platforms > li:nth-child(3n+1) { padding-left: 0; border-left: 0; }
+}
 .btn { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 12px; font-weight: 600; text-decoration: none;
        color: var(--text); border: 1px solid var(--line-strong); }
 .btn:hover { color: var(--text); border-color: var(--text); }
@@ -476,6 +496,10 @@ details.more-detail > div { padding: 8px 0 28px; }
   .footer-links { gap: 0 22px; }
   .site-header nav a:not(.gh) { display: none; }
   .hero { padding: 48px 32px 36px; grid-template-columns: minmax(0, 1fr); }
+  .platforms { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
+  .platforms > li:nth-child(2n+1) { padding-left: 0; border-left: 0; }
+  .platforms .copy { position: static; margin-top: 8px; height: 44px; }
+  .platforms .cmd pre { padding: 7px 10px; }
   .hv { max-width: 640px; }
   .pairs { grid-template-columns: minmax(0, 1fr); }
   .pairs > li, .pairs > li + li { padding: 20px 0; border-left: 0; }
@@ -510,6 +534,12 @@ details.more-detail > div { padding: 8px 0 28px; }
   .film-play { left: 50%; top: 22.5%; }
 }
 @media (max-width: 640px) {
+  .platforms { grid-template-columns: minmax(0, 1fr); padding-top: 0; row-gap: 0; }
+  .platforms > li, .platforms > li:nth-child(2n+1) { padding: 14px 0; border-left: 0; border-bottom: 1px solid var(--line); }
+  .platforms .kicker { margin-bottom: 4px; }
+  .platforms .store { margin-top: 6px; }
+  .platforms .cmd pre { padding: 7px 8px; }
+  .platforms .cmd code { font-size: 11px; }
   .page { padding: 0 18px; }
   .section { padding: 56px 0; }
   .band-dark { padding: 56px 0; }
@@ -524,8 +554,8 @@ details.more-detail > div { padding: 8px 0 28px; }
   .hero .lead { order: 4; font-size: 16px; line-height: 24px; margin-top: 20px; }
   .hero .proof { order: 5; }
   .hero-cta { order: 6; margin-top: 20px; }
-  .hero .hero-dl { order: 6; margin-top: 8px; }
   .hero-copy > .small:last-child { order: 7; }
+  .platforms { order: 8; margin-top: 24px; }
   .hv-wide { display: none; }
   .hv-tall { display: block; }
   .hv figcaption { display: none; }

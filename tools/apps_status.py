@@ -1,5 +1,6 @@
-"""Write the app cards on site/pointe/index.html (the Mac download and the iPhone beta), the hero's buttons and the top
-nav's Download link, and the community Slack links (in the working group and the footer), from site/pointe/apps.json.
+"""Write the app cards on site/pointe/index.html (the Mac download and the iPhone beta), the hero's buttons, the hero's
+platforms row, the top nav's Download link, and the community Slack links (in the working group and the footer), from
+site/pointe/apps.json.
 
     python3 tools/apps_status.py           rewrite each block between its markers
     python3 tools/apps_status.py --check   exit 1 if the page differs from what this would write
@@ -7,9 +8,11 @@ nav's Download link, and the community Slack links (in the working group and the
 A card links its download when its status is "open", and then only to an https address. While it waits, it shows a link
 to be notified, and either its "soon" label or, when the waiting app already has its https link (a TestFlight link exists
 before Apple's beta review admits testers), a button that says it opens soon. A missing link is never clicked. Once the Mac
-download is open, the hero leads with "Download for Mac" and its line (version, macOS, size: apps.json's mac.version and
-mac.size), the nav gets Download, and a visitor on another device sees "Get it on your Mac" instead (a script on the page
-swaps them; without it everyone sees the download). Standard library only.
+download is open, the hero leads with "Download for Mac", the nav gets Download, and a visitor on another device sees
+"Get it on your Mac" instead (a script on the page swaps them; without it everyone sees the download). The platforms row
+under the hero names every surface and how to get it, on every device: the Mac download and its line (version, macOS,
+size: apps.json's mac.version and mac.size), the App Store badge, the Linux install line (linux.install), the page in
+Chrome, and the platforms that are not there yet, each with its issue (not_yet). Standard library only.
 """
 
 from __future__ import annotations  # macOS's own python3 (3.9) runs this from site/deploy.sh: `str | None` needs it
@@ -23,8 +26,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site" / "pointe"
 DATA = SITE / "apps.json"
 PAGE = SITE / "index.html"
-BLOCKS = ("apps", "hero-cta", "nav-download", "slack-wg", "slack-footer")
+BLOCKS = ("apps", "hero-cta", "platforms", "nav-download", "slack-wg", "slack-footer")
 MAC_NEEDS = "macOS 15+"  # the Mac app's MACOSX_DEPLOYMENT_TARGET (apps/macos/tools/make_project.py)
+BADGE = "img/app-store-badge.svg"  # Apple's own artwork, unmodified (developer.apple.com/app-store/marketing/guidelines)
 
 
 def marks(name: str) -> tuple[str, str]:
@@ -86,12 +90,12 @@ def iphone_card(data: dict, notify: str) -> str:
 
 
 def mac_line(data: dict) -> str:
-    """ "Pointe 0.8.1 · macOS 15+ · 4.3 MB": under the hero's button and on the card, once the Mac download is open."""
+    """ "Pointe 0.8.1 · macOS 15+ · 4.3 MB": in the hero's platforms row and on the card, once the Mac download is open."""
     if not state(data, "mac", "download_url")[0]:
         return ""
     mac = data["mac"]
     if not mac.get("version") or not mac.get("size"):
-        raise ValueError("apps.json: an open mac needs its version and size, for the line under the button")
+        raise ValueError("apps.json: an open mac needs its version and size, for its line in the platforms row")
     return html.escape(f"Pointe {mac['version']} · {MAC_NEEDS} · {mac['size']}")
 
 
@@ -102,10 +106,46 @@ def hero(data: dict) -> str:
     watch = '<a class="btn" href="#with">Watch it work<span class="btn-meta">&nbsp;· 1&nbsp;min</span></a>'
     if not opened:
         return f'<p class="hero-cta">{install}{watch}</p>'
-    line = mac_line(data)
     return (f'<p class="hero-cta"><a class="btn btn--primary" data-mac-only href="{html.escape(url)}">Download for Mac</a>'
-            f'<a class="btn btn--primary" data-not-mac hidden href="#install">Get it on your Mac</a>{install}{watch}</p>\n'
-            f'<p class="small hero-dl" data-mac-only>{line}</p>')
+            f'<a class="btn btn--primary" data-not-mac hidden href="#install">Get it on your Mac</a>{install}{watch}</p>')
+
+
+def https(value: str, where: str) -> str:
+    if not value.startswith("https://"):
+        raise ValueError(f"apps.json: {where} must be an https address")
+    return html.escape(value)
+
+
+def platforms(data: dict) -> str:
+    """The row under the hero: each place Pointe runs, and the one action that gets it there."""
+    def cell(name: str, kicker: str, body: str) -> str:
+        return f'<li data-platform="{name}"><p class="kicker">{kicker}</p>{body}</li>'
+
+    def guide(name: str, url: str) -> str:
+        return f'{name} <span aria-hidden="true">·</span> <a href="{html.escape(url)}">guide</a>'
+
+    opened, url = state(data, "mac", "download_url")
+    mac = (f'<p><a class="link" href="{html.escape(url)}">Download for Mac</a></p><p class="small">{mac_line(data)}</p>'
+           if opened else f'<p class="body">{WAITING["mac"][1]}</p>')
+    store, beta = data["iphone"].get("app_store_url", ""), state(data, "iphone", "testflight_url")
+    if store:
+        link = https(store, "iphone's app_store_url")
+        iphone = f'<a class="store" href="{link}"><img src="{BADGE}" width="120" height="40" alt="Download on the App Store"></a>'
+    elif beta[0]:
+        iphone = f'<p><a class="link" href="{html.escape(beta[1])}">Join the iPhone beta</a></p>'
+    else:
+        iphone = f'<p class="body">{WAITING["iphone"][1]}</p>'
+    linux = data.get("linux") or {}
+    if not linux.get("install") or not linux.get("docs_url"):
+        raise ValueError("apps.json: linux needs its install line and its docs_url")
+    row = [cell("mac", "macOS", mac), cell("iphone", "iPhone", iphone),
+           cell("linux", guide("Linux", linux["docs_url"]), f'<div class="cmd" data-cmd><pre><code>{html.escape(linux["install"])}'
+                                                          '</code></pre><button type="button" class="copy" hidden>Copy</button></div>'),
+           cell("web", "Web", '<p class="body">In Chrome, on the Mac or Linux machine that runs Pointe.</p>')]
+    for name, issue in (data.get("not_yet") or {}).items():
+        row.append(cell(name.lower(), html.escape(name),
+                        f'<p class="body">Not yet. <a class="link" href="{https(issue, f"not_yet {name}")}">Help build it</a></p>'))
+    return '<ul class="platforms" aria-label="Where Pointe runs">\n' + "\n".join(row) + "\n</ul>"
 
 
 def nav(data: dict) -> str:
@@ -132,7 +172,7 @@ def page(text: str, data: dict) -> str:
         head, rest = text.split(begin, 1)
         _, tail = rest.split(end, 1)
         indent = head[head.rindex("\n") + 1:]
-        body = {"apps": render, "hero-cta": hero, "nav-download": nav}.get(name, lambda d: slack(d, name))(data)
+        body = {"apps": render, "hero-cta": hero, "platforms": platforms, "nav-download": nav}.get(name, lambda d: slack(d, name))(data)
         lines = "".join(f"{indent}{line}\n" for line in body.split("\n") if line)
         text = f"{head}{begin}\n{lines}{indent}{end}{tail}"
     return text
