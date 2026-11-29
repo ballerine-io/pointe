@@ -2081,11 +2081,14 @@ NAME_ONCE_SECS = 20.0
 
 def _name_once(text: str) -> str:
     """A line that opens with a session's name right after a line that ended on it ("Sent to atlas." then "Atlas.
-    Nothing converted ...") drops the repeat."""
+    Nothing converted ...") drops the repeat. An agent's reply keeps it: a bare "Ready" after "Sent to luke." was
+    another party's words with nobody's name on them."""
     if not state.bot_spoke or time.time() - state.bot_spoke[-1][0] > NAME_ONCE_SECS:
         return text
     before = _spoken_names(state.bot_spoke[-1][1])
     for s in REGISTRY.sessions.values():
+        if s.harness in agents.KINDS:
+            continue
         # "tariff-web" and "tariff web" are one name: a hyphen or a space between its words
         name = r"[\s_-]+".join(re.escape(w) for w in re.split(r"[\s_-]+", _spoken_names(s.name)) if w)
         opening = re.match(rf"\s*{name}\s*[.:,—-]\s+(?=\S)", text, re.I)
