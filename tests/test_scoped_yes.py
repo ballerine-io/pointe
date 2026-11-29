@@ -56,6 +56,16 @@ def test_pointes_own_lines_are_never_a_yes_or_a_scoped_yes():
         assert guards.permission_answer(line) != "allow", line
 
 
+def test_each_line_pointe_says_ends_as_a_sentence():
+    lines = [scoped_yes.GRANTED, scoped_yes.GRANTED_HE, scoped_yes.AGAIN.format(name="shop", what="command"),
+             scoped_yes.AGAIN_HE.format(name="shop"), scoped_yes.NEVER_ON, scoped_yes.NEVER_OFF, scoped_yes.NOTHING,
+             scoped_yes.NOTHING_HE, scoped_yes.REVOKED.format(name="shop"), scoped_yes.REVOKED_HE.format(name="shop"),
+             *(scoped_yes.ONCE.format(why=en) for en, _ in scoped_yes.WHY.values()),
+             *(scoped_yes.ONCE_HE.format(why=he) for _, he in scoped_yes.WHY.values())]
+    for line in lines:
+        assert line.endswith((".", "?", "!")), line
+
+
 @pytest.mark.parametrize("words,want", [
     ("Stop approving that.", True), ("stop approving it", True), ("Okay, stop approving that one.", True),
     ("Stop approving that command please", True), ("תפסיק לאשר את זה", True), ("די לאשר את זה", True),
@@ -108,10 +118,35 @@ def test_a_scoped_yes_approves_the_request_and_the_exact_same_one_again(r):
     r.put(r.a, "r2", CMD)
     assert r.approved() == ["r1", "r2"]
     assert r.a.permission_id is None
-    assert r.said[-1] == "Approved again for bluebell: same command"
+    assert r.said[-1] == "Approved again for bluebell: same command."
     r.put(r.a, "r3", CMD, description="Something else entirely")  # the agent's note is not what runs
     assert r.approved() == ["r1", "r2", "r3"]
     assert r.d.SCOPES.view(r.a)[0]["uses"] == 2
+
+
+def test_the_approval_again_a_second_after_the_yes_is_a_turn_of_its_own(r, monkeypatch):
+    """The 0.11.2 end-to-end run: the same request came about 1 s after "yes for this session", and the conversation
+    showed one turn "Approved. I'll approve the same again in this session. Approved again for api: same command"."""
+    from loguru import logger
+
+    monkeypatch.setattr(r.d.time, "monotonic", r.clock, raising=False)  # the conversation's turn window, on the trial clock
+    journal = []
+    sink = logger.add(journal.append, format="{message}", filter=lambda m: m["message"].startswith("bot said"))
+    try:
+        r.put(r.a, "r1", CMD)
+        heard_in_full(r, r.a)
+        r.hear("Yes for this session.")
+        r.wait(1.0)
+        r.put(r.a, "r2", CMD)
+        r.hear("Stop approving that.")
+    finally:
+        logger.remove(sink)
+    again = "Approved again for bluebell: same command."
+    assert r.approved() == ["r1", "r2"]
+    said = [text.strip() for who, text in r.d.state.conversation if who == "assistant"]
+    assert said[-3:-1] == [scoped_yes.GRANTED, again]
+    assert r.said[-3:-1] == [scoped_yes.GRANTED, again]
+    assert [line.strip() for line in journal[-2:]] == [f"bot said: {scoped_yes.GRANTED!r}", f"bot said: {again!r}"]
 
 
 @pytest.mark.parametrize("second", ["rm -rf build ", "rm -rf build2", "rm -rf ./build", "rm -rf build && ls", "rm -r build",

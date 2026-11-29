@@ -44,8 +44,8 @@ COPY = {
 }
 
 # What Pointe says. Never a whole yes, so its own line heard back cannot answer anything.
-AGAIN = "Approved again for {name}: same {what}"
-AGAIN_HE = "אושר שוב ל{name}: אותה בקשה"
+AGAIN = "Approved again for {name}: same {what}."
+AGAIN_HE = "אושר שוב ל{name}: אותה בקשה."
 GRANTED = "Approved. I'll approve the same again in this session."
 GRANTED_HE = "אושר. אותה בקשה תאושר שוב עד סוף הסשן."
 ONCE = "Approved, this one only: {why}"

@@ -2985,6 +2985,7 @@ def _remember(who: str, text: str) -> None:
         if state.read_through >= grown and text.strip():  # more words in a line already read: unread again
             state.read_through = grown - 1
     else:
+        _journal_bot_turn()  # a bot turn closed by another one, with no user words between, is logged too
         state.conversation.append((who, text))
     state.call_break = False
     if who == "assistant":
@@ -6374,7 +6375,11 @@ async def _say_fixed(line: str) -> None:
         await say(f"[say exactly this, nothing else] {line}")
         return
     await state.conn.injector.inject(f"[said to the user, by the daemon] {line}", False)
+    # A turn of its own: within the conversation's join window it was the tail of the line before, "Approved. I'll
+    # approve the same again in this session. Approved again for api: same command" for two events a second apart.
+    state.call_break = True
     await state.front._speak(line, KEEP_WINDOW)
+    state.call_break = True
 
 
 async def _watch_stop(session: Session, asked: float) -> None:
