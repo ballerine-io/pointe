@@ -192,9 +192,6 @@ class Run:
         await self.js(f"(() => {{ const t = document.querySelector({json.dumps(selector)}); t.focus(); "
                       f"t.value = {json.dumps(text)}; t.dispatchEvent(new Event('input', {{bubbles: true}})); }})()")
 
-    def body_text(self) -> str:
-        return "document.body.innerText"
-
 
 # ---------- the flows ----------
 
