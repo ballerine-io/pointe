@@ -18,10 +18,11 @@ import conftest  # noqa: E402
 REACHES = re.compile(r"""/usr/bin/security|\[\s*["']security["']\s*,|\bSECURITY\s*=|create-keychain|keys\.save\(|keys\.save_linux\(|"""
                      r"""from_keychain\(|from_store\(|from_secret_service\(|_in_keychain\(|uninstall\.remove\(|"""
                      r"""save_secret\(|delete_secret\(|read_secret\(|/ ["']security["']""")
-# Files where those words are text, never a call: each says why.
+# Files where those words are text, or where no child process can start: each says why.
 ONLY_TEXT = {
     "tests/test_keychain_guard.py": "this file: the words it looks for",
     "tests/test_supply_chain.py": "greps the source for `security` named without its full path; runs nothing",
+    "tests/test_no_keychain.py": "every child process is replaced before keys.save is called: the test fails if one starts",
 }
 
 
