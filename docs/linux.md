@@ -8,7 +8,7 @@ that hub's voice ([Machines](multi-machine.md)).
 `linux-hub` checks that its health, status and page answer. `linux-hub-e2e` (`tests/e2e/linux_hub/driver.py`) runs it
 with stand-ins for the speech, model and voice vendors and drives it through its page in headless Chrome: a call from
 the page, a Linux node paired with `pointe node join` and the invite the page shows, two Claude Code sessions that join
-(one through the node), typed sends to both, permission prompts answered by a tap and by "yes for this session", drive
+(one through the node), typed sends to both, a finished turn said and shown, permission prompts answered by a tap and by "yes for this session", drive
 mode by voice (cards with no buttons, a spoken yes only for what is safe on the road), "keep shop quiet" shown on the
 page, a stand-in agent in a direct conversation, and a quick-settings change. Each step is checked on the page, in the
 status and in the hub's log. In the `page` job a stand-in phone pairs with the code the page makes and approves a

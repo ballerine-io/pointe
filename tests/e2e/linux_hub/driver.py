@@ -281,6 +281,23 @@ async def send(run: Run, sessions: dict[str, StandIn]) -> None:
     await run.shot("sent")
     print("PASS sends: in each session's inbox, on the page, in the hub's log", flush=True)
 
+    done = "The unit tests pass: 42 passed in 3.1 seconds."
+    finish_turn(sessions["shop"], done)
+    await run.until("the hub's log has shop's report", lambda: "feed +respond" in run.log() and "42 passed" in run.log())
+    await run.until("the voice says shop's report", lambda: any("42 passed" in s for s in run.said()))
+    await run.page_has("shop's report on the page", "document.getElementById('talk').innerText.includes('42 passed')")
+    await run.shot("report")
+    print("PASS a finished turn comes back: in the hub's log, said by the voice, on the page", flush=True)
+
+
+def finish_turn(session: StandIn, text: str) -> None:
+    """The session ends its turn with this message, as Claude Code writes it to the transcript."""
+    line = {"type": "assistant", "uuid": secrets.token_hex(8), "sessionId": session.id,
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
+            "message": {"role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": text}]}}
+    with session.transcript.open("a") as f:
+        f.write(json.dumps(line) + "\n")
+
 
 def hook(run: Run, session: StandIn, command: str):
     """The real bin/voice-permission-hook, as Claude Code runs it for a Bash request: it waits for the answer."""
@@ -559,8 +576,9 @@ async def main() -> None:
         for name in ("daemon.log", "node.log"):
             if (run.node_state / name).exists():
                 shutil.copy(run.node_state / name, out / f"node-{name}")
-        if (run.hub_state / "said.jsonl").exists():
-            shutil.copy(run.hub_state / "said.jsonl", out / "said.jsonl")
+        for name in ("said.jsonl", "brain.jsonl"):
+            if (run.hub_state / name).exists():
+                shutil.copy(run.hub_state / name, out / name)
     if failed:
         print(run.log()[-6000:] if (run.root / "hub.log").exists() else "(no hub log)")
         sys.exit(1)

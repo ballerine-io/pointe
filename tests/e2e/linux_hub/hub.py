@@ -6,7 +6,8 @@ CI), with fake vendors. Nothing leaves the machine and no keyring or Keychain is
 - Ears: the daemon's own SonioxEars with no speech-to-text before it. `POST /e2e/heard {text}` gives it a final
   transcript, so the words take the path Soniox's do (a spoken yes, not a typed one). The page's microphone streams
   Chrome's fake device; nothing turns it into words.
-- Brain: a few rules instead of a model (`step`): "tell <session> to <words>" sends, anything else gets a short line.
+- Brain: a few rules instead of a model (`step`): a session's finished turn is said as the daemon asks (as it is, or
+  one line with its name), anything else gets a short line. "Tell shop to ..." needs no model: the daemon sends it as said.
 - Mouth: audio of a length that grows with the line, so the page and the daemon see the voice start and stop as with a
   vendor. Every line is written to <state>/said.jsonl.
 - Keys: made up, never sent. Any `security` or `secret-tool` the daemon would start is refused in this process.
@@ -53,17 +54,27 @@ def _brain():
     """vendors.step and vendors.text without a model."""
     import vendors
 
-    send = re.compile(r"\btell (?P<who>[\w-]+) to (?P<what>.+?)[.!]?\s*$", re.I | re.S)
+    # "[shop: claude-code finished its turn] Say this as it is:\n<report>", or "[shop finished its turn, not the active
+    # session] Say one short line, starting with its name:\n<line>" (daemon.feed)
+    report = re.compile(r"\[(?P<who>[\w-]+)(?::[^\]\n]*)? finished its turn[^\]\n]*\] (?P<how>[^\n]*)\n(?P<said>[^\n]+)")
 
     async def step(choice, system, messages, tools, heard=None):
-        last = messages[-1] if messages else {}
-        if last.get("role") == "user" and (m := send.search(str(last.get("content") or ""))):
-            call = {"id": f"send-{len(messages)}", "name": "send_to_claude_code",
-                    "args": {"message": m["what"], "session": m["who"]}}
-            return vendors.Step([call], usage={"context": 1, "reply": 1}, vendor="e2e")
-        line = "Done." if last.get("role") == "tool" else "Okay."
-        return vendors.Step([{"id": f"speak-{len(messages)}", "name": "speak", "args": {"text": line}}],
-                            usage={"context": 1, "reply": 1}, vendor="e2e")
+        """What came since the brain last spoke: the user's words, a session's report, a tool's result."""
+        since = next((i + 1 for i in range(len(messages) - 1, -1, -1) if messages[i].get("role") == "assistant"), 0)
+        new = messages[since:]
+        with (STATE / "brain.jsonl").open("a") as f:  # what the brain was handed, for the run's evidence
+            f.write(json.dumps({"at": time.time(), "new": new}, default=str) + "\n")
+        said = "\n".join(str(m.get("content") or "") for m in new if m.get("role") == "user")
+
+        def speak(text: str):
+            return vendors.Step([{"id": f"speak-{len(messages)}", "name": "speak", "args": {"text": text}}],
+                                usage={"context": 1, "reply": 1}, vendor="e2e")
+
+        if new and new[-1].get("role") == "tool":
+            return speak("Done.")
+        if m := report.search(said):
+            return speak(m["said"].strip() if "as it is" in m["how"] else f"{m['who']}: {m['said'].strip()}")
+        return speak("Okay.")
 
     async def text(choice, prompt, system=None, json_reply=False, *args, **kw):
         return "{}" if json_reply else ""
