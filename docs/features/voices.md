@@ -121,6 +121,7 @@ that off first.
 | `POST /voice/voices` | one of `{"who": "pointe", "language": "he", "voice": id}`, `{"who": agent, "voice": id}`, `{"favourite": id, "on": true}`, `{"pick_for": agent}`, `{"sample": {"en": line}}`, `{"mouth": "vendor:model"}` (at the Mac only) |
 | `POST /voice/voices/preview` | `{"voice": id, "language": "en", "who": agent, "speed": 1.0}`: a WAV file |
 
-Only the owner's screens reach these: the page on the Mac and the owner's phone. A refusal is `{"detail": words}`.
+Only the owner's screens reach these: the page on the Mac, and for `/voice/voices` the owner's phone too. A preview
+and All voices spend the owner's vendor key, so the phone's key does not open them yet. A refusal is `{"detail": words}`.
 The choices are settings (`voices.pointe`, `voices.agents`, `voices.favourites`, `voices.sample`); previews are files
 in the state folder, `voice-previews/`, at most 300.

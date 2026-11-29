@@ -913,7 +913,10 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
   - Stop approving on a scoped yes's line (`/voice/scoped-yes/revoke`: it only takes approval away);
   - agents (`/voice/agents`: the list, and adding one, its credential going to the machine's Keychain only;
     `/voice/agents/seen`; `/voice/agents/<name>/replies`, an agent's replies; and `/voice/agents/<name>`, taking one
-    out). The pattern routes are `guards._PHONE_PATTERNS`: one name, one segment.
+    out). The pattern routes are `guards._PHONE_PATTERNS`: one name, one segment;
+  - voices (`/voice/voices`: whose voice is whose and what the vendor in use can do, and choosing a voice or a
+    favourite. It sends nothing to a vendor and approves nothing. Changing the vendor is refused off the machine, and
+    a preview, which spends the owner's key, is not open to the phone's key).
 
   Not the model's whole context, the page's own routes (phone pairing, keys, setup), or anything a Claude Code session
   uses.

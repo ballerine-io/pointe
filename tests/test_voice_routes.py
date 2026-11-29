@@ -155,3 +155,12 @@ def test_the_call_puts_the_voice_decider_right_before_the_mouth():
     source = (ROOT / "pointe" / "daemon.py").read_text()
     assert "MuteOut(), voices.voice_out(mouth), mouth," in source
     assert "vendors.build_mouth(voices.mouth_choice(setup().mouth)" in source
+
+
+def test_the_owners_phone_reaches_its_voices_sheet_and_not_a_preview():
+    """The guard before any route: the phone's key opens what the app's Voices sheet calls, and nothing that spends
+    the owner's vendor key."""
+    from guards import phone_path
+
+    assert phone_path("/voice/voices")
+    assert not phone_path("/voice/voices/preview") and not phone_path("/voice/voices/all")

@@ -1649,6 +1649,17 @@
    ]
   },
   {
+   "id": "iphone-menu-voices",
+   "title": "Voices",
+   "ask": [
+    "voices"
+   ],
+   "how": "",
+   "iphone": [
+    "Settings (••• at the top) → Voices"
+   ]
+  },
+  {
    "id": "iphone-menu-add-a-machine",
    "title": "Add a machine",
    "ask": [
@@ -1668,6 +1679,17 @@
    "how": "",
    "iphone": [
     "Settings (••• at the top) → Exit demo"
+   ]
+  },
+  {
+   "id": "page-settings-voices",
+   "title": "Voices",
+   "ask": [
+    "voices"
+   ],
+   "how": "",
+   "page": [
+    "Settings → Voices"
    ]
   },
   {
@@ -1712,6 +1734,17 @@
    "how": "",
    "mac": [
     "Settings (••• at the top, or ⌘,) → The meeting that ended"
+   ]
+  },
+  {
+   "id": "mac-menu-voices",
+   "title": "Voices",
+   "ask": [
+    "voices"
+   ],
+   "how": "",
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Voices"
    ]
   },
   {
@@ -1773,6 +1806,7 @@
     "Meeting settings": [],
     "Alerts": [],
     "Voice lock": [],
+    "Voices": [],
     "Approvals record": [],
     "Conflict alarm": [],
     "Show while it says": [],
@@ -1870,6 +1904,7 @@
     "Meeting settings": [],
     "Alerts": [],
     "Voice lock": [],
+    "Voices": [],
     "Approvals record": [],
     "Conflict alarm": [],
     "Show while it says": [],
@@ -1955,6 +1990,7 @@
      "Token or key",
      "Agent (optional)"
     ],
+    "Voices": [],
     "Phone": [
      "Check",
      "Show the code",
