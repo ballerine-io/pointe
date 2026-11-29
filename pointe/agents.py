@@ -5,6 +5,8 @@ POINTE_AGENTS=on|off overrides it.
     pointe agent add <kind> <url> [--name NAME] [--agent ID]   connect an agent; its credential is asked for, hidden
     pointe agents                                              the agents, whether each answers, and what to fix
     pointe agent remove <name>                                 take one out, with its saved credential
+    pointe agent show <name> [--agents-md]                     its conversation profile, and the brief it receives
+    pointe agent set <name> <field> <value>                    change one field of the profile ("default" puts it back)
 
 <kind> is openclaw, hermes, a2a or openai.
 
@@ -74,6 +76,7 @@ class Agent:
     url: str
     agent: str = ""  # the agent inside the framework (OpenClaw: an agent id; openai: the model name); "" for its default
     added: float = field(default_factory=time.time)
+    profile: dict = field(default_factory=dict)  # its conversation profile (agent_profile.py), only what was changed
 
     @property
     def item(self) -> str:
@@ -111,13 +114,17 @@ class Store:
                 a = Agent(**{k: raw[k] for k in ("name", "kind", "url", "agent", "added") if k in raw})
             except (TypeError, KeyError):
                 continue
+            if isinstance(raw.get("profile"), dict):
+                a.profile = raw["profile"]
             if a.kind in KINDS and not name_problem(a.name) and not url_problem(a.url):
                 self.agents[a.name.lower()] = a
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"agents": [asdict(a) for a in self.agents.values()]}, indent=1))
+        # an agent whose profile was never changed keeps none
+        tmp.write_text(json.dumps({"agents": [{k: v for k, v in asdict(a).items() if k != "profile" or v}
+                                              for a in self.agents.values()]}, indent=1, ensure_ascii=False))
         tmp.chmod(0o600)
         tmp.replace(self.path)
 
@@ -354,6 +361,25 @@ def main(argv: list[str]) -> None:
         print(added.get("vendors_line", ""))
         _daemon("POST", "/voice/agents/seen", {"name": added["name"]})  # said here: not again on a screen
         _ask_owner(Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice")))
+        return
+    if command == "show" and len(argv) in (2, 3):
+        seen = _daemon("GET", f"/voice/agents/{argv[1]}/profile")
+        if "--agents-md" in argv:  # the brief as text for the agent's own instructions file; Pointe never edits it
+            return print(seen["agents_md"])
+        for key, label in seen["fields"].items():
+            value = seen["profile"][key]
+            shown = "default" if value in ("", None, {}) else " ".join(f"{k}={v}" for k, v in value.items()) \
+                if isinstance(value, dict) else ("on" if value is True else "off" if value is False else value)
+            print(f"{key:15} {shown}   ({label}{', sent' if key in seen['sent'] else ''})")
+        print(f"\nThe brief {argv[1]} receives. {seen['how']}\n\n{seen['brief']}")
+        if seen.get("adherence"):
+            print(f"\n{seen['adherence']}.")
+        return
+    if command == "set" and len(argv) >= 3:
+        seen = _daemon("POST", f"/voice/agents/{argv[1]}/profile", {argv[2]: " ".join(argv[3:])})
+        print(f"{argv[1]}: {seen['fields'][seen['changed'][0]]} is now {seen['profile'][seen['changed'][0]] or 'default'}.")
+        if seen["changed"][0] in seen["sent"]:
+            print(f"{argv[1]} gets the new brief (#{seen['hash']}) with your next message.")
         return
     if command in ("remove", "rm") and len(argv) > 1:
         name = " ".join(argv[1:])
