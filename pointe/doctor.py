@@ -21,6 +21,7 @@ import local
 import setups
 import skew
 import vendors
+import voice_matrix
 
 ROLES = [("brain", "CLAUDE_VOICE_BRAIN", vendors.BRAIN_ORDER), ("reader", "CLAUDE_VOICE_READER", vendors.READER_ORDER),
          ("checker", "CLAUDE_VOICE_CHECKER", vendors.CHECKER_ORDER), ("ears", "CLAUDE_VOICE_EARS", vendors.EARS_ORDER),
@@ -387,6 +388,8 @@ def _details() -> tuple:
             print(f"  {role:7} needs a key" if keyless else f"  {role:7} NOT AVAILABLE: {failed[role]}")
     if problems and keyless:
         print(f"\n{NO_KEY_ABOUT}\n\n{NO_KEY_ELSEWHERE}")  # the fix itself is the verdict's, said once
+    if "mouth" in chosen:  # what this voice can do, and for what it cannot: why, and the key that does it best
+        print("\n" + "\n".join(voice_matrix.doctor_lines(chosen["mouth"], present, vendors.voice_local())))
     if chosen.get("ears") and chosen["ears"] != "soniox" and not vendors.voice_local():
         print("\nUse headphones: on speakers Pointe can hear itself.")
     if vendors.voice_local() and not vendors.local_only():

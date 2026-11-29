@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voices · Pointe docs</title>
+<meta name="description" content="Pointe speaks with the voice of one vendor at a time, and each vendor is good at different things. This page says what each can do, and how Pointe shows you…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Voices">
+<meta property="og:description" content="Pointe speaks with the voice of one vendor at a time, and each vendor is good at different things. This page says what each can do, and how Pointe shows you…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/voices/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/features/voices/' + location.hash);
+</script>
+<link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<link rel="stylesheet" href="../../../pages.css">
+<link rel="stylesheet" href="../../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../../features/">Features</a>
+    <a href="../../" aria-current="true">Docs</a>
+    <a href="../../../benchmarks/">Benchmarks</a>
+    <a href="../../../roadmap/">Roadmap</a>
+    <a href="../../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../../">Pointe documentation</a></li>
+<li><a href="../../comparison/">Compared to other tools</a></li>
+<li><a href="../../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../../getting-started/">Getting started</a></li>
+<li><a href="../../install/">Install Pointe</a></li>
+<li><a href="../../mac-app/">The Mac app</a></li>
+<li><a href="../../linux/">A Linux hub</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../../phone/">Connect your phone</a></li>
+<li><a href="../../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../../iphone-app/">The iPhone app</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../../models/">Models and setups</a></li>
+<li><a href="../../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../../architecture/">Architecture</a></li>
+<li><a href="../../how-it-works/">How it works</a></li>
+<li><a href="../../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../../multi-machine/">Machines and people</a></li>
+<li><a href="../../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../">Features</a></li>
+<li><a href="../voice-lock/">Voice lock</a></li>
+<li><a href="../vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../push-to-talk/">Push to talk</a></li>
+<li><a href="../briefings/">Audio briefings</a></li>
+<li><a href="../brain-dump/">Brain dump</a></li>
+<li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+<li><a href="../alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../show-while-it-says/">Show while it says</a></li>
+<li><a href="../whisper-mode/">Whisper mode</a></li>
+<li><a href="../mute/">Mute</a></li>
+<li><a href="../skip/">Skip</a></li>
+<li><a href="../thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../progress/">Progress updates</a></li>
+<li><a href="../addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../approvals-record/">Approvals record</a></li>
+<li><a href="../accessibility/">Accessibility</a></li>
+<li><a href="../conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../meeting-mode/">Meeting mode</a></li>
+<li><a href="../new-session/">Start a new session</a></li>
+<li><a href="../add-sessions/">Add sessions</a></li>
+<li><a href="../night-shift/">Night shift</a></li>
+<li><a href="../clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../quick-settings/">Quick settings</a></li>
+<li><a href="./" aria-current="page">Voices</a></li>
+<li><a href="../voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../local/">Fully local</a></li>
+<li><a href="../openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../../contributing/">Contributing</a></li>
+<li><a href="../../releasing/">Releasing</a></li>
+<li><a href="../../security/">Security</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="voices">Voices</h1>
+<p>Pointe speaks with the voice of one vendor at a time, and each vendor is good at different things. This page says
+what each can do, and how Pointe shows you what your current voice cannot.</p>
+<h2 id="what-each-vendor-can-do">What each vendor can do</h2>
+<p>One table in the code (<code>pointe/voice_matrix.py</code>) is the source for the page, both apps and <code>pointe doctor</code>.</p>
+<!-- matrix -->
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Mouth</th>
+<th>Hebrew</th>
+<th>Languages</th>
+<th>Speed</th>
+<th>Streaming</th>
+<th>First audio p50 / p95</th>
+<th>Voice list</th>
+<th>Style</th>
+<th>Cost</th>
+<th>Runs</th>
+<th>In Pointe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ElevenLabs v4 Turbo <code>elevenlabs:eleven_v4_turbo</code></td>
+<td>yes, word error 0.02</td>
+<td>90+</td>
+<td>0.7 to 1.2</td>
+<td>HTTP stream</td>
+<td>213 / 309 ms</td>
+<td>an API, with your own voices</td>
+<td>audio tags in square brackets on v3 and v4; no SSML breaks there</td>
+<td>$0.04 per 1,000 characters</td>
+<td>cloud</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>ElevenLabs v3 Conversational <code>elevenlabs:eleven_v3_conversational</code></td>
+<td>yes, word error 0.05</td>
+<td>70+</td>
+<td>0.7 to 1.2</td>
+<td>HTTP stream</td>
+<td>181 / 205 ms</td>
+<td>an API, with your own voices</td>
+<td>audio tags in square brackets on v3 and v4; no SSML breaks there</td>
+<td>$0.04 per 1,000 characters</td>
+<td>cloud</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>ElevenLabs Flash v2.5 <code>elevenlabs:eleven_flash_v2_5</code></td>
+<td><strong>no</strong>, word error 1.11</td>
+<td>32</td>
+<td>0.7 to 1.2</td>
+<td>HTTP stream</td>
+<td>174 / 182 ms</td>
+<td>an API, with your own voices</td>
+<td>SSML break tags</td>
+<td>$0.04 per 1,000 characters</td>
+<td>cloud</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Soniox <code>soniox:tts-rt-v2</code></td>
+<td>yes, word error 0.02</td>
+<td>60+</td>
+<td>0.7 to 1.3</td>
+<td>WebSocket</td>
+<td>301 / 326 ms</td>
+<td>an API</td>
+<td>tags in square brackets, in English</td>
+<td>by tokens: about $0.70 an hour of speech; about $0.05 per 1,000 letters in Pointe's benchmark</td>
+<td>cloud</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Gemini Flash-Lite <code>gemini:gemini-3.8-flash-lite-tts</code></td>
+<td>yes, word error 0.02</td>
+<td>100+</td>
+<td>style prompt only</td>
+<td>one stream per reply</td>
+<td>441 / 534 ms</td>
+<td>a fixed list</td>
+<td>a style prompt and tags in angle brackets</td>
+<td>by tokens: about $0.012 per 1,000 letters in Pointe's benchmark; Google doubles the price on 2027-01-01</td>
+<td>cloud</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Gemini Flash <code>gemini:gemini-3.8-flash-tts</code></td>
+<td>yes, word error 0.02</td>
+<td>130+</td>
+<td>style prompt only</td>
+<td>one stream per reply</td>
+<td>733 / 961 ms</td>
+<td>a fixed list</td>
+<td>a style prompt and tags in angle brackets</td>
+<td>by tokens: about $0.018 per 1,000 letters in Pointe's benchmark; Google doubles the price on 2027-01-01</td>
+<td>cloud</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>OpenAI <code>openai:gpt-4o-mini-tts</code></td>
+<td>yes, word error 0.03</td>
+<td>Whisper's list</td>
+<td>0.25 to 4</td>
+<td>HTTP chunks</td>
+<td>799 / 1815 ms</td>
+<td>a fixed list</td>
+<td>an instructions prompt</td>
+<td>by tokens: about $0.035 per 1,000 letters in Pointe's benchmark</td>
+<td>cloud</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Cartesia Sonic <code>cartesia:sonic-3.6</code></td>
+<td>yes, by its language list</td>
+<td>44</td>
+<td>0.6 to 1.5</td>
+<td>HTTP stream</td>
+<td>not measured (first audio in under 90ms)</td>
+<td>an API, with your own voices</td>
+<td>SSML tags for speed, volume, emotion and breaks</td>
+<td>one credit a character: $0.05 per 1,000 on the Pro plan, $0.038 to $0.065 past a plan's credits</td>
+<td>cloud</td>
+<td>yes, never run with a key</td>
+</tr>
+<tr>
+<td>Deepgram Aura-2 <code>deepgram:aura-2</code></td>
+<td><strong>no</strong>, by its language list</td>
+<td>7</td>
+<td>0.7 to 1.5</td>
+<td>HTTP chunks</td>
+<td>not measured</td>
+<td>a fixed list</td>
+<td>no SSML and no emotion control</td>
+<td>$0.030 per 1,000 characters</td>
+<td>cloud</td>
+<td>yes, never run with a key</td>
+</tr>
+<tr>
+<td>This Mac (Kokoro) <code>local:kokoro-mlx</code></td>
+<td><strong>no</strong>, by its language list</td>
+<td>9</td>
+<td>0.5 to 2</td>
+<td>a sentence at a time</td>
+<td>185 ms</td>
+<td>the model's own file</td>
+<td>none</td>
+<td>free: it runs on this Mac</td>
+<td>this Mac</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Azure AI Speech <code>azure:neural</code></td>
+<td>yes, by its language list</td>
+<td>100+</td>
+<td>0.5 to 2</td>
+<td>HTTP stream</td>
+<td>not measured</td>
+<td>an API</td>
+<td>SSML, with speaking styles on some voices</td>
+<td>$15 per 1 million characters; 0.5 million free a month</td>
+<td>cloud</td>
+<td>no: it needs a key and a region, and two Hebrew voices are all it has; Pipecat's service for it needs Microsoft's SDK, a new dependency</td>
+</tr>
+<tr>
+<td>Google Cloud Text-to-Speech <code>google-cloud:chirp3-hd</code></td>
+<td>yes, by its language list</td>
+<td>he-IL: 38 voices</td>
+<td>0.25 to 2</td>
+<td>gRPC only</td>
+<td>not measured</td>
+<td>an API</td>
+<td>SSML, not while streaming</td>
+<td>$30 per 1 million characters; 1 million free a month</td>
+<td>cloud</td>
+<td>no: its documentation shows a service account and no plain API key, so one key is not enough; a Gemini key speaks with the same 30 voices</td>
+</tr>
+</tbody>
+</table></div>
+<p>First audio and word error are Pointe's own measurements (docs/benchmarks.md, "Mouth (text to speech), 2026-11-05/06"). Everything else is from each vendor's documentation, read on 2026-11-29:</p>
+<ul>
+<li>ElevenLabs v4 Turbo: https://elevenlabs.io/docs/overview/models, https://elevenlabs.io/docs/api-reference/voices/search, https://elevenlabs.io/pricing/api</li>
+<li>ElevenLabs v3 Conversational: https://elevenlabs.io/docs/overview/models, https://elevenlabs.io/docs/api-reference/voices/search, https://elevenlabs.io/pricing/api</li>
+<li>ElevenLabs Flash v2.5: https://elevenlabs.io/docs/overview/models, https://elevenlabs.io/docs/api-reference/voices/search, https://elevenlabs.io/pricing/api</li>
+<li>Soniox: https://docs.soniox.com/tts/models, https://docs.soniox.com/tts/concepts/supported-languages, https://docs.soniox.com/tts/concepts/speech-speed, https://soniox.com/pricing</li>
+<li>Gemini Flash-Lite: https://aistudio.google.com/docs/speech-generation, https://aistudio.google.com/docs/pricing</li>
+<li>Gemini Flash: https://aistudio.google.com/docs/speech-generation, https://aistudio.google.com/docs/pricing</li>
+<li>OpenAI: https://developers.openai.com/api/docs/guides/text-to-speech, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/pricing</li>
+<li>Cartesia Sonic: https://docs.cartesia.ai/build-with-cartesia/tts-models/latest, https://docs.cartesia.ai/api-reference/voices/list, https://docs.cartesia.ai/build-with-cartesia/capability-guides/volume-speed-emotion, https://cartesia.ai/pricing</li>
+<li>Deepgram Aura-2: https://developers.deepgram.com/docs/tts-models-languages-overview, https://developers.deepgram.com/docs/tts-voice-controls, https://deepgram.com/pricing</li>
+<li>This Mac (Kokoro): https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md</li>
+<li>Azure AI Speech: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support?tabs=tts, https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech, https://prices.azure.com/api/retail/prices</li>
+<li>Google Cloud Text-to-Speech: https://docs.cloud.google.com/text-to-speech/docs/chirp3-hd, https://cloud.google.com/text-to-speech/pricing, https://docs.cloud.google.com/text-to-speech/docs/create-audio-text-command-line</li>
+</ul>
+<!-- /matrix -->
+
+<p>How a voice sounds to a person is not measured for any vendor: listen and choose.</p>
+<h2 id="greyed-with-a-reason-and-a-way-out">Greyed, with a reason and a way out</h2>
+<p>A voice feature your current voice does badly, or not at all, is shown greyed. It is never hidden and nothing is
+blocked. Each greyed feature says one line of reason, names the vendor that does it best, and gives the one step that
+is missing:</p>
+<blockquote>
+<p>Hebrew voices: add an ElevenLabs key, pointe key elevenlabs</p>
+</blockquote>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Greyed when the voice in use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hebrew voices</td>
+<td>does not speak Hebrew: ElevenLabs Flash v2.5, Deepgram, the voice on this Mac</td>
+</tr>
+<tr>
+<td>Speaking speed</td>
+<td>has no speed number: Gemini</td>
+</tr>
+<tr>
+<td>Read as written</td>
+<td>starts speaking later than half a second at the median: OpenAI</td>
+</tr>
+<tr>
+<td>A voice for each agent</td>
+<td>never: every vendor takes a voice for each utterance</td>
+</tr>
+<tr>
+<td>Hear a voice before you choose</td>
+<td>has no saved key: a preview is made with your own key</td>
+</tr>
+<tr>
+<td>Your own voices</td>
+<td>has no list of voices of your own: every vendor but ElevenLabs and Cartesia</td>
+</tr>
+<tr>
+<td>A voice that stays on this Mac</td>
+<td>is a cloud voice</td>
+</tr>
+</tbody>
+</table></div>
+<p>The vendor suggested is the one that does the feature and starts speaking soonest in Pointe's own benchmark. A vendor
+Pointe has never run with a key (Cartesia, Deepgram) is suggested only after every measured one, and its row says so.</p>
+<p><code>pointe doctor</code> prints the same lines under "Voice".</p>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/voices.md">docs/features/voices.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../quick-settings/"><span class="pg-small">Previous</span>Quick settings</a><a class="dx-next" href="../voice-stays-local/"><span class="pg-small">Next</span>Voice stays on your Mac</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#what-each-vendor-can-do">What each vendor can do</a></li>
+<li class="dx-l2"><a href="#greyed-with-a-reason-and-a-way-out">Greyed, with a reason and a way out</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../../">Pointe</a>
+      <a href="../../">Docs</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>
