@@ -78,6 +78,12 @@
     mic: name => `The microphone is always on and voice lock is off: talk in the room would reach ${name}, who can act on it.`,
     micPtt: 'Hold to talk', micAddressed: 'Only when I say Pointe', dismiss: 'Dismiss',
     profile: 'Profile',
+    // A request, in a conversation: Pointe's to ask, in Pointe's voice, never hers (the apps' DirectCopy, word for word).
+    asks: name => `Pointe asks · ${name} needs your yes`,
+    no: 'No', yesOnce: 'Yes, once',
+    asksNote: 'Read to you in Pointe’s voice. Say yes or no, or tap. A yes here answers this request only: it is not sent into the conversation.',
+    asksSecret: 'Has a secret, never said aloud: check it, then tap. A yes here answers this request only.',
+    yesForSession: 'To approve this exact request again in this session, say “yes for this session”.',
     profileHint: name => `How ${name} talks with you: name, voice, language, reply length, and the brief it receives`,
     profileTitle: name => `${name}'s profile`,
     sent: name => `Sent to ${name}`,
@@ -89,6 +95,7 @@
     voiceHint: 'A voice id of your mouth',
     notLoaded: 'The profile did not load: the Mac did not answer.', notSaved: 'Not saved: the Mac did not answer.',
   };
+  window.DIRECT_ASKS = DIRECT_COPY;  // the request card (ui.html approvalCard) words a request Pointe's way in a conversation
   const DIRECT_MIC_KEY = 'pointe.direct.micNotice';
   const direct = {name: '', replies: '', head: ''};
 

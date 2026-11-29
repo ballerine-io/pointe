@@ -12662,6 +12662,9 @@ async def _status(request: Request) -> dict:
                           "request_id": s.permission_id,
                           # Requests the user said "yes for this session" to: approved again when asked again (scoped_yes.py)
                           "approving_again": SCOPES.view(s),
+                          # A scoped yes may follow the request that waits (_no_scope_why): a screen then says the words,
+                          # since only a voice gives one.
+                          **({"scope_allowed": True} if s.permission_id and _no_scope_why(s) is None else {}),
                           # its sound before a report, once it has one and while the setting is on (tones.py)
                           "tone": tones.status(s.tone) if PREFS.get("reports.tones") else None,
                           "voice_can_approve": bool(s.permission_id and not s.permission_cut and online(s)),

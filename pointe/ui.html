@@ -569,6 +569,7 @@
   .ask .what { font-weight: 600; font-size: 14px; }
   .ask .what span:not(.agent) { color: var(--accent); font-weight: 600; white-space: nowrap; }
   .ask .what .agent { margin-left: 0; }
+  .ask .what.asks { color: var(--accent); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }  /* in a direct conversation: Pointe asks */
   .ask .need { color: var(--muted); margin-top: 4px; font-size: 13px; }
   /* a read-back (a new session's, a night shift's) is a sentence to read, as the app's StartCard shows it: no code box */
   .ask .need.readback { color: var(--text); font-size: 14px; line-height: 1.45; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
@@ -2106,7 +2107,8 @@
     const answered = s.sessions.filter(answeredNow);  // a person answered a request: one line says who, for a moment
     const again = s.sessions.flatMap(x => (x.approving_again || []).map(v => [x, v]));  // what a scoped yes approves again
     const key = (first ? first.request_id + waiting.length + ((s.voice_lock || {}).unsure_streak >= 3) + !!(s.drive && s.drive.on)
-                         + (first.online === false) + machineView(s).mixed + (first.can_answer === false) + ((first.asked || {}).name || '') : '')
+                         + (first.online === false) + machineView(s).mixed + (first.can_answer === false) + ((first.asked || {}).name || '')
+                         + ((s.direct || {}).agent || '') + !!first.scope_allowed : '')  // in a conversation the card is worded Pointe's way
                 + answered.map(x => `|${x.name}|${x.resolved_by.name}|${x.resolved_by.verdict}|${x.resolved_by.at}`).join('')
                 + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('');
     if (armed.id === undefined) armed = {id: first ? first.request_id : null, until: 0};
@@ -2817,6 +2819,9 @@
     what.id = 'ask-what'; b.setAttribute('role', 'group'); b.setAttribute('aria-labelledby', 'ask-what');
     if (agentBadges) what.append(el('span', 'agent', agentOf(x)), ' ');
     what.append(el('span', '', 'needs approval'));
+    // In a direct conversation the request is Pointe's to ask, never the agent's (ui_direct.html DIRECT_COPY).
+    const asks = s.direct && window.DIRECT_ASKS ? DIRECT_ASKS : null;
+    if (asks) { what.replaceChildren(asks.asks(x.name === s.direct.agent ? s.direct.name : whoLabel(x, machineView(s)))); what.classList.add('asks'); }
     const exact = el('div', 'need exact', x.request || '');  // what runs, first and whole: this is what a tap approves
     b.append(what, exact);
     // A long request scrolls inside its box: say so, so nothing a tap approves sits out of view without a cue.
@@ -2840,15 +2845,19 @@
     }
     b.append(el('div', 'need', meetOn ? 'In a meeting, nothing is approved by voice: click to answer.'
                                : x.request_truncated ? 'A tap can only deny this one.'
-                               : !x.voice_can_approve ? 'Has a secret, never said aloud: check it, then tap.'
+                               : !x.voice_can_approve ? (asks ? asks.asksSecret : 'Has a secret, never said aloud: check it, then tap.')
+                               : asks ? asks.asksNote
                                : x.name === s.active ? 'Say yes or no, or tap.' : 'Say its name and yes or no, or tap.'));
+    if (asks && x.scope_allowed && x.voice_can_approve) {  // a scoped yes is a voice's: the card says the words
+      const scoped = el('div', 'need', asks.yesForSession); scoped.id = 'ask-scoped'; b.append(scoped);
+    }
     const err = el('div', 'need err', answerProblems.get(x.request_id) || '');
     err.setAttribute('role', 'alert'); err.hidden = !answerProblems.has(x.request_id);
     b.append(err);
     const row = el('div', 'answer');
     for (const [label, decision] of [['Deny', 'deny'], ['Approve', 'allow']]) {
       if (decision === 'allow' && x.request_truncated) continue;  // cut short: approved only in its terminal
-      const button = el('button', decision, label);
+      const button = el('button', decision, asks ? (decision === 'allow' ? asks.yesOnce : asks.no) : label);
       button.onclick = e => { e.stopPropagation(); answer(x, decision, button); };
       if (decision === 'allow') {
         if (armed.id !== x.request_id) armed = {id: x.request_id, until: Date.now() + ARM_MS};

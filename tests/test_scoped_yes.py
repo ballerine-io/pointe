@@ -329,6 +329,25 @@ def test_a_session_on_another_machine_is_approved_once(r, monkeypatch):
     assert r.d.SCOPES.items == []
 
 
+def test_the_status_says_when_a_scoped_yes_may_follow_the_request_that_waits(r, monkeypatch):
+    """A screen says the words "yes for this session" on the card only where the Mac would take them: its own rule."""
+    from test_orchestrator import client_for
+
+    def flags() -> dict:
+        (row,) = [x for x in client_for(r.d).get("/voice/status").json()["sessions"] if x["name"] == r.a.name]
+        assert "working" in row and "waiting" in row  # the keys every screen reads are all still there
+        return row
+    assert "scope_allowed" not in flags(), "nothing waits: nothing to scope"
+    r.put(r.a, "r1", CMD)
+    assert flags()["scope_allowed"] is True and flags()["waiting"] is True
+    monkeypatch.setattr(r.d.PREFS, "values", {scoped_yes.PREF: True})
+    assert "scope_allowed" not in flags(), "Never approve for the whole session is on"
+    monkeypatch.setattr(r.d.PREFS, "values", {})
+    monkeypatch.setattr(r.d, "online", lambda s: True)
+    r.a.machine = "kite"
+    assert "scope_allowed" not in flags(), "another machine re-checks each answer"
+
+
 def test_the_record_says_scoped_yes(r, monkeypatch):
     lines = []
     monkeypatch.setattr(r.d.logger, "info", lambda line, *a, **k: lines.append(line))

@@ -406,3 +406,25 @@ def test_a_voice_only_control_leaves_its_line_on_the_page_in_the_macs_words_and_
     assert before == [False, []] and after == [False, []]
     assert shown == [True, "status", [["voiceline-quiet", "quiet", quiet], ["voiceline-busy", "busy", busy]]]
     assert buttons == 0, "a record of what was said: no tap stands in for the spoken words"
+
+
+# ---------- a request, in a conversation: Pointe's to ask ----------
+
+def test_in_a_conversation_the_request_card_says_pointe_asks_and_what_a_yes_answers():
+    async def look(page, stub):
+        stub.status = {**fixture(sessions=2, approval=True, connected=True), "agents": {"count": 1}, "agents_setting": {"on": True, "forced": False}}
+        waiting = next(x for x in stub.status["sessions"] if x["waiting"])
+        await page.eval("__fresh().then(() => true)")
+        card = "(() => { const a = document.querySelector('.ask'); return a ? [a.querySelector('.what').textContent.trim(), [...a.querySelectorAll('.answer button')].map(b => b.textContent), !!document.getElementById('ask-scoped')] : null; })()"
+        outside = await until(page, card)
+        stub.status["direct"] = direct(agent=waiting["name"], name="mika")
+        waiting["scope_allowed"] = True
+        await page.eval("__fresh().then(() => true)")
+        inside = await until(page, f"(() => {{ const c = {card}; return c && c[2] ? c : null; }})()")
+        note = await page.eval("[...document.querySelectorAll('.ask .need')].map(n => n.textContent)")
+        return outside, inside, note
+    outside, inside, note = asyncio.run(_run(look))
+    assert outside[1] == ["Deny", "Approve"] and outside[0].endswith("needs approval") and outside[2] is False
+    assert inside[0] == "Pointe asks · mika needs your yes" and inside[1] == ["No", "Yes, once"]
+    assert any("A yes here answers this request only: it is not sent into the conversation." in n for n in note)
+    assert "To approve this exact request again in this session, say “yes for this session”." in note
