@@ -11,7 +11,7 @@ says so.
 
 ## What you can say
 
-- "Talk to hermes": every turn goes to that agent, and its replies are read back. "Orchestrator mode" leaves it.
+- "Talk to hermes": a [direct conversation](features/direct-conversation.md). Your words reach it as you said them, and its own words are read as written, in its own voice. "Back" leaves it.
 - "Ask openclaw to check my calendar for Friday": one request. The reply comes when the agent is done, and waits in
   "what needs me" if you are busy or not on a call. With no call up and alerts on, your phone (or the Mac, or the page)
   shows "openclaw replied", once until you hear or read it; a tap opens the reply.
