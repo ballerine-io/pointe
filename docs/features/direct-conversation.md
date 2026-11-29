@@ -18,12 +18,41 @@ profile is `pointe/agent_profile.py`; the daemon wires them to the call (`daemon
 | Enter | "talk to mika", "I want to talk with mika", "דבר עם מיקה"; a tap on the agent on any screen |
 | Leave | "back", "go back", "orchestrator mode", "חזור", "תחזור לפוינט" |
 | On the page | The conversation shows above the sessions while it is open: her reply with the said part marked, what is on screen only, Continue, Again, Stop, Back |
+| On the iPhone and the Mac | The conversation is the screen: her name as the header and what she is doing, your words and hers, Stop and Again in the bar, Continue on a reply that was cut, Back at the top (⌘[ on the Mac) |
 
 Entering is matched in code, so it needs no model step. Pointe says her name once, in its own voice, and the first
 time it adds "Say back to leave." Nothing is sent to the agent on entry: a turn costs her real tokens.
 
 It is session mode on an agent whose words go word for word (the default for agents). A coding session keeps today's
 path, where Pointe writes it a brief. Set an agent's "My words reach it" to "As a brief" to get that path for an agent.
+
+## On the iPhone and the Mac
+
+The call screen becomes the conversation while one is open (`apps/PointeKit`: `Direct.swift`, `DirectView.swift`).
+
+| On screen | |
+|---|---|
+| Header | Her name, her framework and whether she answers, then her state: "mika, speaking", "mika is working" with the time and what she is doing where her framework says, "mika, listening" |
+| Her words | Each reply in a card marked "mika · her words": the sentence being said is heavier and underlined, sentences not heard yet are dimmed. VoiceOver reads "Being said now" before it. A voice is never the only sign of who speaks |
+| On screen, not read aloud | The rest of a long reply, under that label, each line in its own direction (Hebrew from the right) |
+| Your words | As you said them, above the reply they got |
+| Pointe's own | A line of Pointe's (she is offline, she refused) is drawn as Pointe's. A word Pointe caught shows with "Send to mika instead" |
+| A request | "Pointe asks · mika needs your yes", with **No** and **Yes, once**. A yes here answers the request only: it is not sent into the conversation. Where the Mac would take a scoped yes the card says the words, "yes for this session": only a voice gives one, so there is no button for it |
+| Other sessions | One quiet strip, "2 updates from other sessions", with **Tell me** |
+| The bar | Stop, Type, the microphone, Again, Hang up |
+
+### From outside the app
+
+| Way in | What it does |
+|---|---|
+| A tap on the agent | Its row among the sessions, or **Talk** on its row in Settings, Agents |
+| "mika replied" | On a call, a tap opens the conversation and the reply that waited is played in her voice. With no call it opens her replies, with **Talk to mika**: a notification never starts a call |
+| Siri, Shortcuts, the Action button (iPhone) | "Talk to mika in Pointe": opens the conversation, calling the Mac first if no call is up |
+| `pointe://talk/mika` (iPhone) | Asks "Talk to mika?", and enters on a tap. A link never enters or dials by itself: any app or page can open one, and entering changes who hears your next words. The Mac app registers no link |
+| The Mac's menu bar item and Call menu | **Talk to mika** |
+| The Lock Screen and the Dynamic Island (iPhone) | In a conversation the Live Activity says "With mika" and what she is doing, with **Stop**, the talk button in push to talk, and **Back** |
+
+None of these sends her a word, and none approves anything.
 
 ## What Pointe catches itself
 
@@ -105,7 +134,9 @@ Kept per agent in `agents.json` next to its address; no secret is in it.
     pointe agent set mika length brief
     pointe agent set mika style Dry humour, no pleasantries.
 
-On the page: Settings, Agents, the agent's Profile.
+On the page, the iPhone and the Mac: Settings, Agents, the agent's Profile; in the apps also the sliders button of the
+conversation. Every field is saved as it changes, a value the Mac does not take is refused in the Mac's own words, and
+the exact brief she receives is shown with **Copy for AGENTS.md**. Her voice is chosen in Voices, where it is heard first.
 
 | Field | Values | Default | Sent to the agent |
 |---|---|---|---|

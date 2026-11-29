@@ -12,7 +12,8 @@ struct Demo {
                        people, peopleWatch, peopleRemoved, peopleAdded, peopleAsked, peopleOpen, peopleResolved, peopleStart,
                        empty, noSessions, many, longNames, longRequest, hold, speaking, muted,
                        newSession, startPending, longTalk,
-                       nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working, addressed }
+                       nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working, addressed,
+                       direct, directRTL, directWorking }
     let screen: Screen
     let status: API.Status
     var notes: [API.Note] = []
@@ -93,6 +94,9 @@ struct Demo {
         case .working: waitingJSON(working: true)
         case .addressed: addressedJSON
         case .held: heldJSON
+        case .direct: directJSON(hebrew: false)  // Direct.swift
+        case .directRTL: directJSON(hebrew: true)
+        case .directWorking: directWorkingJSON
         case .rtl: rtlJSON
         case .empty, .noSessions, .many, .longNames, .longRequest, .hold: stressJSON(screen)
         case .machines, .machinesOne, .machinesOffline, .machinesDrive, .machinesSessions: machinesJSON(screen)  // Settings.swift

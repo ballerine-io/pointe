@@ -96,6 +96,8 @@ struct API {
         @Tolerant var agents: AgentsFlag?     // the Mac runs agents (Agents.swift); nil from a Mac without them or with them off
         @Tolerant var agents_setting: AgentsSetting?  // Settings, Labs, Agents: the owner's switch; nil from an older Mac
         @Tolerant var agent_disclosure: AgentDisclosure?  // once after an agent is added: which services hear it, until OK
+        @Tolerant var direct: Direct?         // a direct conversation with an agent (Direct.swift); nil outside one
+        @Tolerant var voice_lines: [VoiceLine]?  // what a voice-only control just did, and why (voice_lines.py)
         var night_shift: NightShift.Summary?    // the running or the last night shift; nil when there was none, or from an older Mac
         var shift_pending: NightShift.Pending?  // a night shift's read-back that waits for a yes or a tap; nil when none
         #if os(macOS)
@@ -533,6 +535,10 @@ struct API {
         @Tolerant var started_by: String? = nil
         /// Requests the user said "yes for this session" to, approved again when asked again (ScopedYes.swift).
         @Tolerant var approving_again: [ApprovingAgain]? = nil
+        /// An agent built on an agent framework (Agents.swift): a tap on it opens a direct conversation (Direct.swift).
+        @Tolerant var is_agent: Bool? = nil
+        /// A scoped yes may follow the request that waits (the Mac's own rule): the card then says the words.
+        @Tolerant var scope_allowed: Bool? = nil
         var id: String { name }
         var isMine: Bool { (owner ?? "").isEmpty }
         var isPrivate: Bool { `private` == true }

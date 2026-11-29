@@ -6,7 +6,11 @@ import SwiftUI
 /// background refresh, the Talk intent, the icon and the Info.plist.
 @main
 struct PointeApp: App {
-    init() { PointeBoot.start() }
+    init() {
+        PointeBoot.start()
+        // Siri and Shortcuts offer "Talk to <agent>" for the agents the Mac has: told again when they change.
+        PhoneTalk.shared.agentsChanged = { PointeShortcuts.updateAppShortcutParameters() }
+    }
 
     var body: some Scene {
         WindowGroup { PointeRoot() }

@@ -80,6 +80,7 @@ public struct TalkActivityState: Codable, Hashable, Sendable {
         case talking     // a press is open: Send, Cancel
         case ready       // push to talk, no press: Talk, Hang up
         case listening   // Always on: Hang up
+        case with        // a direct conversation with an agent: Stop, the talk button in push to talk, Back
         case ended       // the call is over; the activity goes
     }
 
@@ -88,13 +89,31 @@ public struct TalkActivityState: Codable, Hashable, Sendable {
     public var detail: String
     public var needs: Int
     public var mac: String
+    /// In a direct conversation: the agent, for its initial beside "With <agent>". Nil otherwise.
+    public var agent: String?
+    /// In a direct conversation in push to talk: the talk button's words, this phone's talk style ("Hold to talk").
+    /// Nil when the microphone is always on: it is already listening.
+    public var talk: String?
 
-    public init(kind: Kind, title: String, detail: String, needs: Int, mac: String) {
+    public init(kind: Kind, title: String, detail: String, needs: Int, mac: String, agent: String? = nil, talk: String? = nil) {
         self.kind = kind
         self.title = title
         self.detail = detail
         self.needs = needs
         self.mac = mac
+        self.agent = agent
+        self.talk = talk
+    }
+
+    /// The call is up and in a direct conversation: "With mika", what she is doing, and the conversation's own buttons.
+    /// A press that is open still shows as talking, with Send: the conversation's buttons come back when it closes.
+    public static func with(_ now: DirectNow, ptt: Bool, pressOpen: Bool, talkLabel: String, needs: Int, mac: String) -> TalkActivityState {
+        if ptt && pressOpen {
+            return TalkActivityState(kind: .talking, title: TalkLaunchCopy.talking, detail: DirectTalkCopy.with(now.name), needs: needs, mac: mac, agent: now.name)
+        }
+        return TalkActivityState(kind: .with, title: DirectTalkCopy.with(now.name),
+                                 detail: DirectTalkCopy.detail(state: now.state, workingFor: now.workingFor, activity: now.activity),
+                                 needs: needs, mac: mac, agent: now.name, talk: ptt ? talkLabel : nil)
     }
 
     /// From the call: `note` is the line right after a press closed ("Sent"), as the call screen shows it.
@@ -204,6 +223,15 @@ public protocol TalkLauncher: AnyObject {
     func send() async -> TalkOutcome
     /// The Live Activity's Cancel and Hang up: the call ends, and a press still open is never sent.
     func cancel() async -> TalkOutcome
+    /// "Talk to <agent>" (Siri, Shortcuts, the Action button): a direct conversation with it, calling the Mac first if
+    /// no call is up. Nothing is sent to the agent.
+    func talk(to agent: String) async -> TalkOutcome
+    /// The agents "Talk to <agent>" may offer: the names the Mac last told this phone.
+    func agentNames() -> [String]
+    /// The Live Activity's Stop: her voice if she is speaking, her work if she is working. The call stays up.
+    func stopAgent() async -> TalkOutcome
+    /// The Live Activity's Back: leaves the conversation for the orchestrator. The call stays up.
+    func leaveAgent() async -> TalkOutcome
 }
 
 public struct TalkOutcome: Equatable, Sendable {

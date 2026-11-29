@@ -1,4 +1,5 @@
 import Observation
+import PointeKit
 import SwiftUI
 
 // Settings → Agents (docs/design/agents.md): agents built on agent frameworks (OpenClaw, Hermes Agent, any A2A or
@@ -106,6 +107,7 @@ enum AgentsCopy {
     static let agentID = "Agent (optional)"
     static let connecting = "Checking the agent…"
     static let remove = "Remove"
+    static let talk = "Talk"
     static let removeReason = "Remove an agent"
     static let addReason = "Connect an agent"
     static let ok = "OK"
@@ -144,6 +146,9 @@ struct AgentsActions {
     let add: (String, String, String, String, String) async throws -> API.Agent
     let remove: (String) async throws -> Void
     let seen: (String) async -> Void
+    /// The agent's conversation profile (AgentProfile.swift), and "Talk to <agent>": each opens once this sheet closed.
+    var profile: ((String) -> Void)? = nil
+    var talk: ((String) -> Void)? = nil
 }
 
 @MainActor @Observable
@@ -248,18 +253,37 @@ struct AgentsSheet: View {
     }
 
     private func row(_ a: API.Agent) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(a.name).font(.brand(.body, .semibold))
-                Text(AgentsCopy.facts(a)).font(.brand(.caption))
-                    .foregroundStyle(a.state == "offline" || a.state == "blocked" ? Brand.accent : Brand.muted)
-                    .environment(\.layoutDirection, .leftToRight)  // an address reads left to right
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(a.name).font(.brand(.body, .semibold))
+                    Text(AgentsCopy.facts(a)).font(.brand(.caption))
+                        .foregroundStyle(a.state == "offline" || a.state == "blocked" ? Brand.accent : Brand.muted)
+                        .environment(\.layoutDirection, .leftToRight)  // an address reads left to right
+                }
+                Spacer()
+                Button(AgentsCopy.remove, role: .destructive) { removing = a.name }
+                    .buttonStyle(.brandQuiet).controlSize(.small)
+                    .accessibilityIdentifier("agentRemove.\(a.name)")
+                    .accessibilityLabel("\(AgentsCopy.remove) \(a.name)")
             }
-            Spacer()
-            Button(AgentsCopy.remove, role: .destructive) { removing = a.name }
-                .buttonStyle(.brandQuiet).controlSize(.small)
-                .accessibilityIdentifier("agentRemove.\(a.name)")
-                .accessibilityLabel("\(AgentsCopy.remove) \(a.name)")
+            if model.actions.talk != nil || model.actions.profile != nil {
+                HStack(spacing: 8) {
+                    if let talk = model.actions.talk {  // the conversation with it: your words as you say them
+                        Button { dismiss(); talk(a.name) } label: { Label(AgentsCopy.talk, systemImage: "mic.fill") }
+                            .buttonStyle(.brandQuiet).controlSize(.small)
+                            .disabled(a.state == "offline")
+                            .accessibilityLabel(DirectTalkCopy.talkTo(a.name))
+                            .accessibilityIdentifier("agentTalk.\(a.name)")
+                    }
+                    if let profile = model.actions.profile {
+                        Button { dismiss(); profile(a.name) } label: { Label(AgentProfileCopy.profile, systemImage: "slider.horizontal.3") }
+                            .buttonStyle(.brandQuiet).controlSize(.small)
+                            .accessibilityLabel(AgentProfileCopy.title(a.name))
+                            .accessibilityIdentifier("agentProfile.\(a.name)")
+                    }
+                }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agent.\(a.name)")
@@ -384,7 +408,8 @@ struct AddAgentSheet: View {
 // MARK: demo: made-up agents, nothing sent
 
 extension Demo {
-    @MainActor static func agentsActions(ownerCheck: @escaping (String) async -> Bool) -> AgentsActions {
+    @MainActor static func agentsActions(ownerCheck: @escaping (String) async -> Bool, profile: ((String) -> Void)? = nil,
+                                         talk: ((String) -> Void)? = nil) -> AgentsActions {
         let kinds = [API.AgentKind(kind: "openclaw", title: "OpenClaw", approvals: true),
                      API.AgentKind(kind: "hermes", title: "Hermes Agent", approvals: true),
                      API.AgentKind(kind: "a2a", title: "Any A2A agent", approvals: false),
@@ -400,7 +425,7 @@ extension Demo {
                                  list.agents.append(added)
                                  return added
                              },
-                             remove: { name in list.agents.removeAll { $0.name == name } }, seen: { _ in })
+                             remove: { name in list.agents.removeAll { $0.name == name } }, seen: { _ in }, profile: profile, talk: talk)
     }
 }
 

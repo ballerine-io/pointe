@@ -1,4 +1,5 @@
 import CoreText
+import PointeKit
 import SwiftUI
 #if os(iOS)
 import LocalAuthentication
@@ -112,7 +113,11 @@ public struct PointeRoot: View {
         // (pointe://machine?…) changes no pairing: on a paired phone it opens Add a machine with the line in it, and
         // nothing is sent until the owner chooses Add and passes Face ID (AddMachineModel).
         .onOpenURL { url in
-            if let invite = Self.machineInvite(url, paired: flow.pairing != nil || Demo.fromLaunch() != nil) { machineLine = invite }
+            // pointe://talk/<agent> only asks ("Talk to mika?"): any app or page can open a link, and entering changes
+            // who hears the next words. On a phone with no Mac it does nothing.
+            if let agent = DirectLink.agent(url) {
+                if flow.pairing != nil || Demo.fromLaunch() != nil || tried != nil { DirectOpener.shared.want(agent, .link) }
+            } else if let invite = Self.machineInvite(url, paired: flow.pairing != nil || Demo.fromLaunch() != nil) { machineLine = invite }
             else { flow.opened(url) }
         }
         .sheet(isPresented: Binding(get: { flow.fromOutside || flow.scanning },

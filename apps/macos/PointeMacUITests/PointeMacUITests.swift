@@ -91,6 +91,64 @@ final class PointeMacUITests: XCTestCase {
         XCTAssertTrue(any("typeField").waitForExistence(timeout: 5), "⌘T is the type bar")
     }
 
+    // A direct conversation with an agent, and the agent's profile (docs/features/direct-conversation.md).
+
+    @MainActor func testADirectConversationShowsHerWordsAndBackLeaves() {
+        _ = launch("direct", ["-demoEnglish"])
+        XCTAssertTrue(any("directName").waitForExistence(timeout: 5), "her name is the header")
+        XCTAssertEqual(any("directName").label, "mika")
+        XCTAssertTrue(any("directState").label.hasPrefix("mika, speaking"), any("directState").label)
+        XCTAssertTrue(any("directSaid.r1").exists && any("directOnScreen.r1").exists, "her words, and the part that is only on screen")
+        XCTAssertTrue(any("directSaid.r1").label.contains("Being said now"), "the sentence being said is marked")
+        XCTAssertTrue(any("directCaught").exists && app.buttons["directSend"].exists, "a catch, with Send to mika instead")
+        XCTAssertTrue(any("directHeld").exists && any("voiceLine.quiet").exists)
+        XCTAssertTrue(any("directStop").exists && any("directAgain").exists && any("sessionsColumn").exists)
+        shot("09-direct")
+        app.typeKey("[", modifierFlags: .command)
+        XCTAssertTrue(any("statusLine").waitForExistence(timeout: 5), "⌘[ is Back to Pointe")
+        XCTAssertFalse(any("directName").exists)
+    }
+
+    @MainActor func testWhileAnAgentWorksPointeAsksForTheYes() {
+        _ = launch("directWorking")
+        XCTAssertTrue(any("directState").waitForExistence(timeout: 5))
+        XCTAssertTrue(any("directState").label.contains("mika is working"), any("directState").label)
+        XCTAssertTrue(any("requestAsks").exists && any("requestScoped").exists, "Pointe asks; a scoped yes is a voice's")
+        XCTAssertEqual(app.buttons.matching(identifier: "requestDeny").firstMatch.label, "No")
+        XCTAssertTrue(app.buttons.matching(identifier: "directContinue").firstMatch.exists, "a reply that was cut can be continued")
+        shot("10-direct-working")
+    }
+
+    @MainActor func testAnAgentsProfileHasItsFieldsBesideTheBriefSheReceives() {
+        _ = launch("direct", ["-demoEnglish", "-sheet", "agentProfile"])
+        XCTAssertTrue(any("agentProfileName").waitForExistence(timeout: 5))
+        for id in ["agentProfile.say_as", "agentProfile.refer", "agentProfile.language", "agentProfile.length", "agentProfileBrief", "agentProfileCopy"] {
+            XCTAssertTrue(any(id).exists, id)
+        }
+        XCTAssertTrue(any("agentProfileBrief").label.contains("[Pointe voice brief v1 #a41c]"), any("agentProfileBrief").label)
+        shot("11-agent-profile")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(any("agentProfileName").waitForNonExistence(timeout: 3), "Esc closes it")
+    }
+
+    @MainActor func testTheCallMenuTalksToAnAgent() {
+        _ = launch("direct", ["-demoEnglish"])
+        XCTAssertTrue(any("directName").waitForExistence(timeout: 5))
+        app.typeKey("[", modifierFlags: .command)
+        XCTAssertTrue(any("statusLine").waitForExistence(timeout: 5))
+        let call = app.menuBars.menuBarItems["Call"]
+        call.click()
+        let talk = call.menuItems["Talk to an Agent"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 5), "the Call menu lists this Mac's agents")
+        talk.click()
+        let luke = talk.menuItems["luke"]
+        XCTAssertTrue(luke.waitForExistence(timeout: 5))
+        luke.click()
+        XCTAssertTrue(any("directName").waitForExistence(timeout: 5), "the conversation with the agent chosen")
+        XCTAssertEqual(any("directName").label, "luke")
+        shot("12-direct-from-menu")
+    }
+
     @MainActor func testTheNightShiftHasItsStripItsLedgerAndItsKey() {
         _ = launch("nightShift")
         XCTAssertTrue(any("nightShiftStrip").waitForExistence(timeout: 5), "a running shift shows its strip")

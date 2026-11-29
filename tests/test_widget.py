@@ -41,7 +41,11 @@ def test_a_press_from_outside_never_approves_anything():
         for word in ("answer(", "voice/approve", "allow:", "watchApprove", "evaluatePolicy", "AlertAnswer"):
             assert word not in code, f"{path} uses {word}"
     calls = set(re.findall(r"api\.(\w+)\(", outside_path()["apps/PointeKit/Sources/PointeUI/PhoneTalk.swift"]))
-    assert calls <= {"status", "mode", "prefs", "hungUp"}, calls
+    assert calls <= {"status", "mode", "prefs", "hungUp", "direct"}, calls
+    # In a conversation with an agent the Lock Screen has Stop and Back, and only those: never "send" (words in front
+    # of an agent), "again" or "continue" (her voice starting with nobody at the screen).
+    talk = outside_path()["apps/PointeKit/Sources/PointeUI/PhoneTalk.swift"]
+    assert sorted(re.findall(r"api\.direct\(([^)]*)\)", talk)) == ['"back"', '"stop"']
 
 
 def test_the_extension_is_embedded_and_shares_one_app_group_with_the_app():

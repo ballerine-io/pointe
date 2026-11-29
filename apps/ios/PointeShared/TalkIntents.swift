@@ -47,3 +47,33 @@ struct CancelTalkIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+// A direct conversation with an agent (docs/features/direct-conversation.md): the Live Activity's own buttons while
+// "With <agent>" shows: Stop and Back. Its talk button is TalkIntent, the same press, which stays with the agent while a
+// conversation is open (PhoneTalk.press). None of them approves anything, and none sends the agent a word.
+
+/// Stop: her voice if she is speaking, her work if she is working. The call stays up.
+struct StopAgentIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Stop the agent"
+    static let description = IntentDescription("Stop what the agent you are with is saying or doing.")
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        _ = await TalkLaunchers.current?.stopAgent()
+        return .result()
+    }
+}
+
+/// Back: leaves the conversation for the orchestrator. The call stays up.
+struct LeaveAgentIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Back to Pointe"
+    static let description = IntentDescription("Leave the conversation with the agent. The call stays up.")
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        _ = await TalkLaunchers.current?.leaveAgent()
+        return .result()
+    }
+}

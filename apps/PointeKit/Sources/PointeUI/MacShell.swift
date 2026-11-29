@@ -196,6 +196,15 @@ public final class MacSession: CallShell {
         return needCount > 0 ? MacCopy.needYou(needCount) : stateTitle
     }
 
+    /// The agents of this Mac, for the menus' "Talk to <agent>" (Direct.swift).
+    public var agents: [String] { DirectRule.agents(status) }
+    /// The agent the call is in a direct conversation with; nil outside one.
+    public var talkingTo: String? { status?.direct?.agent }
+
+    /// "Talk to <agent>" from the menu bar item or the Call menu: the call screen dials if no call is up, then enters
+    /// the conversation (DirectEntry). The caller brings the window forward first. Nothing is sent to the agent.
+    public func talk(to agent: String) { DirectOpener.shared.want(agent, .menu) }
+
     /// The one brain dump button's words: start, done, or back to the review.
     public var dumpLabel: String { BrainDumpCopy.buttonLabel(status?.brain_dump) }
 
