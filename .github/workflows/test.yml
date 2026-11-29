@@ -48,7 +48,8 @@ jobs:
           path: timing/
   # A standalone Linux hub (docs/linux.md): install.sh installs this checkout as a test release, checked against its
   # SHA-256, the hub starts on a synthetic key it never sends (no vendor is called), and its health, status and page
-  # answer. Keys in the login keyring, tmux starts and pairing are in the offline tests above.
+  # answer; then a key in a real login keyring reaches a hub started without one. tmux starts and pairing are in the
+  # offline tests above.
   linux-hub:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -72,6 +73,16 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.claude-voice/token)") http://127.0.0.1:7871/voice/status)" = 200
           # the page redirects to its own name under localhost and keeps its key as a cookie: follow it, with cookies
           test "$(curl -sL -b '' -o /dev/null -w '%{http_code}' "http://localhost:7871/voice?key=$(cat ~/.claude-voice/page_key)")" = 200
+      # docs/linux.md, "Keys": a made-up key saved by keys.save in a real login keyring (gnome-keyring, unlocked with a
+      # throwaway password in this job's own D-Bus session), and the hub started with no key in its environment.
+      - name: A key in a real login keyring, read back by the hub with no key in its environment
+        env:
+          CLAUDE_VOICE_DAEMON_PORT: "7873"
+        run: |
+          CLAUDE_VOICE_DAEMON_PORT=7871 ~/.pointe/9.9.9/bin/voice-daemon stop || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gnome-keyring libsecret-tools dbus >/dev/null
+          dbus-run-session -- bash -c 'printf "%s" "throwaway-ci-keyring" | gnome-keyring-daemon --unlock >/dev/null && \
+            ~/.pointe/9.9.9/.venv/bin/python -I tests/e2e/linux_hub/keyring.py ~/.pointe/9.9.9'
       - name: Stop it
         if: always()
         env:

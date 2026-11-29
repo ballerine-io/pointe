@@ -35,8 +35,8 @@ def test_the_linux_doc_names_what_ci_runs_and_claims_no_one_off_run():
     for named in ("linux-hub-e2e", "tests/e2e/linux_hub/driver.py", "pointe node join", "yes for this session",
                   "drive mode", "keep shop quiet", "direct conversation", "quick-settings", "test_integration_join"):
         assert named in tested, named
-    untested = tested[tested.index("**Not tested on Linux:**"):]
-    assert "real login keyring" in untested and "real tmux" in untested, "fakes in CI are not the real thing"
+    done, untested = tested.split("**Not tested on Linux:**")
+    assert "real login keyring" in done and "real tmux" in untested, "fakes in CI are not the real thing"
     assert "What was tested on Linux" not in doc
 
 
@@ -64,3 +64,13 @@ def test_the_fake_hub_imports_without_a_state_folder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)  # nothing runs at import: main() takes the tree and the port
     assert callable(module.main)
+
+
+def test_the_hub_job_reads_a_key_from_a_real_keyring_after_a_control_without_one():
+    hub = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yml").read_text())["jobs"]["linux-hub"]
+    steps = "\n".join(str(s.get("run", "")) for s in hub["steps"])
+    assert "gnome-keyring-daemon --unlock" in steps and "dbus-run-session" in steps
+    assert "tests/e2e/linux_hub/keyring.py ~/.pointe/9.9.9" in steps, "the installed release, not the checkout"
+    script = (ROOT / "tests" / "e2e" / "linux_hub" / "keyring.py").read_text()
+    assert script.index("(the control)") < script.index("save(ITEM, KEY) is None"), "the hub fails to start before the key is saved"
+    assert 'os.environ.get("CI") == "true"' in script and 'sys.platform == "linux"' in script, "never on a person's keyring"

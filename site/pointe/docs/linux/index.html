@@ -127,18 +127,19 @@
 machines connect to it. Or a Linux machine can be a <strong>node</strong> of another hub, Mac or Linux, and only its sessions join
 that hub's voice (<a href="../multi-machine/">Machines</a>).</p>
 <p><strong>What is tested on Linux.</strong> On every push, CI installs the release as a hub on Ubuntu 24.04 (<code>.github/workflows/test.yml</code>).
-<code>linux-hub</code> checks that its health, status and page answer. <code>linux-hub-e2e</code> (<code>tests/e2e/linux_hub/driver.py</code>) runs it
-with stand-ins for the speech, model and voice vendors and drives it through its page in headless Chrome: a call from
-the page, a Linux node paired with <code>pointe node join</code> and the invite the page shows, two Claude Code sessions that join
-(one through the node), typed sends to both, a finished turn said and shown, permission prompts answered by a tap and by "yes for this session", drive
-mode by voice (cards with no buttons, a spoken yes only for what is safe on the road), "keep shop quiet" shown on the
-page, a stand-in agent in a direct conversation, and a quick-settings change. Each step is checked on the page, in the
-status and in the hub's log. In the <code>page</code> job a stand-in phone pairs with the code the page makes and approves a
-request (<code>tests/test_integration_join.py</code>). The offline tests cover keys in the keyring, Claude Code starts in tmux
-and pairing routes with fake <code>secret-tool</code> and <code>tmux</code>, and a Linux node runs alone in Docker (<code>tests/e2e/linux_node</code>).
-<strong>Not tested on Linux:</strong> a real vendor (your speech heard, a model's answer, a voice), a key in a real login keyring, a
-Claude Code session that Pointe starts in a real tmux, pairing over the local network or Twingate, and a real phone.
-The vendors' code is the same as on a Mac.</p>
+<code>linux-hub</code> checks that its health, status and page answer, and that a key saved in a real login keyring (gnome-keyring)
+is read back by a hub started with no key in its environment; with no key there, the same hub does not start.
+<code>linux-hub-e2e</code> (<code>tests/e2e/linux_hub/driver.py</code>) runs the hub with stand-ins for the speech, model and voice vendors
+and drives it through its page in headless Chrome: a call from the page, a Linux node paired with <code>pointe node join</code>
+and the invite the page shows, two Claude Code sessions that join (one through the node), typed sends to both, a
+finished turn said and shown, permission prompts answered by a tap and by "yes for this session", drive mode by voice
+(cards with no buttons, a spoken yes only for what is safe on the road), "keep shop quiet" shown on the page, a
+stand-in agent in a direct conversation, and a quick-settings change. Each step is checked on the page, in the status
+and in the hub's log. In the <code>page</code> job a stand-in phone pairs with the code the page makes and approves a request
+(<code>tests/test_integration_join.py</code>). The offline tests cover Claude Code starts in tmux with a fake <code>tmux</code>, and a Linux
+node runs alone in Docker (<code>tests/e2e/linux_node</code>). <strong>Not tested on Linux:</strong> a real vendor (your speech heard, a
+model's answer, a voice), a Claude Code session that Pointe starts in a real tmux, pairing over the local network or
+Twingate, and a real phone. The vendors' code is the same as on a Mac.</p>
 <h2 id="install">Install</h2>
 <p>You need <code>curl</code>, and for the parts below <code>tmux</code> and <code>secret-tool</code>:</p>
 <div class="dx-code"><pre><code>sudo apt install curl tmux libsecret-tools
