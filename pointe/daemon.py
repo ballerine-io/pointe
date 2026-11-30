@@ -13502,6 +13502,14 @@ def _recognition_terms(listed: dict[str, list[str]] | None = None) -> list[str]:
     return vocabulary.terms_for(DICTIONARY, names, _brief_names(), sorted(folders))
 
 
+def _greeting_state(session: Session) -> str:
+    """Where another session stands, for the greeting. An agent's reply that came with no call up is there, unheard,
+    before its notes are read again: the notes would still say it has no answer."""
+    if (session.needs or {}).get("need") == agent_harness_module.UNHEARD:
+        return "its reply came while you were away and is read next: do not say it has no answer"
+    return (_brief_of(session) or {}).get("state") or "no notes yet"
+
+
 def _opening_context() -> list[dict]:
     session = REGISTRY.active
     if session is None:
@@ -13519,7 +13527,7 @@ def _opening_context() -> list[dict]:
         began = how_it_began(session)
         if began:
             seed.insert(0, {"role": "user", "content": f"[how {session.name} began: the first ask, which may have changed since; never state it as the current goal]\n{began}"})
-    others = [f"{s.name} ({(_brief_of(s) or {}).get('state') or 'no notes yet'})"
+    others = [f"{s.name} ({_greeting_state(s)})"
               for s in REGISTRY.sessions.values() if s is not session and REGISTRY.mode != "session"]
     extra = f" Other sessions: {'; '.join(others)}." if others else ""
     if others and scale.big(len(REGISTRY.sessions)):

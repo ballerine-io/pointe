@@ -67,3 +67,20 @@ def test_through_the_connect_itself(d, monkeypatch):  # noqa: F811
     asyncio.run(d._on_connect(fake_conn()))
     assert d.state.unconfirmed == {}  # nothing sent before the call counts as sent on it, as before
     assert d.fixed_greeting() == "Back. Still waiting on ledger's answer."
+
+
+
+def test_an_agents_reply_that_came_while_away_is_not_greeted_as_no_answer_yet(d):  # noqa: F811
+    """e2e-0120 live: hermes answered while no call was up, the call came back 1.5 s later, and the greeting said
+    "Hermes still has no answer on the three moons of Jupiter." then read the answer. Its notes were read before the
+    reply reached its record; the daemon already knew the reply was there, unheard (harnesses/agent.UNHEARD)."""
+    from harnesses.agent import UNHEARD
+
+    a, h = add(d, "a", "openclaw"), add(d, "h", "hermes")
+    d.REGISTRY.active_id = a.id
+    h.brief = {"state": "Dana asked for three moons of Jupiter. No answer is recorded yet."}
+    h.needs = {"need": UNHEARD, "unblock": "what did hermes say"}
+    opening = d._opening_context()[-1]["content"]
+    assert "No answer is recorded yet" not in opening and "hermes (its reply came while you were away" in opening
+    h.needs = None
+    assert "No answer is recorded yet" in d._opening_context()[-1]["content"], "with nothing unheard, its notes"
