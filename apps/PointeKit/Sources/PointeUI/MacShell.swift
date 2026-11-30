@@ -36,6 +36,10 @@ public final class MacSession: CallShell {
     private(set) var request: ShellRequest?
     private var requests = 0
     private var heard = Date.distantPast  // when the window last brought a status: while it does, this does not fetch
+    /// Chip changes the daemon has not confirmed yet, oldest first: laid over every status that arrives meanwhile, so a
+    /// poll that left before the change cannot flip the chip back for a moment.
+    private var unconfirmed: [(id: Int, change: QuickChange)] = []
+    private var changes = 0
     private var poller: Task<Void, Never>?
     @ObservationIgnored let presses = CallPresses(center: MacRemoteCommands())
 
@@ -81,6 +85,7 @@ public final class MacSession: CallShell {
         link = target
         call = Call(link: target)
         status = nil
+        unconfirmed = []
         demo = nil
         AlertCenter.shared.local = target
         if wasLive { await connect() }
@@ -226,7 +231,7 @@ public final class MacSession: CallShell {
         call.checkHealth()
         do {
             let fresh = try await call.api.status()
-            if fresh != status { status = fresh }
+            take(fresh)
             call.follow(fresh.ptt)
             await AlertCenter.shared.sync(fresh.attention, api: call.api, machines: MachineView(fresh))
             if reach != .ok { reach = .ok }
@@ -245,8 +250,14 @@ public final class MacSession: CallShell {
 
     func polled(_ status: API.Status?, reach: Reach) {
         heard = Date()
-        if status != self.status { self.status = status }
+        take(status)
         if reach != self.reach { self.reach = reach }
+    }
+
+    private func take(_ fresh: API.Status?) {
+        var fresh = fresh
+        for pending in unconfirmed { pending.change.apply(to: &fresh) }
+        if fresh != status { status = fresh }
     }
 
     public func connect() async {
@@ -371,9 +382,13 @@ public final class MacSession: CallShell {
         change.apply(to: &status)
         guard demo == nil else { return }
         let api = call.api
+        changes += 1
+        let id = changes
+        unconfirmed.append((id, change))
         Task { [weak self] in
             try? await api.setPrefs(change.prefs)
             await self?.refresh()
+            self?.unconfirmed.removeAll { $0.id == id }  // from the next status on, the daemon's value: a refused change goes back
         }
     }
 
