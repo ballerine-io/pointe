@@ -179,10 +179,16 @@ struct CallView: View {
                         release: { call.talkRelease(.ring) }, toggle: { call.talkToggle(touched: $0) })
     }
 
-    /// Settings and the demo's growing conversation sit outside `screen`: one more modifier on that chain and CI's compiler
-    /// gave up type-checking it in reasonable time.
+    /// The sheets and watchers hang off empty views of their own, never in a chain on the screen: while a body is built,
+    /// each modifier of a chain holds a copy of everything under it on the stack. 0.12.0's chain of sixty, over a call
+    /// screen of 20 KB, took more than an iPhone's whole 1 MB main thread and the app died at launch (ViewStackTests).
     var body: some View {
-        framed
+        framed.background { callSheets }
+    }
+
+    /// Settings, the Mac's menu sheets and the demo's growing conversation.
+    private var callSheets: some View {
+        Color.clear
             .sheet(isPresented: $showCallSettings, onDismiss: openSettingsNext) { callSettingsSheet }
             #if os(iOS)
             .sheet(isPresented: $showQuick, onDismiss: {
@@ -283,185 +289,211 @@ struct CallView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stageHeight = $0 }  // less the keyboard, when it is up
         .motion(.smooth(duration: 0.3), value: dumping)
         .motion(.smooth(duration: 0.3), value: driving)
-        .onChange(of: status?.drive) {
-            call.driving = status?.driving ?? false
-            if driving { typing = false }
-            DriveNowPlaying.update(status: status, driving: status?.driving ?? false)
-        }
         .motion(.smooth(duration: 0.3), value: challengeShown?.id)
-        .onChange(of: dump?.inReview, initial: true) {  // the prompt arrived (or was there at launch): the review opens once per dump; Close keeps it away until Review
-            if let dump, dump.inReview, dump.id != dumpReviewClosed { showDumpReview = true } else if dump?.inReview != true { showDumpReview = false }
-        }
         .brandStage()
-        .sheet(isPresented: $showDumpReview) {
-            if let dump {
-                BrainDumpReview(dump: dump, sessions: (status?.sessions ?? []).filter { $0.online != false && !machines.watchOnly($0) }.map(\.name), active: status?.active,
-                                problem: problem,
-                                edit: { text in await dumpAction("edit", text: text) },
-                                send: { to in
-                                    switch to {
-                                    case .orchestrator: await dumpAction("send", to: "orchestrator")
-                                    case .session(let name): await dumpAction("send", session: name)
-                                    }
-                                },
-                                more: { showDumpReview = false; await dumpAction("more") },
-                                read: { await dumpAction("read") },
-                                challenge: { showDumpReview = false; await challenge("start") },
-                                discard: { showDumpReview = false; await dumpAction("discard") },
-                                close: { dumpReviewClosed = dump.id; showDumpReview = false })
-                    .presentationDetents([.large])
-                    .sheetSurface()
+        .background {  // off the chain: see `body`
+            stageWatchers
+            sessionSheets
+            meetingSheets
+            settingsSheets
+            machineSheets
+            directSheets
+            AgentReplyPresenter(load: agentReplies, talk: { DirectOpener.shared.want($0, .tap) })
+        }
+    }
+
+    /// What the screen follows as the status changes, and the work it starts when it appears.
+    private var stageWatchers: some View {
+        Color.clear
+            .onChange(of: status?.drive) {
+                call.driving = status?.driving ?? false
+                if driving { typing = false }
+                DriveNowPlaying.update(status: status, driving: status?.driving ?? false)
             }
-        }
-        .sheet(isPresented: $showSessions) {
-            SessionsSheet(status: status, switchTo: focus, disconnect: disconnect, setMode: setMode, filter: $machineFilter, starter: starter, adder: adder,
-                          share: share, removeMachine: removeTheirMachine)
-                .presentationDetents([.medium, .large])
-                .sheetSurface()
-        }
-        .sheet(item: $sessionsOn) { on in
-            SessionsSheet(status: status, switchTo: focus, disconnect: disconnect, setMode: setMode, section: on.id, filter: $machineFilter, starter: starter, adder: adder,
-                          share: share, removeMachine: removeTheirMachine)
-                .presentationDetents([.large])
-                .sheetSurface()
-        }
-        .sheet(isPresented: $showMachines) {
-            MachinesSheet(status: status, pairing: link.pairing, ownerCheck: ownerCheck, invite: makeInvite,
-                          cancelInvite: cancelInvite, revoke: revokeMachine, adder: machineAdder, people: peopleActions,
-                          disclosure: disclosures.pending(status), added: machineAdded, disclosureOK: disclosureOK)
-                .presentationDetents([.large])  // the code and its countdown must be on screen, on an SE too
-                .sheetSurface()
-        }
-        .background(machineSheets)
-        .background(directSheets)
-        .background(AgentReplyPresenter(load: agentReplies, talk: { DirectOpener.shared.want($0, .tap) }))
-        .sheet(item: $editing) { turn in
-            EditTurnSheet(turn: turn) { text in await correct(turn, text) }
-                .presentationDetents([.medium])
-                .sheetSurface()
-        }
-        .sheet(isPresented: $showMeetingStart) {
-            MeetingStartSheet(sessions: status?.sessions ?? [], defaults: prefs, vendors: meetingVendors, start: startMeeting)
-                .sheetSurface()
-        }
-        .sheet(isPresented: $showMeetingSettings) {
-            MeetingSettingsSheet(load: loadPrefs, save: savePrefs).presentationDetents([.medium, .large])
-                .sheetSurface()
-        }
-        .sheet(isPresented: $showVoiceLock) {
-            if let lock = status?.voice_lock {
-                VoiceLockSheet(lock: lock, callUp: phase == .live, pushToTalk: status?.ptt?.mode == "ptt", send: voiceprint, ownerCheck: ownerCheck)
+            .onChange(of: dump?.inReview, initial: true) {  // the prompt arrived (or was there at launch): the review opens once per dump; Close keeps it away until Review
+                if let dump, dump.inReview, dump.id != dumpReviewClosed { showDumpReview = true } else if dump?.inReview != true { showDumpReview = false }
+            }
+            .onChange(of: showing?.id) { showFollow.follow(showing) }
+            .onChange(of: status?.dictionary) { showLearned(learnedToasts.fresh(status?.dictionary)) }
+            .onChange(of: status?.whisper, initial: true) { if whisperFollow.follow(status?.whisper) { withAnimation(.snappy) { typing = true } } }
+            .sensoryFeedback(.warning, trigger: handId) { _, new in new != nil }
+            .onChange(of: meeting?.owner_known) { _, known in if known == true, problem == Self.reconnecting { problem = nil } }
+            .onChange(of: "\(meeting?.since ?? 0)|\(status?.notes?.version ?? -1)|\(meeting?.isEnded == true)|\(noteFilter == .transcript ? meeting?.turns ?? 0 : 0)") {
+                if let since = meeting?.since { meetingSince = since }
+                guard demo == nil else { return }
+                Task {
+                    await feed.sync(status, api: call.api)
+                    if noteFilter == .transcript { await feed.loadTranscript(api: call.api) }  // new turns, while you read them
+                }
+            }
+            .task {
+                if let demo {
+                    feed.useDemo(demo.notes); call.follow(demo.status.ptt)
+                    if demo.screen == .dictionaryLearned { toast = demo.status.dictionary?.learned_this_call?.map(\.term) }
+                    prefs = await loadPrefs()  // the demo's Mac: Settings shows every switch
+                    return
+                }
+                #if DEBUG
+                Task { await typeOnCue() }  // in this task, not a modifier of its own: the chain is at the type checker's limit
+                #endif
+                prefs = try? await call.api.prefs()
+                if let prefs { call.setMicrophone(prefs.microphone) }
+            }
+            .task { if demo == nil { await poll() } }
+            .task { if demo == nil { sensors.start() } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active, demo == nil { Task { await call.resume() } }  // back from the background: redial if it dropped
+                if phase == .background, demo == nil {  // leaving the screen: what waits now goes to the lock screen and the watch
+                    Task { await AlertCenter.shared.sync(status?.attention, api: call.api, machines: machines); AlertCenter.schedule() }
+                }
+            }
+    }
+
+    /// The brain dump's review, the sessions, the machines and the edit of a line.
+    private var sessionSheets: some View {
+        Color.clear
+            .sheet(isPresented: $showDumpReview) {
+                if let dump {
+                    BrainDumpReview(dump: dump, sessions: (status?.sessions ?? []).filter { $0.online != false && !machines.watchOnly($0) }.map(\.name), active: status?.active,
+                                    problem: problem,
+                                    edit: { text in await dumpAction("edit", text: text) },
+                                    send: { to in
+                                        switch to {
+                                        case .orchestrator: await dumpAction("send", to: "orchestrator")
+                                        case .session(let name): await dumpAction("send", session: name)
+                                        }
+                                    },
+                                    more: { showDumpReview = false; await dumpAction("more") },
+                                    read: { await dumpAction("read") },
+                                    challenge: { showDumpReview = false; await challenge("start") },
+                                    discard: { showDumpReview = false; await dumpAction("discard") },
+                                    close: { dumpReviewClosed = dump.id; showDumpReview = false })
+                        .presentationDetents([.large])
+                        .sheetSurface()
+                }
+            }
+            .sheet(isPresented: $showSessions) {
+                SessionsSheet(status: status, switchTo: focus, disconnect: disconnect, setMode: setMode, filter: $machineFilter, starter: starter, adder: adder,
+                              share: share, removeMachine: removeTheirMachine)
                     .presentationDetents([.medium, .large])
                     .sheetSurface()
             }
-        }
-        .sheet(isPresented: $showConflictSettings) {
-            ConflictSettingsSheet(load: loadPrefs, save: savePrefs).presentationDetents([.medium, .large])
-                .sheetSurface()
-        }
-        .sheet(isPresented: $showBriefing) {
-            BriefingSheet(status: status?.briefing, callUp: phase == .live, meetingOn: meeting?.isOn == true,
-                          load: loadBriefings, act: briefing)
-                .presentationDetents([.medium, .large])
-                .sheetSurface()
-        }
-        .sheet(isPresented: $showBriefingSettings) {
-            BriefingSettingsSheet(load: { await loadBriefings()?.schedule }, save: saveBriefingSchedule)
-                .presentationDetents([.medium, .large])
-                .sheetSurface()
-        }
-        .sheet(isPresented: $showAlerts) {
-            AlertsSheet(phone: AlertCenter.shared.enabled, watch: prefs?.watchApprove ?? false,
-                        setPhone: { await AlertCenter.shared.setEnabled($0) }, setWatch: setWatchApprove)
-                .presentationDetents([.medium, .large])
-                .sheetSurface()
-        }
-        .sheet(isPresented: $showSheet) {
-            ShowSheet(showing: showing, earlier: showsHere ? status?.shown_earlier ?? [] : [],
-                      follow: $showFollow, load: loadArtifact)
-                .sheetSurface()
-        }
-        .sheet(isPresented: $showSettings) {
-            ShowSettingsSheet(on: status?.show_on_phone == true, set: setShowOnPhone, ownerCheck: ownerCheck)
-                .presentationDetents([.medium])
-                .sheetSurface()
-        }
-        .onChange(of: showing?.id) { showFollow.follow(showing) }
-        .sheet(isPresented: $showApprovals) {
-            ApprovalsSheet(load: loadApprovals).sheetSurface()
-        }
-        .sheet(isPresented: $showVoices) {
-            VoicesSheet(actions: voicesActions).sheetSurface()
-        }
-        .sheet(isPresented: $showAbout) {
-            AboutSheet(mac: status?.version).presentationDetents([.medium]).sheetSurface()
-        }
-        .sheet(isPresented: $showDictionary) {
-            VocabularySheet(load: loadDictionary, change: changeDictionary, delete: deleteFromDictionary, setLearn: setLearn)
-                .presentationDetents([.medium, .large])
-                .sheetSurface()
-        }
-        .onChange(of: status?.dictionary) { showLearned(learnedToasts.fresh(status?.dictionary)) }
-        .onChange(of: status?.whisper, initial: true) { if whisperFollow.follow(status?.whisper) { withAnimation(.snappy) { typing = true } } }
-        .sheet(isPresented: $showIgnored) {
-            if let ignored = status?.voice_lock?.ignored {
-                IgnoredSheet(ignored: ignored).presentationDetents([.medium, .large]).sheetSurface()
-            }
-        }
-        .sheet(isPresented: $showSpeakers) {
-            SpeakersSheet(speakers: meeting?.speakers ?? []) { label, name in
-                await act { try await call.api.nameSpeaker(label, name) }
-            }
-            .presentationDetents([.medium])
-            .sheetSurface()
-        }
-        .sheet(isPresented: endSheetShown) {
-            if let result = meeting?.result {
-                MeetingEndSheet(result: result, sendPending: meeting?.send_pending, sentTo: meeting?.sent_to,
-                                notes: feed.notes, sessions: status?.sessions ?? [],
-                                transcript: { (try? await call.api.transcript()) ?? [] },
-                                save: { with in demo != nil ? "~/.claude-voice/meetings/demo.md" : (try? await call.api.exportMeeting(transcript: with)) ?? "" },
-                                send: { to in await act { try await call.api.sendActions(to: to) } ? nil : problem ?? "" },
-                                discard: { await act { try await call.api.discardMeeting() } })
+            .sheet(item: $sessionsOn) { on in
+                SessionsSheet(status: status, switchTo: focus, disconnect: disconnect, setMode: setMode, section: on.id, filter: $machineFilter, starter: starter, adder: adder,
+                              share: share, removeMachine: removeTheirMachine)
+                    .presentationDetents([.large])
                     .sheetSurface()
             }
-        }
-        .confirmationDialog("End the meeting? Pointe stops listening and writes the summary.", isPresented: $confirmEnd,
-                            titleVisibility: .visible) {
-            Button("End meeting", role: .destructive) { Task { await act { _ = try await call.api.endMeeting() } } }
-                .accessibilityIdentifier("confirmEndMeeting")
-        }
-        .sensoryFeedback(.warning, trigger: handId) { _, new in new != nil }
-        .onChange(of: meeting?.owner_known) { _, known in if known == true, problem == Self.reconnecting { problem = nil } }
-        .onChange(of: "\(meeting?.since ?? 0)|\(status?.notes?.version ?? -1)|\(meeting?.isEnded == true)|\(noteFilter == .transcript ? meeting?.turns ?? 0 : 0)") {
-            if let since = meeting?.since { meetingSince = since }
-            guard demo == nil else { return }
-            Task {
-                await feed.sync(status, api: call.api)
-                if noteFilter == .transcript { await feed.loadTranscript(api: call.api) }  // new turns, while you read them
+            .sheet(isPresented: $showMachines) {
+                MachinesSheet(status: status, pairing: link.pairing, ownerCheck: ownerCheck, invite: makeInvite,
+                              cancelInvite: cancelInvite, revoke: revokeMachine, adder: machineAdder, people: peopleActions,
+                              disclosure: disclosures.pending(status), added: machineAdded, disclosureOK: disclosureOK)
+                    .presentationDetents([.large])  // the code and its countdown must be on screen, on an SE too
+                    .sheetSurface()
             }
-        }
-        .task {
-            if let demo {
-                feed.useDemo(demo.notes); call.follow(demo.status.ptt)
-                if demo.screen == .dictionaryLearned { toast = demo.status.dictionary?.learned_this_call?.map(\.term) }
-                prefs = await loadPrefs()  // the demo's Mac: Settings shows every switch
-                return
+            .sheet(item: $editing) { turn in
+                EditTurnSheet(turn: turn) { text in await correct(turn, text) }
+                    .presentationDetents([.medium])
+                    .sheetSurface()
             }
-            #if DEBUG
-            Task { await typeOnCue() }  // in this task, not a modifier of its own: the chain is at the type checker's limit
-            #endif
-            prefs = try? await call.api.prefs()
-            if let prefs { call.setMicrophone(prefs.microphone) }
-        }
-        .task { if demo == nil { await poll() } }
-        .task { if demo == nil { sensors.start() } }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active, demo == nil { Task { await call.resume() } }  // back from the background: redial if it dropped
-            if phase == .background, demo == nil {  // leaving the screen: what waits now goes to the lock screen and the watch
-                Task { await AlertCenter.shared.sync(status?.attention, api: call.api, machines: machines); AlertCenter.schedule() }
+    }
+
+    /// A meeting's start, its settings, its speakers, its end and the question before ending it.
+    private var meetingSheets: some View {
+        Color.clear
+            .sheet(isPresented: $showMeetingStart) {
+                MeetingStartSheet(sessions: status?.sessions ?? [], defaults: prefs, vendors: meetingVendors, start: startMeeting)
+                    .sheetSurface()
             }
-        }
+            .sheet(isPresented: $showMeetingSettings) {
+                MeetingSettingsSheet(load: loadPrefs, save: savePrefs).presentationDetents([.medium, .large])
+                    .sheetSurface()
+            }
+            .sheet(isPresented: $showSpeakers) {
+                SpeakersSheet(speakers: meeting?.speakers ?? []) { label, name in
+                    await act { try await call.api.nameSpeaker(label, name) }
+                }
+                .presentationDetents([.medium])
+                .sheetSurface()
+            }
+            .sheet(isPresented: endSheetShown) {
+                if let result = meeting?.result {
+                    MeetingEndSheet(result: result, sendPending: meeting?.send_pending, sentTo: meeting?.sent_to,
+                                    notes: feed.notes, sessions: status?.sessions ?? [],
+                                    transcript: { (try? await call.api.transcript()) ?? [] },
+                                    save: { with in demo != nil ? "~/.claude-voice/meetings/demo.md" : (try? await call.api.exportMeeting(transcript: with)) ?? "" },
+                                    send: { to in await act { try await call.api.sendActions(to: to) } ? nil : problem ?? "" },
+                                    discard: { await act { try await call.api.discardMeeting() } })
+                        .sheetSurface()
+                }
+            }
+            .confirmationDialog("End the meeting? Pointe stops listening and writes the summary.", isPresented: $confirmEnd,
+                                titleVisibility: .visible) {
+                Button("End meeting", role: .destructive) { Task { await act { _ = try await call.api.endMeeting() } } }
+                    .accessibilityIdentifier("confirmEndMeeting")
+            }
+    }
+
+    /// The rows of Settings that open a sheet of their own.
+    private var settingsSheets: some View {
+        Color.clear
+            .sheet(isPresented: $showVoiceLock) {
+                if let lock = status?.voice_lock {
+                    VoiceLockSheet(lock: lock, callUp: phase == .live, pushToTalk: status?.ptt?.mode == "ptt", send: voiceprint, ownerCheck: ownerCheck)
+                        .presentationDetents([.medium, .large])
+                        .sheetSurface()
+                }
+            }
+            .sheet(isPresented: $showConflictSettings) {
+                ConflictSettingsSheet(load: loadPrefs, save: savePrefs).presentationDetents([.medium, .large])
+                    .sheetSurface()
+            }
+            .sheet(isPresented: $showBriefing) {
+                BriefingSheet(status: status?.briefing, callUp: phase == .live, meetingOn: meeting?.isOn == true,
+                              load: loadBriefings, act: briefing)
+                    .presentationDetents([.medium, .large])
+                    .sheetSurface()
+            }
+            .sheet(isPresented: $showBriefingSettings) {
+                BriefingSettingsSheet(load: { await loadBriefings()?.schedule }, save: saveBriefingSchedule)
+                    .presentationDetents([.medium, .large])
+                    .sheetSurface()
+            }
+            .sheet(isPresented: $showAlerts) {
+                AlertsSheet(phone: AlertCenter.shared.enabled, watch: prefs?.watchApprove ?? false,
+                            setPhone: { await AlertCenter.shared.setEnabled($0) }, setWatch: setWatchApprove)
+                    .presentationDetents([.medium, .large])
+                    .sheetSurface()
+            }
+            .sheet(isPresented: $showSheet) {
+                ShowSheet(showing: showing, earlier: showsHere ? status?.shown_earlier ?? [] : [],
+                          follow: $showFollow, load: loadArtifact)
+                    .sheetSurface()
+            }
+            .sheet(isPresented: $showSettings) {
+                ShowSettingsSheet(on: status?.show_on_phone == true, set: setShowOnPhone, ownerCheck: ownerCheck)
+                    .presentationDetents([.medium])
+                    .sheetSurface()
+            }
+            .sheet(isPresented: $showApprovals) {
+                ApprovalsSheet(load: loadApprovals).sheetSurface()
+            }
+            .sheet(isPresented: $showVoices) {
+                VoicesSheet(actions: voicesActions).sheetSurface()
+            }
+            .sheet(isPresented: $showAbout) {
+                AboutSheet(mac: status?.version).presentationDetents([.medium]).sheetSurface()
+            }
+            .sheet(isPresented: $showDictionary) {
+                VocabularySheet(load: loadDictionary, change: changeDictionary, delete: deleteFromDictionary, setLearn: setLearn)
+                    .presentationDetents([.medium, .large])
+                    .sheetSurface()
+            }
+            .sheet(isPresented: $showIgnored) {
+                if let ignored = status?.voice_lock?.ignored {
+                    IgnoredSheet(ignored: ignored).presentationDetents([.medium, .large]).sheetSurface()
+                }
+            }
     }
 
     // MARK: pieces
@@ -540,8 +572,10 @@ struct CallView: View {
         }
     }
 
+    /// Erased: every screen carries the header and the dock (`bottom`) through a chain of its own, and as their full
+    /// types they made each link of it kilobytes long on the stack (see `body`).
     private var top: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        AnyView(VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
                 BrandHeader(mac: status?.version)
                 Spacer()
@@ -625,7 +659,7 @@ struct CallView: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Brand.line).frame(height: 1) }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
         .motion(.snappy, value: showing?.id)
-        .accessibilityElement(children: .contain)  // one container: the menu's platform button took the strip as its children
+        .accessibilityElement(children: .contain))  // one container: the menu's platform button took the strip as its children
     }
 
     /// What the controls under the call may take: the screen (less the keyboard) less the header, and a strip of the
@@ -724,8 +758,8 @@ struct CallView: View {
         }
     }
 
-    private var bottom: some View {
-        Dock(limit: dockLimit, anchor: driving ? .top : .bottom) {  // driving, no card has a button: it reads from its top
+    private var bottom: some View {  // erased, as `top` is
+        AnyView(Dock(limit: dockLimit, anchor: driving ? .top : .bottom) {  // driving, no card has a button: it reads from its top
             learnedToast
             if let lines = status?.voice_lines, !lines.isEmpty, !driving {  // what a voice-only control just did, and why
                 VoiceLinesStrip(lines: lines).transition(.opacity)
@@ -819,7 +853,7 @@ struct CallView: View {
         .padding(.bottom, 4)
         .brandDock()
         .motion(.snappy, value: waiting.first?.request_id)
-        .motion(.snappy, value: toast)
+        .motion(.snappy, value: toast))
     }
 
     /// "Learned: …" with Undo, in the dock over the cards: laid over the screen at a fixed height it covered the mic-mode
