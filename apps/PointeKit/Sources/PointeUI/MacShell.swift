@@ -347,6 +347,10 @@ public final class MacSession: CallShell {
         request = ShellRequest(id: requests, command: wanted)
     }
 
+    func took(_ taken: ShellRequest) {
+        if request == taken { request = nil }
+    }
+
     // MARK: quick settings (QuickSettings.swift)
 
     /// What the title strip's row shows.

@@ -210,7 +210,10 @@ struct CallView: View {
                     .presentationDetents([.large])
                     .sheetSurface()
             }
-            .onChange(of: shell?.request) { _, request in if let request { perform(request.command) } }
+            // initial: the Mac's menu may ask before this screen was ever drawn (the window opens for it); taken once
+            .onChange(of: shell?.request, initial: true) { _, request in
+                if let request { shell?.took(request); perform(request.command) }
+            }
             #if os(macOS)
             .sheet(isPresented: Binding(get: { helping != nil }, set: { if !$0 { helping = nil } })) {
                 if let helping { ConnectionHelpSheet(problem: helping) { self.helping = nil } }
@@ -225,6 +228,7 @@ struct CallView: View {
         CallSettingsSheet(model: settingsModel, act: settingsActions).equatable()
             .presentationDetents([.large])
             .sheetSurface()
+            .task { if demo == nil, let fresh = try? await call.api.prefs() { prefs = fresh } }  // the launch's read may have failed or aged
     }
 
     /// The long demo conversation grows, as a live one does.
@@ -541,8 +545,14 @@ struct CallView: View {
             .onScrollPhaseChange { _, phase in
                 follow.phase(scrolling: phase == .tracking || phase == .interacting || phase == .decelerating, animating: phase == .animating)
             }
-            .onChange(of: "\(status?.talk?.last?.id ?? -1)|\(hearing)") {
-                if follow.newLine() { withAnimation(.smooth(duration: 0.3)) { scroller.scrollTo("end", anchor: .bottom) } }
+            .onChange(of: "\(status?.talk?.last?.id ?? -1)|\(hearing)") { old, new in
+                guard follow.newLine() else { return }
+                // A glide per new line; words heard arrive every poll, and a 0.3 s glide each made the view shake.
+                if old.prefix(while: { $0 != "|" }) != new.prefix(while: { $0 != "|" }) {
+                    withAnimation(.smooth(duration: 0.3)) { scroller.scrollTo("end", anchor: .bottom) }
+                } else {
+                    scroller.scrollTo("end", anchor: .bottom)
+                }
             }
             .overlay(alignment: .bottom) {
                 if follow.pillShown {
@@ -727,8 +737,8 @@ struct CallView: View {
         case .machines: showMachines = true
         case .phone: if demo == nil { showPhone = true }
         case .nightShift: showNightShift = true
-        case .approve, .deny:  // the first card's buttons, from the Call menu: Approve asks for the owner as its button does
-            guard let request = waiting.first, machines.mayAnswer(request), !driving else { return }
+        case .approve, .deny:  // the shown card's buttons, from the Call menu: Approve asks for the owner as its button does
+            guard let request = shownRequest, machines.mayAnswer(request), !driving else { return }
             Task { if let why = await answer(request, command == .approve) { problem = why } }
         }
     }
@@ -806,6 +816,7 @@ struct CallView: View {
             } else if let request = shownRequest {
                 RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines,
                             asks: directAsks(request), answer: answer)
+                    .id(request.request_id)  // a new request gets a new card: never the last one's busy buttons or refusal
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 if voiceUnsure { unsureNote }
                 if waiting.count > 1 {
@@ -1085,6 +1096,7 @@ struct CallView: View {
                 conflictCard(inMeeting: true)
                 if let request = waiting.first {
                     RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines, answer: answer)
+                        .id(request.request_id)
                     if voiceUnsure { unsureNote }
                 }
             } bar: {
