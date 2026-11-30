@@ -95,9 +95,39 @@ quiet, except for "finished" and "needs approval".
 A Claude Code session is named after its folder, plus its git branch when the two differ (`shop/main`). Name it
 yourself with `/pointe:voice --name billing`, or rename it on the page.
 
+### Every Claude Code session joins by itself
+
+With **Join every Claude Code session** on (the default), you do not run `/pointe:voice` at all: each Claude Code
+session joins Pointe as it starts, while Pointe runs. A session you resume (`claude --resume`, `claude --continue`,
+`/resume`), clear (`/clear`) or that compacts stays the same session on the voice, with the name you gave it and
+Pointe's notes on it, never a second copy. A session you take off the voice (`/pointe:leave`, "close billing", × on the
+page) stays off until you join it again yourself.
+
+The plugin's `SessionStart` hook does it (`bin/voice-auto-join`). It never starts Pointe and never slows Claude Code's
+start: with Pointe stopped it exits at once, and it gives up after 1 second. A session that was already open when Pointe
+started joins at its next resume, `/clear` or compaction, or with `/pointe:voice`; **Add sessions** joins them all at
+once. Headless runs (`claude -p`) never join.
+
+To turn it off: Settings → New sessions → **Join every Claude Code session** on the page, the iPhone or the Mac; say
+"stop joining new sessions automatically"; or run `pointe auto-join off`. Then a session joins only with
+`/pointe:voice`. `pointe auto-join on` (or "join every new session") turns it back on; `pointe auto-join` says which.
+
+### A shortcut: `cc`
+
+```
+pointe alias install
+```
+
+adds a `cc` shell function to your shell's startup file (zsh: `~/.zshrc`, bash: `~/.bashrc`), prints what it added, and
+`pointe setup` offers it at the end. `cc` runs `claude` with whatever you type after it, so `cc --resume` works too; with
+auto-join on, that session is on Pointe from its start. Pointe never redefines `claude` itself. On a Mac with the Xcode
+tools, `cc` is also the C compiler (`/usr/bin/cc`): the shortcut hides it only where you type `cc` in a terminal (builds
+do not read your startup file), and install warns and offers `cl` instead (`pointe alias install --name cl`). Open a new
+terminal for it to take effect. `pointe alias remove` takes it out; both are safe to run twice.
+
 | To | Do |
 |---|---|
-| Join a Claude Code session | `/pointe:voice` in that session |
+| Join a Claude Code session | Nothing: it joins as it starts ([above](#every-claude-code-session-joins-by-itself)); otherwise `/pointe:voice` in that session |
 | Join an OpenCode or Codex session | `pointe join opencode` or `pointe join codex` ([Harnesses](harnesses.md)) |
 | Join sessions you already run, without typing in them | Say "connect to the session about the pentest", or use **Add sessions** on the page or in the apps ([Add sessions](features/add-sessions.md)) |
 | Start a new session | Say "start a new Codex session in shop", or use **New session** ([Start a new session](features/new-session.md)) |
@@ -115,6 +145,8 @@ yourself with `/pointe:voice --name billing`, or rename it on the page.
 | `/pointe:leave` | take this session off the voice (or say "close billing" or "close all except billing", or use × on the page) |
 | `/pointe:stop` | stop all voice |
 | `/pointe:doctor` | what runs here, what is missing, and the one key that would help most |
+| `pointe auto-join on\|off` | Claude Code sessions join by themselves, or only with `/pointe:voice` ([above](#every-claude-code-session-joins-by-itself)) |
+| `pointe alias install` | a `cc` shortcut that starts Claude Code; `pointe alias remove` takes it out ([above](#a-shortcut-cc)) |
 | `pointe local` | fully local: download and start the local models, no keys ([details](features/local.md)) |
 | `pointe local voice` | voice stays on your Mac: local ears and mouth, the brain in the cloud gets text only ([details](features/voice-stays-local.md)) |
 | `/pointe:voice-review` | ask a session what happened in the last call |
