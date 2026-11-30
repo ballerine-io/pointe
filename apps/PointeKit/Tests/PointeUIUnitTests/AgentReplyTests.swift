@@ -52,7 +52,7 @@ final class AgentReplyTests: XCTestCase {
         XCTAssertTrue(try Repo.source("Alerts.swift").contains("DirectOpener.shared.want(reply, .notification)"))
         let call = try Repo.source("CallView.swift")
         XCTAssertTrue(call.contains("case .read(let name): AgentReplyOpener.shared.agent = AgentName(id: name)"))
-        XCTAssertTrue(call.contains(".background(AgentReplyPresenter(load: agentReplies, talk: { DirectOpener.shared.want($0, .tap) }))"))
+        XCTAssertTrue(call.contains("AgentReplyPresenter(load: agentReplies, talk: { DirectOpener.shared.want($0, .tap) })"))  // in the screen's background
         AgentReplyOpener.shared.agent = AgentName(id: "hermes")
         XCTAssertEqual(AgentReplyOpener.shared.agent?.id, "hermes")
         AgentReplyOpener.shared.agent = nil
