@@ -23,6 +23,8 @@ final class VoicesUITests: XCTestCase {
     }
 
     private func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+    /// A button by its identifier: an identifier also reaches what is drawn inside the button, which has no words.
+    private func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
 
     /// An element of the list on screen, scrolled to when it is further down.
     private func reach(_ id: String) -> XCUIElement {
@@ -59,22 +61,22 @@ final class VoicesUITests: XCTestCase {
             let juniper = any("voicesWho.agent.juniper")
             XCTAssertTrue(juniper.waitForExistence(timeout: 15))
             juniper.tap()
-            let row = any("voice.\(jessica)")
+            let row = button("voice.\(jessica)")
             XCTAssertTrue(row.waitForExistence(timeout: 10), "the picker lists the cast")
             XCTAssertTrue(any("voicesSample").label.contains("this is juniper"), "the sample line names who the voice is for")
             XCTAssertTrue(row.label.hasPrefix("Jessica, Playful"), row.label)
-            let star = any("voiceStar.\(jessica)")
+            let star = button("voiceStar.\(jessica)")
             star.tap()
             XCTAssertTrue(star.waitForExistence(timeout: 5) && star.isSelected, "a star keeps a favourite")
-            XCTAssertFalse(any("voicesUse").exists, "nothing to keep until a voice is marked")
+            XCTAssertFalse(button("voicesUse").exists, "nothing to keep until a voice is marked")
             row.tap()
-            let use = any("voicesUse")
+            let use = button("voicesUse")
             XCTAssertTrue(use.waitForExistence(timeout: 5), "a marked voice offers to be kept")
             XCTAssertEqual(use.label, "Use Jessica for juniper")
             shot("iphone-voices-picker-\(dark ? "dark" : "light")")
             use.tap()
             XCTAssertTrue(use.waitForNonExistence(timeout: 5), "kept: nothing left to keep")
-            XCTAssertTrue(any("voice.\(jessica)").label.contains("in use by juniper"), any("voice.\(jessica)").label)
+            XCTAssertTrue(button("voice.\(jessica)").label.contains("in use by juniper"), button("voice.\(jessica)").label)
             app.terminate()
         }
     }
@@ -84,22 +86,22 @@ final class VoicesUITests: XCTestCase {
         let juniper = any("voicesWho.agent.juniper")
         XCTAssertTrue(juniper.waitForExistence(timeout: 15))
         juniper.tap()
-        let play = any("voicePlay.\(jessica)")
+        let play = button("voicePlay.\(jessica)")
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         XCTAssertTrue(play.isEnabled && play.label.hasSuffix("Play sample"), play.label)
         play.tap()
         XCTAssertFalse(any("voicesSaid").waitForExistence(timeout: 2), "the sample plays: nothing is said to have failed")
-        let filter = any("voicesFilter.higher")
+        let filter = button("voicesFilter.higher")
         XCTAssertTrue(filter.exists)
         filter.tap()
-        XCTAssertTrue(any("voice.\(jessica)").exists, "a higher voice stays in the list")
-        XCTAssertFalse(any("voice.nPczCjzI2devNBz1zQrb").exists, "a lower one leaves it")
+        XCTAssertTrue(button("voice.\(jessica)").exists, "a higher voice stays in the list")
+        XCTAssertFalse(button("voice.nPczCjzI2devNBz1zQrb").exists, "a lower one leaves it")
         filter.tap()
         let all = reach("voicesAll")
         XCTAssertTrue(all.exists, "All voices")
         all.tap()
         XCTAssertTrue(reach("voice.demoOwnVoice01").waitForExistence(timeout: 10), "the vendor's own list adds the person's own voice")
-        XCTAssertTrue(any("voice.demoOwnVoice01").label.hasPrefix("Robin at the desk"))
+        XCTAssertTrue(button("voice.demoOwnVoice01").label.hasPrefix("Robin at the desk"), button("voice.demoOwnVoice01").label)
         let list = app.collectionViews.firstMatch
         for _ in 0..<8 where !(any("voicesSearch").exists && any("voicesSearch").isHittable) { list.swipeDown(velocity: .slow) }
         XCTAssertTrue(any("voicesSearch").exists, "and a search")

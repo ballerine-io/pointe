@@ -446,6 +446,7 @@ struct VoicePicker: View {
                 .font(.brand(.footnote)).foregroundStyle(Brand.muted)
             }
         }
+        .accessibilityIdentifier("voicesPicker")  // on the list itself: set outside the inset below, it would name the button in it too
         .safeAreaInset(edge: .bottom) {
             if let marked, marked != current?.id, let voice = voices.voices.first(where: { $0.id == marked }) {
                 Button {
@@ -465,7 +466,6 @@ struct VoicePicker: View {
         }
         .sheetTitle(VoicesCopy.voice(of: who.label))
         .onDisappear { player.stop() }
-        .accessibilityIdentifier("voicesPicker")
     }
 
     private func greyed(_ f: API.VoiceFeature, _ id: String) -> some View {
