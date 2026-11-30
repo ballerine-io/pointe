@@ -12403,17 +12403,21 @@ async def held_news(request: Request):
 
 @app.post("/voice/direct")
 async def direct_action(request: Request):
-    """The conversation's buttons, on any screen: {"do": "continue" | "again" | "stop" | "back"}, and
-    {"do": "send", "text": ...} for "Send to <name> instead" beside a catch (the caught words go as they were said)."""
+    """The conversation's buttons, on any screen: {"do": "continue" | "again" | "stop" | "back"}, and {"do": "send"}
+    for "Send to <name> instead" beside a catch. Send sends the words Pointe caught, as they were said, and only
+    those: a screen (the page, a paired phone) cannot put words of its own in front of the agent through here."""
     body = await _body(request)
     session = _direct_session()
     if session is None:
         raise HTTPException(status_code=409, detail="no direct conversation is open")
     do = str(body.get("do") or "")
     if do == "send":
-        text = str(body.get("text") or (DIRECT.caught or {}).get("said") or "")
+        caught = DIRECT.caught if DIRECT.caught and DIRECT.caught.get("agent") == session.name else None
+        text = str((caught or {}).get("said") or "")
         if not text.strip() or len(text) > 4000:
-            raise HTTPException(status_code=400, detail="nothing to send")
+            raise HTTPException(status_code=409, detail="nothing was caught to send")
+        if body.get("text") not in (None, "", text):  # the screen shows other words than the Mac holds: it is stale
+            raise HTTPException(status_code=409, detail="those are not the words that were caught")
         DIRECT.caught = None
         return {"ok": await _direct_send(session, text)}
     action = {"continue": _direct_go_on, "again": _direct_again, "stop": _direct_stop, "back": _direct_leave}.get(do)

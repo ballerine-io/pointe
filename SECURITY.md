@@ -913,7 +913,12 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
   - Stop approving on a scoped yes's line (`/voice/scoped-yes/revoke`: it only takes approval away);
   - agents (`/voice/agents`: the list, and adding one, its credential going to the machine's Keychain only;
     `/voice/agents/seen`; `/voice/agents/<name>/replies`, an agent's replies; and `/voice/agents/<name>`, taking one
-    out). The pattern routes are `guards._PHONE_PATTERNS`: one name, one segment;
+    out; and `/voice/agents/<name>/profile`, how an agent is spoken with: its name, voice, language, reply length
+    and the owner's style note, which is sent to the agent as written and holds no secret). The pattern routes are
+    `guards._PHONE_PATTERNS`: one name, one segment;
+  - a direct conversation with an agent (`/voice/direct`: Stop, Again, Continue, Back, and Send for words Pointe
+    caught as a command. Send sends the Mac's own copy of those words and refuses any other text, so the phone key
+    cannot put words of its own in front of an agent through it. It answers no request);
   - voices (`/voice/voices`: whose voice is whose and what the vendor in use can do, and choosing a voice or a
     favourite; `/voice/voices/all`, the vendor's own list of voices; `/voice/voices/preview`, one voice saying the
     sample line, at most 300 letters, kept after the first time). The last two spend the owner's vendor key: a

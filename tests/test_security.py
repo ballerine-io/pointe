@@ -522,7 +522,11 @@ def test_the_phone_key_gained_the_three_machines_routes_and_nothing_else():
                                      # the app's Voices sheet: whose voice is whose, and a choice (docs/features/voices.md);
                                      # its previews and the vendor's own list of voices spend the owner's vendor key, a
                                      # fraction of a cent each; the vendor switch is refused off the machine
-                                     "/voice/voices", "/voice/voices/all", "/voice/voices/preview"}
+                                     "/voice/voices", "/voice/voices/all", "/voice/voices/preview",
+                                     # the app's conversation with an agent (docs/features/direct-conversation.md):
+                                     # Stop, Again, Continue, Back, and Send for the words Pointe caught, which are
+                                     # the Mac's own copy (a caller's text is refused). It answers no request
+                                     "/voice/direct"}
     assert before <= _PHONE_PATHS
 
 

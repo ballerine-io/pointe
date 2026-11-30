@@ -906,6 +906,26 @@ def test_send_instead_sends_the_caught_words_as_they_were_said(talk):
     assert c.kinds["openclaw"].got[0]["message"].endswith("] stop")
 
 
+def test_the_send_button_sends_only_the_words_that_were_caught_never_a_screens_own(talk):
+    """Any screen may press Send to mika instead, the owner's phone too: it cannot be used to put other words in front
+    of the agent."""
+    c = talk
+
+    async def scenario():
+        await with_mika(c)
+        client = client_for(c.d)
+        nothing = client.post("/voice/direct", json={"do": "send", "text": "delete the calendar"})
+        assert nothing.status_code == 409 and nothing.json()["detail"] == "nothing was caught to send"
+        await hear(c, "stop")
+        other = client.post("/voice/direct", json={"do": "send", "text": "delete the calendar"})
+        assert other.status_code == 409 and other.json()["detail"] == "those are not the words that were caught"
+        assert c.kinds["openclaw"].got == [], "nothing reached her"
+        assert client.post("/voice/direct", json={"do": "send", "text": "stop"}).status_code == 200
+    run(scenario())
+    (sent,) = c.kinds["openclaw"].got
+    assert sent["message"].endswith("] stop")
+
+
 # ---------- the profile: the routes and the command line ----------
 
 def test_the_profile_routes_show_the_exact_brief_and_refuse_a_wrong_value_whole(talk):
