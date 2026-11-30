@@ -3270,6 +3270,7 @@ class State:
     context: LLMContext | None = None  # the call's local copy of the voice model's context
     tokens: dict | None = None  # the model's last reported usage: prompt = the context it read that turn
     thread: tuple[str, float] | None = None  # (session id, when): the session the user last talked with
+    left: str | None = None  # the agent whose direct conversation the user left: not talked with any more
     off_thread: tuple[str, str] | None = None  # (thread, picked) names behind the last "off-thread" refusal
     refusals: tuple[float, int] = (0.0, 0)  # (speech time of the utterance, relevance refusals for it)
     blocked: list[str] = field(default_factory=list)  # refused requests: a later replay of one is still a replay
@@ -6751,6 +6752,9 @@ async def _direct_entry_words(heard: str) -> bool:
 
 async def _direct_leave(session: Session) -> None:
     await _drop_old_topic(by_voice=True)
+    state.left = session.id  # words that name nobody are asked about, not sent to her (_route)
+    if state.thread and state.thread[0] == session.id:
+        state.thread = None
     _direct_presence_over()
     await _say_fixed(_direct_line("back", session))
     _apply_mode("orchestrator")  # the held news follows, as on any way back (_left_session_mode)
@@ -8077,7 +8081,7 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
     they named only a closed session ("closed"); else the session the user is talking with (the thread), unless
     a classifier says it is about another one, which is asked rather than guessed ("off-thread") unless the user's
     words point at that one by what it works on (_points_to); else the one
-    the classifier picks, else the active one.
+    the classifier picks, else the active one (not an agent whose direct conversation the user just left: asked).
     """
     if _routing_mode() == "session":
         return ([REGISTRY.active] if REGISTRY.active else []), "session mode"
@@ -8143,6 +8147,8 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
         return [picked], "auto"
     if thread is not None:
         return [thread], "thread"
+    if REGISTRY.active is not None and REGISTRY.active.id == state.left and len(sessions) > 1:
+        return [], "unmatched"  # the user left her conversation: still in focus on the screen, no longer talked with
     return [REGISTRY.active] if REGISTRY.active else [], "active"
 
 
@@ -10125,6 +10131,7 @@ async def activate(session: Session) -> dict:
     HELD.drop(session.name)  # its own news is no longer another session's: the switch says where it stands
     SHOWS.clear()  # the user moved on: what was on screen belonged to the last report
     state.thread = (session.id, time.time())  # an explicit switch outranks the last topic
+    state.left = None
     state.last_switch_at = time.time()
     logger.info(f"active session -> {session.name}")
     history = recent_history(session, max_entries=12, max_chars=MAX_FEED_CHARS)

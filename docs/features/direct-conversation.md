@@ -61,7 +61,7 @@ catch can be wrong. The same words inside a sentence ("go back to the second opt
 
 | You say | Pointe does |
 |---|---|
-| "back", "go back", "חזור" | Leaves. Pointe says "Back.", then what the other sessions said meanwhile |
+| "back", "go back", "חזור" | Leaves. Pointe says "Back.", then what the other sessions said meanwhile. A request after that which names no session is asked about ("which session?"), never sent to her |
 | "stop", "quiet", "עצרי", "די" | Stops what is happening now: her voice if she is speaking, her work if she is working |
 | "again", "say that again", "שוב" | Says her last reply again. No new turn: she is not asked again |
 | "go on", "continue", "תמשיכי" | Continues a reply that was cut, from the first sentence you did not hear |

@@ -23,7 +23,7 @@ import harnesses  # noqa: E402
 from harnesses import agent as base  # noqa: E402
 from harnesses.base import HOST  # noqa: E402
 from pipecat.frames.frames import TTSSpeakFrame, TTSUpdateSettingsFrame  # noqa: E402
-from test_orchestrator import client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
+from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
 POINTE_VOICE, MIKA_VOICE = "eric", "jessica"
 
@@ -258,6 +258,32 @@ def test_back_leaves_and_is_not_sent(talk):
     assert c.d.REGISTRY.mode == "orchestrator" and c.kinds["openclaw"].got == []
     assert said(c) == [(POINTE_VOICE, "Back.")]
     assert c.d.DIRECT.caught["kind"] == "back", "shown on the screen, with Send to mika instead"
+
+
+def test_after_leaving_her_a_request_that_names_no_session_is_asked_about_not_sent_to_her(talk, monkeypatch):
+    """e2e-0120 (live, 2 of 2): "talk to hermes", a turn, "back", then "Tell it to stop." went to hermes, idle, while
+    billing was the one working; 0.11.x asked "Stop which session?". Leaving her ends the conversation with her: she is
+    neither the session talked with nor the fallback for words that name nobody."""
+    c = talk
+    billing = add(c.d, "b1", "billing")
+
+    async def classify(message, sessions, tie=False):
+        return None  # "Stop." alone fits any session
+    monkeypatch.setattr(c.d, "_classify_target", classify)
+
+    async def scenario():
+        await with_mika(c)
+        await hear(c, "how is the weather today")
+        await answer(c, c.mika, "Sunny and mild.")
+        assert await hear(c, "back") is True
+        assert c.d.REGISTRY.mode == "orchestrator"
+        left = await c.d._route("Stop.", "Tell it to stop.")
+        named = await c.d._route("Stop.", "Tell billing to stop.")
+        her = await c.d._route("Book it.", "Tell mika to book it.")
+        return left, named, her
+    left, named, her = asyncio.run(scenario())
+    assert left == ([], "unmatched"), "asked which session, never sent to the agent just left"
+    assert named == ([billing], "named") and her == ([c.mika], "named"), "a name still goes where it says"
 
 
 def test_a_request_that_only_mentions_an_agent_is_not_an_entry(talk):
