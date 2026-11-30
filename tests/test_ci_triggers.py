@@ -69,3 +69,10 @@ def test_a_newer_push_to_main_cancels_the_older_ui_run_and_nothing_cancels_a_tag
     group = concurrency["group"]
     assert "github.ref == 'refs/heads/main'" in group and "github.event_name == 'push'" in group, "main pushes share one group"
     assert "github.run_id" in group, "every other run, a tag's above all, has a group of its own"
+
+
+def test_the_iphone_ui_job_has_room_for_the_whole_suite():
+    """The tag's ui run gates a release, and a job that times out is reported cancelled with no artifacts. The iPhone
+    suite alone took 72 minutes at 0.11.2 and 102 on 2026-11-30 (run 46345282180), and the next run timed out at 120."""
+    job = yaml.safe_load((WORKFLOWS / "ui.yml").read_text())["jobs"]["ios-ui"]
+    assert job["timeout-minutes"] >= 180
