@@ -335,8 +335,8 @@ update it here.</p>
 <li>
 <p><strong>Push, and don't wait for CI.</strong> CI runs every test, the slow ones too, on every core (<code>test.yml</code>), and the
    supply-chain gate, on each push. The apps' builds (<code>apps.yml</code>) and UI tests (<code>ui.yml</code>) run when <code>apps/</code>, a file the
-   Swift tests read, or their own workflow changes, and on a release tag. Start the next change while it runs, then
-   read the result.</p>
+   Swift tests read, or their own workflow changes, and on a release tag. A push runs the UI tests' fast tier only (see
+   <a href="#ci-tiers">CI tiers</a>). Start the next change while it runs, then read the result.</p>
 </li>
 <li>
 <p><strong>If <code>main</code> goes red, everyone stops and fixes it first.</strong> Nothing else lands on a red <code>main</code>.</p>
@@ -350,8 +350,8 @@ update it here.</p>
 <tr>
 <th>The push changes</th>
 <th><code>test</code>: offline, page, linux-hub, linux-hub-e2e, keychain-macos, supply-chain</th>
-<th><code>apps</code>: ios, macos</th>
-<th><code>ui</code>: ios-ui, mac-smoke, mac-xcuitest</th>
+<th><code>apps</code>: ios, ios-release, macos</th>
+<th><code>ui</code> (fast tier): ios-ui, mac-xcuitest</th>
 </tr>
 </thead>
 <tbody>
@@ -382,6 +382,80 @@ update it here.</p>
 </tbody>
 </table></div>
 <p>A change to <code>apps.yml</code> or <code>ui.yml</code> (or <code>tools/ui_guard.py</code>, for <code>ui</code>) starts that workflow too.</p>
+<h3 id="ci-tiers">CI tiers</h3>
+<p>Only <code>ui</code> has two tiers; <code>test</code> (about 8 minutes) and <code>apps</code> (about 13) run all their tests on every push.</p>
+<ul>
+<li>
+<p><strong>Fast</strong>, on every push to <code>main</code> and every pull request, about 15 minutes: the iPhone UI tests in <code>FAST_IOS</code> and the
+  Mac XCUITests in <code>FAST_MAC</code> (<code>.github/workflows/ui.yml</code>), one or two per critical flow below.</p>
+</li>
+<li>
+<p><strong>Full</strong>, every night (01:30 UTC), on a release tag, and on <code>gh workflow run ui.yml</code> (add <code>-f tier=fast</code> for the fast
+  one): every iPhone UI test (about two hours), the meeting screens, the Mac smoke, every Mac XCUITest, and the check
+  that the iPhone bundle refuses to run without <code>CI=true</code>. <code>tools/release</code> waits for the tag's full run and takes the
+  screenshots from it. A red nightly is fixed like a red <code>main</code>.</p>
+</li>
+</ul>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>The flow that must never break</th>
+<th>What holds it on every push</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The iPhone app starts and reaches the call screen on a phone's 1 MB main thread</td>
+<td><code>DemoUITests/testTryADemoFromThePairingScreenAndLeaveIt</code> (the Debug app is linked with a 1 MB stack); <code>apps</code> <code>ios-release</code> (<code>ViewStackTests</code> in Release)</td>
+</tr>
+<tr>
+<td>Pair a Mac by link</td>
+<td><code>PairPasteUITests/testAPastedLinkPairsAndConnectSaysTheMacCannotBeReachedAndUnpairNeedsTheOwner</code>; <code>tests/test_phone_connect.py</code>, <code>tests/test_pair.py</code></td>
+</tr>
+<tr>
+<td>A Mac the phone cannot reach says why</td>
+<td><code>PairProblemUITests/testAPairedPhoneWhoseMacCantBeFoundSaysWhyOnTheCallScreen</code>; <code>tests/test_phone_check.py</code></td>
+</tr>
+<tr>
+<td>Switch machines</td>
+<td><code>MachinesUITests/testATapMovesCallsToAnotherMachineAndRemoveTakesOneOff</code>; Mac: <code>MacMachinesUITests/testTheMenuListsThisMacThenEachMachineAndChoosingOneMovesTheCall</code></td>
+</tr>
+<tr>
+<td>Call a machine: a spoken turn reaches the session</td>
+<td><code>tests/test_integration_join.py</code> (hub, page, phone and node), <code>tests/test_phone.py</code>, <code>tests/test_no_silent_turn.py</code>; <code>linux-hub-e2e</code></td>
+</tr>
+<tr>
+<td>Approve and deny</td>
+<td><code>DemoUITests/testTryADemoFromThePairingScreenAndLeaveIt</code> (Deny), <code>SettingsUITests/testApproveNeedsTheOwnersFace</code>; Mac: <code>testARequestsCardHasTheCommandDenyAndApprove</code>; <code>tests/test_approval_answers_land.py</code></td>
+</tr>
+<tr>
+<td>Talk directly with an agent</td>
+<td><code>DirectUITests/testBackLeavesAndATapOnAnAgentOpensItsConversation</code>; Mac: <code>testADirectConversationShowsHerWordsAndBackLeaves</code>, <code>testTheCallMenuTalksToAnAgent</code>; <code>tests/test_direct_conversation.py</code></td>
+</tr>
+<tr>
+<td>Skip and mute while Pointe speaks</td>
+<td><code>SkipUITests/testSkipSitsBesideMuteWhilePointeSpeaksAndEndsTheLine</code></td>
+</tr>
+<tr>
+<td>The Mac app starts on the call screen</td>
+<td><code>PointeMacUITests/testTheCallScreenIsTheSharedOneWithTheSessionsColumn</code>; <code>apps</code> <code>macos</code></td>
+</tr>
+<tr>
+<td>A Linux hub installs, starts and answers <code>pointe doctor</code></td>
+<td><code>test</code> <code>linux-hub</code></td>
+</tr>
+<tr>
+<td>A call from the page</td>
+<td><code>test</code> <code>page</code>; <code>linux-hub-e2e</code></td>
+</tr>
+<tr>
+<td>A node joins a hub</td>
+<td><code>linux-hub-e2e</code>; <code>tests/test_integration_join.py</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A new critical flow gets its one or two tests added to <code>FAST_IOS</code> or <code>FAST_MAC</code> and a row here
+(<code>tests/test_ci_triggers.py</code> fails on a name that is not a test).</p>
 <p>A test that runs the system's keychain tool, or code that would with a fake in its place, is marked <code>keychain</code>: it runs in CI, or
 with <code>POINTE_KEYCHAIN_TESTS=1</code>, never by default on a developer's Mac and never from <code>tools/test-changed</code>
 (<code>tests/test_keychain_guard.py</code> fails on one that is not marked).</p>
@@ -417,7 +491,8 @@ that Mac while they run. Each one refuses to start unless <code>CI=true</code> (
 two UI test bundles refuse by the same rule when <code>xcodebuild test</code> is typed by hand (<code>UIGuard.swift</code> in each): pass
 <code>TEST_RUNNER_POINTE_UI_LOCAL=1</code> to xcodebuild, or add <code>POINTE_UI_LOCAL=1</code> to the scheme's Test environment in Xcode,
 uncommitted. An agent never sets either: it pushes, and reads the <code>ui</code> workflow's run (<code>.github/workflows/ui.yml</code>), which
-runs the iPhone UI tests in the Simulator, the Mac smoke and the Mac XCUITests, and uploads their screenshots. A failed
+runs the iPhone UI tests in the Simulator, the Mac smoke and the Mac XCUITests (a push: the <a href="#ci-tiers">fast tier</a> only),
+and uploads their screenshots. A failed
 iPhone test leaves the screen and the app's element tree in the <code>ios-ui-failures</code> artifact. To run some iPhone suites or
 tests again without the rest: <code>gh workflow run ui.yml -f only="PushToTalkUITests ParityUITests/testDisconnectingASessionAsksFirst"</code>.
 A step that fails there every run for a cause not yet found is quarantined with <code>quarantinedInCI</code> (an expected failure
@@ -581,6 +656,7 @@ so write nothing there you would not publish.</p>
 <li class="dx-l2"><a href="#development-setup">Development setup</a></li>
 <li class="dx-l2"><a href="#repository-layout">Repository layout</a></li>
 <li class="dx-l2"><a href="#how-to-test">How to test</a></li>
+<li class="dx-l3"><a href="#ci-tiers">CI tiers</a></li>
 <li class="dx-l2"><a href="#running-the-tests">Running the tests</a></li>
 <li class="dx-l3"><a href="#the-offline-suite">The offline suite</a></li>
 <li class="dx-l3"><a href="#the-page">The page</a></li>

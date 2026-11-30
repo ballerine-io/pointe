@@ -4,6 +4,10 @@ name: ui
 # (tools/ui_guard.py); here nobody is at the screen. Each job uploads its screenshots: a release takes them from the run
 # on its version commit (docs/releasing.md), never from a Mac somebody works at. They run when apps/ or this workflow
 # changes, and on a tag push whatever changed (GitHub does not evaluate path filters on tags).
+#
+# Two tiers (CONTRIBUTING.md, "How to test"). A push to main or a pull request runs the fast one: the critical flows in
+# FAST_IOS and FAST_MAC, in about 15 minutes. The nightly, a release tag and a dispatch run every UI test (the iPhone
+# suite alone takes about two hours): tools/release waits for the tag's run and takes its screenshots from it.
 on:
   push:
     branches: [main]
@@ -11,8 +15,15 @@ on:
     paths: ["apps/**", "tools/ui_guard.py", ".github/workflows/ui.yml"]
   pull_request:
     paths: ["apps/**", "tools/ui_guard.py", ".github/workflows/ui.yml"]
+  schedule:
+    - cron: "30 1 * * *"  # every night, on main
   workflow_dispatch:
     inputs:
+      tier:
+        description: "full: every UI test (what a tag and the nightly run); fast: the critical flows (what a push runs)"
+        type: choice
+        options: [full, fast]
+        default: full
       only:
         description: "Some iPhone suites or tests only, by name (DemoUITests ParityUITests/testDisconnectingASessionAsksFirst); empty runs them all"
         required: false
@@ -25,9 +36,28 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+env:
+  FULL: ${{ github.event_name == 'schedule' || github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.tier != 'fast') }}
+  # The flows that must never break, one or two tests each (CONTRIBUTING.md, "How to test", maps each flow to its tests,
+  # these and the Python ones). tests/test_ci_triggers.py fails on a name that is not a test.
+  FAST_IOS: >-
+    DemoUITests/testTryADemoFromThePairingScreenAndLeaveIt
+    PairPasteUITests/testAPastedLinkPairsAndConnectSaysTheMacCannotBeReachedAndUnpairNeedsTheOwner
+    PairProblemUITests/testAPairedPhoneWhoseMacCantBeFoundSaysWhyOnTheCallScreen
+    MachinesUITests/testATapMovesCallsToAnotherMachineAndRemoveTakesOneOff
+    SettingsUITests/testApproveNeedsTheOwnersFace
+    DirectUITests/testBackLeavesAndATapOnAnAgentOpensItsConversation
+    SkipUITests/testSkipSitsBesideMuteWhilePointeSpeaksAndEndsTheLine
+  FAST_MAC: >-
+    PointeMacUITests/testTheCallScreenIsTheSharedOneWithTheSessionsColumn
+    PointeMacUITests/testARequestsCardHasTheCommandDenyAndApprove
+    PointeMacUITests/testTheCallMenuTalksToAnAgent
+    PointeMacUITests/testADirectConversationShowsHerWordsAndBackLeaves
+    MacMachinesUITests/testTheMenuListsThisMacThenEachMachineAndChoosingOneMovesTheCall
 jobs:
-  # Every test in PointeUITests on the app's demo fixtures (-demo): invented sessions, no Mac, no network. The tests
-  # that need a test daemon or a stand-in Mac skip themselves here (each says which driver in apps/ios/e2e/ runs it).
+  # Every test in PointeUITests (the fast tier: FAST_IOS) on the app's demo fixtures (-demo): invented sessions, no Mac,
+  # no network. The tests that need a test daemon or a stand-in Mac skip themselves here (each says which driver in
+  # apps/ios/e2e/ runs it).
   ios-ui:
     runs-on: macos-26
     # The tests alone took 102 minutes on 2026-11-30 and grow with each suite; at 120 the next run timed out with no
@@ -49,6 +79,7 @@ jobs:
           DD="$RUNNER_TEMP/dd" OUT="$RUNNER_TEMP/ios-ui"
           { echo "SIM=$SIM"; echo "DD=$DD"; echo "OUT=$OUT"; } >> "$GITHUB_ENV"
           xcrun simctl list devices available | grep "$SIM"
+          xcrun simctl boot "$SIM" || true  # it finishes booting while the app builds
           mkdir -p "$OUT/shots"
       - name: Build the app and its UI tests for the simulator
         working-directory: apps/ios
@@ -58,6 +89,7 @@ jobs:
       # The guard inside the bundle (UIGuard.swift), for an `xcodebuild test` typed by hand: without CI=true or
       # POINTE_UI_LOCAL=1 in the runner's environment the bundle exits before a test starts the app.
       - name: Without the word, the bundle refuses to run
+        if: ${{ env.FULL == 'true' }}  # 6 to 15 minutes of a booting runner: the guard is not a user's flow
         working-directory: apps/ios
         env:
           TEST_RUNNER_CI: ""
@@ -86,6 +118,7 @@ jobs:
           xcrun simctl privacy "$SIM" grant microphone io.ballerine.pointe || true
           # A dispatch with `only` runs those suites or tests; each name is checked before it reaches xcodebuild.
           TESTS=(-only-testing:PointeUITests)
+          [ "$FULL" = true ] || ONLY="${ONLY:-$FAST_IOS}"
           if [ -n "${ONLY:-}" ]; then
             TESTS=()
             for name in $ONLY; do
@@ -101,7 +134,7 @@ jobs:
           set -e
           grep -E "error:|Test Case .*(passed|failed|skipped)|Executed [0-9]+ tests|\*\* TEST" "$OUT/xcodebuild.log" || tail -40 "$OUT/xcodebuild.log"
           {
-            echo "### PointeUITests"
+            echo "### PointeUITests ($([ "$FULL" = true ] && echo every test || echo 'the fast tier: the critical flows'))"
             grep -E "Executed [0-9]+ tests" "$OUT/xcodebuild.log" | tail -1
             echo; echo "Failed:"; grep -E "Test Case .* failed" "$OUT/xcodebuild.log" | sed 's/^/- /' || echo "- none"
             echo; echo "Skipped (each needs a test daemon or a stand-in Mac):"; grep -E "Test Case .* skipped" "$OUT/xcodebuild.log" | sed 's/^/- /' || echo "- none"
@@ -110,7 +143,7 @@ jobs:
       # The meeting screens' screenshot test is on the demo fixtures too, but it shares its switch (MEETING_SHOTS) with
       # the tests that need a Mac, so it runs by name.
       - name: The meeting screens, on the demo fixtures
-        if: ${{ !cancelled() && inputs.only == '' }}
+        if: ${{ !cancelled() && inputs.only == '' && env.FULL == 'true' }}
         working-directory: apps/ios
         env:
           TEST_RUNNER_MEETING_CASE: demo
@@ -148,7 +181,8 @@ jobs:
   # (actions/runner-images, images/macos/scripts/build/configure-tccdb-macos.sh), and a tool the job starts is judged
   # by that responsible process; the first step prints what macOS answers.
   mac-smoke:
-    if: ${{ inputs.only == '' }}  # a dispatch for some iPhone tests only
+    # Not for a dispatch of some iPhone tests only, and the full tier only: mac-xcuitest runs the same flows.
+    if: ${{ inputs.only == '' && (github.event_name == 'schedule' || github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.tier != 'fast')) }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -182,8 +216,8 @@ jobs:
         with:
           name: mac-smoke-screenshots
           path: ${{ runner.temp }}/mac-smoke-shots/
-  # The same flows with XCUITest (apps/macos/PointeMacUITests). On a person's Mac it waits for them to unlock Automation
-  # Mode; the hosted image has it unlocked (automationmodetool, in the image's configure-machine.sh).
+  # The same flows with XCUITest (apps/macos/PointeMacUITests; the fast tier: FAST_MAC). On a person's Mac it waits for
+  # them to unlock Automation Mode; the hosted image has it unlocked (automationmodetool, in the image's configure-machine.sh).
   mac-xcuitest:
     if: ${{ inputs.only == '' }}  # a dispatch for some iPhone tests only
     runs-on: macos-26
@@ -200,7 +234,8 @@ jobs:
           xcodebuild -version
           automationmodetool || true
       - name: PointeMacUITests
-        run: apps/macos/test.sh ui
+        run: |
+          if [ "$FULL" = true ]; then apps/macos/test.sh ui; else apps/macos/test.sh ui $FAST_MAC; fi
       - name: Without the word, the bundle refuses to run
         if: ${{ !cancelled() }}
         working-directory: apps/macos
