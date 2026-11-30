@@ -67,6 +67,11 @@ spec.loader.exec_module(gen)
     ("Can I add Pointe to Control Center?", "talk-outside"),
     ("Is there a home screen widget?", "talk-outside"),
     ("איך מדברים איתך ממסך הנעילה?", "talk-outside"),
+    ("How do I skip what you are saying?", "skip"),
+    ("How do I talk to an agent directly?", "direct-conversation"),
+    ("How do I leave the conversation with mika?", "direct-conversation"),
+    ("Where do I change how mika talks to me?", "agent-profile"),
+    ("How do I mute you so you only write?", "mute-pointe"),
 ])
 def test_a_question_finds_its_topic_first(question, topic):
     found = howto.lookup(question)
@@ -188,7 +193,9 @@ def _voice_checks(daemon):
         "challenge": lambda p: challenge.start_intent(p) or challenge.end_intent(p),
         "drive": lambda p: drive.intent(p) is not None,
         "whisper": lambda p: whisper.intent(p) is not None,
-        "mute": lambda p: mute.intent(p) is not None,
+        "mute-pointe": lambda p: mute.intent(p) is not None,
+        "skip": __import__("skip").intent,
+        "direct-conversation": lambda p: guards.switch_intent(p) or __import__("direct").command(p) is not None,
         "progress": lambda p: progress.intent(p) is not None,
         "briefing": lambda p: briefing.briefing_intent(p) is not None,
         "routing-mode": lambda p: guards.mode_intent(p) is not None,
@@ -209,6 +216,20 @@ def _voice_checks(daemon):
         "reply-length": lambda p: (daemon.quick.intent(p) or ("",))[0] == "replies.length",
         "speaking-speed": lambda p: (daemon.quick.intent(p) or ("",))[0] == "voice.speed",
     }
+
+
+def test_every_topic_has_its_own_id():
+    """e2e-0120 parity re-check: two topics were both "mute" (the microphone, and Pointe's voice)."""
+    ids = [t.id for t in gen.TOPICS]
+    assert len(ids) == len(set(ids))
+
+
+def test_the_update_answer_is_how_pointe_updates_today():
+    """e2e-0120 parity re-check: the voice read out "The iPhone app is built from source: build and install it again
+    from Xcode." It is on the App Store and TestFlight, and `pointe update` and the Mac app's button were missing."""
+    how = next(t for t in gen.TOPICS if t.id == "update").how
+    assert "Xcode" not in how and "built from source" not in how
+    assert "pointe update" in how and "App Store" in how and "Update Pointe" in how
 
 
 def test_every_phrase_offered_by_voice_is_one_the_code_acts_on(d):

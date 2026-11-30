@@ -839,7 +839,7 @@
    ]
   },
   {
-   "id": "mute",
+   "id": "mute-pointe",
    "title": "Mute Pointe",
    "ask": [
     "mute pointe",
@@ -1710,7 +1710,89 @@
     "לעדכן",
     "עדכון"
    ],
-   "how": "In a terminal: claude plugin marketplace update pointe, then claude plugin update pointe@pointe, then /pointe:stop and /pointe:voice so the voice restarts on the new version. The iPhone app is built from source: build and install it again from Xcode."
+   "how": "In a terminal, pointe update installs the newest version, checked, and restarts Pointe on it. The Mac app shows Update Pointe when a newer version is out. As a Claude Code plugin: claude plugin marketplace update pointe, then claude plugin update pointe@pointe, then /pointe:stop and /pointe:voice. The iPhone app updates from the App Store, or TestFlight for the beta."
+  },
+  {
+   "id": "skip",
+   "title": "Skip what Pointe is saying",
+   "ask": [
+    "skip",
+    "skip that",
+    "skip this",
+    "next",
+    "stop reading this",
+    "move on",
+    "דלג",
+    "תדלג",
+    "הבא"
+   ],
+   "how": "The skip button beside the status line, shown while Pointe speaks, skips what it is saying now; the next thing plays. Saying \"skip\" or \"next\" does the same.",
+   "about": "Skip what Pointe is saying and go on to the next message: a button, a key on the Mac, or \"skip\"; a switch drops what waited",
+   "iphone_note": "The skip button beside the status line, while Pointe speaks.",
+   "page_note": "The skip button beside the status line, while Pointe speaks.",
+   "mac_note": "The skip button beside the status line, while Pointe speaks, or ⌃⌥S from any app.",
+   "voice": [
+    "skip",
+    "next"
+   ]
+  },
+  {
+   "id": "direct-conversation",
+   "title": "Talk to an agent directly, in her own voice",
+   "ask": [
+    "talk to an agent directly",
+    "talk to mika",
+    "talk with an agent",
+    "direct conversation",
+    "conversation with",
+    "leave the conversation",
+    "go back to pointe",
+    "her own voice",
+    "go on",
+    "say that again",
+    "דבר עם מיקה",
+    "לדבר עם סוכן",
+    "שיחה ישירה",
+    "לחזור לפוינט"
+   ],
+   "how": "Say \"talk to\" and the agent's name, or tap the agent among the sessions: your words then reach her exactly as you said them, and her words are read in her own voice. \"Back\" leaves; \"stop\", \"again\" and \"go on\" are Pointe's, and are not sent to her. Approvals are still asked in Pointe's voice.",
+   "about": "\"Talk to mika\": your words reach an agent as you said them, her words are read as written in her own voice, and each agent has a profile",
+   "iphone_note": "Tap the agent among the sessions; the conversation is the screen, with Back at the top.",
+   "page_note": "Tap the agent among the sessions; the conversation shows above the call, with Back.",
+   "mac_note": "Click the agent among the sessions, or Talk to mika in the menu bar item or the Call menu; ⌘[ goes back.",
+   "voice": [
+    "talk to mika",
+    "back",
+    "go on",
+    "again"
+   ]
+  },
+  {
+   "id": "agent-profile",
+   "title": "How an agent talks with you: her profile",
+   "ask": [
+    "agent profile",
+    "how mika talks to me",
+    "her reply length",
+    "agent language",
+    "agent style",
+    "what the agent calls me",
+    "the brief",
+    "agents.md",
+    "פרופיל של סוכן",
+    "איך הסוכן מדבר"
+   ],
+   "how": "Each agent has a profile: her reply length, language, style, what she calls you, and what of a long reply is read and what is shown. Open Agents in Settings, then the agent's Profile; the exact brief she receives is there, with Copy for AGENTS.md. Her voice is chosen in Voices. In a terminal: pointe agent show and pointe agent set.",
+   "about": "\"Talk to mika\": your words reach an agent as you said them, her words are read as written in her own voice, and each agent has a profile",
+   "iphone": [
+    "Settings (••• at the top) → Agents"
+   ],
+   "page": [
+    "Settings → Agents"
+   ],
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Agents"
+   ]
   },
   {
    "id": "iphone-menu-the-meeting-that-ended",
