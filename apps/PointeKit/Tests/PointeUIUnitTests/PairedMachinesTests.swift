@@ -185,9 +185,23 @@ final class PairedMachinesTests: XCTestCase {
                       approvable: true, quiet: false, origin: origin)
     }
 
-    func testOneMachineKeepsItsIds() {
-        let items = [attention("perm:s1:r1", origin: "m2/s1")]
-        XCTAssertEqual(AlertMerge.merge([.init(key: "id:m2", name: "kite", machineId: "m2", items: items)]), items)
+    /// A cold background wake checks the current machine alone, then the others: an id that changed between the two
+    /// posted the same request twice, with sound.
+    func testAnItemKeepsItsIdWhenTheOtherMachinesAnswer() {
+        let studio = AlertMerge.Source(key: "id:m1", name: "studio", machineId: "m1", items: [attention("perm:s1:r1", origin: "m1/s1")])
+        let kite = AlertMerge.Source(key: "id:m2", name: "kite", machineId: "m2", items: [attention("perm:s9:r9", origin: "m2/s9")])
+        let alone = AlertMerge.merge([studio], named: true)
+        XCTAssertEqual(alone.map(\.id), AlertMerge.merge([studio, kite]).prefix(1).map(\.id))
+        XCTAssertEqual(alone.first?.via, "id:m1", "an action on it goes to studio")
+        XCTAssertEqual(AlertMerge.merge([studio], named: false).first?.title, "shop needs approval", "one machine on the phone: not named")
+    }
+
+    /// An action is sent to the machine its notification names, found again after its key moved from the certificate
+    /// to the id; a machine no longer here is not replaced by the current one.
+    func testANotificationFindsItsMachineByEitherKeyAndNeverAnother() {
+        XCTAssertEqual(PairedMachines.entry("fp:\(fp("b"))", in: [mac, kite]), kite)
+        XCTAssertEqual(PairedMachines.entry("id:m2", in: [mac, kite]), kite)
+        XCTAssertNil(PairedMachines.entry("id:m3", in: [mac, kite]))
     }
 
     func testAPromptTwoMachinesListIsOneAlertAnsweredThroughTheMachineItRunsOn() {

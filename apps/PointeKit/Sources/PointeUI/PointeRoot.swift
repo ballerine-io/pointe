@@ -129,6 +129,14 @@ public struct PointeRoot: View {
                 }
             }
         }
+        .onChange(of: AgentReplyOpener.shared.elsewhere, initial: true) { _, wish in
+            guard let wish else { return }
+            AgentReplyOpener.shared.elsewhere = nil
+            // A machine no longer on this phone opens nothing: its agent of that name is not this one's.
+            guard let p = PairedMachines.entry(wish.machine, in: flow.pairings) else { return }
+            if p.storeKey != flow.pairing?.storeKey { flow.select(p) }  // a call that is up goes along
+            DirectOpener.shared.want(wish.agent, .notification)
+        }
         .task {  // UI tests in a Debug build: a link given at launch replaces any earlier pairing, with no confirm
             #if DEBUG
             if let link = ProcessInfo.processInfo.environment["POINTE_PAIR"], let p = Pairing(link: link), p != flow.pairing {

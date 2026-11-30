@@ -2144,7 +2144,7 @@ struct CallView: View {
                 if fresh != status { status = fresh }
                 if !outbox.lines.isEmpty { outbox.settle(fresh.talk ?? []) }
                 call.follow(fresh.ptt)
-                await AlertCenter.shared.sync(fresh.attention, api: call.api, machines: MachineView(fresh))
+                await AlertCenter.shared.sync(fresh.attention, api: call.api, machines: MachineView(fresh), from: link.pairing)
                 reach = .ok
                 trouble = link.problem(version: fresh)
             } catch API.Failure.status(let code, _) where code == 401 || code == 403 {

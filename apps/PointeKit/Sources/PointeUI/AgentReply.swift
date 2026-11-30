@@ -45,6 +45,14 @@ struct AgentName: Identifiable, Equatable { let id: String }
 final class AgentReplyOpener {
     static let shared = AgentReplyOpener()
     var agent: AgentName?
+    /// A tap on a reply a machine posted (several machines): the root switches to it, then opens the agent there.
+    var elsewhere: ReplyElsewhere?
+}
+
+/// The machine's key as the notification carried it, and the agent that replied.
+struct ReplyElsewhere: Equatable {
+    let machine: String
+    let agent: String
 }
 
 extension Demo {
