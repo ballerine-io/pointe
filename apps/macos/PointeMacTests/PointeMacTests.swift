@@ -272,11 +272,14 @@ final class PointeMacTests: XCTestCase {
 
     /// One combination does one thing: the skip shortcut may not be the talk shortcut, nor a key macOS answers itself.
     func testTheSkipShortcutMayNotBeTheTalkShortcut() {
-        XCTAssertNil(AppModel.skipProblem(Shortcut.Role.skip.standard, talk: .standard))
-        XCTAssertEqual(AppModel.skipProblem(.standard, talk: .standard), "⌃⌥Space is the talk shortcut. Choose another.")
-        XCTAssertNil(AppModel.skipProblem(nil, talk: .standard), "no skip shortcut is a choice, not a problem")
-        XCTAssertNotNil(AppModel.skipProblem(Shortcut(keyCode: 1, modifiers: 0), talk: .standard), "S alone would be taken from every app")
-        XCTAssertNotNil(AppModel.skipProblem(Shortcut(keyCode: 49, modifiers: Shortcut.command), talk: .standard), "Spotlight's")
+        let skip = Shortcut.Role.skip.standard
+        XCTAssertNil(AppModel.problem(skip, besides: .standard, .talk))
+        XCTAssertEqual(AppModel.problem(.standard, besides: .standard, .talk), "⌃⌥Space is the talk shortcut. Choose another.")
+        XCTAssertNil(AppModel.problem(nil, besides: .standard, .talk), "no skip shortcut is a choice, not a problem")
+        XCTAssertNotNil(AppModel.problem(Shortcut(keyCode: 1, modifiers: 0), besides: .standard, .talk), "S alone would be taken from every app")
+        XCTAssertNotNil(AppModel.problem(Shortcut(keyCode: 49, modifiers: Shortcut.command), besides: .standard, .talk), "Spotlight's")
+        // The talk shortcut set to the skip shortcut's keys: Settings names the clash, not macOS, and skip keeps them.
+        XCTAssertEqual(AppModel.problem(skip, besides: skip, .skip), "⌃⌥S is the skip shortcut. Choose another.")
     }
 
     /// The app has two hot keys, and Carbon hands every hot key's event to every handler: each hears only its own.

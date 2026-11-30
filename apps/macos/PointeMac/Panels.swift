@@ -17,9 +17,15 @@ struct MainWindow: View {
         Group {
             if model.ready {
                 PointeMacRoot(session: model.session) { MacSettingsSections().environment(model) }
+            } else if model.undecided {
+                Color.clear
             } else {
                 SetupPanel()
             }
+        }
+        // The window's, not the guide's: Settings opened from the guide stays open when Pointe comes up under it.
+        .sheet(item: Binding(get: { model.setupSheet }, set: { model.setupSheet = $0 })) { sheet in
+            MacSetupSheetView(sheet: sheet, version: model.session.daemonVersion) { MacSettingsSections().environment(model) }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.ready, let note = model.versionNote {
@@ -172,9 +178,6 @@ struct SetupPanel: View {
         }
         .onAppear { model.refreshKeys() }
         .accessibilityIdentifier("setup")
-        .sheet(item: Binding(get: { model.setupSheet }, set: { model.setupSheet = $0 })) { sheet in
-            MacSetupSheetView(sheet: sheet, version: model.session.daemonVersion) { MacSettingsSections().environment(model) }
-        }
     }
 
     private var setupChosen: Bool { model.setupID != nil || model.keyPlan?.ready == true }
