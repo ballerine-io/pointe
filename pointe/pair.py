@@ -36,6 +36,7 @@ from urllib.parse import urlencode
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
 import childenv  # noqa: E402
 import nodelink  # noqa: E402
+from phone_check import _here  # noqa: E402  ("Mac" on a Mac, "computer" on Linux)
 from remote import TLS_PORT  # noqa: E402
 
 STATE = Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
@@ -56,11 +57,12 @@ def _tailscale() -> tuple[str, str]:
     cli = shutil.which("tailscale") or "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
     status = _run(cli, "status", "--json")
     if not status:
-        raise SystemExit("Tailscale is not running on this Mac. Install it (https://tailscale.com/download), sign in, and retry.")
+        raise SystemExit(f"Tailscale is not running on this {_here()}. Install it (https://tailscale.com/download), sign in, "
+                         "and retry.")
     me = json.loads(status).get("Self") or {}
     name, ips = (me.get("DNSName") or "").rstrip("."), [ip for ip in me.get("TailscaleIPs") or [] if "." in ip]
     if not name or not ips:
-        raise SystemExit("Tailscale has no name or address for this Mac yet.")
+        raise SystemExit(f"Tailscale has no name or address for this {_here()} yet.")
     return name, ips[0]
 
 
@@ -290,9 +292,9 @@ def invite_pairing_link(code: str) -> str:
 
 
 _HOST_NAME = re.compile(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*")
-INSTALL_ADVICE = ("Nothing can carry your phone to this Mac yet. Install Tailscale on this Mac and on your iPhone "
-                  "(https://tailscale.com/download) and sign in to both with the same account, then check again. "
-                  "Or put this Mac and the phone on the same Wi-Fi.")
+INSTALL_ADVICE = (f"Nothing can carry your phone to this {_here()} yet. Install Tailscale on this {_here()} and on your "
+                  "iPhone (https://tailscale.com/download) and sign in to both with the same account, then check again. "
+                  f"Or put this {_here()} and the phone on the same Wi-Fi.")
 
 
 def _resolve(host: str) -> list[str]:
@@ -303,17 +305,17 @@ def _resolve(host: str) -> list[str]:
 
 
 def _host_route(host: str) -> dict:
-    """A name the owner routes (Twingate, a VPN, a tunnel): served on loopback, for a connector on this Mac."""
+    """A name the owner routes (Twingate, a VPN, a tunnel): served on loopback, for a connector on this machine."""
     route = {"kind": "host", "host": host, "listen": "127.0.0.1", "label": host, "problem": None, "usable": True}
     if not _HOST_NAME.fullmatch(host):
         return {**route, "usable": False, "problem": "That is not a host name.", "words": host}
     addresses = _resolve(host)
     ips = [ipaddress.ip_address(a.split("%")[0]) for a in addresses]
     if not ips:
-        problem = ("This Mac can't look it up, so Pointe can't check it. Use it if your phone reaches it (a Twingate "
-                   "name often resolves only on the phone).")
+        problem = (f"This {_here()} can't look it up, so Pointe can't check it. Use it if your phone reaches it (a "
+                   "Twingate name often resolves only on the phone).")
     elif all(ip.is_loopback for ip in ips):
-        problem = (f"It points at this Mac itself ({addresses[0]}): your phone needs its own way to it, such as a "
+        problem = (f"It points at this {_here()} itself ({addresses[0]}): your phone needs its own way to it, such as a "
                    "Twingate resource or a tunnel.")
     elif any(ip.is_global for ip in ips):
         problem = (f"It resolves to a public internet address ({addresses[0]}). Use it only if just you can reach it "
@@ -322,7 +324,7 @@ def _host_route(host: str) -> dict:
         problem = None
     shown = f" ({', '.join(addresses)})" if addresses else ""
     words = (f"{host}{shown}: the private network name you set up, such as Twingate or a VPN. It works wherever that "
-             "network reaches your phone; a connector or tunnel on this Mac forwards it to Pointe.")
+             f"network reaches your phone; a connector or tunnel on this {_here()} forwards it to Pointe.")
     return {**route, "problem": problem, "words": words, "checked": problem is None}
 
 
@@ -335,11 +337,11 @@ def routes(typed: str | None = None) -> dict:
         name, ip = _tailscale()
         found.append({"kind": "tailscale", "host": name, "listen": ip, "label": "Tailscale", "usable": True,
                       "problem": None, "checked": True,
-                      "words": f"Tailscale ({name}): works wherever this Mac and the phone have internet. The iPhone "
+                      "words": f"Tailscale ({name}): works wherever this {_here()} and the phone have internet. The iPhone "
                                "needs the Tailscale app, signed in to the same account."})
     except SystemExit as e:
         found.append({"kind": "tailscale", "host": "", "listen": "", "label": "Tailscale", "usable": False,
-                      "problem": str(e), "words": "Tailscale: works wherever this Mac and the phone have internet."})
+                      "problem": str(e), "words": f"Tailscale: works wherever this {_here()} and the phone have internet."})
     names = [] if current is None or current["host"] in (r["host"] for r in found) else [current["host"]]
     if typed and typed.strip().lower() not in names:
         names.append(typed.strip().lower())
@@ -347,12 +349,12 @@ def routes(typed: str | None = None) -> dict:
         wifi, _ = _wifi()
     except SystemExit as e:
         wifi_route = {"kind": "wifi", "host": "", "listen": "", "label": "Same Wi-Fi", "usable": False,
-                      "problem": str(e), "words": "Same Wi-Fi: only while the phone is on this Mac's Wi-Fi."}
+                      "problem": str(e), "words": f"Same Wi-Fi: only while the phone is on this {_here()}'s Wi-Fi."}
     else:
         wifi_route = {"kind": "wifi", "host": wifi, "listen": wifi, "label": "Same Wi-Fi", "usable": True,
                       "problem": None, "checked": True,
-                      "words": f"Same Wi-Fi ({wifi}): only while the phone is on this Wi-Fi, and until the Mac's address "
-                               "changes (then connect again)."}
+                      "words": f"Same Wi-Fi ({wifi}): only while the phone is on this Wi-Fi, and until the {_here()}'s "
+                               "address changes (then connect again)."}
     if current is not None and current["host"] == wifi_route["host"]:
         names = [n for n in names if n != wifi]
     found += [_host_route(n) for n in names] + [wifi_route]
@@ -515,12 +517,12 @@ def rotate() -> None:
     nodes = _paired_nodes()
     people = _sign_everyone_out()
     _write_private(STATE / "remote_token", os.urandom(32).hex())
-    print(f"New certificate {fingerprint()[:16]}... Every phone, browser and machine paired with this Mac is signed out "
-          "now; a running daemon serves the new certificate within a few seconds.")
+    print(f"New certificate {fingerprint()[:16]}... Every phone, browser and machine paired with this {_here()} is signed "
+          "out now; a running daemon serves the new certificate within a few seconds.")
     print("Pair each again: Settings → Phone on the page (or `pointe pair show`) for a phone, and `pointe pair link` for a "
           "phone's browser, which must also trust the new certificate.")
     if not nodes:
-        print("No node (another machine) is paired with this Mac, so none has to pair again.")
+        print(f"No node (another machine) is paired with this {_here()}, so none has to pair again.")
     _say_nodes_pair_again(nodes)
     _say_people_invited_again(people)
 
@@ -530,8 +532,8 @@ def off() -> None:
     for name in ("remote.json", "remote_token"):
         (STATE / name).unlink(missing_ok=True)
     people = _sign_everyone_out()
-    print("The phone listener stops within a few seconds, and every phone, browser and machine paired with this Mac is "
-          "signed out. A network connector (bin/voice-connector) and its tokens are left as they are.")
+    print(f"The phone listener stops within a few seconds, and every phone, browser and machine paired with this {_here()} "
+          "is signed out. A network connector (bin/voice-connector) and its tokens are left as they are.")
     _say_people_invited_again(people)
 
 

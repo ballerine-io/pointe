@@ -27,6 +27,24 @@ def test_the_power_source_is_read_from_pmset():
     assert mac.on_ac("") is None
 
 
+def test_on_linux_the_power_source_is_read_from_sys(tmp_path):
+    """Linux has no pmset: power read as unknown, so a Linux desktop was never kept awake under a call."""
+    def supply(name, **files):
+        (tmp_path / name).mkdir()
+        for key, value in files.items():
+            (tmp_path / name / key).write_text(value + "\n")
+
+    assert mac.linux_on_ac(tmp_path) is True  # no battery of its own: a desktop
+    supply("hidpp_battery_0", type="Battery", scope="Device")  # a mouse
+    assert mac.linux_on_ac(tmp_path) is True
+    supply("BAT0", type="Battery")
+    supply("AC", type="Mains", online="0")
+    assert mac.linux_on_ac(tmp_path) is False
+    (tmp_path / "AC" / "online").write_text("1\n")
+    assert mac.linux_on_ac(tmp_path) is True
+    assert mac.linux_on_ac(tmp_path / "absent") is None
+
+
 class FakeProc:
     def __init__(self):
         self.returncode = None

@@ -56,7 +56,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Talk button: Hold to talk or Tap to talk <br>`talk.style` | yes `ui.html:1600` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:142` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:142` | yes (the page) |
 | The mic is the talk button: hold it, or tap it <br>`talk.ring` | yes `ui.html:1850` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:240` | yes `apps/macos/PointeMac/AppModel.swift:511` | yes (the page) |
 | A draft of what a press has heard so far <br>`talk.draft` | yes `ui.html:1923` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:511` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:511` | yes (the page) |
-| Why the Mac closed a press by itself (held too long, no audio) <br>`talk.closed-why` | yes `ui.html:5516` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:29` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:29` | yes (the page) |
+| Why the Mac closed a press by itself (held too long, no audio) <br>`talk.closed-why` | yes `ui.html:5517` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:29` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:29` | yes (the page) |
 | Talk without touching the screen: a key, a system-wide shortcut, or the Action button <br>`talk.key` | yes `ui.html:1601` | yes `apps/ios/PointeShared/TalkIntents.swift:13` | yes `apps/macos/PointeMac/HotKey.swift:5` | yes (the page) |
 | Skip from any app: a system-wide shortcut, set in Settings <br>`skip.key` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:88` | n/a |
 | Wait before answering: Quick, Normal or Patient <br>`talk.patience` | yes `ui.html:1621` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:148` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:148` | yes (the page) |
@@ -70,7 +70,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Speaking speed, 0.8× to 1.5×, this device's own, on every voice: Pointe makes it itself, with the pitch kept <br>`quick.speed` | yes `ui_quick.html:113` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:254` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:406` | yes (the page) |
 | Clean up my words and Whisper as switches in the row, their state never colour alone <br>`quick.toggles` | yes `ui_quick.html:121` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:264` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:410` | yes (the page) |
 | A change by voice glows on its chip <br>`quick.glow` | yes `ui_quick.html:179` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:345` | yes (the page) |
-| On a narrow screen the row keeps its values: the page moves it to More, the Mac drops the words <br>`quick.narrow` | yes `ui.html:5688` | n/a | yes `apps/macos/PointeMac/Bubble.swift:186` | yes (the page) |
+| On a narrow screen the row keeps its values: the page moves it to More, the Mac drops the words <br>`quick.narrow` | yes `ui.html:5689` | n/a | yes `apps/macos/PointeMac/Bubble.swift:186` | yes (the page) |
 | A Quick button in the iPhone's header, with a dot while a quick setting is off its default <br>`quick.button` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:217` | n/a | n/a |
 | The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘8 speed, ⇧⌘K clean up my words <br>`quick.keys` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:85` | n/a |
 
@@ -147,10 +147,10 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Approve asks that it is you: Face ID on the phone, Touch ID or the password on the Mac <br>`approve.owner` | n/a | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:1310` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:1310` | n/a |
 | How many more requests wait <br>`approve.more` | yes `ui.html:2838` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:812` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:812` | yes (the page) |
 | A request whose machine went offline says it is back in its terminal <br>`approve.offline` | yes `ui.html:2136` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2358` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2358` | yes (the page) |
-| A notification when a session needs you and you are not looking <br>`alerts.notify` | yes `ui.html:5725` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:195` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:195` | yes (the page) |
+| A notification when a session needs you and you are not looking <br>`alerts.notify` | yes `ui.html:5726` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:195` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:195` | yes (the page) |
 | Approve from notifications, as a setting <br>`alerts.approve` | yes `ui.html:1671` | yes `apps/PointeKit/Sources/PointeUI/API.swift:445` | yes `apps/PointeKit/Sources/PointeUI/API.swift:445` | yes (the page) |
 | Deny and Approve on the notification itself <br>`alerts.actions` | n/a | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:258` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:258` | n/a |
-| An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:5727` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:376` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:376` | yes (the page) |
+| An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:5728` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:376` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:376` | yes (the page) |
 | Alerts keep arriving while the app is in the background <br>`alerts.background` | n/a | yes `apps/ios/Pointe/PointeApp.swift:17` | yes `apps/macos/PointeMac/PointeMacApp.swift:16` | n/a |
 
 ## Brain dump and challenge
@@ -405,6 +405,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `keys.py:on_a_mac` | path | `keys.status` | `pointe key` asks in the terminal with hidden typing and saves the key in the login keyring (Secret Service), not the Keychain |
 | `local.py:supported` | limit | `local-mode` | the one-step local mode needs an Apple-silicon Mac; on Linux each role is set to local by hand (docs/features/local.md), and the page's line shows it |
 | `local.py:supported_voice` | limit | `local-mode` | Voice stays local needs an Apple-silicon Mac (MLX); on Linux ears and mouth are set to local by hand |
+| `mac.py:<module>` | path | none | a call from another device keeps the machine awake through `systemd-inhibit` (when installed), on mains power or with no battery, read from /sys/class/power_supply |
 | `node.py:_os` | path | `machines.list` | a node tells the hub its system, linux, for the machines list |
 | `pair.py:_open_picture` | path | `pair.show` | the pairing QR is printed in the terminal; no picture opens |
 | `pair.py:_wifi` | path | `pair.show` | Same network listens on the private address of the default route (wired or Wi-Fi) |

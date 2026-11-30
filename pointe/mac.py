@@ -8,13 +8,17 @@ IDLE_READ_SECS and only while something asks (a status poll).
 import asyncio
 import os
 import re
+import shutil
+import sys
 import time
+from pathlib import Path
 
 from loguru import logger
 
 import childenv
 
 SYSTEM = True  # tests turn it off: they never read this machine's idle time or power, nor keep it awake
+ON_MAC = sys.platform == "darwin"  # Linux: power from /sys, kept awake by systemd-inhibit when it is there
 
 # Used within this long: the user is at the Mac, and a phone or another device stays quiet (attention items `quiet`).
 # A minute covers reading a diff or the page between keystrokes, and is short enough that walking away from the desk
@@ -92,9 +96,31 @@ def on_ac(out: str) -> bool | None:
     return None if found is None else found.group(1) == "AC Power"
 
 
+POWER_SUPPLY = Path("/sys/class/power_supply")
+
+
+def linux_on_ac(root: Path = POWER_SUPPLY) -> bool | None:
+    """Linux: True on mains power, or with no battery of the system's own (a desktop); False on battery; None when the
+    power supplies cannot be read. A mouse's or headset's battery (scope Device) is not the system's."""
+    battery = False
+    try:
+        for supply in root.iterdir():
+            kind = (supply / "type").read_text().strip()
+            if kind == "Mains" and (supply / "online").read_text().strip() == "1":
+                return True
+            scope = supply / "scope"
+            if kind == "Battery" and not (scope.exists() and scope.read_text().strip() == "Device"):
+                battery = True
+    except OSError:
+        return None
+    return not battery
+
+
 async def read_power() -> bool | None:
     if not SYSTEM:
         return None
+    if not ON_MAC:
+        return await asyncio.to_thread(linux_on_ac)
     proc = None
     try:
         proc = await asyncio.create_subprocess_exec(*POWER, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
@@ -113,12 +139,17 @@ async def start_caffeinate():
     and ends by itself when the daemon does, however it ends."""
     if not SYSTEM:
         return None
+    argv = ("caffeinate", "-i", "-w", str(os.getpid()))
+    if not ON_MAC:  # best effort: a desktop's logind holds off idle sleep and suspend while this runs, until the daemon ends
+        if not shutil.which("systemd-inhibit"):
+            return None
+        argv = ("systemd-inhibit", "--what=idle:sleep", "--who=Pointe", "--why=A call from another device is up",
+                "--mode=block", "tail", f"--pid={os.getpid()}", "-f", "/dev/null")
     try:
-        return await asyncio.create_subprocess_exec("caffeinate", "-i", "-w", str(os.getpid()), stdin=asyncio.subprocess.DEVNULL,
-                                                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
-                                                    env=childenv.child_env())
+        return await asyncio.create_subprocess_exec(*argv, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
+                                                    stderr=asyncio.subprocess.DEVNULL, env=childenv.child_env())
     except OSError as e:
-        logger.warning(f"could not keep the Mac awake: {e}")
+        logger.warning(f"could not keep this machine awake: {e}")
         return None
 
 
