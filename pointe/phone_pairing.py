@@ -274,6 +274,16 @@ def install(app, link: PhoneLink, page_key: str, listener,
             return refused
         return await asyncio.to_thread(pair.routes, host)
 
+    def _also(route: dict) -> tuple[str, ...]:
+        """The addresses the listener keeps beside the chosen route's own: those `pointe pair --listen` added, and for a
+        name routed through a Twingate connector on Docker's bridge, the bridge address it reaches this machine at."""
+        try:
+            extra = [a for r in pair.route_list()[:1] for a in r["listen"][1:] if isinstance(a, str)]
+        except (OSError, ValueError):
+            extra = []
+        bridge = pair._docker_bridge() if route["kind"] == "host" and pair._bridged_connector() else None
+        return tuple(dict.fromkeys(a for a in [*extra, *([bridge] if bridge else [])] if a != route["listen"]))
+
     @app.post("/voice/phone/invite")
     async def phone_invite(request: Request):
         """{"kind": "tailscale"|"wifi"|"host", "host": name for host} sets that route up if it is not the one now, and
@@ -292,7 +302,8 @@ def install(app, link: PhoneLink, page_key: str, listener,
         if not route["usable"]:
             return PlainTextResponse(route["problem"] or "that route does not reach this Mac", status_code=409)
         if not route["current"]:
-            await asyncio.to_thread(pair.setup, route["host"], route["listen"], (), route["kind"])
+            await asyncio.to_thread(pair.setup, route["host"], route["listen"], await asyncio.to_thread(_also, route),
+                                    route["kind"], keep_added=True)
             problem = await listener.restart()
             if problem:
                 return PlainTextResponse(problem, status_code=409)

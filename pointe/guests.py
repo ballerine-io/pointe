@@ -1484,10 +1484,10 @@ class HostSide:
 
 def invite_line(code: str, name: str) -> str:
     """The line a person's voice takes: the listener the phone uses, its certificate's fingerprint, a one-time code
-    and this machine's name. SystemExit with the fix when no address is paired (pair._config)."""
-    from pair import TLS_PORT, _config, fingerprint
+    and this machine's name. SystemExit with the fix when no address is paired (pair.invite_host)."""
+    from pair import TLS_PORT, fingerprint, invite_host
 
-    return nodelink.machine_invite(_config()["host"], TLS_PORT, fingerprint(), code, name)
+    return nodelink.machine_invite(invite_host(), TLS_PORT, fingerprint(), code, name)
 
 
 def install(app, host: HostSide, link: Callable[[str, str], str] | None = None, remote_share: Callable | None = None) -> None:

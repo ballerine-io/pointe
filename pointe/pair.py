@@ -207,12 +207,14 @@ ROUTE_KINDS = ("tailscale", "wifi", "host", "public", "ssh")
 _SSH_TARGET = re.compile(r"(?:[a-z_][a-z0-9_.-]{0,31}@)?[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?")
 
 
-def setup(host: str, listen: str, also: tuple[str, ...] = (), kind: str | None = None, add: bool = False) -> None:
+def setup(host: str, listen: str, also: tuple[str, ...] = (), kind: str | None = None, add: bool = False,
+          keep_added: bool = False) -> None:
     """`kind` (one of ROUTE_KINDS) goes into the pairing lines, so a client shows how it reaches this machine. `add`:
     beside the routes there are, keeping the certificate, so every pairing stays (docs/design/multi-machine-clients.md,
-    1.2); the first route stays the one the lines name. Without it this route replaces them, as before."""
+    1.2); the first route stays the one the lines name. Without it this route replaces them, as before. `keep_added`
+    (the page choosing a route): this route replaces the first one, and the routes added beside it stay after it."""
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
-    before = route_list() if add else []
+    before = route_list() if add else route_list()[1:] if keep_added else []
     keep = add and bool(before) and (STATE / "tls" / "key.pem").exists()
     name = "127.0.0.1" if kind == "ssh" else host  # a tunnel arrives at this machine's loopback
     if not keep and not _covers(name):
@@ -224,7 +226,8 @@ def setup(host: str, listen: str, also: tuple[str, ...] = (), kind: str | None =
             (STATE / "remote_token").write_text(os.urandom(32).hex())
         addresses = [listen, *(a for a in also if a != listen)]
         route = {"kind": kind or "host", "host": host, "listen": addresses}
-        routes = [r for r in before if (r["kind"], r["host"]) != (route["kind"], host)] + [route]
+        others = [r for r in before if (r["kind"], r["host"]) != (route["kind"], host)]
+        routes = [route, *others] if keep_added else [*others, route]
         first = routes[0]
         config = {"host": first["host"], "listen": list(dict.fromkeys(a for r in routes for a in r["listen"]))}
         if kind or len(routes) > 1:
@@ -377,10 +380,23 @@ def _config() -> dict:
     return json.loads((STATE / "remote.json").read_text())
 
 
+SSH_ONLY = ("Only an SSH route is set up, and an invite needs a name the other machine connects to: add one with "
+            "pointe pair host <name> --add (or tailscale or wifi, with --add).")
+
+
+def invite_host() -> str:
+    """The name an invite line carries: the first route that is not an SSH one. An SSH route's `user@host` is where a
+    client runs ssh to, not a name to connect to. SystemExit with the fix when there is none."""
+    for route in route_list(_config()):
+        if route["kind"] != "ssh":
+            return route["host"]
+    raise SystemExit(SSH_ONLY)
+
+
 def invite_link(code: str) -> str:
     """The line `pointe node join` takes: the listener the phone uses, its certificate's fingerprint, a one-time code.
     No lasting secret: the code is single use and dies in ten minutes."""
-    return "pointe://hub?" + urlencode({"v": nodelink.INVITE_VERSION, "host": _config()["host"], "port": TLS_PORT,
+    return "pointe://hub?" + urlencode({"v": nodelink.INVITE_VERSION, "host": invite_host(), "port": TLS_PORT,
                                         "fp": fingerprint(), "code": code})
 
 

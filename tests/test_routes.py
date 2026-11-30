@@ -97,3 +97,21 @@ def test_a_line_for_an_ssh_route_points_at_the_tunnels_end_and_names_its_target(
     pair.main(["ssh", "alon@kite.example.com"])
     q = parse_qs(urlparse(pair.invite_pairing_link("ABCD-EFGH")).query)
     assert q["host"] == ["127.0.0.1"] and q["ssh"] == ["alon@kite.example.com"] and q["via"] == ["ssh"]
+
+
+def test_an_invite_and_the_route_check_never_take_an_ssh_target_for_a_host_name(pair, tmp_path, monkeypatch):
+    """`user@host` is where a client runs ssh to: an invite naming it sent the other machine to a name that cannot
+    exist, and `pointe doctor` looked it up as one."""
+    import guests
+    import phone_check
+
+    pair.setup("alon@kite.example.com", "127.0.0.1", kind="ssh")
+    with pytest.raises(SystemExit, match="SSH route"):
+        pair.invite_link("ABCD-EFGH")
+    pair.setup("kite.example.internal", "127.0.0.1", kind="host", add=True)
+    assert parse_qs(urlparse(pair.invite_link("ABCD-EFGH")).query)["host"] == ["kite.example.internal"]
+    assert "kite.example.internal" in guests.invite_line("ABCD-EFGH", "studio")
+    looked_up = []
+    monkeypatch.setattr(phone_check, "probe", lambda host, *a, **k: looked_up.append(host) or "ok")
+    found = phone_check.check(tmp_path, pair.TLS_PORT)
+    assert found["ok"] is True and looked_up == ["127.0.0.1"] and found["host"] == "alon@kite.example.com"

@@ -322,6 +322,21 @@ def test_choosing_another_route_sets_it_up_and_restarts_the_listener_now(world):
     assert json.loads((world.state / "remote.json").read_text()) == {"host": TS[0], "listen": [TS[1]], "kind": "tailscale"}
 
 
+def test_choosing_another_route_keeps_the_added_routes_and_the_extra_listen_addresses(world, monkeypatch):
+    """The page set the chosen route up alone: `--listen docker` lost Docker's bridge, a route added with --add (the
+    Mac app's SSH tunnel) was gone, and a name behind a bridged Twingate connector listened on loopback only."""
+    world.pair.setup(HOST, "127.0.0.1", ("172.17.0.1",))
+    world.pair.setup("me@box.example.internal", "127.0.0.1", kind="ssh", add=True)
+    monkeypatch.setattr(world.pair, "_bridged_connector", lambda: None)
+    assert page(world).post("/voice/phone/invite", json={"kind": "tailscale"}).status_code == 200
+    assert json.loads((world.state / "remote.json").read_text())["listen"] == [TS[1], "172.17.0.1", "127.0.0.1"]
+    assert [(r["kind"], r["host"]) for r in world.pair.route_list()] == [("tailscale", TS[0]), ("ssh", "me@box.example.internal")]
+    monkeypatch.setattr(world.pair, "_bridged_connector", lambda: "twingate-connector")
+    monkeypatch.setattr(world.pair, "_docker_bridge", lambda: "172.18.0.1")
+    assert page(world).post("/voice/phone/invite", json={"kind": "host", "host": "pointe.example.internal"}).status_code == 200
+    assert world.pair.route_list()[0]["listen"] == ["127.0.0.1", "172.17.0.1", "172.18.0.1"]
+
+
 def test_an_unusable_route_is_refused_with_its_reason(world):
     r = page(world).post("/voice/phone/invite", json={"kind": "host", "host": "bad name;rm"})
     assert r.status_code == 409 and "not a host name" in r.text and world.listener.restarts == 0
