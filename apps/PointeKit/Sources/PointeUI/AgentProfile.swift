@@ -321,6 +321,7 @@ struct CommitField: View {
     var count: ((Int) -> String)? = nil
     let commit: (String) -> Void
     @State private var text = ""
+    @State private var sent: String?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -332,6 +333,8 @@ struct CommitField: View {
                 .onChange(of: text) { if text.count > limit { text = String(text.prefix(limit)) } }
                 .onChange(of: focused) { _, now in if !now { done() } }
                 .onSubmit { done() }
+                // The Mac's Done takes no focus from the field: leaving the sheet is leaving the field.
+                .onDisappear { done() }
             if let count { Text(count(text.count)).font(.brand(.caption2)).foregroundStyle(Brand.dim).monospacedDigit() }
         }
     }
@@ -345,8 +348,11 @@ struct CommitField: View {
         }
     }
 
+    /// Once per edit: the field going away right after a Return or a blur sends nothing twice.
     private func done() {
-        if text != value { commit(text) }
+        guard text != value, text != sent else { return }
+        sent = text
+        commit(text)
     }
 }
 
@@ -453,7 +459,7 @@ struct AgentProfileSheet: View {
             row("length") { choice("length", p.length, view.choices) }
             LabeledContent {
                 CommitField(prompt: model.label("call_me"), value: p.call_me) { save("call_me", .text($0.trimmingCharacters(in: .whitespaces)), typed: true) }
-                    .id("call_me.\(model.version)")
+                    .id("call_me.\(p.call_me)")  // its own value: another field's save left typed words here alone
                     .accessibilityIdentifier("agentProfileField.call_me")
             } label: { label("call_me") }
         } header: { Text(AgentProfileCopy.answers).brandKicker() }
@@ -480,7 +486,7 @@ struct AgentProfileSheet: View {
                         save("leave_after", AgentProfileRule.leaveAfter(typed).map(AgentProfileValue.whole) ?? .text(typed), typed: true)
                     }
                     .frame(width: 64)
-                    .id("leave_after.\(model.version)")
+                    .id("leave_after.\(p.leave_after)")
                     .accessibilityIdentifier("agentProfileField.leave_after")
                     Text(AgentProfileCopy.seconds).font(.brand(.caption)).foregroundStyle(Brand.muted)
                 }
@@ -596,7 +602,7 @@ struct AgentProfileSheet: View {
                         }
                         .padding(.horizontal, 8).padding(.vertical, 6)
                         .background(Brand.raised, in: RoundedRectangle(cornerRadius: 8))
-                        .id("\(field).\(lang).\(model.version)")
+                        .id("\(field).\(lang).\(value[lang] ?? "")")
                         .accessibilityLabel("\(model.label(field)), \(langName)")
                         .accessibilityIdentifier("agentProfileField.\(field).\(lang)")
                     }
