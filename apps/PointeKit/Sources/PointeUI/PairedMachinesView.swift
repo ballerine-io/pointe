@@ -28,14 +28,18 @@ final class MachinesWatch {
 
     func check(_ flow: PairingFlow) async {
         let current = flow.pairing?.storeKey
-        await withTaskGroup(of: (Pairing, Result<API.Status, Error>).self) { group in
+        // Another route is tried inside the machine's own task: in the result loop it held every other row back.
+        await withTaskGroup(of: (Pairing, Result<API.Status, Error>, Pairing.Route?).self) { group in
             for p in flow.pairings {
                 group.addTask {
-                    do { return (p, .success(try await API.standalone(DaemonLink(p)).status())) }
-                    catch { return (p, .failure(error)) }
+                    do { return (p, .success(try await API.standalone(DaemonLink(p)).status()), nil) }
+                    catch {
+                        if case API.Failure.status = error { return (p, .failure(error), nil) }  // it answered, and refused
+                        return (p, .failure(error), await Self.answering(p))
+                    }
                 }
             }
-            for await (p, result) in group {
+            for await (p, result, route) in group {
                 switch result {
                 case .success(let status):
                     downSince[p.storeKey] = nil
@@ -47,8 +51,8 @@ final class MachinesWatch {
                         await AlertCenter.shared.sync(status.attention, api: nil, machines: MachineView(status), from: p)
                     }
                 case .failure(let error):
-                    if case API.Failure.status = error {} else if let route = await Self.answering(p), flow.reroute(p, to: route) {
-                        // another of its routes answers: use it from now on
+                    if Task.isCancelled { continue }  // the list closed: a check cut short says nothing about the machine
+                    if let route, flow.reroute(p, to: route) {  // another of its routes answers: use it from now on
                         downSince[p.storeKey] = nil
                         reach[p.storeKey] = .unknown
                         continue

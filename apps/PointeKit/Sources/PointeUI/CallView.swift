@@ -2151,6 +2151,7 @@ struct CallView: View {
                 reach = .rejected  // the Mac answers, and refuses this phone's key: not the same as the Mac being away
                 trouble = link.problem(status: code)
             } catch {
+                if Task.isCancelled { return }  // the screen went (a switch of machine): not the Mac being away
                 reach = .unreachable
                 trouble = link.problem(error, pinRefused: call.api.pinRefused)
             }
