@@ -73,6 +73,18 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.claude-voice/token)") http://127.0.0.1:7871/voice/status)" = 200
           # the page redirects to its own name under localhost and keeps its key as a cookie: follow it, with cookies
           test "$(curl -sL -b '' -o /dev/null -w '%{http_code}' "http://localhost:7871/voice?key=$(cat ~/.claude-voice/page_key)")" = 200
+      # The doctor of the installed hub, beside the running one: its verdict and its details, whatever it says of the
+      # synthetic key, and nothing in it crashed (tests/test_doctor*.py hold what it says; this, that the release runs it).
+      - name: pointe doctor answers on the hub
+        env:
+          CLAUDE_VOICE_SKIP_KEY_CHECK: "1"
+          CLAUDE_VOICE_DAEMON_PORT: "7871"
+          GOOGLE_API_KEY: synthetic-ci-not-a-key
+        run: |
+          set +e; timeout 120 ~/.local/bin/pointe doctor > "$RUNNER_TEMP/doctor.txt" 2>&1; status=$?; set -e
+          cat "$RUNNER_TEMP/doctor.txt"
+          [ "$status" -le 1 ] && grep -q "^Pointe is" "$RUNNER_TEMP/doctor.txt" && grep -q "^Installed:" "$RUNNER_TEMP/doctor.txt" \
+            && ! grep -q Traceback "$RUNNER_TEMP/doctor.txt"
       # docs/linux.md, "Keys": a made-up key saved by keys.save in a real login keyring (gnome-keyring, unlocked with a
       # throwaway password in this job's own D-Bus session), and the hub started with no key in its environment.
       - name: A key in a real login keyring, read back by the hub with no key in its environment
