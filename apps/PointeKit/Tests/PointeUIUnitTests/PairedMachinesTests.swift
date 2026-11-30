@@ -271,6 +271,26 @@ final class PairedMachinesTests: XCTestCase {
         XCTAssertEqual(flow.pairing, mac)
     }
 
+    /// A Twingate blink on the machine a call is on rerouted it, and a machine added mid-call became current: either
+    /// changed the call's connection, which ended the call.
+    func testDuringACallTheMachineItIsOnStaysPutAndAnAddedOneGoesBeside() async {
+        let (machines, _, _) = list()
+        machines.add(mac)
+        var live = true
+        let flow = PairingFlow(keeper: Keeper(machines: machines), ownerCheck: { _ in true }, redeem: { _ in (self.kite, "kite") },
+                               answers: { _ in nil }, several: { true }, live: { live })
+        flow.scanned("pointe://pair?v=2&host=kite.example.internal&port=7443&fp=\(fp("b"))&code=ABCD-EFGH")
+        await flow.confirm()
+        XCTAssertEqual(flow.pairings.map(\.label), ["studio", "kite"])
+        XCTAssertEqual(flow.pairing, mac, "the call stays on studio")
+        let wifi = Pairing.Route(kind: "wifi", host: "192.168.1.10", port: 7443)
+        XCTAssertFalse(flow.reroute(mac, to: wifi))
+        XCTAssertTrue(flow.reroute(kite, to: wifi), "another machine still moves")
+        live = false
+        XCTAssertTrue(flow.reroute(mac, to: wifi))
+        XCTAssertEqual(flow.pairing?.host, "192.168.1.10")
+    }
+
     // MARK: SSH (the Mac app's)
 
     func testAnSSHLineKeepsItsTargetAndTheTunnelsArgumentsCarryNoOptionFromIt() {

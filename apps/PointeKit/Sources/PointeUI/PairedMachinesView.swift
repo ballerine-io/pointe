@@ -47,8 +47,8 @@ final class MachinesWatch {
                         await AlertCenter.shared.sync(status.attention, api: nil, machines: MachineView(status), from: p)
                     }
                 case .failure(let error):
-                    if case API.Failure.status = error {} else if let route = await Self.answering(p) {
-                        flow.reroute(p, to: route)  // another of its routes answers: use it from now on
+                    if case API.Failure.status = error {} else if let route = await Self.answering(p), flow.reroute(p, to: route) {
+                        // another of its routes answers: use it from now on
                         downSince[p.storeKey] = nil
                         reach[p.storeKey] = .unknown
                         continue

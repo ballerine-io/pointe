@@ -53,7 +53,7 @@ public struct PointeRoot: View {
 
     public init() {
         _flow = State(initialValue: PairingFlow(keeper: KeychainPairing(), ownerCheck: Self.ownerCheck,
-                                                redeem: Self.redeem, answers: Self.answers))
+                                                redeem: Self.redeem, answers: Self.answers, live: { PhoneTalk.shared.live }))
     }
 
     public var body: some View {
@@ -65,7 +65,7 @@ public struct PointeRoot: View {
             } else if let pairing = flow.pairing {
                 // The call is PhoneTalk's, so a press from the Lock Screen can dial it with no screen up.
                 CallView(link: DaemonLink(pairing), call: PhoneTalk.shared.call(for: pairing), shell: PhoneTalk.shared,
-                         unpair: { Task { await flow.unpair() } }, pairAgain: { flow.pairAgain() }, incoming: $machineLine)
+                         unpair: unpair, pairAgain: { flow.pairAgain() }, incoming: $machineLine)
                     .id(pairing.connection)  // a new pairing is a new call: the old one pins the old certificate
                     .safeAreaInset(edge: .top) {
                         // With one machine the call screen is as it was (its layout is tested at the largest type);
@@ -74,9 +74,7 @@ public struct PointeRoot: View {
                     }
                     .sheet(isPresented: $showPaired) {
                         PairedMachinesSheet(flow: flow, watch: watch) { p in
-                            let wasLive = PhoneTalk.shared.live
-                            flow.select(p)  // the call screen follows; the old call hangs up (PhoneTalk.call(for:))
-                            if wasLive, let now = flow.pairing { Task { await PhoneTalk.shared.call(for: now).start() } }
+                            flow.select(p)  // the call screen follows, and a call that is up goes along (PhoneTalk.call(for:))
                         }
                     }
                     .task(id: several) {
@@ -148,11 +146,21 @@ public struct PointeRoot: View {
     /// "Call kite": once the voice has said its line, the call moves to that machine (by its id, else its name).
     private func moveCall(to target: String) {
         guard let p = flow.pairings.first(where: { $0.id == target }) ?? flow.pairings.first(where: { $0.label == target }),
-              p.storeKey != flow.pairing?.storeKey else { return }
+              let from = flow.pairing?.storeKey, p.storeKey != from else { return }
         Task {
             try? await Task.sleep(for: .seconds(2))  // the line "Moving you to kite." plays out first
-            flow.select(p)
-            if let now = flow.pairing { await PhoneTalk.shared.call(for: now).start() }
+            // Hung up, or moved by hand, while the line played: a call that ended is not dialled again.
+            guard PhoneTalk.shared.live, flow.pairing?.storeKey == from else { return }
+            flow.select(p)  // the call goes along (PhoneTalk.call(for:))
+        }
+    }
+
+    /// Settings → Unpair this phone: the call ends only once the owner passed Face ID. The last machine gone, nothing
+    /// outside the app names it any more.
+    private func unpair() {
+        Task {
+            await flow.unpair { _ = await PhoneTalk.shared.cancel() }
+            if flow.pairing == nil { PhoneTalk.shared.unpaired() }
         }
     }
 

@@ -45,16 +45,32 @@ public final class PhoneTalk: TalkLauncher, CallShell {
         #endif
     }
 
-    /// The one call for this pairing. A new pairing is a new call: the old one pins the old certificate.
+    /// The one call for this pairing. A new pairing is a new call: the old one pins the old certificate. A call that
+    /// was up goes along (a switch of machine, a new route, "call kite"): ended with nothing dialled, the person was
+    /// left on a silent screen mid-sentence.
     func call(for pairing: Pairing) -> Call {
         if let call, self.pairing?.connection == pairing.connection { return call }
+        let carried = live
         let fresh = Call(pairing: pairing)
         // The new call's audio waits for the old one's to stop: a late setActive(false) would stop the fresh engine.
-        if let old = call, old.state != .off { fresh.replacing = Task { old.hangUp() } }
+        if let old = call, carried { fresh.replacing = Task { old.hangUp() } }
         fresh.onHandoff = { [weak self] target in self?.handoff?(target) }
         call = fresh
         self.pairing = pairing
+        lastStatus = nil  // the widget, the Control and the Live Activity named the old machine until its next poll
+        if carried { Task { await fresh.start() } }
         return fresh
+    }
+
+    /// The last machine left this phone: nothing outside the app names it any more.
+    func unpaired() {
+        if let call, call.state != .off { call.hangUp() }
+        call = nil
+        pairing = nil
+        lastStatus = nil
+        UserDefaults.standard.removeObject(forKey: Self.agentsKey)
+        agentsChanged?()
+        publish(nil, reach: nil)
     }
 
     /// "Call kite" on the call: the root switches to that machine and dials it (PointeRoot).

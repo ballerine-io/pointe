@@ -91,7 +91,10 @@ struct CallSettingsActions {
     var setAgents: (Bool) -> Void = { _ in }
     var open: (CallSettingsLink) -> Void = { _ in }
     var challenge: () -> Void = {}
+    /// Out of a demo it is the owner's (PointeRoot): the call ends only once Face ID passed.
     var unpair: () -> Void = {}
+    /// The machine Unpair takes off this phone, by its name.
+    var unpairs: String? = nil
     /// Several machines: the scanner, to add one beside this (PairingFlow.pairAgain).
     var addMachine: (() -> Void)? = nil
 }
@@ -327,10 +330,10 @@ struct CallSettingsSheet: View, Equatable {
                     } else {
                         Button("Unpair this phone", systemImage: "iphone.slash", role: .destructive) { unpairAsked = true }
                             // Then Face ID or the passcode (PairingFlow.unpair): a first pairing asks for neither.
-                            .confirmationDialog("Unpair this phone?", isPresented: $unpairAsked, titleVisibility: .visible) {
+                            .confirmationDialog("Unpair this phone from \(act.unpairs ?? "your Mac")?", isPresented: $unpairAsked, titleVisibility: .visible) {
                                 Button("Unpair", role: .destructive) { dismiss(); act.unpair() }
                             } message: {
-                                Text("It stops talking to your Mac until you scan its code again.")
+                                Text("It stops talking to \(act.unpairs ?? "your Mac") until you scan its code again.")
                             }
                     }
                 }

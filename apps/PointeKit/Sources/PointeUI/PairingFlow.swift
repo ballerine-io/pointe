@@ -103,17 +103,20 @@ final class PairingFlow {
     private let redeem: (PairingInvite) async throws -> (Pairing, String)
     private let answers: (Pairing) async -> ConnectionProblem?
     private let several: () -> Bool
+    private let live: @MainActor () -> Bool
 
     /// `redeem` trades a one-time code for the phone key; `answers` asks a pairing's Mac over its pinned connection:
-    /// nil when it answered, else why not.
+    /// nil when it answered, else why not. `live`: a call is up or on its way (PhoneTalk).
     init(keeper: PairingKeeping, ownerCheck: @escaping (String) async -> Bool,
          redeem: @escaping (PairingInvite) async throws -> (Pairing, String),
-         answers: @escaping (Pairing) async -> ConnectionProblem?, several: @escaping () -> Bool = { SeveralMachines.on }) {
+         answers: @escaping (Pairing) async -> ConnectionProblem?, several: @escaping () -> Bool = { SeveralMachines.on },
+         live: @escaping @MainActor () -> Bool = { false }) {
         self.keeper = keeper
         self.ownerCheck = ownerCheck
         self.redeem = redeem
         self.answers = answers
         self.several = several
+        self.live = live
         reload()
     }
 
@@ -241,7 +244,10 @@ final class PairingFlow {
     /// Keeps a pairing that has been confirmed, or the one a UI test gave at launch (an environment variable no other
     /// app can set).
     func adopt(_ p: Pairing) {
+        let before = pairing
         if several() { keeper.add(p) } else { keeper.save(p) }
+        // During a call the new machine goes beside the others: the call stays where it is, and a tap moves it.
+        if several(), live(), let before, !PairedMachines.same(before, p) { keeper.select(before) }
         reload()
         if pairing == nil { pairing = p }
         scanning = false
@@ -274,10 +280,14 @@ final class PairingFlow {
         replace(entry, with: entry.learning(routes))
     }
 
-    /// The machine answered on another of its routes: that one is used from now on.
-    func reroute(_ p: Pairing, to route: Pairing.Route) {
-        guard let entry = pairings.first(where: { PairedMachines.same($0, p) }) else { return }
+    /// The machine answered on another of its routes: that one is used from now on. Not the machine a call is up on:
+    /// the call redials on its own, and a VPN that blinked would have ended it. False when nothing moved.
+    @discardableResult
+    func reroute(_ p: Pairing, to route: Pairing.Route) -> Bool {
+        guard let entry = pairings.first(where: { PairedMachines.same($0, p) }) else { return false }
+        if live(), let current = pairing, PairedMachines.same(current, entry) { return false }
         replace(entry, with: entry.using(route))
+        return true
     }
 
     private func replace(_ entry: Pairing, with better: Pairing) {
@@ -296,9 +306,11 @@ final class PairingFlow {
 
     /// Settings → Unpair this phone, after its confirm. Face ID or the passcode, as for a replace: otherwise someone
     /// holding the unlocked phone could unpair it and scan their own Mac's code, which a first pairing does not ask for.
-    /// With several machines it is the current one only.
-    func unpair() async {
-        guard let current = pairing, await ownerCheck("Unpair this phone from \(current.host)") else { return }
+    /// With several machines it is the current one only. `hangUp` runs once the owner passed, before the machine goes:
+    /// a refused check leaves the call up, and the call is not carried to the machine that becomes current.
+    func unpair(hangUp: () async -> Void = {}) async {
+        guard let current = pairing, await ownerCheck("Unpair this phone from \(current.label)") else { return }
+        await hangUp()
         if several() && pairings.count > 1 { keeper.remove(current) } else { keeper.forget() }
         reload()
     }
