@@ -172,7 +172,9 @@ final class DirectUITests: XCTestCase {
             let brief = reach("agentProfileBrief")
             XCTAssertTrue(brief.exists, "the exact brief")
             XCTAssertTrue(brief.label.contains("[Pointe voice brief v1 #a41c]") && brief.label.contains("about 30 words, 2 sentences"), brief.label)
-            XCTAssertTrue(any("agentProfileCopy").exists && any("agentProfileAdherence").exists)
+            // The rows under the brief are drawn as they come into view, like the rest of the form.
+            XCTAssertTrue(reach("agentProfileCopy").exists, "Copy for AGENTS.md")
+            XCTAssertTrue(reach("agentProfileAdherence").exists, "how often she followed it")
             shot("iphone-agent-profile-brief-\(dark ? "dark" : "light")")
             app.terminate()
         }

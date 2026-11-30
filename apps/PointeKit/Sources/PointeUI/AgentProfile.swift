@@ -341,6 +341,7 @@ struct CommitField: View {
             TextField(prompt, text: $text, axis: .vertical).lineLimit(2...6).multilineTextAlignment(.leading)
         } else {
             TextField(prompt, text: $text).plainEntry().multilineTextAlignment(leading ? .leading : .trailing)
+                .textFieldStyle(.plain)
         }
     }
 
