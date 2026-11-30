@@ -483,7 +483,11 @@ class Node:
                 self.link_error = "not paired"
                 self.finished.set()
                 return
-            welcomed = await self._link_once(*paired)
+            try:
+                welcomed = await self._link_once(*paired)
+            except Exception as e:  # a bug in one frame's handling drops this link, never the node's link for good
+                logger.exception("link: dropped on an unexpected error")
+                self.link_error, welcomed = f"the link dropped on an unexpected error ({type(e).__name__}); reconnecting", False
             if self.finished.is_set():
                 return
             attempt = 0 if welcomed else attempt + 1

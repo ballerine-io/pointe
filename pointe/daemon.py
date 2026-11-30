@@ -11,6 +11,7 @@ import asyncio
 from collections import deque
 import hashlib
 import hmac
+import inspect
 import contextlib
 import gzip
 from contextlib import asynccontextmanager
@@ -13276,20 +13277,39 @@ async def _add_worker(session: Session) -> None:
 async def _liveness() -> None:
     while True:
         await asyncio.sleep(5)
-        probes = [harnesses.of(s).probe(s) for s in list(REGISTRY.sessions.values())]
-        if probes:  # a service-backed harness learns here that a session was deleted, with no call up
-            try:
-                await asyncio.wait_for(asyncio.gather(*probes, return_exceptions=True), 4)
-            except asyncio.TimeoutError:
-                logger.info("a harness probe took over 4 s; checked again in 5")
-        await _reap_dead()
-        _follow_titles()
-        await _watch_machines()
-        await _follow_pairing()
-        if vendors.local_only():
-            await asyncio.to_thread(local.recheck)
-        _notify_call()  # also catches a change of the approvals setting in config.json
-        await KEEP_AWAKE.update(state.call_from_elsewhere)  # unplugged mid-call: released within one round
+        await _liveness_round()
+
+
+async def _probe_harnesses() -> None:
+    probes = [harnesses.of(s).probe(s) for s in list(REGISTRY.sessions.values())]
+    if probes:  # a service-backed harness learns here that a session was deleted, with no call up
+        try:
+            await asyncio.wait_for(asyncio.gather(*probes, return_exceptions=True), 4)
+        except asyncio.TimeoutError:
+            logger.info("a harness probe took over 4 s; checked again in 5")
+
+
+async def _recheck_local() -> None:
+    if vendors.local_only():
+        await asyncio.to_thread(local.recheck)
+
+
+async def _liveness_round() -> None:
+    """Each step on its own: one that raises is logged and tried again next round, and the others still run. An
+    exception out of this loop once ended reaping, title following, pairing changes and keep-awake for good."""
+    steps = (("probing sessions", _probe_harnesses), ("reaping sessions", _reap_dead), ("following titles", _follow_titles),
+             ("watching machines", _watch_machines), ("following the pairing", _follow_pairing),
+             ("rechecking local mode", _recheck_local),
+             ("telling the call", _notify_call),  # also catches a change of the approvals setting in config.json
+             # unplugged mid-call: released within one round
+             ("keeping awake", lambda: KEEP_AWAKE.update(state.call_from_elsewhere)))
+    for what, step in steps:
+        try:
+            done = step()
+            if inspect.isawaitable(done):
+                await done
+        except Exception:
+            logger.exception(f"housekeeping: {what} failed; tried again in 5 s")
 
 
 async def _follow_pairing() -> None:

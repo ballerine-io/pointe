@@ -322,6 +322,37 @@ def test_the_running_daemon_restarts_the_listener_and_ends_a_signed_out_phones_c
     assert closed == [4401]
 
 
+def test_one_housekeeping_step_that_raises_leaves_the_loop_and_the_other_steps_running(d, monkeypatch):
+    """One exception out of the liveness loop ended it for good, silently: no more reaping, title following, pairing
+    changes or keep-awake until the daemon restarted."""
+    import asyncio
+
+    real_sleep, rounds = asyncio.sleep, []
+
+    async def no_wait(_secs):
+        await real_sleep(0)
+
+    async def pairing():
+        rounds.append("pairing")
+
+    def titles():
+        raise RuntimeError("a harness's title read failed")
+
+    monkeypatch.setattr(d, "_follow_titles", titles)
+    monkeypatch.setattr(d, "_follow_pairing", pairing)
+
+    async def go():
+        monkeypatch.setattr(asyncio, "sleep", no_wait)
+        loop = asyncio.create_task(d._liveness())
+        for _ in range(200):
+            await real_sleep(0)
+        alive = not loop.done()
+        loop.cancel()
+        return alive
+
+    assert asyncio.run(go()) and len(rounds) >= 2
+
+
 @pytest.mark.parametrize("platform", ["darwin", "linux"])
 def test_no_secret_is_printed_where_an_agent_reads_the_output(pair, tmp_path, capsys, monkeypatch, platform):
     """/pointe:setup phone has the agent run these: its Bash output goes into the session transcript. Under a pipe the
