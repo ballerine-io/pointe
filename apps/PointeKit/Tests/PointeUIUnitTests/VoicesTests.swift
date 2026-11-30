@@ -50,20 +50,6 @@ final class VoicesTests: XCTestCase {
         XCTAssertTrue(voices.features.isEmpty && voices.alike.isEmpty)
     }
 
-    func testASpeedTheVoiceCannotDoIsGreyedWithItsReasonNotHidden() throws {
-        let status = try JSONDecoder().decode(API.Status.self, from: Data(#"""
-        {"connected": true, "sessions": [], "quick": {"length": "concise", "speeds": {}, "speed_shown": false, "by_voice": null,
-         "speed_why": {"reason": "Gemini Flash-Lite has no speed number, only a style prompt, so a speed would be a guess.",
-                       "line": "Speaking speed: add an ElevenLabs key, pointe key elevenlabs"}}}
-        """#.utf8))
-        let model = QuickModel(status: status, microphone: "always")
-        XCTAssertFalse(model.speedShown)
-        XCTAssertEqual(model.speedWhy?.line, "Speaking speed: add an ElevenLabs key, pointe key elevenlabs")
-        XCTAssertEqual(model.speedWhy?.spoken, "Gemini Flash-Lite has no speed number, only a style prompt, so a speed would be a guess. Speaking speed: add an ElevenLabs key, pointe key elevenlabs.")
-        let realtime = try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": true, "sessions": [], "quick": {"length": "concise", "speeds": {}, "speed_shown": false, "by_voice": null}}"#.utf8))
-        XCTAssertNil(QuickModel(status: realtime, microphone: "always").speedWhy, "a realtime model's own voice: nothing to unlock, so nothing shown")
-    }
-
     func testThePickersListIsNarrowedByItsChipsAndTheSearch() throws {
         let voices = try XCTUnwrap(Demo.voices)
         let who = VoicesRule.Who.agent("juniper")

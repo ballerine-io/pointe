@@ -29,7 +29,7 @@ limits of each level) and `QuickSettings.swift` (both apps).
   each with a line on what it does, and the two switches. A dot on the button means a quick setting is off its default.
 - **Mac app:** chips in the window's title strip, beside Skip: the microphone (Always on, Only when I say Pointe, Push
   to talk), reply length, speed, Clean words, Whisper. The switch above the mic is gone on the Mac. The Voice menu
-  repeats them with keys: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘5 speed, ⇧⌘K Clean up my words. In a narrow window the
+  repeats them with keys: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘8 speed, ⇧⌘K Clean up my words. In a narrow window the
   toggles drop their words and keep their switch.
 
 A change by voice makes its chip glow for a moment on the page and the Mac.
@@ -50,19 +50,30 @@ the two, at most two sentences. Briefings keep their own Short, Normal and Full.
 
 ## Speed
 
-0.8×, 0.9×, 1× (Normal), 1.1×, 1.2×, the same steps on every voice, so Faster stays faster when the voice falls back to
-another vendor. The next sentence takes a new speed (a Pipecat settings frame, queued behind what is already being said).
+0.8×, 0.9×, 1× (Normal), 1.1×, 1.2×, 1.3×, 1.4× and 1.5× (Fastest), the same steps on every voice. The next sentence
+takes a new speed.
 
-| Voice | How |
-|---|---|
-| ElevenLabs | `voice_settings.speed` (0.7 to 1.2) |
-| Soniox | `speed` (0.7 to 1.3) |
-| OpenAI | `speed` (0.25 to 4.0); whether `gpt-4o-mini-tts` honours it is not measured |
-| Kokoro (both local builds) | `speed` (0.5 to 2.0) |
-| Gemini | no number, only a style prompt: the speed control is greyed, and says why and which key brings a speed ([Voices](voices.md)) |
+Pointe makes the speed itself, after the voice is made, and keeps the pitch (`pointe/timestretch.py`, WSOLA): a voice
+at 1.5× is faster, not higher. No vendor is asked for a speed, because their own settings are not one thing. Measured
+on one line asked for at 0.8×, 1× and 1.2× (2026-11-30):
 
-A realtime front (`CLAUDE_VOICE_FRONT=gemini|openai`) speaks with its own voice: the speed control is hidden there too.
-At 1× nothing new is sent to any vendor.
+| Voice | Its own speed setting | The line took, in seconds |
+|---|---|---|
+| ElevenLabs v4 Turbo (the default) | 0.7 to 1.2 | 4.07, 4.15, 4.00: it ignores the setting |
+| ElevenLabs v3 Conversational | 0.7 to 1.2 | 4.61, 4.31, 3.90 |
+| ElevenLabs Flash v2.5 | 0.7 to 1.2 | 3.69, 3.00, 2.32 |
+| Soniox | 0.7 to 1.3 | 4.18, 4.05, 3.50 |
+| OpenAI | 0.25 to 4.0 | 6.28, 5.67, 4.08 |
+| Gemini | none | |
+
+So before this the speed did nothing with the default voice, on any device. Now the same line at 1.5× is two thirds
+as long on every voice, and a recognizer hears a line at 0.8× and at 1.5× word for word as at 1×. What it adds before
+the first sound: 30 ms of the voice's audio must be in hand, and audio arrives faster than it is played. On four
+seconds of speech the work takes about 10 ms of one core. The echo guard, the phone and the page all get the audio
+as it is heard, at its real length.
+
+A realtime front (`CLAUDE_VOICE_FRONT=gemini|openai`) speaks with its model's own voice: the speed control is hidden
+there. At 1× nothing touches the audio.
 
 ## The change log
 
@@ -75,5 +86,5 @@ row against real use.
 
 | | |
 |---|---|
-| `GET /voice/status` | `quick: {length, speeds: {mac, iphone, page}, speed_shown, speed_why: {reason, line} (only when greyed), by_voice: {key, at} \| null}`, and `polish` |
+| `GET /voice/status` | `quick: {length, speeds: {mac, iphone, page}, speed_shown, by_voice: {key, at} \| null}`, and `polish` |
 | `POST /voice/prefs` | `{"replies.length": "brief"}`, `{"voice.speed": {"iphone": 1.1}}` (a device sends only its own; the others stay), `{"polish": true}`, `{"whisper": true}` |

@@ -81,6 +81,7 @@ import scope
 import scoped_yes
 import skip
 import thinking
+import timestretch
 import tones
 import voices
 import speaker
@@ -170,7 +171,6 @@ from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.frames.frames import (
     OutputAudioRawFrame,
-    TTSUpdateSettingsFrame,
     BotStartedSpeakingFrame,
     BotStoppedSpeakingFrame,
     CancelFrame,
@@ -13714,7 +13714,7 @@ async def run_call(transport) -> None:
     if FRONT == "brain":
         front = BrainFront(opening)
         state.context = front.brain
-        mouth = vendors.build_mouth(voices.mouth_choice(setup().mouth), MIRROR_RATE, state.http, speed=_call_speed())
+        mouth = vendors.build_mouth(voices.mouth_choice(setup().mouth), MIRROR_RATE, state.http)
         mouth._pointe_vendor = setup().mouth.split(":")[0]  # voices.speak_as: a voice of another vendor is not this mouth's to say
         state.mouth, state.speed = mouth, _call_speed()
         state.phrases = phrases.Phrases(mouth)
@@ -13724,7 +13724,9 @@ async def run_call(transport) -> None:
             _stage("tts_request")
 
         # voice_out: each line reaches the mouth in the voice of whoever wrote it, Pointe's unless speak_as said otherwise
+        # timestretch: the device's speaking speed, made here for every voice; what follows gets the audio as it is heard
         pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), voices.voice_out(mouth), mouth,
+                             timestretch.processor(_call_speed),
                              BotSpeechTap(), *mirror, WhisperOut(), transport.output()])
     else:
         context = LLMContext(opening, tools=TOOLS)
@@ -13962,26 +13964,20 @@ def _call_speed() -> float:
 
 
 async def _apply_speed() -> None:
-    """The call's voice at its device's speed from the next sentence on: a settings frame, queued behind what is
-    already being said."""
-    speed, mouth = _call_speed(), state.mouth
-    if state.conn is None or mouth is None or state.front is None or speed == state.speed:
-        return
-    delta = vendors.speed_delta(mouth, speed)
-    if delta is None:
+    """The call's voice at its device's speed from the next sentence on. The speed is made after the mouth
+    (timestretch.processor reads `_call_speed` when each utterance starts), so nothing is sent to a vendor: this keeps
+    the call's record of it."""
+    speed = _call_speed()
+    if state.conn is None or state.mouth is None or speed == state.speed:
         return
     state.speed = speed
     logger.info("speaking speed applied to the call")
-    await state.front.push_frame(TTSUpdateSettingsFrame(delta=delta, service=mouth))
 
 
 def _quick_status() -> dict:
     """What the quick-settings row shows on every surface. Speed is per device: each shows its own entry."""
     by = state.by_voice
-    why = None if _speed_shown() else quick.speed_why(FRONT, _voice_mouth(), {v for v in vendors.KEYS if vendors.has(v)},
-                                                      vendors.voice_local())
     return {"length": PREFS.get("replies.length"), "speeds": PREFS.get("voice.speed"), "speed_shown": _speed_shown(),
-            **({"speed_why": why} if why else {}),
             "by_voice": {"key": by[0], "at": by[1]} if by else None}
 
 

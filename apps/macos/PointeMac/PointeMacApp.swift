@@ -80,7 +80,7 @@ struct PointeCommands: Commands {
             Button(MacMenu.title(MacCopy.openPage)) { model.openPage() }.keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(model.daemon != .running)
         }
-        // Quick settings (QuickSettings.swift), the chips of the title strip with keys: ⌘1–⌘4 reply length, ⌥⌘1–⌥⌘5 this
+        // Quick settings (QuickSettings.swift), the chips of the title strip with keys: ⌘1–⌘4 reply length, ⌥⌘1–⌥⌘8 this
         // Mac's speaking speed, ⇧⌘K clean up my words. None of these keys was taken.
         CommandMenu(MacMenu.voice) {
             let session = model.session

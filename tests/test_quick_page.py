@@ -93,26 +93,6 @@ def test_a_voice_with_no_speed_number_has_no_speed_chip():
 
 
 @chrome
-def test_a_speed_the_voice_cannot_do_is_greyed_and_its_menu_says_why_and_which_key_brings_it():
-    why = {"reason": "Gemini Flash-Lite has no speed number, only a style prompt, so a speed would be a guess.",
-           "line": "Speaking speed: add an ElevenLabs key, pointe key elevenlabs"}
-
-    async def row(page, stub):
-        chip = await page.eval("""(() => { const c = document.getElementById('qs-speed');
-          return [c.hidden, c.classList.contains('greyed'), c.getAttribute('aria-disabled'), c.getAttribute('aria-label')]; })()""")
-        await page.eval("document.getElementById('qs-speed').click(); true")
-        await asyncio.sleep(0.2)
-        menu = await page.eval("""(() => { const p = document.getElementById('qs-pop');
-          return [p.hidden, p.querySelectorAll('.qopt').length, [...p.querySelectorAll('.qfoot')].map(f => f.textContent)]; })()""")
-        return chip, menu
-    chip, menu = asyncio.run(_run(row, {"quick": {"length": "concise", "speeds": {}, "speed_shown": False, "by_voice": None,
-                                                 "speed_why": why}}))
-    assert chip[:3] == [False, True, "true"]
-    assert chip[3] == f"Speaking speed, not with this voice. {why['reason']} {why['line']}."
-    assert menu == [False, 0, [why["reason"], why["line"] + "."]], "no speed to pick: the reason and the way out"
-
-
-@chrome
 def test_the_menu_says_what_each_level_does_and_a_pick_is_saved():
     async def pick(page, stub):
         await page.eval("document.getElementById('qs-length').click(); true")
@@ -134,7 +114,7 @@ def test_the_menu_says_what_each_level_does_and_a_pick_is_saved():
                         ["Detailed", quick.COPY["detailedHint"], "false"], ["Thorough", quick.COPY["thoroughHint"], "false"]]
     assert menu[4] == ["qs-opt-length-concise", quick.COPY["lengthSay"]]  # the keyboard lands on the current level
     assert shown["length"] == "Thorough"
-    assert speeds == ["Slowest", "Slower", "Normal", "Faster", "Fastest"]
+    assert speeds == ["Slowest", "Slower", "Normal", "Faster", "Quick", "Quicker", "Very fast", "Fastest"]
     assert posts == [{"replies.length": "thorough"}, {"voice.speed": {"page": 1.2}}]  # only this page's speed is sent
     assert after["speed"] == "1.2×"
 

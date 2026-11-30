@@ -628,14 +628,16 @@ async def synth(choice: str, text: str, speed: float = 1.0) -> bytes:
             await self.push_frame(frame, direction)
 
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as http:
-        mouth = vendors.build_mouth(choice, PREVIEW_RATE, http, speed=speed)
+        mouth = vendors.build_mouth(choice, PREVIEW_RATE, http)
         task = PipelineTask(Pipeline([mouth, Sink()]), params=PipelineParams(audio_out_sample_rate=PREVIEW_RATE),
                             enable_rtvi=False, idle_timeout_secs=None)
         await task.queue_frames([TTSSpeakFrame(text, append_to_context=False), EndFrame()])
         await asyncio.wait_for(PipelineRunner(handle_sigint=False).run(task), 60)
     if not chunks:
         raise RuntimeError(f"no audio came back ({errors[0][:120] if errors else 'no error given'})")
-    return b"".join(chunks)
+    import timestretch  # numpy: loaded for a preview, never by a node that only reads the settings
+
+    return timestretch.stretch(b"".join(chunks), PREVIEW_RATE, speed)  # the speed as a call makes it: after the voice
 
 
 async def preview(voice: str, text: str, speed: float = 1.0, choice: str | None = None) -> tuple[bytes, bool]:

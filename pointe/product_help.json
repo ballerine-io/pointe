@@ -1113,7 +1113,7 @@
     "תדבר לאט יותר",
     "מהירות דיבור"
    ],
-   "how": "Speaking speed is 0.8× to 1.2×, and each device keeps its own: the iPhone, the Mac and the page. A voice that takes no speed number (Gemini) shows the control greyed, and says which key brings a speed.",
+   "how": "Speaking speed is 0.8× to 1.5×, and each device keeps its own: the iPhone, the Mac and the page. Every voice takes every step: Pointe makes the speed itself, with the pitch kept.",
    "about": "Reply length, speaking speed, Clean up my words and Whisper, one tap away and by voice; speed is each device's own",
    "iphone": [
     "Quick settings button at the top"
@@ -1121,7 +1121,7 @@
    "page": [
     "Quick settings at the top"
    ],
-   "mac_note": "The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘5).",
+   "mac_note": "The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘8).",
    "voice": [
     "speak faster",
     "slow down",

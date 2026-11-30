@@ -627,10 +627,10 @@ TOPICS = (
     Topic("speaking-speed", "Speaking speed", ("speaking speed", "speak faster", "talk faster", "speak slower", "slow down",
                                                "voice speed", "speed of the voice", "too fast", "too slow", "תדבר מהר יותר",
                                                "תדבר לאט יותר", "מהירות דיבור"),
-          "Speaking speed is 0.8× to 1.2×, and each device keeps its own: the iPhone, the Mac and the page. A voice "
-          "that takes no speed number (Gemini) shows the control greyed, and says which key brings a speed.",
+          "Speaking speed is 0.8× to 1.5×, and each device keeps its own: the iPhone, the Mac and the page. Every voice "
+          "takes every step: Pointe makes the speed itself, with the pitch kept.",
           iphone=(("header", "Quick settings"),), page=(("top", "Quick settings"),),
-          mac_note="The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘5).",
+          mac_note="The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘8).",
           voice=("speak faster", "slow down", "normal speed"), doc="quick-settings.md"),
     Topic("routing-mode", "Orchestrator or session mode", ("orchestrator mode", "session mode", "routing mode",
                                                            "orchestrator", "pin a session", "talk to one session",

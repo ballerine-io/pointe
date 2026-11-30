@@ -46,7 +46,7 @@ def _defaults_after():
     ("תשובות מפורטות", ("replies.length", "detailed")), ("תשובות קצרות", ("replies.length", "brief")),
     ("speak faster", ("voice.speed", quick.UP)), ("talk faster", ("voice.speed", quick.UP)), ("faster voice", ("voice.speed", quick.UP)),
     ("slow down", ("voice.speed", quick.DOWN)), ("speak slower", ("voice.speed", quick.DOWN)),
-    ("normal speed", ("voice.speed", 1.0)), ("fastest", ("voice.speed", 1.2)), ("slowest", ("voice.speed", 0.8)),
+    ("normal speed", ("voice.speed", 1.0)), ("fastest", ("voice.speed", 1.5)), ("slowest", ("voice.speed", 0.8)),
     ("תדבר יותר מהר", ("voice.speed", quick.UP)), ("תדבר לאט יותר", ("voice.speed", quick.DOWN)),
     ("מהירות רגילה", ("voice.speed", 1.0)),
     ("clean up my words", ("polish", True)), ("stop cleaning my words", ("polish", False)),
@@ -72,10 +72,10 @@ def test_a_step_holds_at_the_ends_and_normal_speed_is_not_a_step():
     assert quick.step(quick.LEVELS, "brief", quick.DOWN) == "brief"
     assert quick.step(quick.LEVELS, "thorough", quick.UP) == "thorough"
     assert quick.step(quick.SPEEDS, 1.0, quick.UP) == 1.1
-    assert quick.step(quick.SPEEDS, 1.2, quick.UP) == 1.2
+    assert quick.step(quick.SPEEDS, 1.2, quick.UP) == 1.3 and quick.step(quick.SPEEDS, 1.5, quick.UP) == 1.5
     assert quick.step(quick.SPEEDS, 0.8, quick.DOWN) == 0.8
     assert quick.step(quick.SPEEDS, 1.2, 1.0) == 1.0  # 1.0 is "normal speed", never "one step up"
-    assert quick.SPEEDS == (0.8, 0.9, 1.0, 1.1, 1.2)
+    assert quick.SPEEDS == (0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5)
 
 
 def test_every_confirmation_is_four_words_at_most():
@@ -85,7 +85,7 @@ def test_every_confirmation_is_four_words_at_most():
     lines += [quick.polish_line(on, he) for on in (True, False) for he in (False, True)] + list(quick.NO_SPEED_LINE)
     assert all(len(line.split()) <= 4 for line in lines), [line for line in lines if len(line.split()) > 4]
     assert quick.speed_line(1.0, 1.1, quick.UP, False) == "Faster now."
-    assert quick.speed_line(1.2, 1.2, quick.UP, False) == "Already at fastest."
+    assert quick.speed_line(1.5, 1.5, quick.UP, False) == "Already at fastest."
     assert quick.length_line("concise", "brief", True) == "תשובות קצרות מעכשיו."
 
 
@@ -150,7 +150,7 @@ def test_the_settings_are_saved_and_survive_a_restart(tmp_path):
     assert (again.get("replies.length"), again.get("voice.speed"), again.get("polish")) == ("thorough", {"iphone": 1.1}, True)
 
 
-@pytest.mark.parametrize("bad", [{"replies.length": "long"}, {"voice.speed": {"iphone": 1.3}}, {"voice.speed": {"iphone": 0.85}},
+@pytest.mark.parametrize("bad", [{"replies.length": "long"}, {"voice.speed": {"iphone": 1.6}}, {"voice.speed": {"iphone": 0.85}},
                                  {"voice.speed": {"watch": 1.0}}, {"voice.speed": {"mac": True}}, {"voice.speed": 1.1},
                                  {"polish": "yes"}])
 def test_a_wrong_value_is_refused(tmp_path, bad):
@@ -254,7 +254,7 @@ def _call(d, monkeypatch, mouth_choice: str):
         pushed.append(frame)
     d.state.conn = fake_conn()
     d.state.front = SimpleNamespace(push_frame=push)
-    d.state.mouth = d.vendors.build_mouth(mouth_choice, 24000, None, speed=1.0)
+    d.state.mouth = d.vendors.build_mouth(mouth_choice, 24000, None)
     d.state.speed = 1.0
     return pushed
 
@@ -273,62 +273,37 @@ def test_speak_faster_sets_this_devices_speed_and_the_next_sentence_takes_it(d, 
     monkeypatch.setattr(d, "_apply_speed", applied)
     asyncio.run(ears._take("speak faster"))
     assert d.PREFS.get("voice.speed") == {"iphone": 1.1}  # the Mac and the page keep theirs
-    assert [type(f).__name__ for f in pushed] == ["TTSUpdateSettingsFrame"] and pushed[0].delta.speed == 1.1
-    assert pushed[0].service is d.state.mouth
     assert order == [("speed", 1.1), ("say", "Faster now.")]  # confirmed at the new speed
-    asyncio.run(d.state.mouth._update_settings(pushed[0].delta))
-    assert d.state.mouth._voice_settings == {"speed": 1.1}  # what ElevenLabs is sent from the next sentence
+    assert d._call_speed() == 1.1, "what the speed step after the mouth reads when the next sentence starts"
+    assert not pushed, "nothing is asked of the vendor: Pointe makes the speed itself (tests/test_timestretch.py)"
 
 
-def test_a_voice_with_no_speed_number_hides_the_control_and_says_so(d, monkeypatch):
+def test_a_voice_whose_vendor_has_no_speed_number_takes_a_speed_all_the_same(d, monkeypatch):
     pushed = _call(d, monkeypatch, "gemini:gemini-3.8-flash-lite-tts")
     ears, reached, said = _ears(d, monkeypatch)
     asyncio.run(ears._take("speak faster"))
-    assert d.PREFS.get("voice.speed") == {} and not pushed and said == ["Not with this voice."]
+    assert d.PREFS.get("voice.speed") == {"page": 1.1} and not pushed and said == ["Faster now."]
     shown = client_for(d).get("/voice/status").json()["quick"]
-    assert shown["speed_shown"] is False
-    # not hidden: greyed, with the table's reason and the key that brings a speed (voice_matrix.py)
-    assert shown["speed_why"]["reason"] == "Gemini Flash-Lite has no speed number, only a style prompt, so a speed would be a guess."
-    assert shown["speed_why"]["line"] == "Speaking speed: choose ElevenLabs v4 Turbo in Settings, Voices. Its key is already saved"
+    assert shown["speed_shown"] is True and "speed_why" not in shown
 
 
 def test_a_realtime_front_hides_the_speed():
     assert not quick.speed_shown("gemini", "elevenlabs:eleven_v4_turbo")
     assert quick.speed_shown("brain", "elevenlabs:eleven_v4_turbo") and quick.speed_shown("brain", "local:kokoro-mlx")
-    assert not quick.speed_shown("brain", "gemini:gemini-3.8-flash-lite-tts")
-    # the table decides (voice_matrix.py): every mouth with a speed number, and none without
-    import vendors
-    import voice_matrix
-    for m in voice_matrix.MOUTHS:
-        if m.built:
-            assert quick.speed_shown("brain", m.id) == (m.speed is not None), m.id
-            assert (m.vendor in vendors.SPEED_VENDORS or m.vendor == "cartesia") == (m.speed is not None), m.id
-    assert quick.speed_why("gemini", "", {"gemini"}) is None, "a realtime front: its model's own voice, nothing to unlock"
-    assert quick.speed_why("brain", "elevenlabs:eleven_v4_turbo", {"elevenlabs"}) is None
-    assert quick.speed_why("brain", "gemini:gemini-3.8-flash-lite-tts", {"gemini"})["line"] == \
-        "Speaking speed: add an ElevenLabs key, pointe key elevenlabs"
-
-
-def test_cartesia_takes_a_new_speed_mid_call_where_it_keeps_one(monkeypatch):
-    import vendors
-    monkeypatch.setenv("CARTESIA_API_KEY", "synthetic")
-    mouth = vendors.build_mouth("cartesia:sonic-3.6:synthetic-voice", 24000, None)
-    delta = vendors.speed_delta(mouth, 1.2)
-    asyncio.run(mouth._update_settings(delta))
-    assert mouth._settings.generation_config.speed == 1.2 and mouth._settings.voice == "synthetic-voice"
+    assert quick.speed_shown("brain", "gemini:gemini-3.8-flash-lite-tts")
 
 
 def test_each_device_sets_its_own_speed_through_the_prefs(d, monkeypatch):
-    pushed = _call(d, monkeypatch, "soniox:tts-rt-v2")
+    _call(d, monkeypatch, "soniox:tts-rt-v2")
     client = client_for(d)
     client.post("/voice/prefs", json={"voice.speed": {"mac": 0.9}})
-    client.post("/voice/prefs", json={"voice.speed": {"iphone": 1.2}})
+    client.post("/voice/prefs", json={"voice.speed": {"iphone": 1.5}})
     quick_status = client.get("/voice/status").json()["quick"]
-    assert quick_status["speeds"] == {"mac": 0.9, "iphone": 1.2} and quick_status["speed_shown"] is True
-    assert not pushed  # the call is the page's: neither change is its speed
+    assert quick_status["speeds"] == {"mac": 0.9, "iphone": 1.5} and quick_status["speed_shown"] is True
+    assert d._call_speed() == 1.0 and d.state.speed == 1.0  # the call is the page's: neither change is its speed
     client.post("/voice/prefs", json={"voice.speed": {"page": 0.8}})
-    assert [f.delta.speed for f in pushed] == [0.8]
-    assert client.post("/voice/prefs", json={"voice.speed": {"page": 1.5}}).status_code == 400
+    assert d._call_speed() == 0.8 and d.state.speed == 0.8
+    assert client.post("/voice/prefs", json={"voice.speed": {"page": 1.6}}).status_code == 400
 
 
 def test_the_row_reads_one_block_of_the_status(d):
@@ -343,23 +318,13 @@ def test_clean_up_my_words_is_a_saved_setting_and_the_old_route_still_works(d):
     assert d.PREFS.get("polish") is True and Prefs(d.PREFS.path).get("polish") is True  # read again from the file
 
 
-def test_the_voice_is_built_at_the_devices_speed_and_asked_nothing_new_at_normal(monkeypatch):
+def test_no_voice_is_asked_for_a_speed(monkeypatch):
+    """Each vendor's own speed setting is left alone: they differ, stop at 1.2 or are ignored (timestretch.py)."""
     import vendors
     for env, value in KEYS.items():
         monkeypatch.setenv(env, value)
     for choice in ("elevenlabs:eleven_v4_turbo", "soniox:tts-rt-v2", "openai:gpt-4o-mini-tts"):
-        assert vendors.build_mouth(choice, 24000, None)._settings.speed is None, choice
-        assert vendors.build_mouth(choice, 24000, None, speed=0.8)._settings.speed == 0.8, choice
-    assert vendors.speed_delta(vendors.build_mouth("gemini:gemini-3.8-flash-lite-tts", 24000, None), 1.1) is None
-
-
-def test_the_local_voice_takes_a_new_speed_mid_call():
-    import kokoro_mlx
-    import vendors
-    mouth = kokoro_mlx.KokoroMLXTTSService(sample_rate=24000)
-    assert mouth._settings.speed == 1.0
-    asyncio.run(mouth._update_settings(vendors.speed_delta(mouth, 1.2)))
-    assert mouth._settings.speed == 1.2
+        assert getattr(vendors.build_mouth(choice, 24000, None)._settings, "speed", None) is None, choice
 
 
 def test_the_settings_change_lines_name_keys_only():
@@ -375,35 +340,8 @@ def test_a_setting_phrase_never_starts_a_model_step_ahead(d):
     assert d._foreseeable("what is billing doing")
 
 
-def test_the_local_voice_speaks_at_its_setting(monkeypatch):
-    """Kokoro on the Mac's GPU takes the speed of its setting for each sentence, so a change mid-call is heard next."""
-    import kokoro_mlx
-    import vendors
-    asked = []
-
-    class Model:
-        def generate(self, text, voice, lang_code, speed, verbose):
-            asked.append(speed)
-            return []
-    monkeypatch.setattr(kokoro_mlx, "_model", lambda: Model())
-    mouth = kokoro_mlx.KokoroMLXTTSService(sample_rate=24000)
-
-    async def nothing(*a, **k):
-        return None
-    monkeypatch.setattr(mouth, "start_tts_usage_metrics", nothing)
-
-    async def say():
-        async for _ in mouth.run_tts("Ready.", "c1"):
-            pass
-        await mouth._update_settings(vendors.speed_delta(mouth, 0.8))
-        async for _ in mouth.run_tts("Ready.", "c2"):
-            pass
-    asyncio.run(say())
-    assert asked == [1.0, 0.8]
-
-
 def test_the_voice_menus_keys_take_no_key_another_menu_has():
-    """⌘1–⌘4, ⌥⌘1–⌥⌘5 and ⇧⌘K are the Voice menu's (PointeMacApp.swift); a menu key used twice runs only one of them."""
+    """⌘1–⌘4, ⌥⌘1–⌥⌘8 and ⇧⌘K are the Voice menu's (PointeMacApp.swift); a menu key used twice runs only one of them."""
     source = (ROOT / "apps" / "macos" / "PointeMac" / "PointeMacApp.swift").read_text()
     commands = source[source.index("struct PointeCommands"):source.index("enum MacMenu")]
     found = []
@@ -413,10 +351,10 @@ def test_the_voice_menus_keys_take_no_key_another_menu_has():
         call = line[line.index(".keyboardShortcut(") + len(".keyboardShortcut("):]
         mods = frozenset(re.findall(r"\.(command|shift|option|control)", call.split("modifiers:", 1)[1])) if "modifiers:" in call \
             else frozenset({"command"})
-        if "index + 1" in call:  # the Voice menu's digits: 1 to 4 with ⌘, 1 to 5 with ⌥⌘
-            found += [(n, mods) for n in ("1234" if mods == {"command"} else "12345")]
+        if "index + 1" in call:  # the Voice menu's digits: 1 to 4 with ⌘, 1 to 8 with ⌥⌘
+            found += [(n, mods) for n in ("1234" if mods == {"command"} else "12345678")]
         else:
             found.append((re.match(r'("[^"]*"|\.\w+)', call).group(1), mods))
     assert len(found) == len(set(found)), sorted(k for k in found if found.count(k) > 1)
     assert ('"k"', frozenset({"command", "shift"})) in found and ("4", frozenset({"command"})) in found
-    assert ("5", frozenset({"command", "option"})) in found
+    assert ("8", frozenset({"command", "option"})) in found

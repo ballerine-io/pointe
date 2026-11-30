@@ -33,7 +33,7 @@ final class QuickSettingsUITests: XCTestCase {
         XCTAssertTrue(length.waitForExistence(timeout: 5))
         length.buttons["Detailed"].tap()
         XCTAssertEqual(any("quickLengthHint").label, "The answer, then why, and the caveat that matters.")
-        speed.buttons["Slower"].tap()
+        speed.buttons["0.9×"].tap()
         XCTAssertEqual(any("quickSpeedHint").label, "0.9× normal speed.")
         app.buttons["Done"].tap()
         XCTAssertTrue(length.waitForNonExistence(timeout: 5))
@@ -42,22 +42,8 @@ final class QuickSettingsUITests: XCTestCase {
         button.tap()
         XCTAssertTrue(length.waitForExistence(timeout: 5))
         XCTAssertTrue(length.buttons["Detailed"].isSelected, "the length is kept")
-        XCTAssertTrue(speed.buttons["Slower"].isSelected, "the speed is kept")
+        XCTAssertTrue(speed.buttons["0.9×"].isSelected, "the speed is kept")
         XCTAssertEqual(any("quickSpeedHint").label, "0.9× normal speed.")
         shot("iphone-quick-kept")
-    }
-
-    func testAVoiceWithNoSpeedNumberShowsTheSpeedGreyedWithWhyAndTheKey() {
-        launch("speedGreyed")
-        let button = app.buttons["quickButton"]
-        XCTAssertTrue(button.waitForExistence(timeout: 15))
-        button.tap()
-        XCTAssertTrue(app.segmentedControls["quickLength"].waitForExistence(timeout: 5), "the length still shows")
-        XCTAssertFalse(app.segmentedControls["quickSpeed"].exists, "no speed to set on this voice")
-        let why = any("quickSpeedGreyed")
-        XCTAssertTrue(why.exists, "the speed is greyed, not hidden")
-        XCTAssertEqual(why.label, "Gemini Flash has no speed number, only a style prompt, so a speed would be a guess.")
-        XCTAssertEqual(any("quickSpeedUnlock").label, "Speaking speed: choose ElevenLabs v4 Turbo in Settings, Voices. Its key is already saved")
-        shot("iphone-quick-speed-greyed")
     }
 }

@@ -110,7 +110,7 @@ For work on the app itself, `apps/macos/build.sh --open` makes a Debug build in 
   of Talking (⌘T), Approve Request (⌘Y, with Touch ID or the password, as the card's button) and Deny Request (⌘D) for
   the first card that waits, Sessions and Mode (⇧⌘S), Start a Meeting (⇧⌘M), Briefing (⇧⌘B), Night Shift (⇧⌘N),
   Machines, Pair a Phone…, Open the page (⇧⌘P). The File menu has New Session and Add Sessions (⇧⌘J). The Voice menu
-  has reply length (⌘1 to ⌘4), this Mac's speaking speed (⌥⌘1 to ⌥⌘5) and Clean up my words (⇧⌘K). While a sheet is open the commands for the window wait for it to close.
+  has reply length (⌘1 to ⌘4), this Mac's speaking speed (⌥⌘1 to ⌥⌘8) and Clean up my words (⇧⌘K). While a sheet is open the commands for the window wait for it to close.
   Esc closes a sheet and the Type bar. Help, Pointe Help (⌘?) opens this page.
 - **Uninstall Pointe…** (in the Pointe menu): `pointe uninstall`'s list, one question (your keys only if you tick their
   box), then it removes Pointe, the app included, and quits.

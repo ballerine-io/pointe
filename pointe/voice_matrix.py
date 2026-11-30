@@ -21,6 +21,10 @@ from dataclasses import dataclass
 CHECKED = "2026-11-29"  # the day every vendor page below was read
 MEASURED = "docs/benchmarks.md, \"Mouth (text to speech), 2026-11-05/06\""
 LOCAL = "local"
+# Why the vendors' own speed settings are not used. Measured 2026-11-30 on one line asked for at 0.8x, 1x and 1.2x:
+# ElevenLabs v4 Turbo 4.07, 4.15, 4.00 s (ignored); v3 Conversational 4.61, 4.31, 3.90; Flash v2.5 3.69, 3.00, 2.32;
+# Soniox 4.18, 4.05, 3.50; OpenAI 6.28, 5.67, 4.08. Gemini has none.
+SPEED_NOTE = "Pointe sets the speed itself, 0.8× to 1.5× with the pitch kept, so it is the same on every voice."
 STREAM_BAR_MS = 500  # read-as-written needs the first audio at the median inside this (the plan's p95 bar for speech)
 
 
@@ -30,7 +34,7 @@ class Mouth:
     name: str  # as a screen says it
     hebrew: bool  # speaks Hebrew: measured where hebrew_wer is given, else the vendor's own language list
     languages: str  # the vendor's own count
-    speed: tuple | None  # the speed number's range, as the vendor documents it; None: no number (a style prompt)
+    speed: tuple | None  # the vendor's own speed range, as it documents it; None: no number. Not used: see SPEED_NOTE
     streaming: str  # how audio arrives as it is made; "" when it does not
     voices: str  # "api": a list endpoint; "fixed": a documented list; "file": the voices in the local model
     own_voices: bool  # the list endpoint returns the person's own voices
@@ -201,7 +205,7 @@ def does(m: Mouth, feature: str) -> bool:
     if feature == "hebrew":
         return m.hebrew
     if feature == "speed":
-        return m.speed is not None
+        return True  # made by Pointe after the voice (timestretch.py), whatever the vendor's own setting does
     if feature == "streaming":
         return bool(m.streaming) and (m.first_audio_ms is None or m.first_audio_ms[0] <= STREAM_BAR_MS)
     if feature == "ownVoices":
@@ -217,8 +221,6 @@ def _why_not(m: Mouth, feature: str) -> str:
             return "The voice on this Mac speaks English only."
         return f"{m.name} does not speak Hebrew" + (f": its Hebrew could not be understood in Pointe's benchmark."
                                                     if m.hebrew_wer and m.hebrew_wer > 0.5 else ".")
-    if feature == "speed":
-        return f"{m.name} has no speed number, only a style prompt, so a speed would be a guess."
     if feature == "streaming":
         return (f"{m.name} takes {m.first_audio_ms[0] / 1000:.1f} s to start speaking, so a reply read as it is written "
                 "would lag.") if m.streaming else f"{m.name} sends its audio only when all of it is made."
@@ -281,6 +283,8 @@ def features(choice: str, present: set, voice_local: bool = False) -> list[dict]
                                 "line": f"{COPY[feature]}: add {_a(VENDOR_NAMES[m.vendor])} key, {key_command(m.vendor)}"}}
         elif does(m, feature):
             row |= {"state": "ok"}
+            if feature == "speed":
+                row["note"] = SPEED_NOTE
             if not m.live and feature in ("hebrew", "streaming"):
                 row["note"] = f"{m.name} says so; Pointe has not run it."
         else:
@@ -320,7 +324,8 @@ def doctor_lines(choice: str, present: set, voice_local: bool = False) -> list[s
 # ---------- the table, for the docs ----------
 
 def _speed(m: Mouth) -> str:
-    return f"{m.speed[0]:g} to {m.speed[1]:g}" if m.speed else "style prompt only"
+    return (f"0.8 to 1.5, by Pointe (its own: {m.speed[0]:g} to {m.speed[1]:g})" if m.speed
+            else "0.8 to 1.5, by Pointe (its own: none)")
 
 
 def _first(m: Mouth) -> str:

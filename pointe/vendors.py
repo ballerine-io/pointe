@@ -899,15 +899,12 @@ def _mlx_ears():
     return MLXWhisperEars(settings=STTSettings(model=LOCAL_EARS_MODEL, language=None))
 
 
-SPEED_VENDORS = ("elevenlabs", "soniox", "openai", "deepgram", LOCAL)  # a speed number; Gemini's TTS has only a style prompt
-
-
-def build_mouth(choice: str, rate: int, http, speed: float = 1.0):
-    """A text-to-speech service in the pipeline, at the transport's output rate. `speed` (quick.SPEEDS) is passed only
-    when it is not 1, so a voice at normal speed is asked exactly what it always was."""
+def build_mouth(choice: str, rate: int, http):
+    """A text-to-speech service in the pipeline, at the transport's output rate. Every voice is asked for at its
+    normal speed: the speaking speed is made after it, the same way for every vendor (timestretch.py), because the
+    vendors' own speed settings differ, stop at 1.2 or are ignored."""
     vendor, model, *rest = choice.split(":") + [""]
     voice = rest[0] if rest and rest[0] else None
-    pace = {"speed": speed} if speed != 1.0 and vendor in SPEED_VENDORS else {}
     if vendor != LOCAL and voice_local():
         raise SystemExit(f"CLAUDE_VOICE_MOUTH={choice}: {VOICE_LOCAL} is on, so the mouth runs only on this Mac")
     if vendor == "elevenlabs":
@@ -915,8 +912,7 @@ def build_mouth(choice: str, rate: int, http, speed: float = 1.0):
         from pipecat.services.elevenlabs.tts import ElevenLabsHttpTTSService
 
         return ElevenLabsHttpTTSService(api_key=key("elevenlabs"), aiohttp_session=http, sample_rate=rate,
-                                        settings=ElevenLabsHttpTTSService.Settings(voice=voice or DEFAULT_ELEVENLABS_VOICE, model=model,
-                                                                                   **pace))
+                                        settings=ElevenLabsHttpTTSService.Settings(voice=voice or DEFAULT_ELEVENLABS_VOICE, model=model))
     if vendor == "gemini":
         from pipecat.services.google.tts import GeminiTTSService
 
@@ -927,52 +923,36 @@ def build_mouth(choice: str, rate: int, http, speed: float = 1.0):
         from pipecat.services.openai.tts import OpenAITTSService
 
         return OpenAITTSService(api_key=key("openai"), sample_rate=rate,
-                                settings=OpenAITTSService.Settings(voice=voice or "ash", model=model, **pace))
+                                settings=OpenAITTSService.Settings(voice=voice or "ash", model=model))
     if vendor == "soniox":
         from pipecat.services.soniox.tts import SonioxTTSService
 
-        chosen = {**({"voice": voice} if voice else {}), **pace}
         return SonioxTTSService(api_key=key("soniox"), sample_rate=rate,
-                                **({"settings": SonioxTTSService.Settings(**chosen)} if chosen else {}))
+                                **({"settings": SonioxTTSService.Settings(voice=voice)} if voice else {}))
     if vendor == "cartesia":
         # Never run with a key by Pointe (voice_matrix: live=False). Cartesia has no default voice: one is chosen in
         # Settings, Voices, from the list its API gives.
         if not voice:
             raise SystemExit(f"CLAUDE_VOICE_MOUTH={choice}: Cartesia needs a voice. Choose one in Settings, Voices, or "
                              "name it: cartesia:<model>:<voice id>")
-        from pipecat.services.cartesia.tts import CartesiaHttpTTSService, GenerationConfig
+        from pipecat.services.cartesia.tts import CartesiaHttpTTSService
 
         return CartesiaHttpTTSService(
             api_key=key("cartesia"), aiohttp_session=http, sample_rate=rate,
-            settings=CartesiaHttpTTSService.Settings(
-                voice=voice, model=model, **({"generation_config": GenerationConfig(speed=speed)} if speed != 1.0 else {})))
+            settings=CartesiaHttpTTSService.Settings(voice=voice, model=model))
     if vendor == "deepgram":
         from pipecat.services.deepgram.tts import DeepgramHttpTTSService
 
         return DeepgramHttpTTSService(api_key=key("deepgram"), aiohttp_session=http, sample_rate=rate,
-                                      settings=DeepgramHttpTTSService.Settings(voice=voice or DEFAULT_DEEPGRAM_VOICE, **pace))
+                                      settings=DeepgramHttpTTSService.Settings(voice=voice or DEFAULT_DEEPGRAM_VOICE))
     if vendor == LOCAL and model == "kokoro-mlx":
         import kokoro_mlx
 
-        return kokoro_mlx.KokoroMLXTTSService(sample_rate=rate, voice=voice or kokoro_mlx.DEFAULT_VOICE, speed=speed)
+        return kokoro_mlx.KokoroMLXTTSService(sample_rate=rate, voice=voice or kokoro_mlx.DEFAULT_VOICE)
     if vendor == LOCAL:
         from pipecat.services.kokoro.tts import KokoroTTSService
 
         model_file, voices_file = assets.ensure_kokoro()  # verified by hash first: Pipecat's own download has none
         return KokoroTTSService(sample_rate=rate, model_path=str(model_file), voices_path=str(voices_file),
-                                settings=KokoroTTSService.Settings(voice=voice or "af_heart", **pace))
+                                settings=KokoroTTSService.Settings(voice=voice or "af_heart"))
     raise SystemExit(f"CLAUDE_VOICE_MOUTH: unknown vendor {vendor}")
-
-
-def speed_delta(mouth, speed: float):
-    """The settings change that sets a running mouth's speed, for a TTSUpdateSettingsFrame; None for a voice with no
-    speed number."""
-    settings = getattr(mouth, "_settings", None)
-    names = {f.name for f in dataclasses.fields(settings)} if settings is not None else set()
-    if "generation_config" in names:  # Cartesia keeps its speed there
-        from pipecat.services.cartesia.tts import GenerationConfig
-
-        return type(settings)(generation_config=GenerationConfig(speed=speed))
-    if "speed" not in names:
-        return None
-    return type(settings)(speed=speed)

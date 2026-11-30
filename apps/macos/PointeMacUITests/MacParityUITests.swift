@@ -84,25 +84,17 @@ final class MacParityUITests: XCTestCase {
         shot("10-scoped-yes-setting")
     }
 
-    @MainActor func testQuickChipsSetALengthAndShowTheSpeedGreyedOnAVoiceWithoutOne() {
+    @MainActor func testQuickChipsSetALengthAndEveryVoiceHasASpeed() {
         launch("call")
         let length = any("quickLength")
         XCTAssertTrue(length.waitForExistence(timeout: 10))
         XCTAssertEqual(value(length), "Concise")
-        XCTAssertTrue(any("quickSpeed").exists, "a voice with a speed number: the speed chip")
+        XCTAssertTrue(any("quickSpeed").exists, "the speed chip, whatever the voice")
         press(length)
         let detailed = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "Detailed")).firstMatch
         XCTAssertTrue(detailed.waitForExistence(timeout: 5), "the levels")
         detailed.click()
         XCTAssertEqual(settled(length, from: "Concise"), "Detailed")
-        app.terminate()
-
-        launch("speedGreyed")
-        let greyed = any("quickSpeedGreyed")
-        XCTAssertTrue(greyed.waitForExistence(timeout: 10), "greyed, not hidden")
-        XCTAssertFalse(any("quickSpeed").exists)
-        XCTAssertEqual(greyed.label, "Speaking speed, not with this voice")
-        shot("11-quick-speed-greyed")
     }
 
     @MainActor func testAddSessionsListsTicksAndTheReadBackIsACard() {

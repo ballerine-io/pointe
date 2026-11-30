@@ -52,7 +52,7 @@ def test_the_default_voice_does_everything_but_stay_on_the_mac():
 
 
 @pytest.mark.parametrize("choice, greyed", [
-    ("gemini:gemini-3.8-flash-lite-tts", {"speed", "ownVoices", "localVoice"}),
+    ("gemini:gemini-3.8-flash-lite-tts", {"ownVoices", "localVoice"}),
     ("openai:gpt-4o-mini-tts", {"streaming", "ownVoices", "localVoice"}),
     ("soniox:tts-rt-v2", {"ownVoices", "localVoice"}),
     ("elevenlabs:eleven_flash_v2_5", {"hebrew", "localVoice"}),
@@ -78,17 +78,19 @@ def test_a_missing_key_suggests_the_vendor_that_does_it_best():
     assert hebrew["reason"] == "The voice on this Mac speaks English only."
     assert hebrew["suggest"] == {"vendor": "elevenlabs", "mouth": "elevenlabs:eleven_v4_turbo", "command": "pointe key elevenlabs",
                                  "line": "Hebrew voices: add an ElevenLabs key, pointe key elevenlabs"}
+    own = _row(vm.features("gemini:gemini-3.8-flash-lite-tts", {"gemini"}), "ownVoices")
+    assert own["suggest"]["line"] == "Your own voices: add an ElevenLabs key, pointe key elevenlabs"
     speed = _row(vm.features("gemini:gemini-3.8-flash-lite-tts", {"gemini"}), "speed")
-    assert speed["suggest"]["line"] == "Speaking speed: add an ElevenLabs key, pointe key elevenlabs"
+    assert speed["state"] == "ok" and speed["note"] == vm.SPEED_NOTE, "Pointe makes the speed itself: no vendor is needed for it"
     slow = _row(vm.features("openai:gpt-4o-mini-tts", {"openai"}), "streaming")
     assert slow["reason"] == "OpenAI takes 0.8 s to start speaking, so a reply read as it is written would lag."
     assert slow["suggest"]["vendor"] == "elevenlabs"
 
 
 def test_a_saved_key_is_not_asked_for_again():
-    speed = _row(vm.features("gemini:gemini-3.8-flash-lite-tts", {"gemini", "elevenlabs"}), "speed")
-    assert speed["suggest"]["command"] == "" and "pointe key" not in speed["suggest"]["line"]
-    assert speed["suggest"]["line"] == "Speaking speed: choose ElevenLabs v4 Turbo in Settings, Voices. Its key is already saved"
+    own = _row(vm.features("gemini:gemini-3.8-flash-lite-tts", {"gemini", "elevenlabs"}), "ownVoices")
+    assert own["suggest"]["command"] == "" and "pointe key" not in own["suggest"]["line"]
+    assert own["suggest"]["line"] == "Your own voices: choose ElevenLabs v4 Turbo in Settings, Voices. Its key is already saved"
 
 
 def test_the_voice_that_stays_on_the_mac_is_told_how_to_get_hebrew():
@@ -114,8 +116,9 @@ def test_the_doctor_says_each_feature_and_the_fix():
     lines = vm.doctor_lines("gemini:gemini-3.8-flash-lite-tts", {"gemini"})
     assert lines[0] == "Voice (Gemini Flash-Lite):"
     assert "  ok       Hebrew voices" in lines
-    at = lines.index("  greyed   Speaking speed: Gemini Flash-Lite has no speed number, only a style prompt, so a speed would be a guess.")
-    assert lines[at + 1] == "           Speaking speed: add an ElevenLabs key, pointe key elevenlabs"
+    at = lines.index("  greyed   Your own voices: Gemini Flash-Lite has no voices of your own to list.")
+    assert lines[at + 1] == "           Your own voices: add an ElevenLabs key, pointe key elevenlabs"
+    assert f"  ok       Speaking speed ({vm.SPEED_NOTE})" in lines
 
 
 def test_the_comparison_lists_only_what_pointe_can_speak_with():

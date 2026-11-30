@@ -41,20 +41,17 @@ def test_neither_is_picked_unless_chosen(monkeypatch):
     assert vendors.pick("CLAUDE_VOICE_MOUTH", vendors.MOUTH_ORDER) == "deepgram:aura-2"
 
 
-def test_deepgram_speaks_with_its_first_featured_voice_and_takes_a_speed():
+def test_deepgram_speaks_with_its_first_featured_voice():
     mouth = vendors.build_mouth("deepgram:aura-2", 24000, None)
     assert mouth._settings.voice == "aura-2-thalia-en" and mouth._settings.speed is None
-    mouth = vendors.build_mouth("deepgram:aura-2:aura-2-apollo-en", 24000, None, speed=1.2)
-    assert mouth._settings.voice == "aura-2-apollo-en" and mouth._settings.speed == 1.2
-    assert vendors.speed_delta(mouth, 0.8).speed == 0.8
+    assert vendors.build_mouth("deepgram:aura-2:aura-2-apollo-en", 24000, None)._settings.voice == "aura-2-apollo-en"
 
 
 def test_cartesia_needs_a_voice_and_says_where_to_choose_one():
     with pytest.raises(SystemExit, match="Cartesia needs a voice. Choose one in Settings, Voices"):
         vendors.build_mouth("cartesia:sonic-3.6", 24000, None)
-    mouth = vendors.build_mouth("cartesia:sonic-3.6:synthetic-voice-id", 24000, None, speed=1.1)
+    mouth = vendors.build_mouth("cartesia:sonic-3.6:synthetic-voice-id", 24000, None)
     assert (mouth._settings.model, mouth._settings.voice) == ("sonic-3.6", "synthetic-voice-id")
-    assert mouth._settings.generation_config.speed == 1.1
 
 
 def test_their_keys_are_not_read_when_the_voice_stays_on_the_mac(monkeypatch):

@@ -40,7 +40,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | A new line in a typed message: Enter sends; Shift+Enter, Option+Enter, or New line on the iPhone <br>`call.newline` | yes `ui.html:3640` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:295` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:271` | yes (the page) |
 | A typed line shows at once, Sending then Sent; one the Mac did not take can be sent again <br>`call.type-sending` | yes `ui.html:3599` | yes `apps/PointeKit/Sources/PointeUI/Outbox.swift:71` | yes `apps/PointeKit/Sources/PointeUI/Outbox.swift:71` | yes (the page) |
 | Fix what was heard in a line of yours <br>`call.correct` | yes `ui.html:3590` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:217` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:217` | yes (the page) |
-| Clean up my words <br>`call.polish` | yes `ui_quick.html:118` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:196` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:196` | yes (the page) |
+| Clean up my words <br>`call.polish` | yes `ui_quick.html:121` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:196` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:196` | yes (the page) |
 | The daemon's last problem (a refused key, a vendor down) on screen <br>`call.problem` | yes `ui.html:1827` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:168` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:168` | yes (the page) |
 | Hebrew lines read right to left <br>`call.rtl` | yes `ui.html:1267` | yes `apps/PointeKit/Sources/PointeUI/TextDirection.swift:6` | yes `apps/PointeKit/Sources/PointeUI/TextDirection.swift:6` | yes (the page) |
 | How full the voice model's context is <br>`call.context` | yes `ui.html:1239` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:513` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:513` | yes (the page) |
@@ -66,13 +66,13 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 
 | Feature | Page | iPhone | Mac | Linux hub |
 |---|---|---|---|---|
-| Reply length: Brief, Concise, Detailed or Thorough, a tap away, with a line on what each does <br>`quick.length` | yes `ui_quick.html:107` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:258` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:406` | yes (the page) |
-| Speaking speed, 0.8× to 1.2×, this device's own; greyed, with the reason and the key that brings it, on a voice with no speed number <br>`quick.speed` | yes `ui_quick.html:110` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:268` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:426` | yes (the page) |
-| Clean up my words and Whisper as switches in the row, their state never colour alone <br>`quick.toggles` | yes `ui_quick.html:118` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:284` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:438` | yes (the page) |
-| A change by voice glows on its chip <br>`quick.glow` | yes `ui_quick.html:180` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:365` | yes (the page) |
+| Reply length: Brief, Concise, Detailed or Thorough, a tap away, with a line on what each does <br>`quick.length` | yes `ui_quick.html:110` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:243` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:386` | yes (the page) |
+| Speaking speed, 0.8× to 1.5×, this device's own, on every voice: Pointe makes it itself, with the pitch kept <br>`quick.speed` | yes `ui_quick.html:113` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:254` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:406` | yes (the page) |
+| Clean up my words and Whisper as switches in the row, their state never colour alone <br>`quick.toggles` | yes `ui_quick.html:121` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:264` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:410` | yes (the page) |
+| A change by voice glows on its chip <br>`quick.glow` | yes `ui_quick.html:179` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:345` | yes (the page) |
 | On a narrow screen the row keeps its values: the page moves it to More, the Mac drops the words <br>`quick.narrow` | yes `ui.html:5688` | n/a | yes `apps/macos/PointeMac/Bubble.swift:186` | yes (the page) |
-| A Quick button in the iPhone's header, with a dot while a quick setting is off its default <br>`quick.button` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:232` | n/a | n/a |
-| The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘5 speed, ⇧⌘K clean up my words <br>`quick.keys` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:85` | n/a |
+| A Quick button in the iPhone's header, with a dot while a quick setting is off its default <br>`quick.button` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:217` | n/a | n/a |
+| The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘8 speed, ⇧⌘K clean up my words <br>`quick.keys` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:85` | n/a |
 
 ## Sessions and machines
 
@@ -294,9 +294,9 @@ A feature a surface cannot have, and why. Everything else is on all four.
 | A Quick button in the iPhone's header, with a dot while a quick setting is off its default | Page | the page shows the chips themselves in its top bar |
 | A Quick button in the iPhone's header, with a dot while a quick setting is off its default | Mac | the Mac shows the chips themselves in its title strip |
 | A Quick button in the iPhone's header, with a dot while a quick setting is off its default | Linux hub | the page shows the chips themselves in its top bar |
-| The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘5 speed, ⇧⌘K clean up my words | Page | a browser keeps ⌘1 to ⌘9 for its own tabs |
-| The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘5 speed, ⇧⌘K clean up my words | iPhone | an iPhone has no menu bar; a hardware keyboard is rare on it |
-| The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘5 speed, ⇧⌘K clean up my words | Linux hub | a browser keeps ⌘1 to ⌘9 for its own tabs |
+| The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘8 speed, ⇧⌘K clean up my words | Page | a browser keeps ⌘1 to ⌘9 for its own tabs |
+| The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘8 speed, ⇧⌘K clean up my words | iPhone | an iPhone has no menu bar; a hardware keyboard is rare on it |
+| The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘8 speed, ⇧⌘K clean up my words | Linux hub | a browser keeps ⌘1 to ⌘9 for its own tabs |
 | Which folders a new session may start in | iPhone | the daemon takes this setting at the Mac only (daemon.py: voice/prefs refuses sessions.folders off the Mac) |
 | Back to Pointe from the keyboard: ⌘[ | Page | a browser keeps the key ⌘[ for its own Back, so the page has the button only |
 | Back to Pointe from the keyboard: ⌘[ | iPhone | an iPhone has no menu bar; a hardware keyboard is rare on it |
