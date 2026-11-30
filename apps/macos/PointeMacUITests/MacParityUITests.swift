@@ -1,0 +1,78 @@
+import XCTest
+
+/// The Mac's side of flows the iPhone suite covers on the same -demo fixtures: the scoped yes (its line on the call,
+/// Stop, and its switch in Settings). Screenshots as PointeMacUITests.
+final class MacParityUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() { continueAfterFailure = false }
+    override func tearDown() { app?.terminate() }
+
+    @MainActor private func launch(_ screen: String, _ extra: [String] = []) {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", screen, "-demoEnglish", "-PointeOpenWindow", "YES", "-ApplePersistenceIgnoreState", "YES"] + extra
+        app.launch()
+        app.activate()
+        XCTAssertTrue(app.windows["pointe.main"].waitForExistence(timeout: 10), "the call window opens")
+    }
+
+    @MainActor private func shot(_ name: String) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("macos-app-shots")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? app.windows.firstMatch.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("\(name).png"))
+    }
+
+    @MainActor private func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    /// Words on screen, under `root`: macOS gives a text its words as its value, and some elements as their label.
+    @MainActor private func text(_ words: String, in root: XCUIElement? = nil) -> XCUIElement {
+        (root ?? app).descendants(matching: .any).matching(NSPredicate(format: "value == %@ OR label == %@", words, words)).firstMatch
+    }
+
+    /// What VoiceOver reads for an element: its label, or its words when it has no label.
+    @MainActor private func said(_ element: XCUIElement) -> String { [element.label, (element.value as? String) ?? ""].joined(separator: " ") }
+
+    @MainActor private func value(_ element: XCUIElement) -> String { element.value.map { "\($0)" } ?? "" }
+
+    /// A click inside the element: click() first scrolls it into view, and in a scroll view that has no hit point it fails.
+    @MainActor private func press(_ element: XCUIElement) { element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click() }
+
+    /// An element of an open sheet's list, scrolled to until it can be clicked.
+    @MainActor private func reveal(_ element: XCUIElement) -> XCUIElement {
+        let list = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.windows["pointe.main"]
+        for _ in 0..<8 where !(element.exists && element.isHittable) { list.scroll(byDeltaX: 0, deltaY: -250) }
+        for _ in 0..<8 where !(element.exists && element.isHittable) { list.scroll(byDeltaX: 0, deltaY: 250) }
+        return element
+    }
+
+    @MainActor func testAScopedYesIsALineWithWhoHowOftenTheRequestAndStop() {
+        launch("scopedYes")
+        let used = any("scopedYes.5c0ffee1"), unused = any("scopedYes.5c0ffee2")
+        XCTAssertTrue(used.waitForExistence(timeout: 10), "a line for each request a scoped yes approves again")
+        XCTAssertTrue(unused.exists)
+        XCTAssertTrue(text("Approved again for this session · Approved again 3 times", in: used).exists, "how often")
+        XCTAssertTrue(text("Approved again for this session · Not needed again yet", in: unused).exists)
+        XCTAssertTrue(text("Bash: Run the pricing tests\n{\"command\": \"uv run pytest -q tests/test_pricing.py\"}", in: used).exists,
+                      "the exact request")
+        XCTAssertTrue(text("billing/main", in: used).exists, "who asked")
+        shot("09-scoped-yes")
+        // The upper line's Stop: the dock rests short of its bottom, the lower Stop under its edge (ballerine-io/pointe#32).
+        let stop = used.descendants(matching: .any)["scopedYesStop"].firstMatch
+        XCTAssertTrue(stop.exists)
+        press(stop)
+        XCTAssertTrue(used.waitForNonExistence(timeout: 5), "stopped: the line goes")
+        XCTAssertTrue(unused.exists, "the other stays")
+        XCTAssertFalse(any("scopedYesFailed").exists)
+
+        app.typeKey(",", modifierFlags: .command)
+        XCTAssertTrue(any("microphoneSetting").waitForExistence(timeout: 5))
+        let setting = reveal(any("neverForSessionSetting"))
+        XCTAssertTrue(setting.exists, "Settings → Permissions has the switch")
+        XCTAssertTrue(said(setting).contains("Never approve for the whole session") || text("Never approve for the whole session").exists,
+                      said(setting))
+        XCTAssertEqual(value(setting), "0", "off on a new Mac: a scoped yes is allowed")
+        // That it flips is the Mac smoke's: it presses every switch in Settings through the Accessibility API. A click
+        // from XCUITest at the switch's centre does not move it, and one at its right end lands outside the sheet.
+        shot("10-scoped-yes-setting")
+    }
+}

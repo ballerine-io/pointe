@@ -13,7 +13,8 @@ struct Demo {
                        empty, noSessions, many, longNames, longRequest, hold, speaking, muted,
                        newSession, startPending, longTalk,
                        nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working, addressed,
-                       direct, directRTL, directWorking }
+                       direct, directRTL, directWorking,
+                       scopedYes }
     let screen: Screen
     let status: API.Status
     var notes: [API.Note] = []
@@ -103,6 +104,7 @@ struct Demo {
         case .people, .peopleWatch, .peopleRemoved, .peopleAdded, .peopleAsked, .peopleOpen, .peopleResolved, .peopleStart: peopleJSON(screen)  // PeopleDemo.swift
         case .newSession, .startPending: newSessionJSON(pending: screen == .startPending)  // NewSession.swift
         case .nightShiftStart, .nightShift, .nightShiftLedger, .nightShiftPending: nightShiftJSON(screen)  // NightShift.swift
+        case .scopedYes: scopedYesJSON  // ScopedYes.swift
         default: callJSON
         }
     }

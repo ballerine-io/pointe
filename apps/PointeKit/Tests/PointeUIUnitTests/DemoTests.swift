@@ -27,6 +27,14 @@ final class DemoTests: XCTestCase {
         XCTAssertTrue(hebrew(Demo.source(.machines)), "the default keeps its Hebrew session: the right-to-left checks read it")
     }
 
+    /// The scoped yes's UI tests: two requests approved again, one used three times and one not yet.
+    func testTheScopedYesScreenHasTwoRequestsApprovedAgain() throws {
+        let scoped = try XCTUnwrap(Demo.make(.scopedYes)?.status.sessions.first?.approving_again)
+        XCTAssertEqual(scoped.map(\.uses), [3, 0])
+        XCTAssertEqual(ScopedYesCopy.line(scoped[0]), "Approved again for this session · Approved again 3 times")
+        XCTAssertEqual(ScopedYesCopy.line(scoped[1]), "Approved again for this session · Not needed again yet")
+    }
+
     func testTheDemoPairsWithNothingReal() {
         XCTAssertTrue(Demo.pairing.host.hasSuffix(".invalid"), "a reserved name: it can never reach a machine")
     }

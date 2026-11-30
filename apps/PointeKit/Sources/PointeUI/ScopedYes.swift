@@ -64,3 +64,15 @@ struct ScopedYesLine: View {
         .accessibilityIdentifier("scopedYes.\(scope.id)")
     }
 }
+
+extension Demo {
+    /// Two requests billing/main said "yes for this session" to: one approved again three times, one not needed again yet.
+    static let scopedYesJSON = """
+    {"active": "billing/main", "connected": true, "mode": "orchestrator", "polish": false, "hearing": "",
+     "sessions": [{"name": "billing/main", "working": true, "waiting": false, "needs": null, "harness": "claude-code",
+                   "approving_again": [{"id": "5c0ffee1", "request": "Bash: Run the pricing tests\\n{\\"command\\": \\"uv run pytest -q tests/test_pricing.py\\"}", "uses": 3},
+                                       {"id": "5c0ffee2", "request": "Edit\\nbilling/pricing.py", "uses": 0}]},
+                  {"name": "docs", "working": false, "waiting": false, "needs": null, "harness": "opencode"}],
+     "talk": \(talk)}
+    """
+}

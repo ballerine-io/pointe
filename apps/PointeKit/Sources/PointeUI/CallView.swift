@@ -85,6 +85,7 @@ struct CallView: View {
     @State private var stageHeight: CGFloat = 0
     @State private var topHeight: CGFloat = 0
     @State private var demoAnswered: Set<String> = []  // the demo's requests answered here: their card goes, as a Mac's would
+    @State private var demoStopped: Set<String> = []  // the demo's scoped yeses stopped here: their line goes, likewise
     private let demo: Demo?
 
     init(pairing: Pairing, unpair: @escaping () -> Void, pairAgain: (() -> Void)? = nil, demo: Demo? = nil,
@@ -877,12 +878,12 @@ struct CallView: View {
 
     /// Every request a scoped yes approves again, session by session (the Mac sends them only for its own sessions).
     private var approvingAgain: [(API.Session, API.ApprovingAgain)] {
-        (status?.sessions ?? []).flatMap { s in (s.approving_again ?? []).map { (s, $0) } }
+        (status?.sessions ?? []).flatMap { s in (s.approving_again ?? []).filter { !demoStopped.contains($0.id) }.map { (s, $0) } }
     }
 
     /// Stop approving it again. Never asks for Face ID: it only takes approval away.
     private func stopApprovingAgain(_ s: API.Session, _ scope: API.ApprovingAgain) async -> Bool {
-        if demo != nil { return true }
+        if demo != nil { demoStopped.insert(scope.id); return true }
         return await act { try await call.api.stopApprovingAgain(session: s.name, id: scope.id) }
     }
 
