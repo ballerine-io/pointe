@@ -207,3 +207,6 @@ screens, what each person hears and the limits: [Machines and people](multi-mach
 - **No Mac app, and the iPhone app is built on a Mac.** The phone's browser needs nothing built.
 - **Idle and power checks** (sleep, battery) are macOS only; on Linux they are off.
 - **Nothing starts at login.** `pointe open` or `/pointe:voice` starts the hub when needed.
+- **No reopening a recent session.** Add sessions on a Linux hub joins sessions that are open; it does not offer to
+  reopen one from this week, as a Mac does. Run `claude --resume` in the session's folder yourself:
+  with Join every Claude Code session on (the default), it joins by itself.

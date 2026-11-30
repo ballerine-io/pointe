@@ -240,7 +240,7 @@ session are answered by the transcript reader, as for a harness that cannot fork
 </tr>
 <tr>
 <td>Start</td>
-<td>a new terminal window (<code>open -a Terminal</code> on a <code>.command</code> script; iTerm when it is running) with <code>claude --permission-mode default --name &lt;name&gt; --settings &lt;file&gt;</code>; the settings file's <code>SessionStart</code> hook runs <code>bin/register-session --start &lt;id&gt;</code>, so it joins in attach mode. Mac only.</td>
+<td>a new terminal window (<code>open -a Terminal</code> on a <code>.command</code> script; iTerm when it is running) with <code>claude --permission-mode default --name &lt;name&gt; --settings &lt;file&gt;</code>; the settings file's <code>SessionStart</code> hook runs <code>bin/register-session --start &lt;id&gt;</code>, so it joins in attach mode. On a Linux hub: a window of the tmux session <code>pointe</code> (<code>tmux attach -t pointe</code>), the same command (<a href="../linux/">Linux</a>).</td>
 </tr>
 <tr>
 <td>Discover</td>
@@ -252,7 +252,7 @@ session are answered by the transcript reader, as for a harness that cannot fork
 </tr>
 <tr>
 <td>Reopen</td>
-<td>Start's terminal window with <code>claude --resume &lt;id&gt; --permission-mode default</code>, its <code>SessionStart</code> hook on matcher <code>resume</code>, in the session's folder and account. Mac only.</td>
+<td>Start's terminal window with <code>claude --resume &lt;id&gt; --permission-mode default</code>, its <code>SessionStart</code> hook on matcher <code>resume</code>, in the session's folder and account. Mac only: a Linux hub does not offer its own recent sessions to reopen.</td>
 </tr>
 <tr>
 <td>Stop</td>
