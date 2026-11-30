@@ -1566,7 +1566,7 @@ struct CallView: View {
     }
 
     private func joinSessions(_ keys: [String]) async throws {
-        if demo != nil { return }
+        if demo != nil { return demoJoined(keys) }
         try await call.api.joinSessions(keys)
         await refreshStatus()
     }
@@ -1577,7 +1577,7 @@ struct CallView: View {
     }
 
     private func addSessions(_ body: [String: String]) async throws {
-        if demo != nil { return }
+        if demo != nil { return demoJoined(body["reopen"].map { [$0] } ?? []) }
         try await call.api.addSessions(body)
         await refreshStatus()
     }
@@ -1587,11 +1587,21 @@ struct CallView: View {
         if yes, !(await ownerCheck(AddSessionsSheet.faceIDReason)) { return }
         if demo != nil {
             status?.attach_pending = nil
+            if yes { demoJoined(pick.map { [$0] } ?? (pending.items ?? []).map(\.key)) }
             return
         }
         var body = [yes ? "confirm" : "cancel": pending.id]
         if yes, let pick { body["pick"] = pick }  // one of the choices "which one?" read back
         await act { try await call.api.addSessions(body) }
+    }
+
+    /// The demo's join: each listed session is on the voice at once, as a Mac's next status would show it.
+    private func demoJoined(_ keys: [String]) {
+        for item in Demo.addListing.open + Demo.addListing.recent where keys.contains(item.key) {
+            let there = item.key.hasPrefix("-|") ? nil : item.machine  // "-": this Mac
+            status?.sessions.append(API.Session(name: item.name, working: false, waiting: false, request: nil, request_id: nil,
+                                                voice_can_approve: nil, needs: nil, harness: item.harness, capabilities: nil, machine: there, online: true))
+        }
     }
 
     /// The demo's start: a row under the sessions, then the session itself, as a Mac would show it.

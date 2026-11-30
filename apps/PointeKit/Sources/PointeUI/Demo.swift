@@ -14,7 +14,7 @@ struct Demo {
                        newSession, startPending, longTalk,
                        nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working, addressed,
                        direct, directRTL, directWorking,
-                       scopedYes }
+                       scopedYes, attachPending, attachChoose }
     let screen: Screen
     let status: API.Status
     var notes: [API.Note] = []
@@ -105,6 +105,7 @@ struct Demo {
         case .newSession, .startPending: newSessionJSON(pending: screen == .startPending)  // NewSession.swift
         case .nightShiftStart, .nightShift, .nightShiftLedger, .nightShiftPending: nightShiftJSON(screen)  // NightShift.swift
         case .scopedYes: scopedYesJSON  // ScopedYes.swift
+        case .attachPending, .attachChoose: attachJSON(choose: screen == .attachChoose)  // NewSession.swift
         default: callJSON
         }
     }

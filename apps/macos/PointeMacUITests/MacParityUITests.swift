@@ -1,7 +1,8 @@
 import XCTest
 
 /// The Mac's side of flows the iPhone suite covers on the same -demo fixtures: the scoped yes (its line on the call,
-/// Stop, and its switch in Settings). Screenshots as PointeMacUITests.
+/// Stop, and its switch in Settings), and Add sessions with its read-back card. Join and Start ask for Touch ID or the password, which a hosted runner cannot give, so the
+/// Mac tests stop before them; the iPhone suite answers Face ID in the simulator. Screenshots as PointeMacUITests.
 final class MacParityUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -74,5 +75,35 @@ final class MacParityUITests: XCTestCase {
         // That it flips is the Mac smoke's: it presses every switch in Settings through the Accessibility API. A click
         // from XCUITest at the switch's centre does not move it, and one at its right end lands outside the sheet.
         shot("10-scoped-yes-setting")
+    }
+
+    @MainActor func testAddSessionsListsTicksAndTheReadBackIsACard() {
+        launch("call")
+        let add = any("addSessions")
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "the sessions column's Add sessions")
+        press(add)
+        let recon = any("addSessionsRow.pentest-recon"), invoices = any("addSessionsRow.invoices")
+        XCTAssertTrue(recon.waitForExistence(timeout: 10), "the Mac's listing")
+        XCTAssertTrue(invoices.exists && any("addSessionsRow.docs").exists && any("addSessionsRow.billing-migration").exists)
+        let join = app.buttons.matching(identifier: "addSessionsJoin").firstMatch
+        XCTAssertFalse(join.isEnabled, "nothing ticked")
+        press(recon)
+        press(invoices)
+        XCTAssertTrue(join.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(said(join).contains("Join 2") || join.title == "Join 2", said(join))
+        shot("14-add-sessions")
+        press(app.buttons.matching(identifier: "addSessionsCancel").firstMatch)
+        XCTAssertTrue(recon.waitForNonExistence(timeout: 5), "Cancel closes the sheet")
+        app.terminate()
+
+        launch("attachPending")
+        let line = any("attachLine")
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        let readBack = "Join pentest-recon, the Claude Code session in pentest-notes, and invoices, the Codex session in billing, on studio? Say yes or tap."
+        XCTAssertTrue(said(line).contains(readBack), "the exact read-back: \(said(line))")
+        XCTAssertTrue(any("attachConfirm").exists)
+        shot("15-attach-card")
+        press(any("attachCancel"))
+        XCTAssertTrue(line.waitForNonExistence(timeout: 5), "Cancel drops it, with no Touch ID")
     }
 }

@@ -278,6 +278,25 @@ extension Demo {
      "max_prompt": 4000}
     """.utf8))
 
+    /// The voice read back two of `addListing`'s open sessions to join; or, with `choose`, asked which of two it meant.
+    static func attachJSON(choose: Bool) -> String {
+        let pending = choose ? """
+        {"id": "at-2", "line": "Two sessions fit: one, invoices in billing, open; two, billing-migration in billing, recent. Which one?",
+         "choose": true, "verb": "join", "expires_in": 48,
+         "items": [{"key": "-|codex|t1", "name": "invoices", "harness": "codex", "state": "open"},
+                   {"key": "-|claude-code|c3", "name": "billing-migration", "harness": "claude-code", "state": "recent"}]}
+        """ : """
+        {"id": "at-1", "line": "Join pentest-recon, the Claude Code session in pentest-notes, and invoices, the Codex session in billing, on studio? Say yes or tap.",
+         "choose": false, "verb": "join", "expires_in": 48,
+         "items": [{"key": "-|claude-code|a1", "name": "pentest-recon", "harness": "claude-code", "state": "open"},
+                   {"key": "-|codex|t1", "name": "invoices", "harness": "codex", "state": "open"}]}
+        """
+        return """
+        {"active": "billing/main", "connected": true, "mode": "orchestrator", "polish": false, "hearing": "",
+         "sessions": \(sessions), "talk": \(talk), "attach_pending": \(pending)}
+        """
+    }
+
     /// One session starting and one that did not, under the sessions; or a read-back that waits for a yes or a tap.
     static func newSessionJSON(pending: Bool) -> String {
         let starting = pending ? "[]" : """

@@ -35,6 +35,16 @@ final class DemoTests: XCTestCase {
         XCTAssertEqual(ScopedYesCopy.line(scoped[1]), "Approved again for this session · Not needed again yet")
     }
 
+    /// The add-sessions read-backs name sessions the demo's listing has, and the which-one offers each as a button.
+    func testTheAttachScreensReadBackSessionsTheListingHas() throws {
+        let join = try XCTUnwrap(Demo.make(.attachPending)?.status.attach_pending)
+        XCTAssertFalse(join.choose)
+        let listed = Set((Demo.addListing.open + Demo.addListing.recent).map(\.key))
+        XCTAssertTrue((join.items ?? []).allSatisfy { listed.contains($0.key) }, "the read-back names sessions the listing has")
+        let choose = try XCTUnwrap(Demo.make(.attachChoose)?.status.attach_pending)
+        XCTAssertEqual(choose.choices.map(\.label), ["Join invoices", "Reopen billing-migration"])
+    }
+
     func testTheDemoPairsWithNothingReal() {
         XCTAssertTrue(Demo.pairing.host.hasSuffix(".invalid"), "a reserved name: it can never reach a machine")
     }
