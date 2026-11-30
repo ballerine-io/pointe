@@ -12701,7 +12701,9 @@ async def _status(request: Request) -> dict:
             "invite_ended": _invite_ended(request),
             **PEOPLE.status(_shows_invite(request)),  # `people`, `people_invite`: absent on a machine with no people
             "phones": PHONES.status(),  # Settings → Phone: names and times, never the key or a code
-            "phone_listener": REMOTE.enabled,  # false: no phone can reach this Mac yet; the page's Connect panel says so
+            # false: no phone can reach this machine yet (not set up, or no address listens); the page's Connect panel says so
+            "phone_listener": REMOTE.enabled and bool(REMOTE.listening),
+            **({"phone_listener_problems": list(REMOTE.problems.values())} if REMOTE.problems else {}),
             # Every way to reach this machine, for a paired client to learn (pair.routes_status); never to a page over TLS.
             "routes": _routes() if _shows_invite(request) else [],
             "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
@@ -13297,6 +13299,8 @@ async def _follow_pairing() -> None:
     if REMOTE.changed():
         problem = await REMOTE.restart(only_if_changed=True)
         logger.info(f"phone listener follows the pairing on disk{f': {problem}' if problem else ''}")
+    elif REMOTE.problems:  # an address that could not listen (Docker's bridge down at boot), tried again
+        await REMOTE.retry()
     if state.phone_socket is not None and state.phone_socket_id and not PHONES.holds(state.phone_socket_id):
         await _end_phone_call(None)
     await HUB.drop_unpaired()

@@ -30,8 +30,11 @@ def test_adding_a_route_keeps_the_certificate_and_the_routes_before_it(pair, tmp
     assert got["host"] == "mac.tail1234.ts.net" and got["kind"] == "tailscale", "the first route is still the one lines name"
     assert got["listen"] == ["100.64.0.1", "127.0.0.1"]
     assert [(r["kind"], r["host"]) for r in pair.route_list()] == [("tailscale", "mac.tail1234.ts.net"), ("host", "kite.example.internal")]
+    from remote import Remote
+    listener = Remote(tmp_path)
     pair.setup("kite.example.internal", "127.0.0.1", kind="host", add=True)
     assert len(pair.route_list()) == 2, "the same route again is not a second one"
+    assert not listener.changed(), "nor a new file: the running listener would restart, and drop every link"
 
 
 def test_without_add_a_route_replaces_the_others_as_before(pair, tmp_path):
@@ -73,6 +76,9 @@ def test_the_listener_answers_every_route_name_and_no_other(pair, tmp_path):
     r = Remote(tmp_path)
     assert r._own_host({"host": "mac.tail1234.ts.net:7443"}) and r._own_host({"host": "kite.example.internal:7443"})
     assert not r._own_host({"host": "evil.example:7443"}) and not r._own_host({"host": "127.0.0.1:7443"})
+    port = pair.TLS_PORT  # a browser on the second route: its POSTs and the call's WebSocket carry that origin
+    assert r._own_origin(f"https://kite.example.internal:{port}") and r._own_origin(f"https://mac.tail1234.ts.net:{port}")
+    assert not r._own_origin(f"https://evil.example:{port}")
     pair.setup("alon@kite.example.com", "127.0.0.1", kind="ssh", add=True)
     assert Remote(tmp_path)._own_host({"host": "127.0.0.1:17443"}), "through a tunnel the name is this machine's loopback"
 

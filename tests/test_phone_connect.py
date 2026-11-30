@@ -533,7 +533,7 @@ def test_restart_serves_the_new_certificate_now_and_frees_the_port(pair, tmp_pat
     async def scenario():
         listener.start(app)
         for _ in range(50):
-            if listener._servers and all(s.started for s in listener._servers):
+            if listener.listening:
                 break
             await asyncio.sleep(0.1)
         before = await asyncio.to_thread(_served_fingerprint, port)
@@ -571,7 +571,42 @@ def test_restart_says_why_when_the_port_is_taken(pair, tmp_path, monkeypatch):
         problem = asyncio.run(scenario())
     finally:
         squatter.close()
-    assert problem and "could not listen on 127.0.0.1" in problem and listener._task is None
+    assert problem and "could not listen on 127.0.0.1" in problem and "another program is using it" in problem
+    assert not listener.listening
+
+
+def test_an_address_that_cannot_listen_leaves_the_others_serving_and_is_tried_again(pair, tmp_path, monkeypatch):
+    """`--listen docker` with Docker's bridge down at boot: uvicorn's sys.exit for that one address ended the daemon at
+    start, a restart stopped every address, nothing tried it again, and the status still said the listener was on."""
+    import remote as remote_module
+
+    port = _free_port()
+    monkeypatch.setattr(remote_module, "TLS_PORT", port)
+    pair.setup("first.example.internal", "127.0.0.1", ("192.0.2.1",))  # documentation space: never this machine's
+    listener = Remote(tmp_path)
+
+    async def serving() -> list[str]:
+        for _ in range(50):
+            if listener.listening:
+                break
+            await asyncio.sleep(0.1)
+        return listener.listening
+
+    async def scenario():
+        listener.start(FastAPI())  # at the daemon's start: loopback is the one address that ends it
+        await asyncio.sleep(0)
+        at_start = await serving(), await asyncio.to_thread(_served_fingerprint, port)
+        problem = await listener.restart()
+        after_restart = await serving()
+        await listener.retry()
+        after_retry = await serving()
+        await listener.stop()
+        return at_start, problem, after_restart, after_retry
+
+    (listening, served), problem, after_restart, after_retry = asyncio.run(scenario())
+    assert listening == ["127.0.0.1"] and served == pair.fingerprint()
+    assert "192.0.2.1" in problem and "not an address of this" in problem
+    assert after_restart == after_retry == ["127.0.0.1"]
 
 
 # ---------- the daemon wires it (integration) ----------

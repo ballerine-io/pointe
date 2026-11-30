@@ -169,13 +169,10 @@ def _certificate(host: str) -> None:
             .sign(key, hashes.SHA256()))
     tls = STATE / "tls"
     tls.mkdir(parents=True, exist_ok=True, mode=0o700)
-    old = os.umask(0o077)
-    try:
-        (tls / "key.pem").write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                                         serialization.NoEncryption()))
-        (tls / "cert.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    finally:
-        os.umask(old)
+    # Each whole or not at all: the running daemon restarts its listener on a change it sees mid-write.
+    _write_private(tls / "key.pem", key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                                      serialization.NoEncryption()).decode())
+    _write_private(tls / "cert.pem", cert.public_bytes(serialization.Encoding.PEM).decode())
 
 
 def fingerprint() -> str:
@@ -234,7 +231,10 @@ def setup(host: str, listen: str, also: tuple[str, ...] = (), kind: str | None =
             config["kind"] = first["kind"]
         if len(routes) > 1:
             config["routes"] = routes
-        (STATE / "remote.json").write_text(json.dumps(config) + "\n")
+        text, path = json.dumps(config) + "\n", STATE / "remote.json"
+        # The same route again writes nothing: a new file restarts the running listener, and its links with it.
+        if not path.exists() or path.read_text() != text:
+            _write_private(path, text)
     finally:
         os.umask(old)
 
