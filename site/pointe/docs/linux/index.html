@@ -213,8 +213,9 @@ inherits. The variables are <code>GOOGLE_API_KEY</code>, <code>ANTHROPIC_API_KEY
 <li>
 <p><strong>Connector in Docker's default bridge network</strong> (the console's own command). It reaches the hub at the bridge's
   address, usually <code>172.17.0.1</code>, not <code>127.0.0.1</code>. Run <code>pointe pair host pointe.example.internal --listen docker</code>, and
-  give the resource the address <code>172.17.0.1</code>, port TCP 7443. <code>pointe pair host</code> says so when it finds such a
-  connector. The listener then also answers other containers on that bridge; pairing still guards it.</p>
+  give the resource the address <code>172.17.0.1</code>, port TCP 7443. <code>--listen</code> also takes the address itself, and more
+  than one (repeat it, or a comma list); it refuses an address that is not this machine's. <code>pointe pair host</code> and
+  <code>pointe doctor</code> say so when they find such a connector. The listener then also answers other containers on that bridge; pairing still guards it.</p>
 </li>
 </ul>
 <h2 id="your-sessions">Your sessions</h2>

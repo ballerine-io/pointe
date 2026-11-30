@@ -243,7 +243,10 @@ def test_doctor_on_linux_says_this_computer_and_no_mac_or_colima(state, monkeypa
     """On Linux the doctor said "This Mac can't look up …" and "run `colima start`": no Mac, no Colima there."""
     import doctor
 
+    import pair
+
     monkeypatch.setattr(phone_check, "ON_MAC", False, raising=False)
+    monkeypatch.setattr(pair, "_bridged_connector", lambda: None)
     monkeypatch.setattr(doctor, "state_dir", lambda: state)
     for answer in ("no_name", "no_answer", "other_certificate", "ok"):
         scripted(monkeypatch, {"127.0.0.1": "ok", NAME: answer})
@@ -265,6 +268,41 @@ def test_doctor_on_a_mac_keeps_the_colima_hint(state, monkeypatch):
     assert f"This Mac can't look up {NAME}, so it can't check the route." in out
     assert "Is the connector on the Mac running?" in out and "run `colima start`" in out
     assert f"route    {NAME} · a name you route yourself (Twingate, a VPN or a tunnel)" in out and "((" not in out
+
+
+def test_doctor_on_linux_says_to_listen_on_the_bridge_when_a_twingate_connector_sits_on_it(state, monkeypatch):
+    """Found live: the console's own `docker run` puts the connector on Docker's bridge, it reaches the box at
+    172.17.0.1, and `ss` showed only 127.0.0.1:7443 listening."""
+    import doctor
+    import pair
+
+    monkeypatch.setattr(phone_check, "ON_MAC", False)
+    monkeypatch.setattr(doctor, "state_dir", lambda: state)
+    monkeypatch.setattr(pair, "_bridged_connector", lambda: "twingate-clever-cobra")
+    monkeypatch.setattr(pair, "_docker_bridge", lambda: "172.17.0.1")
+    scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "no_name"})
+    out = "\n".join(doctor.phone_lines())
+    assert "twingate-clever-cobra" in out and "Docker's bridge network" in out
+    assert f"pointe pair host {NAME} --listen 172.17.0.1" in out
+
+
+def test_doctor_says_nothing_of_the_bridge_without_a_bridged_connector_on_linux(state, monkeypatch):
+    import doctor
+    import pair
+
+    monkeypatch.setattr(doctor, "state_dir", lambda: state)
+    monkeypatch.setattr(pair, "_docker_bridge", lambda: "172.17.0.1")
+    scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "ok"})
+    asked = []
+    monkeypatch.setattr(pair, "_bridged_connector", lambda: asked.append(1) or "twingate-clever-cobra")
+    assert "--listen" not in "\n".join(doctor.phone_lines()) and not asked, "a Mac's connector reaches 127.0.0.1"
+    monkeypatch.setattr(phone_check, "ON_MAC", False)
+    monkeypatch.setattr(pair, "_bridged_connector", lambda: None)
+    assert "--listen" not in "\n".join(doctor.phone_lines()), "no connector on a bridge"
+    monkeypatch.setattr(pair, "_bridged_connector", lambda: "twingate-clever-cobra")
+    remote = json.loads((state / "remote.json").read_text())
+    (state / "remote.json").write_text(json.dumps({**remote, "listen": ["127.0.0.1", "172.17.0.1"]}))
+    assert "--listen" not in "\n".join(doctor.phone_lines()), "already listening on the bridge"
 
 
 def test_doctor_with_no_phone_route_says_how_to_set_one_up(tmp_path, monkeypatch):

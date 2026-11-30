@@ -95,8 +95,9 @@ Or on the hub's page: **Settings → Phone → Connect your phone**. It lists th
   `pointe pair host pointe.example.internal`.
 - **Connector in Docker's default bridge network** (the console's own command). It reaches the hub at the bridge's
   address, usually `172.17.0.1`, not `127.0.0.1`. Run `pointe pair host pointe.example.internal --listen docker`, and
-  give the resource the address `172.17.0.1`, port TCP 7443. `pointe pair host` says so when it finds such a
-  connector. The listener then also answers other containers on that bridge; pairing still guards it.
+  give the resource the address `172.17.0.1`, port TCP 7443. `--listen` also takes the address itself, and more
+  than one (repeat it, or a comma list); it refuses an address that is not this machine's. `pointe pair host` and
+  `pointe doctor` say so when they find such a connector. The listener then also answers other containers on that bridge; pairing still guards it.
 
 ## Your sessions
 

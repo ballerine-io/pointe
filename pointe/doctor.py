@@ -259,7 +259,29 @@ def phone_lines() -> list[str]:
             wifi = pair._wifi()[0]
         except SystemExit:
             pass
-    return ["Phone:"] + phone_check.lines(phone_check.check(state_dir(), phone_port(), wifi=wifi))
+    return ["Phone:"] + phone_check.lines(phone_check.check(state_dir(), phone_port(), wifi=wifi)) + _bridge_lines(host)
+
+
+def _bridge_lines(host: str) -> list[str]:
+    """Off a Mac, a Twingate connector on Docker's bridge reaches this machine at the bridge's address, never at
+    127.0.0.1: say so when the listener is not on it. Best effort, from `docker ps` and `ip` without sudo."""
+    import phone_check
+
+    if phone_check.ON_MAC or not host or phone_check.route_kind(host) != "name":
+        return []
+    import pair
+
+    connector, bridge = pair._bridged_connector(), pair._docker_bridge()
+    try:
+        listen = json.loads((state_dir() / "remote.json").read_text()).get("listen") or []
+    except (OSError, ValueError):
+        listen = []
+    if not connector or not bridge or bridge in listen:
+        return []
+    return [f"  PROBLEM  The Twingate connector {connector} runs on Docker's bridge network: it reaches this computer at "
+            f"{bridge}, and the listener is not there.",
+            f"  Fix: pointe pair host {host} --listen {bridge}, and give its resource the address {bridge}. Or start "
+            "the connector with --network host (bin/voice-connector does)."]
 
 
 def node_lines() -> list[str] | None:

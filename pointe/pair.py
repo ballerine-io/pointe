@@ -8,8 +8,9 @@
   pointe pair ssh <user@host>  a client's own SSH tunnel to this machine's 127.0.0.1 (the Mac app, other machines)
       --add                  (any route) beside the routes there are, with the same certificate: no client pairs again
                              (Cloudflare Tunnel with Access: the phone's browser only; the app pins this Mac's certificate)
-      --listen <address>     also on this private address: `docker` is Docker's bridge, for a Twingate connector in a
-                             container on the default bridge network (docs/linux.md)
+      --listen <address>     also on this private address of this machine (repeat it, or a comma list; 127.0.0.1
+                             stays): `docker` is Docker's bridge, for a Twingate connector in a container on the
+                             default bridge network (docs/linux.md)
   pointe pair show           the QR code again
   pointe pair link           the address that pairs a phone's browser page
   pointe pair rotate         a new certificate and pairing link; signs out every phone, browser and machine (pair again)
@@ -112,6 +113,17 @@ def _bridged_connector() -> str | None:
     return None
 
 
+def _is_local(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """One of this machine's own addresses: only those can be bound (no packet is sent)."""
+    family = socket.AF_INET6 if address.version == 6 else socket.AF_INET
+    try:
+        with socket.socket(family, socket.SOCK_STREAM) as probe:
+            probe.bind((str(address), 0))
+    except OSError:
+        return False
+    return True
+
+
 def _listen_address(typed: str) -> str:
     """An address `--listen` may add: `docker` (the bridge), or a private IPv4 or IPv6 address of this machine. Never
     0.0.0.0 or a public address: the listener would answer every network."""
@@ -127,6 +139,9 @@ def _listen_address(typed: str) -> str:
     if address is None or address.is_unspecified or not address.is_private:
         raise SystemExit(f"--listen {typed}: give a private address of this machine, such as Docker's bridge "
                          "(--listen docker, usually 172.17.0.1). Nothing was changed.")
+    if not _is_local(address):
+        raise SystemExit(f"--listen {typed}: not an address of this machine, so nothing could listen on it. Give one "
+                         "of its own, such as Docker's bridge (--listen docker). Nothing was changed.")
     return str(address)
 
 
@@ -540,9 +555,10 @@ def main(argv: list[str]) -> None:
             raise SystemExit(f"{argv[1]!r} is not a host name: letters, digits, hyphens and dots only, such as "
                              "mac.example.internal. Nothing was changed.")
         rest = [a for a in argv[2:] if a not in ("--public", "--add")]
-        if rest and (len(rest) != 2 or rest[0] != "--listen"):
+        if rest[::2] != ["--listen"] * len(rest[::2]) or len(rest) % 2:
             raise SystemExit(__doc__.strip())
-        also = (_listen_address(rest[1]),) if rest else ()
+        typed = [one.strip() for value in rest[1::2] for one in value.split(",") if one.strip()]
+        also = tuple(dict.fromkeys(a for a in map(_listen_address, typed) if a != listen))
     else:
         raise SystemExit(__doc__.strip())
     also = also if argv[0] == "host" else ()
