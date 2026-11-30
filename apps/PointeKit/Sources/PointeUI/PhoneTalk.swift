@@ -58,6 +58,9 @@ public final class PhoneTalk: TalkLauncher, CallShell {
     /// "Call kite" on the call: the root switches to that machine and dials it (PointeRoot).
     var handoff: ((String) -> Void)?
 
+    /// The Mac's agents changed: the app tells Shortcuts, which lists them under "Talk to <agent>".
+    public var agentsChanged: (() -> Void)?
+
     /// A call is up or on its way: a switch of machine takes it along.
     var live: Bool { call.map { $0.state != .off } ?? false }
 
@@ -85,6 +88,7 @@ public final class PhoneTalk: TalkLauncher, CallShell {
         case .open:
             call.talkToggle()
             showActivity(call)
+            if lastStatus?.direct != nil { return TalkOutcome(TalkLaunchCopy.talking) }  // in a conversation the press is the agent's
             Task { await orchestrate(call.api) }  // while you talk: the words go only at the send
             return TalkOutcome(TalkLaunchCopy.talkingNow)
         case .send:
@@ -111,6 +115,53 @@ public final class PhoneTalk: TalkLauncher, CallShell {
         await endActivity(problem: nil)  // first: once the call stops, nothing keeps the app running
         if let call, call.state != .off { await call.hangUpAndWait() }
         return TalkOutcome(wasOpen ? TalkLaunchCopy.cancelled : TalkLaunchCopy.hungUp)
+    }
+
+    // MARK: a direct conversation with an agent (PointeKit's DirectEntry; Direct.swift)
+
+    /// "Talk to <agent>" from Siri, Shortcuts or the Action button. The app is in front (the intent opens it), and the
+    /// call screen carries the step out: it dials when no call is up, then switches. Nothing is sent to the agent.
+    public func talk(to agent: String) async -> TalkOutcome {
+        guard PairingStore.load() != nil else { return .refused(.notPaired) }
+        let now = DirectEntry.Now(paired: true, call: Self.phase(call?.state ?? .off), agents: lastStatus == nil ? nil : DirectRule.agents(lastStatus))
+        switch DirectEntry.step(.intent, agent: agent, now: now) {
+        case .refuse(let why): return TalkOutcome(DirectTalkCopy.said(why))
+        case .enter(let name), .dial(let name), .ask(let name), .read(let name):
+            DirectOpener.shared.want(name, .intent)
+            return TalkOutcome(DirectTalkCopy.entered(name))
+        }
+    }
+
+    /// The agents the Mac last told this phone about; kept across launches, so Shortcuts can offer them with no call up.
+    public func agentNames() -> [String] {
+        lastStatus.map(DirectRule.agents) ?? (UserDefaults.standard.stringArray(forKey: Self.agentsKey) ?? [])
+    }
+
+    static let agentsKey = "pointe.direct.agents"
+
+    /// The Live Activity's Stop and Back. Only these two words ever go to the conversation from outside the app: never
+    /// "send", which would put words in front of an agent, and nothing that answers a request (tests/test_widget.py).
+    public func stopAgent() async -> TalkOutcome {
+        guard let (call, direct) = conversation() else { return TalkOutcome(TalkLaunchCopy.nothingSent) }
+        do { try await call.api.direct("stop") } catch { return TalkOutcome(DirectCopy.notReached(DirectTalkCopy.stop, direct.name, nil)) }
+        return await conversationChanged(call, DirectTalkCopy.stop)
+    }
+
+    public func leaveAgent() async -> TalkOutcome {
+        guard let (call, direct) = conversation() else { return TalkOutcome(TalkLaunchCopy.nothingSent) }
+        do { try await call.api.direct("back") } catch { return TalkOutcome(DirectCopy.notReached(DirectTalkCopy.back, direct.name, nil)) }
+        return await conversationChanged(call, DirectTalkCopy.back)
+    }
+
+    private func conversation() -> (Call, API.Direct)? {
+        guard let call, call.state == .live, let direct = lastStatus?.direct else { return nil }
+        return (call, direct)
+    }
+
+    private func conversationChanged(_ call: Call, _ what: String) async -> TalkOutcome {
+        if let status = try? await call.api.status() { publish(status, reach: .ok) }
+        refreshActivity()
+        return TalkOutcome(what)
     }
 
     private func now(_ call: Call) -> TalkLaunch.Now {
@@ -175,7 +226,11 @@ public final class PhoneTalk: TalkLauncher, CallShell {
     }
 
     private func activityState(_ call: Call?) -> TalkActivityState {
-        TalkActivityState.of(call: Self.phase(call?.state ?? .off), ptt: call?.talk.ptt ?? true, pressOpen: call?.talk.isOpen == true,
+        if let call, call.state == .live, let direct = lastStatus?.direct {  // "With mika": Stop, the talk button, Back
+            return TalkActivityState.with(DirectRule.now(direct), ptt: call.talk.ptt, pressOpen: call.talk.isOpen,
+                                          talkLabel: call.talkStyle.label, needs: MachineView(lastStatus).needingYou(), mac: macName(lastStatus))
+        }
+        return TalkActivityState.of(call: Self.phase(call?.state ?? .off), ptt: call?.talk.ptt ?? true, pressOpen: call?.talk.isOpen == true,
                              speaking: call?.botSpeaking == true, note: call?.talkNote, needs: MachineView(lastStatus).needingYou(),
                              mac: macName(lastStatus), problem: call?.problem)
     }
@@ -240,7 +295,14 @@ public final class PhoneTalk: TalkLauncher, CallShell {
 
     /// The widget's look: nil `reach` when nothing was asked (no pairing).
     func publish(_ status: API.Status?, reach: TalkSnapshot.Reach?) {
-        if let status { lastStatus = status }
+        if let status {
+            let agents = DirectRule.agents(status)
+            if agents != lastStatus.map(DirectRule.agents) {  // "Talk to <agent>" in Shortcuts and Siri offers the Mac's agents
+                UserDefaults.standard.set(agents, forKey: Self.agentsKey)
+                agentsChanged?()
+            }
+            lastStatus = status
+        }
         let paired = pairing != nil || PairingStore.load() != nil
         let snapshot = TalkSnapshot(outside: store.outside, paired: paired, reach: reach ?? .unreachable, mac: macName(lastStatus),
                                     needs: reach == .ok ? MachineView(lastStatus).needingYou() : 0,

@@ -32,6 +32,8 @@ struct CallView: View {
     @State private var showMeetingSettings = false
     @State private var showVoiceLock = false
     @State private var showApprovals = false
+    @State private var showVoices = false
+    @State private var demoVoices = DemoVoices()
     @State private var showConflictSettings = false
     @State private var showAlerts = false
     @State private var showIgnored = false
@@ -64,6 +66,9 @@ struct CallView: View {
     /// A machine invite that opened the app (pointe://machine?…): Add a machine opens on it, and sends nothing by itself.
     private var incoming: Binding<String?>
     @State private var showAgents = false      // Settings → Agents (Agents.swift)
+    @State private var profileOf: AgentName?   // an agent's conversation profile (AgentProfile.swift)
+    @State private var askingTalk: AgentName?  // "Talk to mika?": a link asked for the conversation (Direct.swift)
+    @State private var afterSheet: AfterSheet? // what a sheet asked for as it closed: opened once it has
     @State private var showPeople = false      // `-sheet people`: the People sheet by itself, for screenshots and UI tests
     @State private var showAddMachine = false  // `-sheet addMachine`, likewise
     @State private var machinesNext = false    // a machine was added from a link: the Machines list opens once that sheet has closed
@@ -80,6 +85,7 @@ struct CallView: View {
     @State private var stageHeight: CGFloat = 0
     @State private var topHeight: CGFloat = 0
     @State private var demoAnswered: Set<String> = []  // the demo's requests answered here: their card goes, as a Mac's would
+    @State private var demoStopped: Set<String> = []  // the demo's scoped yeses stopped here: their line goes, likewise
     private let demo: Demo?
 
     init(pairing: Pairing, unpair: @escaping () -> Void, pairAgain: (() -> Void)? = nil, demo: Demo? = nil,
@@ -109,6 +115,7 @@ struct CallView: View {
         switch demo == nil ? nil : UserDefaults.standard.string(forKey: "sheet") {
         case "voiceLock": _showVoiceLock = State(initialValue: true)
         case "approvals": _showApprovals = State(initialValue: true)
+        case "voices": _showVoices = State(initialValue: true)
         case "briefing": _showBriefing = State(initialValue: true)
         case "briefingSettings": _showBriefingSettings = State(initialValue: true)
         case "meetingSettings": _showMeetingSettings = State(initialValue: true)
@@ -118,6 +125,7 @@ struct CallView: View {
         case "people": _showPeople = State(initialValue: true)
         case "agents": _showAgents = State(initialValue: true)
         case "agentReply": AgentReplyOpener.shared.agent = AgentName(id: "hermes")  // as a tap on "hermes replied" does
+        case "agentProfile": _profileOf = State(initialValue: AgentName(id: "mika"))
         case "addMachine": _showAddMachine = State(initialValue: true)
         case "conflictSettings": _showConflictSettings = State(initialValue: true)
         case "showSettings": _showSettings = State(initialValue: true)
@@ -266,6 +274,8 @@ struct CallView: View {
                     .transition(.opacity)
                     .safeAreaInset(edge: .top, spacing: 0) { top }
                     .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
+            } else if let direct = status?.direct {  // a direct conversation with an agent: her name is the header
+                directScreen(direct)
             } else {
                 chat
             }
@@ -323,7 +333,8 @@ struct CallView: View {
                 .sheetSurface()
         }
         .background(machineSheets)
-        .background(AgentReplyPresenter(load: agentReplies))
+        .background(directSheets)
+        .background(AgentReplyPresenter(load: agentReplies, talk: { DirectOpener.shared.want($0, .tap) }))
         .sheet(item: $editing) { turn in
             EditTurnSheet(turn: turn) { text in await correct(turn, text) }
                 .presentationDetents([.medium])
@@ -378,6 +389,9 @@ struct CallView: View {
         .onChange(of: showing?.id) { showFollow.follow(showing) }
         .sheet(isPresented: $showApprovals) {
             ApprovalsSheet(load: loadApprovals).sheetSurface()
+        }
+        .sheet(isPresented: $showVoices) {
+            VoicesSheet(actions: voicesActions).sheetSurface()
         }
         .sheet(isPresented: $showAbout) {
             AboutSheet(mac: status?.version).presentationDetents([.medium]).sheetSurface()
@@ -650,7 +664,7 @@ struct CallView: View {
 
     private var settingsActions: CallSettingsActions {
         CallSettingsActions(setMicrophone: setMicrophone, setTalkStyle: { call.talkStyle = $0 }, setPatience: setPatience, setWaitCue: setWaitCue, setProgress: setProgress, setSessionTones: setSessionTones,
-                            setNewSessionPermissions: setNewSessionPermissions, setNeverForSession: setNeverForSession,
+                            setNewSessionPermissions: setNewSessionPermissions, setNeverForSession: setNeverForSession, setAutoJoin: setAutoJoin,
                             setPolish: { on in Task { await setPolish(on) } }, setWhisper: { on in Task { await setWhisper(on) } },
                             setDriveSuggest: { sensors.setEnabled($0) },
                             setOutside: { on in
@@ -700,6 +714,7 @@ struct CallView: View {
         case .dictionary: showDictionary = true
         case .voiceLock: showVoiceLock = true
         case .approvals: showApprovals = true
+        case .voices: showVoices = true
         case .conflicts: showConflictSettings = true
         case .show: showSettings = true
         case .about: showAbout = true
@@ -712,7 +727,10 @@ struct CallView: View {
     private var bottom: some View {
         Dock(limit: dockLimit, anchor: driving ? .top : .bottom) {  // driving, no card has a button: it reads from its top
             learnedToast
-            if let held = status?.held, HeldCopy.badge(held) != nil, !driving {  // session mode: shown, never spoken
+            if let lines = status?.voice_lines, !lines.isEmpty, !driving {  // what a voice-only control just did, and why
+                VoiceLinesStrip(lines: lines).transition(.opacity)
+            }
+            if let held = status?.held, HeldCopy.badge(held) != nil, !driving, status?.direct == nil {  // session mode: shown, never spoken; a conversation has it in its header
                 HeldBadge(held: held, open: demo?.screen == .held, tell: { Task { await tellHeld() } })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -751,8 +769,9 @@ struct CallView: View {
             if driving, let request = waiting.first {
                 DriveRequestCard(session: request, status: status, more: waiting.count - 1)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if let request = waiting.first {
-                RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines, answer: answer)
+            } else if let request = shownRequest {
+                RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines,
+                            asks: directAsks(request), answer: answer)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 if voiceUnsure { unsureNote }
                 if waiting.count > 1 {
@@ -791,7 +810,7 @@ struct CallView: View {
             BottomBar(phase: phase, muted: muted, dump: dumping && dump == nil ? API.BrainDump(id: "want", state: "dumping", since: nil, thoughts: []) : dump,
                       typing: typing, mic: micTapped, listen: dumpButton, type: { withAnimation(.snappy) { typing.toggle() } },
                       sessions: { showSessions = true }, hangUp: { call.hangUp() }, talk: ringTalk,
-                      trace: call.talkTrace, driving: driving)
+                      trace: call.talkTrace, driving: driving, conversation: directBar)
             #if DEBUG
             NetTraceProbe(call: call)
             #endif
@@ -859,12 +878,12 @@ struct CallView: View {
 
     /// Every request a scoped yes approves again, session by session (the Mac sends them only for its own sessions).
     private var approvingAgain: [(API.Session, API.ApprovingAgain)] {
-        (status?.sessions ?? []).flatMap { s in (s.approving_again ?? []).map { (s, $0) } }
+        (status?.sessions ?? []).flatMap { s in (s.approving_again ?? []).filter { !demoStopped.contains($0.id) }.map { (s, $0) } }
     }
 
     /// Stop approving it again. Never asks for Face ID: it only takes approval away.
     private func stopApprovingAgain(_ s: API.Session, _ scope: API.ApprovingAgain) async -> Bool {
-        if demo != nil { return true }
+        if demo != nil { demoStopped.insert(scope.id); return true }
         return await act { try await call.api.stopApprovingAgain(session: s.name, id: scope.id) }
     }
 
@@ -1120,7 +1139,7 @@ struct CallView: View {
 
     private func loadPrefs() async -> API.Prefs? {
         // A demo's Mac has every setting: the waiting sound on and the progress updates off, as a new Mac has them.
-        demo != nil ? try? JSONDecoder().decode(API.Prefs.self, from: Data(#"{"thinking.cue": true, "progress.spoken": false, "reports.tones": false, "sessions.permissions": "skip", "approvals.never_for_session": false}"#.utf8)) : try? await call.api.prefs()
+        demo != nil ? try? JSONDecoder().decode(API.Prefs.self, from: Data(#"{"thinking.cue": true, "progress.spoken": false, "reports.tones": false, "sessions.permissions": "skip", "approvals.never_for_session": false, "sessions.auto_join": true}"#.utf8)) : try? await call.api.prefs()
     }
 
     private func savePrefs(_ change: [String: any Sendable]) async -> Bool {
@@ -1273,6 +1292,30 @@ struct CallView: View {
         return try? await call.api.approvals().approvals
     }
 
+    /// Voices (Voices.swift): what the Voices sheet, and any screen with a voice field in it, asks of the Mac. On the
+    /// demo the answers are the sample's own, changed in memory.
+    var voicesActions: VoicesActions {
+        VoicesActions(
+            load: {
+                if demo != nil { return demoVoices.now }
+                return try? await call.api.voices()
+            },
+            change: { body in
+                if demo != nil { return .success(demoVoices.apply(body)) }
+                do { return .success(try await call.api.changeVoices(body)) } catch { return .failure(.from(error)) }
+            },
+            all: {
+                if demo != nil { return .success(demoVoices.all()) }
+                do { return .success(try await call.api.voicesAll()) } catch { return .failure(.from(error)) }
+            },
+            preview: { voice, language, who in
+                if demo != nil { return .success(DemoVoices.silence) }
+                let speed = status?.quick?.speed_shown == true ? (status?.quick?.speeds?[QuickRule.surface] ?? 1) : 1
+                do { return .success(try await call.api.voicePreview(voice: voice, language: language, who: who, speed: speed)) }
+                catch { return .failure(.from(error)) }
+            })
+    }
+
     private func loadDictionary() async -> Result<API.DictionaryPage, VocabularyFailure> {
         if demo != nil { return .success(demoDictionary.page) }
         do { return .success(try await call.api.dictionary()) } catch { return .failure(.from(error)) }
@@ -1367,6 +1410,13 @@ struct CallView: View {
         Task {
             if demo != nil { prefs?.neverForSession = on; return }
             if !(await savePrefs(["approvals.never_for_session": on])) { problem = ThinkingCopy.failed }
+        }
+    }
+
+    private func setAutoJoin(_ on: Bool) {
+        Task {
+            if demo != nil { prefs?.autoJoin = on; return }
+            if !(await savePrefs(["sessions.auto_join": on])) { problem = ThinkingCopy.failed }
         }
     }
 
@@ -1467,7 +1517,11 @@ struct CallView: View {
 
     /// Talk to one session only: it becomes the active one, in session mode.
     private func focus(_ name: String) {
-        if demo != nil { status?.active = name; status?.mode = "session"; return }
+        if demo != nil {
+            // A tap on an agent opens the conversation with it, as the Mac answers a switch to one.
+            if status?.sessions.first(where: { $0.name == name })?.is_agent == true { status = Demo.entering(name, from: status); return }
+            status?.active = name; status?.mode = "session"; status?.direct = nil; return
+        }
         Task {
             await act {
                 try await call.api.switchTo(name)
@@ -1519,7 +1573,7 @@ struct CallView: View {
     }
 
     private func joinSessions(_ keys: [String]) async throws {
-        if demo != nil { return }
+        if demo != nil { return demoJoined(keys) }
         try await call.api.joinSessions(keys)
         await refreshStatus()
     }
@@ -1530,7 +1584,7 @@ struct CallView: View {
     }
 
     private func addSessions(_ body: [String: String]) async throws {
-        if demo != nil { return }
+        if demo != nil { return demoJoined(body["reopen"].map { [$0] } ?? []) }
         try await call.api.addSessions(body)
         await refreshStatus()
     }
@@ -1540,11 +1594,21 @@ struct CallView: View {
         if yes, !(await ownerCheck(AddSessionsSheet.faceIDReason)) { return }
         if demo != nil {
             status?.attach_pending = nil
+            if yes { demoJoined(pick.map { [$0] } ?? (pending.items ?? []).map(\.key)) }
             return
         }
         var body = [yes ? "confirm" : "cancel": pending.id]
         if yes, let pick { body["pick"] = pick }  // one of the choices "which one?" read back
         await act { try await call.api.addSessions(body) }
+    }
+
+    /// The demo's join: each listed session is on the voice at once, as a Mac's next status would show it.
+    private func demoJoined(_ keys: [String]) {
+        for item in Demo.addListing.open + Demo.addListing.recent where keys.contains(item.key) {
+            let there = item.key.hasPrefix("-|") ? nil : item.machine  // "-": this Mac
+            status?.sessions.append(API.Session(name: item.name, working: false, waiting: false, request: nil, request_id: nil,
+                                                voice_can_approve: nil, needs: nil, harness: item.harness, capabilities: nil, machine: there, online: true))
+        }
     }
 
     /// The demo's start: a row under the sessions, then the session itself, as a Mac would show it.
@@ -1647,7 +1711,7 @@ struct CallView: View {
         .sheet(isPresented: $showPeople) {
             PeopleSheet(status: status, actions: peopleActions).presentationDetents([.large]).sheetSurface()
         }
-        .sheet(isPresented: $showAgents) {
+        .sheet(isPresented: $showAgents, onDismiss: openAfterSheet) {
             AgentsSheet(actions: agentsActions, elsewhere: status?.agent_disclosure).presentationDetents([.large]).sheetSurface()
         }
         // Added from the page or a terminal: the same one line, here, when the Machines sheet is not the one showing it.
@@ -1683,12 +1747,127 @@ struct CallView: View {
     private func machineAdded(_ machine: API.MachineAdded) { disclosures.machineAdded(machine) }
 
     private var agentsActions: AgentsActions {
-        if demo != nil { return Demo.agentsActions(ownerCheck: ownerCheck) }
+        let profile: (String) -> Void = { afterSheet = .profile($0) }, talk: (String) -> Void = { afterSheet = .talk($0) }
+        if demo != nil { return Demo.agentsActions(ownerCheck: ownerCheck, profile: profile, talk: talk) }
         let api = call.api
         return AgentsActions(ownerCheck: ownerCheck, load: { try await api.agents() },
                              add: { try await api.addAgent(kind: $0, name: $1, url: $2, secret: $3, agent: $4) },
                              remove: { try await api.removeAgent($0) },
-                             seen: { name in try? await api.agentSeen(name) })
+                             seen: { name in try? await api.agentSeen(name) }, profile: profile, talk: talk)
+    }
+
+    // MARK: a direct conversation with an agent (Direct.swift, DirectView.swift, AgentProfile.swift)
+
+    /// What a sheet asked for as it closed; two sheets are never put up at once.
+    enum AfterSheet: Equatable { case profile(String), talk(String), voices }
+
+    private func openAfterSheet() {
+        guard let next = afterSheet else { return }
+        afterSheet = nil
+        switch next {
+        case .profile(let name): profileOf = AgentName(id: name)
+        case .talk(let name): DirectOpener.shared.want(name, .tap)
+        case .voices: showVoices = true
+        }
+    }
+
+    private func directScreen(_ direct: API.Direct) -> some View {
+        DirectScreen(direct: direct, session: status?.sessions.first { $0.name == direct.agent }, held: status?.held, hearing: hearing,
+                     demoBadge: demo?.tried == true ? { call.hangUp(); unpair() } : nil, actions: directActions,
+                     headerHeight: { topHeight = $0 })
+            .transition(.opacity)
+            .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
+    }
+
+    private var directActions: DirectActions {
+        DirectActions(act: { await directDo($0, text: nil) }, send: { await directDo("send", text: $0) },
+                      tell: { Task { await tellHeld() } },
+                      profile: { if let name = status?.direct?.agent { profileOf = AgentName(id: name) } },
+                      settings: { showCallSettings = true }, microphone: setMicrophone)
+    }
+
+    /// Stop and Again in the bar, where the brain dump and the sessions are outside a conversation.
+    private var directBar: BottomBar.Conversation? {
+        guard let direct = status?.direct, !driving, !dumping else { return nil }
+        return BottomBar.Conversation(canStop: DirectRule.showsStop(direct), canAgain: DirectRule.showsAgain(direct),
+                                      stop: { Task { if let why = await directDo("stop", text: nil) { problem = DirectCopy.notReached(DirectCopy.stop, direct.name, why) } } },
+                                      again: { Task { if let why = await directDo("again", text: nil) { problem = DirectCopy.notReached(DirectCopy.again, direct.name, why) } } })
+    }
+
+    /// Nil when the Mac did it; else its words for why not ("" when it did not answer at all).
+    private func directDo(_ action: String, text: String?) async -> String? {
+        if demo != nil { status = Demo.after(action, text: text, status: status); return nil }
+        do {
+            try await call.api.direct(action, text: text)
+        } catch API.Failure.status(_, let detail) {
+            return detail.hasPrefix("HTTP ") ? "" : detail
+        } catch {
+            return ""
+        }
+        await refreshStatus()
+        return nil
+    }
+
+    /// In a conversation the agent's own request comes first: it is the one being talked to.
+    private var shownRequest: API.Session? {
+        guard let direct = status?.direct else { return waiting.first }
+        return DirectRule.first(waiting, agent: direct.agent)
+    }
+
+    /// In a conversation a request is Pointe's to ask, in Pointe's voice: the card says so, and what a yes answers.
+    private func directAsks(_ request: API.Session) -> RequestCard.Asks? {
+        guard let direct = status?.direct else { return nil }
+        return RequestCard.Asks(name: request.name == direct.agent ? direct.name : machines.label(request),
+                                scoped: DirectRule.scopedYesAllowed(request))
+    }
+
+    private var profileActions: AgentProfileActions {
+        let voices: () -> Void = { afterSheet = .voices }, talk: (String) -> Void = { afterSheet = .talk($0) }
+        if demo != nil { return Demo.agentProfileActions(voices: voices, talk: talk) }
+        let api = call.api
+        return AgentProfileActions(load: { try await api.agentProfile($0) }, save: { try await api.setAgentProfile($0, $1, $2) },
+                                   voices: voices, talk: talk)
+    }
+
+    /// The conversation's own sheets, and the wish to talk to an agent that came from outside the screen.
+    private var directSheets: some View {
+        Color.clear
+            .sheet(item: $profileOf, onDismiss: openAfterSheet) { agent in
+                AgentProfileSheet(name: agent.id, actions: profileActions).agentProfileSurface()
+            }
+            .sheet(item: $askingTalk) { agent in
+                DirectAskSheet(name: agent.id) { enterConversation(agent.id) }
+                    .presentationDetents([.medium]).sheetSurface()
+            }
+            .onChange(of: DirectOpener.shared.wanted, initial: true) { _, wish in if let wish { directWanted(wish) } }
+    }
+
+    /// A link, the App Intent, a tap on "<agent> replied", the Mac's menu: DirectEntry says what each may do.
+    private func directWanted(_ wish: DirectOpener.Wanted) {
+        DirectOpener.shared.taken(wish)
+        let now = DirectEntry.Now(paired: true, call: demo == nil ? call.state.phase : .live,
+                                  agents: status == nil ? nil : DirectRule.agents(status))
+        switch DirectEntry.step(wish.source, agent: wish.agent, now: now) {
+        case .ask(let name): askingTalk = AgentName(id: name)
+        case .read(let name): AgentReplyOpener.shared.agent = AgentName(id: name)
+        case .enter(let name), .dial(let name): enterConversation(name)
+        case .refuse(let why): problem = DirectTalkCopy.said(why)
+        }
+    }
+
+    /// Into the conversation: the call first when none is up, then the switch. Nothing is sent to the agent.
+    private func enterConversation(_ name: String) {
+        if demo != nil { status = Demo.entering(name, from: status); return }
+        Task {
+            if call.state == .off { await call.start() }
+            let until = Date().addingTimeInterval(TalkLaunch.dialFor)
+            while call.state == .connecting || call.state == .reconnecting, Date() < until { try? await Task.sleep(for: .milliseconds(50)) }
+            guard call.state == .live else {
+                problem = DirectTalkCopy.notEntered(name, call.problem ?? ConnectCopy.unreachableHere(call.place))
+                return
+            }
+            focus(name)
+        }
     }
 
     private var agentReplies: ((String) async throws -> API.AgentReplies)? {
@@ -1745,7 +1924,7 @@ struct CallView: View {
         }
     }
     private func setMode(_ mode: String) {
-        if demo != nil { status?.mode = mode; return }
+        if demo != nil { status?.mode = mode; if mode != "session" { status?.direct = nil }; return }
         Task { await act { try await call.api.mode(mode) } }
     }
 
@@ -2096,6 +2275,13 @@ struct RequestCard: View {
     /// Who answers it (a machine with people): while somebody else is asked first the card says who and for how long,
     /// and offers no answer.
     var turn: MachineView? = nil
+    /// In a direct conversation with an agent: the request is Pointe's to ask, never the agent's (Direct.swift).
+    struct Asks: Equatable {
+        let name: String
+        /// A scoped yes may follow this request: the card says the words, since only a voice gives one.
+        let scoped: Bool
+    }
+    var asks: Asks? = nil
     /// Nil when it was sent (or the owner check was cancelled); otherwise why not, shown under the buttons.
     let answer: (API.Session, Bool) async -> String?
     @State private var busy = false
@@ -2111,8 +2297,14 @@ struct RequestCard: View {
             // At the accessibility sizes the agent's badge goes under the name: beside it, a long name broke inside its words.
             let head = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
             head {
+                if let asks {  // whose request, and who asks: Pointe, in Pointe's voice
+                    Label { Text(DirectCopy.asks(asks.name)) } icon: { Image(systemName: "shield").foregroundStyle(Brand.accent) }
+                        .font(.brand(.caption, .semibold)).kerning(0.8).textCase(.uppercase).foregroundStyle(Brand.accent)
+                        .accessibilityIdentifier("requestAsks")
+                } else {
                 Label { Text("\(who ?? session.name) needs approval") } icon: { Image(systemName: "hand.raised.fill").foregroundStyle(Brand.accent) }
                     .font(.brand(.headline))
+                }
                 if showAgent { AgentBadge(session: session).accessibilityIdentifier("requestAgent") }
             }
             if let what = parsed.what { Text(what).font(.brand(.subheadline)).foregroundStyle(Brand.muted) }
@@ -2145,8 +2337,13 @@ struct RequestCard: View {
                         }
                     }
                 }
-                Text(session.voice_can_approve == true ? "Say yes or no, or \(Surface.tap)." : "Has a secret, never said aloud: check it, then \(Surface.tap).")
-                    .font(.brand(.caption)).foregroundStyle(Brand.muted)
+                Text(asks != nil ? (session.voice_can_approve == true ? DirectCopy.asksNote : DirectCopy.asksSecret)
+                     : session.voice_can_approve == true ? "Say yes or no, or \(Surface.tap)." : "Has a secret, never said aloud: check it, then \(Surface.tap).")
+                    .font(.brand(.caption)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
+                if asks?.scoped == true {
+                    Text(DirectCopy.yesForSession).font(.brand(.caption)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("requestScoped")
+                }
                 ViewThatFits(in: .horizontal) {  // side by side while both words fit whole, else one over the other
                     HStack(spacing: 10) { deny; approve }
                     VStack(spacing: 10) { approve; deny }
@@ -2167,13 +2364,25 @@ struct RequestCard: View {
     }
 
     private var deny: some View {
-        Button { act(false) } label: { Text("Deny").lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
-            .buttonStyle(.brandQuiet).controlSize(.large).accessibilityIdentifier("requestDeny")
+        Group {
+            if asks != nil {  // in a conversation: No
+                Button { act(false) } label: { Text(DirectCopy.no).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            } else {
+                Button { act(false) } label: { Text("Deny").lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            }
+        }
+        .buttonStyle(.brandQuiet).controlSize(.large).accessibilityIdentifier("requestDeny")
     }
 
     private var approve: some View {
-        Button { act(true) } label: { Label("Approve", systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
-            .buttonStyle(.brandPrimary).controlSize(.large).accessibilityIdentifier("requestApprove")
+        Group {
+            if asks != nil {  // in a conversation: Yes, once
+                Button { act(true) } label: { Label(DirectCopy.yesOnce, systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            } else {
+                Button { act(true) } label: { Label("Approve", systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            }
+        }
+        .buttonStyle(.brandPrimary).controlSize(.large).accessibilityIdentifier("requestApprove")
     }
 
     /// The command box's height: up to 150 points, less when the dock leaves the card less than its whole height (the

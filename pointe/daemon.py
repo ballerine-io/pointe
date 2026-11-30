@@ -34,6 +34,7 @@ from pathlib import Path
 
 import no_telemetry  # noqa: F401  (before anything imports onnxruntime)
 import addressed
+import agent_profile
 import aiohttp
 import alerts
 import approvals
@@ -44,6 +45,7 @@ import challenge
 import childenv
 import conversation as flow  # State has a field named conversation
 import conflicts
+import direct
 import discovery
 import matching
 import drive as drives
@@ -59,6 +61,7 @@ import nightshift
 import agent_relay
 import agent_routes
 import agents
+import auto_join
 import guests
 import hub_nodes
 import machines
@@ -78,14 +81,19 @@ import scope
 import scoped_yes
 import skip
 import thinking
+import timestretch
 import tones
+import voices
 import speaker
 import turns
 import turnsound
 from ptt import Ptt
 import setups
 import vendors
+import voice_routes
+import voices
 import vocabulary
+import voice_lines
 import watchdog
 import whisper
 from jobs import JobRunner
@@ -163,7 +171,6 @@ from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.frames.frames import (
     OutputAudioRawFrame,
-    TTSUpdateSettingsFrame,
     BotStartedSpeakingFrame,
     BotStoppedSpeakingFrame,
     CancelFrame,
@@ -196,6 +203,7 @@ from pipecat.services.llm_service import FunctionCallParams
 from pipecat.workers.base_worker import BaseWorker
 from pipecat.workers.runner import WorkerRunner
 import sessions as sessions_module
+from harnesses import agent as agent_harness_module
 from sessions import (
     NUDGE_REPEAT_SECS,
     apply_wait_state,
@@ -288,6 +296,7 @@ agents.saved = lambda: bool(PREFS.get(agents.PREF))  # Settings, Labs, Agents; P
 VOICE = speaker.VoiceLock(STATE_DIR / "voiceprint", STATE_DIR / "models")  # who the owner is, by voice: local only
 DICTIONARY = vocabulary.Dictionary(STATE_DIR / "dictionary.json")  # names the user fixed or added: this Mac only
 SHOWS = artifacts.Shows()  # show while it says: what is on screen while the voice reports a turn
+LINES = voice_lines.Lines()  # what a voice-only control just did, on every screen (voice_lines.py)
 HELD = scope.Held()  # session mode: what the other sessions said meanwhile, shown and not spoken (scope.py)
 JOURNAL = STATE_DIR / "journal.jsonl"
 JOURNAL_MAX_BYTES = 20_000_000
@@ -989,8 +998,16 @@ class FeedInjector(FrameProcessor):
                         and not scoped_yes.revoke_intent(state.last_utterance):  # "stop approving that" waves nothing off
                     logger.info("[resume] dropped: the user waved the report off")
                     self._cut = None
+                elif state.last_user_speech_at >= self._cut_at and (said_question(state.last_utterance)
+                                                                    or repeat_intent(state.last_utterance)):
+                    logger.info("[resume] dropped: the user asked what it said, and was just told")
+                    self._cut = None
+                elif state.last_user_speech_at >= self._cut_at and not backchannel(state.last_utterance):
+                    # Real words cut it and were answered. The rest is never said on its own: the reply to those words
+                    # may already have told it, and saying it again made one answer heard three times. "Go on" brings it.
+                    logger.info("[resume] kept for \"go on\": the user's own words cut the report")
                 else:
-                    self._queue_update(self._resume_text(), front=True)  # at the next gap, like any update
+                    self._queue_update(self._resume_text(), front=True)  # a noise or an "okay" cut it: at the next gap
             if held:
                 # One at a time, results first: given a report and a nudge together, the model blends
                 # them and can drop the answer. The rest goes out when it stops talking again.
@@ -1017,6 +1034,27 @@ class FeedInjector(FrameProcessor):
             self._queue_update(self._resume_text(), front=True)
         else:
             self._cut_ended = True  # the stop that is coming ends it
+
+    GO_ON_SECS = 180.0  # a report the user's words cut can be asked for with "go on" for this long
+
+    def go_on(self) -> bool:
+        """"Go on" after the user's own words cut a report: what they did not hear is said now. True when one waited."""
+        if self._cut is None or time.time() - self._cut_at > self.GO_ON_SECS:
+            return False
+        self._queue_update(self._resume_text(), front=True)
+        return True
+
+    def take_reports(self, names: set[str], awaited: bool = True) -> list[str]:
+        """The finished-turn reports of these sessions that wait to be said (in the queue, or behind the line being
+        said), and the answers the user waits for: taken out, for the caller to give the model ahead of the user's
+        words. One record of a reply: what is taken here is not said again from the queue."""
+        def mine(text: str) -> bool:
+            return _report_of(text) in names or (awaited and flow.awaited(text))
+        found = [t for _, t in self._updates.items if mine(t)] + [t for t in self._held if mine(t)]
+        self._updates.items = [(k, t) for k, t in self._updates.items if not mine(t)]
+        self._held = [t for t in self._held if not mine(t)]
+        self._offered = [t for t in self._offered if not mine(t)]
+        return found
 
     @property
     def holding(self) -> bool:
@@ -1562,7 +1600,7 @@ def _call_state() -> dict:
 
 
 _VENDOR_LABELS = {"anthropic": "Anthropic", "gemini": "Gemini", "openai": "OpenAI", "soniox": "Soniox",
-                  "elevenlabs": "ElevenLabs"}
+                  "elevenlabs": "ElevenLabs", "cartesia": "Cartesia", "deepgram": "Deepgram"}
 
 
 def _vendor_names() -> list[str]:
@@ -2130,6 +2168,13 @@ def _bot_says(text: str, request_id: str | None = None) -> None:
         _challenge_spoke(text)
 
 
+async def _pointe_says(push, text: str) -> None:
+    """Every line Pointe itself says goes to the mouth here, in Pointe's own voice: after an agent's words in the
+    agent's voice, the mouth is put back first (voices.speak_as), so an approval or a status is never in its voice."""
+    for frame in voices.speak_as(voices.voice_for(None, "he" if direct.hebrew(text) else "en"), text, state.mouth):
+        await push(frame)
+
+
 class BrainFront(FrameProcessor):
     """The brain in the pipeline: words in, TTSSpeakFrames out. Only the first thing the user hears is the wait."""
 
@@ -2179,7 +2224,7 @@ class BrainFront(FrameProcessor):
         _bot_says(text, request_id)
         if readback is not None:
             _said_readback(readback)
-        await self.push_frame(TTSSpeakFrame(text))
+        await _pointe_says(self.push_frame, text)
 
     async def _speak_first(self, first: str) -> None:
         """The first sentence of a reply the brain is still reading from the model: to the mouth now. The log's `speak:`
@@ -2188,7 +2233,7 @@ class BrainFront(FrameProcessor):
         first = _spoken_names(first)
         logger.info(f"speak first: {first!r}")
         _bot_says(first)
-        await self.push_frame(TTSSpeakFrame(first))
+        await _pointe_says(self.push_frame, first)
 
     async def _speak_rest(self, rest: str, whole: str) -> None:
         logger.info(f"speak: {_spoken_names(whole)!r}")
@@ -2196,7 +2241,7 @@ class BrainFront(FrameProcessor):
             state.bot_spoke.append((time.time(), rest))
             rest = _spoken_names(rest)
             _bot_says(rest)
-            await self.push_frame(TTSSpeakFrame(rest))
+            await _pointe_says(self.push_frame, rest)
 
     async def _filler(self) -> None:
         if current_mode().speech == "never" or state.meeting is not None or _muted():  # never a "one sec" into the room
@@ -2204,7 +2249,7 @@ class BrainFront(FrameProcessor):
         hebrew = re.search(r"[\u0590-\u05ff]", state.last_utterance)
         text = "רגע." if hebrew else "One sec."
         ECHO.bot_said(text)  # or its echo comes back as the user talking
-        await self.push_frame(TTSSpeakFrame(text))
+        await _pointe_says(self.push_frame, text)
 
     async def _fast_or_brain(self, text: str, session, message: str) -> None:
         """A plain request is sent as said (_send_fast); one that did not go is the model's, as ever."""
@@ -2335,7 +2380,9 @@ class BrainFront(FrameProcessor):
             self._speaking, self._spoke_since = True, time.time()
         elif isinstance(frame, BotStoppedSpeakingFrame):
             self._speaking = False
+            _direct_mouth_stopped()
         elif isinstance(frame, InterruptionFrame):
+            _direct_cut(self._spoke_since if self._speaking else 0.0)
             self._interrupted()
         elif isinstance(frame, LLMRunFrame):
             if state.meeting is not None:  # a call that reconnects mid-meeting: no greeting into the room
@@ -2864,8 +2911,15 @@ class SonioxEars(FrameProcessor):
             return
         if await _asked_for_held(heard):
             return
+        if await _go_on_words(heard):
+            return
+        if await _direct_entry_words(heard):
+            return
+        took = await _direct_take(heard)
+        if took is True:
+            return
         await on_user_utterance(heard)
-        await self.push_frame(InputTextRawFrame(text=heard))
+        await self.push_frame(InputTextRawFrame(text=took or heard))
 
 
 class MirrorEars(FrameProcessor):
@@ -2985,6 +3039,7 @@ def _remember(who: str, text: str) -> None:
         if state.read_through >= grown and text.strip():  # more words in a line already read: unread again
             state.read_through = grown - 1
     else:
+        _journal_bot_turn()  # a bot turn closed by another one, with no user words between, is logged too
         state.conversation.append((who, text))
     state.call_break = False
     if who == "assistant":
@@ -3032,6 +3087,7 @@ class BotSpeechTap(FrameProcessor):
             _stage("first_sound")
             state.wait.sound(time.time())
         elif isinstance(frame, TTSTextFrame) and direction == FrameDirection.DOWNSTREAM:
+            REPLIES.mouth_said(frame.text)  # the only writer of "heard" in the reply ledger
             if FRONT != "brain":
                 ECHO.bot_said(frame.text)
                 state.floor.said(frame.text, time.time())
@@ -3312,6 +3368,11 @@ def _tag(session: Session) -> str:
 async def feed(session: Session, text: str, respond: bool) -> None:
     """A session event for the voice model. Only the active session is narrated in full."""
     report = None
+    if FINISHED_MARK in text and _direct_session() is session:
+        await _direct_reply(session, text)
+        return
+    if FINISHED_MARK in text and await _direct_left_reply(session, text):
+        return
     if FINISHED_MARK in text and session.joining:
         session.joining = False  # the turn that ran /pointe:voice: the user knows, they are on the call
         logger.info(f"report for {session.name}: the join itself, not read out")
@@ -6251,6 +6312,7 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     _fleet_heard(text)
     if state.news_held:
         _release_news()
+    _waiting_replies_first(text)
     if flow.hold_news_intent(text):
         state.news_held = True
         logger.info("news held until the user speaks again")
@@ -6265,6 +6327,8 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
         await state.conn.injector.inject(_needs_now(), False)
     if state.meeting is None and (never := scoped_yes.setting_intent(text)) is not None:
         await _scoped_setting_by_voice(text, never, typed)
+    elif state.meeting is None and (join := auto_join.setting_intent(text)) is not None:
+        await _auto_join_by_voice(join, typed)
     else:
         await _answer_permission(text)
     if not state.utterance_spent and state.overview_asking and backchannel(text):
@@ -6280,6 +6344,554 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     await _stop_by_voice(text)
     if state.challenge is not None and not state.utterance_spent:  # a yes or no to a permission is not a rebuttal
         _challenge_note("rebuttal", text)
+
+
+UNHEARD_REPLY = ("[arrived while the user was speaking: they have NOT heard this yet. If their words that follow ask "
+                 "about it, or it answers them, tell it as the answer. Otherwise answer their words first, then tell it "
+                 "in one short line. Say it once]")
+
+
+def _waiting_replies_first(said: str) -> None:
+    """A reply that arrives while the user is speaking waits in the update queue, where the model cannot see it: asked
+    "what did she say?" a moment later, it answered "no answer yet" from what it knew (seen in a live call with an agent).
+    So before the user's words are answered, the reports that wait for the session they are with (session mode), the
+    sessions their words name or their last topic (orchestrator mode), and any answer they were waiting for, are given
+    to the model as not heard yet, and taken out of the queue: one record of a reply, said once. Not for words that
+    take no turn of their own (an "okay", a yes or a no, a stop): those leave the queue as it is."""
+    injector = state.conn.injector if state.conn is not None else None
+    take = getattr(injector, "take_reports", None)
+    if take is None or state.front is None or FRONT != "brain" or current_mode() not in (modes.CONVERSATION, modes.DRIVE) \
+            or backchannel(said) or permission_answer(said) is not None or stop_intent(said) is not None \
+            or dismiss_intent(said) or flow.hold_news_intent(said):
+        return
+    sessions = list(REGISTRY.sessions.values())
+    if REGISTRY.mode == "session" and REGISTRY.active is not None:
+        names = {REGISTRY.active.name}
+    else:
+        names = {s.name for s in named_sessions(said, sessions)} | ({_thread().name} if _thread() is not None else set())
+    for text in take(names):
+        logger.info(f"a reply that waited is given to the model ahead of the user's words: {text[:120]!r}")
+        _VERBATIM.pop(text, None)
+        state.front.brain.append(f"{UNHEARD_REPLY}\n{text}")
+
+
+async def _go_on_words(heard: str) -> bool:
+    """"Go on" after the user's own words cut a session's report: the rest of it, which is never said on its own."""
+    injector = state.conn.injector if state.conn is not None else None
+    wanted = direct.command(heard)
+    if wanted is None or wanted.kind != "go_on" or _dumping() or state.meeting is not None \
+            or not getattr(injector, "go_on", lambda: False)():
+        return False
+    _remember("user", heard)
+    state.last_utterance = heard  # its language; not fresh speech for a send
+    logger.info("go on: the report the user's words cut is said from where they stopped hearing it")
+    return True
+
+
+# ---------- a direct conversation with an agent (the rules: direct.py; the profile: agent_profile.py) ----------
+#
+# Session mode on an agent whose words go word for word. The owner's words reach the agent exactly as said and its own
+# words are read as written, in its voice: no model call stands between the ears and harness.send, or between the
+# agent's text and the mouth. Everything Pointe says here (an approval, "Stopped.", "It is on your screen") goes
+# through BrainFront._say, in Pointe's voice.
+
+REPLIES = direct.Ledger()
+DIRECT_FEW_WORDS = 4  # a reply that arrived while the owner spoke is played after words this few; after more it waits
+DIRECT_CUT_SECS = 10.0  # an "okay" this soon after the owner's voice cut a reply was said over it: the reply goes on
+DIRECT_SOUND_SECS, DIRECT_LINE_SECS = 4.0, 12.0  # no voice of the agent's yet: one soft sound, then one line of Pointe's
+DIRECT_ENTERED = STATE_DIR / "direct-entered"  # exists once the owner has been told how to leave a conversation
+DIRECT = SimpleNamespace(caught=None, activity="", working_since=0.0, presence=None, said={}, stopped=set(),
+                         announced=set(), entered=set(), lock=None, cut_at=0.0, cut_id=None, timings=deque(maxlen=200),
+                         open=None, waiting=None, mine=None)
+
+
+def _is_agent(session: Session | None) -> bool:
+    return session is not None and bool(getattr(harnesses.of(session), "framework", False))
+
+
+def _agent_profile(session: Session) -> agent_profile.Profile:
+    agent = AGENTS.store.by_session(session.id)
+    return agent_profile.Profile.of(agent.profile if agent is not None else None)
+
+
+def _profile_voice(name: str, language: str) -> str:
+    """voices.CONFIGURED: the voice id an agent's profile holds, for the voices seam."""
+    agent = AGENTS.store.get(name) or next((a for a in AGENTS.store.agents.values()
+                                            if (s := AGENTS.session(a)) is not None and s.name == name), None)
+    return agent_profile.voice_id(agent_profile.Profile.of(agent.profile), language) if agent is not None else ""
+
+
+def _direct_ready(session: Session | None) -> bool:
+    """A direct conversation with this session is possible now: an agent on this machine whose words go word for word,
+    on a call where the daemon speaks its own lines, in plain conversation."""
+    return (_is_agent(session) and not session.machine and state.conn is not None and FRONT == "brain"
+            and state.front is not None and state.meeting is None and not _dumping() and state.challenge is None
+            and current_mode() in (modes.CONVERSATION, modes.DRIVE) and _agent_profile(session).pipe == "word")
+
+
+def _direct_session() -> Session | None:
+    """The agent the owner is in a direct conversation with, or None. Nothing but session mode on such an agent: every
+    way into it (a spoken "talk to mika", a tap, the brain's switch) is a way in, and every way out a way out."""
+    session = REGISTRY.active
+    return session if REGISTRY.mode == "session" and _direct_ready(session) and not sessions_module.SENDER.get() else None
+
+
+def _direct_name(session: Session, he: bool = False) -> str:
+    return agent_profile.spoken_name(_agent_profile(session), session.name, he)
+
+
+def _direct_line(key: str, session: Session, he: bool | None = None) -> str:
+    he = direct.hebrew(state.last_utterance) if he is None else he
+    return direct.line(key, _direct_name(session, he), _agent_profile(session).refer, he)
+
+
+def _direct_entry_line(session: Session) -> str:
+    return _direct_line("entered" if DIRECT_ENTERED.exists() else "entered_first", session)
+
+
+def _direct_caught(kind: str, said: str, session: Session) -> None:
+    """A catch can be wrong: the screen shows what Pointe did with the words, with "Send to <name> instead"."""
+    DIRECT.caught = {"kind": kind, "said": said, "did": direct.CAUGHT.get(kind, kind), "agent": session.name,
+                     "at": time.time()}
+    logger.info(f"direct: caught locally ({kind}), {len(said.split())} word(s) not sent to {session.name}")
+
+
+def _speakable(sentence: str) -> str | None:
+    """One sentence of an agent's reply as it is said: markdown dropped, code names and file names as words. None for
+    what cannot be read aloud (code, a table, a link, a secret): reading stops there and the rest is shown."""
+    text = sentence.strip()
+    if (not text or "```" in text or re.search(r"https?://|www\.", text) or re.search(r"(?m)^\s*\|.*\|\s*$", text)
+            or readout.redact(text) is None):
+        return None
+    text = _plain_speech(text)
+    text = _FILE_LINE.sub(r"\1", text)
+    text = _CODE_NAME.sub(lambda m: _code_said(m.group(1)), text)
+    text = _PATH.sub(lambda m: _code_said(m.group(0)), text)
+    text = re.sub(r"\s+", " ", spoken_code(text)).strip()
+    return None if not text or "`" in text else text
+
+
+async def _say_as_agent(session: Session, sentences: list[str]) -> None:
+    """The agent's own words to the mouth, in the agent's voice. The one place that happens."""
+    front = state.front
+    if not sentences or front is None:
+        return
+    for text in sentences:
+        state.bot_spoke.append((time.time(), text))
+        _bot_says(text)
+        ref = voices.voice_for(session.name, "he" if direct.hebrew(text) else "en")
+        for frame in voices.speak_as(ref, text, state.mouth):
+            await front.push_frame(frame)
+    logger.info(f"direct: {len(sentences)} sentence(s) of {session.name}'s reply to the mouth, in its voice")
+
+
+def _direct_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    if DIRECT.lock is None or DIRECT.lock[0] is not loop:
+        DIRECT.lock = (loop, asyncio.Lock())
+    return DIRECT.lock[1]
+
+
+def _direct_stream(session: Session, turn: str, event: dict) -> None:
+    """From the agent's harness while a turn runs (agent.STREAM): the reply as it is written, what it is doing."""
+    if _direct_session() is not session:
+        return
+    if "activity" in event:
+        DIRECT.activity = str(event["activity"])[:80]
+    if isinstance(event.get("text"), str) and event["text"].strip() and turn not in DIRECT.stopped:
+        asyncio.get_running_loop().create_task(_direct_text(session, turn, event["text"], final=False))
+
+
+async def _direct_text(session: Session, reply_id: str, text: str, final: bool, error: bool = False) -> None:
+    """The reply as it stands, into the ledger, and what of it may be said now to the mouth. One speaker per reply:
+    every path that knows a reply (its stream, its finished record, a return to the conversation) ends here."""
+    async with _direct_lock():
+        profile = _agent_profile(session)
+        limit_words, limit_sentences = agent_profile.spoken_limit(profile)
+        if profile.long_replies == "all":
+            limit_words, limit_sentences = 100_000, 10_000
+        parts = direct.split(text, limit_words, limit_sentences, _speakable, final=final)
+        record = REPLIES.sync(reply_id, session.name, text, parts, final=final, error=error)
+        await _direct_play(session, record)
+
+
+async def _direct_play(session: Session, record: direct.Record) -> None:
+    if _direct_session() is not session or record.silenced or record.error:
+        return
+    if _user_talking() or state.settling:
+        # It arrived while the owner speaks: never over them. What they say next decides (_direct_take); with no words
+        # (a noise), it is played once they are quiet.
+        if DIRECT.waiting != record.id:
+            DIRECT.waiting = record.id
+            asyncio.get_running_loop().create_task(_direct_when_quiet(session, record.id, state.last_user_speech_at))
+        return
+    sentences = REPLIES.take(record.id)
+    if sentences:
+        _direct_presence_over()
+        _stage("first_sentence")
+        await _say_as_agent(session, sentences)
+    if record.final and record.id not in DIRECT.announced and not any(s.state == direct.WAITING for s in record.sentences):
+        DIRECT.announced.add(record.id)
+        if record.how == "screen":  # nothing in it can be read as written: one line of Pointe's, from fixed words
+            _direct_presence_over()
+            await _say_fixed(_direct_line("on_screen", session))
+        elif record.screen:
+            await _direct_sound(True)  # one soft sound: there is more on the screen
+
+
+async def _direct_when_quiet(session: Session, reply_id: str, since: float) -> None:
+    while _user_talking() or state.settling:
+        await asyncio.sleep(0.05)
+    await asyncio.sleep(0.25)  # words that ended the turn arrive within this: then _direct_take decides
+    if DIRECT.waiting != reply_id or state.last_user_speech_at != since or _user_talking():
+        return
+    DIRECT.waiting = None
+    record = REPLIES.get(reply_id)
+    if record is not None:
+        async with _direct_lock():
+            await _direct_play(session, record)
+
+
+async def _direct_reply(session: Session, text: str) -> None:
+    """The agent's finished reply, in a direct conversation: read as written. The reader digests it in the background
+    for the notes (Keep notes), and says nothing."""
+    session.turn_mine = False
+    _clear_stop(session)
+    final = text.split(FINAL_MARK, 1)[-1].strip()
+    last = getattr(harnesses.of(session), "last_turn", lambda s: None)(session) or {}
+    known = last.get("text", "").strip() == final and bool(last.get("turn"))
+    reply_id = last["turn"] if known else "r" + hashlib.sha256(f"{session.id}\n{final}".encode()).hexdigest()[:11]
+    error = bool(known and last.get("error"))
+    profile = _agent_profile(session)
+    DIRECT.activity = ""
+    if not session.busy:
+        _direct_presence_over()
+    if profile.notes:
+        asyncio.create_task(_digest_quietly(session, text))
+    if error:
+        async with _direct_lock():
+            REPLIES.sync(reply_id, session.name, final, direct.Parts([], final, "screen"), final=True, error=True)
+        if reply_id not in DIRECT.stopped:  # a turn the owner stopped was already answered with "Stopped."
+            await _say_fixed(final)
+        return
+    if reply_id in DIRECT.stopped and (record := REPLIES.get(reply_id)) is not None and record.silenced:
+        logger.info(f"direct: {session.name}'s answer to a turn that could not be stopped is shown, not read")
+    await _direct_text(session, reply_id, final, final=True)
+    record = REPLIES.get(reply_id)
+    said = DIRECT.said.pop(session.id, "")
+    if record is not None and said:
+        aloud = " ".join(s.text for s in record.sentences)
+        # The language is judged on what she meant to be heard; the length on all of it when she wrote no rule line.
+        length = direct.words(aloud if record.how in ("tts", "rule") else final)
+        if agent_profile.note(session.harness_data, agent_profile.followed(profile, said, aloud, length)):
+            session.harness_data["brief_again"] = True  # two misses in a row: the brief goes again, once
+            logger.info(f"direct: {session.name} missed the brief twice; it is sent again with the next message")
+        REGISTRY.save()
+
+
+def _direct_mouth_stopped() -> None:
+    REPLIES.mouth_stopped()
+
+
+def _direct_cut(spoke_since: float) -> None:
+    """Something cut the voice while it said an agent's reply: what the mouth had not reported said is cut. Words of
+    the owner's keep it cut (it stays on the screen, with Continue); an "okay" or no words at all resume it."""
+    reply_id = REPLIES.playing
+    if reply_id is None:
+        return
+    heard = int(max(0.0, time.time() - spoke_since) * SPOKEN_CHARS_PER_SEC) if spoke_since else 0
+    REPLIES.mouth_stopped(interrupted=True, heard_chars=heard)
+    DIRECT.cut_at, DIRECT.cut_id = time.time(), reply_id
+    if REPLY_RESUME_SECS:
+        asyncio.get_running_loop().create_task(_direct_resume_after_quiet(reply_id, DIRECT.cut_at))
+
+
+async def _direct_resume_after_quiet(reply_id: str, cut_at: float) -> None:
+    """Nobody said anything after the cut: it was a noise, and the reply goes on from the sentence it was in."""
+    while DIRECT.cut_id == reply_id and DIRECT.cut_at == cut_at and time.time() - cut_at < REPLY_RESUME_SECS:
+        await asyncio.sleep(0.1)
+        if state.last_user_speech_at > cut_at:
+            return
+    session = _direct_session()
+    if DIRECT.cut_id == reply_id and DIRECT.cut_at == cut_at and session is not None and not _user_talking() \
+            and not state.settling:
+        DIRECT.cut_id = None
+        logger.info("direct: the reply goes on from the sentence that was cut (no words followed the cut)")
+        await _say_as_agent(session, REPLIES.go_on(reply_id))
+
+
+async def _direct_sound(up: bool) -> None:
+    """A short sound with no words, where a sound may play: not muted, not whispering, not over anyone's voice."""
+    if state.front is None or _muted() or _whispering() or _user_talking():
+        return
+    await _tone(up)
+
+
+async def _direct_left_reply(session: Session, text: str) -> bool:
+    """The agent answered a message of a direct conversation after the owner left it: kept word for word, and one line
+    of Pointe's says so. Opening the conversation again plays it in the agent's own voice. True when it was taken."""
+    if session.id not in DIRECT.said or not _is_agent(session) or state.conn is None or FRONT != "brain" \
+            or state.front is None or _agent_profile(session).pipe != "word":
+        return False
+    final = text.split(FINAL_MARK, 1)[-1].strip()
+    last = getattr(harnesses.of(session), "last_turn", lambda s: None)(session) or {}
+    if last.get("text", "").strip() != final or not last.get("turn") or last.get("error"):
+        return False
+    DIRECT.said.pop(session.id, None)
+    session.turn_mine = False
+    _clear_stop(session)
+    profile = _agent_profile(session)
+    limit_words, limit_sentences = agent_profile.spoken_limit(profile)
+    async with _direct_lock():
+        REPLIES.sync(last["turn"], session.name, final,
+                     direct.split(final, limit_words, limit_sentences, _speakable), final=True)
+    if profile.notes:
+        asyncio.create_task(_digest_quietly(session, text))
+    he = direct.hebrew(state.last_utterance)
+    line = f"{_direct_name(session, he)} ענתה." if he and profile.refer == "she" else \
+        f"{_direct_name(session, he)} ענה." if he else f"{_direct_name(session)} replied."
+    item = _about(f"[{_tag(session)}{harnesses.of(session).label} {FINISHED_MARK} It answered after the user left the "
+                  f"conversation with it. Its words are kept for them to hear in its own voice when they talk to it "
+                  f"again. For your knowledge only, do not read it out:\n{final[:MAX_FEED_CHARS]}",
+                  session.name, "report", line)
+    _VERBATIM[item] = line
+    logger.info(f"direct: {session.name} replied after the owner left the conversation; kept for its own voice")
+    await state.conn.injector.inject(item, True)
+    return True
+
+
+def _direct_presence_over() -> None:
+    task, DIRECT.presence = DIRECT.presence, None
+    if task is not None and not task.done():
+        task.cancel()
+
+
+async def _direct_presence(session: Session, since: float) -> None:
+    """While the agent works: one soft sound after DIRECT_SOUND_SECS with no voice of its own, one line of Pointe's
+    after DIRECT_LINE_SECS, once. Never a filler in the agent's voice."""
+    try:
+        await asyncio.sleep(DIRECT_SOUND_SECS)
+        if _direct_session() is session and session.busy and not ECHO.speaking and not _user_talking():
+            await _direct_sound(False)
+        await asyncio.sleep(DIRECT_LINE_SECS - DIRECT_SOUND_SECS)
+        if _direct_session() is session and session.busy and not ECHO.speaking and not _user_talking():
+            await _say_fixed(_direct_line("still_working", session))
+    except asyncio.CancelledError:
+        pass
+
+
+async def _direct_send(session: Session, words: str) -> bool:
+    """The owner's words to the agent, exactly as the ears gave them. No model reads them, cleans them or adds to them,
+    so the checker that compares a model-written send with what was said has nothing to check."""
+    adapter = harnesses.of(session)
+    record = REPLIES.unheard(session.name)
+    if record is not None:
+        REPLIES.cut(record.id)  # new words of the owner's: what was not heard stays on the screen, and is not read
+    DIRECT.cut_id = DIRECT.waiting = None
+    DIRECT.said[session.id] = words
+    session.last_delegation_at = state.last_delegation_at = time.time()
+    began = time.time()
+    sent = await adapter.send(session, words, direct=True)
+    _stage("agent_submit")
+    took = int((time.time() - began) * 1000)
+    if not sent:
+        line = (session.turned_down or {}).get("line") or f"Not sent. {session.name} did not take it."
+        logger.info(f"direct: not sent to {session.name} ({took} ms)")
+        await _say_fixed(line)
+        return False
+    DIRECT.timings.append({"at": began, "agent": session.name, "submit_ms": took})
+    DIRECT.mine = {"agent": session.name, "text": words, "at": began}  # the screens show them, in place, above its reply
+    logger.info(f"direct: sent to {session.name} word for word, {len(words.split())} word(s), submit {took} ms")
+    session.turn_mine = True
+    state.watch.asked(session.id, time.time())
+    DIRECT.working_since, DIRECT.activity = time.time(), ""
+    await _direct_sound(True)  # the agent has the words
+    _direct_presence_over()
+    DIRECT.presence = asyncio.get_running_loop().create_task(_direct_presence(session, time.time()))
+    return True
+
+
+async def _direct_entered(session: Session, said: bool = False) -> None:
+    """In the conversation: the agent's tone and its name once, in Pointe's voice (the first time, how to leave), then
+    a reply of its that was not heard yet, in its own voice. Nothing is sent to the agent: a turn costs it real tokens."""
+    if not said:
+        await _session_tone(session)
+        await _say_fixed(_direct_entry_line(session))
+    if not DIRECT_ENTERED.exists():  # "Say back to leave." is said the first time only
+        try:
+            DIRECT_ENTERED.touch(mode=0o600)
+        except OSError:
+            pass
+    record = REPLIES.unheard(session.name)
+    if record is not None:
+        async with _direct_lock():
+            for s in record.sentences:
+                if s.state == direct.CUT:
+                    s.state = direct.WAITING  # opening the conversation plays what was not heard
+            await _direct_play(session, record)
+
+
+async def _direct_entry_words(heard: str) -> bool:
+    """"Talk to mika", "דבר עם מיקה": matched in code, so entering needs no model step. Only a whole short utterance
+    that names one agent; anything else is the brain's (it may be a request that mentions an agent)."""
+    if state.conn is None or FRONT != "brain" or _dumping() or state.meeting is not None or sessions_module.SENDER.get() \
+            or len(heard.split()) > direct.COMMAND_WORDS or not switch_intent(heard):
+        return False
+    groups = name_groups(heard, list(REGISTRY.sessions.values()))
+    target = groups[0][0] if len(groups) == 1 and len(groups[0]) == 1 else None
+    if target is None or not _direct_ready(target) or _direct_session() is target:
+        return False
+    _remember("user", heard)
+    state.last_utterance, state.last_user_speech_at = heard, time.time()
+    logger.info(f"direct: entering a conversation with {target.name}, by voice, in code")
+    await _focus_by_voice(target)
+    await _direct_entered(target)
+    return True
+
+
+async def _direct_leave(session: Session) -> None:
+    await _drop_old_topic(by_voice=True)
+    _direct_presence_over()
+    await _say_fixed(_direct_line("back", session))
+    _apply_mode("orchestrator")  # the held news follows, as on any way back (_left_session_mode)
+
+
+async def _direct_stop(session: Session) -> None:
+    """"Stop": what is happening now. Its voice is already cut by the words themselves; its work is stopped through
+    the framework's own stop. A stop that is not confirmed is said, and that turn's answer is shown, never read."""
+    record = REPLIES.unheard(session.name)
+    if record is not None:
+        REPLIES.cut(record.id)
+    DIRECT.cut_id = DIRECT.waiting = None
+    _direct_presence_over()
+    running = [str(h.get("turn") or "") for h in (session.harness_data or {}).get("pending") or []]
+    if not session.busy or not running:
+        return  # only its voice was running: silence is the answer
+    DIRECT.stopped.update(running)
+    adapter = harnesses.of(session)
+    took = bool(adapter.interrupts) and await adapter.interrupt(session)
+    logger.info(f"direct: stop of {session.name}'s turn {'taken' if took else 'not confirmed'}")
+    if took:
+        await _say_fixed(_direct_line("stopped", session))
+        return
+    for turn in running:
+        REPLIES.sync(turn, session.name, "", direct.Parts([], "", "fit", closed=False), final=False)
+        REPLIES.silence(turn)
+    await _say_fixed(_direct_line("not_stopped", session))
+
+
+async def _direct_again(session: Session) -> None:
+    record = REPLIES.last(session.name)
+    sentences = REPLIES.again(record.id) if record is not None else []
+    if sentences:
+        await _say_as_agent(session, sentences)  # no new turn: the agent is not asked again
+    else:
+        await _say_fixed(_direct_line("nothing_again", session))
+
+
+async def _direct_go_on(session: Session) -> None:
+    record = REPLIES.unheard(session.name)
+    sentences = REPLIES.go_on(record.id) if record is not None else []
+    DIRECT.cut_id = None
+    if sentences:
+        await _say_as_agent(session, sentences)
+    else:
+        await _say_fixed(_direct_line("nothing_more", session))
+
+
+async def _direct_take(heard: str) -> bool | str | None:
+    """A spoken turn in a direct conversation. True: handled here (sent to the agent as said, or caught as a command).
+    A string: words for Pointe itself ("Pointe, ..."), for the brain's one turn. None: not in a direct conversation."""
+    session = _direct_session()
+    if session is None:
+        return None
+    profile = _agent_profile(session)
+    wanted = direct.command(heard)
+    local = ("back", "stop", "again", "go_on")
+    if wanted is not None and wanted.kind == "pointe" and (inner := direct.command(wanted.rest)) is not None \
+            and inner.kind in local:
+        wanted = inner  # "Pointe, go back"
+    elif profile.after_pointe and wanted is not None and wanted.kind in local:
+        wanted = None  # the stricter choice: a bare "back" or "stop" is words for the agent
+    if wanted is not None and wanted.kind in ("pointe", "relay"):
+        _direct_caught(wanted.kind, heard, session)
+        if wanted.kind == "relay":
+            return heard
+        return (f"{wanted.rest}\n[the user said this to you, Pointe, by name, while talking with {session.name}: answer "
+                f"it yourself in one turn. Do not send it to {session.name}; the conversation stays with {session.name}]")
+    waiting, DIRECT.waiting = DIRECT.waiting, None
+    spoke_over = DIRECT.cut_id is not None and time.time() - DIRECT.cut_at < DIRECT_CUT_SECS
+    await on_user_utterance(heard)  # the journal, the timing, and a yes or no to an approval that was just read out
+    if state.utterance_spent:
+        _direct_caught("approval", heard, session)  # the approval's answer: never sent into the conversation
+        return True
+    if (other := _direct_switch(heard, session)) is not None:
+        _direct_caught("switch", heard, session)
+        await _focus_by_voice(other)
+        if _direct_session() is other:
+            await _direct_entered(other)
+        return True
+    if wanted is not None:
+        _direct_caught(wanted.kind, heard, session)
+        await {"back": _direct_leave, "stop": _direct_stop, "again": _direct_again, "go_on": _direct_go_on}[wanted.kind](session)
+        return True
+    if backchannel(heard) and (spoke_over or waiting):
+        # "Mm-hm" or "okay" while it speaks: not sent, and what it was saying goes on.
+        _direct_caught("listening", heard, session)
+        if spoke_over and DIRECT.cut_id:
+            cut, DIRECT.cut_id = DIRECT.cut_id, None
+            await _say_as_agent(session, REPLIES.go_on(cut))
+        elif waiting and (record := REPLIES.get(waiting)) is not None:
+            async with _direct_lock():
+                await _direct_play(session, record)
+        return True
+    if waiting and (record := REPLIES.get(waiting)) is not None and len(heard.split()) <= DIRECT_FEW_WORDS:
+        async with _direct_lock():
+            await _direct_play(session, record)  # it arrived while they spoke a few words: played first, then they go
+    elif waiting:
+        await _direct_sound(True)  # more than a few words: it waits on the screen, with one sound
+    DIRECT.caught = None
+    await _direct_send(session, heard)
+    return True
+
+
+def _direct_switch(heard: str, session: Session) -> Session | None:
+    """"Talk to luke" inside a conversation: the other session these words switch to, when they are only that."""
+    if len(heard.split()) > direct.COMMAND_WORDS or not switch_intent(heard):
+        return None
+    groups = name_groups(heard, list(REGISTRY.sessions.values()))
+    other = groups[0][0] if len(groups) == 1 and len(groups[0]) == 1 else None
+    return other if other is not None and other is not session else None
+
+
+def _direct_status() -> dict | None:
+    """/voice/status `direct`: the conversation the owner is in, for every screen. None outside one."""
+    session = _direct_session()
+    if session is None:
+        return None
+    profile = _agent_profile(session)
+    adapter = harnesses.of(session)
+    caught = DIRECT.caught if DIRECT.caught and DIRECT.caught["agent"] == session.name \
+        and time.time() - DIRECT.caught["at"] < 30 else None
+    record = REPLIES.unheard(session.name)
+    return {"agent": session.name, "name": _direct_name(session), "refer": profile.refer, "pipe": profile.pipe,
+            "pipe_label": agent_profile.PIPES[profile.pipe], "length": profile.length,
+            "state": "speaking" if REPLIES.playing else "working" if session.busy else "listening",
+            "working_for": round(time.time() - DIRECT.working_since, 1) if session.busy and DIRECT.working_since else None,
+            "activity": DIRECT.activity if session.busy else "",
+            "streams": bool(getattr(adapter, "streams", False)), "steers": bool(getattr(adapter, "steers", False)),
+            "replies": [r.view() for r in REPLIES.of(session.name)],
+            "can_continue": bool(record and record.state() == "cut"),
+            "caught": caught, "send_instead": f"Send to {_direct_name(session)} instead",
+            # The owner's last words to it, as said, and when: a screen puts them above the reply they got.
+            "mine": ({"text": mine["text"], "at": mine["at"]}
+                     if (mine := getattr(DIRECT, "mine", None)) and mine["agent"] == session.name else None),
+            "adherence": agent_profile.adherence_line(session.harness_data, profile.refer),
+            # An open microphone with no voice lock: room talk would reach an agent that can act. Shown once, with
+            # "Hold to talk" and "Say Pointe" offered.
+            "mic_notice": PREFS.get("microphone") not in ("ptt", addressed.MODE) and lock_level() == "off",
+            "said_twice": len(REPLIES.said_twice()),  # always 0: the ledger's own check, for the bench and the tests
+            "timings": list(DIRECT.timings)[-5:]}
 
 
 YES_TAIL_SECS = 4.0
@@ -6323,7 +6935,7 @@ async def _stop_by_voice(text: str) -> None:
     by a message it would read after the turn. "Stop, and delete the files" or "no wait, put them in out" ends it too,
     and the brain sends the rest. A no to a pending request was already applied above: a stop is never a yes."""
     kind = stop_intent(text)
-    if kind is None or state.conn is None or not current_mode().sends:
+    if kind is None or state.conn is None or not current_mode().sends or _direct_session() is not None:
         return
     sessions = list(REGISTRY.sessions.values())
     named = named_sessions(text, sessions)
@@ -6374,7 +6986,11 @@ async def _say_fixed(line: str) -> None:
         await say(f"[say exactly this, nothing else] {line}")
         return
     await state.conn.injector.inject(f"[said to the user, by the daemon] {line}", False)
+    # A turn of its own: within the conversation's join window it was the tail of the line before, "Approved. I'll
+    # approve the same again in this session. Approved again for api: same command" for two events a second apart.
+    state.call_break = True
     await state.front._speak(line, KEEP_WINDOW)
+    state.call_break = True
 
 
 async def _watch_stop(session: Session, asked: float) -> None:
@@ -6610,6 +7226,19 @@ async def _scoped_setting_by_voice(heard: str, never: bool, typed: bool) -> None
         SCOPES.clear()
     logger.info(f"scoped yes setting: {'never' if never else 'allowed'} ({'typed' if typed else 'by voice'})")
     await _say_fixed(scoped_yes.NEVER_ON if never else scoped_yes.NEVER_OFF)
+
+
+async def _auto_join_by_voice(on: bool, typed: bool) -> None:
+    """"Stop joining new sessions automatically" counts from any voice, as a no does; turning it on needs the owner's
+    voice when the voice lock is on: it puts every new session's prompts on the call."""
+    state.utterance_spent = True
+    if on and not typed and _start_owner_refusal() is not None:
+        logger.info("auto-join setting: not changed, not clearly the owner's voice")
+        await _say_fixed(auto_join.NOT_CHANGED)
+        return
+    PREFS.update({auto_join.PREF: on}, by="voice")
+    logger.info(f"auto-join setting: {'on' if on else 'off'} ({'typed' if typed else 'by voice'})")
+    await _say_fixed(auto_join.ON if on else auto_join.OFF)
 
 
 _READ_IT = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|please|yes|yeah|sorry|can you|could you|would you)\W+)*"
@@ -6955,9 +7584,12 @@ def _fleet_heard(text: str) -> None:
     sessions = list(REGISTRY.sessions.values())
     quiet = scale.quiet_intent(text)
     if quiet is not None:
-        for s in named_sessions(quiet[1], sessions):
+        marked = named_sessions(quiet[1], sessions)
+        for s in marked:
             s.quiet = quiet[0]
             logger.info(f"fleet: {s.name} {'kept quiet' if s.quiet else 'no longer kept quiet'}, by the user's words")
+        if marked:  # said, and gone: the screens keep what it did and how to undo it
+            LINES.add(voice_lines.QUIET, voice_lines.quiet([s.name for s in marked], quiet[0]))
         REGISTRY.save()
         return
     _fleet_touch(*named_sessions(text, sessions))
@@ -8351,10 +8983,12 @@ def _turned_down(target: Session, since: float, message: str) -> str:
     down = target.turned_down
     if not down or down.get("at", 0.0) < since:
         return ""
+    m = paired_machine(target.machine)
+    line = machines.refusal(target.name, target.machine, m.owner if m else "", down)
     if down.get("why") == "busy":
         state.pending_anyway = (time.time(), target.id, message)
-    m = paired_machine(target.machine)
-    return machines.refusal(target.name, target.machine, m.owner if m else "", down)
+        LINES.add(voice_lines.BUSY, line, ANYWAY_SECS)  # on screen for as long as "send it anyway" still sends it
+    return line
 
 
 async def _anyway_words(heard: str) -> bool:
@@ -8369,7 +9003,9 @@ async def _anyway_words(heard: str) -> bool:
     state.last_utterance = heard  # its language; not fresh speech for another send
     _, sid, message = pending
     target = REGISTRY.sessions.get(sid)
+    LINES.clear(voice_lines.BUSY)
     if target is None:
+        LINES.add(voice_lines.ANYWAY, voice_lines.ANYWAY_GONE)
         await _say_exactly("That session is gone.", "send anyway: the session left")
         return True
     began = time.time()
@@ -8378,6 +9014,7 @@ async def _anyway_words(heard: str) -> bool:
         line = _turned_down(target, began, message) or (
             f"Not sent. {_offline_line(target)}." if not online(target) else f"Not sent. It did not reach {target.name}.")
         _record(message, [], "sent anyway, and not delivered")
+        LINES.add(voice_lines.ANYWAY, voice_lines.anyway_lost(target.name, line))
         await _say_exactly(line, "send anyway: not delivered")
         return True
     now = time.time()
@@ -8388,6 +9025,7 @@ async def _anyway_words(heard: str) -> bool:
     state.blocked = [m for m in state.blocked if m != message]
     _record(message, [target.name], "sent anyway: the session worked on another person's request")
     state.unconfirmed.setdefault(target.id, []).append(message)
+    LINES.add(voice_lines.ANYWAY, voice_lines.anyway(target.name))
     await _say_exactly(f"Sent to {target.name}.", "sent anyway")
     return True
 
@@ -9858,6 +10496,7 @@ async def relay_reply(params: FunctionCallParams):
         what = pending[1]
         verdict = _readback_answer(said, what["line"])
         if verdict != "allow":
+            LINES.add(voice_lines.RELAY, voice_lines.relay_refused(what["target_name"], verdict == "deny"))
             logger.info(f"relay to {what['target_name']} not sent: {'no' if verdict == 'deny' else 'no spoken yes'}")
             await params.result_callback({"error": "Not sent: the user did not say yes to the read-back. Nothing went "
                                           "to the other session. Say so in a few words."})
@@ -9880,6 +10519,7 @@ async def relay_reply(params: FunctionCallParams):
             await params.result_callback({"error": f"Not sent. Say exactly: {line}"})
             return
         RELAYS.note(target.id, what["text"])
+        LINES.add(voice_lines.RELAY, voice_lines.relay_done(what["source_name"], target.name, what["cut"]))
         _record(f"relay of {what['source_name']}'s reply", [target.name], "relay: the user said yes to the read-back")
         target.last_delegation_at = state.last_delegation_at = time.time()
         state.unconfirmed.setdefault(target.id, []).append(f"{what['source_name']}'s reply, relayed")
@@ -9919,6 +10559,7 @@ async def relay_reply(params: FunctionCallParams):
                                          "target_name": target.name, "text": text, "body": body, "depth": depth,
                                          "cut": cut, "line": line})
     state.readback = line
+    LINES.add(voice_lines.RELAY, voice_lines.relay_ask(line), agent_relay.CONFIRM_SECS)  # while a yes still sends it
     logger.info(f"relay read back: {source.name} -> {target.name}")
     await params.result_callback({"confirm_first": line, "note": "Nothing is sent yet. Say this line once, as it is, and "
                                   "wait. When the user answers, call relay_reply again."})
@@ -10072,12 +10713,15 @@ async def _with_housekeeping(_app):
         import kokoro_mlx
 
         asyncio.create_task(asyncio.to_thread(kokoro_mlx.warm, (mouth.split(":") + [""])[2] or kokoro_mlx.DEFAULT_VOICE))
-    watchdog.start(threading.get_ident())  # logs where the loop is stuck when it freezes, which delays every reply
+    watch = watchdog.start(threading.get_ident())  # logs where the loop is stuck when it freezes, which delays every reply
     state.heartbeat = asyncio.create_task(watchdog.heartbeat())
     scheduler = asyncio.create_task(_briefing_scheduler())  # a scheduled briefing is read with no call up too
     keeper = asyncio.create_task(_night_keeper())  # a night shift runs with no call up
-    async with _listeners(_app):
-        yield
+    try:
+        async with _listeners(_app):
+            yield
+    finally:
+        watch.stop()  # it watches this loop only: a process that starts the app again (a test) starts another
     scheduler.cancel()
     keeper.cancel()
 
@@ -10227,6 +10871,30 @@ AGENTS = agent_routes.install(app, SimpleNamespace(state_dir=STATE_DIR, registry
                                                    vendors=lambda: _vendor_names(), switched=_agent_tools))
 
 
+def _voice_mouth() -> str:
+    """The mouth the next call speaks with, "" when no setup can run or a realtime model speaks for itself."""
+    if FRONT != "brain":
+        return ""
+    try:
+        return setup().mouth or ""
+    except (Exception, SystemExit):
+        return ""
+
+
+def _mouth_changed() -> None:
+    """Settings, Voices chose another vendor (config.json "mouth"): the next call resolves its setup anew."""
+    global _setup, _keys_cache
+    _setup = _keys_cache = None
+
+
+# Voices (docs/features/voices.md): whose voice is whose, what the vendor in use can do, and previews.
+voice_routes.install(app, SimpleNamespace(
+    state_dir=STATE_DIR, prefs=lambda: PREFS, mouth=_voice_mouth, voice_local=vendors.voice_local,
+    agents=lambda: [a.name for a in sorted(AGENTS.store.agents.values(), key=lambda a: a.added)] if agents.enabled() else [],
+    present=lambda: {v for v in vendors.KEYS if vendors.has(v)}, owner=lambda: agents.owner(STATE_DIR),
+    at_the_mac=lambda request: not _off_the_mac(request), changed=_mouth_changed))
+
+
 async def _end_phone_call(ids: set[str] | None) -> None:
     """Unpair on the page: that phone's call ends now, not when it next reconnects with the revoked key. Another
     phone's call stays up. None: every phone."""
@@ -10267,20 +10935,36 @@ async def _join(body: dict) -> dict:
         harness_data=body.get("harness_data") if isinstance(body.get("harness_data"), dict) else {})
     if body.get("approvals") is False:  # an attached session where Pointe's PermissionRequest hook does not run
         session.harness_data["approvals"] = False
+    auto = body.get("auto") is True  # the plugin's SessionStart hook (bin/voice-auto-join), not the user's own join
+    started = str(body.get("start") or "") in STARTS
+    # The same Claude Code session again: a compaction, a /clear or /resume in the same process (a new id), a reopen
+    # under the same id. It stays the one Pointe session it was, with its id, name and notes: never a second one.
+    existing = REGISTRY.same_session(session.id, harness, session.pid, session.inbox_socket)
+    if existing:
+        for key in ("inbox_socket", "inbox_token", "channel_url", "transcript", "pid", "home"):
+            setattr(existing, key, getattr(session, key) or getattr(existing, key))
+        if not auto:
+            REGISTRY.joined_by_hand(existing.id, existing.pid, existing.inbox_socket)
+        REGISTRY.save()
+        if started:  # a session Pointe started, joined first by the auto-join hook: its start still completes
+            if body.get("name_given") and existing.named_by != "user" and not REGISTRY.rename(existing.id, session.name):
+                existing.named_by = "user"
+            await _started(existing, body["start"])
+        return {"name": existing.name, "active": existing is REGISTRY.active}
+    if auto and (not PREFS.get(auto_join.PREF) or REGISTRY.was_taken_off(session.id, session.pid, session.inbox_socket)):
+        return {"name": None, "active": False, "joined": False}  # the setting is off, or the user took it off
+    if not auto:
+        REGISTRY.joined_by_hand(session.id, session.pid, session.inbox_socket)
+    kept = REGISTRY.kept_names.get(session.id)
     if body.get("name_given"):
         session.named_by = "user"
+    elif kept and not REGISTRY.rename_check(session.id, kept):  # reopened: the name the user gave it comes back
+        session.name, session.named_by = kept, "user"
     else:
         title = adapter.title(session)
         if title and not REGISTRY.rename_check(session.id, title):
             session.name, session.named_by = title, "title"
     _tell_apart(session, adapter.label)
-    existing = REGISTRY.sessions.get(session.id)
-    if existing:
-        for key in ("inbox_socket", "inbox_token", "channel_url", "transcript", "pid", "home"):
-            setattr(existing, key, getattr(session, key) or getattr(existing, key))
-        REGISTRY.save()
-        return {"name": existing.name, "active": existing is REGISTRY.active}
-    started = str(body.get("start") or "") in STARTS
     # Claude Code's /pointe:voice runs inside a turn; a session Pointe started joins from a hook, before any turn
     session.joining = not session.channel_url and adapter.joins_mid_turn and not started and not body.get("attached")
     REGISTRY.add(session)
@@ -10570,7 +11254,7 @@ async def permission_hook(request: Request, authorization: str | None = Header(N
     An empty reply leaves the prompt to the terminal: no call, a session that is not on the voice, or a request that cannot be read out exactly."""
     _auth(authorization)
     p = await request.json()
-    session = REGISTRY.sessions.get(p.get("session_id"))
+    session = REGISTRY.find(p.get("session_id"))  # after a /clear the hook carries the session's new id
     if session is None or session.channel_url or _nobody_hears(session):
         return {}
     # Claude Code's hook is its adapter's approval path: the same rules as any harness's (_harness_permission)
@@ -11264,7 +11948,7 @@ async def focus_by_click(session: Session) -> None:
     await asyncio.sleep(FOCUS_SETTLE_SECS)
     if click != state.focus_clicks or REGISTRY.active is not session or state.conn is None:
         return
-    line = _focus_line(session)
+    line = _direct_entry_line(session) if _direct_ready(session) else _focus_line(session)
     logger.info(f"focus by click -> {session.name}")
     if FRONT == "brain" and state.front is not None:
         await state.conn.injector.inject(f"[switched by click; said to the user, by the daemon] {line} Do not say "
@@ -11273,6 +11957,8 @@ async def focus_by_click(session: Session) -> None:
     else:  # a realtime model speaks only for itself: it is given the words
         await state.conn.injector.inject(f"[switched by click] Say exactly this, nothing else: {_spoken_names(line)}", True)
     await activate(session)
+    if _direct_session() is session:
+        await _direct_entered(session, said=True)
 
 
 @app.post("/voice/switch")
@@ -11290,7 +11976,7 @@ async def switch_by_click(request: Request):
 async def disconnect_by_request(request: Request):
     """The page or the phone (by name), or the session itself through /pointe:leave (by id)."""
     body = await request.json()
-    session = REGISTRY.sessions.get(body.get("id") or "") or next(
+    session = REGISTRY.find(body.get("id") or "") or next(
         (s for s in REGISTRY.sessions.values() if s.name == body.get("name")), None)
     if session is None:
         raise HTTPException(status_code=404, detail="no such session")
@@ -11747,6 +12433,32 @@ async def held_news(request: Request):
     return {"held": _held_view()}
 
 
+@app.post("/voice/direct")
+async def direct_action(request: Request):
+    """The conversation's buttons, on any screen: {"do": "continue" | "again" | "stop" | "back"}, and {"do": "send"}
+    for "Send to <name> instead" beside a catch. Send sends the words Pointe caught, as they were said, and only
+    those: a screen (the page, a paired phone) cannot put words of its own in front of the agent through here."""
+    body = await _body(request)
+    session = _direct_session()
+    if session is None:
+        raise HTTPException(status_code=409, detail="no direct conversation is open")
+    do = str(body.get("do") or "")
+    if do == "send":
+        caught = DIRECT.caught if DIRECT.caught and DIRECT.caught.get("agent") == session.name else None
+        text = str((caught or {}).get("said") or "")
+        if not text.strip() or len(text) > 4000:
+            raise HTTPException(status_code=409, detail="nothing was caught to send")
+        if body.get("text") not in (None, "", text):  # the screen shows other words than the Mac holds: it is stale
+            raise HTTPException(status_code=409, detail="those are not the words that were caught")
+        DIRECT.caught = None
+        return {"ok": await _direct_send(session, text)}
+    action = {"continue": _direct_go_on, "again": _direct_again, "stop": _direct_stop, "back": _direct_leave}.get(do)
+    if action is None:
+        raise HTTPException(status_code=400, detail="do must be continue, again, stop, back or send")
+    await action(session)
+    return {"ok": True, "direct": _direct_status()}
+
+
 @app.post("/voice/polish")
 async def polish_switch(request: Request):
     """Clean up my words, from an older app: the setting is "polish" in /voice/prefs now."""
@@ -11904,6 +12616,8 @@ async def _status(request: Request) -> dict:
             "speaking": "bot" if ECHO.speaking else "user" if time.time() - state.user_heard_at < 1.2 else None,
             "mode": REGISTRY.mode,
             "held": _held_view(),  # session mode: the other sessions' news, shown and not spoken (scope.py)
+            "voice_lines": LINES.view(),  # what a voice-only control just did, and why (voice_lines.py)
+            "direct": _direct_status(),  # a direct conversation with an agent: its replies, sentence by sentence
             "version": VERSION,
             "phone_protocol": phone.PROTOCOL, "oldest_phone_protocol": phone.OLDEST_APP_PROTOCOL,
             "beta": BETA,
@@ -11972,7 +12686,10 @@ async def _status(request: Request) -> dict:
             "phone_listener": REMOTE.enabled,  # false: no phone can reach this Mac yet; the page's Connect panel says so
             # Every way to reach this machine, for a paired client to learn (pair.routes_status); never to a page over TLS.
             "routes": _routes() if _shows_invite(request) else [],
-            "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s), "working": _working(s), "waiting": bool(s.permission_id),
+            "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
+                          "working": _working(s), "waiting": bool(s.permission_id),
+                          # An agent framework's session: a tap on it opens a direct conversation (direct.py).
+                          **({"is_agent": True} if _is_agent(s) else {}),
                           "machine": _machine_of(s), "online": online(s), "origin": _origin(s),
                           **({"owner": s.owner} if s.owner else {}),  # whose it is, when not this person's
                           "request": s.permission_full if s.permission_id else None,  # word for word: the voice says a short form
@@ -11981,6 +12698,9 @@ async def _status(request: Request) -> dict:
                           "request_id": s.permission_id,
                           # Requests the user said "yes for this session" to: approved again when asked again (scoped_yes.py)
                           "approving_again": SCOPES.view(s),
+                          # A scoped yes may follow the request that waits (_no_scope_why): a screen then says the words,
+                          # since only a voice gives one.
+                          **({"scope_allowed": True} if s.permission_id and _no_scope_why(s) is None else {}),
                           # its sound before a report, once it has one and while the setting is on (tones.py)
                           "tone": tones.status(s.tone) if PREFS.get("reports.tones") else None,
                           "voice_can_approve": bool(s.permission_id and not s.permission_cut and online(s)),
@@ -12282,6 +13002,8 @@ async def prefs_set(request: Request):
         raise HTTPException(status_code=400, detail="Set by Pointe when a session starts, never by a request.")
     if agents.PREF in body and not _shows_invite(request):  # agents act with the owner's accounts: the owner's screens only
         raise HTTPException(status_code=403, detail="Turn agents on or off on the Mac's own page or in the app.")
+    if body.get(auto_join.PREF) is True and not _shows_invite(request):  # the owner's screens only; off from any
+        raise HTTPException(status_code=403, detail="Turn on Join every Claude Code session on the Mac's own page or in the app.")
     was = agents.enabled()
     if isinstance(body.get("voice.speed"), dict):  # each device sends its own speed: the others' stay
         body["voice.speed"] = PREFS.get("voice.speed") | body["voice.speed"]
@@ -12516,7 +13238,9 @@ async def page():
             .replace("{{APPROVALS}}", (here / "ui_approvals.html").read_text())
             .replace("{{ADDRESSED}}", (here / "ui_addressed.html").read_text())
             .replace("{{TONES}}", (here / "ui_tones.html").read_text())
-            .replace("{{QUICK}}", (here / "ui_quick.html").read_text()))
+            .replace("{{VOICES}}", (here / "ui_voices.html").read_text())
+            .replace("{{QUICK}}", (here / "ui_quick.html").read_text())
+            .replace("{{DIRECT}}", (here / "ui_direct.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
 
 
@@ -12599,6 +13323,7 @@ async def disconnect(session: Session, how: str) -> dict:
             await harnesses.of(session).leave(session)
         except Exception as e:
             logger.error(f"telling {session.machine} that {session.name} left failed: {type(e).__name__}")
+    REGISTRY.took_off(session)  # an automatic join (a /clear, a reopen) does not bring it back
     pinned = await _drop(session)
     logger.info(f"{session.name} disconnected ({how})")
     if was_active and REGISTRY.active and REGISTRY.active.permission_id and state.conn is not None:
@@ -12989,7 +13714,8 @@ async def run_call(transport) -> None:
     if FRONT == "brain":
         front = BrainFront(opening)
         state.context = front.brain
-        mouth = vendors.build_mouth(setup().mouth, MIRROR_RATE, state.http, speed=_call_speed())
+        mouth = vendors.build_mouth(voices.mouth_choice(setup().mouth), MIRROR_RATE, state.http)
+        mouth._pointe_vendor = setup().mouth.split(":")[0]  # voices.speak_as: a voice of another vendor is not this mouth's to say
         state.mouth, state.speed = mouth, _call_speed()
         state.phrases = phrases.Phrases(mouth)
 
@@ -12997,7 +13723,10 @@ async def run_call(transport) -> None:
         async def on_tts_request(_mouth, _context_id, _text):
             _stage("tts_request")
 
-        pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), mouth,
+        # voice_out: each line reaches the mouth in the voice of whoever wrote it, Pointe's unless speak_as said otherwise
+        # timestretch: the device's speaking speed, made here for every voice; what follows gets the audio as it is heard
+        pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), voices.voice_out(mouth), mouth,
+                             timestretch.processor(_call_speed),
                              BotSpeechTap(), *mirror, WhisperOut(), transport.output()])
     else:
         context = LLMContext(opening, tools=TOOLS)
@@ -13158,6 +13887,8 @@ def _refresh_soon(session: Session) -> None:
 
 
 harnesses.HOST.refresh_notes = _refresh_soon
+agent_harness_module.STREAM = _direct_stream
+voices.CONFIGURED = _profile_voice
 
 
 def main() -> None:
@@ -13233,17 +13964,14 @@ def _call_speed() -> float:
 
 
 async def _apply_speed() -> None:
-    """The call's voice at its device's speed from the next sentence on: a settings frame, queued behind what is
-    already being said."""
-    speed, mouth = _call_speed(), state.mouth
-    if state.conn is None or mouth is None or state.front is None or speed == state.speed:
-        return
-    delta = vendors.speed_delta(mouth, speed)
-    if delta is None:
+    """The call's voice at its device's speed from the next sentence on. The speed is made after the mouth
+    (timestretch.processor reads `_call_speed` when each utterance starts), so nothing is sent to a vendor: this keeps
+    the call's record of it."""
+    speed = _call_speed()
+    if state.conn is None or state.mouth is None or speed == state.speed:
         return
     state.speed = speed
     logger.info("speaking speed applied to the call")
-    await state.front.push_frame(TTSUpdateSettingsFrame(delta=delta, service=mouth))
 
 
 def _quick_status() -> dict:

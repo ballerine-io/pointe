@@ -16,6 +16,8 @@ sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
 import uninstall  # noqa: E402
 import vendors  # noqa: E402
 
+pytestmark = pytest.mark.keychain  # every run here calls `security` by name, with only a PATH and a throwaway HOME between it and the real tool
+
 LINK = ROOT / "bin" / "link-pointe"
 
 

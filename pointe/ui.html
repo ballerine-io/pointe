@@ -569,6 +569,7 @@
   .ask .what { font-weight: 600; font-size: 14px; }
   .ask .what span:not(.agent) { color: var(--accent); font-weight: 600; white-space: nowrap; }
   .ask .what .agent { margin-left: 0; }
+  .ask .what.asks { color: var(--accent); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }  /* in a direct conversation: Pointe asks */
   .ask .need { color: var(--muted); margin-top: 4px; font-size: 13px; }
   /* a read-back (a new session's, a night shift's) is a sentence to read, as the app's StartCard shows it: no code box */
   .ask .need.readback { color: var(--text); font-size: 14px; line-height: 1.45; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
@@ -620,6 +621,9 @@
   #compose textarea:focus { border-color: var(--orange-line); }
   #compose textarea:disabled { opacity: .5; }
   /* Session mode: the other sessions' news, held and shown, never spoken (scope.py). A quiet chip; a click lists it. */
+  #voicelines:empty { display: none; }  /* what a voice-only control just did, and why (voice_lines.py): the Mac's own words */
+  #voicelines { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font: 12.5px/1.45 var(--font); color: var(--muted); }
+  #voicelines li { overflow-wrap: anywhere; } #voicelines li[data-kind=busy], #voicelines li[data-kind=relay] { color: var(--accent); }
   #heldnews:empty { display: none; }
   #heldnews { margin-top: 6px; font: 12.5px var(--font); position: relative; }
   #held-chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 3px 12px;
@@ -1325,6 +1329,7 @@
         <button type="button" data-section="voicelock" onclick="settingsJump('voicelock')">Voice lock</button>
         <button type="button" data-section="machines" onclick="settingsJump('machines')">Machines</button>
         <button type="button" data-section="agents" onclick="settingsJump('agents')">Agents</button>
+        <button type="button" data-section="g-voices" onclick="settingsJump('g-voices')">Voices</button>
         <button type="button" data-section="phone" onclick="settingsJump('phone')">Phone</button>
         <button type="button" data-section="g-dictionary" onclick="settingsJump('g-dictionary')">Dictionary</button>
         <button type="button" data-section="g-briefings" onclick="settingsJump('g-briefings')">Briefings</button>
@@ -1474,6 +1479,32 @@
             it is done, and wait in "what needs me" if you are busy. OpenClaw: the gateway token. Hermes: the API server key. The
             credential goes to this Mac's Keychain and is never shown again.</div>
         </section>
+        <section class="group" id="g-voices" aria-labelledby="voices-h">
+          <h3 id="voices-h">Voices</h3>
+          <div class="note" id="voices-lede"></div>
+          <div class="card">
+            <div class="vlabel" id="voices-choosing"></div>
+            <div id="voices-who" role="tablist" aria-labelledby="voices-choosing"></div>
+            <div id="voices-line"><span id="voices-sample" dir="auto"></span><button type="button" id="voices-edit"></button></div>
+            <div id="voices-filters">
+              <input id="voices-search" type="search" autocomplete="off" hidden>
+              <button type="button" class="vf" id="voices-f-he" aria-pressed="false"></button>
+              <button type="button" class="vf" id="voices-f-fav" aria-pressed="false"></button>
+              <button type="button" class="vf" id="voices-f-free" aria-pressed="false"></button>
+            </div>
+            <div class="note" id="voices-greyed" role="status" hidden></div>
+            <ul id="voices-list" aria-label="Voices"></ul>
+            <div class="row"><button type="button" id="voices-all" hidden></button></div>
+            <div class="err" id="voices-err" role="alert"></div>
+            <div id="voices-alike"></div>
+          </div>
+          <div class="note foot" id="voices-preview-note"></div>
+          <div class="vlabel" id="voices-features-h"></div>
+          <div class="card"><ul id="voices-features"></ul></div>
+          <div class="vlabel" id="voices-vendors-h"></div>
+          <div class="card"><table id="voices-vendors"></table><div class="ok" id="voices-next" role="status"></div></div>
+          <div class="note foot" id="voices-vendors-hint"></div>
+        </section>
         <section id="phone" class="group" aria-labelledby="ph-h">
           <h3 id="ph-h">Phone</h3>
           <div class="card">
@@ -1610,6 +1641,10 @@
         </section>
         <section class="group" id="g-newsessions">
           <h3>New sessions</h3>
+          <div class="card" id="pref-auto-join-card">
+            <label class="tick"><input type="checkbox" id="pref-auto-join"> Join every Claude Code session</label>
+            <div class="hint" id="pref-auto-join-hint"></div>
+          </div>
           <div class="card" id="pref-permissions-card">
             <div class="field">Permissions for new sessions<select id="pref-permissions"><option value="skip">Skip permission prompts</option><option value="ask">Ask before actions</option></select></div>
             <div class="note" id="pref-permissions-hint"></div>
@@ -1788,6 +1823,7 @@
       <div class="sr" id="statesay" role="status"></div>
       <div class="sub" id="sub">Press the mic to start talking</div>
       <div id="heldnews" role="status"></div>
+      <ul id="voicelines" role="status" aria-label="What Pointe did with your spoken words"></ul>
       <div id="problem" role="alert" dir="auto"></div>
       <button class="pill" id="fixkey" hidden onclick="fixKey()">Fix the key</button>
       <div id="vlproblem" role="alert"></div>
@@ -2057,7 +2093,9 @@
     if (window.quickFollow) quickFollow(status);
     if (window.muteFollow) muteFollow(status);
     if (window.skipFollow) skipFollow(status);
+    if (window.directFollow) directFollow(status);
     showHeld(status);
+    showVoiceLines(status);
     if (!status || renaming) return;  // never redraw the list under an open rename box
     const s = status;
     text('ctx', s.tokens ? `Context ${(s.tokens.context / 1000).toFixed(1)}k tokens` : 'Context');
@@ -2073,7 +2111,8 @@
     const answered = s.sessions.filter(answeredNow);  // a person answered a request: one line says who, for a moment
     const again = s.sessions.flatMap(x => (x.approving_again || []).map(v => [x, v]));  // what a scoped yes approves again
     const key = (first ? first.request_id + waiting.length + ((s.voice_lock || {}).unsure_streak >= 3) + !!(s.drive && s.drive.on)
-                         + (first.online === false) + machineView(s).mixed + (first.can_answer === false) + ((first.asked || {}).name || '') : '')
+                         + (first.online === false) + machineView(s).mixed + (first.can_answer === false) + ((first.asked || {}).name || '')
+                         + ((s.direct || {}).agent || '') + !!first.scope_allowed : '')  // in a conversation the card is worded Pointe's way
                 + answered.map(x => `|${x.name}|${x.resolved_by.name}|${x.resolved_by.verdict}|${x.resolved_by.at}`).join('')
                 + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('');
     if (armed.id === undefined) armed = {id: first ? first.request_id : null, until: 0};
@@ -2194,8 +2233,10 @@
       }
       return n;
     };
+    // typeof toneLabel: a status answered before ui_tones.html loaded drew rows without their tone; redraw them once.
     const rowSig = x => JSON.stringify([x, focused && x.name === s.active, focused, grantOf(s, x), canShare(x),
-                                        asking === x.name, x.online === false ? mv.info(mv.of(x)).since : 0]);
+                                        asking === x.name, x.online === false ? mv.info(mv.of(x)).since : 0,
+                                        typeof toneLabel === 'function']);
     const headerSig = g => JSON.stringify([g.m, foldedNames.includes(g.m.name), g.sessions.filter(x => needsYou(x) && x.online !== false).length]);
     const keyed = x => { let key = x.name; while (seen.has(key)) key += ' '; seen.add(key); return [key, rowSig(x), () => row(x)]; };
     // Sessions Pointe is starting, or that just failed to start, sit under the sessions until they join.
@@ -2782,6 +2823,9 @@
     what.id = 'ask-what'; b.setAttribute('role', 'group'); b.setAttribute('aria-labelledby', 'ask-what');
     if (agentBadges) what.append(el('span', 'agent', agentOf(x)), ' ');
     what.append(el('span', '', 'needs approval'));
+    // In a direct conversation the request is Pointe's to ask, never the agent's (ui_direct.html DIRECT_COPY).
+    const asks = s.direct && window.DIRECT_ASKS ? DIRECT_ASKS : null;
+    if (asks) { what.replaceChildren(asks.asks(x.name === s.direct.agent ? s.direct.name : whoLabel(x, machineView(s)))); what.classList.add('asks'); }
     const exact = el('div', 'need exact', x.request || '');  // what runs, first and whole: this is what a tap approves
     b.append(what, exact);
     // A long request scrolls inside its box: say so, so nothing a tap approves sits out of view without a cue.
@@ -2805,15 +2849,19 @@
     }
     b.append(el('div', 'need', meetOn ? 'In a meeting, nothing is approved by voice: click to answer.'
                                : x.request_truncated ? 'A tap can only deny this one.'
-                               : !x.voice_can_approve ? 'Has a secret, never said aloud: check it, then tap.'
+                               : !x.voice_can_approve ? (asks ? asks.asksSecret : 'Has a secret, never said aloud: check it, then tap.')
+                               : asks ? asks.asksNote
                                : x.name === s.active ? 'Say yes or no, or tap.' : 'Say its name and yes or no, or tap.'));
+    if (asks && x.scope_allowed && x.voice_can_approve) {  // a scoped yes is a voice's: the card says the words
+      const scoped = el('div', 'need', asks.yesForSession); scoped.id = 'ask-scoped'; b.append(scoped);
+    }
     const err = el('div', 'need err', answerProblems.get(x.request_id) || '');
     err.setAttribute('role', 'alert'); err.hidden = !answerProblems.has(x.request_id);
     b.append(err);
     const row = el('div', 'answer');
     for (const [label, decision] of [['Deny', 'deny'], ['Approve', 'allow']]) {
       if (decision === 'allow' && x.request_truncated) continue;  // cut short: approved only in its terminal
-      const button = el('button', decision, label);
+      const button = el('button', decision, asks ? (decision === 'allow' ? asks.yesOnce : asks.no) : label);
       button.onclick = e => { e.stopPropagation(); answer(x, decision, button); };
       if (decision === 'allow') {
         if (armed.id !== x.request_id) armed = {id: x.request_id, until: Date.now() + ARM_MS};
@@ -3595,6 +3643,18 @@
   // Session mode: what the other sessions said meanwhile is held, counted here and never spoken. A click lists it; Tell
   // me asks Pointe for it, as "anything from the others?" does. Word for word scope.py and HeldCopy.
   const HELD_COPY = {tell: 'Tell me'};
+  // "Keep tide quiet", "send it anyway", a request a busy session did not take, a relay's read-back: said once by
+  // voice, and kept here for a while in the Mac's own words (voice_lines.py). A record only: nothing here is a control.
+  let voiceLinesShown = '';
+  function showVoiceLines(s) {
+    const lines = (s && s.voice_lines) || [], key = JSON.stringify(lines.map(l => [l.id, l.line]));
+    if (key === voiceLinesShown) return;
+    voiceLinesShown = key;
+    $('voicelines').replaceChildren(...lines.map(l => {
+      const li = el('li', '', l.line); li.id = 'voiceline-' + l.kind; li.dataset.kind = l.kind; li.dir = 'auto';
+      return li;
+    }));
+  }
   let heldOpen = false, heldShown = '';
   function showHeld(s) {
     const h = (s && s.connected && s.held) || {count: 0, items: []};
@@ -3837,7 +3897,7 @@
   const MEET_KIND = {thought: 'Thought', question: 'Open question', answer: 'Answer found', decision: 'Decision',
                      action: 'Action item', hand: 'Raised hand', session_news: 'Session news', brief: 'Context',
                      summary: 'Summary', speaker: 'Speaker', conflict: 'Conflict'};
-  const VENDOR = {soniox: 'Soniox', anthropic: 'Anthropic', gemini: 'Google Gemini', openai: 'OpenAI', elevenlabs: 'ElevenLabs', local: 'this Mac'};
+  const VENDOR = {soniox: 'Soniox', anthropic: 'Anthropic', gemini: 'Google Gemini', openai: 'OpenAI', elevenlabs: 'ElevenLabs', cartesia: 'Cartesia', deepgram: 'Deepgram', local: 'this Mac'};
   let meetOn = false, meetFilter = 'all', notesVersion = -1, notesById = new Map(), transcript = [], transcriptAt = 0;
   let endShown = false, sendSure = 0, naming = null, meetCanStart = false, notesClosed = false, meetSince = 0, meetId = null;
   const lookingUp = new Set();
@@ -4545,6 +4605,7 @@
     thinkingPrefsShow(prefs);
     tonesPrefsShow(prefs);
     approvalsShow();
+    voicesShow();
     $('pref-conflicts').checked = prefs['conflicts.on'] !== false;
     $('pref-conflicts-spoken').value = prefs['conflicts.spoken'] === false ? 'card' : 'spoken';
     $('pref-watch').checked = !!prefs['alerts.watch_approve'];
@@ -4557,6 +4618,9 @@
     text('pref-permissions-hint', NEW_SESSION_COPY.permissionsHint);
     $('pref-permissions').value = prefs['sessions.permissions'] === 'ask' ? 'ask' : 'skip';
     // The stricter choice for a scoped yes (prefs "approvals.never_for_session", off by default): SCOPED_COPY's words
+    text('pref-auto-join-hint', AUTO_JOIN_COPY.hint);
+    autoJoinLoaded = prefs['sessions.auto_join'] !== false;
+    $('pref-auto-join').checked = autoJoinLoaded;
     text('pref-never-session-hint', SCOPED_COPY.hint);
     $('pref-never-session').checked = prefs['approvals.never_for_session'] === true;
     await loadSchedule();
@@ -4634,7 +4698,8 @@
         const b = el('button', sure ? 'sure' : '', sure ? `Remove ${a.name}?` : 'Remove');
         b.id = 'agent-remove-' + a.name; b.title = 'Remove it from your voice and delete its saved credential';
         b.onclick = () => removeAgent(a.name);
-        li.append(b);
+        if (window.agentProfileButton) { const acts = el('span', 'aacts'); acts.append(agentProfileButton(a), b); li.append(acts); }  // ui_direct.html
+        else li.append(b);
         return li;
       }));
     }
@@ -4866,6 +4931,17 @@
     const key = `${x.name}|${r.at}`;
     if (!answeredSeen.has(key)) { answeredSeen.set(key, Date.now()); setTimeout(() => { render(); if (answeredSeen.size > 50) answeredSeen.clear(); }, ANSWERED_MS + 50); }
     return Date.now() - answeredSeen.get(key) < ANSWERED_MS;
+  }
+  // Join every Claude Code session (prefs "sessions.auto_join", on by default): auto_join.COPY, word for word (tested)
+  const AUTO_JOIN_COPY = {
+    setting: 'Join every Claude Code session',
+    hint: 'On: each Claude Code session joins Pointe as it starts, and stays the same session after a resume, a /clear or a compaction. Off: a session joins only when you run /pointe:voice in it or add it.',
+  };
+  // Sent only when changed: turning it on is refused from a page opened over the network, and must not refuse the rest
+  let autoJoinLoaded = true;
+  function autoJoinPrefs() {
+    const on = $('pref-auto-join').checked;
+    return on === autoJoinLoaded ? {} : {'sessions.auto_join': on};
   }
   // A scoped yes (scoped_yes.py): the words, word for word scoped_yes.COPY and ScopedYesCopy in the apps (tests/test_scoped_yes_ui.py).
   const SCOPED_COPY = {
@@ -5345,7 +5421,7 @@
       microphone: $('pref-mic').value, 'turns.patience': $('pref-patience').value, 'alerts.watch_approve': $('pref-watch').checked,
       'show.on_phone': $('pref-showphone').checked, 'conflicts.on': $('pref-conflicts').checked,
       'conflicts.spoken': $('pref-conflicts-spoken').value === 'spoken', 'sessions.permissions': $('pref-permissions').value,
-      'approvals.never_for_session': $('pref-never-session').checked, ...thinkingPrefs(), ...tonesPrefs()})});
+      'approvals.never_for_session': $('pref-never-session').checked, ...autoJoinPrefs(), ...thinkingPrefs(), ...tonesPrefs()})});
     if (r.ok) { ptt.key = pendingKey; localStorage.setItem('pointe.pttKey', ptt.key); pttSetStyle($('pref-style').value); refresh(); }
     if (r.ok) localStorage.setItem('pointe.desktopAlerts', $('pref-desktop').checked ? 'on' : 'off');
     if (r.ok) { $('setok').textContent = 'Saved.'; setTimeout(() => closeSheet('settingssheet'), 500); }
@@ -5801,6 +5877,8 @@
 {{APPROVALS}}
 {{ADDRESSED}}
 {{TONES}}
+{{VOICES}}
 {{QUICK}}
+{{DIRECT}}
 </body>
 </html>

@@ -17,6 +17,7 @@ import faulthandler  # noqa: E402
 import signal  # noqa: E402
 import sys  # noqa: E402
 import threading  # noqa: E402
+import time  # noqa: E402
 
 import pytest  # noqa: E402
 
@@ -65,6 +66,16 @@ def on_a_mac(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
 
 
+KEYCHAIN_OPT_IN = "POINTE_KEYCHAIN_TESTS"
+
+
+def keychain_tests_run(env) -> bool:
+    """Whether tests marked keychain run: in CI, or where a person asked for them (POINTE_KEYCHAIN_TESTS=1). Never by
+    default on somebody's Mac: `security` asked to store an item in a keychain it cannot find puts a system dialog on
+    their screen, whose default button resets their keychain (2026-11-29)."""
+    return str(env.get("CI", "")).lower() in ("1", "true") or env.get(KEYCHAIN_OPT_IN) == "1"
+
+
 def pytest_addoption(parser):
     parser.addoption("--runslow", action="store_true", help="run the tests marked slow too (CI and the release gate do)")
 
@@ -78,6 +89,11 @@ def pytest_collection_modifyitems(config, items):
         if any("headless Chrome" in str(m.kwargs.get("reason", "")) for m in item.iter_markers("skipif")):
             item.add_marker(pytest.mark.chrome)
             item.add_marker(pytest.mark.slow)
+    if not keychain_tests_run(os.environ):
+        off = pytest.mark.skip(reason=f"keychain: runs in CI, or with {KEYCHAIN_OPT_IN}=1")
+        for item in items:
+            if "keychain" in item.keywords:
+                item.add_marker(off)
     if config.getoption("--runslow"):
         return
     skip = pytest.mark.skip(reason="slow: runs in CI and at a release (--runslow)")
@@ -127,6 +143,51 @@ def pytest_runtest_protocol(item, nextitem):
         signal.alarm(0)
         faulthandler.cancel_dump_traceback_later()
         signal.signal(signal.SIGALRM, before)
+
+
+POINTE = Path(__file__).resolve().parents[1] / "pointe"
+
+
+def _from_pointe(thread: threading.Thread) -> bool:
+    run = getattr(thread, "_target", None) or type(thread).run
+    code = getattr(run, "__code__", None)
+    return code is not None and Path(code.co_filename).is_relative_to(POINTE)
+
+
+def end_daemon_threads(before: set) -> list[str]:
+    """The names of the threads running Pointe's own code (pointe/) started since `before` and still running, each
+    stopped where it has a stop(). Worker threads of an executor run the standard library's code and are not counted."""
+    left = [t for t in threading.enumerate() if t not in before and t.is_alive() and _from_pointe(t)]
+    for thread in left:
+        if callable(getattr(thread, "stop", None)):
+            thread.stop()
+            thread.join(2)
+    return [t.name for t in left]
+
+
+@pytest.fixture(autouse=True)
+def _daemon_threads_end_with_their_test():
+    """A background thread of Pointe's own that a test started ends with it, and the test fails: one left running stays
+    in the xdist worker for every later test. A loop watchdog left by the daemon's lifespan once spun beside a test that
+    made time.sleep a no-op, and that test went from 3 s to over 300 s (tests/test_threads_left.py)."""
+    before = set(threading.enumerate())
+    yield
+    left = end_daemon_threads(before)
+    if left:
+        pytest.fail(f"this test left Pointe's background threads running: {', '.join(left)}. Stop them where they "
+                    "start (the daemon's lifespan stops its watchdog when it ends).", pytrace=False)
+
+
+def no_sleep(monkeypatch, module) -> None:
+    """time.sleep in `module` returns at once, and waits as before everywhere else. `monkeypatch.setattr(module.time,
+    "sleep", ...)` replaces the shared time module's sleep, for every thread in the worker (tests/test_threads_left.py
+    checks no test does)."""
+    class Time:
+        sleep = staticmethod(lambda secs: None)
+
+        def __getattr__(self, name):
+            return getattr(time, name)
+    monkeypatch.setattr(module, "time", Time())
 
 
 @pytest.fixture(autouse=True)

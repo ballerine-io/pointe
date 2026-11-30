@@ -109,8 +109,13 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
 .hero-copy > * + * { margin-top: 18px; }
 .hero-copy .proof { font-size: 14px; line-height: 21px; }
 .hero-copy .proof strong { display: block; font-size: 15px; }
-.hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
-.hero-dl, .app-meta { margin-top: 10px; color: var(--muted); }
+.hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; }
+.hero-cta .store img { display: block; height: 44px; width: auto; }  /* Apple's badge at the buttons' height, unmodified */
+.hero-dl, .app-meta { margin-top: 12px; color: var(--muted); }
+.hero-copy > .hero-also, .hero-copy > .hero-also + .small { margin-top: 4px; }
+.hero-copy > .hero-dl[hidden] + .hero-also { margin-top: 12px; }
+.hero-also a { color: var(--muted); }
+.hero-also span { white-space: nowrap; }  /* on a phone the line breaks at its middle dot, not inside a half */
 .btn[hidden], .hero-dl[hidden], .site-header nav a[hidden] { display: none; }
 .btn { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 12px; font-weight: 600; text-decoration: none;
        color: var(--text); border: 1px solid var(--line-strong); }
@@ -311,6 +316,8 @@ details.more-detail > div { padding: 8px 0 28px; }
 .app-card { padding: 22px 24px 24px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); }
 .app-card .h3 { margin-top: 8px; }
 .app-card .body { margin-top: 6px; }
+.app-card--wide { grid-column: 1 / -1; }
+.app-card .cmd, .app-guide { margin-top: 14px; max-width: 760px; }
 .app-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 18px; }
 .app-soon { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: 999px;
             font: 500 13px/20px var(--font-sans); color: var(--text); }
@@ -525,6 +532,8 @@ details.more-detail > div { padding: 8px 0 28px; }
   .hero .proof { order: 5; }
   .hero-cta { order: 6; margin-top: 20px; }
   .hero .hero-dl { order: 6; margin-top: 8px; }
+  .hero .hero-also { order: 6; margin-top: 4px; }
+  .hero .hero-dl[hidden] + .hero-also { margin-top: 12px; }
   .hero-copy > .small:last-child { order: 7; }
   .hv-wide { display: none; }
   .hv-tall { display: block; }

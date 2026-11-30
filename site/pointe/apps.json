@@ -1,16 +1,27 @@
 {
- "_": "The one switch for the apps' links on the site. tools/apps_status.py writes the app cards and the community Slack links (working group, footer) in site/pointe/index.html from this file, and site/deploy.sh runs it before every deploy. Statuses: mac \"coming-soon\" | \"open\", iphone \"opening-soon\" | \"open\". While an app waits, its card offers the notify link, and a link already set here is labelled as opening soon. An empty slack_url hides both Slack links (an invite link can expire).",
+ "_": "The one switch for the apps' links on the site. tools/apps_status.py writes the app cards, the hero's buttons and its line of other platforms, and the community Slack links (working group, footer) in site/pointe/index.html from this file, and site/deploy.sh runs it before every deploy. Statuses: mac \"coming-soon\" | \"open\", iphone \"opening-soon\" | \"open\". While an app waits, its card offers the notify link, and a link already set here is labelled as opening soon. linux.install is the Linux card's line; web.docs_url is where \"in the browser\" points; not_yet names each platform Pointe does not run on yet, with its issue. An empty slack_url hides both Slack links (an invite link can expire).",
  "notify_url": "https://github.com/ballerine-io/pointe/releases",
  "mac": {
   "status": "open",
   "download_url": "https://github.com/ballerine-io/pointe/releases/latest/download/Pointe.dmg",
-  "version": "0.10.2",
-  "size": "5.1 MB"
+  "version": "0.11.2",
+  "size": "5.3 MB"
  },
  "iphone": {
   "status": "open",
   "testflight_url": "https://testflight.apple.com/join/gkRJccpc",
   "app_store_url": "https://apps.apple.com/app/id6838678047"
+ },
+ "linux": {
+  "install": "curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh --hub",
+  "docs_url": "docs/linux/"
+ },
+ "web": {
+  "docs_url": "docs/getting-started/#3-the-first-call"
+ },
+ "not_yet": {
+  "Android": "https://github.com/ballerine-io/pointe/issues/15",
+  "Windows": "https://github.com/ballerine-io/pointe/issues/16"
  },
  "slack_url": "https://join.slack.com/t/ballerine-oss/shared_invite/zt-4i21px44h-8NJ_ILwisOX~WoRY5xHhVg"
 }

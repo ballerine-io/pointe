@@ -351,12 +351,19 @@ class Node:
             session.named_by = "user"
         # As the daemon's register: a session Pointe started or attached joins outside a turn of its own
         session.joining = adapter.joins_mid_turn and not body.get("start") and not body.get("attached")
-        existing = self.registry.sessions.get(session.id)
+        # The same Claude Code session again (a compaction, a /clear in the same process, a reopen): never a second one
+        existing = self.registry.same_session(session.id, harness, session.pid, session.inbox_socket)
         if existing:
             for key in ("inbox_socket", "inbox_token", "transcript", "pid", "home"):
                 setattr(existing, key, getattr(session, key) or getattr(existing, key))
+            if body.get("auto") is not True:
+                self.registry.joined_by_hand(existing.id, existing.pid, existing.inbox_socket)
             self.registry.save()
             return {"name": existing.name, "active": False, "node": True}
+        if body.get("auto") is True and self.registry.was_taken_off(session.id, session.pid, session.inbox_socket):
+            return {"name": None, "active": False, "node": True, "joined": False}  # the user took it off the voice
+        if body.get("auto") is not True:
+            self.registry.joined_by_hand(session.id, session.pid, session.inbox_socket)
         if not body.get("name_given"):
             title = adapter.title(session)
             if title and not self.registry.rename_check(session.id, title):
@@ -381,10 +388,12 @@ class Node:
 
     async def disconnect(self, session_id: str, notify: bool = True) -> bool:
         """The session leaves the voice (pointe leave, claude-voice-attach off, or the hub's `leave`)."""
-        session = self.registry.sessions.get(session_id)
+        session = self.registry.find(session_id)
         if session is None:
             return False
+        session_id = session.id
         self._release(session_id, None, "left")
+        self.registry.took_off(session)  # the auto-join hook does not bring it back
         self.registry.remove(session_id)
         self._stop_session(session_id)
         try:
@@ -399,7 +408,7 @@ class Node:
 
     async def permission_hook(self, payload: dict, gone=None) -> dict:
         """Claude Code's PermissionRequest hook. {} leaves the prompt to the terminal, as on the daemon."""
-        session = self.registry.sessions.get(payload.get("session_id"))
+        session = self.registry.find(payload.get("session_id"))  # after a /clear the hook carries the new id
         if session is None:
             return {}
         run_in = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None  # the shell's folder now

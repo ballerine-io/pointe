@@ -346,8 +346,9 @@ actions with `pointe people sessions ask`.
 - **Recent requests** on the page lists each person's request as "sent by dana".
 - **The journal** (`~/.claude-voice/journal.jsonl`) has a line, with the person's name, for each pairing, link, link
   that ended, request, refused request, change of grant, change of Private and removal.
-- The owner's name, as people's voices and the agents read it, is `"owner"` in `~/.claude-voice/config.json`, else the
-  name of the OS account.
+- The owner's name, as people's voices and the agents read it, is `"owner"` in `~/.claude-voice/config.json`
+  (`pointe agent add` asks for it once), else the name of the OS account for people's voices and "the owner" for
+  agents.
 
 ### Remove a person, or a machine
 
@@ -469,3 +470,20 @@ is not tested.
 - **Wi-Fi only (`pointe pair wifi`):** when the address of the machine with your voice changes, pair again and make a
   new code, as for the phone.
 - **Windows** cannot be a machine in a voice.
+
+## What a spoken control did, on the screen
+
+Some controls exist only by voice: "keep tide quiet", "send it anyway", and the read-back before one session's reply
+goes to another. A request a busy session did not take is also only said. Each of them now leaves one line on the
+page, the iPhone and the Mac, under the state line or over the controls, in the Mac's own words (`pointe/voice_lines.py`,
+the status's `voice_lines`):
+
+| Said | The line |
+|---|---|
+| "Keep tide quiet" | Keeping tide quiet: you asked. Its finished turns are not read aloud, and wait under "updates from other sessions". Say "stop keeping tide quiet" to hear it again. |
+| A request to a session that works on another person's | Not sent. shop is working on Noa's request from 14:02. Say send it anyway, and it goes. (For as long as "send it anyway" still sends it.) |
+| "Send it anyway" | Sent to shop: you said send it anyway. |
+| "Give hermes's answer to openclaw" | Read back, not sent yet: Send hermes's last reply to openclaw? ... Say yes to send it. Then what became of it: sent, or not sent and why. |
+
+A line is a record. Nothing on a screen acts on it, and no tap stands in for the spoken words.
+

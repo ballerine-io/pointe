@@ -40,3 +40,6 @@ def test_the_mac_only_routes_stay_closed_to_the_phone_and_a_name_is_one_segment(
     assert not any(guards.phone_path(p) for p in MAC_ONLY)
     assert guards.phone_path("/voice/agents/hermes") and guards.phone_path("/voice/agents/hermes/replies")
     assert not guards.phone_path("/voice/agents/hermes/token") and not guards.phone_path("/voice/agents/a/b/replies")
+    # The apps' conversation with an agent and its profile (Direct.swift, AgentProfile.swift).
+    assert guards.phone_path("/voice/direct") and guards.phone_path("/voice/agents/hermes/profile")
+    assert not guards.phone_path("/voice/agents/a/b/profile") and not guards.phone_path("/voice/direct/x")

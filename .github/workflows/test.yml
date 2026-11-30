@@ -1,6 +1,6 @@
 name: test
-# On every push, whatever changed: the offline suite (`offline` is a required check), the page in Chrome, the Linux hub
-# and the supply-chain gate. The apps' builds and UI tests are path-filtered (apps.yml, ui.yml).
+# On every push, whatever changed: the offline suite (`offline` is a required check), the page in Chrome, the Linux hub,
+# the keychain tests on a Mac and the supply-chain gate. The apps' builds and UI tests are path-filtered (apps.yml, ui.yml).
 on: [push, pull_request]
 permissions:
   contents: read
@@ -48,7 +48,8 @@ jobs:
           path: timing/
   # A standalone Linux hub (docs/linux.md): install.sh installs this checkout as a test release, checked against its
   # SHA-256, the hub starts on a synthetic key it never sends (no vendor is called), and its health, status and page
-  # answer. Keys in the login keyring, tmux starts and pairing are in the offline tests above.
+  # answer; then a key in a real login keyring reaches a hub started without one. tmux starts and pairing are in the
+  # offline tests above.
   linux-hub:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -72,11 +73,83 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.claude-voice/token)") http://127.0.0.1:7871/voice/status)" = 200
           # the page redirects to its own name under localhost and keeps its key as a cookie: follow it, with cookies
           test "$(curl -sL -b '' -o /dev/null -w '%{http_code}' "http://localhost:7871/voice?key=$(cat ~/.claude-voice/page_key)")" = 200
+      # docs/linux.md, "Keys": a made-up key saved by keys.save in a real login keyring (gnome-keyring, unlocked with a
+      # throwaway password in this job's own D-Bus session), and the hub started with no key in its environment.
+      - name: A key in a real login keyring, read back by the hub with no key in its environment
+        env:
+          CLAUDE_VOICE_DAEMON_PORT: "7873"
+        run: |
+          CLAUDE_VOICE_DAEMON_PORT=7871 ~/.pointe/9.9.9/bin/voice-daemon stop || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gnome-keyring libsecret-tools dbus >/dev/null
+          dbus-run-session -- bash -c 'printf "%s" "throwaway-ci-keyring" | gnome-keyring-daemon --unlock >/dev/null && \
+            ~/.pointe/9.9.9/.venv/bin/python -I tests/e2e/linux_hub/keyring.py ~/.pointe/9.9.9'
       - name: Stop it
         if: always()
         env:
           CLAUDE_VOICE_DAEMON_PORT: "7871"
         run: ~/.pointe/9.9.9/bin/voice-daemon stop || true
+  # The Linux hub end to end (tests/e2e/linux_hub/driver.py): the release install.sh installs runs as a hub with fake
+  # vendors (no key, nothing leaves the runner), and its page in headless Chrome calls it, invites a node that joins with
+  # `pointe node join`, sees two fake Claude Code sessions join, sends to both, answers prompts of the real permission
+  # hook by a tap, by "yes for this session" and in drive mode, sees "keep shop quiet" on the page, connects a stand-in
+  # OpenAI-compatible agent and talks to it, and changes a quick setting. Each step is checked on the page, in /voice/status and in the hub's log; the logs and a screenshot of
+  # each step are the artifact.
+  linux-hub-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20  # about 2 minutes
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          version: "0.12.21"
+      - name: This checkout as a release, installed as a hub
+        run: |
+          python3 -I -c 'import sys; sys.path.insert(0, "tools"); import release_tarball as r; from pathlib import Path; print(r.worktree(Path(sys.argv[1]), "9.9.9"))' "$RUNNER_TEMP/rel"
+          SHA="$(cut -d' ' -f1 "$RUNNER_TEMP/rel/pointe-9.9.9.tar.gz.sha256")"
+          bash install.sh --hub --yes --version 9.9.9 --url "file://$RUNNER_TEMP/rel/pointe-9.9.9.tar.gz" --sha256 "$SHA"
+      - name: The installed hub, through its page
+        run: |
+          uv run --locked --group test-tools python -I tests/e2e/linux_hub/driver.py --tree ~/.pointe/9.9.9 \
+            --python ~/.pointe/9.9.9/.venv/bin/python --out "$RUNNER_TEMP/hub-e2e" 2>&1 | tee "$RUNNER_TEMP/hub-e2e.log"
+          exit "${PIPESTATUS[0]}"
+      - name: Its checks, in the summary
+        if: ${{ !cancelled() }}
+        run: |
+          { echo '### Linux hub e2e'; echo '```'; grep -E "^(PASS|FAIL)|all checks passed" "$RUNNER_TEMP/hub-e2e.log" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-hub-e2e
+          path: ${{ runner.temp }}/hub-e2e/
+  # The tests marked keychain, on a Mac: those that need macOS's own `security` (tests/test_key_save.py, each on a
+  # throwaway keychain file under /tmp, never the search list) skip on Linux. The login keychain comes out as it went in
+  # (its search list, default and item count), and no throwaway keychain is left.
+  keychain-macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          version: "0.12.21"
+      - name: The login keychain, before
+        run: |
+          { security list-keychains -d user; security default-keychain -d user
+            security dump-keychain login.keychain | awk '/^keychain:/ {n++} END {print n+0, "items"}'; } | tee "$RUNNER_TEMP/login-before"
+      - run: uv run --locked --group test-tools pytest -v tests/ --ignore=tests/e2e --runslow -m keychain -rs --junitxml=timing/keychain.xml
+        env:
+          POINTE_KEYCHAIN_TESTS: "1"
+      - name: The login keychain as it was, and no throwaway keychain left
+        if: ${{ !cancelled() }}
+        run: |
+          { security list-keychains -d user; security default-keychain -d user
+            security dump-keychain login.keychain | awk '/^keychain:/ {n++} END {print n+0, "items"}'; } | tee "$RUNNER_TEMP/login-after"
+          diff "$RUNNER_TEMP/login-before" "$RUNNER_TEMP/login-after"
+          if ls -d /tmp/pointe-keychain-* 2>/dev/null; then echo "a throwaway keychain was left behind"; exit 1; fi
   # docs/security/supply-chain.md. Fails on an unpinned action, a lockfile that drifted from pyproject.toml, a package
   # missing from docs/security/dependencies-allowlist.txt, a URL to a host missing from docs/security/egress-allowlist.txt,
   # an install path that resolves unpinned, a download without a hash, or a known vulnerability in any locked version.

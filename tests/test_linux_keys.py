@@ -14,6 +14,8 @@ import keys  # noqa: E402
 import uninstall  # noqa: E402
 import vendors  # noqa: E402
 
+pytestmark = pytest.mark.keychain  # keys.save and the uninstaller run here with only a faked platform between them and this machine's own keychain tool
+
 SECRET = "AIza-synthetic-0123456789-not-a-real-key"
 
 # store: the secret on stdin, attributes on the command line. lookup: the secret on stdout. clear: forget it.

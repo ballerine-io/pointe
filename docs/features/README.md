@@ -24,6 +24,7 @@ from any voice denies a pending request, in every mode.
 | [Thinking and the waiting sound](thinking.md) | From the end of your turn to the reply the status says "Thinking…", and one soft sound marks a long wait |
 | [Progress updates](progress.md) | Off by default: one short true line while a session works, 20 seconds in and then every 45 |
 | [Only when I say Pointe](addressed-speech.md) | A microphone setting between Always on and Push to talk: side talk is dropped, words that say Pointe's name or a session's are acted on |
+| [A direct conversation with an agent](direct-conversation.md) | "Talk to mika": your words reach an agent as you said them, her words are read as written in her own voice, and each agent has a profile |
 | [Session tones](session-tones.md) | Off by default: a short tone before a background session's report, the same one for that session every time |
 | [Approvals record](approvals-record.md) | Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score; and "yes for this session", which approves the exact same request again |
 | [Accessibility](accessibility.md) | A name for every control, nothing told by sound, motion or colour alone, Reduce Motion, large text |
@@ -34,6 +35,7 @@ from any voice denies a pending request, in every mode.
 | [Night shift](night-shift.md) | "Tonight: billing fixes the retry tests": the sessions work while you sleep, nothing is approved for you, and the morning briefing leads with it |
 | [Clean up my words](clean-up-my-words.md) | Under each thing you say, a clean version of what the voice understood |
 | [Quick settings](quick-settings.md) | Reply length, speaking speed, Clean up my words and Whisper, one tap away and by voice; speed is each device's own |
+| [Voices](voices.md) | Pointe's voice for each language and a voice for each agent, heard before you choose; what your voice vendor cannot do is greyed, with the reason and the key that does it best |
 | [Voice stays on your Mac](voice-stays-local.md) | Ears and mouth on your Mac, no audio to any vendor; the cloud brain gets text only |
 | [Fully local](local.md) | Every model on your Mac, no keys, nothing sent out; slower and less accurate, by measure |
 | [OpenAI models from another host](openai-url.md) | Azure OpenAI or another OpenAI-compatible host for the text models, with the key in the Keychain; not measured |

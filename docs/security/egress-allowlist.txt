@@ -22,6 +22,8 @@ api.openai.com             OpenAI text, ears, mouth and realtime front (openai S
 api.elevenlabs.io          ElevenLabs ears and mouth (pipecat; bench)
 stt-rt.soniox.com          Soniox ears, meeting ears (daemon.py, meeting.py, bench)
 tts-rt.soniox.com          Soniox mouth (pipecat; bench)
+api.cartesia.ai            Cartesia mouth, its list of voices, and pointe key check cartesia (pipecat; voices.py; keys.py)
+api.deepgram.com           Deepgram mouth, and pointe key check deepgram: one GET of the key's projects (pipecat; keys.py)
 api.soniox.com             pointe key check soniox: one GET of the models list, to tell a working key from a refused one; a redirect is not followed, so the key goes nowhere else (keys.py)
 
 # models, at the commits and hashes pinned in assets.py. Hugging Face and GitHub pick the hosts a download is redirected
@@ -58,6 +60,18 @@ link aistudio.google.com   where to get a Gemini key (doctor.py, keys.py opens i
 link console.anthropic.com where to get an Anthropic key (keys.py opens it for the person)
 link apps.apple.com        the iPhone app's App Store page (README, the site, apps.json, the docs)
 link platform.openai.com   where to get an OpenAI key (keys.py opens it for the person)
+link play.cartesia.ai      where to get a Cartesia key (keys.py opens it for the person)
+link console.deepgram.com  where to get a Deepgram key (keys.py opens it for the person)
+# where each voice vendor's facts were read: the sources of the capability table (voice_matrix.py, docs/features/voices.md)
+link docs.soniox.com       Soniox's documentation
+link docs.cartesia.ai      Cartesia's documentation
+link cartesia.ai           Cartesia's prices
+link developers.deepgram.com Deepgram's documentation
+link deepgram.com          Deepgram's prices
+link learn.microsoft.com   Azure AI Speech's documentation
+link prices.azure.com      Azure's prices
+link docs.cloud.google.com Google Cloud Text-to-Speech's documentation
+link cloud.google.com      Google Cloud Text-to-Speech's prices
 link console.soniox.com    where to get a Soniox key (keys.py opens it for the person)
 link elevenlabs.io         where to get an ElevenLabs key (keys.py opens it for the person)
 link platform.claude.com   where to get an Anthropic key (bench)

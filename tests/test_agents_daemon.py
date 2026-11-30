@@ -12,6 +12,7 @@ import pytest
 
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import agent_relay  # noqa: E402
 import agents  # noqa: E402
 import harnesses  # noqa: E402
 from harnesses import agent as base  # noqa: E402
@@ -210,15 +211,21 @@ def test_a_relay_is_read_back_and_sent_marked_only_after_a_spoken_yes(world):
     _reply(hermes, "The deploy window is Thursday at nine, after the freeze lifts.")
 
     async def scenario():
+        world.d.LINES.clear()
         first = await _relay(world.d, "give hermes's answer to openclaw")
         assert first["confirm_first"].startswith("Send hermes's last reply to openclaw? It begins: The deploy window")
         assert world.kinds["openclaw"].got == [], "nothing goes before the yes"
+        (asked,) = world.d.LINES.view()  # the read-back is on the screens while a yes still sends it
+        assert asked["kind"] == "relay" and asked["line"] == f"Read back, not sent yet: {first['confirm_first']} Say yes to send it."
         second = await _relay(world.d, "yes")
         assert second["sent_to"] == ["openclaw"], second
+        assert [x["line"] for x in world.d.LINES.view()] == ["Sent hermes's reply to openclaw: you said yes to the read-back."]
+        world.d.LINES.clear()
 
     asyncio.run(scenario())
     (name, message), = world.kinds["openclaw"].got
-    assert name == "openclaw" and base.RELAY_MARK in message and "another agent" in message
+    assert name == "openclaw" and message.startswith(agent_relay.RELAY_MARK) and "another agent" in message
+    assert "by voice through Pointe" not in message, "another agent's output never goes under the owner's name"
     assert "<<<BEGIN hermes REPLY>>>\nThe deploy window is Thursday at nine, after the freeze lifts.\n<<<END hermes REPLY>>>" in message
     assert json.loads(base.AgentHarness.mirror_path(openclaw.id).read_text().splitlines()[0])["pointeRelay"] == 1
 
@@ -232,6 +239,10 @@ def test_a_relay_without_a_spoken_yes_is_not_sent(world, answer, typed):
         assert "confirm_first" in await _relay(world.d, "give hermes's answer to openclaw")
         result = await _relay(world.d, answer, typed=typed)
         assert "error" in result and "Not sent" in result["error"], result
+        (line,) = [x["line"] for x in world.d.LINES.view() if x["kind"] == "relay"]
+        assert line == ("Not sent to openclaw: you said no to the read-back." if answer == "no" and not typed
+                        else "Not sent to openclaw: Pointe heard no spoken yes to the read-back.")
+        world.d.LINES.clear()
 
     asyncio.run(scenario())
     assert world.kinds["openclaw"].got == []

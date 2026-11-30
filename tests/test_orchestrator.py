@@ -1371,16 +1371,47 @@ async def _cut_report(d, inj, said: str):
     await asyncio.sleep(0.45)
 
 
-def test_o41_resume_waits_for_the_barge_in_to_be_answered(d):
+def test_o41_a_report_cut_by_the_users_own_words_is_not_said_again_on_its_own(d):
+    """It used to come back once the barge-in was answered. The reply to those words had often told it already, and the
+    owner heard one answer three times: the cut report, the answer to "what did she say", and this resume. It now waits
+    for "go on"."""
     inj, pushed = _injector(d)
 
     async def scenario():
         await _cut_report(d, inj, "what's the status of lantern?")
-        assert not any(t.startswith("[resume]") for t in pushed), pushed
         await _speak(inj)  # the bot answers the user's question
+        assert not any(t.startswith("[resume]") for t in pushed), pushed
+        assert inj.go_on(), "the rest is kept for the user to ask for"
+        await asyncio.sleep(0.45)
+        assert sum(t.startswith("[resume]") for t in pushed) == 1, pushed
+        assert not inj.go_on(), "and it is given once"
 
     asyncio.run(scenario())
-    assert any(t.startswith("[resume]") for t in pushed), pushed
+
+
+@pytest.mark.parametrize("said", ["okay", "mm-hm", "כן"])
+def test_o41_a_report_cut_by_an_okay_goes_on_by_itself(d, said):
+    inj, pushed = _injector(d)
+
+    async def scenario():
+        await _cut_report(d, inj, said)
+        await _speak(inj)
+
+    asyncio.run(scenario())
+    assert sum(t.startswith("[resume]") for t in pushed) == 1, pushed
+
+
+@pytest.mark.parametrize("said", ["what did mika say?", "say that again", "מה אמרת?"])
+def test_o41_a_cut_report_the_user_then_asked_for_is_not_kept_for_a_second_telling(d, said):
+    inj, pushed = _injector(d)
+
+    async def scenario():
+        await _cut_report(d, inj, said)
+        await _speak(inj)  # the answer tells it
+        assert not inj.go_on()
+
+    asyncio.run(scenario())
+    assert not any(t.startswith("[resume]") for t in pushed), pushed
 
 
 @pytest.mark.parametrize("said", ["stop", "quiet", "enough", "די", "שקט"])
@@ -2074,13 +2105,13 @@ def test_o54_a_cut_report_comes_back_once_not_forever(d):
     inj, pushed = _injector(d)
 
     async def scenario():
-        await _cut_report(d, inj, "what's the status of lantern?")
-        await _speak(inj)  # the answer; then the report comes back
+        await _cut_report(d, inj, "okay")
+        await _speak(inj)  # nothing but an "okay" cut it: the report comes back
         await asyncio.sleep(0.45)
         assert sum(t.startswith("[resume]") for t in pushed) == 1, pushed
         await _frame(inj, BotStartedSpeakingFrame)
         await _frame(inj, InterruptionFrame)
-        d.state.last_utterance, d.state.last_user_speech_at = "and the docs?", time.time()
+        d.state.last_utterance, d.state.last_user_speech_at = "okay", time.time()
         await _frame(inj, BotStoppedSpeakingFrame)
         await _speak(inj)
         await asyncio.sleep(0.45)
@@ -3932,6 +3963,8 @@ def test_a_resumed_report_knows_how_little_was_heard_and_gives_the_rest(d):
         await _frame(inj, BotStoppedSpeakingFrame)
         await asyncio.sleep(0.45)
         await _speak(inj)
+        assert inj.go_on()  # the user's own words cut it: the rest comes when they ask
+        await asyncio.sleep(0.45)
 
     asyncio.run(scenario())
     resume = next(t for t in pushed if t.startswith("[resume]"))

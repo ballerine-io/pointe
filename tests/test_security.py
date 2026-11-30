@@ -518,7 +518,15 @@ def test_the_phone_key_gained_the_three_machines_routes_and_nothing_else():
                                      # the app and refused until now (tests/test_phone_paths.py reads the app's calls)
                                      "/voice/approvals", "/voice/agents", "/voice/agents/seen", "/voice/people/settings",
                                      # Stop approving on a scoped yes's line: it only takes approval away (scoped_yes.py)
-                                     "/voice/scoped-yes/revoke"}
+                                     "/voice/scoped-yes/revoke",
+                                     # the app's Voices sheet: whose voice is whose, and a choice (docs/features/voices.md);
+                                     # its previews and the vendor's own list of voices spend the owner's vendor key, a
+                                     # fraction of a cent each; the vendor switch is refused off the machine
+                                     "/voice/voices", "/voice/voices/all", "/voice/voices/preview",
+                                     # the app's conversation with an agent (docs/features/direct-conversation.md):
+                                     # Stop, Again, Continue, Back, and Send for the words Pointe caught, which are
+                                     # the Mac's own copy (a caller's text is refused). It answers no request
+                                     "/voice/direct"}
     assert before <= _PHONE_PATHS
 
 

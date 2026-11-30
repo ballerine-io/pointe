@@ -2,7 +2,8 @@
 of a 147-character Soniox key, and setup still said "works": the key was checked before the save, never after.
 
 The tests that touch a Keychain use a throwaway keychain file under /tmp with its own password, never the login keychain
-or the search list. Every key here is invented."""
+or the search list. Every key here is invented. Those tests are marked keychain: they run in CI or with
+POINTE_KEYCHAIN_TESTS=1, never by default on a person's Mac (tests/conftest.py)."""
 
 import os
 import secrets
@@ -51,6 +52,7 @@ def keychain():
         assert (_security("list-keychains", "-d", "user").stdout, _security("default-keychain", "-d", "user").stdout) == before
 
 
+@pytest.mark.keychain
 @on_a_mac
 def test_a_147_character_key_reads_back_whole(keychain):
     path, item = keychain
@@ -59,6 +61,7 @@ def test_a_147_character_key_reads_back_whole(keychain):
     assert got == LONG, f"read back {len(got or '')} of {len(LONG)} characters"
 
 
+@pytest.mark.keychain
 @on_a_mac
 @pytest.mark.parametrize("secret", [
     'sk-with"double"quotes', "sk-with'single'quotes", "sk-back\\slash", "sk-ends-in-a-backslash\\", 'sk-\\"both',
@@ -71,6 +74,7 @@ def test_a_key_with_awkward_characters_reads_back_exactly(keychain, secret):
     assert vendors.from_keychain(item, path) == secret
 
 
+@pytest.mark.keychain
 @on_a_mac
 def test_saving_again_replaces_the_key(keychain):
     path, item = keychain
@@ -79,6 +83,7 @@ def test_saving_again_replaces_the_key(keychain):
     assert vendors.from_keychain(item, path) == LONG
 
 
+@pytest.mark.keychain
 @on_a_mac
 @pytest.mark.parametrize("secret", ["sk-ключ-🔑", "sk-é", "sk-a\tb", "sk-a\nadd-generic-password -s x -w y", "sk-a\x00b",
                                     "sk-a\rb", "sk-a\x7fb"],
@@ -93,6 +98,7 @@ def test_a_key_the_daemon_could_not_read_back_is_refused_and_the_saved_one_stays
     assert vendors.from_keychain(item, path) == LONG
 
 
+@pytest.mark.keychain
 @on_a_mac
 def test_the_longest_key_one_line_holds_saves_and_one_more_character_is_refused(keychain):
     path, item = keychain
@@ -118,10 +124,14 @@ def offline(monkeypatch):
 
 
 @pytest.mark.usefixtures("on_a_mac")
-def test_the_key_is_never_an_argument_and_the_tools_output_is_never_shown(offline, monkeypatch, capsys):
+def test_the_key_is_never_an_argument_and_the_tools_output_is_never_shown(offline, monkeypatch, capsys, tmp_path):
     """Offline: a stand-in `security` that saves what its standard input says. The key reaches it only there, never
     argv (which `ps` shows), and what it prints, which can hold the key, goes nowhere."""
     store, argvs = {}, []
+    # An account with a login keychain: where there is none, the save is refused before the tool runs (keys.no_keychain).
+    (tmp_path / "Library" / "Keychains").mkdir(parents=True)
+    (tmp_path / "Library" / "Keychains" / "login.keychain-db").write_bytes(b"")
+    monkeypatch.setenv("HOME", str(tmp_path))
 
     def security(cmd, **kw):
         argvs.append(cmd)

@@ -96,6 +96,7 @@
 <li><a href="../features/thinking/">Thinking and the waiting sound</a></li>
 <li><a href="../features/progress/">Progress updates</a></li>
 <li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../features/session-tones/">Session tones</a></li>
 <li><a href="../features/approvals-record/">Approvals record</a></li>
 <li><a href="../features/accessibility/">Accessibility</a></li>
@@ -106,6 +107,7 @@
 <li><a href="../features/night-shift/">Night shift</a></li>
 <li><a href="../features/clean-up-my-words/">Clean up my words</a></li>
 <li><a href="../features/quick-settings/">Quick settings</a></li>
+<li><a href="../features/voices/">Voices</a></li>
 <li><a href="../features/voice-stays-local/">Voice stays on your Mac</a></li>
 <li><a href="../features/local/">Fully local</a></li>
 <li><a href="../features/openai-url/">OpenAI models from another host</a></li>
@@ -124,12 +126,20 @@
 <p>Pointe can run on a Linux machine as a <strong>hub</strong>: the machine that holds the voice. Its page, your phone and your other
 machines connect to it. Or a Linux machine can be a <strong>node</strong> of another hub, Mac or Linux, and only its sessions join
 that hub's voice (<a href="../multi-machine/">Machines</a>).</p>
-<p><strong>What was tested on Linux.</strong> In Ubuntu 24.04 containers: the install as a hub and as a node, a key saved in a real
-login keyring and read back by the hub with no key in its environment, the hub's page and status in headless
-Chromium, a session that joins, a call from the browser whose microphone audio (Chromium's fake device) reaches the hub,
-a Claude Code start in tmux, pairing over the local network with its QR, and a Linux node paired with the Linux hub.
-<strong>Not tested on Linux:</strong> a whole spoken call with a vendor answering, a real Claude Code session started by Pointe, a
-real phone, and Twingate end to end. The vendors' code is the same as on a Mac.</p>
+<p><strong>What is tested on Linux.</strong> On every push, CI installs the release as a hub on Ubuntu 24.04 (<code>.github/workflows/test.yml</code>).
+<code>linux-hub</code> checks that its health, status and page answer, and that a key saved in a real login keyring (gnome-keyring)
+is read back by a hub started with no key in its environment; with no key there, the same hub does not start.
+<code>linux-hub-e2e</code> (<code>tests/e2e/linux_hub/driver.py</code>) runs the hub with stand-ins for the speech, model and voice vendors
+and drives it through its page in headless Chrome: a call from the page, a Linux node paired with <code>pointe node join</code>
+and the invite the page shows, two Claude Code sessions that join (one through the node), typed sends to both, a
+finished turn said and shown, permission prompts answered by a tap and by "yes for this session", drive mode by voice
+(cards with no buttons, a spoken yes only for what is safe on the road), "keep shop quiet" shown on the page, a
+stand-in agent in a direct conversation, and a quick-settings change. Each step is checked on the page, in the status
+and in the hub's log. In the <code>page</code> job a stand-in phone pairs with the code the page makes and approves a request
+(<code>tests/test_integration_join.py</code>). The offline tests cover Claude Code starts in tmux with a fake <code>tmux</code>, and a Linux
+node runs alone in Docker (<code>tests/e2e/linux_node</code>). <strong>Not tested on Linux:</strong> a real vendor (your speech heard, a
+model's answer, a voice), a Claude Code session that Pointe starts in a real tmux, pairing over the local network or
+Twingate, and a real phone. The vendors' code is the same as on a Mac.</p>
 <h2 id="install">Install</h2>
 <p>You need <code>curl</code>, and for the parts below <code>tmux</code> and <code>secret-tool</code>:</p>
 <div class="dx-code"><pre><code>sudo apt install curl tmux libsecret-tools

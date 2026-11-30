@@ -124,15 +124,15 @@ extension WhisperUITests {
         length.buttons["Brief"].tap()
         XCTAssertTrue(text("One sentence: the answer only.").waitForExistence(timeout: 3), "a line says what the level does")
         let speed = app.segmentedControls["quickSpeed"]
-        XCTAssertTrue(speed.exists && speed.buttons.count == 5, "five speeds, 0.8× to 1.2×")
-        speed.buttons["Faster"].tap()
+        XCTAssertTrue(speed.exists && speed.buttons.count == 8, "eight speeds, 0.8× to 1.5×")
+        speed.buttons["1.1×"].tap()
         XCTAssertTrue(text("1.1× normal speed.").waitForExistence(timeout: 3))
         let polish = app.switches["quickPolish"]
         XCTAssertTrue(polish.exists && app.switches["quickWhisper"].exists, "Clean up my words and Whisper")
         XCTAssertTrue(text("Or say it").exists && app.buttons["quickAllSettings"].exists)
         shot("quick-sheet")  // the design's sheet: Brief, Faster, Clean up my words on, Whisper off
         length.buttons["Concise"].tap()
-        speed.buttons["Normal"].tap()
+        speed.buttons["1×"].tap()
         polish.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         app.buttons["Done"].tap()
         XCTAssertTrue(button.waitForExistence(timeout: 5))

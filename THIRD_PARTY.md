@@ -161,6 +161,8 @@ apply to what you send them; see [Privacy](README.md#privacy) for what each rece
 | [OpenAI](https://platform.openai.com) | ears, brain, reader, checker, mouth, realtime front |
 | [Soniox](https://soniox.com) | ears (with the echo guard's mirror stream), meeting ears, mouth |
 | [ElevenLabs](https://elevenlabs.io) | ears, mouth |
+| [Cartesia](https://cartesia.ai) | mouth, when chosen in Settings, Voices |
+| [Deepgram](https://deepgram.com) | mouth, when chosen in Settings, Voices |
 
 Optional, only if you choose them: an OpenAI-compatible local server for local text models (`pointe local` installs
 mlx-lm's; [Ollama](https://ollama.com) or another works when set by hand); [Tailscale](https://tailscale.com) or [Twingate](https://www.twingate.com) (`twingate/connector` container

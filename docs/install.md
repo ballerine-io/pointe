@@ -159,7 +159,9 @@ only for its keys; [Try it for free or cheap](#try-it-for-free-or-cheap) has the
 - **Adds four Claude Code hooks** (the plugin only), active in every session: `PermissionRequest` (while Pointe runs, it holds the
   permission prompts of the sessions you joined so you can answer them by voice; with Pointe stopped it exits at once),
   `PreToolUse` and `PostToolUse` (`voice-stop-hook`: ends a joined session's turn at its next tool step after you say
-  "stop") and `SessionStart` (one file check, to suggest `/pointe:setup` until it is done).
+  "stop") and `SessionStart`, which runs two scripts: one file check, to suggest `/pointe:setup` until it is done, and
+  `voice-auto-join`, which joins the session to Pointe while Join every Claude Code session is on (the default; with Pointe stopped it exits
+  at once, and it never starts Pointe).
 - **Runs** one daemon on `127.0.0.1:7860`, started by `/pointe:voice` or `pointe open`, until `/pointe:stop` or a restart of the Mac.
   Nothing starts at login unless you turn that on in the Mac app. During a call from your phone, on mains power, it
   runs `caffeinate -i` so the Mac does not sleep under the call. After you pair a phone it also listens on port 7443.

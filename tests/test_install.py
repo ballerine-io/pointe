@@ -22,7 +22,8 @@ import uninstall  # noqa: E402
 
 INSTALL = ROOT / "install.sh"
 UV = shutil.which("uv")
-pytestmark = pytest.mark.skipif(UV is None, reason="needs uv")
+# keychain: the installer runs here with only a fake `security` first on PATH between it and the real tool
+pytestmark = [pytest.mark.keychain, pytest.mark.skipif(UV is None, reason="needs uv")]
 
 
 @pytest.fixture(scope="module")

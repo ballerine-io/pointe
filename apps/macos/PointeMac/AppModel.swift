@@ -451,6 +451,12 @@ final class AppModel {
         if ready { session.ask(command) } else { setupSheet = MacSetupSheet(command) }
     }
 
+    /// "Talk to <agent>" from the menu bar item or the Call menu: the window first, then the conversation.
+    func talk(to agent: String) {
+        windows.showMain()
+        if ready { session.talk(to: agent) }
+    }
+
     /// A sheet is over the main window (`Windows`): the menus' commands for the window wait until it closes.
     var sheetUp = false
 

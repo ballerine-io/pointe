@@ -29,6 +29,8 @@ CALLS = Path(os.environ.get("POINTE_AGENTS_CALLS") or STATE.parent / "calls.json
 KEY_HOME = os.environ["POINTE_AGENTS_KEY_HOME"]
 SECRETS = dict(p.split("=", 1) for p in os.environ.get("POINTE_AGENTS_SECRETS", "").split(",") if "=" in p)
 MODEL_ITEMS = {"pointe.anthropic-api-key", "anthropic-api-key", "pointe.gemini-api-key", "gemini-api-key"}
+if os.environ.get("POINTE_AGENTS_MOUTH"):  # a run that measures the voice (bench/agents/direct.py) reads the mouth's key too
+    MODEL_ITEMS |= {"pointe.elevenlabs-api-key", "elevenlabs-api-key"}
 
 
 def keychain(item: str) -> str | None:
@@ -82,6 +84,13 @@ def install():
     daemon.COPY_SESSIONS = False
     daemon._call_ears = lambda terms=None: ([], [], None)  # no ears: words come in as text (/bench/heard)
     agent_harness.SECRET = lambda agent: keychain(SECRETS[agent.name]) if agent.name in SECRETS else None
+    # Nothing is ever written to a Keychain from here. This process runs with a throwaway HOME that has no keychain:
+    # an OpenClaw agent's device key, made on first use, was being saved there, and macOS answered with its "Keychain
+    # Not Found / Reset To Defaults" dialog on the owner's screen. The lab's gateway is on loopback and needs no device.
+    import keys
+
+    agent_harness.DEVICE = lambda agent: None
+    keys.save = lambda item, secret, keychain=None: "this run saves nothing to a Keychain"
 
     from fastapi import Request
     from pipecat.frames.frames import InputTextRawFrame
@@ -93,8 +102,14 @@ def install():
         if not said or daemon.state.conn is None:
             return {"ok": False}
         daemon.state.heard_own_words, daemon.state.last_speaker = False, None
+        # The last steps of the ears' own path (SonioxEars._take): a direct conversation takes the words before the brain.
+        if await daemon._go_on_words(said) or await daemon._direct_entry_words(said):
+            return {"ok": True}
+        took = await daemon._direct_take(said)
+        if took is True:
+            return {"ok": True}
         await daemon.on_user_utterance(said)
-        await daemon.state.conn.injector.push_frame(InputTextRawFrame(text=said))
+        await daemon.state.conn.injector.push_frame(InputTextRawFrame(text=took or said))
         return {"ok": True}
 
     return daemon

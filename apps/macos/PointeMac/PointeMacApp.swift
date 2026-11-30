@@ -57,6 +57,15 @@ struct PointeCommands: Commands {
                 .keyboardShortcut("b")
                 .disabled(!model.session.live || model.sheetUp)
             Button(MacMenu.type) { model.ask(.type) }.keyboardShortcut("t").disabled(!open)
+            // A direct conversation with an agent (docs/features/direct-conversation.md): the menu bar item has the same.
+            if !model.session.agents.isEmpty {
+                Menu(MacMenu.talkTo) {
+                    ForEach(model.session.agents, id: \.self) { name in
+                        Button(name) { model.talk(to: name) }.disabled(model.session.talkingTo == name)
+                    }
+                }
+                .disabled(!open)
+            }
             Divider()
             Button(MacMenu.approve) { model.ask(.approve) }.keyboardShortcut("y").disabled(!open || model.session.waiting.isEmpty)
             Button(MacMenu.deny) { model.ask(.deny) }.keyboardShortcut("d").disabled(!open || model.session.waiting.isEmpty)
@@ -71,7 +80,7 @@ struct PointeCommands: Commands {
             Button(MacMenu.title(MacCopy.openPage)) { model.openPage() }.keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(model.daemon != .running)
         }
-        // Quick settings (QuickSettings.swift), the chips of the title strip with keys: ⌘1–⌘4 reply length, ⌥⌘1–⌥⌘5 this
+        // Quick settings (QuickSettings.swift), the chips of the title strip with keys: ⌘1–⌘4 reply length, ⌥⌘1–⌥⌘8 this
         // Mac's speaking speed, ⇧⌘K clean up my words. None of these keys was taken.
         CommandMenu(MacMenu.voice) {
             let session = model.session
@@ -114,6 +123,9 @@ enum MacMenu {
     static let newSession = "New Session"
     static let addSessions = "Add Sessions"
     static let type = "Type Instead of Talking"
+    /// The agents of this Mac, each a way into a direct conversation with it.
+    static let talkTo = "Talk to an Agent"
+    static func talkTo(_ name: String) -> String { MacMenu.title(DirectTalkCopy.talkTo(name)) }
     static let sessions = "Sessions and Mode"
     static let meeting = "Start a Meeting"
     static let briefing = "Briefing"
@@ -218,6 +230,12 @@ struct MenuContent: View {
             .disabled(model.daemon == .node || model.daemon == .noPlugin || model.daemon == .squatter || session.isDemo)
         if session.live {
             Button(MacMenu.title(session.dumpLabel)) { model.ask(.brainDump) }
+        }
+        if !session.agents.isEmpty, model.ready {  // straight into a conversation with an agent, from any app
+            Divider()
+            ForEach(session.agents, id: \.self) { name in
+                Button(MacMenu.talkTo(name)) { model.talk(to: name) }.disabled(session.talkingTo == name)
+            }
         }
         let waiting = session.waiting
         if !waiting.isEmpty {

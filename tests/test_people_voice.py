@@ -254,8 +254,10 @@ BUSY = "Not sent. shop is working on Noa's request from 14:02. Say send it anywa
 
 def test_a_busy_session_is_said_in_the_daemons_words_and_send_it_anyway_delivers(d, refusing, monkeypatch):
     open_gates(d, monkeypatch, "tell shop to run the tests")
+    d.LINES.clear()
     result = asyncio.run(send(d, "Run the tests."))
     assert "sent_to" not in result and BUSY in result["error"]
+    assert [(x["kind"], x["line"]) for x in d.LINES.view()] == [("busy", BUSY)]  # why it was not sent, on every screen
     assert d.state.readback == BUSY and said_by_the_mouth(d) == BUSY  # the model's "I sent it" never reaches the mouth
     assert refusing.sent == [("shop", "Run the tests.", False)] and not d.state.sent
 
@@ -265,6 +267,8 @@ def test_a_busy_session_is_said_in_the_daemons_words_and_send_it_anyway_delivers
     assert refusing.sent[-1] == ("shop", "Run the tests.", True)
     assert d.state.sent == ["shop: Run the tests."] and d.state.unconfirmed[refusing.shop.id] == ["Run the tests."]
     assert any("Sent to shop." in text for text, _ in d.state.conn.injector.fed)
+    assert [(x["kind"], x["line"]) for x in d.LINES.view()] == [("anyway", "Sent to shop: you said send it anyway.")]
+    d.LINES.clear()
     assert refusing.shop.turn_mine is True and d.state.pending_anyway is None
     assert asyncio.run(d._anyway_words("send it anyway")) is False  # once: the words then mean nothing to the daemon
 

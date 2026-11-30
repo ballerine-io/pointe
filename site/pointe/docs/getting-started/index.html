@@ -96,6 +96,7 @@
 <li><a href="../features/thinking/">Thinking and the waiting sound</a></li>
 <li><a href="../features/progress/">Progress updates</a></li>
 <li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../features/session-tones/">Session tones</a></li>
 <li><a href="../features/approvals-record/">Approvals record</a></li>
 <li><a href="../features/accessibility/">Accessibility</a></li>
@@ -106,6 +107,7 @@
 <li><a href="../features/night-shift/">Night shift</a></li>
 <li><a href="../features/clean-up-my-words/">Clean up my words</a></li>
 <li><a href="../features/quick-settings/">Quick settings</a></li>
+<li><a href="../features/voices/">Voices</a></li>
 <li><a href="../features/voice-stays-local/">Voice stays on your Mac</a></li>
 <li><a href="../features/local/">Fully local</a></li>
 <li><a href="../features/openai-url/">OpenAI models from another host</a></li>
@@ -198,6 +200,27 @@ session's name to switch ("switch to billing"), or to address it once ("billing,
 quiet, except for "finished" and "needs approval".</p>
 <p>A Claude Code session is named after its folder, plus its git branch when the two differ (<code>shop/main</code>). Name it
 yourself with <code>/pointe:voice --name billing</code>, or rename it on the page.</p>
+<h3 id="every-claude-code-session-joins-by-itself">Every Claude Code session joins by itself</h3>
+<p>With <strong>Join every Claude Code session</strong> on (the default), you do not run <code>/pointe:voice</code> at all: each Claude Code
+session joins Pointe as it starts, while Pointe runs. A session you resume (<code>claude --resume</code>, <code>claude --continue</code>,
+<code>/resume</code>), clear (<code>/clear</code>) or that compacts stays the same session on the voice, with the name you gave it and
+Pointe's notes on it, never a second copy. A session you take off the voice (<code>/pointe:leave</code>, "close billing", × on the
+page) stays off until you join it again yourself.</p>
+<p>The plugin's <code>SessionStart</code> hook does it (<code>bin/voice-auto-join</code>). It never starts Pointe and never slows Claude Code's
+start: with Pointe stopped it exits at once, and it gives up after 1 second. A session that was already open when Pointe
+started joins at its next resume, <code>/clear</code> or compaction, or with <code>/pointe:voice</code>; <strong>Add sessions</strong> joins them all at
+once. Headless runs (<code>claude -p</code>) never join.</p>
+<p>To turn it off: Settings → New sessions → <strong>Join every Claude Code session</strong> on the page, the iPhone or the Mac; say
+"stop joining new sessions automatically"; or run <code>pointe auto-join off</code>. Then a session joins only with
+<code>/pointe:voice</code>. <code>pointe auto-join on</code> (or "join every new session") turns it back on; <code>pointe auto-join</code> says which.</p>
+<h3 id="a-shortcut-cc">A shortcut: <code>cc</code></h3>
+<div class="dx-code"><pre><code>pointe alias install</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>adds a <code>cc</code> shell function to your shell's startup file (zsh: <code>~/.zshrc</code>, bash: <code>~/.bashrc</code>), prints what it added, and
+<code>pointe setup</code> offers it at the end. <code>cc</code> runs <code>claude</code> with whatever you type after it, so <code>cc --resume</code> works too; with
+auto-join on, that session is on Pointe from its start. Pointe never redefines <code>claude</code> itself. On a Mac with the Xcode
+tools, <code>cc</code> is also the C compiler (<code>/usr/bin/cc</code>): the shortcut hides it only where you type <code>cc</code> in a terminal (builds
+do not read your startup file), and install warns and offers <code>cl</code> instead (<code>pointe alias install --name cl</code>). Open a new
+terminal for it to take effect. <code>pointe alias remove</code> takes it out; both are safe to run twice.</p>
 <div class="dx-table"><table>
 <thead>
 <tr>
@@ -208,7 +231,7 @@ yourself with <code>/pointe:voice --name billing</code>, or rename it on the pag
 <tbody>
 <tr>
 <td>Join a Claude Code session</td>
-<td><code>/pointe:voice</code> in that session</td>
+<td>Nothing: it joins as it starts (<a href="#every-claude-code-session-joins-by-itself">above</a>); otherwise <code>/pointe:voice</code> in that session</td>
 </tr>
 <tr>
 <td>Join an OpenCode or Codex session</td>
@@ -270,6 +293,14 @@ yourself with <code>/pointe:voice --name billing</code>, or rename it on the pag
 <td>what runs here, what is missing, and the one key that would help most</td>
 </tr>
 <tr>
+<td><code>pointe auto-join on\|off</code></td>
+<td>Claude Code sessions join by themselves, or only with <code>/pointe:voice</code> (<a href="#every-claude-code-session-joins-by-itself">above</a>)</td>
+</tr>
+<tr>
+<td><code>pointe alias install</code></td>
+<td>a <code>cc</code> shortcut that starts Claude Code; <code>pointe alias remove</code> takes it out (<a href="#a-shortcut-cc">above</a>)</td>
+</tr>
+<tr>
 <td><code>pointe local</code></td>
 <td>fully local: download and start the local models, no keys (<a href="../features/local/">details</a>)</td>
 </tr>
@@ -306,6 +337,8 @@ yourself with <code>/pointe:voice --name billing</code>, or rename it on the pag
 <li class="dx-l2"><a href="#2-the-first-setup">2. The first setup</a></li>
 <li class="dx-l2"><a href="#3-the-first-call">3. The first call</a></li>
 <li class="dx-l2"><a href="#4-joining-a-session">4. Joining a session</a></li>
+<li class="dx-l3"><a href="#every-claude-code-session-joins-by-itself">Every Claude Code session joins by itself</a></li>
+<li class="dx-l3"><a href="#a-shortcut-cc">A shortcut: cc</a></li>
 <li class="dx-l2"><a href="#commands">Commands</a></li>
 <li class="dx-l2"><a href="#next">Next</a></li>
 </ul>

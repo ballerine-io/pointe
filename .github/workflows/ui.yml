@@ -17,7 +17,7 @@ on:
         description: "Some iPhone suites or tests only, by name (DemoUITests ParityUITests/testDisconnectingASessionAsksFirst); empty runs them all"
         required: false
         default: ""
-# A newer push to main cancels the older main run still going: the iPhone suite alone takes 70 to 80 minutes, and runs
+# A newer push to main cancels the older main run still going: the iPhone suite alone takes over 100 minutes, and runs
 # for commits already superseded held the few macOS runners for hours. Every other run (a tag, a pull request, a
 # dispatch) is in a group of its own, so nothing cancels it; a release tag's run always finishes.
 concurrency:
@@ -30,8 +30,9 @@ jobs:
   # that need a test daemon or a stand-in Mac skip themselves here (each says which driver in apps/ios/e2e/ runs it).
   ios-ui:
     runs-on: macos-26
-    # The tests alone take 70 to 80 minutes on a hosted runner; at 90 a busy day timed the job out with no artifacts.
-    timeout-minutes: 120
+    # The tests alone took 102 minutes on 2026-11-30 and grow with each suite; at 120 the next run timed out with no
+    # artifacts (tests/test_ci_triggers.py).
+    timeout-minutes: 180
     env:
       # xcodebuild hands the test runner the variables named TEST_RUNNER_*, without the prefix. CI=true is what the
       # bundle's own guard asks for (apps/ios/PointeUITests/UIGuard.swift).

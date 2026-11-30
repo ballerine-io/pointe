@@ -456,6 +456,17 @@ TOPICS = (
           "request it says the session is working. When a reply takes long, one soft sound says your words were heard; "
           "it never plays with the reply, while Pointe is muted, in whisper mode or in a meeting.",
           iphone=(("menu", "Waiting sound"),), page=(("settings", "Turn taking", "Waiting sound"),), doc="thinking.md"),
+    Topic("voices", "Voices: Pointe's voice, and a voice for each agent",
+          ("voices", "change your voice", "change the voice", "another voice", "choose a voice", "pick a voice", "voice picker",
+           "pointe's voice", "hebrew voice", "voice for an agent", "give mika another voice", "hear a voice", "preview a voice",
+           "favourite voices", "they sound alike", "sound the same", "which voice vendor", "elevenlabs voices", "all voices",
+           "why is it greyed", "לשנות את הקול", "קול אחר", "לבחור קול", "קול בעברית", "קול לסוכן"),
+          "Pointe has a voice for each language you speak, and each agent has a voice of its own, so you always know who "
+          "is talking. Open Voices, tap who the voice is for, hear each voice say a sample line, star the ones you like "
+          "and choose one; the next sentence takes it. A feature your current voice vendor cannot do is shown greyed, "
+          "with the reason and the key that brings it. Changing the vendor is done on the Mac or its page. A voice "
+          "cannot be changed by voice yet.",
+          iphone=(("menu", "Voices"),), page=(("settings", "Voices"),), doc="voices.md"),
     Topic("session-tones", "Session tones: one sound per session",
           ("session tones", "a sound per session", "tone before a report", "what is that tone", "which session is that sound",
            "different sound for each session", "turn on session tones", "turn off session tones", "צליל לכל סשן", "צלילי סשן"),
@@ -482,6 +493,17 @@ TOPICS = (
           page=(("settings", "Permissions", "Never approve for the whole session"),),
           voice=("yes for this session", "stop approving that", "never approve for the whole session"),
           doc="approvals-record.md"),
+    Topic("auto-join", "Join every Claude Code session: each session joins Pointe by itself",
+          ("join every session automatically", "auto join", "join sessions automatically", "every new session joins",
+           "sessions are not added", "session dropped off", "reopened session is gone", "stop joining new sessions",
+           "turn off auto join", "cc shortcut", "alias for claude", "לצרף כל סשן", "סשן חדש לא מצטרף"),
+          "With Join every Claude Code session on, the default, each Claude Code session joins Pointe as it starts, and "
+          "stays the same session, with its name and notes, after a resume, a /clear or a compaction. Turn it off and a "
+          "session joins only with /pointe:voice. In a terminal: pointe auto-join on or off, and pointe alias install "
+          "adds a cc shortcut that starts Claude Code.",
+          iphone=(("menu", "Join every Claude Code session"),),
+          page=(("settings", "New sessions", "Join every Claude Code session"),),
+          voice=("join every new session", "stop joining new sessions automatically")),
     Topic("accessibility", "Accessibility: VoiceOver, Reduce Motion and large text",
           ("accessibility", "voiceover", "voice over", "screen reader", "reduce motion", "stop the animation", "the dot keeps moving",
            "large text", "bigger text", "text size", "dynamic type", "נגישות", "קורא מסך", "הפחתת תנועה", "טקסט גדול"),
@@ -605,10 +627,10 @@ TOPICS = (
     Topic("speaking-speed", "Speaking speed", ("speaking speed", "speak faster", "talk faster", "speak slower", "slow down",
                                                "voice speed", "speed of the voice", "too fast", "too slow", "תדבר מהר יותר",
                                                "תדבר לאט יותר", "מהירות דיבור"),
-          "Speaking speed is 0.8× to 1.2×, and each device keeps its own: the iPhone, the Mac and the page. A voice "
-          "that takes no speed number (Gemini) has no speed control.",
+          "Speaking speed is 0.8× to 1.5×, and each device keeps its own: the iPhone, the Mac and the page. Every voice "
+          "takes every step: Pointe makes the speed itself, with the pitch kept.",
           iphone=(("header", "Quick settings"),), page=(("top", "Quick settings"),),
-          mac_note="The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘5).",
+          mac_note="The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘8).",
           voice=("speak faster", "slow down", "normal speed"), doc="quick-settings.md"),
     Topic("routing-mode", "Orchestrator or session mode", ("orchestrator mode", "session mode", "routing mode",
                                                            "orchestrator", "pin a session", "talk to one session",

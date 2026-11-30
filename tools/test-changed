@@ -27,6 +27,10 @@ DATA = ROOT / ".testmondata"
 SHARED = Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT,
                              capture_output=True, text=True, check=True).stdout.strip()) / "pointe-testmondata"
 PYTEST = ["uv", "run", "--locked", "--group", "test-tools", "pytest", "tests/", "--ignore=tests/e2e"]
+# The inner loop never runs a test marked keychain (tests/conftest.py), whatever the shell it is started from holds:
+# those run the system's keychain tool, and belong to CI or to a person who asked for them by name.
+INNER_LOOP_ENV = {k: v for k, v in os.environ.items() if k not in ("CI", "POINTE_KEYCHAIN_TESTS")}
+INNER_LOOP_ENV["POINTE_MEMORY_VAULT"] = "1"  # nor do the Swift tests keep a pairing in the Keychain (Pairing.swift)
 KIT = ROOT / "apps" / "PointeKit"
 # A source target's change runs the test targets of everything built on it (Package.swift).
 SWIFT_SOURCES = {"PointeKit": {"PointeKitTests", "PointeUIUnitTests", "PointeMacKitTests"},
@@ -82,7 +86,7 @@ def swift_targets_for(paths: list[str]) -> list[str]:
 def run(label: str, command: list[str], cwd: Path = ROOT) -> bool:
     start = time.monotonic()
     print(f"\n== {label}: {' '.join(command)}", flush=True)
-    ok = subprocess.run(command, cwd=cwd).returncode in (0, 5)  # 5: pytest collected nothing, which is a pass here
+    ok = subprocess.run(command, cwd=cwd, env=INNER_LOOP_ENV).returncode in (0, 5)  # 5: pytest collected nothing, which is a pass here
     print(f"== {label}: {'passed' if ok else 'FAILED'} in {time.monotonic() - start:.1f} s", flush=True)
     return ok
 

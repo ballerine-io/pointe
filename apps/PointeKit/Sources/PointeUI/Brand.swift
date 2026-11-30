@@ -261,15 +261,64 @@ struct FitScroll<Content: View>: View {
     var anchor: UnitPoint = .top
     @ViewBuilder var content: Content
     @State private var height: CGFloat = 0
+    #if os(macOS)
+    @State private var byUser = false  // the person scrolled it themselves
+    /// This box's own content, to scroll to: a box inside another (a command in a card in the dock) has its own.
+    @State private var whole = UUID()
+    #endif
 
     var body: some View {
+        let shown = min(height, max(0, limit))
+        #if os(macOS)
+        ScrollViewReader { scroller in
+            ScrollView {
+                content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                    .id(whole)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(anchor)
+            .onScrollPhaseChange { _, phase in if phase == .tracking || phase == .interacting { byUser = true } }
+            .scrollCue()
+            .frame(height: shown)
+            // The box and what it holds are both measured after the first layout: the box grows from nothing, and the
+            // dock's limit arrives once the window and its header are measured. The default anchor is applied once,
+            // at a size that was not the final one, and on the Mac the cards then rested on their top with the last
+            // card's button under the edge (ballerine-io/pointe#32). So it is put back each time either size changes.
+            .onChange(of: height) { rest(scroller, contentChanged: true, scrolls: height > shown + 0.5) }
+            .onChange(of: shown) { rest(scroller, contentChanged: false, scrolls: height > shown + 0.5) }
+        }
+        #else
+        // The iPhone keeps its bottom by the default anchor alone, and its own tests hold it there (ScopedYesUITests,
+        // LayoutUITests). Putting it back by hand as the Mac does froze the call screen at the largest type in CI.
         ScrollView {
             content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
         .defaultScrollAnchor(anchor)
         .scrollCue()
-        .frame(height: min(height, max(0, limit)))
+        .frame(height: shown)
+        #endif
+    }
+
+    #if os(macOS)
+    /// Put back on its bottom, as the conversation is kept on its newest line (CallView `chat`): what it holds, by its
+    /// bottom edge, once this layout is over and the box has its new size. Only a box that scrolls needs it.
+    private func rest(_ scroller: ScrollViewProxy, contentChanged: Bool, scrolls: Bool) {
+        guard scrolls, FitRest.rests(anchor: anchor, contentChanged: contentChanged, byUser: byUser) else { return }
+        if contentChanged, byUser { byUser = false }
+        let whole = whole
+        Task { @MainActor in scroller.scrollTo(whole, anchor: .bottom) }
+    }
+    #endif
+}
+
+/// When a box that rests on its bottom is put back there after a change of size.
+enum FitRest {
+    /// A box that rests on its top needs nothing: a scroll view keeps its top by itself. One that rests on its bottom
+    /// goes back there when what it holds changed (a card came or went: its buttons are at the bottom), and when only
+    /// the room changed unless the person scrolled it themselves: what they scrolled up to read stays in view.
+    static func rests(anchor: UnitPoint, contentChanged: Bool, byUser: Bool) -> Bool {
+        anchor == .bottom && (contentChanged || !byUser)
     }
 }
 

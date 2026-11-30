@@ -17,6 +17,14 @@ struct BottomBar: View {
     var talk: RingTalk? = nil  // push to talk: hold the ring
     var trace = ""             // debug builds: the last press, for the UI tests
     var driving = false        // drive mode: typing folds away
+    /// In a direct conversation with an agent: Stop and Again stand where Brain dump and Sessions are (Direct.swift).
+    struct Conversation {
+        let canStop: Bool
+        let canAgain: Bool
+        let stop: () -> Void
+        let again: () -> Void
+    }
+    var conversation: Conversation? = nil
 
     private var live: Bool { phase == .live || phase == .reconnecting }
 
@@ -24,10 +32,16 @@ struct BottomBar: View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
+                if let conversation {  // her voice if she is speaking, her work if she is working
+                    side(DirectCopy.stop, "stop.fill", action: conversation.stop)
+                        .disabled(!live || !conversation.canStop)
+                        .accessibilityIdentifier("directStop")
+                } else {
                 side(BrainDumpCopy.buttonLabel(dump), dump == nil ? "brain.head.profile" : dump!.isDumping ? "checkmark.circle.fill" : "doc.text.magnifyingglass",
                      on: dump != nil, action: listen)
                     .disabled(!live)
                     .accessibilityIdentifier("dumpButton")
+                }
                 Spacer(minLength: 0)
                 if !driving {
                     side("Type", typing ? "keyboard.chevron.compact.down" : "keyboard", on: typing, action: type)
@@ -42,7 +56,13 @@ struct BottomBar: View {
             micButton
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
-                side("Sessions", "rectangle.stack", action: sessions).accessibilityIdentifier("sessionsButton")
+                if let conversation {  // her last reply once more: no new turn, she is not asked again
+                    side(DirectCopy.again, "arrow.counterclockwise", action: conversation.again)
+                        .disabled(!live || !conversation.canAgain)
+                        .accessibilityIdentifier("directAgain")
+                } else {
+                    side("Sessions", "rectangle.stack", action: sessions).accessibilityIdentifier("sessionsButton")
+                }
                 Spacer(minLength: 0)
                 // With no call Hang up shows, dimmed, as the mic does: hidden, it left the bar lopsided beside Brain dump and Type.
                 side("Hang up", "phone.down.fill", tint: live ? Brand.dangerText : .primary, action: hangUp)

@@ -102,15 +102,11 @@ def account() -> str:
 
 
 def owner_name(state_dir: Path) -> str:
-    """Who owns this machine, as people's voices and its agents hear it: config.json "owner", else the account
-    Pointe runs as."""
-    try:
-        configured = json.loads((state_dir / "config.json").read_text()).get("owner")
-    except (OSError, ValueError, AttributeError):
-        configured = None
-    if isinstance(configured, str) and configured.strip():
-        return _cut(" ".join(configured.split()), 40)
-    return account() or "the owner"
+    """Who owns this machine, as people's voices hear it: config.json "owner" (agents.owner), else the account Pointe
+    runs as. Agents read "the owner" instead of an account name (sessions.speaker_prefix)."""
+    from agents import owner
+
+    return _cut(owner(state_dir), 40) or account() or "the owner"
 
 
 def qr(link: str) -> str:

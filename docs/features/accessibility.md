@@ -42,6 +42,7 @@ Nothing is lost: the state is always in the line's words. In Swift every animati
 | the iPhone's chime when the Mac closes a press | push to talk: the Mac ended a press by itself | the state line says why ("Sent: held too long") |
 | the Mac's chime when it closes a press | the same, in the Mac app | the same line |
 | an alert's sound | a session needs you while no call is up ([Alerts](alerts.md)) | the notification's banner, with the session's name and what it needs |
+| a voice's sample | you press play beside a voice ([Voices](voices.md)) | that voice's play button turns into a pause button while it is heard, and VoiceOver reads "Stop the sample"; the line it says is on the screen above the list |
 
 A haptic on the iPhone always comes with a change on the screen: it is attached to that change.
 

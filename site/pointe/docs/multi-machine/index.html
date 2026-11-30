@@ -96,6 +96,7 @@
 <li><a href="../features/thinking/">Thinking and the waiting sound</a></li>
 <li><a href="../features/progress/">Progress updates</a></li>
 <li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../features/session-tones/">Session tones</a></li>
 <li><a href="../features/approvals-record/">Approvals record</a></li>
 <li><a href="../features/accessibility/">Accessibility</a></li>
@@ -106,6 +107,7 @@
 <li><a href="../features/night-shift/">Night shift</a></li>
 <li><a href="../features/clean-up-my-words/">Clean up my words</a></li>
 <li><a href="../features/quick-settings/">Quick settings</a></li>
+<li><a href="../features/voices/">Voices</a></li>
 <li><a href="../features/voice-stays-local/">Voice stays on your Mac</a></li>
 <li><a href="../features/local/">Fully local</a></li>
 <li><a href="../features/openai-url/">OpenAI models from another host</a></li>
@@ -631,8 +633,9 @@ actions with <code>pointe people sessions ask</code>.</p>
   that ended, request, refused request, change of grant, change of Private and removal.</p>
 </li>
 <li>
-<p>The owner's name, as people's voices and the agents read it, is <code>"owner"</code> in <code>~/.claude-voice/config.json</code>, else the
-  name of the OS account.</p>
+<p>The owner's name, as people's voices and the agents read it, is <code>"owner"</code> in <code>~/.claude-voice/config.json</code>
+  (<code>pointe agent add</code> asks for it once), else the name of the OS account for people's voices and "the owner" for
+  agents.</p>
 </li>
 </ul>
 <h3 id="remove-a-person-or-a-machine">Remove a person, or a machine</h3>
@@ -889,6 +892,38 @@ is not tested.</p>
 <p><strong>Windows</strong> cannot be a machine in a voice.</p>
 </li>
 </ul>
+<h2 id="what-a-spoken-control-did-on-the-screen">What a spoken control did, on the screen</h2>
+<p>Some controls exist only by voice: "keep tide quiet", "send it anyway", and the read-back before one session's reply
+goes to another. A request a busy session did not take is also only said. Each of them now leaves one line on the
+page, the iPhone and the Mac, under the state line or over the controls, in the Mac's own words (<code>pointe/voice_lines.py</code>,
+the status's <code>voice_lines</code>):</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Said</th>
+<th>The line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Keep tide quiet"</td>
+<td>Keeping tide quiet: you asked. Its finished turns are not read aloud, and wait under "updates from other sessions". Say "stop keeping tide quiet" to hear it again.</td>
+</tr>
+<tr>
+<td>A request to a session that works on another person's</td>
+<td>Not sent. shop is working on Noa's request from 14:02. Say send it anyway, and it goes. (For as long as "send it anyway" still sends it.)</td>
+</tr>
+<tr>
+<td>"Send it anyway"</td>
+<td>Sent to shop: you said send it anyway.</td>
+</tr>
+<tr>
+<td>"Give hermes's answer to openclaw"</td>
+<td>Read back, not sent yet: Send hermes's last reply to openclaw? ... Say yes to send it. Then what became of it: sent, or not sent and why.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A line is a record. Nothing on a screen acts on it, and no tap stands in for the spoken words.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/multi-machine.md">docs/multi-machine.md</a> in the repository.</p>
 <nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../harnesses/"><span class="pg-small">Previous</span>Harnesses: Claude Code, OpenCode, Codex, and how to add another</a><a class="dx-next" href="../cloud-sessions/"><span class="pg-small">Next</span>Cloud sessions: what Pointe can and cannot control</a></nav>
@@ -920,6 +955,7 @@ is not tested.</p>
 <li class="dx-l2"><a href="#everyday-commands">Everyday commands</a></li>
 <li class="dx-l2"><a href="#versions-an-old-pointe-next-to-a-new-one">Versions: an old Pointe next to a new one</a></li>
 <li class="dx-l2"><a href="#limits">Limits</a></li>
+<li class="dx-l2"><a href="#what-a-spoken-control-did-on-the-screen">What a spoken control did, on the screen</a></li>
 </ul>
 </details>
 </aside>

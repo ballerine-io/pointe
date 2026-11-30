@@ -114,7 +114,7 @@ def test_the_menu_says_what_each_level_does_and_a_pick_is_saved():
                         ["Detailed", quick.COPY["detailedHint"], "false"], ["Thorough", quick.COPY["thoroughHint"], "false"]]
     assert menu[4] == ["qs-opt-length-concise", quick.COPY["lengthSay"]]  # the keyboard lands on the current level
     assert shown["length"] == "Thorough"
-    assert speeds == ["Slowest", "Slower", "Normal", "Faster", "Fastest"]
+    assert speeds == ["Slowest", "Slower", "Normal", "Faster", "Quick", "Quicker", "Very fast", "Fastest"]
     assert posts == [{"replies.length": "thorough"}, {"voice.speed": {"page": 1.2}}]  # only this page's speed is sent
     assert after["speed"] == "1.2×"
 

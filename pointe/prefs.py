@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import quick
+import voices
 from briefing import valid_days, valid_time
 from newsession import valid_folders
 from nightshift import HOURS, MESSAGES, valid_hours, valid_messages
@@ -42,6 +43,9 @@ SCHEMA: dict[str, tuple] = {
     # How a new Claude Code session Pointe starts handles permission prompts (newsession.PERMISSIONS): "skip" starts it
     # with --permission-mode bypassPermissions, "ask" in its default mode. The owner's default (SECURITY.md).
     "sessions.permissions": ("skip", ("skip", "ask")),
+    # Join every Claude Code session (auto_join.py): the plugin's SessionStart hook joins each one as it starts, and
+    # again after a resume, /clear or compaction as the same session. On by default (the owner's lowest-friction rule).
+    "sessions.auto_join": (True, bool),
     "sessions.skip_told": (False, bool),  # the risk line was said once (newsession.SKIP_NOTICE); set only by the daemon
     # The user said yes to Claude Code's one-time check before a session skips its prompts, asked by Pointe
     # (newsession.SKIP_CONFIRM). Set only by that yes: daemon.prefs_set refuses it.
@@ -56,6 +60,11 @@ SCHEMA: dict[str, tuple] = {
     "replies.length": (quick.DEFAULT_LEVEL, quick.LEVELS),  # conversation.LENGTHS: Concise is the length Pointe always had
     "voice.speed": ({}, quick.valid_speeds),  # per device: {"mac" | "iphone" | "page": 0.8 … 1.2}; a device not in it speaks at 1
     "polish": (False, bool),  # Clean up my words: a cleaned line under each thing the user says, on the screen only
+    # Voices (voices.py, docs/features/voices.md), each kept for the vendor it belongs to: a voice id means nothing to another.
+    "voices.pointe": ({}, voices.valid_pointe),  # {vendor: {"en" | "he": voice id}}: Pointe's own voice, for each language
+    "voices.agents": ({}, voices.valid_agents),  # {agent name: {vendor: voice id}}: the voice that says an agent's own words
+    "voices.favourites": ({}, voices.valid_favourites),  # {vendor: [voice id]}
+    "voices.sample": ({}, voices.valid_sample),  # {"en" | "he": the line a preview says}
     # Labs: agents built on agent frameworks join the voice as sessions (docs/agents.md). On by default: with no agent
     # configured it registers nothing and adds nothing to the brain (daemon._agents_in_use). POINTE_AGENTS=on|off at the
     # daemon's start overrides it (agents.forced). Set only from the owner's page and app: daemon.prefs_set.

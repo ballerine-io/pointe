@@ -1,4 +1,5 @@
 import Observation
+import PointeKit
 import SwiftUI
 import UserNotifications
 
@@ -59,11 +60,14 @@ extension Demo {
 /// Sits behind the call screen and opens the replies a notification asked for.
 struct AgentReplyPresenter: View {
     let load: ((String) async throws -> API.AgentReplies)?
+    /// "Talk to <agent>" under its replies: the conversation with it, once this sheet has closed.
+    var talk: ((String) -> Void)? = nil
+    @State private var next: String?
 
     var body: some View {
         @Bindable var opener = AgentReplyOpener.shared
-        Color.clear.sheet(item: $opener.agent) { a in
-            AgentReplySheet(name: a.id, load: load).presentationDetents([.large]).sheetSurface()
+        Color.clear.sheet(item: $opener.agent, onDismiss: { if let name = next { next = nil; talk?(name) } }) { a in
+            AgentReplySheet(name: a.id, load: load, talk: talk == nil ? nil : { next = a.id }).presentationDetents([.large]).sheetSurface()
         }
     }
 }
@@ -71,6 +75,7 @@ struct AgentReplyPresenter: View {
 struct AgentReplySheet: View {
     let name: String
     let load: ((String) async throws -> API.AgentReplies)?
+    var talk: (() -> Void)? = nil
     @State private var replies: [API.AgentReply]?
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
@@ -91,6 +96,12 @@ struct AgentReplySheet: View {
                         Text(problem).foregroundStyle(Brand.accent).accessibilityIdentifier("agentReplyProblem")
                     } else {
                         Text(AgentReplyCopy.reading).foregroundStyle(Brand.muted)
+                    }
+                }
+                if let talk {  // from here into the conversation: nothing is sent to it until the owner speaks
+                    Section {
+                        Button { dismiss(); talk() } label: { Label(DirectTalkCopy.talkTo(name), systemImage: "mic.fill") }
+                            .accessibilityIdentifier("agentReplyTalk")
                     }
                 }
             }

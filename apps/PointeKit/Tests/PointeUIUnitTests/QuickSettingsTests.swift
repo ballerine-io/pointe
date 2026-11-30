@@ -40,8 +40,8 @@ final class QuickSettingsTests: XCTestCase {
     }
 
     func testTheSpeedChipSaysTheSpeedLikeTheMockups() {
-        XCTAssertEqual(QuickRule.speeds.map { QuickRule.speedLabel($0.value) }, ["0.8×", "0.9×", "1×", "1.1×", "1.2×"])
-        XCTAssertEqual(QuickRule.speeds.map(\.name), ["Slowest", "Slower", "Normal", "Faster", "Fastest"])
+        XCTAssertEqual(QuickRule.speeds.map { QuickRule.speedLabel($0.value) }, ["0.8×", "0.9×", "1×", "1.1×", "1.2×", "1.3×", "1.4×", "1.5×"])
+        XCTAssertEqual(QuickRule.speeds.map(\.name), ["Slowest", "Slower", "Normal", "Faster", "Quick", "Quicker", "Very fast", "Fastest"])
         XCTAssertEqual(QuickRule.levels.map(\.value), ["brief", "concise", "detailed", "thorough"])
         XCTAssertEqual(QuickRule.speed(1.1).hint, QuickCopy.fasterHint)
     }

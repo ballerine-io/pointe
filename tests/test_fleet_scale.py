@@ -635,13 +635,19 @@ def test_with_the_rules_off_every_finished_turn_is_read(d, node, call, monkeypat
 def test_keep_tide_quiet_marks_it_by_the_name_said_and_stop_keeping_it_quiet_lifts_it(d, fleet_on):
     tide, harbor = add(d, "a", "tide"), add(d, "b", "harbor")
     add(d, "c", "lantern")
+    d.LINES.clear()
     d._fleet_heard("keep harbor quiet")
     assert (tide.quiet, harbor.quiet) == (False, True) and d._fleet_tiers()["b"] == scale.QUIET
+    (shown,) = d.LINES.view()  # said and gone: every screen keeps what it did, and the words that undo it
+    assert shown["kind"] == "quiet" and shown["line"].startswith("Keeping harbor quiet: you asked.")
+    assert "stop keeping harbor quiet" in shown["line"]
     d._fleet_heard("tell harbor to keep quiet about the release")  # a request to it, not a mark on it
     d._fleet_heard("keep it quiet")  # no name said: nothing is marked by a guess
-    assert (tide.quiet, harbor.quiet) == (False, True)
+    assert (tide.quiet, harbor.quiet) == (False, True) and d.LINES.view() == [shown]
     d._fleet_heard("stop keeping harbor quiet")
     assert harbor.quiet is False and d._fleet_tiers()["b"] != scale.QUIET
+    assert [x["line"] for x in d.LINES.view()] == ["No longer keeping harbor quiet: you asked. Its reports are read aloud again."]
+    d.LINES.clear()
     assert scale.quiet_intent("keep tide quiet") == (True, "tide") and scale.quiet_intent("be quiet") is None
     assert "quiet" in sessions_mod.PERSISTED
 

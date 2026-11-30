@@ -24,7 +24,7 @@ struct TalkLiveActivity: Widget {
                         Text(state.detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                DynamicIslandExpandedRegion(.bottom) { TalkButtons(kind: state.kind).padding(.top, 4) }
+                DynamicIslandExpandedRegion(.bottom) { TalkButtons(kind: state.kind, talk: state.talk).padding(.top, 4) }
             } compactLeading: {
                 TalkMark(state: state)
             } compactTrailing: {
@@ -48,12 +48,13 @@ struct TalkActivityCard: View {
                 TalkMark(state: state)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(state.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(WidgetBrand.text).lineLimit(1)
-                    Text("\(state.mac) · \(state.detail)").font(.system(size: 13)).foregroundStyle(WidgetBrand.muted).lineLimit(1)
+                    // In a conversation the line is what she is doing ("Speaking", "Working · 0:42"): who it is with is the title.
+                    Text(state.kind == .with ? state.detail : "\(state.mac) · \(state.detail)").font(.system(size: 13)).foregroundStyle(WidgetBrand.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 NeedsBadge(needs: state.needs)
             }
-            TalkButtons(kind: state.kind)
+            TalkButtons(kind: state.kind, talk: state.talk)
         }
         .padding(14)
     }
@@ -64,12 +65,17 @@ struct TalkMark: View {
     let state: TalkActivityState
 
     var body: some View {
+        if state.kind == .with, let agent = state.agent {  // her initial: a sign of who you are with that is not the voice
+            Text(String(agent.prefix(1)).uppercased()).font(.system(size: 14, weight: .semibold)).foregroundStyle(WidgetBrand.onOrange)
+                .frame(width: 28, height: 28).background(WidgetBrand.orange, in: Circle()).accessibilityHidden(true)
+        } else {
         Image(systemName: state.kind == .talking ? "waveform" : state.kind == .connecting ? "phone.arrow.up.right" : "mic.fill")
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(state.kind == .talking ? WidgetBrand.onOrange : WidgetBrand.orange)
             .frame(width: 28, height: 28)
             .background(state.kind == .talking ? WidgetBrand.orange : WidgetBrand.raised, in: Circle())
             .accessibilityHidden(true)
+        }
     }
 }
 
@@ -87,6 +93,8 @@ struct NeedsBadge: View {
 /// Talking: Send and Cancel. On a call with no press: Talk and Hang up. Always on: Hang up. Dialling: Cancel.
 struct TalkButtons: View {
     let kind: TalkActivityState.Kind
+    /// In a conversation in push to talk: the talk button's words.
+    var talk: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
@@ -99,6 +107,11 @@ struct TalkButtons: View {
                 primary(TalkLaunchCopy.talk, "mic.fill", TalkIntent())
             case .listening:
                 quiet(TalkLaunchCopy.hangUp, "phone.down.fill")
+            case .with:  // a direct conversation: Stop, the talk button in push to talk, Back
+                plain(DirectTalkCopy.stop, "stop.fill", StopAgentIntent())
+                // The same press as Talk: in a conversation it stays with the agent (PhoneTalk.press).
+                if let talk { primary(talk, "mic.fill", TalkIntent()) }
+                plain(DirectTalkCopy.back, "chevron.left", LeaveAgentIntent())
             case .connecting:
                 quiet(TalkLaunchCopy.cancel, "xmark")
             case .ended:
@@ -110,6 +123,16 @@ struct TalkButtons: View {
     private func quiet(_ title: String, _ symbol: String) -> some View {
         Button(intent: CancelTalkIntent()) {
             Label(title, systemImage: symbol).font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 36)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(WidgetBrand.text)
+        .background(WidgetBrand.raised, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func plain(_ title: String, _ symbol: String, _ intent: some AppIntent) -> some View {
+        Button(intent: intent) {
+            Label(title, systemImage: symbol).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 36)
         }
         .buttonStyle(.plain)
         .foregroundStyle(WidgetBrand.text)
@@ -132,4 +155,5 @@ struct TalkButtons: View {
     TalkActivityState.of(call: .live, ptt: true, pressOpen: true, speaking: false, note: nil, needs: 2, mac: "studio")
     TalkActivityState.of(call: .live, ptt: true, pressOpen: false, speaking: false, note: "Sent", needs: 0, mac: "studio")
     TalkActivityState.of(call: .live, ptt: false, pressOpen: false, speaking: false, note: nil, needs: 1, mac: "studio")
+    TalkActivityState.with(DirectNow(name: "mika", state: "speaking"), ptt: true, pressOpen: false, talkLabel: "Hold to talk", needs: 0, mac: "studio")
 }

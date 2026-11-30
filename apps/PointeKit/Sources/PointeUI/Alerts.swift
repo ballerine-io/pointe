@@ -377,7 +377,9 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         Task { @MainActor in
             if let decision { await self.answer(decision, id: id, title: title) }
             if clicked { self.opened() }
-            if let reply { AgentReplyOpener.shared.agent = AgentName(id: reply) }
+            // On a call the conversation with it opens, and the reply that waited is played in its own voice; with no
+            // call its replies are shown to read (DirectEntry: a notification never starts a call).
+            if let reply { DirectOpener.shared.want(reply, .notification) }
             done()
         }
     }

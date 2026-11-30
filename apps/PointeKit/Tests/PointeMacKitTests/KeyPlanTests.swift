@@ -31,8 +31,8 @@ import Testing
     }
 
     @Test func aKeyThatNoRoleReachesIsSavedNotUsed() {
-        let plan = KeyPlan(present: [.anthropic, .soniox, .elevenlabs, .gemini, .openai])
-        #expect(plan.state(.openai) == .notUsed && plan.state(.gemini) == .inUse)
+        let plan = KeyPlan(present: Set(Vendor.allCases))
+        #expect(plan.state(.openai) == .notUsed && plan.state(.cartesia) == .notUsed && plan.state(.gemini) == .inUse)
         #expect(plan.line == KeyCopy.noSetupHead + KeyCopy.allFilled)
     }
 

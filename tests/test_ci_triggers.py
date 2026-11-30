@@ -54,8 +54,25 @@ def test_the_offline_suite_the_page_and_the_supply_chain_gate_run_on_every_push_
     assert "-m chrome" in runs["page"], "between them, every test"
 
 
+def test_the_keychain_tests_run_on_a_mac_on_every_push():
+    """The tests marked keychain that need macOS's own `security` (tests/test_key_save.py) skip on Linux, where the other
+    jobs run: a Mac job runs them, opted in by name rather than by CI alone."""
+    job = yaml.safe_load((WORKFLOWS / "test.yml").read_text())["jobs"]["keychain-macos"]
+    assert job["runs-on"].startswith("macos")
+    tests = [step for step in job["steps"] if "pytest" in step.get("run", "")]
+    assert len(tests) == 1 and "-m keychain" in tests[0]["run"] and "--runslow" in tests[0]["run"]
+    assert tests[0]["env"]["POINTE_KEYCHAIN_TESTS"] == "1"
+
+
 def test_a_newer_push_to_main_cancels_the_older_ui_run_and_nothing_cancels_a_tags_run():
     concurrency = yaml.safe_load((WORKFLOWS / "ui.yml").read_text())["concurrency"]
     group = concurrency["group"]
     assert "github.ref == 'refs/heads/main'" in group and "github.event_name == 'push'" in group, "main pushes share one group"
     assert "github.run_id" in group, "every other run, a tag's above all, has a group of its own"
+
+
+def test_the_iphone_ui_job_has_room_for_the_whole_suite():
+    """The tag's ui run gates a release, and a job that times out is reported cancelled with no artifacts. The iPhone
+    suite alone took 72 minutes at 0.11.2 and 102 on 2026-11-30 (run 46345282180), and the next run timed out at 120."""
+    job = yaml.safe_load((WORKFLOWS / "ui.yml").read_text())["jobs"]["ios-ui"]
+    assert job["timeout-minutes"] >= 180

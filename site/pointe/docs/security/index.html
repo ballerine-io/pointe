@@ -96,6 +96,7 @@
 <li><a href="../features/thinking/">Thinking and the waiting sound</a></li>
 <li><a href="../features/progress/">Progress updates</a></li>
 <li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../features/session-tones/">Session tones</a></li>
 <li><a href="../features/approvals-record/">Approvals record</a></li>
 <li><a href="../features/accessibility/">Accessibility</a></li>
@@ -106,6 +107,7 @@
 <li><a href="../features/night-shift/">Night shift</a></li>
 <li><a href="../features/clean-up-my-words/">Clean up my words</a></li>
 <li><a href="../features/quick-settings/">Quick settings</a></li>
+<li><a href="../features/voices/">Voices</a></li>
 <li><a href="../features/voice-stays-local/">Voice stays on your Mac</a></li>
 <li><a href="../features/local/">Fully local</a></li>
 <li><a href="../features/openai-url/">OpenAI models from another host</a></li>
@@ -303,6 +305,36 @@ for one (<code>owner_yes_relay</code>). And the model may not say a waiting requ
 one is read word for word.</p>
 <p>Text-to-speech is not a proof. It can mispronounce a command, and you may not catch a dangerous flag by ear, so the page shows
 the exact request. If you want no voice approvals, set <code>approvals: terminal</code>.</p>
+<h3 id="a-spoken-request-to-an-agent-is-the-speakers-own">A spoken request to an agent is the speaker's own</h3>
+<p>An agent built on an agent framework (OpenClaw, Hermes Agent, A2A, OpenAI-compatible; <code>docs/agents.md</code>) reads each
+request with the speaker's name in front, "[Avi, by voice through Pointe #…]", and is told to treat it like text that
+person typed (<code>sessions.speaker_prefix</code>). So a spoken "yes, change the crons" is the owner's yes to that agent, with no
+written confirmation. The words are the voice model's rendering of what was heard, as for any send.</p>
+<p>What protects that yes is what decides who is heard, not the wording:</p>
+<ul>
+<li>
+<p><strong>The voice lock.</strong> At Commands or Everything, a voice that is not the owner's never reaches the voice model, so it
+  cannot put words under the owner's name. With the lock off, anyone in the room the microphone hears speaks as the
+  owner, as on a session.</p>
+</li>
+<li>
+<p><strong>People's grants.</strong> A person's request is stamped by the machine with their name, from the link it came on, never
+  from the request (see <a href="#people-on-a-machine">People on a machine</a>), and only reaches an agent the owner shared with
+  them. It never carries the owner's name.</p>
+</li>
+<li>
+<p><strong>Relays stay data.</strong> Another agent's reply passed on by voice carries no speaker's name: it begins with a fixed
+  "[Relayed by …: the reply of <agent>, another agent …]" frame, its text between fixed markers. A forged tag inside
+  a reply stays inside the markers (<code>tests/test_voice_attribution.py</code>).</p>
+</li>
+<li>
+<p><strong>The agent's own approvals.</strong> OpenClaw's exec approvals and Hermes's dangerous-command approvals still come to the
+  owner as prompts, under the rules above.</p>
+</li>
+</ul>
+<p>Coding sessions (Claude Code, Codex, OpenCode) keep the tag "[Voice request from the user, relayed by their voice
+assistant": Pointe's channel tells Claude Code to treat it like a typed prompt, and what they run is gated by their
+permission prompts, which the spoken yes answers. A session that asks for a typed approval still gets one only typed.</p>
 <h3 id="approvals-by-people">Approvals by people</h3>
 <p>Decided by the owner of Pointe on 2026-11-26, under the rule above: the people with access to a machine are
 legitimate, so the best experience wins, and every answer carries a name.</p>
@@ -501,6 +533,16 @@ allows) its approvals, so it is fenced the same way as a start, in code with tes
 <li>
 <p><strong>Approvals.</strong> A Claude Code session whose Pointe plugin was not on when it started keeps its prompts in its terminal;
   Pointe says so in the read-back and never claims otherwise.</p>
+</li>
+<li>
+<p><strong>By itself.</strong> With Join every Claude Code session on (the default, <code>pointe/auto_join.py</code>), the plugin's
+  <code>SessionStart</code> hook (<code>bin/voice-auto-join</code>) joins each Claude Code session as it starts, through the same path as
+  <code>/pointe:voice</code>: the token from the state dir, sent only to the daemon's own process (<code>voice-ours</code>). It joins only an
+  interactive session with an inbox socket (never <code>claude -p</code>), never starts Pointe, and never puts back a session the
+  user took off the voice, not after a <code>/clear</code> and not after a reopen (<code>Registry.left</code>). A resume, <code>/clear</code> or
+  compaction is the same session, matched by its id or by its process and inbox socket together, never by a name.
+  Turning it on is refused from a page opened over the network, and by voice needs the owner's voice with the lock on;
+  turning it off works from any of them (<code>tests/test_auto_join.py</code>).</p>
 </li>
 <li>
 <p><strong>Left open.</strong> Code running as you could already register any of your sessions; a paired phone can now add any of
@@ -885,8 +927,9 @@ back what their voice already received.</p>
 <li>
 <p><strong>Attribution, stamped by the machine.</strong> The machine takes a request's sender from the link it came on, never from
   the request. The agent reads the name ("[Voice request from dana, a person invited to this machine, relayed by
-  dana's voice assistant"), the owner's voice keeps the request as that person's, and every other linked voice that
-  sees the session is told.</p>
+  dana's voice assistant"; an agent framework reads "[dana, by voice through Pointe, a person avi shared this agent
+  with"), the owner's voice keeps the request as that person's, and every other linked voice that sees the session is
+  told.</p>
 </li>
 <li>
 <p><strong>A record.</strong> The machine's journal has a line with the person's name for each pairing, link, link that ended,
@@ -1296,9 +1339,25 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
 <p>the approvals record (<code>/voice/approvals</code>: who answered which request, read only);</p>
 </li>
 <li>Stop approving on a scoped yes's line (<code>/voice/scoped-yes/revoke</code>: it only takes approval away);</li>
-<li>agents (<code>/voice/agents</code>: the list, and adding one, its credential going to the machine's Keychain only;
+<li>
+<p>agents (<code>/voice/agents</code>: the list, and adding one, its credential going to the machine's Keychain only;
   <code>/voice/agents/seen</code>; <code>/voice/agents/&lt;name&gt;/replies</code>, an agent's replies; and <code>/voice/agents/&lt;name&gt;</code>, taking one
-  out). The pattern routes are <code>guards._PHONE_PATTERNS</code>: one name, one segment.</li>
+  out; and <code>/voice/agents/&lt;name&gt;/profile</code>, how an agent is spoken with: its name, voice, language, reply length
+  and the owner's style note, which is sent to the agent as written and holds no secret). The pattern routes are
+  <code>guards._PHONE_PATTERNS</code>: one name, one segment;</p>
+</li>
+<li>
+<p>a direct conversation with an agent (<code>/voice/direct</code>: Stop, Again, Continue, Back, and Send for words Pointe
+  caught as a command. Send sends the Mac's own copy of those words and refuses any other text, so the phone key
+  cannot put words of its own in front of an agent through it. It answers no request);</p>
+</li>
+<li>
+<p>voices (<code>/voice/voices</code>: whose voice is whose and what the vendor in use can do, and choosing a voice or a
+  favourite; <code>/voice/voices/all</code>, the vendor's own list of voices; <code>/voice/voices/preview</code>, one voice saying the
+  sample line, at most 300 letters, kept after the first time). The last two spend the owner's vendor key: a
+  leaked phone key could make previews at the owner's cost, a fraction of a cent each, and nothing more. None
+  approves anything, and changing the vendor is refused off the machine.</p>
+</li>
 </ul>
 <p>Not the model's whole context, the page's own routes (phone pairing, keys, setup), or anything a Claude Code session
 uses.</p>
@@ -1386,6 +1445,7 @@ uses.</p>
 <li class="dx-l2"><a href="#what-pointe-is">What Pointe is</a></li>
 <li class="dx-l2"><a href="#who-may-connect">Who may connect</a></li>
 <li class="dx-l2"><a href="#what-a-spoken-word-can-do">What a spoken word can do</a></li>
+<li class="dx-l3"><a href="#a-spoken-request-to-an-agent-is-the-speakers-own">A spoken request to an agent is the speaker&#x27;s own</a></li>
 <li class="dx-l3"><a href="#approvals-by-people">Approvals by people</a></li>
 <li class="dx-l3"><a href="#sessions-people-start">Sessions people start</a></li>
 <li class="dx-l3"><a href="#starting-a-session">Starting a session</a></li>

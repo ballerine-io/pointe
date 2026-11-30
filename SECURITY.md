@@ -145,6 +145,31 @@ one is read word for word.
 Text-to-speech is not a proof. It can mispronounce a command, and you may not catch a dangerous flag by ear, so the page shows
 the exact request. If you want no voice approvals, set `approvals: terminal`.
 
+### A spoken request to an agent is the speaker's own
+
+An agent built on an agent framework (OpenClaw, Hermes Agent, A2A, OpenAI-compatible; `docs/agents.md`) reads each
+request with the speaker's name in front, "[Avi, by voice through Pointe #…]", and is told to treat it like text that
+person typed (`sessions.speaker_prefix`). So a spoken "yes, change the crons" is the owner's yes to that agent, with no
+written confirmation. The words are the voice model's rendering of what was heard, as for any send.
+
+What protects that yes is what decides who is heard, not the wording:
+
+- **The voice lock.** At Commands or Everything, a voice that is not the owner's never reaches the voice model, so it
+  cannot put words under the owner's name. With the lock off, anyone in the room the microphone hears speaks as the
+  owner, as on a session.
+- **People's grants.** A person's request is stamped by the machine with their name, from the link it came on, never
+  from the request (see [People on a machine](#people-on-a-machine)), and only reaches an agent the owner shared with
+  them. It never carries the owner's name.
+- **Relays stay data.** Another agent's reply passed on by voice carries no speaker's name: it begins with a fixed
+  "[Relayed by …: the reply of <agent>, another agent …]" frame, its text between fixed markers. A forged tag inside
+  a reply stays inside the markers (`tests/test_voice_attribution.py`).
+- **The agent's own approvals.** OpenClaw's exec approvals and Hermes's dangerous-command approvals still come to the
+  owner as prompts, under the rules above.
+
+Coding sessions (Claude Code, Codex, OpenCode) keep the tag "[Voice request from the user, relayed by their voice
+assistant": Pointe's channel tells Claude Code to treat it like a typed prompt, and what they run is gated by their
+permission prompts, which the spoken yes answers. A session that asks for a typed approval still gets one only typed.
+
 ### Approvals by people
 
 Decided by the owner of Pointe on 2026-11-26, under the rule above: the people with access to a machine are
@@ -300,6 +325,14 @@ allows) its approvals, so it is fenced the same way as a start, in code with tes
   window, never with a skip flag; a Codex thread that comes back with no approvals and no sandbox is refused.
 - **Approvals.** A Claude Code session whose Pointe plugin was not on when it started keeps its prompts in its terminal;
   Pointe says so in the read-back and never claims otherwise.
+- **By itself.** With Join every Claude Code session on (the default, `pointe/auto_join.py`), the plugin's
+  `SessionStart` hook (`bin/voice-auto-join`) joins each Claude Code session as it starts, through the same path as
+  `/pointe:voice`: the token from the state dir, sent only to the daemon's own process (`voice-ours`). It joins only an
+  interactive session with an inbox socket (never `claude -p`), never starts Pointe, and never puts back a session the
+  user took off the voice, not after a `/clear` and not after a reopen (`Registry.left`). A resume, `/clear` or
+  compaction is the same session, matched by its id or by its process and inbox socket together, never by a name.
+  Turning it on is refused from a page opened over the network, and by voice needs the owner's voice with the lock on;
+  turning it off works from any of them (`tests/test_auto_join.py`).
 - **Left open.** Code running as you could already register any of your sessions; a paired phone can now add any of
   your sessions listed on the Mac, after Face ID. Discovery reads up to 64 KB from each end of a week of transcripts.
 
@@ -622,8 +655,9 @@ What Pointe adds on top of the shared account:
 - **A key per person.** Nobody shares a secret. Removing one person deletes one key and touches nobody else.
 - **Attribution, stamped by the machine.** The machine takes a request's sender from the link it came on, never from
   the request. The agent reads the name ("[Voice request from dana, a person invited to this machine, relayed by
-  dana's voice assistant"), the owner's voice keeps the request as that person's, and every other linked voice that
-  sees the session is told.
+  dana's voice assistant"; an agent framework reads "[dana, by voice through Pointe, a person avi shared this agent
+  with"), the owner's voice keeps the request as that person's, and every other linked voice that sees the session is
+  told.
 - **A record.** The machine's journal has a line with the person's name for each pairing, link, link that ended,
   request, refused request, change of grant, change of Private and removal.
 - **A lower grant.** A person invited to watch sees the shared sessions, and the machine refuses their requests.
@@ -887,7 +921,17 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
   - Stop approving on a scoped yes's line (`/voice/scoped-yes/revoke`: it only takes approval away);
   - agents (`/voice/agents`: the list, and adding one, its credential going to the machine's Keychain only;
     `/voice/agents/seen`; `/voice/agents/<name>/replies`, an agent's replies; and `/voice/agents/<name>`, taking one
-    out). The pattern routes are `guards._PHONE_PATTERNS`: one name, one segment.
+    out; and `/voice/agents/<name>/profile`, how an agent is spoken with: its name, voice, language, reply length
+    and the owner's style note, which is sent to the agent as written and holds no secret). The pattern routes are
+    `guards._PHONE_PATTERNS`: one name, one segment;
+  - a direct conversation with an agent (`/voice/direct`: Stop, Again, Continue, Back, and Send for words Pointe
+    caught as a command. Send sends the Mac's own copy of those words and refuses any other text, so the phone key
+    cannot put words of its own in front of an agent through it. It answers no request);
+  - voices (`/voice/voices`: whose voice is whose and what the vendor in use can do, and choosing a voice or a
+    favourite; `/voice/voices/all`, the vendor's own list of voices; `/voice/voices/preview`, one voice saying the
+    sample line, at most 300 letters, kept after the first time). The last two spend the owner's vendor key: a
+    leaked phone key could make previews at the owner's cost, a fraction of a cent each, and nothing more. None
+    approves anything, and changing the vendor is refused off the machine.
 
   Not the model's whole context, the page's own routes (phone pairing, keys, setup), or anything a Claude Code session
   uses.

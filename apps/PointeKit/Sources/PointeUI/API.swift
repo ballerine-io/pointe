@@ -96,6 +96,8 @@ struct API {
         @Tolerant var agents: AgentsFlag?     // the Mac runs agents (Agents.swift); nil from a Mac without them or with them off
         @Tolerant var agents_setting: AgentsSetting?  // Settings, Labs, Agents: the owner's switch; nil from an older Mac
         @Tolerant var agent_disclosure: AgentDisclosure?  // once after an agent is added: which services hear it, until OK
+        @Tolerant var direct: Direct?         // a direct conversation with an agent (Direct.swift); nil outside one
+        @Tolerant var voice_lines: [VoiceLine]?  // what a voice-only control just did, and why (voice_lines.py)
         var night_shift: NightShift.Summary?    // the running or the last night shift; nil when there was none, or from an older Mac
         var shift_pending: NightShift.Pending?  // a night shift's read-back that waits for a yes or a tap; nil when none
         #if os(macOS)
@@ -448,6 +450,7 @@ struct API {
         var sessionTones: Bool?    // "reports.tones": one sound per session (Tones.swift); nil from a Mac without it
         var newSessionPermissions: String?  // "sessions.permissions": "skip" or "ask"; nil from a Mac without it
         var neverForSession: Bool?  // "approvals.never_for_session": no scoped yes (ScopedYes.swift); nil from a Mac without it
+        var autoJoin: Bool?  // "sessions.auto_join": Join every Claude Code session (AutoJoin.swift); nil from a Mac without it
 
         enum CodingKeys: String, CodingKey {
             case defaultMode = "meeting.default_mode", autoLookups = "meeting.auto_lookups"
@@ -459,6 +462,7 @@ struct API {
             case waitCue = "thinking.cue", progressSpoken = "progress.spoken", sessionTones = "reports.tones"
             case newSessionPermissions = "sessions.permissions"
             case neverForSession = "approvals.never_for_session"
+            case autoJoin = "sessions.auto_join"
         }
 
         init(from decoder: Decoder) throws {
@@ -478,6 +482,7 @@ struct API {
             sessionTones = try? c.decode(Bool.self, forKey: .sessionTones)
             newSessionPermissions = (try? c.decode(String.self, forKey: .newSessionPermissions)).flatMap { ["skip", "ask"].contains($0) ? $0 : nil }
             neverForSession = try? c.decode(Bool.self, forKey: .neverForSession)
+            autoJoin = try? c.decode(Bool.self, forKey: .autoJoin)
         }
     }
 
@@ -533,6 +538,10 @@ struct API {
         @Tolerant var started_by: String? = nil
         /// Requests the user said "yes for this session" to, approved again when asked again (ScopedYes.swift).
         @Tolerant var approving_again: [ApprovingAgain]? = nil
+        /// An agent built on an agent framework (Agents.swift): a tap on it opens a direct conversation (Direct.swift).
+        @Tolerant var is_agent: Bool? = nil
+        /// A scoped yes may follow the request that waits (the Mac's own rule): the card then says the words.
+        @Tolerant var scope_allowed: Bool? = nil
         var id: String { name }
         var isMine: Bool { (owner ?? "").isEmpty }
         var isPrivate: Bool { `private` == true }
@@ -837,6 +846,27 @@ struct API {
     func setPrefs(_ changes: [String: any Sendable]) async throws { try await post("voice/prefs", changes) }
 
     // MARK: audio briefings
+
+    /// Voices (Voices.swift): whose voice is whose, and what the vendor in use can do.
+    func voices() async throws -> Voices {
+        try JSONDecoder().decode(Voices.self, from: try await checked(request("voice/voices")))
+    }
+
+    /// "All voices": the same answer once the Mac has read the vendor's own list with the owner's key.
+    func voicesAll() async throws -> Voices {
+        try JSONDecoder().decode(Voices.self, from: try await checked(request("voice/voices/all")))
+    }
+
+    /// A voice saying the sample line, as a WAV file the Mac made (and keeps): played on this device, never into the call.
+    func voicePreview(voice: String, language: String, who: String, speed: Double) async throws -> Data {
+        try await checked(request("voice/voices/preview", method: "POST",
+                                  body: ["voice": voice, "language": language, "who": who, "speed": speed]))
+    }
+
+    /// One change to the voices; the Mac answers with all of it again.
+    func changeVoices(_ body: [String: any Sendable]) async throws -> Voices {
+        try JSONDecoder().decode(Voices.self, from: try await checked(request("voice/voices", method: "POST", body: body)))
+    }
 
     /// The approvals record (Approvals.swift), newest first.
     func approvals() async throws -> ApprovalsPage {

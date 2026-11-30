@@ -1,5 +1,6 @@
-"""Write the app cards on site/pointe/index.html (the Mac download and the iPhone beta), the hero's buttons and the top
-nav's Download link, and the community Slack links (in the working group and the footer), from site/pointe/apps.json.
+"""Write the app cards on site/pointe/index.html (the Mac download, the iPhone app, the Linux install line), the hero's
+buttons and its line of other platforms, the top nav's Download link, and the community Slack links (in the working
+group and the footer), from site/pointe/apps.json.
 
     python3 tools/apps_status.py           rewrite each block between its markers
     python3 tools/apps_status.py --check   exit 1 if the page differs from what this would write
@@ -9,13 +10,16 @@ to be notified, and either its "soon" label or, when the waiting app already has
 before Apple's beta review admits testers), a button that says it opens soon. A missing link is never clicked. Once the Mac
 download is open, the hero leads with "Download for Mac" and its line (version, macOS, size: apps.json's mac.version and
 mac.size), the nav gets Download, and a visitor on another device sees "Get it on your Mac" instead (a script on the page
-swaps them; without it everyone sees the download). Standard library only.
+swaps them; without it everyone sees the download). Beside it, Apple's App Store badge once iphone.app_store_url is set.
+Under them one quiet line: Linux (the install card's line, linux.install), the browser (web.docs_url), and the platforms
+that are not there yet, each with its issue (not_yet). Standard library only.
 """
 
 from __future__ import annotations  # macOS's own python3 (3.9) runs this from site/deploy.sh: `str | None` needs it
 
 import html
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -25,6 +29,7 @@ DATA = SITE / "apps.json"
 PAGE = SITE / "index.html"
 BLOCKS = ("apps", "hero-cta", "nav-download", "slack-wg", "slack-footer")
 MAC_NEEDS = "macOS 15+"  # the Mac app's MACOSX_DEPLOYMENT_TARGET (apps/macos/tools/make_project.py)
+BADGE = "img/app-store-badge.svg"  # Apple's own artwork, unmodified (developer.apple.com/app-store/marketing/guidelines)
 
 
 def marks(name: str) -> tuple[str, str]:
@@ -67,7 +72,28 @@ def render(data: dict) -> str:
              *state(data, "mac", "download_url"), "Download for Mac (.dmg)", "Download for Mac (.dmg) (coming soon)", notify,
              mac_line(data)),
         iphone_card(data, notify),
+        linux_card(data),
     ])
+
+
+def breakable(line: str) -> str:
+    """The line, escaped, with a break opportunity after each path slash: a phone wraps the address there, not mid-word.
+    <wbr> adds no text, so the Copy button (textContent) copies the line as it is."""
+    return re.sub(r"(?<=[^/:])/(?=[^/])", "/<wbr>", html.escape(line))
+
+
+def linux_card(data: dict) -> str:
+    """The one line that installs a Linux machine as the hub, with a Copy button (the page's script shows it)."""
+    linux = data.get("linux") or {}
+    if not linux.get("install") or not linux.get("docs_url"):
+        raise ValueError("apps.json: linux needs its install line and its docs_url")
+    return ('<div class="app-card app-card--wide" id="install-linux" data-app="linux" data-status="open">'
+            '<p class="kicker">Linux</p><h3 class="h3">Install on Linux</h3><p class="body">One line in a terminal. The machine '
+            'holds your voice: talk from its page, your phone or another computer.</p>'
+            f'<div class="cmd" data-cmd><pre><code>{breakable(linux["install"])}</code></pre>'
+            '<button type="button" class="copy" hidden>Copy</button></div>'
+            f'<p class="small app-guide"><a class="link" href="{html.escape(linux["docs_url"])}">The Linux guide</a>: keys, '
+            'your phone, other machines.</p></div>')
 
 
 def iphone_card(data: dict, notify: str) -> str:
@@ -96,16 +122,43 @@ def mac_line(data: dict) -> str:
 
 
 def hero(data: dict) -> str:
-    """The hero's buttons: with the Mac download open, it leads (Install and the film follow), with its line under them."""
+    """The hero's buttons: the Mac download (Install while it waits) and the App Store badge at the same height, the Mac's
+    line under them, then the other platforms in one line."""
     opened, url = state(data, "mac", "download_url")
-    install = '<a class="btn{}" href="#install">Install</a>'.format("" if opened else " btn--primary")
-    watch = '<a class="btn" href="#with">Watch it work<span class="btn-meta">&nbsp;· 1&nbsp;min</span></a>'
+    phone = iphone_link(data)
     if not opened:
-        return f'<p class="hero-cta">{install}{watch}</p>'
-    line = mac_line(data)
+        return f'<p class="hero-cta"><a class="btn btn--primary" href="#install">Install</a>{phone}</p>\n{also(data)}'
     return (f'<p class="hero-cta"><a class="btn btn--primary" data-mac-only href="{html.escape(url)}">Download for Mac</a>'
-            f'<a class="btn btn--primary" data-not-mac hidden href="#install">Get it on your Mac</a>{install}{watch}</p>\n'
-            f'<p class="small hero-dl" data-mac-only>{line}</p>')
+            f'<a class="btn btn--primary" data-not-mac hidden href="#install">Get it on your Mac</a>{phone}</p>\n'
+            f'<p class="small hero-dl" data-mac-only>{mac_line(data)}</p>\n{also(data)}')
+
+
+def https(value: str, where: str) -> str:
+    if not value.startswith("https://"):
+        raise ValueError(f"apps.json: {where} must be an https address")
+    return html.escape(value)
+
+
+def iphone_link(data: dict) -> str:
+    """Apple's badge, unmodified, 44 px tall like the buttons; the TestFlight beta before the store link exists."""
+    store = data["iphone"].get("app_store_url", "")
+    if store:
+        link = https(store, "iphone's app_store_url")
+        return f'<a class="store" href="{link}"><img src="{BADGE}" width="132" height="44" alt="Download on the App Store"></a>'
+    opened, beta = state(data, "iphone", "testflight_url")
+    return f'<a class="btn" href="{html.escape(beta)}">Join the iPhone beta</a>' if opened else ""
+
+
+def also(data: dict) -> str:
+    """ "Also on Linux and in the browser · Android and Windows: help build them", each name a link."""
+    web = (data.get("web") or {}).get("docs_url", "")
+    if not web:
+        raise ValueError("apps.json: web needs its docs_url")
+    line = f'<span>Also on <a href="#install-linux">Linux</a> and <a href="{html.escape(web)}">in the browser</a></span>'
+    soon = [f'<a href="{https(url, f"not_yet {name}")}">{html.escape(name)}</a>' for name, url in (data.get("not_yet") or {}).items()]
+    if soon:
+        line += f' · <span>{" and ".join(soon)}: help build {"them" if len(soon) > 1 else "it"}</span>'
+    return f'<p class="small hero-also">{line}</p>'
 
 
 def nav(data: dict) -> str:

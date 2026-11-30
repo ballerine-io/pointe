@@ -414,7 +414,9 @@ def start_script(cwd: str, name: str, start_id: str, root: Path = Path(__file__)
     script.write_text(f"#!/bin/sh\n# Written by Pointe: {'reopens' if resume else 'starts'} Claude Code here and joins it to "
                       f"the voice. Safe to delete.\n"
                       f"cd {shlex.quote(cwd)} || exit 1\n"
-                      f"export CLAUDE_VOICE_STATE={shlex.quote(str(state))} {PORT_ENV}={shlex.quote(port)}{account}\n"
+                      # POINTE_START: the plugin's auto-join hook leaves this session to the start's own hook
+                      f"export CLAUDE_VOICE_STATE={shlex.quote(str(state))} {PORT_ENV}={shlex.quote(port)}{account} "
+                      f"POINTE_START={shlex.quote(start_id)}\n"
                       + run)
     settings.chmod(0o600)
     script.chmod(0o700)

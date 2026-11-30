@@ -3,6 +3,9 @@
     connect {role: operator, client.mode: backend, auth.token, device, caps: [exec-approvals]}   the handshake
     chat.send {sessionKey, message, idempotencyKey} -> {runId}                          a turn
     event chat {runId, sessionKey, state: final | error | aborted, message}             its reply
+    chat.send {..., queueMode: steer}                                                   add words to the running turn
+    event agent {runId, stream: assistant, data: {delta | text}}                       its reply as it is written
+    event chat {runId, state: status, phase}                                            what it is doing
     chat.abort {sessionKey, runId}                                                      stop it
     event exec.approval.requested {id, request: {command, sessionKey, ...}}            an approval
     exec.approval.resolve {id, decision: allow-once | deny}                             its answer
@@ -212,7 +215,10 @@ class Link:
                     if not future.done():
                         future.set_result(frame)
                 elif frame.get("type") == "event":
-                    self.harness.event(self, str(frame.get("event") or ""), frame.get("payload") or {})
+                    try:
+                        self.harness.event(self, str(frame.get("event") or ""), frame.get("payload") or {})
+                    except Exception as e:  # one event Pointe could not read must not drop the gateway connection
+                        logger.warning(f"agent {self.agent.name}: an event was not handled ({type(e).__name__})")
         self.ws = None
 
     async def settled(self, secs: float) -> bool:
@@ -247,6 +253,10 @@ class OpenClaw(AgentHarness):
     agent = "OpenClaw"
     approvals = True  # exec approvals, when the gateway's exec policy asks
     interrupts = "now"  # chat.abort
+    streams = True  # `agent` events, stream "assistant" (the `chat` deltas are coalesced: one early, one empty)
+    steers = True  # chat.send with queueMode "steer"
+    PHASES = {"preparing_workspace": "getting ready", "preparing_context": "reading the conversation",
+              "starting_model": "thinking"}
 
     def __init__(self) -> None:
         super().__init__()
@@ -255,6 +265,8 @@ class OpenClaw(AgentHarness):
         self.waiting: dict[str, asyncio.Future] = {}  # runId -> the reply
         self.answered: set[str] = set()  # approval ids answered (anywhere)
         self.asking: set[str] = set()
+        self.turns: dict[str, str] = {}  # runId -> Pointe's turn, while it runs
+        self.partial: dict[str, str] = {}  # runId -> the reply as far as it was streamed
 
     @staticmethod
     def key(session, agent) -> str:
@@ -294,13 +306,26 @@ class OpenClaw(AgentHarness):
         return None if may_send(payload) else no_send_scope(agent.name, identity).fix
 
     async def submit(self, session, agent, secret: str, message: str, turn: str) -> dict:
+        self.carried(turn)  # chat.send has a closed schema with no instruction field: the brief is in the message
         got = await self.link(session, agent).request("chat.send", {"sessionKey": self.key(session, agent), "message": message,
                                                                    "idempotencyKey": f"pointe-{turn}"})
         run = got.get("runId")
         if not run:
             raise AgentError(f"{session.name} did not start the turn.")
         self.waiting.setdefault(run, asyncio.get_running_loop().create_future())
+        self.turns[run] = turn
         return {"run": run}
+
+    async def add(self, session, agent, secret: str, carried: dict, handle: dict) -> bool:
+        """queueMode "steer": the gateway folds the words into the running turn, which then answers with them applied.
+        The run id it returns ends with an empty final and is not a turn of its own."""
+        try:
+            await self.link(session, agent).request("chat.send", {
+                "sessionKey": self.key(session, agent), "message": carried["message"],
+                "idempotencyKey": f"pointe-{uuid.uuid4().hex[:12]}", "queueMode": "steer"})
+        except AgentError:
+            return False  # an older gateway refuses the field: the words go as a turn of their own
+        return True
 
     async def wait(self, session, agent, secret: str, handle: dict) -> Reply:
         future = self.waiting.setdefault(handle["run"], asyncio.get_running_loop().create_future())
@@ -316,6 +341,8 @@ class OpenClaw(AgentHarness):
                 except Exception:
                     pass
         self.waiting.pop(handle["run"], None)
+        self.turns.pop(handle["run"], None)
+        self.partial.pop(handle["run"], None)
         return future.result()
 
     async def stop(self, session, agent, secret: str, handle: dict) -> bool:
@@ -334,6 +361,8 @@ class OpenClaw(AgentHarness):
     def event(self, link: Link, name: str, payload: dict) -> None:
         if name == "chat":
             self._chat(payload)
+        elif name == "agent":
+            self._agent(payload)
         elif name == "exec.approval.requested":
             request = payload.get("request") or {}
             session, agent = self._session_of(str(request.get("sessionKey") or ""))
@@ -342,16 +371,48 @@ class OpenClaw(AgentHarness):
         elif name == "exec.approval.resolved":
             self.answered.add(str(payload.get("id")))
 
+    def _run_of(self, run: str):
+        """(the session, Pointe's turn) a run of ours belongs to, or (None, "")."""
+        turn = self.turns.get(run)
+        if turn is None:
+            return None, ""
+        for session in self.sessions.values():
+            if any(h.get("run") == run for h in (session.harness_data or {}).get("pending") or []):
+                return session, turn
+        return None, turn
+
+    def _agent(self, payload: dict) -> None:
+        """The reply as it is written: `data.delta` adds to it; `data.text` is the whole of a new piece (a turn that
+        words were added to starts its answer again)."""
+        run, data = str(payload.get("runId") or ""), payload.get("data")
+        if payload.get("stream") != "assistant" or not isinstance(data, dict) or run not in self.turns:
+            return
+        if isinstance(data.get("text"), str) and data["text"]:
+            self.partial[run] = data["text"]
+        elif isinstance(data.get("delta"), str):
+            self.partial[run] = self.partial.get(run, "") + data["delta"]
+        else:
+            return
+        session, turn = self._run_of(run)
+        if session is not None:
+            self.streamed(session, turn, text=self.partial[run])
+
     def _chat(self, payload: dict) -> None:
         state = payload.get("state")
+        run = str(payload.get("runId") or "")
+        if state == "status" and run in self.turns:
+            session, turn = self._run_of(run)
+            if session is not None and self.PHASES.get(str(payload.get("phase"))):
+                self.streamed(session, turn, activity=self.PHASES[str(payload.get("phase"))])
+            return
         if state not in ("final", "error", "aborted"):
             return
         session, agent = self._session_of(str(payload.get("sessionKey") or ""))
         if session is None:
             return
-        run = str(payload.get("runId") or "")
         future = self.waiting.get(run)
-        text = _text(payload.get("message"))
+        # A final with no message of its own: the text is what was streamed for that run (seen for a queued follow-up).
+        text = _text(payload.get("message")) or (self.partial.get(run, "").strip() if state == "final" else "")
         if state == "final":
             reply = Reply(text)
         else:

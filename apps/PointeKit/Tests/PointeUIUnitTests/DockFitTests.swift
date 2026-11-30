@@ -54,5 +54,20 @@ final class DockFitTests: XCTestCase {
         }
         return host.fittingSize.height
     }
+
+    /// The dock rests on its bottom, where a card's buttons are, and is put back there when its size changes after the
+    /// first layout (ballerine-io/pointe#32: on the Mac the lower Stop approving sat half under the dock's edge).
+    func testADockThatRestsOnItsBottomIsPutBackThereWhenItsSizeChanges() throws {
+        XCTAssertTrue(FitRest.rests(anchor: .bottom, contentChanged: false, byUser: false), "the room changed: the limit arrived")
+        XCTAssertTrue(FitRest.rests(anchor: .bottom, contentChanged: true, byUser: false), "a card came")
+        XCTAssertTrue(FitRest.rests(anchor: .bottom, contentChanged: true, byUser: true), "a new card's buttons show, wherever it was scrolled")
+        XCTAssertFalse(FitRest.rests(anchor: .bottom, contentChanged: false, byUser: true), "what the person scrolled up to read stays")
+        XCTAssertFalse(FitRest.rests(anchor: .top, contentChanged: true, byUser: false), "a box that rests on its top keeps it by itself")
+        XCTAssertFalse(FitRest.rests(anchor: .top, contentChanged: false, byUser: false))
+        let brand = try Repo.source("Brand.swift")
+        XCTAssertTrue(brand.contains(".onChange(of: height) { rest(scroller, contentChanged: true, scrolls: height > shown + 0.5) }")
+                      && brand.contains(".onChange(of: shown) { rest(scroller, contentChanged: false, scrolls: height > shown + 0.5) }"))
+        XCTAssertTrue(try Repo.source("BottomBar.swift").contains("var anchor: UnitPoint = .bottom"), "the dock's cards rest on their bottom")
+    }
 }
 #endif

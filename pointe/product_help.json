@@ -394,6 +394,48 @@
    ]
   },
   {
+   "id": "voices",
+   "title": "Voices: Pointe's voice, and a voice for each agent",
+   "ask": [
+    "voices",
+    "change your voice",
+    "change the voice",
+    "another voice",
+    "choose a voice",
+    "pick a voice",
+    "voice picker",
+    "pointe's voice",
+    "hebrew voice",
+    "voice for an agent",
+    "give mika another voice",
+    "hear a voice",
+    "preview a voice",
+    "favourite voices",
+    "they sound alike",
+    "sound the same",
+    "which voice vendor",
+    "elevenlabs voices",
+    "all voices",
+    "why is it greyed",
+    "לשנות את הקול",
+    "קול אחר",
+    "לבחור קול",
+    "קול בעברית",
+    "קול לסוכן"
+   ],
+   "how": "Pointe has a voice for each language you speak, and each agent has a voice of its own, so you always know who is talking. Open Voices, tap who the voice is for, hear each voice say a sample line, star the ones you like and choose one; the next sentence takes it. A feature your current voice vendor cannot do is shown greyed, with the reason and the key that brings it. Changing the vendor is done on the Mac or its page. A voice cannot be changed by voice yet.",
+   "about": "Pointe's voice for each language and a voice for each agent, heard before you choose; what your voice vendor cannot do is greyed, with the reason and the key that does it best",
+   "iphone": [
+    "Settings (••• at the top) → Voices"
+   ],
+   "page": [
+    "Settings → Voices"
+   ],
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Voices"
+   ]
+  },
+  {
    "id": "session-tones",
    "title": "Session tones: one sound per session",
    "ask": [
@@ -480,6 +522,39 @@
     "yes for this session",
     "stop approving that",
     "never approve for the whole session"
+   ]
+  },
+  {
+   "id": "auto-join",
+   "title": "Join every Claude Code session: each session joins Pointe by itself",
+   "ask": [
+    "join every session automatically",
+    "auto join",
+    "join sessions automatically",
+    "every new session joins",
+    "sessions are not added",
+    "session dropped off",
+    "reopened session is gone",
+    "stop joining new sessions",
+    "turn off auto join",
+    "cc shortcut",
+    "alias for claude",
+    "לצרף כל סשן",
+    "סשן חדש לא מצטרף"
+   ],
+   "how": "With Join every Claude Code session on, the default, each Claude Code session joins Pointe as it starts, and stays the same session, with its name and notes, after a resume, a /clear or a compaction. Turn it off and a session joins only with /pointe:voice. In a terminal: pointe auto-join on or off, and pointe alias install adds a cc shortcut that starts Claude Code.",
+   "iphone": [
+    "Settings (••• at the top) → Join every Claude Code session"
+   ],
+   "page": [
+    "Settings → New sessions → Join every Claude Code session"
+   ],
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Join every Claude Code session"
+   ],
+   "voice": [
+    "join every new session",
+    "stop joining new sessions automatically"
    ]
   },
   {
@@ -1038,7 +1113,7 @@
     "תדבר לאט יותר",
     "מהירות דיבור"
    ],
-   "how": "Speaking speed is 0.8× to 1.2×, and each device keeps its own: the iPhone, the Mac and the page. A voice that takes no speed number (Gemini) has no speed control.",
+   "how": "Speaking speed is 0.8× to 1.5×, and each device keeps its own: the iPhone, the Mac and the page. Every voice takes every step: Pointe makes the speed itself, with the pitch kept.",
    "about": "Reply length, speaking speed, Clean up my words and Whisper, one tap away and by voice; speed is each device's own",
    "iphone": [
     "Quick settings button at the top"
@@ -1046,7 +1121,7 @@
    "page": [
     "Quick settings at the top"
    ],
-   "mac_note": "The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘5).",
+   "mac_note": "The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘8).",
    "voice": [
     "speak faster",
     "slow down",
@@ -1758,6 +1833,7 @@
     "Clean up my words": [],
     "Whisper": [],
     "Dictionary": [],
+    "Join every Claude Code session": [],
     "Never approve for the whole session": [],
     "Sessions and mode": [],
     "Machines": [],
@@ -1773,6 +1849,7 @@
     "Meeting settings": [],
     "Alerts": [],
     "Voice lock": [],
+    "Voices": [],
     "Approvals record": [],
     "Conflict alarm": [],
     "Show while it says": [],
@@ -1856,6 +1933,7 @@
     "Clean up my words": [],
     "Whisper": [],
     "Dictionary": [],
+    "Join every Claude Code session": [],
     "Never approve for the whole session": [],
     "Sessions and mode": [],
     "Machines": [],
@@ -1870,6 +1948,7 @@
     "Meeting settings": [],
     "Alerts": [],
     "Voice lock": [],
+    "Voices": [],
     "Approvals record": [],
     "Conflict alarm": [],
     "Show while it says": [],
@@ -1955,6 +2034,7 @@
      "Token or key",
      "Agent (optional)"
     ],
+    "Voices": [],
     "Phone": [
      "Check",
      "Show the code",
@@ -2017,6 +2097,7 @@
     "New sessions": [
      "Permissions for new sessions",
      "Folders",
+     "Join every Claude Code session",
      "Skip permission prompts",
      "Ask before actions"
     ],

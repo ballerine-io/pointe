@@ -1,6 +1,6 @@
 """Save a model key in the macOS Keychain without it ever touching a command line, a chat, a file or a log.
 
-    pointe key gemini|anthropic|openai|soniox|elevenlabs
+    pointe key gemini|anthropic|openai|soniox|elevenlabs|cartesia|deepgram
                                   opens the vendor's key page, asks for the key in a Mac window, checks it with one tiny
                                   live call (asks again when it is refused), saves it, and restarts Pointe if it runs
         --no-open                 without opening the vendor's page
@@ -35,15 +35,19 @@ WHERE = {
     "openai": "https://platform.openai.com/api-keys",
     "soniox": "https://console.soniox.com",
     "elevenlabs": "https://elevenlabs.io/app/settings/api-keys",
+    "cartesia": "https://play.cartesia.ai/keys",
+    "deepgram": "https://console.deepgram.com",
 }
 LABEL = {"gemini": "Google Gemini", "anthropic": "Anthropic", "openai": "OpenAI", "soniox": "Soniox",
-         "elevenlabs": "ElevenLabs"}  # the Mac app's Vendor.label (tests/test_key_setup.py)
+         "elevenlabs": "ElevenLabs", "cartesia": "Cartesia", "deepgram": "Deepgram"}  # the Mac app's Vendor.label (tests/test_key_setup.py)
 # What to press on each vendor's key page, in its own words.
 CREATE = {"gemini": "Sign in, press Create API key, then copy the key.",
           "anthropic": "Sign in, press Create Key, then copy the key.",
           "openai": "Sign in, press Create new secret key, then copy the key.",
           "soniox": "Sign in, open API Keys, create a key, then copy it.",
-          "elevenlabs": "Sign in, press Create API Key, then copy the key."}
+          "elevenlabs": "Sign in, press Create API Key, then copy the key.",
+          "cartesia": "Sign in, press New, name the key, then copy it.",
+          "deepgram": "Sign in, open API Keys, press Create a New API Key, then copy it."}
 
 
 def _site(vendor: str) -> str:
@@ -109,6 +113,24 @@ def _word(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+NO_KEYCHAIN = "this account has no login keychain to save it in"
+
+
+def no_keychain(keychain: str | None = None) -> str | None:
+    """Why nothing may be saved, or None. `security add-generic-password` with no keychain to write to (a HOME with no
+    ~/Library/Keychains: a test's or a bench's throwaway home, a service account) makes macOS show "Keychain Not Found"
+    with a "Reset To Defaults" button, on the screen of whoever sits at the Mac. Pointe never asks macOS to store
+    anything where no keychain exists: it says why not, and `security` is not run."""
+    if keychain:
+        return None if os.path.isfile(keychain) else "the keychain file to save it in does not exist"
+    folder = os.path.join(os.environ.get("HOME") or os.path.expanduser("~"), "Library", "Keychains")
+    try:
+        found = any(name.startswith("login.keychain") for name in os.listdir(folder))
+    except OSError:
+        found = False
+    return None if found else NO_KEYCHAIN
+
+
 def save(item: str, secret: str, keychain: str | None = None) -> str | None:
     """Save `secret` as the Keychain item `item`, then read it back. None when the Keychain gives back exactly `secret`,
     else why not, in words that hold no part of it. `keychain`: a keychain file instead of the default one (tests).
@@ -120,6 +142,8 @@ def save(item: str, secret: str, keychain: str | None = None) -> str | None:
         return "it has a character no key has (a line break, a tab, or one outside plain ASCII)"
     if not on_a_mac():
         return save_linux(item, secret)
+    if (missing := no_keychain(keychain)) is not None:
+        return missing
     words = ["add-generic-password", "-U", "-s", _word(item), "-a", _word(os.environ.get("USER", "pointe")),
              "-w", _word(secret), *([_word(keychain)] if keychain else [])]
     line = " ".join(words) + "\n"
@@ -168,7 +192,11 @@ def save_linux(item: str, secret: str) -> str | None:
 
 # The audio-only vendors have no text model: a list of their models is the smallest call their key must authorise.
 AUDIO_CHECK = {"soniox": ("https://api.soniox.com/v1/models", "Authorization", "Bearer {}"),
-               "elevenlabs": ("https://api.elevenlabs.io/v1/models", "xi-api-key", "{}")}
+               "elevenlabs": ("https://api.elevenlabs.io/v1/models", "xi-api-key", "{}"),
+               # Each answers 401 to a key it does not know (seen with a made-up key, 2026-11-29). Deepgram's list of
+               # models answers anybody, so its projects are asked for instead.
+               "cartesia": ("https://api.cartesia.ai/voices?limit=1", "X-API-Key", "{}", {"Cartesia-Version": "2026-03-01"}),
+               "deepgram": ("https://api.deepgram.com/v1/projects", "Authorization", "Token {}")}
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -206,9 +234,10 @@ def _check(vendor: str, asyncio, urllib) -> tuple[bool | None, str]:
         return False, f"No {vendor} key found: save one with pointe key {vendor}."
     try:
         if vendor in AUDIO_CHECK:
-            url, header, form = AUDIO_CHECK[vendor]
+            url, header, form, *more = AUDIO_CHECK[vendor]
             opener = urllib.request.build_opener(_NoRedirect)  # urllib would send the key on to wherever a 3xx points
-            opener.open(urllib.request.Request(url, headers={header: form.format(secret)}), timeout=15).close()
+            opener.open(urllib.request.Request(url, headers={header: form.format(secret), **(more[0] if more else {})}),
+                        timeout=15).close()
         else:
             # Their own choice first: on another host (openai_url) the default model names are not deployed.
             configured = [c for c in (vendors.config().get(r) for r in ("checker", "brain", "reader")) if c]

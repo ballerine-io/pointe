@@ -3,9 +3,10 @@
 
 - Reply length ("replies.length"): Brief, Concise, Detailed or Thorough. Concise is the length Pointe always had; the
   limits of each level are conversation.LENGTHS. "Tell me more" still lengthens one answer and changes nothing here.
-- Speaking speed ("voice.speed"): 0.8x to 1.2x in steps of 0.1, kept per device (the Mac app, the iPhone app, the
-  page): AirPods on the phone and speakers on the Mac want different speeds. A voice with no speed number (Gemini) and
-  a realtime front hide the control (`speed_shown`).
+- Speaking speed ("voice.speed"): 0.8x to 1.5x in steps of 0.1, kept per device (the Mac app, the iPhone app, the
+  page): AirPods on the phone and speakers on the Mac want different speeds. Pointe makes the speed itself, after
+  the voice is made and with the pitch kept (timestretch.py), so every voice takes every step. A realtime front,
+  whose model speaks with a voice of its own, hides the control (`speed_shown`).
 - Clean up my words ("polish"): a cleaned line under each thing the user says, on the screen only.
 - Whisper: whisper.py's own setting, shown in the same row.
 
@@ -17,7 +18,8 @@ import re
 
 LEVELS = ("brief", "concise", "detailed", "thorough")
 DEFAULT_LEVEL = "concise"
-SPEEDS = (0.8, 0.9, 1.0, 1.1, 1.2)  # ElevenLabs stops at 1.2; every voice that takes a number takes these
+SPEEDS = (0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5)  # made by Pointe, not by the vendor: every voice takes these (timestretch.py)
+FASTEST, SLOWEST = SPEEDS[-1], SPEEDS[0]
 SURFACES = ("mac", "iphone", "page")
 
 # The words, on the page (ui_quick.html QUICK_COPY) and in both apps (QuickCopy), word for word.
@@ -42,19 +44,25 @@ COPY = {
     "slower": "Slower",
     "normal": "Normal",
     "faster": "Faster",
+    "quick": "Quick",
+    "quicker": "Quicker",
+    "veryFast": "Very fast",
     "fastest": "Fastest",
     "slowestHint": "0.8× normal speed.",
     "slowerHint": "0.9× normal speed.",
     "normalHint": "Normal speed.",
     "fasterHint": "1.1× normal speed.",
-    "fastestHint": "1.2×, the voice's top speed.",
+    "quickHint": "1.2× normal speed.",
+    "quickerHint": "1.3× normal speed.",
+    "veryFastHint": "1.4× normal speed.",
+    "fastestHint": "1.5×, the top speed.",
     "lengthSay": "Or say it: “be more concise”, “more detail from now on”. “Tell me more” still makes one answer longer.",
     "speedSay": "Or say it: “speak faster”, “slow down”. The next sentence takes the new speed.",
     "sheetSay": "Or say it: “be more concise”, “speak faster”, “clean up my words”, “whisper mode”.",
     "allSettings": "All settings",
 }
 
-SPEED_NAMES = dict(zip(SPEEDS, ("slowest", "slower", "normal", "faster", "fastest")))
+SPEED_NAMES = dict(zip(SPEEDS, ("slowest", "slower", "normal", "faster", "quick", "quicker", "veryFast", "fastest")))
 
 
 def speed_label(speed: float) -> str:
@@ -74,9 +82,9 @@ def speed_for(speeds: dict, surface: str) -> float:
 
 
 def speed_shown(front: str, mouth: str) -> bool:
-    """The speed control is shown: a cascaded call whose voice takes a speed. Gemini's TTS has only a style prompt, so
-    its speed would be approximate; a realtime front speaks with its own voice."""
-    return front == "brain" and (mouth or "").split(":")[0] in ("elevenlabs", "soniox", "openai", "local")
+    """The speed control is shown: a cascaded call, whatever its voice, because Pointe makes the speed itself
+    (timestretch.py). A realtime front speaks with its model's own voice, which Pointe does not handle."""
+    return front == "brain"
 
 
 UP, DOWN = "up", "down"
@@ -122,12 +130,12 @@ _SPEED = (
                     r"slow down(?: your (?:voice|speech|talking))?)" + _TAIL, re.I)),
     (1.0, re.compile(_LEAD + r"(?:(?:normal|regular|default) (?:speed|speaking speed|voice speed)|(?:speak|talk) at (?:normal|regular) speed)"
                      + _TAIL, re.I)),
-    (1.2, re.compile(_LEAD + r"(?:fastest|(?:speak|talk) (?:at )?(?:the )?fastest|fastest (?:speed|voice))" + _TAIL, re.I)),
+    (FASTEST, re.compile(_LEAD + r"(?:fastest|(?:speak|talk) (?:at )?(?:the )?fastest|fastest (?:speed|voice))" + _TAIL, re.I)),
     (0.8, re.compile(_LEAD + r"(?:slowest|(?:speak|talk) (?:at )?(?:the )?slowest|slowest (?:speed|voice))" + _TAIL, re.I)),
     (UP, re.compile(_HE_LEAD + r"(?:תדברי?|דברי?) (?:מהר יותר|יותר מהר|קצת יותר מהר)" + _HE_TAIL)),
     (DOWN, re.compile(_HE_LEAD + r"(?:(?:תדברי?|דברי?) (?:לאט יותר|יותר לאט|קצת יותר לאט)|תאט|תאטי)" + _HE_TAIL)),
     (1.0, re.compile(_HE_LEAD + r"מהירות (?:רגילה|דיבור רגילה)" + _HE_TAIL)),
-    (1.2, re.compile(_HE_LEAD + r"(?:תדברי? )?הכי מהר" + _HE_TAIL)),
+    (FASTEST, re.compile(_HE_LEAD + r"(?:תדברי? )?הכי מהר" + _HE_TAIL)),
     (0.8, re.compile(_HE_LEAD + r"(?:תדברי? )?הכי לאט" + _HE_TAIL)),
 )
 
@@ -167,7 +175,7 @@ _LEVEL_LINES = {"brief": ("Brief from now on.", "תשובות קצרות מעכ�
                 "concise": ("Concise from now on.", "תשובות תמציתיות מעכשיו."),
                 "detailed": ("Detailed from now on.", "תשובות מפורטות מעכשיו."),
                 "thorough": ("Thorough from now on.", "תשובות יסודיות מעכשיו.")}
-_SPEED_LINES = {0.8: ("Slowest now.", "הכי לאט."), 1.0: ("Normal speed now.", "מהירות רגילה."), 1.2: ("Fastest now.", "הכי מהר.")}
+_SPEED_LINES = {SLOWEST: ("Slowest now.", "הכי לאט."), 1.0: ("Normal speed now.", "מהירות רגילה."), FASTEST: ("Fastest now.", "הכי מהר.")}
 _FASTER, _SLOWER = ("Faster now.", "עכשיו מהר יותר."), ("Slower now.", "עכשיו לאט יותר.")
 
 
@@ -179,9 +187,9 @@ def length_line(before: str, after: str, hebrew: bool) -> str:
 
 
 def speed_line(before: float, after: float, wanted, hebrew: bool) -> str:
-    if before == after and wanted in (UP, DOWN) and after in (0.8, 1.2):
-        return ("כבר הכי מהר." if after == 1.2 else "כבר הכי לאט.") if hebrew else \
-            ("Already at fastest." if after == 1.2 else "Already at slowest.")
+    if before == after and wanted in (UP, DOWN) and after in (SLOWEST, FASTEST):
+        return ("כבר הכי מהר." if after == FASTEST else "כבר הכי לאט.") if hebrew else \
+            ("Already at fastest." if after == FASTEST else "Already at slowest.")
     if wanted in (UP, DOWN) and after not in _SPEED_LINES:
         return (_FASTER if after > before else _SLOWER)[hebrew]
     return _SPEED_LINES.get(after, _FASTER if after > before else _SLOWER)[hebrew]

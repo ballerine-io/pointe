@@ -133,6 +133,8 @@ SOUNDS = {
                                                         "apps/PointeKit/Sources/PointeUI/CallTitle.swift", "TalkGate.closedLine(why"),
     "the Mac's chime when it closes a press": ("apps/PointeKit/Sources/PointeUI/Call.swift", 'NSSound(named: "Tink")',
                                                "apps/PointeKit/Sources/PointeUI/CallTitle.swift", "TalkGate.closedLine(why"),
+    "a voice's sample": ("apps/PointeKit/Sources/PointeUI/Voices.swift", "AVAudioPlayer(data: data)",
+                         "apps/PointeKit/Sources/PointeUI/Voices.swift", 'playing ? "pause.fill" : "play.fill"'),
     "an alert's sound": ("apps/PointeKit/Sources/PointeUI/Alerts.swift", "c.sound = .default", "apps/PointeKit/Sources/PointeUI/Alerts.swift", "c.body ="),
 }
 MAKES_SOUND = re.compile(r"OutputAudioRawFrame\(audio=|createOscillator\(|AudioServicesPlay\w+\(|NSSound[.(]|\.sound = |AVAudioPlayer\(")

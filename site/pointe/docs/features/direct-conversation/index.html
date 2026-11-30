@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A direct conversation with an agent · Pointe docs</title>
+<meta name="description" content="Say &quot;talk to mika&quot;, or tap her. From then on your words reach the agent exactly as you said them, in Hebrew if you spoke Hebrew, and her own words are read…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="A direct conversation with an agent">
+<meta property="og:description" content="Say &quot;talk to mika&quot;, or tap her. From then on your words reach the agent exactly as you said them, in Hebrew if you spoke Hebrew, and her own words are read…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/direct-conversation/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/features/direct-conversation/' + location.hash);
+</script>
+<link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<link rel="stylesheet" href="../../../pages.css">
+<link rel="stylesheet" href="../../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../../features/">Features</a>
+    <a href="../../" aria-current="true">Docs</a>
+    <a href="../../../benchmarks/">Benchmarks</a>
+    <a href="../../../roadmap/">Roadmap</a>
+    <a href="../../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../../">Pointe documentation</a></li>
+<li><a href="../../comparison/">Compared to other tools</a></li>
+<li><a href="../../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../../getting-started/">Getting started</a></li>
+<li><a href="../../install/">Install Pointe</a></li>
+<li><a href="../../mac-app/">The Mac app</a></li>
+<li><a href="../../linux/">A Linux hub</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../../phone/">Connect your phone</a></li>
+<li><a href="../../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../../iphone-app/">The iPhone app</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../../models/">Models and setups</a></li>
+<li><a href="../../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../../architecture/">Architecture</a></li>
+<li><a href="../../how-it-works/">How it works</a></li>
+<li><a href="../../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../../multi-machine/">Machines and people</a></li>
+<li><a href="../../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../">Features</a></li>
+<li><a href="../voice-lock/">Voice lock</a></li>
+<li><a href="../vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../push-to-talk/">Push to talk</a></li>
+<li><a href="../briefings/">Audio briefings</a></li>
+<li><a href="../brain-dump/">Brain dump</a></li>
+<li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+<li><a href="../alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../show-while-it-says/">Show while it says</a></li>
+<li><a href="../whisper-mode/">Whisper mode</a></li>
+<li><a href="../mute/">Mute</a></li>
+<li><a href="../skip/">Skip</a></li>
+<li><a href="../thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../progress/">Progress updates</a></li>
+<li><a href="../addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="./" aria-current="page">A direct conversation with an agent</a></li>
+<li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../approvals-record/">Approvals record</a></li>
+<li><a href="../accessibility/">Accessibility</a></li>
+<li><a href="../conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../meeting-mode/">Meeting mode</a></li>
+<li><a href="../new-session/">Start a new session</a></li>
+<li><a href="../add-sessions/">Add sessions</a></li>
+<li><a href="../night-shift/">Night shift</a></li>
+<li><a href="../clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../quick-settings/">Quick settings</a></li>
+<li><a href="../voices/">Voices</a></li>
+<li><a href="../voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../local/">Fully local</a></li>
+<li><a href="../openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../../contributing/">Contributing</a></li>
+<li><a href="../../releasing/">Releasing</a></li>
+<li><a href="../../security/">Security</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="a-direct-conversation-with-an-agent">A direct conversation with an agent</h1>
+<p>Say "talk to mika", or tap her. From then on your words reach the agent exactly as you said them, in Hebrew if you
+spoke Hebrew, and her own words are read aloud as she writes them, in her own voice. No model stands in between, so
+nothing is reworded and nothing is said twice.</p>
+<p>One rule keeps it clear and safe: <strong>an agent's voice says only that agent's own words.</strong> Everything Pointe says (a
+request for your yes, "Stopped.", "It is on your screen") is in Pointe's voice. You always know who is talking, and an
+agent's text cannot sound like an approval request.</p>
+<p>The rules are <code>pointe/direct.py</code> (what Pointe catches itself, which part of a reply is said, the reply ledger); the
+profile is <code>pointe/agent_profile.py</code>; the daemon wires them to the call (<code>daemon._direct_take</code>, <code>_direct_reply</code>).</p>
+<h2 id="use-it">Use it</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Enter</td>
+<td>"talk to mika", "I want to talk with mika", "<span lang="he" dir="rtl">דבר עם מיקה</span>"; a tap on the agent on any screen</td>
+</tr>
+<tr>
+<td>Leave</td>
+<td>"back", "go back", "orchestrator mode", "<span lang="he" dir="rtl">חזור</span>", "<span lang="he" dir="rtl">תחזור לפוינט</span>"</td>
+</tr>
+<tr>
+<td>On the page</td>
+<td>The conversation shows above the sessions while it is open: her reply with the said part marked, what is on screen only, Continue, Again, Stop, Back</td>
+</tr>
+<tr>
+<td>On the iPhone and the Mac</td>
+<td>The conversation is the screen: her name as the header and what she is doing, your words and hers, Stop and Again in the bar, Continue on a reply that was cut, Back at the top (⌘[ on the Mac)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Entering is matched in code, so it needs no model step. Pointe says her name once, in its own voice, and the first
+time it adds "Say back to leave." Nothing is sent to the agent on entry: a turn costs her real tokens.</p>
+<p>It is session mode on an agent whose words go word for word (the default for agents). A coding session keeps today's
+path, where Pointe writes it a brief. Set an agent's "My words reach it" to "As a brief" to get that path for an agent.</p>
+<h2 id="on-the-iphone-and-the-mac">On the iPhone and the Mac</h2>
+<p>The call screen becomes the conversation while one is open (<code>apps/PointeKit</code>: <code>Direct.swift</code>, <code>DirectView.swift</code>).</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>On screen</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Header</td>
+<td>Her name, her framework and whether she answers, then her state: "mika, speaking", "mika is working" with the time and what she is doing where her framework says, "mika, listening"</td>
+</tr>
+<tr>
+<td>Her words</td>
+<td>Each reply in a card marked "mika · her words": the sentence being said is heavier and underlined, sentences not heard yet are dimmed. VoiceOver reads "Being said now" before it. A voice is never the only sign of who speaks</td>
+</tr>
+<tr>
+<td>On screen, not read aloud</td>
+<td>The rest of a long reply, under that label, each line in its own direction (Hebrew from the right)</td>
+</tr>
+<tr>
+<td>Your words</td>
+<td>As you said them, above the reply they got</td>
+</tr>
+<tr>
+<td>Pointe's own</td>
+<td>A line of Pointe's (she is offline, she refused) is drawn as Pointe's. A word Pointe caught shows with "Send to mika instead"</td>
+</tr>
+<tr>
+<td>A request</td>
+<td>"Pointe asks · mika needs your yes", with <strong>No</strong> and <strong>Yes, once</strong>. A yes here answers the request only: it is not sent into the conversation. Where the Mac would take a scoped yes the card says the words, "yes for this session": only a voice gives one, so there is no button for it</td>
+</tr>
+<tr>
+<td>Other sessions</td>
+<td>One quiet strip, "2 updates from other sessions", with <strong>Tell me</strong></td>
+</tr>
+<tr>
+<td>The bar</td>
+<td>Stop, Type, the microphone, Again, Hang up</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="from-outside-the-app">From outside the app</h3>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Way in</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A tap on the agent</td>
+<td>Its row among the sessions, or <strong>Talk</strong> on its row in Settings, Agents</td>
+</tr>
+<tr>
+<td>"mika replied"</td>
+<td>On a call, a tap opens the conversation and the reply that waited is played in her voice. With no call it opens her replies, with <strong>Talk to mika</strong>: a notification never starts a call</td>
+</tr>
+<tr>
+<td>Siri, Shortcuts, the Action button (iPhone)</td>
+<td>"Talk to mika in Pointe": opens the conversation, calling the Mac first if no call is up</td>
+</tr>
+<tr>
+<td><code>pointe://talk/mika</code> (iPhone)</td>
+<td>Asks "Talk to mika?", and enters on a tap. A link never enters or dials by itself: any app or page can open one, and entering changes who hears your next words. The Mac app registers no link</td>
+</tr>
+<tr>
+<td>The Mac's menu bar item and Call menu</td>
+<td><strong>Talk to mika</strong></td>
+</tr>
+<tr>
+<td>The Lock Screen and the Dynamic Island (iPhone)</td>
+<td>In a conversation the Live Activity says "With mika" and what she is doing, with <strong>Stop</strong>, the talk button in push to talk, and <strong>Back</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>None of these sends her a word, and none approves anything.</p>
+<h2 id="what-pointe-catches-itself">What Pointe catches itself</h2>
+<p>Matched in code, on a whole short utterance. Each catch shows on the screen with "Send to mika instead", because a
+catch can be wrong. The same words inside a sentence ("go back to the second option") go to her.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>You say</th>
+<th>Pointe does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"back", "go back", "<span lang="he" dir="rtl">חזור</span>"</td>
+<td>Leaves. Pointe says "Back.", then what the other sessions said meanwhile</td>
+</tr>
+<tr>
+<td>"stop", "quiet", "<span lang="he" dir="rtl">עצרי</span>", "<span lang="he" dir="rtl">די</span>"</td>
+<td>Stops what is happening now: her voice if she is speaking, her work if she is working</td>
+</tr>
+<tr>
+<td>"again", "say that again", "<span lang="he" dir="rtl">שוב</span>"</td>
+<td>Says her last reply again. No new turn: she is not asked again</td>
+</tr>
+<tr>
+<td>"go on", "continue", "<span lang="he" dir="rtl">תמשיכי</span>"</td>
+<td>Continues a reply that was cut, from the first sentence you did not hear</td>
+</tr>
+<tr>
+<td>"yes" or "no" right after an approval was read out</td>
+<td>Answers the approval. It is not sent to her. At any other time "yes" is your words to her</td>
+</tr>
+<tr>
+<td>"talk to luke"</td>
+<td>Moves to Luke directly</td>
+</tr>
+<tr>
+<td>"send that to luke"</td>
+<td>Pointe's relay: read back first, sent only on your spoken yes</td>
+</tr>
+<tr>
+<td>"Pointe, ..."</td>
+<td>One turn for Pointe, answered in Pointe's voice. The conversation stays with her</td>
+</tr>
+</tbody>
+</table></div>
+<p>A lone "mm-hm" or "okay" while she is speaking is not sent, and she goes on.</p>
+<h2 id="what-goes-through-and-how">What goes through, and how</h2>
+<p><strong>Your words.</strong> The recognizer's final text, unchanged, after the tag an agent already reads:
+<code>[Dana, by voice through Pointe #a41c] &lt;your words&gt;</code>. No translation, no clean-up, no added context. The four letters
+are the hash of the brief she was sent. A test compares the bytes.</p>
+<p><strong>Her words.</strong> Her text, to the mouth, in her voice. Before speech, in code only: markdown marks dropped, code names
+and file names said as words, anything with a secret withheld.</p>
+<p><strong>Speech and screen.</strong> A reply can have a said part and a shown part. Pointe takes, in order:</p>
+<ol>
+<li>
+<p>her own <code>[[tts:text]]...[[/tts:text]]</code> block (OpenClaw's directive for a spoken version; the gateway passes it to
+   Pointe as she wrote it);</p>
+</li>
+<li>
+<p>else the text before a line <code>---</code> (what the brief asks her for);</p>
+</li>
+<li>else the leading sentences that fit her reply length.</li>
+</ol>
+<p>The rest is shown, marked "On screen, not read aloud", and one soft sound says there is more. A reply with nothing
+that can be read (only code, a table, a link) gets one fixed line from Pointe: "It is on your screen."</p>
+<p><strong>No repeats.</strong> Every reply is one record with a state per sentence: waiting, speaking, heard, cut, shown only. Only
+the mouth marks a sentence heard. A sentence goes to the mouth once; a cut one again only on "go on" or after a noise
+that was not words; a heard one only on "again". A reply that arrives while you are speaking is never said over you:
+after a few words of yours it is played first, after more it waits on the screen with one sound.</p>
+<p><strong>While it arrives.</strong> Where the framework streams, sentences are said as they complete, with one sentence held back so
+a correction never changes a sentence already said. The screen shows the final text.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Framework</th>
+<th>Reply as it is written</th>
+<th>Words added to a running turn</th>
+<th>Stop</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OpenClaw</td>
+<td>yes (<code>agent</code> events)</td>
+<td>yes (<code>chat.send</code>, <code>queueMode: steer</code>)</td>
+<td><code>chat.abort</code></td>
+</tr>
+<tr>
+<td>Hermes Agent</td>
+<td>yes (<code>/v1/runs/{id}/events</code>)</td>
+<td>yes (<code>/v1/runs/{id}/steer</code>)</td>
+<td><code>/v1/runs/{id}/stop</code></td>
+</tr>
+<tr>
+<td>OpenAI-compatible</td>
+<td>yes, where the server streams</td>
+<td>no: they wait behind the turn</td>
+<td>not supported</td>
+</tr>
+<tr>
+<td>A2A</td>
+<td>yes, where the agent's card says <code>capabilities.streaming</code> (<code>SendStreamingMessage</code>)</td>
+<td>no: they wait behind the turn</td>
+<td><code>CancelTask</code>, where the agent takes it</td>
+</tr>
+</tbody>
+</table></div>
+<p>Speaking while she works adds to the turn or waits behind it. It never cancels.</p>
+<p><strong>Stop.</strong> "Stop" while she works calls the framework's own stop, and Pointe says "Stopped." Where a stop is not
+confirmed, Pointe says "I could not stop her. I will not read the answer.", and that answer is shown and never read.</p>
+<p><strong>While she works.</strong> A short sound when she has your words. After four seconds without her voice, one soft sound.
+After twelve, one line in Pointe's voice ("mika is still working."), once. Never a filler in her voice.</p>
+<p><strong>Approvals.</strong> Unchanged: read out word for word, answered only by a spoken yes or no bound to that read-out, or a
+tap. The read-out is in Pointe's voice. Her own text asking "shall I go ahead?" is conversation, not an approval.</p>
+<p><strong>After you leave.</strong> A turn that is open keeps running. Its reply is kept word for word; Pointe says one line ("mika
+replied."), and when you talk to her again it is played in her voice.</p>
+<p><strong>Privacy.</strong> Pointe's own model, its checker and their vendors do not see the turn. The reader keeps notes of the
+conversation in the background, so "what did mika say?" works later; turn "Keep notes" off and no model sees it.
+Your voice still goes to your ears' vendor and her words to your mouth's, as in any call.</p>
+<h2 id="the-agents-profile">The agent's profile</h2>
+<p>Kept per agent in <code>agents.json</code> next to its address; no secret is in it.</p>
+<pre><code>  pointe agent show mika                      the profile, and the exact brief she receives
+  pointe agent set mika refer she             one field ("default" puts it back)
+  pointe agent set mika say_as he=<span lang="he" dir="rtl">מיקה</span> en=Mika
+  pointe agent set mika length brief
+  pointe agent set mika style Dry humour, no pleasantries.
+</code></pre>
+<p>On the page, the iPhone and the Mac: Settings, Agents, the agent's Profile; in the apps also the sliders button of the
+conversation. Every field is saved as it changes, a value the Mac does not take is refused in the Mac's own words, and
+the exact brief she receives is shown with <strong>Copy for AGENTS.md</strong>. Her voice is chosen in Voices, where it is heard first.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Values</th>
+<th>Default</th>
+<th>Sent to the agent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>say_as</code></td>
+<td>a spelling per language (he, en)</td>
+<td>the agent's name</td>
+<td>no: for Pointe's own lines</td>
+</tr>
+<tr>
+<td><code>refer</code></td>
+<td>she, he, they, it</td>
+<td>it</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>voice</code>, <code>voice_fallback</code></td>
+<td>a voice of your mouth; a fallback per language</td>
+<td>the mouth's own voice</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>speed</code></td>
+<td>0.8 to 1.2</td>
+<td>your device's speed</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>language</code></td>
+<td>follow, he, en</td>
+<td>follow</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>length</code></td>
+<td>brief, concise, detailed, thorough</td>
+<td>concise</td>
+<td>yes, as words and sentences</td>
+</tr>
+<tr>
+<td><code>style</code></td>
+<td>your own text, up to 300 letters</td>
+<td>empty</td>
+<td>yes, as written</td>
+</tr>
+<tr>
+<td><code>call_me</code></td>
+<td>a name</td>
+<td>your name</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>long_replies</code></td>
+<td>short, summarize, all</td>
+<td>short</td>
+<td>yes (the <code>---</code> rule)</td>
+</tr>
+<tr>
+<td><code>code</code></td>
+<td>screen, describe</td>
+<td>screen</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>pipe</code></td>
+<td>word, clean, brief</td>
+<td>word</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>read_back</code>, <code>after_pointe</code>, <code>leave_after</code>, <code>notes</code></td>
+<td>the stricter choices</td>
+<td>off, off, never, on</td>
+<td>no</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="the-brief">The brief</h3>
+<p>One fixed template, filled from the profile, with a short hash of its content:</p>
+<pre><code>  [Pointe voice brief v1 #a41c]
+  Dana is talking to you by voice and hears your reply read aloud. Call them Dana.
+  Reply in the language of their message.
+  Aloud: about 30 words, 2 sentences, plain speech, no markdown, lists, links or code.
+  More than that goes after a line "---": they see it on their screen, it is not read.
+  Style they asked for: &lt;your text&gt;
+</code></pre>
+<p>Pointe counts how many of her last replies kept the language and the length ("Followed in 9 of her last 10 replies")
+and, after two misses in a row, sends the brief again, once. It also enforces the profile on its own side: the split
+between speech and screen is made in code whether she follows the brief or not.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Framework</th>
+<th>How it receives the brief</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OpenClaw</td>
+<td>In front of the first message of the conversation, and again when the brief changes. <code>chat.send</code> has no instruction field. It is visible in her history. <code>pointe agent show</code> prints the text to paste into her <code>AGENTS.md</code> to make it permanent; Pointe never edits her files</td>
+</tr>
+<tr>
+<td>Hermes Agent</td>
+<td>As <code>instructions</code> on every run: an ephemeral system prompt, not stored in her conversation</td>
+</tr>
+<tr>
+<td>OpenAI-compatible</td>
+<td>As the system message of every request</td>
+</tr>
+<tr>
+<td>A2A</td>
+<td>In front of the first message, and as message metadata <code>pointe.voice/v1</code> for an agent that reads it</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>"Again" makes the audio again from her text; it does not replay recorded audio. She is not asked again.</li>
+<li>
+<p>"Read my words back before sending", "Leave after silence", "Summarize long replies" and "Cleaned up" are kept in
+  the profile and not acted on yet.</p>
+</li>
+<li>
+<p>An agent's own voice needs a mouth whose voice can change during a call. With one that cannot, her words are said
+  in the mouth's one voice; the screen still shows whose words they are.</p>
+</li>
+<li>
+<p>An agent on another machine and a person the agent is shared with keep today's path.</p>
+</li>
+<li>Two agents in one conversation is out of scope: every hop between agents needs your spoken yes.</li>
+</ul>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/direct-conversation.md">docs/features/direct-conversation.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../addressed-speech/"><span class="pg-small">Previous</span>Only when I say Pointe</a><a class="dx-next" href="../session-tones/"><span class="pg-small">Next</span>Session tones</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#use-it">Use it</a></li>
+<li class="dx-l2"><a href="#on-the-iphone-and-the-mac">On the iPhone and the Mac</a></li>
+<li class="dx-l3"><a href="#from-outside-the-app">From outside the app</a></li>
+<li class="dx-l2"><a href="#what-pointe-catches-itself">What Pointe catches itself</a></li>
+<li class="dx-l2"><a href="#what-goes-through-and-how">What goes through, and how</a></li>
+<li class="dx-l2"><a href="#the-agents-profile">The agent&#x27;s profile</a></li>
+<li class="dx-l3"><a href="#the-brief">The brief</a></li>
+<li class="dx-l2"><a href="#limits">Limits</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../../">Pointe</a>
+      <a href="../../">Docs</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

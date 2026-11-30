@@ -96,6 +96,7 @@
 <li><a href="../features/thinking/">Thinking and the waiting sound</a></li>
 <li><a href="../features/progress/">Progress updates</a></li>
 <li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../features/session-tones/">Session tones</a></li>
 <li><a href="../features/approvals-record/">Approvals record</a></li>
 <li><a href="../features/accessibility/">Accessibility</a></li>
@@ -106,6 +107,7 @@
 <li><a href="../features/night-shift/">Night shift</a></li>
 <li><a href="../features/clean-up-my-words/">Clean up my words</a></li>
 <li><a href="../features/quick-settings/">Quick settings</a></li>
+<li><a href="../features/voices/">Voices</a></li>
 <li><a href="../features/voice-stays-local/">Voice stays on your Mac</a></li>
 <li><a href="../features/local/">Fully local</a></li>
 <li><a href="../features/openai-url/">OpenAI models from another host</a></li>
@@ -347,7 +349,7 @@ update it here.</p>
 <thead>
 <tr>
 <th>The push changes</th>
-<th><code>test</code>: offline, page, linux-hub, supply-chain</th>
+<th><code>test</code>: offline, page, linux-hub, linux-hub-e2e, keychain-macos, supply-chain</th>
 <th><code>apps</code>: ios, macos</th>
 <th><code>ui</code>: ios-ui, mac-smoke, mac-xcuitest</th>
 </tr>
@@ -380,6 +382,9 @@ update it here.</p>
 </tbody>
 </table></div>
 <p>A change to <code>apps.yml</code> or <code>ui.yml</code> (or <code>tools/ui_guard.py</code>, for <code>ui</code>) starts that workflow too.</p>
+<p>A test that runs the system's keychain tool, or code that would with a fake in its place, is marked <code>keychain</code>: it runs in CI, or
+with <code>POINTE_KEYCHAIN_TESTS=1</code>, never by default on a developer's Mac and never from <code>tools/test-changed</code>
+(<code>tests/test_keychain_guard.py</code> fails on one that is not marked).</p>
 <p>UI tests never run on a developer's Mac (see <a href="#the-apps">The apps</a>). A new test that takes more than a second or two,
 or starts Chrome, gets <code>@pytest.mark.slow</code>; CI prints the slowest 50 (<code>--durations=50</code>). A test that times real
 waits of a second or less gets <code>@pytest.mark.serial</code>: CI runs it alone, after the parallel run.</p>

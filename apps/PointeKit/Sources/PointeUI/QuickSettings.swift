@@ -28,12 +28,18 @@ enum QuickCopy {
     static let slower = "Slower"
     static let normal = "Normal"
     static let faster = "Faster"
+    static let quick = "Quick"
+    static let quicker = "Quicker"
+    static let veryFast = "Very fast"
     static let fastest = "Fastest"
     static let slowestHint = "0.8× normal speed."
     static let slowerHint = "0.9× normal speed."
     static let normalHint = "Normal speed."
     static let fasterHint = "1.1× normal speed."
-    static let fastestHint = "1.2×, the voice's top speed."
+    static let quickHint = "1.2× normal speed."
+    static let quickerHint = "1.3× normal speed."
+    static let veryFastHint = "1.4× normal speed."
+    static let fastestHint = "1.5×, the top speed."
     static let lengthSay = "Or say it: “be more concise”, “more detail from now on”. “Tell me more” still makes one answer longer."
     static let speedSay = "Or say it: “speak faster”, “slow down”. The next sentence takes the new speed."
     static let sheetSay = "Or say it: “be more concise”, “speak faster”, “clean up my words”, “whisper mode”."
@@ -45,9 +51,8 @@ extension API {
     struct QuickStatus: Decodable, Equatable {
         var length: String?
         var speeds: [String: Double]?
-        var speed_shown: Bool?  // false on a voice with no speed number (Gemini) or a realtime front: no speed control
+        var speed_shown: Bool?  // false on a realtime front, whose model speaks with its own voice: no speed control
         var by_voice: ByVoice?
-
         struct ByVoice: Decodable, Equatable {
             let key: String
             let at: Double
@@ -56,6 +61,7 @@ extension API {
         static let demo = QuickStatus(length: QuickRule.defaultLevel, speeds: [:], speed_shown: true, by_voice: nil)
     }
 }
+
 
 /// The rules of the row, without a view: what it shows and what a voice change does to it.
 enum QuickRule {
@@ -80,7 +86,10 @@ enum QuickRule {
                          Speed(value: 0.9, name: QuickCopy.slower, hint: QuickCopy.slowerHint),
                          Speed(value: 1.0, name: QuickCopy.normal, hint: QuickCopy.normalHint),
                          Speed(value: 1.1, name: QuickCopy.faster, hint: QuickCopy.fasterHint),
-                         Speed(value: 1.2, name: QuickCopy.fastest, hint: QuickCopy.fastestHint)]
+                         Speed(value: 1.2, name: QuickCopy.quick, hint: QuickCopy.quickHint),
+                         Speed(value: 1.3, name: QuickCopy.quicker, hint: QuickCopy.quickerHint),
+                         Speed(value: 1.4, name: QuickCopy.veryFast, hint: QuickCopy.veryFastHint),
+                         Speed(value: 1.5, name: QuickCopy.fastest, hint: QuickCopy.fastestHint)]
 
     /// This device's entry in "voice.speed".
     #if os(macOS)
@@ -238,7 +247,8 @@ struct QuickSheet: View {
                             section(QuickCopy.speed, "gauge.with.dots.needle.33percent") {
                                 Picker(QuickCopy.speed, selection: Binding(get: { QuickRule.speed(speed).value },
                                                                            set: { speedWanted = $0; set(.speed($0)) })) {
-                                    ForEach(QuickRule.speeds, id: \.value) { Text($0.name).tag($0.value) }
+                                    // eight steps: the number in each segment, its name in the line under them
+                                    ForEach(QuickRule.speeds, id: \.value) { Text(QuickRule.speedLabel($0.value)).tag($0.value) }
                                 }
                                 .pickerStyle(.segmented)
                                 .accessibilityIdentifier("quickSpeed")

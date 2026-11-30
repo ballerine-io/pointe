@@ -1,0 +1,258 @@
+<!-- Voices (voices.py, voice_matrix.py, docs/features/voices.md): Settings, Voices. Pointe's voice for each language
+     and a voice for each agent, chosen from a cast with previews; what the vendor in use can do, with what it cannot
+     shown greyed, the reason, and the key that does it best; and the vendors compared. The Mac decides all of it
+     (GET /voice/voices): this draws its answer. Served inside ui.html at {{VOICES}}; the apps have the same words
+     (VoicesCopy in Voices.swift). -->
+<style>
+  #g-voices .vlabel { margin: 14px 4px 6px; color: var(--muted); font: 600 11.5px/1 var(--font); letter-spacing: .06em; text-transform: uppercase; }
+  #g-voices .card .vlabel { margin: 0 0 8px; }
+  #g-voices .card { padding: 14px; }
+  #voices-who, #voices-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  #voices-who button, #voices-filters .vf { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; min-height: 34px;
+    background: var(--card); color: var(--text); font: 500 13px var(--font); cursor: pointer; }
+  #voices-who button[aria-selected="true"], #voices-filters .vf[aria-pressed="true"] { border-color: var(--orange-line); color: var(--accent); }
+  #voices-who button.greyed { color: var(--dim); }
+  #voices-line { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 10px 12px; border-radius: 12px; background: var(--raised); }
+  #voices-sample { flex: 1; font-size: 14px; }
+  #voices-line input { flex: 1; min-width: 0; font: 14px var(--font); }
+  #voices-edit, #voices-all { border: 0; border-radius: 10px; padding: 6px 12px; min-height: 32px; background: var(--card); color: var(--text);
+    font: 600 12.5px var(--font); cursor: pointer; }
+  #voices-search { flex: 1 1 160px; min-height: 34px; border-radius: 999px; border: 1px solid var(--line); padding: 0 12px;
+    background: var(--card); color: var(--text); font: 13px var(--font); }
+  #voices-list, #voices-features { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; }
+  #voices-features { margin: 0; }
+  #voices-list li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 2px 10px; align-items: center; padding: 8px 2px;
+    border-top: 1px solid var(--line); }
+  #voices-list li:first-child { border-top: 0; }
+  #voices-list li.mine { background: var(--orange-wash, transparent); }
+  #voices-list .vplay { grid-row: 1 / 3; grid-column: 1; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--card);
+    color: var(--text); cursor: pointer; font-size: 12px; }
+  #voices-list .vplay[disabled] { color: var(--dim); cursor: default; }
+  #voices-list .vplay.playing { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  #voices-list .vname { grid-column: 2; grid-row: 1; font-weight: 600; font-size: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+  #voices-list .vtag { font: 500 11.5px/1 var(--font); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 7px; }
+  #voices-list .vdesc { grid-column: 2; grid-row: 2; color: var(--muted); font-size: 12.5px; }
+  #voices-list .vuse, #voices-list .vstar { grid-row: 1 / 3; border: 0; border-radius: 10px; min-height: 34px; padding: 0 12px; background: var(--raised);
+    color: var(--text); font: 600 12.5px var(--font); cursor: pointer; }
+  #voices-list .vuse[disabled] { background: none; color: var(--accent); cursor: default; }
+  #voices-list .vuse { grid-column: 4; }
+  #voices-list .vstar { grid-column: 3; background: none; font-size: 16px; padding: 0 6px; color: var(--muted); }
+  #voices-list .vstar[aria-pressed="true"] { color: var(--accent); }
+  #voices-alike .valike { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+    border: 1px solid var(--orange-line); font-size: 13.5px; }
+  #voices-alike .valike span { flex: 1; }
+  #voices-alike button, #voices-vendors button { border: 0; background: none; color: var(--accent); font: 600 13px var(--font); cursor: pointer; padding: 6px; }
+  #voices-features li { padding: 9px 2px; border-top: 1px solid var(--line); display: grid; gap: 3px; font-size: 14px; }
+  #voices-features li:first-child { border-top: 0; }
+  #voices-features li.greyed .ft { color: var(--dim); }
+  #voices-features .ft { display: flex; gap: 8px; align-items: baseline; }
+  #voices-features .fs { font: 500 11.5px/1 var(--font); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 7px; }
+  #voices-features .fr, #voices-features .fx, #voices-greyed { color: var(--muted); font-size: 12.5px; }
+  #voices-features .fx { color: var(--text); }
+  #voices-features code, #voices-greyed code, #voices-vendors code { font: 12px var(--mono); user-select: all; }
+  #voices-vendors { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  #voices-vendors td { padding: 8px 4px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; color: var(--muted); }
+  #voices-vendors tr:first-child td { border-top: 0; }
+  #voices-vendors td:first-child { text-align: left; color: var(--text); white-space: normal; }
+  #voices-vendors tr.in td:first-child { font-weight: 600; }
+</style>
+<script>
+  // The words, word for word voice_matrix.COPY and VoicesCopy in the apps (tests/test_voice_copy.py).
+  const VOICES_COPY = {
+    title: 'Voices',
+    lede: 'Pointe\'s voice says approvals, status and summaries. An agent\'s voice says only that agent\'s own words, so you always know who is talking.',
+    features: 'What this voice can do',
+    vendors: 'Where voices come from',
+    vendorsHint: 'Time to the first sound, and the price of 1,000 letters, as measured in Pointe\'s benchmarks. A vendor Pointe has not run says so.',
+    hebrew: 'Hebrew voices',
+    speed: 'Speaking speed',
+    streaming: 'Read as written',
+    agentVoices: 'A voice for each agent',
+    previews: 'Hear a voice before you choose',
+    ownVoices: 'Your own voices',
+    localVoice: 'A voice that stays on this Mac',
+    alike: '{a} and {b} sound alike. In one call you may not tell them apart.',
+    pickForMe: 'Pick for me',
+    allVoices: 'All voices',
+    favourites: 'Favourites',
+    notMeasured: 'not run by Pointe',
+    pointeEn: 'Pointe, English',
+    pointeHe: 'Pointe, Hebrew',
+    choosing: 'Choosing the voice of',
+    speaksHebrew: 'Speaks Hebrew',
+    notInUse: 'Not in use',
+    search: 'Search voices',
+    play: 'Play sample',
+    use: 'Use',
+    inUse: 'In use',
+    yours: 'Yours',
+    editLine: 'Edit the line',
+    previewNote: 'A preview is made with your own key and kept on this Mac, so hearing it again is free. One costs less than a cent.',
+    nextCall: 'The next call speaks with it.',
+    englishOnly: 'English only',
+    hebrewToo: 'Hebrew',
+    free: 'free',
+    noAgents: 'No agents yet. Each agent you connect gets a voice of its own here.',
+    failed: 'The voices did not load from the Mac.',
+    pointesVoice: 'Pointe\'s voice',
+    agents: 'Agents',
+    english: 'English',
+    hebrewLanguage: 'Hebrew',
+    both: 'Both',
+    higher: 'Higher',
+    lower: 'Lower',
+    voice: 'Voice',
+    stop: 'Stop the sample',
+    useFor: 'Use {voice} for {who}',
+    voiceOf: 'Voice of {who}',
+    previewFailed: 'The sample could not be played.',
+  };
+  let voicesGot = null, voicesWho = 'pointe', voicesLang = 'en', voicesAudio = null, voicesPlaying = '';
+  const voicesFilter = {he: false, fav: false, free: false};
+  // A command in a line of the Mac's ("…, pointe key elevenlabs") is set as code, so it can be selected whole.
+  function voicesLine(node, text) {
+    const m = /^(.*?)(pointe (?:key \w+|local \w+))(.*)$/.exec(text || '');
+    node.replaceChildren(...(m ? [m[1], el('code', '', m[2]), m[3]] : [text || '']));
+    return node;
+  }
+  // Why the Mac refused, in its own words ({detail}); the page's own when it did not answer.
+  const voicesWhy = async r => (r && (await r.json().catch(() => ({}))).detail) || VOICES_COPY.failed;
+  const voicesFeature = id => voicesGot && voicesGot.features.find(f => f.id === id);
+  const voicesGreyed = id => { const f = voicesFeature(id); return f && f.state === 'greyed' ? f : null; };
+  function voicesCurrent() {
+    if (!voicesGot) return null;
+    if (voicesWho === 'pointe') return voicesGot.pointe[voicesLang];
+    const a = voicesGot.agents.find(x => x.name === voicesWho);
+    return a ? a.voice : null;
+  }
+  async function voicesShow(path) {
+    const c = VOICES_COPY;
+    $('voices-lede').textContent = c.lede; $('voices-choosing').textContent = c.choosing;
+    $('voices-features-h').textContent = c.features; $('voices-vendors-h').textContent = c.vendors;
+    $('voices-vendors-hint').textContent = c.vendorsHint; $('voices-preview-note').textContent = c.previewNote;
+    $('voices-f-he').textContent = c.speaksHebrew; $('voices-f-fav').textContent = '★ ' + c.favourites; $('voices-f-free').textContent = c.notInUse;
+    $('voices-all').textContent = c.allVoices; $('voices-edit').textContent = c.editLine; $('voices-search').placeholder = c.search;
+    $('voices-search').setAttribute('aria-label', c.search);
+    let got = null, said = '';
+    try {
+      const r = await fetch(path || '/voice/voices');
+      if (r.ok) got = await r.json(); else if (path) said = await voicesWhy(r);
+    } catch (e) {}
+    if (got) voicesGot = got;
+    $('voices-err').textContent = said || (voicesGot ? '' : c.failed);
+    if (voicesGot) voicesDraw();
+  }
+  async function voicesPost(body) {
+    let r = null;
+    try { r = await fetch('/voice/voices', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}); } catch (e) {}
+    if (r && r.ok) { voicesGot = await r.json(); $('voices-err').textContent = ''; voicesDraw(); return true; }
+    $('voices-err').textContent = await voicesWhy(r);
+    return false;
+  }
+  function voicesDraw() {
+    const c = VOICES_COPY, g = voicesGot;
+    if (voicesWho !== 'pointe' && !g.agents.some(a => a.name === voicesWho)) voicesWho = 'pointe';
+    const noHebrew = voicesGreyed('hebrew'), noPreview = voicesGreyed('previews');
+    // who the picker is open for: Pointe in each language, then each agent
+    const who = [['pointe', 'en', c.pointeEn], ['pointe', 'he', c.pointeHe], ...g.agents.map(a => [a.name, 'en', a.name])];
+    $('voices-who').replaceChildren(...who.map(([name, lang, label]) => {
+      const b = el('button', name === 'pointe' && lang === 'he' && noHebrew ? 'greyed' : '', label);
+      b.type = 'button'; b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(voicesWho === name && (name !== 'pointe' || voicesLang === lang)));
+      b.onclick = () => { voicesWho = name; voicesLang = name === 'pointe' ? lang : voicesLang; voicesDraw(); };
+      return b;
+    }));
+    const hebrewPicked = voicesWho === 'pointe' ? voicesLang === 'he' : voicesFilter.he;
+    const lang = hebrewPicked && !noHebrew ? 'he' : 'en';
+    $('voices-sample').textContent = (voicesWho === 'pointe' ? g : g.agents.find(a => a.name === voicesWho)).sample[lang];
+    // a greyed feature that matters to this choice says why, and what unlocks it, right at the list
+    const why = (voicesWho === 'pointe' && voicesLang === 'he' && noHebrew) || noPreview;
+    $('voices-greyed').hidden = !why;
+    if (why) voicesLine($('voices-greyed'), `${why.reason} ${why.suggest.line}.`);
+    for (const [id, key] of [['voices-f-he', 'he'], ['voices-f-fav', 'fav'], ['voices-f-free', 'free']]) {
+      $(id).setAttribute('aria-pressed', String(voicesFilter[key]));
+      $(id).onclick = () => { voicesFilter[key] = !voicesFilter[key]; voicesDraw(); };
+    }
+    $('voices-f-he').disabled = !!noHebrew; $('voices-f-he').title = noHebrew ? noHebrew.reason : '';
+    const current = voicesCurrent(), find = $('voices-search').value.trim().toLowerCase();
+    const shown = g.voices.filter(v => (!voicesFilter.he || v.hebrew) && (!voicesFilter.fav || v.favourite)
+      && (!voicesFilter.free || !v.used_by.length) && (!find || (v.name + ' ' + v.describe).toLowerCase().includes(find)))
+      .sort((a, b) => (b.favourite - a.favourite));
+    $('voices-list').replaceChildren(...shown.map(v => voicesRow(v, current, lang, noPreview)));
+    $('voices-all').hidden = !g.all; $('voices-all').onclick = async () => { $('voices-search').hidden = false; await voicesShow('/voice/voices/all'); };
+    $('voices-search').oninput = () => voicesDraw();
+    $('voices-edit').onclick = () => voicesEditLine(lang);
+    $('voices-alike').replaceChildren(...g.alike.map(p => {
+      const row = el('div', 'valike'), fix = el('button', '', c.pickForMe);
+      fix.type = 'button'; fix.onclick = () => voicesPost({pick_for: p.b === 'Pointe' ? p.a : p.b});
+      row.append(el('span', '', p.line), fix); row.setAttribute('role', 'status');
+      return row;
+    }));
+    $('voices-features').replaceChildren(...g.features.map(f => {
+      const li = el('li', f.state), top = el('div', 'ft');
+      top.append(el('span', '', f.title));
+      if (f.state === 'greyed') top.append(el('span', 'fs', 'Not with this voice'));
+      li.append(top);
+      if (f.note) li.append(el('div', 'fr', f.note));
+      if (f.state === 'greyed') li.append(el('div', 'fr', f.reason), voicesLine(el('div', 'fx'), f.suggest.line));
+      return li;
+    }));
+    $('voices-vendors').replaceChildren(...g.vendors.map(v => {
+      const tr = el('tr', v.in_use ? 'in' : ''), last = el('td');
+      if (v.in_use) last.textContent = c.inUse;
+      else if (v.key) { const b = el('button', '', c.use); b.type = 'button'; b.onclick = async () => { if (await voicesPost({mouth: v.id})) $('voices-next').textContent = c.nextCall; }; last.append(b); }
+      else last.append(el('code', '', v.command));
+      tr.append(el('td', '', v.name + (v.live ? '' : ` (${c.notMeasured})`)), el('td', '', v.hebrew ? c.hebrewToo : c.englishOnly),
+        el('td', '', v.first_audio_ms ? (v.first_audio_ms / 1000).toFixed(1) + ' s' : ''),
+        el('td', '', v.usd_per_1k ? '$' + v.usd_per_1k : c.free), last);
+      return tr;
+    }));
+  }
+  function voicesRow(v, current, lang, noPreview) {
+    const c = VOICES_COPY, mine = current && current.id === v.id, li = el('li', mine ? 'mine' : '');
+    const play = el('button', 'vplay' + (voicesPlaying === v.id ? ' playing' : ''), voicesPlaying === v.id ? '❚❚' : '▶');
+    play.type = 'button'; play.disabled = !!noPreview; play.title = noPreview ? noPreview.reason : c.play;
+    play.setAttribute('aria-label', `${v.name}, ${v.describe || v.vendor}, ${v.used_by.length ? 'in use by ' + v.used_by.join(', ') : 'in use by nobody'}, ${c.play}`);
+    play.onclick = () => voicesPlay(v.id, lang);
+    const name = el('div', 'vname');
+    name.append(el('span', '', v.name), ...(v.own ? [el('span', 'vtag', c.yours)] : []), ...v.used_by.map(u => el('span', 'vtag', u)));
+    const use = el('button', 'vuse', mine ? '✓' : c.use), star = el('button', 'vstar', v.favourite ? '★' : '☆');
+    use.type = 'button'; use.disabled = !!mine; use.setAttribute('aria-label', `${c.use} ${v.name}`);
+    use.onclick = () => voicesPost(voicesWho === 'pointe' ? {who: 'pointe', language: voicesLang, voice: v.id} : {who: voicesWho, voice: v.id});
+    star.type = 'button'; star.setAttribute('aria-pressed', String(v.favourite)); star.setAttribute('aria-label', `${c.favourites}: ${v.name}`);
+    star.onclick = () => voicesPost({favourite: v.id, on: !v.favourite});
+    li.append(play, name, star, use, el('div', 'vdesc', v.describe));
+    li.dataset.voice = v.id;
+    return li;
+  }
+  // The sample is played on this device, never into the call. The Mac makes it with the person's own key and keeps it.
+  async function voicesPlay(id, lang) {
+    if (voicesAudio) { voicesAudio.pause(); voicesAudio = null; }
+    if (voicesPlaying === id) { voicesPlaying = ''; voicesDraw(); return; }
+    voicesPlaying = id; voicesDraw();
+    let r = null;
+    const speed = (status && status.quick && status.quick.speed_shown && status.quick.speeds && status.quick.speeds.page) || 1;
+    try {
+      r = await fetch('/voice/voices/preview', {method: 'POST', headers: {'content-type': 'application/json'},
+        body: JSON.stringify({voice: id, language: lang, who: voicesWho === 'pointe' ? '' : voicesWho, speed})});
+    } catch (e) {}
+    if (!r || !r.ok) { $('voices-err').textContent = await voicesWhy(r); voicesPlaying = ''; voicesDraw(); return; }
+    $('voices-err').textContent = r.headers.get('x-pointe-cost') ? `This preview cost about $${r.headers.get('x-pointe-cost')}.` : '';
+    const url = URL.createObjectURL(await r.blob());
+    voicesAudio = new Audio(url);
+    voicesAudio.onended = voicesAudio.onerror = () => { URL.revokeObjectURL(url); if (voicesPlaying === id) { voicesPlaying = ''; voicesDraw(); } };
+    voicesAudio.play().catch(() => voicesAudio.onerror());
+  }
+  // The line every preview says, in the person's own words: {name} is who speaks, {owner} who listens.
+  function voicesEditLine(lang) {
+    const box = el('input'); box.value = voicesGot.sample_template[lang]; box.maxLength = 160; box.dir = 'auto';
+    box.setAttribute('aria-label', VOICES_COPY.editLine);
+    $('voices-sample').replaceWith(box); box.focus();
+    const done = async save => {
+      const span = el('span'); span.id = 'voices-sample'; span.dir = 'auto'; box.replaceWith(span);
+      if (save) await voicesPost({sample: {[lang]: box.value.trim()}}); else voicesDraw();
+    };
+    box.onkeydown = e => { if (e.key === 'Enter') { box.onblur = null; done(true); } else if (e.key === 'Escape') { box.onblur = null; done(false); } };
+    box.onblur = () => done(true);
+  }
+</script>

@@ -127,6 +127,33 @@ class Agents:
         logger.info(f"agent {agent.name} removed")
         return True
 
+    def profile(self, agent):
+        import agent_profile
+
+        return agent_profile.Profile.of(agent.profile)
+
+    def profile_view(self, agent) -> dict:
+        import agent_profile
+
+        session = self.session(agent)
+        return agent_profile.public(self.profile(agent), agent.kind, agents.owner(Path(self.host.state_dir)),
+                                    session.harness_data if session is not None else {})
+
+    def set_profile(self, agent, changes: dict) -> list[str]:
+        """Change fields of an agent's profile and keep it. Returns the fields changed; raises ValueError with words for
+        the user, and then nothing is kept."""
+        import agent_profile
+
+        profile = self.profile(agent)
+        changed = []
+        for key, value in changes.items():
+            profile.set(key, value)
+            key = str(key).strip().lower().replace("-", "_").replace(" ", "_")
+            changed.append(agent_profile.ALIASES.get(key, key))
+        agent.profile = profile.saved()
+        self.store.put(agent)
+        return changed
+
     def disclosure(self) -> dict | None:
         """/voice/status `agent_disclosure`: once after an agent is added on a screen, where its words go."""
         name = next(iter(sorted(self.disclose)), None)
@@ -198,6 +225,44 @@ def install(app, host) -> Agents:
         if session is None:
             return PlainTextResponse(f"No agent is called {name}.", status_code=404)
         return {"agent": session.name, "replies": harnesses.of(session).read_replies(session)}
+
+    def named(name: str):
+        return hub.store.get(name) or next((a for a in hub.store.agents.values()
+                                            if (s := hub.session(a)) is not None and s.name == name), None)
+
+    @app.get("/voice/agents/{name}/profile")
+    async def agents_profile(name: str, request: Request):
+        """The agent's conversation profile: every field, the exact brief it receives, and how its framework gets it."""
+        if not owner(request):
+            return refused
+        if not agents.enabled():
+            return off
+        agent = named(name)
+        if agent is None:
+            return PlainTextResponse(f"No agent is called {name}.", status_code=404)
+        return {"agent": agent.name, **hub.profile_view(agent)}
+
+    @app.post("/voice/agents/{name}/profile")
+    async def agents_profile_set(name: str, request: Request):
+        """{field: value, ...}: all of them or none. A field of the brief changed: the agent gets the new brief with the
+        next message (its hash no longer matches the one it was sent)."""
+        if not owner(request):
+            return refused
+        if not agents.enabled():
+            return off
+        agent = named(name)
+        if agent is None:
+            return PlainTextResponse(f"No agent is called {name}.", status_code=404)
+        changes = await body_of(request)
+        if not changes:
+            return PlainTextResponse("Say which field to change.", status_code=409)
+        try:
+            changed = hub.set_profile(agent, changes)
+        except ValueError as e:
+            return PlainTextResponse(str(e), status_code=409)
+        hub.changed()
+        logger.info(f"agent {agent.name}: profile changed ({', '.join(changed)})")
+        return {"agent": agent.name, "changed": changed, **hub.profile_view(agent)}
 
     @app.delete("/voice/agents/{name}")
     async def agents_remove(name: str, request: Request):

@@ -16,7 +16,8 @@ import pytest
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tones  # noqa: E402
-from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
+from aiohttp import web  # noqa: E402
+from page_rig import CHROME, ROOT, Browser, StubMac, fixture, page_csp, page_html, until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 SHOTS = os.environ.get("POINTE_TONES_SHOTS")
@@ -25,8 +26,24 @@ MARKS = """[...document.querySelectorAll('#list .s')].map(r => [r.querySelector(
   r.querySelector('.hmark').getAttribute('aria-label'), r.querySelector('.nm').scrollWidth > r.querySelector('.nm').clientWidth])"""
 
 
-async def _run(script, on=False, toned=False, shot=None):
-    stub = await StubMac().start()
+class _TonesLateMac(StubMac):
+    """Serves the page in two parts: all of it up to the tones script, then the rest only once the page has drawn the
+    status (asked for it twice), so the rows are drawn before `toneLabel` exists, as a slow runner draws them."""
+
+    async def _page(self, request):
+        html = page_html()
+        cut = html.index((ROOT / "pointe" / "ui_tones.html").read_text())
+        response = web.StreamResponse(headers={"Content-Type": "text/html", "Content-Security-Policy": page_csp(html)})
+        await response.prepare(request)
+        await response.write(html[:cut].encode())
+        await self.polled(2)
+        await response.write(html[cut:].encode())
+        await response.write_eof()
+        return response
+
+
+async def _run(script, on=False, toned=False, shot=None, stub_type=StubMac):
+    stub = await stub_type().start()
     stub.status = fixture(sessions=3, connected=True)
     stub.tones = on
     if toned:
@@ -74,6 +91,7 @@ def test_turning_it_on_is_saved_with_the_rest():
 
 def test_a_sessions_row_names_its_tone_when_the_mac_sends_one():
     async def rows(page, stub):
+        await stub.polled(2)  # drawn from a status answered after every script loaded
         return await page.eval(MARKS)
     got = asyncio.run(_run(rows, on=True, toned=True, shot="page-tones-rows"))
     assert [r[1] for r in got] == ["Claude · tone: rise", "Codex · tone: fall", "OpenCode"]
@@ -81,3 +99,12 @@ def test_a_sessions_row_names_its_tone_when_the_mac_sends_one():
     assert not any(r[3] for r in got), "the session's name is still whole beside it"
     plain = asyncio.run(_run(rows))
     assert all("tone" not in r[1] for r in plain), "no tone from the Mac: the row is as before"
+
+
+def test_a_row_drawn_before_the_tones_script_names_its_tone_once_it_loads():
+    async def rows(page, stub):
+        await until(page, "typeof toneLabel === 'function'")
+        await until(page, "document.querySelector('#list .s .hmark').textContent.includes('tone')", timeout=5)
+        return await page.eval(MARKS)
+    got = asyncio.run(_run(rows, on=True, toned=True, stub_type=_TonesLateMac))
+    assert [r[1] for r in got] == ["Claude · tone: rise", "Codex · tone: fall", "OpenCode"]

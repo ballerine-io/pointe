@@ -27,6 +27,24 @@ final class DemoTests: XCTestCase {
         XCTAssertTrue(hebrew(Demo.source(.machines)), "the default keeps its Hebrew session: the right-to-left checks read it")
     }
 
+    /// The scoped yes's UI tests: two requests approved again, one used three times and one not yet.
+    func testTheScopedYesScreenHasTwoRequestsApprovedAgain() throws {
+        let scoped = try XCTUnwrap(Demo.make(.scopedYes)?.status.sessions.first?.approving_again)
+        XCTAssertEqual(scoped.map(\.uses), [3, 0])
+        XCTAssertEqual(ScopedYesCopy.line(scoped[0]), "Approved again for this session · Approved again 3 times")
+        XCTAssertEqual(ScopedYesCopy.line(scoped[1]), "Approved again for this session · Not needed again yet")
+    }
+
+    /// The add-sessions read-backs name sessions the demo's listing has, and the which-one offers each as a button.
+    func testTheAttachScreensReadBackSessionsTheListingHas() throws {
+        let join = try XCTUnwrap(Demo.make(.attachPending)?.status.attach_pending)
+        XCTAssertFalse(join.choose)
+        let listed = Set((Demo.addListing.open + Demo.addListing.recent).map(\.key))
+        XCTAssertTrue((join.items ?? []).allSatisfy { listed.contains($0.key) }, "the read-back names sessions the listing has")
+        let choose = try XCTUnwrap(Demo.make(.attachChoose)?.status.attach_pending)
+        XCTAssertEqual(choose.choices.map(\.label), ["Join invoices", "Reopen billing-migration"])
+    }
+
     func testTheDemoPairsWithNothingReal() {
         XCTAssertTrue(Demo.pairing.host.hasSuffix(".invalid"), "a reserved name: it can never reach a machine")
     }

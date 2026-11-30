@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for everything. Usage: pointe start|attach|open|talk|doctor|status|log|context|pair|hub|people|share|node|machine|agent|key|setup|join|leave|local|apps|restart|stop|update|uninstall [args]
+# One command for everything. Usage: pointe start|attach|open|talk|doctor|status|log|context|pair|hub|people|share|node|machine|agent|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|update|uninstall [args]
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -32,6 +32,8 @@ usage() {
     setup)     echo "pointe setup [<id> | codex | opencode]: in a terminal, the guided first setup (one question, your key, your first call); <id> chooses a setup; codex and opencode set those up for the voice. Without a terminal, or once set up, it lists the setups." ;;
     join)      echo "pointe join <agent>: add an OpenCode or Codex session to the voice." ;;
     leave)     echo "pointe leave <agent>: take it off the voice." ;;
+    auto-join) echo "pointe auto-join [on | off | status]: Join every Claude Code session. On (the default), each Claude Code session joins Pointe as it starts, and stays the same session after a resume, /clear or compaction." ;;
+    alias)     echo "pointe alias install [--name cc|cl] | remove | status: a shortcut in your shell's startup file (zsh: ~/.zshrc, bash: ~/.bashrc) that starts Claude Code; with auto-join on, it is on Pointe from the start." ;;
     local)     echo "pointe local [voice | status | off]: download the local models (about 19 GB, or 2 GB for voice) and switch to the Fully local setup (voice: Voice stays on your Mac); status shows them; off goes back to your vendors." ;;
     apps)      echo "pointe apps doctor | mac | ios: build the iPhone and Mac apps from source." ;;
     *)         return 1 ;;
@@ -90,6 +92,8 @@ case "$cmd" in
            esac
            "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I "$BIN/../pointe/local.py" "$@" ;;  # fully local: no keys
   apps)    exec "$BIN/pointe-apps" "$@" ;;       # the iPhone and Mac apps, built from source: doctor, mac, ios
+  auto-join) exec python3 -I "$BIN/../pointe/auto_join.py" "$@" ;;  # standard library only: a pref, set through a running Pointe
+  alias)   exec python3 -I "$BIN/../pointe/shell_alias.py" "$@" ;;  # standard library only: one block in the shell's startup file
   join)    "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I "$BIN/../pointe/harnesses/join.py" "$@" ;;  # another harness: pointe join opencode
   leave)   "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I -c "import sys; sys.path.insert(0, \"$BIN/../pointe/harnesses\"); import join; join.main(sys.argv[1:], leave=True)" "$@" ;;
   update)  # the standalone install updates itself (install.sh --update); the plugin through Claude Code, as always
@@ -110,6 +114,8 @@ Start here   pointe doctor          what is ready, and the one thing to fix
              pointe key <vendor>    save a key in the Keychain, checked first
 Sessions     pointe join <agent>    add an OpenCode or Codex session (Claude Code: /pointe:voice)
              pointe leave <agent>   take it off
+             pointe auto-join off   stop Claude Code sessions joining by themselves (on by default)
+             pointe alias install   a cc shortcut that starts Claude Code
              pointe open            open the page
              pointe restart         start Pointe again, on new keys or a new setup
              pointe stop            end the call and stop Pointe
