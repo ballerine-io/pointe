@@ -11092,8 +11092,11 @@ async def register_remote(node_id: str, machine: str, entry: dict) -> Session | 
                       harness_data={"remote_id": remote_id, "node_id": node_id, "files": files or []})
     apply_wait_state(session, entry, skew)
     _note_starter(session, entry)
+    kept = REGISTRY.kept_names.get(sid)
     if entry.get("name_given"):
         session.named_by = "user"
+    elif kept and not REGISTRY.rename_check(session.id, kept, machine):  # back after its machine was offline: the name the user gave it
+        session.name, session.named_by = kept, "user"
     elif title and not REGISTRY.rename_check(session.id, title, machine):
         session.name, session.named_by = title, "title"
     _tell_apart(session, harnesses.get(harness).label)
@@ -13379,15 +13382,17 @@ async def _reap_dead() -> None:
     """Sessions whose Claude Code process exited drop off; the one that becomes active is caught up."""
     for session in [s for s in REGISTRY.sessions.values() if not s.alive()]:
         was_active = session is REGISTRY.active
+        offline = bool(session.machine) and not online(session)  # its machine never came back: it may still run there
         pinned = await _drop(session)
-        logger.info(f"{session.name} exited; removed")
+        logger.info(f"{session.name} {f'went offline with {session.machine}' if offline else 'exited'}; removed")
         if state.conn is None:
             continue
         note = f" Active session is now {REGISTRY.active.name}." if REGISTRY.active else ""
         if pinned:
             note = f" It was the pinned session, so session mode ended: back to orchestrator mode.{note}"
-        await say(_about(f"[session closed] {session.name} closed.{note} Say it in one line.", session.name, "closed",
-                         "closed: it left the voice"))
+        what = f"went offline with {session.machine}" if offline else "closed"
+        await say(_about(f"[session closed] {session.name} {what}.{note} Say it in one line.", session.name, "closed",
+                         f"{what}: it left the voice"))
         if was_active and REGISTRY.active and REGISTRY.active.permission_id:
             await _ask_permission(REGISTRY.active)
 

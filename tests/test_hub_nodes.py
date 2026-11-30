@@ -8,6 +8,7 @@ import os
 import stat
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from starlette.websockets import WebSocketDisconnect
@@ -1155,6 +1156,42 @@ def test_the_daemon_keeps_an_offline_nodes_session_for_the_grace_then_reaps_it(r
         mono.now += 2
         await d._reap_dead()
         assert sid not in d.REGISTRY.sessions
+
+    run(go())
+
+
+def test_a_node_session_back_after_its_machine_was_offline_keeps_its_name_and_was_not_called_closed(real, monkeypatch):
+    """The node's session was reaped after the grace and said as "closed" (it was only offline), and when the machine
+    came back it lost the name the user had given it (register_remote never read the names kept for a return)."""
+    d, hub, mono = real
+    said = []
+
+    async def say(text):
+        said.append(text)
+
+    monkeypatch.setattr(d, "say", say)
+    monkeypatch.setattr(d, "_add_worker", lambda s: asyncio.sleep(0))
+    monkeypatch.setattr(d, "_refresh_brief", lambda s: asyncio.sleep(0))
+    node = paired(hub)
+
+    async def go():
+        fake = FakeNode(hub, node)
+        await fake.connect()
+        await fake.send_sessions(entry(title="Fix the cart"))
+        sid = nodelink.hub_session_id(node["id"], "s1")
+        d.REGISTRY.rename(sid, "billing")
+        d.REGISTRY.sessions[sid].named_by = "user"
+        await fake.drop()
+        d.state.conn = SimpleNamespace(workers={})
+        mono.now += nodelink.OFFLINE_GRACE_SECS + 1
+        await d._reap_dead()
+        d.state.conn = None
+        assert sid not in d.REGISTRY.sessions and said and "billing went offline with devbox" in said[0]
+        fake = FakeNode(hub, node)
+        await fake.connect()
+        await fake.send_sessions(entry(title="Fix the cart"))
+        assert d.REGISTRY.sessions[sid].name == "billing"
+        await fake.drop()
 
     run(go())
 
