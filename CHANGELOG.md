@@ -8,6 +8,9 @@ the previous version, hold the detail. Versions are tagged (`git log v0.8.0..v0.
 Pointe is in beta while its major version is 0: it works, it is used every day, and it is still changing. Report what
 breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
+## 0.12 (beta)
+
+- **0.12.0** (2026-11-30, beta): Talk with an agent directly, in its own voice; a voice for each agent from several vendors; speed up to 1.5x on every voice; and every Claude Code session joins by itself
 ## 0.11 (beta)
 
 - **0.11.2** (2026-11-29, beta): Several machines, agents and the fleet rules on by default, a yes for the whole session, and a voice that steps back before it cuts and never sends to a guessed session
