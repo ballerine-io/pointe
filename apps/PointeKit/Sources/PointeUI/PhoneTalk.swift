@@ -47,8 +47,9 @@ public final class PhoneTalk: TalkLauncher, CallShell {
     /// The one call for this pairing. A new pairing is a new call: the old one pins the old certificate.
     func call(for pairing: Pairing) -> Call {
         if let call, self.pairing?.connection == pairing.connection { return call }
-        if let old = call, old.state != .off { Task { old.hangUp() } }
         let fresh = Call(pairing: pairing)
+        // The new call's audio waits for the old one's to stop: a late setActive(false) would stop the fresh engine.
+        if let old = call, old.state != .off { fresh.replacing = Task { old.hangUp() } }
         fresh.onHandoff = { [weak self] target in self?.handoff?(target) }
         call = fresh
         self.pairing = pairing
