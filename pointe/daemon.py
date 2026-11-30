@@ -11829,6 +11829,9 @@ async def hung_up():
     """The page hung up. The server alone would notice about 45 seconds later, with a prompt held from the terminal until then."""
     state.drive.leave()  # the call ended: drive mode with it
     _hand_prompts_back()
+    link = state.call_link
+    if link is not None and link.socket is None and not link.ended:  # the hang-up came while the link was down
+        await link.close()
     return {}
 
 
@@ -13623,9 +13626,10 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
         told a call was already up. A client that can resume gets the call back over a new link (calllink.GRACE_SECS);
         one that cannot is hung up, as before. A link that falls behind is logged, once each way: it was the cause of
         calls closed before the client's keep-alive (phone.py, version 4), and the only trace of it on the Mac."""
-        slow = False
+        slow = told = False
         while not link.ended:
             await asyncio.sleep(phone.PING_SECS)
+            told = await _check_audio(who, heartbeat, told)
             if link.socket is None:
                 continue
             if heartbeat.dead():
@@ -13672,6 +13676,8 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
 
 
 CALL_FAILED = 4500  # the call could not start: the close's reason says why, and the clients show it
+NO_AUDIO_SECS = 5.0  # a call that hears nothing from the client this long after it started says so
+NO_AUDIO_LINE = "I'm not getting any audio from {device}."
 
 
 def _call_failed(error: BaseException) -> str:
@@ -13683,6 +13689,24 @@ def _call_failed(error: BaseException) -> str:
     else:
         why = (str(error).strip().splitlines() or [type(error).__name__])[0].rstrip(".")
     return why.encode()[:123].decode(errors="ignore")
+
+
+async def _check_audio(who: str, heartbeat, told: bool) -> bool:
+    """Said and shown once a call: the pipeline reads the client's link and no audio comes (a microphone the app never
+    started, one muted on the device). Not in push to talk, where silence between presses is the rule. The line goes
+    when audio arrives. True once told."""
+    global _problem
+    line = NO_AUDIO_LINE.format(device="your phone" if who == "phone" else "the page")
+    if told:
+        if heartbeat.heard_secs and _problem[1] == line:
+            _problem = (0.0, "")
+        return True
+    if heartbeat.deaf_for() < NO_AUDIO_SECS or PREFS.get("microphone") == "ptt" or state.conn is None:
+        return False
+    logger.warning(f"{who}: no audio {heartbeat.deaf_for():.0f} s into the call")
+    _problem = (time.time(), line)
+    await _say_exactly(line, "no audio from the client")
+    return True
 
 
 SONIOX_FIN = "<fin>"  # Soniox's answer to a finalize request, after the last words

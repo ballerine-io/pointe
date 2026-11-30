@@ -295,6 +295,21 @@ async def _nothing(*_a, **_k):
     return None
 
 
+def test_hanging_up_during_an_outage_ends_the_held_call(d):
+    """The hang-up reached the Mac over HTTP while the call's link was down: the call went on held, and a Connect within
+    the grace was turned away as "a call is already up" (4409)."""
+    async def go():
+        a = Socket()
+        link = link_on(a)
+        a.say(RESUMABLE)
+        await link.receive()
+        link.lost(a, "closed 1006")
+        d.state.call_link = link
+        await d.hung_up()
+        assert link.ended
+    run(go())
+
+
 def test_a_call_that_cannot_start_closes_with_a_reason_and_no_answer(d, monkeypatch):
     """Ears that could not be built (no key, an old library) closed the link with 1000 and no reason: the phone showed
     "code 1000". Not answered first, so the app takes it as a failed dial and shows the reason, never redials."""
@@ -319,6 +334,46 @@ def test_a_call_that_cannot_start_closes_with_a_reason_and_no_answer(d, monkeypa
         await d.socket_call(a, "phone")
         assert a.closed == 4500 and not a.texts("call")
         assert "Gemini key" in reasons[0] and len(reasons[0].encode()) <= 123
+    run(go())
+
+
+def test_a_call_with_no_audio_from_the_phone_says_so_once(d, monkeypatch):
+    """A Linux hub's call heard nothing for minutes ("0 bytes of microphone audio passed") and said nothing about it."""
+    said = []
+
+    async def say(line, tag, readback=False):
+        said.append(line)
+
+    async def run_call(transport):
+        d.state.conn = object()
+        try:
+            while True:
+                message = await transport._client._websocket.receive()
+                if message["type"] == "websocket.disconnect":
+                    return
+                await d.state.call_client.deserialize(message.get("text") or message.get("bytes"))
+        finally:
+            d.state.conn = None
+
+    d.PREFS.update({"microphone": "always"})
+    monkeypatch.setattr(d, "run_call", run_call)
+    monkeypatch.setattr(d, "_say_exactly", say)
+    monkeypatch.setattr(d.KEEP_AWAKE, "update", _nothing)
+    monkeypatch.setattr(d.phone, "PING_SECS", 0.02)
+    monkeypatch.setattr(d, "NO_AUDIO_SECS", 0.1)
+
+    async def go():
+        a = Accepting()
+        a.say(RESUMABLE)
+        call = asyncio.create_task(d.socket_call(a, "phone"))
+        await until(lambda: said)
+        await asyncio.sleep(0.2)
+        assert said == ["I'm not getting any audio from your phone."]
+        assert d.current_problem() == said[0]
+        a.inbox.put_nowait({"type": "websocket.receive", "bytes": b"\x00\x00" * 160})
+        await until(lambda: d.current_problem() is None)
+        a.drop(1000)
+        await asyncio.wait_for(call, 5)
     run(go())
 
 
