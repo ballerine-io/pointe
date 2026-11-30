@@ -826,7 +826,9 @@ def build_ears(vendor: str, terms: list[str]):
     if vendor == "gemini":
         from pipecat.services.google.gemini_live.stt import GeminiSTTService
 
-        return GeminiSTTService(api_key=key("gemini"),
+        # keepalive: Gemini Live aborts a session that gets no audio (1008 every 60 s), and pipecat takes the third
+        # abort in a row as permanent. A push-to-talk call, or a phone that sends nothing, gets 100 ms of silence instead.
+        return GeminiSTTService(api_key=key("gemini"), keepalive_timeout=10, keepalive_interval=5,
                                 settings=GeminiSTTService.Settings(adaptation_phrases=list(terms)[:GEMINI_PHRASES] or None))
     if vendor == "openai":
         refuse_openai_audio("CLAUDE_VOICE_EARS=openai")

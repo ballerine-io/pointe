@@ -109,3 +109,12 @@ def test_gemini_ears_get_the_session_names_too(monkeypatch):
     many = [f"name{i}" for i in range(500)]
     assert len(vendors.build_ears("gemini", many)._settings.adaptation_phrases) == vendors.GEMINI_PHRASES
     assert vendors.build_ears("gemini", [])._settings.adaptation_phrases is None
+
+
+def test_gemini_ears_keep_an_idle_session_alive(monkeypatch):
+    """A call with no audio reaching the ears (push to talk between presses, a phone that sends none): Gemini Live aborted
+    the idle session every 60 s (1008), pipecat counted the third abort as permanent, and the call said "I can't hear
+    you" for good. Silence is sent well before the server's idle limit."""
+    monkeypatch.setenv("GOOGLE_API_KEY", "made-up")
+    stt = vendors.build_ears("gemini", [])
+    assert stt._keepalive_timeout is not None and stt._keepalive_timeout + stt._keepalive_interval < 30

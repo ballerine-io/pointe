@@ -5537,10 +5537,14 @@ class PttGate(FrameProcessor):
                 return
         elif isinstance(frame, StartFrame) and self._ticker is None:
             self._ticker = self.create_task(self._ticks(), "ptt-ticks")
+            logger.info(f"ptt: the call starts with the microphone {PREFS.get('microphone')}")
         elif isinstance(frame, (EndFrame, CancelFrame)) and self._ticker is not None:
             await self.cancel_task(self._ticker)
             self._ticker = None
-            logger.info(f"ptt: {state.ptt.passed_bytes} bytes of microphone audio passed, {state.ptt.dropped_bytes} held back")
+            heard = state.heartbeat_info.heard_secs if state.heartbeat_info is not None else None
+            logger.info(f"ptt: {state.ptt.passed_bytes} bytes of microphone audio passed, {state.ptt.dropped_bytes} held back, "
+                        f"{state.ptt.room_bytes} for a meeting only; the client's last link carried "
+                        + (f"{heard:.1f} s of audio" if heard is not None else "no count"))
         await self.push_frame(frame, direction)
 
     async def _press(self) -> None:
@@ -5590,12 +5594,14 @@ class PttGate(FrameProcessor):
                 await self.push_frame(PressEnd(why="timeout"))
 
     async def _finalize(self) -> None:
-        ws = getattr(self._stt, "_websocket", None)  # Soniox; other ears end their segment on silence
+        ws = getattr(self._stt, "_websocket", None)  # Soniox; other ears end their segment on silence (ptt.FINAL_WAIT_SECS)
         if ws is not None:
             try:
                 await ws.send('{"type": "finalize"}')
             except Exception as e:
                 logger.info(f"ptt: finalize not sent: {type(e).__name__}")
+        elif _is_gemini(self._stt):
+            await self._stt._send_finalization_signal()  # audio_stream_end: logs and reconnects itself on a failure
 
     async def _ticks(self) -> None:
         while True:
@@ -13695,6 +13701,14 @@ def _is_soniox(stt) -> bool:
     from pipecat.services.soniox.stt import SonioxSTTService
 
     return isinstance(stt, SonioxSTTService)
+
+
+def _is_gemini(stt) -> bool:
+    if stt is None:
+        return False
+    from pipecat.services.google.gemini_live.stt import GeminiSTTService
+
+    return isinstance(stt, GeminiSTTService)
 
 
 def _has_fin(message) -> bool:

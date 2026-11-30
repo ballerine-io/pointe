@@ -12,7 +12,8 @@ LINK_SLACK_SECS = 0.2  # the tail's audio arrives after the release message, by 
 MAX_OPEN_SECS = 90.0  # a thumb on the phone in a pocket: the press ends itself
 QUIET_LINK_SECS = 2.0  # open but no audio arriving: the release was lost with the link
 FINAL_WAIT_SECS = 2.0  # after the finalize, the longest a send waits for the last words: Soniox says when (its <fin>),
-# well inside this; other ears never say, and their words after it are their own turn
+# well inside this; Gemini is asked for them then too, and other ears end theirs when the voice detector, getting no
+# more audio, calls the speech over (1 s); none of them says when, and words after this are their own turn
 
 
 class Ptt:
