@@ -1,5 +1,5 @@
 {
-  "description": "Lets the shared voice answer permission prompts of sessions that joined it, stop their turn when the user says stop, and points new users to /pointe:setup.",
+  "description": "Lets the shared voice answer permission prompts of sessions that joined it, stop their turn when the user says stop, joins every session to it (Join every Claude Code session, on by default), and points new users to /pointe:setup.",
   "hooks": {
     "PermissionRequest": [
       {
@@ -41,6 +41,15 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-first-run",
             "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-auto-join",
+            "timeout": 2
           }
         ]
       }

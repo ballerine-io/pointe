@@ -26,6 +26,7 @@ CHANNEL_PORT="$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.
 CLAUDE_VOICE_TOKEN="$(cat "$STATE/token")"
 export CLAUDE_VOICE_TOKEN CLAUDE_VOICE_CHANNEL_PORT="$CHANNEL_PORT" CLAUDE_VOICE_DAEMON_URL="http://127.0.0.1:$PORT"
 export CLAUDE_VOICE_STATE="$STATE" CLAUDE_VOICE_DAEMON_PORT="$PORT"  # for the SessionStart hook
+export POINTE_START=launch  # it joins with its channel, through the hook below: the plugin's auto-join leaves it alone
 # Who the channel says it is to the daemon (pointe/skew.py): a daemon of another version answers it in a sentence.
 POINTE_CLIENT="channel/$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/.claude-plugin/plugin.json" | head -1) api=$(python3 -I "$ROOT/pointe/skew.py" api)"
 export POINTE_CLIENT

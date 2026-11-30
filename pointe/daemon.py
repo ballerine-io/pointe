@@ -61,6 +61,7 @@ import nightshift
 import agent_relay
 import agent_routes
 import agents
+import auto_join
 import guests
 import hub_nodes
 import machines
@@ -6326,6 +6327,8 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
         await state.conn.injector.inject(_needs_now(), False)
     if state.meeting is None and (never := scoped_yes.setting_intent(text)) is not None:
         await _scoped_setting_by_voice(text, never, typed)
+    elif state.meeting is None and (join := auto_join.setting_intent(text)) is not None:
+        await _auto_join_by_voice(join, typed)
     else:
         await _answer_permission(text)
     if not state.utterance_spent and state.overview_asking and backchannel(text):
@@ -7223,6 +7226,19 @@ async def _scoped_setting_by_voice(heard: str, never: bool, typed: bool) -> None
         SCOPES.clear()
     logger.info(f"scoped yes setting: {'never' if never else 'allowed'} ({'typed' if typed else 'by voice'})")
     await _say_fixed(scoped_yes.NEVER_ON if never else scoped_yes.NEVER_OFF)
+
+
+async def _auto_join_by_voice(on: bool, typed: bool) -> None:
+    """"Stop joining new sessions automatically" counts from any voice, as a no does; turning it on needs the owner's
+    voice when the voice lock is on: it puts every new session's prompts on the call."""
+    state.utterance_spent = True
+    if on and not typed and _start_owner_refusal() is not None:
+        logger.info("auto-join setting: not changed, not clearly the owner's voice")
+        await _say_fixed(auto_join.NOT_CHANGED)
+        return
+    PREFS.update({auto_join.PREF: on}, by="voice")
+    logger.info(f"auto-join setting: {'on' if on else 'off'} ({'typed' if typed else 'by voice'})")
+    await _say_fixed(auto_join.ON if on else auto_join.OFF)
 
 
 _READ_IT = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|please|yes|yeah|sorry|can you|could you|would you)\W+)*"
@@ -10919,20 +10935,36 @@ async def _join(body: dict) -> dict:
         harness_data=body.get("harness_data") if isinstance(body.get("harness_data"), dict) else {})
     if body.get("approvals") is False:  # an attached session where Pointe's PermissionRequest hook does not run
         session.harness_data["approvals"] = False
+    auto = body.get("auto") is True  # the plugin's SessionStart hook (bin/voice-auto-join), not the user's own join
+    started = str(body.get("start") or "") in STARTS
+    # The same Claude Code session again: a compaction, a /clear or /resume in the same process (a new id), a reopen
+    # under the same id. It stays the one Pointe session it was, with its id, name and notes: never a second one.
+    existing = REGISTRY.same_session(session.id, harness, session.pid, session.inbox_socket)
+    if existing:
+        for key in ("inbox_socket", "inbox_token", "channel_url", "transcript", "pid", "home"):
+            setattr(existing, key, getattr(session, key) or getattr(existing, key))
+        if not auto:
+            REGISTRY.joined_by_hand(existing.id, existing.pid, existing.inbox_socket)
+        REGISTRY.save()
+        if started:  # a session Pointe started, joined first by the auto-join hook: its start still completes
+            if body.get("name_given") and existing.named_by != "user" and not REGISTRY.rename(existing.id, session.name):
+                existing.named_by = "user"
+            await _started(existing, body["start"])
+        return {"name": existing.name, "active": existing is REGISTRY.active}
+    if auto and (not PREFS.get(auto_join.PREF) or REGISTRY.was_taken_off(session.id, session.pid, session.inbox_socket)):
+        return {"name": None, "active": False, "joined": False}  # the setting is off, or the user took it off
+    if not auto:
+        REGISTRY.joined_by_hand(session.id, session.pid, session.inbox_socket)
+    kept = REGISTRY.kept_names.get(session.id)
     if body.get("name_given"):
         session.named_by = "user"
+    elif kept and not REGISTRY.rename_check(session.id, kept):  # reopened: the name the user gave it comes back
+        session.name, session.named_by = kept, "user"
     else:
         title = adapter.title(session)
         if title and not REGISTRY.rename_check(session.id, title):
             session.name, session.named_by = title, "title"
     _tell_apart(session, adapter.label)
-    existing = REGISTRY.sessions.get(session.id)
-    if existing:
-        for key in ("inbox_socket", "inbox_token", "channel_url", "transcript", "pid", "home"):
-            setattr(existing, key, getattr(session, key) or getattr(existing, key))
-        REGISTRY.save()
-        return {"name": existing.name, "active": existing is REGISTRY.active}
-    started = str(body.get("start") or "") in STARTS
     # Claude Code's /pointe:voice runs inside a turn; a session Pointe started joins from a hook, before any turn
     session.joining = not session.channel_url and adapter.joins_mid_turn and not started and not body.get("attached")
     REGISTRY.add(session)
@@ -11222,7 +11254,7 @@ async def permission_hook(request: Request, authorization: str | None = Header(N
     An empty reply leaves the prompt to the terminal: no call, a session that is not on the voice, or a request that cannot be read out exactly."""
     _auth(authorization)
     p = await request.json()
-    session = REGISTRY.sessions.get(p.get("session_id"))
+    session = REGISTRY.find(p.get("session_id"))  # after a /clear the hook carries the session's new id
     if session is None or session.channel_url or _nobody_hears(session):
         return {}
     # Claude Code's hook is its adapter's approval path: the same rules as any harness's (_harness_permission)
@@ -11944,7 +11976,7 @@ async def switch_by_click(request: Request):
 async def disconnect_by_request(request: Request):
     """The page or the phone (by name), or the session itself through /pointe:leave (by id)."""
     body = await request.json()
-    session = REGISTRY.sessions.get(body.get("id") or "") or next(
+    session = REGISTRY.find(body.get("id") or "") or next(
         (s for s in REGISTRY.sessions.values() if s.name == body.get("name")), None)
     if session is None:
         raise HTTPException(status_code=404, detail="no such session")
@@ -12970,6 +13002,8 @@ async def prefs_set(request: Request):
         raise HTTPException(status_code=400, detail="Set by Pointe when a session starts, never by a request.")
     if agents.PREF in body and not _shows_invite(request):  # agents act with the owner's accounts: the owner's screens only
         raise HTTPException(status_code=403, detail="Turn agents on or off on the Mac's own page or in the app.")
+    if body.get(auto_join.PREF) is True and not _shows_invite(request):  # the owner's screens only; off from any
+        raise HTTPException(status_code=403, detail="Turn on Join every Claude Code session on the Mac's own page or in the app.")
     was = agents.enabled()
     if isinstance(body.get("voice.speed"), dict):  # each device sends its own speed: the others' stay
         body["voice.speed"] = PREFS.get("voice.speed") | body["voice.speed"]
@@ -13289,6 +13323,7 @@ async def disconnect(session: Session, how: str) -> dict:
             await harnesses.of(session).leave(session)
         except Exception as e:
             logger.error(f"telling {session.machine} that {session.name} left failed: {type(e).__name__}")
+    REGISTRY.took_off(session)  # an automatic join (a /clear, a reopen) does not bring it back
     pinned = await _drop(session)
     logger.info(f"{session.name} disconnected ({how})")
     if was_active and REGISTRY.active and REGISTRY.active.permission_id and state.conn is not None:

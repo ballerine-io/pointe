@@ -150,6 +150,7 @@ PERSISTED = ("id", "name", "named_by", "cwd", "pid", "transcript", "inbox_socket
              "permission_note", "permission_truncated",
              "harness", "home", "harness_data", "machine", "tone", "owner", "quiet")  # Claude Code still waits after a restart
 MAX_DEPARTED = 20
+MAX_KEPT = 50  # names and leaves remembered for sessions no longer on the voice
 
 
 @dataclass
@@ -226,6 +227,13 @@ class Registry:
     recent: list[str] = field(default_factory=list)  # previously active, most recent last
     mode: str = "orchestrator"  # or "session": every request goes to the active session only
     departed: dict[str, Session] = field(default_factory=dict)  # exited, so a request naming one is not rerouted
+    # A name the user gave a session that left, by its id: a reopened session (`claude --resume`, the same id) joins
+    # again under it. Persisted, so a daemon restart between the close and the reopen keeps it.
+    kept_names: dict[str, str] = field(default_factory=dict)
+    # Sessions the user took off the voice, by id, with their (pid, inbox socket): an automatic join (SessionStart's
+    # auto-join hook) never puts one back, not after a /clear (a new id, the same process) and not after a reopen.
+    # Only the user joining it again (/pointe:voice, a tap) ends that. Persisted.
+    left: dict[str, list] = field(default_factory=dict)
 
     def set_active(self, session_id: str) -> None:
         if self.active_id and self.active_id != session_id:
@@ -246,7 +254,8 @@ class Registry:
         if self.path is None:
             return
         data = {"active": self.active_id, "mode": self.mode, "recent": self.recent,
-                "sessions": [{k: getattr(s, k) for k in PERSISTED} for s in self.sessions.values()]}
+                "sessions": [{k: getattr(s, k) for k in PERSISTED} for s in self.sessions.values()],
+                "kept_names": self.kept_names, "left": self.left}
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data))
         tmp.chmod(0o600)  # holds inbox tokens
@@ -283,6 +292,10 @@ class Registry:
         self.active_id = data.get("active") if data.get("active") in self.sessions else next(iter(self.sessions), None)
         self.recent = [i for i in data.get("recent", []) if i in self.sessions and i != self.active_id]
         self.mode = data.get("mode", "orchestrator")
+        kept, left = data.get("kept_names"), data.get("left")
+        self.kept_names = {str(k): v for k, v in kept.items() if isinstance(v, str)} if isinstance(kept, dict) else {}
+        self.left = {str(k): v for k, v in left.items() if isinstance(v, list) and len(v) == 2} \
+            if isinstance(left, dict) else {}
         self.save()
 
     @property
@@ -370,12 +383,54 @@ class Registry:
                 return f"{name} is too close to {o.name}, on {o.machine or 'this Mac'}"
         return None
 
+    def same_session(self, session_id: str, harness: str, pid: int, inbox_socket: str | None) -> Session | None:
+        """The session on the voice that a join from Claude Code session `session_id` already is: the same id, or the
+        same Claude Code process under a new id. /clear and /resume move a running session to a new id; its process and
+        its inbox socket stay (Claude Code keeps one socket per process)."""
+        found = self.sessions.get(session_id)
+        if found is not None or harness != "claude-code" or not pid or not inbox_socket:
+            return found
+        return next((s for s in self.sessions.values() if s.harness == harness and not s.machine and s.pid == pid
+                     and s.inbox_socket == inbox_socket), None)
+
+    def find(self, harness_id) -> Session | None:
+        """The session a harness's hook names by the id it has now: the id it joined with, else the one its current
+        record is named by (Claude Code moves a running session to a new id and file on /clear and /resume, and its
+        hooks then carry the new id)."""
+        if not isinstance(harness_id, str) or not harness_id:
+            return None
+        found = self.sessions.get(harness_id)
+        if found is not None:
+            return found
+        local = [s for s in self.sessions.values() if s.harness == "claude-code" and not s.machine]
+        return next((s for s in local if Path(s.transcript).stem == harness_id), None) or \
+            next((s for s in local if Path(current_transcript(s)).stem == harness_id), None)
+
+    def took_off(self, session: Session) -> None:
+        """The user took this session off the voice: an automatic join does not put it back (`left`)."""
+        self.left[session.id] = [session.pid, session.inbox_socket or ""]
+        for sid in list(self.left)[:-MAX_KEPT]:
+            del self.left[sid]
+
+    def was_taken_off(self, session_id: str, pid: int, inbox_socket: str | None) -> bool:
+        return session_id in self.left or bool(pid and inbox_socket and [pid, inbox_socket] in self.left.values())
+
+    def joined_by_hand(self, session_id: str, pid: int, inbox_socket: str | None) -> None:
+        """The user joined it themselves: automatic joins may bring it back again."""
+        for sid in [k for k, v in self.left.items() if k == session_id or (pid and inbox_socket and v == [pid, inbox_socket])]:
+            del self.left[sid]
+
     def remove(self, session_id: str) -> Session | None:
         session = self.sessions.pop(session_id, None)
         if session:
             self.departed[session_id] = session
             for sid in list(self.departed)[:-MAX_DEPARTED]:
                 del self.departed[sid]
+            if session.named_by == "user":
+                self.kept_names.pop(session_id, None)
+                self.kept_names[session_id] = session.name
+                for sid in list(self.kept_names)[:-MAX_KEPT]:
+                    del self.kept_names[sid]
         self.recent = [i for i in self.recent if i in self.sessions]
         if self.active_id == session_id:  # back to the one used last, not the first registered
             self.active_id = self.recent.pop() if self.recent else next(iter(self.sessions), None)

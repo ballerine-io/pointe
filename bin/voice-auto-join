@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# SessionStart (new, --resume/--continue, /clear, compaction): joins this Claude Code session to Pointe, as the same
+# Pointe session it was before a resume, /clear or compaction (pointe/auto_join.py). The daemon decides: with Join every
+# Claude Code session off, or a session the user took off the voice, it joins nothing.
+# Never starts Pointe, never prints (a SessionStart hook's output becomes the session's context), never blocks Claude
+# Code's start: with Pointe down it exits at once, and the one request gives up after 1 s.
+STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+[ -r "$STATE/token" ] && [ -r "$STATE/daemon.pid" ] || exit 0  # not set up, or not running
+kill -0 "$(cat "$STATE/daemon.pid" 2>/dev/null)" 2>/dev/null || exit 0  # a pid file left by a Pointe that stopped
+[ -n "${CLAUDE_CODE_MESSAGING_SOCKET:-}" ] || exit 0  # no inbox (claude -p, Claude Code before 2.1.224): nothing to type into
+case "${CLAUDE_CODE_ENTRYPOINT:-}" in sdk*) exit 0 ;; esac  # a headless run (claude -p, the Agent SDK), not a session
+[ -z "${POINTE_START:-}" ] || exit 0  # a session Pointe started or reopened joins through its own hook, with its start
+"$BIN/register-session" --quiet --auto >/dev/null 2>&1
+exit 0  # a join that did not happen is never an error at the session's start

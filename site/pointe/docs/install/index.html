@@ -262,7 +262,9 @@ only for its keys; <a href="#try-it-for-free-or-cheap">Try it for free or cheap<
 <p><strong>Adds four Claude Code hooks</strong> (the plugin only), active in every session: <code>PermissionRequest</code> (while Pointe runs, it holds the
   permission prompts of the sessions you joined so you can answer them by voice; with Pointe stopped it exits at once),
   <code>PreToolUse</code> and <code>PostToolUse</code> (<code>voice-stop-hook</code>: ends a joined session's turn at its next tool step after you say
-  "stop") and <code>SessionStart</code> (one file check, to suggest <code>/pointe:setup</code> until it is done).</p>
+  "stop") and <code>SessionStart</code>, which runs two scripts: one file check, to suggest <code>/pointe:setup</code> until it is done, and
+  <code>voice-auto-join</code>, which joins the session to Pointe while Join every Claude Code session is on (the default; with Pointe stopped it exits
+  at once, and it never starts Pointe).</p>
 </li>
 <li>
 <p><strong>Runs</strong> one daemon on <code>127.0.0.1:7860</code>, started by <code>/pointe:voice</code> or <code>pointe open</code>, until <code>/pointe:stop</code> or a restart of the Mac.

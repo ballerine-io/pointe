@@ -535,6 +535,16 @@ allows) its approvals, so it is fenced the same way as a start, in code with tes
   Pointe says so in the read-back and never claims otherwise.</p>
 </li>
 <li>
+<p><strong>By itself.</strong> With Join every Claude Code session on (the default, <code>pointe/auto_join.py</code>), the plugin's
+  <code>SessionStart</code> hook (<code>bin/voice-auto-join</code>) joins each Claude Code session as it starts, through the same path as
+  <code>/pointe:voice</code>: the token from the state dir, sent only to the daemon's own process (<code>voice-ours</code>). It joins only an
+  interactive session with an inbox socket (never <code>claude -p</code>), never starts Pointe, and never puts back a session the
+  user took off the voice, not after a <code>/clear</code> and not after a reopen (<code>Registry.left</code>). A resume, <code>/clear</code> or
+  compaction is the same session, matched by its id or by its process and inbox socket together, never by a name.
+  Turning it on is refused from a page opened over the network, and by voice needs the owner's voice with the lock on;
+  turning it off works from any of them (<code>tests/test_auto_join.py</code>).</p>
+</li>
+<li>
 <p><strong>Left open.</strong> Code running as you could already register any of your sessions; a paired phone can now add any of
   your sessions listed on the Mac, after Face ID. Discovery reads up to 64 KB from each end of a week of transcripts.</p>
 </li>
