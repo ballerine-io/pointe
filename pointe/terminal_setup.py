@@ -2,7 +2,7 @@
 Pointe without it (install.sh), then Codex and OpenCode.
 
     pointe setup [--no-open]     this Mac, one question (Start with Free start?), your key, your first call; then Codex
-                                 and OpenCode, if this Mac has them
+                                 and OpenCode, if this Mac has them, and the cc shortcut for Claude Code (asked)
     pointe setup codex           Codex's shared app-server, the `codex` alias (asked; the exact line is shown first)
     pointe setup opencode        /voice in OpenCode (pointe join opencode --install-command)
 
@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]  # the checkout
 sys.path.insert(0, str(ROOT / "pointe"))  # run with python -I
 import setups  # noqa: E402
+import shell_alias  # noqa: E402
 
 BIN = ROOT / "bin"
 RC_MARK = "# Pointe: codex runs on Codex's shared app-server, so pointe join codex reaches it (pointe uninstall removes this)"
@@ -173,7 +174,23 @@ def first_setup(no_open: bool) -> int:
             (codex if harness == "codex" else opencode)()
     if not shutil.which("claude"):
         say("\nClaude Code sessions join with /pointe:voice once the Claude Code plugin is installed (docs/install.md).")
+    else:
+        offer_shortcut()
     return 0
+
+
+def offer_shortcut() -> bool:
+    """`pointe alias install`, asked once: True when it ran. Not asked when the shortcut is there already."""
+    rc = shell_alias.rc_file()
+    try:
+        there = shell_alias.installed(rc.read_text()) if rc and rc.exists() else None
+    except OSError:
+        there = None
+    if there is not None or not ask("\nEvery Claude Code session joins Pointe by itself. Add a cc shortcut that starts "
+                                    "Claude Code?", default=True):
+        return False
+    shell_alias.install(ask=input)  # says what it added, and asks cc or cl when cc is the C compiler here
+    return True
 
 
 def rc_file() -> Path | None:
