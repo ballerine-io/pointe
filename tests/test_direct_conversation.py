@@ -7,6 +7,7 @@ vendors that fail the test if anything calls them. Every rule of the feature has
 - The said part and the shown part; no sentence twice; stop, again, go on, back; approvals."""
 
 import asyncio
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -574,6 +575,32 @@ async def cut_while_speaking(c, heard_text):
     """Her reply is playing; the mouth reports `heard_text`, then the owner's voice cuts it."""
     c.d.REPLIES.mouth_said(heard_text)
     c.d._direct_cut(time.time() - 1.0)
+
+
+def test_a_sentence_is_heard_when_the_call_plays_its_words_not_when_the_mouth_makes_them(talk):
+    """e2e-0120 live, both lab agents: every sentence of a reply was marked heard within about a second of her first
+    word, while the call's client went on receiving her voice for 18 to 24 seconds. The word frames were read before
+    the output transport, which holds each one until its time, so "heard" ran ahead of the voice: a cut found nothing
+    unheard, "go on" had nothing to say, and the screen marked every sentence said at once. The heard writer is after
+    the transport now, in both pipelines."""
+    from pipecat.frames.frames import TTSTextFrame
+    from pipecat.pipeline.pipeline import Pipeline
+    from pipecat.tests.utils import run_test
+
+    c = talk
+    heard: list[str] = []
+    c.d.REPLIES.mouth_said = heard.append
+
+    async def tap(processor):
+        await run_test(Pipeline([processor]), frames_to_send=[TTSTextFrame("Friday", aggregated_by="word")])
+    asyncio.run(tap(c.d.BotSpeechTap()))
+    assert heard == [], "before the transport the words are only made, not played"
+    asyncio.run(tap(c.d.PlayedTap()))
+    assert heard == ["Friday"]
+    source = Path(c.d.__file__).read_text()
+    outputs = [m.start() for m in re.finditer(r"WhisperOut\(\), transport\.output\(\)", source)]
+    assert len(outputs) == 2 and all(source[at:at + 80].count("PlayedTap()") == 1 for at in outputs), \
+        "every call pipeline has the heard writer right after its output transport"
 
 
 def test_words_over_her_reply_are_sent_and_the_unheard_rest_is_never_read_on_its_own(talk):

@@ -3076,6 +3076,18 @@ def _polish_later(turn_id: int, text: str) -> None:
         pass
 
 
+class PlayedTap(FrameProcessor):
+    """Right after the output transport, which holds each word frame until its audio plays: the words as they are heard,
+    the only writer of "heard" in the reply ledger. Before the transport they arrive as fast as the mouth makes them,
+    a whole reply in about a second, and a cut, "go on" and the screen's sentence being said ran ahead of the voice."""
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, TTSTextFrame) and direction == FrameDirection.DOWNSTREAM:
+            REPLIES.mouth_said(frame.text)
+        await self.push_frame(frame, direction)
+
+
 class BotSpeechTap(FrameProcessor):
     """Remembers what the bot says, so its echo can be recognized."""
 
@@ -3087,7 +3099,6 @@ class BotSpeechTap(FrameProcessor):
             _stage("first_sound")
             state.wait.sound(time.time())
         elif isinstance(frame, TTSTextFrame) and direction == FrameDirection.DOWNSTREAM:
-            REPLIES.mouth_said(frame.text)  # the only writer of "heard" in the reply ledger
             if FRONT != "brain":
                 ECHO.bot_said(frame.text)
                 state.floor.said(frame.text, time.time())
@@ -13734,7 +13745,7 @@ async def run_call(transport) -> None:
         # timestretch: the device's speaking speed, made here for every voice; what follows gets the audio as it is heard
         pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), voices.voice_out(mouth), mouth,
                              timestretch.processor(_call_speed),
-                             BotSpeechTap(), *mirror, WhisperOut(), transport.output()])
+                             BotSpeechTap(), *mirror, WhisperOut(), transport.output(), PlayedTap()])
     else:
         context = LLMContext(opening, tools=TOOLS)
         state.context = context
@@ -13742,7 +13753,7 @@ async def run_call(transport) -> None:
         pipeline = Pipeline([
             transport.input(), *gate, *ears, user_aggregator, UserSpeechTap(FrameDirection.UPSTREAM), injector,
             build_front(), BotSpeechTap(), *mirror, UserSpeechTap(FrameDirection.DOWNSTREAM), WhisperOut(), transport.output(),
-            ContextUserTap(), assistant_aggregator,
+            PlayedTap(), ContextUserTap(), assistant_aggregator,
         ])
     # A quiet call is normal (sessions work, the user listens); hang up only a call forgotten for half an hour.
     voice = PipelineWorker(pipeline, name="voice", params=VOICE_PARAMS,

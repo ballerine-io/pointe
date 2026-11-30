@@ -91,8 +91,8 @@ and file names said as words, anything with a secret withheld.
 The rest is shown, marked "On screen, not read aloud", and one soft sound says there is more. A reply with nothing
 that can be read (only code, a table, a link) gets one fixed line from Pointe: "It is on your screen."
 
-**No repeats.** Every reply is one record with a state per sentence: waiting, speaking, heard, cut, shown only. Only
-the mouth marks a sentence heard. A sentence goes to the mouth once; a cut one again only on "go on" or after a noise
+**No repeats.** Every reply is one record with a state per sentence: waiting, speaking, heard, cut, shown only. A
+sentence is marked heard only as the call plays its words, never as the mouth makes them. A sentence goes to the mouth once; a cut one again only on "go on" or after a noise
 that was not words; a heard one only on "again". A reply that arrives while you are speaking is never said over you:
 after a few words of yours it is played first, after more it waits on the screen with one sound.
 
