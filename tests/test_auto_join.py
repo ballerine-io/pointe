@@ -100,6 +100,43 @@ def test_a_clear_is_the_same_session_under_its_new_id_not_a_second_one(client):
     assert daemon.REGISTRY.sessions == {}
 
 
+def _cleared(daemon, http, pid=None):
+    """A session the user named, then /clear: it runs on under the new id bbbb2222 in the same process."""
+    _join(http, "aaaa1111", pid=pid)
+    daemon.REGISTRY.rename("aaaa1111", "billing")
+    daemon.REGISTRY.sessions["aaaa1111"].named_by = "user"
+    assert _join(http, "bbbb2222", pid=pid, transcript="/tmp/projects/bbbb2222.jsonl").json()["name"] == "billing"
+
+
+def test_a_cleared_session_resumed_at_once_is_the_same_session_not_a_second_one(client):
+    """e2e-0120 live (fake Claude Code process, real hook): /clear, quit, `claude --resume` (the id after the clear,
+    a new process and inbox) before Pointe saw the exit made a second session "shop/main-2"; the reaper then dropped
+    the first, and the name the user gave was gone."""
+    daemon, http = client
+    _cleared(daemon, http, pid=_exits())
+    got = _join(http, "bbbb2222", socket="/tmp/cc-socks/synthetic-new.sock", transcript="/tmp/projects/bbbb2222.jsonl")
+    assert got.json()["name"] == "billing"
+    assert list(daemon.REGISTRY.sessions) == ["aaaa1111"] and daemon.REGISTRY.sessions["aaaa1111"].pid == os.getpid()
+    asyncio.run(daemon._reap_dead())
+    assert [s.name for s in daemon.REGISTRY.sessions.values()] == ["billing"], "the new process is alive: it stays"
+
+
+def test_a_cleared_session_resumed_after_it_dropped_gets_its_name_back(client):
+    daemon, http = client
+    _cleared(daemon, http, pid=_exits())
+    asyncio.run(daemon._reap_dead())
+    assert daemon.REGISTRY.sessions == {}
+    got = _join(http, "bbbb2222", socket="/tmp/cc-socks/synthetic-new.sock", transcript="/tmp/projects/bbbb2222.jsonl")
+    assert got.json()["name"] == "billing"
+
+
+def test_a_cleared_session_the_user_took_off_is_not_put_back_by_a_resume(client):
+    daemon, http = client
+    _cleared(daemon, http)
+    http.post("/voice/disconnect", json={"name": "billing"})
+    assert _join(http, "bbbb2222", socket="/tmp/cc-socks/synthetic-new.sock", pid=_exits()).json()["joined"] is False
+
+
 def test_two_sessions_in_one_process_list_are_told_apart_by_their_inbox_socket(client):
     daemon, http = client
     _join(http, "aaaa1111", socket="/tmp/cc-socks/synthetic-1.sock")
@@ -137,7 +174,7 @@ def test_a_name_the_user_gave_survives_a_daemon_restart_between_close_and_reopen
 
     path = tmp_path / "sessions.json"
     before = Registry(path=path)
-    before.add(Session(id="aaaa1111", name="billing", cwd="/tmp/shop", pid=os.getpid(), transcript="/tmp/x.jsonl",
+    before.add(Session(id="aaaa1111", name="billing", cwd="/tmp/shop", pid=os.getpid(), transcript="/tmp/aaaa1111.jsonl",
                        named_by="user"))
     before.remove("aaaa1111")
     after = Registry()
