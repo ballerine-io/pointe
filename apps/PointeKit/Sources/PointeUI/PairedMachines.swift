@@ -143,7 +143,7 @@ enum MachineReach: Equatable, Sendable {
 enum MachineCopy {
     static let title = "Machines"
     static let footer = "Each machine runs its own Pointe, with its own keys. A call goes to the one you pick."
-    static let add = "Add a machine"
+    static let add = "Pair a machine"  // a pairing code; People's "Add a machine" takes somebody's invite line
     static let remove = "Remove"
     static let current = "Calls go here"
     static let checking = "Checking…"

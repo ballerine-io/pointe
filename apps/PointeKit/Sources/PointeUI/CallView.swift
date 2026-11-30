@@ -765,6 +765,7 @@ struct CallView: View {
         case .phone: showPhone = true
         case .nightShift: showNightShift = true
         case .agents: showAgents = true
+        case .pairMachine: pairAgain?()
         }
     }
 

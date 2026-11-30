@@ -95,10 +95,12 @@ struct MachineBar: View {
 }
 
 /// The machines on this phone: which way each is reached and whether it answers. A tap moves calls there (and the call
-/// with it, when one is up); Remove takes one off this phone; Add a machine opens the scanner.
+/// with it, when one is up); Remove takes one off this phone; Pair a machine opens the scanner.
 struct PairedMachinesSheet: View {
     let flow: PairingFlow
     let watch: MachinesWatch
+    /// Pair a machine: the scanner opens once this sheet has gone (opened as it closed, it never showed).
+    let pairAfter: () -> Void
     let switchTo: (Pairing) -> Void
     @State private var removing: Pairing?
     @Environment(\.dismiss) private var dismiss
@@ -131,7 +133,7 @@ struct PairedMachinesSheet: View {
                     Text(MachineCopy.footer)
                 }
                 Section {
-                    Button(MachineCopy.add, systemImage: "plus") { dismiss(); flow.pairAgain() }
+                    Button(MachineCopy.add, systemImage: "plus") { pairAfter(); dismiss() }
                         .accessibilityIdentifier("addMachine")
                 }
             }

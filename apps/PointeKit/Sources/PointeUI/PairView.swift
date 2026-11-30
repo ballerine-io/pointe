@@ -10,6 +10,7 @@ struct PairView: View {
     @State private var link = ""
     @State private var problem: String?
     @State private var scanning = true
+    @State private var misread = 0  // a code that is not Pointe's: the camera, stopped on it, reads again
     @State private var room: CGFloat = 0    // the screen's height for this view, less the keyboard
     @State private var whole: CGFloat = 0   // the form's height, camera included
     @State private var camera: CGFloat = 0  // the camera's height as drawn
@@ -61,9 +62,10 @@ struct PairView: View {
                     }
                     .accessibilityHidden(true)
                     Scanner { code in
-                        if PairingLink(code) != nil { flow.scanned(code) } else { problem = "That code is not a Pointe pairing code." }
+                        if PairingLink(code) != nil { problem = nil; flow.scanned(code) }
+                        else { problem = "That code is not a Pointe pairing code."; misread += 1 }
                     }
-                    .id(flow.attempt)  // a code cancelled or refused: the camera reads again
+                    .id("\(flow.attempt)-\(misread)")  // a code cancelled, refused or not Pointe's: the camera reads again
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.cameraHeight(room: room, rest: whole - camera))

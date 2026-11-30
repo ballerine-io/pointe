@@ -1806,14 +1806,14 @@
    ]
   },
   {
-   "id": "iphone-menu-add-a-machine",
-   "title": "Add a machine",
+   "id": "iphone-menu-pair-a-machine",
+   "title": "Pair a machine",
    "ask": [
-    "add a machine"
+    "pair a machine"
    ],
    "how": "",
    "iphone": [
-    "Settings (••• at the top) → Add a machine"
+    "Settings (••• at the top) → Pair a machine"
    ]
   },
   {
@@ -2036,7 +2036,7 @@
     "Show while it says": [],
     "Suggest Drive mode in the car": [],
     "About": [],
-    "Add a machine": [],
+    "Pair a machine": [],
     "Exit demo": [],
     "Unpair this phone": []
    },

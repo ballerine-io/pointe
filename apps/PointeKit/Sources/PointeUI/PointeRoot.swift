@@ -47,6 +47,7 @@ public struct PointeRoot: View {
     @State private var machineLine: String?  // a machine invite that opened the app: Add a machine opens on it
     @State private var watch = MachinesWatch()  // how each machine on this phone answers (several machines)
     @State private var showPaired = false
+    @State private var pairAfterList = false
     @AppStorage(SeveralMachines.key) private var severalSetting = SeveralMachines.byDefault
     private var several: Bool { _ = severalSetting; return SeveralMachines.on }  // reading the setting redraws on a change
     @AppStorage(Theme.key) private var theme = Theme.fallback.rawValue  // Settings' Appearance: System, Light or Dark
@@ -72,8 +73,8 @@ public struct PointeRoot: View {
                         // a second one comes from Settings, Add a machine.
                         if several && flow.pairings.count > 1 { MachineBar(flow: flow, watch: watch) { showPaired = true }.padding(.top, 4) }
                     }
-                    .sheet(isPresented: $showPaired) {
-                        PairedMachinesSheet(flow: flow, watch: watch) { p in
+                    .sheet(isPresented: $showPaired, onDismiss: { if pairAfterList { pairAfterList = false; flow.pairAgain() } }) {
+                        PairedMachinesSheet(flow: flow, watch: watch, pairAfter: { pairAfterList = true }) { p in
                             flow.select(p)  // the call screen follows, and a call that is up goes along (PhoneTalk.call(for:))
                         }
                     }

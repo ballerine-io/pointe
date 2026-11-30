@@ -70,7 +70,7 @@ struct CallSettingsModel: Equatable, Sendable {
 /// A sheet of its own, opened from Settings once Settings has closed (one sheet at a time).
 enum CallSettingsLink: Equatable {
     case sessions, machines, meetingStart, meetingEnd, briefing, briefingSettings, meetingSettings, alerts, dictionary,
-         voiceLock, conflicts, show, about, phone, nightShift, approvals, agents, voices
+         voiceLock, conflicts, show, about, phone, nightShift, approvals, agents, voices, pairMachine
 }
 
 /// What the rows do. Not compared: the closures are new on every render of the call and change nothing that shows.
@@ -302,8 +302,8 @@ struct CallSettingsSheet: View, Equatable {
                         #if os(iOS)
                         Toggle(MachineCopy.labs, isOn: Binding(get: { severalMachines }, set: { severalMachines = $0 }))
                             .accessibilityIdentifier("severalMachines")
-                        if severalMachines, let add = act.addMachine {
-                            Button(MachineCopy.add, systemImage: "plus") { dismiss(); add() }.accessibilityIdentifier("settingsAddMachine")
+                        if severalMachines, act.addMachine != nil {  // the scanner opens once Settings has gone
+                            Button(MachineCopy.add, systemImage: "plus") { act.open(.pairMachine) }.accessibilityIdentifier("settingsAddMachine")
                         }
                         #endif
                         if let agents = model.agentsSetting {
