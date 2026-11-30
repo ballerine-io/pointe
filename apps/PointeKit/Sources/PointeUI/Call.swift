@@ -76,6 +76,16 @@ final class Call {
     @ObservationIgnored private var redialSince: TimeInterval?
     @ObservationIgnored private var redialSecs: TimeInterval = 0
     @ObservationIgnored private var muteObserver: NSObjectProtocol?
+    @ObservationIgnored private var mic = MicWatch()
+    /// The microphone or the uplink is failing on a live call: said where the call's problem goes, and cleared with it.
+    @ObservationIgnored private var audioTrouble: String?
+    /// A call this one replaces (another machine), still hanging up: its audio session goes before this one's starts.
+    @ObservationIgnored var replacing: Task<Void, Never>?
+    #if os(iOS)
+    @ObservationIgnored private var sessionObservers: [NSObjectProtocol] = []
+    /// Siri or a phone call has the audio: the engine is started again when it ends, not on each change meanwhile.
+    @ObservationIgnored private var interrupted = false
+    #endif
     #if os(macOS)
     private var deviceObserver: NSObjectProtocol?
     /// The AirPods stem press during a call: the mic off and on (AirPods.swift).
@@ -136,10 +146,16 @@ final class Call {
 
     func start() async {
         guard state == .off || state == .reconnecting else { return }
+        if state == .off { setMuted(false) }  // a new call starts listening (the iPhone's input mute outlives a call); one that comes back keeps its mute
         wanted = true
         machine.start()
         sync()
+        if let replacing {
+            await replacing.value
+            self.replacing = nil
+        }
         let allowed = Call.synthetic ? true : await AVAudioApplication.requestRecordPermission()
+        guard wanted else { return }  // hung up while the system asked: the microphone stays off
         guard allowed else {
             apply(machine.end(ConnectCopy.micDeniedHere))
             return
@@ -381,6 +397,7 @@ final class Call {
         let audio = AVAudioSession.sharedInstance()
         try audio.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
         try audio.setActive(true)
+        watchSession()
         let input = engine.inputNode
         try input.setVoiceProcessingEnabled(true)  // the iPhone removes the bot's own voice from the mic
         // An AirPods press (or Control Center) mutes the input; follow it, so "Listening" is never a lie.
@@ -392,13 +409,50 @@ final class Call {
             }
         }
         let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw NoMicrophone() }  // a tap at 0 Hz raises
+        input.removeTap(onBus: 0)  // the engine the system stopped kept its tap: a second one on the bus raises
         input.installTap(onBus: 0, bufferSize: 1024, format: format,
                          block: Call.tap(rate: format.sampleRate) { [weak self] down, end in Task { @MainActor in self?.send(down, end: end) } })
         engine.prepare()
         try engine.start()
         player.play()
+        interrupted = false
+    }
+
+    /// Siri, a phone call, AirPods or CarPlay taking the route, or the media services restarting stop the engine
+    /// without a word: the call would go on showing Listening to nothing. Each starts the audio again.
+    private func watchSession() {
+        guard sessionObservers.isEmpty else { return }
+        let center = NotificationCenter.default
+        sessionObservers = [
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+                let began = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
+                Task { @MainActor in self?.interruption(began: began) }
+            },
+            center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.restartAudio() }
+            },
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.configurationChanged() }
+            },
+        ]
+    }
+
+    private func interruption(began: Bool) {
+        interrupted = began
+        if !began { restartAudio() }
+    }
+
+    private func configurationChanged() {
+        guard !interrupted, !engine.isRunning else { return }  // a change our own start made leaves it running
+        restartAudio()
     }
     #endif
+
+    /// No input to tap: the format reads 0 Hz (an iPhone mid-interruption, a Mac with no microphone).
+    struct NoMicrophone: LocalizedError {
+        var errorDescription: String? { Surface.isMac ? MacCopy.noMic : "no microphone is available right now" }
+    }
 
     #if os(macOS)
     /// How the engine is wired, best first. macOS's voice-processing unit refuses to initialise (-10875) when the mixer
@@ -413,8 +467,6 @@ final class Call {
         /// No voice processing: the call works, and the bot can hear itself through loudspeakers.
         case plain
     }
-
-    struct NoMicrophone: LocalizedError { var errorDescription: String? { MacCopy.noMic } }
 
     private func startAudio() throws {
         guard !engine.isRunning else { return }
@@ -464,19 +516,7 @@ final class Call {
     private func watchDevices() {
         guard deviceObserver == nil else { return }
         deviceObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.devicesChanged() }
-        }
-    }
-
-    private func devicesChanged() {
-        guard state != .off else { return }
-        engine.inputNode.removeTap(onBus: 0)
-        playout.flush()
-        engine.stop()
-        do { try startAudio() } catch {
-            wanted = false
-            Task { try? await api.hungUp() }
-            apply(machine.end(ConnectCopy.micFailed(error.localizedDescription)), close: .normalClosure)
+            Task { @MainActor in self?.restartAudio() }
         }
     }
 
@@ -491,6 +531,24 @@ final class Call {
     }
     #endif
 
+    /// The engine stopped under the call, or its microphone went silent: started again with the current format while the
+    /// socket stays up. On the Mac a restart that fails ends the call with the reason; on the iPhone the call stays (the
+    /// interruption may still hold the audio) and MicWatch says the microphone is silent.
+    private func restartAudio() {
+        guard state != .off else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        playout.flush()
+        engine.stop()
+        do { try startAudio() } catch {
+            print("pointe: the audio could not start again: \(error.localizedDescription)")
+            #if os(macOS)
+            wanted = false
+            Task { try? await api.hungUp() }
+            apply(machine.end(ConnectCopy.micFailed(error.localizedDescription)), close: .normalClosure)
+            #endif
+        }
+    }
+
     /// In push to talk an AirPods press (which mutes the input) toggles talking instead, and the input is unmuted again.
     private func inputMuteChanged(_ value: Bool) {
         guard talk.ptt else { muted = value; return }
@@ -501,6 +559,7 @@ final class Call {
     }
 
     private func send(_ samples: [Float], end: TimeInterval) {
+        mic.heard(at: ProcessInfo.processInfo.systemUptime)
         guard state == .live, !muted, let wire else {  // muted or no call: nothing is sent, and nothing is held
             sender.reset()
             return
@@ -573,6 +632,18 @@ final class Call {
     /// Checked every second while a call is wanted (the screens call it too): a live call that went quiet is given up
     /// and dialled again, not left showing "Listening".
     func checkHealth() {
+        let now = ProcessInfo.processInfo.systemUptime
+        if mic.check(listening: wanted && state == .live && !muted, at: now) == .restart {
+            print("pointe: nothing from the microphone for \(Int(MicWatch.silentFor)) s: starting the audio again")
+            restartAudio()
+        }
+        let trouble = state != .live ? nil
+            : mic.silent ? Call.micSilent
+            : wire?.upStuck == true ? Call.voiceNotReaching(link.pairing?.label ?? "Pointe on this Mac") : nil
+        if trouble != audioTrouble {
+            audioTrouble = trouble
+            sync()
+        }
         guard wanted, state == .live, let wire else {
             if quietSecs != 0 { quietSecs = 0 }
             return
@@ -650,10 +721,13 @@ final class Call {
                 guard let self, !Task.isCancelled, self.wanted else { return }
                 // The Mac's idle timer closes the link like a hang-up (1000): ask it before calling back, as the page
                 // does. A link that was lost is dialled at once: the Mac holds that call for the phone.
-                if hungUpByMac || self.machine.token == nil,
-                   let status = try? await self.api.status(), !Call.redials(idleHangup: status.idle_hangup) {
-                    self.apply(self.machine.end(Call.idleHangupNote))
-                    return
+                if hungUpByMac || self.machine.token == nil {
+                    let status = try? await self.api.status()
+                    guard !Task.isCancelled, self.wanted else { return }  // hung up while it asked: nothing to end or dial
+                    if let status, !Call.redials(idleHangup: status.idle_hangup) {
+                        self.apply(self.machine.end(Call.idleHangupNote))
+                        return
+                    }
                 }
                 self.dial()
             }
@@ -662,7 +736,8 @@ final class Call {
 
     private func sync() {
         if state != machine.state { state = machine.state }
-        if problem != machine.problem { problem = machine.problem }
+        let shown = machine.problem ?? (state == .live ? audioTrouble : nil)
+        if problem != shown { problem = shown }
     }
 
     private func trace() {
@@ -682,6 +757,8 @@ final class Call {
     }
 
     nonisolated static let idleHangupNote = ConnectCopy.idleHangupHere
+    nonisolated static let micSilent = "Pointe isn't getting audio from the microphone."
+    nonisolated static func voiceNotReaching(_ machine: String) -> String { "Your voice isn't reaching \(machine)." }
 
     /// Why a dropped link is not called back, in the words Connect shows; nil for a live call that dropped, which is
     /// redialled by itself. The Mac turning this phone away (its key unpaired: 401/403 at the upgrade, or a 4401 or 1008
@@ -713,6 +790,8 @@ final class Call {
         sender.reset()
         talk.reset()
         if quietSecs != 0 { quietSecs = 0 }
+        mic = MicWatch()
+        audioTrouble = nil
         if state == .off {
             #if DEBUG && os(iOS)
             syntheticMic?.cancel()
