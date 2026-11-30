@@ -13608,7 +13608,7 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
 
     heartbeat = phone.Heartbeat()
     serializer = phone.PhoneSerializer(heartbeat)
-    link = calllink.CallLink(websocket, who, heartbeat, serializer, phone_id=phone_id)
+    link = calllink.CallLink(websocket, who, heartbeat, serializer, phone_id=phone_id, held=True)  # run_call: ready()
     state.call_link = link
     state.call_client = serializer  # its hello, once it arrives: which app this call is from (product help's paths)
     transport = FastAPIWebsocketTransport(link, FastAPIWebsocketParams(
@@ -13652,6 +13652,10 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
     try:
         await KEEP_AWAKE.update(state.call_from_elsewhere)
         await run_call(transport)
+    except (Exception, SystemExit) as e:  # SystemExit: a setup the ears or the voice refuse; it would stop the daemon
+        why = _call_failed(e)
+        logger.error(f"the call could not start: {why}")
+        await link.close(CALL_FAILED, why)
     finally:
         pinger.cancel()
         await link.close()
@@ -13665,6 +13669,20 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
             await KEEP_AWAKE.update(False)  # the call ended: the Mac may sleep again
         if state.phone_socket is link:
             state.phone_socket = None
+
+
+CALL_FAILED = 4500  # the call could not start: the close's reason says why, and the clients show it
+
+
+def _call_failed(error: BaseException) -> str:
+    """Why a call could not start, short enough for a WebSocket close (123 bytes) and plain enough to show after "The call
+    did not connect: " (the page's and the app's words)."""
+    ears = _ears_vendor()
+    if ears and not vendors.has(ears):
+        why = f"there is no {vendors.NAMES.get(ears, ears)} key on this computer (pointe key {ears} saves one)"
+    else:
+        why = (str(error).strip().splitlines() or [type(error).__name__])[0].rstrip(".")
+    return why.encode()[:123].decode(errors="ignore")
 
 
 SONIOX_FIN = "<fin>"  # Soniox's answer to a finalize request, after the last words
@@ -13816,6 +13834,8 @@ async def run_call(transport) -> None:
         await _service_lost(frame.processor)
     runner = WorkerRunner(handle_sigint=False)  # uvicorn owns Ctrl-C
     await runner.add_workers(voice)
+    if state.call_link is not None:
+        state.call_link.ready()  # the ears and the voice are built: the client may have its call's token
 
     @transport.event_handler("on_client_connected")
     async def on_connected(transport, client):

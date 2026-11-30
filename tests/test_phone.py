@@ -202,10 +202,15 @@ def test_each_ping_says_how_much_of_the_clients_audio_this_socket_delivered():
     import phone
 
     s = phone.PhoneSerializer()
+    # Not before the pipeline reads the socket: a 0 then told the app its first seconds of speech were stuck on the way,
+    # and it dropped them. A ping without heard_ms throttles nothing (LinkPolicy.swift, Uplink).
+    assert "heard_ms" not in _json.loads(s.heartbeat.ping())
     for _ in range(50):  # 1 s of 20 ms chunks
         run(s.deserialize(b"\x00\x00" * 320))
     assert _json.loads(s.heartbeat.ping())["heard_ms"] == 1000
-    s.heartbeat.attached()  # a new socket: the client counts from 0 again
+    s.heartbeat.attached()  # a new socket: the client counts from 0 again, once the pipeline reads it
+    assert "heard_ms" not in _json.loads(s.heartbeat.ping())
+    run(s.deserialize('{"type": "pong", "id": 1}'))
     assert _json.loads(s.heartbeat.ping())["heard_ms"] == 0
 
 

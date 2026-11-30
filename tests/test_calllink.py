@@ -91,6 +91,31 @@ def test_the_hello_is_answered_with_the_calls_token_and_codec():
     run(go())
 
 
+def test_the_hello_is_answered_as_it_arrives_not_when_the_pipeline_first_reads():
+    """The answer waited for the pipeline (seconds, on a Linux hub): a link that dropped meanwhile had no token to come
+    back with. Held (the daemon, until its ears are built), it goes once the call is ready or the pipeline reads."""
+    async def go():
+        a = Socket()
+        link = link_on(a)
+        a.say(RESUMABLE)
+        await until(lambda: a.texts("call"))
+        assert link.resumable
+        b = Socket()
+        held = link_on(b, held=True)
+        b.say(RESUMABLE)
+        await asyncio.sleep(0.05)
+        assert not b.texts("call") and held.resumable
+        held.ready()
+        await until(lambda: b.texts("call"))
+        c = Socket()
+        other = link_on(c, held=True)
+        c.say(RESUMABLE)
+        await other.receive()  # the pipeline reads: the call is up
+        await until(lambda: c.texts("call"))
+        assert len(c.texts("call")) == 1
+    run(go())
+
+
 def test_an_old_client_gets_pcm_and_no_grace():
     async def go():
         a = Socket()
@@ -238,10 +263,6 @@ def test_the_daemon_takes_the_call_back_on_a_new_socket_and_turns_away_a_strange
     monkeypatch.setattr(d, "run_call", run_call)
     monkeypatch.setattr(d.KEEP_AWAKE, "update", nothing)
 
-    class Accepting(Socket):
-        async def accept(self):
-            pass
-
     async def go():
         a = Accepting()
         a.say(RESUMABLE)
@@ -262,6 +283,42 @@ def test_the_daemon_takes_the_call_back_on_a_new_socket_and_turns_away_a_strange
         b.drop(1000)
         await asyncio.wait_for(asyncio.gather(first, second), 5)
         assert len(calls) == 1 and d.state.call_link is None
+    run(go())
+
+
+class Accepting(Socket):
+    async def accept(self):
+        pass
+
+
+async def _nothing(*_a, **_k):
+    return None
+
+
+def test_a_call_that_cannot_start_closes_with_a_reason_and_no_answer(d, monkeypatch):
+    """Ears that could not be built (no key, an old library) closed the link with 1000 and no reason: the phone showed
+    "code 1000". Not answered first, so the app takes it as a failed dial and shows the reason, never redials."""
+    async def run_call(transport):
+        raise ValueError("Missing key inputs argument!")
+
+    monkeypatch.setattr(d, "run_call", run_call)
+    monkeypatch.setattr(d.KEEP_AWAKE, "update", _nothing)
+    monkeypatch.setattr(d, "_setup", d.vendors.Setup(brain="gemini:b", reader="gemini:r", checker="gemini:c",
+                                                     ears="gemini", mouth="elevenlabs:m"))
+    monkeypatch.setattr(d.vendors, "has", lambda vendor: vendor != "gemini")
+    reasons = []
+
+    class Closing(Accepting):
+        async def close(self, code=1000, reason=""):
+            self.closed = code
+            reasons.append(reason)
+
+    async def go():
+        a = Closing()
+        a.say(RESUMABLE)
+        await d.socket_call(a, "phone")
+        assert a.closed == 4500 and not a.texts("call")
+        assert "Gemini key" in reasons[0] and len(reasons[0].encode()) <= 123
     run(go())
 
 
