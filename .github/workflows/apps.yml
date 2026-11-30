@@ -65,6 +65,15 @@ jobs:
         run: |
           SIM="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")))')"
           xcodebuild test -scheme PointeKit-Package -destination "id=$SIM" -only-testing:PointeUIUnitTests -quiet
+      # The stack each screen takes to render, in a Release build: what a phone runs, and what overflowed an iPhone's 1 MB
+      # main thread at launch in 0.12.0 (ViewStackTests). The run above holds Debug to its own budget.
+      - name: Every screen renders in half an iPhone's main thread, in a Release build
+        if: ${{ !cancelled() }}  # its own answer, whatever the Debug run above said
+        working-directory: apps/PointeKit
+        run: |
+          SIM="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")))')"
+          xcodebuild test -scheme PointeKit-Package -destination "id=$SIM" -configuration Release ENABLE_TESTABILITY=YES \
+            -only-testing:PointeUIUnitTests/ViewStackTests -quiet
   # The Mac app (docs/design/macos-app.md): the package the two apps share, on its own (swift test, no simulator), then the
   # Mac app built ad hoc with its unit tests. Its UI tests need a person to unlock macOS's Automation Mode and its live
   # test needs a microphone and keys: both run locally (apps/macos/test.sh ui, apps/macos/e2e/live.py).
