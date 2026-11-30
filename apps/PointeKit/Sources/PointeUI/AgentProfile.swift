@@ -435,6 +435,7 @@ struct AgentProfileSheet: View {
                     }
                 }
             } label: { label("voice") }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agentProfile.voice")
             perLanguage("voice_fallback", p.voice_fallback)
             row("speed") {
