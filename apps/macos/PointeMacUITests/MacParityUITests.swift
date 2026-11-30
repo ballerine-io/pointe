@@ -63,13 +63,18 @@ final class MacParityUITests: XCTestCase {
         XCTAssertTrue(text("Bash: Run the pricing tests\n{\"command\": \"uv run pytest -q tests/test_pricing.py\"}", in: used).exists,
                       "the exact request")
         XCTAssertTrue(text("billing/main", in: used).exists, "who asked")
+        // The dock rests on its bottom, where the last card's button is: the lower line's Stop is whole and takes a click
+        // at launch, with nothing scrolled (ballerine-io/pointe#32: it sat half under the dock's edge and a click did nothing).
+        let stop = unused.descendants(matching: .any)["scopedYesStop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        let bar = any("micRing").frame
         shot("09-scoped-yes")
-        // The upper line's Stop: the dock rests short of its bottom, the lower Stop under its edge (ballerine-io/pointe#32).
-        let stop = used.descendants(matching: .any)["scopedYesStop"].firstMatch
-        XCTAssertTrue(stop.exists)
+        // Its frame is where it is laid out, clipped or not: under the dock's edge it reached down past the mic's top.
+        // (isHittable is no use here: XCUITest answers false for a button in this scroll view wherever it is.)
+        XCTAssertLessThanOrEqual(stop.frame.maxY, bar.minY, "the lower Stop approving is whole, above the bar: \(stop.frame), the mic at \(bar)")
         press(stop)
-        XCTAssertTrue(used.waitForNonExistence(timeout: 5), "stopped: the line goes")
-        XCTAssertTrue(unused.exists, "the other stays")
+        XCTAssertTrue(unused.waitForNonExistence(timeout: 5), "stopped: the line goes")
+        XCTAssertTrue(used.exists, "the other stays")
         XCTAssertFalse(any("scopedYesFailed").exists)
 
         app.typeKey(",", modifierFlags: .command)
