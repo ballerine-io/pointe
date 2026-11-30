@@ -158,7 +158,7 @@ the exact brief she receives is shown with **Copy for AGENTS.md**. Her voice is 
 One fixed template, filled from the profile, with a short hash of its content:
 
     [Pointe voice brief v1 #a41c]
-    Dana is talking to you by voice and hears your reply read aloud. Call them Dana.
+    Dana is talking to you by voice and hears your reply read aloud. Their name is Dana: use it now and then, not to open every reply.
     Reply in the language of their message.
     Aloud: about 30 words, 2 sentences, plain speech, no markdown, lists, links or code.
     More than that goes after a line "---": they see it on their screen, it is not read.

@@ -183,7 +183,7 @@ def brief(profile: Profile, owner: str = "") -> Brief:
     """The text the agent receives, about 70 words. One fixed template: the profile only fills it in."""
     who = " ".join((profile.call_me or owner).split())
     words, count = spoken_limit(profile)
-    lines = [(f"{who} is talking to you by voice and hears your reply read aloud. Call them {who}." if who else
+    lines = [(f"{who} is talking to you by voice and hears your reply read aloud. Their name is {who}: use it now and then, not to open every reply." if who else
               "The person writing is talking to you by voice and hears your reply read aloud.")]
     lines.append({"he": "Reply in Hebrew.", "en": "Reply in English."}.get(profile.language,
                                                                           "Reply in the language of their message."))

@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
 import agent_profile as ap  # noqa: E402
 from agent_profile import Profile  # noqa: E402
 
@@ -59,7 +60,7 @@ def test_the_brief_is_one_fixed_template_filled_from_the_profile():
     made = ap.brief(Profile.of({"style": "Dry humour, no pleasantries."}), "Dana")
     assert made.text == (
         f"[Pointe voice brief v1 #{made.hash}]\n"
-        "Dana is talking to you by voice and hears your reply read aloud. Call them Dana.\n"
+        "Dana is talking to you by voice and hears your reply read aloud. Their name is Dana: use it now and then, not to open every reply.\n"
         "Reply in the language of their message.\n"
         "Aloud: about 30 words, 2 sentences, plain speech, no markdown, lists, links or code.\n"
         'More than that goes after a line "---": they see it on their screen, it is not read.\n'
@@ -67,10 +68,25 @@ def test_the_brief_is_one_fixed_template_filled_from_the_profile():
     assert len(made.hash) == 4 and len(made.text.split()) < 90
 
 
+def test_the_brief_does_not_tell_the_agent_to_open_every_reply_with_the_name():
+    """e2e-0120 judges (Claude and Gemini, English and Hebrew): with "Call them Dana." every agent reply began "Dana,",
+    in Hebrew too, an English name opening a Hebrew sentence. The name is given, and when to use it."""
+    for profile in (Profile(), Profile.of({"call_me": "Boss", "language": "he"})):
+        text = ap.brief(profile, "Dana").text
+        assert "Call them" not in text and "now and then, not to open every reply" in text
+
+
+def test_the_apps_demo_brief_is_the_brief_the_daemon_writes():
+    """The demo in apps/PointeKit (AgentProfile.swift) writes the brief for the screens' tests: the same first line."""
+    swift = (ROOT / "apps/PointeKit/Sources/PointeUI/AgentProfile.swift").read_text()
+    line = ap.brief(Profile(), "Dana").text.split("\n")[1].replace("Dana", "\\(me)")
+    assert f'"{line}"' in swift
+
+
 def test_the_brief_says_what_each_sent_field_says():
     made = ap.brief(Profile.of({"language": "he", "length": "brief", "long_replies": "all", "code": "describe",
                                 "call_me": "Boss"}), "Dana")
-    assert "Call them Boss." in made.text and "Reply in Hebrew." in made.text
+    assert "Their name is Boss: use it now and then, not to open every reply." in made.text and "Reply in Hebrew." in made.text
     assert "about 12 words, 1 sentence," in made.text and "describe code, tables and links in words" in made.text
     assert "Everything you write is read aloud" in made.text and '"---"' not in made.text and "Style" not in made.text
     assert "The person writing is talking to you by voice" in ap.brief(Profile(), "").text
@@ -131,7 +147,7 @@ def test_an_a2a_agent_gets_it_in_front_of_the_first_message_and_as_metadata():
 def test_the_text_for_agents_md_is_the_brief_without_its_hash_line():
     made = ap.brief(Profile(), "Dana")
     text = ap.for_agents_md(made, "Dana")
-    assert text.startswith("## Voice (Pointe)") and "#" + made.hash not in text and "Call them Dana." in text
+    assert text.startswith("## Voice (Pointe)") and "#" + made.hash not in text and "Their name is Dana: use it now and then" in text
     assert '"[Dana, by voice through Pointe"' in text
 
 
