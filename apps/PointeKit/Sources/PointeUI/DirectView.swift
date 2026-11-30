@@ -41,6 +41,8 @@ struct DirectScreen: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         let items = DirectRule.items(direct)
+                        // With the conversation, not in the header: a header that tall left a request's card no room.
+                        if direct.mic_notice == true, !micDismissed { micNotice }
                         if items.isEmpty && hearing.isEmpty {
                             Text(DirectCopy.empty).font(.brand(.subheadline)).foregroundStyle(Brand.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,7 +142,6 @@ struct DirectScreen: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("directHeld")
             }
-            if direct.mic_notice == true, !micDismissed { micNotice }
         }
         .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 12)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -179,10 +180,6 @@ struct DirectScreen: View {
             HStack(spacing: 6) {
                 if let pipe = direct.pipe_label, !pipe.isEmpty { chip(pipe, "bolt", accent: true).accessibilityIdentifier("directPipe") }
                 if let length = direct.length, !length.isEmpty { chip(length.capitalized, "text.alignleft").accessibilityIdentifier("directLength") }
-                if let adherence = direct.adherence, !adherence.isEmpty {
-                    Text(adherence).font(.brand(.caption)).foregroundStyle(Brand.muted).lineLimit(1).minimumScaleFactor(0.8)
-                        .accessibilityIdentifier("directAdherence")
-                }
             }
             .padding(.leading, 18)
         }
@@ -251,9 +248,12 @@ struct DirectScreen: View {
     }
 
     @ViewBuilder private func caughtParts(_ caught: API.DirectCaught, _ send: String) -> some View {
-        Label(DirectCopy.caught(caught.said, caught.did ?? caught.kind ?? ""), systemImage: "checkmark")
-            .foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("directCaughtLine")
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "checkmark").accessibilityHidden(true)  // decoration: VoiceOver read it as "Selected"
+            Text(DirectCopy.caught(caught.said, caught.did ?? caught.kind ?? "")).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("directCaughtLine")
+        }
+        .foregroundStyle(Brand.muted)
         Button(send) {
             busy = "send"
             Task {
@@ -294,13 +294,15 @@ struct AgentInitial: View {
     let name: String
     var size: CGFloat = 40
 
-    static let colours: [Color] = [Color(light: 0x7A4BD6, dark: 0x9B76E8), Color(light: 0x12877B, dark: 0x2FAE9F),
-                                   Color(light: 0xB56A0B, dark: 0xD9912F), Color(light: 0x2F6FD6, dark: 0x6C9BEA),
+    static let colours: [Color] = [Color(light: 0xB56A0B, dark: 0xD9912F), Color(light: 0x2F6FD6, dark: 0x6C9BEA),
+                                   Color(light: 0x12877B, dark: 0x2FAE9F), Color(light: 0x7A4BD6, dark: 0x9B76E8),
                                    Color(light: 0xB8456E, dark: 0xDB7399)]
 
-    /// The same colour for the same name on every screen and every launch.
+    /// The same colour for the same name on every screen and every launch: from its first letter and its length, so
+    /// names that start alike (mika, milo) or are as long (mika, luke) still tend to differ.
     static func index(_ name: String) -> Int {
-        Int(name.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31) &+ $1.value } % UInt32(colours.count))
+        let first = Int(name.lowercased().unicodeScalars.first?.value ?? 0)
+        return (first + name.count) % colours.count
     }
 
     var body: some View {

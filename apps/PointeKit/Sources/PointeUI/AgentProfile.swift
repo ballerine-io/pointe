@@ -316,6 +316,8 @@ struct CommitField: View {
     let value: String
     var limit = 80
     var multiline = false
+    /// The words start at the reading edge, as in a box of their own; otherwise at the trailing edge, as a row's value.
+    var leading = false
     var count: ((Int) -> String)? = nil
     let commit: (String) -> Void
     @State private var text = ""
@@ -338,7 +340,7 @@ struct CommitField: View {
         if multiline {
             TextField(prompt, text: $text, axis: .vertical).lineLimit(2...6).multilineTextAlignment(.leading)
         } else {
-            TextField(prompt, text: $text).plainEntry().multilineTextAlignment(.trailing)
+            TextField(prompt, text: $text).plainEntry().multilineTextAlignment(leading ? .leading : .trailing)
         }
     }
 
@@ -585,12 +587,11 @@ struct AgentProfileSheet: View {
                 ForEach([("en", AgentProfileCopy.english), ("he", AgentProfileCopy.hebrew)], id: \.0) { lang, langName in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(langName).font(.brand(.caption2)).foregroundStyle(Brand.dim)
-                        CommitField(prompt: field == "say_as" ? name : AgentProfileCopy.voiceHint, value: value[lang] ?? "", limit: AgentProfileRule.nameMax) { typed in
+                        CommitField(prompt: field == "say_as" ? name : AgentProfileCopy.voiceHint, value: value[lang] ?? "", limit: AgentProfileRule.nameMax, leading: true) { typed in
                             var both = value
                             both[lang] = typed
                             save(field, AgentProfileRule.perLanguage(english: both["en"] ?? "", hebrew: both["he"] ?? ""), typed: true)
                         }
-                        .multilineTextAlignment(.leading)
                         .padding(.horizontal, 8).padding(.vertical, 6)
                         .background(Brand.raised, in: RoundedRectangle(cornerRadius: 8))
                         .id("\(field).\(lang).\(model.version)")

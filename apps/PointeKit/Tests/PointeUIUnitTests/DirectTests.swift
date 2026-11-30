@@ -186,7 +186,8 @@ final class DirectTests: XCTestCase {
         XCTAssertEqual(DirectCopy.words("luke", refer: "he"), "luke · his words")
         XCTAssertEqual(DirectCopy.words("hermes", refer: nil), "hermes · its words")
         XCTAssertEqual(DirectCopy.framework("openclaw"), "OpenClaw")
-        XCTAssertEqual(AgentInitial.index("mika"), AgentInitial.index("mika"), "the same colour for the same name, every launch")
+        XCTAssertEqual(AgentInitial.index("mika"), AgentInitial.index("Mika"), "the same colour for the same name, every launch")
+        XCTAssertEqual(Set(["mika", "luke", "hermes"].map(AgentInitial.index)).count, 3, "three agents in one list, three colours")
     }
 
     func testNoWordOfTheScreenHasAnEmDash() {

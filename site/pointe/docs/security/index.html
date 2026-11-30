@@ -1332,7 +1332,14 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
 <li>
 <p>agents (<code>/voice/agents</code>: the list, and adding one, its credential going to the machine's Keychain only;
   <code>/voice/agents/seen</code>; <code>/voice/agents/&lt;name&gt;/replies</code>, an agent's replies; and <code>/voice/agents/&lt;name&gt;</code>, taking one
-  out). The pattern routes are <code>guards._PHONE_PATTERNS</code>: one name, one segment;</p>
+  out; and <code>/voice/agents/&lt;name&gt;/profile</code>, how an agent is spoken with: its name, voice, language, reply length
+  and the owner's style note, which is sent to the agent as written and holds no secret). The pattern routes are
+  <code>guards._PHONE_PATTERNS</code>: one name, one segment;</p>
+</li>
+<li>
+<p>a direct conversation with an agent (<code>/voice/direct</code>: Stop, Again, Continue, Back, and Send for words Pointe
+  caught as a command. Send sends the Mac's own copy of those words and refuses any other text, so the phone key
+  cannot put words of its own in front of an agent through it. It answers no request);</p>
 </li>
 <li>
 <p>voices (<code>/voice/voices</code>: whose voice is whose and what the vendor in use can do, and choosing a voice or a

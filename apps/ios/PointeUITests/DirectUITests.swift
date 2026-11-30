@@ -26,6 +26,13 @@ final class DirectUITests: XCTestCase {
 
     private func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// A row further down a form: scrolled to, since a form draws a row only as it comes into view.
+    private func reach(_ id: String) -> XCUIElement {
+        let element = any(id)
+        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        return element
+    }
+
     /// As another app or a web page: the system opens the link, and may ask first whether to open it in Pointe.
     private func open(_ url: String) {
         XCUIDevice.shared.system.open(URL(string: url)!)
@@ -60,7 +67,7 @@ final class DirectUITests: XCTestCase {
     func testACaughtWordCanBeSentToHerAndStopLeavesTheRestToContinue() {
         launch("direct")
         XCTAssertTrue(any("directCaught").waitForExistence(timeout: 15), "a catch can be wrong: it shows, with the way to send it")
-        XCTAssertTrue(any("directCaughtLine").label.contains("Caught by Pointe"))
+        XCTAssertTrue(app.staticTexts["directCaughtLine"].label.contains("Caught by Pointe"), app.staticTexts["directCaughtLine"].label)
         XCTAssertEqual(app.buttons["directSend"].label, "Send to mika instead")
         app.buttons["directSend"].tap()
         XCTAssertTrue(any("directCaught").waitForNonExistence(timeout: 5), "sent: the caught line goes")
@@ -155,14 +162,14 @@ final class DirectUITests: XCTestCase {
             launch("direct", dark: dark, ["-sheet", "agentProfile"])
             XCTAssertTrue(any("agentProfileName").waitForExistence(timeout: 15), "the profile opens")
             XCTAssertTrue(app.navigationBars["mika's profile"].exists)
-            for id in ["agentProfile.say_as", "agentProfile.refer", "agentProfile.voice", "agentProfile.language", "agentProfile.length"] {
-                XCTAssertTrue(any(id).exists, id)
-            }
-            XCTAssertTrue(any("agentProfileSent.language").exists, "the fields the brief carries are marked: Sent to mika")
+            for id in ["agentProfile.say_as", "agentProfile.refer", "agentProfile.voice"] { XCTAssertTrue(any(id).exists, id) }
             XCTAssertTrue(any("agentProfileVoices").exists, "her voice is chosen in Voices, where it is heard first")
             shot("iphone-agent-profile-\(dark ? "dark" : "light")")
-            let brief = any("agentProfileBrief")
-            for _ in 0..<6 where !brief.isHittable { app.swipeUp() }
+            for id in ["agentProfile.language", "agentProfileSent.language", "agentProfile.length"] {  // further down: the form draws a row as it comes into view
+                XCTAssertTrue(reach(id).exists, id)
+            }
+            shot("iphone-agent-profile-answers-\(dark ? "dark" : "light")")
+            let brief = reach("agentProfileBrief")
             XCTAssertTrue(brief.exists, "the exact brief")
             XCTAssertTrue(brief.label.contains("[Pointe voice brief v1 #a41c]") && brief.label.contains("about 30 words, 2 sentences"), brief.label)
             XCTAssertTrue(any("agentProfileCopy").exists && any("agentProfileAdherence").exists)
@@ -173,11 +180,11 @@ final class DirectUITests: XCTestCase {
 
     func testAChangeIsSavedAndTheBriefFollowsIt() {
         launch("direct", ["-sheet", "agentProfile"])
-        let length = any("agentProfileChoice.length")
-        XCTAssertTrue(length.waitForExistence(timeout: 15))
+        XCTAssertTrue(any("agentProfileName").waitForExistence(timeout: 15))
+        let length = reach("agentProfileChoice.length")
+        XCTAssertTrue(length.exists)
         length.buttons["Brief"].tap()
-        let brief = any("agentProfileBrief")
-        for _ in 0..<6 where !brief.isHittable { app.swipeUp() }
+        let brief = reach("agentProfileBrief")
         XCTAssertTrue(brief.label.contains("about 15 words, 1 sentence"), "the text she receives is the Mac's new one: \(brief.label)")
         app.buttons["agentProfileDone"].firstMatch.tap()
         XCTAssertTrue(any("directName").waitForExistence(timeout: 5), "Done: back in the conversation")

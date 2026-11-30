@@ -42,6 +42,9 @@ final class PointeMacUITests: XCTestCase {
 
     @MainActor private func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// What an element says: on the Mac a text that can be selected carries its words as its value, not its label.
+    @MainActor private func words(_ element: XCUIElement) -> String { "\(element.label) \(element.value as? String ?? "")" }
+
     @MainActor func testTheCallScreenIsTheSharedOneWithTheSessionsColumn() {
         let window = launch("call")
         XCTAssertTrue(any("statusLine").waitForExistence(timeout: 5))
@@ -99,7 +102,7 @@ final class PointeMacUITests: XCTestCase {
         XCTAssertEqual(any("directName").label, "mika")
         XCTAssertTrue(any("directState").label.hasPrefix("mika, speaking"), any("directState").label)
         XCTAssertTrue(any("directSaid.r1").exists && any("directOnScreen.r1").exists, "her words, and the part that is only on screen")
-        XCTAssertTrue(any("directSaid.r1").label.contains("Being said now"), "the sentence being said is marked")
+        XCTAssertTrue(words(any("directSaid.r1")).contains("The first is at nine"), "her words, as she wrote them: \(words(any("directSaid.r1")))")
         XCTAssertTrue(any("directCaught").exists && app.buttons["directSend"].exists, "a catch, with Send to mika instead")
         XCTAssertTrue(any("directHeld").exists && any("voiceLine.quiet").exists)
         XCTAssertTrue(any("directStop").exists && any("directAgain").exists && any("sessionsColumn").exists)
@@ -125,7 +128,7 @@ final class PointeMacUITests: XCTestCase {
         for id in ["agentProfile.say_as", "agentProfile.refer", "agentProfile.language", "agentProfile.length", "agentProfileBrief", "agentProfileCopy"] {
             XCTAssertTrue(any(id).exists, id)
         }
-        XCTAssertTrue(any("agentProfileBrief").label.contains("[Pointe voice brief v1 #a41c]"), any("agentProfileBrief").label)
+        XCTAssertTrue(words(any("agentProfileBrief")).contains("[Pointe voice brief v1 #a41c]"), words(any("agentProfileBrief")))
         shot("11-agent-profile")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(any("agentProfileName").waitForNonExistence(timeout: 3), "Esc closes it")
