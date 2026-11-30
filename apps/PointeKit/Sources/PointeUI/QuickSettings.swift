@@ -67,6 +67,18 @@ extension API {
     }
 }
 
+extension Demo {
+    /// A call whose voice is Gemini Flash, which has no speed number: the speed shows greyed, with the daemon's own
+    /// reason and the key that brings it (quick.speed_why on a Mac with an ElevenLabs key saved).
+    static let speedGreyedJSON = """
+    {"active": "billing/main", "connected": true, "mode": "orchestrator", "polish": false, "hearing": "",
+     "sessions": \(sessions), "talk": \(talk),
+     "quick": {"length": "concise", "speeds": {}, "speed_shown": false,
+               "speed_why": {"reason": "Gemini Flash has no speed number, only a style prompt, so a speed would be a guess.",
+                             "line": "Speaking speed: choose ElevenLabs v4 Turbo in Settings, Voices. Its key is already saved"}}}
+    """
+}
+
 /// The rules of the row, without a view: what it shows and what a voice change does to it.
 enum QuickRule {
     struct Level: Equatable {

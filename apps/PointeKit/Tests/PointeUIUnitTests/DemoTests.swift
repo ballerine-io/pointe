@@ -45,6 +45,13 @@ final class DemoTests: XCTestCase {
         XCTAssertEqual(choose.choices.map(\.label), ["Join invoices", "Reopen billing-migration"])
     }
 
+    /// A voice with no speed number: the quick settings' speed is greyed, with the daemon's reason.
+    func testTheGreyedSpeedScreenHasNoSpeedAndSaysWhy() {
+        let quick = QuickModel(status: Demo.make(.speedGreyed)?.status, microphone: "always")
+        XCTAssertFalse(quick.speedShown)
+        XCTAssertEqual(quick.speedWhy?.reason, "Gemini Flash has no speed number, only a style prompt, so a speed would be a guess.")
+    }
+
     func testTheDemoPairsWithNothingReal() {
         XCTAssertTrue(Demo.pairing.host.hasSuffix(".invalid"), "a reserved name: it can never reach a machine")
     }

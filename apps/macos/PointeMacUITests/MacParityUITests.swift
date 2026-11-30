@@ -1,7 +1,8 @@
 import XCTest
 
 /// The Mac's side of flows the iPhone suite covers on the same -demo fixtures: the scoped yes (its line on the call,
-/// Stop, and its switch in Settings), and Add sessions with its read-back card. Join and Start ask for Touch ID or the password, which a hosted runner cannot give, so the
+/// Stop, and its switch in Settings), quick settings' chips with a greyed speed, and Add sessions
+/// with its read-back card. Join and Start ask for Touch ID or the password, which a hosted runner cannot give, so the
 /// Mac tests stop before them; the iPhone suite answers Face ID in the simulator. Screenshots as PointeMacUITests.
 final class MacParityUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -34,6 +35,12 @@ final class MacParityUITests: XCTestCase {
     @MainActor private func said(_ element: XCUIElement) -> String { [element.label, (element.value as? String) ?? ""].joined(separator: " ") }
 
     @MainActor private func value(_ element: XCUIElement) -> String { element.value.map { "\($0)" } ?? "" }
+
+    /// The element's value once it is no longer `old`, or `old` after five seconds.
+    @MainActor private func settled(_ element: XCUIElement, from old: String) -> String {
+        for _ in 0..<20 where value(element) == old { usleep(250_000) }
+        return value(element)
+    }
 
     /// A click inside the element: click() first scrolls it into view, and in a scroll view that has no hit point it fails.
     @MainActor private func press(_ element: XCUIElement) { element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click() }
@@ -75,6 +82,27 @@ final class MacParityUITests: XCTestCase {
         // That it flips is the Mac smoke's: it presses every switch in Settings through the Accessibility API. A click
         // from XCUITest at the switch's centre does not move it, and one at its right end lands outside the sheet.
         shot("10-scoped-yes-setting")
+    }
+
+    @MainActor func testQuickChipsSetALengthAndShowTheSpeedGreyedOnAVoiceWithoutOne() {
+        launch("call")
+        let length = any("quickLength")
+        XCTAssertTrue(length.waitForExistence(timeout: 10))
+        XCTAssertEqual(value(length), "Concise")
+        XCTAssertTrue(any("quickSpeed").exists, "a voice with a speed number: the speed chip")
+        press(length)
+        let detailed = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "Detailed")).firstMatch
+        XCTAssertTrue(detailed.waitForExistence(timeout: 5), "the levels")
+        detailed.click()
+        XCTAssertEqual(settled(length, from: "Concise"), "Detailed")
+        app.terminate()
+
+        launch("speedGreyed")
+        let greyed = any("quickSpeedGreyed")
+        XCTAssertTrue(greyed.waitForExistence(timeout: 10), "greyed, not hidden")
+        XCTAssertFalse(any("quickSpeed").exists)
+        XCTAssertEqual(greyed.label, "Speaking speed, not with this voice")
+        shot("11-quick-speed-greyed")
     }
 
     @MainActor func testAddSessionsListsTicksAndTheReadBackIsACard() {
