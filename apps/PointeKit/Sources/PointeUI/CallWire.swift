@@ -329,8 +329,14 @@ final class Playout: @unchecked Sendable {
         }
         player.volume = 1  // a cut ends a duck: the next reply starts at full volume
         player.stop()  // outside the queue: stopping calls the completions of what was scheduled
-        if player.engine?.isRunning == true { player.play() }  // play() on a stopped engine raises
+        // play() on a stopped engine raises, and the call stops its engine on the main thread: checked and played there,
+        // so the Mac's interrupt, which arrives on the socket's thread, cannot fall between the check and a stop.
+        if Thread.isMainThread { replay() } else { DispatchQueue.main.async { self.replay() } }
         setSpeaking(false)
+    }
+
+    private func replay() {
+        if player.engine?.isRunning == true { player.play() }
     }
 
     private func release() {
