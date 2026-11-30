@@ -186,9 +186,26 @@ enum AlertAnswer {
 }
 
 extension API {
-    /// Its own session, for when no call (and no CallView) is around: an action or a background check.
+    /// Its own session, for when no call (and no CallView) is around: an action or a background check. One per link,
+    /// kept: a session holds its delegate until it is invalidated, and one per check leaked both every 15 seconds for
+    /// each machine.
     static func standalone(_ link: DaemonLink) -> API {
-        API(link: link, session: link.session(onOpen: {}))
+        API(link: link, session: StandaloneSessions.shared.session(link))
+    }
+}
+
+final class StandaloneSessions: @unchecked Sendable {
+    static let shared = StandaloneSessions()
+    private let lock = NSLock()
+    private var byLink: [DaemonLink: URLSession] = [:]
+
+    func session(_ link: DaemonLink) -> URLSession {
+        lock.withLock {
+            if let kept = byLink[link] { return kept }
+            let made = link.session(onOpen: {})
+            byLink[link] = made
+            return made
+        }
     }
 }
 

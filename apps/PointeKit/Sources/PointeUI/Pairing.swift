@@ -223,10 +223,45 @@ enum PairingStore {
     /// POINTE_MEMORY_VAULT=1 keeps the pairings in memory for that run instead.
     static let vault: PairingVault = {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["POINTE_MEMORY_VAULT"] == "1" { return MemoryVault() }
+        if ProcessInfo.processInfo.environment["POINTE_MEMORY_VAULT"] == "1" { return CachedVault(MemoryVault()) }
         #endif
-        return KeychainVault()
+        return CachedVault(KeychainVault())
     }()
+}
+
+/// The vault's rows, read once and again only after a write through it: the call screen's poll asks for the machines
+/// every 400 ms on the main thread, and each read was a Keychain query per machine. Nothing is kept from a read that
+/// found none: before the phone's first unlock the Keychain answers empty, and a pairing must not look gone until
+/// the app restarts.
+final class CachedVault: PairingVault, @unchecked Sendable {
+    private let base: PairingVault
+    private let lock = NSLock()
+    private var kept: [VaultRow]?
+
+    init(_ base: PairingVault) { self.base = base }
+
+    func rows() -> [VaultRow] {
+        lock.withLock {
+            if let kept { return kept }
+            let read = base.rows()
+            kept = read.isEmpty ? nil : read
+            return read
+        }
+    }
+
+    func put(_ pairing: Pairing, account: String) -> Bool {
+        lock.withLock {
+            kept = nil
+            return base.put(pairing, account: account)
+        }
+    }
+
+    func delete(_ row: VaultRow) {
+        lock.withLock {
+            kept = nil
+            base.delete(row)
+        }
+    }
 }
 
 #if DEBUG

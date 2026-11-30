@@ -98,6 +98,28 @@ final class PairedMachinesTests: XCTestCase {
         XCTAssertEqual(vault.stored.count, 1)
     }
 
+    /// The call screen's poll read every pairing from the Keychain on the main thread every 400 ms.
+    func testTheKeychainIsReadOnceUntilAWriteAndAnEmptyReadIsNotKept() {
+        final class Counted: PairingVault, @unchecked Sendable {
+            let base = Vault()
+            var reads = 0
+            func rows() -> [VaultRow] { reads += 1; return base.rows() }
+            func put(_ pairing: Pairing, account: String) -> Bool { base.put(pairing, account: account) }
+            func delete(_ row: VaultRow) { base.delete(row) }
+        }
+        let counted = Counted()
+        let machines = PairedMachines(vault: CachedVault(counted), choice: Choice())
+        XCTAssertNil(machines.current)
+        XCTAssertNil(machines.current)
+        XCTAssertEqual(counted.reads, 2, "before the first unlock the Keychain reads empty: asked again")
+        machines.add(mac)
+        let afterWrite = counted.reads
+        for _ in 0..<5 { _ = machines.current; _ = machines.ordered }
+        XCTAssertEqual(counted.reads, afterWrite + 1)
+        machines.add(kite)
+        XCTAssertEqual(machines.ordered.map(\.label), ["studio", "kite"], "a write is read again")
+    }
+
     // MARK: the flow
 
     private struct Refused: Error {}
