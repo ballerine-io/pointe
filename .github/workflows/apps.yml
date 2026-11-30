@@ -22,6 +22,7 @@ on:
       - "pointe/voice_lines.py"
       - "pointe/newsession.py"
       - "pointe/prefs.py"
+      - "pointe/auto_join.py"
       - "pointe/progress.py"
       - "pointe/skip.py"
       - "pointe/thinking.py"

@@ -450,6 +450,7 @@ struct API {
         var sessionTones: Bool?    // "reports.tones": one sound per session (Tones.swift); nil from a Mac without it
         var newSessionPermissions: String?  // "sessions.permissions": "skip" or "ask"; nil from a Mac without it
         var neverForSession: Bool?  // "approvals.never_for_session": no scoped yes (ScopedYes.swift); nil from a Mac without it
+        var autoJoin: Bool?  // "sessions.auto_join": Join every Claude Code session (AutoJoin.swift); nil from a Mac without it
 
         enum CodingKeys: String, CodingKey {
             case defaultMode = "meeting.default_mode", autoLookups = "meeting.auto_lookups"
@@ -461,6 +462,7 @@ struct API {
             case waitCue = "thinking.cue", progressSpoken = "progress.spoken", sessionTones = "reports.tones"
             case newSessionPermissions = "sessions.permissions"
             case neverForSession = "approvals.never_for_session"
+            case autoJoin = "sessions.auto_join"
         }
 
         init(from decoder: Decoder) throws {
@@ -480,6 +482,7 @@ struct API {
             sessionTones = try? c.decode(Bool.self, forKey: .sessionTones)
             newSessionPermissions = (try? c.decode(String.self, forKey: .newSessionPermissions)).flatMap { ["skip", "ask"].contains($0) ? $0 : nil }
             neverForSession = try? c.decode(Bool.self, forKey: .neverForSession)
+            autoJoin = try? c.decode(Bool.self, forKey: .autoJoin)
         }
     }
 

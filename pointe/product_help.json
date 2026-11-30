@@ -525,6 +525,39 @@
    ]
   },
   {
+   "id": "auto-join",
+   "title": "Join every Claude Code session: each session joins Pointe by itself",
+   "ask": [
+    "join every session automatically",
+    "auto join",
+    "join sessions automatically",
+    "every new session joins",
+    "sessions are not added",
+    "session dropped off",
+    "reopened session is gone",
+    "stop joining new sessions",
+    "turn off auto join",
+    "cc shortcut",
+    "alias for claude",
+    "לצרף כל סשן",
+    "סשן חדש לא מצטרף"
+   ],
+   "how": "With Join every Claude Code session on, the default, each Claude Code session joins Pointe as it starts, and stays the same session, with its name and notes, after a resume, a /clear or a compaction. Turn it off and a session joins only with /pointe:voice. In a terminal: pointe auto-join on or off, and pointe alias install adds a cc shortcut that starts Claude Code.",
+   "iphone": [
+    "Settings (••• at the top) → Join every Claude Code session"
+   ],
+   "page": [
+    "Settings → New sessions → Join every Claude Code session"
+   ],
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Join every Claude Code session"
+   ],
+   "voice": [
+    "join every new session",
+    "stop joining new sessions automatically"
+   ]
+  },
+  {
    "id": "accessibility",
    "title": "Accessibility: VoiceOver, Reduce Motion and large text",
    "ask": [
@@ -1800,6 +1833,7 @@
     "Clean up my words": [],
     "Whisper": [],
     "Dictionary": [],
+    "Join every Claude Code session": [],
     "Never approve for the whole session": [],
     "Sessions and mode": [],
     "Machines": [],
@@ -1899,6 +1933,7 @@
     "Clean up my words": [],
     "Whisper": [],
     "Dictionary": [],
+    "Join every Claude Code session": [],
     "Never approve for the whole session": [],
     "Sessions and mode": [],
     "Machines": [],
@@ -2062,6 +2097,7 @@
     "New sessions": [
      "Permissions for new sessions",
      "Folders",
+     "Join every Claude Code session",
      "Skip permission prompts",
      "Ask before actions"
     ],

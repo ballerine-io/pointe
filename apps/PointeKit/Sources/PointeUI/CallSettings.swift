@@ -13,6 +13,7 @@ struct CallSettingsModel: Equatable, Sendable {
     var sessionTones: Bool?  // nil: this Mac has no session tones
     var newSessionPermissions: String?  // "skip" or "ask"; nil: this Mac has no such setting
     var neverForSession: Bool?  // Settings → Permissions; nil: this Mac has no scoped yes
+    var autoJoin: Bool?  // Settings → New sessions → Join every Claude Code session; nil: this Mac has no such setting
     var polish = false
     var whisper: Bool?  // nil: this Mac has no whisper mode
     var machines = false
@@ -44,6 +45,7 @@ struct CallSettingsModel: Equatable, Sendable {
         sessionTones = prefs?.sessionTones
         newSessionPermissions = prefs?.newSessionPermissions
         neverForSession = prefs?.neverForSession
+        autoJoin = prefs?.autoJoin
         polish = status?.polish ?? false
         whisper = status?.whisper.map { $0.on }
         machines = status?.machines != nil
@@ -81,6 +83,7 @@ struct CallSettingsActions {
     var setSessionTones: (Bool) -> Void = { _ in }
     var setNewSessionPermissions: (String) -> Void = { _ in }
     var setNeverForSession: (Bool) -> Void = { _ in }
+    var setAutoJoin: (Bool) -> Void = { _ in }
     var setPolish: (Bool) -> Void = { _ in }
     var setWhisper: (Bool) -> Void = { _ in }
     var setDriveSuggest: (Bool) -> Void = { _ in }
@@ -106,6 +109,7 @@ struct CallSettingsSheet: View, Equatable {
     @State private var tonesWanted: Bool?
     @State private var permissionsWanted: String?
     @State private var neverWanted: Bool?
+    @State private var autoJoinWanted: Bool?
     @State private var outsideWanted: Bool?
     @State private var agentsWanted: Bool?
     @State private var unpairAsked = false
@@ -202,19 +206,36 @@ struct CallSettingsSheet: View, Equatable {
                         row(VocabularyCopy.menuItem, "text.book.closed", .dictionary).accessibilityIdentifier("dictionaryItem")
                     }
                 }
-                if let permissions = model.newSessionPermissions {
+                if model.newSessionPermissions != nil || model.autoJoin != nil {
                     Section {
-                        Picker(selection: Binding(get: { permissionsWanted ?? permissions },
-                                                  set: { permissionsWanted = $0; act.setNewSessionPermissions($0) })) {
-                            Text(NewSessionCopy.permissionsSkip).tag("skip")
-                            Text(NewSessionCopy.permissionsAsk).tag("ask")
-                        } label: { Label(NewSessionCopy.permissionsSetting, systemImage: "lock.open") }
-                            .pickerStyle(.menu)
-                            .accessibilityHint(NewSessionCopy.permissionsHint)
-                            .accessibilityIdentifier("newSessionPermissionsSetting")
+                        if let auto = model.autoJoin {
+                            Toggle(isOn: Binding(get: { autoJoinWanted ?? auto }, set: { autoJoinWanted = $0; act.setAutoJoin($0) })) {
+                                Label(AutoJoinCopy.setting, systemImage: "person.crop.circle.badge.plus")
+                            }
+                            .accessibilityHint(AutoJoinCopy.hint)
+                            .accessibilityIdentifier("autoJoinSetting")
+                        }
+                        if let permissions = model.newSessionPermissions {
+                            Picker(selection: Binding(get: { permissionsWanted ?? permissions },
+                                                      set: { permissionsWanted = $0; act.setNewSessionPermissions($0) })) {
+                                Text(NewSessionCopy.permissionsSkip).tag("skip")
+                                Text(NewSessionCopy.permissionsAsk).tag("ask")
+                            } label: { Label(NewSessionCopy.permissionsSetting, systemImage: "lock.open") }
+                                .pickerStyle(.menu)
+                                .accessibilityHint(NewSessionCopy.permissionsHint)
+                                .accessibilityIdentifier("newSessionPermissionsSetting")
+                        }
                     } header: { Text(NewSessionCopy.foldersTitle).brandKicker() } footer: {
-                        Text(NewSessionCopy.permissionsHint).font(.brand(.footnote)).foregroundStyle(Brand.muted)
-                            .accessibilityIdentifier("newSessionPermissionsFooter")
+                        VStack(alignment: .leading, spacing: 6) {
+                            if model.autoJoin != nil {
+                                Text(AutoJoinCopy.hint).font(.brand(.footnote)).foregroundStyle(Brand.muted)
+                                    .accessibilityIdentifier("autoJoinFooter")
+                            }
+                            if model.newSessionPermissions != nil {
+                                Text(NewSessionCopy.permissionsHint).font(.brand(.footnote)).foregroundStyle(Brand.muted)
+                                    .accessibilityIdentifier("newSessionPermissionsFooter")
+                            }
+                        }
                     }
                 }
                 if let never = model.neverForSession {
@@ -321,6 +342,7 @@ struct CallSettingsSheet: View, Equatable {
             .onChange(of: model.outside) { outsideWanted = nil }
             .onChange(of: model.newSessionPermissions) { permissionsWanted = nil }
             .onChange(of: model.neverForSession) { neverWanted = nil }
+            .onChange(of: model.autoJoin) { autoJoinWanted = nil }
             .onChange(of: model.agentsSetting) { agentsWanted = nil }
             .sheetTitle("Settings")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.buttonStyle(.automatic) } }

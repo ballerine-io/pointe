@@ -493,6 +493,17 @@ TOPICS = (
           page=(("settings", "Permissions", "Never approve for the whole session"),),
           voice=("yes for this session", "stop approving that", "never approve for the whole session"),
           doc="approvals-record.md"),
+    Topic("auto-join", "Join every Claude Code session: each session joins Pointe by itself",
+          ("join every session automatically", "auto join", "join sessions automatically", "every new session joins",
+           "sessions are not added", "session dropped off", "reopened session is gone", "stop joining new sessions",
+           "turn off auto join", "cc shortcut", "alias for claude", "לצרף כל סשן", "סשן חדש לא מצטרף"),
+          "With Join every Claude Code session on, the default, each Claude Code session joins Pointe as it starts, and "
+          "stays the same session, with its name and notes, after a resume, a /clear or a compaction. Turn it off and a "
+          "session joins only with /pointe:voice. In a terminal: pointe auto-join on or off, and pointe alias install "
+          "adds a cc shortcut that starts Claude Code.",
+          iphone=(("menu", "Join every Claude Code session"),),
+          page=(("settings", "New sessions", "Join every Claude Code session"),),
+          voice=("join every new session", "stop joining new sessions automatically")),
     Topic("accessibility", "Accessibility: VoiceOver, Reduce Motion and large text",
           ("accessibility", "voiceover", "voice over", "screen reader", "reduce motion", "stop the animation", "the dot keeps moving",
            "large text", "bigger text", "text size", "dynamic type", "נגישות", "קורא מסך", "הפחתת תנועה", "טקסט גדול"),

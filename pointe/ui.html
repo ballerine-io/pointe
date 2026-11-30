@@ -1641,6 +1641,10 @@
         </section>
         <section class="group" id="g-newsessions">
           <h3>New sessions</h3>
+          <div class="card" id="pref-auto-join-card">
+            <label class="tick"><input type="checkbox" id="pref-auto-join"> Join every Claude Code session</label>
+            <div class="hint" id="pref-auto-join-hint"></div>
+          </div>
           <div class="card" id="pref-permissions-card">
             <div class="field">Permissions for new sessions<select id="pref-permissions"><option value="skip">Skip permission prompts</option><option value="ask">Ask before actions</option></select></div>
             <div class="note" id="pref-permissions-hint"></div>
@@ -4614,6 +4618,9 @@
     text('pref-permissions-hint', NEW_SESSION_COPY.permissionsHint);
     $('pref-permissions').value = prefs['sessions.permissions'] === 'ask' ? 'ask' : 'skip';
     // The stricter choice for a scoped yes (prefs "approvals.never_for_session", off by default): SCOPED_COPY's words
+    text('pref-auto-join-hint', AUTO_JOIN_COPY.hint);
+    autoJoinLoaded = prefs['sessions.auto_join'] !== false;
+    $('pref-auto-join').checked = autoJoinLoaded;
     text('pref-never-session-hint', SCOPED_COPY.hint);
     $('pref-never-session').checked = prefs['approvals.never_for_session'] === true;
     await loadSchedule();
@@ -4924,6 +4931,17 @@
     const key = `${x.name}|${r.at}`;
     if (!answeredSeen.has(key)) { answeredSeen.set(key, Date.now()); setTimeout(() => { render(); if (answeredSeen.size > 50) answeredSeen.clear(); }, ANSWERED_MS + 50); }
     return Date.now() - answeredSeen.get(key) < ANSWERED_MS;
+  }
+  // Join every Claude Code session (prefs "sessions.auto_join", on by default): auto_join.COPY, word for word (tested)
+  const AUTO_JOIN_COPY = {
+    setting: 'Join every Claude Code session',
+    hint: 'On: each Claude Code session joins Pointe as it starts, and stays the same session after a resume, a /clear or a compaction. Off: a session joins only when you run /pointe:voice in it or add it.',
+  };
+  // Sent only when changed: turning it on is refused from a page opened over the network, and must not refuse the rest
+  let autoJoinLoaded = true;
+  function autoJoinPrefs() {
+    const on = $('pref-auto-join').checked;
+    return on === autoJoinLoaded ? {} : {'sessions.auto_join': on};
   }
   // A scoped yes (scoped_yes.py): the words, word for word scoped_yes.COPY and ScopedYesCopy in the apps (tests/test_scoped_yes_ui.py).
   const SCOPED_COPY = {
@@ -5403,7 +5421,7 @@
       microphone: $('pref-mic').value, 'turns.patience': $('pref-patience').value, 'alerts.watch_approve': $('pref-watch').checked,
       'show.on_phone': $('pref-showphone').checked, 'conflicts.on': $('pref-conflicts').checked,
       'conflicts.spoken': $('pref-conflicts-spoken').value === 'spoken', 'sessions.permissions': $('pref-permissions').value,
-      'approvals.never_for_session': $('pref-never-session').checked, ...thinkingPrefs(), ...tonesPrefs()})});
+      'approvals.never_for_session': $('pref-never-session').checked, ...autoJoinPrefs(), ...thinkingPrefs(), ...tonesPrefs()})});
     if (r.ok) { ptt.key = pendingKey; localStorage.setItem('pointe.pttKey', ptt.key); pttSetStyle($('pref-style').value); refresh(); }
     if (r.ok) localStorage.setItem('pointe.desktopAlerts', $('pref-desktop').checked ? 'on' : 'off');
     if (r.ok) { $('setok').textContent = 'Saved.'; setTimeout(() => closeSheet('settingssheet'), 500); }
