@@ -218,6 +218,7 @@ def test_the_code_comes_with_the_macs_own_check_of_the_route(world, monkeypatch)
     connect. The Mac checks the route before the code shows: its listener answers, and the name does not reach it."""
     import phone_check
 
+    monkeypatch.setattr(phone_check, "ON_MAC", True, raising=False)
     tried = []
 
     def probe(host, port, fingerprint, timeout=phone_check.TIMEOUT):

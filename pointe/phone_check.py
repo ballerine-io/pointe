@@ -13,6 +13,7 @@ import ipaddress
 import json
 import socket
 import ssl
+import sys
 from pathlib import Path
 
 LABELS = {"wifi": "Wi-Fi", "tailscale": "Tailscale", "name": "a name you route yourself (Twingate, a VPN or a tunnel)"}
@@ -22,6 +23,10 @@ HINTS = {
     "tailscale": "Is Tailscale connected on both?",
     "wifi": "Both must be on the same network; it stops working when either one moves.",
 }
+LINUX_NAME_HINT = ("Is your VPN app on, on both devices? Is the connector on this computer running? `docker ps` "
+                   "lists it; if not, run `docker start <its name>`, or `sudo systemctl start twingate-connector` "
+                   "with Twingate's Linux package.")
+ON_MAC = sys.platform == "darwin"
 GUIDE = "https://github.com/ballerine-io/pointe/blob/main/docs/phone/"
 HELP = {"wifi": GUIDE + "wifi.md#when-it-stops-working", "tailscale": GUIDE + "tailscale.md#when-it-stops-working",
         "name": GUIDE + "twingate.md#when-it-stops-working"}
@@ -75,6 +80,15 @@ def probe(host: str, port: int, fingerprint: str, timeout: float = TIMEOUT) -> s
     return "ok" if hashlib.sha256(der).hexdigest() == fingerprint else "other_certificate"
 
 
+def _here() -> str:
+    """This machine, as the words name it: HINTS and RouteCopy are the phone's words for a Mac."""
+    return "Mac" if ON_MAC else "computer"
+
+
+def _hint(kind: str) -> str:
+    return HINTS[kind] if ON_MAC or kind != "name" else LINUX_NAME_HINT
+
+
 def _result(ok, kind: str, host: str, said: str, fix: str | None) -> dict:
     return {"ok": ok, "kind": kind, "label": LABELS[kind], "host": host, "said": said, "fix": fix, "help": HELP[kind]}
 
@@ -94,23 +108,24 @@ def check(state: Path, port: int, host: str | None = None, wifi: str | None = No
     kind = route_kind(host)
     listen = (config.get("listen") or ["127.0.0.1"])[0]
     if kind == "wifi" and wifi and wifi != host:
-        return _result(False, kind, host, f"This Mac's Wi-Fi address is now {wifi}, not {host}.",
+        return _result(False, kind, host, f"This {_here()}'s Wi-Fi address is now {wifi}, not {host}.",
                        "Connect your phone again: Settings → Phone → Connect your phone.")
     at_listener = probe(listen, port, fingerprint)
     if at_listener != "ok":
         return _result(False, kind, host, f"Pointe's phone listener does not answer on {listen}:{port}.", START_POINTE)
     if kind != "name" and host == listen:
-        return _result(True, kind, host, f"{host} reaches this Mac's Pointe.", None)
+        return _result(True, kind, host, f"{host} reaches this {_here()}'s Pointe.", None)
     seen = probe(host, port, fingerprint)
     if seen == "ok":
-        return _result(True, kind, host, f"{host} reaches this Mac's Pointe.", None)
+        return _result(True, kind, host, f"{host} reaches this {_here()}'s Pointe.", None)
     if seen == "no_name":
-        return _result(None, kind, host, f"This Mac can't look up {host}, so it can't check the route.",
-                       f"If your phone can't reach it either: {HINTS[kind]}")
+        return _result(None, kind, host, f"This {_here()} can't look up {host}, so it can't check the route.",
+                       f"If your phone can't reach it either: {_hint(kind)}")
     if seen == "other_certificate":
-        return _result(False, kind, host, f"{host} answers with another certificate: it does not reach this Mac's Pointe.",
-                       f"Check where the name points: it must reach this Mac's port {port}.")
-    return _result(False, kind, host, f"{host} does not reach this Mac.", HINTS[kind])
+        return _result(False, kind, host,
+                       f"{host} answers with another certificate: it does not reach this {_here()}'s Pointe.",
+                       f"Check where the name points: it must reach this {_here()}'s port {port}.")
+    return _result(False, kind, host, f"{host} does not reach this {_here()}.", _hint(kind))
 
 
 def _fingerprint(state: Path) -> str:
@@ -125,7 +140,7 @@ def lines(found: dict | None) -> list[str]:
     """For `pointe doctor`: the route paired now and what the check found."""
     if found is None:
         return ["  not set up: Settings → Phone → Connect your phone on the page, or pointe pair tailscale, wifi or host <name>"]
-    out = [f"  route    {found['host']} ({found['label']})"]
+    out = [f"  route    {found['host']} · {found['label']}"]
     mark = {True: "ok      ", False: "PROBLEM ", None: "unknown "}[found["ok"]]
     out.append(f"  {mark} {found['said']}")
     if found["fix"]:
