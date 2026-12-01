@@ -498,8 +498,9 @@ def test_a_text_model_server_that_is_no_longer_pointes_gets_no_transcript_until_
     local.recheck()
     assert asyncio.run(vendors.text("local:m", "a transcript")) == "yes"
     daemon = ast.parse((Path(local.__file__).parent / "daemon.py").read_text())
-    liveness = next(f for f in ast.walk(daemon) if isinstance(f, ast.AsyncFunctionDef) and f.name == "_liveness")
-    assert "local.recheck" in ast.unparse(liveness), "the daemon's 5-second round checks it again"
+    steps = {f.name: ast.unparse(f) for f in ast.walk(daemon) if isinstance(f, ast.AsyncFunctionDef)}
+    assert "local.recheck" in steps["_recheck_local"] and "_recheck_local" in steps["_liveness_round"], \
+        "the daemon's 5-second round checks it again"
 
 
 def test_a_server_the_user_points_local_url_at_is_theirs_and_not_rechecked(state, monkeypatch):

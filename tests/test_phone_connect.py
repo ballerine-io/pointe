@@ -84,7 +84,10 @@ def test_a_typed_name_that_resolves_to_a_private_address_is_offered_on_loopback(
     ("public.example.com", True, "public internet address"),
     ("bad name;rm", False, "not a host name"),
 ])
-def test_a_typed_name_that_does_not_check_out_says_why(pair, name, usable, said):
+def test_a_typed_name_that_does_not_check_out_says_why(pair, name, usable, said, monkeypatch):
+    import phone_check
+
+    monkeypatch.setattr(phone_check, "ON_MAC", True)  # the words name the Mac on a Mac (a Linux hub says "computer")
     found = pair.routes(name)
     route = next(r for r in found["routes"] if r["kind"] == "host")
     assert route["usable"] is usable and said in route["problem"] and not route["recommended"]
