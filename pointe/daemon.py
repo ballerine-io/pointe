@@ -9704,11 +9704,27 @@ async def _started(session: Session, start_id) -> None:
         REGISTRY.save()
     else:
         state.started_joined = (session.id, time.time())  # "rename it" now means this one
+        if start.how in OWNER_HOWS:
+            await _pin_to_joined(session)
     logger.info(f"{session.name} joined: started by Pointe ({start.how})")
     if not late:
         await _night_joined(session, start.id)
     if start.prompt and not late:
         asyncio.create_task(_first_prompt(session, start.prompt))
+
+
+OWNER_HOWS = ("voice", "page", "phone")  # a start or an add the owner asked for just now; not a night shift's
+
+
+async def _pin_to_joined(session: Session) -> None:
+    """In session mode, a session the owner just started, reopened or added takes the pin: the next words are for it.
+    A call on 2026-12-01: pinned to one session by a tap, the owner reopened another from the phone, heard "<it> is on
+    the voice now", and the next two requests went to the old pin."""
+    if REGISTRY.mode != "session" or REGISTRY.active is session:
+        return
+    logger.info(f"pin follows the session the owner brought in: {session.name}"
+                + (f" (was {REGISTRY.active.name})" if REGISTRY.active else ""))
+    await activate(session)
 
 
 async def _first_prompt(session: Session, prompt: str) -> None:
@@ -10034,11 +10050,17 @@ async def _add(items: list[discovery.Found], how: str) -> dict:
         except HTTPException as e:
             problems.append(f"{f.name} could not join: {e.detail}.")
     FOUND["at"] = 0.0  # the list changed: the next look lists again
+    focused = None
+    if how in OWNER_HOWS and len(joined) == 1 and not reopening and REGISTRY.mode == "session":
+        focused = next((s for s in REGISTRY.sessions.values() if s.name == joined[0]), None)
+        if focused is not None:
+            await _pin_to_joined(focused)
     result = {"joined": joined, "reopening": reopening, "problems": problems}
     stay = [f.name for f in items if not f.approvals and (f.name in joined or f.name in reopening)]
     notes = []
     if joined:
-        notes.append("Say in one line which sessions are on the voice now.")
+        notes.append("Say in one line which sessions are on the voice now"
+                     + (f", and that session mode now focuses on {focused.name}." if focused is not None else "."))
     if reopening:
         notes.append((f"Claude Code opens {claude_code.opens_where()}. " if any(f.harness == "claude-code" for f in items
                       if f.state == "recent") else "") + "A reopened session joins by itself in a moment and is announced then.")
@@ -11095,7 +11117,9 @@ async def _join(body: dict) -> dict:
         await say(f"[session joined] {session.name}, a session {session.owner} started on this machine through their "
                   f"own voice, is on the voice now. It is {session.owner}'s. Say so in a few words.")
     elif state.conn and started:
-        await say(f"[session joined] {session.name}, the session the user asked to start, is on the voice now. Say so in a few words.")
+        focus = " Session mode now focuses on it." if REGISTRY.mode == "session" and REGISTRY.active is session else ""
+        await say(f"[session joined] {session.name}, the session the user asked to start, is on the voice now.{focus} "
+                  f"Say so in a few words.")
     elif state.conn and len(REGISTRY.sessions) > 1 and not body.get("attached"):  # an added one: its tool or tap says so
         await say(_about(f"[session joined] {session.name} is now available. Mention it in a few words.", session.name,
                          "joined", "joined the voice"))
@@ -12644,8 +12668,14 @@ async def mode_by_click(request: Request):
     if mode != REGISTRY.mode:
         await _drop_old_topic()  # before the mode moves: the news held for the way back is said after the cut
         result = _apply_mode(mode)
-        target = f" pinned to {result['pinned_to']}" if result.get("pinned_to") else ""
-        if state.conn is not None:
+        pinned = REGISTRY.active if mode == "session" else None
+        if state.conn is not None and pinned is not None:
+            # Said, not only shown: the pin is the session left active, maybe hours ago, and a tap on the switch
+            # names none (a call on 2026-12-01: pinned silently, the next requests went to a session nobody chose).
+            await activate(pinned)
+            await _say_exactly(_focus_line(pinned), "mode changed by click")
+        elif state.conn is not None:
+            target = f" pinned to {result['pinned_to']}" if result.get("pinned_to") else ""
             await state.conn.injector.inject(f"[mode changed by click] Now in {mode} mode{target}. The screen shows it: "
                                              f"do not announce it.", False)
     return {"mode": REGISTRY.mode}

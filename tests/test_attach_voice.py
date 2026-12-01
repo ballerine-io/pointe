@@ -125,6 +125,13 @@ def test_a_description_is_read_back_exactly_and_nothing_joins(world):
     assert _names(world.d) == ["shop"]
 
 
+def test_in_session_mode_a_session_added_by_voice_takes_the_pin(world):
+    d = world.d
+    d.REGISTRY.mode = "session"
+    result = run((d, "connect to the session about the recent pentest"), (d, "Yes."))
+    assert result["joined"] == ["pentest-recon"] and d.REGISTRY.active.name == "pentest-recon", result
+
+
 @pytest.mark.parametrize("yes", ["Yes.", "go ahead", "כן"])
 def test_a_plain_yes_joins_it_exactly_as_pointe_voice_in_it_would(world, yes):
     d = world.d
