@@ -724,12 +724,14 @@ def site(ctx: Ctx) -> str:
     hand = site_changes(ctx, since)
     branch = f"rel-{ctx.version.replace('.', '-')}"
     need(creds.wrangler())
-    if hand and not (getattr(ctx.args, "site_approved", False) or ctx.state.fact("site_approved")):
+    held = getattr(ctx.args, "hold_site", False)
+    if (hand or held) and not (getattr(ctx.args, "site_approved", False) or ctx.state.fact("site_approved")):
         if not ctx.state.fact("preview"):
             sh(["site/deploy.sh", branch], cwd=ctx.tree, timeout=900)
             ctx.state.set(preview=PREVIEW.format(branch=branch))
-        raise Stop(f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}): " + ", ".join(hand[:6]),
-                   f"The owner looks at {ctx.state.fact('preview')}, then: tools/release resume --site-approved", waiting=True)
+        why = (f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}): " + ", ".join(hand[:6])
+               if hand else "the site is held for the owner (--hold-site)")
+        raise Stop(why, f"The owner looks at {ctx.state.fact('preview')}, then: tools/release resume --site-approved", waiting=True)
     if getattr(ctx.args, "site_approved", False):
         ctx.state.set(site_approved=True)
     sh(["python3", "tools/roadmap.py"], cwd=ctx.tree, timeout=300)
@@ -740,7 +742,7 @@ def site(ctx: Ctx) -> str:
     sh(["site/deploy.sh"], cwd=ctx.tree, timeout=900)
     ctx.state.set(site_deployed_from=git(ctx, "rev-parse", "HEAD"))
     seen = f"the owner's look at {ctx.state.fact('preview')}" if ctx.state.fact("preview") else "the owner's approval (--site-approved)"
-    return "site deployed to production" + (f" ({len(hand)} hand-written page(s), after {seen})" if hand else " (only generated changes)")
+    return "site deployed to production" + (f" ({len(hand)} hand-written page(s), after {seen})" if hand else f" (only generated changes, after {seen})" if held else " (only generated changes)")
 
 
 def dry_site(ctx: Ctx) -> str:
@@ -748,7 +750,8 @@ def dry_site(ctx: Ctx) -> str:
     hand = site_changes(ctx, since)
     probe = creds.wrangler()
     words = (f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}) ({', '.join(hand[:5])}): a cut deploys a "
-             "preview and waits for the owner's look" if hand else "only generated site changes: a cut deploys production")
+             "preview and waits for the owner's look" if hand else "only generated site changes, held (--hold-site): a cut deploys a preview "
+             "and waits for the owner's look" if getattr(ctx.args, "hold_site", False) else "only generated site changes: a cut deploys production")
     if not probe.ok:
         raise Stop(f"dry run: {words}; and {probe.detail}", probe.fix, waiting=True)
     return f"dry run: {words}; wrangler is signed in; nothing deployed"

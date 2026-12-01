@@ -214,6 +214,19 @@ class Ctx:
         LOG.write(text)
 
 
+KEPT_FLAGS = ("suite_from_ci", "hold_site")
+
+
+def keep_flags(ctx: Ctx) -> None:
+    """A flag given once holds for the version: kept in its state and put back on every resume. A resume without
+    --suite-from-ci ran the full suite on the owner's Mac (0.12.1)."""
+    for flag in KEPT_FLAGS:
+        if getattr(ctx.args, flag, False):
+            ctx.state.set(**{flag: True})
+        elif ctx.state.fact(flag):
+            setattr(ctx.args, flag, True)
+
+
 def run_steps(ctx: Ctx, steps: list[Step]) -> dict[str, Outcome]:
     """Each step in order, skipping the done ones. A stop on one path does not hold up another: the iPhone upload
     waiting for Xcode's account does not keep the Linux checks from running. Steps that need it are blocked."""

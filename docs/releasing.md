@@ -22,7 +22,7 @@ docs, tests or `bench/` alone needs no version.
 ```
 tools/release plan                              what the next release carries, whether it is ready, who must act
 tools/release cut X.Y.Z --dry-run               every check below, nothing published: no push, tag, release, upload or deploy
-tools/release cut X.Y.Z --summary "…" --notes notes.md
+tools/release cut X.Y.Z --summary "…" --notes notes.md [--hold-site] [--suite-from-ci]
 tools/release resume                            after an outage, an expired sign-in, or a person's step
 tools/release status                            each step and its state
 ```
@@ -56,7 +56,8 @@ each does by hand:
    longer the draft, the prerelease becomes Latest, and `releases/latest/download/Pointe.dmg` must answer 200 with the
    image's SHA-256. Then `apps.json`, the roadmap's votes, and the site: a preview for the owner first when a page
    written by hand changed since the site was last deployed to production (the newest release on this clone whose site
-   step is done; with no record of one, the preview), production directly when only generated content did. The site is
+   step is done; with no record of one, the preview), production directly when only generated content did, unless
+   the cut has `--hold-site` (the preview and the wait whatever changed; kept for resume like `--suite-from-ci`). The site is
    deployed only after the promotion, so its `install.sh` never pins a prerelease. Then the live checks: the hero line,
    `/pointe/install.sh` (the repository's bytes, pinning this version, which is Latest), the download.
 7. **Distribution:** TestFlight's internal group (automatic once Apple has processed the build); the external group,

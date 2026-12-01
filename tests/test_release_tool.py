@@ -202,6 +202,39 @@ def test_the_site_waits_for_the_owner_when_hand_written_pages_changed_since_its_
     assert ctx.state.fact("site_deployed_from") == git("rev-parse", "HEAD")
 
 
+def test_hold_site_and_suite_from_ci_are_kept_for_resume_and_a_held_site_waits_with_nothing_hand_written(tmp_path, monkeypatch):
+    """0.12.1: a resume without --suite-from-ci ran the full suite on the owner's Mac. 0.12.2: the owner had not yet seen
+    the live site, and only generated pages had changed since it was deployed, so only --hold-site keeps production for
+    his look. Both flags are kept in the release's state, so a resume cannot drop them."""
+    ctx = ctx_for(tmp_path, suite_from_ci=True, hold_site=True)
+    core.keep_flags(ctx)
+    later = Ctx(root=ROOT, version="9.9.9", dry_run=False, state=State(tmp_path / "state.json"), work=tmp_path,
+                tree=tmp_path / "tree", args=type("A", (), {})())
+    core.keep_flags(later)
+    assert later.args.suite_from_ci and later.args.hold_site
+
+    repo = later.tree
+    repo.mkdir()
+    env = {**os.environ, "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "base"], ["tag", "v9.9.8"], ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env=env)
+    State(tmp_path / "home" / "9.9.8" / "state.json").mark("publish.site", "done")
+    later.work = tmp_path / "home" / "9.9.9"
+    deploys = []
+    real_sh = steps.sh
+    monkeypatch.setattr(steps, "sh", lambda cmd, *a, **k: deploys.append(cmd[1:]) or subprocess.CompletedProcess(cmd, 0, "", "")
+                        if cmd[0] in ("site/deploy.sh", "python3") else real_sh(cmd, *a, **k))
+    monkeypatch.setattr(steps, "fetch", lambda ctx: None)
+    monkeypatch.setattr(steps.creds, "wrangler", lambda: steps.creds.Probe("wrangler", True, "signed in"))
+    assert steps.site_changes(later, steps.site_baseline(later)) == []
+    with pytest.raises(Stop) as e:
+        steps.site(later)
+    assert e.value.waiting and "--hold-site" in e.value.why and "--site-approved" in e.value.how
+    assert [] not in deploys, "never production while held"
+    later.args.site_approved = True
+    assert "site deployed to production" in steps.site(later) and [] in deploys
+
+
 def test_never_latest_before_the_disk_image_and_never_with_draft_notes(tmp_path, monkeypatch):
     ctx = ctx_for(tmp_path)
     ctx.state.set(notes=str(tmp_path / "notes.md"), dmg_sha="d" * 64)

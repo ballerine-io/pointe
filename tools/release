@@ -13,7 +13,9 @@ is promoted), --no-wait (stop instead of waiting for CI), --site-approved (the o
 build on this Mac, not in the release workflow), --platforms mac,linux (leave the iPhone app out:
 no upload, and the tag's ui run gates on its Mac jobs only), --mac-app PATH (a Pointe.app notarized in Xcode's Organizer
 when xcodebuild cannot use Xcode's account: the image is made from it), --suite-from-ci (when the Mac is too loaded for
-the local suite: CI's full suite on the same commit stands in, and the report says the Mac-only tests did not run).
+the local suite: CI's full suite on the same commit stands in, and the report says the Mac-only tests did not run),
+--hold-site (the site gets a preview and waits for the owner even when only generated pages changed). Both are kept for
+resume.
 
 Idempotent: each step's outcome is kept in a state file per version in the clone's git folder (pointe-release/<version>/),
 done steps are not run again, and a step that changes something outside first asks what is already there. One run at a
@@ -61,6 +63,7 @@ def run(ctx: Ctx) -> int:
         if not wanted <= {"iphone", "mac", "linux"} or "linux" not in wanted:
             raise Fail("--platforms takes iphone, mac and linux (linux, the tarball, is always in a release)")
         ctx.state.set(platforms=",".join(sorted(wanted)))
+    core.keep_flags(ctx)
     with Lock(HOME / "lock"):
         ctx.state.set(version=ctx.version, dry_run=ctx.dry_run, started=ctx.state.fact("started") or core.now())
         ctx.say(f"Pointe {ctx.version}: {'dry run (nothing is published)' if ctx.dry_run else 'release'}; state {ctx.state.path}")
@@ -250,7 +253,9 @@ def main(argv: list[str]) -> int:
         c.add_argument("--no-wait", action="store_true")
         c.add_argument("--site-approved", action="store_true")
         c.add_argument("--adopt", action="store_true")
-        c.add_argument("--suite-from-ci", action="store_true")
+        c.add_argument("--suite-from-ci", action="store_true", help="CI's full suite on the commit stands in for the local one; kept for resume")
+        c.add_argument("--hold-site", action="store_true",
+                       help="the site gets a preview and waits for --site-approved even with only generated changes; kept for resume")
         c.add_argument("--asc-key-file", action="store_true",
                        help="upload the iPhone build with altool, the API key in a 0600 file removed after: only with the owner's yes")
         c.add_argument("--mac-app", help="a Pointe.app already notarized (Xcode's Organizer): the disk image is made from it")
