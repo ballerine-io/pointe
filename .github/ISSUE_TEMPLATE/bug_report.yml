@@ -31,7 +31,7 @@ body:
     attributes:
       label: "`pointe doctor` output"
       description: |
-        Run `/pointe:doctor` in a session, or `bin/pointe doctor`, and paste the output. It says whether each key was
+        Run `/pointe:doctor` in a Claude Code session, or `pointe doctor` in a terminal, and paste the output. It says whether each key was
         found, never its value. It does name your agents and machine: remove anything you do not want public.
       render: text
     validations:
@@ -45,6 +45,7 @@ body:
         - Claude Code
         - OpenCode
         - Codex CLI
+        - An agent (OpenClaw, Hermes, ...)
         - A session on another machine (node)
     validations:
       required: true
@@ -60,6 +61,7 @@ body:
       multiple: true
       options:
         - Page in Chrome on the Mac
+        - Mac app
         - iPhone app
         - Page in a phone browser
         - Page in another desktop browser

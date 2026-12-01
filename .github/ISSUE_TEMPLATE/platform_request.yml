@@ -1,0 +1,51 @@
+name: Platform request
+description: Ask for Pointe on an operating system, a device or a browser it does not support yet.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pointe's call runs on a Mac, or on Linux as a hub; its clients are the page in Chrome, the Mac app and the
+        iPhone app. Some platforms already have an issue: Android
+        ([#15](https://github.com/ballerine-io/pointe/issues/15)), Windows
+        ([#16](https://github.com/ballerine-io/pointe/issues/16)), Safari and Firefox
+        ([#8](https://github.com/ballerine-io/pointe/issues/8)). Add a 👍 there instead of opening a new one.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of platform
+      options:
+        - A phone or tablet client (Android, iPad, ...)
+        - A desktop operating system (Windows, a Linux distribution, ...)
+        - A browser for the call page (Safari, Firefox, Arc, ...)
+        - A device or input (a watch, a car, a headset, Talon, a foot pedal, ...)
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and version
+      placeholder: e.g. Android 16 on a Pixel 9, Windows 11 with WSL2, Safari 26
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: How you would use Pointe there
+      description: Which part you need on it (the call, a client, a machine whose sessions Pointe reaches), and why.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried, and what happened
+      description: If you tried Pointe there already, what worked and what did not. Leave out keys, links and transcripts.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you help?
+      options:
+        - "Yes, I could build it with some guidance"
+        - "I could test it on that platform"
+        - "No"
