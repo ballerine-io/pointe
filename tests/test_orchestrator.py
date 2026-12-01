@@ -317,6 +317,9 @@ def test_o05_negating_a_multi_word_name_removes_all_of_it():
     ("leave lantern alone, bluebell should rebase", "bluebell/dev"),
     ("חוץ מ bluebell תגיד ל river lantern", "river-lantern/main"),
     ("not lantern, bluebell", "bluebell/dev"),
+    ("you don't have to ask bluebell, river lantern should do it", "river-lantern/main"),  # a call on 2026-11-30
+    ("no need to tell lantern, bluebell should rebase", "bluebell/dev"),
+    ("you don't need to ask lantern. Bluebell should rebase.", "bluebell/dev"),
 ])
 def test_o06_more_negation_forms(said, expected):
     assert [s.name for s in named_sessions(said, [BLUEBELL, LANTERN])] == [expected]
