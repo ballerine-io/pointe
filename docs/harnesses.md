@@ -108,8 +108,15 @@ the same session the user is typing in.
 | Discover | `GET /api/session?limit=` and `GET /api/session/active`: active sessions and ones touched in the last 2 hours are open, older ones recent; both join the same way (the service keeps them all) |
 | Auth | the service URL from `opencode service status` (random localhost port) and HTTP Basic (`opencode` and the password in `~/.config/opencode/service.json`), read when needed and never logged |
 
-Verified against OpenCode v2.0.27's OpenAPI spec and live, read-only (sessions, mirror, event stream). An end-to-end
-call with a real OpenCode model (a prompt, a spoken report, a voice approval) has not been run yet.
+Verified against OpenCode v2.0.27's OpenAPI spec and live, read-only (sessions, mirror, event stream). End to end on
+2026-12-02, Pointe 0.12.4 with OpenCode v2.3.2 (a real model, `bash` set to `ask`), with no microphone: a call with
+replies shown as text, a request typed through `/voice/say`, and yes and no handed to the daemon as the ears hand a
+final transcript. "Ask calc to add a subtract function … then run python3 -m unittest" was sent ("Sent to calc."), the
+session made the edits, its permission request was read out ("calc wants to run: python3 unittest. Should it?"), a
+spoken yes approved it ("Approved."), the result came back ("python3 -m unittest ran 1 test and passed (OK).") and so
+did the answer to "What did calc do?". A tap on the request (`/voice/approve`) approved it the same way, and a spoken no
+denied it in OpenCode ("Denied.", then the session's own "the unittest run was denied"). A typed yes approved nothing
+and the question was asked again, as for every harness. Not checked: `/voice` installed by `--install-command`.
 
 ## Codex CLI (`pointe/harnesses/codex.py`)
 
