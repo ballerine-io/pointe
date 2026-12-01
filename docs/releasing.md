@@ -57,7 +57,9 @@ each does by hand:
    image's SHA-256. Then `apps.json`, the roadmap's votes, and the site: a preview for the owner first when a page
    written by hand changed since the site was last deployed to production (the newest release on this clone whose site
    step is done; with no record of one, the preview), production directly when only generated content did, unless
-   the cut has `--hold-site` (the preview and the wait whatever changed; kept for resume like `--suite-from-ci`). The site is
+   the cut has `--hold-site` (the preview and the wait whatever changed; kept for resume like `--suite-from-ci`). If a
+   hand-written page changed on main after the preview the owner approved, the resume deploys a new preview and waits
+   again: his yes is for the pages he saw. The site is
    deployed only after the promotion, so its `install.sh` never pins a prerelease. Then the live checks: the hero line,
    `/pointe/install.sh` (the repository's bytes, pinning this version, which is Latest), the download.
 7. **Distribution:** TestFlight's internal group (automatic once Apple has processed the build); the external group,

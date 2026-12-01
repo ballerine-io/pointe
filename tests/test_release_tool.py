@@ -231,6 +231,19 @@ def test_hold_site_and_suite_from_ci_are_kept_for_resume_and_a_held_site_waits_w
         steps.site(later)
     assert e.value.waiting and "--hold-site" in e.value.why and "--site-approved" in e.value.how
     assert [] not in deploys, "never production while held"
+
+    # Fixers kept pushing to main while the owner looked: his yes is for the preview's pages, not main's new ones.
+    (repo / "site/pointe").mkdir(parents=True)
+    (repo / "site/pointe/index.html").write_text("<h1>A hero he never saw</h1>\n")
+    for args in (["add", "."], ["commit", "-q", "-m", "hero"], ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env=env)
+    later.args.site_approved = True
+    deploys.clear()
+    with pytest.raises(Stop) as e:
+        steps.site(later)
+    assert e.value.waiting and "site/pointe/index.html" in e.value.why
+    assert deploys == [["rel-9-9-9"]], "a new preview, never production"
+    assert not later.state.fact("site_approved")
     later.args.site_approved = True
     assert "site deployed to production" in steps.site(later) and [] in deploys
 
