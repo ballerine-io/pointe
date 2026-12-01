@@ -4406,3 +4406,33 @@ def test_orchestrator_the_brains_target_is_never_swapped_for_the_thread(d, monke
     result = asyncio.run(d._send("Bug report: reading the history failed."))
     assert sent == [] and "quarry" in result["error"] and "atlas" in result["error"], result
 
+
+def _switch(d, conversation, name):
+    async def scenario():
+        now = time.time()
+        d.state.conversation[:] = conversation
+        d.state.last_utterance, d.state.last_user_speech_at, d.state.last_switch_at = conversation[-1][1], now, now - 30
+        p = Params(name=name)
+        await d.switch_session(p)
+        return p.results[0]
+
+    return asyncio.run(scenario())
+
+
+def test_switch_a_correction_that_names_one_session_switches(d):
+    add(d, "a", "atlas"), add(d, "q", "quarry")
+    d.REGISTRY.set_active("a")
+    talk = [("assistant", "Sent to atlas."), ("user", "No, why atlas?"),
+            ("assistant", "My mistake: session mode pinned everything to atlas."), ("user", "The quarry.")]
+    assert _switch(d, talk, "quarry").get("active") == "quarry"
+    d.REGISTRY.set_active("a")
+    talk[-1] = ("user", "The quarry is slow today.")  # about quarry, not a pick of it
+    assert "error" in _switch(d, talk, "quarry")
+
+
+def test_switch_a_yes_to_the_offered_reroute_switches(d):
+    add(d, "a", "atlas"), add(d, "q", "quarry")
+    d.REGISTRY.set_active("a")
+    talk = [("assistant", "Atlas didn't start the review; it doesn't have the plans. Send it to quarry instead?"),
+            ("user", "Yeah.")]
+    assert _switch(d, talk, "quarry").get("active") == "quarry"

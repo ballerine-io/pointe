@@ -9254,13 +9254,43 @@ async def list_sessions(params: FunctionCallParams):
     await params.result_callback({"sessions": _fleet_slim(sessions), **_fleet_listing(params.arguments)})
 
 
+_REROUTE_OFFER = re.compile(r"\binstead\b|\b(?:send|move|give|take) (?:it|that|this|them) (?:to|over to)\b", re.I)
+
+
 def _switch_the_bot_offered() -> Session | None:
-    """"Want me to switch to beta?" "Yes." Safe: a switch approves nothing, and a pending request is read out after it."""
+    """"Want me to switch to beta?" "Yes." Or a yes to its offer to send there ("Send it to beta instead?"), when the
+    question names one session. Safe: a switch approves nothing, and a pending request is read out after it."""
     if permission_answer(state.last_utterance) != "allow":
         return None
     last_bot = next((text for who, text in reversed(state.conversation) if who == "assistant"), "")
     groups = name_groups(last_bot, list(REGISTRY.sessions.values()))
-    return groups[0][0] if switch_intent(last_bot) and len(groups) == 1 and len(groups[0]) == 1 else None
+    if switch_intent(last_bot) and len(groups) == 1 and len(groups[0]) == 1:
+        return groups[0][0]
+    question = next((q for q in reversed(re.split(r"(?<=[.!?])\s+", last_bot.strip())) if q.endswith("?")), "")
+    asked = name_groups(question, list(REGISTRY.sessions.values()))
+    return asked[0][0] if _REROUTE_OFFER.search(question) and len(asked) == 1 and len(asked[0]) == 1 else None
+
+
+# Words around a bare pick of a session: "No, the CTO-T.", "I meant quarry", "quarry, sorry".
+_PICK_FILLER = set("no nope not the i meant mean said say it it's its is was that one session sorry oh um uh please "
+                   "yes yeah actually wait to on in".split())
+
+
+def _picked_by_name() -> Session | None:
+    """The user's words are one session's name and nothing else that says anything ("No, why legal?" ... "The CTO-T."):
+    a pick of it, after a misroute, a question or a correction. A switch approves nothing and sends nothing, so a pick
+    may switch; "the quarry is slow today" says something about it, and does not."""
+    from sessions import _similar
+
+    said = state.last_utterance or ""
+    groups = name_groups(said, list(REGISTRY.sessions.values()))
+    if len(groups) != 1 or len(groups[0]) != 1:
+        return None
+    picked = groups[0][0]
+    name = re.findall(r"[^\W_]+", picked.name.lower())
+    rest = [w for w in re.findall(r"[^\W_]+", said.lower()) if w not in _PICK_FILLER
+            and not any(_similar(w, n) >= 0.75 or (len(w) > len(n) and w.startswith(n)) for n in name)]
+    return picked if not rest else None
 
 
 async def switch_session(params: FunctionCallParams):
@@ -9273,7 +9303,7 @@ async def switch_session(params: FunctionCallParams):
         await params.result_callback({"active": REGISTRY.active.name, "mode": REGISTRY.mode})
         return
     fresh = await _await_fresh_speech(state.last_switch_at)
-    offered = _switch_the_bot_offered() if fresh else None
+    offered = (_switch_the_bot_offered() or _picked_by_name()) if fresh else None
     if offered:
         await params.result_callback(await _focus_by_voice(offered))
         return
