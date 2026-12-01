@@ -25,7 +25,7 @@ enum WhisperCopy {
     static let turnOn = "Turn on"
     static let notNow = "Not now"
     static let back = "Back to normal"
-    static let failed = "Whisper mode did not change: the voice is not reachable."
+    static let failed = "Whisper mode did not change."
     static let folded = "Whisper mode"  // the title of a folded card, which shares its one line with Show notes
     static let showNotes = "Show notes"
     static let hideNotes = "Hide notes"
