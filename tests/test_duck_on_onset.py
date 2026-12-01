@@ -171,7 +171,7 @@ def test_a_client_that_ducks_itself_says_so_in_its_hello():
     for caps, duckable in ((["ptt", "resume", "duck"], True), (["ptt", "resume"], False)):
         link.serializer = __import__("phone").PhoneSerializer()
         link.token, link.grace, link._text, link._wake = "t", 0, [], asyncio.Event()
-        link._audio, link._audio_bytes = [], 0
+        link._audio, link._audio_bytes, link._held = [], 0, False
         link._hello(json.dumps({"type": "hello", "protocol": 5, "capabilities": caps}))
         assert link.duckable is duckable
 
