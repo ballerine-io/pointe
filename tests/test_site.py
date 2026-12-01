@@ -124,6 +124,7 @@ def test_the_hero_draws_how_the_parts_connect_and_holds_still_without_motion():
                  "OpenCode", "OpenClaw", "Hermes Agent", "A2A", "OpenAI-compatible"):
         assert word in hero, word
     assert "—" not in hero
+    assert "Call server." in hero and "on server" in hero and ">server<" in hero and "kite" not in hero
     css = (SITE / "pointe" / "style.css").read_text()
     moving = css[css.index("@media (prefers-reduced-motion: no-preference) {\n  .cx-live"):]
     assert ".cx-live .cx-mach { animation" in moving
