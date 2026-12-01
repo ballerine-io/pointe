@@ -55,18 +55,11 @@ struct PairView: View {
                     }
                 }
             } else if scanning {
-                ZStack {  // under the camera: what shows before it starts, without one, or when it was not allowed
-                    VStack(spacing: 8) {
-                        Image(systemName: "qrcode.viewfinder").font(.system(size: 36, weight: .light)).foregroundStyle(Brand.dim)
-                        Text("Point the camera at the code").font(.brand(.footnote)).foregroundStyle(Brand.dim)
-                    }
-                    .accessibilityHidden(true)
-                    Scanner { code in
-                        if PairingLink(code) != nil { problem = nil; flow.scanned(code) }
-                        else { problem = "That code is not a Pointe pairing code."; misread += 1 }
-                    }
-                    .id("\(flow.attempt)-\(misread)")  // a code cancelled, refused or not Pointe's: the camera reads again
+                CameraScanner { code in
+                    if PairingLink(code) != nil { problem = nil; flow.scanned(code) }
+                    else { problem = Self.notPairing(code, paired: flow.pairing != nil); misread += 1 }
                 }
+                .id("\(flow.attempt)-\(misread)")  // a code cancelled, refused or not Pointe's: the camera reads again
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.cameraHeight(room: room, rest: whole - camera))
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { camera = $0 }
@@ -106,7 +99,13 @@ struct PairView: View {
     }
 
     private func use() {
-        if PairingLink(link) != nil { problem = nil; flow.scanned(link) } else { problem = "That link is not a Pointe pairing link." }
+        if PairingLink(link) != nil { problem = nil; flow.scanned(link) }
+        else { problem = MachineLine(link) != nil ? PeopleCopy.inviteNotPairing(paired: flow.pairing != nil) : "That link is not a Pointe pairing link." }
+    }
+
+    /// A machine invite is a Pointe code too: say where it goes, not that it is not Pointe's.
+    static func notPairing(_ code: String, paired: Bool) -> String {
+        MachineLine(code) != nil ? PeopleCopy.inviteNotPairing(paired: paired) : "That code is not a Pointe pairing code."
     }
 }
 
@@ -132,6 +131,43 @@ struct ScanInsideSheet: View {
         .padding(20)
         .presentationDetents([.medium])
         .background(Brand.background)
+    }
+}
+
+/// The camera and what shows under it: before it starts, without one, or, with camera access off, why and the way to
+/// turn it on (a denied camera only stayed dark, with no word of it).
+struct CameraScanner: View {
+    let found: (String) -> Void
+    @State private var off = Self.accessOff
+    @Environment(\.scenePhase) private var phase
+
+    static let pointAt = "Point the camera at the code"
+    static let cameraOff = "Pointe can't use the camera. Turn it on in Settings, or paste the link instead: on the Mac, Can't scan? Copy the link."
+    static var accessOff: Bool { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) }
+
+    var body: some View {
+        ZStack {
+            if off {
+                VStack(spacing: 10) {
+                    Text(Self.cameraOff).font(.brand(.footnote)).foregroundStyle(Brand.muted).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                    .accessibilityIdentifier("cameraSettings")
+                }
+                .padding(16)
+            } else {
+                VStack(spacing: 8) {
+                    Image(systemName: "qrcode.viewfinder").font(.system(size: 36, weight: .light)).foregroundStyle(Brand.dim)
+                    Text(Self.pointAt).font(.brand(.footnote)).foregroundStyle(Brand.dim)
+                }
+                .accessibilityHidden(true)
+                Scanner(found: found)
+            }
+        }
+        // Back from the system's question (the camera's first start asks it) or from Settings: read the answer again.
+        .onChange(of: phase) { _, now in if now == .active { off = Self.accessOff } }
     }
 }
 

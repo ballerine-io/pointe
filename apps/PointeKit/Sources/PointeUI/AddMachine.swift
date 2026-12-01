@@ -44,7 +44,11 @@ final class AddMachineModel {
     /// A code the camera read: an invite is added at once, anything else says what it is not and the camera reads on.
     func scanned(_ code: String) async {
         guard !working, added == nil else { return }
-        guard MachineLine(code) != nil else { problem = PeopleCopy.notAnInvite; attempt += 1; return }
+        guard MachineLine(code) != nil else {
+            problem = PairingLink(code) != nil ? PeopleCopy.pairingNotInvite : PeopleCopy.notAnInvite
+            attempt += 1
+            return
+        }
         line = code
         fromOutside = false
         await add()
@@ -194,15 +198,8 @@ struct AddMachineSheet: View {
     private var entry: some View {
         #if os(iOS)
         if model.line.isEmpty {
-            ZStack {
-                VStack(spacing: 8) {  // under the camera: what shows before it starts, without one, or when it was not allowed
-                    Image(systemName: "qrcode.viewfinder").font(.system(size: 36, weight: .light)).foregroundStyle(Brand.dim)
-                    Text("Point the camera at the code").font(.brand(.footnote)).foregroundStyle(Brand.dim)
-                }
-                .accessibilityHidden(true)
-                Scanner { code in Task { await model.scanned(code) } }
-                    .id(model.attempt)  // not an invite: the camera reads again
-            }
+            CameraScanner { code in Task { await model.scanned(code) } }
+                .id(model.attempt)  // not an invite: the camera reads again
             .frame(maxWidth: .infinity).frame(height: 260)
             .background(Brand.raised, in: RoundedRectangle(cornerRadius: 16))
             .clipShape(RoundedRectangle(cornerRadius: 16))

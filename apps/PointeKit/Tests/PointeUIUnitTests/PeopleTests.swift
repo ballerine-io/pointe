@@ -330,9 +330,11 @@ final class PeopleTests: XCTestCase {
     func testWhatIsNotAnInviteIsNeverSent() async {
         let calls = Calls()
         let model = adder(calls) { _ in XCTFail("not sent"); return self.avis }
-        await model.scanned("pointe://pair?v=2&host=studio.example&port=7443&fp=ab&code=ABCD-EFGH")
-        XCTAssertEqual(model.problem, PeopleCopy.notAnInvite)
+        await model.scanned("pointe://pair?v=2&host=studio.example&port=7443&fp=\(String(repeating: "ab", count: 32))&code=ABCD-EFGH")
+        XCTAssertEqual(model.problem, PeopleCopy.pairingNotInvite, "the phone's pairing code: says which screen takes it")
         XCTAssertEqual(model.attempt, 1, "the camera reads again")
+        await model.scanned("https://example.com")
+        XCTAssertEqual(model.problem, PeopleCopy.notAnInvite)
         XCTAssertEqual(model.line, "")
         await model.pasted("git push origin main")
         XCTAssertEqual(model.problem, PeopleCopy.nothingToPaste)

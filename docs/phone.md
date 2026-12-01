@@ -235,12 +235,13 @@ route before they show the code, and `pointe doctor` checks the route paired now
 | "This phone is offline" | No network on the phone | Turn off Airplane Mode or join a network |
 | "Your Mac's certificate changed" | `pointe pair rotate`, or another route was chosen | Pair again: Settings → Phone → Connect your phone |
 | "Not paired": "This phone is no longer paired with your Mac." | The phone was unpaired | Pair again: Settings → Phone → Connect your phone |
-| "Pointe on your Mac is too old" or "This app is too old" | The plugin and the app speak different versions of the call | Update the plugin (`claude plugin update pointe@pointe`, then `/pointe:stop` and `/pointe:voice`), or the app (`pointe apps ios`) |
+| "Pointe on your Mac is too old" or "This app is too old" | Pointe on the Mac and the app speak different versions of the call | Update Pointe on the Mac (`pointe update`; the plugin updates through Claude Code), or the app from the App Store or TestFlight |
 | "The code was used": "This code has expired or was already used." | The page's code lasts 5 minutes and works once | Press Connect your phone again and scan the new code |
 | "Too many tries" | Too many wrong codes from this address | Wait a minute, then scan |
 | "That code is not a Pointe pairing code." | The camera read another QR code | Scan the code on Pointe's Phone screen |
+| "That is an invite to someone's machine." | The pairing camera read a machine invite | Pair your own Mac first, then add the invite in Settings, Machines, Add a machine |
 | The app worked yesterday on Wi-Fi, and not today | The Mac's Wi-Fi address changed, or one device left that network | Join the same network, then pair again with the Wi-Fi route |
-| On Wi-Fi only, the app cannot reach the Mac | The app's Local Network access is off (iOS asks once, the first time) | iPhone: Settings, Privacy & Security, Local Network, turn Pointe on |
+| On Wi-Fi only, the app cannot reach the Mac ("Pointe can't use your local network") | The app's Local Network access is off (iOS asks once, the first time) | iPhone: Settings, Privacy & Security, Local Network, turn Pointe on |
 | The phone's browser shows "This browser is no longer paired with the Mac. On the Mac, run: pointe pair link…" | The browser has no pairing cookie, or Unpair all replaced the pairing secret | Run `pointe pair link` and open the new address once |
 | The phone's browser shows "forbidden" | The address's name is not the one paired, or the request was not HTTPS | Open the exact address `pointe pair link` prints |
 | The page says "Your phone cannot reach this Mac yet: Settings → Phone → Connect your phone." | No phone listener is set up | Set up a route, then pair |
