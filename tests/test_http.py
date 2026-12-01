@@ -53,9 +53,12 @@ def test_session_mode_pins_routing_and_toggle_works(tmp_path):
     daemon, client = _client(tmp_path)
     _register(client, "a", "alpha/main"), _register(client, "b", "beta/main")
     assert client.post("/voice/mode", json={"mode": "session"}).json() == {"mode": "session"}
-    daemon.state.last_utterance = "tell beta to run the tests"  # a name, but session mode ignores it
+    daemon.state.last_utterance = "run the tests"  # no name: the pinned session
     targets, how = asyncio.run(daemon._route("run the tests"))
     assert [t.name for t in targets] == ["alpha/main"] and how == "session mode"
+    daemon.state.last_utterance = "tell beta to run the tests"  # a name: never redirected to the pin
+    targets, how = asyncio.run(daemon._route("run the tests"))
+    assert [t.name for t in targets] == ["beta/main"] and how == "named"
     assert client.post("/voice/mode", json={"mode": "orchestrator"}).json() == {"mode": "orchestrator"}
     targets, how = asyncio.run(daemon._route("run the tests"))
     assert [t.name for t in targets] == ["beta/main"] and how == "named"

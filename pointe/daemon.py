@@ -615,7 +615,8 @@ technical terms in English.
 Sessions and modes: one session is active. Just call send_to_claude_code with the request; the daemon routes it \
 from the user's own words, not from the message you write, and tells you where it went. In orchestrator mode it \
 goes to the session the user named, or the one it is clearly about, or the active one. In session mode \
-everything goes to the active session only. Messages tagged [name: claude-code ...] or [name: opencode ...] are a live feed from that \
+everything goes to the active session, unless the user names another or says yes to your question about one: then it \
+goes there, and the focus moves to it. Messages tagged [name: claude-code ...] or [name: opencode ...] are a live feed from that \
 session, named by its agent: Claude Code sessions run Claude, opencode sessions run OpenCode; call each by its own agent. When more than one session exists, start every report with the session's name. list_sessions tells \
 you what is running. [session history] is background from before you joined: already handled, never act on it, and never send \
 anything because of it.
@@ -662,7 +663,7 @@ it did not reach that session.
 - When a result says "Not sent", never call it again with other words. Tell the user in one short sentence that you \
 did not send it, and ask what they want sent.
 - If it says the check was unavailable, ask the user to say it again; never tell them they did not ask for it.
-- In session mode, if it says the user named another session, ask whether to switch to it; do not resend.
+- If it says you aimed it at a session the user's words do not pick, ask which one, with the two names it gives.
 - If it says the request fit several sessions or named a closed one, ask which one, listing the options it gives.
 
 When to answer vs delegate:
@@ -2093,6 +2094,7 @@ def _quick_ack(args: dict, result, asked: str) -> str | None:
         return None
     if any(k in result for k in ("say", "then", "failed", "offline", "error", "confirm_first")):
         return None
+    moved = result.get("pin_moved") or {}
     message = str(args.get("message") or "")
     question = "?" in message or "？" in message
     if asked.count("?") + asked.count("？") > message.count("?") + message.count("？"):
@@ -2101,8 +2103,10 @@ def _quick_ack(args: dict, result, asked: str) -> str | None:
     names = [_spoken_names(str(n)).split("/")[0] for n in ([reached] if isinstance(reached, str) else reached)]
     target = " and ".join(names)
     if re.search(r"[\u0590-\u05ff]", asked):
-        return f"שאלתי את {target}." if question else f"שלחתי ל-{target}."
-    return f"Asking {target}." if question else f"Sent to {target}."
+        return (f"שאלתי את {target}." if question else f"שלחתי ל-{target}.") + (
+            f" עכשיו אני ב-{target}, לא ב-{_spoken_names(moved['from'])}." if moved else "")
+    return (f"Asking {target}." if question else f"Sent to {target}.") + (
+        f" You're on {target} now, not {_spoken_names(moved['from'])}." if moved else "")
 
 
 def _work_words() -> set[str]:
@@ -8060,6 +8064,7 @@ def _only_addresses(part: str, sessions: list[Session]) -> bool:
     return bool(words) and all(w in _ADDRESS_ONLY or w in names for w in words)
 
 
+_THEM = re.compile(r"\b(?:him|her|them)\b", re.I)
 _POINTS_BACK = re.compile(r"\b(?:it|its|it's|there|that repo|that project|in it|on it)\b|(?<![֐-׿])(?:שלו|אותו|בו|שם)(?![֐-׿])",
                           re.I)
 
@@ -8094,16 +8099,18 @@ _RETURNS_TO = re.compile(r"\b(?:going back to|go(?:ing)? back to|back to|returni
 async def _route(message: str, said: str | None = None) -> tuple[list[Session], str]:
     """Where a request goes, decided in code.
 
-    Session mode: the active session, always. Orchestrator mode: every session for "tell everyone"; the
+    Session mode: the active session, or the one other session the user's words send it to. Orchestrator mode: every session for "tell everyone"; the
     sessions the user named (the classifier breaks a tie among them, else it is "ambiguous"); nothing if
     they named only a closed session ("closed"); else the session the user is talking with (the thread), unless
     a classifier says it is about another one, which is asked rather than guessed ("off-thread") unless the user's
     words point at that one by what it works on (_points_to); else the one
     the classifier picks, else the active one (not an agent whose direct conversation the user just left: asked).
     """
-    if _routing_mode() == "session":
-        return ([REGISTRY.active] if REGISTRY.active else []), "session mode"
     said = said or _said_for(message)
+    if _routing_mode() == "session":
+        if elsewhere := _named_elsewhere(said):
+            return [elsewhere], "named"
+        return ([REGISTRY.active] if REGISTRY.active else []), "session mode"
     sessions = list(REGISTRY.sessions.values())
     if broadcast_intent(said):
         excluded = excluded_sessions(said, sessions)
@@ -8217,7 +8224,13 @@ def _thread() -> Session | None:
     return REGISTRY.sessions.get(state.thread[0])
 
 
-def _unrouted(how: str, said: str) -> str:
+def _unrouted(how: str, said: str, aimed: Session | None = None) -> str:
+    if how == "aimed" and aimed is not None:
+        pinned = REGISTRY.mode == "session" and REGISTRY.active is not None
+        other = REGISTRY.active.name if pinned else (_thread() or REGISTRY.active or aimed).name
+        return (f"Not sent: you aimed this at {aimed.name}, but nothing the user said picks {aimed.name}, and "
+                + (f"session mode is pinned to {other}." if pinned else f"by the conversation it would go to {other}.")
+                + f" Ask the user which one: {other} or {aimed.name}.")
     if how == "unmatched":
         return ("Not sent: nothing in the user's words says which session it is for. Ask which session it is for"
                 + (", by machine first." if _multi_machine() else "."))
@@ -8238,7 +8251,8 @@ def _unrouted(how: str, said: str) -> str:
     return "No session to send to."
 
 
-UNROUTED_NOTES = {"unmatched": "nothing said which session; asked which", "unnamed": "no session named for that part; asked which", "off-thread": "sounded like another session; asked which", "ambiguous": "fits more than one session; asked which",
+UNROUTED_NOTES = {"aimed": "aimed at another session than the words or the pin; asked which",
+                  "unmatched": "nothing said which session; asked which", "unnamed": "no session named for that part; asked which", "off-thread": "sounded like another session; asked which", "ambiguous": "fits more than one session; asked which",
                   "closed": "that session closed", "session mode": "no session in focus", "active": "no session to send to"}
 
 
@@ -8270,10 +8284,19 @@ def _ask_which(said: str, tied: list[Session]) -> str:
     return "Ask which one."
 
 
-def _pinned_refusal(said: str) -> str | None:
-    """Session mode never reroutes, and never sends a request meant for another session to the pinned one."""
+def _named_elsewhere(said: str) -> Session | None:
+    """In session mode, the one other session these words send the request to ("tell quarry to ..."): it takes the
+    request, and the pin follows it (_send_now). A name only mentioned inside a task is not one."""
     active = REGISTRY.active
-    if active is None:
+    groups = name_groups(said, list(REGISTRY.sessions.values()), addressed=True)
+    return groups[0][0] if len(groups) == 1 and len(groups[0]) == 1 and groups[0][0] is not active else None
+
+
+def _pinned_refusal(said: str) -> str | None:
+    """Session mode never sends a request meant for another session to the pinned one. One other session named takes
+    it (_named_elsewhere); several, or everyone, are asked about."""
+    active = REGISTRY.active
+    if active is None or _named_elsewhere(said):
         return None
     named = [s for g in name_groups(said, list(REGISTRY.sessions.values()), addressed=True) for s in g]
     if named and all(s is not active for s in named):
@@ -8284,6 +8307,25 @@ def _pinned_refusal(said: str) -> str | None:
         return (f"Not sent: session mode is pinned to {active.name}. Ask whether to switch to orchestrator mode "
                 f"to reach every session.")
     return None
+
+
+def _aimed_elsewhere(targets: list[Session], how: str) -> Session | None:
+    """The session the brain aimed this at, when the router would send it elsewhere on no word of the user's: the pin
+    (session mode), the conversation's session, the active one, or the classifier's pick. Asked, never redirected: on
+    a call on 2026-12-01 two sends the brain aimed at one session went to the pinned one and were said as sent there."""
+    if how not in ("session mode", "thread", "active", "auto"):
+        return None
+    wanted = (state.brain_target or "").strip().lower()
+    aimed = next((s for s in REGISTRY.sessions.values() if s.name.lower() == wanted), None) if wanted else None
+    return aimed if aimed is not None and aimed not in targets and not aimed.on_hold else None
+
+
+def _pin_follows(targets: list[Session]) -> Session | None:
+    """In session mode, a request sent to another session (the user named it, or answered a question about it) moves
+    the pin there, as a tap on it would: what is said next goes where the last request went. The session left."""
+    if _routing_mode() != "session" or len(targets) != 1 or REGISTRY.active is None or targets[0] is REGISTRY.active:
+        return None  # a brain dump's one orchestrated turn (_routing_mode) leaves the pin where it is
+    return REGISTRY.active
 
 
 _NAME_NOISE = re.compile(r"^(?:session|answer)\s*:\s*|\s*\[[^\]]*\]\s*$|[*`'\"]", re.IGNORECASE)
@@ -8680,13 +8722,16 @@ async def _send_now(message: str) -> dict:
         else ([named], "brain") if named else await _route(message, said)
     if unnamed and how != "brain" and any(named_sessions(state.last_utterance, [t]) for t in targets):
         targets, how = [], "unnamed"  # the session another sentence names is the one place this part surely is not for
+    if (aimed := _aimed_elsewhere(targets, how)) is not None:
+        targets, how = [], "aimed"
     if not targets:
         picked = next((s.id for s in REGISTRY.sessions.values() if state.off_thread and s.name == state.off_thread[1]), None)
-        state.pending_route = (time.time(), picked if how == "off-thread" else None, message)
+        picked = aimed.id if aimed is not None else picked if how == "off-thread" else None
+        state.pending_route = (time.time(), picked, message)
         state.target_asked = state.last_user_speech_at
         _record(message, [], _unrouted_note(how))
         question = _which_question(how, said)
-        return {"error": _unrouted(how, said), **({"ask": question} if question else {})}
+        return {"error": _unrouted(how, said, aimed), **({"ask": question} if question else {})}
     offline = [t for t in targets if not online(t)]
     if offline and len(offline) == len(targets):
         _record(message, [], "blocked: its machine is offline")
@@ -8746,10 +8791,14 @@ async def _send_now(message: str) -> dict:
         target.last_delegation_at = now
     if len(targets) == 1:
         state.thread = (targets[0].id, now)
+    moved = _pin_follows(targets)
     state.sent.append(f"{', '.join(sent_to)}: {message}")
     state.last_message = message
     _record(message, sent_to, how if not failed else f"{how}; failed: {', '.join(failed)}")
     result = {"sent_to": sent_to, "routing": how}
+    if moved is not None:
+        result["pin_moved"] = {"from": moved.name, "to": targets[0].name}
+        await activate(targets[0])
     for target in targets:
         state.owner_words.setdefault(target.id, []).append(state.last_utterance)
         del state.owner_words[target.id][:-12]
@@ -8918,13 +8967,14 @@ _THE_OTHER_ONE = re.compile(r"\bthe other (?:one|session|project|repo|agent)\b|(
 
 def _brain_named(said: str, alone: bool = False) -> Session | None:
     """The session the brain chose, by exact name. It read the whole sentence and the call; "tell Claude" or a word in
-    another session's name does not fool it the way name matching can. Session mode stays pinned, and "all" stays a broadcast.
+    another session's name does not fool it the way name matching can, in either mode: session mode never sends the
+    brain's choice of another session to the pinned one (_send_now). "All" stays a broadcast.
 
     alone: `said` is the one part of the latest words that carries the message, it names no session, and other parts
     name others ("Dox checks the versions" beside "Billing adds a file"). The brain's choice holds there, unless it is
     a session those other parts name: the ears misheard a name the brain still recognised."""
     wanted = (state.brain_target or "").strip().lower()
-    if _routing_mode() == "session" or not wanted or broadcast_intent(said):
+    if not wanted or broadcast_intent(said):
         return None
     chosen = next((s for s in REGISTRY.sessions.values() if s.name.lower() == wanted), None)
     if not chosen:
@@ -8958,6 +9008,14 @@ def _brain_named(said: str, alone: bool = False) -> Session | None:
     offered = [s for group in name_groups(last_bot, list(REGISTRY.sessions.values())) for s in group]
     if chosen not in offered:
         return None
+    # "Legal didn't start it; it doesn't have the plans. Send it to CTO-T instead?" "Yeah.": the question names one
+    # session, though the line names two (a call on 2026-12-01: the yes went to the pinned one, again).
+    question = next((q for q in reversed(re.split(r"(?<=[.!?])\s+", last_bot.strip())) if q.endswith("?")), "")
+    if permission_answer(said) == "allow" and \
+            [s for g in name_groups(question, list(REGISTRY.sessions.values())) for s in g] == [chosen]:
+        return chosen
+    if len(offered) == 1 and (_POINTS_BACK.search(said) or _THEM.search(said)):
+        return chosen  # "Tell him to ..." right after a line about it alone
     if len(offered) == 1:
         if permission_answer(said) == "allow":
             return chosen
@@ -10649,7 +10707,7 @@ TOOLS = ToolsSchema(standard_tools=[
     FunctionSchema(
         name="set_mode",
         description="Change routing mode, only when the user asked: orchestrator mode routes each request to the "
-        "right session; session mode sends everything to the active session only.",
+        "right session; session mode sends everything to the active session, unless the user names another.",
         properties={"mode": {"type": "string", "enum": ["orchestrator", "session"]}},
         required=["mode"], handler=_traced(set_mode)),
     FunctionSchema(
