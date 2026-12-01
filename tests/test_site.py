@@ -124,8 +124,11 @@ def test_the_hero_draws_how_the_parts_connect_and_holds_still_without_motion():
                  "OpenCode", "OpenClaw", "Hermes Agent", "A2A", "OpenAI-compatible"):
         assert word in hero, word
     assert "—" not in hero
-    assert "Call server." in hero and "on server" in hero and ">server<" in hero and "kite" not in hero
+    figure = hero[hero.index('<figure class="cx"'):hero.index("</figure>")]
+    assert "Call cloud." in figure and "on cloud" in figure and ">cloud<" in figure and "Linux · cloud machine" in figure
+    assert not re.search(r"server|kite|VPS", figure), "the third machine is cloud, a Linux cloud machine"
     css = (SITE / "pointe" / "style.css").read_text()
     moving = css[css.index("@media (prefers-reduced-motion: no-preference) {\n  .cx-live"):]
     assert ".cx-live .cx-mach { animation" in moving
     assert "prefers-reduced-motion: reduce" in hero  # the script plays nothing then
+    assert "new IntersectionObserver(" in hero and "window.IntersectionObserver" in hero  # it plays only while seen
