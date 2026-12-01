@@ -135,8 +135,8 @@ Kept per agent in `agents.json` next to its address; no secret is in it.
     pointe agent set mika length brief
     pointe agent set mika style Dry humour, no pleasantries.
 
-On the page, the iPhone and the Mac: Settings, Agents, the agent's Profile; in the apps also the sliders button of the
-conversation. Every field is saved as it changes, a value the Mac does not take is refused in the Mac's own words, and
+On the page, the iPhone and the Mac: Settings, Agents, the agent's Profile, or the conversation's Profile (the sliders
+button in the apps), which opens it there. Every field is saved as it changes, a value the Mac does not take is refused in the Mac's own words, and
 the exact brief she receives is shown with **Copy for AGENTS.md**. Her voice is chosen in Voices, where it is heard first.
 
 | Field | Values | Default | Sent to the agent |

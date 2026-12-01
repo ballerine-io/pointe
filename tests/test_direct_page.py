@@ -127,7 +127,8 @@ def test_nothing_of_the_conversation_shows_outside_one():
 
 def test_the_header_says_who_and_what_she_is_doing_and_how_the_words_reach_her():
     async def look(page, stub):
-        head = "[document.getElementById('direct-head').textContent, document.getElementById('direct-sub').textContent, document.getElementById('direct-pipe').textContent]"
+        head = ("[document.getElementById('direct-head').textContent, document.getElementById('direct-sub').textContent,"
+                " document.getElementById('direct-pipe').textContent, document.getElementById('direct-length').textContent]")
         speaking = await page.eval(head)
         named = await page.eval("[document.getElementById('direct').getAttribute('aria-labelledby'), document.getElementById('direct-head').tagName]")
         stub.status["direct"] = direct(state="working", working_for=72.4, activity="reading the calendar")
@@ -137,9 +138,9 @@ def test_the_header_says_who_and_what_she_is_doing_and_how_the_words_reach_her()
         await page.eval("__fresh().then(() => true)")
         return speaking, named, working, await page.eval(head)
     speaking, named, working, listening = asyncio.run(_run(look, direct()))
-    assert speaking == ["mika, speaking", "", "Word for word"]
+    assert speaking == ["mika, speaking", "", "Word for word", "Concise"]
     assert named == ["direct-head", "H2"], "a screen reader reads the header as the region's name"
-    assert working == ["mika is working", "1 min 12 s · reading the calendar", "Word for word"]
+    assert working == ["mika is working", "1 min 12 s · reading the calendar", "Word for word", "Concise"]
     assert listening[0] == "mika, listening"
 
 
@@ -300,9 +301,11 @@ def _set(field: str, value: str) -> str:
 
 
 def test_the_profile_opens_with_every_field_her_brief_and_what_is_sent():
-    async def look(page, stub):
-        await _profile(page, stub)
+    async def look(page, stub):  # from the conversation's Profile: Settings opens on it
+        await page.eval("document.getElementById('direct-profile').click(); true")
+        await until(page, "document.getElementById('prof-length')")
         return await page.eval("""({
+          shown: document.getElementById('settingssheet').classList.contains('open') && !document.getElementById('agent-profile-box').hidden,
           title: document.getElementById('prof-title').textContent,
           controls: [...document.querySelectorAll('#agent-profile-box [id^=prof-]')].filter(e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName))
             .map(e => [e.id.slice(5), e.tagName === 'INPUT' ? e.type : e.tagName.toLowerCase(), e.type === 'checkbox' ? e.checked : e.value]),
@@ -314,8 +317,8 @@ def test_the_profile_opens_with_every_field_her_brief_and_what_is_sent():
           copy: document.getElementById('prof-copy').textContent,
           unnamed: [...document.querySelectorAll('#agent-profile-box input, #agent-profile-box select, #agent-profile-box textarea')]
             .filter(e => !(e.getAttribute('aria-label') || (e.labels && [...e.labels].map(l => l.textContent).join('')) || '').trim()).map(e => e.id)})""")
-    got = asyncio.run(_run(look))
-    assert got["title"] == "mika's profile"
+    got = asyncio.run(_run(look, direct()))
+    assert got["shown"] and got["title"] == "mika's profile"
     assert got["controls"] == [
         ["say_as-en", "text", ""], ["say_as-he", "text", ""], ["refer", "select", "she"], ["voice", "text", ""],
         ["voice_fallback-en", "text", ""], ["voice_fallback-he", "text", ""], ["speed", "select", ""],
