@@ -28,7 +28,7 @@ environment of another process.
 a person makes between turns (a tap on a session, the Orchestrator/Session switch). Pointe only, typed into the call
 through `/voice/say` (the same path as speech, no audio), same four sessions and one-line edits, scored the same way:
 the word in exactly the target repos, a wrong-session delivery when it reaches any other. Its own spend cap
-(`routing-pinned` in the ledger).
+(`routing-pinned` in the ledger), results under `results/pinned/`.
 
 ```
 uv run --locked python bench/conversational/routing/run.py pinned --label before --budget-usd 5 [--repeat 2] [--only p01]

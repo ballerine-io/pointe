@@ -306,7 +306,7 @@ async def pinned_cmd(args) -> int:
     if args.dry_run:
         return 0
     run_id = f"pinned-{time.strftime('%Y%m%d-%H%M')}-{args.label}-{secrets.token_hex(2)}"
-    out = HERE / "results" / run_id
+    out = HERE / "results" / "pinned" / run_id  # beside the main set's runs, never among them (report.load)
     out.mkdir(parents=True)
     root = Path("/tmp/pccb") / run_id
     root.mkdir(parents=True)
