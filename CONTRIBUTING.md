@@ -289,6 +289,22 @@ uv run --locked python tools/build_docs.py                 # after a change to d
 
 The `area/` labels say which part of the code an issue touches, and `platform/` which operating system.
 
+## Good first issues
+
+An issue labelled [good first issue](https://github.com/ballerine-io/pointe/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
+can be done without knowing the daemon. Each one names the files to read, how to test it, and a "done when" line that
+says when it is finished.
+
+- **Three kinds.** A report from a machine, browser or setup the maintainers do not have (no code: try it, and write
+  what happened); a small change to the page, the docs or a command, with its test; a translation or an adapter for a
+  tool next to Pointe.
+- **Say you are on it.** Comment on the issue before you start, so two people do not do the same work. If you stop,
+  say so, and someone else can pick it up.
+- **Ask early.** A question on the issue, or in [Discussions → Q&A](https://github.com/ballerine-io/pointe/discussions/categories/q-a),
+  is better than a large pull request in the wrong direction.
+- **Keep it small.** One pull request per issue, with `tools/test-changed` green and every commit signed (below).
+  Reports need no pull request: write them on the issue.
+
 ## Propose something
 
 - **A feature:** start in [Discussions → Ideas](https://github.com/ballerine-io/pointe/discussions/categories/ideas).
