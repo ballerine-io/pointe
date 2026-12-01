@@ -1,0 +1,1 @@
+{"conversation": "p03", "turn": 1, "say": "Tell depot to add a line with the word cobalt to the notes file.", "word": "cobalt", "correct": true, "wrong_session": false, "wrong": [], "outcome": "correct", "present": ["depot"], "sent_to": ["depot"], "target": ["depot"], "asked": true, "replies": 1, "turn_s": 18.0, "run_index": 0, "usd_conversation": 0.117275, "error": null}
