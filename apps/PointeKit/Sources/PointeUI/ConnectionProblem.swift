@@ -59,7 +59,7 @@ enum RouteCopy {
 /// Why the phone did not get through, from what it can see: the system's error, the HTTP answer, the certificate the
 /// pinned connection was offered, and whether this phone is on the Mac's Wi-Fi.
 enum ConnectionCause: Equatable, Sendable {
-    case nameNotFound, timedOut, refused, offline, wrongNetwork
+    case nameNotFound, timedOut, refused, offline, wrongNetwork, localNetworkOff
     case certificateChanged, notPaired
     case macTooOld, appTooOld
     case codeSpent, tooManyTries
@@ -75,6 +75,10 @@ enum ConnectionCause: Equatable, Sendable {
         case .serverCertificateUntrusted?, .serverCertificateHasBadDate?, .serverCertificateHasUnknownRoot?,
              .serverCertificateNotYetValid?, .secureConnectionFailed?:
             return .certificateChanged
+        // iOS refuses a request to the local network as "not connected" while the app's Local Network access is off
+        // (it asks once): on the Mac's own Wi-Fi that is the switch, not a phone with no network.
+        case .notConnectedToInternet? where route == .wifi && onMacNetwork == true:
+            return .localNetworkOff
         case .notConnectedToInternet?, .dataNotAllowed?, .internationalRoamingOff?:
             return .offline
         default: break
@@ -132,6 +136,7 @@ struct ConnectionProblem: Equatable, Sendable, Error {
         case .refused: ProblemCopy.refusedTitle
         case .offline: ProblemCopy.offlineTitle
         case .wrongNetwork: ProblemCopy.wrongNetworkTitle
+        case .localNetworkOff: ProblemCopy.localNetworkOffTitle
         case .certificateChanged: ProblemCopy.certificateTitle
         case .notPaired: ProblemCopy.notPairedTitle
         case .macTooOld: ProblemCopy.macTooOldTitle
@@ -150,6 +155,7 @@ struct ConnectionProblem: Equatable, Sendable, Error {
         case .refused: ProblemCopy.refused(host, port)
         case .offline: ProblemCopy.offline
         case .wrongNetwork: ProblemCopy.wrongNetwork(host)
+        case .localNetworkOff: ProblemCopy.localNetworkOff
         case .certificateChanged: ProblemCopy.certificate(host)
         case .notPaired: ProblemCopy.notPaired
         case .macTooOld: ProblemCopy.macTooOld
@@ -166,6 +172,7 @@ struct ConnectionProblem: Equatable, Sendable, Error {
         case .nameNotFound, .timedOut, .wrongNetwork, .other: route.hint
         case .refused: ProblemCopy.startPointe
         case .offline: ProblemCopy.goOnline
+        case .localNetworkOff: ProblemCopy.allowLocalNetwork
         case .certificateChanged, .notPaired, .codeSpent: ProblemCopy.pairAgainHow
         case .macTooOld: ProblemCopy.updatePlugin
         case .appTooOld: ProblemCopy.updateApp
@@ -200,6 +207,7 @@ enum ProblemCopy {
     static let refusedTitle = "Pointe is not answering"
     static let offlineTitle = "This phone is offline"
     static let wrongNetworkTitle = "Not on your Mac's Wi-Fi"
+    static let localNetworkOffTitle = "Pointe can't use your local network"
     static let certificateTitle = "Your Mac's certificate changed"
     static let notPairedTitle = "Not paired"
     static let macTooOldTitle = "Pointe on your Mac is too old"
@@ -208,16 +216,18 @@ enum ProblemCopy {
     static let tooManyTriesTitle = "Too many tries"
     static let otherTitle = "Can't reach your Mac"
     static let offline = "This phone has no network connection."
+    static let localNetworkOff = "This phone is on your Mac's Wi-Fi, but iOS keeps Pointe off the local network."
+    static let allowLocalNetwork = "On this iPhone: Settings → Privacy & Security → Local Network, turn Pointe on, then try again."
     static let notPaired = "This phone is no longer paired with your Mac."
-    static let macTooOld = "The Pointe plugin on your Mac is older than this app."
-    static let appTooOld = "This app is older than the Pointe plugin on your Mac."
+    static let macTooOld = "Pointe on your Mac is older than this app."
+    static let appTooOld = "This app is older than Pointe on your Mac."
     static let codeSpent = "This code has expired or was already used."
     static let tooManyTries = "Your Mac refused this phone after too many wrong codes."
-    static let startPointe = "On the Mac, start Pointe: /pointe:voice in a Claude Code session. Then try again."
+    static let startPointe = "On the Mac, open the Pointe app and press Start Pointe, or run pointe open in a terminal. Then try again."
     static let goOnline = "Turn off Airplane Mode or join a network, then try again."
     static let pairAgainHow = "Pair again: on the Mac, Settings → Phone → Connect your phone, then scan the new code."
-    static let updatePlugin = "Update the plugin on the Mac: claude plugin update pointe@pointe, then /pointe:stop and /pointe:voice."
-    static let updateApp = "Update the app: on the Mac, run pointe apps ios."
+    static let updatePlugin = "Update Pointe on the Mac: pointe update in a terminal (it says how for the Claude Code plugin). Then try again."
+    static let updateApp = "Update Pointe from the App Store, or TestFlight if you test it there."
     static let waitAMinute = "Wait a minute, then scan the code again."
     static func nameNotFound(_ host: String) -> String { "This phone can't look up \(host)." }
     static func timedOut(_ place: String) -> String { "Nothing answered at \(place)." }

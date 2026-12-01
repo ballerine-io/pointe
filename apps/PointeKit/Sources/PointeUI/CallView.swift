@@ -987,7 +987,7 @@ struct CallView: View {
 
     private var subtitle: String {
         if Surface.isMac, reach != .ok { return reach == .rejected ? MacCopy.keyRefused : MacCopy.daemonDown }
-        if reach == .rejected { return "Pair this phone again from the page." }
+        if reach == .rejected { return ProblemCopy.pairAgainHow }
         if reach == .unreachable { return "Is Twingate, Tailscale or the same Wi-Fi on for this phone?" }
         guard let status else { return Surface.isMac ? "Reaching Pointe on this Mac…" : "Reaching your Mac…" }
         if phase == .off { return ConnectCopy.tapConnectHere }
