@@ -351,6 +351,8 @@ class Topic:
     iphone_note: str = ""
     page_note: str = ""
     mac_note: str = ""
+    # The Mac's path where the inventory cannot read it: the window's title strip, the menu bar, the app's own Settings rows.
+    mac_where: str = ""
     voice: tuple = ()  # what the user can say right now for the same thing (checked against the code in the tests)
     tool: str = ""  # the brain's own tool that does it, when the user asks it to
     doc: str = ""  # docs/features/<doc>: its one line in the features table is added as "about"
@@ -622,7 +624,7 @@ TOPICS = (
           "Reply length sets how long every answer is: Brief, Concise (the default), Detailed or Thorough. \"Tell me "
           "more\" still makes one answer longer, and drive and whisper mode stay short whatever you choose.",
           iphone=(("header", "Quick settings"),), page=(("top", "Quick settings"),),
-          mac_note="The reply length chip at the top of the window, or Voice → Brief to Thorough (⌘1 to ⌘4).",
+          mac_where="the reply length chip at the top of the window, or Voice → Brief to Thorough (⌘1 to ⌘4)",
           voice=("be more concise", "more detail from now on", "brief answers", "תהיה יותר תמציתי"), doc="quick-settings.md"),
     Topic("speaking-speed", "Speaking speed", ("speaking speed", "speak faster", "talk faster", "speak slower", "slow down",
                                                "voice speed", "speed of the voice", "too fast", "too slow", "תדבר מהר יותר",
@@ -630,7 +632,7 @@ TOPICS = (
           "Speaking speed is 0.8× to 1.5×, and each device keeps its own: the iPhone, the Mac and the page. Every voice "
           "takes every step: Pointe makes the speed itself, with the pitch kept.",
           iphone=(("header", "Quick settings"),), page=(("top", "Quick settings"),),
-          mac_note="The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘8).",
+          mac_where="the speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘8)",
           voice=("speak faster", "slow down", "normal speed"), doc="quick-settings.md"),
     Topic("routing-mode", "Orchestrator or session mode", ("orchestrator mode", "session mode", "routing mode",
                                                            "orchestrator", "pin a session", "talk to one session",
@@ -785,8 +787,9 @@ TOPICS = (
                     "On the Mac's own page, Add… or Replace… opens the vendor's key page and a window for the key, which "
                     "Pointe checks before it restarts on it; Use this setup switches. On the phone, keys are added on the Mac.",
           iphone_note="The keys live in the Mac's Keychain: see them in the page's or the Mac app's Settings, Model keys.",
-          mac_note="In the Mac app's Settings, under Model keys: the Setup menu, each key's state, and Add…, which opens the "
-                   "vendor's key page and the window for the key, checks it, and restarts Pointe on it."),
+          mac_where="Settings (••• at the top, or ⌘,) → Model keys",
+          mac_note="There: the Setup menu, each key's state, and Add…, which opens the vendor's key page and the window "
+                   "for the key, checks it, and restarts Pointe on it."),
     Topic("settings", "Where the settings are", ("settings", "where are the settings", "preferences", "options", "menu",
                                                  "הגדרות", "איפה ההגדרות", "תפריט"),
           "All settings are in one place on each surface.",
@@ -850,6 +853,8 @@ def build(root: Path = ROOT) -> dict:
             if surface == "mac" and wanted is None:  # the same control, where the Mac has it
                 wanted = tuple(p for p in t.iphone if _on(surface, p, inv))
             paths = [render(surface, p, inv) for p in wanted]
+            if surface == "mac" and t.mac_where:
+                paths.append(t.mac_where)
             if paths:
                 entry[surface] = paths
             for p in wanted:
