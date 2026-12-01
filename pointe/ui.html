@@ -2613,8 +2613,8 @@
       const button = el('button', cls, label);
       button.onclick = async () => {
         button.disabled = true;
-        const r = await fetch('/voice/add-sessions', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
-        if (!r.ok) sayProblem((await r.json().catch(() => ({}))).detail || 'Not added');
+        const r = await postSafe('/voice/add-sessions', body);
+        if (!r.ok) { button.disabled = false; sayProblem(r.status ? r.detail || 'Not added' : NOT_REACHED); }
         refresh();
       };
       row.append(button);
@@ -2692,7 +2692,7 @@
       const button = el('button', cls, label);
       button.onclick = async () => {
         button.disabled = true;
-        try { await nightPost({action, id: p.id}); } catch (e) { sayProblem(plain(e)); }
+        try { await nightPost({action, id: p.id}); } catch (e) { button.disabled = false; sayProblem(plain(e)); }
         refresh();
       };
       row.append(button);
@@ -3909,11 +3909,10 @@
   }
   async function conflictAct(id, body, button) {
     button.disabled = true;
-    const r = await fetch('/voice/conflicts', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id, ...body})});
+    const r = await postSafe('/voice/conflicts', {id, ...body});
     if (r.ok) delete conflictError[id];
     else {
-      const detail = (await r.json().catch(() => ({}))).detail || '';
-      conflictError[id] = CONFLICT_REFUSAL[detail] || detail || 'Not done.';
+      conflictError[id] = r.status ? CONFLICT_REFUSAL[r.detail] || r.detail || 'Not done.' : NOT_REACHED;
       button.disabled = false;
     }
     refresh();
