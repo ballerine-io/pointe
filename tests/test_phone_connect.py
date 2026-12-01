@@ -84,7 +84,10 @@ def test_a_typed_name_that_resolves_to_a_private_address_is_offered_on_loopback(
     ("public.example.com", True, "public internet address"),
     ("bad name;rm", False, "not a host name"),
 ])
-def test_a_typed_name_that_does_not_check_out_says_why(pair, name, usable, said):
+def test_a_typed_name_that_does_not_check_out_says_why(pair, name, usable, said, monkeypatch):
+    import phone_check
+
+    monkeypatch.setattr(phone_check, "ON_MAC", True)  # the words name the Mac on a Mac (a Linux hub says "computer")
     found = pair.routes(name)
     route = next(r for r in found["routes"] if r["kind"] == "host")
     assert route["usable"] is usable and said in route["problem"] and not route["recommended"]
@@ -322,6 +325,21 @@ def test_choosing_another_route_sets_it_up_and_restarts_the_listener_now(world):
     assert json.loads((world.state / "remote.json").read_text()) == {"host": TS[0], "listen": [TS[1]], "kind": "tailscale"}
 
 
+def test_choosing_another_route_keeps_the_added_routes_and_the_extra_listen_addresses(world, monkeypatch):
+    """The page set the chosen route up alone: `--listen docker` lost Docker's bridge, a route added with --add (the
+    Mac app's SSH tunnel) was gone, and a name behind a bridged Twingate connector listened on loopback only."""
+    world.pair.setup(HOST, "127.0.0.1", ("172.17.0.1",))
+    world.pair.setup("me@box.example.internal", "127.0.0.1", kind="ssh", add=True)
+    monkeypatch.setattr(world.pair, "_bridged_connector", lambda: None)
+    assert page(world).post("/voice/phone/invite", json={"kind": "tailscale"}).status_code == 200
+    assert json.loads((world.state / "remote.json").read_text())["listen"] == [TS[1], "172.17.0.1", "127.0.0.1"]
+    assert [(r["kind"], r["host"]) for r in world.pair.route_list()] == [("tailscale", TS[0]), ("ssh", "me@box.example.internal")]
+    monkeypatch.setattr(world.pair, "_bridged_connector", lambda: "twingate-connector")
+    monkeypatch.setattr(world.pair, "_docker_bridge", lambda: "172.18.0.1")
+    assert page(world).post("/voice/phone/invite", json={"kind": "host", "host": "pointe.example.internal"}).status_code == 200
+    assert world.pair.route_list()[0]["listen"] == ["127.0.0.1", "172.17.0.1", "172.18.0.1"]
+
+
 def test_an_unusable_route_is_refused_with_its_reason(world):
     r = page(world).post("/voice/phone/invite", json={"kind": "host", "host": "bad name;rm"})
     assert r.status_code == 409 and "not a host name" in r.text and world.listener.restarts == 0
@@ -533,7 +551,7 @@ def test_restart_serves_the_new_certificate_now_and_frees_the_port(pair, tmp_pat
     async def scenario():
         listener.start(app)
         for _ in range(50):
-            if listener._servers and all(s.started for s in listener._servers):
+            if listener.listening:
                 break
             await asyncio.sleep(0.1)
         before = await asyncio.to_thread(_served_fingerprint, port)
@@ -571,7 +589,42 @@ def test_restart_says_why_when_the_port_is_taken(pair, tmp_path, monkeypatch):
         problem = asyncio.run(scenario())
     finally:
         squatter.close()
-    assert problem and "could not listen on 127.0.0.1" in problem and listener._task is None
+    assert problem and "could not listen on 127.0.0.1" in problem and "another program is using it" in problem
+    assert not listener.listening
+
+
+def test_an_address_that_cannot_listen_leaves_the_others_serving_and_is_tried_again(pair, tmp_path, monkeypatch):
+    """`--listen docker` with Docker's bridge down at boot: uvicorn's sys.exit for that one address ended the daemon at
+    start, a restart stopped every address, nothing tried it again, and the status still said the listener was on."""
+    import remote as remote_module
+
+    port = _free_port()
+    monkeypatch.setattr(remote_module, "TLS_PORT", port)
+    pair.setup("first.example.internal", "127.0.0.1", ("192.0.2.1",))  # documentation space: never this machine's
+    listener = Remote(tmp_path)
+
+    async def serving() -> list[str]:
+        for _ in range(50):
+            if listener.listening:
+                break
+            await asyncio.sleep(0.1)
+        return listener.listening
+
+    async def scenario():
+        listener.start(FastAPI())  # at the daemon's start: loopback is the one address that ends it
+        await asyncio.sleep(0)
+        at_start = await serving(), await asyncio.to_thread(_served_fingerprint, port)
+        problem = await listener.restart()
+        after_restart = await serving()
+        await listener.retry()
+        after_retry = await serving()
+        await listener.stop()
+        return at_start, problem, after_restart, after_retry
+
+    (listening, served), problem, after_restart, after_retry = asyncio.run(scenario())
+    assert listening == ["127.0.0.1"] and served == pair.fingerprint()
+    assert "192.0.2.1" in problem and "not an address of this" in problem
+    assert after_restart == after_retry == ["127.0.0.1"]
 
 
 # ---------- the daemon wires it (integration) ----------

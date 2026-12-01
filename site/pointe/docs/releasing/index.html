@@ -150,7 +150,7 @@ docs, tests or <code>bench/</code> alone needs no version.</p>
 <h2 id="the-command-toolsrelease">The command: tools/release</h2>
 <div class="dx-code"><pre><code>tools/release plan                              what the next release carries, whether it is ready, who must act
 tools/release cut X.Y.Z --dry-run               every check below, nothing published: no push, tag, release, upload or deploy
-tools/release cut X.Y.Z --summary &quot;…&quot; --notes notes.md
+tools/release cut X.Y.Z --summary &quot;…&quot; --notes notes.md [--hold-site] [--suite-from-ci]
 tools/release resume                            after an outage, an expired sign-in, or a person&#x27;s step
 tools/release status                            each step and its state</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p><code>cut</code> runs these steps in order; each is checked before the next one that needs it, and the sections below say what
@@ -192,7 +192,9 @@ each does by hand:</p>
 <p><strong>Publish:</strong> the tag's <code>ui</code> run green; then, and only with the disk image attached and checked and the notes no
    longer the draft, the prerelease becomes Latest, and <code>releases/latest/download/Pointe.dmg</code> must answer 200 with the
    image's SHA-256. Then <code>apps.json</code>, the roadmap's votes, and the site: a preview for the owner first when a page
-   written by hand changed since the last release, production directly when only generated content did. The site is
+   written by hand changed since the site was last deployed to production (the newest release on this clone whose site
+   step is done; with no record of one, the preview), production directly when only generated content did, unless
+   the cut has <code>--hold-site</code> (the preview and the wait whatever changed; kept for resume like <code>--suite-from-ci</code>). The site is
    deployed only after the promotion, so its <code>install.sh</code> never pins a prerelease. Then the live checks: the hero line,
    <code>/pointe/install.sh</code> (the repository's bytes, pinning this version, which is Latest), the download.</p>
 </li>
@@ -223,6 +225,10 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>The site's hand-written pages are compared with what production last showed, not with the last tag</td>
+<td>0.12.0's site waited for the owner and was never deployed; 0.12.1 compared with the 0.12.0 tag and put those pages live without his look</td>
+</tr>
 <tr>
 <td>Created as a prerelease; Latest only with <code>Pointe-X.Y.Z.dmg</code> and <code>Pointe.dmg</code> attached and checked</td>
 <td>0.8.7 published Latest with the tarball only: the site's download was a 404</td>

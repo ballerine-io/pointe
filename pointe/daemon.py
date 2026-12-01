@@ -11,6 +11,7 @@ import asyncio
 from collections import deque
 import hashlib
 import hmac
+import inspect
 import contextlib
 import gzip
 from contextlib import asynccontextmanager
@@ -5536,10 +5537,14 @@ class PttGate(FrameProcessor):
                 return
         elif isinstance(frame, StartFrame) and self._ticker is None:
             self._ticker = self.create_task(self._ticks(), "ptt-ticks")
+            logger.info(f"ptt: the call starts with the microphone {PREFS.get('microphone')}")
         elif isinstance(frame, (EndFrame, CancelFrame)) and self._ticker is not None:
             await self.cancel_task(self._ticker)
             self._ticker = None
-            logger.info(f"ptt: {state.ptt.passed_bytes} bytes of microphone audio passed, {state.ptt.dropped_bytes} held back")
+            heard = state.heartbeat_info.heard_secs if state.heartbeat_info is not None else None
+            logger.info(f"ptt: {state.ptt.passed_bytes} bytes of microphone audio passed, {state.ptt.dropped_bytes} held back, "
+                        f"{state.ptt.room_bytes} for a meeting only; the client's last link carried "
+                        + (f"{heard:.1f} s of audio" if heard is not None else "no count"))
         await self.push_frame(frame, direction)
 
     async def _press(self) -> None:
@@ -5589,12 +5594,14 @@ class PttGate(FrameProcessor):
                 await self.push_frame(PressEnd(why="timeout"))
 
     async def _finalize(self) -> None:
-        ws = getattr(self._stt, "_websocket", None)  # Soniox; other ears end their segment on silence
+        ws = getattr(self._stt, "_websocket", None)  # Soniox; other ears end their segment on silence (ptt.FINAL_WAIT_SECS)
         if ws is not None:
             try:
                 await ws.send('{"type": "finalize"}')
             except Exception as e:
                 logger.info(f"ptt: finalize not sent: {type(e).__name__}")
+        elif _is_gemini(self._stt):
+            await self._stt._send_finalization_signal()  # audio_stream_end: logs and reconnects itself on a failure
 
     async def _ticks(self) -> None:
         while True:
@@ -11091,8 +11098,11 @@ async def register_remote(node_id: str, machine: str, entry: dict) -> Session | 
                       harness_data={"remote_id": remote_id, "node_id": node_id, "files": files or []})
     apply_wait_state(session, entry, skew)
     _note_starter(session, entry)
+    kept = REGISTRY.kept_names.get(sid)
     if entry.get("name_given"):
         session.named_by = "user"
+    elif kept and not REGISTRY.rename_check(session.id, kept, machine):  # back after its machine was offline: the name the user gave it
+        session.name, session.named_by = kept, "user"
     elif title and not REGISTRY.rename_check(session.id, title, machine):
         session.name, session.named_by = title, "title"
     _tell_apart(session, harnesses.get(harness).label)
@@ -11819,6 +11829,9 @@ async def hung_up():
     """The page hung up. The server alone would notice about 45 seconds later, with a prompt held from the terminal until then."""
     state.drive.leave()  # the call ended: drive mode with it
     _hand_prompts_back()
+    link = state.call_link
+    if link is not None and link.socket is None and not link.ended:  # the hang-up came while the link was down
+        await link.close()
     return {}
 
 
@@ -12701,7 +12714,9 @@ async def _status(request: Request) -> dict:
             "invite_ended": _invite_ended(request),
             **PEOPLE.status(_shows_invite(request)),  # `people`, `people_invite`: absent on a machine with no people
             "phones": PHONES.status(),  # Settings → Phone: names and times, never the key or a code
-            "phone_listener": REMOTE.enabled,  # false: no phone can reach this Mac yet; the page's Connect panel says so
+            # false: no phone can reach this machine yet (not set up, or no address listens); the page's Connect panel says so
+            "phone_listener": REMOTE.enabled and bool(REMOTE.listening),
+            **({"phone_listener_problems": list(REMOTE.problems.values())} if REMOTE.problems else {}),
             # Every way to reach this machine, for a paired client to learn (pair.routes_status); never to a page over TLS.
             "routes": _routes() if _shows_invite(request) else [],
             "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
@@ -13274,20 +13289,39 @@ async def _add_worker(session: Session) -> None:
 async def _liveness() -> None:
     while True:
         await asyncio.sleep(5)
-        probes = [harnesses.of(s).probe(s) for s in list(REGISTRY.sessions.values())]
-        if probes:  # a service-backed harness learns here that a session was deleted, with no call up
-            try:
-                await asyncio.wait_for(asyncio.gather(*probes, return_exceptions=True), 4)
-            except asyncio.TimeoutError:
-                logger.info("a harness probe took over 4 s; checked again in 5")
-        await _reap_dead()
-        _follow_titles()
-        await _watch_machines()
-        await _follow_pairing()
-        if vendors.local_only():
-            await asyncio.to_thread(local.recheck)
-        _notify_call()  # also catches a change of the approvals setting in config.json
-        await KEEP_AWAKE.update(state.call_from_elsewhere)  # unplugged mid-call: released within one round
+        await _liveness_round()
+
+
+async def _probe_harnesses() -> None:
+    probes = [harnesses.of(s).probe(s) for s in list(REGISTRY.sessions.values())]
+    if probes:  # a service-backed harness learns here that a session was deleted, with no call up
+        try:
+            await asyncio.wait_for(asyncio.gather(*probes, return_exceptions=True), 4)
+        except asyncio.TimeoutError:
+            logger.info("a harness probe took over 4 s; checked again in 5")
+
+
+async def _recheck_local() -> None:
+    if vendors.local_only():
+        await asyncio.to_thread(local.recheck)
+
+
+async def _liveness_round() -> None:
+    """Each step on its own: one that raises is logged and tried again next round, and the others still run. An
+    exception out of this loop once ended reaping, title following, pairing changes and keep-awake for good."""
+    steps = (("probing sessions", _probe_harnesses), ("reaping sessions", _reap_dead), ("following titles", _follow_titles),
+             ("watching machines", _watch_machines), ("following the pairing", _follow_pairing),
+             ("rechecking local mode", _recheck_local),
+             ("telling the call", _notify_call),  # also catches a change of the approvals setting in config.json
+             # unplugged mid-call: released within one round
+             ("keeping awake", lambda: KEEP_AWAKE.update(state.call_from_elsewhere)))
+    for what, step in steps:
+        try:
+            done = step()
+            if inspect.isawaitable(done):
+                await done
+        except Exception:
+            logger.exception(f"housekeeping: {what} failed; tried again in 5 s")
 
 
 async def _follow_pairing() -> None:
@@ -13297,6 +13331,8 @@ async def _follow_pairing() -> None:
     if REMOTE.changed():
         problem = await REMOTE.restart(only_if_changed=True)
         logger.info(f"phone listener follows the pairing on disk{f': {problem}' if problem else ''}")
+    elif REMOTE.problems:  # an address that could not listen (Docker's bridge down at boot), tried again
+        await REMOTE.retry()
     if state.phone_socket is not None and state.phone_socket_id and not PHONES.holds(state.phone_socket_id):
         await _end_phone_call(None)
     await HUB.drop_unpaired()
@@ -13355,15 +13391,17 @@ async def _reap_dead() -> None:
     """Sessions whose Claude Code process exited drop off; the one that becomes active is caught up."""
     for session in [s for s in REGISTRY.sessions.values() if not s.alive()]:
         was_active = session is REGISTRY.active
+        offline = bool(session.machine) and not online(session)  # its machine never came back: it may still run there
         pinned = await _drop(session)
-        logger.info(f"{session.name} exited; removed")
+        logger.info(f"{session.name} {f'went offline with {session.machine}' if offline else 'exited'}; removed")
         if state.conn is None:
             continue
         note = f" Active session is now {REGISTRY.active.name}." if REGISTRY.active else ""
         if pinned:
             note = f" It was the pinned session, so session mode ended: back to orchestrator mode.{note}"
-        await say(_about(f"[session closed] {session.name} closed.{note} Say it in one line.", session.name, "closed",
-                         "closed: it left the voice"))
+        what = f"went offline with {session.machine}" if offline else "closed"
+        await say(_about(f"[session closed] {session.name} {what}.{note} Say it in one line.", session.name, "closed",
+                         f"{what}: it left the voice"))
         if was_active and REGISTRY.active and REGISTRY.active.permission_id:
             await _ask_permission(REGISTRY.active)
 
@@ -13573,7 +13611,7 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
 
     heartbeat = phone.Heartbeat()
     serializer = phone.PhoneSerializer(heartbeat)
-    link = calllink.CallLink(websocket, who, heartbeat, serializer, phone_id=phone_id)
+    link = calllink.CallLink(websocket, who, heartbeat, serializer, phone_id=phone_id, held=True)  # run_call: ready()
     state.call_link = link
     state.call_client = serializer  # its hello, once it arrives: which app this call is from (product help's paths)
     transport = FastAPIWebsocketTransport(link, FastAPIWebsocketParams(
@@ -13588,9 +13626,10 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
         told a call was already up. A client that can resume gets the call back over a new link (calllink.GRACE_SECS);
         one that cannot is hung up, as before. A link that falls behind is logged, once each way: it was the cause of
         calls closed before the client's keep-alive (phone.py, version 4), and the only trace of it on the Mac."""
-        slow = False
+        slow = told = False
         while not link.ended:
             await asyncio.sleep(phone.PING_SECS)
+            told = await _check_audio(who, heartbeat, told)
             if link.socket is None:
                 continue
             if heartbeat.dead():
@@ -13617,6 +13656,10 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
     try:
         await KEEP_AWAKE.update(state.call_from_elsewhere)
         await run_call(transport)
+    except (Exception, SystemExit) as e:  # SystemExit: a setup the ears or the voice refuse; it would stop the daemon
+        why = _call_failed(e)
+        logger.error(f"the call could not start: {why}")
+        await link.close(CALL_FAILED, why)
     finally:
         pinger.cancel()
         await link.close()
@@ -13630,6 +13673,40 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
             await KEEP_AWAKE.update(False)  # the call ended: the Mac may sleep again
         if state.phone_socket is link:
             state.phone_socket = None
+
+
+CALL_FAILED = 4500  # the call could not start: the close's reason says why, and the clients show it
+NO_AUDIO_SECS = 5.0  # a call that hears nothing from the client this long after it started says so
+NO_AUDIO_LINE = "I'm not getting any audio from {device}."
+
+
+def _call_failed(error: BaseException) -> str:
+    """Why a call could not start, short enough for a WebSocket close (123 bytes) and plain enough to show after "The call
+    did not connect: " (the page's and the app's words)."""
+    ears = _ears_vendor()
+    if ears and not vendors.has(ears):
+        why = f"there is no {vendors.NAMES.get(ears, ears)} key on this computer (pointe key {ears} saves one)"
+    else:
+        why = (str(error).strip().splitlines() or [type(error).__name__])[0].rstrip(".")
+    return why.encode()[:123].decode(errors="ignore")
+
+
+async def _check_audio(who: str, heartbeat, told: bool) -> bool:
+    """Said and shown once a call: the pipeline reads the client's link and no audio comes (a microphone the app never
+    started, one muted on the device). Not in push to talk, where silence between presses is the rule. The line goes
+    when audio arrives. True once told."""
+    global _problem
+    line = NO_AUDIO_LINE.format(device="your phone" if who == "phone" else "the page")
+    if told:
+        if heartbeat.heard_secs and _problem[1] == line:
+            _problem = (0.0, "")
+        return True
+    if heartbeat.deaf_for() < NO_AUDIO_SECS or PREFS.get("microphone") == "ptt" or state.conn is None:
+        return False
+    logger.warning(f"{who}: no audio {heartbeat.deaf_for():.0f} s into the call")
+    _problem = (time.time(), line)
+    await _say_exactly(line, "no audio from the client")
+    return True
 
 
 SONIOX_FIN = "<fin>"  # Soniox's answer to a finalize request, after the last words
@@ -13666,6 +13743,14 @@ def _is_soniox(stt) -> bool:
     from pipecat.services.soniox.stt import SonioxSTTService
 
     return isinstance(stt, SonioxSTTService)
+
+
+def _is_gemini(stt) -> bool:
+    if stt is None:
+        return False
+    from pipecat.services.google.gemini_live.stt import GeminiSTTService
+
+    return isinstance(stt, GeminiSTTService)
 
 
 def _has_fin(message) -> bool:
@@ -13773,6 +13858,8 @@ async def run_call(transport) -> None:
         await _service_lost(frame.processor)
     runner = WorkerRunner(handle_sigint=False)  # uvicorn owns Ctrl-C
     await runner.add_workers(voice)
+    if state.call_link is not None:
+        state.call_link.ready()  # the ears and the voice are built: the client may have its call's token
 
     @transport.event_handler("on_client_connected")
     async def on_connected(transport, client):

@@ -35,13 +35,16 @@ Version 5 keeps a call through a dropped link (calllink.py), and makes the audio
   over: the pipeline, the conversation and the press go on, nothing is said again, and the old socket is closed (4410).
 - A link that drops without a hang-up (any close but 1000, a dead heartbeat, a failed send) holds the call for
   `grace` seconds for the client to come back. Close with 1000 to hang up; 4000 when redialling.
+- The answer waits until the call can start (its ears and voice are built). One that cannot is closed with 4500 and a
+  reason to show, unanswered, so the client takes it as a failed dial rather than a drop to redial.
 - "codec": "adpcm" in that answer: the daemon's audio after it is IMA ADPCM. The client sends {"type": "codec", "up":
   "adpcm"} before its own first ADPCM chunk. Each ADPCM message decodes on its own: a 4-byte header (the predictor,
   int16 little-endian, then the step index, then 0) and 4-bit samples, the first in the high nibble. 24 kHz down is
   96 kbit/s, 16 kHz up 64 kbit/s, against 384 and 256 for PCM: a weak cellular or VPN path carries it.
-- Each ping carries "heard_ms": the client's audio the daemon took on this socket. The client compares it with what
-  it sent: more than a second and a half on the way (over the round trip) and it drops its newer chunks until the
-  path catches up, since the kernel's buffers on both ends hold many seconds before a send ever waits.
+- Each ping carries "heard_ms": the client's audio the daemon took on this socket, once its pipeline reads the socket
+  (before that the ping leaves it out, and a client throttles nothing). The client compares it with what it sent:
+  more than a second and a half on the way (over the round trip) and it drops its newer chunks until the path catches
+  up, since the kernel's buffers on both ends hold many seconds before a send ever waits.
 - A pong may carry "ahead_ms": the bot audio the client holds, not yet played. While the link is SHED_SECS behind and
   the client has next to nothing left, the daemon drops new bot audio rather than let a path slower than the voice fall
   further behind (Heartbeat.lagging).
@@ -145,20 +148,33 @@ class Heartbeat:
         self.ahead: float | None = None  # bot audio the client said it holds, in seconds (protocol 5); None: not said
         self.shedding = False
         self.heard_secs = 0.0  # client audio taken on this socket, told in each ping: the client's own uplink check
+        self.since: float | None = None  # when the pipeline first read this socket: until then nothing is counted
 
     def attached(self) -> None:
         """A new socket for the same call (a resume): its pings start afresh, and it has said nothing yet."""
         self.sent.clear()
         if self.last_pong:
             self.last_pong = time.monotonic()
-        self.ahead, self.shedding, self.heard_secs = None, False, 0.0
+        self.ahead, self.shedding, self.heard_secs, self.since = None, False, 0.0, None
+
+    def reading(self) -> None:
+        """The pipeline read a message of this socket's: from now on heard_secs counts what it sent."""
+        if self.since is None:
+            self.since = time.monotonic()
+
+    def deaf_for(self) -> float:
+        """How long the pipeline has read this socket without a byte of audio from it."""
+        return time.monotonic() - self.since if self.since is not None and not self.heard_secs else 0.0
 
     def ping(self) -> str:
         self.next_id += 1
         self.sent[self.next_id] = time.monotonic()
         for old in [i for i in self.sent if i < self.next_id - 10]:
             del self.sent[old]
-        return json.dumps({"type": "ping", "id": self.next_id, "rtt_ms": self.rtt_ms, "heard_ms": round(self.heard_secs * 1000)})
+        ping = {"type": "ping", "id": self.next_id, "rtt_ms": self.rtt_ms}
+        if self.since is not None:  # before that, 0 would tell the client its audio is stuck on the way: it drops it
+            ping["heard_ms"] = round(self.heard_secs * 1000)
+        return json.dumps(ping)
 
     def pong(self, ping_id: int, ahead_ms=None) -> None:
         if isinstance(ahead_ms, (int, float)) and not isinstance(ahead_ms, bool) and ahead_ms >= 0:
@@ -226,6 +242,7 @@ class PhoneSerializer(FrameSerializer):
         return None
 
     async def deserialize(self, data: str | bytes) -> Frame | None:
+        self.heartbeat.reading()
         if isinstance(data, bytes) and self.up == ADPCM:
             pcm = adpcm_decode(data)
             if not pcm:

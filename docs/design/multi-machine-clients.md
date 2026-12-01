@@ -488,7 +488,7 @@ Open:
   list; `pointe pair <method> --add` adds one with the same certificate; `--public`; `pointe pair ssh <user@host>`
   (the line then points at `127.0.0.1` and carries `ssh=<target>`). The listener answers every route's name, a
   tunnel's as loopback. The status lists `routes` (never a listen address) to the phone and the page on the machine.
-- **iPhone (1.1 to 1.7):** on by default since CI's full iPhone and Mac UI suites passed with it on (Settings, Labs, Several machines turns it off); the bar shows once a phone holds two machines, and Settings has Add a machine. One Keychain item per machine (account
+- **iPhone (1.1 to 1.7):** on by default since CI's full iPhone and Mac UI suites passed with it on (Settings, Labs, Several machines turns it off); the bar shows once a phone holds two machines, and Settings has Pair a machine. One Keychain item per machine (account
   `id:<machine id>`, else `fp:<fingerprint>`); the item an older app kept is read the old way and replaced once saved
   again. Listing reads each item's data by its persistent reference. The bar over the call and the list (route and
   state, checked every 15 s), tap to move the call, Remove, Face ID to add a second machine; learnt routes, tried in

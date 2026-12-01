@@ -114,19 +114,36 @@ public struct Uplink: Equatable, Sendable {
     public private(set) var onTheWay: TimeInterval = 0
     public private(set) var dropping = false
     public private(set) var dropped: TimeInterval = 0
+    /// Audio dropped since the last chunk that went: chunks come at the voice's pace, so this is how long it has dropped.
+    public private(set) var droppingFor: TimeInterval = 0
+    /// Pings in a row whose `heard` did not move while audio sent was still on the way.
+    public private(set) var stalePings = 0
+    private var lastHeard: TimeInterval = 0
+
+    /// The user's voice is not getting through: dropped for `stuckAfter` seconds, or `stalePings` pings (2 s apart) took
+    /// nothing of what was sent. The screen says so.
+    public static let stuckAfter: TimeInterval = 2
+    public static let stuckPings = 3
+    public var stuck: Bool { droppingFor > Uplink.stuckAfter || stalePings >= Uplink.stuckPings }
 
     public init() {}
 
     /// The Mac's ping: it had taken `heard` seconds of this socket's audio when it sent it.
-    public mutating func heard(_ heard: TimeInterval) { onTheWay = max(0, sent - heard) }
+    public mutating func heard(_ heard: TimeInterval) {
+        onTheWay = max(0, sent - heard)
+        stalePings = heard > lastHeard || onTheWay == 0 ? 0 : stalePings + 1
+        lastHeard = heard
+    }
 
     /// A chunk of `secs` is ready: true to send it, false to drop it. `rtt` is the link's last round trip.
     public mutating func admit(_ secs: TimeInterval, rtt: TimeInterval) -> Bool {
         dropping = onTheWay > (dropping ? Uplink.clear : Uplink.full) + rtt
         if dropping {
             dropped += secs
+            droppingFor += secs
             return false
         }
+        droppingFor = 0
         sent += secs
         return true
     }

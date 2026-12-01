@@ -43,6 +43,7 @@ enum AlertCopy {
     static let alreadyAnswered = "Already answered"
     static let approveInApp = "Approve it in the app"
     static let unreachable = "Mac not reachable. It is still waiting on the Mac and in the app."
+    static let machineGone = "That machine is no longer on this phone. Answer it on the machine."
 
     /// The Mac's title, naming the machine when the session runs on somebody else's and the title does not say so yet:
     /// "shop needs approval" becomes "shop on avi-box needs approval".
@@ -185,9 +186,26 @@ enum AlertAnswer {
 }
 
 extension API {
-    /// Its own session, for when no call (and no CallView) is around: an action or a background check.
+    /// Its own session, for when no call (and no CallView) is around: an action or a background check. One per link,
+    /// kept: a session holds its delegate until it is invalidated, and one per check leaked both every 15 seconds for
+    /// each machine.
     static func standalone(_ link: DaemonLink) -> API {
-        API(link: link, session: link.session(onOpen: {}))
+        API(link: link, session: StandaloneSessions.shared.session(link))
+    }
+}
+
+final class StandaloneSessions: @unchecked Sendable {
+    static let shared = StandaloneSessions()
+    private let lock = NSLock()
+    private var byLink: [DaemonLink: URLSession] = [:]
+
+    func session(_ link: DaemonLink) -> URLSession {
+        lock.withLock {
+            if let kept = byLink[link] { return kept }
+            let made = link.session(onOpen: {})
+            byLink[link] = made
+            return made
+        }
     }
 }
 
@@ -230,10 +248,11 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         #endif
     }
 
-    /// The link an action goes to: the pairing it was posted for, else the current machine.
+    /// The link an action goes to: the machine it was posted for. One no longer on this phone gets nothing: the
+    /// current machine is another machine, and an Approve meant for one must never reach another.
     private func link(for machine: String?) -> DaemonLink? {
         #if os(iOS)
-        if let machine, let p = PairingStore.all().first(where: { $0.storeKey == machine }) { return DaemonLink(p) }
+        if let machine { return PairedMachines.entry(machine, in: PairingStore.all()).map(DaemonLink.init) }
         #endif
         return link
     }
@@ -288,7 +307,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
             }
             latest = latest.filter { key, _ in all.contains { $0.storeKey == key } }  // a machine removed posts nothing more
             let ordered = all.compactMap { latest[$0.storeKey] }
-            attention = AlertMerge.merge(ordered)
+            attention = AlertMerge.merge(ordered, named: all.count > 1)
             if let from, from.storeKey != current, enabled, !appActive,
                incoming.contains(where: { $0.kind == "permission" }), watchApproveBy[from.storeKey] == nil {
                 watchApproveBy[from.storeKey] = (try? await API.standalone(DaemonLink(from)).prefs())?.watchApprove ?? false
@@ -374,25 +393,40 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         nonisolated(unsafe) let done = completionHandler
         let clicked = response.actionIdentifier == UNNotificationDefaultActionIdentifier
         let reply = AlertOpen.agentReply(action: response.actionIdentifier, userInfo: content.userInfo)
+        let replyMachine = content.userInfo["machine"] as? String
         Task { @MainActor in
             if let decision { await self.answer(decision, id: id, title: title) }
             if clicked { self.opened() }
             // On a call the conversation with it opens, and the reply that waited is played in its own voice; with no
             // call its replies are shown to read (DirectEntry: a notification never starts a call).
-            if let reply { DirectOpener.shared.want(reply, .notification) }
+            if let reply {
+                #if os(iOS)
+                // From a machine of its own: the root moves calls there first (PointeRoot), else the agent of that
+                // name on the current machine would open.
+                if let replyMachine { AgentReplyOpener.shared.elsewhere = ReplyElsewhere(machine: replyMachine, agent: reply) }
+                else { DirectOpener.shared.want(reply, .notification) }
+                #else
+                DirectOpener.shared.want(reply, .notification)
+                #endif
+            }
             done()
         }
     }
 
     private func answer(_ d: AlertAnswer.Decision, id: String, title: String) async {
-        guard let link = link(for: d.machine) else { return }
         var failure: Error?
-        do {
-            try await API.standalone(link).answerFromNotification(session: d.session, requestId: d.requestId, allow: d.allow)
-        } catch {
-            failure = error
+        let message: String?
+        if let link = link(for: d.machine) {
+            do {
+                try await API.standalone(link).answerFromNotification(session: d.session, requestId: d.requestId, allow: d.allow)
+            } catch {
+                failure = error
+            }
+            message = AlertAnswer.outcome(failure)
+        } else {
+            message = AlertCopy.machineGone
         }
-        guard let message = AlertAnswer.outcome(failure) else { return }
+        guard let message else { return }
         if message == AlertCopy.unreachable { posted = posted.filter { AlertPlan.id(ofKey: $0) != id } }  // still pending: post it again on the next check
         let c = UNMutableNotificationContent()
         c.title = title

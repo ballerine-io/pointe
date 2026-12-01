@@ -30,8 +30,11 @@ def test_adding_a_route_keeps_the_certificate_and_the_routes_before_it(pair, tmp
     assert got["host"] == "mac.tail1234.ts.net" and got["kind"] == "tailscale", "the first route is still the one lines name"
     assert got["listen"] == ["100.64.0.1", "127.0.0.1"]
     assert [(r["kind"], r["host"]) for r in pair.route_list()] == [("tailscale", "mac.tail1234.ts.net"), ("host", "kite.example.internal")]
+    from remote import Remote
+    listener = Remote(tmp_path)
     pair.setup("kite.example.internal", "127.0.0.1", kind="host", add=True)
     assert len(pair.route_list()) == 2, "the same route again is not a second one"
+    assert not listener.changed(), "nor a new file: the running listener would restart, and drop every link"
 
 
 def test_without_add_a_route_replaces_the_others_as_before(pair, tmp_path):
@@ -73,6 +76,9 @@ def test_the_listener_answers_every_route_name_and_no_other(pair, tmp_path):
     r = Remote(tmp_path)
     assert r._own_host({"host": "mac.tail1234.ts.net:7443"}) and r._own_host({"host": "kite.example.internal:7443"})
     assert not r._own_host({"host": "evil.example:7443"}) and not r._own_host({"host": "127.0.0.1:7443"})
+    port = pair.TLS_PORT  # a browser on the second route: its POSTs and the call's WebSocket carry that origin
+    assert r._own_origin(f"https://kite.example.internal:{port}") and r._own_origin(f"https://mac.tail1234.ts.net:{port}")
+    assert not r._own_origin(f"https://evil.example:{port}")
     pair.setup("alon@kite.example.com", "127.0.0.1", kind="ssh", add=True)
     assert Remote(tmp_path)._own_host({"host": "127.0.0.1:17443"}), "through a tunnel the name is this machine's loopback"
 
@@ -91,3 +97,21 @@ def test_a_line_for_an_ssh_route_points_at_the_tunnels_end_and_names_its_target(
     pair.main(["ssh", "alon@kite.example.com"])
     q = parse_qs(urlparse(pair.invite_pairing_link("ABCD-EFGH")).query)
     assert q["host"] == ["127.0.0.1"] and q["ssh"] == ["alon@kite.example.com"] and q["via"] == ["ssh"]
+
+
+def test_an_invite_and_the_route_check_never_take_an_ssh_target_for_a_host_name(pair, tmp_path, monkeypatch):
+    """`user@host` is where a client runs ssh to: an invite naming it sent the other machine to a name that cannot
+    exist, and `pointe doctor` looked it up as one."""
+    import guests
+    import phone_check
+
+    pair.setup("alon@kite.example.com", "127.0.0.1", kind="ssh")
+    with pytest.raises(SystemExit, match="SSH route"):
+        pair.invite_link("ABCD-EFGH")
+    pair.setup("kite.example.internal", "127.0.0.1", kind="host", add=True)
+    assert parse_qs(urlparse(pair.invite_link("ABCD-EFGH")).query)["host"] == ["kite.example.internal"]
+    assert "kite.example.internal" in guests.invite_line("ABCD-EFGH", "studio")
+    looked_up = []
+    monkeypatch.setattr(phone_check, "probe", lambda host, *a, **k: looked_up.append(host) or "ok")
+    found = phone_check.check(tmp_path, pair.TLS_PORT)
+    assert found["ok"] is True and looked_up == ["127.0.0.1"] and found["host"] == "alon@kite.example.com"

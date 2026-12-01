@@ -134,7 +134,7 @@ of them directly, each on its own keys
 - **Add one**: scan or paste the pairing code of another machine (`pointe pair tailscale`, `pointe pair wifi` or
   `pointe pair host <name>` on it, or its page's Settings → Phone). Face ID first; the machines you have stay. Pairing the
   same machine again (a new route, a new code) replaces its entry.
-- **Settings → Add a machine** adds one. Once the phone holds two, **the bar over the call** names the machine the call goes to. A tap opens the list: each machine with how the phone
+- **Settings → Pair a machine** adds one. Once the phone holds two, **the bar over the call** names the machine the call goes to. A tap opens the list: each machine with how the phone
   reaches it (Tailscale, Wi-Fi, Twingate or VPN) and whether it answers ("3 sessions, 1 needs you", or "Not reachable
   since 14:02" with the cause). A tap on another moves the call there; swipe to Remove one.
 - **By voice**: "call kite" or "move the call to kite" moves the call to kite after one line. "Go to kite" still means a

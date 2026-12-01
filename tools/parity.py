@@ -686,6 +686,8 @@ LINUX_BRANCHES: dict[str, Branch] = {
                        "pair.show"),
     "pair.py:_open_picture": B("path", "the pairing QR is printed in the terminal; no picture opens", "pair.show"),
     "pair.py:main": B("path", "Twingate through a Docker-bridged connector gets the --listen docker hint", "pair.show"),
+    "mac.py:<module>": B("path", "a call from another device keeps the machine awake through `systemd-inhibit` (when "
+                         "installed), on mains power or with no battery, read from /sys/class/power_supply"),
     "phone_check.py:<module>": B("path", "the route check and `pointe doctor` say \"this computer\", not \"this Mac\", and the "
                                  "connector hint is `docker start` or Twingate's Linux package, not `colima start`",
                                  "pair.show"),

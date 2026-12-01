@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import bump as bumpmod
 from . import ci, creds, github, notes, preflight, verify
-from .core import REPO, Ctx, Fail, Step, Stop, sh
+from .core import REPO, Ctx, Fail, State, Step, Stop, sh
 
 ORIGIN = f"https://github.com/{REPO}.git"
 PREVIEW = "https://{branch}.pointe-site-9tz.pages.dev/pointe/"
@@ -680,9 +680,30 @@ def dry_apps_json(ctx: Ctx) -> str:
 GENERATED_SITE = ("site/pointe/docs/", "site/pointe/roadmap/", "site/pointe/apps.json", "site/pointe/bench")
 
 
-def site_changes(ctx: Ctx, since: str) -> list[str]:
-    """The site's files a person wrote that changed since the last release, beyond what the tools write (the docs pages,
-    the roadmap, the app cards, the version spans). Those need the owner to see a preview first (docs/releasing.md)."""
+NO_SITE_RECORD = "(no record of the site's last production deploy on this clone)"
+
+
+def site_baseline(ctx: Ctx) -> str | None:
+    """The commit production was last deployed from: the newest other release on this clone whose site step is done.
+    Its `site_deployed_from`, or its tag for a release from before that fact was kept (deployed from main at or after
+    the tag, so the tag can only count more changes). A release whose site waited is skipped: 0.12.0's never went out."""
+    best = None
+    for path in ctx.work.parent.glob("*/state.json"):
+        name = path.parent.name
+        if name == ctx.version or not bumpmod.VERSION_RE.fullmatch(name):
+            continue
+        other = State(path)
+        if other.status("publish.site") == "done" and (best is None or bumpmod.parse(name) > bumpmod.parse(best[0])):
+            best = (name, other.fact("site_deployed_from") or f"v{name}")
+    return best[1] if best else None
+
+
+def site_changes(ctx: Ctx, since: str | None) -> list[str]:
+    """The site's files a person wrote that changed since production was last deployed (site_baseline), beyond what the
+    tools write (the docs pages, the roadmap, the app cards, the version spans). Those need the owner to see a preview
+    first (docs/releasing.md). With no known baseline, they are taken as changed: in doubt, the owner looks."""
+    if not since or sh(["git", "cat-file", "-e", f"{since}^{{commit}}"], cwd=ctx.tree, check=False).returncode != 0:
+        return [NO_SITE_RECORD]
     changed = [f for f in sh(["git", "diff", "--name-only", f"{since}..HEAD", "--", "site/"], cwd=ctx.tree).stdout.split() if f]
     hand = []
     strip = re.compile(r"<span data-version>[^<]*</span>|<span[^>]*data-beta[^>]*>[^<]*</span>|<!-- ([\w-]+):begin.*?<!-- \1:end -->", re.S)
@@ -699,15 +720,18 @@ def site_changes(ctx: Ctx, since: str) -> list[str]:
 def site(ctx: Ctx) -> str:
     fetch(ctx)
     git(ctx, "checkout", "-q", "--detach", "origin/main")
-    hand = site_changes(ctx, ctx.state.fact("previous"))
+    since = site_baseline(ctx)
+    hand = site_changes(ctx, since)
     branch = f"rel-{ctx.version.replace('.', '-')}"
     need(creds.wrangler())
-    if hand and not (getattr(ctx.args, "site_approved", False) or ctx.state.fact("site_approved")):
+    held = getattr(ctx.args, "hold_site", False)
+    if (hand or held) and not (getattr(ctx.args, "site_approved", False) or ctx.state.fact("site_approved")):
         if not ctx.state.fact("preview"):
             sh(["site/deploy.sh", branch], cwd=ctx.tree, timeout=900)
             ctx.state.set(preview=PREVIEW.format(branch=branch))
-        raise Stop(f"{len(hand)} hand-written site file(s) changed since {ctx.state.fact('previous')}: " + ", ".join(hand[:6]),
-                   f"The owner looks at {ctx.state.fact('preview')}, then: tools/release resume --site-approved", waiting=True)
+        why = (f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}): " + ", ".join(hand[:6])
+               if hand else "the site is held for the owner (--hold-site)")
+        raise Stop(why, f"The owner looks at {ctx.state.fact('preview')}, then: tools/release resume --site-approved", waiting=True)
     if getattr(ctx.args, "site_approved", False):
         ctx.state.set(site_approved=True)
     sh(["python3", "tools/roadmap.py"], cwd=ctx.tree, timeout=300)
@@ -716,15 +740,18 @@ def site(ctx: Ctx) -> str:
         git(ctx, "commit", "-q", "-s", "-m", f"The roadmap's votes at {ctx.version}")
         push_to_main(ctx, git(ctx, "rev-parse", "HEAD"), "the roadmap")
     sh(["site/deploy.sh"], cwd=ctx.tree, timeout=900)
+    ctx.state.set(site_deployed_from=git(ctx, "rev-parse", "HEAD"))
     seen = f"the owner's look at {ctx.state.fact('preview')}" if ctx.state.fact("preview") else "the owner's approval (--site-approved)"
-    return "site deployed to production" + (f" ({len(hand)} hand-written page(s), after {seen})" if hand else " (only generated changes)")
+    return "site deployed to production" + (f" ({len(hand)} hand-written page(s), after {seen})" if hand else f" (only generated changes, after {seen})" if held else " (only generated changes)")
 
 
 def dry_site(ctx: Ctx) -> str:
-    hand = site_changes(ctx, ctx.state.fact("previous"))
+    since = site_baseline(ctx)
+    hand = site_changes(ctx, since)
     probe = creds.wrangler()
-    words = (f"{len(hand)} hand-written site file(s) changed since {ctx.state.fact('previous')} ({', '.join(hand[:5])}): a cut deploys a "
-             "preview and waits for the owner's look" if hand else "only generated site changes: a cut deploys production")
+    words = (f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}) ({', '.join(hand[:5])}): a cut deploys a "
+             "preview and waits for the owner's look" if hand else "only generated site changes, held (--hold-site): a cut deploys a preview "
+             "and waits for the owner's look" if getattr(ctx.args, "hold_site", False) else "only generated site changes: a cut deploys production")
     if not probe.ok:
         raise Stop(f"dry run: {words}; and {probe.detail}", probe.fix, waiting=True)
     return f"dry run: {words}; wrangler is signed in; nothing deployed"

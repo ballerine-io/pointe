@@ -33,7 +33,7 @@ _DISCONNECT = {"type": "websocket.disconnect", "code": HANG_UP}
 
 class CallLink:
     def __init__(self, socket, who: str, heartbeat: phone.Heartbeat, serializer: phone.PhoneSerializer,
-                 phone_id: str | None = None, grace: float | None = None) -> None:
+                 phone_id: str | None = None, grace: float | None = None, held: bool = False) -> None:
         self.who, self.phone_id = who, phone_id
         self.heartbeat, self.serializer = heartbeat, serializer
         self.grace = GRACE_SECS if grace is None else grace
@@ -54,6 +54,8 @@ class CallLink:
         self._pump: asyncio.Task | None = None
         self._released: dict[int, asyncio.Event] = {}  # per socket: set once it no longer carries the call
         self._lost_at = 0.0
+        self._held = held  # the hello's answer waits for ready(): a call that fails to start was never answered
+        self._answer: str | None = None
         self._attach(socket)
 
     # ---------- what pipecat sees ----------
@@ -66,6 +68,8 @@ class CallLink:
 
     async def receive(self) -> dict:
         """The client's next message, from whichever socket carries the call; a disconnect only when the call ends."""
+        if self._held:
+            self.ready()  # the pipeline reads: the call is up
         while True:
             if self.ended:
                 return _DISCONNECT
@@ -91,8 +95,6 @@ class CallLink:
                 self.lost(socket, f"closed {code}")
                 continue
             if message.get("type") == "websocket.receive":
-                if message.get("text"):
-                    self._hello(message["text"])
                 return message
 
     async def send_bytes(self, data: bytes) -> None:
@@ -127,6 +129,14 @@ class CallLink:
             await _close(socket, code, reason or "")
 
     # ---------- sockets ----------
+
+    def ready(self) -> None:
+        """The call can start (its ears and voice are built): a held answer to the hello goes now."""
+        self._held = False
+        if self._answer is not None:
+            self._text.append(self._answer)
+            self._answer = None
+            self._wake.set()
 
     def takes(self, token: object, who: str, phone_id: str | None) -> bool:
         """A new socket may take this call over: the same kind of client, the same phone, and the call's own token."""
@@ -197,6 +207,8 @@ class CallLink:
         try:
             while True:
                 message = await socket.receive()
+                if message.get("type") == "websocket.receive" and message.get("text"):
+                    self._hello(message["text"])  # answered now: the pipeline may take seconds to read it
                 self._inbox.put_nowait((socket, message))
                 if message.get("type") == "websocket.disconnect":
                     return
@@ -241,8 +253,12 @@ class CallLink:
         if codec != self.serializer.down:
             self._clear_audio()  # queued in the old codec: the client reads what follows the answer in the new one
             self.serializer.down = codec
-        self._text.append(json.dumps({"type": "call", "resume": self.token, "resumed": resumed, "codec": codec,
-                                      "grace": self.grace if self.resumable else 0}))
+        answer = json.dumps({"type": "call", "resume": self.token, "resumed": resumed, "codec": codec,
+                             "grace": self.grace if self.resumable else 0})
+        if self._held:
+            self._answer = answer
+            return
+        self._text.append(answer)
         self._wake.set()
 
     def _clear_audio(self) -> None:

@@ -360,6 +360,36 @@ def test_a_second_connection_refused_as_already_connected_keeps_the_key_and_retr
     asyncio.run(go())
 
 
+def test_an_unexpected_error_on_one_link_is_retried_not_the_end_of_the_link(tmp_path):
+    """Only network errors were caught: a bug in handling one frame ended the node's link loop for good, and the
+    machine stayed offline until someone restarted the node."""
+    async def go():
+        hub = FakeHub(tmp_path)
+        await hub.start()
+        state = tmp_path / "state"
+        _pair(state, hub)
+        n = node.Node(state, port=0)
+        n.backoff = lambda attempt: 0.1
+        welcomed, failed = n._welcomed, []
+
+        async def first_one_fails(ws, welcome):
+            if not failed:
+                failed.append(True)
+                raise KeyError("synthetic")
+            return await welcomed(ws, welcome)
+
+        n._welcomed = first_one_fails
+        await n.start()
+        try:
+            await asyncio.wait_for(n.linked.wait(), 5)
+        finally:
+            await n.stop()
+            await hub.stop()
+        assert failed and hub.connections >= 2
+
+    asyncio.run(go())
+
+
 # ---------- registration and transcripts ----------
 
 def test_registration_is_announced_without_the_inbox_secrets(tmp_path):

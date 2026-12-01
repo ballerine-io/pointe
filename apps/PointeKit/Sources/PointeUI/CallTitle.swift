@@ -55,6 +55,8 @@ enum CallTitle {
 protocol CallShell: AnyObject {
     func polled(_ status: API.Status?, reach: Reach)
     var request: ShellRequest? { get }
+    /// The screen performed `request`: a screen drawn later must not perform it again.
+    func took(_ request: ShellRequest)
     /// A demo's "Speaking…" line was skipped, in the window or by the shell's key: both stop showing it.
     var demoSkipped: Bool { get set }
 }

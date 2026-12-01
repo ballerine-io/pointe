@@ -62,6 +62,12 @@ struct PairedMachines {
         (a.id != nil && a.id == b.id) || a.fingerprint == b.fingerprint
     }
 
+    /// The machine a stored key names (a notification's, say). A key from before the machine's id was learnt is
+    /// `fp:`, its key now `id:`: both find it. Nil for a machine no longer on this phone.
+    static func entry(_ key: String, in list: [Pairing]) -> Pairing? {
+        list.first { $0.storeKey == key || "fp:\($0.fingerprint)" == key }
+    }
+
     /// Each machine once, in the order the person set, then the rest as stored. An entry kept under its own key wins
     /// over an older copy of the same machine (the item saved before several machines).
     var ordered: [Pairing] {
@@ -137,7 +143,7 @@ enum MachineReach: Equatable, Sendable {
 enum MachineCopy {
     static let title = "Machines"
     static let footer = "Each machine runs its own Pointe, with its own keys. A call goes to the one you pick."
-    static let add = "Add a machine"
+    static let add = "Pair a machine"  // a pairing code; People's "Add a machine" takes somebody's invite line
     static let remove = "Remove"
     static let current = "Calls go here"
     static let checking = "Checking…"
@@ -189,8 +195,10 @@ enum AlertMerge {
         let items: [API.Attention]
     }
 
-    static func merge(_ sources: [Source]) -> [API.Attention] {
-        guard sources.count > 1 else { return sources.first?.items ?? [] }  // one machine: its ids, as before
+    /// Every item gets the several-machine id, even while one machine has answered so far: on a cold background wake
+    /// the current machine is checked alone first, and an id that changed once the others answered posted the same
+    /// request twice, with sound. `named`: more than one machine on this phone, so a title says which.
+    static func merge(_ sources: [Source], named: Bool = true) -> [API.Attention] {
         var out: [API.Attention] = []
         var at: [String: Int] = [:]
         for source in sources {
@@ -199,7 +207,7 @@ enum AlertMerge {
                 let id = item.origin.map { "\(item.kind ?? "")|\($0)|\(item.request_id ?? "")" } ?? "\(source.key)|\(item.id)"
                 a.id = id
                 a.via = source.key
-                if let title = a.title, !title.contains(source.name), !source.name.isEmpty { a.title = "\(title) · \(source.name)" }
+                if named, let title = a.title, !title.contains(source.name), !source.name.isEmpty { a.title = "\(title) · \(source.name)" }
                 if let i = at[id] {
                     // The machine the session runs on answers for it.
                     let runsHere = source.machineId != nil && item.origin?.hasPrefix("\(source.machineId!)/") == true

@@ -35,6 +35,9 @@ final class AppModel {
     let appVersion: String
 
     private(set) var daemon: DaemonPhase = .checking
+    /// The first look for the daemon has answered. Before it the window shows neither the call screen nor the setup
+    /// guide: at every launch the guide flashed "Step 1 of 4" and read the Keychain for each key, then made way.
+    private(set) var located = false
     private(set) var plugin: PluginInstall?
     private(set) var keys: [Vendor: Bool] = [:]
     private(set) var keyNote: String?
@@ -51,7 +54,13 @@ final class AppModel {
 
     var shortcut: Shortcut? { didSet { Shortcut.store(shortcut, in: defaults); registerShortcut(); registerSkipShortcut() } }
     /// The key that skips what Pointe is saying, from any app (docs/features/skip.md).
-    var skipShortcut: Shortcut? { didSet { Shortcut.store(skipShortcut, .skip, in: defaults); registerSkipShortcut() } }
+    var skipShortcut: Shortcut? {
+        didSet {
+            Shortcut.store(skipShortcut, .skip, in: defaults)
+            registerSkipShortcut()
+            if shortcut != nil, hotKey.registered == nil { registerShortcut() }  // a talk shortcut the old skip held is free now
+        }
+    }
     private(set) var skipNote: String?
     /// What play/pause does during a call: Mute Pointe, Skip or Nothing (AirPods.swift). Taken only while a call is up.
     var playPause: PlayPause {
@@ -111,6 +120,9 @@ final class AppModel {
     /// The call screen shows: Pointe runs on this Mac (or is being restarted from here), or a demo is on. Otherwise the
     /// window is the setup guide. A restart that swapped in the whole checklist read as if setup had been lost.
     var ready: Bool { Self.showsCall(daemon: daemon, restarting: restarting, demo: session.isDemo, live: session.live) }
+
+    /// Launched, and the first look has not answered yet: the window is the brand's empty stage.
+    var undecided: Bool { !ready && daemon == .checking && !located }
 
     static func showsCall(daemon: DaemonPhase, restarting: Bool, demo: Bool, live: Bool) -> Bool {
         daemon == .running || demo || live || (restarting && (daemon == .starting || daemon == .stopped || daemon == .checking))
@@ -180,15 +192,29 @@ final class AppModel {
 
     // MARK: the daemon on this Mac
 
-    /// While the daemon is not verified or does not answer: find it, check who listens, read the key again.
+    /// While the daemon is not verified or does not answer: find it, check who listens, read the key again. Each look
+    /// runs lsof and pgrep: while nothing changes the looks space out to `Self.lookAtMost`, and a daemon that answers
+    /// starts them over. The app's own Start, Install and Restart look at once.
     private func watch() async {
+        var wait = Self.lookFirst
         while !Task.isCancelled {
-            if box.endpoint == nil || !session.reachable { await locate() }
-            try? await Task.sleep(for: .seconds(box.endpoint == nil ? 2 : 1))
+            if box.endpoint == nil || !session.reachable {
+                await locate()
+                try? await Task.sleep(for: wait)
+                wait = Self.nextLook(after: wait)
+            } else {
+                wait = Self.lookFirst
+                try? await Task.sleep(for: Self.lookFirst)
+            }
         }
     }
 
+    static let lookFirst = Duration.seconds(1)
+    static let lookAtMost = Duration.seconds(30)
+    static func nextLook(after wait: Duration) -> Duration { min(wait * 2, lookAtMost) }
+
     func locate() async {
+        defer { if !located { located = true } }
         let locator = locator
         let found = await Task.detached { locator.plugin() }.value
         if found != plugin { plugin = found }
@@ -469,34 +495,29 @@ final class AppModel {
 
     // MARK: the shortcut
 
+    /// Each shortcut is checked against the other one's registered keys, not its stored ones: the shortcut just chosen
+    /// is the one refused, and the one already working keeps working. Asked first, macOS refused the second
+    /// registration of the same keys, and the clash check then dropped the other one too.
     private func registerShortcut() {
         shortcutSeen = false
-        guard let shortcut else { hotKey.register(nil); shortcutNote = nil; return }
-        switch shortcut.problem {
-        case .needsModifier:
-            hotKey.register(nil)
-            shortcutNote = "Add ⌃, ⌥ or ⌘: a key alone would be taken from every app."
-        case .system(let owner):
-            hotKey.register(nil)
-            shortcutNote = "macOS uses \(shortcut.display) for \(owner). Choose another."
-        case nil:
-            shortcutNote = hotKey.register(shortcut) ? nil : "macOS refused \(shortcut.display). Choose another."
-        }
+        shortcutNote = Self.problem(shortcut, besides: skipKey.registered, .skip)
+        guard let shortcut, shortcutNote == nil else { hotKey.register(nil); return }
+        if !hotKey.register(shortcut) { shortcutNote = "macOS refused \(shortcut.display). Choose another." }
     }
 
     private func registerSkipShortcut() {
-        skipNote = Self.skipProblem(skipShortcut, talk: shortcut)
+        skipNote = Self.problem(skipShortcut, besides: hotKey.registered, .talk)
         guard let skipShortcut, skipNote == nil else { skipKey.register(nil); return }
         if !skipKey.register(skipShortcut) { skipNote = "macOS refused \(skipShortcut.display). Choose another." }
     }
 
-    /// Why a skip shortcut cannot be used, in Settings' words; nil when it can.
-    static func skipProblem(_ skip: Shortcut?, talk: Shortcut?) -> String? {
-        guard let skip else { return nil }
-        if let clash = skip.clash(with: talk, .talk) { return clash }
-        switch skip.problem {
+    /// Why a shortcut cannot be used beside the other role's, in Settings' words; nil when it can.
+    static func problem(_ shortcut: Shortcut?, besides other: Shortcut?, _ otherRole: Shortcut.Role) -> String? {
+        guard let shortcut else { return nil }
+        if let clash = shortcut.clash(with: other, otherRole) { return clash }
+        switch shortcut.problem {
         case .needsModifier: return "Add ⌃, ⌥ or ⌘: a key alone would be taken from every app."
-        case .system(let owner): return "macOS uses \(skip.display) for \(owner). Choose another."
+        case .system(let owner): return "macOS uses \(shortcut.display) for \(owner). Choose another."
         case nil: return nil
         }
     }

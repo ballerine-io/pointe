@@ -85,6 +85,47 @@ struct LinkMachine: Equatable {
     }
 }
 
+/// Whether the microphone feeds the call. A live, unmuted call whose tap delivered nothing for `silentFor` seconds
+/// (the engine stopped under it: Siri, a phone call, a route that changed) gets its audio restarted once; still nothing,
+/// and the screen says so, rather than show Listening to a dead microphone. Times are the caller's clock, in seconds.
+struct MicWatch: Equatable {
+    enum Action: Equatable { case none, restart }
+
+    static let silentFor: TimeInterval = 2
+
+    private var since: TimeInterval?
+    private var restarted = false
+    /// Nothing from the microphone even after a restart: shown until audio comes.
+    private(set) var silent = false
+
+    /// The tap delivered audio.
+    mutating func heard(at now: TimeInterval) {
+        since = now
+        restarted = false
+        silent = false
+    }
+
+    /// Checked twice a second. `listening`: the call is live and not muted; anything else starts the count again.
+    mutating func check(listening: Bool, at now: TimeInterval) -> Action {
+        guard listening else {
+            self = MicWatch()
+            return .none
+        }
+        guard let from = since else {
+            since = now
+            return .none
+        }
+        guard now - from > Self.silentFor else { return .none }
+        since = now
+        if restarted {
+            silent = true
+            return .none
+        }
+        restarted = true
+        return .restart
+    }
+}
+
 /// One socket of a call, off the main thread: the bot's voice goes straight to the speaker (Playout), pings are
 /// answered where they arrive, and the microphone's chunks are coded and sent. Only what the screen needs (the Mac's
 /// call message, a press from the Mac, the round trip, the end) goes to the main actor. A busy screen never delays the
@@ -127,6 +168,9 @@ final class CallWire: @unchecked Sendable {
 
     /// Microphone audio the path could not carry in time, dropped rather than sent late (Uplink).
     var droppedUp: TimeInterval { lock.withLock { uplink.dropped } }
+
+    /// The user's voice is not reaching the Mac (Uplink.stuck).
+    var upStuck: Bool { lock.withLock { uplink.stuck } }
 
     func send(text: String) {
         socket.send(.string(text)) { _ in }
@@ -285,8 +329,14 @@ final class Playout: @unchecked Sendable {
         }
         player.volume = 1  // a cut ends a duck: the next reply starts at full volume
         player.stop()  // outside the queue: stopping calls the completions of what was scheduled
-        if player.engine?.isRunning == true { player.play() }  // play() on a stopped engine raises
+        // play() on a stopped engine raises, and the call stops its engine on the main thread: checked and played there,
+        // so the Mac's interrupt, which arrives on the socket's thread, cannot fall between the check and a stop.
+        if Thread.isMainThread { replay() } else { DispatchQueue.main.async { self.replay() } }
         setSpeaking(false)
+    }
+
+    private func replay() {
+        if player.engine?.isRunning == true { player.play() }
     }
 
     private func release() {

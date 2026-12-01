@@ -246,9 +246,9 @@ struct MenuContent: View {
         }
         Divider()
         Button("Open Pointe") { model.windows.showMain() }.keyboardShortcut("o")
-        Button(MacMenu.newSession) { model.ask(.newSession) }.disabled(!model.ready)
+        Button(MacMenu.newSession) { model.ask(.newSession) }.disabled(!model.ready || model.sheetUp)  // as the app menu's
         Toggle("Show Call Bubble During Calls", isOn: Binding(get: { model.bubbleOn }, set: { model.bubbleOn = $0 }))
-        Button("Settings…") { model.ask(.settings) }.keyboardShortcut(",")
+        Button("Settings…") { model.ask(.settings) }.keyboardShortcut(",").disabled(model.sheetUp)
         Divider()
         Button("Quit Pointe") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }

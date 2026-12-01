@@ -267,7 +267,36 @@ import Testing
     @Test func aMacThatSaysNothingIsNeverDroppedFor() {
         var u = Uplink()
         for _ in 0..<1000 { let ok = u.admit(0.02, rtt: 0); #expect(ok) }
-        #expect(u.dropped == 0)
+        #expect(u.dropped == 0 && !u.stuck)
+    }
+
+    @Test func itIsStuckAfterTwoSecondsDroppedOrThreePingsThatTookNothingSent() {
+        var u = Uplink()
+        for _ in 0..<12 { _ = u.admit(0.25, rtt: 0) }  // 3 s sent
+        u.heard(0)
+        for _ in 0..<8 { _ = u.admit(0.25, rtt: 0) }  // 2 s dropped: not yet past
+        #expect(u.dropping && !u.stuck)
+        _ = u.admit(0.25, rtt: 0)
+        #expect(u.stuck)
+        u.heard(2.9)  // the Mac caught up: the next chunk goes
+        let ok = u.admit(0.25, rtt: 0)
+        #expect(ok && !u.stuck)
+
+        var v = Uplink()
+        _ = v.admit(0.5, rtt: 0)
+        v.heard(0.1)
+        v.heard(0.1)
+        v.heard(0.1)
+        #expect(!v.stuck)  // two pings without progress
+        v.heard(0.1)
+        #expect(v.stuck)
+        v.heard(0.2)
+        #expect(!v.stuck)
+        v.heard(0.5)
+        v.heard(0.5)
+        v.heard(0.5)
+        v.heard(0.5)
+        #expect(!v.stuck)  // nothing on the way: a pause is not a stall
     }
 }
 

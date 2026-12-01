@@ -48,11 +48,16 @@ def test_remote_needs_pairing(app):
     assert remote_client(app).get("/voice/status").status_code == 403
 
 
-def test_an_unpaired_phone_browser_is_told_in_words_how_to_pair_again(app):
-    """The page shows this text when the phone's browser is no longer paired: words, not "not paired" and a backtick."""
+@pytest.mark.parametrize("on_mac, here", [(True, "Mac"), (False, "computer")])
+def test_an_unpaired_phone_browser_is_told_in_words_how_to_pair_again(app, monkeypatch, on_mac, here):
+    """The page shows this text when the phone's browser is no longer paired: words, not "not paired" and a backtick.
+    A Linux hub is no Mac."""
+    import phone_check
+
+    monkeypatch.setattr(phone_check, "ON_MAC", on_mac)
     r = remote_client(app).get("/voice/status")
     assert r.status_code == 403 and "`" not in r.text
-    assert r.text.startswith("This browser is no longer paired with the Mac.") and "pointe pair link" in r.text
+    assert r.text.startswith(f"This browser is no longer paired with the {here}.") and "pointe pair link" in r.text
 
 
 def test_pairing_link_sets_the_cookie_and_hides_the_secret(app):
@@ -119,9 +124,16 @@ def test_the_listener_takes_no_websocket_message_larger_than_a_node_frame(app, t
             configs.append(kwargs)
             super().__init__(*args, **kwargs)
 
+        def load(self):  # the fixture's certificate is not one
+            self.loaded = True
+
     async def serve(self, sockets=None):
         return None
 
+    import remote as remote_module
+    from ports import free_port
+
+    monkeypatch.setattr(remote_module, "TLS_PORT", free_port())  # it binds now: never the live 7443
     monkeypatch.setattr(uvicorn, "Config", Recorded)
     monkeypatch.setattr(uvicorn.Server, "serve", serve)
     asyncio.run(Remote(tmp_path).serve(app))
@@ -172,3 +184,18 @@ def test_a_websocket_addressed_to_another_name_is_refused_like_a_request(tmp_pat
     token = "new-token-after-rotate"
     assert remote.websocket_allowed(SimpleNamespace(headers={"host": f"{HOST}:7443"}, cookies={COOKIE: token}))
     assert not remote.websocket_allowed(SimpleNamespace(headers={"host": host}, cookies={COOKIE: token}))
+
+
+def test_a_damaged_remote_json_neither_blocks_the_start_nor_drops_the_route_being_served(tmp_path):
+    """Read at the daemon's import, and again by the liveness round once the listener had already stopped: a file cut
+    short (a full disk, an edit by hand) stopped the daemon from starting, or left no listener and the housekeeping
+    loop dead."""
+    import asyncio
+
+    remote, _ = _rotated_remote(tmp_path)
+    (tmp_path / "remote.json").write_text('{"host": "phone.exa')
+    assert remote.changed()
+    problem = asyncio.run(remote.restart(only_if_changed=True))
+    assert "cannot be read" in problem and remote.host == HOST and remote.enabled
+    assert not remote.changed()  # tried once, not every round
+    assert not Remote(tmp_path).enabled  # the daemon starts, with no phone listener

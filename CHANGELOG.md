@@ -10,6 +10,7 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.12 (beta)
 
+- **0.12.2** (2026-12-01, beta): Calls stay up through a network blink and a machine change, a new call is not muted, audio comes back after Siri or a phone call, and Pointe says when your voice does not arrive
 - **0.12.1** (2026-12-01, beta): The iPhone app starts again; after leaving an agent, a request that names no session is asked about; a cleared session resumed later rejoins as itself
 - **0.12.0** (2026-11-30, beta): Talk with an agent directly, in its own voice; a voice for each agent from several vendors; speed up to 1.5x on every voice; and every Claude Code session joins by itself
 ## 0.11 (beta)

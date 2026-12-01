@@ -105,8 +105,14 @@ def check(state: Path, port: int, host: str | None = None, wifi: str | None = No
     host = (host or config.get("host") or "").strip().lower()
     if not host:
         return None
-    kind = route_kind(host)
     listen = (config.get("listen") or ["127.0.0.1"])[0]
+    if "@" in host or config.get("kind") == "ssh" and host == config.get("host"):
+        # An SSH route (`user@host`, a tunnel): the client's tunnel ends at this machine's loopback, so only the
+        # listener there can be checked from here.
+        if probe("127.0.0.1", port, fingerprint) != "ok":
+            return _result(False, "name", host, f"Pointe's phone listener does not answer on 127.0.0.1:{port}.", START_POINTE)
+        return _result(True, "name", host, f"The SSH tunnel's end, 127.0.0.1:{port}, reaches this {_here()}'s Pointe.", None)
+    kind = route_kind(host)
     if kind == "wifi" and wifi and wifi != host:
         return _result(False, kind, host, f"This {_here()}'s Wi-Fi address is now {wifi}, not {host}.",
                        "Connect your phone again: Settings → Phone → Connect your phone.")

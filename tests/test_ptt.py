@@ -218,6 +218,30 @@ def test_release_finalizes_the_ears_after_the_tail(d, monkeypatch):
     assert sent == ['{"type": "finalize"}']
 
 
+def test_release_asks_gemini_ears_for_the_last_words_after_the_tail(d, monkeypatch):
+    """Only Soniox was finalized on a release: Gemini's last words came after the send and became a turn of their own."""
+    from pipecat.services.google.gemini_live.stt import GeminiSTTService
+
+    monkeypatch.setenv("GOOGLE_API_KEY", "made-up")
+    stt = d.vendors.build_ears("gemini", [])
+    assert isinstance(stt, GeminiSTTService)
+    asked = []
+
+    async def finalize():
+        asked.append(True)
+    monkeypatch.setattr(stt, "_send_finalization_signal", finalize)
+    gate, _, _ = _gate(d, monkeypatch, stt=stt)
+
+    async def go():
+        await _feed(d, gate, phone.PttFrame(open=True))
+        await _feed(d, gate, phone.PttFrame(open=False))
+        await gate.tick(time.time())
+        assert not asked  # the tail is still open
+        await gate.tick(time.time() + 2)
+    asyncio.run(go())
+    assert asked == [True]
+
+
 def test_a_release_with_nothing_said_does_not_leave_the_user_talking(d, monkeypatch):
     gate, _, _ = _gate(d, monkeypatch)
 

@@ -109,4 +109,21 @@ final class LinkMachineTests: XCTestCase {
     func testTheReconnectingLineSaysTheCallGoesOn() {
         XCTAssertEqual(ConnectCopy.redialling, "The connection dropped. The call picks up where it was when it is back; Cancel ends it.")
     }
+
+    /// A live, unmuted call whose microphone went silent is restarted once, then said; audio, or muting, clears it.
+    func testASilentMicrophoneIsRestartedOnceThenSaid() {
+        var w = MicWatch()
+        XCTAssertEqual(w.check(listening: true, at: 0), .none)
+        XCTAssertEqual(w.check(listening: true, at: 2), .none)
+        XCTAssertEqual(w.check(listening: true, at: 2.5), .restart)
+        XCTAssertFalse(w.silent)
+        XCTAssertEqual(w.check(listening: true, at: 5), .none)
+        XCTAssertTrue(w.silent)
+        w.heard(at: 5.1)
+        XCTAssertFalse(w.silent)
+        XCTAssertEqual(w.check(listening: true, at: 7.5), .restart)  // a later silence gets its own restart
+        XCTAssertEqual(w.check(listening: false, at: 20), .none)  // muted: nothing is expected, and the count starts over
+        XCTAssertEqual(w.check(listening: true, at: 21), .none)
+        XCTAssertEqual(w.check(listening: true, at: 23.5), .restart)
+    }
 }

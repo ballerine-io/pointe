@@ -6,45 +6,106 @@ set once from a link that carries this machine's pairing secret. Localhost acces
 """
 
 import asyncio
+import errno
 import os
 import hashlib
 import hmac
 import json
+import socket
+import ssl
 from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
+from loguru import logger
 
 import nodelink
 from guards import is_local_request
+from phone_check import _here
 
 TLS_PORT = int(os.environ.get("CLAUDE_VOICE_TLS_PORT", "7443"))  # a second daemon (tests) needs its own
 COOKIE = "pointe_pair"
+LOOPBACK = "127.0.0.1"
+UNREADABLE = (OSError, ValueError, TypeError, AttributeError)  # a remote.json cut short or edited by hand
+
+
+def _bind(address: str) -> socket.socket:
+    """The listening socket for one address, bound here so the error says which address failed and why: uvicorn
+    binding it itself only logs the error and calls sys.exit, which ends every listener with it."""
+    family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    sock = socket.socket(family, socket.SOCK_STREAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if family == socket.AF_INET6:
+            sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+        sock.bind((address, TLS_PORT))
+        sock.listen(2048)
+        sock.setblocking(False)
+    except OSError:
+        sock.close()
+        raise
+    return sock
+
+
+def _why(address: str, error: BaseException) -> str:
+    where = f"{address} port {TLS_PORT}"
+    if isinstance(error, ssl.SSLError) or (isinstance(error, OSError) and error.filename):
+        return f"could not listen on {where}: the certificate cannot be read (pointe pair rotate makes a new one)"
+    code = getattr(error, "errno", None)
+    if code == errno.EADDRINUSE:
+        return f"could not listen on {where}: another program is using it"
+    if code == errno.EADDRNOTAVAIL:
+        return (f"could not listen on {where}: it is not an address of this {_here()} now (a network or Docker's "
+                "bridge that is down); tried again every few seconds")
+    if code == errno.EACCES:
+        return f"could not listen on {where}: not allowed"
+    return f"could not listen on {where}: {getattr(error, 'strerror', None) or error}"
 
 
 class Remote:
     def __init__(self, state_dir: Path):
         self.state_dir = state_dir
-        self._app, self._task, self._servers = None, None, []
+        self._app, self._task = None, None
+        self._servers: dict = {}  # address -> its uvicorn server, while it serves
+        self._tasks: dict[str, asyncio.Task] = {}
+        self.problems: dict[str, str] = {}  # address -> why it does not listen; retried at each liveness round
         self._restarting: asyncio.Lock | None = None
-        self.load()
+        self.host, self.hosts, self.listen, self._seen = None, set(), [LOOPBACK], []
+        self._token_seen, self.token = None, None
+        self.cert, self.key = state_dir / "tls" / "cert.pem", state_dir / "tls" / "key.pem"
+        try:
+            self.load()
+        except UNREADABLE as e:  # the daemon still starts, without the phone listener, and says why
+            logger.error(f"{state_dir / 'remote.json'} cannot be read ({type(e).__name__}): no phone listener until "
+                         "pointe pair writes it again")
+            self._fresh_token()
 
     def load(self) -> None:
-        """Read remote.json, remote_token and the certificate: at start, and when Settings → Phone picks a route."""
+        """Read remote.json, remote_token and the certificate: at start, and when Settings → Phone picks a route. A file
+        that cannot be read raises, and changes nothing but marking it seen: the listener keeps the route it had."""
         state_dir = self.state_dir
-        self._seen = self._on_disk()  # before reading: a change while it reads shows as a change next time
+        seen = self._on_disk()  # before reading: a change while it reads shows as a change next time
         config = state_dir / "remote.json"
-        settings = json.loads(config.read_text()) if config.exists() else {}
-        self.host = settings["host"].lower() if settings.get("host") else None
-        # Every route's name answers (pair.route_list): a tunnel's arrives as this machine's loopback.
-        routes = settings.get("routes") if isinstance(settings.get("routes"), list) else []
-        self.hosts = {self.host} - {None} | {str(r.get("host", "")).lower() for r in routes
-                                             if isinstance(r, dict) and r.get("kind") != "ssh" and r.get("host")}
-        if any(isinstance(r, dict) and r.get("kind") == "ssh" for r in routes) or settings.get("kind") == "ssh":
-            self.hosts |= {"127.0.0.1", "localhost"}
-        # 127.0.0.1 for a connector on this machine (Twingate, cloudflared); a Tailscale or Wi-Fi address from `pointe pair`
-        self.listen = settings.get("listen") or ["127.0.0.1"]
+        try:
+            settings = json.loads(config.read_text()) if config.exists() else {}
+            if not isinstance(settings, dict):
+                raise ValueError("not an object")
+            host = str(settings["host"]).lower() if settings.get("host") else None
+            # Every route's name answers (pair.route_list): a tunnel's arrives as this machine's loopback.
+            routes = settings.get("routes") if isinstance(settings.get("routes"), list) else []
+            hosts = {host} - {None} | {str(r.get("host", "")).lower() for r in routes
+                                       if isinstance(r, dict) and r.get("kind") != "ssh" and r.get("host")}
+            if any(isinstance(r, dict) and r.get("kind") == "ssh" for r in routes) or settings.get("kind") == "ssh":
+                hosts |= {LOOPBACK, "localhost"}
+            # 127.0.0.1 for a connector on this machine (Twingate, cloudflared); a Tailscale or Wi-Fi address from `pointe pair`
+            listen = settings.get("listen") or [LOOPBACK]
+            if not isinstance(listen, list) or not all(isinstance(a, str) for a in listen):
+                raise ValueError("listen is not a list of addresses")
+        except UNREADABLE:
+            self._seen = seen  # tried once per change: a damaged file is not read again every round
+            raise
+        self._seen, self.host, self.hosts, self.listen = seen, host, hosts, listen
         self._token_seen, self.token = None, None
         self._fresh_token()
         self.cert, self.key = state_dir / "tls" / "cert.pem", state_dir / "tls" / "key.pem"
@@ -96,12 +157,14 @@ class Remote:
         return bool(name) and (name == self.host or name in getattr(self, "hosts", set()))
 
     def _own_origin(self, origin: str | None) -> bool:
-        """No Origin (the app, a script), or exactly this listener's: scheme, name and port. Cookies and SameSite ignore
-        ports, so a page on another port of this name (a dev server, `tailscale serve`) is same-site and gets the
-        pairing cookie; WebSockets have no same-origin rule, so this compare is all that keeps such a page out."""
+        """No Origin (the app, a script), or exactly this listener's under one of its route names: scheme, name and
+        port. Cookies and SameSite ignore ports, so a page on another port of this name (a dev server, `tailscale
+        serve`) is same-site and gets the pairing cookie; WebSockets have no same-origin rule, so this compare is all
+        that keeps such a page out."""
         if origin is None:
             return True
-        own = {f"https://{self.host}:{TLS_PORT}"} | ({f"https://{self.host}"} if TLS_PORT == 443 else set())
+        names = {self.host} - {None} | getattr(self, "hosts", set())
+        own = {f"https://{name}:{TLS_PORT}" for name in names} | ({f"https://{name}" for name in names} if TLS_PORT == 443 else set())
         return origin.lower() in own
 
     @property
@@ -153,14 +216,28 @@ class Remote:
             self._set_cookie(response)
             return response
         if not self._paired(request):
-            return PlainTextResponse("This browser is no longer paired with the Mac. On the Mac, run: pointe pair link. "
-                                     "Then open the link it prints once on this phone.", status_code=403)
+            return PlainTextResponse(f"This browser is no longer paired with the {_here()}. On the {_here()}, run: "
+                                     "pointe pair link. Then open the link it prints once on this phone.", status_code=403)
         return await call_next(request)
 
+    @property
+    def listening(self) -> list[str]:
+        """The addresses a phone can reach the listener at now."""
+        return [address for address, server in self._servers.items() if server.started]
+
     async def serve(self, app, fatal: bool = True) -> None:
-        """The HTTPS listener: loopback for a connector on this machine, or the private address `pointe pair` chose."""
+        """The HTTPS listener: loopback for a connector on this machine, or the private address `pointe pair` chose. One
+        server per address: one that cannot listen (Docker's bridge down at boot) leaves the others serving, and is tried
+        again at each liveness round (retry). `fatal`: loopback that cannot listen ends the daemon, as it always did."""
         if not self.enabled:
             return
+        self._app = app
+        for address in self.listen:
+            self._open(address)
+        if fatal and LOOPBACK in self.problems:
+            raise SystemExit(self.problems[LOOPBACK])
+
+    def _open(self, address: str) -> None:
         import contextlib
 
         import uvicorn
@@ -170,37 +247,58 @@ class Remote:
                 return contextlib.nullcontext()
 
         # lifespan off: the main server already ran the app's startup, and running it again would recurse here
-        servers = [Quiet(uvicorn.Config(app, host=address, port=TLS_PORT, log_level="warning", lifespan="off",
-                                        proxy_headers=False, access_log=False, ssl_certfile=str(self.cert), ssl_keyfile=str(self.key),
-                                        # buffered whole before any handler; /voice/node reads one before any proof
-                                        ws_max_size=nodelink.MAX_FRAME_BYTES))
-                   for address in self.listen]
-        self._servers = servers
+        config = uvicorn.Config(self._app, host=address, port=TLS_PORT, log_level="warning", lifespan="off",
+                                proxy_headers=False, access_log=False, ssl_certfile=str(self.cert), ssl_keyfile=str(self.key),
+                                # buffered whole before any handler; /voice/node reads one before any proof
+                                ws_max_size=nodelink.MAX_FRAME_BYTES)
+        try:
+            config.load()
+            sock = _bind(address)
+        except (OSError, ssl.SSLError) as e:
+            why = _why(address, e)
+            if self.problems.get(address) != why:
+                logger.warning(f"phone listener: {why}")
+            self.problems[address] = why
+            return
+        if self.problems.pop(address, None):
+            logger.info(f"phone listener: listening on {address} port {TLS_PORT} now")
+        server = Quiet(config)
+        self._servers[address] = server
+        self._tasks[address] = asyncio.create_task(self._run(address, server, sock))
 
-        async def one(server) -> None:
-            try:
-                await server.serve()
-            except SystemExit:  # uvicorn exits when it cannot bind: at start that ends the daemon, as it always did
-                if fatal:
-                    raise
-
-        await asyncio.gather(*(one(server) for server in servers))
+    async def _run(self, address: str, server, sock: socket.socket) -> None:
+        try:
+            await server.serve(sockets=[sock])
+        except (Exception, SystemExit) as e:  # noqa: BLE001  one address ending never ends the others
+            self.problems[address] = _why(address, e)
+            logger.warning(f"phone listener: {self.problems[address]}")
+        finally:
+            sock.close()
+            if self._servers.get(address) is server:
+                del self._servers[address]
+                self._tasks.pop(address, None)
 
     def start(self, app, fatal: bool = True) -> None:
-        """`fatal`: a listener that cannot start ends the daemon (at start), or only itself (a restart says why)."""
+        """`fatal`: loopback that cannot listen ends the daemon (at start); otherwise the listener says why."""
         self._app = app
         self._task = asyncio.create_task(self.serve(app) if fatal else self.serve(app, False)) if self.enabled else None
 
     async def stop(self) -> None:
-        """Close the sockets, not just the task: a cancelled uvicorn server keeps its port bound."""
-        for server in self._servers:
+        """Close the sockets, not just the tasks: a cancelled uvicorn server keeps its port bound."""
+        for server in self._servers.values():
             server.should_exit = True
-        if self._task:
-            try:
-                await asyncio.wait_for(asyncio.shield(self._task), 5)
-            except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
-                self._task.cancel()
-        self._task, self._servers = None, []
+        tasks = [t for t in (*self._tasks.values(), self._task) if t is not None]
+        if tasks:
+            _, pending = await asyncio.wait(tasks, timeout=5)
+            for task in pending:
+                task.cancel()
+        self._task, self._servers, self._tasks, self.problems = None, {}, {}, {}
+
+    def cancel(self) -> None:
+        """At the daemon's exit."""
+        for task in (*self._tasks.values(), self._task):
+            if task is not None:
+                task.cancel()
 
     async def restart(self, only_if_changed: bool = False) -> str | None:
         """Serve what remote.json says now, without a daemon restart. None once every address listens, else why not.
@@ -211,20 +309,28 @@ class Remote:
                 return None
             return await self._restart()
 
+    async def retry(self) -> None:
+        """Each liveness round: an address that could not listen is tried again, and the others are left serving."""
+        self._restarting = self._restarting or asyncio.Lock()
+        async with self._restarting:
+            if self._app is not None and self.enabled:
+                for address in [a for a in self.listen if a not in self._servers]:
+                    self._open(address)
+
     async def _restart(self) -> str | None:
+        try:
+            self.load()  # before the stop: a damaged remote.json leaves the listener serving the route it had
+        except UNREADABLE as e:
+            return f"{self.state_dir / 'remote.json'} cannot be read ({type(e).__name__}): the listener keeps the route it had"
         await self.stop()
-        self.load()
         if self._app is None or not self.enabled:
             return None if self._app is None else "the listener is not set up"
-        self.start(self._app, fatal=False)
+        await self.serve(self._app, fatal=False)
         for _ in range(50):
-            if self._task.done():
+            if all(server.started for server in self._servers.values()):
                 break
-            if self._servers and all(server.started for server in self._servers):
-                return None
             await asyncio.sleep(0.1)
-        await self.stop()
-        return f"could not listen on {', '.join(self.listen)} port {TLS_PORT} (is another program using it?)"
+        return "; ".join(self.problems.values()) or None
 
 
 def install(remote: Remote, app) -> None:
@@ -242,7 +348,6 @@ def install(remote: Remote, app) -> None:
             async with previous(_app):
                 yield
         finally:
-            if remote._task:
-                remote._task.cancel()
+            remote.cancel()
 
     app.router.lifespan_context = lifespan  # the runner later combines its own lifespan with this one

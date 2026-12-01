@@ -98,6 +98,28 @@ final class PairedMachinesTests: XCTestCase {
         XCTAssertEqual(vault.stored.count, 1)
     }
 
+    /// The call screen's poll read every pairing from the Keychain on the main thread every 400 ms.
+    func testTheKeychainIsReadOnceUntilAWriteAndAnEmptyReadIsNotKept() {
+        final class Counted: PairingVault, @unchecked Sendable {
+            let base = Vault()
+            var reads = 0
+            func rows() -> [VaultRow] { reads += 1; return base.rows() }
+            func put(_ pairing: Pairing, account: String) -> Bool { base.put(pairing, account: account) }
+            func delete(_ row: VaultRow) { base.delete(row) }
+        }
+        let counted = Counted()
+        let machines = PairedMachines(vault: CachedVault(counted), choice: Choice())
+        XCTAssertNil(machines.current)
+        XCTAssertNil(machines.current)
+        XCTAssertEqual(counted.reads, 2, "before the first unlock the Keychain reads empty: asked again")
+        machines.add(mac)
+        let afterWrite = counted.reads
+        for _ in 0..<5 { _ = machines.current; _ = machines.ordered }
+        XCTAssertEqual(counted.reads, afterWrite + 1)
+        machines.add(kite)
+        XCTAssertEqual(machines.ordered.map(\.label), ["studio", "kite"], "a write is read again")
+    }
+
     // MARK: the flow
 
     private struct Refused: Error {}
@@ -185,9 +207,23 @@ final class PairedMachinesTests: XCTestCase {
                       approvable: true, quiet: false, origin: origin)
     }
 
-    func testOneMachineKeepsItsIds() {
-        let items = [attention("perm:s1:r1", origin: "m2/s1")]
-        XCTAssertEqual(AlertMerge.merge([.init(key: "id:m2", name: "kite", machineId: "m2", items: items)]), items)
+    /// A cold background wake checks the current machine alone, then the others: an id that changed between the two
+    /// posted the same request twice, with sound.
+    func testAnItemKeepsItsIdWhenTheOtherMachinesAnswer() {
+        let studio = AlertMerge.Source(key: "id:m1", name: "studio", machineId: "m1", items: [attention("perm:s1:r1", origin: "m1/s1")])
+        let kite = AlertMerge.Source(key: "id:m2", name: "kite", machineId: "m2", items: [attention("perm:s9:r9", origin: "m2/s9")])
+        let alone = AlertMerge.merge([studio], named: true)
+        XCTAssertEqual(alone.map(\.id), AlertMerge.merge([studio, kite]).prefix(1).map(\.id))
+        XCTAssertEqual(alone.first?.via, "id:m1", "an action on it goes to studio")
+        XCTAssertEqual(AlertMerge.merge([studio], named: false).first?.title, "shop needs approval", "one machine on the phone: not named")
+    }
+
+    /// An action is sent to the machine its notification names, found again after its key moved from the certificate
+    /// to the id; a machine no longer here is not replaced by the current one.
+    func testANotificationFindsItsMachineByEitherKeyAndNeverAnother() {
+        XCTAssertEqual(PairedMachines.entry("fp:\(fp("b"))", in: [mac, kite]), kite)
+        XCTAssertEqual(PairedMachines.entry("id:m2", in: [mac, kite]), kite)
+        XCTAssertNil(PairedMachines.entry("id:m3", in: [mac, kite]))
     }
 
     func testAPromptTwoMachinesListIsOneAlertAnsweredThroughTheMachineItRunsOn() {
@@ -269,6 +305,26 @@ final class PairedMachinesTests: XCTestCase {
         flow.reroute(flow.pairings[1], to: .init(kind: "wifi", host: "192.168.1.20", port: 7443))
         XCTAssertEqual(flow.pairings[1].host, "192.168.1.20")
         XCTAssertEqual(flow.pairing, mac)
+    }
+
+    /// A Twingate blink on the machine a call is on rerouted it, and a machine added mid-call became current: either
+    /// changed the call's connection, which ended the call.
+    func testDuringACallTheMachineItIsOnStaysPutAndAnAddedOneGoesBeside() async {
+        let (machines, _, _) = list()
+        machines.add(mac)
+        var live = true
+        let flow = PairingFlow(keeper: Keeper(machines: machines), ownerCheck: { _ in true }, redeem: { _ in (self.kite, "kite") },
+                               answers: { _ in nil }, several: { true }, live: { live })
+        flow.scanned("pointe://pair?v=2&host=kite.example.internal&port=7443&fp=\(fp("b"))&code=ABCD-EFGH")
+        await flow.confirm()
+        XCTAssertEqual(flow.pairings.map(\.label), ["studio", "kite"])
+        XCTAssertEqual(flow.pairing, mac, "the call stays on studio")
+        let wifi = Pairing.Route(kind: "wifi", host: "192.168.1.10", port: 7443)
+        XCTAssertFalse(flow.reroute(mac, to: wifi))
+        XCTAssertTrue(flow.reroute(kite, to: wifi), "another machine still moves")
+        live = false
+        XCTAssertTrue(flow.reroute(mac, to: wifi))
+        XCTAssertEqual(flow.pairing?.host, "192.168.1.10")
     }
 
     // MARK: SSH (the Mac app's)
