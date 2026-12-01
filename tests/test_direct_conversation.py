@@ -1103,6 +1103,19 @@ def test_pointe_agent_set_and_show_change_and_print_the_profile(talk, monkeypatc
     assert "0.8" in str(refused.value)
 
 
+def test_a_voice_set_on_her_profile_is_the_one_the_voices_screen_keeps(talk, tmp_path, monkeypatch):
+    """The profile's Voice was shadowed by the voice Pointe had picked and kept for her: one source of truth now."""
+    from prefs import Prefs
+    c = talk
+    monkeypatch.setattr(c.d.voices, "PREFS", Prefs(tmp_path / "prefs.json"))
+    monkeypatch.setattr(c.d.voices, "MOUTH", lambda: "elevenlabs:eleven_v4_turbo")
+    c.d.voices.choose("mika", MIKA_VOICE)  # as kept by an earlier pick
+    c.d.AGENTS.set_profile(c.store.get("mika"), {"voice": "nPczCjzI2devNBz1zQrb"})
+    assert c.d.voices.agent_voice("mika") == "nPczCjzI2devNBz1zQrb"
+    c.d.AGENTS.set_profile(c.store.get("mika"), {"voice": "default"})
+    assert "elevenlabs" not in c.d.voices.PREFS.get("voices.agents").get("mika", {})
+
+
 def test_the_voice_seam_reads_the_agents_voice_from_its_profile(talk):
     c = talk
 

@@ -13,7 +13,7 @@ is off, and no session is registered. `apply()` follows the setting when it chan
 
 import asyncio
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from loguru import logger
@@ -154,6 +154,11 @@ class Agents:
             changed.append(agent_profile.ALIASES.get(key, key))
         agent.profile = profile.saved()
         self.store.put(agent)
+        if "voice" in changed:  # the Voices screen and the profile name one voice: the latest choice
+            import voices
+
+            with suppress(ValueError):
+                voices.choose(agent.name, profile.voice)
         return changed
 
     def disclosure(self) -> dict | None:

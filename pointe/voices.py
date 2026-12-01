@@ -309,9 +309,17 @@ def _in_use(vendor: str, but: str = "") -> list[Voice]:
 
 
 def agent_voice(agent: str, language: str = "", vendor: str | None = None) -> str:
-    """An agent's voice with the vendor in use: the one chosen on a screen, else its profile's, else the voice of the
-    cast farthest from every voice already in use, which is then kept as its own."""
+    """An agent's voice with the vendor in use: its profile's fallback for this language, else the one chosen on a
+    screen (or its profile's Voice, written through choose), else its profile's, else the voice of the cast farthest
+    from every voice already in use, which is then kept as its own."""
     vendor = _vendor() if vendor is None else vendor
+    if language:  # set for this one language: the most specific choice, never shadowed by a pick kept earlier
+        try:
+            specific = str(CONFIGURED(agent, language) or "")
+            if specific and specific != str(CONFIGURED(agent, "") or ""):
+                return specific
+        except Exception:
+            pass
     chosen = (_pref("voices.agents").get(agent) or {}).get(vendor)
     if chosen:
         return chosen
@@ -510,9 +518,10 @@ def choose(who: str, voice: str, language: str = EN) -> None:
     if who == "pointe":
         kept = _pref("voices.pointe")
         _store().update({"voices.pointe": {**kept, vendor: {**(kept.get(vendor) or {}), language: voice}}})
-    else:
+    else:  # "" for an agent: none chosen, so its profile's or a pick of Pointe's
         kept = _pref("voices.agents")
-        _store().update({"voices.agents": {**kept, who: {**(kept.get(who) or {}), vendor: voice}}})
+        by = {k: v for k, v in (kept.get(who) or {}).items() if k != vendor} | ({vendor: voice} if voice else {})
+        _store().update({"voices.agents": {**{k: v for k, v in kept.items() if k != who}, **({who: by} if by else {})}})
 
 
 def favourite(voice: str, on: bool) -> list[str]:
