@@ -11825,14 +11825,26 @@ async def talk(request: Request):
 
 
 @app.post("/voice/hung-up")
-async def hung_up():
-    """The page hung up. The server alone would notice about 45 seconds later, with a prompt held from the terminal until then."""
+async def hung_up(request: Request):
+    """The page or an app hung up. The server alone would notice about 45 seconds later, with a prompt held from the
+    terminal until then. `resume`: the call's token (calllink.py), which says the hang-up is from the client on it."""
+    token = (await _body(request)).get("resume")
+    await hang_up(token if isinstance(token, str) else None)
+    return {}
+
+
+async def hang_up(token: str | None) -> None:
+    """A client that is not on the call (a page redialling against the phone's call, a first dial turned away) hangs up
+    only itself: the call's drive mode, its held prompts and its held link stay. Without a token (an app before 0.12.3)
+    a hang-up counts only when no call is up."""
+    link = state.call_link
+    if link is not None and not link.ended and not (
+            token is not None and hmac.compare_digest(token.encode(), link.token.encode())):
+        return
     state.drive.leave()  # the call ended: drive mode with it
     _hand_prompts_back()
-    link = state.call_link
     if link is not None and link.socket is None and not link.ended:  # the hang-up came while the link was down
         await link.close()
-    return {}
 
 
 # ---------- skip: the line being said, then the next one (skip.py) ----------

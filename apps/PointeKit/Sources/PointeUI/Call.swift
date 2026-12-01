@@ -186,8 +186,9 @@ final class Call {
 
     func hangUp() {
         wanted = false
+        let token = machine.token
         machine.hungUp()
-        Task { try? await api.hungUp() }  // a held prompt goes back to the terminal
+        Task { try? await api.hungUp(token: token) }  // a held prompt goes back to the terminal
         stop(state: .off, close: .normalClosure)
     }
 
@@ -195,8 +196,9 @@ final class Call {
     /// before the socket closes and the audio session goes, which is what kept the app running.
     func hangUpAndWait() async {
         wanted = false
+        let token = machine.token
         machine.hungUp()
-        try? await api.hungUp()
+        try? await api.hungUp(token: token)
         stop(state: .off, close: .normalClosure)
     }
 
@@ -542,7 +544,8 @@ final class Call {
             print("pointe: the audio could not start again: \(error.localizedDescription)")
             #if os(macOS)
             wanted = false
-            Task { try? await api.hungUp() }
+            let token = machine.token
+            Task { try? await api.hungUp(token: token) }
             apply(machine.end(ConnectCopy.micFailed(error.localizedDescription)), close: .normalClosure)
             #endif
         }

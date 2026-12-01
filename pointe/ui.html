@@ -3184,8 +3184,10 @@
     dumpSure = 0; dumpSendLabel(false); dumpGone(d);
   });
   function endCall() {  // hung up by the user: a prompt the voice holds goes back to the terminal now
+    const resume = call.token;  // the call's token: a page not on the call hangs up only itself
     wantCall = false; clearTimeout(retry); retry = null; callNote = ''; call.token = null;
-    fetch('/voice/hung-up', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
+    fetch('/voice/hung-up', {method: 'POST', headers: {'content-type': 'application/json'},
+                             body: JSON.stringify(resume ? {resume} : {})});
     call.ws?.close(1000); call.state = 'off'; showState();
   }
   // The Connect control: the empty stage's button and the top bar's pill do the same thing, by the call's state.

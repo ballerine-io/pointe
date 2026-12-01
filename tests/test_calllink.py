@@ -305,8 +305,29 @@ def test_hanging_up_during_an_outage_ends_the_held_call(d):
         await link.receive()
         link.lost(a, "closed 1006")
         d.state.call_link = link
-        await d.hung_up()
+        await d.hang_up(link.token)
         assert link.ended
+    run(go())
+
+
+def test_a_hang_up_from_a_client_not_on_the_call_changes_nothing(d, monkeypatch):
+    """A page redialling against the phone's call (4409 each time) pressed Cancel: its hang-up ended drive mode, gave the
+    phone call's prompts back to the terminal, and closed the phone's call while its link was in the resume grace."""
+    handed = []
+    monkeypatch.setattr(d, "_hand_prompts_back", lambda: handed.append(1))
+
+    async def go():
+        a = Socket()
+        link = link_on(a)
+        a.say(RESUMABLE)
+        await link.receive()
+        link.lost(a, "closed 1006")
+        d.state.call_link = link
+        await d.hang_up("a stale token")
+        await d.hang_up(None)
+        assert not link.ended and handed == []
+        await d.hang_up(link.token)
+        assert link.ended and handed == [1]
     run(go())
 
 

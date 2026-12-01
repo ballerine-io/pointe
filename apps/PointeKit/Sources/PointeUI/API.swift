@@ -695,7 +695,8 @@ struct API {
     /// "orchestrator" routes each request to the right session; "session" sends everything to the active one.
     func mode(_ mode: String) async throws { try await post("voice/mode", ["mode": mode]) }
 
-    func hungUp() async throws { try await post("voice/hung-up") }
+    /// `token`: the call's resume token. The Mac acts only on the hang-up of the client on the call.
+    func hungUp(token: String?) async throws { try await post("voice/hung-up", token.map { ["resume": $0] } ?? [:]) }
 
     // MARK: new session (NewSession.swift)
 
