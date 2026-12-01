@@ -125,6 +125,22 @@ def test_a_description_is_read_back_exactly_and_nothing_joins(world):
     assert _names(world.d) == ["shop"]
 
 
+@pytest.mark.parametrize("steps", [["Do you see the pentest session, or can you add it?"],
+                                   ["Do you see the pentest session?", "So can you add it?"]])
+def test_add_it_after_naming_the_session_is_an_ask_for_it(world, steps):
+    """A call on 2026-12-01: "Do you see the CTO session, or can you add it?" and "So can you add it?" were refused as no
+    ask, and the owner reopened it from the phone instead."""
+    result = run(*[(world.d, said) for said in steps])
+    assert result.get("confirm_first") == "Join pentest-recon, the Claude Code session in pentest-notes on studio?", result
+
+
+@pytest.mark.parametrize("said", ["In the pentest session, add it to the notes file.", "The pentest session is slow. Add it."])
+def test_add_it_about_something_else_is_no_ask(said):
+    from guards import attach_request
+
+    assert attach_request(said) is None, said
+
+
 def test_in_session_mode_a_session_added_by_voice_takes_the_pin(world):
     d = world.d
     d.REGISTRY.mode = "session"

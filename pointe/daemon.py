@@ -10215,7 +10215,8 @@ async def add_sessions(params: FunctionCallParams):
     machines = [m.name for m in paired_machines()]
     asked = next((t for at, t in reversed(state.recent_said) if time.time() - at < SWITCH_WORDS_SECS
                   and at > state.last_attach_at and attach_request(t) is not None), said)
-    ask = attach_request(asked, machines, _here())
+    earlier = _recent_user_words(2)[:-1]  # "Do you see the CTO session?" ... "So can you add it?"
+    ask = attach_request(asked, machines, _here(), before=earlier[-1] if earlier else "")
     if ask is None:
         await params.result_callback({"error": "Not joined. The user did not ask to add a session."})
         return
