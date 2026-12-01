@@ -11,8 +11,9 @@ PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
 URL="http://127.0.0.1:$PORT"
 PATH="$PATH:$HOME/.local/bin"  # where uv's installer puts uv: a session started before it ran does not have it on PATH
 mkdir -p "$STATE" && chmod 700 "$STATE"
-# A node (paired with a hub by `pointe node join`) runs the node in the daemon's place: no call, no keys, no models.
-grep -qs '"hub"' "$STATE/node.json" && exec "$ROOT/bin/voice-node" "$@"
+# A node (paired with a hub by `pointe node join`, or installed as one) runs the node in the daemon's place: no call,
+# no keys, no models. Unpaired, voice-node says how to pair rather than a hub starting here.
+{ grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; } && exec "$ROOT/bin/voice-node" "$@"
 LISTENERS="$ROOT/bin/voice-listeners"  # lsof, else ss, else /proc: a Linux box often lacks lsof
 
 running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }

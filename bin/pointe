@@ -94,8 +94,15 @@ case "$cmd" in
   apps)    exec "$BIN/pointe-apps" "$@" ;;       # the iPhone and Mac apps, built from source: doctor, mac, ios
   auto-join) exec python3 -I "$BIN/../pointe/auto_join.py" "$@" ;;  # standard library only: a pref, set through a running Pointe
   alias)   exec python3 -I "$BIN/../pointe/shell_alias.py" "$@" ;;  # standard library only: one block in the shell's startup file
-  join)    "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I "$BIN/../pointe/harnesses/join.py" "$@" ;;  # another harness: pointe join opencode
-  leave)   "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I -c "import sys; sys.path.insert(0, \"$BIN/../pointe/harnesses\"); import join; join.main(sys.argv[1:], leave=True)" "$@" ;;
+  join|leave) # another harness: pointe join opencode. A node runs it in its own small environment (no Pipecat).
+           STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+           if grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; then
+             RUN=(env UV_PROJECT_ENVIRONMENT="$STATE/node-env" uv run -q --locked --only-group node --project "$BIN/..")
+           else
+             "$BIN/uv-sync" --inexact --quiet --project "$BIN/.."; RUN=(uv run --no-sync --project "$BIN/..")
+           fi
+           [ "$cmd" = join ] && exec "${RUN[@]}" python -I "$BIN/../pointe/harnesses/join.py" "$@"
+           exec "${RUN[@]}" python -I -c "import sys; sys.path.insert(0, \"$BIN/../pointe/harnesses\"); import join; join.main(sys.argv[1:], leave=True)" "$@" ;;
   update)  # the standalone install updates itself (install.sh --update); the plugin through Claude Code, as always
            INSTALLED="$("$BIN/pointe-installs" list)"
            STANDALONE="$(awk -F '\t' '$1 == "standalone" { print $3; exit }' <<<"$INSTALLED")"

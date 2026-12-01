@@ -97,4 +97,12 @@ def test_a_node_that_is_not_running_says_how_to_start_it(state, monkeypatch, cap
     _node(state, None, monkeypatch)
     monkeypatch.setattr(sys, "argv", ["doctor.py"])
     assert doctor.main() == 1
-    assert "bin/voice-node ensure" in capsys.readouterr().out
+    assert "Fix: pointe restart" in capsys.readouterr().out, "a command a person can type, not a path in the release"
+
+
+def test_a_node_not_yet_paired_says_how_to_pair_not_which_key_it_lacks(state, monkeypatch, capsys):
+    (state / "role").write_text("node\n")  # install.sh --node
+    monkeypatch.setattr(sys, "argv", ["doctor.py"])
+    assert doctor.main() == 1
+    out = capsys.readouterr().out
+    assert out.startswith("This machine is a node, not paired with a hub yet") and "pointe node join" in out

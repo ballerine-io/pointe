@@ -75,6 +75,8 @@ if [ "$MODE" = activate ]; then
   "$ROOT/$INSTALL_UV"  # uv if missing, checked against its pinned SHA-256; then ~/.local/bin/pointe (bin/link-pointe)
   if [ "$ROLE" = node ]; then  # a node has no voice: pointe node join syncs its own small environment (no Pipecat)
     say "ok       no voice packages: a node needs none (pointe node join sets up what it runs)"
+    mkdir -p "$STATE" && chmod 700 "$STATE"
+    echo node >"$STATE/role"  # before pointe node join too: pointe doctor and join run as a node, not a hub
     # A node from before 0.12.3 did not write daemon.root, so the update that runs this cannot tell it runs from the
     # folder it is about to remove: move it to this copy now.
     if [ ! -f "$STATE/daemon.root" ] && [ -f "$STATE/daemon.pid" ] && kill -0 "$(cat "$STATE/daemon.pid")" 2>/dev/null; then
@@ -82,6 +84,7 @@ if [ "$MODE" = activate ]; then
         || say "note     the node did not restart: pointe restart"
     fi
   else
+    rm -f "$STATE/role"
     say "Installing Pointe's Python packages (about 180 MB the first time)..."
     "$ROOT/$UV_SYNC" --quiet --project "$ROOT"
   fi
@@ -108,7 +111,7 @@ elif [ -z "$ROLE" ] && [ "$MODE" = install ]; then  # an update keeps what is th
       *) say "Nothing changed: answer 1 or 2, or run bash install.sh --hub or --node."; exit 1 ;; esac
   fi
 fi
-[ -z "$ROLE" ] && grep -qs '"hub"' "$STATE/node.json" && ROLE=node  # an update of a node stays a node
+[ -z "$ROLE" ] && { grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; } && ROLE=node  # an update of a node stays a node
 [ -n "$ROLE" ] || ROLE=hub
 export POINTE_ROLE="$ROLE"  # the release's own install.sh --activate reads it
 

@@ -160,7 +160,7 @@ def status(state: Path = STATE, port: int = PORT) -> None:
     print(f"Node {config.get('name')}, paired with {hub['name']} at {hub['host']}:{hub.get('port')}, "
           f"key {nodelink.fingerprint(key)}")
     if live is None or not live.get("node"):
-        print("The node is not running here: bin/voice-node ensure (or /pointe:voice in a session) starts it.")
+        print("The node is not running here: pointe restart (or /pointe:voice in a session) starts it.")
         return
     link = "up" if live["link"] == "up" else f"down ({live.get('link_error') or 'connecting'})"
     print(f"Link: {link}" + (f", round trip {live['rtt_ms']} ms" if live["link"] == "up" and live.get("rtt_ms") is not None else ""))
