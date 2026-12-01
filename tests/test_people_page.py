@@ -281,8 +281,9 @@ def test_a_pasted_line_adds_the_machine_and_says_once_where_its_transcripts_go()
         out["working"] = [await page.eval(f"{TEXT}('mach-adding')"), await page.eval("document.getElementById('mach-addbtn').disabled")]
         assert await until(page, "document.querySelectorAll('#mach-list li').length === 2")
         out["sent"] = posts(stub, "/voice/machines/add")
-        # The row is drawn at once from the add's answer; its session count comes with the next status poll.
-        assert await until(page, "document.getElementById('mach-list').textContent.includes('2 sessions')")
+        # The row is drawn at once from the add's answer; its session count comes with the next status poll. Its own
+        # row: this Mac's row says "2 sessions" too, so a wait on the whole list read avi-box at "0 sessions".
+        assert await until(page, "document.querySelectorAll('#mach-list li')[1].textContent.includes('2 sessions')")
         out["machines"] = await page.eval(MACHINES)
         out["field"] = [await page.eval("document.getElementById('mach-line').value"), await page.eval(f"{TEXT}('mach-adding')"), await page.eval(f"{TEXT}('mach-adderr')")]
         assert await until(page, "document.querySelector('#mach-disclosure .ask')")

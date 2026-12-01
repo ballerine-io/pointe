@@ -659,7 +659,7 @@ extension Demo {
                      "thorough": "about 120 words, 8 sentences"][length] ?? "about 30 words, 2 sentences"
         let me = (profile["call_me"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Dana"
         let language = ["he": "Reply in Hebrew.", "en": "Reply in English."][profile["language"] as? String ?? ""] ?? "Reply in the language of their message."
-        var lines = ["\(me) is talking to you by voice and hears your reply read aloud. Call them \(me).", language,
+        var lines = ["\(me) is talking to you by voice and hears your reply read aloud. Their name is \(me): use it now and then, not to open every reply.", language,
                      "Aloud: \(limit), plain speech, no markdown, lists, links or code.",
                      "More than that goes after a line \"---\": they see it on their screen, it is not read."]
         if let style = profile["style"] as? String, !style.isEmpty { lines.append("Style they asked for: \(style)") }

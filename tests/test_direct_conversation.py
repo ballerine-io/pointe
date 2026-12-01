@@ -7,6 +7,7 @@ vendors that fail the test if anything calls them. Every rule of the feature has
 - The said part and the shown part; no sentence twice; stop, again, go on, back; approvals."""
 
 import asyncio
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -23,7 +24,7 @@ import harnesses  # noqa: E402
 from harnesses import agent as base  # noqa: E402
 from harnesses.base import HOST  # noqa: E402
 from pipecat.frames.frames import TTSSpeakFrame, TTSUpdateSettingsFrame  # noqa: E402
-from test_orchestrator import client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
+from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
 POINTE_VOICE, MIKA_VOICE = "eric", "jessica"
 
@@ -258,6 +259,32 @@ def test_back_leaves_and_is_not_sent(talk):
     assert c.d.REGISTRY.mode == "orchestrator" and c.kinds["openclaw"].got == []
     assert said(c) == [(POINTE_VOICE, "Back.")]
     assert c.d.DIRECT.caught["kind"] == "back", "shown on the screen, with Send to mika instead"
+
+
+def test_after_leaving_her_a_request_that_names_no_session_is_asked_about_not_sent_to_her(talk, monkeypatch):
+    """e2e-0120 (live, 2 of 2): "talk to hermes", a turn, "back", then "Tell it to stop." went to hermes, idle, while
+    billing was the one working; 0.11.x asked "Stop which session?". Leaving her ends the conversation with her: she is
+    neither the session talked with nor the fallback for words that name nobody."""
+    c = talk
+    billing = add(c.d, "b1", "billing")
+
+    async def classify(message, sessions, tie=False):
+        return None  # "Stop." alone fits any session
+    monkeypatch.setattr(c.d, "_classify_target", classify)
+
+    async def scenario():
+        await with_mika(c)
+        await hear(c, "how is the weather today")
+        await answer(c, c.mika, "Sunny and mild.")
+        assert await hear(c, "back") is True
+        assert c.d.REGISTRY.mode == "orchestrator"
+        left = await c.d._route("Stop.", "Tell it to stop.")
+        named = await c.d._route("Stop.", "Tell billing to stop.")
+        her = await c.d._route("Book it.", "Tell mika to book it.")
+        return left, named, her
+    left, named, her = asyncio.run(scenario())
+    assert left == ([], "unmatched"), "asked which session, never sent to the agent just left"
+    assert named == ([billing], "named") and her == ([c.mika], "named"), "a name still goes where it says"
 
 
 def test_a_request_that_only_mentions_an_agent_is_not_an_entry(talk):
@@ -548,6 +575,32 @@ async def cut_while_speaking(c, heard_text):
     """Her reply is playing; the mouth reports `heard_text`, then the owner's voice cuts it."""
     c.d.REPLIES.mouth_said(heard_text)
     c.d._direct_cut(time.time() - 1.0)
+
+
+def test_a_sentence_is_heard_when_the_call_plays_its_words_not_when_the_mouth_makes_them(talk):
+    """e2e-0120 live, both lab agents: every sentence of a reply was marked heard within about a second of her first
+    word, while the call's client went on receiving her voice for 18 to 24 seconds. The word frames were read before
+    the output transport, which holds each one until its time, so "heard" ran ahead of the voice: a cut found nothing
+    unheard, "go on" had nothing to say, and the screen marked every sentence said at once. The heard writer is after
+    the transport now, in both pipelines."""
+    from pipecat.frames.frames import TTSTextFrame
+    from pipecat.pipeline.pipeline import Pipeline
+    from pipecat.tests.utils import run_test
+
+    c = talk
+    heard: list[str] = []
+    c.d.REPLIES.mouth_said = heard.append
+
+    async def tap(processor):
+        await run_test(Pipeline([processor]), frames_to_send=[TTSTextFrame("Friday", aggregated_by="word")])
+    asyncio.run(tap(c.d.BotSpeechTap()))
+    assert heard == [], "before the transport the words are only made, not played"
+    asyncio.run(tap(c.d.PlayedTap()))
+    assert heard == ["Friday"]
+    source = Path(c.d.__file__).read_text()
+    outputs = [m.start() for m in re.finditer(r"WhisperOut\(\), transport\.output\(\)", source)]
+    assert len(outputs) == 2 and all(source[at:at + 80].count("PlayedTap()") == 1 for at in outputs), \
+        "every call pipeline has the heard writer right after its output transport"
 
 
 def test_words_over_her_reply_are_sent_and_the_unheard_rest_is_never_read_on_its_own(talk):

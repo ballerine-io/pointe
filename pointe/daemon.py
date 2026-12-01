@@ -3076,6 +3076,18 @@ def _polish_later(turn_id: int, text: str) -> None:
         pass
 
 
+class PlayedTap(FrameProcessor):
+    """Right after the output transport, which holds each word frame until its audio plays: the words as they are heard,
+    the only writer of "heard" in the reply ledger. Before the transport they arrive as fast as the mouth makes them,
+    a whole reply in about a second, and a cut, "go on" and the screen's sentence being said ran ahead of the voice."""
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, TTSTextFrame) and direction == FrameDirection.DOWNSTREAM:
+            REPLIES.mouth_said(frame.text)
+        await self.push_frame(frame, direction)
+
+
 class BotSpeechTap(FrameProcessor):
     """Remembers what the bot says, so its echo can be recognized."""
 
@@ -3087,7 +3099,6 @@ class BotSpeechTap(FrameProcessor):
             _stage("first_sound")
             state.wait.sound(time.time())
         elif isinstance(frame, TTSTextFrame) and direction == FrameDirection.DOWNSTREAM:
-            REPLIES.mouth_said(frame.text)  # the only writer of "heard" in the reply ledger
             if FRONT != "brain":
                 ECHO.bot_said(frame.text)
                 state.floor.said(frame.text, time.time())
@@ -3270,6 +3281,7 @@ class State:
     context: LLMContext | None = None  # the call's local copy of the voice model's context
     tokens: dict | None = None  # the model's last reported usage: prompt = the context it read that turn
     thread: tuple[str, float] | None = None  # (session id, when): the session the user last talked with
+    left: str | None = None  # the agent whose direct conversation the user left: not talked with any more
     off_thread: tuple[str, str] | None = None  # (thread, picked) names behind the last "off-thread" refusal
     refusals: tuple[float, int] = (0.0, 0)  # (speech time of the utterance, relevance refusals for it)
     blocked: list[str] = field(default_factory=list)  # refused requests: a later replay of one is still a replay
@@ -6751,6 +6763,9 @@ async def _direct_entry_words(heard: str) -> bool:
 
 async def _direct_leave(session: Session) -> None:
     await _drop_old_topic(by_voice=True)
+    state.left = session.id  # words that name nobody are asked about, not sent to her (_route)
+    if state.thread and state.thread[0] == session.id:
+        state.thread = None
     _direct_presence_over()
     await _say_fixed(_direct_line("back", session))
     _apply_mode("orchestrator")  # the held news follows, as on any way back (_left_session_mode)
@@ -8077,7 +8092,7 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
     they named only a closed session ("closed"); else the session the user is talking with (the thread), unless
     a classifier says it is about another one, which is asked rather than guessed ("off-thread") unless the user's
     words point at that one by what it works on (_points_to); else the one
-    the classifier picks, else the active one.
+    the classifier picks, else the active one (not an agent whose direct conversation the user just left: asked).
     """
     if _routing_mode() == "session":
         return ([REGISTRY.active] if REGISTRY.active else []), "session mode"
@@ -8143,6 +8158,8 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
         return [picked], "auto"
     if thread is not None:
         return [thread], "thread"
+    if REGISTRY.active is not None and REGISTRY.active.id == state.left and len(sessions) > 1:
+        return [], "unmatched"  # the user left her conversation: still in focus on the screen, no longer talked with
     return [REGISTRY.active] if REGISTRY.active else [], "active"
 
 
@@ -10125,6 +10142,7 @@ async def activate(session: Session) -> dict:
     HELD.drop(session.name)  # its own news is no longer another session's: the switch says where it stands
     SHOWS.clear()  # the user moved on: what was on screen belonged to the last report
     state.thread = (session.id, time.time())  # an explicit switch outranks the last topic
+    state.left = None
     state.last_switch_at = time.time()
     logger.info(f"active session -> {session.name}")
     history = recent_history(session, max_entries=12, max_chars=MAX_FEED_CHARS)
@@ -13484,6 +13502,14 @@ def _recognition_terms(listed: dict[str, list[str]] | None = None) -> list[str]:
     return vocabulary.terms_for(DICTIONARY, names, _brief_names(), sorted(folders))
 
 
+def _greeting_state(session: Session) -> str:
+    """Where another session stands, for the greeting. An agent's reply that came with no call up is there, unheard,
+    before its notes are read again: the notes would still say it has no answer."""
+    if (session.needs or {}).get("need") == agent_harness_module.UNHEARD:
+        return "its reply came while you were away and is read next: do not say it has no answer"
+    return (_brief_of(session) or {}).get("state") or "no notes yet"
+
+
 def _opening_context() -> list[dict]:
     session = REGISTRY.active
     if session is None:
@@ -13501,7 +13527,7 @@ def _opening_context() -> list[dict]:
         began = how_it_began(session)
         if began:
             seed.insert(0, {"role": "user", "content": f"[how {session.name} began: the first ask, which may have changed since; never state it as the current goal]\n{began}"})
-    others = [f"{s.name} ({(_brief_of(s) or {}).get('state') or 'no notes yet'})"
+    others = [f"{s.name} ({_greeting_state(s)})"
               for s in REGISTRY.sessions.values() if s is not session and REGISTRY.mode != "session"]
     extra = f" Other sessions: {'; '.join(others)}." if others else ""
     if others and scale.big(len(REGISTRY.sessions)):
@@ -13727,7 +13753,7 @@ async def run_call(transport) -> None:
         # timestretch: the device's speaking speed, made here for every voice; what follows gets the audio as it is heard
         pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), voices.voice_out(mouth), mouth,
                              timestretch.processor(_call_speed),
-                             BotSpeechTap(), *mirror, WhisperOut(), transport.output()])
+                             BotSpeechTap(), *mirror, WhisperOut(), transport.output(), PlayedTap()])
     else:
         context = LLMContext(opening, tools=TOOLS)
         state.context = context
@@ -13735,7 +13761,7 @@ async def run_call(transport) -> None:
         pipeline = Pipeline([
             transport.input(), *gate, *ears, user_aggregator, UserSpeechTap(FrameDirection.UPSTREAM), injector,
             build_front(), BotSpeechTap(), *mirror, UserSpeechTap(FrameDirection.DOWNSTREAM), WhisperOut(), transport.output(),
-            ContextUserTap(), assistant_aggregator,
+            PlayedTap(), ContextUserTap(), assistant_aggregator,
         ])
     # A quiet call is normal (sessions work, the user listens); hang up only a call forgotten for half an hour.
     voice = PipelineWorker(pipeline, name="voice", params=VOICE_PARAMS,

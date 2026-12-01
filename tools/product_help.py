@@ -565,7 +565,7 @@ TOPICS = (
           "Whisper mode gives short, quiet replies for an open office; \"back to normal\" ends it.",
           iphone=(("menu", "Whisper"),), page=(("dock", "Whisper"),),
           voice=("whisper mode", "back to normal"), doc="whisper-mode.md"),
-    Topic("mute", "Mute Pointe", ("mute pointe", "mute the voice", "mute you", "unmute", "stop talking", "text only",
+    Topic("mute-pointe", "Mute Pointe", ("mute pointe", "mute the voice", "mute you", "unmute", "stop talking", "text only",
                                   "read instead", "reading mode", "don't speak", "i'll read", "talk again",
                                   "מצב קריאה", "בלי קול", "תפסיק לדבר", "השתק"),
           "The speaker button beside the status line mutes Pointe: it writes every reply as text instead of speaking, "
@@ -794,9 +794,37 @@ TOPICS = (
           iphone_note="The ••• button at the top right.",
           page_note="On a narrow window, open the Sessions button first."),
     Topic("update", "Update Pointe", ("update pointe", "update", "new version", "upgrade", "לעדכן", "עדכון"),
-          "In a terminal: claude plugin marketplace update pointe, then claude plugin update pointe@pointe, then "
-          "/pointe:stop and /pointe:voice so the voice restarts on the new version. The iPhone app is built from source: "
-          "build and install it again from Xcode."),
+          "In a terminal, pointe update installs the newest version, checked, and restarts Pointe on it. The Mac app "
+          "shows Update Pointe when a newer version is out. As a Claude Code plugin: claude plugin marketplace update "
+          "pointe, then claude plugin update pointe@pointe, then /pointe:stop and /pointe:voice. The iPhone app updates "
+          "from the App Store, or TestFlight for the beta."),
+    Topic("skip", "Skip what Pointe is saying", ("skip", "skip that", "skip this", "next", "stop reading this",
+                                                 "move on", "דלג", "תדלג", "הבא"),
+          "The skip button beside the status line, shown while Pointe speaks, skips what it is saying now; the next "
+          "thing plays. Saying \"skip\" or \"next\" does the same.",
+          iphone_note="The skip button beside the status line, while Pointe speaks.",
+          page_note="The skip button beside the status line, while Pointe speaks.",
+          mac_note="The skip button beside the status line, while Pointe speaks, or ⌃⌥S from any app.",
+          voice=("skip", "next"), doc="skip.md"),
+    Topic("direct-conversation", "Talk to an agent directly, in her own voice",
+          ("talk to an agent directly", "talk to mika", "talk with an agent", "direct conversation", "conversation with",
+           "leave the conversation", "go back to pointe", "her own voice", "go on", "say that again",
+           "דבר עם מיקה", "לדבר עם סוכן", "שיחה ישירה", "לחזור לפוינט"),
+          "Say \"talk to\" and the agent's name, or tap the agent among the sessions: your words then reach her exactly as "
+          "you said them, and her words are read in her own voice. \"Back\" leaves; \"stop\", \"again\" and "
+          "\"go on\" are Pointe's, and are not sent to her. Approvals are still asked in Pointe's voice.",
+          iphone_note="Tap the agent among the sessions; the conversation is the screen, with Back at the top.",
+          page_note="Tap the agent among the sessions; the conversation shows above the call, with Back.",
+          mac_note="Click the agent among the sessions, or Talk to mika in the menu bar item or the Call menu; ⌘[ goes back.",
+          voice=("talk to mika", "back", "go on", "again"), doc="direct-conversation.md"),
+    Topic("agent-profile", "How an agent talks with you: her profile",
+          ("agent profile", "how mika talks to me", "her reply length", "agent language", "agent style",
+           "what the agent calls me", "the brief", "agents.md", "פרופיל של סוכן", "איך הסוכן מדבר"),
+          "Each agent has a profile: her reply length, language, style, what she calls you, and what of a long reply is "
+          "read and what is shown. Open Agents in Settings, then the agent's Profile; the exact brief she receives is "
+          "there, with Copy for AGENTS.md. Her voice is chosen in Voices. In a terminal: pointe agent show and pointe "
+          "agent set.",
+          iphone=(("menu", "Agents"),), page=(("settings", "Agents"),), doc="direct-conversation.md"),
 )
 
 

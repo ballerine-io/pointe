@@ -388,8 +388,13 @@ class Registry:
         same Claude Code process under a new id. /clear and /resume move a running session to a new id; its process and
         its inbox socket stay (Claude Code keeps one socket per process)."""
         found = self.sessions.get(session_id)
-        if found is not None or harness != "claude-code" or not pid or not inbox_socket:
+        if found is not None or harness != "claude-code":
             return found
+        # A /clear moved it to this id, and `claude --resume` of that id is a new process with a new inbox (find).
+        if (moved := self.find(session_id)) is not None:
+            return moved
+        if not pid or not inbox_socket:
+            return None
         return next((s for s in self.sessions.values() if s.harness == harness and not s.machine and s.pid == pid
                      and s.inbox_socket == inbox_socket), None)
 
@@ -408,7 +413,8 @@ class Registry:
 
     def took_off(self, session: Session) -> None:
         """The user took this session off the voice: an automatic join does not put it back (`left`)."""
-        self.left[session.id] = [session.pid, session.inbox_socket or ""]
+        for sid in _ids(session):
+            self.left[sid] = [session.pid, session.inbox_socket or ""]
         for sid in list(self.left)[:-MAX_KEPT]:
             del self.left[sid]
 
@@ -427,8 +433,9 @@ class Registry:
             for sid in list(self.departed)[:-MAX_DEPARTED]:
                 del self.departed[sid]
             if session.named_by == "user":
-                self.kept_names.pop(session_id, None)
-                self.kept_names[session_id] = session.name
+                for sid in _ids(session):
+                    self.kept_names.pop(sid, None)
+                    self.kept_names[sid] = session.name
                 for sid in list(self.kept_names)[:-MAX_KEPT]:
                     del self.kept_names[sid]
         self.recent = [i for i in self.recent if i in self.sessions]
@@ -1056,6 +1063,13 @@ def _turn_ended(session: Session) -> None:
 
 REPOINT_EVERY_SECS = 5.0
 RESUME_FOLLOW_SECS = 120.0  # a follower within this long of the last one on the same file reads what it missed
+
+
+def _ids(session: Session) -> list[str]:
+    """The ids Claude Code may come back with for this session: the one it joined with, and the one it runs under now
+    (a /clear or a /resume inside it moves it to a new id and file, and `claude --resume` reopens that one)."""
+    now = Path(session.transcript).stem if session.harness == "claude-code" and not session.machine else ""
+    return [session.id] + ([now] if now and now != session.id else [])
 
 
 def current_transcript(session: Session) -> str:

@@ -61,7 +61,7 @@ catch can be wrong. The same words inside a sentence ("go back to the second opt
 
 | You say | Pointe does |
 |---|---|
-| "back", "go back", "חזור" | Leaves. Pointe says "Back.", then what the other sessions said meanwhile |
+| "back", "go back", "חזור" | Leaves. Pointe says "Back.", then what the other sessions said meanwhile. A request after that which names no session is asked about ("which session?"), never sent to her |
 | "stop", "quiet", "עצרי", "די" | Stops what is happening now: her voice if she is speaking, her work if she is working |
 | "again", "say that again", "שוב" | Says her last reply again. No new turn: she is not asked again |
 | "go on", "continue", "תמשיכי" | Continues a reply that was cut, from the first sentence you did not hear |
@@ -91,8 +91,8 @@ and file names said as words, anything with a secret withheld.
 The rest is shown, marked "On screen, not read aloud", and one soft sound says there is more. A reply with nothing
 that can be read (only code, a table, a link) gets one fixed line from Pointe: "It is on your screen."
 
-**No repeats.** Every reply is one record with a state per sentence: waiting, speaking, heard, cut, shown only. Only
-the mouth marks a sentence heard. A sentence goes to the mouth once; a cut one again only on "go on" or after a noise
+**No repeats.** Every reply is one record with a state per sentence: waiting, speaking, heard, cut, shown only. A
+sentence is marked heard only as the call plays its words, never as the mouth makes them. A sentence goes to the mouth once; a cut one again only on "go on" or after a noise
 that was not words; a heard one only on "again". A reply that arrives while you are speaking is never said over you:
 after a few words of yours it is played first, after more it waits on the screen with one sound.
 
@@ -158,7 +158,7 @@ the exact brief she receives is shown with **Copy for AGENTS.md**. Her voice is 
 One fixed template, filled from the profile, with a short hash of its content:
 
     [Pointe voice brief v1 #a41c]
-    Dana is talking to you by voice and hears your reply read aloud. Call them Dana.
+    Dana is talking to you by voice and hears your reply read aloud. Their name is Dana: use it now and then, not to open every reply.
     Reply in the language of their message.
     Aloud: about 30 words, 2 sentences, plain speech, no markdown, lists, links or code.
     More than that goes after a line "---": they see it on their screen, it is not read.

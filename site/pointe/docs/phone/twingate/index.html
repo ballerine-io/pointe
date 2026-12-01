@@ -272,8 +272,10 @@ that line, so the route works. The app does not need this browser pairing.</p>
 </li>
 <li>
 <p><strong>On Linux, you started the console's <code>docker run</code> command yourself</strong> → that connector sits on Docker's bridge and
-  cannot reach <code>127.0.0.1</code>. Run <code>pointe pair host pointe.&lt;you&gt;.internal --listen docker</code>, and set the resource's
-  address to the bridge address it prints (usually <code>172.17.0.1</code>). Or remove that container and use the helper.</p>
+  cannot reach <code>127.0.0.1</code>. <code>pointe doctor</code> says so under "Phone", with the bridge's address. Run
+  <code>pointe pair host pointe.&lt;you&gt;.internal --listen docker</code> (or <code>--listen 172.17.0.1</code>, the address itself; Pointe
+  still listens on <code>127.0.0.1</code> too), and set the resource's address to the bridge address it prints (usually
+  <code>172.17.0.1</code>). Or remove that container and use the helper.</p>
 </li>
 <li>
 <p><strong>Safari reaches the address and the app does not</strong> → pair the app again.</p>

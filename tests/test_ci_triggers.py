@@ -71,6 +71,30 @@ def test_a_newer_push_to_main_cancels_the_older_ui_run_and_nothing_cancels_a_tag
     assert "github.run_id" in group, "every other run, a tag's above all, has a group of its own"
 
 
+FULL_WHEN = "github.event_name == 'schedule' || github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.tier != 'fast')"
+
+
+def test_a_push_runs_the_critical_ui_flows_and_the_nightly_a_tag_and_a_dispatch_run_every_ui_test():
+    """CONTRIBUTING.md, "How to test": a push to main or a pull request runs the critical flows only (FAST_IOS, FAST_MAC);
+    the nightly, a dispatch and a release tag run every UI test. tools/release waits for the tag's run and takes its
+    screenshots from it, so a tag is always full. A name xcodebuild does not know runs nothing and passes: each named
+    test must be in its suite's file."""
+    doc = yaml.safe_load((WORKFLOWS / "ui.yml").read_text())
+    assert doc[True]["schedule"] and "workflow_dispatch" in doc[True]
+    assert doc["env"]["FULL"] == "${{ " + FULL_WHEN + " }}"
+    assert FULL_WHEN in doc["jobs"]["mac-smoke"]["if"], "the Mac smoke runs in the full tier only"
+    ios = " ".join(step.get("run", "") for step in doc["jobs"]["ios-ui"]["steps"])
+    mac = " ".join(step.get("run", "") for step in doc["jobs"]["mac-xcuitest"]["steps"])
+    assert "$FAST_IOS" in ios and "$FAST_MAC" in mac
+    for var, folder in (("FAST_IOS", "apps/ios/PointeUITests"), ("FAST_MAC", "apps/macos/PointeMacUITests")):
+        names = doc["env"][var].split()
+        assert 4 <= len(names) <= 15, f"{var}: the critical flows, not a second full suite"
+        for name in names:
+            suite, test = name.split("/")
+            files = [p for p in (ROOT / folder).glob("*.swift") if re.search(rf"\bclass {suite}\b", p.read_text())]
+            assert len(files) == 1 and f"func {test}(" in files[0].read_text(), f"{var}: {name} is not a test in {folder}"
+
+
 def test_the_iphone_ui_job_has_room_for_the_whole_suite():
     """The tag's ui run gates a release, and a job that times out is reported cancelled with no artifacts. The iPhone
     suite alone took 72 minutes at 0.11.2 and 102 on 2026-11-30 (run 46345282180), and the next run timed out at 120."""

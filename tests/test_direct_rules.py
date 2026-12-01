@@ -156,8 +156,27 @@ def test_only_the_mouth_marks_a_sentence_heard():
     assert [s.state for s in record.sentences] == [HEARD, SPEAKING]
     ledger.mouth_said("It is on your screen.")  # a line of Pointe's own between her sentences: not hers
     assert record.sentences[1].state == SPEAKING
+    ledger.mouth_stopped()  # the first sentence's utterance ended: the second still plays
+    assert [s.state for s in record.sentences] == [HEARD, SPEAKING] and record.state() == "speaking"
     ledger.mouth_stopped()
     assert [s.state for s in record.sentences] == [HEARD, HEARD] and record.state() == "heard"
+
+
+def test_each_sentence_ends_with_its_own_stop_so_a_cut_later_leaves_the_rest_to_go_on():
+    """e2e-0120 live: each sentence is its own utterance, and the mouth goes quiet after each one. One stop marked every
+    sentence it held heard, so after the first sentence of a reply the rest were "heard" while they still played: a
+    cut found nothing unheard and "go on" said nothing. A mouth that reports no words (Hebrew had none) is the case."""
+    ledger = Ledger()
+    record = _reply(ledger, "One is here. Two is here. Three is here.")
+    assert ledger.take("r1") == ["One is here.", "Two is here.", "Three is here."]
+    ledger.mouth_stopped()
+    assert [s.state for s in record.sentences] == [HEARD, SPEAKING, SPEAKING]
+    ledger.mouth_stopped(interrupted=True)
+    assert [s.state for s in record.sentences] == [HEARD, CUT, CUT]
+    assert ledger.go_on("r1") == ["Two is here.", "Three is here."]
+    ledger.mouth_stopped()
+    ledger.mouth_stopped()
+    assert record.state() == "heard" and ledger.playing is None and ledger.said_twice() == []
 
 
 def test_a_reply_cut_by_the_owners_words_is_not_said_again_on_its_own():
@@ -170,6 +189,7 @@ def test_a_reply_cut_by_the_owners_words_is_not_said_again_on_its_own():
     assert ledger.take("r1") == [], "what was cut stays on the screen until the owner says go on"
     assert ledger.go_on("r1") == ["Two is here.", "Three is here."], "from the first sentence not heard"
     ledger.mouth_stopped()
+    ledger.mouth_stopped()  # one stop for each sentence's utterance
     assert record.state() == "heard" and ledger.go_on("r1") == [] and ledger.said_twice() == []
 
 

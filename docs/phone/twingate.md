@@ -132,8 +132,10 @@ On the computer, `pointe doctor` checks the paired route under "Phone".
   new certificate: after `pointe pair rotate`, a new route, or a reinstall that removed Pointe's settings. Run
   `pointe pair host pointe.<you>.internal` again and scan the new code.
 - **On Linux, you started the console's `docker run` command yourself** → that connector sits on Docker's bridge and
-  cannot reach `127.0.0.1`. Run `pointe pair host pointe.<you>.internal --listen docker`, and set the resource's
-  address to the bridge address it prints (usually `172.17.0.1`). Or remove that container and use the helper.
+  cannot reach `127.0.0.1`. `pointe doctor` says so under "Phone", with the bridge's address. Run
+  `pointe pair host pointe.<you>.internal --listen docker` (or `--listen 172.17.0.1`, the address itself; Pointe
+  still listens on `127.0.0.1` too), and set the resource's address to the bridge address it prints (usually
+  `172.17.0.1`). Or remove that container and use the helper.
 - **Safari reaches the address and the app does not** → pair the app again.
 
 ## How it works

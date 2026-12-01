@@ -13,7 +13,7 @@ final class AgentProfileTests: XCTestCase {
                  "read_back": false, "after_pointe": false, "leave_after": 0, "notes": true},
      "fields": {"say_as": "Say the name as", "refer": "Refer to as", "length": "Reply length"},
      "sent": ["language", "length", "style", "call_me", "long_replies", "code"],
-     "brief": "[Pointe voice brief v1 #a41c]\nDana is talking to you by voice and hears your reply read aloud. Call them Dana.",
+     "brief": "[Pointe voice brief v1 #a41c]\nDana is talking to you by voice and hears your reply read aloud. Their name is Dana: use it now and then, not to open every reply.",
      "hash": "a41c", "how": "In front of the first message of the conversation, and again when it changes. Visible in its history.",
      "agents_md": "## Voice (Pointe)\n\nReply in the language of their message.\n", "adherence": "Followed in 9 of her last 10 replies",
      "choices": {"refer": ["she", "he", "they", "it"], "language": {"follow": "follows me", "he": "Hebrew", "en": "English"},

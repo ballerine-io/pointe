@@ -194,6 +194,7 @@ class Sentence:
     state: str = WAITING
     said: int = 0  # how many times it went to the mouth
     cuts: int = 0  # how many times it was cut while being said (it may then be said again, on "go on")
+    out: bool = False  # handed to the mouth, and its utterance has not ended yet (each sentence is its own)
 
 
 @dataclass
@@ -271,7 +272,7 @@ class Ledger:
         out = []
         for s in record.sentences:
             if s.state == WAITING:
-                s.state, s.said = SPEAKING, s.said + 1
+                s.state, s.said, s.out = SPEAKING, s.said + 1, True
                 out.append(s.text)
         if out:
             self.playing = reply_id
@@ -295,12 +296,23 @@ class Ledger:
         record._confirm = buffer
 
     def mouth_stopped(self, interrupted: bool = False, heard_chars: int | None = None) -> Record | None:
-        """The mouth went quiet. Not interrupted: everything it held was heard. Interrupted: what it had not reported
-        said is cut (`heard_chars`, for a mouth that reports no words: an estimate of how far it got)."""
+        """The mouth went quiet. Not interrupted: one utterance ended, the first sentence still out: it was heard (each
+        sentence goes to the mouth as its own utterance, and the call goes quiet after each). Interrupted: what it had
+        not reported said is cut (`heard_chars`, for a mouth that reports no words: an estimate of how far it got)."""
         record = self.records.get(self.playing or "")
-        self.playing = None
         if record is None:
+            self.playing = None
             return None
+        if not interrupted:
+            ended = next((s for s in record.sentences if s.out), None)
+            if ended is not None:
+                ended.out = False
+                if ended.state == SPEAKING:
+                    ended.state = HEARD
+            if not any(s.out for s in record.sentences):
+                self.playing, record._confirm = None, ""
+            return record
+        self.playing = None
         speaking = [s for s in record.sentences if s.state == SPEAKING]
         if interrupted and heard_chars is not None and all(s.state != HEARD for s in record.sentences):
             at = 0
@@ -310,8 +322,9 @@ class Ledger:
                 s.cuts += s.state == CUT
         else:
             for s in speaking:
-                s.state = CUT if interrupted else HEARD
-                s.cuts += interrupted
+                s.state, s.cuts = CUT, s.cuts + 1
+        for s in record.sentences:
+            s.out = False
         record._confirm = ""
         return record
 
@@ -325,6 +338,7 @@ class Ledger:
             if s.state in (SPEAKING, WAITING):
                 s.cuts += s.state == SPEAKING
                 s.state = CUT
+            s.out = False
         record._confirm = ""
         if self.playing == reply_id:
             self.playing = None
@@ -347,7 +361,7 @@ class Ledger:
         out = []
         for s in record.sentences:
             if s.state != SHOWN:
-                s.state, s.said = SPEAKING, s.said + 1
+                s.state, s.said, s.out = SPEAKING, s.said + 1, True
                 out.append(s.text)
         if out:
             record.replays += 1
@@ -364,6 +378,7 @@ class Ledger:
         for s in record.sentences:
             if s.state in (WAITING, CUT, SPEAKING):
                 s.state = SHOWN
+            s.out = False
 
     def unheard(self, session: str) -> Record | None:
         """The newest reply of this agent with something not yet heard."""

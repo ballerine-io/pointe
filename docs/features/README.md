@@ -71,6 +71,9 @@ Where each one works, and how to reach it:
 | [Quick settings](quick-settings.md#use-it) | "be more concise", "more detail from now on", "speak faster", "slow down" | the chips at the top (under More when narrow) | the sliders button at the top | the chips in the title strip; the Voice menu |
 | [Voice stays on your Mac](voice-stays-local.md#use-it) | no | Settings → Model keys → Use this setup, on the Mac | no: chosen on the Mac; Settings shows it | Settings → Model keys → Setup |
 | [Fully local](local.md#use-it) | no | Settings → Model keys → Use this setup, on the Mac | no: chosen on the Mac; Settings shows it | Settings → Model keys → Setup |
+| [Voices](voices.md#use-it) | no: chosen on a screen (not by voice yet) | Settings → Voices | Settings → Voices | Settings → Voices; where voices come from, too |
+| [A direct conversation with an agent](direct-conversation.md#use-it) | "talk to mika", then "back"; "stop", "again", "go on" | tap the agent among the sessions: the conversation shows above the call | tap the agent: the conversation is the screen; "Talk to mika in Pointe" from Siri or the Action button | click the agent: the conversation is the window; Talk to mika in the menu bar item and the Call menu; ⌘[ goes back |
+| [Join every Claude Code session](../getting-started.md#every-claude-code-session-joins-by-itself) | "join every new session", "stop joining new sessions automatically" | Settings → New sessions → Join every Claude Code session | Settings → Join every Claude Code session | Settings → Join every Claude Code session |
 | [OpenAI models from another host](openai-url.md#turn-it-on) | no | no: set in `config.json` | no | no |
 
 Settings in the apps is the ••• button at the top (on the Mac also ⌘,). Call and File are menus in the Mac's menu bar.

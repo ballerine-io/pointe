@@ -219,8 +219,9 @@ python3 tools/check_action_pins.py                       # each GitHub Action is
 
 Run the full suite with `--runslow` on a Mac: CI runs it on Ubuntu, where the tests that need a Mac skip themselves.
 On the version commit, `test` and `apps` must be green before the tag. Its own `ui` run on `main` does not count: a
-newer push to `main` cancels the older `ui` run still going, so a version commit can rarely finish one. The `ui`
-that gates the release is the tag's (step 3).
+push runs only the fast tier of the UI tests (CONTRIBUTING.md, "CI tiers"), and a newer push cancels it. The `ui` that
+gates the release is the tag's (step 3), which runs every UI test; the nightly run on `main` says beforehand whether it
+will be green.
 
 For a minor version, or when the install path or setup changed, follow `docs/install.md` again on a clean environment and add the run on top of
 [docs/install-verification.md](install-verification.md). The paid end-to-end suites (`tests/e2e/run_all.sh`) run

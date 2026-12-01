@@ -107,15 +107,15 @@ How the parts fit together: [docs/architecture.md](docs/architecture.md). How a 
    real daemon, long waits) and UI tests never run there. The first run in a clone records every test once.
 2. **Push, and don't wait for CI.** CI runs every test, the slow ones too, on every core (`test.yml`), and the
    supply-chain gate, on each push. The apps' builds (`apps.yml`) and UI tests (`ui.yml`) run when `apps/`, a file the
-   Swift tests read, or their own workflow changes, and on a release tag. Start the next change while it runs, then
-   read the result.
+   Swift tests read, or their own workflow changes, and on a release tag. A push runs the UI tests' fast tier only (see
+   [CI tiers](#ci-tiers)). Start the next change while it runs, then read the result.
 3. **If `main` goes red, everyone stops and fixes it first.** Nothing else lands on a red `main`.
 4. **A release runs the full gate**: every test with `--runslow`, `test` and `apps` green on the version commit, and the tag's `ui` run before it is promoted, at most
    once a day ([docs/releasing.md](docs/releasing.md)).
 
 Which jobs a push to `main` starts (`tests/test_ci_triggers.py` holds the filters to the Swift tests' reads):
 
-| The push changes | `test`: offline, page, linux-hub, linux-hub-e2e, keychain-macos, supply-chain | `apps`: ios, macos | `ui`: ios-ui, mac-smoke, mac-xcuitest |
+| The push changes | `test`: offline, page, linux-hub, linux-hub-e2e, keychain-macos, supply-chain | `apps`: ios, ios-release, macos | `ui` (fast tier): ios-ui, mac-xcuitest |
 |---|---|---|---|
 | docs, tests, `bench/`, most of `pointe/` | yes | no | no |
 | a file a Swift test reads (`pointe/daemon.py`, `pointe/ui.html`, `install.sh` and the others in `apps.yml`), `pointe/apps.py` | yes | yes | no |
@@ -123,6 +123,35 @@ Which jobs a push to `main` starts (`tests/test_ci_triggers.py` holds the filter
 | a tag `v*` | yes | yes | yes |
 
 A change to `apps.yml` or `ui.yml` (or `tools/ui_guard.py`, for `ui`) starts that workflow too.
+
+### CI tiers
+
+Only `ui` has two tiers; `test` (about 8 minutes) and `apps` (about 13) run all their tests on every push.
+
+- **Fast**, on every push to `main` and every pull request, about 15 minutes: the iPhone UI tests in `FAST_IOS` and the
+  Mac XCUITests in `FAST_MAC` (`.github/workflows/ui.yml`), one or two per critical flow below.
+- **Full**, every night (01:30 UTC), on a release tag, and on `gh workflow run ui.yml` (add `-f tier=fast` for the fast
+  one): every iPhone UI test (about two hours), the meeting screens, the Mac smoke, every Mac XCUITest, and the check
+  that the iPhone bundle refuses to run without `CI=true`. `tools/release` waits for the tag's full run and takes the
+  screenshots from it. A red nightly is fixed like a red `main`.
+
+| The flow that must never break | What holds it on every push |
+|---|---|
+| The iPhone app starts and reaches the call screen on a phone's 1 MB main thread | `DemoUITests/testTryADemoFromThePairingScreenAndLeaveIt` (the Debug app is linked with a 1 MB stack); `apps` `ios-release` (`ViewStackTests` in Release) |
+| Pair a Mac by link | `PairPasteUITests/testAPastedLinkPairsAndConnectSaysTheMacCannotBeReachedAndUnpairNeedsTheOwner`; `tests/test_phone_connect.py`, `tests/test_pair.py` |
+| A Mac the phone cannot reach says why | `PairProblemUITests/testAPairedPhoneWhoseMacCantBeFoundSaysWhyOnTheCallScreen`; `tests/test_phone_check.py` |
+| Switch machines | `MachinesUITests/testATapMovesCallsToAnotherMachineAndRemoveTakesOneOff`; Mac: `MacMachinesUITests/testTheMenuListsThisMacThenEachMachineAndChoosingOneMovesTheCall` |
+| Call a machine: a spoken turn reaches the session | `tests/test_integration_join.py` (hub, page, phone and node), `tests/test_phone.py`, `tests/test_no_silent_turn.py`; `linux-hub-e2e` |
+| Approve and deny | `DemoUITests/testTryADemoFromThePairingScreenAndLeaveIt` (Deny), `SettingsUITests/testApproveNeedsTheOwnersFace`; Mac: `testARequestsCardHasTheCommandDenyAndApprove`; `tests/test_approval_answers_land.py` |
+| Talk directly with an agent | `DirectUITests/testBackLeavesAndATapOnAnAgentOpensItsConversation`; Mac: `testADirectConversationShowsHerWordsAndBackLeaves`, `testTheCallMenuTalksToAnAgent`; `tests/test_direct_conversation.py` |
+| Skip and mute while Pointe speaks | `SkipUITests/testSkipSitsBesideMuteWhilePointeSpeaksAndEndsTheLine` |
+| The Mac app starts on the call screen | `PointeMacUITests/testTheCallScreenIsTheSharedOneWithTheSessionsColumn`; `apps` `macos` |
+| A Linux hub installs, starts and answers `pointe doctor` | `test` `linux-hub` |
+| A call from the page | `test` `page`; `linux-hub-e2e` |
+| A node joins a hub | `linux-hub-e2e`; `tests/test_integration_join.py` |
+
+A new critical flow gets its one or two tests added to `FAST_IOS` or `FAST_MAC` and a row here
+(`tests/test_ci_triggers.py` fails on a name that is not a test).
 
 A test that runs the system's keychain tool, or code that would with a fake in its place, is marked `keychain`: it runs in CI, or
 with `POINTE_KEYCHAIN_TESTS=1`, never by default on a developer's Mac and never from `tools/test-changed`
@@ -175,7 +204,8 @@ that Mac while they run. Each one refuses to start unless `CI=true` (GitHub Acti
 two UI test bundles refuse by the same rule when `xcodebuild test` is typed by hand (`UIGuard.swift` in each): pass
 `TEST_RUNNER_POINTE_UI_LOCAL=1` to xcodebuild, or add `POINTE_UI_LOCAL=1` to the scheme's Test environment in Xcode,
 uncommitted. An agent never sets either: it pushes, and reads the `ui` workflow's run (`.github/workflows/ui.yml`), which
-runs the iPhone UI tests in the Simulator, the Mac smoke and the Mac XCUITests, and uploads their screenshots. A failed
+runs the iPhone UI tests in the Simulator, the Mac smoke and the Mac XCUITests (a push: the [fast tier](#ci-tiers) only),
+and uploads their screenshots. A failed
 iPhone test leaves the screen and the app's element tree in the `ios-ui-failures` artifact. To run some iPhone suites or
 tests again without the rest: `gh workflow run ui.yml -f only="PushToTalkUITests ParityUITests/testDisconnectingASessionAsksFirst"`.
 A step that fails there every run for a cause not yet found is quarantined with `quarantinedInCI` (an expected failure

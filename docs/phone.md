@@ -87,7 +87,7 @@ secret: the codes open only as pictures on the Mac, so the phone key and the pai
 |---|---|
 | `pointe pair tailscale` | Listens on this Mac's Tailscale address, under its Tailscale name |
 | `pointe pair wifi` | Listens on this Mac's address on the current Wi-Fi |
-| `pointe pair host <name>` | Listens on `127.0.0.1` for a name you route yourself (Twingate, Cloudflare Tunnel) |
+| `pointe pair host <name>` | Listens on `127.0.0.1` for a name you route yourself (Twingate, Cloudflare Tunnel). `--listen <address>` adds another address of this computer (repeat it, or a comma list), such as `docker` for Docker's bridge |
 | `pointe pair show` | Shows the QR code again |
 | `pointe pair link` | Prints the address that pairs a phone's browser |
 | `pointe pair rotate` | Makes a new certificate (see below) |
