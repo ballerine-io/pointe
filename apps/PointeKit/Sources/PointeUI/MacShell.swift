@@ -290,6 +290,19 @@ public final class MacSession: CallShell {
         call.hangUp()
     }
 
+    /// Quitting with a call up: the daemon is told before the app exits, so a held prompt goes back to its terminal now
+    /// and a quick relaunch is not refused as busy. A machine that does not answer holds the quit for `limit` at most.
+    public func hangUpBeforeQuit(limit: Duration = .milliseconds(1500)) async {
+        guard demo == nil, call.state != .off else { return }
+        let call = call
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await call.hangUpAndWait() }
+            group.addTask { try? await Task.sleep(for: limit) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+
     public func toggleCall() async {
         if call.state == .off { await connect() } else { hangUp() }
     }

@@ -183,7 +183,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    /// Quitting ends the call cleanly, so a held prompt goes back to its terminal at once.
+    /// Quitting (⌘Q, log out, restart) with a call up waits until the daemon is told, briefly: once AppKit is in
+    /// applicationWillTerminate the app exits before a request can leave, and the daemon holds the call for its grace.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !Self.hostsTests, AppModel.shared.session.phase != .off, !AppModel.shared.session.isDemo else { return .terminateNow }
+        Task { @MainActor in
+            await AppModel.shared.session.hangUpBeforeQuit()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    /// What is left on the way out (a call the wait above did not end): its socket closes.
     func applicationWillTerminate(_ notification: Notification) {
         guard !Self.hostsTests else { return }
         AppModel.shared.session.hangUp()

@@ -54,7 +54,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Microphone: Always on or Push to talk <br>`talk.mode` | yes `ui.html:1598` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:136` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:136` | yes (the page) |
 | The microphone at hand: the switch over the mic, or on the Mac a chip in the quick row <br>`talk.switch` | yes `ui.html:1943` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:148` | yes `apps/macos/PointeMac/Panels.swift:93` | yes (the page) |
 | Talk button: Hold to talk or Tap to talk <br>`talk.style` | yes `ui.html:1600` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:145` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:145` | yes (the page) |
-| The mic is the talk button: hold it, or tap it <br>`talk.ring` | yes `ui.html:1850` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:239` | yes `apps/macos/PointeMac/AppModel.swift:532` | yes (the page) |
+| The mic is the talk button: hold it, or tap it <br>`talk.ring` | yes `ui.html:1850` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:239` | yes `apps/macos/PointeMac/AppModel.swift:540` | yes (the page) |
 | A draft of what a press has heard so far <br>`talk.draft` | yes `ui.html:1923` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:515` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:515` | yes (the page) |
 | Why the Mac closed a press by itself (held too long, no audio) <br>`talk.closed-why` | yes `ui.html:5519` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:29` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:29` | yes (the page) |
 | Talk without touching the screen: a key, a system-wide shortcut, or the Action button <br>`talk.key` | yes `ui.html:1601` | yes `apps/ios/PointeShared/TalkIntents.swift:13` | yes `apps/macos/PointeMac/HotKey.swift:5` | yes (the page) |
@@ -70,7 +70,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Speaking speed, 0.8× to 1.5×, this device's own, on every voice: Pointe makes it itself, with the pitch kept <br>`quick.speed` | yes `ui_quick.html:113` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:254` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:406` | yes (the page) |
 | Clean up my words and Whisper as switches in the row, their state never colour alone <br>`quick.toggles` | yes `ui_quick.html:121` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:264` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:410` | yes (the page) |
 | A change by voice glows on its chip <br>`quick.glow` | yes `ui_quick.html:179` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:345` | yes (the page) |
-| On a narrow screen the row keeps its values: the page moves it to More, the Mac drops the words <br>`quick.narrow` | yes `ui.html:5691` | n/a | yes `apps/macos/PointeMac/Bubble.swift:186` | yes (the page) |
+| On a narrow screen the row keeps its values: the page moves it to More, the Mac drops the words <br>`quick.narrow` | yes `ui.html:5691` | n/a | yes `apps/macos/PointeMac/Bubble.swift:187` | yes (the page) |
 | A Quick button in the iPhone's header, with a dot while a quick setting is off its default <br>`quick.button` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:217` | n/a | n/a |
 | The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘8 speed, ⇧⌘K clean up my words <br>`quick.keys` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:85` | n/a |
 
@@ -120,7 +120,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | From an agent's replies (a tap on "<agent> replied") into the conversation; on a call the tap opens it at once <br>`direct.reply-talk` | n/a | yes `apps/PointeKit/Sources/PointeUI/AgentReply.swift:112` | yes `apps/PointeKit/Sources/PointeUI/AgentReply.swift:112` | n/a |
 | pointe://talk/<agent> asks "Talk to <agent>?" and enters on a tap; a link never enters or dials by itself <br>`direct.link` | n/a | yes `apps/PointeKit/Sources/PointeUI/PointeRoot.swift:117` | n/a | n/a |
 | Talk to <agent> from Siri, Shortcuts and the Action button <br>`direct.intent` | n/a | yes `apps/ios/Pointe/TalkIntent.swift:32` | n/a | n/a |
-| Talk to <agent> from the menu bar item and the Call menu <br>`direct.menu` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:237` | n/a |
+| Talk to <agent> from the menu bar item and the Call menu <br>`direct.menu` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:248` | n/a |
 | The Lock Screen and the Dynamic Island in a conversation: With <agent>, Stop, the talk button, Back <br>`direct.live-activity` | n/a | yes `apps/ios/PointeWidget/TalkLiveActivity.swift:110` | n/a | n/a |
 | An agent's conversation profile: name, refer, voice, speed, language, length, style, call me, long replies, code, pipe, the stricter choices <br>`profile.editor` | yes `ui_direct.html:236` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:359` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:359` | yes (the page) |
 | The exact brief the agent receives, how its framework gets it, and how often it followed it <br>`profile.brief` | yes `ui_direct.html:296` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:509` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:509` | yes (the page) |
@@ -214,7 +214,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Reduce Motion: no animation runs, no symbol pulses and no scroll glides <br>`a11y.motion` | yes `ui.html:1202` | yes `apps/PointeKit/Sources/PointeUI/Motion.swift:30` | yes `apps/PointeKit/Sources/PointeUI/Motion.swift:30` | yes (the page) |
 | A screen reader hears the state line as one element, with the line under it <br>`a11y.state` | yes `ui.html:1823` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2301` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2301` | yes (the page) |
 | A session's agent is its name in plain text, read as "runs on Codex" <br>`a11y.agent` | yes `ui.html:2311` | yes `apps/PointeKit/Sources/PointeUI/Brand.swift:181` | yes `apps/PointeKit/Sources/PointeUI/Brand.swift:181` | yes (the page) |
-| The call bubble and the menu bar item show thinking <br>`thinking.bubble` | n/a | n/a | yes `apps/macos/PointeMac/Bubble.swift:276` | n/a |
+| The call bubble and the menu bar item show thinking <br>`thinking.bubble` | n/a | n/a | yes `apps/macos/PointeMac/Bubble.swift:277` | n/a |
 | The waiting sound: a setting, on by default <br>`thinking.cue` | yes `ui.html:1627` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:161` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:161` | yes (the page) |
 | Progress updates while a session works: a setting, off by default <br>`progress` | yes `ui.html:1631` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:169` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:169` | yes (the page) |
 | Skip what Pointe is saying: one button beside the status line, after the mute button, only while it speaks <br>`skip` | yes `ui.html:1821` | yes `apps/PointeKit/Sources/PointeUI/Skip.swift:18` | yes `apps/PointeKit/Sources/PointeUI/Skip.swift:18` | yes (the page) |
@@ -250,20 +250,20 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Local mode, as one read-only line <br>`local-mode` | yes `ui.html:1576` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:64` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:64` | yes (the page) |
 | The voice knows where this surface keeps each control (product_help.json) <br>`help` | yes `product_help.json (55 topics)` | yes `product_help.json (56 topics)` | yes `product_help.json (55 topics)` | yes (the page) |
 | A demo with invented sessions, no Mac needed <br>`demo` | n/a | yes `apps/PointeKit/Sources/PointeUI/Demo.swift:7` | yes `apps/PointeKit/Sources/PointeUI/Demo.swift:7` | n/a |
-| Keyboard: a key for every main action <br>`keys` | yes `ui.html:3639` | n/a | yes `apps/macos/PointeMac/Panels.swift:205` | yes (the page) |
+| Keyboard: a key for every main action <br>`keys` | yes `ui.html:3639` | n/a | yes `apps/macos/PointeMac/Panels.swift:206` | yes (the page) |
 
 ## The Mac shell
 
 | Feature | Page | iPhone | Mac | Linux hub |
 |---|---|---|---|---|
 | A menu bar item with the state and who needs you <br>`mac.menubar` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:16` | n/a |
-| A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × <br>`mac.bubble` | n/a | n/a | yes `apps/macos/PointeMac/Bubble.swift:144` | n/a |
+| A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × <br>`mac.bubble` | n/a | n/a | yes `apps/macos/PointeMac/Bubble.swift:145` | n/a |
 | The talk mode and the talk shortcut ("Hold ⌃⌥Space"), in the window and the bubble <br>`mac.talkmode` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:166` | n/a |
-| Play/pause in a call: Mute Pointe, Skip or Nothing, set in Settings; taken only during a call; the window and bubble say what an AirPods press does <br>`mac.airpods` | n/a | n/a | yes `apps/PointeKit/Sources/PointeUI/MacShell.swift:320` | n/a |
+| Play/pause in a call: Mute Pointe, Skip or Nothing, set in Settings; taken only during a call; the window and bubble say what an AirPods press does <br>`mac.airpods` | n/a | n/a | yes `apps/PointeKit/Sources/PointeUI/MacShell.swift:353` | n/a |
 | Open at login <br>`mac.login` | n/a | n/a | yes `apps/macos/PointeMac/Platform.swift:4` | n/a |
 | Find, start and restart Pointe on this Mac; say when versions differ <br>`mac.daemon` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:241` | n/a |
-| Which roles the keys fill: a key no role needs is Optional, an empty role names the one key to add <br>`keys.status` | yes `ui.html:1580` | n/a | yes `apps/macos/PointeMac/AppModel.swift:427` | yes (the page) |
-| Which vendor keys are in the Keychain, and Add… <br>`mac.keys` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:421` | n/a |
+| Which roles the keys fill: a key no role needs is Optional, an empty role names the one key to add <br>`keys.status` | yes `ui.html:1580` | n/a | yes `apps/macos/PointeMac/AppModel.swift:428` | yes (the page) |
+| Which vendor keys are in the Keychain, and Add… <br>`mac.keys` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:422` | n/a |
 
 ## The phone alone
 
