@@ -138,8 +138,7 @@ Only `ui` has two tiers; `test` (about 8 minutes) and `apps` (about 13) run all 
 | The flow that must never break | What holds it on every push |
 |---|---|
 | The iPhone app starts and reaches the call screen on a phone's 1 MB main thread | `DemoUITests/testTryADemoFromThePairingScreenAndLeaveIt` (the Debug app is linked with a 1 MB stack); `apps` `ios-release` (`ViewStackTests` in Release) |
-| Pair a Mac by link | `PairPasteUITests/testAPastedLinkPairsAndConnectSaysTheMacCannotBeReachedAndUnpairNeedsTheOwner`; `tests/test_phone_connect.py`, `tests/test_pair.py` |
-| A Mac the phone cannot reach says why | `PairProblemUITests/testAPairedPhoneWhoseMacCantBeFoundSaysWhyOnTheCallScreen`; `tests/test_phone_check.py` |
+| Pair a Mac by link, and a Mac the phone cannot reach says why | `PairProblemUITests/testAPairedPhoneWhoseMacCantBeFoundSaysWhyOnTheCallScreen`; `tests/test_phone_connect.py`, `tests/test_pair.py`, `tests/test_phone_check.py` |
 | Switch machines | `MachinesUITests/testATapMovesCallsToAnotherMachineAndRemoveTakesOneOff`; Mac: `MacMachinesUITests/testTheMenuListsThisMacThenEachMachineAndChoosingOneMovesTheCall` |
 | Call a machine: a spoken turn reaches the session | `tests/test_integration_join.py` (hub, page, phone and node), `tests/test_phone.py`, `tests/test_no_silent_turn.py`; `linux-hub-e2e` |
 | Approve and deny | `DemoUITests/testTryADemoFromThePairingScreenAndLeaveIt` (Deny), `SettingsUITests/testApproveNeedsTheOwnersFace`; Mac: `testARequestsCardHasTheCommandDenyAndApprove`; `tests/test_approval_answers_land.py` |

@@ -42,7 +42,6 @@ env:
   # these and the Python ones). tests/test_ci_triggers.py fails on a name that is not a test.
   FAST_IOS: >-
     DemoUITests/testTryADemoFromThePairingScreenAndLeaveIt
-    PairPasteUITests/testAPastedLinkPairsAndConnectSaysTheMacCannotBeReachedAndUnpairNeedsTheOwner
     PairProblemUITests/testAPairedPhoneWhoseMacCantBeFoundSaysWhyOnTheCallScreen
     MachinesUITests/testATapMovesCallsToAnotherMachineAndRemoveTakesOneOff
     SettingsUITests/testApproveNeedsTheOwnersFace
@@ -79,7 +78,6 @@ jobs:
           DD="$RUNNER_TEMP/dd" OUT="$RUNNER_TEMP/ios-ui"
           { echo "SIM=$SIM"; echo "DD=$DD"; echo "OUT=$OUT"; } >> "$GITHUB_ENV"
           xcrun simctl list devices available | grep "$SIM"
-          xcrun simctl boot "$SIM" || true  # it finishes booting while the app builds
           mkdir -p "$OUT/shots"
       - name: Build the app and its UI tests for the simulator
         working-directory: apps/ios
