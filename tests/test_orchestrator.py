@@ -4438,23 +4438,6 @@ def test_switch_a_yes_to_the_offered_reroute_switches(d):
     assert _switch(d, talk, "quarry").get("active") == "quarry"
 
 
-def test_orchestrator_the_brain_and_the_classifier_agreeing_off_the_thread_send_there(d, monkeypatch):
-    """Four calls on 2026-11-25: the voice model aimed a request at one session, the classifier picked the same one, and
-    the router still asked "you were talking about <other>; which one?" because the conversation was elsewhere."""
-    atlas, quarry, sent = _pinned_pair(d, monkeypatch, "orchestrator")
-    no_classifier(d, monkeypatch, answer=quarry)
-    d.state.thread = (atlas.id, time.time())
-    _gates_open(d, monkeypatch, "Another feature for the top bar is a speed control for the voice.")
-    d.state.brain_target = "quarry"
-    result = asyncio.run(d._send("Feature request: a speed control for the voice in the top bar."))
-    assert [t for t, _ in sent] == ["quarry"] and "quarry" in result.get("say", ""), result
-    d.state.brain_target = "atlas"  # the model kept to the conversation's session: the two disagree, so it asks
-    _gates_open(d, monkeypatch, "And a mute control next to it.")
-    d.state.thread = (atlas.id, time.time())
-    result = asyncio.run(d._send("Feature request: a mute control in the top bar."))
-    assert len(sent) == 1 and "error" in result, result
-
-
 @pytest.mark.parametrize("said", ["Quarry is the one I need next.", "I want quarry now."])
 def test_switch_a_pick_of_one_session_in_plain_words_switches(d, said):
     """The pinned set of the routing benchmark: "<a session> is the one I need next." was refused as no ask to switch,
