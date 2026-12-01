@@ -144,6 +144,7 @@ def test_the_voice_and_agents_sections_show_real_screens_and_name_only_built_ven
     assert "Azure" not in voice and "Google Cloud" not in voice  # in the table, not built (docs/features/voices.md)
     assert "0.8× to 1.5×" in voice and "OpenClaw" in agents and "Hermes Agent" in agents and "A2A" in agents
     assert "—" not in voice + agents
+    assert "Hebrew" not in voice + agents  # public pictures and their words are English only
 
 
 def test_the_machines_section_draws_how_the_parts_connect_and_holds_still_without_motion():
