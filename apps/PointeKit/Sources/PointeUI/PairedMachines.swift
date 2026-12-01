@@ -141,9 +141,11 @@ enum MachineReach: Equatable, Sendable {
 }
 
 enum MachineCopy {
-    static let title = "Machines"
+    static let title = "Machines on this iPhone"  // the hub's own list (Settings → Machines) is MachinesCopy.title
     static let footer = "Each machine runs its own Pointe, with its own keys. A call goes to the one you pick."
     static let add = "Pair a machine"  // a pairing code; People's "Add a machine" takes somebody's invite line
+    static let pairOrAdd = "Pair a machine: scan the pairing code of another Mac or hub, to call it from this iPhone. "
+        + "Add a machine: an invite line, which brings that machine's sessions into this voice."
     static let remove = "Remove"
     static let current = "Calls go here"
     static let checking = "Checking…"

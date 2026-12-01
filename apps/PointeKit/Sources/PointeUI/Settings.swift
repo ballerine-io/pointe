@@ -16,6 +16,8 @@ struct MachinesSheet: View {
     let revoke: (String) async -> MachinesFailure?
     /// Add a machine from somebody's invite; nil hides the row.
     var adder: AddMachineActions? = nil
+    /// iPhone: pair this phone with another machine (the scanner opens once this sheet has gone); nil hides the row.
+    var pairMachine: (() -> Void)? = nil
     /// The people invited to this machine; nil hides the row.
     var people: PeopleActions? = nil
     /// The one-time line after a machine was added, until its OK.
@@ -54,11 +56,17 @@ struct MachinesSheet: View {
                     }
                 } footer: { Group { Text(MachinesCopy.help) }.brandFootnote() }
                 Section {
+                    if let pairMachine {
+                        Button { pairMachine(); dismiss() } label: { Label(MachineCopy.add, systemImage: "qrcode.viewfinder") }
+                            .accessibilityIdentifier("machinesPairMachine")
+                    }
                     if adder != nil {
                         Button { adding = true } label: { Label(PeopleCopy.addMachine, systemImage: "plus") }
                             .accessibilityIdentifier("addMachine")
                     }
                     inviteSection
+                } footer: {
+                    if pairMachine != nil { Text(MachineCopy.pairOrAdd).brandFootnote() }
                 }
                 if people != nil, status?.can_invite == true {  // only where the Mac would show an invite
                     Section {
