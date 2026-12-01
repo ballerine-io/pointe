@@ -100,13 +100,11 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
 .site-header nav a.gh:hover { border-color: var(--text); }
 .gh svg { width: 16px; height: 16px; }
 
-/* Hero: the copy and the two buttons on the left; on the right how the parts connect: the clients you talk from, your
-   private network, and your machines, each running Pointe with the sessions and agents there (.cx-*). connections_svg.py
-   in the launch kit (design/site-connections) wrote its markup; a short script under it moves figure[data-phase]
-   through four scenes while it is on screen, and the rules below draw each scene. Reduced motion: scene 0, still. */
+/* Hero: the copy and the two buttons on the left; on the right the real interface: the Mac app's window with the
+   iPhone app in front of it (screenshots from CI's UI runs, invented names). */
 .hero { background: var(--hero); border-radius: 16px 16px 0 0; padding: 48px 40px 40px 48px; display: grid;
         grid-template-columns: minmax(0, 5.6fr) minmax(0, 6.4fr); gap: 32px 48px; align-items: center; }
-.hero .h-hero { font-size: clamp(36px, 4.2vw, 58px); }
+.hero .h-hero { font-size: clamp(30px, 2.9vw, 42px); }
 .hero-copy > * + * { margin-top: 18px; }
 .hero-copy .proof { font-size: 14px; line-height: 21px; }
 .hero-copy .proof strong { display: block; font-size: 15px; }
@@ -128,6 +126,14 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
            white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px; color: var(--text); }
 .copy { position: absolute; top: 7px; right: 7px; height: 32px; padding: 0 12px; font: 600 12.5px var(--font-sans);
         color: var(--text); background: var(--raised); border: 0; border-radius: 8px; cursor: pointer; }
+.hui-stage { position: relative; padding-bottom: 20%; }
+.hui-mac { width: 86%; border-radius: 10px; box-shadow: var(--shadow); }
+.hui-phone { position: absolute; right: 0; bottom: 0; width: 31%; border: 5px solid #0A0400; border-radius: 30px; box-shadow: var(--shadow); }
+.hui figcaption { margin-top: 14px; max-width: 60ch; }
+/* The machines section: how the parts connect (.cx-*). connections_svg.py in the launch kit (design/site-connections)
+   wrote its markup; a short script under it moves figure[data-phase] through four scenes while it is on screen, and the
+   rules below draw each scene. Reduced motion: scene 0, still. */
+.cx { max-width: 760px; margin: 36px auto 0; }
 .cx figcaption { margin-top: 12px; max-width: 60ch; }
 .cx-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cx-svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -395,7 +401,7 @@ details.more-detail > div { padding: 8px 0 28px; }
   .story-grid.is-stage { display: grid; grid-template-columns: minmax(0, 4.6fr) minmax(0, 7.4fr); column-gap: 64px;
                          --stage-top: max(16px, calc(50vh - 290px)); }
   .is-stage .beats, .is-stage .beat { display: contents; }
-  .is-stage .rail { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 10px; grid-column: 2; grid-row: 1 / span 7; align-self: start;
+  .is-stage .rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 10px; grid-column: 2; grid-row: 1 / span 4; align-self: start;
                     position: sticky; top: var(--stage-top); z-index: 2; height: 60px; box-sizing: content-box;
                     padding-bottom: calc(56.25% + 56px); pointer-events: none; }
   .rail a { pointer-events: auto; padding-top: 8px; border-top: 1px solid var(--line-strong); text-decoration: none; color: var(--dim);
@@ -408,7 +414,7 @@ details.more-detail > div { padding: 8px 0 28px; }
                          opacity: .36; transition: opacity .4s; }
   .is-stage .beat.is-active .beat-copy { opacity: 1; }
   /* The picture leaving stays under the one arriving until that one has faded in, so the page never shows through. */
-  .is-stage .beat-media { grid-column: 2; grid-row: 1 / span 7; align-self: start; position: sticky; top: calc(var(--stage-top) + 60px);
+  .is-stage .beat-media { grid-column: 2; grid-row: 1 / span 4; align-self: start; position: sticky; top: calc(var(--stage-top) + 60px);
                           margin: 60px 0 0; opacity: 0; visibility: hidden; transition: opacity 0s .5s, visibility 0s .5s; }
   .is-stage .beat.is-active .beat-media { opacity: 1; visibility: visible; z-index: 1; transition: opacity .5s var(--ease); }
   .is-stage .beat-ui { opacity: 0; transform: translateY(18px); transition: opacity .2s, transform 0s .2s; }
@@ -488,7 +494,20 @@ details.more-detail > div { padding: 8px 0 28px; }
 .project .small { margin-top: 12px; }
 .project img { border-radius: 8px; box-shadow: var(--shadow); }
 
+/* Voice-first: three features, each with the real screen it lives on (the page's Voices, the iPhone's Quick settings). */
+.vf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 36px; align-items: start; }
+.vf .small { margin-top: 8px; }
+.vf-shot { margin-top: 16px; width: 100%; border: 1px solid var(--line-strong); border-radius: 12px; }
+/* Agents: the ways to talk to one, and the iPhone in a direct conversation. */
+.ag { margin-top: 20px; border-top: 1px solid var(--line); }
+.ag > div { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.ag dt { font-weight: 600; color: var(--text); }
+.ag dd { margin: 4px 0 0; color: var(--body); }
+.ag-shot { justify-self: center; }
+.ag-shot img { width: 100%; max-width: 300px; border: 5px solid #0A0400; border-radius: 30px; box-shadow: var(--shadow); }
+
 @media (max-width: 1080px) {
+  .vf { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
   /* Anything a thumb presses is at least 44 px tall. */
   .site-header nav a.gh, .copy, .o-pause { min-height: 44px; }
   .copy { height: 44px; }
@@ -496,7 +515,7 @@ details.more-detail > div { padding: 8px 0 28px; }
   .footer-links { gap: 0 22px; }
   .site-header nav a:not(.gh) { display: none; }
   .hero { padding: 48px 32px 36px; grid-template-columns: minmax(0, 1fr); }
-  .cx { max-width: 640px; }
+  .hui { max-width: 640px; }
   .pairs { grid-template-columns: minmax(0, 1fr); }
   .pairs > li, .pairs > li + li { padding: 20px 0; border-left: 0; }
   .pairs > li + li { border-top: 1px solid var(--line); }
@@ -537,10 +556,10 @@ details.more-detail > div { padding: 8px 0 28px; }
   .hero { padding: 28px 18px 28px; margin: 0 -10px; border-radius: 12px 12px 0 0; row-gap: 0; }
   /* On a phone the drawing comes right under the headline, so the value and the picture of it share the first screen. */
   .hero-copy { display: contents; }
-  .hero-copy > *, .cx { margin-top: 14px; }
+  .hero-copy > *, .hui { margin-top: 14px; }
   .hero .descriptor { order: 1; margin-top: 0; font-size: 17px; line-height: 23px; }
   .hero .h-hero { order: 2; font-size: 38px; line-height: 1.06; }
-  .cx { order: 3; margin-top: 18px; }
+  .hui { order: 3; margin-top: 18px; }
   .hero .lead { order: 4; font-size: 16px; line-height: 24px; margin-top: 20px; }
   .hero .proof { order: 5; }
   .hero-cta { order: 6; margin-top: 20px; }
@@ -550,7 +569,7 @@ details.more-detail > div { padding: 8px 0 28px; }
   .hero-copy > .small:last-child { order: 7; }
   .cx-wide { display: none; }
   .cx-tall { display: block; }
-  .cx figcaption { display: none; }
+  .hui figcaption { display: none; }
   .btn { flex: 1; justify-content: center; }
   .btn { white-space: nowrap; }
   .btn-meta { display: none; }

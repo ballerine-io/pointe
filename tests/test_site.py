@@ -80,7 +80,7 @@ def test_the_deploy_script_writes_the_version_first():
     assert script.index("python3 tools/site_version.py") < script.index("exec npx")
 
 
-DAY = ["switch", "mac", "workout", "meeting", "drive", "night", "morning"]
+DAY = ["mac", "meeting", "night", "morning"]
 
 
 def test_the_day_holds_every_beat_in_order_with_a_rail_that_matches_it():
@@ -113,22 +113,63 @@ def test_with_pointe_holds_only_the_film():
     assert section.count("data-film") == 1 and "workout" not in section and 'class="beat' not in section
 
 
-def test_the_hero_draws_how_the_parts_connect_and_holds_still_without_motion():
-    """The hero's figure: the clients, the private network and your machines, each running Pointe. A wide and a tall
-    drawing, a text description for a screen reader, and every movement only when reduced motion is not asked for."""
+def _section(page: str, start: str) -> str:
+    i = page.index(start)
+    return page[i:page.index("</section>", i)]
+
+
+def test_the_landing_page_runs_in_the_owners_order():
+    """After the day: Get Pointe, then voice, machines, agents, and how it works."""
     page = (SITE / "pointe" / "index.html").read_text()
-    hero = page[page.index('<section class="hero"'):page.index("</section>", page.index('<section class="hero"'))]
-    assert 'data-cx' in hero and 'aria-labelledby="cx-desc"' in hero and 'id="cx-desc"' in hero
-    assert 'class="cx-svg cx-wide"' in hero and 'class="cx-svg cx-tall"' in hero
+    order = re.findall(r'<section id="([a-z-]+)"', page)
+    assert order[:9] == ["problems", "before", "with", "day", "install", "voice", "machines", "agents", "how"]
+
+
+def test_the_hero_names_voice_coding_and_shows_the_real_interface():
+    page = (SITE / "pointe" / "index.html").read_text()
+    hero = _section(page, '<section class="hero"')
+    assert "Voice coding</span> for Claude Code, Codex, OpenCode and your agents." in hero
+    assert "OpenClaw, Hermes Agent, A2A" in hero
+    shots = re.findall(r'<img class="hui-[a-z]+" src="([^"]+)"[^>]*alt="[^"]+"', hero)
+    assert len(shots) == 2 and all((SITE / "pointe" / src).is_file() for src in shots)
+
+
+def test_the_voice_and_agents_sections_show_real_screens_and_name_only_built_vendors():
+    page = (SITE / "pointe" / "index.html").read_text()
+    voice, agents = _section(page, '<section id="voice"'), _section(page, '<section id="agents"')
+    for src in re.findall(r'src="(img/[^"]+)"', voice + agents):
+        assert (SITE / "pointe" / src).is_file(), src
+    for vendor in ("ElevenLabs", "Soniox", "Gemini", "OpenAI", "Cartesia", "Deepgram", "Whisper", "Kokoro"):
+        assert vendor in voice, vendor
+    assert "Azure" not in voice and "Google Cloud" not in voice  # in the table, not built (docs/features/voices.md)
+    assert "0.8× to 1.5×" in voice and "OpenClaw" in agents and "Hermes Agent" in agents and "A2A" in agents
+    assert "—" not in voice + agents
+
+
+def test_the_machines_section_draws_how_the_parts_connect_and_holds_still_without_motion():
+    """The connections figure: the clients, the private network and your machines, each running Pointe. A wide and a
+    tall drawing, a text description for a screen reader, and every movement only when reduced motion is not asked for."""
+    page = (SITE / "pointe" / "index.html").read_text()
+    machines = _section(page, '<section id="machines"')
+    assert "orchestra:begin" not in page and "viz/viz.js" not in page
+    assert 'data-cx' in machines and 'aria-labelledby="cx-desc"' in machines and 'id="cx-desc"' in machines
+    assert 'class="cx-svg cx-wide"' in machines and 'class="cx-svg cx-tall"' in machines
     for word in ("iPhone app", "Mac app", "Web page", "Tailscale", "Twingate", "SSH tunnel", "Claude Code", "Codex",
                  "OpenCode", "OpenClaw", "Hermes Agent", "A2A", "OpenAI-compatible"):
-        assert word in hero, word
-    assert "—" not in hero
-    figure = hero[hero.index('<figure class="cx"'):hero.index("</figure>")]
+        assert word in machines, word
+    figure = machines[machines.index('<figure class="cx"'):machines.index("</figure>")]
     assert "Call cloud." in figure and "on cloud" in figure and ">cloud<" in figure and "Linux · cloud machine" in figure
     assert not re.search(r"server|kite|VPS", figure), "the third machine is cloud, a Linux cloud machine"
+    assert "—" not in machines
     css = (SITE / "pointe" / "style.css").read_text()
     moving = css[css.index("@media (prefers-reduced-motion: no-preference) {\n  .cx-live"):]
     assert ".cx-live .cx-mach { animation" in moving
-    assert "prefers-reduced-motion: reduce" in hero  # the script plays nothing then
-    assert "new IntersectionObserver(" in hero and "window.IntersectionObserver" in hero  # it plays only while seen
+    tail = page[page.index("<!-- connections:begin"):page.index("<!-- connections:end -->")]
+    assert "prefers-reduced-motion: reduce" in tail  # the script plays nothing then
+    assert "new IntersectionObserver(" in tail and "window.IntersectionObserver" in tail  # it plays only while seen
+
+
+def test_the_page_says_computer_and_dates_its_measurements():
+    page = (SITE / "pointe" / "index.html").read_text()
+    assert "What leaves your Mac" not in page and "What leaves your computer, and where it goes." in page
+    assert "Measured in Pointe 0.8.5, an earlier release" in page
