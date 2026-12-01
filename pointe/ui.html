@@ -2290,7 +2290,7 @@
   }
   function showHotRow() {
     const r = hiddenHot()[0];
-    if (r) { r.focus({preventScroll: true}); r.scrollIntoView({block: 'center'}); }
+    if (r) { (r.querySelector('.nm') || r).focus({preventScroll: true}); r.scrollIntoView({block: 'center'}); }
   }
   $('list').addEventListener('scroll', listEdges, {passive: true});
   addEventListener('resize', listEdges);
@@ -5590,7 +5590,8 @@
     addEventListener('keydown', take, true);
   }
   document.addEventListener('click', e => {  // a sessions sheet on a narrow screen closes when you click elsewhere
-    if (document.body.classList.contains('sheet') && !e.target.closest('#side, #sessbtn')) toggleSessions(false);
+    // A sheet over it (a row's ⋯: Rename, Disconnect) is not elsewhere: Rename puts its box in the list.
+    if (document.body.classList.contains('sheet') && !e.target.closest('#side, #sessbtn, .sheetbg')) toggleSessions(false);
   });
   // Audio briefings. The daemon builds and speaks them (briefing.py); the page starts one, steers the one playing, shows
   // the last seven written out, and edits the schedule. A briefing only reads: nothing here sends or approves.

@@ -232,7 +232,7 @@ def test_a_sessions_rename_and_disconnect_are_behind_a_44_px_button_on_touch():
 
 
 SHEET = """(() => ({open: document.getElementById('rowsheet').classList.contains('open'), name: document.getElementById('row-name').textContent,
-  focus: document.activeElement.id, cut: document.getElementById('row-cut').textContent,
+  focus: document.activeElement.id, cut: document.getElementById('row-cut').textContent, side: document.body.classList.contains('sheet'),
   renaming: [...document.querySelectorAll('#list .s input')].map(i => i.value)}))()"""
 
 
@@ -259,7 +259,7 @@ def test_the_rows_sheet_renames_and_disconnects_with_two_taps():
                 await asyncio.sleep(0.3)
                 done = await page.eval(SHEET)
                 cut = [b for p, b, _ in stub.posts if p == "/voice/disconnect"]
-                await page.eval(f"(() => {{ {tap} return true; }})()")
+                await page.eval(f"(() => {{ toggleSessions(true); {tap} return true; }})()")  # Rename from the sessions sheet
                 await asyncio.sleep(0.3)
                 await page.eval("document.getElementById('row-rename').click()")
                 await asyncio.sleep(0.3)
@@ -270,9 +270,9 @@ def test_the_rows_sheet_renames_and_disconnects_with_two_taps():
     opened, switched, asked, cut_after_one, done, cut, renamed = asyncio.run(run())
     assert opened["open"] and opened["name"] == "s1-api" and opened["focus"] == "row-rename" and opened["cut"] == "Disconnect", opened
     assert not switched
-    assert asked["open"] and asked["cut"] == "Tap again to disconnect" and not cut_after_one, asked  # the first tap only asks
+    assert asked["open"] and asked["side"] and asked["cut"] == "Tap again to disconnect" and not cut_after_one, asked  # the first tap only asks
     assert not done["open"] and cut == [{"name": "s1-api"}], (done, cut)
-    assert not renamed["open"] and renamed["renaming"] == ["s1-api"] and renamed["focus"] == "", renamed  # the row's rename box, focused
+    assert not renamed["open"] and renamed["side"] and renamed["renaming"] == ["s1-api"] and renamed["focus"] == "", renamed  # the row's rename box, focused
 
 
 DOCK = """(() => { const r = e => e.getBoundingClientRect();
