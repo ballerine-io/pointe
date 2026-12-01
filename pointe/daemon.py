@@ -9273,9 +9273,9 @@ def _switch_the_bot_offered() -> Session | None:
     return asked[0][0] if _REROUTE_OFFER.search(question) and len(asked) == 1 and len(asked[0]) == 1 else None
 
 
-# Words around a bare pick of a session: "No, the CTO-T.", "I meant quarry", "quarry, sorry".
+# Words around a bare pick of a session: "No, the CTO-T.", "I meant quarry", "quarry is the one I need next".
 _PICK_FILLER = set("no nope not the i meant mean said say it it's its is was that one session sorry oh um uh please "
-                   "yes yeah actually wait to on in".split())
+                   "yes yeah actually wait to on in need want next now".split())
 
 
 def _picked_by_name() -> Session | None:

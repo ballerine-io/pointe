@@ -4453,3 +4453,12 @@ def test_orchestrator_the_brain_and_the_classifier_agreeing_off_the_thread_send_
     d.state.thread = (atlas.id, time.time())
     result = asyncio.run(d._send("Feature request: a mute control in the top bar."))
     assert len(sent) == 1 and "error" in result, result
+
+
+@pytest.mark.parametrize("said", ["Quarry is the one I need next.", "I want quarry now."])
+def test_switch_a_pick_of_one_session_in_plain_words_switches(d, said):
+    """The pinned set of the routing benchmark: "Depot docs is the one I need next." was refused as no ask to switch,
+    and the voice said "I couldn't switch", as on the call of 2026-12-01."""
+    add(d, "a", "atlas"), add(d, "q", "quarry")
+    d.REGISTRY.set_active("a")
+    assert _switch(d, [("assistant", "Sent to atlas."), ("user", said)], "quarry").get("active") == "quarry"
