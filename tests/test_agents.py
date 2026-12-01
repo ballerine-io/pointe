@@ -452,9 +452,9 @@ def fake_keychain(tmp_path, monkeypatch):
     monkeypatch.setattr(keys, "save", lambda item, value, keychain=None: store.__setitem__(item, value))
     monkeypatch.setattr(agents, "_absent", lambda item: item not in store)
 
-    def run(argv, *a, **k):
-        assert argv[:2] == ["/usr/bin/security", "delete-generic-password"], argv
-        store.pop(argv[argv.index("-s") + 1], None)
+    def run(argv, *a, **k):  # a delete: `security delete-generic-password -s <item>` on a Mac, `secret-tool clear service <item>` elsewhere
+        assert argv[1] in ("delete-generic-password", "clear"), argv
+        store.pop(argv[-1] if argv[0] == "secret-tool" else argv[argv.index("-s") + 1], None)
     monkeypatch.setattr(agents.subprocess, "run", run)
     return store
 
@@ -474,8 +474,11 @@ def test_the_default_state_folder_keeps_the_item_names_existing_installs_have(fa
         assert (mika.item, mika.device_item) == ("pointe.agent.mika", "pointe.agent.mika.device")
 
 
+@pytest.mark.keychain  # it calls save_secret and delete_secret, with every store and child process faked
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
 def test_a_second_state_folder_never_reads_overwrites_or_deletes_the_first_ones_agent(fake_keychain, tmp_path,
-                                                                                      monkeypatch):
+                                                                                      monkeypatch, platform):
+    monkeypatch.setattr(agents.sys, "platform", platform)
     mika = agents.Agent(name="mika", kind="openclaw", url="http://127.0.0.1:18789")
     _as(monkeypatch, None)
     agents.save_secret(mika, "owner-made-up-token")
