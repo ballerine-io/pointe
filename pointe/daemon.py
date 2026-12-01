@@ -471,7 +471,13 @@ def _patch_record(record) -> None:
 
 _journal_sink = None
 MIRROR_RATE = 24000  # Gemini Live's output rate; a different rate reopens the stream
-SPOKEN_CHARS_PER_SEC = 14  # the bot's speech, measured on ElevenLabs: how far a cut-off reply got
+SPOKEN_CHARS_PER_SEC = 14  # the bot's speech at speed 1, measured on ElevenLabs: how far a cut-off reply got
+
+
+def _spoken_chars(secs: float) -> int:
+    """How many letters of a reply the call played in `secs`: the voice is stretched to the device's speed after the
+    mouth (timestretch.py), so 1.5 plays half as many again."""
+    return int(max(0.0, secs) * SPOKEN_CHARS_PER_SEC * _call_speed())
 SWITCH_WORDS_SECS = 10.0  # a switch asked this recently still counts when another sentence came right after it
 # How long a final transcript waits for silence before it is the turn: turns.LEVELS, by the "turns.patience" setting.
 HEARING_SECS = 3.0  # live words older than this are stale: the user stopped
@@ -985,7 +991,7 @@ class FeedInjector(FrameProcessor):
         elif isinstance(frame, InterruptionFrame) and self._report_speaking:
             self._cut, self._cut_at, self._cut_ended = self._report, time.time(), False
             spoken = next((text for who, text in reversed(state.conversation) if who == "assistant"), "")
-            self._cut_heard = spoken[:int((self._cut_at - self.bot_started_at) * SPOKEN_CHARS_PER_SEC)]
+            self._cut_heard = spoken[:_spoken_chars(self._cut_at - self.bot_started_at)]
             self._report, self._report_speaking = None, False
         elif isinstance(frame, BotStoppedSpeakingFrame):
             self._bot_speaking = False
@@ -2290,7 +2296,7 @@ class BrainFront(FrameProcessor):
                 or getattr(injector, "_report_speaking", False) or getattr(injector, "_cut", None):
             return
         said = state.bot_spoke[-1][1]
-        heard = int(max(0.0, time.time() - self._spoke_since) * SPOKEN_CHARS_PER_SEC)
+        heard = _spoken_chars(time.time() - self._spoke_since)
         rest, at = [], 0
         for sentence in flow.split_sentences(said):
             at += len(sentence) + 1
@@ -6604,7 +6610,7 @@ def _direct_cut(spoke_since: float) -> None:
     reply_id = REPLIES.playing
     if reply_id is None:
         return
-    heard = int(max(0.0, time.time() - spoke_since) * SPOKEN_CHARS_PER_SEC) if spoke_since else 0
+    heard = _spoken_chars(time.time() - spoke_since) if spoke_since else 0
     REPLIES.mouth_stopped(interrupted=True, heard_chars=heard)
     DIRECT.cut_at, DIRECT.cut_id = time.time(), reply_id
     if REPLY_RESUME_SECS:

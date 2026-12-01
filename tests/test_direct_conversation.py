@@ -603,6 +603,19 @@ def test_a_sentence_is_heard_when_the_call_plays_its_words_not_when_the_mouth_ma
         "every call pipeline has the heard writer right after its output transport"
 
 
+@pytest.mark.parametrize("speed", [0.8, 1.5])
+def test_how_far_a_cut_reply_got_follows_the_calls_speed(talk, monkeypatch, speed):
+    """At "speak faster" the voice plays 1.5 times as many letters a second: a fixed 14 marked heard sentences cut, and
+    "go on" said them twice (at 0.8, one never heard was marked heard)."""
+    c = talk
+    got = []
+    c.d.REPLIES.playing = "r1"
+    monkeypatch.setattr(c.d.REPLIES, "mouth_stopped", lambda interrupted, heard_chars: got.append(heard_chars))
+    monkeypatch.setattr(c.d, "_call_speed", lambda: speed)
+    c.d._direct_cut(time.time() - 2.0)
+    assert abs(got[0] - 2.0 * c.d.SPOKEN_CHARS_PER_SEC * speed) <= 1
+
+
 def test_words_over_her_reply_are_sent_and_the_unheard_rest_is_never_read_on_its_own(talk):
     c = talk
 
