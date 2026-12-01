@@ -84,6 +84,16 @@ jobs:
         run: |
           xcodebuild build-for-testing -project Pointe.xcodeproj -scheme Pointe -destination "id=$SIM" \
             -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO -quiet
+      # A first launch on a simulator still booting aborted in Call.init: AVAudioEngine's mainMixerNode waits on the
+      # simulator's audio server, which was not up yet (an RPC timeout, SIGABRT; the fast tier's first run at 3037f1a9 lost
+      # its first two tests so). The full boot, then one launch of the app that is thrown away, before any test.
+      - name: The simulator booted, and its audio up
+        run: |
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl install "$SIM" "$DD/Build/Products/Debug-iphonesimulator/Pointe.app"
+          xcrun simctl launch "$SIM" io.ballerine.pointe -demo call || true
+          sleep 20
+          xcrun simctl terminate "$SIM" io.ballerine.pointe || true
       # The guard inside the bundle (UIGuard.swift), for an `xcodebuild test` typed by hand: without CI=true or
       # POINTE_UI_LOCAL=1 in the runner's environment the bundle exits before a test starts the app.
       - name: Without the word, the bundle refuses to run
