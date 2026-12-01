@@ -6,6 +6,7 @@ import asyncio
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -187,10 +188,14 @@ def test_hermes_stop_and_a_turn_running_at_restart_is_waited_on_again(world, mon
             assert await again.send(session, "another long job")
             assert await again.interrupt(session) is True
             await _until(lambda: len(_replies(session)) == 2)
+            assert await again.send(session, "a job while the key is rotated")
+            fake.refuse = True
+            await _until(lambda: len(_replies(session)) == 3)
         finally:
             await runner.cleanup()
         assert handle["run"] in fake.runs and fake.stops
         assert "stopped" in _replies(session)[1]
+        assert "refused Pointe's credential" in _replies(session)[2], "a refused poll ends the turn, never polls forever"
 
     asyncio.run(scenario())
 
@@ -292,6 +297,16 @@ def test_openclaw_refused_token_and_an_unasked_reply(world):
             await runner.cleanup()
         assert _replies(session) == ["Reminder: rent is due."]
         assert _entries(session)[-1].get("pointeUnasked") is True
+        bob = _session(agents.Agent(name="bob", kind="openclaw", url=url), "openclaw")
+        harness = OpenClaw()
+        harness.waiting["run-bob"] = bobs = asyncio.get_running_loop().create_future()
+        bob.harness_data["pending"] = [{"run": "run-bob"}]
+        said = {"role": "assistant", "runId": "cron-2", "timestamp": 1, "content": [{"type": "text", "text": "Rent."}]}
+        link = SimpleNamespace(request=lambda method, params: asyncio.sleep(0, {"messages": [dict(said)]}))
+        await harness._resolve_from_history(link, session, world["agent"])
+        assert not bobs.done(), "another agent's history never finishes this agent's turn"
+        await harness._resolve_from_history(link, bob, world["agent"])
+        assert not bobs.done(), "nor does a message of another run"
 
     asyncio.run(scenario())
 

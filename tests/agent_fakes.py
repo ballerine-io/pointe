@@ -40,6 +40,7 @@ class FakeHermes:
         self.tool = ""  # a tool the run reports using before it answers
         self.steers: list[tuple[str, dict]] = []
         self.hold: asyncio.Event | None = None  # set by a test: the run's events wait for it before the reply
+        self.refuse = False  # set by a test: the key was rotated, a run's status answers 401
 
     def app(self):
         app = web.Application()
@@ -78,6 +79,8 @@ class FakeHermes:
         return web.json_response({"run_id": rid, "status": "started"})
 
     async def get(self, request):
+        if self.refuse:
+            return web.json_response({"error": "unauthorized"}, status=401)
         run = self.runs.get(request.match_info["rid"])
         if run is None:
             return web.json_response({"error": "not found"}, status=404)

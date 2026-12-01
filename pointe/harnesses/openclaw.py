@@ -441,7 +441,8 @@ class OpenClaw(AgentHarness):
     async def _resolve_from_history(self, link: Link, session, agent) -> None:
         got = await link.request("chat.history", {"sessionKey": self.key(session, agent), "limit": 20})
         seen = float(session.harness_data.get("seen") or 0)
-        mine = [run for run in self.waiting if not self.waiting[run].done()]
+        ours = {h.get("run") for h in session.harness_data.get("pending") or []}  # one OpenClaw serves every agent
+        mine = [run for run in self.waiting if run in ours and not self.waiting[run].done()]
         for message in got.get("messages") or []:
             if not isinstance(message, dict) or message.get("role") != "assistant" or _stamp(message) <= seen:
                 continue
@@ -450,7 +451,7 @@ class OpenClaw(AgentHarness):
                 continue
             session.harness_data["seen"] = _stamp(message)
             run = str(message.get("runId") or message.get("openclawRunId") or "")
-            target = run if run in mine else (mine[0] if len(mine) == 1 else None)
+            target = run if run in mine else (mine[0] if not run and len(mine) == 1 else None)
             if target:
                 self.waiting[target].set_result(Reply(text))
                 mine.remove(target)

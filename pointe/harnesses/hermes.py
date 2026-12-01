@@ -21,7 +21,7 @@ import time
 
 import aiohttp
 
-from .agent import AgentError, AgentHarness, Reply
+from .agent import AgentError, AgentHarness, Reply, poll_again
 
 TERMINAL = {"completed", "failed", "cancelled", "interrupted", "unknown"}
 POLL_SECS = (1.0, 3.0, 10.0)  # under a minute, under ten, then: an agent's turn may take hours
@@ -131,14 +131,19 @@ class Hermes(AgentHarness):
 
     async def _poll(self, session, agent, secret: str, handle: dict, began: float, tools: list, seen_tool,
                     ended: asyncio.Event) -> Reply:
+        failures = 0
         while True:
             try:
                 run = await self._call("GET", agent, secret, f"/v1/runs/{handle['run']}")
             except LookupError:  # kept only briefly after it ended: the conversation still has the answer
                 return Reply(await self._last_message(agent, secret, session), tools)
-            except (aiohttp.ClientError, OSError, asyncio.TimeoutError):
+            except (aiohttp.ClientError, OSError, asyncio.TimeoutError) as e:
+                failures += 1
+                if not poll_again(e, failures):
+                    raise
                 await asyncio.sleep(10)  # Hermes restarting, a network blip: the run is still there
                 continue
+            failures = 0
             status = str(run.get("status") or "")
             if run.get("tool") and run.get("tool") != seen_tool:
                 seen_tool = run["tool"]
