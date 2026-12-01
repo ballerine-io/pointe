@@ -92,9 +92,11 @@ class Agents:
             return 409, problem
         if self.store.get(name) is not None:
             return 409, f"An agent is already called {name}. Remove it first, or choose another name."
+        agent = agents.Agent(name=name, kind=kind, url=url, agent=str(body.get("agent") or "").strip()[:80])
+        if same := next((a for a in self.store.agents.values() if a.session_id == agent.session_id), None):
+            return 409, f"{name} is too close to {same.name}, already in your voice: choose another name."
         if any(s.name.lower() == name.lower() for s in self.host.registry.sessions.values()):
             return 409, f"A session is already called {name}: choose another name."
-        agent = agents.Agent(name=name, kind=kind, url=url, agent=str(body.get("agent") or "").strip()[:80])
         secret = str(body["secret"]).strip()
         try:
             needs = await asyncio.wait_for(self.harness(agent).check(agent, secret), 30)

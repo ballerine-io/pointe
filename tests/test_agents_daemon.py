@@ -73,7 +73,7 @@ def _add(w, name, kind):
     return w.d.REGISTRY.sessions[w.store.get(name).session_id]
 
 
-def test_adding_an_agent_registers_a_private_session_and_says_where_its_words_go(world):
+def test_adding_an_agent_registers_a_private_session_and_says_where_its_words_go(world, monkeypatch):
     client = client_for(world.d)
     refused = client.post("/voice/agents", json={"kind": "openclaw", "name": "openclaw", "url": "http://127.0.0.1:1",
                                                  "secret": "bad-token"})
@@ -96,6 +96,14 @@ def test_adding_an_agent_registers_a_private_session_and_says_where_its_words_go
     assert "agent_disclosure" not in client.get("/voice/status").json()
     assert client.post("/voice/agents", json={"kind": "hermes", "name": "openclaw", "url": "http://127.0.0.1:2",
                                               "secret": "good-token"}).status_code == 409, "one name, one agent"
+    close = client.post("/voice/agents", json={"kind": "hermes", "name": "OpenClaw-", "url": "http://127.0.0.1:2",
+                                               "secret": "good-token"})
+    assert close.status_code == 409 and "too close to openclaw" in close.text, "one session, one agent"
+    import hub_nodes
+    paths = []
+    monkeypatch.setattr(hub_nodes, "_daemon", lambda method, path, *a, **k: paths.append(path) or {})
+    agents.main(["remove", "Home", "Bot"])
+    assert paths == ["/voice/agents/Home%20Bot"], "a name with a space is a valid path"
     assert client.delete("/voice/agents/openclaw").status_code == 200
     assert "agent-openclaw" not in world.d.REGISTRY.sessions and world.store.get("openclaw") is None
 
