@@ -218,6 +218,24 @@ def test_be_more_concise_changes_the_setting_in_code_and_tell_me_more_does_not(d
     assert d.PREFS.get("replies.length") == "detailed" and reached  # one answer: the brain has the words
 
 
+def test_typed_settings_are_caught_in_code_too(d, monkeypatch):
+    """Typed, the phrases went to the brain, which has no tool for them: whisper mode stayed on after a typed "back to
+    normal" (whisper mode's compose box is where the owner types), and "be more concise" could be sent to a session."""
+    _ears(d, monkeypatch)
+    said_by_model = []
+    monkeypatch.setattr(d, "say", lambda line: asyncio.sleep(0, said_by_model.append(line)))
+    d.state.conn = fake_conn()
+    reached = []
+    d.state.conn.injector.push_frame = lambda frame, *a: asyncio.sleep(0, reached.append(frame))
+    d.PREFS.update({"whisper": True})
+    try:
+        asyncio.run(d._user_text("be more concise"))
+        asyncio.run(d._user_text("back to normal"))
+    finally:
+        d.state.conn = None
+    assert d.PREFS.get("replies.length") == "brief" and d.PREFS.get("whisper") is False and not reached
+
+
 def test_hebrew_is_answered_in_hebrew(d, monkeypatch):
     ears, reached, said = _ears(d, monkeypatch)
     asyncio.run(ears._take("תהיה יותר מפורט"))

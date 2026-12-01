@@ -795,6 +795,33 @@ def test_a_yes_to_a_read_out_is_the_approvals_and_any_other_yes_is_words_for_her
     assert [g["message"].split("] ")[-1] for g in c.kinds["openclaw"].got] == ["yes"]
 
 
+def test_typed_words_go_to_her_word_for_word_and_a_typed_yes_approves_nothing(talk, monkeypatch):
+    """The Type button in a conversation went to Pointe's model: reworded, sent without the brief's tag, and a typed
+    "back" or "stop" was read by the model, not caught."""
+    c = talk
+    to_brain: list = []
+
+    async def answer_permission(text, deny_only=False):
+        if text == "yes" and not c.d.state.heard.typed and not c.d.state.heard_own_words:
+            c.d.state.utterance_spent = True
+    monkeypatch.setattr(c.d, "_answer_permission", answer_permission)
+
+    async def push(frame, direction=None):
+        to_brain.append(frame)
+    c.conn.injector.push_frame = push
+
+    async def scenario():
+        await with_mika(c)
+        await c.d._user_text("yes")
+        await c.d._user_text("book a table for seven")
+        await c.d._user_text("back")
+    run(scenario())
+    assert [g["message"].split("] ")[-1] for g in c.kinds["openclaw"].got] == ["yes", "book a table for seven"]
+    assert "[Dana, by voice through Pointe #" in c.kinds["openclaw"].got[0]["message"]
+    assert to_brain == [] and c.brain.messages == []
+    assert c.d.REGISTRY.mode == "orchestrator" and texts(c)[-1] == "Back."
+
+
 def test_an_approval_is_read_out_in_pointes_voice_right_after_her_words(talk):
     c = talk
 

@@ -2853,25 +2853,7 @@ class SonioxEars(FrameProcessor):
             await say("[briefing asked] The user asked for a briefing; it is being read now. Say only that it is coming, "
                       "in a few words. Send nothing.")
             return
-        if not _dumping() and state.meeting is None and (asked := drives.intent(heard)) \
-                and (asked == "on" or state.drive.on()):  # "back to normal" outside drive mode is someone else's
-            if asked == "on" and state.meeting_starting:  # as the route: not into a meeting; the room hears no reply
-                logger.info("drive mode: refused, a meeting is starting")
-                return
-            _remember("user", heard)
-            state.last_utterance = heard  # its language; never fresh speech for a send
-            await set_drive(asked == "on", "voice")
-            return
-        # "Back to normal" ends one mode, in one order: drive mode (above), then a challenge (_challenge_words), then
-        # whisper mode. A "back to normal" with whisper mode off is someone else's words, as for drive mode.
-        if not _dumping() and (quiet := whisper.intent(heard)) is not None and (quiet or PREFS.get("whisper")) \
-                and not (state.challenge is not None and challenge.end_intent(heard)):
-            await _whisper_by_voice(heard, quiet)
-            return
-        # Reply length, speaking speed and clean-up (quick.py), before anything reads the words as a request: "longer
-        # answers" changes the setting, where "tell me more" (flow.wants_detail) lengthens one answer.
-        if not _dumping() and state.meeting is None and (wanted := quick.intent(heard)) is not None:
-            await _quick_by_voice(heard, *wanted)
+        if await _setting_words(heard):
             return
         # "Call kite": the call moves to another machine the client holds (handoff.py), before any session reads it.
         if not _dumping() and state.meeting is None and (moved := handoff.intent(
@@ -6821,7 +6803,7 @@ async def _direct_go_on(session: Session) -> None:
         await _say_fixed(_direct_line("nothing_more", session))
 
 
-async def _direct_take(heard: str) -> bool | str | None:
+async def _direct_take(heard: str, typed: bool = False) -> bool | str | None:
     """A spoken turn in a direct conversation. True: handled here (sent to the agent as said, or caught as a command).
     A string: words for Pointe itself ("Pointe, ..."), for the brain's one turn. None: not in a direct conversation."""
     session = _direct_session()
@@ -6843,7 +6825,7 @@ async def _direct_take(heard: str) -> bool | str | None:
                 f"it yourself in one turn. Do not send it to {session.name}; the conversation stays with {session.name}]")
     waiting, DIRECT.waiting = DIRECT.waiting, None
     spoke_over = DIRECT.cut_id is not None and time.time() - DIRECT.cut_at < DIRECT_CUT_SECS
-    await on_user_utterance(heard)  # the journal, the timing, and a yes or no to an approval that was just read out
+    await on_user_utterance(heard, typed)  # the journal, the timing, and a yes or no to an approval that was just read out
     if state.utterance_spent:
         _direct_caught("approval", heard, session)  # the approval's answer: never sent into the conversation
         return True
@@ -12283,6 +12265,32 @@ def _talk() -> list[dict]:
     return out
 
 
+async def _setting_words(heard: str) -> bool:
+    """Drive mode, whisper mode and the quick settings, caught in code: spoken (SonioxEars._take) or typed (_user_text),
+    in this order. The brain has no tool for them. True when taken."""
+    if not _dumping() and state.meeting is None and (asked := drives.intent(heard)) \
+            and (asked == "on" or state.drive.on()):  # "back to normal" outside drive mode is someone else's
+        if asked == "on" and state.meeting_starting:  # as the route: not into a meeting; the room hears no reply
+            logger.info("drive mode: refused, a meeting is starting")
+            return True
+        _remember("user", heard)
+        state.last_utterance = heard  # its language; never fresh speech for a send
+        await set_drive(asked == "on", "voice")
+        return True
+    # "Back to normal" ends one mode, in one order: drive mode (above), then a challenge (_challenge_words), then
+    # whisper mode. A "back to normal" with whisper mode off is someone else's words, as for drive mode.
+    if not _dumping() and (quiet := whisper.intent(heard)) is not None and (quiet or PREFS.get("whisper")) \
+            and not (state.challenge is not None and challenge.end_intent(heard)):
+        await _whisper_by_voice(heard, quiet)
+        return True
+    # Reply length, speaking speed and clean-up (quick.py), before anything reads the words as a request: "longer
+    # answers" changes the setting, where "tell me more" (flow.wants_detail) lengthens one answer.
+    if not _dumping() and state.meeting is None and (wanted := quick.intent(heard)) is not None:
+        await _quick_by_voice(heard, *wanted)
+        return True
+    return False
+
+
 async def _user_text(text: str) -> None:
     """Words from an app, typed or corrected: the user's, but never an answer to a permission prompt. Approving in the app
     asks for Face ID, and a typed "yes" must not get around that."""
@@ -12297,6 +12305,10 @@ async def _user_text(text: str) -> None:
         return
     if await _asked_for_held(text):
         return
+    if skip.intent(text) and await _skip_by_voice(text):  # "skip" typed over a line being said
+        return
+    if await _setting_words(text):  # "back to normal" typed in whisper mode, "be more concise", "speak faster"
+        return
     if (moved := handoff.intent(text, _client_machines(), {m.name for m in paired_machines()}, HUB.nodes.hub_id)) is not None:
         await _handoff_by_voice(text, *moved)  # "call kite" typed moves the call too
         return
@@ -12310,10 +12322,15 @@ async def _user_text(text: str) -> None:
         await _permissions_by_voice(text, wanted, typed=True)
         return
     state.heard_own_words, state.last_speaker = True, None
-    await on_user_utterance(text, typed=True)  # state.heard keeps it typed after the flag is cleared: no yes to a read-back
-    state.heard_own_words = False
+    try:
+        took = await _direct_take(text, typed=True)  # in a direct conversation: to the agent word for word, or a command
+        if took is True:
+            return
+        await on_user_utterance(text, typed=True)  # state.heard keeps it typed after the flag is cleared: no yes to a read-back
+    finally:
+        state.heard_own_words = False
     if state.conn is not None:
-        await state.conn.injector.push_frame(InputTextRawFrame(text=text))
+        await state.conn.injector.push_frame(InputTextRawFrame(text=took or text))
 
 
 TYPED_IDS_KEPT = 64
