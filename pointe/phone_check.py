@@ -85,6 +85,12 @@ def _here() -> str:
     return "Mac" if ON_MAC else "computer"
 
 
+def at_the_machine(what: str, terminal: str) -> str:
+    """Why a setting kept for the machine itself is refused from the phone or a page over the network. A Linux hub
+    often has no screen of its own: `terminal` is the way to make the change there."""
+    return f"{what} on the Mac itself." if ON_MAC else f"{what} on this computer itself, in a terminal there: {terminal}."
+
+
 def _hint(kind: str) -> str:
     return HINTS[kind] if ON_MAC or kind != "name" else LINUX_NAME_HINT
 

@@ -89,6 +89,7 @@ import speaker
 import turns
 import turnsound
 from ptt import Ptt
+import phone_check
 import setups
 import vendors
 import voice_routes
@@ -12597,7 +12598,7 @@ async def add_key(request: Request):
     key page and the Mac's own key window, checks the key, asks again when it is refused, and restarts Pointe on it.
     The key never passes through the page or this process. Not from the phone: the window opens on the Mac."""
     if _off_the_mac(request):
-        raise HTTPException(status_code=403, detail="Add a key on the Mac itself.")
+        raise HTTPException(status_code=403, detail=phone_check.at_the_machine("Add a key", "pointe key <vendor>"))
     body = await request.json()
     vendor = body.get("vendor") if isinstance(body, dict) else None
     if vendor not in vendors.KEYS:
@@ -12629,7 +12630,7 @@ async def use_setup(request: Request):
     """Settings → Setups, Use this setup, on the page on this Mac: `pointe setup <id>` (the local ones download their
     models first), then a restart, so the daemon uses exactly that setup's vendors."""
     if _off_the_mac(request):
-        raise HTTPException(status_code=403, detail="Switch the setup on the Mac itself.")
+        raise HTTPException(status_code=403, detail=phone_check.at_the_machine("Switch the setup", "pointe setup <id>, then pointe restart"))
     body = await request.json()
     chosen = body.get("id") if isinstance(body, dict) else None
     if chosen not in setups.BY_ID:
@@ -13064,7 +13065,9 @@ async def prefs_set(request: Request):
     if "voice_lock" in body:  # one write path, where the voiceprint is checked
         raise HTTPException(status_code=400, detail="set the voice lock with POST /voice/voiceprint {action: level}")
     if "sessions.folders" in body and _off_the_mac(request):  # where an agent may start is decided at the Mac only
-        raise HTTPException(status_code=403, detail="Change the folders new sessions may start in on the Mac itself.")
+        raise HTTPException(status_code=403, detail=phone_check.at_the_machine(
+            "Change the folders new sessions may start in",
+            f'"sessions.folders": ["/an/absolute/folder"] in {STATE_DIR / "prefs.json"}, then pointe restart'))
     if {"sessions.skip_ok", "sessions.skip_told"} & set(body):  # the daemon's record of a yes and of a line said
         raise HTTPException(status_code=400, detail="Set by Pointe when a session starts, never by a request.")
     if agents.PREF in body and not _shows_invite(request):  # agents act with the owner's accounts: the owner's screens only

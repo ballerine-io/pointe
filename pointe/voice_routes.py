@@ -16,6 +16,7 @@ from pathlib import Path
 
 from loguru import logger
 
+import phone_check
 import quick
 import voice_matrix
 import voices
@@ -88,7 +89,8 @@ def install(app, host) -> None:
         try:
             if "mouth" in body:
                 if not host.at_the_mac(request):
-                    return no("Change where voices come from on the Mac itself.", 403)
+                    return no(phone_check.at_the_machine("Change where voices come from", f'"mouth": "vendor:model" in '
+                                                         f'{Path(host.state_dir) / "config.json"}, then pointe restart'), 403)
                 if why := await _use_mouth(str(body["mouth"])):
                     return no(why)
             elif "who" in body:
