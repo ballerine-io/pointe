@@ -192,7 +192,8 @@ each does by hand:</p>
 <p><strong>Publish:</strong> the tag's <code>ui</code> run green; then, and only with the disk image attached and checked and the notes no
    longer the draft, the prerelease becomes Latest, and <code>releases/latest/download/Pointe.dmg</code> must answer 200 with the
    image's SHA-256. Then <code>apps.json</code>, the roadmap's votes, and the site: a preview for the owner first when a page
-   written by hand changed since the last release, production directly when only generated content did. The site is
+   written by hand changed since the site was last deployed to production (the newest release on this clone whose site
+   step is done; with no record of one, the preview), production directly when only generated content did. The site is
    deployed only after the promotion, so its <code>install.sh</code> never pins a prerelease. Then the live checks: the hero line,
    <code>/pointe/install.sh</code> (the repository's bytes, pinning this version, which is Latest), the download.</p>
 </li>
@@ -223,6 +224,10 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>The site's hand-written pages are compared with what production last showed, not with the last tag</td>
+<td>0.12.0's site waited for the owner and was never deployed; 0.12.1 compared with the 0.12.0 tag and put those pages live without his look</td>
+</tr>
 <tr>
 <td>Created as a prerelease; Latest only with <code>Pointe-X.Y.Z.dmg</code> and <code>Pointe.dmg</code> attached and checked</td>
 <td>0.8.7 published Latest with the tarball only: the site's download was a 404</td>

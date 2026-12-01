@@ -147,6 +147,61 @@ def test_the_site_never_pins_a_prerelease(tmp_path, monkeypatch):
     assert steps.live_checks("0.9.0", "a" * 64, installer, "4.6 MB") == []
 
 
+def test_the_site_waits_for_the_owner_when_hand_written_pages_changed_since_its_last_production_deploy(tmp_path, monkeypatch):
+    """0.12.1: hand-written pages changed in 0.12.0, whose site waited for the owner and was never deployed. 0.12.1
+    compared against the 0.12.0 tag, saw only generated changes and deployed production without his look. The baseline
+    is the last release whose site was deployed; with no record of one, hand-written changes count as present."""
+    repo = tmp_path / "tree"
+    repo.mkdir()
+    env = {**os.environ, "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.com"}
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True, text=True, env=env).stdout.strip()
+
+    def commit(path, text, tag=None):
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text)
+        git("add", "."), git("commit", "-q", "-m", path)
+        if tag:
+            git("tag", tag)
+
+    git("init", "-q")
+    commit("site/pointe/index.html", "<h1>Pointe</h1>\n", "v1.0.0")
+    commit("site/pointe/index.html", "<h1>Pointe, on every platform</h1>\n", "v1.1.0")  # the owner never saw this live
+    commit("site/pointe/docs/a/index.html", "generated\n")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    home = tmp_path / "pointe-release"
+    for version, site_status in (("1.0.0", "done"), ("1.1.0", "waiting")):
+        State(home / version / "state.json").mark("publish.site", site_status)
+    ctx = Ctx(root=ROOT, version="1.2.0", dry_run=False, state=State(home / "1.2.0" / "state.json"), work=home / "1.2.0",
+              tree=repo, args=type("A", (), {})())
+    ctx.state.set(previous="v1.1.0")
+    deploys = []
+    real_sh = steps.sh
+    monkeypatch.setattr(steps, "sh", lambda cmd, *a, **k: deploys.append(cmd[1:]) or subprocess.CompletedProcess(cmd, 0, "", "")
+                        if cmd[0] in ("site/deploy.sh", "python3") else real_sh(cmd, *a, **k))
+    monkeypatch.setattr(steps, "fetch", lambda ctx: None)
+    monkeypatch.setattr(steps.creds, "wrangler", lambda: steps.creds.Probe("wrangler", True, "signed in"))
+
+    with pytest.raises(Stop) as e:
+        steps.site(ctx)
+    assert e.value.waiting and "site/pointe/index.html" in e.value.why
+    assert [d for d in deploys if d[:1] != ["tools/roadmap.py"]] == [["rel-1-2-0"]], "a preview only, never production"
+
+    State(home / "1.0.0" / "state.json").mark("publish.site", "waiting")  # no release on this clone deployed the site
+    ctx.state.set(preview=None)
+    with pytest.raises(Stop) as e:
+        steps.site(ctx)
+    assert e.value.waiting and "no record" in e.value.why
+
+    State(home / "1.1.0" / "state.json").mark("publish.site", "done")
+    State(home / "1.1.0" / "state.json").set(site_deployed_from=git("rev-parse", "HEAD~1"))
+    deploys.clear()
+    assert "only generated changes" in steps.site(ctx)
+    assert [] in deploys, "production"
+    assert ctx.state.fact("site_deployed_from") == git("rev-parse", "HEAD")
+
+
 def test_never_latest_before_the_disk_image_and_never_with_draft_notes(tmp_path, monkeypatch):
     ctx = ctx_for(tmp_path)
     ctx.state.set(notes=str(tmp_path / "notes.md"), dmg_sha="d" * 64)

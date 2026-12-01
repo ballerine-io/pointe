@@ -55,7 +55,8 @@ each does by hand:
 6. **Publish:** the tag's `ui` run green; then, and only with the disk image attached and checked and the notes no
    longer the draft, the prerelease becomes Latest, and `releases/latest/download/Pointe.dmg` must answer 200 with the
    image's SHA-256. Then `apps.json`, the roadmap's votes, and the site: a preview for the owner first when a page
-   written by hand changed since the last release, production directly when only generated content did. The site is
+   written by hand changed since the site was last deployed to production (the newest release on this clone whose site
+   step is done; with no record of one, the preview), production directly when only generated content did. The site is
    deployed only after the promotion, so its `install.sh` never pins a prerelease. Then the live checks: the hero line,
    `/pointe/install.sh` (the repository's bytes, pinning this version, which is Latest), the download.
 7. **Distribution:** TestFlight's internal group (automatic once Apple has processed the build); the external group,
@@ -77,6 +78,7 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 
 | Rule | From |
 |---|---|
+| The site's hand-written pages are compared with what production last showed, not with the last tag | 0.12.0's site waited for the owner and was never deployed; 0.12.1 compared with the 0.12.0 tag and put those pages live without his look |
 | Created as a prerelease; Latest only with `Pointe-X.Y.Z.dmg` and `Pointe.dmg` attached and checked | 0.8.7 published Latest with the tarball only: the site's download was a 404 |
 | The `ui` that gates is the tag's; a `ui` run on `main` cancelled by a newer push is looked past | the cancel-older-runs rule cancelled the `ui` run on 0.9.0's version commit |
 | A step that needs Xcode's account, the keychain, the notary profile or wrangler asks first and stops with the fix; nothing signs another way | Xcode lost its account in the middle of 0.9.0 |
