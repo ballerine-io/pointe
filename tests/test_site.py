@@ -195,7 +195,7 @@ def test_the_theme_is_set_before_the_css_and_the_toggle_is_a_real_button():
 
 def test_every_shot_has_a_light_and_a_dark_picture_in_modern_formats_at_several_widths():
     page = (SITE / "pointe" / "index.html").read_text()
-    shots = re.findall(r'<span class="shot shot--[a-z]+[^"]*">(.*?)</span>', page, re.S)
+    shots = re.findall(r'<span class="shot shot--[a-z]+[^"]*">(.*?</picture>)</span>', page, re.S)
     assert len(shots) == 7
     for shot in shots:
         light, dark = re.findall(r'<picture class="th-([ld])">(.*?)</picture>', shot, re.S)
@@ -205,6 +205,8 @@ def test_every_shot_has_a_light_and_a_dark_picture_in_modern_formats_at_several_
             assert re.search(r'<img[^>]* width="\d+" height="\d+"', pic), "fixed size: no shift when the theme swaps"
             files = set(re.findall(r'(img/shots/[^ "]+)', pic))
             assert len(files) >= 6 and all((SITE / "pointe" / f).is_file() for f in files)
+    # an iPhone frame carries the Dynamic Island the simulator's screenshot leaves out
+    assert page.count('<span class="shot shot--phone"><span class="island" aria-hidden="true"></span>') == 2
     # the older pictures that followed the system follow the theme through the toggle's script
     assert page.count('data-dark') >= 10 and "source[data-dark]" in page
     assert "matchMedia('(prefers-color-scheme: dark)').matches;" not in page[page.index("// The film"):]

@@ -115,7 +115,7 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
 /* Hero: the copy and the two buttons on the left; on the right the real interface: the Mac app's window with the
    iPhone app in front of it (screenshots from CI's UI runs, invented names). */
 .hero { background: var(--hero); border-radius: 16px 16px 0 0; padding: 48px 40px 40px 48px; display: grid;
-        grid-template-columns: minmax(0, 5.6fr) minmax(0, 6.4fr); gap: 32px 48px; align-items: center; }
+        grid-template-columns: minmax(0, 5.2fr) minmax(0, 6.8fr); gap: 32px 48px; align-items: center; }
 .hero .h-hero { font-size: clamp(30px, 2.9vw, 42px); }
 .hero-copy > * + * { margin-top: 18px; }
 .hero-copy .proof { font-size: 14px; line-height: 21px; }
@@ -138,10 +138,13 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
            white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px; color: var(--text); }
 .copy { position: absolute; top: 7px; right: 7px; height: 32px; padding: 0 12px; font: 600 12.5px var(--font-sans);
         color: var(--text); background: var(--raised); border: 0; border-radius: 8px; cursor: pointer; }
-/* The iPhone overlaps only the window's left margin (2% of the figure): nothing on the Mac is hidden. */
-.hui-stage { position: relative; padding-bottom: 10%; }
-.hui .shot--mac { width: 77%; margin-left: auto; }
-.hui .shot--phone { position: absolute; left: 0; bottom: 0; width: 25%; }
+/* The Mac window at the top right; the iPhone in front of its lower-left corner, below the sidebar's text (the window's
+   bottom bar), so the sessions, the conversation and the approval card all stay in view. Sizes as fractions of the
+   figure's width F: the window is 0.70F wide (0.546F tall), the phone 0.34F wide (0.724F tall) and its top sits at
+   0.82 of the window's height. */
+.hui-stage { position: relative; padding-bottom: 62.6%; }
+.hui .shot--mac { width: 70%; margin-left: auto; }
+.hui .shot--phone { position: absolute; left: 8%; bottom: 0; width: 34%; }
 .hui figcaption { margin-top: 14px; max-width: 60ch; }
 /* The machines section: how the parts connect (.cx-*). connections_svg.py in the launch kit (design/site-connections)
    wrote its markup; a short script under it moves figure[data-phase] through four scenes while it is on screen, and the
@@ -533,9 +536,17 @@ details.more-detail > div { padding: 8px 0 28px; }
 .shot img { display: block; width: 100%; height: auto; }
 .shot--mac img { border-radius: 10px; box-shadow: 0 0 0 .5px rgba(10, 5, 0, .28), var(--shade); }
 :root[data-theme="dark"] .shot--mac img { box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), var(--shade); }
-.shot--phone { padding: 3%; background: #0B0B0C; border-radius: 16.6% / 7.5%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 0 0 1px rgba(10, 5, 0, .30), var(--shade); }
-:root[data-theme="dark"] .shot--phone { background: #1C1A19; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 0 0 1px rgba(255, 255, 255, .08), var(--shade); }
+/* An iPhone 17 Pro: a 402 x 874 pt screen (19.5:9) with 55 pt corners, a thin black bezel, a titanium edge, the
+   Dynamic Island (125 x 37 pt, 11 pt from the top) and its side buttons. */
+.shot--phone { position: relative; padding: 1.9%; background: #000; border-radius: 15.2% / 7.1%; --ti: #CBC6C0;
+               box-shadow: 0 0 0 1.5px var(--ti), inset 0 0 0 1px rgba(255, 255, 255, .08), var(--shade); }
+:root[data-theme="dark"] .shot--phone { --ti: #4E4A46; }
 .shot--phone img { border-radius: 13.7% / 6.3%; }
+.shot--phone .island { position: absolute; z-index: 1; left: 50%; top: 2.13%; width: 29.9%; aspect-ratio: 125 / 37;
+                       transform: translateX(-50%); background: #000; border-radius: 999px; }
+.shot--phone::before, .shot--phone::after { content: ""; position: absolute; width: 1.1%; background: var(--ti); }
+.shot--phone::before { right: -1.4%; top: 25%; height: 11%; border-radius: 0 3px 3px 0; }
+.shot--phone::after { left: -1.4%; top: 18%; height: 5%; border-radius: 3px 0 0 3px; }
 .shot--page img { border-radius: 12px; border: 1px solid var(--line-strong); }
 .vf-shot { margin-top: 16px; }
 .vf-shot--narrow { max-width: 340px; }
