@@ -111,6 +111,7 @@ once. Headless runs (`claude -p`) never join.
 To turn it off: Settings → New sessions → **Join every Claude Code session** on the page, the iPhone or the Mac; say
 "stop joining new sessions automatically"; or run `pointe auto-join off`. Then a session joins only with
 `/pointe:voice`. `pointe auto-join on` (or "join every new session") turns it back on; `pointe auto-join` says which.
+A machine paired as a node keeps its own setting: run `pointe auto-join off` on that machine.
 
 ### A shortcut: `cc`
 
