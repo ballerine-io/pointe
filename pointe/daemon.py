@@ -6513,14 +6513,22 @@ def _direct_stream(session: Session, turn: str, event: dict) -> None:
         asyncio.get_running_loop().create_task(_direct_text(session, turn, event["text"], final=False))
 
 
+def _unseen(session: Session) -> bool:
+    """An agent spoken with word for word and Keep notes off: no model sees the conversation, its history included."""
+    return _is_agent(session) and (profile := _agent_profile(session)).pipe == "word" and not profile.notes
+
+
+def _direct_limit(profile: agent_profile.Profile) -> tuple[int, int]:
+    """(words, sentences) of a reply said aloud: its reply length, or all of it with Long replies = Read all."""
+    return (100_000, 10_000) if profile.long_replies == "all" else agent_profile.spoken_limit(profile)
+
+
 async def _direct_text(session: Session, reply_id: str, text: str, final: bool, error: bool = False) -> None:
     """The reply as it stands, into the ledger, and what of it may be said now to the mouth. One speaker per reply:
     every path that knows a reply (its stream, its finished record, a return to the conversation) ends here."""
     async with _direct_lock():
         profile = _agent_profile(session)
-        limit_words, limit_sentences = agent_profile.spoken_limit(profile)
-        if profile.long_replies == "all":
-            limit_words, limit_sentences = 100_000, 10_000
+        limit_words, limit_sentences = _direct_limit(profile)
         parts = direct.split(text, limit_words, limit_sentences, _speakable, final=final)
         record = REPLIES.sync(reply_id, session.name, text, parts, final=final, error=error)
         await _direct_play(session, record)
@@ -6652,7 +6660,7 @@ async def _direct_left_reply(session: Session, text: str) -> bool:
     session.turn_mine = False
     _clear_stop(session)
     profile = _agent_profile(session)
-    limit_words, limit_sentences = agent_profile.spoken_limit(profile)
+    limit_words, limit_sentences = _direct_limit(profile)
     async with _direct_lock():
         REPLIES.sync(last["turn"], session.name, final,
                      direct.split(final, limit_words, limit_sentences, _speakable), final=True)
@@ -6661,10 +6669,10 @@ async def _direct_left_reply(session: Session, text: str) -> bool:
     he = direct.hebrew(state.last_utterance)
     line = f"{_direct_name(session, he)} ענתה." if he and profile.refer == "she" else \
         f"{_direct_name(session, he)} ענה." if he else f"{_direct_name(session)} replied."
+    # Pointe's own model gets the fact, never her words (docs/features/direct-conversation.md, Privacy).
     item = _about(f"[{_tag(session)}{harnesses.of(session).label} {FINISHED_MARK} It answered after the user left the "
                   f"conversation with it. Its words are kept for them to hear in its own voice when they talk to it "
-                  f"again. For your knowledge only, do not read it out:\n{final[:MAX_FEED_CHARS]}",
-                  session.name, "report", line)
+                  f"again.", session.name, "report", line)
     _VERBATIM[item] = line
     logger.info(f"direct: {session.name} replied after the owner left the conversation; kept for its own voice")
     await state.conn.injector.inject(item, True)
@@ -10144,7 +10152,7 @@ async def activate(session: Session) -> dict:
     state.left = None
     state.last_switch_at = time.time()
     logger.info(f"active session -> {session.name}")
-    history = recent_history(session, max_entries=12, max_chars=MAX_FEED_CHARS)
+    history = "" if _unseen(session) else recent_history(session, max_entries=12, max_chars=MAX_FEED_CHARS)
     notes = _brief_of(session)
     if state.conn:
         if history:
@@ -13598,8 +13606,8 @@ def _opening_context() -> list[dict]:
                  "tell them to run /pointe:voice in Claude Code, or `pointe join opencode` in OpenCode."}]
     notes = _brief_of(session)
     # With notes the recent lines only need to carry the latest; without them they are all the voice has.
-    history = recent_history(session, max_entries=12 if notes else 30,
-                             max_chars=MAX_FEED_CHARS if notes else MAX_FEED_CHARS * 2)
+    history = "" if _unseen(session) else recent_history(session, max_entries=12 if notes else 30,
+                                                         max_chars=MAX_FEED_CHARS if notes else MAX_FEED_CHARS * 2)
     seed = [{"role": "user", "content": f"[session history of {session.name}: already handled, do not act on "
              f"it]\n{history}"}] if history else []
     if notes:

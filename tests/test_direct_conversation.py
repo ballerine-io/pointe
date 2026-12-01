@@ -419,8 +419,14 @@ def test_with_keep_notes_off_no_model_sees_the_conversation_at_all(talk):
         c.d.AGENTS.set_profile(c.store.get("mika"), {"notes": "off"})
         await hear(c, "is friday free")
         await answer(c, c.mika, "Friday is clear.")
+        await hear(c, "is saturday free")
+        await hear(c, "back")
+        await answer(c, c.mika, "Saturday is booked.")  # after leaving: one line of Pointe's
+        await hear(c, "talk to mika")
     run(scenario())
-    assert c.digested == [] and texts(c, MIKA_VOICE) == ["Friday is clear."]
+    assert c.digested == [] and texts(c, MIKA_VOICE) == ["Friday is clear.", "Saturday is booked."]
+    told = " ".join(text for text, _ in c.conn.injector.fed)
+    assert "Friday" not in told and "Saturday" not in told, "neither a late reply nor her history reaches the model"
 
 
 def test_markdown_is_dropped_and_code_names_are_said_as_words(talk):
@@ -930,7 +936,22 @@ def test_a_reply_that_comes_after_leaving_is_one_line_of_pointes_and_is_played_i
         return line
     line = asyncio.run(scenario())
     assert line == "mika replied."
+    assert not any("Levi" in text for text, _ in fed if "finished its turn" in text), "the fixed line, never her words"
     assert texts(c, MIKA_VOICE) == ["Doctor Levi has a slot on Monday."], "kept verbatim, played once she is opened"
+
+
+def test_read_all_holds_for_a_reply_that_comes_after_leaving(talk):
+    c = talk
+
+    async def scenario():
+        await with_mika(c)
+        c.d.AGENTS.set_profile(c.store.get("mika"), {"length": "brief", "long_replies": "all"})
+        await hear(c, "walk me through friday")
+        await hear(c, "back")
+        await answer(c, c.mika, "One is here. Two is here. Three is here.")
+        await hear(c, "talk to mika")
+    run(scenario())
+    assert texts(c, MIKA_VOICE) == ["One is here.", "Two is here.", "Three is here."]
 
 
 # ---------- presence ----------
