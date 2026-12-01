@@ -243,14 +243,17 @@ final class PointeMacTests: XCTestCase {
     /// While Pointe thinks the bubble's circle shows three dots, in the full bubble and the small one: the turn was taken.
     /// Talking (a press held) and no call come first; with the mic off the dots still show, since the words were typed.
     func testTheBubblesCircleShowsThinking() {
-        XCTAssertEqual(BubbleRule.stateGlyph(live: true, thinking: true, pushToTalk: false, talking: false, muted: false), "ellipsis")
-        XCTAssertEqual(BubbleRule.stateGlyph(live: true, thinking: true, pushToTalk: true, talking: false, muted: false), "ellipsis")
-        XCTAssertEqual(BubbleRule.stateGlyph(live: true, thinking: true, pushToTalk: true, talking: true, muted: false), "mic.fill")
-        XCTAssertEqual(BubbleRule.stateGlyph(live: false, thinking: true, pushToTalk: false, talking: false, muted: false), "phone.fill")
-        XCTAssertEqual(BubbleRule.stateGlyph(live: true, thinking: false, pushToTalk: false, talking: false, muted: false), "mic.fill")
-        XCTAssertEqual(BubbleRule.stateGlyph(live: true, thinking: false, pushToTalk: false, talking: false, muted: true), "mic.slash.fill")
-        XCTAssertEqual(BubbleRule.stateGlyph(live: true, thinking: false, pushToTalk: true, talking: false, muted: false), "mic")
+        XCTAssertEqual(BubbleRule.stateGlyph(phase: .live, thinking: true, pushToTalk: false, talking: false, muted: false), "ellipsis")
+        XCTAssertEqual(BubbleRule.stateGlyph(phase: .live, thinking: true, pushToTalk: true, talking: false, muted: false), "ellipsis")
+        XCTAssertEqual(BubbleRule.stateGlyph(phase: .live, thinking: true, pushToTalk: true, talking: true, muted: false), "mic.fill")
+        XCTAssertEqual(BubbleRule.stateGlyph(phase: .off, thinking: true, pushToTalk: false, talking: false, muted: false), "phone.fill")
+        XCTAssertEqual(BubbleRule.stateGlyph(phase: .live, thinking: false, pushToTalk: false, talking: false, muted: false), "mic.fill")
+        XCTAssertEqual(BubbleRule.stateGlyph(phase: .live, thinking: false, pushToTalk: false, talking: false, muted: true), "mic.slash.fill")
+        XCTAssertEqual(BubbleRule.stateGlyph(phase: .live, thinking: false, pushToTalk: true, talking: false, muted: false), "mic")
         XCTAssertEqual(BubbleRule.thinkingGlyph, "ellipsis")
+        // A link dialled again or a call being placed is not "no call": no phone, which says Connect and would hang up.
+        XCTAssertEqual(BubbleRule.stateGlyph(phase: .reconnecting, thinking: false, pushToTalk: true, talking: false, muted: false), "mic")
+        XCTAssertEqual(BubbleRule.stateGlyph(phase: .connecting, thinking: false, pushToTalk: false, talking: false, muted: false), "mic.fill")
     }
 
     /// The skip key is shown the way the talk key is: "Skip ⌃⌥S" beside "Hold ⌃⌥Space" in the window, and on the bubble's
