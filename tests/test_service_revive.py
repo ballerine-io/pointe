@@ -185,3 +185,21 @@ def test_the_waits_between_tries_grow():
     import daemon
     waits = list(daemon.REVIVE_WAITS)
     assert len(waits) > 1 and waits == sorted(waits) and waits[0] < waits[-1]
+
+
+def test_ears_and_voice_lost_together_both_come_back(d, quick):
+    """Both cloud sockets give up in the same outage: the second loss arrived while the first was held and was dropped,
+    so the ears stayed deaf after the voice came back and the page showed a healthy call."""
+    voice, ears = Voice.make(fails=2), Ears.make(fails=4)
+
+    async def call():
+        await d._service_lost(voice)
+        await d._service_lost(ears)  # gave up while the voice is being brought back
+        for _ in range(400):
+            if voice.is_usable and ears.is_usable and d.state.lost is None:
+                break
+            await asyncio.sleep(0.01)
+
+    asyncio.run(call())
+    assert voice.is_usable and ears.is_usable and d.state.lost is None
+    assert quick[0].startswith("I can't hear you") and quick[-1] == "I can hear you again."

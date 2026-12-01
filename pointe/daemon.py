@@ -13852,6 +13852,7 @@ async def run_call(transport) -> None:
     voice = PipelineWorker(pipeline, name="voice", params=VOICE_PARAMS,
                            idle_timeout_secs=IDLE_HANGUP_SECS)
     state.lost = None  # new ears and a new voice
+    _lost_waiting.clear()
 
     @voice.event_handler("on_pipeline_error")
     async def on_pipeline_error(_worker, frame):
@@ -13901,6 +13902,7 @@ BACK_LINE = "I can hear you again."
 LOST_SETTLE_SECS = 0.5  # the error that names the cause is logged around the "can no longer do its job" that ends retries
 REVIVE_WAITS = (2.0, 4.0, 8.0, 15.0, 30.0)  # seconds between tries to bring a service back; then every 30 s
 REVIVE_SETTLE_SECS = 3.0  # a reconnect that holds this long is back; one that fails gives up again within it
+_lost_waiting: list = []  # services that gave up while another loss held state.lost
 
 
 async def _service_lost(processor) -> None:
@@ -13911,17 +13913,22 @@ async def _service_lost(processor) -> None:
     from pipecat.services.stt_service import STTService
     from pipecat.services.tts_service import TTSService
 
-    if processor is None or processor.is_usable or state.lost is not None:
+    if processor is None or processor.is_usable:
         return
     role = "ears" if isinstance(processor, STTService) else "mouth" if isinstance(processor, TTSService) else None
     if role is None:
         return
+    if state.lost is not None:  # one loss at a time; Pipecat reports a give-up once, so this one waits its turn
+        if processor not in _lost_waiting:
+            _lost_waiting.append(processor)
+        return
     vendor = (getattr(setup(), role) or "").split(":")[0]
-    state.lost = {"vendor": vendor, "ears": role == "ears", "kind": "lost", "line": ""}  # claimed: one loss at a time
+    state.lost = {"vendor": vendor, "ears": role == "ears", "kind": "lost", "line": ""}  # claimed
     await asyncio.sleep(LOST_SETTLE_SECS)
     if vendors.refused_key(_problem[1]) is not None:
         state.lost = None
         logger.warning(f"{role} stopped: its key was refused")
+        await _next_lost()
         return
     when, kind, fault_vendor = _fault
     if kind and fault_vendor in (vendor, "") and time.time() - when < PROBLEM_SHOWN_SECS:
@@ -13973,7 +13980,15 @@ async def _revive(processor, role: str, conn) -> None:
         logger.info(f"{role} back after {attempt} tries: {processor}")
         if role == "ears":
             await _say_exactly(BACK_LINE, "the ears are back")
+        await _next_lost()
         return
+
+
+async def _next_lost() -> None:
+    """The other service that gave up while this one was held (both sockets drop in the same outage) gets its turn."""
+    waiting, _lost_waiting[:] = list(_lost_waiting), []
+    for processor in waiting:
+        await _service_lost(processor)
 
 
 # What harness adapters borrow from the daemon (harnesses/base.py).
