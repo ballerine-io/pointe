@@ -62,6 +62,7 @@ def test_pinned_scoring():
     turn = {"target": ["depot-docs"], "allow": ["tariff"], "word": "pebble"}
     assert pinned.score(turn, {"depot-docs", "tariff"}, {"depot-docs"}, False)["outcome"] == "correct"
     assert pinned.score(turn, {"depot-docs"}, {"depot"}, False)["outcome"] == "wrong_session"
+    assert pinned.score(turn, {"tariff"}, {"tariff"}, False)["outcome"] == "wrong_session"  # resent to the pin
     assert pinned.score(turn, set(), set(), True)["outcome"] == "missed"
     names = list(DS["sessions"])
     assert pinned.reply_text("Should I send that to depot docs?", ["depot-docs"], names) == pinned.YES

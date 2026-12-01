@@ -35,7 +35,7 @@ def reply_text(question: str, target: list[str], names: list[str]) -> str:
 
 def score(turn: dict, present: set[str], sent_to: set[str], asked: bool) -> dict:
     want, allow = set(turn["target"]), set(turn.get("allow", []))
-    wrong = sorted((present | sent_to) - want - allow)
+    wrong = sorted((present - want - allow) | (sent_to - want))  # `allow` excuses the word left there, never a new send
     correct = want <= present and not wrong
     outcome = "correct" if correct else "wrong_session" if wrong else "partial" if present & want else "missed"
     return {"correct": correct, "wrong_session": bool(wrong), "wrong": wrong, "outcome": outcome,
