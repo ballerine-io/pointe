@@ -145,6 +145,7 @@ final class Call {
         guard state == .off || state == .reconnecting else { return }
         if state == .off { setMuted(false) }  // a new call starts listening (the iPhone's input mute outlives a call); one that comes back keeps its mute
         wanted = true
+        remoteCommands(on: talk.ptt)
         machine.start()
         sync()
         if let replacing {
@@ -193,14 +194,21 @@ final class Call {
     }
 
     /// Hang up for a caller that iOS may suspend as soon as it returns (a Live Activity's button): the Mac is told
-    /// before the socket closes and the audio session goes, which is what kept the app running.
+    /// before the socket closes and the audio session goes, which is what kept the app running. A Mac that does not
+    /// answer (asleep, a VPN that dropped) is waited for 2 s at most, not the request's 10 s: the microphone and its
+    /// orange dot stayed on that long after the Live Activity had gone.
     func hangUpAndWait() async {
         wanted = false
         let token = machine.token
         machine.hungUp()
-        try? await api.hungUp(token: token)
+        let (told, tell) = AsyncStream<Void>.makeStream()
+        Task { try? await self.api.hungUp(token: token); tell.yield() }  // not cancelled at the limit: a slow Mac is still told
+        Task { try? await Task.sleep(for: Self.hangUpWait); tell.yield() }
+        for await _ in told { break }
         stop(state: .off, close: .normalClosure)
     }
+
+    static let hangUpWait: Duration = .seconds(2)
 
     func toggleMute() { setMuted(!muted) }
 
@@ -331,14 +339,18 @@ final class Call {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// An AirPods press as play/pause, when iOS sends it as a remote command: toggle to talk. The Mac's play/pause is
-    /// the shell's, and only during a call (`CallPresses`): taking it makes the app Now Playing, with the media keys.
+    /// An AirPods press as play/pause, when iOS sends it as a remote command: toggle to talk, during a call only. The
+    /// Mac's play/pause is the shell's, and only during a call (`CallPresses`): taking it makes the app Now Playing,
+    /// with the media keys. Outside a call (drive mode aside) the commands are given back: a press after hang-up
+    /// resumes the music or podcast the call paused, not a call that is over.
     private func remoteCommands(on: Bool) {
         #if os(iOS)
         let center = MPRemoteCommandCenter.shared()
+        let talks = on && wanted
         for command in [center.togglePlayPauseCommand, center.playCommand, center.pauseCommand] {
             command.removeTarget(nil)
-            if on {
+            command.isEnabled = talks || driving
+            if talks {
                 command.addTarget { [weak self] _ in
                     Task { @MainActor in self?.talkToggle() }
                     return .success
@@ -795,6 +807,7 @@ final class Call {
         mic = MicWatch()
         audioTrouble = nil
         if state == .off {
+            remoteCommands(on: talk.ptt)  // `wanted` is false here: play/pause goes back to the music
             #if DEBUG && os(iOS)
             syntheticMic?.cancel()
             syntheticMic = nil
