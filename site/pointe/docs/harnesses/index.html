@@ -76,6 +76,7 @@
 <li><a href="../how-it-works/">How it works</a></li>
 <li><a href="./" aria-current="page">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
 <li><a href="../multi-machine/">Machines and people</a></li>
+<li><a href="../agents/">Talk to agents: OpenClaw, Hermes Agent, and others</a></li>
 <li><a href="../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
 </ul>
 <p class="dx-nav-h">Features</p>
@@ -404,7 +405,7 @@ client in Codex's own records (its <code>source</code> and <code>originator</cod
 <p>OpenClaw, Hermes Agent and any A2A or OpenAI-compatible agent join as sessions of four more harnesses (<code>openclaw</code>,
 <code>hermes</code>, <code>a2a</code>, <code>openai</code>, in <code>pointe/harnesses/</code>, sharing <code>agent.py</code>), while Settings, Labs, Agents is on. They are configured
 with <code>pointe agent add</code>, not joined from a folder; their record is a mirror Pointe writes as turns finish in the
-background. How-to: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">agents.md</a>. Design: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/agents.md">design/agents.md</a>.</p>
+background. How-to: <a href="../agents/">agents.md</a>. Design: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/agents.md">design/agents.md</a>.</p>
 <h2 id="adding-a-harness">Adding a harness</h2>
 <ol>
 <li>Subclass <code>Harness</code> in <code>pointe/harnesses/&lt;name&gt;.py</code>; set <code>name</code>, <code>label</code>, <code>agent</code> and the capability flags truthfully.</li>

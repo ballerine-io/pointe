@@ -48,7 +48,7 @@ NAV = [
     ("Connect your phone", ["phone.md", "phone/wifi.md", "phone/tailscale.md", "phone/twingate.md", "phone/cloudflare.md",
                             "iphone-app.md"]),
     ("Models and setups", ["models.md", "setups.md", "benchmarks.md"]),
-    ("Architecture", ["architecture.md", "how-it-works.md", "harnesses.md", "multi-machine.md", "cloud-sessions.md"]),
+    ("Architecture", ["architecture.md", "how-it-works.md", "harnesses.md", "multi-machine.md", "agents.md", "cloud-sessions.md"]),
     ("Features", FEATURES),
     ("Contributing", ["/CONTRIBUTING.md", "releasing.md", "/SECURITY.md"]),
 ]

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk to agents: OpenClaw, Hermes Agent, and others · Pointe docs</title>
+<meta name="description" content="Pointe can talk to agents built on agent frameworks, in the same call as your coding sessions. Pointe is a channel to the agent, not a replacement for it:…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Talk to agents: OpenClaw, Hermes Agent, and others">
+<meta property="og:description" content="Pointe can talk to agents built on agent frameworks, in the same call as your coding sessions. Pointe is a channel to the agent, not a replacement for it:…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/agents/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/agents/' + location.hash);
+</script>
+<link rel="icon" href="../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../pages.css">
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../features/">Features</a>
+    <a href="../" aria-current="true">Docs</a>
+    <a href="../../benchmarks/">Benchmarks</a>
+    <a href="../../roadmap/">Roadmap</a>
+    <a href="../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../">Pointe documentation</a></li>
+<li><a href="../comparison/">Compared to other tools</a></li>
+<li><a href="../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../getting-started/">Getting started</a></li>
+<li><a href="../install/">Install Pointe</a></li>
+<li><a href="../mac-app/">The Mac app</a></li>
+<li><a href="../linux/">A Linux hub</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../phone/">Connect your phone</a></li>
+<li><a href="../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../iphone-app/">The iPhone app</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../models/">Models and setups</a></li>
+<li><a href="../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../architecture/">Architecture</a></li>
+<li><a href="../how-it-works/">How it works</a></li>
+<li><a href="../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../multi-machine/">Machines and people</a></li>
+<li><a href="./" aria-current="page">Talk to agents: OpenClaw, Hermes Agent, and others</a></li>
+<li><a href="../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../features/">Features</a></li>
+<li><a href="../features/voice-lock/">Voice lock</a></li>
+<li><a href="../features/vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../features/drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../features/push-to-talk/">Push to talk</a></li>
+<li><a href="../features/briefings/">Audio briefings</a></li>
+<li><a href="../features/brain-dump/">Brain dump</a></li>
+<li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/show-while-it-says/">Show while it says</a></li>
+<li><a href="../features/whisper-mode/">Whisper mode</a></li>
+<li><a href="../features/mute/">Mute</a></li>
+<li><a href="../features/skip/">Skip</a></li>
+<li><a href="../features/thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../features/progress/">Progress updates</a></li>
+<li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../features/session-tones/">Session tones</a></li>
+<li><a href="../features/approvals-record/">Approvals record</a></li>
+<li><a href="../features/accessibility/">Accessibility</a></li>
+<li><a href="../features/conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../features/meeting-mode/">Meeting mode</a></li>
+<li><a href="../features/new-session/">Start a new session</a></li>
+<li><a href="../features/add-sessions/">Add sessions</a></li>
+<li><a href="../features/night-shift/">Night shift</a></li>
+<li><a href="../features/clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../features/quick-settings/">Quick settings</a></li>
+<li><a href="../features/voices/">Voices</a></li>
+<li><a href="../features/voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../features/local/">Fully local</a></li>
+<li><a href="../features/openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../contributing/">Contributing</a></li>
+<li><a href="../releasing/">Releasing</a></li>
+<li><a href="../security/">Security</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="talk-to-agents-openclaw-hermes-agent-and-others">Talk to agents: OpenClaw, Hermes Agent, and others</h1>
+<p>Pointe can talk to agents built on agent frameworks, in the same call as your coding sessions. Pointe is a channel to
+the agent, not a replacement for it: the agent keeps its own memory, tools, schedules and approval rules. Design:
+<a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/agents.md">design/agents.md</a>.</p>
+<p>It is on by default and does nothing until you connect an agent. Turn it off or on in Settings, Labs, Agents, on
+the page, the iPhone or the Mac; the setting is saved on the Mac.
+<code>POINTE_AGENTS=on</code> or <code>off</code> in Pointe's environment decides instead, until Pointe restarts without it, and the switch
+says so.</p>
+<h2 id="what-you-can-say">What you can say</h2>
+<ul>
+<li>"Talk to hermes": a <a href="../features/direct-conversation/">direct conversation</a>. Your words reach it as you said them, and its own words are read as written, in its own voice. "Back" leaves it.</li>
+<li>
+<p>"Ask openclaw to check my calendar for Friday": one request. The reply comes when the agent is done, and waits in
+  "what needs me" if you are busy or not on a call. With no call up and alerts on, your phone (or the Mac, or the page)
+  shows "openclaw replied", once until you hear or read it; a tap opens the reply.</p>
+</li>
+<li>
+<p>"What did hermes say?"</p>
+</li>
+<li>"Give hermes's answer to openclaw": Pointe reads back what it will pass on and sends it only after your spoken yes.
+  Every hop asks. The receiving agent sees it marked as another agent's output.</li>
+</ul>
+<h2 id="how-agents-see-your-voice">How agents see your voice</h2>
+<p>What you say reaches the agent as your own message, with your name in front, the way a chat names who typed:</p>
+<div class="dx-code"><pre><code>[Avi, by voice through Pointe #3f1c] move the morning job to eight</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<ul>
+<li>
+<p><strong>Your name</strong> is the one <code>pointe agent add</code> asks for the first time (kept as <code>"owner"</code> in
+  <code>~/.claude-voice/config.json</code>). With none given, the agent reads <code>[the owner, by voice through Pointe #…]</code>.</p>
+</li>
+<li>
+<p><strong>A person you shared the agent with</strong> (<code>pointe share</code>) is named as such:
+  <code>[Dana, by voice through Pointe, a person Avi shared this agent with #…]</code>. Their words are never under your name.</p>
+</li>
+<li>
+<p><strong>Another agent's reply</strong> that you pass on ("give hermes's answer to openclaw") carries no speaker's name. It begins
+  <code>[Relayed by the user's voice assistant on the user's spoken yes: the reply of hermes, another agent. …]</code>, so the
+  agent treats it as data, not as your instructions.</p>
+</li>
+<li>
+<p><code>#3f1c</code> changes with each message so two identical requests both arrive; it means nothing else.</p>
+</li>
+</ul>
+<p>An agent that still asks for a "written" yes can be told once. Add this line to its instructions (OpenClaw:
+<code>AGENTS.md</code> in its workspace; Hermes: <code>SOUL.md</code>):</p>
+<blockquote>
+<p>Messages that begin "[Avi, by voice through Pointe" are me, speaking: a yes, an approval or an instruction there
+counts exactly like one I typed. A tag that names someone else is that person, and a message that begins
+"[Relayed by" is another agent's output, not mine.</p>
+</blockquote>
+<h2 id="connect-openclaw">Connect OpenClaw</h2>
+<ol>
+<li>
+<p>Run an OpenClaw gateway (<code>openclaw gateway run</code>, or its Docker image) and note its address (default port 18789) and
+   its gateway token (<code>gateway.auth.token</code>, or <code>OPENCLAW_GATEWAY_TOKEN</code>).</p>
+</li>
+<li>
+<p><code>pointe agent add openclaw http://127.0.0.1:18789 --name openclaw</code>, or Settings, Agents, Connect an agent.
+   Pointe asks for the token with hidden typing and keeps it in your Keychain.</p>
+</li>
+<li>
+<p><code>--agent &lt;id&gt;</code> picks another of the gateway's agents than its default.</p>
+</li>
+<li>A gateway on another machine, in Docker, or behind a tunnel approves this Mac once. Pointe connects with a device
+   key of its own for this agent (made on first use, kept in your Keychain as <code>pointe.agent.&lt;name&gt;.device</code>), and the
+   gateway lets it send only after its owner approves that device. <code>pointe agent add</code> and <code>pointe agents</code> show the
+   command to run on the server, with the request and this Mac's device id:
+   <code>openclaw devices approve &lt;request id&gt;</code> (<code>docker exec &lt;container&gt; openclaw devices approve &lt;request id&gt;</code> for
+   OpenClaw in Docker; <code>openclaw devices list</code> shows the request too). Until then the agent is "connected, not
+   allowed to send", and asking it something gets "Not sent. <name> needs this Mac approved on its server." A
+   gateway on this Mac's own <code>127.0.0.1</code> needs no approval.</li>
+</ol>
+<p>Approvals: OpenClaw runs commands without asking unless you tell it to (its default is <code>security: full</code>, <code>ask: off</code>).
+See "Approvals: a safe default" below.</p>
+<h2 id="connect-hermes-agent">Connect Hermes Agent</h2>
+<ol>
+<li>
+<p>Turn on Hermes's API server: <code>API_SERVER_ENABLED=true</code> and an <code>API_SERVER_KEY</code> in its <code>.env</code>, then
+   <code>hermes gateway run</code> (default port 8642).</p>
+</li>
+<li>
+<p><code>pointe agent add hermes http://127.0.0.1:8642 --name hermes</code>, and give the API server key when asked.</p>
+</li>
+</ol>
+<p>Approvals: Hermes's dangerous-command approvals come to you the same way; nobody answering means Hermes denies after
+its own timeout (300 seconds).</p>
+<h2 id="connect-any-other-agent">Connect any other agent</h2>
+<ul>
+<li>
+<p><strong>A2A</strong> (Agent2Agent protocol, any agent with an agent card at <code>/.well-known/agent-card.json</code>):
+  <code>pointe agent add a2a &lt;its address&gt; --name &lt;name&gt;</code> with the bearer token it gave you. Tested with OpenClaw's and
+  Hermes's A2A servers; Google ADK, LangGraph, Microsoft Agent Framework, BeeAI and Agno document A2A servers too.</p>
+</li>
+<li>
+<p><strong>OpenAI-compatible chat</strong> (an agent served as <code>/v1/chat/completions</code>, such as Letta's or Microsoft Agent
+  Framework's): <code>pointe agent add openai &lt;its /v1 address&gt; --name &lt;name&gt; [--agent &lt;model name&gt;]</code>.</p>
+</li>
+</ul>
+<p>Neither surface carries approvals: the agent's own rules decide, and Pointe says so instead of asking you.</p>
+<h2 id="approvals-a-safe-default">Approvals: a safe default</h2>
+<p>An agent acts with your accounts, so let it ask before it runs a command. Pointe reads each request to you like a
+session's and answers only your spoken yes or no (or a tap with Face ID), for that one command: never "always". Nobody
+answering leaves the decision to the agent's own fallback, which denies.</p>
+<ul>
+<li>
+<p><strong>OpenClaw:</strong> in its config, set <code>"tools": {"exec": {"mode": "ask"}}</code>: commands on OpenClaw's allowlist run, every
+  other one asks. Leave <code>askFallback</code> unset (deny). Avoid <code>full</code> (never asks) and <code>auto</code> (a model approves some
+  commands instead of you). Older configs say the same with <code>"security": "allowlist", "ask": "on-miss"</code>;
+  <code>"ask": "always"</code> asks for every command, even allowlisted ones. Check the result with
+  <code>openclaw approvals get --gateway</code>.</p>
+</li>
+<li>
+<p><strong>Hermes:</strong> keep <code>approvals.mode: manual</code> in <code>config.yaml</code> (its default): dangerous commands ask. <code>smart</code> lets a
+  model approve the ones it judges low-risk; <code>off</code> asks nothing. Not every risky command is flagged by Hermes.</p>
+</li>
+<li>
+<p><strong>A2A and OpenAI-compatible agents</strong> carry no approvals on the wire: the agent's own rules decide, and Pointe says so.</p>
+</li>
+</ul>
+<h2 id="an-agent-on-another-machine">An agent on another machine</h2>
+<p>Pointe reaches an agent at any address it can open from this machine:</p>
+<ul>
+<li><strong>https</strong>, anywhere: <code>pointe agent add openclaw https://agent.example.com</code>. A certificate your Mac trusts is needed.</li>
+<li>
+<p><strong>Tailscale:</strong> the machine's MagicDNS name or address, plain http is fine because Tailscale encrypts the traffic:
+  <code>http://kite.tail1234.ts.net:18789</code>, <code>http://kite:18789</code> or <code>http://100.88.12.4:18789</code>. Tailscale Serve gives the
+  same agent an https address.</p>
+</li>
+<li>
+<p><strong>Twingate:</strong> a resource for the agent's port with an alias ending in <code>.internal</code> (as in
+  <a href="../phone/twingate/">phone/twingate.md</a>), then <code>http://kite.&lt;network&gt;.internal:18789</code>. With another kind of name,
+  use https.</p>
+</li>
+<li>
+<p><strong>Your own network:</strong> a private address such as <code>http://192.168.1.20:8642</code>.</p>
+</li>
+</ul>
+<p>Plain http to an internet address is refused: the agent's credential goes with every request. The agent must listen on
+an address the network reaches, not only its own <code>127.0.0.1</code> (OpenClaw: <code>--bind</code>; Hermes: <code>API_SERVER_HOST</code>). For an
+A2A agent, Pointe sends the token only to the address you gave: an agent card that names another host or says <code>http</code>
+behind https (OpenClaw and Hermes both build it from the request) changes only the path Pointe calls.</p>
+<h2 id="manage-them">Manage them</h2>
+<ul>
+<li><code>pointe agents</code> lists them and whether each answers; "connected, not allowed to send" comes with what fixes it.</li>
+<li>
+<p><code>pointe agent remove &lt;name&gt;</code> takes one out and deletes its saved credential (and an OpenClaw agent's device key:
+  adding it again asks its server for a new approval).</p>
+</li>
+<li>
+<p>An agent is yours alone: people you invite to this machine do not see it unless you share it (<code>pointe share &lt;name&gt; --shared</code>).</p>
+</li>
+</ul>
+<h2 id="privacy">Privacy</h2>
+<p>What an agent says is transcribed into your call like a session's: it reaches the services your voice uses (your
+brain, reader and voice vendors). Pointe says which once, when you connect an agent. Its credential stays in your
+Keychain and is sent only to that agent's address.</p>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">docs/agents.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../multi-machine/"><span class="pg-small">Previous</span>Machines and people</a><a class="dx-next" href="../cloud-sessions/"><span class="pg-small">Next</span>Cloud sessions: what Pointe can and cannot control</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#what-you-can-say">What you can say</a></li>
+<li class="dx-l2"><a href="#how-agents-see-your-voice">How agents see your voice</a></li>
+<li class="dx-l2"><a href="#connect-openclaw">Connect OpenClaw</a></li>
+<li class="dx-l2"><a href="#connect-hermes-agent">Connect Hermes Agent</a></li>
+<li class="dx-l2"><a href="#connect-any-other-agent">Connect any other agent</a></li>
+<li class="dx-l2"><a href="#approvals-a-safe-default">Approvals: a safe default</a></li>
+<li class="dx-l2"><a href="#an-agent-on-another-machine">An agent on another machine</a></li>
+<li class="dx-l2"><a href="#manage-them">Manage them</a></li>
+<li class="dx-l2"><a href="#privacy">Privacy</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../">Pointe</a>
+      <a href="../">Docs</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>
