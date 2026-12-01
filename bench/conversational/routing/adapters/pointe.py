@@ -74,6 +74,28 @@ class PointeArm(AgentArm):
         with urllib.request.urlopen(req, timeout=5) as r:
             return json.load(r)
 
+    def post(self, path: str, body: dict) -> dict:
+        token = (self.state / "token").read_text().strip()
+        req = urllib.request.Request(self.url(path), data=json.dumps(body).encode(), method="POST",
+                                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            return {"status": e.code, "detail": e.read().decode(errors="ignore")[:200]}
+
+    async def typed(self, text: str, sessions: list[str]) -> None:
+        """Words typed into the call, as the page and the apps send them (/voice/say): the same path as speech."""
+        await self.after_speech()
+        await asyncio.to_thread(self.post, "/voice/say", {"text": text, "client_id": secrets.token_hex(8)})
+
+    async def tap(self, tap: dict) -> dict:
+        """A tap on the screen: a session (/voice/switch, by its Pointe name) or the mode switch (/voice/mode)."""
+        if "switch" in tap:
+            name = next(n for n, repo in self.alias.items() if repo == tap["switch"])
+            return await asyncio.to_thread(self.post, "/voice/switch", {"name": name})
+        return await asyncio.to_thread(self.post, "/voice/mode", {"mode": tap["mode"]})
+
     async def start(self, conv_id, repos):
         self.state = self.job_dir(repos) / "state"
         home = Path.home().resolve()

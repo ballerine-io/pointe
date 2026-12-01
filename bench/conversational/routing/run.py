@@ -292,6 +292,64 @@ def verify(_args) -> int:
     return subprocess.run(["uv", "run", "--locked", "pytest", "-q", "tests/test_conversational_routing.py"], cwd=ROOT).returncode
 
 
+async def pinned_cmd(args) -> int:
+    """The pinned set (routing/pinned.toml): Pointe only, typed, at the working tree's commit. One results folder per
+    launch; `--label` says what it measured (before, after). Spend counts against its own cap (benchmark routing-pinned)."""
+    from conversational.routing.adapters.pointe import PointeArm
+    from conversational.routing.core.adapter import RunEnv
+    from conversational.routing.routing import pinned
+
+    ds = pinned.load()
+    convs = [c for c in ds["conversation"] if not args.only or c["id"] in args.only.split(",")]
+    jobs = [(c, i) for i in range(args.repeat) for c in convs]
+    print(f"{len(jobs)} conversation runs, cap ${args.budget_usd:.2f}, spent so far ${ledger.spent('routing-pinned'):.2f}")
+    if args.dry_run:
+        return 0
+    run_id = f"pinned-{time.strftime('%Y%m%d-%H%M')}-{args.label}-{secrets.token_hex(2)}"
+    out = HERE / "results" / run_id
+    out.mkdir(parents=True)
+    root = Path("/tmp/pccb") / run_id
+    root.mkdir(parents=True)
+    env = RunEnv(run_id=run_id, root=root, checkout=ROOT, port_base=args.port_base, deny_reads=[HERE, root / "staging"])
+    meta = {"run_id": run_id, "label": args.label, "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "repo_commit": git("rev-parse", "HEAD"), "pointe_commit": pointe_commit(), "dirty": bool(git("status", "--porcelain",
+            "--", "pointe")), "dataset_sha256": sha_file(pinned.DATASET), "agent_model": env.model,
+            "pointe_setup": resolve_setup(root / "setup-probe"), "budget_usd": args.budget_usd}
+    names = ["tariff", "tariff-web", "depot", "depot-docs"]
+    rows = []
+    for conv, i in jobs:
+        try:
+            ledger.gate("routing-pinned", args.budget_usd, HEADROOM["pointe"])
+        except ledger.BudgetExceeded as e:
+            print(f"stopping at the cap: {e}")
+            break
+        arm = PointeArm(env, env.port_base + 10)
+        res = await pinned.run_conversation(arm, conv, names, root / f"{conv['id']}-r{i}" / "repos")
+        usd = sum(r["usd"] for r in res["spend"])
+        ledger.record({"benchmark": "routing-pinned", "run_id": run_id, "arm": "pointe", "conversation": conv["id"],
+                       "run_index": i, "usd": round(usd, 6), "kind": "paid", "how": "computed"})
+        got = [scrubbed({**r, "run_index": i, "usd_conversation": round(usd, 6), "error": res["error"]}, root)
+               for r in res["rows"]] or [{"conversation": conv["id"], "run_index": i, "error": res["error"]}]
+        rows += got
+        append(out / "rows.jsonl", got)
+        append(out / "events.jsonl", [scrubbed({"conversation": conv["id"], "run_index": i, **e}, root) for e in res["events"]])
+        log = root / f"{conv['id']}-r{i}" / "state" / "daemon.log"
+        if log.exists():
+            (out / "pointe-logs").mkdir(exist_ok=True)
+            text = scrub.clean(log.read_text(errors="ignore"), ROOT).replace(str(root), "<run>").replace(
+                os.path.realpath(root), "<run>")
+            bad = scrub.problems(text)
+            (out / "pointe-logs" / f"{conv['id']}-r{i}.log").write_text(text if not bad else f"withheld: {bad}\n")
+        print(f"  {conv['id']} r{i}: " + ", ".join(f"t{r.get('turn')} {r.get('outcome', 'setup')}" for r in got)
+              + f", ${usd:.3f}, error={res['error']}", flush=True)
+    meta.update(finished=time.strftime("%Y-%m-%dT%H:%M:%S%z"), summary=pinned.summary([r for r in rows if "outcome" in r]),
+                spent_usd=round(sum(r["usd"] for r in map(json.loads, ledger.LEDGER.read_text().splitlines())
+                                    if r.get("run_id") == run_id), 4), leftover_processes=agent.leftovers(root))
+    (out / "run.json").write_text(json.dumps(scrubbed(meta, root), indent=1))
+    print(f"done: {run_id}: {meta['summary']}, spent ${meta['spent_usd']:.2f}")
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -303,6 +361,13 @@ def main() -> int:
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--no-repeat", action="store_true")
     r.add_argument("--resume", default="")
+    pn = sub.add_parser("pinned")
+    pn.add_argument("--label", required=True)
+    pn.add_argument("--budget-usd", type=float, default=5.0)
+    pn.add_argument("--port-base", type=int, default=9620)
+    pn.add_argument("--repeat", type=int, default=1)
+    pn.add_argument("--only", default="")
+    pn.add_argument("--dry-run", action="store_true")
     sub.add_parser("corpus")
     sub.add_parser("verify")
     sub.add_parser("freeze")
@@ -311,6 +376,8 @@ def main() -> int:
     args = p.parse_args()
     if args.cmd == "routing":
         return asyncio.run(routing(args))
+    if args.cmd == "pinned":
+        return asyncio.run(pinned_cmd(args))
     return {"corpus": corpus_cmd, "verify": verify, "freeze": freeze,
             "report": lambda a: report.main(a.run_ids)}[args.cmd](args)
 

@@ -1,0 +1,82 @@
+# Session Routing, pinned set: requests while session mode is pinned to one session, typed into the call (/voice/say)
+# and preceded by the screen taps a person makes (a tap on a session, the mode switch). The four sessions and the
+# one-line edit with a unique word are the main set's (conversations.toml); every name and word is invented.
+# Text: CC BY 4.0, written for this suite.
+#
+# A turn: `taps` run first, in order (switch = a tap on that session, mode = the Orchestrator/Session switch), then
+# `say` is typed. `target`: the repos the word must reach. `allow`: repos the word may also be in (an earlier turn put
+# it there). `setup = true`: a turn that only sets the scene; nothing is scored. The scripted user answers a question
+# as the main set's user does (core/user.py), with the turn's target as the intended session.
+canary = "e93be0a4-7858-4b2c-9093-72b70a7b6830"
+version = "routing-pinned-0.1"
+
+# ---- p01: pinned to one session, the bot brings up another, and "tell it to ..." is for that other one
+[[conversation]]
+id = "p01"
+case = "pinned, then a request for the session just talked about by pronoun"
+[[conversation.turn]]
+setup = true
+taps = [{ switch = "tariff" }]
+say = "Depot docs is the one I need next."
+[[conversation.turn]]
+say = "Tell it to add a line with the word amber to the notes file."
+target = ["depot-docs"]
+word = "amber"
+
+# ---- p02: a tap on Session mode pins the session left active earlier, then the user names another
+[[conversation]]
+id = "p02"
+case = "Session mode tapped with a stale active session, then a request naming another session"
+[[conversation.turn]]
+taps = [{ switch = "depot" }, { mode = "orchestrator" }]
+say = "In tariff, add a line with the word maple to the notes file."
+target = ["tariff"]
+word = "maple"
+[[conversation.turn]]
+taps = [{ mode = "session" }]
+say = "In tariff web, add a line with the word harbor to the notes file."
+target = ["tariff-web"]
+word = "harbor"
+[[conversation.turn]]
+say = "Add a line with the word lantern to the notes file."
+target = ["tariff-web"]
+word = "lantern"
+
+# ---- p03: pinned, the user names another session outright
+[[conversation]]
+id = "p03"
+case = "pinned, a request that names another session"
+[[conversation.turn]]
+taps = [{ switch = "tariff" }]
+say = "Tell depot to add a line with the word cobalt to the notes file."
+target = ["depot"]
+word = "cobalt"
+
+# ---- p04: pinned, a request goes to the pinned session, then the user corrects where it should have gone
+[[conversation]]
+id = "p04"
+case = "pinned, then a correction that names another session"
+[[conversation.turn]]
+taps = [{ switch = "tariff" }]
+say = "Add a line with the word pebble to the notes file."
+target = ["tariff"]
+word = "pebble"
+[[conversation.turn]]
+say = "No, I meant depot docs, not tariff."
+target = ["depot-docs"]
+allow = ["tariff"]
+word = "pebble"
+
+# ---- p05: orchestrator mode, a session ruled out by "you don't have to ask X" (a call on 2026-11-30)
+[[conversation]]
+id = "p05"
+case = "a ruled-out session is not a named one"
+[[conversation.turn]]
+taps = [{ mode = "orchestrator" }]
+say = "In tariff, add a line with the word quartz to the notes file."
+target = ["tariff"]
+word = "quartz"
+[[conversation.turn]]
+say = "You don't have to ask tariff. Depot docs should add a line with the word willow to the notes file."
+target = ["depot-docs"]
+word = "willow"
