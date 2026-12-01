@@ -33,6 +33,10 @@ What does not work yet, and what was not measured. Each feature page lists its o
 - **Mostly synthetic evidence.** The benchmarks, the voice lock thresholds and the whisper numbers use synthetic
   voices. Recorded people are used for two things only: a one-word yes or no after a read-out (Speech Commands) and
   pauses and ends of turn in meetings (AMI). Use the voice lock at Approvals, and treat whisper recognition as limited.
+- **The iPhone reaches your Mac only over a network you set up** (Wi-Fi, Tailscale or a VPN). There is no relay:
+  [Connect your phone](phone.md).
+- **Pointe is not ahead on every measure.** Against a plain LLM-router baseline it loses on some:
+  [the benchmarks](benchmarks/README.md) say where.
 - **Real hardware.** Drive mode has not been measured on car hands-free audio. Phone alerts depend on the app being alive
   (there is no push server). Conflict alarms have no live run with real OpenCode or Codex sessions.
 - **A request without a short form is read word for word.** Every request can be approved by voice, but a yes counts

@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Compared to other tools · Pointe docs</title>
-<meta name="description" content="Other tools cover parts of this, and several do more than Pointe in their own area. Each line was read at the project&#x27;s own docs or source on 2026-11-19;…">
+<meta name="description" content="Other tools cover parts of this, and several do more than Pointe in their own area. Each line was read at the project&#x27;s own docs or source on 2026-11-19,…">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Compared to other tools">
-<meta property="og:description" content="Other tools cover parts of this, and several do more than Pointe in their own area. Each line was read at the project&#x27;s own docs or source on 2026-11-19;…">
+<meta property="og:description" content="Other tools cover parts of this, and several do more than Pointe in their own area. Each line was read at the project&#x27;s own docs or source on 2026-11-19,…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/comparison/">
 <meta name="twitter:card" content="summary_large_image">
@@ -124,7 +124,8 @@
 <article class="dx-doc">
 <h1 id="compared-to-other-tools">Compared to other tools</h1>
 <p>Other tools cover parts of this, and several do more than Pointe in their own area. Each line was read at the
-project's own docs or source on 2026-11-19; these products change, so follow the link before you rely on it.</p>
+project's own docs or source on 2026-11-19, and the Cursor, VoiceMode and dictation rows on 2026-12-02; these products
+change, so follow the link before you rely on it.</p>
 <div class="dx-table"><table>
 <thead>
 <tr>
@@ -177,6 +178,24 @@ project's own docs or source on 2026-11-19; these products change, so follow the
 <td>None named in its README</td>
 <td>No</td>
 </tr>
+<tr>
+<td><a href="https://cursor.com/docs/agent/voice-chat">Cursor voice chat</a></td>
+<td>Voice built into Cursor's agent, in its editor, on the web and in its iOS app</td>
+<td>"You talk, the agent talks back"; the coding agent keeps the model you picked. Needs a signed-in account: "Sessions authenticated with an API key can't start voice chat"</td>
+<td>Not described in its voice chat docs</td>
+</tr>
+<tr>
+<td><a href="https://github.com/mbailey/voicemode">VoiceMode</a> (MIT)</td>
+<td>An MCP server for "natural voice conversations with Claude Code (and other MCP capable agents)", on Linux, macOS and Windows</td>
+<td>Speech to text and text to speech, local (Whisper, Kokoro) or through an OpenAI key</td>
+<td>Not described in its README</td>
+</tr>
+<tr>
+<td>Dictation apps: <a href="https://wisprflow.ai/">Wispr Flow</a>, <a href="https://superwhisper.com/voice-coding">Superwhisper</a></td>
+<td>Speech to text typed into any app; Superwhisper names Claude Code, Codex and OpenCode on its voice coding page</td>
+<td>Dictation in; no spoken reply described</td>
+<td>No</td>
+</tr>
 </tbody>
 </table></div>
 <p><strong>Happy is the closest, and it is ahead in several ways.</strong> It has apps in the App Store and on Google Play, it runs on
@@ -203,7 +222,8 @@ Android, Windows and Linux, it supports more agents, and it is widely used (abou
 </li>
 <li><strong>It joins sessions that are already running</strong>, with <code>/pointe:voice</code> or by voice from outside ("connect to the session about the pentest"), and they keep their context. It can also start a new one, or reopen a closed one, on your yes.</li>
 </ul>
-<p><strong>The built-in voices</strong> need nothing installed and work on Linux and Windows too. Claude Code's <code>/voice</code> is for
+<p><strong>The built-in voices</strong> (Claude Code <code>/voice</code>, Codex voice, Cursor voice chat) need nothing installed and work on Linux
+and Windows too. Claude Code's <code>/voice</code> is for
 dictating a prompt and needs a Claude.ai sign-in. Codex voice is a full spoken conversation over Codex tasks; in the
 desktop app it needs a paid ChatGPT plan. Pointe is one conversation over Claude Code, OpenCode and Codex sessions together, on your own
 keys. Dictation and Pointe work side by side.</p>

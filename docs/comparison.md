@@ -1,7 +1,8 @@
 # Compared to other tools
 
 Other tools cover parts of this, and several do more than Pointe in their own area. Each line was read at the
-project's own docs or source on 2026-11-19; these products change, so follow the link before you rely on it.
+project's own docs or source on 2026-11-19, and the Cursor, VoiceMode and dictation rows on 2026-12-02; these products
+change, so follow the link before you rely on it.
 
 | | What it is | Voice | Approving by voice |
 |---|---|---|---|
@@ -12,6 +13,9 @@ project's own docs or source on 2026-11-19; these products change, so follow the
 | [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control) | A session on your machine, continued from claude.ai/code or the Claude phone app | None described | No |
 | [Moshi](https://getmoshi.app/) | A phone terminal over SSH or Mosh, with hooks that bring agents' approvals to the lock screen and the watch | On-device dictation into the terminal | No: a tap |
 | [Omnara](https://github.com/omnara-ai/omnara) (Apache-2.0) | A platform that runs agents on managed or self-hosted machines | None named in its README | No |
+| [Cursor voice chat](https://cursor.com/docs/agent/voice-chat) | Voice built into Cursor's agent, in its editor, on the web and in its iOS app | "You talk, the agent talks back"; the coding agent keeps the model you picked. Needs a signed-in account: "Sessions authenticated with an API key can't start voice chat" | Not described in its voice chat docs |
+| [VoiceMode](https://github.com/mbailey/voicemode) (MIT) | An MCP server for "natural voice conversations with Claude Code (and other MCP capable agents)", on Linux, macOS and Windows | Speech to text and text to speech, local (Whisper, Kokoro) or through an OpenAI key | Not described in its README |
+| Dictation apps: [Wispr Flow](https://wisprflow.ai/), [Superwhisper](https://superwhisper.com/voice-coding) | Speech to text typed into any app; Superwhisper names Claude Code, Codex and OpenCode on its voice coding page | Dictation in; no spoken reply described | No |
 
 **Happy is the closest, and it is ahead in several ways.** It has apps in the App Store and on Google Play, it runs on
 Android, Windows and Linux, it supports more agents, and it is widely used (about 24,700 GitHub stars). Its voice is free for 20 minutes every
@@ -32,7 +36,8 @@ Where Pointe differs from Happy:
 - **You choose each model, or run them on the Mac.** Three or four vendors for each role, two local modes, and no metered voice minutes.
 - **It joins sessions that are already running**, with `/pointe:voice` or by voice from outside ("connect to the session about the pentest"), and they keep their context. It can also start a new one, or reopen a closed one, on your yes.
 
-**The built-in voices** need nothing installed and work on Linux and Windows too. Claude Code's `/voice` is for
+**The built-in voices** (Claude Code `/voice`, Codex voice, Cursor voice chat) need nothing installed and work on Linux
+and Windows too. Claude Code's `/voice` is for
 dictating a prompt and needs a Claude.ai sign-in. Codex voice is a full spoken conversation over Codex tasks; in the
 desktop app it needs a paid ChatGPT plan. Pointe is one conversation over Claude Code, OpenCode and Codex sessions together, on your own
 keys. Dictation and Pointe work side by side.
