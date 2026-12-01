@@ -8103,7 +8103,7 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
     sessions the user named (the classifier breaks a tie among them, else it is "ambiguous"); nothing if
     they named only a closed session ("closed"); else the session the user is talking with (the thread), unless
     a classifier says it is about another one, which is asked rather than guessed ("off-thread") unless the user's
-    words point at that one by what it works on (_points_to); else the one
+    words point at that one by what it works on (_points_to) or the voice model aimed at it too; else the one
     the classifier picks, else the active one (not an agent whose direct conversation the user just left: asked).
     """
     said = said or _said_for(message)
@@ -8166,6 +8166,8 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
     if thread is not None and picked is not None and picked is not thread and not (picked.open_questions or picked.needs) \
             and not _just_mentioned(picked) and not (_RETURNS_TO.search(said) and picked.last_delegation_at > state.connected_at) \
             and not _points_to(said, picked, [s for s in sessions if s is not picked]):
+        if (state.brain_target or "").strip().lower() == picked.name.lower():
+            return [picked], "auto"  # the voice model, which read the whole call, aimed at it too: it goes, and is said
         state.off_thread = (thread.name, picked.name)
         return [], "off-thread"
     if picked is not None:
