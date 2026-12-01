@@ -49,6 +49,10 @@ public enum MacCopy {
     public static let noEchoCancelling = "This audio device gave no echo cancellation, so the bot may hear itself: use headphones."
     public static let daemonDown = "Pointe on this Mac is not running. Start it here, or run pointe open in a terminal."
     public static let keyRefused = "Pointe on this Mac refused this app. Restart Pointe: Settings → Pointe on this Mac → Restart."
+    /// A paired machine refused this app (it unpaired it): restarting Pointe on this Mac cannot help.
+    public static func machineRefused(_ machine: String) -> String {
+        "\(machine) no longer accepts this Mac. Pair it again: run pointe pair on it, then paste its line in Pair a machine."
+    }
     public static let squatter = "Another program is answering on Pointe's port, so this app sent it nothing."
     public static let node = "This Mac is a machine on another Mac's voice: the call is there. Open Pointe on that Mac, or use the phone app."
     public static let noPlugin = "Pointe is not installed on this Mac yet."

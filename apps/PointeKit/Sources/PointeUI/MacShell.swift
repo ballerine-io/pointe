@@ -30,6 +30,8 @@ public final class MacSession: CallShell {
     /// The machines this app holds besides this Mac.
     private(set) var machines: [Pairing] = []
     @ObservationIgnored private var tunnel: SSHTunnel?
+    /// Counts the machine choices, so a slow one that ends after a later one changes nothing.
+    @ObservationIgnored private var selection = 0
     private(set) var demo: Demo?
     private(set) var status: API.Status?
     private(set) var reach = Reach.ok
@@ -64,23 +66,34 @@ public final class MacSession: CallShell {
     }
 
     /// Moves the call to another machine (nil: this Mac). A call that was up is dialled again there; an SSH route opens
-    /// its tunnel first.
+    /// its tunnel first. The same machine again opens a tunnel that died (sleep, a network change). Only the last
+    /// choice is kept: a slower tunnel opened for an earlier one is closed.
     func use(_ p: Pairing?) async {
-        guard p?.storeKey != remote?.storeKey else { return }
+        guard p?.storeKey != remote?.storeKey || (p?.ssh != nil && tunnel?.isAlive != true) else { return }
+        selection += 1
+        let mine = selection
         let wasLive = call.state != .off
         if wasLive { call.hangUp() }
         tunnel?.close()
         tunnel = nil
+        let leaving = p?.storeKey != remote?.storeKey
         var target = p.map(DaemonLink.init) ?? local
+        var opened: SSHTunnel?
         if let p, let ssh = p.ssh {
             do {
-                let opened = try await SSHTunnel.open(target: ssh, remote: p.port)
-                tunnel = opened
-                target = DaemonLink(p.through(port: opened.port))
+                opened = try await SSHTunnel.open(target: ssh, remote: p.port)
+                target = DaemonLink(p.through(port: opened!.port))
             } catch {
                 print("pointe: machines: \(error)")  // the call screen then says the machine cannot be reached
             }
         }
+        // The notifications posted for the machine being left: Approve or Deny on one would go to the new machine.
+        if leaving { await AlertCenter.shared.sync([], api: nil) }
+        guard mine == selection else { opened?.close(); return }
+        let redial = wasLive || call.state != .off  // Connect pressed while the tunnel opened
+        if call.state != .off { call.hangUp() }  // the machine left is told: its held prompts go back to the terminal
+        tunnel?.close()
+        tunnel = opened
         remote = p
         link = target
         call = Call(link: target)
@@ -88,7 +101,7 @@ public final class MacSession: CallShell {
         unconfirmed = []
         demo = nil
         AlertCenter.shared.local = target
-        if wasLive { await connect() }
+        if redial { await call.start() }
     }
 
     /// The Add sheet's line: kept after Touch ID or the password; nil when added, else why not, in one sentence.
@@ -160,6 +173,8 @@ public final class MacSession: CallShell {
     public var daemonVersion: String? { status?.version }
     /// The daemon answers this app (false: stopped, or the key was refused).
     public var reachable: Bool { reach == .ok }
+    /// The call goes to this Mac's own daemon, not to a paired machine.
+    public var onThisMac: Bool { remote == nil }
     /// Why the last call ended or did not start, in the words Connect shows.
     public var callProblem: String? { call.problem }
     public var talkLabel: String { call.talkStyle.label }
@@ -197,7 +212,10 @@ public final class MacSession: CallShell {
 
     /// The menu bar item's help tag and what VoiceOver reads.
     public var menuTitle: String {
-        if reach != .ok && phase != .live { return reach == .rejected ? MacCopy.keyRefused : MacCopy.notAnswering }
+        if reach != .ok && phase != .live {
+            guard reach == .rejected else { return MacCopy.notAnswering }
+            return remote.map { MacCopy.machineRefused($0.label) } ?? MacCopy.keyRefused
+        }
         return needCount > 0 ? MacCopy.needYou(needCount) : stateTitle
     }
 
@@ -262,6 +280,8 @@ public final class MacSession: CallShell {
 
     public func connect() async {
         guard demo == nil, call.state == .off else { return }
+        if let p = remote, p.ssh != nil, tunnel?.isAlive != true { await use(p) }  // its tunnel died: open it again first
+        guard call.state == .off else { return }
         await call.start()
     }
 
@@ -473,7 +493,8 @@ public struct PointeMacRoot: View {
 
     public var body: some View {
         CallView(link: session.link, call: session.call, shell: session, unpair: { session.exitDemo() }, demo: session.demo)
-            .id("\(session.demo?.tried == true)|\(session.remote?.connection ?? "here")")  // the demo, or another machine: another screen
+            // The demo, or a new call (another machine, or its tunnel opened again): another screen, as CallView keeps its call.
+            .id("\(session.demo?.tried == true)|\(ObjectIdentifier(session.call).hashValue)")
             .safeAreaInset(edge: .top) {
                 if SeveralMachines.on { MacMachineMenu(session: session).padding(.top, 4) }
             }

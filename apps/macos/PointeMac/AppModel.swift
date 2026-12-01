@@ -198,7 +198,7 @@ final class AppModel {
     private func watch() async {
         var wait = Self.lookFirst
         while !Task.isCancelled {
-            if box.endpoint == nil || !session.reachable {
+            if box.endpoint == nil || (session.onThisMac && !session.reachable) {  // a paired machine's refusal is not this Mac's
                 await locate()
                 try? await Task.sleep(for: wait)
                 wait = Self.nextLook(after: wait)

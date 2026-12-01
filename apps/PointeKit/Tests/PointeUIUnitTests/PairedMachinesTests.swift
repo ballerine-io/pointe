@@ -343,7 +343,7 @@ final class PairedMachinesTests: XCTestCase {
         XCTAssertEqual(ssh.through(port: 50123).base.absoluteString, "https://127.0.0.1:50123")
         XCTAssertEqual(SSHRoute.arguments(target: "alon@kite.example.com", local: 50123, remote: 7443),
                        ["-N", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15",
-                        "-L", "127.0.0.1:50123:127.0.0.1:7443", "--", "alon@kite.example.com"])
+                        "-o", "LogLevel=ERROR", "-L", "127.0.0.1:50123:127.0.0.1:7443", "--", "alon@kite.example.com"])
         XCTAssertFalse(SSHRoute.valid("-oProxyCommand=x"))
         XCTAssertFalse(SSHRoute.valid("alon@kite;rm"))
         XCTAssertTrue(SSHRoute.valid("kite.example.com"))
