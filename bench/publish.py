@@ -476,7 +476,9 @@ def evidence(S: dict) -> str:
                       f"At Normal. {t['pauses']} pauses by {t['speakers']} people in meetings (AMI), not used for tuning."))
     cells.append(("$1", "about, for a busy hour",
                   "60 replies, by arithmetic from list prices. Not counting your agents' own spend."))
-    out = [f'      <h3 class="h3 block">Measured in Pointe {rel}</h3>', '      <div class="cells" style="margin-top:16px">']
+    current = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
+    when = "" if rel == current else ", an earlier release"  # the page must not pass an old release's numbers as today's
+    out = [f'      <h3 class="h3 block">Measured in Pointe {rel}{when}</h3>', '      <div class="cells" style="margin-top:16px">']
     for i, (fig, title, small) in enumerate(cells):
         key = " figure--key" if i == 0 else ""
         out.append(f'        <div><p class="figure{key}">{html.escape(fig)}</p><p class="title">{html.escape(title)}</p>\n'
