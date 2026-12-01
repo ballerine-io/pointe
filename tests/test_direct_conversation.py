@@ -894,6 +894,21 @@ def test_with_commands_only_after_pointe_a_bare_back_is_words_for_her(talk):
     assert c.d.REGISTRY.mode == "orchestrator"
 
 
+def test_be_more_concise_in_a_conversation_sets_her_length_and_shows_the_catch(talk):
+    """It changed Pointe's own reply length and said "Concise from now on.", while her replies, cut at her own profile
+    length, stayed as long; the screen offered no "Send to mika instead"."""
+    c = talk
+
+    async def scenario():
+        await with_mika(c)
+        assert await c.d._setting_words("be more concise") is True
+    before = c.d.PREFS.get("replies.length")
+    run(scenario())
+    assert c.d._agent_profile(c.mika).length == "concise" and c.d.PREFS.get("replies.length") == before
+    assert texts(c)[-1] == "mika: Concise from now on." and c.d.DIRECT.caught["kind"] == "quick"
+    assert c.kinds["openclaw"].got == []
+
+
 def test_talk_to_luke_inside_a_conversation_moves_there_directly(talk):
     c = talk
 

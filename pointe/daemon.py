@@ -14166,7 +14166,14 @@ async def _quick_by_voice(heard: str, key: str, wanted) -> None:
     _remember("user", heard)
     state.last_utterance = heard  # its language; not fresh speech for a send
     hebrew = bool(re.search(r"[\u0590-\u05ff]", heard))
-    if key == "replies.length":
+    if (session := _direct_session()) is not None:
+        _direct_caught("quick", heard, session)  # a catch can be wrong: the screen offers "Send to mika instead"
+    if key == "replies.length" and session is not None:  # her replies are cut at her own length: that is the one meant
+        before = _agent_profile(session).length
+        after = quick.step(quick.LEVELS, before, wanted)
+        AGENTS.set_profile(AGENTS.store.by_session(session.id), {"length": after})  # the brief changes with it
+        line = f"{_direct_name(session, hebrew)}: {quick.length_line(before, after, hebrew)}"
+    elif key == "replies.length":
         before = PREFS.get(key)
         after = quick.step(quick.LEVELS, before, wanted)
         PREFS.update({key: after}, by="voice")

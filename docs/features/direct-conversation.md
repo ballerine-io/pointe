@@ -69,6 +69,7 @@ catch can be wrong. The same words inside a sentence ("go back to the second opt
 | "talk to luke" | Moves to Luke directly |
 | "send that to luke" | Pointe's relay: read back first, sent only on your spoken yes |
 | "Pointe, ..." | One turn for Pointe, answered in Pointe's voice. The conversation stays with her |
+| "be more concise", "be more detailed" | Steps her reply length (her profile), and Pointe says it with her name. "Speak faster" and "clean up my words" change Pointe's own settings, as outside a conversation |
 
 A lone "mm-hm" or "okay" while she is speaking is not sent, and she goes on.
 
