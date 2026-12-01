@@ -197,3 +197,13 @@ def test_a_yes_window_does_not_survive_a_switch_away_and_back(call, monkeypatch)
 
     asyncio.run(beta_leaves_then_yes())
     assert verdicts(posts) == [] and call.alpha.permission_id == "p1", "a yes to beta's question approved alpha's request"
+
+
+def test_tapping_session_mode_says_which_session_it_pins(call):
+    """A call on 2026-12-01: a tap on Session in the phone's sessions sheet pinned the session left active hours before,
+    silently ("the screen shows it"), and the next two requests went there. The tap now says where it is pinned."""
+    call.d.REGISTRY.mode = "orchestrator"
+    assert client_for(call.d).post("/voice/mode", json={"mode": "session"}).json() == {"mode": "session"}
+    assert lines(call) and lines(call)[0].startswith("I'm now in session alpha/main."), lines(call)
+    assert client_for(call.d).post("/voice/mode", json={"mode": "orchestrator"}).json() == {"mode": "orchestrator"}
+    assert len(lines(call)) == 1  # the way back is shown, and its held news said, as before

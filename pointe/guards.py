@@ -629,7 +629,15 @@ def _asks_for_a_session(lowered: str) -> bool:
     return False
 
 
-def attach_request(text: str, machines: list[str] = (), here: str = "") -> AttachAsk | None:
+# "Can you add it?" after "do you see the CTO session?": the session is in the words before (a call on 2026-12-01: refused
+# twice as no ask, and the owner reopened it from the phone instead). Asked of Pointe only, never "add it to the notes".
+_ADD_IT = re.compile(r"\b(?:can|could|would|will)\s+you\s+(?:please\s+)?(add|connect|join|attach|reopen|resume)\s+"
+                     r"(?:it|that one|that session)\b(?!\s+(?:to|in|into|on)\s+(?!the\s+(?:voice|call)))|"
+                     r"\b(add|connect|join|attach|reopen|resume)\s+(?:it|that one|that session)\s*\?")
+_A_SESSION = re.compile(rf"\b((?:[\w.'-]+\s+){{1,2}}){_SESSION_WORD}\b")
+
+
+def attach_request(text: str, machines: list[str] = (), here: str = "", before: str = "") -> AttachAsk | None:
     """Sessions the user asked to join or reopen, from their own words; None if they did not ask.
 
     A request to join needs a verb ("connect to", "join", "attach", "add", "listen to") and something that says a
@@ -642,7 +650,9 @@ def attach_request(text: str, machines: list[str] = (), here: str = "") -> Attac
     lowered = _ADDRESSEE.sub(" ", _WAKE.sub("", _lower(strip_tasks(text)))).strip()
     reopen = bool(_REOPEN.search(lowered) or _OPEN_PAST.search(lowered))
     if not _asks_for_a_session(lowered):
-        return None
+        it = _ADD_IT.search(lowered)
+        said = _A_SESSION.findall(_lower(strip_tasks(before)) + " . " + lowered[:it.start()]) if it else []
+        return attach_request(f"{it.group(1) or it.group(2)} {said[-1]}session", machines, here) if said else None
     if re.search(r"\bnew\s+(?:\S+\s+){0,2}?(?:session|agent|thread)\b", lowered) and not reopen:
         return None  # "add a new session in shop" is a start (start_request)
     machine = "" if _HERE_MACHINE.search(lowered) else None

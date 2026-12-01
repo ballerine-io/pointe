@@ -426,6 +426,21 @@ def test_a_plain_yes_starts_what_was_read_back_and_it_joins_by_that_name(home, y
     assert home.sent == []  # by voice there is no first prompt
 
 
+def test_in_session_mode_the_pin_follows_a_session_the_user_starts(home):
+    """A call on 2026-12-01: pinned to one session by a tap, the user reopened another from the phone, heard "<it> is on
+    the voice now", and the next requests went to the old pin. A start the owner asks for takes the pin with it."""
+    d = home.d
+    d.REGISTRY.mode = "session"
+
+    async def scenario():
+        await _ask(d, "Start a new Codex session in shop.")
+        await _ask(d, "Yes.")
+        await _settle(d)
+
+    asyncio.run(scenario())
+    assert d.REGISTRY.active.name == "shop-2" and d.REGISTRY.mode == "session"
+
+
 @pytest.mark.parametrize("said", ["Start a new codec session in shop.", "start a new codecs session in shop"])
 def test_codex_misheard_as_codec_is_still_codex(home, said):
     """From a live run: the ears wrote "codec" for "Codex", and the start was refused as not asked."""

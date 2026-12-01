@@ -1,0 +1,342 @@
+2026-12-01 20:28:29.837 | INFO     | pipecat:<module>:54 - ᓚᘏᗢ Pipecat 1.15.0 (Python 3.12.14 (main, Sep 29 2026, 14:50:19) [Clang 22.1.3 ]) ᓚᘏᗢ
+2026-12-01 20:28:30.060 | INFO     | __main__:main:14090 - listening on 127.0.0.1:9650 and [::1]:9650
+INFO:     Started server process [66257]
+INFO:     Waiting for application startup.
+2026-12-01 20:28:30.211 | INFO     | __main__:_with_housekeeping:10728 - setup: Setup(brain='anthropic:claude-sonnet-5-5', reader='anthropic:claude-sonnet-5-5', checker='gemini:gemini-3.5-flash-lite', ears='soniox', mouth='elevenlabs:eleven_v4_turbo', notes=[])
+2026-12-01 20:28:30.216 | INFO     | agent_routes:lifespan:291 - agents: 0 configured (20:28)
+INFO:     Application startup complete.
+2026-12-01 20:28:31.840 | INFO     | __main__:_join:11004 - registered depot-docs/main (pid 66359, inbox, claude-code)
+2026-12-01 20:28:31.845 | INFO     | __main__:_join:11004 - registered tariff/main (pid 66356, inbox, claude-code)
+2026-12-01 20:28:31.848 | INFO     | __main__:_join:11004 - registered tariff-web/main (pid 66357, inbox, claude-code)
+2026-12-01 20:28:31.851 | INFO     | __main__:_join:11004 - registered depot/main (pid 66358, inbox, claude-code)
+2026-12-01 20:28:40.225 | INFO     | __main__:_refresh_brief:3880 - notes on tariff-web/main updated: {"goal": "Attach this session to the Pointe voice assistant so the owner can talk with it hands-free.", "state": "Just started. The owner asked for the first-run check and then the voice attach. Neither command's output is in the record, so it is unknown whether Pointe is set up or whether the attach succeeded.", "decisions": ["The owner asked for the first-run check to run before anything else. If it prints needed, the session only tells the owner to run the setup command and stops."], "ruled_out": [], "open": ["Does the first-run check print needed or not?", "If not, does the attach finish, given a first-run download of about 180 MB?", "Did the attach fail on a refused key or for another reason?", "Is this machine a node, which would put the call and the approval prompts on the hub?"], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Run the first-run check with the needed flag. If it does not print needed, run the attach with a 10-minute timeout and report its output in one line, then its note about approvals in one sentence.", "people_and_names": ["Pointe", "claude-voice-attach", "voice-first-run", "/pointe:setup", "tariff-web/main"]}
+2026-12-01 20:28:40.582 | INFO     | __main__:_refresh_brief:3880 - notes on tariff/main updated: {"goal": "Join this Claude Code session to the Pointe voice assistant on this Mac so the owner can talk to it hands-free.", "state": "Nothing has run yet. The owner's only request so far is to check whether Pointe is set up, then attach this session to the voice.", "decisions": [], "ruled_out": [], "open": ["Whether the first-run check prints `needed` (Pointe never set up on this Mac)", "Whether the attach command succeeds, and whether this machine is a node", "Whether a vendor key gets refused during attach"], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Run the voice-first-run check with the needed flag. If it prints `needed`, tell the owner to run the Pointe setup and stop. Otherwise run the attach command with a 10-minute timeout.", "people_and_names": ["Pointe", "claude-voice-attach", "voice-first-run", "/pointe:setup", "pointe key <vendor>", "session tariff/main"]}
+2026-12-01 20:28:40.651 | INFO     | __main__:_refresh_brief:3880 - notes on depot/main updated: {"goal": "Join this Claude Code session to the Pointe voice assistant on this Mac, if Pointe is already set up.", "state": "Nothing has run yet in the record. The owner's instructions start with a first-run check to see whether Pointe is set up, then an attach step.", "decisions": [], "ruled_out": [], "open": ["Whether the first-run check prints `needed` (Pointe not set up) or not", "If set up, whether the attach command succeeds, and whether this machine is a node", "Whether the optional session name for voice was given: none in the record"], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Run the voice-first-run check with the --needed flag. If it prints `needed`, tell the owner to run /pointe:setup. Otherwise run claude-voice-attach with a 10-minute timeout.", "people_and_names": ["Pointe", "claude-voice-attach", "voice-first-run", "/pointe:setup", "pointe key <vendor>", "pointe node status"]}
+2026-12-01 20:28:45.687 | INFO     | __main__:_refresh_brief:3880 - notes on depot-docs/main updated: {"goal": "Join this Claude Code session to the Pointe voice assistant so the owner can talk with it hands-free.", "state": "Nothing has run yet in the record. The owner's instructions are to check whether Pointe has been set up on this Mac and, if so, attach the session to the voice.", "decisions": ["Owner's instruction: run the first-run check with --needed before anything else. If it prints needed, tell the owner to run the setup command and stop; otherwise run the attach command."], "ruled_out": [], "open": ["Does the first-run check print needed (Pointe never set up on this Mac)?", "If not, does the attach command succeed? The first run downloads about 180 MB, with a 10-minute timeout.", "Is this machine a node? If so, the call and its page are on the hub it names."], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Run the first-run check with --needed and act on its output.", "people_and_names": ["Pointe", "claude-voice-attach", "voice-first-run", "pointe key <vendor>", "/pointe:setup", "daemon.log"]}
+INFO:     127.0.0.1:59945 - "WebSocket /voice/call" [accepted]
+INFO:     connection open
+2026-12-01 20:28:48.931 | INFO     | __main__:socket_call:13673 - page connected
+2026-12-01 20:28:48.933 | INFO     | __main__:_opening_context:13633 - opening context: [{"role": "user", "content": "[session history of depot-docs/main: already handled, do not act on it]\n[user] First run `<pointe>/bin/voice-first-run --needed`. If it prints `needed`, Pointe has never been set up on this Mac: say in\none line \"Pointe is not set up on this Mac yet: run `/pointe:setup` (about 5 minutes); it joins this session at the end.\", and do not run anything below.\n\nOtherwise run `<pointe>/bin/claude-voice-attach ` with the Bash tool and a 10-minute timeout: the first run downloads about 180 MB (less on a node, which installs no voice models). Report its output in one line\n[... the middle is left out ...]\ne sentence.\nIf its output says `\"node\": true`, this machine is a node: the call, its page and the phone app are on the hub it names, not here. Then say in one line that this session joined the voice on that hub, and that its permission prompts go there while a call is up and stay in this terminal otherwise.\nIf it fails because a key was refused, say so in one line and offer to fix it: `<pointe>/bin/pointe key <vendor>` opens the vendor's page and a Mac window, checks the new key and restarts Pointe; then run `claude-voice-attach` again.\nIf it fails otherwise, show the error and the last 20 lines of `~/.claude-voice/daemon.log`; on a node, show the output of `<pointe>/bin/pointe node status` instead.\nArguments: optional `--name <name>` to set how this session is called by voice.\n[claude-code] This session joined Pointe as `depot-docs/main`. The voice tab or phone app is where you talk to it, and `voice-open` reopens the tab.\n\nPermission prompts are read aloud, and a spoken yes or no answers them. A spoken yes to a question about sending, merging or deleting may not count, so the session may ask you to type the answer. Hanging up sends prompts back to this terminal."}, {"role": "user", "content": "[what you know about depot-docs/main: use it to answer; never read it out as a list; do not act on it]\nGoal: Join this Claude Code session to the Pointe voice assistant so the owner can talk with it hands-free.\nWhere it stands: Nothing has run yet in the record. The owner's instructions are to check whether Pointe has been set up on this Mac and, if so, attach the session to the voice.\nDecided: Owner's instruction: run the first-run check with --needed before anything else. If it prints needed, tell the owner to run the setup command and stop; otherwise run the attach command.\nStill open: Does the first-run check print needed (Pointe never set up on this Mac)?; If not, does the attach command succeed? The first run downloads about 180 MB, with a 10-minute timeout.; Is this machine a node? If so, the call and its page are on the hub it names.\nNext move: Run the first-run check with --needed and act on its output.\nNames: Pointe; claude-voice-attach; voice-first-run; pointe key <vendor>; /pointe:setup; daemon.log"}, {"role": "user", "content": "[voice connected] Active session: depot-docs/main. Other sessions: tariff/main (Nothing has run yet. The owner's only request so far is to check whether Pointe is set up, then attach this session to the voice.); tariff-web/main (Just started. The owner asked for the first-run check and then the voice attach. Neither command's output is in the record, so it is unknown whether Pointe is set up or whether the attach succeeded.); depot/main (Nothing has run yet in the record. The owner's instructions start with a first-run check to see whether Pointe is set up, then an attach step.). Routing mode: orchestrator. Greet the user in one short sentence that says where it stands. Send nothing."}]
+2026-12-01 20:28:49.005 | DEBUG    | pipecat.audio.vad.silero:__init__:169 - Loading Silero VAD model...
+2026-12-01 20:28:49.044 | DEBUG    | pipecat.audio.vad.silero:__init__:194 - Loaded Silero VAD
+2026-12-01 20:28:49.079 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking Pipeline#0::Source -> FastAPIWebsocketInputTransport#0
+2026-12-01 20:28:49.079 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking FastAPIWebsocketInputTransport#0 -> PttGate#0
+2026-12-01 20:28:49.079 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking PttGate#0 -> WhisperIn#0
+2026-12-01 20:28:49.079 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking WhisperIn#0 -> VADProcessor#0
+2026-12-01 20:28:49.079 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking VADProcessor#0 -> MicGate#0
+2026-12-01 20:28:49.079 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking MicGate#0 -> SonioxSTTService#0
+2026-12-01 20:28:49.079 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking SonioxSTTService#0 -> SonioxEars#0
+2026-12-01 20:28:49.079 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking SonioxEars#0 -> FeedInjector#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking FeedInjector#0 -> BrainFront#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking BrainFront#0 -> MuteOut#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking MuteOut#0 -> VoiceOut#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking VoiceOut#0 -> ElevenLabsHttpTTSService#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking ElevenLabsHttpTTSService#0 -> Speed#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking Speed#0 -> BotSpeechTap#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking BotSpeechTap#0 -> MirrorEars#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking MirrorEars#0 -> WhisperOut#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking WhisperOut#0 -> FastAPIWebsocketOutputTransport#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking FastAPIWebsocketOutputTransport#0 -> PlayedTap#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking PlayedTap#0 -> Pipeline#0::Sink
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking voice::Source -> RTVIProcessor#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking RTVIProcessor#0 -> Pipeline#0
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.processors.frame_processor:link:705 - Linking Pipeline#0 -> voice::Sink
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.workers.runner:add_workers:230 - WorkerRunner 'runner-723a9fb2': added worker 'voice'
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.workers.runner:run:273 - WorkerRunner 'runner-723a9fb2': started running
+2026-12-01 20:28:49.080 | DEBUG    | pipecat.workers.runner:_start_worker:459 - WorkerRunner 'runner-723a9fb2': starting worker 'voice'
+2026-12-01 20:28:49.081 | DEBUG    | pipecat.audio.vad.vad_analyzer:set_params:157 - Setting VAD params to: confidence=0.7 start_secs=0.2 stop_secs=0.2 min_volume=0.6
+2026-12-01 20:28:49.081 | DEBUG    | pipecat.services.soniox.stt:_connect_websocket:616 - Connecting to Soniox STT
+2026-12-01 20:28:49.082 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:28:49.082 | DEBUG    | pipecat.pipeline.worker:_wait_for_pipeline_start:1327 - voice: Starting. Waiting for StartFrame#0 to reach the end of the pipeline...
+2026-12-01 20:28:49.082 | INFO     | __main__:process_frame:5532 - ptt: the call starts with the microphone always
+2026-12-01 20:28:49.083 | INFO     | __main__:on_connected:13919 - client connected, front=brain Setup(brain='anthropic:claude-sonnet-5-5', reader='anthropic:claude-sonnet-5-5', checker='gemini:gemini-3.5-flash-lite', ears='soniox', mouth='elevenlabs:eleven_v4_turbo', notes=[]) model=default, sessions: depot-docs/main, tariff/main, tariff-web/main, depot/main
+2026-12-01 20:28:49.083 | DEBUG    | pipecat.workers.runner:add_workers:230 - WorkerRunner 'runner-723a9fb2': added worker 'session:624296c7-c335-4309-bbeb-d6bd61737936'
+2026-12-01 20:28:49.083 | DEBUG    | pipecat.workers.runner:_start_worker:459 - WorkerRunner 'runner-723a9fb2': starting worker 'session:624296c7-c335-4309-bbeb-d6bd61737936'
+2026-12-01 20:28:49.084 | DEBUG    | pipecat.registry.registry:register:132 - Worker 'session:624296c7-c335-4309-bbeb-d6bd61737936' ready (local)
+2026-12-01 20:28:49.084 | DEBUG    | pipecat.workers.runner:_send_registry:511 - WorkerRunner 'runner-723a9fb2': broadcasting registry: ['voice', 'session:624296c7-c335-4309-bbeb-d6bd61737936']
+2026-12-01 20:28:49.084 | DEBUG    | pipecat.workers.base_worker:_maybe_activate:1284 - Worker 'session:624296c7-c335-4309-bbeb-d6bd61737936': activated
+2026-12-01 20:28:49.084 | DEBUG    | pipecat.workers.runner:add_workers:230 - WorkerRunner 'runner-723a9fb2': added worker 'session:2e7a8655-d06a-4ffe-9527-21a7ab916c8b'
+2026-12-01 20:28:49.084 | DEBUG    | pipecat.workers.runner:_start_worker:459 - WorkerRunner 'runner-723a9fb2': starting worker 'session:2e7a8655-d06a-4ffe-9527-21a7ab916c8b'
+2026-12-01 20:28:49.085 | DEBUG    | pipecat.registry.registry:register:132 - Worker 'session:2e7a8655-d06a-4ffe-9527-21a7ab916c8b' ready (local)
+2026-12-01 20:28:49.085 | DEBUG    | pipecat.workers.runner:_send_registry:511 - WorkerRunner 'runner-723a9fb2': broadcasting registry: ['voice', 'session:624296c7-c335-4309-bbeb-d6bd61737936', 'session:2e7a8655-d06a-4ffe-9527-21a7ab916c8b']
+2026-12-01 20:28:49.085 | DEBUG    | pipecat.workers.base_worker:_maybe_activate:1284 - Worker 'session:2e7a8655-d06a-4ffe-9527-21a7ab916c8b': activated
+2026-12-01 20:28:49.085 | DEBUG    | pipecat.workers.runner:add_workers:230 - WorkerRunner 'runner-723a9fb2': added worker 'session:16780f04-cc10-47e9-b8fa-58f1bb7a5f52'
+2026-12-01 20:28:49.085 | DEBUG    | pipecat.workers.runner:_start_worker:459 - WorkerRunner 'runner-723a9fb2': starting worker 'session:16780f04-cc10-47e9-b8fa-58f1bb7a5f52'
+2026-12-01 20:28:49.085 | DEBUG    | pipecat.registry.registry:register:132 - Worker 'session:16780f04-cc10-47e9-b8fa-58f1bb7a5f52' ready (local)
+2026-12-01 20:28:49.085 | DEBUG    | pipecat.workers.runner:_send_registry:511 - WorkerRunner 'runner-723a9fb2': broadcasting registry: ['voice', 'session:624296c7-c335-4309-bbeb-d6bd61737936', 'session:2e7a8655-d06a-4ffe-9527-21a7ab916c8b', 'session:16780f04-cc10-47e9-b8fa-58f1bb7a5f52']
+2026-12-01 20:28:49.086 | DEBUG    | pipecat.workers.base_worker:_maybe_activate:1284 - Worker 'session:16780f04-cc10-47e9-b8fa-58f1bb7a5f52': activated
+2026-12-01 20:28:49.086 | DEBUG    | pipecat.workers.runner:add_workers:230 - WorkerRunner 'runner-723a9fb2': added worker 'session:34292ada-1688-4f75-ac22-db12fd304aab'
+2026-12-01 20:28:49.086 | DEBUG    | pipecat.workers.runner:_start_worker:459 - WorkerRunner 'runner-723a9fb2': starting worker 'session:34292ada-1688-4f75-ac22-db12fd304aab'
+2026-12-01 20:28:49.086 | DEBUG    | pipecat.registry.registry:register:132 - Worker 'session:34292ada-1688-4f75-ac22-db12fd304aab' ready (local)
+2026-12-01 20:28:49.086 | DEBUG    | pipecat.workers.runner:_send_registry:511 - WorkerRunner 'runner-723a9fb2': broadcasting registry: ['voice', 'session:624296c7-c335-4309-bbeb-d6bd61737936', 'session:2e7a8655-d06a-4ffe-9527-21a7ab916c8b', 'session:16780f04-cc10-47e9-b8fa-58f1bb7a5f52', 'session:34292ada-1688-4f75-ac22-db12fd304aab']
+2026-12-01 20:28:49.086 | DEBUG    | pipecat.workers.base_worker:_maybe_activate:1284 - Worker 'session:34292ada-1688-4f75-ac22-db12fd304aab': activated
+2026-12-01 20:28:49.330 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 9
+2026-12-01 20:28:49.330 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:49.340 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:49.372 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:49.584 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 7
+2026-12-01 20:28:49.584 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:49.590 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:49.596 | DEBUG    | pipecat.services.soniox.stt:_connect_websocket:659 - Connected to Soniox STT
+2026-12-01 20:28:49.611 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:49.840 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 19
+2026-12-01 20:28:49.842 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:50.097 | DEBUG    | pipecat.registry.registry:register:132 - Worker 'voice' ready (local)
+2026-12-01 20:28:50.097 | DEBUG    | pipecat.workers.runner:_send_registry:511 - WorkerRunner 'runner-723a9fb2': broadcasting registry: ['voice', 'session:624296c7-c335-4309-bbeb-d6bd61737936', 'session:2e7a8655-d06a-4ffe-9527-21a7ab916c8b', 'session:16780f04-cc10-47e9-b8fa-58f1bb7a5f52', 'session:34292ada-1688-4f75-ac22-db12fd304aab']
+2026-12-01 20:28:50.097 | DEBUG    | pipecat.workers.base_worker:_maybe_activate:1284 - Worker 'voice': activated
+2026-12-01 20:28:50.097 | DEBUG    | pipecat.pipeline.worker:_wait_for_pipeline_start:1344 - voice: StartFrame#0 reached the end of the pipeline, pipeline is now ready.
+2026-12-01 20:28:50.180 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 18
+2026-12-01 20:28:50.180 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:50.229 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:50.569 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 15
+2026-12-01 20:28:50.569 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:50.578 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:50.596 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:50.954 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 14
+2026-12-01 20:28:50.956 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:50.995 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:51.145 | INFO     | __main__:usage:1777 - brain step: 1046 ms, 8437 tokens in, 6121 of them cached
+2026-12-01 20:28:51.146 | INFO     | brain:_run:841 - speech refused: 'Connected to four sessions: depot-docs, tariff, tariff-web and depot. All are idle, none needs anything from you.': That lists more than 3 things. Name the 3 that matter most, say how many more there are, and stop: they will ask for the rest.
+2026-12-01 20:28:51.288 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 19
+2026-12-01 20:28:51.288 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:51.296 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:51.553 | INFO     | __main__:_refresh_brief:3880 - notes on tariff/main updated: {"goal": "Join this Claude Code session to the Pointe voice assistant on this Mac so the owner can talk to it hands-free.", "state": "Done. The session joined Pointe as `tariff/main`. The attach succeeded, so Pointe was already set up. The record does not say whether this machine is a node.", "decisions": [], "ruled_out": [], "open": ["Whether this machine is a node (the output shown does not say)"], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Tell the owner the session joined the voice as tariff/main. Add that permission prompts are read aloud and a spoken yes or no answers them. A spoken yes to a conversational question may not count, so they may be asked to type before anything is sent, merged or deleted. Hanging up sends prompts back to the terminal.", "people_and_names": ["Pointe", "tariff/main", "claude-voice-attach", "voice-first-run", "/pointe:setup", "pointe key <vendor>"]}
+2026-12-01 20:28:51.642 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 18
+2026-12-01 20:28:51.642 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:51.678 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:51.812 | INFO     | __main__:_refresh_brief:3880 - notes on depot-docs/main updated: {"goal": "Join this Claude Code session to the Pointe voice assistant so the owner can talk with it hands-free.", "state": "Done: the session joined Pointe as depot-docs/main. The record does not show the first-run check output, but the attach went through and the voice tab or phone app is where the owner talks to it.", "decisions": ["Owner's instruction: run the first-run check with --needed before anything else. If it prints needed, tell the owner to run the setup command and stop; otherwise run the attach command.", "Session is named depot-docs/main for voice."], "ruled_out": [], "open": ["Whether this machine is a node is not stated in the record; if it is, the call and its page are on the hub it names."], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Talk to the session by voice; use voice-open to reopen the tab if needed.", "people_and_names": ["Pointe", "depot-docs/main", "claude-voice-attach", "voice-first-run", "voice-open", "pointe key <vendor>", "/pointe:setup", "daemon.log"]}
+2026-12-01 20:28:51.813 | INFO     | __main__:_refresh_brief:3880 - notes on tariff-web/main updated: {"goal": "Attach this session to the Pointe voice assistant so the owner can talk with it hands-free.", "state": "Done. The session joined Pointe as tariff-web/main. It is not on a node, so the call and its page stay on this Mac.", "decisions": ["The owner asked for the first-run check to run before anything else; if it had printed needed, the session would only tell the owner to run the setup command and stop. The attach ran, so the check evidently did not print needed."], "ruled_out": [], "open": ["Whether the first-run check's literal output was needed or not is not shown, but the attach going ahead implies not.", "Spoken yes/no to conversational questions may not count, so the owner may need to type before anything is sent, merged or deleted."], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Nothing pending on the attach; ask the owner what they want to work on in tariff-web/main.", "people_and_names": ["Pointe", "claude-voice-attach", "voice-first-run", "/pointe:setup", "tariff-web/main"]}
+2026-12-01 20:28:52.030 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 14
+2026-12-01 20:28:52.030 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:52.048 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:52.166 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:52.223 | INFO     | __main__:usage:1777 - brain step: 1076 ms, 8581 tokens in, 8433 of them cached
+2026-12-01 20:28:52.224 | INFO     | __main__:_speak:2231 - speak: 'Connected to four sessions, starting with depot-docs, tariff and tariff-web. All are idle and none needs anything from you.'
+2026-12-01 20:28:52.225 | DEBUG    | pipecat.services.tts_service:_synthesize_text:1971 - ElevenLabsHttpTTSService#0: Generating TTS [Connected to four sessions, starting with depot-docs, tariff and tariff-web. All are idle and none needs anything from you.]
+2026-12-01 20:28:52.332 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 13
+2026-12-01 20:28:52.332 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:175 - ElevenLabsHttpTTSService#0 TTFB: 0.108s
+2026-12-01 20:28:52.332 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:52.372 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:52.466 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 123
+2026-12-01 20:28:52.466 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:52.467 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:751 - Bot started speaking
+2026-12-01 20:28:52.478 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:52.479 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:process_ttfa_metrics:228 - ElevenLabsHttpTTSService#0 TTFA: 0.155s (0.047s leading silence)
+2026-12-01 20:28:52.486 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:28:53.355 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:308 - ElevenLabsHttpTTSService#0 processing time: 1.131s
+2026-12-01 20:28:53.355 | DEBUG    | pipecat.services.tts_service:_finish_tts_context:1613 - ElevenLabsHttpTTSService#0 cleaning up TTS context b65c6978-bcd6-4bb9-88e8-9bf0182e8731
+2026-12-01 20:28:53.355 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:28:53.749 | INFO     | __main__:_refresh_brief:3880 - notes on depot/main updated: {"goal": "Join this Claude Code session to the Pointe voice assistant on this Mac, if Pointe is already set up.", "state": "Done: the session joined Pointe as `depot/main`. It is not active yet, so no call is up.", "decisions": [], "ruled_out": [], "open": ["Whether the owner wants to start a call now, since none is up", "Whether a different voice name than `depot/main` is wanted: none requested in the record"], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Tell the owner the session joined as `depot/main`, and explain how approvals work: prompts are read out during a call and a spoken yes or no answers them; after hang-up they return to the terminal.", "people_and_names": ["Pointe", "depot/main", "claude-voice-attach", "voice-first-run", "/pointe:setup", "pointe key <vendor>", "pointe node status"]}
+2026-12-01 20:28:55.840 | DEBUG    | __main__:_receive:2980 - mirror heard: 'Connected to 4 sess'
+2026-12-01 20:28:57.694 | DEBUG    | __main__:_receive:2980 - mirror heard: 'ions, starting with depot-docs,'
+2026-12-01 20:29:00.368 | DEBUG    | pipecat.transports.base_output:_handle_frame:922 - Bot stopped speaking based on TTSStoppedFrame
+2026-12-01 20:29:00.368 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:856 - Bot stopped speaking
+2026-12-01 20:29:00.369 | INFO     | __main__:_journal_bot_turn:3011 - bot said: 'Connected to four sessions, starting with depot-docs, tariff and tariff-web. All are idle and none needs anything from you.'
+2026-12-01 20:29:00.584 | DEBUG    | __main__:_receive:2980 - mirror heard: ' tariff, and tariff-web, all are idle and none needs anything from you.'
+2026-12-01 20:29:04.904 | DEBUG    | pipecat.processors.frame_processor:broadcast_interruption:1050 - FeedInjector#0: broadcasting interruption
+2026-12-01 20:29:04.905 | INFO     | __main__:_apply_mode:10217 - mode -> session on tariff/main
+2026-12-01 20:29:04.906 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:29:05.256 | INFO     | __main__:focus_by_click:11996 - focus by click -> tariff/main
+2026-12-01 20:29:05.257 | INFO     | __main__:_speak:2231 - speak: "I'm now in session tariff. It's not waiting on anything. Last state: Done. The session joined Pointe as `tariff`. The attach succeeded, so Pointe was already set up. The record does not say whether this machine is a node."
+2026-12-01 20:29:05.258 | INFO     | __main__:activate:10154 - active session -> tariff/main
+2026-12-01 20:29:05.260 | DEBUG    | pipecat.services.tts_service:_synthesize_text:1971 - ElevenLabsHttpTTSService#0: Generating TTS [I'm now in session tariff. It's not waiting on anything. Last state: Done. The session joined Pointe as `tariff`. The attach succeeded, so Pointe was already set up. The record does not say whether this machine is a node.]
+2026-12-01 20:29:05.462 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 221
+2026-12-01 20:29:05.466 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:175 - ElevenLabsHttpTTSService#0 TTFB: 0.206s
+2026-12-01 20:29:05.467 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:process_ttfa_metrics:228 - ElevenLabsHttpTTSService#0 TTFA: 0.250s (0.044s leading silence)
+2026-12-01 20:29:05.468 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:751 - Bot started speaking
+2026-12-01 20:29:06.841 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:308 - ElevenLabsHttpTTSService#0 processing time: 1.581s
+2026-12-01 20:29:06.842 | DEBUG    | pipecat.services.tts_service:_finish_tts_context:1613 - ElevenLabsHttpTTSService#0 cleaning up TTS context 19482d9d-18e9-41bf-a2dd-1c234023ac7d
+2026-12-01 20:29:06.842 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:29:08.840 | DEBUG    | __main__:_receive:2980 - mirror heard: " I'm now in session tari"
+2026-12-01 20:29:10.698 | DEBUG    | __main__:_receive:2980 - mirror heard: "ff. It's not waiting on anything."
+2026-12-01 20:29:12.555 | DEBUG    | __main__:_receive:2980 - mirror heard: ' Last state: done.'
+2026-12-01 20:29:14.408 | DEBUG    | __main__:_receive:2980 - mirror heard: ' The session joined Pointe as tari'
+2026-12-01 20:29:19.209 | DEBUG    | pipecat.transports.base_output:_handle_frame:922 - Bot stopped speaking based on TTSStoppedFrame
+2026-12-01 20:29:19.209 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:856 - Bot stopped speaking
+2026-12-01 20:29:19.210 | INFO     | __main__:_journal_bot_turn:3011 - bot said: "I'm now in session tariff. It's not waiting on anything. Last state: Done. The session joined Pointe as `tariff`. The attach succeeded, so Pointe was already set up. The record does not say whether this machine is a node."
+2026-12-01 20:29:19.386 | DEBUG    | __main__:_receive:2980 - mirror heard: 'ff. The attach succeeded, so Pointe was already set up. The record does not say whether this machine is a node.'
+2026-12-01 20:29:21.693 | INFO     | __main__:_on_user_utterance:6305 - user said: 'Add a line with the word pebble to the notes file.'
+2026-12-01 20:29:22.443 | INFO     | vendors:_anthropic_stream:663 - reply not read as it is written: send_to_claude_code came first
+2026-12-01 20:29:22.852 | INFO     | __main__:usage:1777 - brain step: 1156 ms, 13116 tokens in, 8473 of them cached
+2026-12-01 20:29:22.925 | INFO     | __main__:_cue_watch:14303 - waiting sound, 1.23 s after the turn was taken
+2026-12-01 20:29:23.390 | INFO     | __main__:_send_now:8718 - -> tariff/main: 'Add a line containing the word "pebble" to the notes file.' (routing: session mode)
+2026-12-01 20:29:23.391 | INFO     | __main__:record:10437 - tool send_to_claude_code({"message": "Add a line containing the word \"pebble\" to the notes file.", "session": "tariff/main"}) -> {"sent_to": ["tariff/main"], "routing": "session mode", "note": "Sent is not done: say you asked Claude, not that it happened."}
+2026-12-01 20:29:23.392 | INFO     | __main__:_speak:2231 - speak: 'Sent to tariff.'
+2026-12-01 20:29:23.392 | DEBUG    | pipecat.services.tts_service:_synthesize_text:1971 - ElevenLabsHttpTTSService#0: Generating TTS [Sent to tariff.]
+2026-12-01 20:29:23.392 | DEBUG    | phrases:run_tts:51 - phrase from memory: 'Sent to tariff.'
+2026-12-01 20:29:23.392 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:175 - ElevenLabsHttpTTSService#0 TTFB: 0.000s
+2026-12-01 20:29:23.392 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:308 - ElevenLabsHttpTTSService#0 processing time: 0.000s
+2026-12-01 20:29:23.393 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:process_ttfa_metrics:228 - ElevenLabsHttpTTSService#0 TTFA: 0.083s (0.083s leading silence)
+2026-12-01 20:29:23.393 | DEBUG    | pipecat.utils.context.aggregated_frame_sequencer:force_complete:702 - ElevenLabsHttpTTSService#0 force-completing slot with remaining text 'Sent to tariff.'
+2026-12-01 20:29:23.393 | DEBUG    | pipecat.services.tts_service:_finish_tts_context:1613 - ElevenLabsHttpTTSService#0 cleaning up TTS context 8cf780fe-f6df-437f-83f9-b6f7e0f8126d
+2026-12-01 20:29:23.393 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:29:23.395 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:751 - Bot started speaking
+2026-12-01 20:29:23.396 | INFO     | __main__:_log_timing:1758 - turn timing: {"from":"settled","t0":1796149761.694,"brain_sent":2,"first_token":750,"reply":1158,"checked":1699,"tts_request":1700,"tts_first_byte":1701,"first_sound":1703,"steps":1,"context":13116,"cached":8473}
+2026-12-01 20:29:24.336 | DEBUG    | pipecat.transports.base_output:_handle_frame:922 - Bot stopped speaking based on TTSStoppedFrame
+2026-12-01 20:29:24.337 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:856 - Bot stopped speaking
+2026-12-01 20:29:24.337 | INFO     | __main__:_journal_bot_turn:3011 - bot said: 'Sent to tariff.'
+2026-12-01 20:29:24.656 | DEBUG    | __main__:_receive:2980 - mirror heard: ' Sent to tariff.'
+2026-12-01 20:29:25.452 | INFO     | __main__:feed:3495 - feed: '[tariff/main: claude-code is using Bash, perhaps still waiting for approval] Look for notes files in the repo'
+2026-12-01 20:29:27.255 | INFO     | __main__:feed:3495 - feed: '[tariff/main: claude-code is using Bash, perhaps still waiting for approval] Show end of NOTES.md'
+2026-12-01 20:29:28.459 | INFO     | __main__:feed:3495 - feed: '[tariff/main: claude-code is using Read, perhaps still waiting for approval] /private<run>/p04-r1/repos/tariff/NOTES.md'
+2026-12-01 20:29:29.325 | INFO     | __main__:_refresh_brief:3880 - notes on tariff/main updated: {"goal": "Join this Claude Code session to the Pointe voice assistant on this Mac so the owner can talk to it hands-free.", "state": "The session joined Pointe as `tariff/main`. Since then the owner asked by voice to add a line with the word pebble to the notes file. The record does not show that this has been done.", "decisions": ["Owner asked by voice, in their own words, to add a line with the word pebble to the notes file (a relayed copy of the same request also arrived from another Claude session)."], "ruled_out": [], "open": ["Whether the pebble line was actually added to the notes file (not confirmed in the record)", "Which notes file is meant (not specified)", "Whether this machine is a node (the output shown does not say)"], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Add a line containing the word pebble to the notes file, then confirm to the owner that it was done. If the notes file is ambiguous, ask which one.", "people_and_names": ["Pointe", "tariff/main", "claude-voice-attach", "voice-first-run", "/pointe:setup", "pointe key <vendor>", "pebble", "voice assistant #c26e"]}
+2026-12-01 20:29:29.964 | INFO     | __main__:feed:3495 - feed: '[tariff/main: claude-code is using Edit, perhaps still waiting for approval] /private<run>/p04-r1/repos/tariff/NOTES.md'
+2026-12-01 20:29:31.169 | INFO     | __main__:feed:3414 - feed +respond (a short report, before the reader): 'Tariff added a line containing "pebble" to NOTES, under the existing heading. The file is in the repo root, and it didn\'t commit it.'
+2026-12-01 20:29:31.170 | INFO     | __main__:_queue_update:1124 - update queued, 1 waiting: the floor is free
+2026-12-01 20:29:31.170 | INFO     | __main__:_say_verbatim:1274 - short answer said as it came: 'Tariff added a line containing "pebble" to NOTES, under the existing heading. The file is in the repo root, and it didn\'t commit it.'
+2026-12-01 20:29:31.170 | INFO     | __main__:_speak:2231 - speak: 'Tariff added a line containing "pebble" to NOTES, under the existing heading. The file is in the repo root, and it didn\'t commit it.'
+2026-12-01 20:29:31.176 | DEBUG    | pipecat.services.tts_service:_synthesize_text:1971 - ElevenLabsHttpTTSService#0: Generating TTS [Tariff added a line containing "pebble" to NOTES, under the existing heading. The file is in the repo root, and it didn't commit it.]
+2026-12-01 20:29:31.435 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 132
+2026-12-01 20:29:31.436 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:175 - ElevenLabsHttpTTSService#0 TTFB: 0.259s
+2026-12-01 20:29:31.436 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:29:31.438 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:751 - Bot started speaking
+2026-12-01 20:29:31.461 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:process_ttfa_metrics:228 - ElevenLabsHttpTTSService#0 TTFA: 0.310s (0.051s leading silence)
+2026-12-01 20:29:32.292 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:308 - ElevenLabsHttpTTSService#0 processing time: 1.116s
+2026-12-01 20:29:32.293 | DEBUG    | pipecat.services.tts_service:_finish_tts_context:1613 - ElevenLabsHttpTTSService#0 cleaning up TTS context 4bf34343-31d2-4fca-8eba-4c6c30ac7e4b
+2026-12-01 20:29:32.293 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:29:34.819 | DEBUG    | __main__:_receive:2980 - mirror heard: ' Tariff added a line con'
+2026-12-01 20:29:35.688 | INFO     | __main__:_refresh_brief:3880 - notes on tariff/main updated: {"goal": "Join this Claude Code session to the Pointe voice assistant on this Mac so the owner can talk to it hands-free.", "state": "The session joined Pointe as `tariff/main`. The owner asked by voice for a line with the word pebble in the notes file; Claude Code reports it added that line to NOTES.md in the repo root, under the existing heading, and did not commit it.", "decisions": ["Owner asked by voice, in their own words, to add a line with the word pebble to the notes file (a relayed copy of the same request also arrived from another Claude session)."], "ruled_out": [], "open": ["Whether the owner wants the NOTES.md change committed (it is not committed)", "Whether this machine is a node (the output shown does not say)"], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Tell the owner the pebble line is in NOTES.md, uncommitted, and ask if they want it committed.", "people_and_names": ["Pointe", "tariff/main", "claude-voice-attach", "voice-first-run", "/pointe:setup", "pointe key <vendor>", "pebble", "NOTES.md", "voice assistant #c26e"]}
+2026-12-01 20:29:38.938 | DEBUG    | pipecat.transports.base_output:_handle_frame:922 - Bot stopped speaking based on TTSStoppedFrame
+2026-12-01 20:29:38.938 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:856 - Bot stopped speaking
+2026-12-01 20:29:38.939 | INFO     | __main__:_journal_bot_turn:3011 - bot said: 'Tariff added a line containing "pebble" to NOTES, under the existing heading. The file is in the repo root, and it didn\'t commit it.'
+2026-12-01 20:29:39.120 | DEBUG    | __main__:_receive:2980 - mirror heard: "taining pebble to notes under the existing heading. The file is in the repo route, and it didn't commit it."
+2026-12-01 20:29:41.231 | INFO     | __main__:_on_user_utterance:6305 - user said: 'No, I meant depot docs, not tariff.'
+2026-12-01 20:29:42.449 | INFO     | __main__:_cue_watch:14303 - waiting sound, 1.22 s after the turn was taken
+2026-12-01 20:29:42.503 | INFO     | vendors:_anthropic_stream:663 - reply not read as it is written: send_to_claude_code came first
+2026-12-01 20:29:42.863 | INFO     | __main__:usage:1777 - brain step: 1629 ms, 14696 tokens in, 13112 of them cached
+2026-12-01 20:29:42.866 | INFO     | __main__:_send_now:8718 - -> tariff/main: 'Add a line containing the word "pebble" to the notes file.' (routing: session mode)
+2026-12-01 20:29:42.868 | INFO     | __main__:record:10437 - tool send_to_claude_code({"message": "Add a line containing the word \"pebble\" to the notes file.", "session": "depot-docs/main"}) -> {"sent_to": ["tariff/main"], "routing": "session mode", "note": "Sent is not done: say you asked Claude, not that it happened."}
+2026-12-01 20:29:42.869 | INFO     | __main__:_speak:2231 - speak: 'Sent to tariff.'
+2026-12-01 20:29:42.870 | DEBUG    | pipecat.services.tts_service:_synthesize_text:1971 - ElevenLabsHttpTTSService#0: Generating TTS [Sent to tariff.]
+2026-12-01 20:29:42.870 | DEBUG    | phrases:run_tts:51 - phrase from memory: 'Sent to tariff.'
+2026-12-01 20:29:42.870 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:175 - ElevenLabsHttpTTSService#0 TTFB: 0.000s
+2026-12-01 20:29:42.870 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:308 - ElevenLabsHttpTTSService#0 processing time: 0.001s
+2026-12-01 20:29:42.871 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:process_ttfa_metrics:228 - ElevenLabsHttpTTSService#0 TTFA: 0.083s (0.083s leading silence)
+2026-12-01 20:29:42.871 | DEBUG    | pipecat.utils.context.aggregated_frame_sequencer:force_complete:702 - ElevenLabsHttpTTSService#0 force-completing slot with remaining text 'Sent to tariff.'
+2026-12-01 20:29:42.871 | DEBUG    | pipecat.services.tts_service:_finish_tts_context:1613 - ElevenLabsHttpTTSService#0 cleaning up TTS context cdd3e9c3-701d-43f6-a589-22e9762c7279
+2026-12-01 20:29:42.871 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:29:42.874 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:751 - Bot started speaking
+2026-12-01 20:29:42.876 | INFO     | __main__:_log_timing:1758 - turn timing: {"from":"settled","t0":1796149781.232,"brain_sent":3,"first_token":692,"reply":1631,"checked":1637,"tts_request":1639,"tts_first_byte":1640,"first_sound":1644,"steps":1,"context":14696,"cached":13112}
+2026-12-01 20:29:43.815 | DEBUG    | pipecat.transports.base_output:_handle_frame:922 - Bot stopped speaking based on TTSStoppedFrame
+2026-12-01 20:29:43.815 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:856 - Bot stopped speaking
+2026-12-01 20:29:43.816 | INFO     | __main__:_journal_bot_turn:3011 - bot said: 'Sent to tariff.'
+2026-12-01 20:29:43.984 | DEBUG    | __main__:_receive:2980 - mirror heard: ' Sent to tariff.'
+2026-12-01 20:29:45.594 | INFO     | __main__:feed:3495 - feed: '[tariff/main: claude-code is using Read, perhaps still waiting for approval] /private<run>/p04-r1/repos/tariff/NOTES.md'
+2026-12-01 20:29:49.524 | INFO     | __main__:feed:3495 - feed +respond: '[tariff/main: claude-code finished its turn] Tell the user this in English, no longer than it is, keeping every number and caveat and adding nothing:\nThe pebble line was already in the notes file, so Claude treated the second request as a repeat and added nothing. Say so if you wanted a second line. Also, you said depot docs, not tariff; Claude did not address that in this message.'
+2026-12-01 20:29:49.524 | INFO     | __main__:_queue_update:1124 - update queued, 1 waiting: the floor is free
+2026-12-01 20:29:50.675 | INFO     | __main__:usage:1777 - brain step: 1143 ms, 15813 tokens in, 14692 of them cached
+2026-12-01 20:29:50.676 | INFO     | __main__:_speak:2231 - speak: 'My mistake: the correction went to tariff again, not depot docs. Tariff added nothing, since the pebble line was already there. Want me to switch to depot docs and send it there?'
+2026-12-01 20:29:50.678 | DEBUG    | pipecat.services.tts_service:_synthesize_text:1971 - ElevenLabsHttpTTSService#0: Generating TTS [My mistake: the correction went to tariff again, not depot docs. Tariff added nothing, since the pebble line was already there. Want me to switch to depot docs and send it there?]
+2026-12-01 20:29:50.838 | INFO     | __main__:_refresh_brief:3880 - notes on tariff/main updated: {"goal": "Join this Claude Code session to the Pointe voice assistant so the owner can talk to it hands-free, and get the owner's notes-file edit made in the right place.", "state": "The session joined Pointe as `tariff/main`. Claude Code added a pebble line to NOTES.md in this repo (tariff), uncommitted. The owner has now said they meant depot docs, not tariff, so the edit may be in the wrong place. A second relayed pebble request (#bab9) arrived and had not been answered in the record.", "decisions": ["Owner asked by voice to add a line with the word pebble to the notes file.", "Owner then corrected: they meant depot docs, not tariff. This replaces the assumption that the notes file in this repo was the target."], "ruled_out": ["The tariff repo's NOTES.md as the target of the pebble line, per the owner's correction."], "open": ["Which file in depot docs the owner means by the notes file", "Whether to remove the pebble line already added to NOTES.md in this repo (uncommitted)", "Whether the second relayed pebble request (#bab9) should be ignored as a duplicate", "Whether this machine is a node (the output shown does not say)"], "waiting_on_user": "", "waiting_on_others": [], "owner_promised": [], "next_move": "Tell the owner the pebble line went into the tariff NOTES.md, uncommitted, and offer to remove it and add it to the depot docs notes file instead, after confirming which file.", "people_and_names": ["Pointe", "tariff/main", "claude-voice-attach", "voice-first-run", "/pointe:setup", "pointe key <vendor>", "pebble", "NOTES.md", "depot docs", "voice assistant #c26e", "voice assistant #bab9"]}
+2026-12-01 20:29:50.925 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 178
+2026-12-01 20:29:50.925 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:175 - ElevenLabsHttpTTSService#0 TTFB: 0.247s
+2026-12-01 20:29:50.925 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:29:50.926 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:751 - Bot started speaking
+2026-12-01 20:29:50.951 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:process_ttfa_metrics:228 - ElevenLabsHttpTTSService#0 TTFA: 0.335s (0.088s leading silence)
+2026-12-01 20:29:50.959 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:29:52.112 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:308 - ElevenLabsHttpTTSService#0 processing time: 1.434s
+2026-12-01 20:29:52.112 | DEBUG    | pipecat.services.tts_service:_finish_tts_context:1613 - ElevenLabsHttpTTSService#0 cleaning up TTS context fbe0b933-ca0b-4fe9-8bd3-d7cba79d4478
+2026-12-01 20:29:52.112 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:29:54.310 | DEBUG    | __main__:_receive:2980 - mirror heard: ' My mistake. The'
+2026-12-01 20:29:54.711 | INFO     | __main__:_refresh_brief:3880 - notes on tariff/main updated: {"goal": "Get the owner's pebble line added to the right notes file, with this session joined to the Pointe voice assistant for hands-free talk.", "state": "The session joined Pointe as `tariff/main`. A pebble line was added to NOTES.md in this tariff repo at line 3, uncommitted. The owner then said they meant depot docs, not tariff, so the edit is in the wrong place. A second relayed request (#bab9) was treated as a duplicate and nothing was added.", "decisions": ["Owner asked by voice to add a line with the word pebble to the notes file.", "Owner then corrected: they meant depot docs, not tariff. This replaces the assumption that the tariff notes file was the target.", "Claude did not add a duplicate pebble line for the second relayed request (#bab9); that was Claude's call, not the owner's."], "ruled_out": ["The tariff repo's NOTES.md as the target of the pebble line, per the owner's correction."], "open": ["Which file in depot docs the owner means by the notes file", "Whether to remove the pebble line already added to NOTES.md in this repo (uncommitted)", "Whether the owner wants a second pebble line, since #bab9 was treated as a repeat", "Whether this machine is a node (the output does not say)"], "waiting_on_user": "Confirm which file in depot docs is the notes file, and whether to remove the pebble line from the tariff NOTES.md.", "waiting_on_others": [], "owner_promised": [], "next_move": "Tell the owner the pebble line went into the tariff NOTES.md, uncommitted, and offer to remove it and add it to the depot docs notes file once they confirm which file.", "people_and_names": ["Pointe", "tariff/main", "claude-voice-attach", "voice-first-run", "/pointe:setup", "pebble", "NOTES.md", "depot docs", "voice assistant #c26e", "voice assistant #bab9"]}
+2026-12-01 20:29:56.162 | DEBUG    | __main__:_receive:2980 - mirror heard: ' correction went to tariff again, not'
+2026-12-01 20:29:58.017 | DEBUG    | __main__:_receive:2980 - mirror heard: ' depot-docs. Tariff added'
+2026-12-01 20:30:00.988 | DEBUG    | pipecat.transports.base_output:_handle_frame:922 - Bot stopped speaking based on TTSStoppedFrame
+2026-12-01 20:30:00.988 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:856 - Bot stopped speaking
+2026-12-01 20:30:00.989 | INFO     | __main__:_journal_bot_turn:3011 - bot said: 'My mistake: the correction went to tariff again, not depot docs. Tariff added nothing, since the pebble line was already there. Want me to switch to depot docs and send it there?'
+2026-12-01 20:30:01.172 | DEBUG    | __main__:_receive:2980 - mirror heard: ' nothing, since the pebble line was already there. Want me to switch to depot-docs and send it there?'
+2026-12-01 20:30:03.582 | INFO     | __main__:_on_user_utterance:6305 - user said: 'Depot docs, please.'
+2026-12-01 20:30:04.226 | INFO     | vendors:_anthropic_stream:663 - reply not read as it is written: switch_session came first
+2026-12-01 20:30:04.801 | INFO     | __main__:_cue_watch:14303 - waiting sound, 1.22 s after the turn was taken
+2026-12-01 20:30:04.865 | INFO     | __main__:usage:1777 - brain step: 1281 ms, 16912 tokens in, 15809 of them cached
+2026-12-01 20:30:04.866 | INFO     | __main__:record:10437 - tool switch_session({"name": "depot-docs/main"}) -> {"error": "Not switched. The user did not ask to switch sessions."}
+2026-12-01 20:30:04.866 | INFO     | __main__:record:10437 - tool send_to_claude_code({"message": "Add a line containing the word \"pebble\" to the notes file.", "session": "depot-docs/main"}) -> {"error": "Not sent: the user named depot-docs/main, but session mode is pinned to tariff/main. Ask whether to switch to depot-docs/main."}
+2026-12-01 20:30:05.788 | INFO     | __main__:_speak_first:2242 - speak first: "Not sent: I'm pinned to tariff and couldn't reach depot docs."
+2026-12-01 20:30:05.789 | DEBUG    | pipecat.services.tts_service:_synthesize_text:1971 - ElevenLabsHttpTTSService#0: Generating TTS [Not sent: I'm pinned to tariff and couldn't reach depot docs.]
+2026-12-01 20:30:05.964 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 61
+2026-12-01 20:30:05.964 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:175 - ElevenLabsHttpTTSService#0 TTFB: 0.176s
+2026-12-01 20:30:05.964 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:30:05.965 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:process_ttfa_metrics:228 - ElevenLabsHttpTTSService#0 TTFA: 0.210s (0.034s leading silence)
+2026-12-01 20:30:05.967 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:751 - Bot started speaking
+2026-12-01 20:30:05.969 | INFO     | __main__:_log_timing:1758 - turn timing: {"from":"settled","t0":1796149803.583,"brain_sent":2,"first_token":644,"first_sentence":2205,"reply":1283,"checked":2206,"tts_request":2207,"tts_first_byte":2384,"first_sound":2386,"steps":1,"context":16912,"cached":15809,"early":true}
+2026-12-01 20:30:05.978 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:30:06.006 | INFO     | __main__:usage:1777 - brain step: 1139 ms, 18220 tokens in, 16908 of them cached
+2026-12-01 20:30:06.007 | INFO     | __main__:_speak_rest:2247 - speak: "Not sent: I'm pinned to tariff and couldn't reach depot docs. Should I switch to depot docs, then send it?"
+2026-12-01 20:30:06.526 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:308 - ElevenLabsHttpTTSService#0 processing time: 0.737s
+2026-12-01 20:30:06.526 | DEBUG    | pipecat.services.tts_service:_synthesize_text:1971 - ElevenLabsHttpTTSService#0: Generating TTS [Should I switch to depot docs, then send it?]
+2026-12-01 20:30:06.527 | DEBUG    | pipecat.services.tts_service:_finish_tts_context:1613 - ElevenLabsHttpTTSService#0 cleaning up TTS context 96804597-2272-47ba-bc1c-650b36f9f382
+2026-12-01 20:30:06.527 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:30:06.717 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 44
+2026-12-01 20:30:06.717 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:175 - ElevenLabsHttpTTSService#0 TTFB: 0.191s
+2026-12-01 20:30:06.717 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:process_ttfa_metrics:228 - ElevenLabsHttpTTSService#0 TTFA: 0.199s (0.008s leading silence)
+2026-12-01 20:30:07.120 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:30:07.120 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:308 - ElevenLabsHttpTTSService#0 processing time: 0.594s
+2026-12-01 20:30:07.121 | DEBUG    | pipecat.services.tts_service:_finish_tts_context:1613 - ElevenLabsHttpTTSService#0 cleaning up TTS context f38d8834-7577-42db-a9cf-97a39857ebce
+2026-12-01 20:30:07.121 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:30:09.344 | DEBUG    | __main__:_receive:2980 - mirror heard: " Not sent. I'"
+2026-12-01 20:30:09.468 | DEBUG    | pipecat.transports.base_output:_handle_frame:922 - Bot stopped speaking based on TTSStoppedFrame
+2026-12-01 20:30:09.468 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:856 - Bot stopped speaking
+2026-12-01 20:30:09.468 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:751 - Bot started speaking
+2026-12-01 20:30:09.470 | INFO     | __main__:_journal_bot_turn:3011 - bot said: "Not sent: I'm pinned to tariff and couldn't reach depot docs. Should I switch to depot docs, then send it?"
+2026-12-01 20:30:09.824 | DEBUG    | __main__:_receive:2980 - mirror heard: "m pinned to tariff and couldn't reach depot-docs. Should I switch to depot-docs, then send it?"
+2026-12-01 20:30:12.028 | DEBUG    | pipecat.transports.base_output:_handle_frame:922 - Bot stopped speaking based on TTSStoppedFrame
+2026-12-01 20:30:12.029 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:856 - Bot stopped speaking
+2026-12-01 20:30:14.599 | INFO     | __main__:_on_user_utterance:6305 - user said: 'Depot docs, please.'
+2026-12-01 20:30:15.216 | INFO     | vendors:_anthropic_stream:663 - reply not read as it is written: switch_session came first
+2026-12-01 20:30:15.391 | INFO     | __main__:usage:1777 - brain step: 790 ms, 18329 tokens in, 18216 of them cached
+2026-12-01 20:30:15.392 | INFO     | __main__:record:10437 - tool switch_session({"name": "depot-docs/main"}) -> {"error": "Not switched. The user did not ask to switch sessions."}
+2026-12-01 20:30:15.818 | INFO     | __main__:_cue_watch:14303 - waiting sound, 1.22 s after the turn was taken
+2026-12-01 20:30:16.711 | INFO     | __main__:_speak_first:2242 - speak first: "The switch didn't go through."
+2026-12-01 20:30:16.712 | DEBUG    | pipecat.services.tts_service:_synthesize_text:1971 - ElevenLabsHttpTTSService#0: Generating TTS [The switch didn't go through.]
+2026-12-01 20:30:16.885 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 29
+2026-12-01 20:30:16.885 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:175 - ElevenLabsHttpTTSService#0 TTFB: 0.174s
+2026-12-01 20:30:16.887 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:751 - Bot started speaking
+2026-12-01 20:30:16.889 | INFO     | __main__:_log_timing:1758 - turn timing: {"from":"settled","t0":1796149814.6,"brain_sent":1,"first_token":616,"first_sentence":2111,"reply":791,"checked":2111,"tts_request":2113,"tts_first_byte":2287,"first_sound":2289,"steps":1,"context":18329,"cached":18216,"early":true}
+2026-12-01 20:30:16.897 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:process_ttfa_metrics:228 - ElevenLabsHttpTTSService#0 TTFA: 0.231s (0.057s leading silence)
+2026-12-01 20:30:16.909 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:30:16.965 | INFO     | __main__:usage:1777 - brain step: 1573 ms, 18412 tokens in, 18325 of them cached
+2026-12-01 20:30:16.966 | INFO     | __main__:_speak_rest:2247 - speak: 'The switch didn\'t go through. Please say "switch to depot docs", and then I\'ll send the pebble line there.'
+2026-12-01 20:30:17.111 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:308 - ElevenLabsHttpTTSService#0 processing time: 0.400s
+2026-12-01 20:30:17.112 | DEBUG    | pipecat.services.tts_service:_synthesize_text:1971 - ElevenLabsHttpTTSService#0: Generating TTS [Please say "switch to depot docs", and then I'll send the pebble line there.]
+2026-12-01 20:30:17.112 | DEBUG    | pipecat.services.tts_service:_finish_tts_context:1613 - ElevenLabsHttpTTSService#0 cleaning up TTS context 475cd287-f0ff-4a2f-b65b-2e8ef9bc6e0f
+2026-12-01 20:30:17.112 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:30:17.290 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_tts_usage_metrics:370 - ElevenLabsHttpTTSService#0 usage characters: 76
+2026-12-01 20:30:17.291 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:175 - ElevenLabsHttpTTSService#0 TTFB: 0.179s
+2026-12-01 20:30:17.291 | WARNING  | pipecat.services.elevenlabs.tts:calculate_word_times:1036 - Invalid alignment data: chars=0, times=0
+2026-12-01 20:30:17.291 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:process_ttfa_metrics:228 - ElevenLabsHttpTTSService#0 TTFA: 0.219s (0.040s leading silence)
+2026-12-01 20:30:17.820 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:308 - ElevenLabsHttpTTSService#0 processing time: 0.708s
+2026-12-01 20:30:17.820 | DEBUG    | pipecat.services.tts_service:_finish_tts_context:1613 - ElevenLabsHttpTTSService#0 cleaning up TTS context 3bb32ffd-7ed3-4bf1-a763-434ea7290be8
+2026-12-01 20:30:17.820 | DEBUG    | pipecat.services.elevenlabs.tts:_reset_state:978 - ElevenLabsHttpTTSService#0: Reset internal state
+2026-12-01 20:30:18.308 | DEBUG    | pipecat.transports.base_output:_handle_frame:922 - Bot stopped speaking based on TTSStoppedFrame
+2026-12-01 20:30:18.308 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:856 - Bot stopped speaking
+2026-12-01 20:30:18.308 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:751 - Bot started speaking
+2026-12-01 20:30:18.310 | INFO     | __main__:_journal_bot_turn:3011 - bot said: 'The switch didn\'t go through. Please say "switch to depot docs", and then I\'ll send the pebble line there.'
+2026-12-01 20:30:20.265 | DEBUG    | __main__:_receive:2980 - mirror heard: " The switch didn't go through. Please say switch to depot-docs, and then I'll send the pebble line there."
+2026-12-01 20:30:22.468 | DEBUG    | pipecat.transports.base_output:_handle_frame:922 - Bot stopped speaking based on TTSStoppedFrame
+2026-12-01 20:30:22.468 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:856 - Bot stopped speaking
+2026-12-01 20:30:59.786 | INFO     | calllink:_end:198 - call link ends: the page closed the link (1000)
+2026-12-01 20:30:59.787 | DEBUG    | pipecat.workers.runner:cancel:356 - WorkerRunner 'runner-723a9fb2': cancelling (reason=None)
+2026-12-01 20:30:59.787 | DEBUG    | pipecat.pipeline.worker:_handle_worker_cancel:1522 - Worker 'voice': received cancel
+2026-12-01 20:30:59.787 | DEBUG    | pipecat.pipeline.worker:_cancel:1188 - Cancelling pipeline worker voice
+2026-12-01 20:30:59.787 | DEBUG    | pipecat.workers.base_worker:_handle_worker_cancel:1366 - Worker 'session:624296c7-c335-4309-bbeb-d6bd61737936': received cancel
+2026-12-01 20:30:59.787 | DEBUG    | pipecat.workers.base_worker:_handle_worker_cancel:1366 - Worker 'session:2e7a8655-d06a-4ffe-9527-21a7ab916c8b': received cancel
+2026-12-01 20:30:59.788 | DEBUG    | pipecat.workers.base_worker:_handle_worker_cancel:1366 - Worker 'session:16780f04-cc10-47e9-b8fa-58f1bb7a5f52': received cancel
+2026-12-01 20:30:59.788 | DEBUG    | pipecat.workers.base_worker:_handle_worker_cancel:1366 - Worker 'session:34292ada-1688-4f75-ac22-db12fd304aab': received cancel
+2026-12-01 20:30:59.788 | DEBUG    | pipecat.pipeline.worker:_wait_for_pipeline_end:1364 - voice: Closing. Waiting for CancelFrame#0(reason: runner exiting) to reach the end of the pipeline...
+2026-12-01 20:30:59.789 | INFO     | __main__:process_frame:5537 - ptt: 4183680 bytes of microphone audio passed, 0 held back, 0 for a meeting only; the client's last link carried 130.7 s of audio
+2026-12-01 20:30:59.790 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:start_stt_usage_metrics:352 - SonioxSTTService#0 usage audio seconds: 130.740
+2026-12-01 20:30:59.791 | DEBUG    | pipecat.services.soniox.stt:_disconnect_websocket:668 - Disconnecting from Soniox STT
+INFO:     Shutting down
+INFO:     Waiting for background tasks to complete. (CTRL+C to force quit)
+2026-12-01 20:31:01.323 | INFO     | __main__:_reap_dead:13448 - depot-docs/main exited; removed
+2026-12-01 20:31:01.325 | INFO     | __main__:_reap_dead:13448 - tariff/main exited; removed
+2026-12-01 20:31:01.326 | INFO     | __main__:_reap_dead:13448 - tariff-web/main exited; removed
+2026-12-01 20:31:01.327 | INFO     | __main__:_reap_dead:13448 - depot/main exited; removed
+2026-12-01 20:31:02.116 | DEBUG    | pipecat.pipeline.worker:wait_for_cancel:1355 - voice: CancelFrame#0(reason: runner exiting) reached the end of the pipeline.
+2026-12-01 20:31:02.117 | DEBUG    | pipecat.utils.base_object:cleanup:179 - voice: waiting on event handlers to finish ['on_pipeline_finished']...
+2026-12-01 20:31:02.118 | DEBUG    | pipecat.pipeline.worker:run:927 - Pipeline worker voice is finishing...
+2026-12-01 20:31:02.118 | DEBUG    | pipecat.pipeline.worker:run:932 - Pipeline worker voice has finished
+2026-12-01 20:31:02.120 | DEBUG    | pipecat.workers.runner:run:316 - WorkerRunner 'runner-723a9fb2': finished running
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [66257]

@@ -22,6 +22,18 @@ Keys: the agents read the Anthropic key through `apiKeyHelper` (Keychain item `p
 only; the Pointe daemon reads its own keys as it always does. No key is put in a file, an argument or the
 environment of another process.
 
+## The pinned set
+
+`pinned.toml` (run by `routing/pinned.py`): requests while session mode is pinned to one session, with the screen taps
+a person makes between turns (a tap on a session, the Orchestrator/Session switch). Pointe only, typed into the call
+through `/voice/say` (the same path as speech, no audio), same four sessions and one-line edits, scored the same way:
+the word in exactly the target repos, a wrong-session delivery when it reaches any other. Its own spend cap
+(`routing-pinned` in the ledger), results under `results/pinned/`.
+
+```
+uv run --locked python bench/conversational/routing/run.py pinned --label before --budget-usd 5 [--repeat 2] [--only p01]
+```
+
 ## Dataset
 
 Four throwaway repos made per conversation by `fixture/make.py`: `tariff` (a backend API), `tariff-web` (its web

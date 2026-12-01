@@ -575,7 +575,8 @@ def _tokens(text: str) -> list[str]:
     return out
 
 
-_NEGATORS = [("don't", "tell"), ("don't", "ask"), ("do", "not"), ("not",), ("never",), ("except",), ("but", "not"),
+_NEGATORS = [("don't", "tell"), ("don't", "ask"), ("don't", "have", "to"), ("don't", "need", "to"), ("no", "need", "to"),
+             ("do", "not"), ("not",), ("never",), ("except",), ("but", "not"),
              ("other", "than"), ("leave",), ("ignore",), ("skip",), ("לא",), ("חוץ", "מ"), ("חוץ", "מה"), ("מלבד",),
              ("בלי",)]
 _NEGATION_SKIP = {"tell", "ask", "the", "to", "about", "ל", "מ", "את"}

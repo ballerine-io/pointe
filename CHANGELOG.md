@@ -10,6 +10,7 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.12 (beta)
 
+- **0.12.4** (2026-12-01, beta): A session you name always gets the message, even in session mode; corrections and a yes to Pointe's own offer move it; tapping Session says which session you are in
 - **0.12.3** (2026-12-01, beta): 55 fixes: calls end and switch cleanly on the iPhone and the Mac, headphones are yours again after a call, the page keeps your settings, and clearer problems
 - **0.12.2** (2026-12-01, beta): Calls stay up through a network blink and a machine change, a new call is not muted, audio comes back after Siri or a phone call, and Pointe says when your voice does not arrive
 - **0.12.1** (2026-12-01, beta): The iPhone app starts again; after leaving an agent, a request that names no session is asked about; a cleared session resumed later rejoins as itself

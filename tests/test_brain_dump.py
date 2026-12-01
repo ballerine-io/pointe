@@ -699,14 +699,11 @@ def test_in_session_mode_the_dump_turn_may_go_to_any_session_and_the_next_turn_i
     assert d._routing_mode() == "orchestrator" and d.REGISTRY.mode == "session" and d.REGISTRY.active.name == "billing"
     result = asyncio.run(send(d, "Rewrite the retry guide for merchants."))
     assert sent == [("docs", "Rewrite the retry guide for merchants.")], result
-    # the next turn: pinned to billing again, so a request naming docs is refused, as session mode does
-    take(d, "tell docs to also update the changelog")
-    assert d._routing_mode() == "session" and d.REGISTRY.mode == "session"
-    result = asyncio.run(send(d, "Update the changelog."))
-    assert "pinned" in result.get("error", "") and sent == [("docs", "Rewrite the retry guide for merchants.")], result
+    # the next turn: pinned to billing again, so an unnamed request goes to billing
     take(d, "run the tests")
+    assert d._routing_mode() == "session" and d.REGISTRY.mode == "session" and d.REGISTRY.active.name == "billing"
     asyncio.run(send(d, "Run the tests."))
-    assert sent[-1] == ("billing", "Run the tests.")  # an unnamed request goes to the pinned session
+    assert sent[-1] == ("billing", "Run the tests.")
 
 
 def test_in_orchestrator_mode_the_dump_turn_needs_no_grant_note(d, monkeypatch):

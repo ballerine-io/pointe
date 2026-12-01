@@ -1,0 +1,27 @@
+{
+ "run_id": "pinned-20261201-2012-smoke-215f",
+ "label": "smoke",
+ "started": "2026-12-01T20:12:58+0200",
+ "repo_commit": "d3b7b72fa596246e2eabe7d9217e53d49324009b",
+ "pointe_commit": "d3b7b72fa596246e2eabe7d9217e53d49324009b",
+ "dirty": false,
+ "dataset_sha256": "c5eb484924e06ef2717bc9297e662ad29408ee682d06d346c9cfabec174017eb",
+ "agent_model": "claude-haiku-5-5",
+ "pointe_setup": {
+  "brain": "anthropic:claude-sonnet-5-5",
+  "reader": "anthropic:claude-sonnet-5-5",
+  "checker": "gemini:gemini-3.5-flash-lite",
+  "ears": "soniox",
+  "mouth": "elevenlabs:eleven_v4_turbo"
+ },
+ "budget_usd": 5.0,
+ "finished": "2026-12-01T20:14:21+0200",
+ "summary": {
+  "turns": 1,
+  "correct": 1,
+  "wrong_session": 0,
+  "missed": 0
+ },
+ "spent_usd": 0.1173,
+ "leftover_processes": []
+}

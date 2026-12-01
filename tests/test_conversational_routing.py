@@ -17,7 +17,7 @@ from conversational.routing.core import detector, ledger, scrub, stats, user  # 
 from conversational.routing.core.adapter import AgentArm, RunEnv  # noqa: E402
 from conversational.routing.adapters import naive  # noqa: E402
 from conversational.routing.adapters.echo import EchoArm  # noqa: E402
-from conversational.routing.routing import check, runner  # noqa: E402
+from conversational.routing.routing import check, pinned, runner  # noqa: E402
 from conversational.routing.routing.fixture import make  # noqa: E402
 from generated import same_as_generated  # noqa: E402
 
@@ -41,6 +41,32 @@ def test_dataset_shape_and_canary():
     assert not [w for w in words if re.search(rf"\b{w}\b", fixture_text)]
     assert all(t["word"] in t["say"] for t in turns)
     assert {c["voice"] for c in DS["conversation"]} == {"af_heart", "am_michael", "bf_emma", "bm_george"}
+
+
+def test_pinned_set_shape():
+    """routing/pinned.toml: the main set's sessions and canary, a word per scored turn found in its words and in no
+    fixture file, and taps the arm knows (a session by its repo name, or a mode)."""
+    ds, sessions = pinned.load(), set(DS["sessions"])
+    assert ds["canary"] == CANARY
+    scored = [t for c in ds["conversation"] for t in c["turn"] if not t.get("setup")]
+    assert scored and all(set(t["target"]) <= sessions and set(t.get("allow", [])) <= sessions for t in scored)
+    fixture_text = " ".join(" ".join(f.values()) for f in make.FILES.values()).lower()
+    for t in scored:
+        assert t["word"] not in fixture_text and (t["word"] in t["say"] or t.get("allow")), t
+    for t in (t for c in ds["conversation"] for t in c["turn"]):
+        assert all(tap.get("switch") in sessions or tap.get("mode") in ("orchestrator", "session") for tap in
+                   t.get("taps", [])), t
+
+
+def test_pinned_scoring():
+    turn = {"target": ["depot-docs"], "allow": ["tariff"], "word": "pebble"}
+    assert pinned.score(turn, {"depot-docs", "tariff"}, {"depot-docs"}, False)["outcome"] == "correct"
+    assert pinned.score(turn, {"depot-docs"}, {"depot"}, False)["outcome"] == "wrong_session"
+    assert pinned.score(turn, {"tariff"}, {"tariff"}, False)["outcome"] == "wrong_session"  # resent to the pin
+    assert pinned.score(turn, set(), set(), True)["outcome"] == "missed"
+    names = list(DS["sessions"])
+    assert pinned.reply_text("Should I send that to depot docs?", ["depot-docs"], names) == pinned.YES
+    assert pinned.reply_text("Tariff or depot docs?", ["depot-docs"], names) == "Depot docs, please."
 
 
 def test_every_target_follows_from_its_reference_and_ambiguous_turns_have_two_by_construction():

@@ -1,0 +1,27 @@
+{
+ "run_id": "pinned-20261201-2032-after-16c2",
+ "label": "after",
+ "started": "2026-12-01T20:32:34+0200",
+ "repo_commit": "fb3b0f67a070bdca034e0c65bc030c9c621320d3",
+ "pointe_commit": "050afb147ba6b67e02deaff9e80d9f3a013a66d6",
+ "dirty": false,
+ "dataset_sha256": "c5eb484924e06ef2717bc9297e662ad29408ee682d06d346c9cfabec174017eb",
+ "agent_model": "claude-haiku-5-5",
+ "pointe_setup": {
+  "brain": "anthropic:claude-sonnet-5-5",
+  "reader": "anthropic:claude-sonnet-5-5",
+  "checker": "gemini:gemini-3.5-flash-lite",
+  "ears": "soniox",
+  "mouth": "elevenlabs:eleven_v4_turbo"
+ },
+ "budget_usd": 2.6,
+ "finished": "2026-12-01T20:48:46+0200",
+ "summary": {
+  "turns": 18,
+  "correct": 17,
+  "wrong_session": 0,
+  "missed": 1
+ },
+ "spent_usd": 0.9107,
+ "leftover_processes": []
+}

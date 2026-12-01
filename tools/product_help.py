@@ -638,7 +638,8 @@ TOPICS = (
                                                            "orchestrator", "pin a session", "talk to one session",
                                                            "מצב תזמורת", "מצב סשן", "אורקסטרייטור"),
           "Orchestrator mode sends each request to the session it is about; session mode sends everything to the "
-          "active session and speaks only about it: the other sessions' news waits as a count on the screen until you go "
+          "active session, unless you name another (then it goes there, and the focus moves with it), and speaks only "
+          "about it: the other sessions' news waits as a count on the screen until you go "
           "back to orchestrator mode or ask \"anything from the others?\".",
           iphone=(("sessions", "Orchestrator|Session"), ("menu", "Sessions and mode")), page=(("side", "Orchestrator|Session"),),
           voice=("orchestrator mode", "session mode"), tool="set_mode"),
