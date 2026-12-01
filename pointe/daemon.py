@@ -10747,6 +10747,7 @@ async def _with_housekeeping(_app):
             yield
     finally:
         watch.stop()  # it watches this loop only: a process that starts the app again (a test) starts another
+        await asyncio.to_thread(watch.join, 2)  # ended when the lifespan ends, not only asked to: a loaded runner lagged
     scheduler.cancel()
     keeper.cancel()
 
