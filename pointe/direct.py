@@ -66,6 +66,7 @@ CAUGHT = {  # what the screen says a catch did, beside "Send to <name> instead"
     "back": "Left the conversation", "stop": "Stopped", "again": "Said the last reply again",
     "go_on": "Went on with the reply", "pointe": "Asked Pointe", "relay": "Asked Pointe to pass it on",
     "switch": "Moved to another agent", "approval": "Answered the approval", "listening": "Only listening: not sent",
+    "quick": "Changed a setting",
 }
 
 # ---------- the fixed lines, always in Pointe's voice ----------

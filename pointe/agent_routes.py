@@ -13,7 +13,7 @@ is off, and no session is registered. `apply()` follows the setting when it chan
 
 import asyncio
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from loguru import logger
@@ -92,9 +92,11 @@ class Agents:
             return 409, problem
         if self.store.get(name) is not None:
             return 409, f"An agent is already called {name}. Remove it first, or choose another name."
+        agent = agents.Agent(name=name, kind=kind, url=url, agent=str(body.get("agent") or "").strip()[:80])
+        if same := next((a for a in self.store.agents.values() if a.session_id == agent.session_id), None):
+            return 409, f"{name} is too close to {same.name}, already in your voice: choose another name."
         if any(s.name.lower() == name.lower() for s in self.host.registry.sessions.values()):
             return 409, f"A session is already called {name}: choose another name."
-        agent = agents.Agent(name=name, kind=kind, url=url, agent=str(body.get("agent") or "").strip()[:80])
         secret = str(body["secret"]).strip()
         try:
             needs = await asyncio.wait_for(self.harness(agent).check(agent, secret), 30)
@@ -152,6 +154,11 @@ class Agents:
             changed.append(agent_profile.ALIASES.get(key, key))
         agent.profile = profile.saved()
         self.store.put(agent)
+        if "voice" in changed:  # the Voices screen and the profile name one voice: the latest choice
+            import voices
+
+            with suppress(ValueError):
+                voices.choose(agent.name, profile.voice)
         return changed
 
     def disclosure(self) -> dict | None:

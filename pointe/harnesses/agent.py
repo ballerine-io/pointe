@@ -476,6 +476,19 @@ def _final_text(line: str) -> str | None:
     return " ".join(str(b.get("text") or "") for b in message.get("content") or [] if isinstance(b, dict)).strip()
 
 
+POLL_FAILURES = 60  # a status poll failing this many times in a row (about ten minutes) ends the turn
+
+
+def poll_again(error: Exception, failures: int) -> bool:
+    """A turn's status poll failed: ask again (the agent restarting, a network blip), unless the agent refused the
+    credential or the poll kept failing. False: the error ends the turn, in `_offline_words`."""
+    import aiohttp
+
+    if isinstance(error, aiohttp.ClientResponseError) and error.status in (401, 403):
+        return False
+    return failures < POLL_FAILURES
+
+
 def _offline_words(name: str, error: Exception) -> str:
     """Fixed words for a failure: never the exception's own text, which may quote a URL with a credential or a reply."""
     import aiohttp

@@ -33,7 +33,11 @@ final class SSHTunnel: @unchecked Sendable {
                     .split(separator: "\n").first.map(String.init) ?? "ssh ended"
                 throw Failed(description: "ssh to \(target) failed: \(said)")
             }
-            if accepts(port) { return SSHTunnel(port: port, process: process) }
+            if accepts(port) {
+                // Read on for as long as ssh runs: a full pipe would stop ssh in its next write, and the forward with it.
+                errors.fileHandleForReading.readabilityHandler = { if $0.availableData.isEmpty { $0.readabilityHandler = nil } }
+                return SSHTunnel(port: port, process: process)
+            }
             try? await Task.sleep(for: .milliseconds(200))
         }
         process.terminate()
@@ -41,6 +45,9 @@ final class SSHTunnel: @unchecked Sendable {
     }
 
     func close() { if process.isRunning { process.terminate() } }
+
+    /// False once ssh ended: after sleep or a network change it gives up (ServerAliveInterval) and the port is dead.
+    var isAlive: Bool { process.isRunning }
 
     private static func freePort() -> Int {
         let fd = socket(AF_INET, SOCK_STREAM, 0)

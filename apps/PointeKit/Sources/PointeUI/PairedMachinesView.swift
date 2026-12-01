@@ -143,7 +143,12 @@ struct PairedMachinesSheet: View {
             .task { await watch.check(flow) }
             .confirmationDialog("Remove \(removing?.label ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                                 titleVisibility: .visible) {
-                Button(MachineCopy.remove, role: .destructive) { if let removing { flow.remove(removing) }; removing = nil }
+                Button(MachineCopy.remove, role: .destructive) {
+                    if let removing { flow.remove(removing) }
+                    removing = nil
+                    // The last machine went: the call screen goes with it, so its call ends, as Unpair's does.
+                    if flow.pairing == nil { PhoneTalk.shared.unpaired() }
+                }
             } message: {
                 Text("This phone stops talking to it until you scan its code again.")
             }

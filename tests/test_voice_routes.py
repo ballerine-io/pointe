@@ -169,7 +169,11 @@ def test_the_vendor_is_not_changed_from_the_phone(c, monkeypatch, tmp_path):
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     monkeypatch.setenv("DEEPGRAM_API_KEY", "synthetic-deepgram")
     monkeypatch.setattr(c.d, "_off_the_mac", lambda request: True)  # the phone app, or a page over the network
+    monkeypatch.setattr(c.d.phone_check, "ON_MAC", True)
     got = c.client.post("/voice/voices", json={"mouth": "deepgram:aura-2"})
     assert got.status_code == 403 and got.json()["detail"] == "Change where voices come from on the Mac itself."
+    monkeypatch.setattr(c.d.phone_check, "ON_MAC", False)  # a Linux hub, often with no screen: the terminal's way
+    got = c.client.post("/voice/voices", json={"mouth": "deepgram:aura-2"})
+    assert "on this computer itself" in got.json()["detail"] and "pointe restart" in got.json()["detail"]
     assert not (tmp_path / "config.json").exists()
     assert c.client.post("/voice/voices", json={"who": "mika", "voice": BRIAN}).status_code == 200, "a voice is still chosen from it"

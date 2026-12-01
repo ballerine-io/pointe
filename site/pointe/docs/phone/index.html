@@ -547,8 +547,8 @@ route before they show the code, and <code>pointe doctor</code> checks the route
 </tr>
 <tr>
 <td>"Pointe on your Mac is too old" or "This app is too old"</td>
-<td>The plugin and the app speak different versions of the call</td>
-<td>Update the plugin (<code>claude plugin update pointe@pointe</code>, then <code>/pointe:stop</code> and <code>/pointe:voice</code>), or the app (<code>pointe apps ios</code>)</td>
+<td>Pointe on the Mac and the app speak different versions of the call</td>
+<td>Update Pointe on the Mac (<code>pointe update</code>; the plugin updates through Claude Code), or the app from the App Store or TestFlight</td>
 </tr>
 <tr>
 <td>"The code was used": "This code has expired or was already used."</td>
@@ -566,12 +566,17 @@ route before they show the code, and <code>pointe doctor</code> checks the route
 <td>Scan the code on Pointe's Phone screen</td>
 </tr>
 <tr>
+<td>"That is an invite to someone's machine."</td>
+<td>The pairing camera read a machine invite</td>
+<td>Pair your own Mac first, then add the invite in Settings, Machines, Add a machine</td>
+</tr>
+<tr>
 <td>The app worked yesterday on Wi-Fi, and not today</td>
 <td>The Mac's Wi-Fi address changed, or one device left that network</td>
 <td>Join the same network, then pair again with the Wi-Fi route</td>
 </tr>
 <tr>
-<td>On Wi-Fi only, the app cannot reach the Mac</td>
+<td>On Wi-Fi only, the app cannot reach the Mac ("Pointe can't use your local network")</td>
 <td>The app's Local Network access is off (iOS asks once, the first time)</td>
 <td>iPhone: Settings, Privacy &amp; Security, Local Network, turn Pointe on</td>
 </tr>

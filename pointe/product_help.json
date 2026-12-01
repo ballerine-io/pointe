@@ -1088,7 +1088,9 @@
    "page": [
     "Quick settings at the top"
    ],
-   "mac_note": "The reply length chip at the top of the window, or Voice → Brief to Thorough (⌘1 to ⌘4).",
+   "mac": [
+    "the reply length chip at the top of the window, or Voice → Brief to Thorough (⌘1 to ⌘4)"
+   ],
    "voice": [
     "be more concise",
     "more detail from now on",
@@ -1121,7 +1123,9 @@
    "page": [
     "Quick settings at the top"
    ],
-   "mac_note": "The speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘8).",
+   "mac": [
+    "the speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘8)"
+   ],
    "voice": [
     "speak faster",
     "slow down",
@@ -1671,7 +1675,10 @@
     "Settings → Model keys"
    ],
    "page_note": "It shows the setup in use, each key as In use, Saved, not used, Needed or Optional, and the setups. On the Mac's own page, Add… or Replace… opens the vendor's key page and a window for the key, which Pointe checks before it restarts on it; Use this setup switches. On the phone, keys are added on the Mac.",
-   "mac_note": "In the Mac app's Settings, under Model keys: the Setup menu, each key's state, and Add…, which opens the vendor's key page and the window for the key, checks it, and restarts Pointe on it."
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Model keys"
+   ],
+   "mac_note": "There: the Setup menu, each key's state, and Add…, which opens the vendor's key page and the window for the key, checks it, and restarts Pointe on it."
   },
   {
    "id": "settings",

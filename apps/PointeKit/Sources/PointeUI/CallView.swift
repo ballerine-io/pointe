@@ -71,6 +71,7 @@ struct CallView: View {
     @State private var afterSheet: AfterSheet? // what a sheet asked for as it closed: opened once it has
     @State private var showPeople = false      // `-sheet people`: the People sheet by itself, for screenshots and UI tests
     @State private var showAddMachine = false  // `-sheet addMachine`, likewise
+    @State private var pairAfterMachines = false  // Machines → Pair a machine: the scanner opens once that sheet has closed
     @State private var machinesNext = false    // a machine was added from a link: the Machines list opens once that sheet has closed
     @State private var showAbout = false
     @State private var showNewSession = false
@@ -388,9 +389,11 @@ struct CallView: View {
                     .presentationDetents([.large])
                     .sheetSurface()
             }
-            .sheet(isPresented: $showMachines) {
+            .sheet(isPresented: $showMachines, onDismiss: { if pairAfterMachines { pairAfterMachines = false; pairAgain?() } }) {
                 MachinesSheet(status: status, pairing: link.pairing, ownerCheck: ownerCheck, invite: makeInvite,
-                              cancelInvite: cancelInvite, revoke: revokeMachine, adder: machineAdder, people: peopleActions,
+                              cancelInvite: cancelInvite, revoke: revokeMachine, adder: machineAdder,
+                              pairMachine: SeveralMachines.on && pairAgain != nil && demo == nil ? { pairAfterMachines = true } : nil,
+                              people: peopleActions,
                               disclosure: disclosures.pending(status), added: machineAdded, disclosureOK: disclosureOK)
                     .presentationDetents([.large])  // the code and its countdown must be on screen, on an SE too
                     .sheetSurface()
@@ -984,7 +987,7 @@ struct CallView: View {
 
     private var subtitle: String {
         if Surface.isMac, reach != .ok { return reach == .rejected ? MacCopy.keyRefused : MacCopy.daemonDown }
-        if reach == .rejected { return "Pair this phone again from the page." }
+        if reach == .rejected { return ProblemCopy.pairAgainHow }
         if reach == .unreachable { return "Is Twingate, Tailscale or the same Wi-Fi on for this phone?" }
         guard let status else { return Surface.isMac ? "Reaching Pointe on this Mac…" : "Reaching your Mac…" }
         if phase == .off { return ConnectCopy.tapConnectHere }

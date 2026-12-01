@@ -198,7 +198,7 @@ final class AppModel {
     private func watch() async {
         var wait = Self.lookFirst
         while !Task.isCancelled {
-            if box.endpoint == nil || !session.reachable {
+            if box.endpoint == nil || (session.onThisMac && !session.reachable) {  // a paired machine's refusal is not this Mac's
                 await locate()
                 try? await Task.sleep(for: wait)
                 wait = Self.nextLook(after: wait)
@@ -413,11 +413,12 @@ final class AppModel {
 
     // MARK: keys (never read: only whether one is there)
 
-    func refreshKeys() {
-        if Self.preview != nil { return }
-        guard !session.isDemo else { keys = [.gemini: true, .anthropic: true, .soniox: true, .elevenlabs: false, .openai: false]; setupID = "two"; return }
+    @discardableResult
+    func refreshKeys() -> Task<Void, Never>? {
+        if Self.preview != nil { return nil }
+        guard !session.isDemo else { keys = [.gemini: true, .anthropic: true, .soniox: true, .elevenlabs: false, .openai: false]; setupID = "two"; return nil }
         setupID = locator.chosenSetup()
-        Task {
+        return Task {
             let found = await Task.detached { Dictionary(uniqueKeysWithValues: Vendor.allCases.map { ($0, KeychainPresence.has($0)) }) }.value
             keys = found
         }
@@ -429,10 +430,17 @@ final class AppModel {
     /// After Add…, one tiny live call says whether the saved key works (`pointe key check`): the app never sees the key.
     func addKey(_ vendor: Vendor) async {
         guard let plugin else { keyNote = MacCopy.noPlugin; return }
-        keyNote = "Paste the key in the window that opened. Pointe checks it, saves it and restarts."
-        // `pointe key` checks the key with one tiny call, asks again when it is refused, and restarts Pointe on it.
+        keyNote = "Paste the key in the window that opened. Pointe checks it, saves it and \(daemon == .running ? "restarts" : "starts")."
+        // `pointe key` checks the key with one tiny call, asks again when it is refused, and restarts a running Pointe on it.
         keyNote = (try? await locator.addKey(vendor, plugin: plugin)) ?? "The key window did not open."
-        refreshKeys()
+        await keysChanged()
+    }
+
+    /// The keys are read again; once they are enough and Pointe is stopped it starts (`pointe key` and `pointe setup`
+    /// restart only a running one), so the setup guide's last press is Connect.
+    private func keysChanged() async {
+        await refreshKeys()?.value
+        if !session.isDemo, keyPlan?.ready == true, daemon == .stopped { await startDaemon() }
     }
 
     /// `pointe setup <id>`: the daemon uses exactly that setup's vendors after a restart.
@@ -442,7 +450,7 @@ final class AppModel {
         keyNote = (try? await locator.chooseSetup(id, plugin: plugin)) ?? "The setup could not be saved."
         setupBusy = false
         setupID = locator.chosenSetup()
-        refreshKeys()
+        await keysChanged()
     }
 
     // MARK: where a new session may start

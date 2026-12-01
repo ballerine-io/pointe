@@ -283,6 +283,45 @@ def test_the_call_is_dialled_with_the_choice_and_a_change_by_voice_is_kept():
     assert state == "live" and calls == ["reading=1"] and stored == "0"
 
 
+def test_a_microphone_that_goes_away_mid_call_is_replaced_and_heard_again():
+    """A headset unplugged mid-call ends the track: the page redials with a new stream wired to the capture, so the
+    Mac hears it again. It kept saying Listening and sent nothing until a reload."""
+    async def run():
+        stub, browser, page = await _page(fixture(sessions=1))
+        try:
+            await _on_a_call(page)
+            await page.eval("(() => { const t = call.stream.getAudioTracks()[0]; window.oldTrack = t.id; t.stop();"
+                            " t.dispatchEvent(new Event('ended')); return true; })()")
+            back = await _until(page, "call.state === 'live' && !!call.stream && call.stream.getAudioTracks()[0].id !== window.oldTrack"
+                                      " && call.source && call.source.mediaStream === call.stream")
+            sent = await page.eval("call.sent || 0")
+            return back, await _until(page, f"(call.sent || 0) > {sent} + 5")
+        finally:
+            await _close(stub, browser)
+    back, flowing = asyncio.run(run())
+    assert back and flowing, (back, flowing)
+
+
+def test_cancel_during_the_microphone_prompt_opens_no_call():
+    """Connect, then Cancel while the browser still asks for the microphone, then Allow: no call, and the microphone
+    is let go."""
+    async def run():
+        stub, browser, page = await _page(fixture(sessions=1))
+        try:
+            await page.eval("(() => { const md = navigator.mediaDevices, real = md.getUserMedia.bind(md);"
+                            " md.getUserMedia = c => new Promise(r => { window.allow = () => real(c).then(s => { window.granted = s; r(s); }); });"
+                            " startCall(); return true; })()")
+            await _until(page, "call.state === 'connecting'")
+            await page.eval("connectTap(); allow(); true")
+            await _until(page, "!!window.granted")
+            await asyncio.sleep(1)
+            return (await page.eval("[call.state, wantCall, granted.getAudioTracks()[0].readyState, !!call.stream]"), list(stub.calls))
+        finally:
+            await _close(stub, browser)
+    state, calls = asyncio.run(run())
+    assert state == ["off", False, "ended", False] and calls == [], (state, calls)
+
+
 def test_muting_mid_speech_stops_what_the_speakers_still_hold():
     async def run():
         stub, browser, page = await _page(_speaking_status())

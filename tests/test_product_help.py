@@ -123,6 +123,9 @@ def test_the_mac_app_gets_its_own_paths_from_the_screens_it_shares_with_the_ipho
     assert drive["where"].startswith("not on the Mac app; on the iPhone app: Drive button at the top")
     pair = howto.answer("How do I pair my phone?", "mac")["answers"][0]
     assert pair["where"] == "Settings (••• at the top, or ⌘,) → Phone" and "shows the code" in pair["note"]
+    for asked in ("where do I change the reply length", "how do I make it speak faster", "which keys do I need"):
+        where = howto.answer(asked, "mac")["answers"][0]["where"]
+        assert not where.startswith("not on the Mac app"), f"{asked}: the Mac has it ({where})"
     inv = gen.inventory()
     assert "Phone" in inv["mac"]["menu"] and "Phone" not in inv["iphone"]["menu"], "the Mac shows the code; the phone reads it"
     assert "Unpair this phone" in inv["iphone"]["menu"] and "Unpair this phone" not in inv["mac"]["menu"]

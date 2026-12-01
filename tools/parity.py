@@ -355,7 +355,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
         F("profile.refusal", "A change the Mac does not take is said in the Mac's own words; a choice goes back, typed words stay",
           web=[r"err\.textContent = r \? await refusal\(r\) : DIRECT_COPY\.notSaved"], swift=[ident("agentProfileRefusal"), r"static let notSaved = "]),
         F("profile.open", "The profile opens from the agent's row in Settings, Agents, and from the conversation",
-          web=[r"function agentProfileButton\("], swift=[ident("agentProfile.\\(a.name)"), r'DirectCopy\.profile, "directProfile"']),
+          web=[r"function agentProfileButton\(", r"profile\.id = 'direct-profile'"], swift=[ident("agentProfile.\\(a.name)"), r'DirectCopy\.profile, "directProfile"']),
         F("voice.lines", "What a voice-only control did stays on screen: keep quiet, send it anyway, a busy session, a relay's read-back",
           web=['id="voicelines"', r"function showVoiceLines\("], swift=[r"struct VoiceLinesStrip\b", ident("voiceLine.\\(line.kind)"), r"voice_lines"]),
         F("machines.owner", "Whose a machine and a session is, shown only where it is not yours",

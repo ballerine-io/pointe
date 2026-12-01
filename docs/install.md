@@ -77,7 +77,7 @@ Codex is on the Mac, it sets Codex up for the voice:
 
 - It starts Codex's shared app-server (`codex app-server daemon start`). Pointe joins a Codex session through it: a
   `codex` started with `--remote unix://` is its client, so Pointe sees and sends to the thread you type in.
-- It shows this line and asks before it adds it to `~/.zshrc` (or `~/.bash_profile`), so every `codex` starts the
+- It shows this line and asks before it adds it to `~/.zshrc` (or bash's `~/.bashrc`), so every `codex` starts the
   app-server if it is not running and connects to it:
 
   ```
@@ -268,8 +268,9 @@ name no free credit.
 - `~/.local/bin/pointe`, a three-line script that runs the plugin's `bin/pointe` (or the standalone install's), so
   `pointe` is a command in a new terminal. Each start of Pointe points it at the newest installed version. One you made yourself is never
   replaced.
-- Only if you say yes in `pointe setup` or `pointe setup codex`: two lines at the end of `~/.zshrc` (or
-  `~/.bash_profile`), the `codex` alias and a comment above it. Only on a yes in `pointe setup`, or with
+- Only if you say yes in `pointe setup` or `pointe setup codex`: two lines at the end of `~/.zshrc` (or bash's
+  `~/.bashrc`), the `codex` alias and a comment above it. Only if you say yes in `pointe setup` or run `pointe alias
+  install`: the `cc` shortcut, a marked block in the same file. Only on a yes in `pointe setup`, or with
   `pointe setup opencode`: `/voice` for OpenCode, in
   `~/.config/opencode/plugins/pointe-voice.ts`.
 - Only if you choose a local setup: local libraries (about 290 MB to download, 1.1 GB on disk) in the plugin's folder,

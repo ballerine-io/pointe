@@ -2,7 +2,8 @@
      docs/features/direct-conversation.md). The conversation shows above the call while the status has `direct`: who she
      is and what she is doing, each reply with the said part sentence by sentence and the rest under "On screen, not read
      aloud", Continue, Again, Stop and Back, and what Pointe caught with "Send to <name> instead". The profile opens from
-     the agent's row in Settings, Agents: every field, saved as it changes, and the exact brief the agent receives.
+     the agent's row in Settings, Agents, or the conversation's Profile: every field, saved as it changes, and the exact
+     brief the agent receives.
      Served inside ui.html at {{DIRECT}}. Nothing here moves by itself. -->
 <style>
   #direct { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px var(--gutter) 12px; border-bottom: 1px solid var(--line);
@@ -12,6 +13,8 @@
   #direct-sub { color: var(--muted); font-size: 13px; } #direct-sub:empty { display: none; }
   #direct-pipe { margin-left: auto; font: 500 12.5px var(--font); color: var(--accent); background: var(--tint); border: 1px solid var(--orange-line);
                  border-radius: 14px; padding: 3px 10px; white-space: nowrap; }
+  #direct-length { font: 500 12.5px var(--font); color: var(--muted); background: var(--raised); border: 1px solid var(--line);
+                   border-radius: 14px; padding: 3px 10px; white-space: nowrap; } #direct-length:empty { display: none; }
   #direct-replies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
   #direct-replies:empty { display: none; }
   #direct-replies > li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; -webkit-user-select: text; user-select: text; }
@@ -101,10 +104,10 @@
 
   (function buildDirect() {
     const box = el('section'); box.id = 'direct'; box.hidden = true; box.setAttribute('aria-labelledby', 'direct-head');
-    const top = el('div', 'dtop'), head = el('h2'), sub = el('span'), pipe = el('span'), say = el('div', 'sr');
-    head.id = 'direct-head'; head.dir = 'auto'; sub.id = 'direct-sub'; sub.dir = 'auto'; pipe.id = 'direct-pipe';
+    const top = el('div', 'dtop'), head = el('h2'), sub = el('span'), pipe = el('span'), length = el('span'), say = el('div', 'sr');
+    head.id = 'direct-head'; head.dir = 'auto'; sub.id = 'direct-sub'; sub.dir = 'auto'; pipe.id = 'direct-pipe'; length.id = 'direct-length';
     say.id = 'direct-say'; say.setAttribute('role', 'status');
-    top.append(head, sub, pipe);
+    top.append(head, sub, pipe, length);
     const mic = el('div'); mic.id = 'direct-mic'; mic.hidden = true; mic.setAttribute('role', 'note');
     const micText = el('span'); micText.id = 'direct-mic-text';
     const micBtn = (key, words, act) => { const b = el('button', '', words); b.type = 'button'; b.id = 'direct-mic-' + key; b.addEventListener('click', act); return b; };
@@ -122,6 +125,9 @@
       b.addEventListener('click', () => directDo(key, {do: key}, DIRECT_COPY[key]));
       acts.append(b);
     }
+    const profile = el('button', '', DIRECT_COPY.profile); profile.type = 'button'; profile.id = 'direct-profile';
+    profile.addEventListener('click', directProfile);
+    acts.append(profile);
     const adherence = el('span'); adherence.id = 'direct-adherence';
     acts.append(adherence);
     box.append(top, say, mic, replies, caught, acts);
@@ -135,6 +141,15 @@
     b.disabled = false;
     if (!r.ok) sayProblem(DIRECT_COPY.notReached(what, name, r.detail));
     refresh();
+  }
+
+  // The agent's profile from the conversation: it lives in Settings, Agents, so Settings opens there with it open.
+  async function directProfile() {
+    const name = direct.agent;
+    if (!name) return;
+    openSettings(); settingsJump('agents');
+    if (prof.name !== name) await profToggle(name);
+    if (prof.name === name) $('agent-profile-box').scrollIntoView({block: 'start'});
   }
 
   function directElapsed(secs) {
@@ -166,12 +181,13 @@
   function directFollow(s) {
     const d = s && s.direct, box = $('direct');
     if (!d) { if (!box.hidden) { box.hidden = true; direct.replies = ''; direct.head = ''; } return; }
-    box.hidden = false; direct.name = d.name;
+    box.hidden = false; direct.name = d.name; direct.agent = d.agent;
     const head = (DIRECT_COPY[d.state] || DIRECT_COPY.listening)(d.name);
     text('direct-head', head);
     if (head !== direct.head) { direct.head = head; $('direct-say').textContent = head; }
     text('direct-sub', d.state === 'working' ? [d.working_for != null ? directElapsed(d.working_for) : '', d.activity || ''].filter(Boolean).join(' · ') : '');
     text('direct-pipe', d.pipe_label || '');
+    text('direct-length', d.length ? d.length[0].toUpperCase() + d.length.slice(1) : '');
     let toEnd = false;
     const key = JSON.stringify([d.name, d.replies]);
     if (key !== direct.replies) {

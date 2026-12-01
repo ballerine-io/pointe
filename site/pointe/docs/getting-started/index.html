@@ -212,7 +212,8 @@ started joins at its next resume, <code>/clear</code> or compaction, or with <co
 once. Headless runs (<code>claude -p</code>) never join.</p>
 <p>To turn it off: Settings → New sessions → <strong>Join every Claude Code session</strong> on the page, the iPhone or the Mac; say
 "stop joining new sessions automatically"; or run <code>pointe auto-join off</code>. Then a session joins only with
-<code>/pointe:voice</code>. <code>pointe auto-join on</code> (or "join every new session") turns it back on; <code>pointe auto-join</code> says which.</p>
+<code>/pointe:voice</code>. <code>pointe auto-join on</code> (or "join every new session") turns it back on; <code>pointe auto-join</code> says which.
+A machine paired as a node keeps its own setting: run <code>pointe auto-join off</code> on that machine.</p>
 <h3 id="a-shortcut-cc">A shortcut: <code>cc</code></h3>
 <div class="dx-code"><pre><code>pointe alias install</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p>adds a <code>cc</code> shell function to your shell's startup file (zsh: <code>~/.zshrc</code>, bash: <code>~/.bashrc</code>), prints what it added, and

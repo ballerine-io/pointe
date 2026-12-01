@@ -919,7 +919,7 @@
   .settings .shead .bar { display: flex; align-items: center; gap: 10px; }
   .settings .shead h2 { flex: 1; }
   .settings .shead .done { height: 34px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--primary); color: var(--on-primary); font: 600 14px var(--font); cursor: pointer; }
-  .settings .shead .done:hover { opacity: .88; }
+  .settings .shead .done:hover { opacity: .88; } .settings .shead .done:disabled { opacity: .4; cursor: default; }
   .settings .shead button.x { margin-left: 0; background: var(--cell); box-shadow: inset 0 0 0 1px var(--line); }
   .settings .sbody { flex: 1; min-height: 0; display: flex; }
   .settings .snav { flex: none; width: 196px; padding: 12px 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
@@ -1320,7 +1320,7 @@
       <div class="bar">
         <button class="x" onclick="closeSheet('settingssheet')" aria-label="Close">×</button>
         <h2 id="set-h">Settings</h2>
-        <button type="button" class="done" onclick="saveSettings()">Done</button>
+        <button type="button" class="done" id="setdone" onclick="saveSettings()">Done</button>
       </div>
       <div class="ok" id="setok" role="status"></div><div class="err" id="seterr" role="alert"></div>
     </div>
@@ -2290,7 +2290,7 @@
   }
   function showHotRow() {
     const r = hiddenHot()[0];
-    if (r) { r.focus({preventScroll: true}); r.scrollIntoView({block: 'center'}); }
+    if (r) { (r.querySelector('.nm') || r).focus({preventScroll: true}); r.scrollIntoView({block: 'center'}); }
   }
   $('list').addEventListener('scroll', listEdges, {passive: true});
   addEventListener('resize', listEdges);
@@ -2613,8 +2613,8 @@
       const button = el('button', cls, label);
       button.onclick = async () => {
         button.disabled = true;
-        const r = await fetch('/voice/add-sessions', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
-        if (!r.ok) sayProblem((await r.json().catch(() => ({}))).detail || 'Not added');
+        const r = await postSafe('/voice/add-sessions', body);
+        if (!r.ok) { button.disabled = false; sayProblem(r.status ? r.detail || 'Not added' : NOT_REACHED); }
         refresh();
       };
       row.append(button);
@@ -2692,7 +2692,7 @@
       const button = el('button', cls, label);
       button.onclick = async () => {
         button.disabled = true;
-        try { await nightPost({action, id: p.id}); } catch (e) { sayProblem(plain(e)); }
+        try { await nightPost({action, id: p.id}); } catch (e) { button.disabled = false; sayProblem(plain(e)); }
         refresh();
       };
       row.append(button);
@@ -2957,14 +2957,19 @@
   // A hold ("don't interrupt me"): the state, and how to end it on the line under it. The app's TurnsCopy holds the same.
   const TURNS_COPY = {holding: 'Holding', holdingHow: 'Say “go ahead” when you\'re done'};
   const remotePage = location.protocol === 'https:';  // opened from a phone through the Mac's listener, not on the Mac
-  const call = {state: 'off', ws: null, ctx: null, stream: null, player: null};
+  // dial: bumped by each dial and each hang-up, so a dial cancelled during an await (the browser's microphone prompt)
+  // never opens the link after it.
+  const call = {state: 'off', ws: null, ctx: null, stream: null, player: null, dial: 0};
   let wantCall = false, retries = 0, retry = null, callNote = '';
   async function startCall(again) {
     if (call.state !== 'off') return;
-    call.state = 'connecting'; callNote = ''; showState();
+    const dial = ++call.dial;
+    call.state = 'connecting'; callNote = ''; micStartError = ''; showState();
     try {
-      call.stream = call.stream || await navigator.mediaDevices.getUserMedia(
+      const stream = call.stream || await navigator.mediaDevices.getUserMedia(
         {audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
+      if (dial !== call.dial) { if (stream !== call.stream) stream.getTracks().forEach(t => t.stop()); return; }
+      call.stream = stream;
       micTracks().forEach(t => {
         t.enabled = pttMode() || !muted;
         if (t.watched) return;
@@ -2973,21 +2978,37 @@
         // never says "Listening" while nothing is heard.
         t.addEventListener('mute', () => { pageEvent('mic muted by the device'); if (!muted) toggleMute(); });
         t.addEventListener('unmute', () => { pageEvent('mic unmuted by the device'); if (muted) toggleMute(); });
-        t.addEventListener('ended', () => { pageEvent('mic track ended'); call.stream = null; });
+        // The device went away (a headset unplugged, AirPods gone): the redial takes a new stream and wires it in.
+        t.addEventListener('ended', () => {
+          pageEvent('mic track ended');
+          if (call.stream !== stream) return;
+          call.stream = null;
+          if (call.state === 'live') dropLink();
+        });
       });
       call.ctx = call.ctx || new AudioContext({latencyHint: 'interactive'});
       if (!call.player) {
         await call.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([CAPTURE], {type: 'text/javascript'})));
-        const mic = call.ctx.createMediaStreamSource(call.stream), capture = new AudioWorkletNode(call.ctx, 'capture');
+        if (dial !== call.dial) return;
+        const capture = call.capture = new AudioWorkletNode(call.ctx, 'capture');
         capture.port.onmessage = e => { if (call.ws && call.ws.readyState === 1 && micSends()) { call.ws.send(e.data.buffer); call.sent = (call.sent || 0) + 1; } };
         const sink = call.ctx.createGain(); sink.gain.value = 0;  // a worklet with no path to the speakers may never run
-        mic.connect(capture).connect(sink).connect(call.ctx.destination);
+        capture.connect(sink).connect(call.ctx.destination);
         call.player = new AudioWorkletNode(call.ctx, 'player', {outputChannelCount: [1]});
         call.duck = call.ctx.createGain();  // the voice steps back while a voice over it is judged ({type: 'duck'})
         call.player.connect(call.duck).connect(call.ctx.destination);
       }
+      if (call.source?.mediaStream !== call.stream) {  // a new stream (the last one ended): the capture hears this one
+        call.source?.disconnect();
+        call.source = call.ctx.createMediaStreamSource(call.stream);
+        call.source.connect(call.capture);
+      }
       await call.ctx.resume();
-    } catch (e) { call.state = 'off'; micError = CONNECT_COPY.micFailed(e.message || e.name); showState(); return; }
+      if (dial !== call.dial) return;
+    } catch (e) {
+      if (dial !== call.dial) return;
+      call.state = 'off'; wantCall = false; micStartError = CONNECT_COPY.micFailed(e.message || e.name); showState(); return;
+    }
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/voice/call${muteQuery()}`);
     ws.binaryType = 'arraybuffer'; call.ws = ws;
     ws.onopen = () => { call.state = 'live'; wantCall = true; call.heard = Date.now(); mediaQuiet(); claimMediaKeys(); pttReset(); showState();
@@ -3184,8 +3205,10 @@
     dumpSure = 0; dumpSendLabel(false); dumpGone(d);
   });
   function endCall() {  // hung up by the user: a prompt the voice holds goes back to the terminal now
-    wantCall = false; clearTimeout(retry); retry = null; callNote = ''; call.token = null;
-    fetch('/voice/hung-up', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
+    const resume = call.token;  // the call's token: a page not on the call hangs up only itself
+    wantCall = false; clearTimeout(retry); retry = null; callNote = ''; call.token = null; call.dial++;
+    fetch('/voice/hung-up', {method: 'POST', headers: {'content-type': 'application/json'},
+                             body: JSON.stringify(resume ? {resume} : {})});
     call.ws?.close(1000); call.state = 'off'; showState();
   }
   // The Connect control: the empty stage's button and the top bar's pill do the same thing, by the call's state.
@@ -3231,17 +3254,20 @@
   setInterval(() => {
     if (call.state === 'live' && call.ws && Date.now() - (call.heard || 0) > 6000) {
       pageEvent('no answer from the Mac for 6 s: reconnecting');
-      const ws = call.ws; call.ws = null; call.state = 'off'; call.player?.port.postMessage('flush');
-      try { ws.close(4000); } catch (e) {}
-      keepCallUp(); showState();
+      dropLink();
     }
   }, 1000);
+  function dropLink() {  // the link is closed here and redialled: the Mac holds the call meanwhile (calllink.py)
+    const ws = call.ws; call.ws = null; call.state = 'off'; call.player?.port.postMessage('flush');
+    try { ws?.close(4000); } catch (e) {}
+    keepCallUp(); showState();
+  }
   document.addEventListener('visibilitychange', () => {  // back to the tab: redial a call that dropped meanwhile
     if (document.visibilityState === 'visible' && wantCall && call.state !== 'live' && !retry) { retries = 0; startCall(true); }
   });
   function keepCallUp() {  // a network change drops the link; it comes back unless the user or the idle timer ended it
     if (!wantCall || retry) return;
-    if (micError) { wantCall = false; return; }
+    if (micError || micStartError) { wantCall = false; return; }
     if (status && status.idle_hangup) { wantCall = false; callNote = CONNECT_COPY.idleHangup; return; }  // otherwise keep trying until hung up
     // Redial in apps/PointeKit/Sources/PointeKit/LinkPolicy.swift: 0.25 s, doubling to 8 s, each wait with jitter. The
     // Mac holds the call for the page 30 s (calllink.py), so a blip is bridged and nothing is said again.
@@ -3250,7 +3276,9 @@
                        1000 * (base / 2 + Math.random() * base / 2));
   }
   const micTracks = () => call.stream ? call.stream.getAudioTracks() : [];
-  let micError = '';
+  // micError: what the permission and the device list say, re-read every 2 s. micStartError: why the last dial could
+  // not start the microphone, kept until the next dial (no permission state shows it).
+  let micError = '', micStartError = '';
   async function checkMic() {
     const md = navigator.mediaDevices;
     const perm = await navigator.permissions?.query({name: 'microphone'}).catch(() => null);
@@ -3264,7 +3292,7 @@
   function connectIssue() {
     if (denied) return remotePage ? CONNECT_COPY.notPairedBrowser : CONNECT_COPY.notPaired;
     if (fails >= 3) return remotePage ? CONNECT_COPY.unreachable(location.host) : CONNECT_COPY.daemonDown;
-    return micError || callNote;
+    return micError || micStartError || callNote;
   }
   setInterval(checkMic, 2000);
   let saidState = 'off';
@@ -3881,11 +3909,10 @@
   }
   async function conflictAct(id, body, button) {
     button.disabled = true;
-    const r = await fetch('/voice/conflicts', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id, ...body})});
+    const r = await postSafe('/voice/conflicts', {id, ...body});
     if (r.ok) delete conflictError[id];
     else {
-      const detail = (await r.json().catch(() => ({}))).detail || '';
-      conflictError[id] = CONFLICT_REFUSAL[detail] || detail || 'Not done.';
+      conflictError[id] = r.status ? CONFLICT_REFUSAL[r.detail] || r.detail || 'Not done.' : NOT_REACHED;
       button.disabled = false;
     }
     refresh();
@@ -4595,7 +4622,10 @@
     if (window.desktopAlertsShow) desktopAlertsShow();
     openSheet('settingssheet');
     settingsJumped = false; $('set-panel').scrollTop = 0; syncSettingsNav();  // after it shows: a scroll set while display:none does not stick
-    const prefs = await fetch('/voice/prefs').then(r => r.json()).catch(() => ({}));
+    // Done waits for both answers: saved before they land, the form's defaults would overwrite the Mac's settings
+    // (permissions "ask" written as "skip", push to talk as always on, the briefing schedule off).
+    let loaded; settingsLoaded = new Promise(r => { loaded = r; }); $('setdone').disabled = true;
+    const got = await fetch('/voice/prefs').then(r => r.ok ? r.json() : null).catch(() => null), prefs = got || {};
     $('pref-mode').value = prefs['meeting.default_mode'] || 'listening';
     $('pref-lookups').checked = !!prefs['meeting.auto_lookups'];
     $('pref-lang').value = prefs['meeting.notes_language'] || 'auto';
@@ -4623,8 +4653,12 @@
     $('pref-auto-join').checked = autoJoinLoaded;
     text('pref-never-session-hint', SCOPED_COPY.hint);
     $('pref-never-session').checked = prefs['approvals.never_for_session'] === true;
-    await loadSchedule();
+    const ok = await loadSchedule() && !!got;
+    if (!ok) $('seterr').textContent = SETTINGS_UNREAD;
+    $('setdone').disabled = !ok; loaded(ok);
   }
+  const SETTINGS_UNREAD = 'Settings did not load: the Mac did not answer, so Done is off. Close Settings and open it again.';
+  let settingsLoaded = Promise.resolve(false);
   // Settings' section list: a click scrolls the panel to the group; scrolling marks the group in view. A group the
   // daemon hides (no voice lock, no hub) has no entry.
   const SETTINGS_SECTIONS = [...$('set-nav').querySelectorAll('button')].map(b => b.dataset.section);
@@ -5411,6 +5445,7 @@
   }
   let foldersLoaded = '';
   async function saveSettings() {
+    if (!await settingsLoaded) { $('seterr').textContent = SETTINGS_UNREAD; return; }
     if (!await saveSchedule()) return;
     if ($('pref-folders').value.trim() !== foldersLoaded.trim() && !$('pref-folders').readOnly) {
       const folders = $('pref-folders').value.split('\n').map(x => x.trim()).filter(Boolean);
@@ -5555,7 +5590,8 @@
     addEventListener('keydown', take, true);
   }
   document.addEventListener('click', e => {  // a sessions sheet on a narrow screen closes when you click elsewhere
-    if (document.body.classList.contains('sheet') && !e.target.closest('#side, #sessbtn')) toggleSessions(false);
+    // A sheet over it (a row's ⋯: Rename, Disconnect) is not elsewhere: Rename puts its box in the list.
+    if (document.body.classList.contains('sheet') && !e.target.closest('#side, #sessbtn, .sheetbg')) toggleSessions(false);
   });
   // Audio briefings. The daemon builds and speaks them (briefing.py); the page starts one, steers the one playing, shows
   // the last seven written out, and edits the schedule. A briefing only reads: nothing here sends or approves.
@@ -5571,7 +5607,7 @@
   const brfWhen = at => new Date(at * 1000).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false});
   async function openBriefing() {
     $('brf-err').textContent = '';
-    const data = await (await fetch('/voice/briefings')).json().catch(() => null);
+    const data = await fetch('/voice/briefings').then(r => r.ok ? r.json() : null).catch(() => null);
     if (data) { $('brf-length').value = data.schedule.length; showBriefings(data.briefings); }
     openSheet('briefsheet', 'brf-go');
     showBriefing(status);
@@ -5646,10 +5682,11 @@
     }));
   }
   async function loadSchedule() {
-    const data = await (await fetch('/voice/briefings')).json().catch(() => null);
+    const data = await fetch('/voice/briefings').then(r => r.ok ? r.json() : null).catch(() => null);
     const sc = data ? data.schedule : {time: '', days: [0, 1, 2, 3, 4, 5, 6], length: 'normal', speak_on_connect: true, skip_empty: false};
     $('brf-sched').checked = !!sc.time; $('brf-time').value = sc.time || '08:30'; $('brf-time').disabled = !sc.time;
     brfDaysShow(sc.days); $('brf-deflen').value = sc.length; $('brf-connect').checked = sc.speak_on_connect; $('brf-skipempty').checked = sc.skip_empty;
+    return !!data;
   }
   async function saveSchedule() {
     const on = $('brf-sched').checked;

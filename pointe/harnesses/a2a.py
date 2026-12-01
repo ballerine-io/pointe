@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 
 import aiohttp
 
-from .agent import AgentError, AgentHarness, Reply
+from .agent import AgentError, AgentHarness, Reply, poll_again
 
 DONE = {"TASK_STATE_COMPLETED", "completed"}
 FAILED = {"TASK_STATE_FAILED", "failed", "TASK_STATE_REJECTED", "rejected", "TASK_STATE_CANCELED", "canceled", "cancelled"}
@@ -210,7 +210,7 @@ class A2A(AgentHarness):
             return reply
         if "task" not in handle:
             raise AgentError("Pointe restarted before the answer was read, and the agent gave no task to ask about.")
-        task, began = handle.get("_first") or {"status": {"state": "TASK_STATE_WORKING"}}, time.time()
+        task, began, failures = handle.get("_first") or {"status": {"state": "TASK_STATE_WORKING"}}, time.time(), 0
         while True:
             state = str((task.get("status") or {}).get("state") or "")
             if state in DONE:
@@ -225,7 +225,11 @@ class A2A(AgentHarness):
             try:
                 task = await self.rpc(agent, secret, "GetTask", {"id": handle["task"]})
                 task = task.get("task") or task
-            except (aiohttp.ClientError, OSError, asyncio.TimeoutError):
+                failures = 0
+            except (aiohttp.ClientError, OSError, asyncio.TimeoutError) as e:
+                failures += 1
+                if not poll_again(e, failures):
+                    raise
                 await asyncio.sleep(10)
 
     async def stop(self, session, agent, secret: str, handle: dict) -> bool:

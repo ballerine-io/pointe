@@ -53,6 +53,9 @@ final class ConnectionProblemTests: XCTestCase {
         }
         XCTAssertEqual(ConnectionCause.of(URLError(.notConnectedToInternet), route: .wifi, onMacNetwork: false), .offline,
                        "no network at all is said as that")
+        XCTAssertEqual(ConnectionCause.of(URLError(.notConnectedToInternet), route: .wifi, onMacNetwork: true), .localNetworkOff,
+                       "on the Mac's own Wi-Fi, 'not connected' is iOS refusing Local Network access")
+        XCTAssertEqual(ConnectionCause.of(URLError(.notConnectedToInternet), route: .tailscale, onMacNetwork: true), .offline)
     }
 
     func testTheHTTPAnswerThatRefusesIsOneCause() {
@@ -88,7 +91,7 @@ final class ConnectionProblemTests: XCTestCase {
     // MARK: the cause → the words
 
     func testEachCauseHasItsOwnTitleAndOneFix() {
-        let causes: [ConnectionCause] = [.nameNotFound, .timedOut, .refused, .offline, .wrongNetwork, .certificateChanged,
+        let causes: [ConnectionCause] = [.nameNotFound, .timedOut, .refused, .offline, .wrongNetwork, .localNetworkOff, .certificateChanged,
                                          .notPaired, .macTooOld, .appTooOld, .codeSpent, .tooManyTries, .other("x")]
         let titles = causes.map { ConnectionProblem(cause: $0, host: mac, port: 7443).title }
         XCTAssertEqual(Set(titles).count, causes.count, "one title each: \(titles)")
@@ -127,8 +130,8 @@ final class ConnectionProblemTests: XCTestCase {
             XCTAssertTrue(p.fix.hasPrefix("Pair again"), p.fix)
         }
         XCTAssertEqual(ConnectionProblem(cause: .macTooOld, host: mac, port: 7443).fix,
-                       "Update the plugin on the Mac: claude plugin update pointe@pointe, then /pointe:stop and /pointe:voice.")
-        XCTAssertEqual(ConnectionProblem(cause: .appTooOld, host: mac, port: 7443).fix, "Update the app: on the Mac, run pointe apps ios.")
+                       "Update Pointe on the Mac: pointe update in a terminal (it says how for the Claude Code plugin). Then try again.")
+        XCTAssertEqual(ConnectionProblem(cause: .appTooOld, host: mac, port: 7443).fix, "Update Pointe from the App Store, or TestFlight if you test it there.")
         XCTAssertEqual(ConnectionProblem(cause: .refused, host: mac, port: 7443).detail,
                        "pointe.example.internal answered, but nothing listens on port 7443.")
     }

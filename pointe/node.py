@@ -29,10 +29,12 @@ sys.path.insert(0, str(ROOT / "pointe"))
 import aiohttp  # noqa: E402
 from loguru import logger  # noqa: E402
 
+import auto_join  # noqa: E402
 import childenv  # noqa: E402
 import guards  # noqa: E402
 import harnesses  # noqa: E402
 import nodelink  # noqa: E402
+import prefs  # noqa: E402
 import readout  # noqa: E402
 import shipping  # noqa: E402
 from harnesses.base import HOST  # noqa: E402
@@ -189,9 +191,16 @@ def _os() -> str:
     return "macos" if sys.platform == "darwin" else sys.platform
 
 
-def _version() -> str:
+def _read_version() -> str:
     found = re.search(r'^version = "([^"]+)"', (ROOT / "pyproject.toml").read_text(), re.M)
     return found.group(1) if found else "0"
+
+
+_VERSION = _read_version()  # read once: an update removes this copy's folder while the node may still run from it
+
+
+def _version() -> str:
+    return _VERSION
 
 
 def _config(state: Path) -> dict:
@@ -360,8 +369,9 @@ class Node:
                 self.registry.joined_by_hand(existing.id, existing.pid, existing.inbox_socket)
             self.registry.save()
             return {"name": existing.name, "active": False, "node": True}
-        if body.get("auto") is True and self.registry.was_taken_off(session.id, session.pid, session.inbox_socket):
-            return {"name": None, "active": False, "node": True, "joined": False}  # the user took it off the voice
+        if body.get("auto") is True and (not self.settings().get(auto_join.PREF) or
+                                         self.registry.was_taken_off(session.id, session.pid, session.inbox_socket)):
+            return {"name": None, "active": False, "node": True, "joined": False}  # the setting is off, or taken off
         if body.get("auto") is not True:
             self.registry.joined_by_hand(session.id, session.pid, session.inbox_socket)
         if not body.get("name_given"):
@@ -377,6 +387,10 @@ class Node:
             await self._apply_resume({session.id: self.hub_offsets[session.id]} if session.id in self.hub_offsets
                                      else {}, only=session.id)
         return {"name": session.name, "active": False, "node": True}
+
+    def settings(self) -> prefs.Prefs:
+        """This machine's settings file: on a node only `pointe auto-join` is read (auto_join.PREF), at each join."""
+        return prefs.Prefs(self.state / "prefs.json")
 
     async def leave(self) -> bool:
         """`pointe node leave`: forget the hub. True when `bye` reached it (it forgets this machine too); False when the
@@ -466,6 +480,22 @@ class Node:
         @api.get("/voice/status")
         async def status():
             return self.status()
+
+        @api.get("/voice/prefs")
+        async def prefs_get():
+            return {auto_join.PREF: self.settings().get(auto_join.PREF)}
+
+        @api.post("/voice/prefs")
+        async def prefs_set(request: Request):
+            body = await request.json()
+            if not isinstance(body, dict) or set(body) != {auto_join.PREF}:
+                raise HTTPException(status_code=400, detail="A node keeps only Join every Claude Code session "
+                                                            "(pointe auto-join); its other settings are on the hub.")
+            try:
+                self.settings().update(body, by="pointe")
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e))
+            return {auto_join.PREF: self.settings().get(auto_join.PREF)}
 
         @api.post("/voice/node/leave")
         async def leave():

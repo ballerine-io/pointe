@@ -419,8 +419,14 @@ def test_with_keep_notes_off_no_model_sees_the_conversation_at_all(talk):
         c.d.AGENTS.set_profile(c.store.get("mika"), {"notes": "off"})
         await hear(c, "is friday free")
         await answer(c, c.mika, "Friday is clear.")
+        await hear(c, "is saturday free")
+        await hear(c, "back")
+        await answer(c, c.mika, "Saturday is booked.")  # after leaving: one line of Pointe's
+        await hear(c, "talk to mika")
     run(scenario())
-    assert c.digested == [] and texts(c, MIKA_VOICE) == ["Friday is clear."]
+    assert c.digested == [] and texts(c, MIKA_VOICE) == ["Friday is clear.", "Saturday is booked."]
+    told = " ".join(text for text, _ in c.conn.injector.fed)
+    assert "Friday" not in told and "Saturday" not in told, "neither a late reply nor her history reaches the model"
 
 
 def test_markdown_is_dropped_and_code_names_are_said_as_words(talk):
@@ -601,6 +607,19 @@ def test_a_sentence_is_heard_when_the_call_plays_its_words_not_when_the_mouth_ma
     outputs = [m.start() for m in re.finditer(r"WhisperOut\(\), transport\.output\(\)", source)]
     assert len(outputs) == 2 and all(source[at:at + 80].count("PlayedTap()") == 1 for at in outputs), \
         "every call pipeline has the heard writer right after its output transport"
+
+
+@pytest.mark.parametrize("speed", [0.8, 1.5])
+def test_how_far_a_cut_reply_got_follows_the_calls_speed(talk, monkeypatch, speed):
+    """At "speak faster" the voice plays 1.5 times as many letters a second: a fixed 14 marked heard sentences cut, and
+    "go on" said them twice (at 0.8, one never heard was marked heard)."""
+    c = talk
+    got = []
+    c.d.REPLIES.playing = "r1"
+    monkeypatch.setattr(c.d.REPLIES, "mouth_stopped", lambda interrupted, heard_chars: got.append(heard_chars))
+    monkeypatch.setattr(c.d, "_call_speed", lambda: speed)
+    c.d._direct_cut(time.time() - 2.0)
+    assert abs(got[0] - 2.0 * c.d.SPOKEN_CHARS_PER_SEC * speed) <= 1
 
 
 def test_words_over_her_reply_are_sent_and_the_unheard_rest_is_never_read_on_its_own(talk):
@@ -795,6 +814,33 @@ def test_a_yes_to_a_read_out_is_the_approvals_and_any_other_yes_is_words_for_her
     assert [g["message"].split("] ")[-1] for g in c.kinds["openclaw"].got] == ["yes"]
 
 
+def test_typed_words_go_to_her_word_for_word_and_a_typed_yes_approves_nothing(talk, monkeypatch):
+    """The Type button in a conversation went to Pointe's model: reworded, sent without the brief's tag, and a typed
+    "back" or "stop" was read by the model, not caught."""
+    c = talk
+    to_brain: list = []
+
+    async def answer_permission(text, deny_only=False):
+        if text == "yes" and not c.d.state.heard.typed and not c.d.state.heard_own_words:
+            c.d.state.utterance_spent = True
+    monkeypatch.setattr(c.d, "_answer_permission", answer_permission)
+
+    async def push(frame, direction=None):
+        to_brain.append(frame)
+    c.conn.injector.push_frame = push
+
+    async def scenario():
+        await with_mika(c)
+        await c.d._user_text("yes")
+        await c.d._user_text("book a table for seven")
+        await c.d._user_text("back")
+    run(scenario())
+    assert [g["message"].split("] ")[-1] for g in c.kinds["openclaw"].got] == ["yes", "book a table for seven"]
+    assert "[Dana, by voice through Pointe #" in c.kinds["openclaw"].got[0]["message"]
+    assert to_brain == [] and c.brain.messages == []
+    assert c.d.REGISTRY.mode == "orchestrator" and texts(c)[-1] == "Back."
+
+
 def test_an_approval_is_read_out_in_pointes_voice_right_after_her_words(talk):
     c = talk
 
@@ -848,6 +894,21 @@ def test_with_commands_only_after_pointe_a_bare_back_is_words_for_her(talk):
     assert c.d.REGISTRY.mode == "orchestrator"
 
 
+def test_be_more_concise_in_a_conversation_sets_her_length_and_shows_the_catch(talk):
+    """It changed Pointe's own reply length and said "Concise from now on.", while her replies, cut at her own profile
+    length, stayed as long; the screen offered no "Send to mika instead"."""
+    c = talk
+
+    async def scenario():
+        await with_mika(c)
+        assert await c.d._setting_words("be more concise") is True
+    before = c.d.PREFS.get("replies.length")
+    run(scenario())
+    assert c.d._agent_profile(c.mika).length == "concise" and c.d.PREFS.get("replies.length") == before
+    assert texts(c)[-1] == "mika: Concise from now on." and c.d.DIRECT.caught["kind"] == "quick"
+    assert c.kinds["openclaw"].got == []
+
+
 def test_talk_to_luke_inside_a_conversation_moves_there_directly(talk):
     c = talk
 
@@ -890,7 +951,22 @@ def test_a_reply_that_comes_after_leaving_is_one_line_of_pointes_and_is_played_i
         return line
     line = asyncio.run(scenario())
     assert line == "mika replied."
+    assert not any("Levi" in text for text, _ in fed if "finished its turn" in text), "the fixed line, never her words"
     assert texts(c, MIKA_VOICE) == ["Doctor Levi has a slot on Monday."], "kept verbatim, played once she is opened"
+
+
+def test_read_all_holds_for_a_reply_that_comes_after_leaving(talk):
+    c = talk
+
+    async def scenario():
+        await with_mika(c)
+        c.d.AGENTS.set_profile(c.store.get("mika"), {"length": "brief", "long_replies": "all"})
+        await hear(c, "walk me through friday")
+        await hear(c, "back")
+        await answer(c, c.mika, "One is here. Two is here. Three is here.")
+        await hear(c, "talk to mika")
+    run(scenario())
+    assert texts(c, MIKA_VOICE) == ["One is here.", "Two is here.", "Three is here."]
 
 
 # ---------- presence ----------
@@ -1025,6 +1101,19 @@ def test_pointe_agent_set_and_show_change_and_print_the_profile(talk, monkeypatc
     with pytest.raises(SystemExit) as refused:
         agents.main(["set", "mika", "speed", "3"])
     assert "0.8" in str(refused.value)
+
+
+def test_a_voice_set_on_her_profile_is_the_one_the_voices_screen_keeps(talk, tmp_path, monkeypatch):
+    """The profile's Voice was shadowed by the voice Pointe had picked and kept for her: one source of truth now."""
+    from prefs import Prefs
+    c = talk
+    monkeypatch.setattr(c.d.voices, "PREFS", Prefs(tmp_path / "prefs.json"))
+    monkeypatch.setattr(c.d.voices, "MOUTH", lambda: "elevenlabs:eleven_v4_turbo")
+    c.d.voices.choose("mika", MIKA_VOICE)  # as kept by an earlier pick
+    c.d.AGENTS.set_profile(c.store.get("mika"), {"voice": "nPczCjzI2devNBz1zQrb"})
+    assert c.d.voices.agent_voice("mika") == "nPczCjzI2devNBz1zQrb"
+    c.d.AGENTS.set_profile(c.store.get("mika"), {"voice": "default"})
+    assert "elevenlabs" not in c.d.voices.PREFS.get("voices.agents").get("mika", {})
 
 
 def test_the_voice_seam_reads_the_agents_voice_from_its_profile(talk):

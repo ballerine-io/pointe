@@ -26,7 +26,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
 
@@ -363,7 +363,7 @@ def main(argv: list[str]) -> None:
         _ask_owner(Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice")))
         return
     if command == "show" and len(argv) in (2, 3):
-        seen = _daemon("GET", f"/voice/agents/{argv[1]}/profile")
+        seen = _daemon("GET", f"/voice/agents/{quote(argv[1], safe='')}/profile")
         if "--agents-md" in argv:  # the brief as text for the agent's own instructions file; Pointe never edits it
             return print(seen["agents_md"])
         for key, label in seen["fields"].items():
@@ -376,14 +376,14 @@ def main(argv: list[str]) -> None:
             print(f"\n{seen['adherence']}.")
         return
     if command == "set" and len(argv) >= 3:
-        seen = _daemon("POST", f"/voice/agents/{argv[1]}/profile", {argv[2]: " ".join(argv[3:])})
+        seen = _daemon("POST", f"/voice/agents/{quote(argv[1], safe='')}/profile", {argv[2]: " ".join(argv[3:])})
         print(f"{argv[1]}: {seen['fields'][seen['changed'][0]]} is now {seen['profile'][seen['changed'][0]] or 'default'}.")
         if seen["changed"][0] in seen["sent"]:
             print(f"{argv[1]} gets the new brief (#{seen['hash']}) with your next message.")
         return
     if command in ("remove", "rm") and len(argv) > 1:
         name = " ".join(argv[1:])
-        _daemon("DELETE", f"/voice/agents/{name}")
+        _daemon("DELETE", f"/voice/agents/{quote(name, safe='')}")
         print(f"{name} is no longer in your voice; its saved credential is deleted.")
         return
     print(__doc__.split("\n\n")[1].rstrip())

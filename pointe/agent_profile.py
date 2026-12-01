@@ -280,11 +280,19 @@ def adherence_line(data: dict, refer: str = "it") -> str:
         f"{'Followed' if history[0] else 'Not followed'} in {whose} last reply"
 
 
+NOT_YET = " (not used yet)"
+NOT_YET_FIELDS = ("speed", "read_back", "leave_after")  # kept in the profile, not acted on (direct-conversation.md, Limits)
+
+
 def public(profile: Profile, kind: str, owner: str = "", data: dict | None = None) -> dict:
-    """What the screens and the command line show: every field, the brief as the agent receives it, and how."""
+    """What the screens and the command line show: every field, the brief as the agent receives it, and how. A choice
+    kept but not acted on yet says so in its label, on every screen."""
     made = brief(profile, owner)
-    return {"profile": asdict(profile), "fields": FIELDS, "sent": list(SENT), "brief": made.text, "hash": made.hash,
+    return {"profile": asdict(profile), "fields": {k: v + NOT_YET if k in NOT_YET_FIELDS else v for k, v in FIELDS.items()},
+            "sent": list(SENT), "brief": made.text, "hash": made.hash,
             "how": HOW.get(kind, ""), "agents_md": for_agents_md(made, profile.call_me or owner),
             "adherence": adherence_line(data or {}, profile.refer),
-            "choices": {"refer": list(REFER), "language": LANGUAGES, "length": list(LENGTHS), "long_replies": LONG,
-                        "code": CODE, "pipe": PIPES, "speed": list(SPEEDS)}}
+            "choices": {"refer": list(REFER), "language": LANGUAGES, "length": list(LENGTHS),
+                        "long_replies": LONG | {"summarize": LONG["summarize"] + " (not used yet: the short part is read)"},
+                        "code": CODE, "pipe": PIPES | {"clean": PIPES["clean"] + " (not used yet: works as a brief)"},
+                        "speed": list(SPEEDS)}}

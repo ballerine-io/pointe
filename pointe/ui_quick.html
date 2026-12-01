@@ -144,9 +144,9 @@
       else if (key === 'polish') s.polish = value;
       else if (key === 'whisper') s.whisper = {...(s.whisper || {}), on: value};
     }, (async () => {
-      const r = await fetch('/voice/prefs', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
-      if (!r.ok) $('problem').textContent = `${key === 'voice.speed' ? QUICK_COPY.speed : key === 'replies.length' ? QUICK_COPY.length
-        : key === 'polish' ? QUICK_COPY.polish : QUICK_COPY.whisper} did not change: the voice is not reachable.`;
+      const r = await postSafe('/voice/prefs', body);
+      if (!r.ok) sayProblem(r.status ? r.detail || `${key === 'voice.speed' ? QUICK_COPY.speed : key === 'replies.length' ? QUICK_COPY.length
+        : key === 'polish' ? QUICK_COPY.polish : QUICK_COPY.whisper} did not change.` : NOT_REACHED);
       if (key === 'polish') talkShown = '';
       refresh();
       return r.ok;

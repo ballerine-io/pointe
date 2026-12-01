@@ -143,8 +143,9 @@ pid is the node's.
 Every machine runs exactly one thing on `127.0.0.1:7860`: `daemon.py` if it is the hub, `node.py` if it is a node.
 Both write `$STATE/token` and `$STATE/daemon.pid`, so `bin/register-session`, `bin/voice-permission-hook`,
 `bin/claude-voice-attach` and `harnesses/join.py` work on a node with no change. `bin/voice-daemon ensure` gains one
-branch: if `$STATE/node.json` lists a hub, it execs `bin/voice-node ensure` instead, so `/pointe:voice` on a node starts
-the node, not a daemon. `bin/voice-open` on a node prints "the call is on <hub>" instead of opening a page.
+branch: if `$STATE/node.json` lists a hub, or `install.sh --node` wrote `node` to `$STATE/role`, it execs
+`bin/voice-node ensure` instead, so `/pointe:voice` on a node starts the node, not a daemon (unpaired, it says how to
+pair). `pointe doctor`, `join` and `leave` on a node run in the node's own small environment, not the hub's. `bin/voice-open` on a node prints "the call is on <hub>" instead of opening a page.
 
 **Linux and `lsof`.** `bin/voice-permission-hook:7-10` checks that the pid listening on the port is ours with `lsof`,
 and exits silently when `lsof` is missing, so on a Linux box without it the hook would never forward a prompt and the

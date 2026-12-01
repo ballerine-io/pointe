@@ -232,7 +232,7 @@ def test_a_sessions_rename_and_disconnect_are_behind_a_44_px_button_on_touch():
 
 
 SHEET = """(() => ({open: document.getElementById('rowsheet').classList.contains('open'), name: document.getElementById('row-name').textContent,
-  focus: document.activeElement.id, cut: document.getElementById('row-cut').textContent,
+  focus: document.activeElement.id, cut: document.getElementById('row-cut').textContent, side: document.body.classList.contains('sheet'),
   renaming: [...document.querySelectorAll('#list .s input')].map(i => i.value)}))()"""
 
 
@@ -259,7 +259,7 @@ def test_the_rows_sheet_renames_and_disconnects_with_two_taps():
                 await asyncio.sleep(0.3)
                 done = await page.eval(SHEET)
                 cut = [b for p, b, _ in stub.posts if p == "/voice/disconnect"]
-                await page.eval(f"(() => {{ {tap} return true; }})()")
+                await page.eval(f"(() => {{ toggleSessions(true); {tap} return true; }})()")  # Rename from the sessions sheet
                 await asyncio.sleep(0.3)
                 await page.eval("document.getElementById('row-rename').click()")
                 await asyncio.sleep(0.3)
@@ -270,9 +270,9 @@ def test_the_rows_sheet_renames_and_disconnects_with_two_taps():
     opened, switched, asked, cut_after_one, done, cut, renamed = asyncio.run(run())
     assert opened["open"] and opened["name"] == "s1-api" and opened["focus"] == "row-rename" and opened["cut"] == "Disconnect", opened
     assert not switched
-    assert asked["open"] and asked["cut"] == "Tap again to disconnect" and not cut_after_one, asked  # the first tap only asks
+    assert asked["open"] and asked["side"] and asked["cut"] == "Tap again to disconnect" and not cut_after_one, asked  # the first tap only asks
     assert not done["open"] and cut == [{"name": "s1-api"}], (done, cut)
-    assert not renamed["open"] and renamed["renaming"] == ["s1-api"] and renamed["focus"] == "", renamed  # the row's rename box, focused
+    assert not renamed["open"] and renamed["side"] and renamed["renaming"] == ["s1-api"] and renamed["focus"] == "", renamed  # the row's rename box, focused
 
 
 DOCK = """(() => { const r = e => e.getBoundingClientRect();
@@ -734,6 +734,18 @@ def test_settings_done_with_the_mac_away_says_so_in_words_and_machines_do_not_cl
     err, machines = got[0]
     assert err and "Failed to fetch" not in err and "Mac" in err, err
     assert machines and not [m for m in machines if "online" in m], machines
+
+
+def test_settings_that_did_not_load_save_nothing():
+    """Settings opened while the Mac did not answer its prefs showed the form's defaults, and Done wrote them over the
+    Mac's: permissions "ask" became "skip", push to talk became always on."""
+    flaky = ("const real = window.fetch; window.posted = [];"
+             " window.fetch = (u, o) => { if (o && o.method === 'POST') posted.push(String(u));"
+             " return String(u) === '/voice/prefs' && !(o && o.method) ? Promise.resolve(new Response('{}', {status: 503})) : real(u, o); };"
+             " await openSettings(); await saveSettings();")
+    got = _run([(1280, flaky, "[document.getElementById('seterr').textContent, document.getElementById('setdone')?.disabled, posted]")])
+    err, disabled, posted = got[0]
+    assert "did not load" in err and disabled and posted == [], got
 
 
 def test_a_sheet_opened_on_a_touch_screen_rings_nothing():

@@ -16,8 +16,8 @@
 # --url and --sha256 name another tarball and its hash (tests use a file:// one). Nothing is ever installed unchecked.
 set -euo pipefail
 
-POINTE_VERSION="0.12.1"  # the release a new install gets; tools/release_tarball.py pin writes these two lines
-POINTE_SHA256="df87457ffe003b4f2985787bb3b1608900ad5ef0324c22c37ebc5a5035fe8463"         # of pointe-$POINTE_VERSION.tar.gz as attached to its GitHub Release; empty: read the release's
+POINTE_VERSION="0.12.2"  # the release a new install gets; tools/release_tarball.py pin writes these two lines
+POINTE_SHA256="ae4d4dccf2bfa86d2c301b760fc017c186d81619081d5c267d007b52ed7ca855"         # of pointe-$POINTE_VERSION.tar.gz as attached to its GitHub Release; empty: read the release's
 REPO="https://github.com/ballerine-io/pointe"
 POINTE_HOME="${POINTE_HOME:-$HOME/.pointe}"
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
@@ -75,7 +75,16 @@ if [ "$MODE" = activate ]; then
   "$ROOT/$INSTALL_UV"  # uv if missing, checked against its pinned SHA-256; then ~/.local/bin/pointe (bin/link-pointe)
   if [ "$ROLE" = node ]; then  # a node has no voice: pointe node join syncs its own small environment (no Pipecat)
     say "ok       no voice packages: a node needs none (pointe node join sets up what it runs)"
+    mkdir -p "$STATE" && chmod 700 "$STATE"
+    echo node >"$STATE/role"  # before pointe node join too: pointe doctor and join run as a node, not a hub
+    # A node from before 0.12.3 did not write daemon.root, so the update that runs this cannot tell it runs from the
+    # folder it is about to remove: move it to this copy now.
+    if [ ! -f "$STATE/daemon.root" ] && [ -f "$STATE/daemon.pid" ] && kill -0 "$(cat "$STATE/daemon.pid")" 2>/dev/null; then
+      "$ROOT/$ENTRY" restart >/dev/null && say "ok       the node restarted on $(version_in "$ROOT")" \
+        || say "note     the node did not restart: pointe restart"
+    fi
   else
+    rm -f "$STATE/role"
     say "Installing Pointe's Python packages (about 180 MB the first time)..."
     "$ROOT/$UV_SYNC" --quiet --project "$ROOT"
   fi
@@ -102,7 +111,7 @@ elif [ -z "$ROLE" ] && [ "$MODE" = install ]; then  # an update keeps what is th
       *) say "Nothing changed: answer 1 or 2, or run bash install.sh --hub or --node."; exit 1 ;; esac
   fi
 fi
-[ -z "$ROLE" ] && grep -qs '"hub"' "$STATE/node.json" && ROLE=node  # an update of a node stays a node
+[ -z "$ROLE" ] && { grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; } && ROLE=node  # an update of a node stays a node
 [ -n "$ROLE" ] || ROLE=hub
 export POINTE_ROLE="$ROLE"  # the release's own install.sh --activate reads it
 
@@ -188,11 +197,17 @@ fi
 
 "$DEST/install.sh" --activate "$DEST"
 
+KEEP=""  # a refused restart leaves Pointe running from its old folder: that one stays
 if [ -n "$RESTART" ]; then
-  "$DEST/$ENTRY" restart >/dev/null && say "ok       Pointe restarted on $VERSION" \
-    || say "note     Pointe did not restart on $VERSION: pointe doctor says why, then pointe restart"
+  if "$DEST/$ENTRY" restart >/dev/null; then say "ok       Pointe restarted on $VERSION"
+  else say "note     Pointe did not restart on $VERSION: pointe doctor says why, then pointe restart"; KEEP="$RAN"; fi
 fi
-while IFS= read -r dir; do [ -z "$dir" ] || { rm -rf "$dir" && say "ok       removed $(pretty "$dir")"; }; done <<<"$OLD"
+while IFS= read -r dir; do
+  [ -n "$dir" ] || continue
+  if [ -n "$KEEP" ] && [ "$(cd "$dir" && pwd -P)" = "$KEEP" ]; then
+    say "note     kept $(pretty "$dir"): Pointe still runs from it. After pointe restart, remove it: rm -rf $(pretty "$dir")"
+  else rm -rf "$dir" && say "ok       removed $(pretty "$dir")"; fi
+done <<<"$OLD"
 "$DEST/$INSTALLS" advise 2>/dev/null | sed 's/^/note     /' || true  # an older Pointe plugin would break /pointe:voice
 if [ "$MODE" = update ]; then say "Pointe is updated to $VERSION."; exit 0; fi
 

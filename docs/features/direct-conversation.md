@@ -69,6 +69,7 @@ catch can be wrong. The same words inside a sentence ("go back to the second opt
 | "talk to luke" | Moves to Luke directly |
 | "send that to luke" | Pointe's relay: read back first, sent only on your spoken yes |
 | "Pointe, ..." | One turn for Pointe, answered in Pointe's voice. The conversation stays with her |
+| "be more concise", "be more detailed" | Steps her reply length (her profile), and Pointe says it with her name. "Speak faster" and "clean up my words" change Pointe's own settings, as outside a conversation |
 
 A lone "mm-hm" or "okay" while she is speaking is not sent, and she goes on.
 
@@ -134,8 +135,8 @@ Kept per agent in `agents.json` next to its address; no secret is in it.
     pointe agent set mika length brief
     pointe agent set mika style Dry humour, no pleasantries.
 
-On the page, the iPhone and the Mac: Settings, Agents, the agent's Profile; in the apps also the sliders button of the
-conversation. Every field is saved as it changes, a value the Mac does not take is refused in the Mac's own words, and
+On the page, the iPhone and the Mac: Settings, Agents, the agent's Profile, or the conversation's Profile (the sliders
+button in the apps), which opens it there. Every field is saved as it changes, a value the Mac does not take is refused in the Mac's own words, and
 the exact brief she receives is shown with **Copy for AGENTS.md**. Her voice is chosen in Voices, where it is heard first.
 
 | Field | Values | Default | Sent to the agent |
@@ -178,8 +179,9 @@ between speech and screen is made in code whether she follows the brief or not.
 ## Limits
 
 - "Again" makes the audio again from her text; it does not replay recorded audio. She is not asked again.
-- "Read my words back before sending", "Leave after silence", "Summarize long replies" and "Cleaned up" are kept in
-  the profile and not acted on yet.
+- "Speed", "Read my words back before sending", "Leave after silence", "Summarize long replies" and "Cleaned up" are
+  kept in the profile and not acted on yet; every screen marks them "not used yet". Her words are said at your
+  device's speed, a summarized reply reads its short part, and "Cleaned up" works as "As a brief".
 - An agent's own voice needs a mouth whose voice can change during a call. With one that cannot, her words are said
   in the mouth's one voice; the screen still shows whose words they are.
 - An agent on another machine and a person the agent is shared with keep today's path.

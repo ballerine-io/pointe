@@ -174,27 +174,35 @@ struct RingTalk {
 
 /// Hold to talk: open on touch down, closed on lift (a tap is a short press). Tap to talk: touch down toggles, the lift
 /// does nothing. Either way the first touch acts at once, before any word from the Mac. VoiceOver's activate toggles.
+/// A touch the system cancels (Siri, a call, Control Center, a sheet over the ring) never reaches onEnded: the end
+/// follows `touching`, a GestureState, which goes back to false however the touch ends, as HoldToTalkModifier's does.
 private struct RingTalkModifier: ViewModifier {
     let talk: RingTalk
     @State private var down = false
+    @GestureState private var touching = false
 
     func body(content: Content) -> some View {
         content
             .simultaneousGesture(DragGesture(minimumDistance: 0)
+                .updating($touching) { _, state, _ in state = true }
                 .onChanged { value in
                     guard !down else { return }
                     down = true
                     let touched = RingTalk.uptime(of: value.time)
                     talk.style == .tap ? talk.toggle(touched) : talk.press(touched)  // a second finger is not a new press
-                }
-                .onEnded { _ in
-                    down = false
-                    if talk.style == .hold { talk.release() }
                 })
+            .onChange(of: touching) { _, now in if !now { lifted() } }
+            .onDisappear { lifted() }  // the screen changed under the finger: the press is not left open
             .accessibilityLabel(talk.talking ? "Talking" : talk.style.label)
             .accessibilityHint(talk.style.hint)
             .accessibilityAction { talk.toggle(ProcessInfo.processInfo.systemUptime) }
             .sensoryFeedback(.impact(weight: .medium), trigger: talk.talking)
+    }
+
+    private func lifted() {
+        guard down else { return }
+        down = false
+        if talk.style == .hold { talk.release() }
     }
 }
 

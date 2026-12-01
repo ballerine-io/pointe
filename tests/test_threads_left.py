@@ -46,8 +46,12 @@ def test_a_thread_of_pointe_left_running_is_stopped_and_named():
 
 
 def test_the_daemons_lifespan_stops_its_watchdog_when_it_ends(monkeypatch):
+    """Ended, not only asked to stop: on a loaded CI runner the thread was still alive when the lifespan returned, and
+    the leak check failed (3c8fb5cf). A watchdog slow to leave its loop makes that happen every time."""
     import daemon
 
+    run = watchdog.Watchdog.run
+    monkeypatch.setattr(watchdog.Watchdog, "run", lambda self: (run(self), threading.Event().wait(0.3)))
     monkeypatch.setattr(daemon, "setup", lambda: "test setup")
     monkeypatch.setattr(daemon, "_start_journal", lambda: None)
     monkeypatch.setattr(daemon, "_liveness", lambda: __import__("asyncio").sleep(0))
@@ -56,7 +60,7 @@ def test_the_daemons_lifespan_stops_its_watchdog_when_it_ends(monkeypatch):
     before = set(threading.enumerate())
     with TestClient(daemon.app):
         assert [t.name for t in threading.enumerate() if t not in before and t.name == "loop-watchdog"]
-    assert conftest.end_daemon_threads(before) == []
+    assert [t.name for t in threading.enumerate() if t not in before and t.name == "loop-watchdog"] == []
 
 
 def test_no_test_makes_time_sleep_a_no_op_for_every_thread():

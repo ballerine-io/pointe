@@ -381,9 +381,10 @@ enum SSHRoute {
         target.range(of: #"^(?:[A-Za-z_][A-Za-z0-9_.-]{0,31}@)?[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$"#, options: .regularExpression) != nil
     }
 
+    /// LogLevel=ERROR: at its default level ssh writes a line for each forward the machine refuses (its daemon down).
     static func arguments(target: String, local: Int, remote: Int) -> [String] {
         ["-N", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15",
-         "-L", "127.0.0.1:\(local):127.0.0.1:\(remote)", "--", target]
+         "-o", "LogLevel=ERROR", "-L", "127.0.0.1:\(local):127.0.0.1:\(remote)", "--", target]
     }
 }
 

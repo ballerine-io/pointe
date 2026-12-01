@@ -231,6 +231,12 @@ enum PeopleCopy {
     static let adding = "Adding the machine…"
     static let callIt = "Call it"
     static let notAnInvite = "That is not a machine invite. Ask for the line from Settings, Machines, People."
+    /// The other Pointe code in the other scanner: say which screen takes it (pairing stays an explicit choice).
+    static let pairingNotInvite = "That code pairs this phone with a Mac. Use Pair a machine in Settings, Machines instead."
+    static func inviteNotPairing(paired: Bool) -> String {
+        paired ? "That is an invite to someone's machine. Add it in Settings, Machines, Add a machine."
+            : "That is an invite to someone's machine. Pair your own Mac first, then add it in Settings, Machines."
+    }
     static let nothingToPaste = "The clipboard has no machine invite."
     /// Over Add, when a link from another app or a web page opened the sheet: the machine it names, to check first.
     static func fromOutside(_ host: String) -> String {

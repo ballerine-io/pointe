@@ -89,6 +89,14 @@ def test_a_voice_chosen_on_a_screen_wins_over_the_profiles(v, monkeypatch):
     assert v.voice_for("mika").voice == JESSICA
 
 
+def test_a_profiles_fallback_for_a_language_wins_over_a_voice_picked_before_it(v, monkeypatch):
+    """Once Pointe had picked her a voice (her first line, or the Voices screen listing her), a Fallback voice set on
+    her profile was never read again."""
+    mika = v.voice_for("mika", "en").voice
+    monkeypatch.setattr(v, "CONFIGURED", lambda agent, language: {"he": BRIAN}.get(language, ""))
+    assert v.agent_voice("mika", "he") == BRIAN and v.voice_for("mika", "en").voice == mika
+
+
 def test_a_voice_kept_for_one_vendor_is_not_used_with_another(v, monkeypatch):
     v.choose("mika", JESSICA)
     v.choose("pointe", BRIAN, "en")

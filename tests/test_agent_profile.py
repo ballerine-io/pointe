@@ -180,6 +180,10 @@ def test_what_the_screens_get_names_every_field_and_shows_the_exact_brief():
     assert set(seen["fields"]) == set(seen["profile"]) and seen["brief"].startswith("[Pointe voice brief v1 #")
     assert seen["how"] == ap.HOW["hermes"] and seen["adherence"] == "Followed in 1 of her last 2 replies"
     assert "—" not in " ".join([*seen["fields"].values(), *ap.HOW.values(), *ap.LONG.values(), *ap.PIPES.values()])
+    # Kept but not acted on yet (docs/features/direct-conversation.md, Limits): every screen says so, not a live control.
+    assert all(seen["fields"][k].endswith(ap.NOT_YET) for k in ("speed", "read_back", "leave_after"))
+    assert "(not used yet" in seen["choices"]["long_replies"]["summarize"] and "(not used yet" in seen["choices"]["pipe"]["clean"]
+    assert seen["fields"]["notes"] == ap.FIELDS["notes"] and seen["choices"]["pipe"]["word"] == ap.PIPES["word"]
 
 
 def test_the_voice_seam_reads_the_profiles_voice_and_its_fallback_per_language():

@@ -156,6 +156,17 @@ def test_a_second_voice_of_the_same_person_is_that_person_and_never_busy_against
         assert (await kite.recv("send.result", req="b"))["ok"] is True, "the same person: not busy against themselves"
         sent = [f for f in kite.seen if f["t"] == "sent"]
         assert sent and sent[0]["by"] == "Alon", "the other voice is told, by the person's one name"
+        box.host.started(shop, first)
+        await box.host.share(shop, True)
+        assert box.host._shared("s1", body["person"]["id"]) is shop, "their own private session, seen from either voice"
+        await kite.send("share", req="c", id="s1", private=False)
+        assert (await kite.recv("share.result", req="c"))["ok"] is True, "and theirs to share again"
+        assert await box.host.grant("Alon", "watch")
+        assert (await alon.recv("you"))["grant"] == "watch" and (await kite.recv("you"))["grant"] == "watch"
+        assert {p["grant"] for p in box.host.people.people.values()} == {"watch"}, "one person, one grant"
+        assert await box.host.remove("Alon")
+        assert await kite.recv("unpaired") == {"t": "unpaired"} and await alon.recv("unpaired") == {"t": "unpaired"}
+        assert box.host.people.people == {}, "removing the person deletes every key of theirs"
         await alon.drop()
         await kite.drop()
 

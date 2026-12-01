@@ -957,6 +957,11 @@ def test_register_session_and_status_work_against_the_node(served):
     assert status["connected"] is True and [s["name"] for s in status["sessions"]] == ["ledger"]
     with pytest.raises(urllib.error.HTTPError):
         urllib.request.urlopen(f"http://127.0.0.1:{served['port']}/voice/status", timeout=5)
+    off = subprocess.run([str(ROOT / "bin" / "pointe"), "auto-join", "off"], env=_env(served), capture_output=True,
+                         text=True, stdin=subprocess.DEVNULL, timeout=30)
+    assert off.returncode == 0 and "no longer join by themselves" in off.stdout, off.stderr
+    auto = _on(served, served["node"].register(_body(served["tmp"], "auto-1", auto=True)))
+    assert auto["joined"] is False and "auto-1" not in served["node"].registry.sessions, "the setting holds on a node"
 
 
 def _hook(served, path: str | None) -> subprocess.CompletedProcess:

@@ -725,11 +725,19 @@ def site(ctx: Ctx) -> str:
     branch = f"rel-{ctx.version.replace('.', '-')}"
     need(creds.wrangler())
     held = getattr(ctx.args, "hold_site", False)
-    if (hand or held) and not (getattr(ctx.args, "site_approved", False) or ctx.state.fact("site_approved")):
+    approved = getattr(ctx.args, "site_approved", False) or ctx.state.fact("site_approved")
+    # The owner's yes is for the preview he saw. Production deploys main as it is now, so pages that changed since the
+    # preview get a new preview and a new look first.
+    moved = site_changes(ctx, ctx.state.fact("preview_from")) if approved and ctx.state.fact("preview") else []
+    if moved:
+        ctx.state.set(site_approved=False, preview=None)
+        ctx.args.site_approved = approved = False
+    if (hand or held or moved) and not approved:
         if not ctx.state.fact("preview"):
             sh(["site/deploy.sh", branch], cwd=ctx.tree, timeout=900)
-            ctx.state.set(preview=PREVIEW.format(branch=branch))
-        why = (f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}): " + ", ".join(hand[:6])
+            ctx.state.set(preview=PREVIEW.format(branch=branch), preview_from=git(ctx, "rev-parse", "HEAD"))
+        why = (f"{len(moved)} hand-written site file(s) changed on main since the approved preview: " + ", ".join(moved[:6])
+               if moved else f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}): " + ", ".join(hand[:6])
                if hand else "the site is held for the owner (--hold-site)")
         raise Stop(why, f"The owner looks at {ctx.state.fact('preview')}, then: tools/release resume --site-approved", waiting=True)
     if getattr(ctx.args, "site_approved", False):

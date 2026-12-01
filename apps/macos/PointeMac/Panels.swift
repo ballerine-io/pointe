@@ -159,13 +159,14 @@ struct SetupPanel: View {
                     default: EmptyView()
                     }
                 }
-                step(done: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized, title: "The microphone",
+                // Notes, not steps: the guide makes way for the call screen as soon as Pointe runs, before either can be done.
+                step(done: nil, title: "The microphone",
                      detail: AVCaptureDevice.authorizationStatus(for: .audio) == .denied ? MacCopy.micDenied : "macOS asks the first time you press Connect.") {
                     if AVCaptureDevice.authorizationStatus(for: .audio) == .denied {
                         Button("Open Microphone settings…") { model.openMicrophoneSettings() }
                     }
                 }
-                step(done: model.session.sessionCount > 0, title: "A session", detail: MacCopy.noSessionsHow) { EmptyView() }
+                step(done: nil, title: "A session", detail: MacCopy.noSessionsHow) { EmptyView() }
                 Divider()
                 HStack(spacing: 10) {
                     Button("Try a demo") { model.session.tryDemo() }.accessibilityIdentifier("tryDemo")
@@ -223,11 +224,12 @@ struct SetupPanel: View {
         text.replacingOccurrences(of: #"(^|\s)/(?=\w)"#, with: "$1/\u{2060}", options: .regularExpression)
     }
 
-    private func step<Action: View>(done: Bool, title: String, detail: String, @ViewBuilder action: () -> Action) -> some View {
+    /// `done` nil: a note for after the guide, with no tick and not counted.
+    private func step<Action: View>(done: Bool?, title: String, detail: String, @ViewBuilder action: () -> Action) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(done ? PointeLook.successText : PointeLook.dim)
-                .accessibilityLabel(done ? "Done" : "To do")
+            Image(systemName: done == true ? "checkmark.circle.fill" : done == false ? "circle" : "info.circle")
+                .foregroundStyle(done == true ? PointeLook.successText : PointeLook.dim)
+                .accessibilityLabel(done == true ? "Done" : done == false ? "To do" : "Note")
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(PointeLook.font(.headline)).foregroundStyle(PointeLook.text)
                 Text(Self.unbroken(detail)).font(PointeLook.font(.callout)).foregroundStyle(PointeLook.muted).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)

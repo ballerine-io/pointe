@@ -290,15 +290,20 @@ def node_lines() -> list[str] | None:
     try:
         config = json.loads((state_dir() / "node.json").read_text())
     except (OSError, ValueError):
-        return None
+        config = {}
     hub = config.get("hub") or {}
     if not hub.get("host") or not (state_dir() / "node_keys" / str(hub.get("id"))).exists():
-        return None
+        try:  # install.sh --node writes the role before any pairing
+            unpaired = (state_dir() / "role").read_text().strip() == "node"
+        except OSError:
+            unpaired = False
+        return ["This machine is a node, not paired with a hub yet: it needs no keys and no models.",
+                "Fix: on the hub, pointe hub invite; then here, pointe node join '<the line it prints>'"] if unpaired else None
     name = hub.get("name") or hub["host"]
     live = running_status()
     if live is None or not live.get("node"):
         return [f"Pointe is not running here. This machine is a node of {name}: it needs no keys and no models.",
-                "Fix: bin/voice-node ensure (or /pointe:voice in a session here) starts it. Details: pointe node status"]
+                "Fix: pointe restart (or /pointe:voice in a session here) starts it. Details: pointe node status"]
     if live.get("link") != "up":
         return [f"Pointe is not ready: this node's link to {name} is down ({live.get('link_error') or 'connecting'}).",
                 f"Fix: check that {name} is running and reachable at {hub['host']}. Details: pointe node status"]

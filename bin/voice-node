@@ -40,11 +40,11 @@ case "${1:-ensure}" in
       kill "$PID" 2>/dev/null || true
       for _ in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 0.25; done
       kill -9 "$PID" 2>/dev/null || true
-      rm -f "$PIDFILE"
+      rm -f "$PIDFILE" "$STATE/daemon.root"
     elif running; then
       echo "voice-node: what runs on port $PORT is not the node; leaving it (bin/voice-daemon stop stops a daemon)" >&2
     else
-      rm -f "$PIDFILE"
+      rm -f "$PIDFILE" "$STATE/daemon.root"
     fi
     echo "stopped"; exit 0 ;;
   ensure) ;;
@@ -78,6 +78,7 @@ for var in $(env | sed -n 's/^\(CLAUDE_CODE_[A-Z_]*\)=.*/\1/p'); do UNSET+=(-u "
 env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" nohup "$PY" "$ROOT/pointe/node.py" serve --port "$PORT" \
   >"$STATE/daemon.log" 2>&1 </dev/null &
 echo $! >"$PIDFILE"
+echo "$ROOT" >"$STATE/daemon.root"  # which copy runs: pointe update restarts the node before it removes that copy
 disown || true
 
 for _ in $(seq 1 120); do

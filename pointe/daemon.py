@@ -89,6 +89,7 @@ import speaker
 import turns
 import turnsound
 from ptt import Ptt
+import phone_check
 import setups
 import vendors
 import voice_routes
@@ -470,7 +471,13 @@ def _patch_record(record) -> None:
 
 _journal_sink = None
 MIRROR_RATE = 24000  # Gemini Live's output rate; a different rate reopens the stream
-SPOKEN_CHARS_PER_SEC = 14  # the bot's speech, measured on ElevenLabs: how far a cut-off reply got
+SPOKEN_CHARS_PER_SEC = 14  # the bot's speech at speed 1, measured on ElevenLabs: how far a cut-off reply got
+
+
+def _spoken_chars(secs: float) -> int:
+    """How many letters of a reply the call played in `secs`: the voice is stretched to the device's speed after the
+    mouth (timestretch.py), so 1.5 plays half as many again."""
+    return int(max(0.0, secs) * SPOKEN_CHARS_PER_SEC * _call_speed())
 SWITCH_WORDS_SECS = 10.0  # a switch asked this recently still counts when another sentence came right after it
 # How long a final transcript waits for silence before it is the turn: turns.LEVELS, by the "turns.patience" setting.
 HEARING_SECS = 3.0  # live words older than this are stale: the user stopped
@@ -984,7 +991,7 @@ class FeedInjector(FrameProcessor):
         elif isinstance(frame, InterruptionFrame) and self._report_speaking:
             self._cut, self._cut_at, self._cut_ended = self._report, time.time(), False
             spoken = next((text for who, text in reversed(state.conversation) if who == "assistant"), "")
-            self._cut_heard = spoken[:int((self._cut_at - self.bot_started_at) * SPOKEN_CHARS_PER_SEC)]
+            self._cut_heard = spoken[:_spoken_chars(self._cut_at - self.bot_started_at)]
             self._report, self._report_speaking = None, False
         elif isinstance(frame, BotStoppedSpeakingFrame):
             self._bot_speaking = False
@@ -2289,7 +2296,7 @@ class BrainFront(FrameProcessor):
                 or getattr(injector, "_report_speaking", False) or getattr(injector, "_cut", None):
             return
         said = state.bot_spoke[-1][1]
-        heard = int(max(0.0, time.time() - self._spoke_since) * SPOKEN_CHARS_PER_SEC)
+        heard = _spoken_chars(time.time() - self._spoke_since)
         rest, at = [], 0
         for sentence in flow.split_sentences(said):
             at += len(sentence) + 1
@@ -2853,25 +2860,7 @@ class SonioxEars(FrameProcessor):
             await say("[briefing asked] The user asked for a briefing; it is being read now. Say only that it is coming, "
                       "in a few words. Send nothing.")
             return
-        if not _dumping() and state.meeting is None and (asked := drives.intent(heard)) \
-                and (asked == "on" or state.drive.on()):  # "back to normal" outside drive mode is someone else's
-            if asked == "on" and state.meeting_starting:  # as the route: not into a meeting; the room hears no reply
-                logger.info("drive mode: refused, a meeting is starting")
-                return
-            _remember("user", heard)
-            state.last_utterance = heard  # its language; never fresh speech for a send
-            await set_drive(asked == "on", "voice")
-            return
-        # "Back to normal" ends one mode, in one order: drive mode (above), then a challenge (_challenge_words), then
-        # whisper mode. A "back to normal" with whisper mode off is someone else's words, as for drive mode.
-        if not _dumping() and (quiet := whisper.intent(heard)) is not None and (quiet or PREFS.get("whisper")) \
-                and not (state.challenge is not None and challenge.end_intent(heard)):
-            await _whisper_by_voice(heard, quiet)
-            return
-        # Reply length, speaking speed and clean-up (quick.py), before anything reads the words as a request: "longer
-        # answers" changes the setting, where "tell me more" (flow.wants_detail) lengthens one answer.
-        if not _dumping() and state.meeting is None and (wanted := quick.intent(heard)) is not None:
-            await _quick_by_voice(heard, *wanted)
+        if await _setting_words(heard):
             return
         # "Call kite": the call moves to another machine the client holds (handoff.py), before any session reads it.
         if not _dumping() and state.meeting is None and (moved := handoff.intent(
@@ -3049,8 +3038,10 @@ def _remember(who: str, text: str) -> None:
         dropped = len(state.conversation) - 24
         del state.conversation[:dropped]
         state.conversation_base += dropped
-    if who == "user" and PREFS.get("polish"):
-        _polish_later(state.conversation_base + len(state.conversation) - 1, text)
+    if who == "user":
+        state.user_turn = state.conversation_base + len(state.conversation) - 1
+        if PREFS.get("polish"):
+            _polish_later(state.user_turn, text)
 
 
 def _spelling() -> str:
@@ -3225,6 +3216,7 @@ class State:
     conversation_base: int = 0  # turns dropped from the front of `conversation`: a turn's id is base + its index
     understood: dict[int, str] = field(default_factory=dict)  # user turn id -> the cleaned-up wording ("clean up my words")
     typed: set[int] = field(default_factory=set)  # user turns typed in an app, not spoken
+    user_turn: int = -1  # the id of the user's newest turn (_remember): a typed line's, even after Pointe answered it
     corrected: set[int] = field(default_factory=set)  # user turns the user fixed in an app
     meeting: object = None  # meetings.Meeting while one is on
     mouth: object = None  # the call's text-to-speech service (brain front only)
@@ -6521,14 +6513,22 @@ def _direct_stream(session: Session, turn: str, event: dict) -> None:
         asyncio.get_running_loop().create_task(_direct_text(session, turn, event["text"], final=False))
 
 
+def _unseen(session: Session) -> bool:
+    """An agent spoken with word for word and Keep notes off: no model sees the conversation, its history included."""
+    return _is_agent(session) and (profile := _agent_profile(session)).pipe == "word" and not profile.notes
+
+
+def _direct_limit(profile: agent_profile.Profile) -> tuple[int, int]:
+    """(words, sentences) of a reply said aloud: its reply length, or all of it with Long replies = Read all."""
+    return (100_000, 10_000) if profile.long_replies == "all" else agent_profile.spoken_limit(profile)
+
+
 async def _direct_text(session: Session, reply_id: str, text: str, final: bool, error: bool = False) -> None:
     """The reply as it stands, into the ledger, and what of it may be said now to the mouth. One speaker per reply:
     every path that knows a reply (its stream, its finished record, a return to the conversation) ends here."""
     async with _direct_lock():
         profile = _agent_profile(session)
-        limit_words, limit_sentences = agent_profile.spoken_limit(profile)
-        if profile.long_replies == "all":
-            limit_words, limit_sentences = 100_000, 10_000
+        limit_words, limit_sentences = _direct_limit(profile)
         parts = direct.split(text, limit_words, limit_sentences, _speakable, final=final)
         record = REPLIES.sync(reply_id, session.name, text, parts, final=final, error=error)
         await _direct_play(session, record)
@@ -6618,7 +6618,7 @@ def _direct_cut(spoke_since: float) -> None:
     reply_id = REPLIES.playing
     if reply_id is None:
         return
-    heard = int(max(0.0, time.time() - spoke_since) * SPOKEN_CHARS_PER_SEC) if spoke_since else 0
+    heard = _spoken_chars(time.time() - spoke_since) if spoke_since else 0
     REPLIES.mouth_stopped(interrupted=True, heard_chars=heard)
     DIRECT.cut_at, DIRECT.cut_id = time.time(), reply_id
     if REPLY_RESUME_SECS:
@@ -6660,7 +6660,7 @@ async def _direct_left_reply(session: Session, text: str) -> bool:
     session.turn_mine = False
     _clear_stop(session)
     profile = _agent_profile(session)
-    limit_words, limit_sentences = agent_profile.spoken_limit(profile)
+    limit_words, limit_sentences = _direct_limit(profile)
     async with _direct_lock():
         REPLIES.sync(last["turn"], session.name, final,
                      direct.split(final, limit_words, limit_sentences, _speakable), final=True)
@@ -6669,10 +6669,10 @@ async def _direct_left_reply(session: Session, text: str) -> bool:
     he = direct.hebrew(state.last_utterance)
     line = f"{_direct_name(session, he)} ענתה." if he and profile.refer == "she" else \
         f"{_direct_name(session, he)} ענה." if he else f"{_direct_name(session)} replied."
+    # Pointe's own model gets the fact, never her words (docs/features/direct-conversation.md, Privacy).
     item = _about(f"[{_tag(session)}{harnesses.of(session).label} {FINISHED_MARK} It answered after the user left the "
                   f"conversation with it. Its words are kept for them to hear in its own voice when they talk to it "
-                  f"again. For your knowledge only, do not read it out:\n{final[:MAX_FEED_CHARS]}",
-                  session.name, "report", line)
+                  f"again.", session.name, "report", line)
     _VERBATIM[item] = line
     logger.info(f"direct: {session.name} replied after the owner left the conversation; kept for its own voice")
     await state.conn.injector.inject(item, True)
@@ -6821,7 +6821,7 @@ async def _direct_go_on(session: Session) -> None:
         await _say_fixed(_direct_line("nothing_more", session))
 
 
-async def _direct_take(heard: str) -> bool | str | None:
+async def _direct_take(heard: str, typed: bool = False) -> bool | str | None:
     """A spoken turn in a direct conversation. True: handled here (sent to the agent as said, or caught as a command).
     A string: words for Pointe itself ("Pointe, ..."), for the brain's one turn. None: not in a direct conversation."""
     session = _direct_session()
@@ -6843,7 +6843,7 @@ async def _direct_take(heard: str) -> bool | str | None:
                 f"it yourself in one turn. Do not send it to {session.name}; the conversation stays with {session.name}]")
     waiting, DIRECT.waiting = DIRECT.waiting, None
     spoke_over = DIRECT.cut_id is not None and time.time() - DIRECT.cut_at < DIRECT_CUT_SECS
-    await on_user_utterance(heard)  # the journal, the timing, and a yes or no to an approval that was just read out
+    await on_user_utterance(heard, typed)  # the journal, the timing, and a yes or no to an approval that was just read out
     if state.utterance_spent:
         _direct_caught("approval", heard, session)  # the approval's answer: never sent into the conversation
         return True
@@ -10152,7 +10152,7 @@ async def activate(session: Session) -> dict:
     state.left = None
     state.last_switch_at = time.time()
     logger.info(f"active session -> {session.name}")
-    history = recent_history(session, max_entries=12, max_chars=MAX_FEED_CHARS)
+    history = "" if _unseen(session) else recent_history(session, max_entries=12, max_chars=MAX_FEED_CHARS)
     notes = _brief_of(session)
     if state.conn:
         if history:
@@ -10747,6 +10747,7 @@ async def _with_housekeeping(_app):
             yield
     finally:
         watch.stop()  # it watches this loop only: a process that starts the app again (a test) starts another
+        await asyncio.to_thread(watch.join, 2)  # ended when the lifespan ends, not only asked to: a loaded runner lagged
     scheduler.cancel()
     keeper.cancel()
 
@@ -11825,14 +11826,26 @@ async def talk(request: Request):
 
 
 @app.post("/voice/hung-up")
-async def hung_up():
-    """The page hung up. The server alone would notice about 45 seconds later, with a prompt held from the terminal until then."""
+async def hung_up(request: Request):
+    """The page or an app hung up. The server alone would notice about 45 seconds later, with a prompt held from the
+    terminal until then. `resume`: the call's token (calllink.py), which says the hang-up is from the client on it."""
+    token = (await _body(request)).get("resume")
+    await hang_up(token if isinstance(token, str) else None)
+    return {}
+
+
+async def hang_up(token: str | None) -> None:
+    """A client that is not on the call (a page redialling against the phone's call, a first dial turned away) hangs up
+    only itself: the call's drive mode, its held prompts and its held link stay. Without a token (an app before 0.12.3)
+    a hang-up counts only when no call is up."""
+    link = state.call_link
+    if link is not None and not link.ended and not (
+            token is not None and hmac.compare_digest(token.encode(), link.token.encode())):
+        return
     state.drive.leave()  # the call ended: drive mode with it
     _hand_prompts_back()
-    link = state.call_link
     if link is not None and link.socket is None and not link.ended:  # the hang-up came while the link was down
         await link.close()
-    return {}
 
 
 # ---------- skip: the line being said, then the next one (skip.py) ----------
@@ -12271,6 +12284,32 @@ def _talk() -> list[dict]:
     return out
 
 
+async def _setting_words(heard: str) -> bool:
+    """Drive mode, whisper mode and the quick settings, caught in code: spoken (SonioxEars._take) or typed (_user_text),
+    in this order. The brain has no tool for them. True when taken."""
+    if not _dumping() and state.meeting is None and (asked := drives.intent(heard)) \
+            and (asked == "on" or state.drive.on()):  # "back to normal" outside drive mode is someone else's
+        if asked == "on" and state.meeting_starting:  # as the route: not into a meeting; the room hears no reply
+            logger.info("drive mode: refused, a meeting is starting")
+            return True
+        _remember("user", heard)
+        state.last_utterance = heard  # its language; never fresh speech for a send
+        await set_drive(asked == "on", "voice")
+        return True
+    # "Back to normal" ends one mode, in one order: drive mode (above), then a challenge (_challenge_words), then
+    # whisper mode. A "back to normal" with whisper mode off is someone else's words, as for drive mode.
+    if not _dumping() and (quiet := whisper.intent(heard)) is not None and (quiet or PREFS.get("whisper")) \
+            and not (state.challenge is not None and challenge.end_intent(heard)):
+        await _whisper_by_voice(heard, quiet)
+        return True
+    # Reply length, speaking speed and clean-up (quick.py), before anything reads the words as a request: "longer
+    # answers" changes the setting, where "tell me more" (flow.wants_detail) lengthens one answer.
+    if not _dumping() and state.meeting is None and (wanted := quick.intent(heard)) is not None:
+        await _quick_by_voice(heard, *wanted)
+        return True
+    return False
+
+
 async def _user_text(text: str) -> None:
     """Words from an app, typed or corrected: the user's, but never an answer to a permission prompt. Approving in the app
     asks for Face ID, and a typed "yes" must not get around that."""
@@ -12285,6 +12324,10 @@ async def _user_text(text: str) -> None:
         return
     if await _asked_for_held(text):
         return
+    if skip.intent(text) and await _skip_by_voice(text):  # "skip" typed over a line being said
+        return
+    if await _setting_words(text):  # "back to normal" typed in whisper mode, "be more concise", "speak faster"
+        return
     if (moved := handoff.intent(text, _client_machines(), {m.name for m in paired_machines()}, HUB.nodes.hub_id)) is not None:
         await _handoff_by_voice(text, *moved)  # "call kite" typed moves the call too
         return
@@ -12298,10 +12341,15 @@ async def _user_text(text: str) -> None:
         await _permissions_by_voice(text, wanted, typed=True)
         return
     state.heard_own_words, state.last_speaker = True, None
-    await on_user_utterance(text, typed=True)  # state.heard keeps it typed after the flag is cleared: no yes to a read-back
-    state.heard_own_words = False
+    try:
+        took = await _direct_take(text, typed=True)  # in a direct conversation: to the agent word for word, or a command
+        if took is True:
+            return
+        await on_user_utterance(text, typed=True)  # state.heard keeps it typed after the flag is cleared: no yes to a read-back
+    finally:
+        state.heard_own_words = False
     if state.conn is not None:
-        await state.conn.injector.push_frame(InputTextRawFrame(text=text))
+        await state.conn.injector.push_frame(InputTextRawFrame(text=took or text))
 
 
 TYPED_IDS_KEPT = 64
@@ -12322,6 +12370,7 @@ async def say_by_typing(request: Request):
     if state.conn is None:
         raise HTTPException(status_code=409, detail="no call is up")
     in_meeting = state.meeting is not None  # typed in a meeting asks Pointe; it adds no turn to tag
+    before = state.user_turn
     answer: dict = {"ok": True}
     if sent_id:  # claimed before the first await: a resend arriving meanwhile gets this answer, not a second turn
         state.typed_ids[sent_id] = answer
@@ -12333,7 +12382,8 @@ async def say_by_typing(request: Request):
         state.typed_ids.pop(sent_id, None)  # not taken: a resend must try again
         raise
     if not in_meeting:
-        turn = state.conversation_base + len(state.conversation) - 1
+        # A fixed reply (mute, a handoff) is said before this returns: the typed turn is the user's, not the last one.
+        turn = state.user_turn if state.user_turn != before else state.conversation_base + len(state.conversation) - 1
         state.typed.add(turn)
         answer["id"] = turn
     return answer
@@ -12563,7 +12613,7 @@ async def add_key(request: Request):
     key page and the Mac's own key window, checks the key, asks again when it is refused, and restarts Pointe on it.
     The key never passes through the page or this process. Not from the phone: the window opens on the Mac."""
     if _off_the_mac(request):
-        raise HTTPException(status_code=403, detail="Add a key on the Mac itself.")
+        raise HTTPException(status_code=403, detail=phone_check.at_the_machine("Add a key", "pointe key <vendor>"))
     body = await request.json()
     vendor = body.get("vendor") if isinstance(body, dict) else None
     if vendor not in vendors.KEYS:
@@ -12595,7 +12645,7 @@ async def use_setup(request: Request):
     """Settings → Setups, Use this setup, on the page on this Mac: `pointe setup <id>` (the local ones download their
     models first), then a restart, so the daemon uses exactly that setup's vendors."""
     if _off_the_mac(request):
-        raise HTTPException(status_code=403, detail="Switch the setup on the Mac itself.")
+        raise HTTPException(status_code=403, detail=phone_check.at_the_machine("Switch the setup", "pointe setup <id>, then pointe restart"))
     body = await request.json()
     chosen = body.get("id") if isinstance(body, dict) else None
     if chosen not in setups.BY_ID:
@@ -13030,7 +13080,9 @@ async def prefs_set(request: Request):
     if "voice_lock" in body:  # one write path, where the voiceprint is checked
         raise HTTPException(status_code=400, detail="set the voice lock with POST /voice/voiceprint {action: level}")
     if "sessions.folders" in body and _off_the_mac(request):  # where an agent may start is decided at the Mac only
-        raise HTTPException(status_code=403, detail="Change the folders new sessions may start in on the Mac itself.")
+        raise HTTPException(status_code=403, detail=phone_check.at_the_machine(
+            "Change the folders new sessions may start in",
+            f'"sessions.folders": ["/an/absolute/folder"] in {STATE_DIR / "prefs.json"}, then pointe restart'))
     if {"sessions.skip_ok", "sessions.skip_told"} & set(body):  # the daemon's record of a yes and of a line said
         raise HTTPException(status_code=400, detail="Set by Pointe when a session starts, never by a request.")
     if agents.PREF in body and not _shows_invite(request):  # agents act with the owner's accounts: the owner's screens only
@@ -13555,8 +13607,8 @@ def _opening_context() -> list[dict]:
                  "tell them to run /pointe:voice in Claude Code, or `pointe join opencode` in OpenCode."}]
     notes = _brief_of(session)
     # With notes the recent lines only need to carry the latest; without them they are all the voice has.
-    history = recent_history(session, max_entries=12 if notes else 30,
-                             max_chars=MAX_FEED_CHARS if notes else MAX_FEED_CHARS * 2)
+    history = "" if _unseen(session) else recent_history(session, max_entries=12 if notes else 30,
+                                                         max_chars=MAX_FEED_CHARS if notes else MAX_FEED_CHARS * 2)
     seed = [{"role": "user", "content": f"[session history of {session.name}: already handled, do not act on "
              f"it]\n{history}"}] if history else []
     if notes:
@@ -13852,6 +13904,7 @@ async def run_call(transport) -> None:
     voice = PipelineWorker(pipeline, name="voice", params=VOICE_PARAMS,
                            idle_timeout_secs=IDLE_HANGUP_SECS)
     state.lost = None  # new ears and a new voice
+    _lost_waiting.clear()
 
     @voice.event_handler("on_pipeline_error")
     async def on_pipeline_error(_worker, frame):
@@ -13901,6 +13954,7 @@ BACK_LINE = "I can hear you again."
 LOST_SETTLE_SECS = 0.5  # the error that names the cause is logged around the "can no longer do its job" that ends retries
 REVIVE_WAITS = (2.0, 4.0, 8.0, 15.0, 30.0)  # seconds between tries to bring a service back; then every 30 s
 REVIVE_SETTLE_SECS = 3.0  # a reconnect that holds this long is back; one that fails gives up again within it
+_lost_waiting: list = []  # services that gave up while another loss held state.lost
 
 
 async def _service_lost(processor) -> None:
@@ -13911,17 +13965,22 @@ async def _service_lost(processor) -> None:
     from pipecat.services.stt_service import STTService
     from pipecat.services.tts_service import TTSService
 
-    if processor is None or processor.is_usable or state.lost is not None:
+    if processor is None or processor.is_usable:
         return
     role = "ears" if isinstance(processor, STTService) else "mouth" if isinstance(processor, TTSService) else None
     if role is None:
         return
+    if state.lost is not None:  # one loss at a time; Pipecat reports a give-up once, so this one waits its turn
+        if processor not in _lost_waiting:
+            _lost_waiting.append(processor)
+        return
     vendor = (getattr(setup(), role) or "").split(":")[0]
-    state.lost = {"vendor": vendor, "ears": role == "ears", "kind": "lost", "line": ""}  # claimed: one loss at a time
+    state.lost = {"vendor": vendor, "ears": role == "ears", "kind": "lost", "line": ""}  # claimed
     await asyncio.sleep(LOST_SETTLE_SECS)
     if vendors.refused_key(_problem[1]) is not None:
         state.lost = None
         logger.warning(f"{role} stopped: its key was refused")
+        await _next_lost()
         return
     when, kind, fault_vendor = _fault
     if kind and fault_vendor in (vendor, "") and time.time() - when < PROBLEM_SHOWN_SECS:
@@ -13973,7 +14032,15 @@ async def _revive(processor, role: str, conn) -> None:
         logger.info(f"{role} back after {attempt} tries: {processor}")
         if role == "ears":
             await _say_exactly(BACK_LINE, "the ears are back")
+        await _next_lost()
         return
+
+
+async def _next_lost() -> None:
+    """The other service that gave up while this one was held (both sockets drop in the same outage) gets its turn."""
+    waiting, _lost_waiting[:] = list(_lost_waiting), []
+    for processor in waiting:
+        await _service_lost(processor)
 
 
 # What harness adapters borrow from the daemon (harnesses/base.py).
@@ -14100,7 +14167,14 @@ async def _quick_by_voice(heard: str, key: str, wanted) -> None:
     _remember("user", heard)
     state.last_utterance = heard  # its language; not fresh speech for a send
     hebrew = bool(re.search(r"[\u0590-\u05ff]", heard))
-    if key == "replies.length":
+    if (session := _direct_session()) is not None:
+        _direct_caught("quick", heard, session)  # a catch can be wrong: the screen offers "Send to mika instead"
+    if key == "replies.length" and session is not None:  # her replies are cut at her own length: that is the one meant
+        before = _agent_profile(session).length
+        after = quick.step(quick.LEVELS, before, wanted)
+        AGENTS.set_profile(AGENTS.store.by_session(session.id), {"length": after})  # the brief changes with it
+        line = f"{_direct_name(session, hebrew)}: {quick.length_line(before, after, hebrew)}"
+    elif key == "replies.length":
         before = PREFS.get(key)
         after = quick.step(quick.LEVELS, before, wanted)
         PREFS.update({key: after}, by="voice")

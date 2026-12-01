@@ -26,9 +26,10 @@ enum BubbleRule {
     static let thinkingGlyph = "ellipsis"
 
     /// What the bubble's circle shows: a phone with no call; while Pointe thinks, three dots (the turn was taken, and
-    /// the microphone is not what matters now); else the microphone as it is.
-    static func stateGlyph(live: Bool, thinking: Bool, pushToTalk: Bool, talking: Bool, muted: Bool) -> String {
-        guard live else { return "phone.fill" }
+    /// the microphone is not what matters now); else the microphone as it is, also while the call is placed or its link
+    /// is dialled again: the phone would say Connect on a press that cannot place a call.
+    static func stateGlyph(phase: MacSession.Phase, thinking: Bool, pushToTalk: Bool, talking: Bool, muted: Bool) -> String {
+        guard phase != .off else { return "phone.fill" }
         if talking { return "mic.fill" }
         if thinking { return thinkingGlyph }
         return pushToTalk ? "mic" : (muted ? "mic.slash.fill" : "mic.fill")
@@ -273,13 +274,13 @@ struct BubbleView: View {
 
     private var glyph: String {
         let session = model.session
-        return BubbleRule.stateGlyph(live: session.live, thinking: session.thinking, pushToTalk: session.pushToTalk,
+        return BubbleRule.stateGlyph(phase: session.phase, thinking: session.thinking, pushToTalk: session.pushToTalk,
                                      talking: session.talking, muted: session.muted)
     }
 
     private var talkButton: some View {
         let session = model.session
-        let live = session.live, ptt = session.pushToTalk, open = session.talking
+        let off = session.phase == .off, ptt = session.pushToTalk, open = session.talking
         return Image(systemName: glyph)
             .font(.system(size: 15, weight: .semibold))
             .frame(width: 36, height: 36)
@@ -290,7 +291,8 @@ struct BubbleView: View {
                 .onChanged { _ in
                     guard !pressed else { return }
                     pressed = true
-                    if !live { Task { await model.toggleCall() } } else { session.talkDown() }
+                    // Placing the call or dialling its link again: a press is not a hang-up (talkDown does nothing then).
+                    if off { Task { await model.toggleCall() } } else { session.talkDown() }
                 }
                 .onEnded { _ in
                     pressed = false
@@ -298,9 +300,9 @@ struct BubbleView: View {
                 })
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(!live ? MacCopy.connect : ptt ? (open ? "Talking" : session.talkLabel) : (session.muted ? MicCopy.turnOn : MicCopy.turnOff))
+            .accessibilityLabel(off ? MacCopy.connect : ptt ? (open ? "Talking" : session.talkLabel) : (session.muted ? MicCopy.turnOn : MicCopy.turnOff))
             .accessibilityAction {
-                if !live { Task { await model.toggleCall() } } else { session.talkDown(); if session.holdToTalk { session.talkUp() } }
+                if off { Task { await model.toggleCall() } } else { session.talkDown(); if session.holdToTalk { session.talkUp() } }
             }
             .accessibilityIdentifier("bubble.talk")
     }

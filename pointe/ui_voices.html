@@ -107,7 +107,7 @@
     voiceOf: 'Voice of {who}',
     previewFailed: 'The sample could not be played.',
   };
-  let voicesGot = null, voicesWho = 'pointe', voicesLang = 'en', voicesAudio = null, voicesPlaying = '';
+  let voicesGot = null, voicesWho = 'pointe', voicesLang = 'en', voicesAudio = null, voicesPlaying = '', voicesTurn = 0;
   const voicesFilter = {he: false, fav: false, free: false};
   // A command in a line of the Mac's ("…, pointe key elevenlabs") is set as code, so it can be selected whole.
   function voicesLine(node, text) {
@@ -227,6 +227,7 @@
   }
   // The sample is played on this device, never into the call. The Mac makes it with the person's own key and keeps it.
   async function voicesPlay(id, lang) {
+    const turn = ++voicesTurn;  // a later tap (Stop, another voice) wins over a preview still loading
     if (voicesAudio) { voicesAudio.pause(); voicesAudio = null; }
     if (voicesPlaying === id) { voicesPlaying = ''; voicesDraw(); return; }
     voicesPlaying = id; voicesDraw();
@@ -236,12 +237,14 @@
       r = await fetch('/voice/voices/preview', {method: 'POST', headers: {'content-type': 'application/json'},
         body: JSON.stringify({voice: id, language: lang, who: voicesWho === 'pointe' ? '' : voicesWho, speed})});
     } catch (e) {}
+    if (turn !== voicesTurn) return;
     if (!r || !r.ok) { $('voices-err').textContent = await voicesWhy(r); voicesPlaying = ''; voicesDraw(); return; }
     $('voices-err').textContent = r.headers.get('x-pointe-cost') ? `This preview cost about $${r.headers.get('x-pointe-cost')}.` : '';
-    const url = URL.createObjectURL(await r.blob());
-    voicesAudio = new Audio(url);
-    voicesAudio.onended = voicesAudio.onerror = () => { URL.revokeObjectURL(url); if (voicesPlaying === id) { voicesPlaying = ''; voicesDraw(); } };
-    voicesAudio.play().catch(() => voicesAudio.onerror());
+    const blob = await r.blob();
+    if (turn !== voicesTurn) return;
+    const url = URL.createObjectURL(blob), a = voicesAudio = new Audio(url);
+    a.onended = a.onerror = () => { URL.revokeObjectURL(url); if (voicesPlaying === id) { voicesPlaying = ''; voicesDraw(); } };
+    a.play().catch(() => a.onerror());
   }
   // The line every preview says, in the person's own words: {name} is who speaks, {owner} who listens.
   function voicesEditLine(lang) {
