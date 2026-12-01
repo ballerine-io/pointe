@@ -191,9 +191,16 @@ def _os() -> str:
     return "macos" if sys.platform == "darwin" else sys.platform
 
 
-def _version() -> str:
+def _read_version() -> str:
     found = re.search(r'^version = "([^"]+)"', (ROOT / "pyproject.toml").read_text(), re.M)
     return found.group(1) if found else "0"
+
+
+_VERSION = _read_version()  # read once: an update removes this copy's folder while the node may still run from it
+
+
+def _version() -> str:
+    return _VERSION
 
 
 def _config(state: Path) -> dict:

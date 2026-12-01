@@ -75,6 +75,12 @@ if [ "$MODE" = activate ]; then
   "$ROOT/$INSTALL_UV"  # uv if missing, checked against its pinned SHA-256; then ~/.local/bin/pointe (bin/link-pointe)
   if [ "$ROLE" = node ]; then  # a node has no voice: pointe node join syncs its own small environment (no Pipecat)
     say "ok       no voice packages: a node needs none (pointe node join sets up what it runs)"
+    # A node from before 0.12.3 did not write daemon.root, so the update that runs this cannot tell it runs from the
+    # folder it is about to remove: move it to this copy now.
+    if [ ! -f "$STATE/daemon.root" ] && [ -f "$STATE/daemon.pid" ] && kill -0 "$(cat "$STATE/daemon.pid")" 2>/dev/null; then
+      "$ROOT/$ENTRY" restart >/dev/null && say "ok       the node restarted on $(version_in "$ROOT")" \
+        || say "note     the node did not restart: pointe restart"
+    fi
   else
     say "Installing Pointe's Python packages (about 180 MB the first time)..."
     "$ROOT/$UV_SYNC" --quiet --project "$ROOT"
@@ -188,11 +194,17 @@ fi
 
 "$DEST/install.sh" --activate "$DEST"
 
+KEEP=""  # a refused restart leaves Pointe running from its old folder: that one stays
 if [ -n "$RESTART" ]; then
-  "$DEST/$ENTRY" restart >/dev/null && say "ok       Pointe restarted on $VERSION" \
-    || say "note     Pointe did not restart on $VERSION: pointe doctor says why, then pointe restart"
+  if "$DEST/$ENTRY" restart >/dev/null; then say "ok       Pointe restarted on $VERSION"
+  else say "note     Pointe did not restart on $VERSION: pointe doctor says why, then pointe restart"; KEEP="$RAN"; fi
 fi
-while IFS= read -r dir; do [ -z "$dir" ] || { rm -rf "$dir" && say "ok       removed $(pretty "$dir")"; }; done <<<"$OLD"
+while IFS= read -r dir; do
+  [ -n "$dir" ] || continue
+  if [ -n "$KEEP" ] && [ "$(cd "$dir" && pwd -P)" = "$KEEP" ]; then
+    say "note     kept $(pretty "$dir"): Pointe still runs from it. After pointe restart, remove it: rm -rf $(pretty "$dir")"
+  else rm -rf "$dir" && say "ok       removed $(pretty "$dir")"; fi
+done <<<"$OLD"
 "$DEST/$INSTALLS" advise 2>/dev/null | sed 's/^/note     /' || true  # an older Pointe plugin would break /pointe:voice
 if [ "$MODE" = update ]; then say "Pointe is updated to $VERSION."; exit 0; fi
 
