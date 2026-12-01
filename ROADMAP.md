@@ -26,7 +26,6 @@ Being worked on, or ready to pick up now.
 
 After what is in Now. The approach is clear.
 
-- 👍 0 · [iPhone app on TestFlight, then the App Store](https://github.com/ballerine-io/pointe/issues/11) (#11) · area/ios
 - 👍 0 · [Live Activity and Dynamic Island during a call](https://github.com/ballerine-io/pointe/issues/12) (#12) · area/ios · help wanted
 - 👍 0 · [Pi harness adapter](https://github.com/ballerine-io/pointe/issues/13) (#13) · area/harness · help wanted
 - 👍 0 · [Sessions on other machines: show their files and diffs, fork their side questions](https://github.com/ballerine-io/pointe/issues/14) (#14) · area/daemon
@@ -51,4 +50,4 @@ Needs a design, an owner decision, or something outside Pointe first.
 
 Shipped. Closed as completed.
 
-Nothing here yet.
+- 👍 0 · [iPhone app on TestFlight, then the App Store](https://github.com/ballerine-io/pointe/issues/11) (#11) · area/ios

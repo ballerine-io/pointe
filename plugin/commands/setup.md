@@ -100,11 +100,13 @@ Mac. Offer:
 - Same Wi-Fi only: `${CLAUDE_PLUGIN_ROOT}/bin/pointe pair wifi`.
 Then `${CLAUDE_PLUGIN_ROOT}/bin/pointe pair link` opens a QR code on the Mac: they scan it once with the phone's Camera, which opens it
 in the phone's browser. It holds a secret, so it never prints here; never open, read or describe the pictures yourself.
-The iPhone app is not in the App Store or on TestFlight yet; if they build it (below), the page's Settings → Phone
-shows a one-time QR code to scan inside the app (`${CLAUDE_PLUGIN_ROOT}/bin/pointe pair show` opens the lasting one again).
+The iPhone app is on the App Store (Pointe: Voice Coding, https://apps.apple.com/app/id6838678047), or they can build it
+(below); for the app, the page's Settings → Phone shows a one-time QR code to scan inside it (`${CLAUDE_PLUGIN_ROOT}/bin/pointe pair show` opens the lasting one again).
 
 **The Mac app and the iPhone app.** Pointe has a Mac app (the call in the menu bar, no browser tab) and an iPhone app.
-Neither has a download yet: each is built on this Mac with Xcode, by one command. Check Xcode first:
+The Mac app is Pointe.dmg on the newest release (https://github.com/ballerine-io/pointe/releases/latest), and the
+iPhone app is on the App Store: offer those first. A developer can instead build either on this Mac with Xcode, by one
+command. Only if they want that, check Xcode first:
 `ls /Applications | grep -i xcode`. If Xcode is missing, say it is a free, large (about 12 GB) install from the App
 Store, that it is only for these two apps, and that they can come back to this later; do not push it on someone who is
 not a developer. With Xcode there, run `${CLAUDE_PLUGIN_ROOT}/bin/pointe apps doctor` and read them what it found in plain words. It
