@@ -279,6 +279,19 @@ def test_typing_it_works_too(d, monkeypatch):
     assert d.state.mute is True and said == [mute.ON_LINE]
 
 
+def test_typed_the_answer_names_the_typed_turn_not_pointes_line(d, monkeypatch):
+    """/voice/say answered with the id of Pointe's spoken line, said before it returned: the app tied the line to the
+    wrong turn, and a later correction of the typed turn taught the dictionary a typing mistake as a mishearing."""
+    _call(d)
+
+    async def say_exactly(line, tag, readback=False):
+        d._remember("assistant", line)  # as _speak's _bot_says does, before /voice/say reads the conversation
+    monkeypatch.setattr(d, "_say_exactly", say_exactly)
+    answer = client_for(d).post("/voice/say", json={"text": "I'll read"}).json()
+    index = answer["id"] - d.state.conversation_base
+    assert d.state.conversation[index] == ("user", "I'll read") and answer["id"] in d.state.typed
+
+
 def test_asked_while_driving_it_waits_for_the_end_of_drive_mode(d, monkeypatch):
     _call(d)
     d.state.drive.enter("voice")

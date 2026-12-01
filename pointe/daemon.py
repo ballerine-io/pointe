@@ -3031,8 +3031,10 @@ def _remember(who: str, text: str) -> None:
         dropped = len(state.conversation) - 24
         del state.conversation[:dropped]
         state.conversation_base += dropped
-    if who == "user" and PREFS.get("polish"):
-        _polish_later(state.conversation_base + len(state.conversation) - 1, text)
+    if who == "user":
+        state.user_turn = state.conversation_base + len(state.conversation) - 1
+        if PREFS.get("polish"):
+            _polish_later(state.user_turn, text)
 
 
 def _spelling() -> str:
@@ -3207,6 +3209,7 @@ class State:
     conversation_base: int = 0  # turns dropped from the front of `conversation`: a turn's id is base + its index
     understood: dict[int, str] = field(default_factory=dict)  # user turn id -> the cleaned-up wording ("clean up my words")
     typed: set[int] = field(default_factory=set)  # user turns typed in an app, not spoken
+    user_turn: int = -1  # the id of the user's newest turn (_remember): a typed line's, even after Pointe answered it
     corrected: set[int] = field(default_factory=set)  # user turns the user fixed in an app
     meeting: object = None  # meetings.Meeting while one is on
     mouth: object = None  # the call's text-to-speech service (brain front only)
@@ -12351,6 +12354,7 @@ async def say_by_typing(request: Request):
     if state.conn is None:
         raise HTTPException(status_code=409, detail="no call is up")
     in_meeting = state.meeting is not None  # typed in a meeting asks Pointe; it adds no turn to tag
+    before = state.user_turn
     answer: dict = {"ok": True}
     if sent_id:  # claimed before the first await: a resend arriving meanwhile gets this answer, not a second turn
         state.typed_ids[sent_id] = answer
@@ -12362,7 +12366,8 @@ async def say_by_typing(request: Request):
         state.typed_ids.pop(sent_id, None)  # not taken: a resend must try again
         raise
     if not in_meeting:
-        turn = state.conversation_base + len(state.conversation) - 1
+        # A fixed reply (mute, a handoff) is said before this returns: the typed turn is the user's, not the last one.
+        turn = state.user_turn if state.user_turn != before else state.conversation_base + len(state.conversation) - 1
         state.typed.add(turn)
         answer["id"] = turn
     return answer
