@@ -34,8 +34,20 @@
   --ease: cubic-bezier(.22, 1, .36, 1);
   color-scheme: light;
 }
+:root[data-theme="dark"] {
+  --bg: #0A0400; --surface: #0C0906; --card: #0F0B08; --raised: #1A1410;
+  --text: #F7F2F0; --body: #B5ADA8; --muted: #B5ADA8; --dim: #958D88;
+  --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .16); --line-faint: rgba(255, 255, 255, .04);
+  --accent: #FF8C4A; --ok: #3DBE7B; --no: #F0706B;
+  --primary: #F7F2F0; --on-primary: #0A0400;
+  --dark: #14100C; --dark-card: #14100C;
+  --shadow: 0 30px 60px -30px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .10);
+  --hero: linear-gradient(180deg, #14100C 0%, #0A0400 80%);
+  color-scheme: dark;
+}
+/* Without the head script (no JavaScript), the system decides. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #0A0400; --surface: #0C0906; --card: #0F0B08; --raised: #1A1410;
     --text: #F7F2F0; --body: #B5ADA8; --muted: #B5ADA8; --dim: #958D88;
     --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .16); --line-faint: rgba(255, 255, 255, .04);
@@ -126,9 +138,10 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
            white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px; color: var(--text); }
 .copy { position: absolute; top: 7px; right: 7px; height: 32px; padding: 0 12px; font: 600 12.5px var(--font-sans);
         color: var(--text); background: var(--raised); border: 0; border-radius: 8px; cursor: pointer; }
-.hui-stage { position: relative; padding-bottom: 20%; }
-.hui-mac { width: 86%; border-radius: 10px; box-shadow: var(--shadow); }
-.hui-phone { position: absolute; right: 0; bottom: 0; width: 31%; border: 5px solid #0A0400; border-radius: 30px; box-shadow: var(--shadow); }
+/* The iPhone overlaps only the window's left margin (2% of the figure): nothing on the Mac is hidden. */
+.hui-stage { position: relative; padding-bottom: 10%; }
+.hui .shot--mac { width: 77%; margin-left: auto; }
+.hui .shot--phone { position: absolute; left: 0; bottom: 0; width: 25%; }
 .hui figcaption { margin-top: 14px; max-width: 60ch; }
 /* The machines section: how the parts connect (.cx-*). connections_svg.py in the launch kit (design/site-connections)
    wrote its markup; a short script under it moves figure[data-phase] through four scenes while it is on screen, and the
@@ -313,7 +326,8 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
           font-variant-numeric: tabular-nums; }
 .figure--key { color: var(--accent-dark); }
 .figure + p { margin-top: 10px; }
-@media (prefers-color-scheme: dark) { .band-dark { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } }
+:root[data-theme="dark"] .band-dark { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .band-dark { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } }
 
 /* Privacy notes and measured cells */
 .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 48px; }
@@ -497,16 +511,43 @@ details.more-detail > div { padding: 8px 0 28px; }
 /* Voice-first: three features, each with the real screen it lives on (the page's Voices, the iPhone's Quick settings). */
 .vf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 36px; align-items: start; }
 .vf .small { margin-top: 8px; }
-.vf-shot { margin-top: 16px; width: 100%; border: 1px solid var(--line-strong); border-radius: 12px; }
 /* Agents: the ways to talk to one, and the iPhone in a direct conversation. */
 .ag { margin-top: 20px; border-top: 1px solid var(--line); }
 .ag > div { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .ag dt { font-weight: 600; color: var(--text); }
 .ag dd { margin: 4px 0 0; color: var(--body); }
 .ag-shot { justify-self: center; }
-.ag-shot img { width: 100%; max-width: 300px; border: 5px solid #0A0400; border-radius: 30px; box-shadow: var(--shadow); }
+
+/* Light and dark pictures of each shot: the theme shows one; the other, lazy, is not fetched until it is needed. */
+.th-d { display: none !important; }
+:root[data-theme="dark"] .th-d { display: block !important; }
+:root[data-theme="dark"] .th-l { display: none !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .th-d { display: block !important; }
+  :root:not([data-theme]) .th-l { display: none !important; }
+}
+/* App and page shots in their frames: a Mac window with its own title bar, an iPhone with its screen's corner radius
+   (55 pt on a 402 pt wide screen) in a thin bezel, a page panel; one soft shadow for all. */
+.shot { display: block; --shade: 0 2px 6px rgba(10, 5, 0, .06), 0 30px 60px -28px rgba(10, 5, 0, .38); }
+:root[data-theme="dark"] .shot { --shade: 0 2px 6px rgba(0, 0, 0, .4), 0 30px 60px -24px rgba(0, 0, 0, .85); }
+.shot img { display: block; width: 100%; height: auto; }
+.shot--mac img { border-radius: 10px; box-shadow: 0 0 0 .5px rgba(10, 5, 0, .28), var(--shade); }
+:root[data-theme="dark"] .shot--mac img { box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), var(--shade); }
+.shot--phone { padding: 3%; background: #0B0B0C; border-radius: 16.6% / 7.5%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 0 0 1px rgba(10, 5, 0, .30), var(--shade); }
+:root[data-theme="dark"] .shot--phone { background: #1C1A19; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 0 0 1px rgba(255, 255, 255, .08), var(--shade); }
+.shot--phone img { border-radius: 13.7% / 6.3%; }
+.shot--page img { border-radius: 12px; border: 1px solid var(--line-strong); }
+.vf-shot { margin-top: 16px; }
+.vf-shot--narrow { max-width: 340px; }
+.ag-shot .shot { width: 300px; max-width: 72vw; }
+/* The theme toggle */
+.theme-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;
+             color: var(--text); background: none; border: 1px solid var(--line-strong); border-radius: 12px; cursor: pointer; }
+.theme-btn:hover { border-color: var(--text); }
+.theme-btn svg { width: 16px; height: 16px; }
 
 @media (max-width: 1080px) {
+  .theme-btn { width: 44px; height: 44px; }
   .vf { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
   /* Anything a thumb presses is at least 44 px tall. */
   .site-header nav a.gh, .copy, .o-pause { min-height: 44px; }

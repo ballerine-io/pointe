@@ -130,8 +130,9 @@ def test_the_hero_names_voice_coding_and_shows_the_real_interface():
     hero = _section(page, '<section class="hero"')
     assert "Voice coding</span> for Claude Code, Codex, OpenCode and your agents." in hero
     assert "OpenClaw, Hermes Agent, A2A" in hero
-    shots = re.findall(r'<img class="hui-[a-z]+" src="([^"]+)"[^>]*alt="[^"]+"', hero)
-    assert len(shots) == 2 and all((SITE / "pointe" / src).is_file() for src in shots)
+    assert re.findall(r'<span class="shot shot--([a-z]+)', hero) == ["mac", "phone"]  # the iPhone in front of the Mac window
+    for src in re.findall(r'<img[^>]* src="([^"]+)"[^>]*alt="[^"]+"', hero[hero.index('class="hui"'):]):
+        assert (SITE / "pointe" / src).is_file(), src
 
 
 def test_the_voice_and_agents_sections_show_real_screens_and_name_only_built_vendors():
@@ -174,3 +175,36 @@ def test_the_page_says_computer_and_dates_its_measurements():
     page = (SITE / "pointe" / "index.html").read_text()
     assert "What leaves your Mac" not in page and "What leaves your computer, and where it goes." in page
     assert "Measured in Pointe 0.8.5, an earlier release" in page
+
+
+def test_the_theme_is_set_before_the_css_and_the_toggle_is_a_real_button():
+    """The head sets <html data-theme> from the stored choice, else the system, before the stylesheet: no flash of the
+    other theme. The toggle is a button with a label and a pressed state; the CSS keys dark to the attribute, with the
+    system as the fallback when the script did not run."""
+    page = (SITE / "pointe" / "index.html").read_text()
+    head = page[:page.index("</head>")]
+    script = head.index("localStorage.getItem('pointe-theme')")
+    assert script < head.index('<link rel="stylesheet" href="style.css">') and "dataset.theme" in head
+    button = re.search(r'<button type="button" class="theme-btn" data-theme-toggle ([^>]*)>', page)
+    assert button and 'aria-pressed="false"' in button.group(1) and 'aria-label="Dark theme"' in button.group(1)
+    assert "localStorage.setItem('pointe-theme'" in page and "setAttribute('aria-pressed'" in page
+    css = (SITE / "pointe" / "style.css").read_text()
+    assert ':root[data-theme="dark"] {' in css and ":root:not([data-theme]) {" in css
+    assert css.count("@media (prefers-color-scheme: dark) {\n  :root {") == 0  # never the system alone
+
+
+def test_every_shot_has_a_light_and_a_dark_picture_in_modern_formats_at_several_widths():
+    page = (SITE / "pointe" / "index.html").read_text()
+    shots = re.findall(r'<span class="shot shot--[a-z]+[^"]*">(.*?)</span>', page, re.S)
+    assert len(shots) == 7
+    for shot in shots:
+        light, dark = re.findall(r'<picture class="th-([ld])">(.*?)</picture>', shot, re.S)
+        assert light[0] == "l" and dark[0] == "d"
+        for _, pic in (light, dark):
+            assert 'type="image/avif"' in pic and 'type="image/webp"' in pic and 'loading="lazy"' in pic
+            assert re.search(r'<img[^>]* width="\d+" height="\d+"', pic), "fixed size: no shift when the theme swaps"
+            files = set(re.findall(r'(img/shots/[^ "]+)', pic))
+            assert len(files) >= 6 and all((SITE / "pointe" / f).is_file() for f in files)
+    # the older pictures that followed the system follow the theme through the toggle's script
+    assert page.count('data-dark') >= 10 and "source[data-dark]" in page
+    assert "matchMedia('(prefers-color-scheme: dark)').matches;" not in page[page.index("// The film"):]

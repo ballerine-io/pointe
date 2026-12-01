@@ -7,8 +7,8 @@
 <meta name="description" content="A voice layer for your coding agents: one call over your Claude Code, Codex and OpenCode sessions. Ask what each did, send work by name, approve prompts by voice or tap. Runs on your Mac or Linux machine. MIT.">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" data-theme-color>
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)" data-dark>
 <meta property="og:title" content="Pointe: a voice layer for your coding agents">
 <meta property="og:description" content="One call over your Claude Code, Codex and OpenCode sessions. Runs on your Mac or Linux machine, with your own model keys or local models. MIT.">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
@@ -24,13 +24,20 @@
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
 <link rel="preload" href="../fonts/BricolageGrotesque-Light.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // The theme: the visitor's choice from the toggle, else the system's. Set here, before the CSS paints, so a stored
+  // choice never flashes the other theme. Without this script the CSS follows the system.
+  (() => { let t = null; try { t = localStorage.getItem('pointe-theme'); } catch (e) {}
+    document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t
+      : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); })();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="page site-header">
-  <a class="wordmark" href="./"><picture><source srcset="brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <a class="wordmark" href="./"><picture><img class="th-l" src="brand/lockup-small.svg" width="112" height="32" alt="Pointe"><img class="th-d" src="brand/lockup-small-on-dark.svg" width="112" height="32" alt="Pointe"></picture></a>
   <span class="beta-tag" data-beta>Beta</span>
   <nav aria-label="Sections">
     <a href="#with">Watch</a>
@@ -43,6 +50,7 @@
     <a href="docs/">Docs</a>
     <a href="benchmarks/">Benchmarks</a>
     <a href="roadmap/">Roadmap</a>
+    <button type="button" class="theme-btn" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>
     <a class="gh" href="https://github.com/ballerine-io/pointe">
       <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.33.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>
       GitHub</a>
@@ -68,8 +76,8 @@
       </div>
       <figure class="hui" aria-labelledby="hui-cap">
         <div class="hui-stage">
-        <img class="hui-mac" src="img/ui-mac-working.jpg" width="820" height="640" alt="The Mac app's window: the sessions on the left, billing/main working, and the conversation with Pointe on the right.">
-        <img class="hui-phone" src="img/ui-iphone-request.jpg" width="600" height="1304" alt="The iPhone app: the conversation, and a card that says shop on devbox needs approval to run uv run pytest -q, with Deny and Approve.">
+          <span class="shot shot--mac"><picture class="th-l"><source type="image/avif" srcset="img/shots/mac-held-light-480.avif 480w, img/shots/mac-held-light-820.avif 820w" sizes="(max-width: 640px) 74vw, (max-width: 1080px) 500px, 430px"><source type="image/webp" srcset="img/shots/mac-held-light-480.webp 480w, img/shots/mac-held-light-820.webp 820w" sizes="(max-width: 640px) 74vw, (max-width: 1080px) 500px, 430px"><img src="img/shots/mac-held-light-820.jpg" srcset="img/shots/mac-held-light-480.jpg 480w, img/shots/mac-held-light-820.jpg 820w" sizes="(max-width: 640px) 74vw, (max-width: 1080px) 500px, 430px" width="820" height="640" loading="lazy" decoding="async" alt="The Mac app&#x27;s window in session mode: billing/main focused among the sessions on the left; river-lantern on Codex needs approval to run npm test, with Deny and Approve."></picture><picture class="th-d"><source type="image/avif" srcset="img/shots/mac-held-dark-480.avif 480w, img/shots/mac-held-dark-820.avif 820w" sizes="(max-width: 640px) 74vw, (max-width: 1080px) 500px, 430px"><source type="image/webp" srcset="img/shots/mac-held-dark-480.webp 480w, img/shots/mac-held-dark-820.webp 820w" sizes="(max-width: 640px) 74vw, (max-width: 1080px) 500px, 430px"><img src="img/shots/mac-held-dark-820.jpg" srcset="img/shots/mac-held-dark-480.jpg 480w, img/shots/mac-held-dark-820.jpg 820w" sizes="(max-width: 640px) 74vw, (max-width: 1080px) 500px, 430px" width="820" height="640" loading="lazy" decoding="async" alt="The Mac app&#x27;s window in session mode: billing/main focused among the sessions on the left; river-lantern on Codex needs approval to run npm test, with Deny and Approve."></picture></span>
+          <span class="shot shot--phone"><picture class="th-l"><source type="image/avif" srcset="img/shots/iphone-working-light-200.avif 200w, img/shots/iphone-working-light-400.avif 400w, img/shots/iphone-working-light-600.avif 600w" sizes="(max-width: 640px) 24vw, (max-width: 1080px) 160px, 140px"><source type="image/webp" srcset="img/shots/iphone-working-light-200.webp 200w, img/shots/iphone-working-light-400.webp 400w, img/shots/iphone-working-light-600.webp 600w" sizes="(max-width: 640px) 24vw, (max-width: 1080px) 160px, 140px"><img src="img/shots/iphone-working-light-600.jpg" srcset="img/shots/iphone-working-light-200.jpg 200w, img/shots/iphone-working-light-400.jpg 400w, img/shots/iphone-working-light-600.jpg 600w" sizes="(max-width: 640px) 24vw, (max-width: 1080px) 160px, 140px" width="600" height="1304" loading="lazy" decoding="async" alt="The iPhone app on the call: billing/main is working; you asked what billing is doing, and Pointe answered that it finished the retry fix and the tests pass."></picture><picture class="th-d"><source type="image/avif" srcset="img/shots/iphone-working-dark-200.avif 200w, img/shots/iphone-working-dark-400.avif 400w, img/shots/iphone-working-dark-600.avif 600w" sizes="(max-width: 640px) 24vw, (max-width: 1080px) 160px, 140px"><source type="image/webp" srcset="img/shots/iphone-working-dark-200.webp 200w, img/shots/iphone-working-dark-400.webp 400w, img/shots/iphone-working-dark-600.webp 600w" sizes="(max-width: 640px) 24vw, (max-width: 1080px) 160px, 140px"><img src="img/shots/iphone-working-dark-600.jpg" srcset="img/shots/iphone-working-dark-200.jpg 200w, img/shots/iphone-working-dark-400.jpg 400w, img/shots/iphone-working-dark-600.jpg 600w" sizes="(max-width: 640px) 24vw, (max-width: 1080px) 160px, 140px" width="600" height="1304" loading="lazy" decoding="async" alt="The iPhone app on the call: billing/main is working; you asked what billing is doing, and Pointe answered that it finished the retry fix and the tests pass."></picture></span>
         </div>
         <figcaption id="hui-cap" class="small">The Mac app and the iPhone app. Screenshots, with invented names.</figcaption>
       </figure>
@@ -127,9 +135,9 @@
       <h2 id="h-with" class="h1">Five agents, one call.</h2>
       <figure class="film" data-film>
         <picture>
-          <source srcset="film/desk-tall-dark.jpg" media="(max-width: 820px) and (prefers-color-scheme: dark)">
+          <source srcset="film/desk-tall-dark.jpg" media="(max-width: 820px) and (prefers-color-scheme: dark)" data-dark>
           <source srcset="film/desk-tall-light.jpg" media="(max-width: 820px)">
-          <source srcset="film/desk-wide-dark.jpg" media="(prefers-color-scheme: dark)">
+          <source srcset="film/desk-wide-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
           <img src="film/desk-wide-light.jpg" width="1280" height="720" loading="lazy" alt="A one-minute film. Left, AI-generated footage: at her desk she talks to five agents and does not touch the keyboard. Right, Pointe: the five sessions, their state, and the conversation.">
         </picture>
         <video controls playsinline preload="none" disablepictureinpicture hidden><track kind="captions" srclang="en" label="English" src="film/desk.vtt"></video>
@@ -165,7 +173,7 @@
               <span class="ai">AI-generated footage</span>
             </div>
             <div class="beat-ui beat-ui--bubble"><picture>
-              <source srcset="day/ui-mac-dark.png" media="(prefers-color-scheme: dark)">
+              <source srcset="day/ui-mac-dark.png" media="(prefers-color-scheme: dark)" data-dark>
               <img src="day/ui-mac-light.png" width="528" height="160" loading="lazy" alt="The Mac app's call bubble: Listening, the words it is hearing, Always on, and a 1 for the one session that waits.">
             </picture></div>
           </figure>
@@ -186,19 +194,19 @@
             </div>
             <div class="beat-ui beat-ui--phone beat-ui--seq" style="--n:4">
               <picture style="--i:0">
-                <source srcset="day/ui-meeting-1-dark.jpg" media="(prefers-color-scheme: dark)">
+                <source srcset="day/ui-meeting-1-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
                 <img src="day/ui-meeting-1-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. Meeting, Listening. It never speaks. Open question: What's the retry limit on the billing queue? asked by Sam.">
               </picture>
               <picture style="--i:1">
-                <source srcset="day/ui-meeting-2-dark.jpg" media="(prefers-color-scheme: dark)">
+                <source srcset="day/ui-meeting-2-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
                 <img src="day/ui-meeting-2-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. Meeting, Participating. It speaks only when you ask. Answer found: Five attempts, with backoff. It is set in the queue config. From billing.">
               </picture>
               <picture class="still" style="--i:2">
-                <source srcset="day/ui-meeting-3-dark.jpg" media="(prefers-color-scheme: dark)">
+                <source srcset="day/ui-meeting-3-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
                 <img src="day/ui-meeting-3-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. Meeting, Participating. A second question: Which region does the worker run in? asked by Dana. Answer found: One region, eu-west. A second one is planned, not built. From billing.">
               </picture>
               <picture style="--i:3">
-                <source srcset="day/ui-meeting-4-dark.jpg" media="(prefers-color-scheme: dark)">
+                <source srcset="day/ui-meeting-4-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
                 <img src="day/ui-meeting-4-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. Meeting, Listening again, with both questions and both answers in the notes.">
               </picture>
             </div>
@@ -220,11 +228,11 @@
             </div>
             <div class="beat-ui beat-ui--phone beat-ui--seq" style="--n:2">
               <picture class="still" style="--i:0">
-                <source srcset="day/ui-night-1-dark.jpg" media="(prefers-color-scheme: dark)">
+                <source srcset="day/ui-night-1-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
                 <img src="day/ui-night-1-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. You: Tonight: billing fixes the retry tests; docs updates the changelog. A card: Start this night shift? Night shift. billing: fixes the retry tests. docs: updates the changelog. Up to 8 hours and 40 messages. I approve nothing: a session that needs approval waits for you. Start? Say yes or tap. Cancel, Start shift.">
               </picture>
               <picture style="--i:1">
-                <source srcset="day/ui-night-2-dark.jpg" media="(prefers-color-scheme: dark)">
+                <source srcset="day/ui-night-2-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
                 <img src="day/ui-night-2-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. You: Yes. Pointe: Night shift started. Good night. A strip: Night shift, 0 of 2 done, 0 blocked, Stop shift.">
               </picture>
             </div>
@@ -245,7 +253,7 @@
               <span class="ai">AI-generated footage</span>
             </div>
             <div class="beat-ui beat-ui--card"><picture>
-              <source srcset="day/ui-morning-dark.jpg" media="(prefers-color-scheme: dark)">
+              <source srcset="day/ui-morning-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
               <img src="day/ui-morning-light.jpg" width="680" height="773" loading="lazy" alt="The page the next morning. You: Approve billing's request. Pointe: Billing wants to run: pytest -q tests/test_retry.py. Say yes or no. You: Yes. A card: billing needs approval, pytest -q tests/test_retry.py, say yes or no, or tap, with Deny and Approve.">
             </picture></div>
           </figure>
@@ -368,18 +376,18 @@
         <li>
           <h3 class="h3">A voice for each agent</h3>
           <p class="small">mika on OpenClaw and ledger on Hermes Agent, each with a voice of its own. On the page, in Settings, Voices.</p>
-          <img class="vf-shot" src="img/ui-voices-agents.jpg" width="900" height="742" loading="lazy" alt="The page's Voices settings, choosing the voice of Pointe, mika or ledger. Eric is Pointe's voice, Jessica is mika's, Brian is ledger's.">
+          <span class="shot shot--page vf-shot"><picture class="th-l"><source type="image/avif" srcset="img/shots/voices-agents-light-560.avif 560w, img/shots/voices-agents-light-1120.avif 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><source type="image/webp" srcset="img/shots/voices-agents-light-560.webp 560w, img/shots/voices-agents-light-1120.webp 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><img src="img/shots/voices-agents-light-1120.jpg" srcset="img/shots/voices-agents-light-560.jpg 560w, img/shots/voices-agents-light-1120.jpg 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw" width="1120" height="923" loading="lazy" decoding="async" alt="The page&#x27;s Voices settings, choosing the voice of Pointe, mika or ledger. Eric is Pointe&#x27;s voice, Jessica is mika&#x27;s, Brian is ledger&#x27;s."></picture><picture class="th-d"><source type="image/avif" srcset="img/shots/voices-agents-dark-560.avif 560w, img/shots/voices-agents-dark-1120.avif 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><source type="image/webp" srcset="img/shots/voices-agents-dark-560.webp 560w, img/shots/voices-agents-dark-1120.webp 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><img src="img/shots/voices-agents-dark-1120.jpg" srcset="img/shots/voices-agents-dark-560.jpg 560w, img/shots/voices-agents-dark-1120.jpg 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw" width="1120" height="923" loading="lazy" decoding="async" alt="The page&#x27;s Voices settings, choosing the voice of Pointe, mika or ledger. Eric is Pointe&#x27;s voice, Jessica is mika&#x27;s, Brian is ledger&#x27;s."></picture></span>
         </li>
         <li>
           <h3 class="h3">Speed and length while you talk</h3>
-          <p class="small">Reply length from Brief to Thorough, speaking speed from 0.8× to 1.5×. Or say “speak faster”. On the iPhone, Quick settings.</p>
-          <img class="vf-shot" src="img/ui-quick-sheet.jpg" width="760" height="865" loading="lazy" alt="The iPhone app's Quick settings: reply length Brief, Concise, Detailed or Thorough; speaking speed from 0.8 to 1.5 times; Clean up my words; Whisper.">
+          <p class="small">Reply length from Brief to Thorough, speaking speed from 0.8× to 1.5×. Or say “speak faster”. Over the call on the page, and in both apps.</p>
+          <span class="shot shot--page vf-shot vf-shot--narrow"><picture class="th-l"><source type="image/avif" srcset="img/shots/quick-speed-light-340.avif 340w, img/shots/quick-speed-light-680.avif 680w" sizes="340px"><source type="image/webp" srcset="img/shots/quick-speed-light-340.webp 340w, img/shots/quick-speed-light-680.webp 680w" sizes="340px"><img src="img/shots/quick-speed-light-680.jpg" srcset="img/shots/quick-speed-light-340.jpg 340w, img/shots/quick-speed-light-680.jpg 680w" sizes="340px" width="680" height="1015" loading="lazy" decoding="async" alt="The page&#x27;s quick settings over the call: reply length Concise, speed 1x, and the speed menu open, from Slowest, 0.8 times normal speed, to Fastest, 1.5 times, the top speed."></picture><picture class="th-d"><source type="image/avif" srcset="img/shots/quick-speed-dark-340.avif 340w, img/shots/quick-speed-dark-680.avif 680w" sizes="340px"><source type="image/webp" srcset="img/shots/quick-speed-dark-340.webp 340w, img/shots/quick-speed-dark-680.webp 680w" sizes="340px"><img src="img/shots/quick-speed-dark-680.jpg" srcset="img/shots/quick-speed-dark-340.jpg 340w, img/shots/quick-speed-dark-680.jpg 680w" sizes="340px" width="680" height="1015" loading="lazy" decoding="async" alt="The page&#x27;s quick settings over the call: reply length Concise, speed 1x, and the speed menu open, from Slowest, 0.8 times normal speed, to Fastest, 1.5 times, the top speed."></picture></span>
         </li>
         <li>
           <h3 class="h3">Your vendors, your keys</h3>
           <p class="small">Speaking: ElevenLabs, Soniox, Gemini, OpenAI, Cartesia or Deepgram. Hearing: Soniox, Gemini, OpenAI or ElevenLabs. Whisper and Kokoro on an Apple-silicon Mac. What a voice does badly is greyed, with the reason.</p>
-          <img class="vf-shot" src="img/ui-voices-features.jpg" width="900" height="551" loading="lazy" alt="What this voice can do, for ElevenLabs v4 Turbo: every feature but one. A voice that stays on this Mac is greyed: not with this voice, because it is a cloud voice.">
-          <img class="vf-shot" src="img/ui-voices-vendors.jpg" width="900" height="658" loading="lazy" alt="Where voices come from: each vendor with its first audio, price per 1,000 characters, and Use or the command that adds its key. Cartesia and Deepgram are marked not run by Pointe.">
+          <span class="shot shot--page vf-shot"><picture class="th-l"><source type="image/avif" srcset="img/shots/voices-features-light-560.avif 560w, img/shots/voices-features-light-1120.avif 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><source type="image/webp" srcset="img/shots/voices-features-light-560.webp 560w, img/shots/voices-features-light-1120.webp 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><img src="img/shots/voices-features-light-1120.jpg" srcset="img/shots/voices-features-light-560.jpg 560w, img/shots/voices-features-light-1120.jpg 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw" width="1120" height="686" loading="lazy" decoding="async" alt="What this voice can do, for ElevenLabs v4 Turbo: every feature but one. A voice that stays on this Mac is greyed: not with this voice, because it is a cloud voice."></picture><picture class="th-d"><source type="image/avif" srcset="img/shots/voices-features-dark-560.avif 560w, img/shots/voices-features-dark-1120.avif 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><source type="image/webp" srcset="img/shots/voices-features-dark-560.webp 560w, img/shots/voices-features-dark-1120.webp 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><img src="img/shots/voices-features-dark-1120.jpg" srcset="img/shots/voices-features-dark-560.jpg 560w, img/shots/voices-features-dark-1120.jpg 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw" width="1120" height="686" loading="lazy" decoding="async" alt="What this voice can do, for ElevenLabs v4 Turbo: every feature but one. A voice that stays on this Mac is greyed: not with this voice, because it is a cloud voice."></picture></span>
+          <span class="shot shot--page vf-shot"><picture class="th-l"><source type="image/avif" srcset="img/shots/voices-vendors-light-560.avif 560w, img/shots/voices-vendors-light-1120.avif 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><source type="image/webp" srcset="img/shots/voices-vendors-light-560.webp 560w, img/shots/voices-vendors-light-1120.webp 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><img src="img/shots/voices-vendors-light-1120.jpg" srcset="img/shots/voices-vendors-light-560.jpg 560w, img/shots/voices-vendors-light-1120.jpg 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw" width="1120" height="818" loading="lazy" decoding="async" alt="Where voices come from: each vendor with its first audio, price per 1,000 characters, and Use or the command that adds its key. Cartesia and Deepgram are marked not run by Pointe."></picture><picture class="th-d"><source type="image/avif" srcset="img/shots/voices-vendors-dark-560.avif 560w, img/shots/voices-vendors-dark-1120.avif 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><source type="image/webp" srcset="img/shots/voices-vendors-dark-560.webp 560w, img/shots/voices-vendors-dark-1120.webp 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw"><img src="img/shots/voices-vendors-dark-1120.jpg" srcset="img/shots/voices-vendors-dark-560.jpg 560w, img/shots/voices-vendors-dark-1120.jpg 1120w" sizes="(max-width: 1080px) min(560px, 90vw), 30vw" width="1120" height="818" loading="lazy" decoding="async" alt="Where voices come from: each vendor with its first audio, price per 1,000 characters, and Use or the command that adds its key. Cartesia and Deepgram are marked not run by Pointe."></picture></span>
         </li>
       </ul>
     </div>
@@ -439,7 +447,7 @@
           <p class="small" style="margin-top:16px"><code>pointe agent add openclaw http://127.0.0.1:18789</code> ·
             <a href="docs/agents/">Talk to agents</a></p>
         </div>
-        <figure class="ag-shot"><img src="img/ui-direct.jpg" width="600" height="1304" loading="lazy" alt="The iPhone app in a direct conversation with mika, an OpenClaw agent: you asked what you have tomorrow morning, and her answer is shown in her own words, with the calendar on screen."></figure>
+        <figure class="ag-shot"><span class="shot shot--phone"><picture class="th-l"><source type="image/avif" srcset="img/shots/iphone-direct-light-300.avif 300w, img/shots/iphone-direct-light-600.avif 600w, img/shots/iphone-direct-light-900.avif 900w" sizes="(max-width: 640px) 70vw, 300px"><source type="image/webp" srcset="img/shots/iphone-direct-light-300.webp 300w, img/shots/iphone-direct-light-600.webp 600w, img/shots/iphone-direct-light-900.webp 900w" sizes="(max-width: 640px) 70vw, 300px"><img src="img/shots/iphone-direct-light-900.jpg" srcset="img/shots/iphone-direct-light-300.jpg 300w, img/shots/iphone-direct-light-600.jpg 600w, img/shots/iphone-direct-light-900.jpg 900w" sizes="(max-width: 640px) 70vw, 300px" width="900" height="1957" loading="lazy" decoding="async" alt="The iPhone app in a direct conversation with mika, an OpenClaw agent: you asked what you have tomorrow morning, and her answer is shown in her own words, with the calendar on screen."></picture><picture class="th-d"><source type="image/avif" srcset="img/shots/iphone-direct-dark-300.avif 300w, img/shots/iphone-direct-dark-600.avif 600w, img/shots/iphone-direct-dark-900.avif 900w" sizes="(max-width: 640px) 70vw, 300px"><source type="image/webp" srcset="img/shots/iphone-direct-dark-300.webp 300w, img/shots/iphone-direct-dark-600.webp 600w, img/shots/iphone-direct-dark-900.webp 900w" sizes="(max-width: 640px) 70vw, 300px"><img src="img/shots/iphone-direct-dark-900.jpg" srcset="img/shots/iphone-direct-dark-300.jpg 300w, img/shots/iphone-direct-dark-600.jpg 600w, img/shots/iphone-direct-dark-900.jpg 900w" sizes="(max-width: 640px) 70vw, 300px" width="900" height="1957" loading="lazy" decoding="async" alt="The iPhone app in a direct conversation with mika, an OpenClaw agent: you asked what you have tomorrow morning, and her answer is shown in her own words, with the calendar on screen."></picture></span></figure>
       </div>
     </div>
   </section>
@@ -747,13 +755,39 @@
       setTimeout(() => { b.textContent = 'Copy'; }, 1800);
     });
   }
+  // The theme toggle. A press flips the theme and remembers it; until then the page follows the system, live. The
+  // shots carry a light and a dark picture (CSS shows one); the older pictures' dark sources are pointed at the theme.
+  {
+    const root = document.documentElement, button = document.querySelector('[data-theme-toggle]');
+    const system = matchMedia('(prefers-color-scheme: dark)');
+    const darkSources = [...document.querySelectorAll('source[data-dark]')];
+    for (const s of darkSources) s.dataset.media = s.media;
+    const apply = theme => {
+      root.dataset.theme = theme;
+      const dark = theme === 'dark';
+      button.setAttribute('aria-pressed', String(dark));
+      for (const s of darkSources) {
+        const rest = s.dataset.media.replace(/\s*and\s*\(prefers-color-scheme: dark\)|\(prefers-color-scheme: dark\)/, '').trim();
+        s.media = dark ? (rest || 'all') : 'not all';
+      }
+      for (const m of document.querySelectorAll('meta[data-theme-color]')) { m.content = dark ? '#0A0400' : '#FFFFFF'; m.media = 'all'; }
+    };
+    const stored = () => { try { return localStorage.getItem('pointe-theme'); } catch (e) { return null; } };
+    apply(root.dataset.theme === 'dark' ? 'dark' : 'light');
+    button.addEventListener('click', () => {
+      const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('pointe-theme', theme); } catch (e) {}
+      apply(theme);
+    });
+    system.addEventListener('change', e => { if (!stored()) apply(e.matches ? 'dark' : 'light'); });
+  }
   // The film: nothing loads until Play. One button picks the variant for this screen (up to 820 px, the tall one) and
   // theme, and plays it with sound. Its captions are burned in; the VTT track is for assistive technology.
   for (const film of document.querySelectorAll('[data-film]')) {
     const video = film.querySelector('video'), button = film.querySelector('.film-play'), poster = film.querySelector('picture');
     button.hidden = false;
     button.addEventListener('click', () => {
-      const tall = matchMedia('(max-width: 820px)').matches, dark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const tall = matchMedia('(max-width: 820px)').matches, dark = document.documentElement.dataset.theme === 'dark';
       if (!video.getAttribute('src')) video.src = `film/desk-${tall ? 'tall' : 'wide'}-${dark ? 'dark' : 'light'}.mp4`;
       film.classList.add('is-playing'); video.hidden = false; poster.hidden = true; button.hidden = true;
       video.play().catch(() => {});
