@@ -135,9 +135,14 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(approve.exists && app.buttons["Deny"].exists, "another face approves nothing")
 
         approve.tap()
-        sleep(1)
-        Biometry.match(true)
-        XCTAssertTrue(approve.waitForNonExistence(timeout: 10), "the owner's face answers the request")
+        // A match sent before the Face ID sheet is up is lost (1 failure in 3 on a loaded runner): send it again.
+        var answered = false
+        for _ in 0..<3 where !answered {
+            sleep(1)
+            Biometry.match(true)
+            answered = approve.waitForNonExistence(timeout: 5)
+        }
+        XCTAssertTrue(answered, "the owner's face answers the request")
         XCTAssertFalse(app.buttons["Deny"].exists)
     }
 }
