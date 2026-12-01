@@ -138,13 +138,13 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
            white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px; color: var(--text); }
 .copy { position: absolute; top: 7px; right: 7px; height: 32px; padding: 0 12px; font: 600 12.5px var(--font-sans);
         color: var(--text); background: var(--raised); border: 0; border-radius: 8px; cursor: pointer; }
-/* The Mac window at the top right; the iPhone in front of its lower-left corner, below the sidebar's text (the window's
-   bottom bar), so the sessions, the conversation and the approval card all stay in view. Sizes as fractions of the
-   figure's width F: the window is 0.70F wide (0.546F tall), the phone 0.34F wide (0.724F tall) and its top sits at
-   0.82 of the window's height. */
-.hui-stage { position: relative; padding-bottom: 62.6%; }
-.hui .shot--mac { width: 70%; margin-left: auto; }
-.hui .shot--phone { position: absolute; left: 8%; bottom: 0; width: 34%; }
+/* The Mac window, large, at the right; the iPhone in front of its lower-left at 70% of the window's height, its bottom
+   just below the window's. The phone overlaps the window by 2.5% of the window's width: its left margin, so the session
+   rows and the approval card stay in view. Fractions of the figure's width F: window 0.80F wide (0.624F tall), phone
+   0.205F wide (0.437F tall, 0.70 of the window), stage 0.654F tall. */
+.hui-stage { position: relative; padding-bottom: 3%; }
+.hui .shot--mac { width: 80%; margin-left: auto; }
+.hui .shot--phone { position: absolute; left: 1.5%; bottom: 0; width: 20.5%; }
 .hui figcaption { margin-top: 14px; max-width: 60ch; }
 /* The machines section: how the parts connect (.cx-*). connections_svg.py in the launch kit (design/site-connections)
    wrote its markup; a short script under it moves figure[data-phase] through four scenes while it is on screen, and the
