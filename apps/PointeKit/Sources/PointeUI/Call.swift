@@ -102,10 +102,7 @@ final class Call {
 
     init(link: DaemonLink) {
         self.link = link
-        engine.attach(player)
-        #if os(iOS)
-        engine.connect(player, to: engine.mainMixerNode, format: playFormat)
-        #endif  // the Mac wires the player when the call starts: its output format must be read before the mixer exists
+        engine.attach(player)  // wired when the call starts: asking for the mixer reaches the audio server, which may not be up yet
         playout = Playout(player: player, format: playFormat) { [weak self] speaking in
             Task { @MainActor in if self?.botSpeaking != speaking { self?.botSpeaking = speaking } }
         }
@@ -366,6 +363,7 @@ final class Call {
     private func startSynthetic() throws {
         try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try AVAudioSession.sharedInstance().setActive(true)
+        engine.connect(player, to: engine.mainMixerNode, format: playFormat)
         engine.mainMixerNode.outputVolume = 0
         engine.prepare()
         try engine.start()
@@ -397,6 +395,7 @@ final class Call {
         let audio = AVAudioSession.sharedInstance()
         try audio.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
         try audio.setActive(true)
+        engine.connect(player, to: engine.mainMixerNode, format: playFormat)
         watchSession()
         let input = engine.inputNode
         try input.setVoiceProcessingEnabled(true)  // the iPhone removes the bot's own voice from the mic
