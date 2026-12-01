@@ -179,8 +179,9 @@ between speech and screen is made in code whether she follows the brief or not.
 ## Limits
 
 - "Again" makes the audio again from her text; it does not replay recorded audio. She is not asked again.
-- "Read my words back before sending", "Leave after silence", "Summarize long replies" and "Cleaned up" are kept in
-  the profile and not acted on yet.
+- "Speed", "Read my words back before sending", "Leave after silence", "Summarize long replies" and "Cleaned up" are
+  kept in the profile and not acted on yet; every screen marks them "not used yet". Her words are said at your
+  device's speed, a summarized reply reads its short part, and "Cleaned up" works as "As a brief".
 - An agent's own voice needs a mouth whose voice can change during a call. With one that cannot, her words are said
   in the mouth's one voice; the screen still shows whose words they are.
 - An agent on another machine and a person the agent is shared with keep today's path.
