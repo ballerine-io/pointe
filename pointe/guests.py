@@ -431,7 +431,7 @@ class HostSide:
             return None
         if session.id in self.people.private and not self.mine(self.people.get(person_id) if person_id else None):
             starter = self.starter(session)
-            if starter is None or starter["id"] != person_id:
+            if starter is None or self._who(starter["id"]) != self._who(person_id):
                 return None
         return session
 
@@ -604,17 +604,25 @@ class HostSide:
 
     # ---------- the owner's changes ----------
 
+    def _voices(self, person: dict) -> list[dict]:
+        """Every voice of this person: the first one and each added with `of` it (one person, one grant, one removal)."""
+        root = person.get("of") or person["id"]
+        return [p for p in list(self.people.people.values()) if p["id"] == root or p.get("of") == root]
+
     async def grant(self, name: str, grant: str) -> bool:
         person = self.people.by_name(name)
         if person is None:
             return False
-        if person["grant"] != grant:
-            person["grant"] = grant
+        changed = [p for p in self._voices(person) if p["grant"] != grant]
+        if changed:
+            for voice in changed:
+                voice["grant"] = grant
             self.people.save()
             self.record(f"{person['name']} may now {'send to the sessions' if grant == 'send' else 'watch only'}")
-            link = self.live.get(person["id"])
-            if link is not None:
-                await self._send(link, encode("you", grant=grant))
+            for voice in changed:
+                link = self.live.get(voice["id"])
+                if link is not None:
+                    await self._send(link, encode("you", grant=grant))
         return True
 
     async def remove(self, name: str) -> bool:
@@ -623,16 +631,21 @@ class HostSide:
         person = self.people.by_name(name)
         if person is None:
             return False
-        self.people.remove(person["id"])
-        self.offline_since.pop(person["id"], None)
-        if self._saved_tails.pop(person["id"], None) is not None:
+        voices = self._voices(person)
+        tails = False
+        for voice in voices:
+            self.people.remove(voice["id"])
+            self.offline_since.pop(voice["id"], None)
+            tails = self._saved_tails.pop(voice["id"], None) is not None or tails
+        if tails:
             self._save_tails()
         self.record(f"{person['name']} removed: their key is deleted")
-        link = self.live.get(person["id"])
-        if link is not None:
-            await self._send(link, encode("unpaired"))
-            ws, link.ws = link.ws, None
-            await _close(ws, nodelink.CLOSE_UNAUTHORIZED, "removed")
+        for voice in voices:
+            link = self.live.get(voice["id"])
+            if link is not None:
+                await self._send(link, encode("unpaired"))
+                ws, link.ws = link.ws, None
+                await _close(ws, nodelink.CLOSE_UNAUTHORIZED, "removed")
         return True
 
     async def drop_removed(self) -> None:
@@ -1272,7 +1285,8 @@ class HostSide:
         """`share`: a person keeps a session they started private, or shares it again. Never somebody else's."""
         session = self._shared(self._local_id(frame["id"]), link.id)
         starter = self.starter(session) if session is not None else None
-        why = "private" if session is None else "not_yours" if starter is None or starter["id"] != link.id else None
+        why = ("private" if session is None
+               else "not_yours" if starter is None or self._who(starter["id"]) != self._who(link.id) else None)
         if why is None:
             await self.share(session, frame["private"], by=link.name)
         else:
