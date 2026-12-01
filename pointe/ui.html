@@ -919,7 +919,7 @@
   .settings .shead .bar { display: flex; align-items: center; gap: 10px; }
   .settings .shead h2 { flex: 1; }
   .settings .shead .done { height: 34px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--primary); color: var(--on-primary); font: 600 14px var(--font); cursor: pointer; }
-  .settings .shead .done:hover { opacity: .88; }
+  .settings .shead .done:hover { opacity: .88; } .settings .shead .done:disabled { opacity: .4; cursor: default; }
   .settings .shead button.x { margin-left: 0; background: var(--cell); box-shadow: inset 0 0 0 1px var(--line); }
   .settings .sbody { flex: 1; min-height: 0; display: flex; }
   .settings .snav { flex: none; width: 196px; padding: 12px 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
@@ -1320,7 +1320,7 @@
       <div class="bar">
         <button class="x" onclick="closeSheet('settingssheet')" aria-label="Close">×</button>
         <h2 id="set-h">Settings</h2>
-        <button type="button" class="done" onclick="saveSettings()">Done</button>
+        <button type="button" class="done" id="setdone" onclick="saveSettings()">Done</button>
       </div>
       <div class="ok" id="setok" role="status"></div><div class="err" id="seterr" role="alert"></div>
     </div>
@@ -4623,7 +4623,10 @@
     if (window.desktopAlertsShow) desktopAlertsShow();
     openSheet('settingssheet');
     settingsJumped = false; $('set-panel').scrollTop = 0; syncSettingsNav();  // after it shows: a scroll set while display:none does not stick
-    const prefs = await fetch('/voice/prefs').then(r => r.json()).catch(() => ({}));
+    // Done waits for both answers: saved before they land, the form's defaults would overwrite the Mac's settings
+    // (permissions "ask" written as "skip", push to talk as always on, the briefing schedule off).
+    let loaded; settingsLoaded = new Promise(r => { loaded = r; }); $('setdone').disabled = true;
+    const got = await fetch('/voice/prefs').then(r => r.ok ? r.json() : null).catch(() => null), prefs = got || {};
     $('pref-mode').value = prefs['meeting.default_mode'] || 'listening';
     $('pref-lookups').checked = !!prefs['meeting.auto_lookups'];
     $('pref-lang').value = prefs['meeting.notes_language'] || 'auto';
@@ -4651,8 +4654,12 @@
     $('pref-auto-join').checked = autoJoinLoaded;
     text('pref-never-session-hint', SCOPED_COPY.hint);
     $('pref-never-session').checked = prefs['approvals.never_for_session'] === true;
-    await loadSchedule();
+    const ok = await loadSchedule() && !!got;
+    if (!ok) $('seterr').textContent = SETTINGS_UNREAD;
+    $('setdone').disabled = !ok; loaded(ok);
   }
+  const SETTINGS_UNREAD = 'Settings did not load: the Mac did not answer, so Done is off. Close Settings and open it again.';
+  let settingsLoaded = Promise.resolve(false);
   // Settings' section list: a click scrolls the panel to the group; scrolling marks the group in view. A group the
   // daemon hides (no voice lock, no hub) has no entry.
   const SETTINGS_SECTIONS = [...$('set-nav').querySelectorAll('button')].map(b => b.dataset.section);
@@ -5439,6 +5446,7 @@
   }
   let foldersLoaded = '';
   async function saveSettings() {
+    if (!await settingsLoaded) { $('seterr').textContent = SETTINGS_UNREAD; return; }
     if (!await saveSchedule()) return;
     if ($('pref-folders').value.trim() !== foldersLoaded.trim() && !$('pref-folders').readOnly) {
       const folders = $('pref-folders').value.split('\n').map(x => x.trim()).filter(Boolean);
@@ -5599,7 +5607,7 @@
   const brfWhen = at => new Date(at * 1000).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false});
   async function openBriefing() {
     $('brf-err').textContent = '';
-    const data = await (await fetch('/voice/briefings')).json().catch(() => null);
+    const data = await fetch('/voice/briefings').then(r => r.ok ? r.json() : null).catch(() => null);
     if (data) { $('brf-length').value = data.schedule.length; showBriefings(data.briefings); }
     openSheet('briefsheet', 'brf-go');
     showBriefing(status);
@@ -5674,10 +5682,11 @@
     }));
   }
   async function loadSchedule() {
-    const data = await (await fetch('/voice/briefings')).json().catch(() => null);
+    const data = await fetch('/voice/briefings').then(r => r.ok ? r.json() : null).catch(() => null);
     const sc = data ? data.schedule : {time: '', days: [0, 1, 2, 3, 4, 5, 6], length: 'normal', speak_on_connect: true, skip_empty: false};
     $('brf-sched').checked = !!sc.time; $('brf-time').value = sc.time || '08:30'; $('brf-time').disabled = !sc.time;
     brfDaysShow(sc.days); $('brf-deflen').value = sc.length; $('brf-connect').checked = sc.speak_on_connect; $('brf-skipempty').checked = sc.skip_empty;
+    return !!data;
   }
   async function saveSchedule() {
     const on = $('brf-sched').checked;

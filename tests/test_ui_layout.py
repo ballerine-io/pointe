@@ -736,6 +736,18 @@ def test_settings_done_with_the_mac_away_says_so_in_words_and_machines_do_not_cl
     assert machines and not [m for m in machines if "online" in m], machines
 
 
+def test_settings_that_did_not_load_save_nothing():
+    """Settings opened while the Mac did not answer its prefs showed the form's defaults, and Done wrote them over the
+    Mac's: permissions "ask" became "skip", push to talk became always on."""
+    flaky = ("const real = window.fetch; window.posted = [];"
+             " window.fetch = (u, o) => { if (o && o.method === 'POST') posted.push(String(u));"
+             " return String(u) === '/voice/prefs' && !(o && o.method) ? Promise.resolve(new Response('{}', {status: 503})) : real(u, o); };"
+             " await openSettings(); await saveSettings();")
+    got = _run([(1280, flaky, "[document.getElementById('seterr').textContent, document.getElementById('setdone')?.disabled, posted]")])
+    err, disabled, posted = got[0]
+    assert "did not load" in err and disabled and posted == [], got
+
+
 def test_a_sheet_opened_on_a_touch_screen_rings_nothing():
     """WebKit drew a focus box round 'Meeting ended' and a ring on the first control of Settings and New session when they
     opened on a phone (QA round 5, Playwright WebKit): a touch opens a sheet with the sheet itself focused, unringed."""
