@@ -187,7 +187,10 @@ final class DirectUITests: XCTestCase {
         XCTAssertTrue(length.exists)
         length.buttons["Brief"].tap()
         let brief = reach("agentProfileBrief")
-        XCTAssertTrue(brief.label.contains("about 15 words, 1 sentence"), "the text she receives is the Mac's new one: \(brief.label)")
+        // The brief is the Mac's answer to the change, drawn when it arrives: read at once it was still the old one on a
+        // loaded runner (v0.12.4's tag run, attempt 1).
+        let followed = expectation(for: NSPredicate(format: "label CONTAINS %@", "about 15 words, 1 sentence"), evaluatedWith: brief)
+        XCTAssertEqual(XCTWaiter.wait(for: [followed], timeout: 10), .completed, "the text she receives is the Mac's new one: \(brief.label)")
         app.buttons["agentProfileDone"].firstMatch.tap()
         XCTAssertTrue(any("directName").waitForExistence(timeout: 5), "Done: back in the conversation")
     }
