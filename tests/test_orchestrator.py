@@ -4346,50 +4346,50 @@ def test_a_refused_route_is_recorded_in_plain_words(d):
 # twice and was said as "Sent to <pin>", and a plain correction could not switch.
 
 def _pinned_pair(d, monkeypatch, mode="session"):
-    atlas, quarry = add(d, "a", "atlas"), add(d, "q", "quarry")
+    atlas, juniper = add(d, "a", "atlas"), add(d, "q", "juniper")
     d.REGISTRY.active_id, d.REGISTRY.mode = atlas.id, mode
     no_classifier(d, monkeypatch)
-    return atlas, quarry, record_dispatch(d, monkeypatch)
+    return atlas, juniper, record_dispatch(d, monkeypatch)
 
 
 def test_pin_the_brains_target_after_its_own_question_is_not_redirected(d, monkeypatch):
-    atlas, quarry, sent = _pinned_pair(d, monkeypatch)
-    d._remember("assistant", "Should I send that to quarry?")
+    atlas, juniper, sent = _pinned_pair(d, monkeypatch)
+    d._remember("assistant", "Should I send that to juniper?")
     _gates_open(d, monkeypatch, "No, just context. And right now tell him to start a review of all the plans.")
-    d.state.brain_target = "quarry"
+    d.state.brain_target = "juniper"
     result = asyncio.run(d._send("Start a review of all the plans we have."))
-    assert [t for t, _ in sent] == ["quarry"] and result["sent_to"] == ["quarry"], result
-    assert d.REGISTRY.active is quarry and d.REGISTRY.mode == "session"  # the pin follows the request
+    assert [t for t, _ in sent] == ["juniper"] and result["sent_to"] == ["juniper"], result
+    assert d.REGISTRY.active is juniper and d.REGISTRY.mode == "session"  # the pin follows the request
     ack = d._quick_ack({"message": "Start a review of all the plans we have."}, result, d.state.last_utterance)
-    assert ack == "Sent to quarry. You're on quarry now, not atlas.", ack
+    assert ack == "Sent to juniper. You're on juniper now, not atlas.", ack
 
 
 @pytest.mark.parametrize("mode", ["session", "orchestrator"])
 def test_pin_a_yes_to_the_offered_reroute_sends_there(d, monkeypatch, mode):
-    atlas, quarry, sent = _pinned_pair(d, monkeypatch, mode)
+    atlas, juniper, sent = _pinned_pair(d, monkeypatch, mode)
     d.state.thread = (atlas.id, time.time())
-    d._remember("assistant", "Atlas didn't start the review; it doesn't have the plans. Send it to quarry instead?")
+    d._remember("assistant", "Atlas didn't start the review; it doesn't have the plans. Send it to juniper instead?")
     _gates_open(d, monkeypatch, "Yeah.")
-    d.state.brain_target = "quarry"
+    d.state.brain_target = "juniper"
     result = asyncio.run(d._send("Start a review of all the plans we have."))
-    assert [t for t, _ in sent] == ["quarry"], result
+    assert [t for t, _ in sent] == ["juniper"], result
 
 
-@pytest.mark.parametrize("said", ["tell quarry to run the tests", "switch to quarry and run the tests"])
+@pytest.mark.parametrize("said", ["tell juniper to run the tests", "switch to juniper and run the tests"])
 def test_pin_a_session_the_user_names_takes_the_request_and_the_pin(d, monkeypatch, said):
-    atlas, quarry, sent = _pinned_pair(d, monkeypatch)
+    atlas, juniper, sent = _pinned_pair(d, monkeypatch)
     _gates_open(d, monkeypatch, said)
     result = asyncio.run(d._send("Run the tests."))
-    assert sent == [("quarry", "Run the tests.")], result
-    assert d.REGISTRY.active is quarry and d.REGISTRY.mode == "session"
+    assert sent == [("juniper", "Run the tests.")], result
+    assert d.REGISTRY.active is juniper and d.REGISTRY.mode == "session"
 
 
 def test_pin_the_brain_aiming_elsewhere_without_a_reason_is_asked_never_redirected(d, monkeypatch):
-    atlas, quarry, sent = _pinned_pair(d, monkeypatch)
+    atlas, juniper, sent = _pinned_pair(d, monkeypatch)
     _gates_open(d, monkeypatch, "run the tests")
-    d.state.brain_target = "quarry"
+    d.state.brain_target = "juniper"
     result = asyncio.run(d._send("Run the tests."))
-    assert sent == [] and "atlas" in result["error"] and "quarry" in result["error"], result
+    assert sent == [] and "atlas" in result["error"] and "juniper" in result["error"], result
     d.state.brain_target = "atlas"  # aimed at the pin: it goes, as always
     _gates_open(d, monkeypatch, "run the tests")
     asyncio.run(d._send("Run the tests."))
@@ -4399,12 +4399,12 @@ def test_pin_the_brain_aiming_elsewhere_without_a_reason_is_asked_never_redirect
 def test_orchestrator_the_brains_target_is_never_swapped_for_the_thread(d, monkeypatch):
     """A call on 2026-11-30: the brain resent a request for the voice session on its own, and it went to the session
     of the conversation instead ("thread"), and was said as a resend to the right one."""
-    atlas, quarry, sent = _pinned_pair(d, monkeypatch, "orchestrator")
+    atlas, juniper, sent = _pinned_pair(d, monkeypatch, "orchestrator")
     d.state.thread = (atlas.id, time.time())
     _gates_open(d, monkeypatch, "Why do I have to say it again?")
-    d.state.brain_target = "quarry"
+    d.state.brain_target = "juniper"
     result = asyncio.run(d._send("Bug report: reading the history failed."))
-    assert sent == [] and "quarry" in result["error"] and "atlas" in result["error"], result
+    assert sent == [] and "juniper" in result["error"] and "atlas" in result["error"], result
 
 
 def _switch(d, conversation, name):
@@ -4420,28 +4420,28 @@ def _switch(d, conversation, name):
 
 
 def test_switch_a_correction_that_names_one_session_switches(d):
-    add(d, "a", "atlas"), add(d, "q", "quarry")
+    add(d, "a", "atlas"), add(d, "q", "juniper")
     d.REGISTRY.set_active("a")
     talk = [("assistant", "Sent to atlas."), ("user", "No, why atlas?"),
-            ("assistant", "My mistake: session mode pinned everything to atlas."), ("user", "The quarry.")]
-    assert _switch(d, talk, "quarry").get("active") == "quarry"
+            ("assistant", "My mistake: session mode pinned everything to atlas."), ("user", "The juniper.")]
+    assert _switch(d, talk, "juniper").get("active") == "juniper"
     d.REGISTRY.set_active("a")
-    talk[-1] = ("user", "The quarry is slow today.")  # about quarry, not a pick of it
-    assert "error" in _switch(d, talk, "quarry")
+    talk[-1] = ("user", "The juniper is slow today.")  # about juniper, not a pick of it
+    assert "error" in _switch(d, talk, "juniper")
 
 
 def test_switch_a_yes_to_the_offered_reroute_switches(d):
-    add(d, "a", "atlas"), add(d, "q", "quarry")
+    add(d, "a", "atlas"), add(d, "q", "juniper")
     d.REGISTRY.set_active("a")
-    talk = [("assistant", "Atlas didn't start the review; it doesn't have the plans. Send it to quarry instead?"),
+    talk = [("assistant", "Atlas didn't start the review; it doesn't have the plans. Send it to juniper instead?"),
             ("user", "Yeah.")]
-    assert _switch(d, talk, "quarry").get("active") == "quarry"
+    assert _switch(d, talk, "juniper").get("active") == "juniper"
 
 
-@pytest.mark.parametrize("said", ["Quarry is the one I need next.", "I want quarry now."])
+@pytest.mark.parametrize("said", ["Juniper is the one I need next.", "I want juniper now."])
 def test_switch_a_pick_of_one_session_in_plain_words_switches(d, said):
     """The pinned set of the routing benchmark: "<a session> is the one I need next." was refused as no ask to switch,
     and the voice said "I couldn't switch", as on the call of 2026-12-01."""
-    add(d, "a", "atlas"), add(d, "q", "quarry")
+    add(d, "a", "atlas"), add(d, "q", "juniper")
     d.REGISTRY.set_active("a")
-    assert _switch(d, [("assistant", "Sent to atlas."), ("user", said)], "quarry").get("active") == "quarry"
+    assert _switch(d, [("assistant", "Sent to atlas."), ("user", said)], "juniper").get("active") == "juniper"
