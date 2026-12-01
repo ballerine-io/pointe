@@ -59,6 +59,22 @@ def pytest_runtest_teardown(item):
         vendors._found.clear()
 
 
+@pytest.fixture(autouse=True)
+def no_open_on_this_mac(monkeypatch):
+    """No test runs macOS `open`: pair.show and pair.link open a QR picture in Preview, on the screen of the person
+    working at this Mac. A test that checks what is opened replaces subprocess.run itself (tests/test_pair.py)."""
+    import subprocess
+
+    run = subprocess.run
+
+    def run_without_open(args, *rest, **kwargs):
+        if isinstance(args, (list, tuple)) and args and args[0] == "open":
+            return subprocess.CompletedProcess(args, 0, "", "")
+        return run(args, *rest, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run_without_open)
+
+
 @pytest.fixture
 def on_a_mac(monkeypatch):
     """A test of the macOS Keychain path: keys.py, vendors.py and uninstall.py take the login keyring's path on Linux,
