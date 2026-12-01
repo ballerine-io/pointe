@@ -2957,14 +2957,19 @@
   // A hold ("don't interrupt me"): the state, and how to end it on the line under it. The app's TurnsCopy holds the same.
   const TURNS_COPY = {holding: 'Holding', holdingHow: 'Say “go ahead” when you\'re done'};
   const remotePage = location.protocol === 'https:';  // opened from a phone through the Mac's listener, not on the Mac
-  const call = {state: 'off', ws: null, ctx: null, stream: null, player: null};
+  // dial: bumped by each dial and each hang-up, so a dial cancelled during an await (the browser's microphone prompt)
+  // never opens the link after it.
+  const call = {state: 'off', ws: null, ctx: null, stream: null, player: null, dial: 0};
   let wantCall = false, retries = 0, retry = null, callNote = '';
   async function startCall(again) {
     if (call.state !== 'off') return;
-    call.state = 'connecting'; callNote = ''; showState();
+    const dial = ++call.dial;
+    call.state = 'connecting'; callNote = ''; micStartError = ''; showState();
     try {
-      call.stream = call.stream || await navigator.mediaDevices.getUserMedia(
+      const stream = call.stream || await navigator.mediaDevices.getUserMedia(
         {audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
+      if (dial !== call.dial) { if (stream !== call.stream) stream.getTracks().forEach(t => t.stop()); return; }
+      call.stream = stream;
       micTracks().forEach(t => {
         t.enabled = pttMode() || !muted;
         if (t.watched) return;
@@ -2973,21 +2978,37 @@
         // never says "Listening" while nothing is heard.
         t.addEventListener('mute', () => { pageEvent('mic muted by the device'); if (!muted) toggleMute(); });
         t.addEventListener('unmute', () => { pageEvent('mic unmuted by the device'); if (muted) toggleMute(); });
-        t.addEventListener('ended', () => { pageEvent('mic track ended'); call.stream = null; });
+        // The device went away (a headset unplugged, AirPods gone): the redial takes a new stream and wires it in.
+        t.addEventListener('ended', () => {
+          pageEvent('mic track ended');
+          if (call.stream !== stream) return;
+          call.stream = null;
+          if (call.state === 'live') dropLink();
+        });
       });
       call.ctx = call.ctx || new AudioContext({latencyHint: 'interactive'});
       if (!call.player) {
         await call.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([CAPTURE], {type: 'text/javascript'})));
-        const mic = call.ctx.createMediaStreamSource(call.stream), capture = new AudioWorkletNode(call.ctx, 'capture');
+        if (dial !== call.dial) return;
+        const capture = call.capture = new AudioWorkletNode(call.ctx, 'capture');
         capture.port.onmessage = e => { if (call.ws && call.ws.readyState === 1 && micSends()) { call.ws.send(e.data.buffer); call.sent = (call.sent || 0) + 1; } };
         const sink = call.ctx.createGain(); sink.gain.value = 0;  // a worklet with no path to the speakers may never run
-        mic.connect(capture).connect(sink).connect(call.ctx.destination);
+        capture.connect(sink).connect(call.ctx.destination);
         call.player = new AudioWorkletNode(call.ctx, 'player', {outputChannelCount: [1]});
         call.duck = call.ctx.createGain();  // the voice steps back while a voice over it is judged ({type: 'duck'})
         call.player.connect(call.duck).connect(call.ctx.destination);
       }
+      if (call.source?.mediaStream !== call.stream) {  // a new stream (the last one ended): the capture hears this one
+        call.source?.disconnect();
+        call.source = call.ctx.createMediaStreamSource(call.stream);
+        call.source.connect(call.capture);
+      }
       await call.ctx.resume();
-    } catch (e) { call.state = 'off'; micError = CONNECT_COPY.micFailed(e.message || e.name); showState(); return; }
+      if (dial !== call.dial) return;
+    } catch (e) {
+      if (dial !== call.dial) return;
+      call.state = 'off'; wantCall = false; micStartError = CONNECT_COPY.micFailed(e.message || e.name); showState(); return;
+    }
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/voice/call${muteQuery()}`);
     ws.binaryType = 'arraybuffer'; call.ws = ws;
     ws.onopen = () => { call.state = 'live'; wantCall = true; call.heard = Date.now(); mediaQuiet(); claimMediaKeys(); pttReset(); showState();
@@ -3185,7 +3206,7 @@
   });
   function endCall() {  // hung up by the user: a prompt the voice holds goes back to the terminal now
     const resume = call.token;  // the call's token: a page not on the call hangs up only itself
-    wantCall = false; clearTimeout(retry); retry = null; callNote = ''; call.token = null;
+    wantCall = false; clearTimeout(retry); retry = null; callNote = ''; call.token = null; call.dial++;
     fetch('/voice/hung-up', {method: 'POST', headers: {'content-type': 'application/json'},
                              body: JSON.stringify(resume ? {resume} : {})});
     call.ws?.close(1000); call.state = 'off'; showState();
@@ -3233,17 +3254,20 @@
   setInterval(() => {
     if (call.state === 'live' && call.ws && Date.now() - (call.heard || 0) > 6000) {
       pageEvent('no answer from the Mac for 6 s: reconnecting');
-      const ws = call.ws; call.ws = null; call.state = 'off'; call.player?.port.postMessage('flush');
-      try { ws.close(4000); } catch (e) {}
-      keepCallUp(); showState();
+      dropLink();
     }
   }, 1000);
+  function dropLink() {  // the link is closed here and redialled: the Mac holds the call meanwhile (calllink.py)
+    const ws = call.ws; call.ws = null; call.state = 'off'; call.player?.port.postMessage('flush');
+    try { ws?.close(4000); } catch (e) {}
+    keepCallUp(); showState();
+  }
   document.addEventListener('visibilitychange', () => {  // back to the tab: redial a call that dropped meanwhile
     if (document.visibilityState === 'visible' && wantCall && call.state !== 'live' && !retry) { retries = 0; startCall(true); }
   });
   function keepCallUp() {  // a network change drops the link; it comes back unless the user or the idle timer ended it
     if (!wantCall || retry) return;
-    if (micError) { wantCall = false; return; }
+    if (micError || micStartError) { wantCall = false; return; }
     if (status && status.idle_hangup) { wantCall = false; callNote = CONNECT_COPY.idleHangup; return; }  // otherwise keep trying until hung up
     // Redial in apps/PointeKit/Sources/PointeKit/LinkPolicy.swift: 0.25 s, doubling to 8 s, each wait with jitter. The
     // Mac holds the call for the page 30 s (calllink.py), so a blip is bridged and nothing is said again.
@@ -3252,7 +3276,9 @@
                        1000 * (base / 2 + Math.random() * base / 2));
   }
   const micTracks = () => call.stream ? call.stream.getAudioTracks() : [];
-  let micError = '';
+  // micError: what the permission and the device list say, re-read every 2 s. micStartError: why the last dial could
+  // not start the microphone, kept until the next dial (no permission state shows it).
+  let micError = '', micStartError = '';
   async function checkMic() {
     const md = navigator.mediaDevices;
     const perm = await navigator.permissions?.query({name: 'microphone'}).catch(() => null);
@@ -3266,7 +3292,7 @@
   function connectIssue() {
     if (denied) return remotePage ? CONNECT_COPY.notPairedBrowser : CONNECT_COPY.notPaired;
     if (fails >= 3) return remotePage ? CONNECT_COPY.unreachable(location.host) : CONNECT_COPY.daemonDown;
-    return micError || callNote;
+    return micError || micStartError || callNote;
   }
   setInterval(checkMic, 2000);
   let saidState = 'off';
