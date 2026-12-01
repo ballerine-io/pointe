@@ -162,7 +162,10 @@ def first_setup(no_open: bool) -> int:
             "(pointe pair tailscale, pointe pair wifi, or pointe pair host <name>), then pointe pair link prints the "
             "address to open there once. docs/linux.md says more.")
     else:
-        run("voice-open")
+        if run("voice-open"):
+            port = os.environ.get("CLAUDE_VOICE_DAEMON_PORT", "7860")
+            say(f"The page did not open by itself. In a browser here, open http://localhost:{port}/voice?key= followed by "
+                f"what {state() / 'page_key'} holds.")
         say("Put on headphones, allow the microphone, press Connect, and say hello.")
         run("claude-voice-attach", "heard", "180")  # waits for Pointe's answer to the first words: daemon.py writes first-hello
     state().mkdir(parents=True, exist_ok=True)
@@ -193,11 +196,6 @@ def offer_shortcut() -> bool:
     return True
 
 
-def rc_file() -> Path | None:
-    shell = os.path.basename(os.environ.get("SHELL", ""))
-    return {"zsh": Path.home() / ".zshrc", "bash": Path.home() / ".bash_profile"}.get(shell)
-
-
 def codex() -> int:
     if not shutil.which("codex"):
         say("Codex is not on this Mac. Install it (github.com/openai/codex), then pointe setup codex.")
@@ -208,7 +206,7 @@ def codex() -> int:
     if subprocess.run(["codex", "app-server", "daemon", "start"]).returncode:
         say("It did not start: run codex app-server daemon start and read what it says.")
         return 1
-    rc = rc_file()
+    rc = shell_alias.rc_file()
     say(f"\nSo every codex uses it, this line makes codex start it and connect (it also starts it after a restart):\n\n  {CODEX_ALIAS}\n")
     if rc is None:
         say("Add it to your shell's startup file yourself.")

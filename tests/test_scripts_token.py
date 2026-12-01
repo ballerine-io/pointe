@@ -137,6 +137,19 @@ def test_with_the_daemon_listening_each_script_reaches_it_as_before(daemon, name
         assert [r for r in daemon.requests if r["auth"] == f"Bearer {TOKEN}"], f"{name}: {got.stderr}"
 
 
+def test_off_a_mac_the_page_opens_with_xdg_open_not_debians_open_which_is_openvt(daemon):
+    """Debian and Ubuntu's kbd package installs /usr/bin/open as openvt, which fails in a terminal: no browser opened."""
+    daemon.answer = _context(1) | {"open": True, "name": "api"}
+    stubs, opened = _stub_open(daemon.state.parent)
+    (stubs / "open").write_text("#!/bin/sh\necho \"Couldn't get a file descriptor referring to the console\" >&2\nexit 1\n")
+    (stubs / "uname").write_text("#!/bin/sh\necho Linux\n")
+    (stubs / "uname").chmod(0o755)
+    env = daemon.env()
+    env["PATH"] = f"{stubs}:{env['PATH']}"
+    got = subprocess.run([str(BIN / "voice-open")], env=env, capture_output=True, text=True, timeout=30)
+    assert got.returncode == 0 and "synthetic-page-key" in opened.read_text(), got.stderr
+
+
 def test_the_permission_hook_uses_the_same_check():
     hook = (BIN / "voice-permission-hook").read_text()
     assert '"$BIN/voice-ours" </dev/null || exit 0' in hook and "pgrep" not in hook

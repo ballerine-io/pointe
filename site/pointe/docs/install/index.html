@@ -193,7 +193,7 @@ Codex is on the Mac, it sets Codex up for the voice:</p>
   <code>codex</code> started with <code>--remote unix://</code> is its client, so Pointe sees and sends to the thread you type in.</p>
 </li>
 <li>
-<p>It shows this line and asks before it adds it to <code>~/.zshrc</code> (or <code>~/.bash_profile</code>), so every <code>codex</code> starts the
+<p>It shows this line and asks before it adds it to <code>~/.zshrc</code> (or bash's <code>~/.bashrc</code>), so every <code>codex</code> starts the
   app-server if it is not running and connects to it:</p>
 <div class="dx-code"><pre><code>alias codex=&#x27;command codex app-server daemon start &gt;/dev/null 2&gt;&amp;1; command codex --remote unix:// -C &quot;$PWD&quot;&#x27;</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 </li>
@@ -413,8 +413,9 @@ name no free credit.</p>
   replaced.</p>
 </li>
 <li>
-<p>Only if you say yes in <code>pointe setup</code> or <code>pointe setup codex</code>: two lines at the end of <code>~/.zshrc</code> (or
-  <code>~/.bash_profile</code>), the <code>codex</code> alias and a comment above it. Only on a yes in <code>pointe setup</code>, or with
+<p>Only if you say yes in <code>pointe setup</code> or <code>pointe setup codex</code>: two lines at the end of <code>~/.zshrc</code> (or bash's
+  <code>~/.bashrc</code>), the <code>codex</code> alias and a comment above it. Only if you say yes in <code>pointe setup</code> or run <code>pointe alias
+  install</code>: the <code>cc</code> shortcut, a marked block in the same file. Only on a yes in <code>pointe setup</code>, or with
   <code>pointe setup opencode</code>: <code>/voice</code> for OpenCode, in
   <code>~/.config/opencode/plugins/pointe-voice.ts</code>.</p>
 </li>

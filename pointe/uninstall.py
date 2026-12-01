@@ -23,6 +23,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # the checkout
+sys.path.insert(0, str(ROOT / "pointe"))  # run with python -I
+import shell_alias  # noqa: E402  (standard library only too)
+
 LINK_MARK = "# Written by Pointe (bin/link-pointe)"
 RC_MARK = "# Pointe: codex runs on Codex's shared app-server"  # terminal_setup.RC_MARK starts so (tests/test_install.py)
 KEY_VENDORS = ("gemini", "openai", "anthropic", "soniox", "elevenlabs", "cartesia", "deepgram")  # vendors.KEYS (tests/test_uninstall.py)
@@ -35,7 +38,7 @@ class Item:
     path: Path | None = None  # a file or folder to delete
     keychain: str = ""  # a Keychain item to delete
     command: tuple = ()  # a command to run
-    rc: Path | None = None  # a shell startup file to take Pointe's codex alias out of
+    rc: Path | None = None  # a shell startup file to take Pointe's codex alias and cc shortcut out of
 
 
 def home() -> Path:
@@ -106,14 +109,20 @@ def pointe_home() -> Path:
     return Path(os.environ.get("POINTE_HOME") or home() / ".pointe")
 
 
-def _rc_files() -> list[Path]:
-    found = []
-    for rc in (home() / ".zshrc", home() / ".bash_profile", home() / ".bashrc"):
+def _rc_files() -> list[tuple[Path, list[str]]]:
+    """The shell startup files with Pointe's lines in them, and which: the codex alias, the cc shortcut (pointe alias)."""
+    found, seen = [], set()
+    zdot = Path(os.environ.get("ZDOTDIR") or home())
+    for rc in (zdot / ".zshrc", home() / ".zshrc", home() / ".bash_profile", home() / ".bashrc"):
         try:
-            if RC_MARK in rc.read_text(errors="replace"):
-                found.append(rc)
+            text = rc.read_text(errors="replace")
         except OSError:
-            pass
+            continue
+        what = (["the codex alias (pointe setup codex)"] if RC_MARK in text else []) + \
+               ([f"the {name} shortcut (pointe alias)"] if (name := shell_alias.installed(text)) else [])
+        if what and rc.resolve() not in seen:
+            seen.add(rc.resolve())
+            found.append((rc, what))
     return found
 
 
@@ -168,8 +177,8 @@ def plan() -> dict[str, list[Item]]:
     opencode = home() / ".config" / "opencode" / "plugins" / "pointe-voice.ts"
     if opencode.exists():
         own.append(Item(f"{opencode} (/voice in OpenCode)", path=opencode))
-    for rc in _rc_files():
-        own.append(Item(f"The codex alias in {rc} (two lines, from pointe setup codex)", rc=rc))
+    for rc, what in _rc_files():
+        own.append(Item(f"{' and '.join(what).capitalize()} in {rc}", rc=rc))
     kokoro = home() / ".cache" / "pipecat" / "kokoro-onnx"
     if kokoro.exists():
         own.append(Item(f"{kokoro} ({_size(kokoro)}: the local voice)", path=kokoro))
@@ -209,7 +218,8 @@ def remove(item: Item) -> str:
             got = subprocess.run(list(item.command), capture_output=True, text=True, timeout=120)
             return "done" if got.returncode == 0 else f"failed: {(got.stderr or got.stdout).strip()[:200]}"
         if item.rc:
-            item.rc.write_text(_without_alias(item.rc.read_text()))
+            text = _without_alias(item.rc.read_text())
+            item.rc.write_text(shell_alias.without_block(text) if shell_alias.installed(text) else text)
             return "done"
         if item.keychain:
             command = (["security", "delete-generic-password", "-s", item.keychain] if sys.platform == "darwin"

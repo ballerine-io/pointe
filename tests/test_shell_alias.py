@@ -130,3 +130,19 @@ def test_pointe_setup_offers_it_once(tmp_path, monkeypatch):
     asked.clear()
     assert terminal_setup.offer_shortcut() is False and asked == []  # there already: not asked again
     assert "offer_shortcut()" in Path(terminal_setup.__file__).read_text()
+
+
+def test_bash_gets_bashrc_and_never_a_new_bash_profile_that_would_hide_profile(tmp_path, monkeypatch):
+    """Ubuntu's ~/.profile puts ~/.local/bin on PATH and sources ~/.bashrc, and a bash login shell reads only the first
+    of ~/.bash_profile and ~/.profile: pointe setup codex created ~/.bash_profile, and SSH logins lost pointe and uv."""
+    import terminal_setup
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    monkeypatch.setattr(terminal_setup.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(terminal_setup.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
+    monkeypatch.setattr(terminal_setup, "ask", lambda q, default=False: True)
+    assert terminal_setup.codex() == 0
+    assert not (tmp_path / ".bash_profile").exists() and terminal_setup.RC_MARK in (tmp_path / ".bashrc").read_text()
+    (tmp_path / ".bash_profile").write_text("export A=1\n")  # a login file of its own that skips ~/.bashrc
+    assert shell_alias.rc_file({"HOME": str(tmp_path), "SHELL": "/bin/bash"}) == tmp_path / ".bash_profile"

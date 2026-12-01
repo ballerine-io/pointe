@@ -28,13 +28,20 @@ COMPILER = Path("/usr/bin/cc")
 
 
 def rc_file(env=os.environ) -> Path | None:
-    """The interactive shell's startup file: zsh ~/.zshrc (or $ZDOTDIR/.zshrc), bash ~/.bashrc. None for another shell."""
+    """The interactive shell's startup file: zsh ~/.zshrc (or $ZDOTDIR/.zshrc), bash ~/.bashrc. None for another shell.
+    Bash takes ~/.bash_profile only when it is there already and does not source ~/.bashrc (login shells, as a Mac's
+    Terminal opens, read it alone). Never a new ~/.bash_profile: it would hide ~/.profile, which on Ubuntu puts
+    ~/.local/bin on PATH and sources ~/.bashrc."""
     shell = os.path.basename(env.get("SHELL", ""))
     home = Path(env.get("HOME") or Path.home())
     if shell == "zsh":
         return Path(env.get("ZDOTDIR") or home) / ".zshrc"
     if shell == "bash":
-        return home / ".bashrc"
+        try:
+            login = (home / ".bash_profile").read_text(errors="replace")
+        except OSError:
+            return home / ".bashrc"
+        return home / (".bashrc" if ".bashrc" in login else ".bash_profile")
     return None
 
 
