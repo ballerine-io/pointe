@@ -437,8 +437,68 @@ def test_the_list_keeps_no_credential_and_skips_damaged_entries(tmp_path):
     (tmp_path / "agents.json").write_text(json.dumps(raw))
     again = agents.Store(tmp_path)
     assert list(again.agents) == ["hermes"] and again.get("Hermes").session_id == "agent-hermes"
-    assert again.get("hermes").item == "pointe.agent.hermes"
     assert set(raw["agents"][0]) == {"name", "kind", "url", "agent", "added"}
+
+
+@pytest.fixture
+def fake_keychain(tmp_path, monkeypatch):
+    """A dict for the Keychain: reads, saves and `security delete-generic-password` go to it, never to a real one."""
+    import keys
+    import vendors
+
+    store: dict[str, str] = {}
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(vendors, "from_store", lambda item, **_: store.get(item))
+    monkeypatch.setattr(keys, "save", lambda item, value, keychain=None: store.__setitem__(item, value))
+    monkeypatch.setattr(agents, "_absent", lambda item: item not in store)
+
+    def run(argv, *a, **k):
+        assert argv[:2] == ["/usr/bin/security", "delete-generic-password"], argv
+        store.pop(argv[argv.index("-s") + 1], None)
+    monkeypatch.setattr(agents.subprocess, "run", run)
+    return store
+
+
+def _as(monkeypatch, state) -> None:
+    if state is None:
+        monkeypatch.delenv("CLAUDE_VOICE_STATE", raising=False)
+    else:
+        monkeypatch.setenv("CLAUDE_VOICE_STATE", str(state))
+
+
+def test_the_default_state_folder_keeps_the_item_names_existing_installs_have(fake_keychain, tmp_path, monkeypatch):
+    mika = agents.Agent(name="mika", kind="openclaw", url="http://127.0.0.1:18789")
+    (tmp_path / "home").mkdir()
+    for state in (None, tmp_path / "home" / ".claude-voice", f"{tmp_path}/home/../home/.claude-voice"):
+        _as(monkeypatch, state)
+        assert (mika.item, mika.device_item) == ("pointe.agent.mika", "pointe.agent.mika.device")
+
+
+def test_a_second_state_folder_never_reads_overwrites_or_deletes_the_first_ones_agent(fake_keychain, tmp_path,
+                                                                                      monkeypatch):
+    mika = agents.Agent(name="mika", kind="openclaw", url="http://127.0.0.1:18789")
+    _as(monkeypatch, None)
+    agents.save_secret(mika, "owner-made-up-token")
+    owner_device = agents.device_key(mika)
+    owners = dict(fake_keychain)
+    assert set(owners) == {"pointe.agent.mika", "pointe.agent.mika.device"}
+
+    _as(monkeypatch, tmp_path / "demo-state")
+    item = mika.item
+    assert item != "pointe.agent.mika" and not item.startswith("pointe.agent."), "no default name can collide with it"
+    assert agents.read_secret(mika) is None, "the second Pointe does not see the owner's mika"
+    agents.save_secret(mika, "demo-made-up-token")
+    assert agents.read_secret(mika) == "demo-made-up-token" and agents.device_key(mika) != owner_device
+    assert mika.item == item and mika.device_item == item + ".device", "the same folder keeps the same names"
+
+    _as(monkeypatch, tmp_path / "other-state")
+    assert mika.item not in (item, "pointe.agent.mika"), "each folder has its own"
+
+    _as(monkeypatch, tmp_path / "demo-state")
+    agents.delete_secret(mika)
+    assert fake_keychain == owners, "the owner's mika and its device key are as they were"
+    _as(monkeypatch, None)
+    assert agents.read_secret(mika) == "owner-made-up-token" and agents.device_key(mika) == owner_device
 
 
 @pytest.mark.parametrize("env,saved,on", [(None, False, False), (None, True, True), ("on", False, True),
