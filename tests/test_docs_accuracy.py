@@ -201,3 +201,12 @@ def test_the_site_says_what_a_tap_is_needed_for_and_where_the_iphone_app_is():
     assert "cannot read out whole" not in page and "iPhone beta on TestFlight" not in page
     assert "91.9% for Sonnet" not in page  # withdrawn: no report or raw rows behind it (docs/benchmarks.md)
     assert "A TestFlight beta, or from source" not in _flat("site/pointe/features/index.html")
+
+
+def test_no_doc_says_the_iphone_app_or_the_mac_app_has_no_download():
+    """The iPhone app is on the App Store and the Mac app is Pointe.dmg on the Releases page."""
+    for path in ("plugin/commands/setup.md", "docs/README.md", "docs/limits.md", "docs/iphone-app.md", "README.md"):
+        text = _flat(path)
+        assert "not in the App Store" not in text and "Neither has a download yet" not in text, path
+        assert "TestFlight, then the App Store" not in text, path
+
