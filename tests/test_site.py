@@ -111,3 +111,20 @@ def test_with_pointe_holds_only_the_film():
     page = (SITE / "pointe" / "index.html").read_text()
     section = page[page.index('<section id="with"'):page.index("</section>", page.index('<section id="with"'))]
     assert section.count("data-film") == 1 and "workout" not in section and 'class="beat' not in section
+
+
+def test_the_hero_draws_how_the_parts_connect_and_holds_still_without_motion():
+    """The hero's figure: the clients, the private network and your machines, each running Pointe. A wide and a tall
+    drawing, a text description for a screen reader, and every movement only when reduced motion is not asked for."""
+    page = (SITE / "pointe" / "index.html").read_text()
+    hero = page[page.index('<section class="hero"'):page.index("</section>", page.index('<section class="hero"'))]
+    assert 'data-cx' in hero and 'aria-labelledby="cx-desc"' in hero and 'id="cx-desc"' in hero
+    assert 'class="cx-svg cx-wide"' in hero and 'class="cx-svg cx-tall"' in hero
+    for word in ("iPhone app", "Mac app", "Web page", "Tailscale", "Twingate", "SSH tunnel", "Claude Code", "Codex",
+                 "OpenCode", "OpenClaw", "Hermes Agent", "A2A", "OpenAI-compatible"):
+        assert word in hero, word
+    assert "—" not in hero
+    css = (SITE / "pointe" / "style.css").read_text()
+    moving = css[css.index("@media (prefers-reduced-motion: no-preference) {\n  .cx-live"):]
+    assert ".cx-live .cx-mach { animation" in moving
+    assert "prefers-reduced-motion: reduce" in hero  # the script plays nothing then

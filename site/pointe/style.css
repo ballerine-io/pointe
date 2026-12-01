@@ -100,9 +100,10 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
 .site-header nav a.gh:hover { border-color: var(--text); }
 .gh svg { width: 16px; height: 16px; }
 
-/* Hero: the copy and the two buttons on the left; on the right a drawing of the idea: your voice on a phone, thin wires
-   to five agents on three machines. The drawing animates in CSS on one 12 s cycle (.hv-*): you send work to billing, ask
-   everyone and hear back, approve shop. hero_svg.py in the launch kit wrote its markup. */
+/* Hero: the copy and the two buttons on the left; on the right how the parts connect: the clients you talk from, your
+   private network, and your machines, each running Pointe with the sessions and agents there (.cx-*). connections_svg.py
+   in the launch kit (design/site-connections) wrote its markup; a short script under it moves figure[data-phase]
+   through four scenes while it is on screen, and the rules below draw each scene. Reduced motion: scene 0, still. */
 .hero { background: var(--hero); border-radius: 16px 16px 0 0; padding: 48px 40px 40px 48px; display: grid;
         grid-template-columns: minmax(0, 5.6fr) minmax(0, 6.4fr); gap: 32px 48px; align-items: center; }
 .hero .h-hero { font-size: clamp(36px, 4.2vw, 58px); }
@@ -127,46 +128,58 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
            white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px; color: var(--text); }
 .copy { position: absolute; top: 7px; right: 7px; height: 32px; padding: 0 12px; font: 600 12.5px var(--font-sans);
         color: var(--text); background: var(--raised); border: 0; border-radius: 8px; cursor: pointer; }
-.hv figcaption { margin-top: 12px; max-width: 60ch; }
-.hv-svg { display: block; width: 100%; height: auto; overflow: visible; }
-.hv-tall { display: none; }
-.hv-wire { fill: none; stroke: var(--line-strong); stroke-width: 1.2; }
-.hv-pulse { fill: none; stroke: var(--orange); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 9 200; stroke-dashoffset: 9; opacity: 0; }
-.hv-port { fill: var(--orange); }
-.hv-card { fill: var(--card); stroke: var(--line-strong); }
-.hv-lit { fill: none; stroke: var(--orange); stroke-width: 1.6; opacity: 0; }
-.hv-dot { fill: var(--line-strong); }
-.hv-nm { font-family: var(--font-sans); font-weight: 600; fill: var(--text); }
-.hv-sub { font-family: var(--font-sans); fill: var(--dim); }
-.hv-body { fill: #0A0400; }
-.hv-screen { fill: #14100C; }
-.hv-island { fill: #0A0400; }
-.hv-call { font: 600 13px var(--font-sans); fill: #F7F2F0; }
-.hv-calls { font: 400 11px var(--font-sans); fill: #958D88; }
-.hv-bar { fill: var(--orange); transform-box: fill-box; transform-origin: center; }
-.hv-you { font: 600 10px var(--font-sans); letter-spacing: .12em; fill: #958D88; }
-.hv-line { font: 400 14px var(--font-sans); fill: #F7F2F0; }
-.hv-tall .hv-line { font-size: 12px; }
-.hv-say { opacity: 0; }
-.hv-say--first { opacity: 1; }
-.hv-mic { fill: var(--orange); }
-.hv-mic-i { fill: #0A0400; }
-.hv-mic-s { fill: none; stroke: #0A0400; stroke-width: 1.6; stroke-linecap: round; }
-@media (prefers-color-scheme: dark) { .hv-body { fill: #2B241F; } }
+.cx figcaption { margin-top: 12px; max-width: 60ch; }
+.cx-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cx-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cx-tall { display: none; }
+.cx-band { fill: var(--card); fill-opacity: .55; stroke: var(--line-strong); stroke-dasharray: 3 4; }
+.cx-kick { font: 600 10.5px var(--font-sans); letter-spacing: .12em; text-transform: uppercase; fill: var(--dim); }
+.cx-rt { font: 500 11.5px var(--font-sans); fill: var(--dim); transition: fill .4s; }
+.cx-wire { fill: none; stroke: var(--line-strong); stroke-width: 1.2; }
+.cx-hair { stroke: var(--line); }
+.cx-hl { fill: none; stroke: var(--orange); stroke-width: 1.6; opacity: 0; transition: opacity .5s var(--ease); }
+.cx-card { fill: var(--card); stroke: var(--line-strong); }
+.cx-chip { fill: var(--raised); }
+.cx-lit { fill: none; stroke: var(--orange); stroke-width: 1.5; opacity: 0; transition: opacity .4s; }
+.cx-nm { font: 600 13px var(--font-sans); fill: var(--text); }
+.cx-mn { font: 600 13.5px var(--font-sans); fill: var(--text); }
+.cx-it { font: 600 12.5px var(--font-sans); fill: var(--text); }
+.cx-sub { font: 400 12px var(--font-sans); fill: var(--dim); }
+.cx-line { font: 400 13.5px var(--font-sans); fill: var(--text); }
+.cx-ic rect, .cx-ic path { fill: none; stroke: var(--text); stroke-width: 1.4; stroke-linecap: round; }
+.cx-ic circle, .cx-mark circle { fill: var(--text); }
+.cx-mark .cx-point { fill: var(--orange); }
+.cx-mark .cx-glow { fill: var(--orange); opacity: 0; }
+.cx-dot { fill: var(--dim); }
+.cx-row { fill: rgba(255, 90, 1, .08); stroke: rgba(255, 90, 1, .55); opacity: 0; }
+.cx-mode { font: 500 11.5px var(--font-sans); fill: var(--accent); }
+.cx-say, .cx-where, .cx-mode { opacity: 0; transition: opacity .35s; }
+.cx-pulse { fill: none; stroke: var(--orange); stroke-width: 4; stroke-linecap: round; --dash: 8; stroke-dasharray: 8 200;
+            stroke-dashoffset: 8; opacity: 0; --a: cx-out; --t: .9s; }
+.cx-back { --a: cx-back; }
+.cx-short { --dash: 18; stroke-dasharray: 18 200; stroke-dashoffset: 18; --t: .35s; }
+/* What is on in each scene, moving or still */
+.cx[data-phase="0"] .on0, .cx[data-phase="1"] .on1, .cx[data-phase="2"] .on2, .cx[data-phase="3"] .on3 { opacity: 1; }
+.cx[data-phase="0"] .hi0, .cx[data-phase="1"] .hi1, .cx[data-phase="2"] .hi2, .cx[data-phase="3"] .hi3 { fill: var(--accent); font-weight: 600; }
+.cx:not(.cx-live) .lit0 { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
-  .hv-bar { animation: hv-wave 1.1s ease-in-out infinite alternate; }
-  .hv-say, .hv-say--first { animation: hv-say 12s infinite both; }
-  .hv-out { animation: hv-out 12s linear infinite both; }
-  .hv-back { animation: hv-back 12s linear infinite both; }
-  .hv-lit { animation: hv-lit 12s infinite both; }
-  .hv-lit--long { animation-name: hv-lit-long; }
+  .cx-live .cx-mach { animation: cx-in .7s var(--ease) both; animation-delay: calc(var(--i) * .2s + .15s); }
+  .cx-live[data-phase="0"] .go0, .cx-live[data-phase="1"] .go1, .cx-live[data-phase="2"] .go2, .cx-live[data-phase="3"] .go3 {
+    animation: var(--a) var(--t) linear var(--d) both; }
+  .cx-live[data-phase="0"] .lit0, .cx-live[data-phase="1"] .lit1, .cx-live[data-phase="2"] .lit2, .cx-live[data-phase="3"] .lit3 {
+    animation: cx-work 1.7s var(--d) both; }
+  .cx-live[data-phase="0"] .glow0, .cx-live[data-phase="1"] .glow1, .cx-live[data-phase="2"] .glow2, .cx-live[data-phase="3"] .glow3 {
+    animation: cx-glow .8s var(--d) both; }
+  .cx-live[data-phase="1"] .cx-say--a { animation: cx-say-a 1.5s both; }
+  .cx-live[data-phase="1"] .cx-say--b { animation: cx-say-b .35s 1.5s both; }
 }
-@keyframes hv-wave { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
-@keyframes hv-say { 0% { opacity: 0; } 2%, 30% { opacity: 1; } 33%, 100% { opacity: 0; } }
-@keyframes hv-out { 0% { opacity: 0; stroke-dashoffset: 9; } .5% { opacity: 1; } 9% { opacity: 1; stroke-dashoffset: -100; } 9.5%, 100% { opacity: 0; stroke-dashoffset: -100; } }
-@keyframes hv-back { 0% { opacity: 0; stroke-dashoffset: -100; } .5% { opacity: 1; } 9% { opacity: 1; stroke-dashoffset: 9; } 9.5%, 100% { opacity: 0; stroke-dashoffset: 9; } }
-@keyframes hv-lit { 0% { opacity: 0; } 2%, 12% { opacity: 1; } 16%, 100% { opacity: 0; } }
-@keyframes hv-lit-long { 0% { opacity: 0; } 2%, 26% { opacity: 1; } 30%, 100% { opacity: 0; } }
+@keyframes cx-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes cx-out { 0% { opacity: 0; stroke-dashoffset: var(--dash); } 6%, 94% { opacity: 1; } 100% { opacity: 0; stroke-dashoffset: -100; } }
+@keyframes cx-back { 0% { opacity: 0; stroke-dashoffset: -100; } 6%, 94% { opacity: 1; } 100% { opacity: 0; stroke-dashoffset: var(--dash); } }
+@keyframes cx-work { 0% { opacity: 0; } 12%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cx-glow { 0% { opacity: 0; } 25% { opacity: .28; } 100% { opacity: 0; } }
+@keyframes cx-say-a { 0% { opacity: 0; } 12%, 82% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cx-say-b { from { opacity: 0; } to { opacity: 1; } }
 
 /* Three problems, one conversation: three columns on hairlines, today above, Pointe's answer below */
 .problems .h1 { max-width: 20ch; }
@@ -483,7 +496,7 @@ details.more-detail > div { padding: 8px 0 28px; }
   .footer-links { gap: 0 22px; }
   .site-header nav a:not(.gh) { display: none; }
   .hero { padding: 48px 32px 36px; grid-template-columns: minmax(0, 1fr); }
-  .hv { max-width: 640px; }
+  .cx { max-width: 640px; }
   .pairs { grid-template-columns: minmax(0, 1fr); }
   .pairs > li, .pairs > li + li { padding: 20px 0; border-left: 0; }
   .pairs > li + li { border-top: 1px solid var(--line); }
@@ -524,10 +537,10 @@ details.more-detail > div { padding: 8px 0 28px; }
   .hero { padding: 28px 18px 28px; margin: 0 -10px; border-radius: 12px 12px 0 0; row-gap: 0; }
   /* On a phone the drawing comes right under the headline, so the value and the picture of it share the first screen. */
   .hero-copy { display: contents; }
-  .hero-copy > *, .hv { margin-top: 14px; }
+  .hero-copy > *, .cx { margin-top: 14px; }
   .hero .descriptor { order: 1; margin-top: 0; font-size: 17px; line-height: 23px; }
   .hero .h-hero { order: 2; font-size: 38px; line-height: 1.06; }
-  .hv { order: 3; margin-top: 18px; }
+  .cx { order: 3; margin-top: 18px; }
   .hero .lead { order: 4; font-size: 16px; line-height: 24px; margin-top: 20px; }
   .hero .proof { order: 5; }
   .hero-cta { order: 6; margin-top: 20px; }
@@ -535,9 +548,9 @@ details.more-detail > div { padding: 8px 0 28px; }
   .hero .hero-also { order: 6; margin-top: 4px; }
   .hero .hero-dl[hidden] + .hero-also { margin-top: 12px; }
   .hero-copy > .small:last-child { order: 7; }
-  .hv-wide { display: none; }
-  .hv-tall { display: block; }
-  .hv figcaption { display: none; }
+  .cx-wide { display: none; }
+  .cx-tall { display: block; }
+  .cx figcaption { display: none; }
   .btn { flex: 1; justify-content: center; }
   .btn { white-space: nowrap; }
   .btn-meta { display: none; }
