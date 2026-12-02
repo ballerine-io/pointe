@@ -629,7 +629,7 @@ def _asks_for_a_session(lowered: str) -> bool:
     return False
 
 
-# "Can you add it?" after "do you see the CTO session?": the session is in the words before (a call on 2026-12-01: refused
+# "Can you add it?" after "do you see the pentest session?": the session is in the words before (a call on 2026-12-01: refused
 # twice as no ask, and the owner reopened it from the phone instead). Asked of Pointe only, never "add it to the notes".
 _ADD_IT = re.compile(r"\b(?:can|could|would|will)\s+you\s+(?:please\s+)?(add|connect|join|attach|reopen|resume)\s+"
                      r"(?:it|that one|that session)\b(?!\s+(?:to|in|into|on)\s+(?!the\s+(?:voice|call)))|"

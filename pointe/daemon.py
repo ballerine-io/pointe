@@ -9030,7 +9030,7 @@ def _brain_named(said: str, alone: bool = False) -> Session | None:
     offered = [s for group in name_groups(last_bot, list(REGISTRY.sessions.values())) for s in group]
     if chosen not in offered:
         return None
-    # "Legal didn't start it; it doesn't have the plans. Send it to CTO-T instead?" "Yeah.": the question names one
+    # "Atlas didn't start it; it doesn't have the plans. Send it to quarry instead?" "Yeah.": the question names one
     # session, though the line names two (a call on 2026-12-01: the yes went to the pinned one, again).
     question = next((q for q in reversed(re.split(r"(?<=[.!?])\s+", last_bot.strip())) if q.endswith("?")), "")
     if permission_answer(said) == "allow" and \
@@ -9293,13 +9293,13 @@ def _switch_the_bot_offered() -> Session | None:
     return asked[0][0] if _REROUTE_OFFER.search(question) and len(asked) == 1 and len(asked[0]) == 1 else None
 
 
-# Words around a bare pick of a session: "No, the CTO-T.", "I meant quarry", "quarry is the one I need next".
+# Words around a bare pick of a session: "No, the quarry.", "I meant quarry", "quarry is the one I need next".
 _PICK_FILLER = set("no nope not the i meant mean said say it it's its is was that one session sorry oh um uh please "
                    "yes yeah actually wait to on in need want next now".split())
 
 
 def _picked_by_name() -> Session | None:
-    """The user's words are one session's name and nothing else that says anything ("No, why legal?" ... "The CTO-T."):
+    """The user's words are one session's name and nothing else that says anything ("No, why atlas?" ... "The quarry."):
     a pick of it, after a misroute, a question or a correction. A switch approves nothing and sends nothing, so a pick
     may switch; "the quarry is slow today" says something about it, and does not."""
     from sessions import _similar
@@ -10237,7 +10237,7 @@ async def add_sessions(params: FunctionCallParams):
     machines = [m.name for m in paired_machines()]
     asked = next((t for at, t in reversed(state.recent_said) if time.time() - at < SWITCH_WORDS_SECS
                   and at > state.last_attach_at and attach_request(t) is not None), said)
-    earlier = _recent_user_words(2)[:-1]  # "Do you see the CTO session?" ... "So can you add it?"
+    earlier = _recent_user_words(2)[:-1]  # "Do you see the pentest session?" ... "So can you add it?"
     ask = attach_request(asked, machines, _here(), before=earlier[-1] if earlier else "")
     if ask is None:
         await params.result_callback({"error": "Not joined. The user did not ask to add a session."})
