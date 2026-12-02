@@ -38,6 +38,26 @@ final class PointeMacTests: XCTestCase {
         XCTAssertEqual((agent["KeepAlive"] as? [String: Bool])?["SuccessfulExit"], false)
     }
 
+    /// Every switch in this Mac's Settings carries an accessibility identifier: apps/macos/e2e/smoke.py presses each
+    /// switch by it, and one without (Keep Pointe running, 0.12.5) failed the tag's smoke. Each `Toggle(` statement, up
+    /// to its closing modifiers, names one.
+    func testEverySwitchInMacSettingsHasAnIdentifier() throws {
+        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/MacSettings.swift")
+        let lines = try String(contentsOf: source, encoding: .utf8).components(separatedBy: "\n")
+        var toggles = 0
+        for (index, line) in lines.enumerated() where line.contains("Toggle(") {
+            toggles += 1
+            var statement = line
+            for next in lines.dropFirst(index + 1) {
+                guard next.trimmingCharacters(in: .whitespaces).hasPrefix(".") else { break }
+                statement += next
+            }
+            XCTAssertTrue(statement.contains(".accessibilityIdentifier("), "MacSettings.swift:\(index + 1): a Toggle with no identifier")
+        }
+        XCTAssertGreaterThanOrEqual(toggles, 5)
+    }
+
     /// The box is what the shared screens ask for the daemon's address: empty until the locator verified a listener,
     /// and emptied by `lost`, so the page key waits for the next check.
     func testTheEndpointIsForgottenWhenNothingAnswers() {

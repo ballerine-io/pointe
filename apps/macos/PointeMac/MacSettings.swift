@@ -144,13 +144,14 @@ struct KeepRunningRow: View {
             switch row {
             case .on, .off:
                 Toggle(KeepRunning.Copy.toggle, isOn: Binding(get: { row == .on }, set: { on in Task { await model.setKeepRunning(on) } }))
+                    .accessibilityIdentifier("settings.keepRunning.switch")
             case .needsApproval:
                 LabeledContent(KeepRunning.Copy.toggle) {
                     Button(KeepRunning.Copy.openLoginItems) { model.openLoginItems() }.accessibilityIdentifier("settings.keepRunning.approve")
                 }
                 Text(KeepRunning.Copy.needsApproval).font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent)
-            case .unavailable(let why):
-                Toggle(KeepRunning.Copy.toggle, isOn: .constant(false)).disabled(true)
+            case .unavailable(let why):  // words, not a switch that can never flip
+                LabeledContent(KeepRunning.Copy.toggle) { Text(KeepRunning.Copy.off).accessibilityIdentifier("settings.keepRunning.state") }
                 Text(why).font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.muted)
             }
             Text(KeepRunning.Copy.help).font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.muted).fixedSize(horizontal: false, vertical: true)

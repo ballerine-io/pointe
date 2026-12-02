@@ -51,6 +51,8 @@ final class AppModel {
     /// The one-time line after the app turned it on by itself; gone once dismissed.
     private(set) var keepRunningNotice = false
     @ObservationIgnored private var keepRunningApplied = false
+    /// A demo's switch: it moves, this Mac's launch agents do not.
+    private var demoKeepRunning = false
     /// The shortcut arrived since Settings asked for it: proof that nothing else owns it.
     private(set) var shortcutSeen = false
     private(set) var shortcutNote: String?
@@ -575,13 +577,13 @@ final class AppModel {
     }
 
     var keepRunningRow: KeepRunning.Row {
-        session.isDemo ? .off : KeepRunning.row(status: keepRunning, install: plugin, paths: locator.paths)
+        session.isDemo ? (demoKeepRunning ? .on : .off) : KeepRunning.row(status: keepRunning, install: plugin, paths: locator.paths)
     }
 
     /// Settings → This Mac → Keep Pointe running. Off unregisters the agent, and launchd stops the Pointe it ran: it is
     /// started again here, outside launchd, so the switch never leaves Pointe down (a call in progress ends).
     func setKeepRunning(_ on: Bool) async {
-        if session.isDemo { return }
+        if session.isDemo { demoKeepRunning = on; return }
         defaults.set(true, forKey: KeepRunning.decidedKey)
         dismissKeepRunningNotice()
         let wasRunning = daemon == .running
