@@ -47,7 +47,7 @@ script as a `BundleProgram` is also not what Background Task Management expects 
 | launchd's own stop: log out, the switch turned off (unregister) | 0 (it forwards the TERM to the daemon) | leaves it |
 | the daemon died (crash, killed, out of memory) | the daemon's status, non-zero | starts it again after `ThrottleInterval` (30 s) |
 | no key, a node, no `uv`, nothing installed | 0 | leaves it; the next start (`pointe key`, `pointe restart`, the app) goes through launchd again |
-| port taken by another program, `uv sync` failed (no network at login) | 1 | tries again in 30 s |
+| port taken by another program, the Python packages could not be synced (no network at login) | 1 | tries again in 30 s |
 
 `KeepAlive` is `{SuccessfulExit: false}`: restart on a non-zero exit only. `ProcessType` is `Interactive` (a call's
 audio must not get Background's throttled CPU and I/O); `LimitLoadToSessionType` is `Aqua` (the login session, where
