@@ -8309,6 +8309,28 @@ def _pinned_refusal(said: str) -> str | None:
     return None
 
 
+def _pinned_ask(said: str) -> str:
+    """What is said, word for word (_quick_ack), for a send session mode holds: what happened, plainly, and the
+    question. The model once said "Not sent: Slack request blocked." for one of these."""
+    active = REGISTRY.active.name if REGISTRY.active else "the session in focus"
+    named = [s.name for g in name_groups(said, list(REGISTRY.sessions.values()), addressed=True) for s in g]
+    if named:
+        return (f"I didn't send it: you named {_spoken_names(' and '.join(named))}, and I'm on "
+                f"{_spoken_names(active)}. Which one should get it?")
+    return (f"I didn't send it: I'm on {_spoken_names(active)} only. Go back to orchestrator mode to tell every "
+            f"session?")
+
+
+def _aimed_ask(aimed: Session) -> str:
+    """The same for a send aimed at a session no word of the user's picks (_aimed_elsewhere)."""
+    pinned = REGISTRY.mode == "session" and REGISTRY.active is not None
+    other = REGISTRY.active if pinned else (_thread() or REGISTRY.active)
+    if other is None or other is aimed:
+        return f"I didn't send it. Is it for {_spoken_names(aimed.name)}?"
+    return (f"I didn't send it: I'm on {_spoken_names(other.name)}, and nothing you said picked "
+            f"{_spoken_names(aimed.name)}. Send it to {_spoken_names(other.name)}, or to {_spoken_names(aimed.name)}?")
+
+
 def _aimed_elsewhere(targets: list[Session], how: str) -> Session | None:
     """The session the brain aimed this at, when the router would send it elsewhere on no word of the user's: the pin
     (session mode), the conversation's session, the active one, or the classifier's pick. Asked, never redirected: on
@@ -8647,7 +8669,7 @@ async def _send_now(message: str) -> dict:
     answering = confirmed or answered or (same_request and name_groups(state.last_utterance, list(REGISTRY.sessions.values())))
     if _routing_mode() == "session" and (pinned := _pinned_refusal(state.last_utterance)):
         _record(message, [], "blocked: session mode, another session named")
-        return {"error": pinned}  # before the relevance check: the true reason, not a wrong one
+        return {"error": pinned, "ask": _pinned_ask(state.last_utterance)}  # before the relevance check: the true reason
     if _needs_warning(message):
         state.warned = state.last_user_speech_at
         return {"error": "Not sent yet. This touches production credentials: say the risk in one sentence and ask if they "
@@ -8711,7 +8733,7 @@ async def _send_now(message: str) -> dict:
     refusal = _pinned_refusal(said) if _routing_mode() == "session" else None
     if refusal:
         _record(message, [], "blocked: session mode, another session named")
-        return {"error": refusal}
+        return {"error": refusal, "ask": _pinned_ask(said)}
     unnamed = _unnamed_part(message) if clause is None and _routing_mode() != "session" else None
     said = unnamed or said
     named = _brain_named(said, alone=bool(unnamed))
@@ -8730,7 +8752,7 @@ async def _send_now(message: str) -> dict:
         state.pending_route = (time.time(), picked, message)
         state.target_asked = state.last_user_speech_at
         _record(message, [], _unrouted_note(how))
-        question = _which_question(how, said)
+        question = _aimed_ask(aimed) if aimed is not None else _which_question(how, said)
         return {"error": _unrouted(how, said, aimed), **({"ask": question} if question else {})}
     offline = [t for t in targets if not online(t)]
     if offline and len(offline) == len(targets):

@@ -4484,3 +4484,18 @@ def test_title_the_request_goes_where_it_was_aimed_not_to_the_titled_session(d, 
     result = asyncio.run(d._send("Please ask Omer in Slack which feature the bank means by URL discovery."))
     assert [t for t, _ in sent] == ["vendor-review"], result
 
+
+def test_a_held_send_says_plainly_what_happened_and_asks(d, monkeypatch):
+    """Pointe's own words for a send it holds, said as they are: the model wrote "Not sent: Slack request blocked." """
+    a, b, c = add(d, "a", "atlas"), add(d, "j", "juniper"), add(d, "k", "kestrel")
+    d.REGISTRY.active_id, d.REGISTRY.mode = a.id, "session"
+    sent = record_dispatch(d, monkeypatch)
+    _gates_open(d, monkeypatch, "tell juniper and kestrel to run the tests")
+    result = asyncio.run(d._send("Run the tests."))
+    assert sent == [] and result["ask"].startswith("I didn't send it"), result
+    assert "juniper" in result["ask"] and "kestrel" in result["ask"] and "atlas" in result["ask"], result
+    assert d._quick_ack({"message": "Run the tests."}, result, d.state.last_utterance) == result["ask"]
+    d.state.brain_target = "juniper"  # aimed at a session no word picks: the same, plainly
+    _gates_open(d, monkeypatch, "run the tests")
+    result = asyncio.run(d._send("Run the tests."))
+    assert sent == [] and result["ask"].startswith("I didn't send it") and "atlas" in result["ask"], result
