@@ -227,7 +227,10 @@ final class AppModel {
         defer { if !located { located = true } }
         let locator = locator
         let found = await Task.detached { locator.plugin() }.value
-        if found != plugin { plugin = found }
+        if found != plugin {
+            plugin = found
+            keepRunningApplied = false  // installed or updated meanwhile: the copy found now may be able to serve
+        }
         applyKeepRunningDefault()
         guard daemon != .starting else { return }
         do {
