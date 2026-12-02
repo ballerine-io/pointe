@@ -1,0 +1,27 @@
+{
+ "run_id": "pinned-20261202-2302-before-slack-d2a6",
+ "label": "before-slack",
+ "started": "2026-12-02T23:02:15+0200",
+ "repo_commit": "0f778060ec9c4108f9839e29833f0412a2358030",
+ "pointe_commit": "4857eb99d9d55fc4997ee9f89f933a0185221dd4",
+ "dirty": false,
+ "dataset_sha256": "084c71dbe84616a0769f8758ff6ea49f3f1ed731c535fdd8a1b6200e404270a0",
+ "agent_model": "claude-haiku-5-5",
+ "pointe_setup": {
+  "brain": "anthropic:claude-sonnet-5-5",
+  "reader": "anthropic:claude-sonnet-5-5",
+  "checker": "gemini:gemini-3.5-flash-lite",
+  "ears": "soniox",
+  "mouth": "elevenlabs:eleven_v4_turbo"
+ },
+ "budget_usd": 3.2,
+ "finished": "2026-12-02T23:09:30+0200",
+ "summary": {
+  "turns": 6,
+  "correct": 2,
+  "wrong_session": 4,
+  "missed": 0
+ },
+ "spent_usd": 0.452,
+ "leftover_processes": []
+}
