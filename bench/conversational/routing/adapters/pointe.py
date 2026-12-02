@@ -90,7 +90,20 @@ class PointeArm(AgentArm):
         await asyncio.to_thread(self.post, "/voice/say", {"text": text, "client_id": secrets.token_hex(8)})
 
     async def tap(self, tap: dict) -> dict:
-        """A tap on the screen: a session (/voice/switch, by its Pointe name) or the mode switch (/voice/mode)."""
+        """A tap on the screen: a session (/voice/switch, by its Pointe name) or the mode switch (/voice/mode). Or a
+        title: `/rename <title>` typed in that session's Claude Code, which Pointe follows as a Claude Code title (as it
+        follows an AI title), waited for until the session carries it."""
+        if "title" in tap:
+            repo, title = tap["title"]["session"], tap["title"]["name"]
+            self.sessions[repo].type(f"/rename {title}")
+            deadline = time.time() + 40
+            while time.time() < deadline:
+                names = [s["name"] for s in self.status().get("sessions", [])]
+                if title in names:
+                    self.alias = {n: r for n, r in self.alias.items() if r != repo} | {title: repo}
+                    return {"titled": title}
+                await asyncio.sleep(1)
+            return {"error": f"{repo} did not take the title"}
         if "switch" in tap:
             name = next(n for n, repo in self.alias.items() if repo == tap["switch"])
             return await asyncio.to_thread(self.post, "/voice/switch", {"name": name})

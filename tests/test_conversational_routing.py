@@ -54,8 +54,8 @@ def test_pinned_set_shape():
     for t in scored:
         assert t["word"] not in fixture_text and (t["word"] in t["say"] or t.get("allow")), t
     for t in (t for c in ds["conversation"] for t in c["turn"]):
-        assert all(tap.get("switch") in sessions or tap.get("mode") in ("orchestrator", "session") for tap in
-                   t.get("taps", [])), t
+        assert all(tap.get("switch") in sessions or tap.get("mode") in ("orchestrator", "session")
+                   or tap.get("title", {}).get("session") in sessions for tap in t.get("taps", [])), t
 
 
 def test_pinned_scoring():
