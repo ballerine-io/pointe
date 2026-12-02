@@ -142,7 +142,9 @@
 </li>
 <li>
 <p><strong>Targeting:</strong> a request or a switch goes to another session only if you said its name, or said yes to a question that named
-  it. Fuzzy, so "nights lantern" finds <code>river-lantern/main</code>; a full tie means it asks. Generic words like "dev" never select a session.</p>
+  it. Fuzzy, so "nights lantern" finds <code>river-lantern/main</code>; a full tie means it asks. Generic words like "dev" never select a session,
+  and a session named after its Claude Code title ("Slack thread on Dana's offsite") needs two words of that title:
+  "ask Omer about it in Slack" names no session.</p>
 </li>
 <li>
 <p><strong>One yes, one delivery:</strong> nothing is sent unless you spoke since that session's last request, so reconnects never replay

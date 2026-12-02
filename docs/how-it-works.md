@@ -20,7 +20,9 @@ Built on [Pipecat](https://github.com/pipecat-ai/pipecat).
   "Okay, tell me more" does not count. Neither does a yes to any other question, or one older than two minutes. The page shows
   the exact request.
 - **Targeting:** a request or a switch goes to another session only if you said its name, or said yes to a question that named
-  it. Fuzzy, so "nights lantern" finds `river-lantern/main`; a full tie means it asks. Generic words like "dev" never select a session.
+  it. Fuzzy, so "nights lantern" finds `river-lantern/main`; a full tie means it asks. Generic words like "dev" never select a session,
+  and a session named after its Claude Code title ("Slack thread on Dana's offsite") needs two words of that title:
+  "ask Omer about it in Slack" names no session.
 - **One yes, one delivery:** nothing is sent unless you spoke since that session's last request, so reconnects never replay
   history and the model cannot chain tasks on its own.
 - **Echo:** the bot's own voice through the speakers is never taken as your words, and never answers a permission. See
