@@ -28,26 +28,42 @@ struct MainWindow: View {
             MacSetupSheetView(sheet: sheet, version: model.session.daemonVersion) { MacSettingsSections().environment(model) }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if model.ready, let note = model.versionNote {
-                HStack(spacing: 10) {
-                    if model.canUpdate {  // the standalone install, older than this app: the app brings it up itself
-                        Label(model.installRun?.line ?? model.installProblem ?? note.line, systemImage: "arrow.triangle.2.circlepath")
-                        if let run = model.installRun {
-                            ProgressView(value: run.fraction).frame(width: 120)
-                        } else {
-                            Button("Update Pointe to \(model.appVersion)") { Task { await model.installPointe() } }
-                                .help("Installs Pointe \(model.appVersion), checked, beside the old one, restarts Pointe on it (a call in progress ends), then removes the old one.")
-                                .accessibilityIdentifier("updatePointe")
-                        }
-                    } else {
-                        Label("\(note.line) \(note.fix)", systemImage: "arrow.triangle.2.circlepath").textSelection(.enabled)
+            VStack(spacing: 0) {
+                if model.keepRunningNotice {
+                    HStack(spacing: 10) {
+                        Label(KeepRunning.Copy.turnedOn, systemImage: "arrow.clockwise.circle")
+                        Button(KeepRunning.Copy.turnOff) { Task { await model.setKeepRunning(false) } }
+                            .accessibilityIdentifier("keepRunningNotice.turnOff")
+                        Button(KeepRunning.Copy.ok) { model.dismissKeepRunningNotice() }
+                            .accessibilityIdentifier("keepRunningNotice.ok")
                     }
+                    .font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.muted)
+                    .padding(.vertical, 6)
+                    .accessibilityIdentifier("keepRunningNotice")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 18)
                 }
-                .font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent)
-                .padding(.vertical, 6)
-                .accessibilityIdentifier("versionNote")
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.horizontal, 18)
+                if model.ready, let note = model.versionNote {
+                    HStack(spacing: 10) {
+                        if model.canUpdate {  // the standalone install, older than this app: the app brings it up itself
+                            Label(model.installRun?.line ?? model.installProblem ?? note.line, systemImage: "arrow.triangle.2.circlepath")
+                            if let run = model.installRun {
+                                ProgressView(value: run.fraction).frame(width: 120)
+                            } else {
+                                Button("Update Pointe to \(model.appVersion)") { Task { await model.installPointe() } }
+                                    .help("Installs Pointe \(model.appVersion), checked, beside the old one, restarts Pointe on it (a call in progress ends), then removes the old one.")
+                                    .accessibilityIdentifier("updatePointe")
+                            }
+                        } else {
+                            Label("\(note.line) \(note.fix)", systemImage: "arrow.triangle.2.circlepath").textSelection(.enabled)
+                        }
+                    }
+                    .font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent)
+                    .padding(.vertical, 6)
+                    .accessibilityIdentifier("versionNote")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 18)
+                }
             }
         }
         .overlay(alignment: .topTrailing) {  // in the title bar's row, beside nothing: a row of its own floated over the header

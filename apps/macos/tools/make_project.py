@@ -1,13 +1,13 @@
 """Writes apps/macos/PointeMac.xcodeproj/project.pbxproj: python3 apps/macos/tools/make_project.py
 
-The project is small and regular (three targets, each a folder Xcode keeps in step with the disk, and the local
-PointeKit package), so it is written from this description instead of being edited by hand. Xcode can open and change
+The project is small and regular (three targets, each a folder Xcode keeps in step with the disk, the local
+PointeKit package, and the app's launch agent copied into Contents/Library/LaunchAgents), so it is written from this description instead of being edited by hand. Xcode can open and change
 it; run this again only to change the structure. The ids are fixed, so a rerun changes nothing it does not mean to.
 """
 
 from pathlib import Path
 
-VERSION, BUILD = "0.12.4", "49"
+VERSION, BUILD = "0.12.5", "50"
 
 
 def i(n: int) -> str:
@@ -24,6 +24,10 @@ PROXY_T, PROXY_U, DEP_T, DEP_U = i(50), i(51), i(52), i(53)
 LISTS = {"project": i(60), APP: i(61), TESTS: i(62), UITESTS: i(63)}
 CONFIGS = {(o, c): i(70 + 2 * k + j) for k, o in enumerate(("project", APP, TESTS, UITESTS)) for j, c in enumerate(("Debug", "Release"))}
 EXCEPTIONS = i(90)
+# Keep Pointe running: the launch agent SMAppService.agent registers must be in Contents/Library/LaunchAgents. A folder of
+# its own beside PointeMac/, so the synchronized group does not also copy it into Resources.
+AGENT_PLIST = "io.ballerine.pointe.daemon.plist"
+AGENT_GROUP, AGENT_FILE, AGENT_BUILD, AGENT_PHASE = i(100), i(101), i(102), i(103)
 
 COMMON = {
     "ALWAYS_SEARCH_USER_PATHS": "NO", "CLANG_ENABLE_MODULES": "YES", "CLANG_ENABLE_OBJC_ARC": "YES",
@@ -75,10 +79,11 @@ def config_list(owner: str, label: str) -> str:
             f"\t\t\t);\n\t\t\tdefaultConfigurationIsVisible = 0;\n\t\t\tdefaultConfigurationName = Release;\n\t\t}};\n")
 
 
-def target(tid: str, name: str, folder: str, product: str, product_name: str, kind: str, deps: str = "", packages: str = "") -> str:
+def target(tid: str, name: str, folder: str, product: str, product_name: str, kind: str, deps: str = "", packages: str = "",
+           phases: str = "") -> str:
     sources, frameworks, resources = PHASES[tid]
     return (f"\t\t{tid} /* {name} */ = {{\n\t\t\tisa = PBXNativeTarget;\n\t\t\tbuildConfigurationList = {LISTS[tid]};\n"
-            f"\t\t\tbuildPhases = (\n\t\t\t\t{sources} /* Sources */,\n\t\t\t\t{frameworks} /* Frameworks */,\n\t\t\t\t{resources} /* Resources */,\n\t\t\t);\n"
+            f"\t\t\tbuildPhases = (\n\t\t\t\t{sources} /* Sources */,\n\t\t\t\t{frameworks} /* Frameworks */,\n\t\t\t\t{resources} /* Resources */,\n{phases}\t\t\t);\n"
             f"\t\t\tbuildRules = (\n\t\t\t);\n\t\t\tdependencies = (\n{deps}\t\t\t);\n"
             f"\t\t\tfileSystemSynchronizedGroups = (\n\t\t\t\t{folder} /* {name} */,\n\t\t\t);\n\t\t\tname = {name};\n"
             f"\t\t\tpackageProductDependencies = (\n{packages}\t\t\t);\n\t\t\tproductName = {name};\n"
@@ -95,6 +100,13 @@ def project() -> str:
     out.append(f"\t\t{KIT_FILE} /* PointeKit in Frameworks */ = {{isa = PBXBuildFile; productRef = {KIT} /* PointeKit */; }};\n")
     out.append(f"\t\t{MACKIT_FILE} /* PointeMacKit in Frameworks */ = {{isa = PBXBuildFile; productRef = {MACKIT} /* PointeMacKit */; }};\n")
     out.append(f"\t\t{UI_FILE} /* PointeUI in Frameworks */ = {{isa = PBXBuildFile; productRef = {UI} /* PointeUI */; }};\n")
+    out.append(f"\t\t{AGENT_BUILD} /* {AGENT_PLIST} in Launch Agent */ = {{isa = PBXBuildFile; fileRef = {AGENT_FILE} /* {AGENT_PLIST} */; }};\n")
+    out.append(f"\t\t{AGENT_FILE} /* {AGENT_PLIST} */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = {AGENT_PLIST}; sourceTree = \"<group>\"; }};\n")
+    out.append(f"\t\t{AGENT_GROUP} /* LaunchAgents */ = {{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n\t\t\t\t{AGENT_FILE} /* {AGENT_PLIST} */,\n\t\t\t);\n"
+               f"\t\t\tpath = LaunchAgents;\n\t\t\tsourceTree = \"<group>\";\n\t\t}};\n")
+    out.append(f"\t\t{AGENT_PHASE} /* Launch Agent */ = {{\n\t\t\tisa = PBXCopyFilesBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n"
+               f"\t\t\tdstPath = Contents/Library/LaunchAgents;\n\t\t\tdstSubfolderSpec = 1;\n\t\t\tfiles = (\n\t\t\t\t{AGENT_BUILD} /* {AGENT_PLIST} in Launch Agent */,\n\t\t\t);\n"
+               f"\t\t\tname = \"Launch Agent\";\n\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t}};\n")
     for proxy in (PROXY_T, PROXY_U):
         out.append(f"\t\t{proxy} /* PBXContainerItemProxy */ = {{\n\t\t\tisa = PBXContainerItemProxy;\n\t\t\tcontainerPortal = {PROJECT} /* Project object */;\n"
                    f"\t\t\tproxyType = 1;\n\t\t\tremoteGlobalIDString = {APP};\n\t\t\tremoteInfo = PointeMac;\n\t\t}};\n")
@@ -111,11 +123,12 @@ def project() -> str:
     out.append(phase(PHASES[TESTS][1], "PBXFrameworksBuildPhase"))
     out.append(phase(PHASES[UITESTS][1], "PBXFrameworksBuildPhase"))
     out.append(f"\t\t{MAIN_GROUP} = {{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n\t\t\t\t{APP_DIR} /* PointeMac */,\n\t\t\t\t{TESTS_DIR} /* PointeMacTests */,\n"
-               f"\t\t\t\t{UITESTS_DIR} /* PointeMacUITests */,\n\t\t\t\t{PRODUCTS} /* Products */,\n\t\t\t);\n\t\t\tsourceTree = \"<group>\";\n\t\t}};\n")
+               f"\t\t\t\t{UITESTS_DIR} /* PointeMacUITests */,\n\t\t\t\t{AGENT_GROUP} /* LaunchAgents */,\n\t\t\t\t{PRODUCTS} /* Products */,\n\t\t\t);\n\t\t\tsourceTree = \"<group>\";\n\t\t}};\n")
     out.append(f"\t\t{PRODUCTS} /* Products */ = {{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n\t\t\t\t{APP_PRODUCT} /* Pointe.app */,\n\t\t\t\t{TESTS_PRODUCT} /* PointeMacTests.xctest */,\n"
                f"\t\t\t\t{UITESTS_PRODUCT} /* PointeMacUITests.xctest */,\n\t\t\t);\n\t\t\tname = Products;\n\t\t\tsourceTree = \"<group>\";\n\t\t}};\n")
     out.append(target(APP, "PointeMac", APP_DIR, APP_PRODUCT, "Pointe.app", "com.apple.product-type.application",
-                      packages=f"\t\t\t\t{KIT} /* PointeKit */,\n\t\t\t\t{MACKIT} /* PointeMacKit */,\n\t\t\t\t{UI} /* PointeUI */,\n"))
+                      packages=f"\t\t\t\t{KIT} /* PointeKit */,\n\t\t\t\t{MACKIT} /* PointeMacKit */,\n\t\t\t\t{UI} /* PointeUI */,\n",
+                      phases=f"\t\t\t\t{AGENT_PHASE} /* Launch Agent */,\n"))
     out.append(target(TESTS, "PointeMacTests", TESTS_DIR, TESTS_PRODUCT, "PointeMacTests.xctest", "com.apple.product-type.bundle.unit-test",
                       deps=f"\t\t\t\t{DEP_T} /* PBXTargetDependency */,\n"))
     out.append(target(UITESTS, "PointeMacUITests", UITESTS_DIR, UITESTS_PRODUCT, "PointeMacUITests.xctest", "com.apple.product-type.bundle.ui-testing",

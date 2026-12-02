@@ -43,7 +43,9 @@ colima start
 ```
 
 Colima does not start by itself after a restart of the Mac. To start it now and at every login, use
-`brew services start colima` instead.
+`brew services start colima` instead. `pointe doctor` checks it once the connector runs, and gives this command if
+Colima would not start at login. Pointe itself starts at login with the Mac app's Keep Pointe running
+([The Mac app](../mac-app.md)).
 
 **On Linux**, install Docker Engine and check that `docker ps` works without `sudo`. Or use Twingate's own Linux
 package instead of Docker: in step 3, choose **Linux** instead of **Docker** and run the command the console shows

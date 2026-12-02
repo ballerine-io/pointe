@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for everything. Usage: pointe start|attach|open|talk|doctor|status|log|context|pair|hub|people|share|node|machine|agent|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|update|uninstall [args]
+# One command for everything. Usage: pointe start|attach|open|talk|doctor|status|log|context|pair|hub|people|share|node|machine|agent|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -18,6 +18,7 @@ usage() {
     log)       echo "pointe log: the last lines of what Pointe heard, said and did." ;;
     context)   echo "pointe context: what Pointe knows about a session." ;;
     stop)      echo "pointe stop: end the call and stop Pointe." ;;
+    serve)     echo "pointe serve: run Pointe in the foreground until it stops. launchd runs it for the Mac app's Keep Pointe running." ;;
     restart)   echo "pointe restart: start Pointe again, on new keys or a new setup. A running Pointe is stopped only once the new setup can start." ;;
     uninstall) echo "pointe uninstall: remove Pointe, asking about your keys and settings first." ;;
     update)    echo "pointe update [--yes]: the standalone install: the newest release, checked against its SHA-256. The Claude Code plugin updates through Claude Code." ;;
@@ -52,6 +53,7 @@ case "$cmd" in
   log)     exec "$BIN/voice-log" "$@" ;;
   context) exec "$BIN/voice-context" "$@" ;;
   stop)    exec "$BIN/voice-daemon" stop ;;
+  serve)   exec "$BIN/voice-daemon" serve ;;  # the Mac app's launch agent (apps/macos/LaunchAgents)
   restart) # after a key or setup change. A running Pointe is stopped only once the new setup can start: a missing or
            # refused key keeps the call up, and the words say what to fix.
            if "$BIN/voice-daemon" status | grep -q '^running'; then

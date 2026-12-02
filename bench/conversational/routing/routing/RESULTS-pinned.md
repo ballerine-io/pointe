@@ -18,3 +18,19 @@ routing decision. n is small (18 turns a side, 5 conversations): read it as "the
 not as a rate. A smoke run (`pinned-20261201-2012-smoke-215f`, $0.12) checked the harness first. Total $2.02.
 The after run's build also held 050afb14 (reverted in 870970de); no send in it took that path (every delivery was
 routed "brain" or "session mode").
+
+## p06 and p07: a word of a Claude Code title said as an ordinary noun (2026-12-02)
+
+One session titled "Slack thread on Dana s offsite" (through /rename); the request says "ask Omer about it in Slack".
+2 conversations x 2, 6 scored turns a side.
+
+| Run | Pointe | Correct | Wrong session | Spend |
+|---|---|---|---|---|
+| `pinned/pinned-20261202-2302-before-slack-d2a6` | 4857eb99 (main) | 2 | 4 | $0.45 |
+| `pinned/pinned-20261202-2309-after-slack-ed4d` | 3cd1954a | 6 | 0 | $0.38 |
+
+Before, on main (which already sends a named session's request there, 80d81f16), every one of the four "in Slack"
+requests went to the titled session, routed "named", and in session mode the pin moved to it. On the 0.12.0 of the
+call the same words held the send instead. After: each went to the pinned session (p06) or the session talked with
+(p07). Spend for this set: $0.83.
+

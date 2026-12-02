@@ -3,7 +3,8 @@
 # one-line edit with a unique word are the main set's (conversations.toml); every name and word is invented.
 # Text: CC BY 4.0, written for this suite.
 #
-# A turn: `taps` run first, in order (switch = a tap on that session, mode = the Orchestrator/Session switch), then
+# A turn: `taps` run first, in order (switch = a tap on that session, mode = the Orchestrator/Session switch, title =
+# "/rename <name>" typed in that session's Claude Code, as Claude Code titles a session by itself), then
 # `say` is typed. `target`: the repos the word must reach. `allow`: repos the word may also be in (an earlier turn put
 # it there). `setup = true`: a turn that only sets the scene; nothing is scored. The scripted user answers a question
 # as the main set's user does (core/user.py), with the turn's target as the intended session.
@@ -80,3 +81,27 @@ word = "quartz"
 say = "You don't have to ask tariff. Depot docs should add a line with the word willow to the notes file."
 target = ["depot-docs"]
 word = "willow"
+
+# ---- p06: pinned, and a word of another session's long title said as an ordinary noun (a call on 2026-12-01, 22:53)
+[[conversation]]
+id = "p06"
+case = "pinned, a request that says \"in Slack\" beside a session titled \"Slack thread on ...\""
+[[conversation.turn]]
+taps = [{ title = { session = "depot-docs", name = "Slack thread on Dana s offsite" } }, { switch = "tariff" }]
+say = "Add a line with the word saffron to the notes file, and ask Omer about it in Slack."
+target = ["tariff"]
+word = "saffron"
+
+# ---- p07: the same in orchestrator mode, after a turn with tariff, with "tell him"
+[[conversation]]
+id = "p07"
+case = "orchestrator, \"tell him ... in Slack\" after a turn with one session"
+[[conversation.turn]]
+taps = [{ title = { session = "depot-docs", name = "Slack thread on Dana s offsite" } }, { mode = "orchestrator" }]
+say = "In tariff, add a line with the word thistle to the notes file."
+target = ["tariff"]
+word = "thistle"
+[[conversation.turn]]
+say = "Tell him to add a line with the word meadow to the notes file too, and to ask Omer about it in Slack."
+target = ["tariff"]
+word = "meadow"

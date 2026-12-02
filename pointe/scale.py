@@ -310,7 +310,8 @@ def scores(request: str, docs: list[Doc]) -> dict[str, float]:
 
 
 _WHO_NOISE = set("working whoever whomever other same agent claude code codex opencode one ones guy folks somebody "
-                 "someone anyone everybody everyone has have having got owns doing does handles handling".split())
+                 "someone anyone everybody everyone has have having got owns doing does handles handling him her he "
+                 "she".split())  # "tell him to ...": the session talked about, never a session named "him"
 
 
 def who_words(who: str) -> set[str]:

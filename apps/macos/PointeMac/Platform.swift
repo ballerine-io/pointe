@@ -1,4 +1,5 @@
 import AppKit
+import PointeMacKit
 import ServiceManagement
 
 /// Start at login, through `SMAppService`: the user sees and can remove it in System Settings → General → Login Items.
@@ -15,4 +16,34 @@ enum LoginItem {
             return error.localizedDescription
         }
     }
+}
+
+/// Keep Pointe running: the launch agent in Contents/Library/LaunchAgents (`KeepRunning`), registered with
+/// `SMAppService.agent`. macOS lists it under System Settings → General → Login Items, "Allow in the Background".
+@MainActor
+enum DaemonAgent {
+    private static var service: SMAppService { SMAppService.agent(plistName: KeepRunning.plistName) }
+
+    static var status: KeepRunning.Status {
+        switch service.status {
+        case .enabled: .enabled
+        case .requiresApproval: .requiresApproval
+        case .notFound: .notFound
+        case .notRegistered: .notRegistered
+        @unknown default: .notRegistered
+        }
+    }
+
+    /// Returns what went wrong, or nil. Registering loads the job at once, and launchd starts `serve` (RunAtLoad);
+    /// unregistering stops it.
+    static func set(_ on: Bool) -> String? {
+        do {
+            if on { try service.register() } else { try service.unregister() }
+            return nil
+        } catch {
+            return status == .requiresApproval ? nil : error.localizedDescription  // the row says it, with its button
+        }
+    }
+
+    static func openLoginItems() { SMAppService.openSystemSettingsLoginItems() }
 }

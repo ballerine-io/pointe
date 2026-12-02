@@ -59,7 +59,11 @@ command line or a response. An OpenClaw agent also has a device key, `pointe.age
 key, made on its first connect and never replaced while the Keychain may hold it): OpenClaw keeps a device-less
 backend's scopes only on direct loopback, so a gateway reached through a tunnel, Docker's published port or a network
 grants Pointe nothing until its owner approves that device (`openclaw devices approve <requestId>`). The state is then
-"blocked" ("connected, not allowed to send", with the command and the device id), not "online". With agents on, the daemon registers a session for each entry at start, when one is
+"blocked" ("connected, not allowed to send", with the command and the device id), not "online". Those names are the
+default state folder's (`~/.claude-voice`). A Pointe on another state folder (`CLAUDE_VOICE_STATE`: a second instance on
+the same Mac) uses `pointe.<id>.agent.<name>` and `….device`, `<id>` a hash of the folder's real path
+(`agents.item_prefix`), so its `pointe agent add mika` never overwrites, reads or deletes the default instance's mika.
+Existing items keep their names; nothing is migrated. With agents on, the daemon registers a session for each entry at start, when one is
 added and when the setting turns on; with it off, nothing is registered and the file is left alone.
 
 - CLI: `pointe agent add <kind> <url> [--name NAME] [--agent ID]` asks for the credential with hidden typing (a Mac

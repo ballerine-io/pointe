@@ -4445,3 +4445,57 @@ def test_switch_a_pick_of_one_session_in_plain_words_switches(d, said):
     add(d, "a", "atlas"), add(d, "q", "juniper")
     d.REGISTRY.set_active("a")
     assert _switch(d, [("assistant", "Sent to atlas."), ("user", said)], "juniper").get("active") == "juniper"
+
+
+# ---------- a word of a long title is not the session's name (a call on 2026-12-01, 22:53) ----------
+# A session titled by Claude Code "Slack thread on <someone>'s departure" was taken as named by "ask Nathan about it in
+# Slack", and the send for the pinned session was held as "the user named Slack thread ...", said as "Slack request
+# blocked."
+
+TITLED = "Slack thread on Dana s offsite"
+SAID = "Tell him to ask Omer about it in Slack. What feature are they talking about?"
+
+
+def _titled(d, monkeypatch, mode="session"):
+    pinned = add(d, "l", "vendor-review")
+    titled = add(d, "t", TITLED, named_by="title")
+    d.REGISTRY.active_id, d.REGISTRY.mode = pinned.id, mode
+    no_classifier(d, monkeypatch)
+    return pinned, titled, record_dispatch(d, monkeypatch)
+
+
+@pytest.mark.parametrize("said,named", [
+    (SAID, []), ("post it in Slack", []), ("check the docs in slack first", []),
+    ("tell the Slack thread to draft a reply", [TITLED]), ("Slack thread, what did Omer say?", [TITLED]),
+    ("in the Dana offsite session, check the dates", [TITLED]),
+])
+def test_title_a_common_word_of_a_long_title_names_nothing(d, monkeypatch, said, named):
+    _titled(d, monkeypatch)
+    sessions = list(d.REGISTRY.sessions.values())
+    assert [s.name for g in d.name_groups(said, sessions) for s in g] == named, said
+
+
+@pytest.mark.parametrize("mode", ["session", "orchestrator"])
+def test_title_the_request_goes_where_it_was_aimed_not_to_the_titled_session(d, monkeypatch, mode):
+    pinned, titled, sent = _titled(d, monkeypatch, mode)
+    d.state.thread = (pinned.id, time.time())
+    _gates_open(d, monkeypatch, SAID)
+    d.state.brain_target = "vendor-review"
+    result = asyncio.run(d._send("Please ask Omer in Slack which feature the bank means by URL discovery."))
+    assert [t for t, _ in sent] == ["vendor-review"], result
+
+
+def test_a_held_send_says_plainly_what_happened_and_asks(d, monkeypatch):
+    """Pointe's own words for a send it holds, said as they are: the model wrote "Not sent: Slack request blocked." """
+    a, b, c = add(d, "a", "atlas"), add(d, "j", "juniper"), add(d, "k", "kestrel")
+    d.REGISTRY.active_id, d.REGISTRY.mode = a.id, "session"
+    sent = record_dispatch(d, monkeypatch)
+    _gates_open(d, monkeypatch, "tell juniper and kestrel to run the tests")
+    result = asyncio.run(d._send("Run the tests."))
+    assert sent == [] and result["ask"].startswith("I didn't send it"), result
+    assert "juniper" in result["ask"] and "kestrel" in result["ask"] and "atlas" in result["ask"], result
+    assert d._quick_ack({"message": "Run the tests."}, result, d.state.last_utterance) == result["ask"]
+    d.state.brain_target = "juniper"  # aimed at a session no word picks: the same, plainly
+    _gates_open(d, monkeypatch, "run the tests")
+    result = asyncio.run(d._send("Run the tests."))
+    assert sent == [] and result["ask"].startswith("I didn't send it") and "atlas" in result["ask"], result

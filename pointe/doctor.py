@@ -259,7 +259,8 @@ def phone_lines() -> list[str]:
             wifi = pair._wifi()[0]
         except SystemExit:
             pass
-    return ["Phone:"] + phone_check.lines(phone_check.check(state_dir(), phone_port(), wifi=wifi)) + _bridge_lines(host)
+    return (["Phone:"] + phone_check.lines(phone_check.check(state_dir(), phone_port(), wifi=wifi)) + _bridge_lines(host)
+            + phone_check.colima_lines(state_dir(), host))
 
 
 def _bridge_lines(host: str) -> list[str]:

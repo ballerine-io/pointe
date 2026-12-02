@@ -182,7 +182,7 @@ def test_on_the_gateways_own_loopback_the_device_changes_nothing(world):
         finally:
             await harness.leave(session)
             await runner.cleanup()
-        assert fake.connects[0]["device"]["id"] == Identity(world["keychain"]["pointe.agent.juniper.device"]).device_id
+        assert fake.connects[0]["device"]["id"] == Identity(world["keychain"][agent.device_item]).device_id
 
     asyncio.run(scenario())
 
@@ -222,7 +222,7 @@ def test_the_device_key_is_made_once_and_never_replaced_while_the_keychain_is_un
     assert agents.device_key(agent) is None and store == {}
     answers["absent"] = True
     made = agents.device_key(agent)
-    assert store == {"pointe.agent.mika.device": made} and Identity(made).device_id
+    assert store == {agent.device_item: made} and Identity(made).device_id
     assert agents.device_key(agent) == made, "read back, not made again"
 
 

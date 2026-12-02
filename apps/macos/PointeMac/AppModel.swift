@@ -45,6 +45,12 @@ final class AppModel {
     private(set) var setupBusy = false
     private(set) var loginItem = false
     private(set) var loginNote: String?
+    /// Keep Pointe running (`KeepRunning`): launchd starts Pointe at login and when it dies.
+    private(set) var keepRunning: KeepRunning.Status = .notRegistered
+    private(set) var keepRunningNote: String?
+    /// The one-time line after the app turned it on by itself; gone once dismissed.
+    private(set) var keepRunningNotice = false
+    @ObservationIgnored private var keepRunningApplied = false
     /// The shortcut arrived since Settings asked for it: proof that nothing else owns it.
     private(set) var shortcutSeen = false
     private(set) var shortcutNote: String?
@@ -140,6 +146,10 @@ final class AppModel {
         }
         let launchedForDemo = session.isDemo
         loginItem = !launchedForDemo && LoginItem.isOn
+        if !launchedForDemo, Self.preview == nil {
+            keepRunning = DaemonAgent.status
+            keepRunningNotice = defaults.bool(forKey: KeepRunning.noticeKey)
+        }
         session.alerts(isFront: { [windows] in windows.mainIsFront }, opened: { [windows] in windows.showMain() })
         hotKey.onDown = { [weak self] in self?.shortcutDown() }
         hotKey.onUp = { [weak self] in self?.session.talkUp() }
@@ -217,7 +227,11 @@ final class AppModel {
         defer { if !located { located = true } }
         let locator = locator
         let found = await Task.detached { locator.plugin() }.value
-        if found != plugin { plugin = found }
+        if found != plugin {
+            plugin = found
+            keepRunningApplied = false  // installed or updated meanwhile: the copy found now may be able to serve
+        }
+        applyKeepRunningDefault()
         guard daemon != .starting else { return }
         do {
             box.set(try await locator.endpoint())
@@ -401,6 +415,7 @@ final class AppModel {
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         session.hangUp()
+        if keepRunning != .notRegistered, keepRunning != .notFound { _ = DaemonAgent.set(false) }  // launchd would find nothing to run
         let result = try? await locator.uninstall(plugin, ["--yes"] + (keys.state == .on ? ["--delete-keys"] : []))
         let done = NSAlert()
         done.messageText = result?.status == 0 ? "Pointe is removed." : "Some items were not removed."
@@ -541,6 +556,51 @@ final class AppModel {
     }
 
     // MARK: this Mac's settings
+
+    /// Turns Keep Pointe running on by itself, once, the first time a Pointe that launchd can run is found
+    /// (`KeepRunning.registersAtLaunch`), and says so in the window until dismissed.
+    private func applyKeepRunningDefault() {
+        guard !keepRunningApplied, plugin != nil, !session.isDemo, Self.preview == nil else { return }
+        keepRunningApplied = true
+        keepRunning = DaemonAgent.status
+        guard KeepRunning.registersAtLaunch(status: keepRunning, decided: defaults.bool(forKey: KeepRunning.decidedKey),
+                                            install: plugin, paths: locator.paths, demo: session.isDemo) else { return }
+        defaults.set(true, forKey: KeepRunning.decidedKey)
+        keepRunningNote = DaemonAgent.set(true)
+        keepRunning = DaemonAgent.status
+        if keepRunning == .enabled {
+            keepRunningNotice = true
+            defaults.set(true, forKey: KeepRunning.noticeKey)
+        }
+    }
+
+    var keepRunningRow: KeepRunning.Row {
+        session.isDemo ? .off : KeepRunning.row(status: keepRunning, install: plugin, paths: locator.paths)
+    }
+
+    /// Settings → This Mac → Keep Pointe running. Off unregisters the agent, and launchd stops the Pointe it ran: it is
+    /// started again here, outside launchd, so the switch never leaves Pointe down (a call in progress ends).
+    func setKeepRunning(_ on: Bool) async {
+        if session.isDemo { return }
+        defaults.set(true, forKey: KeepRunning.decidedKey)
+        dismissKeepRunningNotice()
+        let wasRunning = daemon == .running
+        keepRunningNote = DaemonAgent.set(on)
+        keepRunning = DaemonAgent.status
+        if !on, wasRunning { await restartDaemon() }
+    }
+
+    func dismissKeepRunningNotice() {
+        keepRunningNotice = false
+        defaults.removeObject(forKey: KeepRunning.noticeKey)
+    }
+
+    func openLoginItems() { DaemonAgent.openLoginItems() }
+
+    /// macOS's answer can change in System Settings while the app runs: read again when Settings shows.
+    func refreshKeepRunning() {
+        if !session.isDemo, Self.preview == nil { keepRunning = DaemonAgent.status }
+    }
 
     func setLoginItem(_ on: Bool) {
         if session.isDemo { loginItem = on; return }  // a demo keeps nothing: the switch moves, this Mac's login items do not

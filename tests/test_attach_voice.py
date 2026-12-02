@@ -22,8 +22,6 @@ import newsession  # noqa: E402
 from discovery import Found  # noqa: E402
 from test_orchestrator import Params, _consent_setup, add, client_for, d, fake_conn, model_says, verdicts  # noqa: E402,F401
 
-NOW = time.time()
-
 
 @pytest.fixture
 def sockets():
@@ -47,7 +45,9 @@ def sockets():
 
 @pytest.fixture
 def world(d, tmp_path, monkeypatch, sockets):
-    """One session on the voice; two open Claude Code sessions, one open Codex thread and two recent sessions to find."""
+    """One session on the voice; two open Claude Code sessions, one open Codex thread and two recent sessions to find.
+    Their times are taken here, not at import: "yesterday's session" is a day before the test runs, also across midnight."""
+    now = time.time()
     monkeypatch.setattr(d, "STARTS", {})
     monkeypatch.setattr(d, "RECENT_FOLDERS", newsession.Recent(tmp_path / "folders.json"))
     monkeypatch.setattr(d, "ACCOUNTS_FILE", tmp_path / "accounts.json")
@@ -60,17 +60,17 @@ def world(d, tmp_path, monkeypatch, sockets):
     d.REGISTRY.set_active("on-voice")
     found = {
         "claude-code": [
-            Found("claude-code", "cc-pentest", "pentest-recon", str(folders["pentest-notes"]), "open", NOW - 300,
+            Found("claude-code", "cc-pentest", "pentest-recon", str(folders["pentest-notes"]), "open", now - 300,
                   first="Plan the pentest of the login service", keywords=["pentest", "login"], pid=os.getpid(),
                   socket=sockets[0], transcript="/tmp/none.jsonl", home="/Users/mira/.claude-work",
                   name_given=True),
-            Found("claude-code", "cc-billing", "billing", str(folders["billing"]), "open", NOW - 60, first="Fix the retry tests",
+            Found("claude-code", "cc-billing", "billing", str(folders["billing"]), "open", now - 60, first="Fix the retry tests",
                   pid=os.getpid(), socket=sockets[1], transcript="/tmp/none.jsonl", approvals=False),
-            Found("claude-code", "on-voice", "shop", str(folders["shop"]), "open", NOW),  # already on the voice: never listed
-            Found("claude-code", "cc-migration", "billing-migration", str(folders["billing"]), "recent", NOW - 86400,
+            Found("claude-code", "on-voice", "shop", str(folders["shop"]), "open", now),  # already on the voice: never listed
+            Found("claude-code", "cc-migration", "billing-migration", str(folders["billing"]), "recent", now - 86400,
                   title="billing-migration", first="Write the invoices migration", keywords=["migration", "invoices"]),
         ],
-        "codex": [Found("codex", "t-docs", "docs", str(folders["docs"]), "open", NOW - 120, first="Update the changelog")],
+        "codex": [Found("codex", "t-docs", "docs", str(folders["docs"]), "open", now - 120, first="Update the changelog")],
         "opencode": [],
     }
     for name, items in found.items():
@@ -295,7 +295,7 @@ def test_the_yes_that_joins_never_approves_a_waiting_prompt(d, monkeypatch, tmp_
     monkeypatch.setattr(d, "_here", lambda: "studio")
     monkeypatch.setattr(d, "paired_machines", lambda: [])
     monkeypatch.setattr(d, "ACCOUNTS_FILE", tmp_path / "accounts.json")
-    found = Found("claude-code", "cc-x", "pentest-recon", str(tmp_path), "open", NOW, first="pentest the login",
+    found = Found("claude-code", "cc-x", "pentest-recon", str(tmp_path), "open", time.time(), first="pentest the login",
                   pid=os.getpid(), socket=sockets[2], transcript="/tmp/none.jsonl")
 
     async def discover(since, cap):

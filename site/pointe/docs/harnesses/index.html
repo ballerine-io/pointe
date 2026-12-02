@@ -333,8 +333,15 @@ the same session the user is typing in.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Verified against OpenCode v2.0.27's OpenAPI spec and live, read-only (sessions, mirror, event stream). An end-to-end
-call with a real OpenCode model (a prompt, a spoken report, a voice approval) has not been run yet.</p>
+<p>Verified against OpenCode v2.0.27's OpenAPI spec and live, read-only (sessions, mirror, event stream). End to end on
+2026-12-02, Pointe 0.12.4 with OpenCode v2.3.2 (a real model, <code>bash</code> set to <code>ask</code>), with no microphone: a call with
+replies shown as text, a request typed through <code>/voice/say</code>, and yes and no handed to the daemon as the ears hand a
+final transcript. "Ask calc to add a subtract function … then run python3 -m unittest" was sent ("Sent to calc."), the
+session made the edits, its permission request was read out ("calc wants to run: python3 unittest. Should it?"), a
+spoken yes approved it ("Approved."), the result came back ("python3 -m unittest ran 1 test and passed (OK).") and so
+did the answer to "What did calc do?". A tap on the request (<code>/voice/approve</code>) approved it the same way, and a spoken no
+denied it in OpenCode ("Denied.", then the session's own "the unittest run was denied"). A typed yes approved nothing
+and the question was asked again, as for every harness. Not checked: <code>/voice</code> installed by <code>--install-command</code>.</p>
 <h2 id="codex-cli-pointeharnessescodexpy">Codex CLI (<code>pointe/harnesses/codex.py</code>)</h2>
 <p>Codex 0.160+ runs a shared app-server daemon. A TUI started with <code>codex --remote unix:// -C "$PWD"</code> is a client of
 it, so the voice drives the thread the user is typing in. A plain <code>codex</code> runs its app-server inside its own process

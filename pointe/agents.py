@@ -16,6 +16,7 @@ the screens use. Each agent joins the voice as a
 session of its kind's harness (pointe/harnesses/agent.py).
 """
 
+import hashlib
 import ipaddress
 import json
 import os
@@ -38,7 +39,7 @@ KINDS = {  # kind -> (what the screens call it, what the voice calls the agent)
     "a2a": ("Any A2A agent", "the agent"),
     "openai": ("Any OpenAI-compatible agent", "the agent"),
 }
-ITEM_PREFIX = "pointe.agent."  # the Keychain item of an agent's credential: pointe.agent.<name>
+ITEM_PREFIX = "pointe.agent."  # the Keychain item of an agent's credential: pointe.agent.<name> (item_prefix)
 DEVICE_SUFFIX = ".device"  # its device key (OpenClaw): pointe.agent.<name>.device
 STATES = {"online": "online", "blocked": "connected, not allowed to send", "offline": "offline",
           "unknown": "not checked yet"}  # what `pointe agents` says for each state
@@ -69,6 +70,19 @@ def enabled() -> bool:
     return saved() if on is None else on
 
 
+def item_prefix() -> str:
+    """Where this state folder's agents' Keychain items start. The default folder (~/.claude-voice) keeps the names
+    existing installs have, pointe.agent.<name>; any other folder (a second Pointe on the same Mac: a demo, a test)
+    gets pointe.<id>.agent.<name>, <id> from the folder's real path, so it never reads, overwrites or deletes the first
+    one's agent of the same name. A hex id is never "agent": no default name can be another folder's. A folder that
+    moves loses its agents' credentials (they are asked for again)."""
+    default = Path.home() / ".claude-voice"
+    real = os.path.realpath(os.path.expanduser(os.environ.get("CLAUDE_VOICE_STATE") or default))
+    if real == os.path.realpath(default):
+        return ITEM_PREFIX
+    return f"pointe.{hashlib.sha256(real.encode()).hexdigest()[:12]}.agent."
+
+
 @dataclass
 class Agent:
     name: str
@@ -80,7 +94,7 @@ class Agent:
 
     @property
     def item(self) -> str:
-        return ITEM_PREFIX + self.name
+        return item_prefix() + self.name
 
     @property
     def device_item(self) -> str:
@@ -205,7 +219,7 @@ def read_secret(agent: Agent) -> str | None:
 
 
 def save_secret(agent: Agent, secret: str) -> str | None:
-    """Into the Keychain as pointe.agent.<name>; None when saved and read back, else why not (no part of the secret)."""
+    """Into the Keychain as pointe.agent.<name> (item_prefix); None when saved and read back, else why not (no part of the secret)."""
     import keys
 
     return keys.save(agent.item, secret.strip())

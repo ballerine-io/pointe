@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Keep Pointe running (docs/design/mac-login-item.md): the Mac app registers this with SMAppService.agent. launchd runs
+     the installed Pointe's `serve` through ~/.local/bin/pointe (bin/link-pointe keeps it on the newest copy), never a copy
+     inside the app. It exits 0 when nothing is installed or when Pointe was stopped on purpose, and launchd restarts it
+     only after a non-zero exit: a daemon that died. tests/test_keep_running_agent.py holds these keys. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.ballerine.pointe.daemon</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/sh</string>
+		<string>-c</string>
+		<string>PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"; export PATH; L="$HOME/.local/bin/pointe"; grep -qs "Written by Pointe" "$L" || exit 0; exec "$L" serve</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+</dict>
+</plist>

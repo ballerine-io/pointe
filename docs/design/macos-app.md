@@ -230,7 +230,7 @@ keyboard path.
   menu bar item is hidden by the notch; a login item's launch stays in the menu bar. A call placed from the bubble, the
   menu or ⌘↩ that ends before it starts opens the window on Connect's reason.
 - **Settings** (`Settings` scene, tabs). General: appearance (System, Light, Dark), launch at login (`SMAppService
-  .mainApp`), the call bubble, alerts. Voice: microphone (Always on or Push to talk, the daemon's pref), talk button
+  .mainApp`), keep Pointe running (`SMAppService.agent`, [mac-login-item.md](mac-login-item.md)), the call bubble, alerts. Voice: microphone (Always on or Push to talk, the daemon's pref), talk button
   (Hold or Tap, this Mac's), wait before answering (the daemon's `turns.patience`), voice lock level (read from status;
   changing it or enrolling opens the page), the global shortcut recorder. Pointe on this Mac: the daemon's state and
   version, the plugin found, Start and Restart, each vendor's key as "in the Keychain" or "missing" with Add…, and the

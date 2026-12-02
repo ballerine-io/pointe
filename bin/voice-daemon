@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# The one shared voice daemon. Usage: voice-daemon ensure|stop|status
+# The one shared voice daemon. Usage: voice-daemon ensure|serve|stop|status
 # ensure: start it if it is not running (prints its URL). Sessions then register with it.
+# serve: run it in the foreground, for launchd: the Mac app's "Keep Pointe running" (docs/design/mac-login-item.md).
+#   Exit 0 when it was stopped on purpose or cannot start until something changes (no key, a node), so launchd leaves it;
+#   non-zero when it died, so launchd starts it again.
+# capability: serve  (the Mac app registers its launch agent only with a copy that has this line: PluginInstall.canServe)
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 
@@ -11,17 +15,30 @@ PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
 URL="http://127.0.0.1:$PORT"
 PATH="$PATH:$HOME/.local/bin"  # where uv's installer puts uv: a session started before it ran does not have it on PATH
 mkdir -p "$STATE" && chmod 700 "$STATE"
+MODE="${1:-ensure}"
+STOPPED="$STATE/stop.requested"  # written by stop before it kills: a serve that sees it ends with 0, not as a crash
+if [ "$MODE" = serve ]; then  # launchd keeps no output: serve's own lines go to a log of their own, the daemon's to daemon.log
+  LOG="$STATE/keep-running.log"
+  umask 077
+  [ "$(wc -c 2>/dev/null <"$LOG" || echo 0)" -gt 262144 ] && mv -f "$LOG" "$LOG.1"
+  exec >>"$LOG" 2>&1
+  echo "$(date '+%Y-%m-%d %H:%M:%S') serve from $ROOT (pid $$)"
+fi
 # A node (paired with a hub by `pointe node join`, or installed as one) runs the node in the daemon's place: no call,
 # no keys, no models. Unpaired, voice-node says how to pair rather than a hub starting here.
-{ grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; } && exec "$ROOT/bin/voice-node" "$@"
+if { grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; }; then
+  [ "$MODE" = serve ] && { echo "a node is not kept running by launchd: /pointe:voice or pointe restart starts it"; exit 0; }
+  exec "$ROOT/bin/voice-node" "$@"
+fi
 LISTENERS="$ROOT/bin/voice-listeners"  # lsof, else ss, else /proc: a Linux box often lacks lsof
 
 running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
 
-case "${1:-ensure}" in
+case "$MODE" in
   status) running && echo "running (pid $(cat "$PIDFILE")) $URL/voice" || echo "stopped"; exit 0 ;;
   stop)
     if running; then
+      : >"$STOPPED"
       PID="$(cat "$PIDFILE")"
       KIDS="$(pgrep -P "$PID" 2>/dev/null || true)"
       kill $KIDS "$PID" 2>/dev/null || true
@@ -39,15 +56,70 @@ case "${1:-ensure}" in
     # The local text model holds about 17 GB of memory: stopping the voice frees it.
     [ -f "$STATE/local/server.pid" ] && uv run --no-sync --project "$ROOT" python -I "$ROOT/pointe/local.py" stop
     echo "stopped"; exit 0 ;;
-  ensure) ;;
-  *) echo "usage: voice-daemon ensure|stop|status" >&2; exit 2 ;;
+  ensure|serve) ;;
+  *) echo "usage: voice-daemon ensure|serve|stop|status" >&2; exit 2 ;;
 esac
 
 # One daemon, the newest installed copy's: with the plugin and the standalone install both here, a start from the
 # older one hands over (bin/pointe-installs). A clone or a worktree starts itself.
 if [ "$("$ROOT/bin/pointe-installs" kind)" != clone ]; then
   NEWEST="$("$ROOT/bin/pointe-installs" newest || true)"
-  [ -n "$NEWEST" ] && [ "$NEWEST" != "$(cd "$ROOT" && pwd -P)" ] && exec "$NEWEST/bin/voice-daemon" ensure
+  [ -n "$NEWEST" ] && [ "$NEWEST" != "$(cd "$ROOT" && pwd -P)" ] && exec "$NEWEST/bin/voice-daemon" "$MODE"
+fi
+
+# Answering is not enough: a squatter on the port would then be handed the token and the page key.
+ours() {
+  local pid pids kids rc=0; pid="$(cat "$PIDFILE")"
+  pids="$("$LISTENERS" pids "$PORT")" || rc=$?
+  [ "$rc" -eq 3 ] && return 0  # nothing here can tell who listens
+  kids="$(pgrep -P "$pid" | paste -sd'|' - || true)"
+  [ -n "$pids" ] && grep -qxE "$pid${kids:+|$kids}" <<<"$pids"  # never "pid|": BSD grep refuses an empty branch
+}
+healthy() { curl -sf -m 2 -o /dev/null "$URL/voice/health" && ours; }
+until_healthy() {  # while the pidfile's process lives, up to a minute
+  for _ in $(seq 1 120); do
+    healthy && return 0
+    running || return 1
+    sleep 0.5
+  done
+  return 1
+}
+wait_healthy() {
+  until_healthy && { echo "$URL"; exit 0; }
+  grep -vE '^[[:space:]]*$|Open: http' "$STATE/daemon.log" | tail -5 >&2 || true
+  echo "voice-daemon: did not start, see $STATE/daemon.log" >&2
+  exit 1
+}
+
+# The Mac app's launch agent (apps/macos/LaunchAgents) runs `serve` for the default state folder and port. While it is
+# loaded, a start goes through it, so launchd is the one parent and restarts the daemon if it dies. POINTE_LAUNCHD_LABEL
+# names another job (the tests), whatever the folder and port.
+JOB="gui/$(id -u)/${POINTE_LAUNCHD_LABEL:-io.ballerine.pointe.daemon}"
+kept() {
+  [ -n "${POINTE_LAUNCHD_LABEL:-}" ] || { [ "$PORT" = 7860 ] && [ "$(cd "$STATE" && pwd -P)" = "$(cd "$HOME/.claude-voice" 2>/dev/null && pwd -P)" ]; } || return 1
+  command -v launchctl >/dev/null 2>&1 && launchctl print "$JOB" >/dev/null 2>&1
+}
+if [ "$MODE" = ensure ] && kept; then
+  running && wait_healthy  # up already: launchd's, or one started before the agent was on (serve waits for it)
+  "$ROOT/bin/link-pointe" --at-start || true  # the agent runs ~/.local/bin/pointe
+  launchctl kickstart "$JOB" >/dev/null 2>&1 || true
+  for _ in $(seq 1 2400); do  # 20 minutes, as the start lock below: a first start downloads
+    healthy && { echo "$URL"; exit 0; }
+    launchctl print "$JOB" 2>/dev/null | grep -q 'state = running' || break
+    sleep 0.5
+  done
+  healthy && { echo "$URL"; exit 0; }
+  # launchd's start ended without a daemon (no key, say): a start of its own here says why in words, or starts it.
+fi
+
+if [ "$MODE" = serve ]; then
+  rm -f "$STOPPED"
+  if running; then  # started elsewhere, before the agent: this waits, and takes over only if it ends without pointe stop
+    echo "Pointe already runs (pid $(cat "$PIDFILE")): waiting for it"
+    while running; do sleep 2; done
+    if [ -f "$STOPPED" ]; then rm -f "$STOPPED"; echo "it was stopped with pointe stop: not starting it again"; exit 0; fi
+    echo "it ended without pointe stop: starting it here"
+  fi
 fi
 
 # One start at a time: two sessions running /pointe:voice together each started a daemon, the pidfile named the one
@@ -72,27 +144,10 @@ take_lock() {
 }
 take_lock
 
-# Answering is not enough: a squatter on the port would then be handed the token and the page key.
-ours() {
-  local pid pids kids rc=0; pid="$(cat "$PIDFILE")"
-  pids="$("$LISTENERS" pids "$PORT")" || rc=$?
-  [ "$rc" -eq 3 ] && return 0  # nothing here can tell who listens
-  kids="$(pgrep -P "$pid" | paste -sd'|' - || true)"
-  [ -n "$pids" ] && grep -qxE "$pid${kids:+|$kids}" <<<"$pids"  # never "pid|": BSD grep refuses an empty branch
-}
-healthy() { curl -sf -m 2 -o /dev/null "$URL/voice/health" && ours; }
-wait_healthy() {
-  for _ in $(seq 1 120); do
-    healthy && { echo "$URL"; exit 0; }
-    running || break
-    sleep 0.5
-  done
-  grep -vE '^[[:space:]]*$|Open: http' "$STATE/daemon.log" | tail -5 >&2 || true
-  echo "voice-daemon: did not start, see $STATE/daemon.log" >&2
-  exit 1
-}
-
-running && wait_healthy  # up, or still starting: never report a URL nothing answers on
+if running; then
+  [ "$MODE" = serve ] && { rm -rf "$LOCK"; trap - EXIT; exec "$ROOT/bin/voice-daemon" serve; }  # started meanwhile: wait for it
+  wait_healthy  # up, or still starting: never report a URL nothing answers on
+fi
 rm -f "$PIDFILE"
 if "$LISTENERS" taken "$PORT"; then
   echo "voice-daemon: port $PORT is taken by another process ($("$LISTENERS" pids "$PORT" | head -1 | xargs ps -o comm= -p 2>/dev/null)). Use another: CLAUDE_VOICE_DAEMON_PORT=7870" >&2; exit 1
@@ -100,7 +155,7 @@ fi
 
 "$ROOT/bin/link-pointe" --at-start || true  # ~/.local/bin/pointe follows the plugin after an update
 # First run downloads the dependencies; done here so that time does not count against the start below.
-command -v uv >/dev/null 2>&1 || { echo "voice-daemon: uv is missing. Install it: https://docs.astral.sh/uv/" >&2; exit 1; }
+command -v uv >/dev/null 2>&1 || { echo "voice-daemon: uv is missing. Install it: https://docs.astral.sh/uv/" >&2; [ "$MODE" = serve ] && exit 0; exit 1; }
 # Local ears and mouth are large and optional: installed only when asked for.
 if [ -f "$STATE/config.json" ] && grep -qE '"(ears|mouth)": *"local' "$STATE/config.json" || [[ "${CLAUDE_VOICE_EARS:-}${CLAUDE_VOICE_MOUTH:-}" == *local* ]]; then
   EXTRA=(--extra local)
@@ -113,7 +168,14 @@ fi
 if [ -f "$STATE/config.json" ] && grep -qE '"local_only": *true' "$STATE/config.json"; then
   uv run --no-sync --project "$ROOT" python -I "$ROOT/pointe/local.py" ensure >&2 || true  # preflight explains a failure
 fi
-uv run --no-sync --project "$ROOT" python "$ROOT/pointe/doctor.py" --preflight >&2
+if [ "$MODE" = serve ]; then
+  # No live key check: launchd may start this every ThrottleInterval, and each check is a call to a vendor. A refused key
+  # shows on the call (key_refused) and in pointe doctor. A missing key is said here, and a retry would not add it.
+  CLAUDE_VOICE_SKIP_KEY_CHECK=1 uv run --no-sync --project "$ROOT" python "$ROOT/pointe/doctor.py" --preflight \
+    || { echo "not started: fix the above, then pointe restart"; exit 0; }
+else
+  uv run --no-sync --project "$ROOT" python "$ROOT/pointe/doctor.py" --preflight >&2
+fi
 
 # Per-daemon secret for registration, hooks and channels; 0600 so only this user can read it.
 ( umask 077; openssl rand -hex 24 >"$STATE/token" )
@@ -126,6 +188,22 @@ rm -f "$STATE/daemon.log"
 # its own config dir, sent at registration.
 UNSET=(-u CLAUDE_CONFIG_DIR -u CLAUDECODE -u CLAUDE_PID)
 for var in $(env | sed -n 's/^\(CLAUDE_CODE_[A-Z_]*\)=.*/\1/p'); do UNSET+=(-u "$var"); done
+if [ "$MODE" = serve ]; then  # launchd's child: the daemon runs under this process, which waits for it
+  env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" uv run --no-sync --project "$ROOT" python "$ROOT/pointe/daemon.py" --port "$PORT" \
+    >"$STATE/daemon.log" 2>&1 </dev/null &
+  CHILD=$!
+  echo "$CHILD" >"$PIDFILE"
+  echo "$ROOT" >"$STATE/daemon.root"
+  ASKED=""  # launchd's own stop (log out, the switch turned off) reaches the daemon, and is not a crash
+  trap 'ASKED=1; kill -TERM "$CHILD" 2>/dev/null || true' TERM INT
+  until_healthy && echo "Pointe runs (pid $CHILD) $URL" || true
+  rm -rf "$LOCK"; trap - EXIT  # a later start's lock is not this one's to remove when the daemon ends
+  RC=0; wait "$CHILD" || RC=$?
+  while kill -0 "$CHILD" 2>/dev/null; do RC=0; wait "$CHILD" || RC=$?; done  # a trapped signal ends the first wait early
+  if [ -f "$STOPPED" ] || [ -n "$ASKED" ]; then rm -f "$STOPPED"; echo "stopped on purpose"; exit 0; fi
+  echo "Pointe ended with status $RC$([ "$RC" -ne 0 ] && echo ': launchd starts it again')"
+  exit "$RC"
+fi
 env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" nohup uv run --no-sync --project "$ROOT" python "$ROOT/pointe/daemon.py" --port "$PORT" \
   >"$STATE/daemon.log" 2>&1 </dev/null &
 echo $! >"$PIDFILE"

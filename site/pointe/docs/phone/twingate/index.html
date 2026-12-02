@@ -154,7 +154,9 @@ colima stop</code></pre><button class="dx-copy" type="button" hidden>Copy</butto
 <p>Then start Docker:</p>
 <div class="dx-code"><pre><code>colima start</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p>Colima does not start by itself after a restart of the Mac. To start it now and at every login, use
-<code>brew services start colima</code> instead.</p>
+<code>brew services start colima</code> instead. <code>pointe doctor</code> checks it once the connector runs, and gives this command if
+Colima would not start at login. Pointe itself starts at login with the Mac app's Keep Pointe running
+(<a href="../../mac-app/">The Mac app</a>).</p>
 <p><strong>On Linux</strong>, install Docker Engine and check that <code>docker ps</code> works without <code>sudo</code>. Or use Twingate's own Linux
 package instead of Docker: in step 3, choose <strong>Linux</strong> instead of <strong>Docker</strong> and run the command the console shows
 (<a href="https://www.twingate.com/docs/connectors-on-linux">Twingate's guide</a>). That command holds the tokens, so it goes into

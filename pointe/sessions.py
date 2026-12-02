@@ -719,6 +719,12 @@ def _score(s: Session, tokens: list[str], idx: list[int], address=()) -> tuple[t
                     where |= hits
         if not where:
             continue
+        # A title Claude Code gave it ("Slack thread on Dana's offsite") is named by two of its words or more, never by
+        # one word of it said as an ordinary noun: "ask Omer about it in Slack" named that session on a call on
+        # 2026-12-01, and the request went there instead of where it was meant.
+        distinct = [w for w in words if _distinctive(w)]
+        if by_name and s.named_by == "title" and len(distinct) >= 2 and len(heard & set(distinct)) < 2:
+            continue
         heard |= here
         if by_name and there:
             heard |= set(there)
