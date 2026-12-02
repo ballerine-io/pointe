@@ -31,7 +31,9 @@ tools/release status                            each step and its state
 each does by hand:
 
 1. **Preflight.** A release worktree at the newest `main`. `main` green on `test` and `apps` (a red `main` stops the line;
-   `ui` on `main` is reported, and the tag's own `ui` run gates the promotion). Nothing half-done: no `WIP`/`fixup!` commit since the last tag, no `DO-NOT-RELEASE` marker in a tracked
+   `ui` on `main` is reported, and the tag's own `ui` run gates the promotion). A full-tier `ui` run (the nightly, a
+   tag's, a full dispatch) that failed on `main`'s head or an ancestor since the last release stops it too, unless a full
+   run made after it is green on that commit or a newer one; the stop names the run and the job. Nothing half-done: no `WIP`/`fixup!` commit since the last tag, no `DO-NOT-RELEASE` marker in a tracked
    file. Everything generated is current: the parity matrix with no unexplained gap on the page, the iPhone, the Mac or
    the Linux hub; the product help; the site's docs pages, version and app cards. The versions agree (step 1's tests),
    and the skew matrix has the cut version's entry (or the version commit copies the newest one). The integration join (`tests/test_integration_join.py`). The full
@@ -87,6 +89,7 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 | A step that needs Xcode's account, the keychain, the notary profile or wrangler asks first and stops with the fix; nothing signs another way | Xcode lost its account in the middle of 0.9.0 |
 | One run per clone (a lock); the tag, the assets and App Store Connect are asked before acting | a duplicate agent tagged 0.8.7, published it and uploaded its TestFlight build |
 | The site is deployed after the promotion; the live check fails when `install.sh` pins anything but Latest | the site's `install.sh` pinned 0.9.0 while it was a prerelease |
+| A failed full-tier `ui` run since the last release stops the cut until a newer full run is green | 0.12.5 was cut over a red nightly: the push tier, the only `ui` run on `main`, skips mac-smoke, and the tag's own run failed it the same way |
 | A red `main` stops the release at the first step | a red `main` held the 0.8.7 gate |
 | The App Store step reports how many commits changed the iPhone's screens since its screenshots were taken | the App Store screenshots were older than the screens |
 | The summary (the App Store's What's New) may not say "beta"; the iPhone's version line drops it (`AppVersion.line`) | the "beta" rule on iOS (App Review 2.2) |

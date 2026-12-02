@@ -29,13 +29,24 @@ def gh_json(args: list[str]):
 RUN_FIELDS = "workflowName,status,conclusion,headSha,headBranch,event,createdAt,databaseId,url"
 
 
-def runs(*, commit: str | None = None, branch: str | None = None, limit: int = 60) -> list[dict]:
+def runs(*, commit: str | None = None, branch: str | None = None, workflow: str | None = None, limit: int = 60) -> list[dict]:
     args = ["run", "list", "--limit", str(limit), "--json", RUN_FIELDS]
     if commit:
         args += ["--commit", commit]
     if branch:
         args += ["--branch", branch]
+    if workflow:
+        args += ["--workflow", f"{workflow}.yml"]
     return gh_json(args) or []
+
+
+def ui_runs_with_jobs(keep, limit: int = 40) -> list[dict]:
+    """The newest finished ui runs, any branch or event, whose commit `keep(sha)` accepts, each with its jobs (the gate
+    tells the full tier by its mac-smoke job)."""
+    found = [r for r in runs(workflow="ui", limit=limit) if r["status"] == "completed" and keep(r["headSha"])]
+    for r in found:
+        r["jobs"] = (gh_json(["run", "view", str(r["databaseId"]), "--json", "jobs"]) or {}).get("jobs", [])
+    return found
 
 
 def verdict(found: list[dict], workflow: str, *, sha: str | None = None, ref: str | None = None,

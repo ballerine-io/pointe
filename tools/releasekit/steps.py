@@ -86,7 +86,7 @@ def ci_main(ctx: Ctx) -> str:
     end = time.monotonic() + 45 * 60
     while True:
         try:
-            return preflight.ci_main()
+            return preflight.ci_main(ctx.tree, ctx.state.fact("previous"))
         except Stop as e:
             if ctx.dry_run or getattr(ctx.args, "no_wait", False) or time.monotonic() > end:
                 raise

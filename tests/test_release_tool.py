@@ -97,6 +97,60 @@ def test_a_red_main_stops_the_line(monkeypatch):
     assert "the tag's ui run gates" in preflight.ci_main()  # ui on main is reported: the tag's run is the gate
 
 
+def test_a_failed_full_ui_run_since_the_last_release_stops_the_line_until_a_newer_full_run_is_green(monkeypatch):
+    """0.12.5: the nightly full ui run on 4857eb99, an ancestor of the cut, failed mac-smoke; the push runs on main (the
+    fast tier, which skips mac-smoke) were green, so the cut went ahead and the tag's own ui run failed the same way."""
+    def full(sha, at, conclusion, smoke="success", event="schedule", ref="main"):
+        r = run("ui", conclusion=conclusion, sha=sha, ref=ref, event=event, at=at)
+        r["jobs"] = [{"name": "ios-ui", "conclusion": "success"}, {"name": "mac-xcuitest", "conclusion": "success"},
+                     {"name": "mac-smoke", "conclusion": smoke}]
+        return r
+    ours = {"a" * 40, "b" * 40, "c" * 40}  # ancestors of main's head since the last release; "d" is another branch
+    order = ["a" * 40, "b" * 40, "c" * 40]  # a, then b, then c on main
+
+    def descends(sha, of):
+        return order.index(sha) >= order.index(of)
+    night = full("a" * 40, "2026-12-02T01:47:00Z", "failure", smoke="failure")
+    fast = full("b" * 40, "2026-12-02T09:00:00Z", "success", smoke="skipped", event="push")  # the push tier: not full
+    elsewhere = full("d" * 40, "2026-12-02T10:00:00Z", "success", event="workflow_dispatch", ref="ui-check")
+    problem = preflight.full_ui_gate([night, fast, elsewhere], lambda sha: sha in ours, descends)
+    assert problem and night["url"] in problem and "mac-smoke" in problem and "aaaaaaaa" in problem
+    later = full("c" * 40, "2026-12-02T12:00:00Z", "success", event="workflow_dispatch", ref="ui-check-fix")
+    assert preflight.full_ui_gate([later, night, fast], lambda sha: sha in ours, descends) is None
+    older_green = full("a" * 40, "2026-12-02T00:30:00Z", "success")  # green before the failure: it does not clear it
+    assert preflight.full_ui_gate([night, older_green], lambda sha: sha in ours, descends)
+    assert preflight.full_ui_gate([fast], lambda sha: sha in ours, descends) is None  # no full run since the release: the tag's run gates
+
+
+def test_the_preflight_reads_full_ui_runs_on_mains_ancestors_since_the_release(tmp_path, monkeypatch):
+    repo = tmp_path / "r"
+    repo.mkdir()
+    env = {**os.environ, "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.com"}
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True, text=True, env=env).stdout.strip()
+
+    git("init", "-q")
+    shas = []
+    for name in ("released", "a", "head"):
+        git("commit", "-q", "--allow-empty", "-m", name)
+        shas.append(git("rev-parse", "HEAD"))
+        if name == "released":
+            git("tag", "v1.0.0")
+    released, a, head = shas
+    monkeypatch.setattr(github, "main_state", lambda: {"head": (head, None), "test": ("success", run("test", sha=head)),
+                                                       "apps": ("success", run("apps", sha=head)), "ui": ("success", run("ui", sha=head))})
+    def failed_on(sha):
+        r = run("ui", conclusion="failure", sha=sha, event="schedule")
+        r["jobs"] = [{"name": "mac-smoke", "conclusion": "failure"}]
+        return r
+    monkeypatch.setattr(github, "ui_runs_with_jobs", lambda keep: [r for r in (failed_on(a), failed_on(released)) if keep(r["headSha"])])
+    with pytest.raises(Fail, match="mac-smoke"):
+        preflight.ci_main(repo, "v1.0.0")
+    monkeypatch.setattr(github, "ui_runs_with_jobs", lambda keep: [r for r in (failed_on(released),) if keep(r["headSha"])])
+    assert "test green" in preflight.ci_main(repo, "v1.0.0"), "the release's own commit is before this release's changes"
+
+
 def test_half_done_work_is_refused(tmp_path):
     repo = tmp_path / "r"
     repo.mkdir()
