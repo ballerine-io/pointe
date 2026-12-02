@@ -61,6 +61,7 @@ public enum KeepRunning {
         public static let help = "Pointe starts when you log in, and again if it stops unexpectedly, so your phone reaches this Mac without the app open. Off, Pointe runs only while something has started it."
         public static let turnedOn = "Pointe now keeps running in the background, so your phone reaches this Mac after a restart."
         public static let turnOff = "Turn Off"
+        public static let off = "Off"
         public static let ok = "OK"
         public static let needsApproval = "macOS keeps Pointe from running in the background. Allow it in System Settings, General, Login Items."
         public static let openLoginItems = "Open Login Items…"
