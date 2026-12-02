@@ -10,6 +10,7 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.12 (beta)
 
+- **0.12.6** (2026-12-03, beta): An ordinary word no longer picks a session, a held request says why, the Mac app keeps Pointe running with a switch that works, and OpenCode works end to end
 - **0.12.5** (2026-12-02, beta): An ordinary word no longer picks a session, a held request says why, the Mac app keeps Pointe running, and OpenCode works end to end
 - **0.12.4** (2026-12-01, beta): A session you name always gets the message, even in session mode; corrections and a yes to Pointe's own offer move it; tapping Session says which session you are in
 - **0.12.3** (2026-12-01, beta): 55 fixes: calls end and switch cleanly on the iPhone and the Mac, headphones are yours again after a call, the page keeps your settings, and clearer problems
