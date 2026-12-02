@@ -23,6 +23,7 @@ NAME = "pointe.example.internal"
 def on_a_mac(monkeypatch):
     """The words below are a Mac's unless a test says Linux: CI runs these on Linux too."""
     monkeypatch.setattr(phone_check, "ON_MAC", True, raising=False)
+    monkeypatch.setattr(phone_check, "_tool", lambda name: None)  # never this Mac's own colima, docker or brew
 
 
 @pytest.fixture
@@ -348,3 +349,83 @@ def test_each_routes_guide_link_is_a_page_and_a_section_in_the_repository():
         headings = {re.sub(r"[^a-z0-9 -]", "", h.strip().lower()).replace(" ", "-")
                     for h in re.findall(r"^#+ (.+)$", text, re.M)}
         assert anchor in headings, (kind, link, sorted(headings))
+
+
+# ---------- Colima at login (pointe doctor, a Mac with a Twingate connector in Docker) ----------
+
+def colima(monkeypatch, tmp_path, *, tools=("colima", "brew", "docker"), services=None, docker_ps="", file=True):
+    """A Mac with these tools; `brew services list --json` answers `services`, `docker ps` answers `docker_ps`; `file`:
+    bin/voice-connector's name file is in the state folder. Returns the state folder and the commands asked."""
+    state = tmp_path / "state"
+    state.mkdir(parents=True)
+    if file:
+        (state / "twingate-connector.name").write_text("twingate-clever-cobra\n")
+    asked = []
+    monkeypatch.setattr(phone_check, "_tool", lambda name: f"/opt/homebrew/bin/{name}" if name in tools else None)
+
+    def out(*command, timeout=10):
+        asked.append(command)
+        if command[1:3] == ("services", "list"):
+            return None if services is None else json.dumps(services)
+        if command[1] == "ps":
+            return docker_ps
+        raise AssertionError(command)
+
+    monkeypatch.setattr(phone_check, "_out", out)
+    return state, asked
+
+
+AT_LOGIN = [{"name": "colima", "status": "started", "user": "dana",
+             "file": str(Path.home() / "Library" / "LaunchAgents" / "homebrew.mxcl.colima.plist")}]
+NOT_AT_LOGIN = [{"name": "colima", "status": "none", "user": None, "file": None}]
+
+
+def test_colima_that_does_not_start_at_login_gets_the_one_command(monkeypatch, tmp_path):
+    state, asked = colima(monkeypatch, tmp_path, services=NOT_AT_LOGIN)
+    out = "\n".join(phone_check.colima_lines(state, NAME))
+    assert "PROBLEM  Colima does not start at login" in out and "Fix: brew services start colima" in out
+    assert all(c[1:3] in (("services", "list"), ("ps", "--filter")) for c in asked)  # reads only, changes nothing
+
+
+def test_colima_that_starts_at_login_is_ok(monkeypatch, tmp_path):
+    state, _ = colima(monkeypatch, tmp_path, services=AT_LOGIN)
+    assert phone_check.colima_lines(state, NAME) == [
+        "  ok       Colima starts at login (brew services), so the Twingate connector comes back after a restart."]
+
+
+def test_a_connector_docker_lists_counts_as_much_as_the_helpers(monkeypatch, tmp_path):
+    state, _ = colima(monkeypatch, tmp_path, services=NOT_AT_LOGIN, file=False, docker_ps="twingate-clever-cobra\n")
+    assert "PROBLEM" in "\n".join(phone_check.colima_lines(state, NAME))
+    state2, _ = colima(monkeypatch, tmp_path / "b", services=NOT_AT_LOGIN, file=False, docker_ps="")
+    assert phone_check.colima_lines(state2, NAME) == []  # no Twingate connector in Docker: Colima is not the route's
+
+
+def test_colima_is_said_only_where_it_carries_the_route(monkeypatch, tmp_path):
+    state, _ = colima(monkeypatch, tmp_path, services=NOT_AT_LOGIN)
+    assert phone_check.colima_lines(state, "192.168.1.20") == []  # Wi-Fi
+    assert phone_check.colima_lines(state, "studio.tail1234.ts.net") == []  # Tailscale
+    assert phone_check.colima_lines(state, "") == []
+    monkeypatch.setattr(phone_check, "ON_MAC", False)
+    assert phone_check.colima_lines(state, NAME) == []  # Linux: Docker Engine starts with the system
+
+
+def test_without_colima_or_an_answer_from_homebrew_it_says_nothing(monkeypatch, tmp_path):
+    state, _ = colima(monkeypatch, tmp_path, tools=("brew", "docker"), services=NOT_AT_LOGIN)
+    assert phone_check.colima_lines(state, NAME) == []  # Docker Desktop, say
+    state, _ = colima(monkeypatch, tmp_path / "b", services=None)
+    assert phone_check.colima_lines(state, NAME) == []  # brew failed
+    state, _ = colima(monkeypatch, tmp_path / "c", services=[{"name": "postgresql@16", "file": None}])
+    assert phone_check.colima_lines(state, NAME) == []  # a Colima Homebrew does not manage: its fix would be wrong
+
+
+def test_doctor_shows_the_colima_line_under_the_route(state, monkeypatch, tmp_path):
+    import doctor
+
+    (state / "twingate-connector.name").write_text("twingate-clever-cobra\n")
+    monkeypatch.setattr(doctor, "state_dir", lambda: state)
+    monkeypatch.setattr(phone_check, "_tool", lambda name: f"/opt/homebrew/bin/{name}")
+    monkeypatch.setattr(phone_check, "_out", lambda *c, timeout=10: json.dumps(NOT_AT_LOGIN) if c[1] == "services" else "")
+    scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "ok"})
+    out = doctor.phone_lines()
+    assert out.index(f"  ok       {NAME} reaches this Mac's Pointe.") < out.index(
+        "  Fix: brew services start colima   (starts Colima now and at every login)")

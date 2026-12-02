@@ -11,10 +11,15 @@ tests/test_phone_check.py holds the two to the same text.
 import hashlib
 import ipaddress
 import json
+import os
+import shutil
 import socket
 import ssl
+import subprocess
 import sys
 from pathlib import Path
+
+import childenv
 
 LABELS = {"wifi": "Wi-Fi", "tailscale": "Tailscale", "name": "a name you route yourself (Twingate, a VPN or a tunnel)"}
 HINTS = {
@@ -160,3 +165,60 @@ def lines(found: dict | None) -> list[str]:
     if found["ok"] is not True:
         out.append(f"  Help: {found['help']}")
     return out
+
+
+def _tool(name: str) -> str | None:
+    """On the PATH, or where Homebrew puts it: a doctor started from the Mac app or launchd has a short PATH."""
+    return shutil.which(name) or next((p for p in (f"/opt/homebrew/bin/{name}", f"/usr/local/bin/{name}")
+                                       if os.access(p, os.X_OK)), None)
+
+
+def _out(*command: str, timeout: float = 10) -> str | None:
+    """What a read-only command printed, or None when it failed or did not answer in time."""
+    try:
+        got = subprocess.run(command, capture_output=True, text=True, timeout=timeout, env=childenv.child_env())
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return got.stdout if got.returncode == 0 else None
+
+
+def _twingate_in_docker(state: Path) -> bool:
+    """A Twingate connector in Docker here: the one bin/voice-connector started (it leaves the container's name), or one
+    `docker ps` lists while Docker runs."""
+    if (state / "twingate-connector.name").exists():
+        return True
+    docker = _tool("docker")
+    listed = docker and _out(docker, "ps", "--filter", "ancestor=twingate/connector:1", "--format", "{{.Names}}", timeout=5)
+    return bool(listed and listed.strip())
+
+
+def colima_at_login() -> bool | None:
+    """Whether Homebrew starts Colima at each login: `brew services start colima` puts its launch agent in
+    ~/Library/LaunchAgents, and `brew services list` names that file. None when this Mac cannot tell (no Homebrew, or a
+    Colima Homebrew does not manage)."""
+    brew = _tool("brew")
+    listed = brew and _out(brew, "services", "list", "--json")
+    try:
+        rows = json.loads(listed) if listed else None
+    except ValueError:
+        return None
+    row = next((r for r in rows if isinstance(r, dict) and r.get("name") == "colima"), None) if isinstance(rows, list) else None
+    if row is None:
+        return None
+    return str(row.get("file") or "").startswith(str(Path.home() / "Library" / "LaunchAgents"))
+
+
+def colima_lines(state: Path, host: str) -> list[str]:
+    """For `pointe doctor`, on a Mac whose phone route is a name served by a Twingate connector in Docker on Colima:
+    Colima does not start by itself after a restart, nor the connector with it, so the phone loses this Mac until
+    someone runs `colima start`. Says whether it starts at login and the one command if not; it changes nothing."""
+    if not ON_MAC or not host or route_kind(host) != "name" or not _tool("colima") or not _twingate_in_docker(state):
+        return []
+    at_login = colima_at_login()
+    if at_login is None:
+        return []
+    if at_login:
+        return ["  ok       Colima starts at login (brew services), so the Twingate connector comes back after a restart."]
+    return ["  PROBLEM  Colima does not start at login: after a restart of this Mac the Twingate connector stays down, and "
+            "the phone cannot reach it.",
+            "  Fix: brew services start colima   (starts Colima now and at every login)"]
