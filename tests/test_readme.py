@@ -31,8 +31,10 @@ def test_the_badge_row_has_at_most_six_badges():
 
 
 def test_the_film_at_the_top_is_a_file_in_the_repository():
-    films = re.findall(r'href="(site/pointe/film/[^"]+\.mp4)"', FIRST)
-    assert films and all((ROOT / f).is_file() for f in films), films
+    """GitHub shows no player for a repository file this big, and its raw link downloads it: the poster links the
+    website's copy, which is served as video/mp4 and plays with sound."""
+    films = re.findall(r'href="https://eng\.ballerine\.com/pointe/(film/[^"]+\.mp4)"', FIRST)
+    assert films and all((ROOT / "site" / "pointe" / f).is_file() for f in films), films
     posters = re.findall(r'(?:src|srcset)="(site/pointe/film/[^"]+\.jpg)"', FIRST)
     assert posters and all((ROOT / p).is_file() for p in posters), posters
 

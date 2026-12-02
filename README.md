@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="site/pointe/film/desk-wide-light.mp4">
+  <a href="https://eng.ballerine.com/pointe/film/desk-wide-light.mp4">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="site/pointe/film/desk-wide-dark.jpg">
       <img src="site/pointe/film/desk-wide-light.jpg" width="560" alt="Play a one-minute film with sound: on the left, AI-generated footage of a developer talking to five agents without touching the keyboard; on the right, the Pointe page with the five sessions and the conversation">
