@@ -299,7 +299,8 @@ def main() -> int:
     # Settings: every switch takes a press and flips, with the bubble hidden (its × does that) as with it shown. The two
     # under "Show the call bubble" were switched off while it was hidden, and looked the same as switches that were on.
     def switch(app: App, ident: str) -> dict:
-        return dict(part.split("=") for part in app.ax("state", ident).stdout.split())
+        """The switch's value, enabled and hit, or {} when axdrive did not find it ("missing"): a check then fails on it."""
+        return dict(part.split("=", 1) for part in app.ax("state", ident).stdout.split() if "=" in part)
     for bubble in ("NO", "YES"):
         app = start("-demo", "call", "-sheet", "settings", "-pointe.bubble", bubble, "-pointe.bubble.pinned", "NO")
         try:
@@ -307,10 +308,12 @@ def main() -> int:
             names = app.ax("switches").stdout.split("\n")
             names = [n for n in names if n]
             check(f"Settings lists its switches, each with an identifier (bubble {bubble})",
-                  {"settings.bubble", "settings.bubblePinned", "settings.bubbleSmall", "settings.login", "polishSetting", "waitCueSetting",
-                   "progressSetting"} <= set(names)
+                  {"settings.bubble", "settings.bubblePinned", "settings.bubbleSmall", "settings.login", "settings.keepRunning.switch",
+                   "polishSetting", "waitCueSetting", "progressSetting"} <= set(names)
                   and not [n for n in names if n.startswith("?")], ", ".join(names))
             for name in names:
+                if name.startswith("?"):  # no identifier to press it by: the check above already failed on it
+                    continue
                 before = switch(app, name)
                 pressed = app.press(name)
                 flipped = wait_for(lambda: switch(app, name).get("value") not in (before.get("value"), "-1"), 3)
