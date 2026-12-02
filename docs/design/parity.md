@@ -38,10 +38,10 @@ By the same scan, at a pre-release build (2026-11-21) (kept in `tools/parity_bas
 
 | Surface | yes before | no before | yes now | no now | n/a |
 |---|---|---|---|---|---|
-| Page | 73 | 1 | 160 | 0 | 32 |
-| iPhone | 79 | 1 | 173 | 0 | 19 |
-| Mac | 43 | 40 | 179 | 0 | 13 |
-| Linux hub | (not a surface then) | | 160 | 0 | 32 |
+| Page | 73 | 1 | 160 | 0 | 33 |
+| iPhone | 79 | 1 | 173 | 0 | 20 |
+| Mac | 43 | 40 | 180 | 0 | 13 |
+| Linux hub | (not a surface then) | | 160 | 0 | 33 |
 
 The pre-release Mac app had the call, typing, approvals, sessions by machine, the brain dump and New session. It had none
 of: meetings, briefings, challenge, whisper, the dictionary, the conflict alarm, show while it says, machines and
@@ -57,7 +57,7 @@ What stays on one surface, with the reason, is the generated file's "Bound to a 
   the app (the Control for Control Center, the Lock Screen and the Action button, the Home Screen widget, the call's Live
   Activity, and the setting that turns them off), which are iPhone system surfaces. The Mac has its own counterparts: the
   talk shortcut, the call bubble, the menu bar item.
-- **The Mac alone:** the menu bar item, the call bubble, the talk shortcut named beside the talk mode, open at login, finding and starting Pointe, the keys' presence,
+- **The Mac alone:** the menu bar item, the call bubble, the talk shortcut named beside the talk mode, open at login, keeping Pointe running (launchd), finding and starting Pointe, the keys' presence,
   the folders a new session may start in (the daemon takes that setting at the Mac only: the page has it too).
 - **Not on the page:** the device's owner check on Approve (a page has no Touch ID without WebAuthn enrolment), actions
   on a notification, a demo (the page exists only while the daemon runs).

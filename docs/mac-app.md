@@ -50,6 +50,14 @@ app built on this Mac carries no such mark. A copy of your build sent to another
 **Start at login:** in the app, Settings, This Mac, "Open Pointe at login". macOS lists it under System Settings,
 General, Login Items, where you can remove it.
 
+**Keep Pointe running** (on by default): launchd starts Pointe when you log in and again if it stops unexpectedly, so
+your phone reaches this Mac after a restart, with the app closed. The first time the app finds Pointe installed it turns
+this on and says so at the top of the window, with Turn Off and OK; macOS also shows "Background Items Added". Turn it
+off in Settings, This Mac, Keep Pointe running. macOS lists it under System Settings, General, Login Items, "Allow in
+the Background"; if you switch Pointe off there, the app's row says so and opens that pane. `pointe stop` still stops
+Pointe until the next start or login; `pointe restart`, `/pointe:voice` and the app's Start go through launchd while it
+is on, so there is never a second Pointe. What launchd runs, and why: [design/mac-login-item.md](design/mac-login-item.md).
+
 Options: `--open` opens the app when it is installed, `--adhoc` signs to run locally even with a team, `--dest <folder>`
 installs somewhere other than `~/Applications`, `--dry-run` shows the Xcode command without running it. Run the command
 again to update. If the build fails, the command prints the cause and the fix; the table in
@@ -90,7 +98,7 @@ For work on the app itself, `apps/macos/build.sh --open` makes a Debug build in 
 - **Settings** (⌘, or the ••• button): the same list as the iPhone app's (the microphone, the talk button, how long to
   wait before answering, Clean up my words, whisper, the dictionary, sessions and mode, machines, Phone, meetings,
   briefings, challenge, alerts, the voice lock, the conflict alarm, show while it says, appearance, About), then this
-  Mac's own: the talk shortcut, the skip shortcut, play/pause in a call, the call bubble, open at login, Pointe on this Mac (running or not, its version, Start
+  Mac's own: the talk shortcut, the skip shortcut, play/pause in a call, the call bubble, open at login, keep Pointe running, Pointe on this Mac (running or not, its version, Start
   and Restart), the folders a new session may start in, and the model keys: the Setup menu (`pointe setup <id>`, the
   rows of [setups.md](setups.md)), one line on whether every role is filled,
   and each key as In use, Saved, not used, Needed (the one key an empty role needs) or Optional, never "missing" when
@@ -139,6 +147,9 @@ Drive mode starts on the phone or by voice; the Mac shows it and can stop it, as
 - The microphone is the system's default one: there is no picker yet.
 - While your words show, the caption's wave animates and takes about a tenth of a processor core.
 - The app looks for no updates. When it and the plugin are at different versions, it says which side to update.
+- Keep Pointe running needs a Pointe that has `pointe serve` (the release after 0.12.4): with an older one, its row says
+  to update first. It keeps the default Pointe only (`~/.claude-voice`, port 7860). A Twingate connector in Docker
+  needs Colima started at login too: `pointe doctor` says so, and the command (`brew services start colima`).
 
 ## Tests
 

@@ -180,6 +180,13 @@ iPhone: <code>io.ballerine.pointe.mac</code> belongs to the team that publishes 
 app built on this Mac carries no such mark. A copy of your build sent to another Mac is refused there: build on each Mac.</p>
 <p><strong>Start at login:</strong> in the app, Settings, This Mac, "Open Pointe at login". macOS lists it under System Settings,
 General, Login Items, where you can remove it.</p>
+<p><strong>Keep Pointe running</strong> (on by default): launchd starts Pointe when you log in and again if it stops unexpectedly, so
+your phone reaches this Mac after a restart, with the app closed. The first time the app finds Pointe installed it turns
+this on and says so at the top of the window, with Turn Off and OK; macOS also shows "Background Items Added". Turn it
+off in Settings, This Mac, Keep Pointe running. macOS lists it under System Settings, General, Login Items, "Allow in
+the Background"; if you switch Pointe off there, the app's row says so and opens that pane. <code>pointe stop</code> still stops
+Pointe until the next start or login; <code>pointe restart</code>, <code>/pointe:voice</code> and the app's Start go through launchd while it
+is on, so there is never a second Pointe. What launchd runs, and why: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/mac-login-item.md">design/mac-login-item.md</a>.</p>
 <p>Options: <code>--open</code> opens the app when it is installed, <code>--adhoc</code> signs to run locally even with a team, <code>--dest &lt;folder&gt;</code>
 installs somewhere other than <code>~/Applications</code>, <code>--dry-run</code> shows the Xcode command without running it. Run the command
 again to update. If the build fails, the command prints the cause and the fix; the table in
@@ -239,7 +246,7 @@ is in <code>build.log</code> in the build folder.</p>
 <p><strong>Settings</strong> (⌘, or the ••• button): the same list as the iPhone app's (the microphone, the talk button, how long to
   wait before answering, Clean up my words, whisper, the dictionary, sessions and mode, machines, Phone, meetings,
   briefings, challenge, alerts, the voice lock, the conflict alarm, show while it says, appearance, About), then this
-  Mac's own: the talk shortcut, the skip shortcut, play/pause in a call, the call bubble, open at login, Pointe on this Mac (running or not, its version, Start
+  Mac's own: the talk shortcut, the skip shortcut, play/pause in a call, the call bubble, open at login, keep Pointe running, Pointe on this Mac (running or not, its version, Start
   and Restart), the folders a new session may start in, and the model keys: the Setup menu (<code>pointe setup &lt;id&gt;</code>, the
   rows of <a href="../setups/">setups.md</a>), one line on whether every role is filled,
   and each key as In use, Saved, not used, Needed (the one key an empty role needs) or Optional, never "missing" when
@@ -310,6 +317,9 @@ is in <code>build.log</code> in the build folder.</p>
 </li>
 <li>While your words show, the caption's wave animates and takes about a tenth of a processor core.</li>
 <li>The app looks for no updates. When it and the plugin are at different versions, it says which side to update.</li>
+<li>Keep Pointe running needs a Pointe that has <code>pointe serve</code> (the release after 0.12.4): with an older one, its row says
+  to update first. It keeps the default Pointe only (<code>~/.claude-voice</code>, port 7860). A Twingate connector in Docker
+  needs Colima started at login too: <code>pointe doctor</code> says so, and the command (<code>brew services start colima</code>).</li>
 </ul>
 <h2 id="tests">Tests</h2>
 <p><code>apps/macos/test.sh unit</code>, <code>smoke</code> and <code>ui</code>, and the live test against a real daemon:

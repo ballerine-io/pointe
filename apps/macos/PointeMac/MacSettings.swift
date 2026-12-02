@@ -43,6 +43,7 @@ struct MacSettingsSections: View {
             Toggle("Open Pointe at login", isOn: Binding(get: { model.loginItem }, set: { model.setLoginItem($0) }))
                 .accessibilityIdentifier("settings.login")
             if let note = model.loginNote { Text(note).font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent) }
+            KeepRunningRow()
         } header: {
             Text("This Mac")
         } footer: {
@@ -130,6 +131,34 @@ struct MacSettingsSections: View {
             Text("\(KeyCopy.whatYouNeedTitle) \(KeyCopy.whatYouNeed)\n\n\(KeyCopy.whyKeys)\n\nKeys stay in your Keychain. This app only checks that one is there: it never reads, shows or stores a key. Add… opens Pointe's own window, which hands the key to the Keychain. After Add…, Pointe tries the key with one tiny live call. Restart Pointe to use a new key or setup. Each setup's measured results and sources: docs/setups.md.")
         }
         .task { model.refreshKeys() }
+    }
+}
+
+/// Keep Pointe running: the switch, macOS's approval when Login Items turned it off, or why it cannot be on here.
+struct KeepRunningRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let row = model.keepRunningRow
+        VStack(alignment: .leading, spacing: 4) {
+            switch row {
+            case .on, .off:
+                Toggle(KeepRunning.Copy.toggle, isOn: Binding(get: { row == .on }, set: { on in Task { await model.setKeepRunning(on) } }))
+            case .needsApproval:
+                LabeledContent(KeepRunning.Copy.toggle) {
+                    Button(KeepRunning.Copy.openLoginItems) { model.openLoginItems() }.accessibilityIdentifier("settings.keepRunning.approve")
+                }
+                Text(KeepRunning.Copy.needsApproval).font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent)
+            case .unavailable(let why):
+                Toggle(KeepRunning.Copy.toggle, isOn: .constant(false)).disabled(true)
+                Text(why).font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.muted)
+            }
+            Text(KeepRunning.Copy.help).font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.muted).fixedSize(horizontal: false, vertical: true)
+            if let note = model.keepRunningNote { Text(note).font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("settings.keepRunning")
+        .task { model.refreshKeepRunning() }
     }
 }
 

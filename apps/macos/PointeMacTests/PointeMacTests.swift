@@ -28,6 +28,16 @@ final class PointeMacTests: XCTestCase {
         XCTAssertNil(info["CFBundleURLTypes"], "no URL scheme: nothing outside can open the app with data")
     }
 
+    /// Keep Pointe running: SMAppService.agent finds the launch agent only in Contents/Library/LaunchAgents, by this name,
+    /// and voice-daemon starts the job by this label.
+    func testTheLaunchAgentIsInTheBundleUnderItsLabel() throws {
+        let plist = Bundle.main.bundleURL.appendingPathComponent("Contents/Library/LaunchAgents/\(KeepRunning.plistName)")
+        let data = try Data(contentsOf: plist)
+        let agent = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        XCTAssertEqual(agent["Label"] as? String, KeepRunning.label)
+        XCTAssertEqual((agent["KeepAlive"] as? [String: Bool])?["SuccessfulExit"], false)
+    }
+
     /// The box is what the shared screens ask for the daemon's address: empty until the locator verified a listener,
     /// and emptied by `lost`, so the page key waits for the next check.
     func testTheEndpointIsForgottenWhenNothingAnswers() {

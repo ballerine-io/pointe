@@ -9,6 +9,27 @@
 		B0C1D2E3F4A500000000002B /* PointeKit in Frameworks */ = {isa = PBXBuildFile; productRef = B0C1D2E3F4A5000000000029 /* PointeKit */; };
 		B0C1D2E3F4A500000000002C /* PointeMacKit in Frameworks */ = {isa = PBXBuildFile; productRef = B0C1D2E3F4A500000000002A /* PointeMacKit */; };
 		B0C1D2E3F4A500000000002E /* PointeUI in Frameworks */ = {isa = PBXBuildFile; productRef = B0C1D2E3F4A500000000002D /* PointeUI */; };
+		B0C1D2E3F4A5000000000066 /* io.ballerine.pointe.daemon.plist in Launch Agent */ = {isa = PBXBuildFile; fileRef = B0C1D2E3F4A5000000000065 /* io.ballerine.pointe.daemon.plist */; };
+		B0C1D2E3F4A5000000000065 /* io.ballerine.pointe.daemon.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = io.ballerine.pointe.daemon.plist; sourceTree = "<group>"; };
+		B0C1D2E3F4A5000000000064 /* LaunchAgents */ = {
+			isa = PBXGroup;
+			children = (
+				B0C1D2E3F4A5000000000065 /* io.ballerine.pointe.daemon.plist */,
+			);
+			path = LaunchAgents;
+			sourceTree = "<group>";
+		};
+		B0C1D2E3F4A5000000000067 /* Launch Agent */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Library/LaunchAgents;
+			dstSubfolderSpec = 1;
+			files = (
+				B0C1D2E3F4A5000000000066 /* io.ballerine.pointe.daemon.plist in Launch Agent */,
+			);
+			name = "Launch Agent";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B0C1D2E3F4A5000000000032 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = B0C1D2E3F4A5000000000001 /* Project object */;
@@ -82,6 +103,7 @@
 				B0C1D2E3F4A5000000000007 /* PointeMac */,
 				B0C1D2E3F4A5000000000008 /* PointeMacTests */,
 				B0C1D2E3F4A5000000000009 /* PointeMacUITests */,
+				B0C1D2E3F4A5000000000064 /* LaunchAgents */,
 				B0C1D2E3F4A5000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -103,6 +125,7 @@
 				B0C1D2E3F4A5000000000014 /* Sources */,
 				B0C1D2E3F4A5000000000015 /* Frameworks */,
 				B0C1D2E3F4A5000000000016 /* Resources */,
+				B0C1D2E3F4A5000000000067 /* Launch Agent */,
 			);
 			buildRules = (
 			);
