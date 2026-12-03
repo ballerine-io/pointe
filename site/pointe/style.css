@@ -441,7 +441,8 @@ details.more-detail > div { padding: 8px 0 28px; }
 .app-state { display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: calc(var(--u) * 7);
              margin: calc(var(--u) * 10) calc(var(--u) * -12) 0; padding: 0 calc(var(--u) * 12) calc(var(--u) * 8); border-bottom: 1px solid var(--line); }
 .app-state .d { width: calc(var(--u) * 8); height: calc(var(--u) * 8); }
-.app-state-t { font-weight: 400; font-size: calc(var(--u) * 21); }
+.app-state-t { font-weight: 400; font-size: calc(var(--u) * 21); white-space: nowrap; }
+.app-state-t.long { font-size: calc(var(--u) * 16.5); }  /* "Personal assistant, speaking" on one line */
 .app-spk { box-sizing: content-box; padding: calc(var(--u) * 5); border-radius: 50%; background: var(--raised); }
 .app-state small { grid-column: 2 / -1; font-size: calc(var(--u) * 13); color: var(--muted); }
 .app-talk { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: calc(var(--u) * 8); overflow: hidden;
@@ -606,6 +607,17 @@ details.more-detail > div { padding: 8px 0 28px; }
 .ag-shot { justify-self: center; }
 
 /* Light and dark pictures of each shot: the theme shows one; the other, lazy, is not fetched until it is needed. */
+/* Works with: the names as text; a vendor's logo only where its guidelines allow it, as its own file, unmodified
+   (launch/logo-permissions.md in the launch kit). */
+.ww { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
+.ww .h3 { font-size: 17px; line-height: 22px; }
+.ww-l { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; font-size: 16px; line-height: 24px; }
+.ww-l li { display: flex; align-items: center; min-height: 32px; }
+.ww-logo img { height: 32px; width: auto; }
+.ww-logo img.ww-sx { height: 17px; margin: 7px 0; }  /* the wordmark at about the text's cap height, with room around it */
+.ww .small { margin-top: 14px; }
+@media (max-width: 1080px) { .ww { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .ww { grid-template-columns: 1fr; gap: 24px; } }
 .th-d { display: none !important; }
 :root[data-theme="dark"] .th-d { display: block !important; }
 :root[data-theme="dark"] .th-l { display: none !important; }
@@ -635,6 +647,44 @@ details.more-detail > div { padding: 8px 0 28px; }
 .vf-shot { margin-top: 16px; }
 .vf-shot--narrow { max-width: 340px; }
 .ag-shot .shot { width: 300px; max-width: 72vw; }
+/* The agents section's phone: the app's direct conversation, drawn after CI's screenshot of it (parity/iphone-direct). */
+.ag-shot .app { --u: calc(100cqw / 300); }
+.ag-shot .app > div:not(.app-talk, .app-state), .ag-shot .app-talk > div:not(.app-you, .app-agent) { display: flex; }
+.ag-shot .app-talk { flex-direction: column; }
+.ag-shot .app-talk p { margin: 0; }
+.dx-head { align-items: center; gap: calc(var(--u) * 8); margin-top: calc(var(--u) * 6); }
+.dx-round { box-sizing: content-box; padding: calc(var(--u) * 6); border-radius: 50%; background: var(--raised); }
+.dx-av { display: inline-grid; place-items: center; width: calc(var(--u) * 30); height: calc(var(--u) * 30); border-radius: 50%;
+         background: #7A5AF8; color: #fff; font-style: normal; font-size: calc(var(--u) * 14); flex: none; }
+.dx-name { display: grid; font-size: calc(var(--u) * 17); line-height: 1.1; white-space: nowrap; }
+.dx-name small { font-size: calc(var(--u) * 10); color: var(--dim); }
+.ag-shot .app-state { grid-template-columns: auto 1fr; }
+.dx-pills { gap: calc(var(--u) * 6); margin-top: calc(var(--u) * 8); }
+.dx-pills > span { display: inline-flex; align-items: center; gap: calc(var(--u) * 4); padding: calc(var(--u) * 3) calc(var(--u) * 9);
+                   border: 1px solid var(--line-strong); border-radius: 999px; font-size: calc(var(--u) * 10.5); }
+.dx-pills svg { width: calc(var(--u) * 11); height: calc(var(--u) * 11); }
+.dx-pills .on { color: var(--accent); border-color: rgba(255, 90, 1, .45); }
+.dx-held { align-items: center; gap: calc(var(--u) * 6); margin: calc(var(--u) * 8) 0 0; padding: calc(var(--u) * 7) calc(var(--u) * 10);
+           border-radius: calc(var(--u) * 12); background: var(--raised); font-size: calc(var(--u) * 11); color: var(--muted); }
+.dx-held b { margin-left: auto; color: var(--accent); font-weight: 500; }
+.ag-shot .app-agent { max-width: 92%; }
+.ag-shot .app-you, .ag-shot .app-agent { font-size: calc(var(--u) * 14); }  /* near true scale at 300 px: the app's own sizes */
+.ag-shot .dx-screen { font-size: calc(var(--u) * 12); }
+.ag-shot .app-agent mark { background: none; color: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: var(--orange);
+                           text-underline-offset: 2px; }
+.dx-screen { flex-direction: column; gap: calc(var(--u) * 2); padding: calc(var(--u) * 9) calc(var(--u) * 11); border: 1px solid var(--line);
+             border-radius: calc(var(--u) * 12); font-size: calc(var(--u) * 13); }
+.dx-screen .k { display: flex; align-items: center; gap: calc(var(--u) * 5); margin-bottom: calc(var(--u) * 3); font-size: calc(var(--u) * 9);
+                letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.dx-screen .k svg { width: calc(var(--u) * 12); height: calc(var(--u) * 12); }
+.dx-caught { gap: calc(var(--u) * 6); padding: calc(var(--u) * 8) calc(var(--u) * 10); border-radius: calc(var(--u) * 12); background: var(--raised);
+             font-size: calc(var(--u) * 10.5); color: var(--muted); }
+.dx-caught svg { width: calc(var(--u) * 12); height: calc(var(--u) * 12); }
+.dx-caught b { display: block; color: var(--accent); font-weight: 500; }
+.ag-shot .app-bar .ring svg { width: calc(var(--u) * 20); height: calc(var(--u) * 20); padding: calc(var(--u) * 13); background: none;
+                              border: 2px solid var(--orange); color: var(--orange); }
+.app .full { fill: currentColor; stroke: none; }
+
 /* The theme toggle */
 .theme-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;
              color: var(--text); background: none; border: 1px solid var(--line-strong); border-radius: 12px; cursor: pointer; }

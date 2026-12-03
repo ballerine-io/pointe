@@ -119,10 +119,10 @@ def _section(page: str, start: str) -> str:
 
 
 def test_the_landing_page_runs_in_the_owners_order():
-    """After the day: Get Pointe, then voice, machines, agents, and how it works."""
+    """After the day: Get Pointe, then voice, machines, agents, how it works, and what it works with."""
     page = (SITE / "pointe" / "index.html").read_text()
     order = re.findall(r'<section id="([a-z-]+)"', page)
-    assert order[:9] == ["problems", "before", "with", "day", "install", "voice", "machines", "agents", "how"]
+    assert order[:10] == ["problems", "before", "with", "day", "install", "voice", "machines", "agents", "how", "works-with"]
 
 
 def test_the_hero_names_voice_coding_and_shows_the_real_interface():
@@ -200,7 +200,8 @@ def test_every_shot_has_a_light_and_a_dark_picture_in_modern_formats_at_several_
     day_a = page.index('<section id="day"')
     outside = page[:day_a] + page[page.index("</section>", day_a):]  # the day's phones are drawn, not pictures
     shots = re.findall(r'<span class="shot shot--[a-z]+[^"]*">(.*?</picture>)</span>', outside, re.S)
-    assert len(shots) == 7
+    assert len(shots) == 6  # and the agents section's phone is drawn too (.ag-shot .app)
+    assert 'class="app dx" role="img" aria-label="' in page
     for shot in shots:
         light, dark = re.findall(r'<picture class="th-([ld])">(.*?)</picture>', shot, re.S)
         assert light[0] == "l" and dark[0] == "d"
@@ -270,3 +271,20 @@ def test_each_scene_of_the_day_plays_its_clip_beside_her_phone_stepping_in_time(
     assert "meeting-mode" in features
     js = page[page.index("const follow = (beat, v) =>"):]
     assert "data-at" in js or "dataset.at" in js
+
+
+def test_works_with_shows_a_logo_only_where_its_owner_allows_it_and_says_whose_marks_they_are():
+    """Only OpenCode's badge and Soniox's wordmark are logos, their own files, unmodified; every other name is text
+    (launch/logo-permissions.md in the launch kit). The footer says the marks are their owners' and nobody endorses us."""
+    page = (SITE / "pointe" / "index.html").read_text()
+    ww = _section(page, '<section id="works-with"')
+    logos = set(re.findall(r'<img[^>]* src="(img/brands/[^"]+)"', ww))
+    assert logos == {"img/brands/opencode-works-with-a-light-32.svg", "img/brands/opencode-works-with-a-dark-32.svg",
+                     "img/brands/soniox-wordmark-black.svg", "img/brands/soniox-wordmark-white.svg"}
+    assert {p.name for p in (SITE / "pointe" / "img" / "brands").iterdir()} == {f.split("/")[-1] for f in logos}
+    assert '<a href="https://opencode.ai"><img' in ww  # OpenCode: the badge links to opencode.ai
+    for name in ("Claude Code", "Codex", "OpenClaw", "Hermes Agent", "A2A", "ElevenLabs", "Gemini", "OpenAI", "Whisper",
+                 "Kokoro", "Tailscale", "Twingate"):
+        assert re.search(rf">[^<]*{name}", ww), name
+    assert "Trademarks belong to their owners. Pointe is not affiliated with or endorsed by them." in page
+    assert "—" not in ww and "mika" not in page and "ledger" not in page.lower()
