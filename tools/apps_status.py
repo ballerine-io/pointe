@@ -123,14 +123,14 @@ def mac_line(data: dict) -> str:
 
 def hero(data: dict) -> str:
     """The hero's buttons: the Mac download (Install while it waits) and the App Store badge at the same height, the Mac's
-    line under them, then the other platforms in one line."""
+    line under them, then the row of platforms."""
     opened, url = state(data, "mac", "download_url")
     phone = iphone_link(data)
     if not opened:
-        return f'<p class="hero-cta"><a class="btn btn--primary" href="#install">Install</a>{phone}</p>\n{also(data)}'
+        return f'<p class="hero-cta"><a class="btn btn--primary" href="#install">Install</a>{phone}</p>\n{platforms(data)}'
     return (f'<p class="hero-cta"><a class="btn btn--primary" data-mac-only href="{html.escape(url)}">Download for Mac</a>'
             f'<a class="btn btn--primary" data-not-mac hidden href="#install">Get it on your Mac</a>{phone}</p>\n'
-            f'<p class="small hero-dl" data-mac-only>{mac_line(data)}</p>\n{also(data)}')
+            f'<p class="small hero-dl" data-mac-only>{mac_line(data)}</p>\n{platforms(data)}')
 
 
 def https(value: str, where: str) -> str:
@@ -149,16 +149,29 @@ def iphone_link(data: dict) -> str:
     return f'<a class="btn" href="{html.escape(beta)}">Join the iPhone beta</a>' if opened else ""
 
 
-def also(data: dict) -> str:
-    """ "Also on Linux and in the browser · Android and Windows: help build them", each name a link."""
+ICONS = {  # 16 px line drawings in the text colour: a phone, a laptop, a browser window, a terminal
+    "iphone": '<rect x="4.5" y="1.5" width="7" height="13" rx="2"/><path d="M7 3.6h2"/>',
+    "mac": '<rect x="2.5" y="3" width="11" height="7.5" rx="1.2"/><path d="M1 13h14"/>',
+    "web": '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 5.5h13"/>',
+    "linux": '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M4.5 6.5l2 1.75-2 1.75M8 10.5h3"/>',
+}
+
+
+def platforms(data: dict) -> str:
+    """Where Pointe runs, under the buttons: the iPhone app, the Mac app, the browser and Linux, each with its icon and
+    its page, then the platforms not there yet with their issues ("help build them")."""
     web = (data.get("web") or {}).get("docs_url", "")
     if not web:
         raise ValueError("apps.json: web needs its docs_url")
-    line = f'<span>Also on <a href="#install-linux">Linux</a> and <a href="{html.escape(web)}">in the browser</a></span>'
+    linux = (data.get("linux") or {}).get("docs_url", "docs/linux/")
+    items = [("iphone", "docs/iphone-app/", "iPhone app"), ("mac", "docs/mac-app/", "Mac app"), ("web", web, "Browser"),
+             ("linux", linux, "Linux")]
+    row = "".join(f'<li><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">{ICONS[k]}</svg>'
+                  f'<a href="{html.escape(url)}">{name}</a></li>' for k, url, name in items)
     soon = [f'<a href="{https(url, f"not_yet {name}")}">{html.escape(name)}</a>' for name, url in (data.get("not_yet") or {}).items()]
     if soon:
-        line += f' · <span>{" and ".join(soon)}: help build {"them" if len(soon) > 1 else "it"}</span>'
-    return f'<p class="small hero-also">{line}</p>'
+        row += f'<li class="plat-soon">{" and ".join(soon)}: help build {"them" if len(soon) > 1 else "it"}</li>'
+    return f'<ul class="plat" aria-label="Where Pointe runs">{row}</ul>'
 
 
 def nav(data: dict) -> str:

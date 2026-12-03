@@ -3,7 +3,8 @@
    change to the main page's classes cannot move these pages. Tokens: assets/theme.json, docs/design/brand-v6.md. */
 
 :root { --pg-tint: #FFF1E9; }
-@media (prefers-color-scheme: dark) { :root { --pg-tint: rgba(255, 90, 1, .14); } }
+:root[data-theme="dark"] { --pg-tint: rgba(255, 90, 1, .14); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --pg-tint: rgba(255, 90, 1, .14); } }
 
 .pg-wrap { max-width: 1040px; margin: 0 auto; padding: 0 32px; }
 .pg-skip { position: absolute; left: -999px; }

@@ -187,7 +187,9 @@ def test_the_theme_is_set_before_the_css_and_the_toggle_is_a_real_button():
     assert script < head.index('<link rel="stylesheet" href="style.css">') and "dataset.theme" in head
     button = re.search(r'<button type="button" class="theme-btn" data-theme-toggle ([^>]*)>', page)
     assert button and 'aria-pressed="false"' in button.group(1) and 'aria-label="Dark theme"' in button.group(1)
-    assert "localStorage.setItem('pointe-theme'" in page and "setAttribute('aria-pressed'" in page
+    js = (SITE / "pointe" / "theme.js").read_text()
+    assert "localStorage.setItem('pointe-theme'" in js and "setAttribute('aria-pressed'" in js
+    assert '<script src="theme.js" defer></script>' in page
     css = (SITE / "pointe" / "style.css").read_text()
     assert ':root[data-theme="dark"] {' in css and ":root:not([data-theme]) {" in css
     assert css.count("@media (prefers-color-scheme: dark) {\n  :root {") == 0  # never the system alone
@@ -208,5 +210,30 @@ def test_every_shot_has_a_light_and_a_dark_picture_in_modern_formats_at_several_
     # an iPhone frame carries the Dynamic Island the simulator's screenshot leaves out
     assert page.count('<span class="shot shot--phone"><span class="island" aria-hidden="true"></span>') == 2
     # the older pictures that followed the system follow the theme through the toggle's script
-    assert page.count('data-dark') >= 10 and "source[data-dark]" in page
+    assert page.count('data-dark') >= 10 and "source[data-dark]" in (SITE / "pointe" / "theme.js").read_text()
     assert "matchMedia('(prefers-color-scheme: dark)').matches;" not in page[page.index("// The film"):]
+
+
+def test_every_page_of_the_site_has_the_theme_toggle_and_no_flash():
+    """The head script before the stylesheet, the toggle, a wordmark per theme and theme.js, on the hand-written pages
+    and on what tools/build_docs.py, tools/roadmap.py and bench/publish.py write (tools/site_theme.py)."""
+    import subprocess
+    import sys
+    got = subprocess.run([sys.executable, str(ROOT / "tools" / "site_theme.py"), "--check"], capture_output=True, text=True)
+    assert got.returncode == 0, got.stderr[-600:]
+    for page in ("pointe/docs/agents/index.html", "pointe/roadmap/index.html", "pointe/features/index.html"):
+        assert "data-theme-toggle" in (SITE / page).read_text(), page
+
+
+def test_above_the_fold_the_hero_says_what_the_voice_does_and_where_pointe_runs():
+    """Before the buttons, five things the voice does, each with its icon and the section that shows it; under them,
+    the platforms (tools/apps_status.py)."""
+    page = (SITE / "pointe" / "index.html").read_text()
+    hero = _section(page, '<section class="hero"')
+    vcap = hero[hero.index('<ul class="vcap"'):hero.index("</ul>", hero.index('<ul class="vcap"'))]
+    items = re.findall(r'<li><svg[^>]*>.*?</svg><a href="(#[a-z]+)">([^<]+)</a></li>', vcap)
+    assert [a for a, _ in items] == ["#voice", "#voice", "#voice", "#approvals", "#machines"]
+    assert all(f'id="{a[1:]}"' in page for a, _ in items)
+    assert "1.5×" in vcap and all(v in vcap for v in ("Soniox", "ElevenLabs", "Gemini", "OpenAI"))
+    assert hero.index('<ul class="vcap"') < hero.index('class="hero-cta"') < hero.index('<ul class="plat"')
+    assert re.findall(r'<a href="[^"]+">(iPhone app|Mac app|Browser|Linux)</a>', hero) == ["iPhone app", "Mac app", "Browser", "Linux"]

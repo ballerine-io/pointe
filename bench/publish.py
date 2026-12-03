@@ -17,6 +17,8 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import site_theme  # noqa: E402  (the theme on every page)
 SITE = ROOT / "site" / "pointe" / "benchmarks"
 DOCS = ROOT / "docs" / "benchmarks"
 GH = "https://github.com/ballerine-io/pointe"
@@ -446,7 +448,7 @@ def page(B: list, version: str) -> str:
     assert not in_hero
     if open_section:
         body.append("  </section>")
-    return HEAD.read_text().replace("{{MAIN}}", "\n".join(body)).replace("{{VERSION}}", version)
+    return site_theme.apply(HEAD.read_text().replace("{{MAIN}}", "\n".join(body)).replace("{{VERSION}}", version))
 
 
 LANDING = ROOT / "site" / "pointe" / "index.html"

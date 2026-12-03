@@ -5,6 +5,7 @@ The reporter refuses a published row with another Pointe commit than FROZEN.json
 import html
 import json
 import re
+import sys
 import statistics
 from collections import defaultdict
 from pathlib import Path
@@ -14,6 +15,8 @@ from hlk import FAMILIES
 
 HERE = Path(__file__).resolve().parents[1]
 ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import site_theme  # noqa: E402  (the theme on every page)
 PRERELEASE = json.loads((HERE.parent / "prerelease.json").read_text())["builds"]
 
 
@@ -603,7 +606,7 @@ def build_all() -> tuple[str, str, str]:
     data = json.dumps(summary(rows, unpub, frozen), indent=1) + "\n"
     version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
     text = markdown(blocks)
-    html_page = page(blocks).replace("<span data-version>VERSION</span>", f"<span data-version>{version}</span>")
+    html_page = site_theme.apply(page(blocks).replace("<span data-version>VERSION</span>", f"<span data-version>{version}</span>"))
     for name, body in (("doc", text), ("page", html_page)):
         if re.search(r"\bleaderboard\b|\breal\b", body, re.I):
             raise ReportRefused(f"the {name} uses a word the page must not use")

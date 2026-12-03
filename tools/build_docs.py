@@ -26,6 +26,8 @@ from pathlib import Path
 import markdown
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import site_theme  # noqa: E402  (the theme on every page)
 SITE = ROOT / "site" / "pointe"
 OUT = SITE / "docs"
 GITHUB = "https://github.com/ballerine-io/pointe"
@@ -338,9 +340,9 @@ def build() -> dict[Path, bytes]:
         up = posixpath.relpath(".", here) + "/"
         home = posixpath.relpath("docs", here) + "/"
         url = ORIGIN + "docs/" + (page.dir + "/" if page.dir else "")
-        text = TEMPLATE.format(title=html.escape(page.title), description=html.escape(page.description), origin=ORIGIN,
+        text = site_theme.apply(TEMPLATE.format(title=html.escape(page.title), description=html.escape(page.description), origin=ORIGIN,
                                url=url, up=up, home=home, nav=_nav(page, rendered), body=page.body, github=GITHUB,
-                               path=page.path, pager=_pager(page, order), outline=_outline(page))
+                               path=page.path, pager=_pager(page, order), outline=_outline(page)))
         files[OUT / page.dir / "index.html"] = text.encode()
         for asset in page.assets:
             files[OUT / asset_out(asset)] = (ROOT / asset).read_bytes()

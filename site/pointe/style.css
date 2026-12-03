@@ -123,10 +123,23 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
 .hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; }
 .hero-cta .store img { display: block; height: 44px; width: auto; }  /* Apple's badge at the buttons' height, unmodified */
 .hero-dl, .app-meta { margin-top: 12px; color: var(--muted); }
-.hero-copy > .hero-also, .hero-copy > .hero-also + .small { margin-top: 4px; }
-.hero-copy > .hero-dl[hidden] + .hero-also { margin-top: 12px; }
-.hero-also a { color: var(--muted); }
-.hero-also span { white-space: nowrap; }  /* on a phone the line breaks at its middle dot, not inside a half */
+/* Above the fold: what the voice does (each with its icon, to its section), and where Pointe runs (apps_status.py). */
+.vcap { display: grid; gap: 7px; }
+.vcap li { display: flex; align-items: center; gap: 9px; font-size: 14px; line-height: 20px; }
+.vcap svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.vcap circle { fill: var(--accent); }
+.vcap a { color: var(--text); text-decoration: none; }
+.vcap a:hover { color: var(--accent); }
+.plat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13.5px; line-height: 20px; }
+.plat li { display: inline-flex; align-items: center; gap: 6px; }
+.plat svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.plat a { color: var(--text); font-weight: 500; text-decoration: none; }
+.plat a:hover { color: var(--accent); }
+.plat .plat-soon { display: inline; color: var(--dim); }
+.plat .plat-soon a { color: var(--muted); font-weight: 400; text-decoration: underline; text-decoration-color: var(--line-strong); }
+.hero-copy > .vcap { margin-top: 22px; }
+.hero-copy > .plat { margin-top: 16px; }
+.hero-copy > .proof { margin-top: 22px; }
 .btn[hidden], .hero-dl[hidden], .site-header nav a[hidden] { display: none; }
 .btn { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 12px; font-weight: 600; text-decoration: none;
        color: var(--text); border: 1px solid var(--line-strong); }
@@ -609,16 +622,16 @@ details.more-detail > div { padding: 8px 0 28px; }
   /* On a phone the drawing comes right under the headline, so the value and the picture of it share the first screen. */
   .hero-copy { display: contents; }
   .hero-copy > *, .hui { margin-top: 14px; }
-  .hero .descriptor { order: 1; margin-top: 0; font-size: 17px; line-height: 23px; }
-  .hero .h-hero { order: 2; font-size: 38px; line-height: 1.06; }
-  .hui { order: 3; margin-top: 18px; }
-  .hero .lead { order: 4; font-size: 16px; line-height: 24px; margin-top: 20px; }
-  .hero .proof { order: 5; }
-  .hero-cta { order: 6; margin-top: 20px; }
-  .hero .hero-dl { order: 6; margin-top: 8px; }
-  .hero .hero-also { order: 6; margin-top: 4px; }
-  .hero .hero-dl[hidden] + .hero-also { margin-top: 12px; }
-  .hero-copy > .small:last-child { order: 7; }
+  /* On a phone the first screen holds the headline, what the voice does and where it runs; then the picture. */
+  .hero .h-hero { order: 2; font-size: 36px; line-height: 1.06; }
+  .hero .vcap { order: 3; margin-top: 18px; gap: 6px; }
+  .hero .plat { order: 4; margin-top: 14px; }
+  .hui { order: 5; margin-top: 22px; }
+  .hero .lead { order: 6; font-size: 16px; line-height: 24px; margin-top: 20px; }
+  .hero-cta { order: 7; margin-top: 20px; }
+  .hero .hero-dl { order: 7; margin-top: 8px; }
+  .hero .proof { order: 8; }
+  .hero-copy > .small:last-child { order: 9; }
   .cx-wide { display: none; }
   .cx-tall { display: block; }
   .hui figcaption { display: none; }

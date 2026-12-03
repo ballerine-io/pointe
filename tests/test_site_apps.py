@@ -3,6 +3,7 @@ its card says so and offers a notify link, and a link it already has is labelled
 the https address in the file."""
 
 import copy
+import re
 import html
 import json
 import subprocess
@@ -194,18 +195,22 @@ def test_without_a_store_link_the_hero_offers_the_beta_and_never_a_badge():
     assert "<img" not in apps_status.hero(WAITING) and "testflight" not in apps_status.hero(WAITING)
 
 
-def test_one_quiet_line_names_linux_the_browser_and_the_platforms_not_there_yet():
+def test_the_platform_row_names_each_client_with_its_page_and_the_platforms_not_there_yet():
+    """Under the buttons, one row of where Pointe runs: the iPhone app, the Mac app, the browser and Linux, each with an
+    icon and a link to its page, then the platforms not there yet with their issues."""
     out = apps_status.hero(PLATFORMS)
-    line = out[out.index('<p class="small hero-also">'):]
-    assert line == ('<p class="small hero-also"><span>Also on <a href="#install-linux">Linux</a> and '
-                    '<a href="docs/getting-started/#3-the-first-call">in the browser</a></span> · '
-                    '<span><a href="https://github.com/example/issues/15">Android</a> and '
-                    '<a href="https://github.com/example/issues/16">Windows</a>: help build them</span></p>'), "each half wraps whole"
+    row = out[out.index('<ul class="plat"'):]
+    names = re.findall(r'<li[^>]*>(?:<svg.*?</svg>)?<a href="([^"]+)">([^<]+)</a></li>', row)
+    assert names == [("docs/iphone-app/", "iPhone app"), ("docs/mac-app/", "Mac app"),
+                     ("docs/getting-started/#3-the-first-call", "Browser"), ("docs/linux/", "Linux")]
+    assert row.count("<svg") == 4 and 'aria-label="Where Pointe runs"' in row
+    assert row.endswith('<li class="plat-soon"><a href="https://github.com/example/issues/15">Android</a> and '
+                        '<a href="https://github.com/example/issues/16">Windows</a>: help build them</li></ul>')
     data = copy.deepcopy(PLATFORMS)
     data["not_yet"] = {"Windows": "https://github.com/example/issues/16"}
-    assert apps_status.hero(data).endswith('<a href="https://github.com/example/issues/16">Windows</a>: help build it</span></p>')
+    assert apps_status.hero(data).endswith('<a href="https://github.com/example/issues/16">Windows</a>: help build it</li></ul>')
     data["not_yet"] = {}
-    assert apps_status.hero(data).endswith("in the browser</a></span></p>")
+    assert apps_status.hero(data).endswith('>Linux</a></li></ul>')
 
 
 def test_the_linux_card_carries_the_install_line_with_its_copy_button_and_the_guide():

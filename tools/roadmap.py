@@ -16,10 +16,13 @@ import datetime
 import html
 import json
 import re
+import sys
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import site_theme  # noqa: E402  (the theme on every page)
 REPO = "ballerine-io/pointe"
 ISSUES = f"https://github.com/{REPO}/issues"
 IDEAS = f"https://github.com/{REPO}/discussions/categories/ideas"
@@ -135,7 +138,7 @@ def page(by: dict[str, list[dict]], date: str) -> str:
             f'    <div class="pg-section-head"><h2 class="pg-h2" id="h-{section.lower()}">{section}</h2>'
             f'<p class="pg-body">{esc(INTRO[section])}</p></div>\n'
             f'    <ol class="pg-items">\n{body}\n    </ol>\n  </section>')
-    return TEMPLATE.replace("{{DATE}}", esc(date)).replace("{{SECTIONS}}", "\n".join(parts)).replace("{{IDEAS}}", IDEAS)
+    return site_theme.apply(TEMPLATE.replace("{{DATE}}", esc(date)).replace("{{SECTIONS}}", "\n".join(parts)).replace("{{IDEAS}}", IDEAS))
 
 
 TEMPLATE = """<!doctype html>

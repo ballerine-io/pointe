@@ -21,6 +21,12 @@
 <link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<script>
+  // The theme: the visitor's choice from the toggle, else the system's, set before the CSS paints (tools/site_theme.py).
+  (() => { let t = null; try { t = localStorage.getItem('pointe-theme'); } catch (e) {}
+    document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t
+      : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); })();
+</script>
 <link rel="stylesheet" href="../../../style.css">
 <link rel="stylesheet" href="../../../pages.css">
 <link rel="stylesheet" href="../../../docs.css">
@@ -28,13 +34,14 @@
 <body class="pg dx">
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
-  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <a class="pg-wordmark" href="../../../"><picture><img class="th-l" src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"><img class="th-d" src="../../../brand/lockup-small-on-dark.svg" width="112" height="32" alt="Pointe"></picture></a>
   <nav aria-label="Pages">
     <a href="../../../features/">Features</a>
     <a href="../../" aria-current="true">Docs</a>
     <a href="../../../benchmarks/">Benchmarks</a>
     <a href="../../../roadmap/">Roadmap</a>
     <a href="../../../contribute/">Contribute</a>
+    <button type="button" class="theme-btn" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
 </header>
@@ -339,5 +346,6 @@ not the active one; after a switch, "it" is the session you switched to again.</
     });
   }
 </script>
+<script src="../../../theme.js" defer></script>
 </body>
 </html>
