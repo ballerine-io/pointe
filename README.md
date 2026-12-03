@@ -15,7 +15,8 @@
   <a href="https://github.com/ballerine-io/pointe/releases/latest"><img src="https://img.shields.io/github/v/release/ballerine-io/pointe?label=release&color=f26b1d" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   <a href="https://apps.apple.com/app/id6838678047"><img src="https://img.shields.io/badge/App_Store-iPhone-black?logo=apple" alt="Pointe: Voice Coding on the App Store"></a>
-  <a href="https://github.com/ballerine-io/pointe/stargazers"><img src="https://img.shields.io/github/stars/ballerine-io/pointe?style=flat" alt="GitHub stars"></a>
+  <a href="https://github.com/ballerine-io/pointe/actions/workflows/test.yml"><img src="https://github.com/ballerine-io/pointe/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/ballerine-io/pointe/discussions"><img src="https://img.shields.io/github/discussions/ballerine-io/pointe" alt="Discussions"></a>
   <a href="docs/harnesses.md"><img src="https://img.shields.io/badge/works_with-Claude_Code_%7C_Codex_%7C_OpenCode-555" alt="Works with Claude Code, Codex and OpenCode"></a>
 </p>
 
