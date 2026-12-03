@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)" data-dark>
 <meta property="og:title" content="Ballerine Engineering: open source">
 <meta property="og:description" content="Tools Ballerine's engineers built for their own work and open-sourced. First: Pointe.">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
@@ -22,6 +22,12 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23FF5A01'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/BricolageGrotesque-Light.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // The theme: the visitor's choice from the toggle, else the system's, set before the CSS paints (tools/site_theme.py).
+  (() => { let t = null; try { t = localStorage.getItem('pointe-theme'); } catch (e) {}
+    document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t
+      : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); })();
+</script>
 <link rel="stylesheet" href="pointe/style.css">
 </head>
 <body>
@@ -29,6 +35,7 @@
 <header class="page site-header">
   <a class="wordmark" href="./">Ballerine Engineering</a>
   <nav aria-label="Links">
+    <button type="button" class="theme-btn" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>
     <a class="gh" href="https://github.com/ballerine-io">GitHub</a>
   </nav>
 </header>
@@ -41,14 +48,15 @@
   </section>
   <a class="project" href="pointe/">
     <div>
-      <p class="kicker">MIT · macOS · version <span data-version>0.12.6</span> <span class="beta-tag" data-beta>Beta</span></p>
-      <h2 class="h1 project-lockup" style="margin-top:10px"><picture><source srcset="pointe/brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="pointe/brand/lockup-small.svg" width="168" height="48" alt="Pointe"></picture></h2>
-      <p class="body">A voice layer for your coding agents: one call over your Claude Code, Codex and OpenCode
-        sessions. It runs on your Mac, with your own model keys or local models.</p>
+      <p class="kicker">MIT · macOS and Linux · version <span data-version>0.12.6</span> <span class="beta-tag" data-beta>Beta</span></p>
+      <h2 class="h1 project-lockup" style="margin-top:10px"><picture><source srcset="pointe/brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)" data-dark><img src="pointe/brand/lockup-small.svg" width="168" height="48" alt="Pointe"></picture></h2>
+      <p class="body">Voice coding: talk to all your coding agents and agents from your phone, Mac or browser. One call
+        over your Claude Code, Codex and OpenCode sessions and agents on OpenClaw or Hermes Agent. It runs on your Mac
+        or Linux machine, with your own model keys or local models.</p>
       <p class="link">Read about Pointe →</p>
     </div>
     <picture>
-      <source srcset="pointe/img/hero-web-dark-1600.jpg" media="(prefers-color-scheme: dark)">
+      <source srcset="pointe/img/hero-web-dark-1600.jpg" media="(prefers-color-scheme: dark)" data-dark>
       <img src="pointe/img/hero-web-light-1600.jpg" width="1600" height="1078" alt="Pointe's call page on a Mac, with three sessions and a request to run a test file waiting for approval.">
     </picture>
   </a>
@@ -60,5 +68,6 @@
       <a href="https://ballerine.com/company/careers">we're hiring</a>.</p>
   </section>
 </main>
+<script src="pointe/theme.js" defer></script>
 </body>
 </html>

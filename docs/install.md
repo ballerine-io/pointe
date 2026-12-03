@@ -163,7 +163,8 @@ only for its keys; [Try it for free or cheap](#try-it-for-free-or-cheap) has the
   `voice-auto-join`, which joins the session to Pointe while Join every Claude Code session is on (the default; with Pointe stopped it exits
   at once, and it never starts Pointe).
 - **Runs** one daemon on `127.0.0.1:7860`, started by `/pointe:voice` or `pointe open`, until `/pointe:stop` or a restart of the Mac.
-  Nothing starts at login unless you turn that on in the Mac app. During a call from your phone, on mains power, it
+  With the Mac app, Keep Pointe running (on by default) starts it at login and again if it stops
+  ([The Mac app](mac-app.md#getting-it)); without the app, nothing starts at login. During a call from your phone, on mains power, it
   runs `caffeinate -i` so the Mac does not sleep under the call. After you pair a phone it also listens on port 7443.
 - **Stores** your keys in the macOS Keychain only, as `pointe.<vendor>-api-key`; settings, logs and a journal of each
   call in `~/.claude-voice` (the journal rotates at 20 MB).
