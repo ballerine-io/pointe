@@ -24,7 +24,7 @@ from any voice denies a pending request, in every mode.
 | [Thinking and the waiting sound](thinking.md) | From the end of your turn to the reply the status says "Thinking…", and one soft sound marks a long wait |
 | [Progress updates](progress.md) | Off by default: one short true line while a session works, 20 seconds in and then every 45 |
 | [Only when I say Pointe](addressed-speech.md) | A microphone setting between Always on and Push to talk: side talk is dropped, words that say Pointe's name or a session's are acted on |
-| [A direct conversation with an agent](direct-conversation.md) | "Talk to mika": your words reach an agent as you said them, her words are read as written in her own voice, and each agent has a profile |
+| [A direct conversation with an agent](direct-conversation.md) | "Talk to my personal assistant": your words reach an agent as you said them, her words are read as written in her own voice, and each agent has a profile |
 | [Session tones](session-tones.md) | Off by default: a short tone before a background session's report, the same one for that session every time |
 | [Approvals record](approvals-record.md) | Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score; and "yes for this session", which approves the exact same request again |
 | [Accessibility](accessibility.md) | A name for every control, nothing told by sound, motion or colour alone, Reduce Motion, large text |
@@ -72,7 +72,7 @@ Where each one works, and how to reach it:
 | [Voice stays on your Mac](voice-stays-local.md#use-it) | no | Settings → Model keys → Use this setup, on the Mac | no: chosen on the Mac; Settings shows it | Settings → Model keys → Setup |
 | [Fully local](local.md#use-it) | no | Settings → Model keys → Use this setup, on the Mac | no: chosen on the Mac; Settings shows it | Settings → Model keys → Setup |
 | [Voices](voices.md#use-it) | no: chosen on a screen (not by voice yet) | Settings → Voices | Settings → Voices | Settings → Voices; where voices come from, too |
-| [A direct conversation with an agent](direct-conversation.md#use-it) | "talk to mika", then "back"; "stop", "again", "go on" | tap the agent among the sessions: the conversation shows above the call | tap the agent: the conversation is the screen; "Talk to mika in Pointe" from Siri or the Action button | click the agent: the conversation is the window; Talk to mika in the menu bar item and the Call menu; ⌘[ goes back |
+| [A direct conversation with an agent](direct-conversation.md#use-it) | "talk to my personal assistant", then "back"; "stop", "again", "go on" | tap the agent among the sessions: the conversation shows above the call | tap the agent: the conversation is the screen; "Talk to personal assistant in Pointe" from Siri or the Action button | click the agent: the conversation is the window; Talk to personal assistant in the menu bar item and the Call menu; ⌘[ goes back |
 | [Join every Claude Code session](../getting-started.md#every-claude-code-session-joins-by-itself) | "join every new session", "stop joining new sessions automatically" | Settings → New sessions → Join every Claude Code session | Settings → Join every Claude Code session | Settings → Join every Claude Code session |
 | [OpenAI models from another host](openai-url.md#turn-it-on) | no | no: set in `config.json` | no | no |
 

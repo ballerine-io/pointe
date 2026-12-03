@@ -32,7 +32,7 @@ not at all, is shown greyed, with the reason and the key that does it best. Noth
 - **Favourites.** A star; favourites come first.
 - **A new agent** gets the voice of the cast farthest from every voice already in use.
 - **Sound alike.** When two agents, or an agent and Pointe, have the same voice, or two whose measured pitch is within
-  two semitones and whose pace is within a tenth, the screen says so: "mika and luke sound alike. In one call you may
+  two semitones and whose pace is within a tenth, the screen says so: "personal assistant and research sound alike. In one call you may
   not tell them apart." Pick for me moves one of them far from everybody. Choosing a voice in use is never blocked.
 - **A new voice is heard from the next sentence.** Nothing restarts.
 - **A voice that does not speak the language.** An agent whose voice has no Hebrew (a Deepgram voice, the voice on
@@ -110,7 +110,7 @@ that off first.
   than the one in use is said in the mouth's own voice.
 - No Hebrew voice runs on this Mac: Kokoro has none.
 - "All voices" on ElevenLabs is your account's own, saved and default voices, not a search of its whole shared library.
-- Changing the voice by voice ("give Mika another voice") is not built.
+- Changing the voice by voice ("give my personal assistant another voice") is not built.
 - The pitch and pace of a voice come from one English line. They are rough, and good for telling voices apart only.
 
 ## API

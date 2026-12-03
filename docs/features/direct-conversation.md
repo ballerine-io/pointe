@@ -1,6 +1,6 @@
 # A direct conversation with an agent
 
-Say "talk to mika", or tap her. From then on your words reach the agent exactly as you said them, in Hebrew if you
+Say "talk to my personal assistant", or tap her. From then on your words reach the agent exactly as you said them, in Hebrew if you
 spoke Hebrew, and her own words are read aloud as she writes them, in her own voice. No model stands in between, so
 nothing is reworded and nothing is said twice.
 
@@ -15,7 +15,7 @@ profile is `pointe/agent_profile.py`; the daemon wires them to the call (`daemon
 
 | | |
 |---|---|
-| Enter | "talk to mika", "I want to talk with mika", "דבר עם מיקה"; a tap on the agent on any screen |
+| Enter | "talk to my personal assistant", "I want to talk with my personal assistant"; a tap on the agent on any screen |
 | Leave | "back", "go back", "orchestrator mode", "חזור", "תחזור לפוינט" |
 | On the page | The conversation shows above the sessions while it is open: her reply with the said part marked, what is on screen only, Continue, Again, Stop, Back |
 | On the iPhone and the Mac | The conversation is the screen: her name as the header and what she is doing, your words and hers, Stop and Again in the bar, Continue on a reply that was cut, Back at the top (⌘[ on the Mac) |
@@ -32,12 +32,12 @@ The call screen becomes the conversation while one is open (`apps/PointeKit`: `D
 
 | On screen | |
 |---|---|
-| Header | Her name, her framework and whether she answers, then her state: "mika, speaking", "mika is working" with the time and what she is doing where her framework says, "mika, listening" |
-| Her words | Each reply in a card marked "mika · her words": the sentence being said is heavier and underlined, sentences not heard yet are dimmed. VoiceOver reads "Being said now" before it. A voice is never the only sign of who speaks |
+| Header | Her name, her framework and whether she answers, then her state: "personal assistant, speaking", "personal assistant is working" with the time and what she is doing where her framework says, "personal assistant, listening" |
+| Her words | Each reply in a card marked "personal assistant · her words": the sentence being said is heavier and underlined, sentences not heard yet are dimmed. VoiceOver reads "Being said now" before it. A voice is never the only sign of who speaks |
 | On screen, not read aloud | The rest of a long reply, under that label, each line in its own direction (Hebrew from the right) |
 | Your words | As you said them, above the reply they got |
-| Pointe's own | A line of Pointe's (she is offline, she refused) is drawn as Pointe's. A word Pointe caught shows with "Send to mika instead" |
-| A request | "Pointe asks · mika needs your yes", with **No** and **Yes, once**. A yes here answers the request only: it is not sent into the conversation. Where the Mac would take a scoped yes the card says the words, "yes for this session": only a voice gives one, so there is no button for it |
+| Pointe's own | A line of Pointe's (she is offline, she refused) is drawn as Pointe's. A word Pointe caught shows with "Send to personal assistant instead" |
+| A request | "Pointe asks · personal assistant needs your yes", with **No** and **Yes, once**. A yes here answers the request only: it is not sent into the conversation. Where the Mac would take a scoped yes the card says the words, "yes for this session": only a voice gives one, so there is no button for it |
 | Other sessions | One quiet strip, "2 updates from other sessions", with **Tell me** |
 | The bar | Stop, Type, the microphone, Again, Hang up |
 
@@ -46,17 +46,17 @@ The call screen becomes the conversation while one is open (`apps/PointeKit`: `D
 | Way in | What it does |
 |---|---|
 | A tap on the agent | Its row among the sessions, or **Talk** on its row in Settings, Agents |
-| "mika replied" | On a call, a tap opens the conversation and the reply that waited is played in her voice. With no call it opens her replies, with **Talk to mika**: a notification never starts a call |
-| Siri, Shortcuts, the Action button (iPhone) | "Talk to mika in Pointe": opens the conversation, calling the Mac first if no call is up |
-| `pointe://talk/mika` (iPhone) | Asks "Talk to mika?", and enters on a tap. A link never enters or dials by itself: any app or page can open one, and entering changes who hears your next words. The Mac app registers no link |
-| The Mac's menu bar item and Call menu | **Talk to mika** |
-| The Lock Screen and the Dynamic Island (iPhone) | In a conversation the Live Activity says "With mika" and what she is doing, with **Stop**, the talk button in push to talk, and **Back** |
+| "personal assistant replied" | On a call, a tap opens the conversation and the reply that waited is played in her voice. With no call it opens her replies, with **Talk to personal assistant**: a notification never starts a call |
+| Siri, Shortcuts, the Action button (iPhone) | "Talk to personal assistant in Pointe": opens the conversation, calling the Mac first if no call is up |
+| `pointe://talk/personal%20assistant` (iPhone) | Asks "Talk to personal assistant?", and enters on a tap. A link never enters or dials by itself: any app or page can open one, and entering changes who hears your next words. The Mac app registers no link |
+| The Mac's menu bar item and Call menu | **Talk to personal assistant** |
+| The Lock Screen and the Dynamic Island (iPhone) | In a conversation the Live Activity says "With personal assistant" and what she is doing, with **Stop**, the talk button in push to talk, and **Back** |
 
 None of these sends her a word, and none approves anything.
 
 ## What Pointe catches itself
 
-Matched in code, on a whole short utterance. Each catch shows on the screen with "Send to mika instead", because a
+Matched in code, on a whole short utterance. Each catch shows on the screen with "Send to personal assistant instead", because a
 catch can be wrong. The same words inside a sentence ("go back to the second option") go to her.
 
 | You say | Pointe does |
@@ -113,27 +113,27 @@ Speaking while she works adds to the turn or waits behind it. It never cancels.
 confirmed, Pointe says "I could not stop her. I will not read the answer.", and that answer is shown and never read.
 
 **While she works.** A short sound when she has your words. After four seconds without her voice, one soft sound.
-After twelve, one line in Pointe's voice ("mika is still working."), once. Never a filler in her voice.
+After twelve, one line in Pointe's voice ("personal assistant is still working."), once. Never a filler in her voice.
 
 **Approvals.** Unchanged: read out word for word, answered only by a spoken yes or no bound to that read-out, or a
 tap. The read-out is in Pointe's voice. Her own text asking "shall I go ahead?" is conversation, not an approval.
 
-**After you leave.** A turn that is open keeps running. Its reply is kept word for word; Pointe says one line ("mika
+**After you leave.** A turn that is open keeps running. Its reply is kept word for word; Pointe says one line ("personal assistant
 replied."), and when you talk to her again it is played in her voice.
 
 **Privacy.** Pointe's own model, its checker and their vendors do not see the turn. The reader keeps notes of the
-conversation in the background, so "what did mika say?" works later; turn "Keep notes" off and no model sees it.
+conversation in the background, so "what did my personal assistant say?" works later; turn "Keep notes" off and no model sees it.
 Your voice still goes to your ears' vendor and her words to your mouth's, as in any call.
 
 ## The agent's profile
 
 Kept per agent in `agents.json` next to its address; no secret is in it.
 
-    pointe agent show mika                      the profile, and the exact brief she receives
-    pointe agent set mika refer she             one field ("default" puts it back)
-    pointe agent set mika say_as he=מיקה en=Mika
-    pointe agent set mika length brief
-    pointe agent set mika style Dry humour, no pleasantries.
+    pointe agent show "personal assistant"              the profile, and the exact brief she receives
+    pointe agent set "personal assistant" refer she     one field ("default" puts it back)
+    pointe agent set "personal assistant" say_as en=Assistant
+    pointe agent set "personal assistant" length brief
+    pointe agent set "personal assistant" style Dry humour, no pleasantries.
 
 On the page, the iPhone and the Mac: Settings, Agents, the agent's Profile, or the conversation's Profile (the sliders
 button in the apps), which opens it there. Every field is saved as it changes, a value the Mac does not take is refused in the Mac's own words, and
