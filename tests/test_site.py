@@ -237,3 +237,10 @@ def test_above_the_fold_the_hero_says_what_the_voice_does_and_where_pointe_runs(
     assert "1.5×" in vcap and all(v in vcap for v in ("Soniox", "ElevenLabs", "Gemini", "OpenAI"))
     assert hero.index('<ul class="vcap"') < hero.index('class="hero-cta"') < hero.index('<ul class="plat"')
     assert re.findall(r'<a href="[^"]+">(iPhone app|Mac app|Browser|Linux)</a>', hero) == ["iPhone app", "Mac app", "Browser", "Linux"]
+
+
+def test_the_features_page_states_the_number_of_features_it_lists():
+    page = (SITE / "pointe" / "features" / "index.html").read_text()
+    n = page.count('class="pg-feat"')
+    assert f"All {n} features." in page and f"<title>Pointe: all {n} features</title>" in page
+    assert f'content="Pointe: all {n} features"' in page
