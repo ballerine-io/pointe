@@ -16,8 +16,8 @@
 # --url and --sha256 name another tarball and its hash (tests use a file:// one). Nothing is ever installed unchecked.
 set -euo pipefail
 
-POINTE_VERSION="0.12.5"  # the release a new install gets; tools/release_tarball.py pin writes these two lines
-POINTE_SHA256="ebc709f1bbaf0b215759138b829bba7c1c3841cc5024500c30b671476e8e5204"         # of pointe-$POINTE_VERSION.tar.gz as attached to its GitHub Release; empty: read the release's
+POINTE_VERSION="0.12.6"  # the release a new install gets; tools/release_tarball.py pin writes these two lines
+POINTE_SHA256="256e343636cc9cde4352ec5401a8145d15ceed6327c6fcd6d0faf38fbad0d0ac"         # of pointe-$POINTE_VERSION.tar.gz as attached to its GitHub Release; empty: read the release's
 REPO="https://github.com/ballerine-io/pointe"
 POINTE_HOME="${POINTE_HOME:-$HOME/.pointe}"
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
