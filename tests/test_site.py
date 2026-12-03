@@ -80,7 +80,7 @@ def test_the_deploy_script_writes_the_version_first():
     assert script.index("python3 tools/site_version.py") < script.index("exec npx")
 
 
-DAY = ["walk", "mika", "mac", "gym", "approve", "drive", "night", "morning"]
+DAY = ["walk", "mac", "gym", "drive", "night", "morning"]
 
 
 def test_the_day_holds_every_beat_in_order_with_a_rail_that_matches_it():
@@ -197,7 +197,9 @@ def test_the_theme_is_set_before_the_css_and_the_toggle_is_a_real_button():
 
 def test_every_shot_has_a_light_and_a_dark_picture_in_modern_formats_at_several_widths():
     page = (SITE / "pointe" / "index.html").read_text()
-    shots = re.findall(r'<span class="shot shot--[a-z]+[^"]*">(.*?</picture>)</span>', page, re.S)
+    day_a = page.index('<section id="day"')
+    outside = page[:day_a] + page[page.index("</section>", day_a):]  # the day's phones are drawn, not pictures
+    shots = re.findall(r'<span class="shot shot--[a-z]+[^"]*">(.*?</picture>)</span>', outside, re.S)
     assert len(shots) == 7
     for shot in shots:
         light, dark = re.findall(r'<picture class="th-([ld])">(.*?)</picture>', shot, re.S)
@@ -208,9 +210,9 @@ def test_every_shot_has_a_light_and_a_dark_picture_in_modern_formats_at_several_
             files = set(re.findall(r'(img/shots/[^ "]+)', pic))
             assert len(files) >= 6 and all((SITE / "pointe" / f).is_file() for f in files)
     # an iPhone frame carries the Dynamic Island the simulator's screenshot leaves out
-    assert page.count('<span class="shot shot--phone"><span class="island" aria-hidden="true"></span>') == 2
+    assert outside.count('<span class="shot shot--phone"><span class="island" aria-hidden="true"></span>') == 2
     # the older pictures that followed the system follow the theme through the toggle's script
-    assert page.count('data-dark') >= 10 and "source[data-dark]" in (SITE / "pointe" / "theme.js").read_text()
+    assert page.count('data-dark') >= 2 and "source[data-dark]" in (SITE / "pointe" / "theme.js").read_text()
     assert "matchMedia('(prefers-color-scheme: dark)').matches;" not in page[page.index("// The film"):]
 
 
@@ -246,19 +248,24 @@ def test_the_features_page_states_the_number_of_features_it_lists():
     assert f'content="Pointe: all {n} features"' in page
 
 
-def test_the_day_starts_at_the_gym_has_no_meeting_and_every_scene_has_its_footage_and_card():
-    """Day script v2: eight scenes from the gym; the meeting lives in Features. Each scene has its AI-labelled clip and a
-    card with a light and a dark picture."""
+def test_each_scene_of_the_day_plays_its_clip_beside_her_phone_stepping_in_time():
+    """Six scenes, no meeting. Each has its AI-labelled clip and, beside it, her phone: her lines and what answers, each
+    step at its second in the clip. A permission or a start is answered by a plain yes, the only yes that counts
+    (SECURITY.md). Without the script the steps all show."""
     page = (SITE / "pointe" / "index.html").read_text()
     day = page[page.index('<section id="day"'):page.index("</section>", page.index('<section id="day"'))]
-    assert "beat-meeting" not in day and "meeting" not in day.lower()
-    assert "placeholder" not in day.lower()
+    assert "beat-meeting" not in day and "meeting" not in day.lower() and "beat-ui" not in day
     clips = re.findall(r'<source src="(day/[a-z-]+\.mp4)" type="video/mp4">', day)
-    assert len(clips) == 8 and all((SITE / "pointe" / c).is_file() for c in clips)
-    assert day.count('<span class="ai">AI-generated footage</span>') == 8
-    for light in re.findall(r'<img src="(day/ui-[a-z-]+-light\.(?:jpg|png))"', day):
-        for f in (light, light.replace("-light.", "-dark.")):
-            assert (SITE / "pointe" / f).is_file(), f
+    assert len(clips) == 6 and all((SITE / "pointe" / c).is_file() for c in clips)
+    assert day.count('<span class="ai">AI-generated footage</span>') == 6
+    for beat in re.findall(r'<li class="beat" id="beat-[a-z]+">(.*?)</li>\n        (?:<li class="beat"|</ol>)', day + "\n        </ol>", re.S):
+        at = [float(x) for x in re.findall(r'data-at="([\d.]+)"', beat)]
+        assert at and at == sorted(at), "each step at its second, in order"
+        assert 'class="bp-you"' in beat and 'data-speak' in beat
+    yeses = re.findall(r'<li class="bp-you" data-at="[\d.]+">.*?<p>(Yes[^<]*)</p>', day)
+    assert yeses and all(y == "Yes." for y in yeses)
     assert "—" not in day and "Hebrew" not in day
     features = (SITE / "pointe" / "features" / "index.html").read_text()
     assert "meeting-mode" in features
+    js = page[page.index("const follow = (beat, v) =>"):]
+    assert "data-at" in js or "dataset.at" in js

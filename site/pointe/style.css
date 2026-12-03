@@ -392,7 +392,8 @@ details.more-detail > div { padding: 8px 0 28px; }
 .tabpanel[hidden] { display: none; }
 .tabs + .small { margin-top: 24px; }
 
-/* The day story. Each beat is its copy and its picture: footage, with a screenshot of the page laid over one corner.
+/* The day story. Each beat is its copy and its picture: the clip, and beside it her iPhone stepping through what she says
+   and what answers, in time with the clip (the day's script reveals each .bp-steps item at its data-at second).
    Stacked by default. On a wide screen, with the script, the pictures share one sticky stage (.is-stage) and the
    copy scrolls past it: the list items become `display: contents` so that every picture sits in the same grid area. */
 .story-grid { margin-top: 36px; }
@@ -404,36 +405,62 @@ details.more-detail > div { padding: 8px 0 28px; }
 .beat-copy .h2 { margin-top: 10px; }
 .beat-copy .body { margin-top: 14px; }
 .beat-copy .small { margin-top: 12px; }
-.beat-media { position: relative; padding-bottom: 56px; }
+.beat-media { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 38%; gap: 20px; align-items: center; }
+/* Her iPhone: the hero's frame; a screen drawn in the app's look, newest step at the bottom. */
+.beat-phone .shot--phone { width: 100%; }
+.bp-screen { position: relative; aspect-ratio: 402 / 874; border-radius: 13.7% / 6.3%; overflow: hidden; background: var(--bg);
+             display: flex; flex-direction: column; padding: 12.5% 7px 10px; color: var(--text); }
+.bp-top { display: flex; align-items: baseline; gap: 6px; padding: 0 4px 8px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 16px; }
+.bp-top b { font-weight: 600; }
+.bp-top span:last-child { color: var(--dim); font-size: 11px; }
+.bp-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); align-self: center; }
+.bp-steps { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding-top: 6px; overflow: hidden; }
+.bp-steps > li { max-width: 94%; font-size: 11.5px; line-height: 15.5px; }
+.bp-steps p { margin: 0; }
+.bp-who { display: flex; align-items: center; gap: 4px; margin-bottom: 3px; font-size: 9.5px; line-height: 12px; font-weight: 600;
+          letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.bp-who svg { width: 11px; height: 11px; fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; }
+.bp-who em { font-style: normal; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.bp-you { align-self: flex-end; text-align: right; }
+.bp-you p { display: inline-block; text-align: left; padding: 6px 10px; border-radius: 13px 13px 4px 13px; background: var(--raised); }
+.bp-you .bp-who { justify-content: flex-end; }
+.bp-bot, .bp-agent { align-self: flex-start; }
+.bp-bot p, .bp-agent p { padding: 6px 10px; border-radius: 13px 13px 13px 4px; background: var(--card); border: 1px solid var(--line-strong); }
+.bp-bot .bp-who { color: var(--accent); }
+.bp-agent .bp-who { color: #7A5AF8; }
+:root[data-theme="dark"] .bp-agent .bp-who { color: #A78BFA; }
+.bp-wave { display: inline-flex; align-items: center; gap: 1.5px; height: 10px; margin-left: 3px; }
+.bp-wave i { width: 2px; height: 4px; border-radius: 1px; background: currentColor; opacity: .7; }
+.bp-wave i:nth-child(2), .bp-wave i:nth-child(4) { height: 8px; }
+.bp-wave i:nth-child(3) { height: 10px; }
+.bp-card { align-self: stretch; max-width: none !important; padding: 8px 9px; border: 1px solid rgba(255, 90, 1, .55); border-radius: 12px; background: var(--card); }
+.bp-card b { display: block; font-size: 12px; }
+.bp-card code { display: block; margin-top: 5px; padding: 4px 6px; border-radius: 6px; background: var(--raised); font-size: 10.5px; }
+.bp-card p { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 15px; }
+.bp-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
+.bp-btns span { padding: 4px 0; border: 1px solid var(--line-strong); border-radius: 8px; text-align: center; font-size: 11px; font-weight: 600; }
+.bp-btns .go { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+/* While the clip plays, a step shows from its second; without motion, or with no clip playing, all of them do. */
+.beat.is-live .bp-steps > li:not(.on) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .beat.is-live .bp-steps > li.on { animation: bp-in .45s var(--ease) both; }
+  .bp-steps > li.speaking .bp-wave i { animation: bp-wave .5s ease-in-out infinite alternate; }
+  .bp-steps > li.speaking .bp-wave i:nth-child(2n) { animation-delay: -.25s; }
+}
+@keyframes bp-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes bp-wave { from { transform: scaleY(.4); } to { transform: scaleY(1.2); } }
 .beat-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #0A0400; }
 .beat-frame > img, .beat-frame > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ai { position: absolute; left: 10px; top: 10px; padding: 2px 8px; border-radius: 4px; background: rgba(10, 4, 0, .62); color: #F7F2F0;
       font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .02em; }
-.beat-ui { position: absolute; bottom: 0; overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
-.beat-ui img { width: 100%; }
-.beat-ui--mac { right: -20px; width: 46%; border-radius: 10px; }
-.beat-ui--phone { right: -20px; width: 41%; border-radius: 24px; border: 5px solid #0A0400; box-shadow: var(--shadow), 0 0 0 1px rgba(255, 255, 255, .14); }
-.beat-ui--left { left: -20px; right: auto; }
-.beat-ui--card { right: -20px; width: 37%; border-radius: 14px; }
-/* A phone whose screen steps through a few moments, each a real screenshot. Without motion, the one marked .still shows. */
-.beat-ui--seq { width: 30%; aspect-ratio: 560 / 910; }
-.beat-ui--seq picture { position: absolute; inset: 0; opacity: 0; }
-.beat-ui--seq picture.still { opacity: 1; }
-@media (prefers-reduced-motion: no-preference) {
-  .beat-ui--seq picture, .beat-ui--seq picture.still { opacity: 0; animation: seq calc(var(--n) * 3.2s) calc(var(--i) * 3.2s) infinite; }
-  .beat-ui--seq[style*="--n:2"] picture { animation-name: seq2; }
-}
-@keyframes seq { 0%, 23% { opacity: 1; } 25%, 100% { opacity: 0; } }
-@keyframes seq2 { 0%, 48% { opacity: 1; } 50%, 100% { opacity: 0; } }
-.beat-ui--bubble { right: -20px; bottom: 14px; width: 44%; background: none; border-radius: 17px; }
 
 @media (min-width: 1081px) {
   .story-grid.is-stage { display: grid; grid-template-columns: minmax(0, 4.6fr) minmax(0, 7.4fr); column-gap: 64px;
-                         --stage-top: max(16px, calc(50vh - 290px)); }
+                         --stage-top: max(16px, calc(50vh - 320px)); }
   .is-stage .beats, .is-stage .beat { display: contents; }
-  .is-stage .rail { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: 10px; grid-column: 2; grid-row: 1 / span 8; align-self: start;
+  .is-stage .rail { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 10px; grid-column: 2; grid-row: 1 / span 6; align-self: start;
                     position: sticky; top: var(--stage-top); z-index: 2; height: 60px; box-sizing: content-box;
-                    padding-bottom: calc(56.25% + 56px); pointer-events: none; }
+                    padding-bottom: 80.9%; pointer-events: none; }
   .rail a { pointer-events: auto; padding-top: 8px; border-top: 1px solid var(--line-strong); text-decoration: none; color: var(--dim);
             font-size: 11px; line-height: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em;
             transition: color .3s, border-color .3s; }
@@ -444,11 +471,9 @@ details.more-detail > div { padding: 8px 0 28px; }
                          opacity: .36; transition: opacity .4s; }
   .is-stage .beat.is-active .beat-copy { opacity: 1; }
   /* The picture leaving stays under the one arriving until that one has faded in, so the page never shows through. */
-  .is-stage .beat-media { grid-column: 2; grid-row: 1 / span 8; align-self: start; position: sticky; top: calc(var(--stage-top) + 60px);
+  .is-stage .beat-media { grid-column: 2; grid-row: 1 / span 6; align-self: start; position: sticky; top: calc(var(--stage-top) + 60px);
                           margin: 60px 0 0; opacity: 0; visibility: hidden; transition: opacity 0s .5s, visibility 0s .5s; }
   .is-stage .beat.is-active .beat-media { opacity: 1; visibility: visible; z-index: 1; transition: opacity .5s var(--ease); }
-  .is-stage .beat-ui { opacity: 0; transform: translateY(18px); transition: opacity .2s, transform 0s .2s; }
-  .is-stage .beat.is-active .beat-ui { opacity: 1; transform: none; transition: opacity .45s .2s, transform .7s var(--ease) .2s; }
 }
 
 /* The working group: one paragraph and one link, until there are names to show */
@@ -597,15 +622,13 @@ details.more-detail > div { padding: 8px 0 28px; }
   .cells > div:nth-child(3) { padding-left: 0; border-left: 0; }
   .cells > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
   .beat { grid-template-columns: minmax(0, 1fr); }
-  .beat-media { order: -1; padding-bottom: 0; display: flex; flex-direction: column; }
-  .beat-ui { position: relative; margin-top: -14%; }
-  .beat-ui--mac { right: 16px; align-self: flex-end; }
-  .beat-ui--left { left: 16px; right: auto; align-self: flex-start; }
-  .beat-ui--phone { right: 16px; align-self: flex-end; }
-  .beat-ui--phone.beat-ui--left { left: 16px; right: auto; align-self: flex-start; }
-  .beat-ui--card { right: 16px; width: 40%; align-self: flex-end; }
-  .beat-ui--seq { width: 30%; }
-  .beat-ui--bubble { right: 16px; bottom: 0; align-self: flex-end; }
+  .beat-media { order: -1; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .beat-phone { width: 100%; max-width: 420px; justify-self: center; }
+  .beat-phone .shot--phone { padding: 0; background: none; box-shadow: none; border-radius: 0; }
+  .beat-phone .shot--phone::before, .beat-phone .shot--phone::after, .beat-phone .island { display: none; }
+  .bp-screen { aspect-ratio: auto; min-height: 0; border-radius: 16px; border: 1px solid var(--line-strong); padding: 10px 10px 12px; }
+  .bp-steps { overflow: visible; justify-content: flex-start; }
+  .bp-steps > li { font-size: 13.5px; line-height: 19px; }
   .compare { min-width: 860px; }
 }
 /* Up to a portrait tablet the film is its tall variant (the script and the poster use the same width). */
@@ -663,14 +686,7 @@ details.more-detail > div { padding: 8px 0 28px; }
   .beat-copy .h2 { font-size: 22px; line-height: 27px; margin-top: 6px; }
   .beat-copy .body { margin-top: 8px; }
   .beat-frame { border-radius: 10px; }
-  .beat-ui { margin-top: -19%; }
   .story { padding: 44px 0; }
-  .beat-ui--card { right: 8px; width: 52%; }
-  .beat-ui--phone.beat-ui--seq { width: 46%; }
-  .beat-ui--bubble { right: 8px; width: 68%; margin-top: -9%; }
-  .beat-ui--mac { right: 8px; width: 76%; }
-  .beat-ui--phone { right: 8px; width: 68%; border-radius: 18px; border-width: 4px; }
-  .beat-ui--left, .beat-ui--phone.beat-ui--left { left: 8px; }
   .cells > div { padding-right: 12px; }
   .cells > div + div { padding-left: 12px; }
   .cells > div:nth-child(3) { padding-left: 0; }
@@ -683,7 +699,7 @@ details.more-detail > div { padding: 8px 0 28px; }
   .table--stack td + td, .table--stack tbody th + td { margin-top: 4px; }
   .band-dark .table td.verdict { width: auto; }
 }
-@media (prefers-reduced-motion: reduce) { *, .is-stage .beat-media, .is-stage .beat-ui { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, .is-stage .beat-media { transition: none !important; } }
 @media print {
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   .site-header nav, .copy, .skip { display: none !important; }
