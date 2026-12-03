@@ -261,10 +261,11 @@ def test_each_scene_of_the_day_plays_its_clip_beside_her_phone_stepping_in_time(
     for beat in re.findall(r'<li class="beat" id="beat-[a-z]+">(.*?)</li>\n        (?:<li class="beat"|</ol>)', day + "\n        </ol>", re.S):
         at = [float(x) for x in re.findall(r'data-at="([\d.]+)"', beat)]
         assert at and at == sorted(at), "each step at its second, in order"
-        assert 'class="bp-you"' in beat and 'data-speak' in beat
-    yeses = re.findall(r'<li class="bp-you" data-at="[\d.]+">.*?<p>(Yes[^<]*)</p>', day)
+        assert 'data-state="' in beat and ('class="app-you"' in beat or 'class="app-drive"' in beat)
+    yeses = re.findall(r'<li class="app-you" data-at="[\d.]+" data-state="[^"]+"><p>(Yes[^<]*)</p>', day)
     assert yeses and all(y == "Yes." for y in yeses)
     assert "—" not in day and "Hebrew" not in day
+    assert "She says" not in day and "mika" not in day.lower()  # the app has no such labels; her assistant is "Assistant"
     features = (SITE / "pointe" / "features" / "index.html").read_text()
     assert "meeting-mode" in features
     js = page[page.index("const follow = (beat, v) =>"):]
