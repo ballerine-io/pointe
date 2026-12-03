@@ -159,55 +159,15 @@
     <div class="page">
       <div class="head-row">
         <p class="kicker">A day with Pointe</p>
-        <h2 id="h-day" class="h1">From the gym at 07:10 to the next morning.</h2>
+        <h2 id="h-day" class="h1">From 08:30 to the next morning.</h2>
       </div>
       <div class="story-grid" data-day>
-        <nav class="rail" aria-label="The day, step by step"><a href="#beat-gym"><span class="when">07:10</span> Briefing</a><a href="#beat-approve"><span class="when">07:12</span> Approvals</a><a href="#beat-walk"><span class="when">08:30</span> New session</a><a href="#beat-mika"><span class="when">08:40</span> Agents</a><a href="#beat-mac"><span class="when">10:40</span> Mac app</a><a href="#beat-drive"><span class="when">18:30</span> Drive mode</a><a href="#beat-night"><span class="when">23:00</span> Night shift</a><a href="#beat-morning"><span class="when">07:05</span> Morning briefing</a></nav>
+        <nav class="rail" aria-label="The day, step by step"><a href="#beat-walk"><span class="when">08:30</span> New session</a><a href="#beat-mika"><span class="when">08:40</span> Agents</a><a href="#beat-mac"><span class="when">10:40</span> Mac app</a><a href="#beat-gym"><span class="when">13:00</span> Overview</a><a href="#beat-approve"><span class="when">13:02</span> Approvals</a><a href="#beat-drive"><span class="when">18:30</span> Drive mode</a><a href="#beat-night"><span class="when">23:00</span> Night shift</a><a href="#beat-morning"><span class="when">07:05</span> Morning briefing</a></nav>
         <ol class="beats">
-        <li class="beat" id="beat-gym">
-          <div class="beat-copy">
-            <p class="kicker"><span class="when">07:10</span> Briefing</p>
-            <h3 class="h2">Between sets.</h3>
-            <p class="body">“What happened overnight?” A short briefing in her earbuds: billing finished the retry fix, the tests pass, one approval waits.</p>
-            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/briefings.md">briefings.md</a></p>
-          </div>
-          <figure class="beat-media">
-            <div class="beat-frame">
-              <img src="day/gym-ask.jpg" width="1280" height="720" loading="lazy" alt="AI-generated footage: at the gym, between sets, she touches her earbud, asks a question and grins at the answer.">
-              <video muted playsinline preload="none" poster="day/gym-ask.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture hidden>
-                <source src="day/gym-ask.webm" type="video/webm"><source src="day/gym-ask.mp4" type="video/mp4"></video>
-              <span class="ai">AI-generated footage</span>
-            </div>
-            <div class="beat-ui beat-ui--card"><picture>
-              <source srcset="day/ui-briefing-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
-              <img src="day/ui-briefing-light.jpg" width="680" height="645" loading="lazy" alt="The call page. You: What happened overnight? Pointe: Billing finished the retry fix, and the tests pass. Docs is idle. One approval waits: billing wants to merge PR 212.">
-            </picture></div>
-          </figure>
-        </li>
-        <li class="beat" id="beat-approve">
-          <div class="beat-copy">
-            <p class="kicker"><span class="when">07:12</span> Approvals</p>
-            <h3 class="h2">Approve from the bench.</h3>
-            <p class="body">“Yes, merge it.” Pointe read the request out first; a yes counts only right after the read-out.</p>
-            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/how-it-works.md#approvals-exactly">Approvals, exactly</a></p>
-          </div>
-          <figure class="beat-media">
-            <div class="beat-frame">
-              <img src="day/gym-yes.jpg" width="1280" height="720" loading="lazy" alt="AI-generated footage: at the gym she says two short words with a nod and picks the dumbbells back up.">
-              <video muted playsinline preload="none" poster="day/gym-yes.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture hidden>
-                <source src="day/gym-yes.webm" type="video/webm"><source src="day/gym-yes.mp4" type="video/mp4"></video>
-              <span class="ai">AI-generated footage</span>
-            </div>
-            <div class="beat-ui beat-ui--card"><picture>
-              <source srcset="day/ui-approve-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
-              <img src="day/ui-approve-light.jpg" width="680" height="613" loading="lazy" alt="The call page. Pointe: Billing wants to run: gh pr merge 212 --squash. Say yes or no. A card: billing needs approval, gh pr merge 212 --squash, Deny, Approve.">
-            </picture></div>
-          </figure>
-        </li>
         <li class="beat" id="beat-walk">
           <div class="beat-copy">
             <p class="kicker"><span class="when">08:30</span> New session</p>
-            <h3 class="h2">Start work on a walk.</h3>
+            <h3 class="h2">Walking to work.</h3>
             <p class="body">“Start a session in the shop repo: add Apple Pay to checkout.” Pointe reads the start back and starts it on her yes; the task goes to the session once it joins.</p>
             <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/new-session.md">new-session.md</a></p>
           </div>
@@ -264,10 +224,50 @@
             </picture></div>
           </figure>
         </li>
+        <li class="beat" id="beat-gym">
+          <div class="beat-copy">
+            <p class="kicker"><span class="when">13:00</span> Overview</p>
+            <h3 class="h2">Between sets.</h3>
+            <p class="body">“What’s going on everywhere?” Pointe asks each session and answers from what they said, in one short reply.</p>
+            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/how-it-works.md">how-it-works.md</a> · <a href="https://github.com/ballerine-io/pointe/blob/main/docs/multi-machine.md">multi-machine.md</a></p>
+          </div>
+          <figure class="beat-media">
+            <div class="beat-frame">
+              <img src="day/gym-ask.jpg" width="1280" height="720" loading="lazy" alt="AI-generated footage: at the gym, between sets, she touches her earbud, asks a question and grins at the answer.">
+              <video muted playsinline preload="none" poster="day/gym-ask.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture hidden>
+                <source src="day/gym-ask.webm" type="video/webm"><source src="day/gym-ask.mp4" type="video/mp4"></video>
+              <span class="ai">AI-generated footage</span>
+            </div>
+            <div class="beat-ui beat-ui--card"><picture>
+              <source srcset="day/ui-overview-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
+              <img src="day/ui-overview-light.jpg" width="680" height="645" loading="lazy" alt="The call page. You: What’s going on everywhere? Pointe: Asking billing, docs and shop. Then: Billing finished the retry fix and the tests pass; it waits for your approval to merge. Shop is adding Apple Pay to checkout. Docs is idle.">
+            </picture></div>
+          </figure>
+        </li>
+        <li class="beat" id="beat-approve">
+          <div class="beat-copy">
+            <p class="kicker"><span class="when">13:02</span> Approvals</p>
+            <h3 class="h2">Approve from the bench.</h3>
+            <p class="body">“Yes, merge it.” Pointe read the request out first; a yes counts only right after the read-out.</p>
+            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/how-it-works.md#approvals-exactly">Approvals, exactly</a></p>
+          </div>
+          <figure class="beat-media">
+            <div class="beat-frame">
+              <img src="day/gym-yes.jpg" width="1280" height="720" loading="lazy" alt="AI-generated footage: at the gym she says two short words with a nod and picks the dumbbells back up.">
+              <video muted playsinline preload="none" poster="day/gym-yes.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture hidden>
+                <source src="day/gym-yes.webm" type="video/webm"><source src="day/gym-yes.mp4" type="video/mp4"></video>
+              <span class="ai">AI-generated footage</span>
+            </div>
+            <div class="beat-ui beat-ui--card"><picture>
+              <source srcset="day/ui-approve-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
+              <img src="day/ui-approve-light.jpg" width="680" height="613" loading="lazy" alt="The call page. Pointe: Billing wants to run: gh pr merge 212 --squash. Say yes or no. A card: billing needs approval, gh pr merge 212 --squash, Deny, Approve.">
+            </picture></div>
+          </figure>
+        </li>
         <li class="beat" id="beat-drive">
           <div class="beat-copy">
             <p class="kicker"><span class="when">18:30</span> Drive mode</p>
-            <h3 class="h2">Short answers on the road.</h3>
+            <h3 class="h2">Driving home.</h3>
             <p class="body">“Anything need me?” In drive mode the answers are short, and a yes approves only what is safe from the road.</p>
             <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/drive-mode.md">drive-mode.md</a></p>
           </div>

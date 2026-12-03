@@ -80,7 +80,7 @@ def test_the_deploy_script_writes_the_version_first():
     assert script.index("python3 tools/site_version.py") < script.index("exec npx")
 
 
-DAY = ["gym", "approve", "walk", "mika", "mac", "drive", "night", "morning"]
+DAY = ["walk", "mika", "mac", "gym", "approve", "drive", "night", "morning"]
 
 
 def test_the_day_holds_every_beat_in_order_with_a_rail_that_matches_it():
