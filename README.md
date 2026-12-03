@@ -16,7 +16,6 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   <a href="https://apps.apple.com/app/id6838678047"><img src="https://img.shields.io/badge/App_Store-iPhone-black?logo=apple" alt="Pointe: Voice Coding on the App Store"></a>
   <a href="https://github.com/ballerine-io/pointe/actions/workflows/test.yml"><img src="https://github.com/ballerine-io/pointe/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
-  <a href="https://github.com/ballerine-io/pointe/discussions"><img src="https://img.shields.io/github/discussions/ballerine-io/pointe" alt="Discussions"></a>
   <a href="docs/harnesses.md"><img src="https://img.shields.io/badge/works_with-Claude_Code_%7C_Codex_%7C_OpenCode-555" alt="Works with Claude Code, Codex and OpenCode"></a>
 </p>
 
@@ -33,7 +32,7 @@
 
 Pointe is one spoken conversation over every Claude Code, Codex and OpenCode session you join, on your Mac or
 on your other machines. Say a session's name to talk to it, hear what each one did, and answer its permission prompts
-out loud. With agents on, the same call reaches agent frameworks such as OpenClaw and Hermes ([Agents](docs/agents.md)).
+out loud. The same call reaches agents built on frameworks such as OpenClaw and Hermes Agent ([Agents](docs/agents.md)).
 
 ## Install
 
@@ -44,7 +43,7 @@ A free Google AI Studio key is enough to start. Setup takes about five minutes.
 | Where | One line |
 |---|---|
 | **Mac** | Download [Pointe.dmg](https://github.com/ballerine-io/pointe/releases/latest/download/Pointe.dmg) (signed and notarized) and open it: the app installs the rest. |
-| **iPhone** | [Pointe: Voice Coding](https://apps.apple.com/app/id6838678047) on the App Store. It talks to Pointe on your Mac. |
+| **iPhone** | [Pointe: Voice Coding](https://apps.apple.com/app/id6838678047) on the App Store. It talks to Pointe on your Mac or Linux machine. |
 | **Claude Code** | `claude plugin marketplace add https://github.com/ballerine-io/pointe.git && claude plugin install pointe@pointe`, then `/pointe:setup` in a new session. |
 | **Codex, OpenCode or Linux** | `curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh`, then `pointe setup` in a new terminal. |
 | **Browser** | After any of the above, the call page opens in Chrome on the Mac, or in your phone's browser once paired. |
