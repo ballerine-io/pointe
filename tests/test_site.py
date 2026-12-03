@@ -246,14 +246,16 @@ def test_the_features_page_states_the_number_of_features_it_lists():
     assert f'content="Pointe: all {n} features"' in page
 
 
-def test_the_day_starts_at_the_gym_has_no_meeting_and_marks_the_clips_not_made_yet():
-    """Day script v2: eight scenes from the gym; the meeting lives in Features. A scene without its clip shows a marked
-    placeholder frame, never a stand-in picture; every card has a light and a dark picture."""
+def test_the_day_starts_at_the_gym_has_no_meeting_and_every_scene_has_its_footage_and_card():
+    """Day script v2: eight scenes from the gym; the meeting lives in Features. Each scene has its AI-labelled clip and a
+    card with a light and a dark picture."""
     page = (SITE / "pointe" / "index.html").read_text()
     day = page[page.index('<section id="day"'):page.index("</section>", page.index('<section id="day"'))]
     assert "beat-meeting" not in day and "meeting" not in day.lower()
-    holders = re.findall(r'<div class="beat-frame beat-frame--placeholder" role="img" aria-label="Placeholder: ([^"]+)">', day)
-    assert len(holders) == 2 and all("Not filmed yet" in h for h in holders)
+    assert "placeholder" not in day.lower()
+    clips = re.findall(r'<source src="(day/[a-z-]+\.mp4)" type="video/mp4">', day)
+    assert len(clips) == 8 and all((SITE / "pointe" / c).is_file() for c in clips)
+    assert day.count('<span class="ai">AI-generated footage</span>') == 8
     for light in re.findall(r'<img src="(day/ui-[a-z-]+-light\.(?:jpg|png))"', day):
         for f in (light, light.replace("-light.", "-dark.")):
             assert (SITE / "pointe" / f).is_file(), f
