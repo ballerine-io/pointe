@@ -1,6 +1,6 @@
 """The light/dark theme on every page of the site, from one place.
 
-Each page gets, in its <head> before the first stylesheet, a three-line script that sets <html data-theme> from the
+Each page gets the trademark line at its foot (TRADEMARKS), and, in its <head> before the first stylesheet, a three-line script that sets <html data-theme> from the
 visitor's stored choice, else the system's, so a stored choice never flashes the other theme; a toggle button in its
 header, before the GitHub link; its wordmark as one image per theme; and site/pointe/theme.js, which runs the button.
 The CSS keys dark to the attribute, with the system as the fallback when scripts do not run (style.css, pages.css).
@@ -9,6 +9,7 @@ The page generators (tools/build_docs.py, tools/roadmap.py, bench/publish.py) ca
 hand-written pages carry the same markup, and --check finds any page that does not.
 
     python3 tools/site_theme.py            put the theme on the hand-written pages
+    python3 tools/site_theme.py --all      the same on every page, the generated ones too
     python3 tools/site_theme.py --check    exit 1 if a page of the site lacks it
 """
 
@@ -35,6 +36,23 @@ WORDMARK = re.compile(r'<picture><source srcset="([^"]*)brand/lockup-small-on-da
                       r'<img src="[^"]*brand/lockup-small\.svg" width="112" height="32" alt="Pointe"></picture>')
 
 
+TRADEMARKS = ("Claude, Codex, OpenCode, OpenClaw, Hermes, Soniox, ElevenLabs, Gemini, Tailscale, Twingate and other names "
+              "and logos are trademarks of their owners, used only to show compatibility. Pointe is an independent "
+              "open-source project and is not affiliated with, sponsored by or endorsed by them.")
+
+
+def _trademarks(html: str) -> str:
+    """The trademark line at the foot of the page, in the page's own column: before </footer>, or before </main> on a
+    page with no footer."""
+    if TRADEMARKS in html:
+        return html
+    wrap = "pg-wrap" if "pages.css" in html.split("</head>", 1)[0] else "page"
+    line = f'<div class="{wrap}"><p class="tm-note">{TRADEMARKS}</p></div>\n'
+    end = "</footer>" if "</footer>" in html else "</main>"
+    i = html.rindex(end)
+    return html[:i] + line + html[i:]
+
+
 def _up(html: str) -> str:
     """The path from the page to site/pointe/, read from its stylesheet link."""
     m = re.search(r'<link rel="stylesheet" href="([^"]*?)style\.css">', html)
@@ -44,8 +62,9 @@ def _up(html: str) -> str:
 
 
 def apply(html: str) -> str:
-    """The page with the theme's head script, toggle, per-theme wordmark and theme.js. Idempotent."""
+    """The page with the theme's head script, toggle, per-theme wordmark, theme.js and the trademark line. Idempotent."""
     up = _up(html)
+    html = _trademarks(html)
     if "localStorage.getItem('pointe-theme')" not in html.split("</head>", 1)[0]:
         i = html.index('<link rel="stylesheet"')
         html = html[:i] + HEAD + html[i:]
@@ -79,6 +98,8 @@ def missing(path: Path) -> list[str]:
         lacks.append("the toggle")
     if WORDMARK.search(html):
         lacks.append("a wordmark per theme")
+    if TRADEMARKS not in html:
+        lacks.append("the trademark line")
     return lacks
 
 
@@ -88,7 +109,6 @@ if __name__ == "__main__":
         for page, lacks in bad.items():
             print(f"{page}: lacks {', '.join(lacks)}", file=sys.stderr)
         sys.exit(1 if bad else 0)
-    for rel in HAND:
-        path = SITE / rel
+    for path in pages() if "--all" in sys.argv else [SITE / rel for rel in HAND]:
         path.write_text(apply(path.read_text()))
         print("wrote", path.relative_to(ROOT))

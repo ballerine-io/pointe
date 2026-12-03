@@ -613,11 +613,17 @@ details.more-detail > div { padding: 8px 0 28px; }
 .ww .h3 { font-size: 17px; line-height: 22px; }
 .ww-l { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; font-size: 16px; line-height: 24px; }
 .ww-l li { display: flex; align-items: center; min-height: 32px; }
-.ww-logo img { height: 32px; width: auto; }
-.ww-logo img.ww-sx { height: 17px; margin: 7px 0; }  /* the wordmark at about the text's cap height, with room around it */
+/* Each logo at the height its file needs to look as large as the others (none above 28px, Pointe's mark is 32px), in a
+   row as tall as a line of text, with the name beside a symbol-only mark. */
+.ww-logo { gap: 8px; }
+.ww-logo img { width: auto; flex: none; }  /* the height is inline per logo: the page's img { height: auto } would undo the attribute */
+.ww-logo a { display: inline-flex; }
+.ww-note { margin-top: 32px; }
 .ww .small { margin-top: 14px; }
 @media (max-width: 1080px) { .ww { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .ww { grid-template-columns: 1fr; gap: 24px; } }
+/* The trademark line at the foot of every page (tools/site_theme.py). */
+.tm-note { margin: 0; padding: 16px 0 24px; font-size: 12px; line-height: 18px; color: var(--dim); max-width: 110ch; }
 .th-d { display: none !important; }
 :root[data-theme="dark"] .th-d { display: block !important; }
 :root[data-theme="dark"] .th-l { display: none !important; }

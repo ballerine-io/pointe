@@ -273,18 +273,49 @@ def test_each_scene_of_the_day_plays_its_clip_beside_her_phone_stepping_in_time(
     assert "data-at" in js or "dataset.at" in js
 
 
-def test_works_with_shows_a_logo_only_where_its_owner_allows_it_and_says_whose_marks_they_are():
-    """Only OpenCode's badge and Soniox's wordmark are logos, their own files, unmodified; every other name is text
-    (launch/logo-permissions.md in the launch kit). The footer says the marks are their owners' and nobody endorses us."""
+# The vendors' own files, byte for byte (launch/logo-permissions.md in the launch kit records where each came from).
+BRAND_FILES = {
+    "OAI_OpenAI-Blossom_Black.svg": "75c1e9fffa5e8c43",
+    "OAI_OpenAI-Blossom_White.svg": "01d158767c4eec0e",
+    "Tailscale_logo_blk_rgb.svg": "b08879b0b5d00bd6",
+    "Tailscale_logo_wht_rgb.svg": "6d7523f4cd84ebd7",
+    "a2a_black.svg": "4b997ffe8bd46b3a",
+    "a2a_white.svg": "a76be827d1afe79c",
+    "claude-code-logo-one-color.svg": "e74ce9e4de15fb07",
+    "claude-code-logo-slate.svg": "d8a00c51cd1a31e8",
+    "elevenlabs-logo-black.svg": "7a41b7f26b6286f6",
+    "elevenlabs-logo-white.svg": "e9643312068cbadb",
+    "nous-girl-black.svg": "d105c5357560610b",
+    "nous-girl-white.svg": "d84d87421e321d94",
+    "openclaw-horizontal-dark-text.svg": "5357de47869f074f",
+    "openclaw-horizontal-light-text.svg": "ddb068c1460260fa",
+    "opencode-works-with-a-dark-20.svg": "b78a4caf3a5e15f9",
+    "opencode-works-with-a-light-20.svg": "79f0830b97e27a0f",
+    "soniox-wordmark-black.svg": "a2818590e6b55356",
+    "soniox-wordmark-white.svg": "e5a68f0b660dfece",
+}
+
+
+def test_works_with_uses_only_the_vendors_own_logos_unmodified_small_and_for_compatibility_only():
+    """Each logo is the vendor's file, unchanged; none is taller than 28px (Pointe's mark is 32px); none links anywhere but
+    OpenCode's badge (its rules ask for the link); no word claims a partnership; the note and the footer say whose
+    marks they are, on every page (tools/site_theme.py --check)."""
+    import hashlib
     page = (SITE / "pointe" / "index.html").read_text()
     ww = _section(page, '<section id="works-with"')
-    logos = set(re.findall(r'<img[^>]* src="(img/brands/[^"]+)"', ww))
-    assert logos == {"img/brands/opencode-works-with-a-light-32.svg", "img/brands/opencode-works-with-a-dark-32.svg",
-                     "img/brands/soniox-wordmark-black.svg", "img/brands/soniox-wordmark-white.svg"}
-    assert {p.name for p in (SITE / "pointe" / "img" / "brands").iterdir()} == {f.split("/")[-1] for f in logos}
-    assert '<a href="https://opencode.ai"><img' in ww  # OpenCode: the badge links to opencode.ai
-    for name in ("Claude Code", "Codex", "OpenClaw", "Hermes Agent", "A2A", "ElevenLabs", "Gemini", "OpenAI", "Whisper",
-                 "Kokoro", "Tailscale", "Twingate"):
-        assert re.search(rf">[^<]*{name}", ww), name
-    assert "Trademarks belong to their owners. Pointe is not affiliated with or endorsed by them." in page
+    brands = SITE / "pointe" / "img" / "brands"
+    used = set(re.findall(r'<img[^>]* src="img/brands/([^"]+)"', ww))
+    assert used == set(BRAND_FILES) == {p.name for p in brands.iterdir()}
+    for name, sha in BRAND_FILES.items():
+        assert hashlib.sha256((brands / name).read_bytes()).hexdigest()[:16] == sha, f"{name} was changed"
+    assert all(int(h) <= 28 for h in re.findall(r'<img[^>]* src="img/brands/[^"]+"[^>]* height="(\d+)"', ww))
+    assert re.findall(r'<a href="([^"]+)"><img', ww) == ["https://opencode.ai"]
+    assert not re.search(r"(?i)partner|powered by|certified|official|endorsed by", ww.replace("not affiliated", ""))
+    for name in ("Gemini", "Twingate", "OpenAI-compatible agents", "Whisper", "Kokoro", "Codex", "Hermes Agent"):
+        assert re.search(rf">[^<]*{name}", ww), name  # the name stays readable where there is no logo or only a symbol
+    assert "Logos show compatibility only. To ask for a change, email" in ww and "security@ballerine.com" in ww
+    import sys
+    sys.path.insert(0, str(SITE.parent / "tools"))
+    import site_theme
+    assert all(site_theme.TRADEMARKS in p.read_text() for p in site_theme.pages())
     assert "—" not in ww and "mika" not in page and "ledger" not in page.lower()

@@ -154,3 +154,9 @@ row by row: [SECURITY.md](SECURITY.md#what-leaves-your-machine).
 Community-supported, best effort, no SLA. Report a vulnerability privately: [SECURITY.md](SECURITY.md).
 
 MIT, © Ballerine. See [LICENSE](LICENSE). Built and open-sourced by Ballerine Engineering.
+
+## Trademarks
+
+Claude, Codex, OpenCode, OpenClaw, Hermes, Soniox, ElevenLabs, Gemini, Tailscale, Twingate and other names and logos
+are trademarks of their owners, used only to show compatibility. Pointe is an independent open-source project and is
+not affiliated with, sponsored by or endorsed by them. To ask for a change, email security@ballerine.com.
