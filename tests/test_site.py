@@ -80,7 +80,7 @@ def test_the_deploy_script_writes_the_version_first():
     assert script.index("python3 tools/site_version.py") < script.index("exec npx")
 
 
-DAY = ["mac", "meeting", "night", "morning"]
+DAY = ["gym", "approve", "walk", "mika", "mac", "drive", "night", "morning"]
 
 
 def test_the_day_holds_every_beat_in_order_with_a_rail_that_matches_it():
@@ -244,3 +244,19 @@ def test_the_features_page_states_the_number_of_features_it_lists():
     n = page.count('class="pg-feat"')
     assert f"All {n} features." in page and f"<title>Pointe: all {n} features</title>" in page
     assert f'content="Pointe: all {n} features"' in page
+
+
+def test_the_day_starts_at_the_gym_has_no_meeting_and_marks_the_clips_not_made_yet():
+    """Day script v2: eight scenes from the gym; the meeting lives in Features. A scene without its clip shows a marked
+    placeholder frame, never a stand-in picture; every card has a light and a dark picture."""
+    page = (SITE / "pointe" / "index.html").read_text()
+    day = page[page.index('<section id="day"'):page.index("</section>", page.index('<section id="day"'))]
+    assert "beat-meeting" not in day and "meeting" not in day.lower()
+    holders = re.findall(r'<div class="beat-frame beat-frame--placeholder" role="img" aria-label="Placeholder: ([^"]+)">', day)
+    assert len(holders) == 2 and all("Not filmed yet" in h for h in holders)
+    for light in re.findall(r'<img src="(day/ui-[a-z-]+-light\.(?:jpg|png))"', day):
+        for f in (light, light.replace("-light.", "-dark.")):
+            assert (SITE / "pointe" / f).is_file(), f
+    assert "—" not in day and "Hebrew" not in day
+    features = (SITE / "pointe" / "features" / "index.html").read_text()
+    assert "meeting-mode" in features

@@ -159,16 +159,90 @@
     <div class="page">
       <div class="head-row">
         <p class="kicker">A day with Pointe</p>
-        <h2 id="h-day" class="h1">From 10:40 to the next morning.</h2>
+        <h2 id="h-day" class="h1">From the gym at 07:10 to the next morning.</h2>
       </div>
       <div class="story-grid" data-day>
-        <nav class="rail" aria-label="The day, step by step"><a href="#beat-mac"><span class="when">10:40</span> Mac app</a><a href="#beat-meeting"><span class="when">14:00</span> Meeting mode</a><a href="#beat-night"><span class="when">22:40</span> Night shift</a><a href="#beat-morning"><span class="when">07:40</span> Morning briefing</a></nav>
+        <nav class="rail" aria-label="The day, step by step"><a href="#beat-gym"><span class="when">07:10</span> Briefing</a><a href="#beat-approve"><span class="when">07:12</span> Approvals</a><a href="#beat-walk"><span class="when">08:30</span> New session</a><a href="#beat-mika"><span class="when">08:40</span> Agents</a><a href="#beat-mac"><span class="when">10:40</span> Mac app</a><a href="#beat-drive"><span class="when">18:30</span> Drive mode</a><a href="#beat-night"><span class="when">23:00</span> Night shift</a><a href="#beat-morning"><span class="when">07:05</span> Morning briefing</a></nav>
         <ol class="beats">
+        <li class="beat" id="beat-gym">
+          <div class="beat-copy">
+            <p class="kicker"><span class="when">07:10</span> Briefing</p>
+            <h3 class="h2">Between sets.</h3>
+            <p class="body">“What happened overnight?” A short briefing in her earbuds: billing finished the retry fix, the tests pass, one approval waits.</p>
+            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/briefings.md">briefings.md</a></p>
+          </div>
+          <figure class="beat-media">
+            <div class="beat-frame">
+              <img src="day/gym-ask.jpg" width="1280" height="720" loading="lazy" alt="AI-generated footage: at the gym, between sets, she touches her earbud, asks a question and grins at the answer.">
+              <video muted playsinline preload="none" poster="day/gym-ask.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture hidden>
+                <source src="day/gym-ask.webm" type="video/webm"><source src="day/gym-ask.mp4" type="video/mp4"></video>
+              <span class="ai">AI-generated footage</span>
+            </div>
+            <div class="beat-ui beat-ui--card"><picture>
+              <source srcset="day/ui-briefing-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
+              <img src="day/ui-briefing-light.jpg" width="680" height="645" loading="lazy" alt="The call page. You: What happened overnight? Pointe: Billing finished the retry fix, and the tests pass. Docs is idle. One approval waits: billing wants to merge PR 212.">
+            </picture></div>
+          </figure>
+        </li>
+        <li class="beat" id="beat-approve">
+          <div class="beat-copy">
+            <p class="kicker"><span class="when">07:12</span> Approvals</p>
+            <h3 class="h2">Approve from the bench.</h3>
+            <p class="body">“Yes, merge it.” Pointe read the request out first; a yes counts only right after the read-out.</p>
+            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/how-it-works.md#approvals-exactly">Approvals, exactly</a></p>
+          </div>
+          <figure class="beat-media">
+            <div class="beat-frame">
+              <img src="day/gym-yes.jpg" width="1280" height="720" loading="lazy" alt="AI-generated footage: at the gym she says two short words with a nod and picks the dumbbells back up.">
+              <video muted playsinline preload="none" poster="day/gym-yes.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture hidden>
+                <source src="day/gym-yes.webm" type="video/webm"><source src="day/gym-yes.mp4" type="video/mp4"></video>
+              <span class="ai">AI-generated footage</span>
+            </div>
+            <div class="beat-ui beat-ui--card"><picture>
+              <source srcset="day/ui-approve-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
+              <img src="day/ui-approve-light.jpg" width="680" height="613" loading="lazy" alt="The call page. Pointe: Billing wants to run: gh pr merge 212 --squash. Say yes or no. A card: billing needs approval, gh pr merge 212 --squash, Deny, Approve.">
+            </picture></div>
+          </figure>
+        </li>
+        <li class="beat" id="beat-walk">
+          <div class="beat-copy">
+            <p class="kicker"><span class="when">08:30</span> New session</p>
+            <h3 class="h2">Start work on a walk.</h3>
+            <p class="body">“Start a session in the shop repo: add Apple Pay to checkout.” Pointe reads the start back and starts it on her yes; the task goes to the session once it joins.</p>
+            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/new-session.md">new-session.md</a></p>
+          </div>
+          <figure class="beat-media">
+            <div class="beat-frame beat-frame--placeholder" role="img" aria-label="Placeholder: New clip: walking the dog, coffee in hand. Not filmed yet.">
+              <span class="beat-ph"><b>Placeholder</b>New clip: walking the dog, coffee in hand</span>
+            </div>
+            <div class="beat-ui beat-ui--card"><picture>
+              <source srcset="day/ui-start-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
+              <img src="day/ui-start-light.jpg" width="680" height="645" loading="lazy" alt="The call page. You: Start a session in the shop repo: add Apple Pay to checkout. A card: Start this session? Start a Claude Code session in shop, named shop? Cancel, Start.">
+            </picture></div>
+          </figure>
+        </li>
+        <li class="beat" id="beat-mika">
+          <div class="beat-copy">
+            <p class="kicker"><span class="when">08:40</span> Agents</p>
+            <h3 class="h2">Her own assistant, too.</h3>
+            <p class="body">“Mika, move my dentist to Thursday and book a table for two on Friday.” Her OpenClaw assistant answers in its own voice, in the same call.</p>
+            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">agents.md</a> · <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/direct-conversation.md">direct-conversation.md</a></p>
+          </div>
+          <figure class="beat-media">
+            <div class="beat-frame beat-frame--placeholder" role="img" aria-label="Placeholder: New clip: on the same walk, the dog sniffing a tree. Not filmed yet.">
+              <span class="beat-ph"><b>Placeholder</b>New clip: on the same walk, the dog sniffing a tree</span>
+            </div>
+            <div class="beat-ui beat-ui--card"><picture>
+              <source srcset="day/ui-mika-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
+              <img src="day/ui-mika-light.jpg" width="680" height="353" loading="lazy" alt="A direct conversation with mika on the page: mika, listening. Mika: Done. The dentist is on Thursday at 9:30, and a table for two is booked for Friday at 8.">
+            </picture></div>
+          </figure>
+        </li>
         <li class="beat" id="beat-mac">
           <div class="beat-copy">
             <p class="kicker"><span class="when">10:40</span> Mac app</p>
             <h3 class="h2">Hold a key and talk.</h3>
-            <p class="body">The call sits in the menu bar. Hold the shortcut in any app to talk; let go to send.</p>
+            <p class="body">“Docs, update the changelog for 212.” The call sits in the menu bar. Hold the shortcut in any app to talk; let go to send.</p>
             <p class="small"><a href="#apps">Get the Mac app</a> · <a href="https://github.com/ballerine-io/pointe/blob/main/docs/mac-app.md">mac-app.md</a></p>
           </div>
           <figure class="beat-media">
@@ -180,49 +254,35 @@
             </div>
             <div class="beat-ui beat-ui--bubble"><picture>
               <source srcset="day/ui-mac-dark.png" media="(prefers-color-scheme: dark)" data-dark>
-              <img src="day/ui-mac-light.png" width="528" height="160" loading="lazy" alt="The Mac app's call bubble: Listening, the words it is hearing, Always on, and a 1 for the one session that waits.">
+              <img src="day/ui-mac-light.png" width="528" height="160" loading="lazy" alt="The Mac app&#x27;s call bubble: Listening, the words it is hearing, Always on, and a 1 for the one session that waits.">
             </picture></div>
           </figure>
         </li>
-        <li class="beat" id="beat-meeting">
+        <li class="beat" id="beat-drive">
           <div class="beat-copy">
-            <p class="kicker"><span class="when">14:00</span> Meeting mode</p>
-            <h3 class="h2">In a meeting, it takes notes.</h3>
-            <p class="body">It never speaks until you tap. Then it answers the room from the billing session: “Five attempts, with backoff.”</p>
-            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/meeting-mode.md">meeting-mode.md</a></p>
+            <p class="kicker"><span class="when">18:30</span> Drive mode</p>
+            <h3 class="h2">Short answers on the road.</h3>
+            <p class="body">“Anything need me?” In drive mode the answers are short, and a yes approves only what is safe from the road.</p>
+            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/drive-mode.md">drive-mode.md</a></p>
           </div>
           <figure class="beat-media">
             <div class="beat-frame">
-              <img src="day/meeting.jpg" width="1280" height="720" loading="lazy" alt="AI-generated footage: in a meeting a colleague asks a question; she taps the phone on the table once, and they listen.">
-              <video muted playsinline preload="none" poster="day/meeting.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture hidden>
-                <source src="day/meeting.webm" type="video/webm"><source src="day/meeting.mp4" type="video/mp4"></video>
+              <img src="day/drive.jpg" width="1280" height="720" loading="lazy" alt="AI-generated footage: she drives, both hands on the wheel, listens, and answers out loud.">
+              <video muted playsinline preload="none" poster="day/drive.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture hidden>
+                <source src="day/drive.webm" type="video/webm"><source src="day/drive.mp4" type="video/mp4"></video>
               <span class="ai">AI-generated footage</span>
             </div>
-            <div class="beat-ui beat-ui--phone beat-ui--seq" style="--n:4">
-              <picture style="--i:0">
-                <source srcset="day/ui-meeting-1-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
-                <img src="day/ui-meeting-1-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. Meeting, Listening. It never speaks. Open question: What's the retry limit on the billing queue? asked by Sam.">
-              </picture>
-              <picture style="--i:1">
-                <source srcset="day/ui-meeting-2-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
-                <img src="day/ui-meeting-2-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. Meeting, Participating. It speaks only when you ask. Answer found: Five attempts, with backoff. It is set in the queue config. From billing.">
-              </picture>
-              <picture class="still" style="--i:2">
-                <source srcset="day/ui-meeting-3-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
-                <img src="day/ui-meeting-3-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. Meeting, Participating. A second question: Which region does the worker run in? asked by Dana. Answer found: One region, eu-west. A second one is planned, not built. From billing.">
-              </picture>
-              <picture style="--i:3">
-                <source srcset="day/ui-meeting-4-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
-                <img src="day/ui-meeting-4-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. Meeting, Listening again, with both questions and both answers in the notes.">
-              </picture>
-            </div>
+            <div class="beat-ui beat-ui--card"><picture>
+              <source srcset="day/ui-road-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
+              <img src="day/ui-road-light.jpg" width="680" height="645" loading="lazy" alt="The call page in drive mode. You: Anything need me? Pointe: No. Shop is still working; latest step: running the tests. Drive mode: 1 working.">
+            </picture></div>
           </figure>
         </li>
         <li class="beat" id="beat-night">
           <div class="beat-copy">
-            <p class="kicker"><span class="when">22:40</span> Night shift</p>
-            <h3 class="h2">The agents work overnight.</h3>
-            <p class="body">“Tonight: billing fixes the retry tests; docs updates the changelog.” One tap, and Pointe keeps both moving, for 8 hours by default, up to 12. It approves nothing.</p>
+            <p class="kicker"><span class="when">23:00</span> Night shift</p>
+            <h3 class="h2">The agents keep working.</h3>
+            <p class="body">“Keep going tonight: shop finishes Apple Pay, docs updates the changelog.” One yes, and Pointe keeps both moving, for 8 hours by default, up to 12. It approves nothing: a request waits for her.</p>
             <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/night-shift.md">night-shift.md</a></p>
           </div>
           <figure class="beat-media">
@@ -232,42 +292,36 @@
                 <source src="day/night.mp4" type="video/mp4"></video>
               <span class="ai">AI-generated footage</span>
             </div>
-            <div class="beat-ui beat-ui--phone beat-ui--seq" style="--n:2">
-              <picture class="still" style="--i:0">
-                <source srcset="day/ui-night-1-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
-                <img src="day/ui-night-1-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. You: Tonight: billing fixes the retry tests; docs updates the changelog. A card: Start this night shift? Night shift. billing: fixes the retry tests. docs: updates the changelog. Up to 8 hours and 40 messages. I approve nothing: a session that needs approval waits for you. Start? Say yes or tap. Cancel, Start shift.">
-              </picture>
-              <picture style="--i:1">
-                <source srcset="day/ui-night-2-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
-                <img src="day/ui-night-2-light.jpg" width="560" height="910" loading="lazy" alt="The iPhone app. You: Yes. Pointe: Night shift started. Good night. A strip: Night shift, 0 of 2 done, 0 blocked, Stop shift.">
-              </picture>
-            </div>
+            <div class="beat-ui beat-ui--card"><picture>
+              <source srcset="day/ui-shift-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
+              <img src="day/ui-shift-light.jpg" width="680" height="645" loading="lazy" alt="The call page. You: Keep going tonight: shop finishes Apple Pay, docs updates the changelog. A card: Start this night shift? Night shift. shop: finish Apple Pay in checkout. docs: update the changelog. Up to 8 hours and 40 messages. I approve nothing: a session that needs approval waits for you. Start? Cancel, Start shift.">
+            </picture></div>
           </figure>
         </li>
         <li class="beat" id="beat-morning">
           <div class="beat-copy">
-            <p class="kicker"><span class="when">07:40</span> Morning briefing</p>
+            <p class="kicker"><span class="when">07:05</span> Morning briefing</p>
             <h3 class="h2">The briefing, the next morning.</h3>
-            <p class="body">“Brief me on the night.” What was decided without you, what waits on you, and what is done.</p>
+            <p class="body">“Brief me.” What was done overnight, and what waits on her.</p>
             <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/briefings.md">briefings.md</a></p>
           </div>
           <figure class="beat-media">
             <div class="beat-frame">
-              <img src="day/morning.jpg" width="1280" height="720" loading="lazy" alt="AI-generated footage: in a kitchen, a mug in her hands, she listens, says one sentence, then a yes.">
+              <img src="day/morning.jpg" width="1280" height="720" loading="lazy" alt="AI-generated footage: in the kitchen with a coffee, she listens to the morning&#x27;s briefing.">
               <video muted playsinline preload="none" poster="day/morning.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture hidden>
                 <source src="day/morning.webm" type="video/webm"><source src="day/morning.mp4" type="video/mp4"></video>
               <span class="ai">AI-generated footage</span>
             </div>
             <div class="beat-ui beat-ui--card"><picture>
-              <source srcset="day/ui-morning-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
-              <img src="day/ui-morning-light.jpg" width="680" height="773" loading="lazy" alt="The page the next morning. You: Approve billing's request. Pointe: Billing wants to run: pytest -q tests/test_retry.py. Say yes or no. You: Yes. A card: billing needs approval, pytest -q tests/test_retry.py, say yes or no, or tap, with Deny and Approve.">
+              <source srcset="day/ui-brief-dark.jpg" media="(prefers-color-scheme: dark)" data-dark>
+              <img src="day/ui-brief-light.jpg" width="680" height="645" loading="lazy" alt="The call page. You: Brief me. Pointe: Shop added Apple Pay to checkout; PR 218 is ready for your review. Docs updated the changelog. Nothing waits on you.">
             </picture></div>
           </figure>
         </li>
         </ol>
       </div>
-      <p class="small note">The footage is AI-generated and shows an invented person. The panels on it are screenshots of
-        the product with invented data.</p>
+      <p class="small note">The footage is AI-generated and shows an invented person; two scenes wait for their clips. The panels on it are
+        screenshots of the product with invented data.</p>
     </div>
   </section>
 
@@ -794,11 +848,11 @@
   const saver = navigator.connection && navigator.connection.saveData;
   const clip = beat => beat.querySelector('video');
   const play = beat => {
-    if (still.matches || saver) return;
     const v = clip(beat);
+    if (still.matches || saver || !v) return;
     v.hidden = false; v.currentTime = 0; v.play().catch(() => {});
     const next = beats[beats.indexOf(beat) + 1];
-    if (next) clip(next).preload = 'auto';
+    if (next && clip(next)) clip(next).preload = 'auto';
   };
   let current = null;
   const show = beat => {
@@ -808,7 +862,7 @@
       const on = b === beat;
       b.classList.toggle('is-active', on);
       if (links[i]) on ? links[i].setAttribute('aria-current', 'step') : links[i].removeAttribute('aria-current');
-      on ? play(b) : clip(b).pause();
+      on ? play(b) : clip(b) && clip(b).pause();
     });
   };
   const stage = () => day.classList.toggle('is-stage', wide.matches);
@@ -820,7 +874,7 @@
   }, { rootMargin: '-50% 0px -50% 0px' });
   const seen = new IntersectionObserver(entries => {
     if (wide.matches) return;
-    for (const e of entries) e.isIntersecting ? play(e.target.closest('.beat')) : clip(e.target.closest('.beat')).pause();
+    for (const e of entries) { const b = e.target.closest('.beat'); e.isIntersecting ? play(b) : clip(b) && clip(b).pause(); }
   }, { threshold: 0.6 });
   for (const b of beats) { middle.observe(b.querySelector('.beat-copy')); seen.observe(b.querySelector('.beat-frame')); }
 </script>
