@@ -11,6 +11,7 @@ Standard library only, and Python 3.9: macOS's own python3 runs it, as it runs u
 """
 from __future__ import annotations
 
+import atexit
 import hashlib
 import ipaddress
 import json
@@ -539,16 +540,17 @@ def hook_lines(path: Path | None) -> list[str]:
     return rows
 
 
-# ---------- hosts: recorded inside the daemon, read here ----------
+# ---------- hosts: recorded inside the daemon (or the node), read here ----------
 
-def record_hosts(folder: Path | None = None, every: float = 2.0) -> None:
-    """From now on, every host this process connects to or sends a datagram to, written to <state>/hosts.json every
-    `every` seconds while something changed. A Python audit hook sees each socket.connect and socket.sendto, whatever
-    library makes it; the name an address was looked up by comes from socket.getaddrinfo, wrapped to remember its
-    answers. Called once, by the daemon, at its start."""
+def record_hosts(folder: Path | None = None, every: float = 2.0, who: str = "daemon") -> None:
+    """From now on, every address this process connects to or sends a datagram to, with every name it was looked up
+    by, written to <state>/hosts.json now, every `every` seconds while something changed, and at exit. A Python audit
+    hook sees each socket.connect and socket.sendto, whatever library makes it; the names come from socket.getaddrinfo,
+    wrapped to remember its answers. Called once, by the daemon or the node, once its port is bound: a start that fails
+    to bind leaves the last run's record alone."""
     folder = folder or state()
     path, lock, names = folder / HOSTS_FILE, threading.Lock(), {}
-    record = {"pid": os.getpid(), "started": time.time(), "updated": time.time(), "hosts": {}}
+    record = {"pid": os.getpid(), "who": who, "started": time.time(), "updated": time.time(), "addresses": {}}
     dirty = threading.Event()
     real_getaddrinfo = socket.getaddrinfo
 
@@ -558,7 +560,9 @@ def record_hosts(folder: Path | None = None, every: float = 2.0) -> None:
             host = host.decode("ascii", "replace")
         if isinstance(host, str) and not _is_address(host):
             for *_, sockaddr in got:
-                names[sockaddr[0]] = host
+                known = names.setdefault(sockaddr[0], [])
+                if _norm(host) not in known and len(known) < 16:
+                    known.append(_norm(host))
         return got
 
     def hook(event, args):
@@ -569,15 +573,27 @@ def record_hosts(folder: Path | None = None, every: float = 2.0) -> None:
             if not isinstance(address, tuple) or len(address) < 2:
                 return  # a Unix socket: a file, not a host
             ip, port = str(address[0]), address[1]
-            host = names.get(ip, ip)
             with lock:
-                seen = record["hosts"].setdefault(host, {"ports": [], "first": time.time(), "count": 0})
+                seen = record["addresses"].setdefault(ip, {"names": [], "ports": [], "first": time.time(), "count": 0})
                 seen["count"] += 1
                 seen["last"] = time.time()
+                seen["names"] += [n for n in names.get(ip, ()) if n not in seen["names"]]
                 if port not in seen["ports"] and len(seen["ports"]) < 32:  # a call's audio reaches many ports of one host
                     seen["ports"].append(port)
             dirty.set()
         except Exception:
+            pass
+
+    def write():
+        with lock:
+            record["updated"] = time.time()
+            text = json.dumps(record, indent=1)
+        try:
+            tmp = path.with_name(path.name + ".tmp")
+            tmp.write_text(text)
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, path)
+        except OSError:
             pass
 
     def flush():
@@ -585,23 +601,19 @@ def record_hosts(folder: Path | None = None, every: float = 2.0) -> None:
             dirty.wait()
             time.sleep(every)
             dirty.clear()
-            with lock:
-                record["updated"] = time.time()
-                text = json.dumps(record, indent=1)
-            try:
-                tmp = path.with_name(path.name + ".tmp")
-                tmp.write_text(text)
-                os.chmod(tmp, 0o600)
-                os.replace(tmp, path)
-            except OSError:
-                pass
+            write()
 
     folder.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record, indent=1))  # since this start: the last run's record is replaced
-    os.chmod(path, 0o600)
+    write()  # this run's record from here: the last run's is replaced
     socket.getaddrinfo = getaddrinfo
     sys.addaudithook(hook)
+    atexit.register(write)  # what the last seconds reached
     threading.Thread(target=flush, name="footprint-hosts", daemon=True).start()
+
+
+def _norm(name: str) -> str:
+    """A host name as DNS compares it: no case, no root dot."""
+    return name.strip().rstrip(".").lower()
 
 
 def _is_address(host: str) -> bool:
@@ -612,24 +624,28 @@ def _is_address(host: str) -> bool:
         return False
 
 
-def where(host: str) -> str:
-    """Who an address belongs to, as far as the address itself says: this computer, the user's own network, or the
-    internet. A name says nothing of the kind: it is a host on the internet."""
-    if host == "localhost" or host.endswith(".localhost"):
-        return "this computer"
-    if not _is_address(host):
-        return "internet"
-    ip = ipaddress.ip_address(host.split("%")[0])
+TAILNET = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))  # Tailscale, Twingate
+
+
+def where(address: str) -> str:
+    """Where an address is, as far as the address itself says: this computer, a tailnet or VPN of yours, your own
+    network, or the internet. A name says nothing of the kind: it is placed by the address it was reached at."""
+    if not _is_address(address):
+        return "this computer" if _norm(address) == "localhost" or _norm(address).endswith(".localhost") else "internet"
+    ip = ipaddress.ip_address(address.split("%")[0])
     if getattr(ip, "ipv4_mapped", None):
         ip = ip.ipv4_mapped
     if ip.is_loopback:
         return "this computer"
-    if ip.is_private or ip.is_link_local or ip in ipaddress.ip_network("100.64.0.0/10"):
-        return "your network"  # a phone on the Wi-Fi, a machine on the tailnet
+    if any(ip in net for net in TAILNET if net.version == ip.version):
+        return "tailnet or VPN"  # a machine or a phone of yours, through Tailscale or Twingate
+    if ip.is_private or ip.is_link_local:
+        return "your network"  # a phone on the Wi-Fi
     return "internet"
 
 
 def run_by_ballerine(host: str) -> bool:
+    host = _norm(host)
     return any(host == d or host.endswith("." + d) for d in BALLERINE_DOMAINS)
 
 
@@ -639,11 +655,12 @@ def allowlisted(host: str) -> bool | None:
         lines = (ROOT / "docs" / "security" / "egress-allowlist.txt").read_text().splitlines()
     except OSError:
         return None
+    host = _norm(host)
     for line in lines:
         words = line.split()
         if not words or words[0].startswith("#") or words[0] == "link":
             continue
-        pattern = words[0]
+        pattern = _norm(words[0])
         if host == pattern or (pattern.startswith("*.") and host.endswith(pattern[1:])):
             return True
     return False
@@ -654,7 +671,7 @@ def read_hosts(folder: Path | None = None) -> dict | None:
         got = json.loads(((folder or state()) / HOSTS_FILE).read_text())
     except (OSError, ValueError):
         return None
-    if not isinstance(got, dict) or not isinstance(got.get("hosts"), dict):
+    if not isinstance(got, dict) or not isinstance(got.get("addresses"), dict):
         return None
     try:
         os.kill(int(got.get("pid") or 0), 0)
@@ -664,37 +681,50 @@ def read_hosts(folder: Path | None = None) -> dict | None:
     return got
 
 
+def _who(record: dict) -> str:
+    return "node" if record.get("who") == "node" else "daemon"
+
+
 def host_lines(record: dict | None) -> list[str]:
     if record is None:
         return ["  No record: Pointe has not started since it began keeping one (pointe restart starts it)."]
     started = time.strftime("%Y-%m-%d %H:%M", time.localtime(record.get("started") or 0))
     lines = [f"  {'Since' if record['running'] else 'Pointe is not running. Its last run, from'} {started} "
-             f"(pid {record.get('pid')}):"]
-    order = {"internet": 0, "your network": 1, "this computer": 2}
-    hosts = sorted(record["hosts"].items(), key=lambda kv: (order[where(kv[0])], kv[0]))
-    if not hosts:
+             f"(the {_who(record)}, pid {record.get('pid')}):"]
+    order = {"internet": 0, "tailnet or VPN": 1, "your network": 2, "this computer": 3}
+    rows = sorted(record["addresses"].items(), key=lambda kv: (order[where(kv[0])], (kv[1].get("names") or [kv[0]])[0]))
+    if not rows:
         lines.append("  none")
-    for host, seen in hosts:
+    for address, seen in rows:
+        names = seen.get("names") or []
         ports = ",".join(str(p) for p in sorted(seen.get("ports") or [])[:4]) + ("..." if len(seen.get("ports") or []) > 4 else "")
-        place = where(host)
+        place = where(address)
         note = ""
-        if place == "internet" and not _is_address(host) and allowlisted(host) is False:
+        if place == "internet" and names and not any(allowlisted(n) for n in names) and allowlisted(names[0]) is not None:
             note = "  (not in docs/security/egress-allowlist.txt: an address you set, or a host to report)"
         count = seen.get("count", 0)
-        lines.append(f"  {host:38} {place:13} port {ports:12} {count} time{'s' if count != 1 else ''}{note}")
-    public = [h for h in record["hosts"] if where(h) == "internet"]
-    ours = [h for h in public if run_by_ballerine(h)]
-    unnamed = [h for h in public if _is_address(h)]
-    lines.append("")
+        label = f"{', '.join(names)} ({address})" if names else address
+        lines.append(f"  {label:48} {place:14} port {ports:12} {count} time{'s' if count != 1 else ''}{note}")
+    return lines + ["", f"  {ballerine_line(record)}"] + ([f"  {INSTALL_NOTE}"] if pointe_home().exists() else [])
+
+
+INSTALL_NOTE = ("Not counted there: install.sh, which installed Pointe in ~/.pointe, was downloaded from eng.ballerine.com, "
+                "which Ballerine runs (docs/install.md).")
+
+
+def ballerine_line(record: dict) -> str:
+    """"0 hosts run by Ballerine" only when it is true: no name of any address reached is under BALLERINE_DOMAINS, and
+    no internet address was reached without a name, which would say nothing of who runs it."""
+    public = {a: s.get("names") or [] for a, s in record["addresses"].items() if where(a) == "internet"}
+    ours = sorted({n for names in public.values() for n in names if run_by_ballerine(n)})
+    unnamed = [a for a, names in public.items() if not names]
+    who = f"The {_who(record)} reached"
     if ours:
-        lines.append(f"  {len(ours)} host{'s' if len(ours) != 1 else ''} run by Ballerine: {', '.join(ours)}.")
-    elif unnamed:
-        lines.append(f"  {len(unnamed)} internet address{'es were' if len(unnamed) != 1 else ' was'} reached by number, with "
-                     "no name looked up: an address alone does not say who runs it, so this cannot say how many hosts "
-                     "Ballerine runs among them.")
-    else:
-        lines.append(f"  0 hosts run by Ballerine (no host under {', '.join(BALLERINE_DOMAINS)}).")
-    return lines
+        return f"{who} {len(ours)} host{'s' if len(ours) != 1 else ''} run by Ballerine: {', '.join(ours)}."
+    if unnamed:
+        return (f"{who} {len(unnamed)} internet address{'es' if len(unnamed) != 1 else ''} with no name looked up: an "
+                "address alone does not say who runs it, so this cannot say how many hosts Ballerine runs among them.")
+    return f"{who} 0 hosts run by Ballerine (no host under {', '.join(BALLERINE_DOMAINS)})."
 
 
 # ---------- the report ----------
@@ -734,10 +764,12 @@ def report(keys: bool = True) -> list[str]:
     out += [f"  {_shown(i)}" for i in groups["kept"]] or ["  none"]
     hooks = hooks_file()
     out += ["", f"Claude Code hooks{f' ({hook_count(hooks)}, from {_tilde(str(hooks))})' if hooks else ''}:"] + hook_lines(hooks)
-    out += ["", "Hosts the daemon reached (recorded inside it: every connection and datagram its Python code made):"]
+    out += ["", "Hosts the daemon reached (recorded inside it, or inside the node on a machine that is one: every "
+            "connection and datagram its Python code made):"]
     out += host_lines(read_hosts())
-    out += ["", "Not recorded here: the iPhone and Mac apps, the installers (uv, install.sh, pointe update), and processes "
-            "the daemon starts (the local text model). docs/security/egress-allowlist.txt lists every host any part can reach."]
+    out += ["", "Not recorded here: the iPhone and Mac apps, the installers (uv, install.sh, pointe update), and the "
+            "processes the daemon starts (the local text model's server; claude -p, for a side question; git). "
+            "docs/security/egress-allowlist.txt lists every host any part can reach."]
     out += ["", "Elsewhere, and left by pointe uninstall (the steps are yours):"] + [f"  {line}" for line in ELSEWHERE]
     return out
 
@@ -751,10 +783,10 @@ def summary() -> list[str]:
     outside[0] = outside[0].replace("Outside it", f"Outside {_tilde(str(state()) + '/')}", 1)
     hooks = hooks_file()
     record = read_hosts()
-    hosts = host_lines(record)[-1].strip() if record else host_lines(None)[0].strip()
+    hosts = f"{len(record['addresses'])} addresses. {ballerine_line(record)}" if record else host_lines(None)[0].strip()
     return ([f"  {line}" for line in outside] +
             [f"  Claude Code hooks: {hook_count(hooks) if hooks else 'none (the plugin is not installed)'}.",
-             f"  Hosts the daemon reached: {len(record['hosts']) if record else 0}. {hosts}",
+             f"  Hosts: {hosts}",
              "  The whole list, with each hook and host: pointe footprint"])
 
 

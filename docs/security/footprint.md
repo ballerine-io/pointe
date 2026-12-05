@@ -63,26 +63,31 @@ So it does not catch:
 
 ## Hosts
 
-The daemon records each connection and each datagram its Python code makes, from its start, in
-`~/.claude-voice/hosts.json` (readable by you only). A Python audit hook sees every `socket.connect` and
-`socket.sendto`, whichever library makes it (an SDK, aiohttp, websockets, the standard library). The name each
-address was looked up by comes from `socket.getaddrinfo`, wrapped to remember its answers. A start replaces the last
-run's record.
+The daemon (on a machine that is a node, the node in its place) records each connection and each datagram its Python
+code makes, in `~/.claude-voice/hosts.json` (readable by you only). It starts once its port is bound, so a second
+start that cannot bind leaves the running one's record alone; the record is saved every two seconds while it changes,
+and at exit. A Python audit hook sees every `socket.connect` and `socket.sendto`, whichever library makes it (an SDK,
+aiohttp, websockets, the standard library). Each address keeps every name it was looked up by (from
+`socket.getaddrinfo`, wrapped to remember its answers), in lower case and without a final dot, as DNS compares them:
+two names for one address are both shown.
 
-Each host is shown as on this computer (loopback), on your own network (a private, link-local or Tailscale address:
-your phone, another machine of yours) or on the internet. A host on the internet that
-[`egress-allowlist.txt`](egress-allowlist.txt) does not name is marked: either an address you set yourself (an
-OpenAI-compatible URL) or something to report.
+Each address is shown as on this computer (loopback), on a tailnet or VPN of yours (Tailscale's and Twingate's
+`100.64.0.0/10`, `fd7a:115c:a1e0::/48`), on your own network (a private or link-local address: your phone on the
+Wi-Fi) or on the internet. The place comes from the address, not the name: `phone.example.internal` at a tailnet
+address is on your tailnet. A name on the internet that [`egress-allowlist.txt`](egress-allowlist.txt) does not
+name is marked: either an address you set yourself (an OpenAI-compatible URL) or something to report.
 
-**"0 hosts run by Ballerine"** is printed only when it is true: no host name under `ballerine.com`, `ballerine.io`
-or `ballerine.ai`, and no internet address reached by number without a name. An address alone does not say who runs
-it, so with one of those the line says it cannot tell, instead.
+**"The daemon reached 0 hosts run by Ballerine"** is printed only when it is true: no name of any internet address
+under `ballerine.com`, `ballerine.io` or `ballerine.ai`, and no internet address reached without a name. An address
+alone does not say who runs it, so with one of those the line says it cannot tell, instead. The line is about the
+daemon: when Pointe was installed with `install.sh` (a `~/.pointe` folder), the next line says that script was
+downloaded from `eng.ballerine.com`, which Ballerine runs. The plugin comes from GitHub, through Claude Code.
 
 **What the record cannot see.** Connections made by native code inside a library that does not go through Python's
-sockets (hf-xet's Rust downloader for a model), the processes the daemon starts (the local text model's server), the
-installers (uv, `install.sh`, `pointe update`) and the iPhone and Mac apps. Every host any of them can reach is in
-[`egress-allowlist.txt`](egress-allowlist.txt), which `tests/test_supply_chain.py` checks against every URL in the
-source.
+sockets (hf-xet's Rust downloader for a model), the processes the daemon starts (the local text model's server;
+`claude -p`, for a side question; git), the installers (uv, `install.sh`, `pointe update`) and the iPhone and Mac
+apps. Every host any of them can reach is in [`egress-allowlist.txt`](egress-allowlist.txt), which
+`tests/test_supply_chain.py` checks against every URL in the source.
 
 ## What the hooks cost
 

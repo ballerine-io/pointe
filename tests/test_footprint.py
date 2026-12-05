@@ -474,60 +474,95 @@ def test_each_hook_is_listed_with_what_it_does():
 
 # ---------- hosts ----------
 
-def test_the_daemon_records_its_hosts_from_its_start():
-    text = (ROOT / "pointe" / "daemon.py").read_text()
-    main = text[text.rindex('if __name__ == "__main__":'):]
-    assert main.index("footprint.record_hosts(") < main.index("main()")
+def test_the_daemon_and_the_node_record_their_hosts_from_the_moment_their_port_is_bound():
+    """Not before: a second start that cannot bind leaves the running one's record alone. Never in a test process:
+    an audit hook stays for the process's life."""
+    for source, run in (("daemon.py", "SERVER.run("), ("node.py", "server = uvicorn.Server(")):
+        text = (ROOT / "pointe" / source).read_text()
+        body = text[text.index("loopback_sockets(port)"):]
+        assert body.index("footprint.record_hosts(") < body.index(run), source
+    assert (ROOT / "pointe" / "daemon.py").read_text().rstrip().endswith('main(record_hosts=True)')
+    assert "serve(parser.parse_args(argv).port, record_hosts=True)" in (ROOT / "pointe" / "node.py").read_text()
 
 
-def test_each_connection_and_datagram_is_recorded_by_the_name_it_was_looked_up_by(tmp_path):
-    """In a process of its own: an audit hook cannot be taken out of the process that adds it."""
+def _recording(tmp_path, body: str, every: float = 0.05) -> dict:
+    """`body` run in a process of its own after record_hosts, with every name looked up answering 127.0.0.1."""
     script = f"""
 import socket, sys, time
 sys.path[:0] = [{str(ROOT / 'pointe')!r}]
 import footprint
-footprint.record_hosts(__import__('pathlib').Path({str(tmp_path)!r}), every=0.05)
+real = socket.getaddrinfo
+socket.getaddrinfo = lambda host, *a, **k: real("127.0.0.1", *a, **k)
+footprint.record_hosts(__import__('pathlib').Path({str(tmp_path)!r}), every={every})
 server = socket.socket(); server.bind(("127.0.0.1", 0)); server.listen()
 port = server.getsockname()[1]
-socket.create_connection(("127.0.0.1", port)).close()  # by number: no name for it yet
-socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", 9))
-socket.create_connection(("localhost", port)).close()  # looked up by name: from here on the address carries it
-time.sleep(0.5)
-print(port)
+{body}
 """
     got = subprocess.run([sys.executable, "-I", "-c", script], capture_output=True, text=True, timeout=30)
-    port = int(got.stdout.strip() or 0)
-    record = json.loads((tmp_path / footprint.HOSTS_FILE).read_text())
-    assert record["hosts"]["127.0.0.1"] == {**record["hosts"]["127.0.0.1"], "ports": [port, 9], "count": 2}, record
-    assert record["hosts"]["localhost"]["ports"] == [port], record
+    assert got.returncode == 0, got.stderr
     assert (tmp_path / footprint.HOSTS_FILE).stat().st_mode & 0o777 == 0o600
+    return json.loads((tmp_path / footprint.HOSTS_FILE).read_text())
 
 
-def _record(*hosts: str, running: bool = True) -> dict:
-    return {"pid": 1, "started": time.time(), "running": running,
-            "hosts": {h: {"ports": [443], "count": 2} for h in hosts}}
+def test_each_connection_and_datagram_is_recorded_with_every_name_its_address_was_looked_up_by(tmp_path):
+    record = _recording(tmp_path, """
+socket.create_connection(("127.0.0.1", port)).close()  # by number: no name for it yet
+socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", 9))
+socket.getaddrinfo("api.example.com", port)  # two names for one address, both looked up before the connection
+socket.create_connection(("ENG.Ballerine.com.", port)).close()  # kept as DNS compares names
+time.sleep(0.5)
+""")
+    seen = record["addresses"]["127.0.0.1"]
+    assert seen["names"] == ["api.example.com", "eng.ballerine.com"] and seen["count"] == 3 and 9 in seen["ports"], record
+    assert record["who"] == "daemon"
 
 
-def test_zero_hosts_run_by_ballerine_is_said_only_when_it_is_true():
-    vendors = _record("api.anthropic.com", "stt-rt.soniox.com", "127.0.0.1", "192.168.1.20", "100.101.102.103")
-    assert footprint.host_lines(vendors)[-1].strip().startswith("0 hosts run by Ballerine")
-    ours = footprint.host_lines(_record("api.anthropic.com", "eng.ballerine.com"))
-    assert "1 host run by Ballerine: eng.ballerine.com." in ours[-1] and "0 hosts" not in "\n".join(ours)
-    unnamed = footprint.host_lines(_record("api.anthropic.com", "8.8.8.8"))
-    assert "Ballerine" in unnamed[-1] and "0 hosts" not in "\n".join(unnamed), unnamed
-    assert "cannot say" in unnamed[-1]
+def test_the_last_seconds_are_saved_at_exit(tmp_path):
+    record = _recording(tmp_path, 'socket.create_connection(("api.example.com", port)).close()', every=60)
+    assert record["addresses"]["127.0.0.1"]["names"] == ["api.example.com"], record
 
 
-def test_a_host_outside_the_egress_allowlist_is_marked():
-    lines = "\n".join(footprint.host_lines(_record("api.anthropic.com", "collector.example.net")))
-    assert "collector.example.net" in lines and "not in docs/security/egress-allowlist.txt" in lines
-    assert "api.anthropic.com" in lines and lines.count("not in docs/security/egress-allowlist.txt") == 1
+def _record(*addresses, running: bool = True) -> dict:
+    """Each address as "ip" or ("ip", ["name", ...])."""
+    rows = [a if isinstance(a, tuple) else (a, []) for a in addresses]
+    return {"pid": 1, "who": "daemon", "started": time.time(), "running": running,
+            "addresses": {ip: {"names": names, "ports": [443], "count": 2} for ip, names in rows}}
+
+
+ANTHROPIC = ("160.79.104.10", ["api.anthropic.com"])
+
+
+def test_zero_hosts_run_by_ballerine_is_said_only_when_it_is_true(box):
+    vendors = _record(ANTHROPIC, ("34.1.2.3", ["stt-rt.soniox.com"]), "127.0.0.1", "192.168.1.20", "100.101.102.103")
+    assert footprint.host_lines(vendors)[-1].strip().startswith("The daemon reached 0 hosts run by Ballerine")
+    for name in ("eng.ballerine.com", "ENG.ballerine.com.", "pointe.Ballerine.IO"):
+        ours = "\n".join(footprint.host_lines(_record(ANTHROPIC, ("104.18.1.1", ["cdn.example.net", name]))))
+        assert "1 host run by Ballerine" in ours and "0 hosts" not in ours, name
+    unnamed = "\n".join(footprint.host_lines(_record(ANTHROPIC, "8.8.8.8")))
+    assert "cannot say" in unnamed and "0 hosts" not in unnamed, unnamed
+
+
+def test_the_standalone_install_says_where_install_sh_came_from(box):
+    (box.home / ".pointe").mkdir()
+    lines = footprint.host_lines(_record(ANTHROPIC))
+    assert lines[-2].strip().startswith("The daemon reached 0 hosts run by Ballerine")
+    assert "install.sh" in lines[-1] and "eng.ballerine.com, which Ballerine runs" in lines[-1]
+
+
+def test_a_host_outside_the_egress_allowlist_is_marked(box):
+    lines = "\n".join(footprint.host_lines(_record(ANTHROPIC, ("52.1.2.3", ["collector.example.net"]),
+                                                    ("160.79.104.11", ["API.Anthropic.com."]))))
+    assert "collector.example.net (52.1.2.3)" in lines and "not in docs/security/egress-allowlist.txt" in lines
+    assert "api.anthropic.com (160.79.104.10)" in lines and lines.count("not in docs/security/egress-allowlist.txt") == 1
 
 
 def test_each_address_says_where_it_is():
     assert footprint.where("127.0.0.1") == footprint.where("::1") == footprint.where("localhost") == "this computer"
-    assert footprint.where("192.168.1.20") == footprint.where("100.101.102.103") == "your network"
-    assert footprint.where("api.anthropic.com") == footprint.where("8.8.8.8") == "internet"
+    assert footprint.where("192.168.1.20") == footprint.where("fe80::1") == "your network"
+    assert footprint.where("100.101.102.103") == footprint.where("fd7a:115c:a1e0::1") == "tailnet or VPN"
+    assert footprint.where("8.8.8.8") == "internet"
+    named = "\n".join(footprint.host_lines(_record(("100.101.102.103", ["phone.example.internal"]), ("127.0.0.1", ["localhost"]))))
+    assert re.search(r"phone.example.internal \(100.101.102.103\)\s+tailnet or VPN", named), named
 
 
 def test_with_no_record_it_says_so(box):

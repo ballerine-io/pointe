@@ -1147,7 +1147,8 @@ def _daemon_here(port: int) -> bool:
     return bool(health) and not health.get("node")
 
 
-def serve(port: int = PORT, state: Path = STATE) -> None:
+def serve(port: int = PORT, state: Path = STATE, record_hosts: bool = False) -> None:
+    """record_hosts: as the daemon's main (footprint.record_hosts), once the port is bound; the node's own run only."""
     import uvicorn
 
     if _daemon_here(port):
@@ -1159,6 +1160,9 @@ def serve(port: int = PORT, state: Path = STATE) -> None:
         sockets = guards.loopback_sockets(port)  # both families, as the daemon does
     except OSError as e:
         raise SystemExit(f"voice-node: cannot listen on 127.0.0.1:{port} and [::1]:{port} ({e.strerror})")
+    if record_hosts:
+        import footprint
+        footprint.record_hosts(state, who="node")
     server = uvicorn.Server(uvicorn.Config(node.app(), port=port, log_level="warning", proxy_headers=False,
                                            access_log=False))
 
@@ -1178,7 +1182,7 @@ def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(prog="node.py", description="Run this machine's node (bin/voice-node starts it)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("serve").add_argument("--port", type=int, default=PORT)
-    serve(parser.parse_args(argv).port)
+    serve(parser.parse_args(argv).port, record_hosts=True)
 
 
 if __name__ == "__main__":

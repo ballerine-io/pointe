@@ -14327,7 +14327,9 @@ agent_harness_module.STREAM = _direct_stream
 voices.CONFIGURED = _profile_voice
 
 
-def main() -> None:
+def main(record_hosts: bool = False) -> None:
+    """record_hosts: from the moment the port is bound, every host this process reaches goes to hosts.json, which
+    `pointe footprint` reads (an audit hook stays for the process's life: only for the daemon itself, never a test)."""
     import argparse
 
     import uvicorn
@@ -14344,6 +14346,9 @@ def main() -> None:
                          f"holds one of them, and a browser could reach it instead. Use another port: "
                          f"CLAUDE_VOICE_DAEMON_PORT=7870")
     logger.info(f"listening on 127.0.0.1:{port}" + (f" and [::1]:{port}" if len(sockets) > 1 else ", no IPv6 loopback here"))
+    if record_hosts:
+        import footprint
+        footprint.record_hosts(STATE_DIR)
     # proxy_headers off: uvicorn trusts X-Forwarded-For from loopback, where another account can send it
     SERVER = uvicorn.Server(uvicorn.Config(app, port=port, log_level="info", proxy_headers=False, access_log=False))
     SERVER.run(sockets=sockets)
@@ -14760,6 +14765,4 @@ async def read_route(request: Request):
 
 
 if __name__ == "__main__":
-    import footprint
-    footprint.record_hosts(STATE_DIR)  # every host this process reaches from here on: `pointe footprint` lists them
-    main()
+    main(record_hosts=True)
