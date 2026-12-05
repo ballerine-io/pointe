@@ -351,18 +351,21 @@ def record_hosts(folder: Path | None = None, every: float = 2.0) -> None:
     def hook(event, args):
         if event != "socket.connect" and event != "socket.sendto":
             return
-        address = args[1] if len(args) > 1 else None
-        if not isinstance(address, tuple) or len(address) < 2:
-            return  # a Unix socket: a file, not a host
-        ip, port = str(address[0]), address[1]
-        host = names.get(ip, ip)
-        with lock:
-            seen = record["hosts"].setdefault(host, {"ports": [], "first": time.time(), "count": 0})
-            seen["count"] += 1
-            seen["last"] = time.time()
-            if port not in seen["ports"]:
-                seen["ports"].append(port)
-        dirty.set()
+        try:  # an exception here would fail the connection itself
+            address = args[1] if len(args) > 1 else None
+            if not isinstance(address, tuple) or len(address) < 2:
+                return  # a Unix socket: a file, not a host
+            ip, port = str(address[0]), address[1]
+            host = names.get(ip, ip)
+            with lock:
+                seen = record["hosts"].setdefault(host, {"ports": [], "first": time.time(), "count": 0})
+                seen["count"] += 1
+                seen["last"] = time.time()
+                if port not in seen["ports"] and len(seen["ports"]) < 32:  # a call's audio reaches many ports of one host
+                    seen["ports"].append(port)
+            dirty.set()
+        except Exception:
+            pass
 
     def flush():
         while True:
