@@ -519,9 +519,9 @@ async def agent_conversation(run: Run) -> None:
     agent.pieces = list(REPLY)
     runner, url = await serve(agent.app())
     try:
-        if not (run.status().get("agents_setting") or {}).get("on"):  # Labs, Agents: on by default since 0.11.2
+        if not (run.status().get("agents_setting") or {}).get("on"):  # Settings, Agents: on by default since 0.11.2
             await run.click("#agents-on")
-        await run.until("the status says agents are on (Labs)", lambda: (run.status().get("agents_setting") or {}).get("on"))
+        await run.until("the status says agents are on (Settings, Agents)", lambda: (run.status().get("agents_setting") or {}).get("on"))
         await run.page_has("the agents section opens", "!document.getElementById('agents-body').hidden")
         await run.page_has("the Connect an agent form", "!!document.getElementById('agent-add') && "
                            "[...document.getElementById('agent-kind').options].some(o => o.value === 'openai')")

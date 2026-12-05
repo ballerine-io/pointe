@@ -13000,7 +13000,7 @@ async def _status(request: Request) -> dict:
             "presence": presence.status(PRESENCE, PREFS),  # the screens live now, and the hold's settings
             **_disclosure(request),
             **({"agents": {"count": len(AGENTS.store.agents)}} if agents.enabled() and _shows_invite(request) else {}),
-            # The Labs toggle: on, and whether POINTE_AGENTS decides instead of the saved setting (the toggle then
+            # Settings, Agents: on, and whether POINTE_AGENTS decides instead of the saved setting (the toggle then
             # says so and cannot change it until Pointe restarts without it).
             **({"agents_setting": {"on": agents.enabled(), "forced": agents.forced() is not None}}
                if _shows_invite(request) else {}),
@@ -13591,7 +13591,8 @@ async def page():
             .replace("{{QUICK}}", (here / "ui_quick.html").read_text())
             .replace("{{DIRECT}}", (here / "ui_direct.html").read_text())
             .replace("{{SINKS}}", (here / "ui_sinks.html").read_text())
-            .replace("{{INBOX}}", (here / "ui_inbox.html").read_text()))
+            .replace("{{INBOX}}", (here / "ui_inbox.html").read_text())
+            .replace("{{LABS}}", (here / "ui_labs.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
 
 

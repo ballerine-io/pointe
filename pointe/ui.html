@@ -1235,7 +1235,7 @@
   </section>
 
   <footer>
-    <button id="settingsbtn" onclick="openSettings()" title="Voice lock and meeting defaults">Settings</button>
+    <button id="settingsbtn" onclick="openSettings()" title="Settings">Settings</button>
     <button id="ctx" onclick="openCtx()" title="What the voice model holds"></button>
   </footer>
 </aside>
@@ -1345,6 +1345,7 @@
         <button type="button" data-section="g-permissions" onclick="settingsJump('g-permissions')">Permissions</button>
         <button type="button" data-section="g-approvals" onclick="settingsJump('g-approvals')">Approvals record</button>
         <button type="button" data-section="g-appearance" onclick="settingsJump('g-appearance')">Appearance</button>
+        <button type="button" data-section="g-labs" onclick="settingsJump('g-labs')">Labs</button>
         <button type="button" data-section="g-about" onclick="settingsJump('g-about')">About</button>
       </nav>
       <div class="spanel" id="set-panel">
@@ -1456,7 +1457,7 @@
         <section id="agents" class="group" aria-labelledby="agents-h" hidden>
           <h3 id="agents-h">Agents</h3>
           <div class="card">
-            <label class="tick"><input type="checkbox" id="agents-on" onchange="setAgentsOn(this.checked)"> Agents (Labs): OpenClaw, Hermes and other agents in your call</label>
+            <label class="tick"><input type="checkbox" id="agents-on" onchange="setAgentsOn(this.checked)"> Agents: OpenClaw, Hermes and other agents in your call</label>
             <div class="note" id="agents-forced" hidden></div>
             <div id="agents-body">
             <ul class="mlist" id="agents-list"></ul>
@@ -1701,6 +1702,7 @@
           </div>
           <div class="note foot">System follows this device's light or dark setting. The choice is kept in this browser.</div>
         </section>
+        <section class="group" id="g-labs" aria-labelledby="labs-h" hidden></section>  <!-- filled by ui_labs.html -->
         <section class="group" id="g-about">
           <h3>About</h3>
           <div class="card">
@@ -1859,6 +1861,7 @@
             <span class="spin"></span><span id="connectbtn-label"></span></button>
         </div>
         <div class="hint"><span id="connect-hint"></span> <button type="button" id="connect-phone" onclick="openSettings(); settingsJump('phone')" hidden></button></div>
+        <button type="button" class="pill" id="connect-agent" onclick="openSettings(); settingsJump('agents')" hidden></button>
       </li>
     </ul>
     <button id="newpill" hidden onclick="toBottom(true)">New ↓</button>
@@ -2095,6 +2098,7 @@
     if (window.muteFollow) muteFollow(status);
     if (window.skipFollow) skipFollow(status);
     if (window.directFollow) directFollow(status);
+    if (window.labsFollow) labsFollow(status);  // ui_labs.html
     showHeld(status);
     showVoiceLines(status);
     if (window.showInbox) showInbox(status);  // the home while no call is up (ui_inbox.html)
@@ -5945,5 +5949,6 @@
 {{QUICK}}
 {{DIRECT}}
 {{INBOX}}
+{{LABS}}
 </body>
 </html>

@@ -49,6 +49,7 @@ def page_html() -> str:
         .replace("{{DIRECT}}", (ROOT / "pointe" / "ui_direct.html").read_text())
         .replace("{{SINKS}}", (ROOT / "pointe" / "ui_sinks.html").read_text())
         .replace("{{INBOX}}", (ROOT / "pointe" / "ui_inbox.html").read_text())
+        .replace("{{LABS}}", (ROOT / "pointe" / "ui_labs.html").read_text())
     )
 
 

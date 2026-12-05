@@ -370,6 +370,13 @@ def fresh_state() -> None:
     STATE.mkdir(parents=True, exist_ok=True)
     LOG.unlink(missing_ok=True)
     (STATE / "sessions.json").unlink(missing_ok=True)  # a mode or session from the last run must not carry over
+    # A Mac that uses the Labs features (pointe/labs.py): the e2e runs drive meeting mode, people and challenge.
+    prefs = STATE / "prefs.json"
+    try:
+        saved = json.loads(prefs.read_text())
+    except (OSError, ValueError):
+        saved = {}
+    prefs.write_text(json.dumps({**saved, "labs.meeting": True, "labs.people": True, "labs.challenge": True}))
 
 
 def log_lines(pattern: str) -> list[str]:

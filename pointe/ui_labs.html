@@ -1,0 +1,77 @@
+<!-- Labs (labs.py, Settings, Labs): meeting mode, people on a shared machine and challenge, each off until turned on.
+     While one is off its way in is hidden: the Meeting and Challenge buttons, "Challenge it" in a brain dump, the
+     Meetings settings, and Invite a person. What is already on screen stays: a meeting or a challenge that runs ends
+     from its own button, and people already invited are listed until removed. A Mac that sends no `labs` shows
+     everything, as before. The first screen offers "Connect an agent" while none is connected.
+     Served inside ui.html at {{LABS}}; the apps say the same words (LabsCopy in Labs.swift; tests/test_labs.py). -->
+<style>
+  body.nolab-meeting #meetbtn, body.nolab-challenge #chlbtn, body.nolab-challenge #dump-challenge,
+  body.nolab-people #people-row, body.nolab-people #people-form, body.nolab-people #people-invite,
+  body.nolab-nopeople #people, body.nolab-nopeople #people-h, body.nolab-nopeople #people-trust { display: none !important; }
+  #connect-agent { margin-top: 4px; }
+  #connect-agent[hidden] { display: none; }
+</style>
+<script>
+  // The refusals are the daemon's own (labs.REFUSALS): the page never says them, the voice and a script do.
+  const LABS_COPY = {
+    title: 'Labs',
+    foot: 'Features still taking shape. Each stays off until you turn it on here, and the setting is saved on the Mac.',
+    meeting: 'Meeting mode',
+    meetingHint: 'Pointe sits in on a meeting, takes notes, and speaks only when you let it.',
+    meetingOff: 'Meeting mode is off. Turn it on in Settings, Labs.',
+    people: 'People on this machine',
+    peopleHint: 'Invite someone to talk to the sessions on this machine, or only to watch them.',
+    peopleOff: 'People on this machine is off. Turn it on in Settings, Labs, to invite a person.',
+    challenge: 'Challenge me',
+    challengeHint: 'The voice argues against your plan, one objection at a time. Nothing is sent while it is on.',
+    challengeOff: 'Challenge is off. Turn it on in Settings, Labs.',
+    failed: 'Not changed: the Mac did not answer.',
+  };
+  // The first screen's way to an agent: the words of the apps' Settings row (AgentsCopy.add).
+  const AGENTS_FIRST = {label: 'Connect an agent', title: 'OpenClaw, Hermes or any agent that speaks A2A, in the same call as your sessions'};
+  const LAB_NAMES = ['meeting', 'people', 'challenge'];
+  const labBusy = {};
+  (function buildLabs() {
+    const box = $('g-labs'), head = el('h3', '', LABS_COPY.title);
+    head.id = 'labs-h';
+    box.append(head);
+    for (const name of LAB_NAMES) {
+      const card = el('div', 'card'), tick = el('label', 'tick'), input = document.createElement('input');
+      input.type = 'checkbox'; input.id = `lab-${name}`; input.onchange = () => setLab(name, input.checked);
+      const hint = el('div', 'hint', LABS_COPY[name + 'Hint']);
+      hint.id = `lab-${name}-hint`; input.setAttribute('aria-describedby', hint.id);
+      tick.append(input, ' ', el('span', '', LABS_COPY[name]));
+      card.append(tick, hint);
+      box.append(card);
+    }
+    const err = el('div', 'err'); err.id = 'labs-err'; err.setAttribute('role', 'alert');
+    box.append(err, el('div', 'note foot', LABS_COPY.foot));
+    text('connect-agent', AGENTS_FIRST.label); $('connect-agent').title = AGENTS_FIRST.title;
+  })();
+  function labsFollow(s) {
+    const labs = s && s.labs, off = name => !!labs && labs[name] === false;
+    const meeting = !!(s && s.meeting && s.meeting.on), challenge = !!(s && s.challenge && s.challenge.on);
+    const people = (s && Array.isArray(s.people) && s.people.length) || (s && s.people_invite);
+    const body = document.body.classList;
+    body.toggle('nolab-meeting', off('meeting') && !meeting);  // a meeting that runs ends from its own button
+    body.toggle('nolab-challenge', off('challenge') && !challenge);
+    body.toggle('nolab-people', off('people'));
+    body.toggle('nolab-nopeople', off('people') && !people);  // invited before: listed, and removable, until removed
+    if ($('g-meetings').hidden !== off('meeting')) $('g-meetings').hidden = off('meeting');
+    const mine = !!labs && canInvite && !remotePage;  // the daemon takes a change only from the owner's screens
+    if ($('g-labs').hidden === mine) $('g-labs').hidden = !mine;
+    if (mine) for (const name of LAB_NAMES) if (!labBusy[name] && $(`lab-${name}`).checked !== !!labs[name]) $(`lab-${name}`).checked = !!labs[name];
+    // The first screen: a way to an agent while none is connected, on the owner's page with agents on. The button is
+    // in the connect card, which the conversation replaces once it has a line.
+    const pill = $('connect-agent'), setting = s && s.agents_setting, none = !(s && s.agents && s.agents.count);
+    const offer = !!(setting && setting.on && none && canInvite && !remotePage);
+    if (pill && pill.hidden === offer) pill.hidden = !offer;
+  }
+  async function setLab(name, on) {
+    labBusy[name] = true; text('labs-err', '');
+    const r = await postSafe('/voice/prefs', {[`labs.${name}`]: on});
+    labBusy[name] = false;
+    if (!r.ok) { $(`lab-${name}`).checked = !on; text('labs-err', r.detail || LABS_COPY.failed); }
+    refresh();
+  }
+</script>
