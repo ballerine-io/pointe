@@ -67,6 +67,8 @@ class Daemon:
         (self.state / "token").write_text(self.token)
         (self.state / "first-hello").write_text("")
         (self.state / "config.json").write_text(json.dumps({"machine": name, "owner": owner}))
+        # A Mac that uses the Labs features (pointe/labs.py): the fleet invites people, off in a new state folder.
+        (self.state / "prefs.json").write_text(json.dumps({"labs.meeting": True, "labs.people": True, "labs.challenge": True}))
         self.extra = dict(env or {})
         self.proc: subprocess.Popen | None = None
         self.starts = 0
