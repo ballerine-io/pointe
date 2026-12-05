@@ -375,7 +375,7 @@ struct CallView: View {
                                     },
                                     more: { showDumpReview = false; await dumpAction("more") },
                                     read: { await dumpAction("read") },
-                                    challenge: { showDumpReview = false; await challenge("start") },
+                                    challenge: LabsRule.challenge(status) ? { showDumpReview = false; await challenge("start") } : nil,
                                     discard: { showDumpReview = false; await dumpAction("discard") },
                                     close: { dumpReviewClosed = dump.id; showDumpReview = false })
                         .presentationDetents([.large])
@@ -617,14 +617,16 @@ struct CallView: View {
                 #if os(iOS)  // first, as in the design; the Mac shows them as chips in its title strip
                 QuickButton(offDefault: QuickRule.offDefault(quickModel)) { showQuick = true }
                 #endif
-                Button { openMeetingStart() } label: {
-                    Image(systemName: "person.3.fill").font(.brand(.subheadline, .semibold))
-                        .frame(width: 36, height: 36).background(Brand.raised, in: Circle())
-                        .touchTarget(width: 36, height: 36)
+                if LabsRule.meeting(status) {  // Settings, Labs (Labs.swift)
+                    Button { openMeetingStart() } label: {
+                        Image(systemName: "person.3.fill").font(.brand(.subheadline, .semibold))
+                            .frame(width: 36, height: 36).background(Brand.raised, in: Circle())
+                            .touchTarget(width: 36, height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Start a meeting")
+                    .accessibilityIdentifier("startMeeting")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Start a meeting")
-                .accessibilityIdentifier("startMeeting")
                 menu
             }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)  // chrome, like a navigation bar: the words below it take the room
@@ -724,7 +726,7 @@ struct CallView: View {
                                 if demo == nil { PhoneTalk.shared.outside = on }
                                 #endif
                             },
-                            setAgents: setAgents,
+                            setAgents: setAgents, setLab: setLab,
                             open: { settingsNext = $0; showCallSettings = false },
                             challenge: { Task { await challenge(challengeOn ? "end" : "start") } },
                             unpair: { if demo != nil { call.hangUp() }; unpair() }, unpairs: link.pairing?.label, addMachine: pairAgain)
@@ -1491,6 +1493,14 @@ struct CallView: View {
         Task {
             if demo != nil { return }
             if !(await savePrefs(["agents.on": on])) { problem = AgentsCopy.switchFailed }
+        }
+    }
+
+    /// Settings → Labs. A demo plays along on its own status, so its buttons come and go as on a Mac.
+    private func setLab(_ name: String, _ on: Bool) {
+        Task {
+            if demo != nil { status?.labs?.set(name, on); return }
+            if !(await savePrefs(["labs.\(name)": on])) { problem = LabsCopy.failed }
         }
     }
 

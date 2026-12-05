@@ -5,6 +5,7 @@ command line; only the owner's screens switch them; and the page and both apps s
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -163,3 +164,27 @@ def test_only_the_owners_screens_switch_labs(d, monkeypatch):
     monkeypatch.setattr(d, "_shows_invite", lambda request: True)  # this Mac's page, or the owner's app
     assert client_for(d).post("/voice/prefs", json={"labs.people": not before}).status_code == 200
     assert d.PREFS.get("labs.people") is (not before)
+
+
+# ---------- the same words everywhere ----------
+
+def _swift(file: str, enum: str) -> dict:
+    text = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / file).read_text()
+    block = text[text.index(f"enum {enum}"):]
+    block = block[:block.index("\n}\n")]
+    return dict(re.findall(r'static let (\w+) = "((?:[^"\\]|\\.)*)"', block))
+
+
+def _page(name: str) -> dict:
+    text = (ROOT / "pointe" / "ui_labs.html").read_text()
+    block = text[text.index(f"const {name} = {{"):]
+    block = block[:block.index("};")]
+    return {k: v.replace("\\'", "'") for k, v in re.findall(r"(\w+): '((?:[^'\\]|\\.)*)'", block)}
+
+
+def test_the_page_and_the_apps_say_the_same_words():
+    page, app = _page("LABS_COPY"), _swift("Labs.swift", "LabsCopy")
+    assert page == app, "ui_labs.html LABS_COPY and Labs.swift LabsCopy"
+    for name in labs.FEATURES:
+        assert page[f"{name}Off"] == labs.REFUSALS[name]
+    assert not [w for w in page.values() if "—" in w], "no em-dash in what a person reads"

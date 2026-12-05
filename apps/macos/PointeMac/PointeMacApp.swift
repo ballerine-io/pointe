@@ -79,7 +79,9 @@ struct PointeCommands: Commands {
             Button(MacMenu.deny) { model.ask(.deny) }.keyboardShortcut("d").disabled(!open || model.session.waiting.isEmpty)
             Divider()
             Button(MacMenu.sessions) { model.ask(.sessions) }.keyboardShortcut("s", modifiers: [.command, .shift]).disabled(!open)
-            Button(MacMenu.meeting) { model.ask(.meeting) }.keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!open)
+            if model.session.meetingShown {  // Settings, Labs
+                Button(MacMenu.meeting) { model.ask(.meeting) }.keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!open)
+            }
             Button(MacMenu.briefing) { model.ask(.briefing) }.keyboardShortcut("b", modifiers: [.command, .shift]).disabled(!open)
             Button(MacMenu.nightShift) { model.ask(.nightShift) }.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(!open)
             Button(MacMenu.machines) { model.ask(.machines) }.disabled(!open)

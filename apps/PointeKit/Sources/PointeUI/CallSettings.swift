@@ -18,7 +18,11 @@ struct CallSettingsModel: Equatable, Sendable {
     var whisper: Bool?  // nil: this Mac has no whisper mode
     var machines = false
     var agents = false  // the Mac runs agents: Settings → Agents
-    var agentsSetting: API.AgentsSetting?  // Settings → Labs → Agents; nil from an older Mac or a screen not the owner's
+    var agentCount = 0  // none yet: the row says Connect an agent
+    var agentsSetting: API.AgentsSetting?  // Settings → Agents, the switch; nil from an older Mac or a screen not the owner's
+    var labs: API.Labs?  // Settings → Labs; nil from an older Mac
+    var meetingShown = true  // LabsRule: Start a meeting and Meeting settings
+    var challengeShown = true  // LabsRule: Challenge
     var meetingOn = false
     var meetingEnded = false
     var challengeOn = false
@@ -50,7 +54,11 @@ struct CallSettingsModel: Equatable, Sendable {
         whisper = status?.whisper.map { $0.on }
         machines = status?.machines != nil
         agents = status?.agents != nil
+        agentCount = status?.agents?.count ?? 0
         agentsSetting = status?.agents_setting
+        labs = status?.labs
+        meetingShown = LabsRule.meeting(status)
+        challengeShown = LabsRule.challenge(status)
         meetingOn = status?.meeting?.isOn == true
         meetingEnded = status?.meeting?.isEnded == true
         challengeOn = status?.challenge?.on == true
@@ -89,6 +97,8 @@ struct CallSettingsActions {
     var setDriveSuggest: (Bool) -> Void = { _ in }
     var setOutside: (Bool) -> Void = { _ in }
     var setAgents: (Bool) -> Void = { _ in }
+    /// Settings → Labs: "meeting", "people" or "challenge", on or off.
+    var setLab: (String, Bool) -> Void = { _, _ in }
     var open: (CallSettingsLink) -> Void = { _ in }
     var challenge: () -> Void = {}
     /// Out of a demo it is the owner's (PointeRoot): the call ends only once Face ID passed.
@@ -115,6 +125,7 @@ struct CallSettingsSheet: View, Equatable {
     @State private var autoJoinWanted: Bool?
     @State private var outsideWanted: Bool?
     @State private var agentsWanted: Bool?
+    @State private var labsWanted: [String: Bool] = [:]
     @State private var unpairAsked = false
     @AppStorage(SeveralMachines.key) private var severalMachines = SeveralMachines.byDefault
     #if os(macOS)
@@ -256,23 +267,42 @@ struct CallSettingsSheet: View, Equatable {
                 KickerSection("Call") {
                     row("Sessions and mode", "rectangle.stack", .sessions)
                     if model.machines { row(MachinesCopy.title, "desktopcomputer", .machines).accessibilityIdentifier("machinesItem") }
-                    if model.agents { row(AgentsCopy.title, "person.crop.circle.badge.checkmark", .agents).accessibilityIdentifier("agentsItem") }
                     #if os(macOS)  // the Mac is the side that shows the code a phone pairs with
                     if !model.demo { row(PhoneCopy.title, "iphone", .phone).accessibilityIdentifier("phoneItem") }
                     #endif
-                    if !model.meetingOn { row("Start a meeting", "person.3", .meetingStart) }
+                    if !model.meetingOn && model.meetingShown { row("Start a meeting", "person.3", .meetingStart) }
                     if model.meetingEnded { row("The meeting that ended", "doc.text", .meetingEnd).accessibilityIdentifier("reopenMeetingEnd") }
                     row(BriefingCopy.title, "sun.horizon", .briefing)
                     row(NightShiftCopy.title, "moon.stars", .nightShift).accessibilityIdentifier("nightShiftItem")
-                    Button { dismiss(); act.challenge() } label: {
-                        Label(model.challengeOn ? ChallengeCopy.end : ChallengeCopy.menuItem, systemImage: "figure.fencing")
+                    if model.challengeShown {
+                        Button { dismiss(); act.challenge() } label: {
+                            Label(model.challengeOn ? ChallengeCopy.end : ChallengeCopy.menuItem, systemImage: "figure.fencing")
+                        }
+                        .disabled(!model.challengeOpen)
+                        .accessibilityIdentifier("menu.challenge")
                     }
-                    .disabled(!model.challengeOpen)
-                    .accessibilityIdentifier("menu.challenge")
+                }
+                if model.agents || (model.agentsSetting != nil && !model.demo) {
+                    Section {
+                        if let agents = model.agentsSetting, !model.demo {
+                            Toggle(isOn: Binding(get: { agentsWanted ?? agents.on }, set: { agentsWanted = $0; act.setAgents($0) })) {
+                                Label(AgentsCopy.setting, systemImage: "person.crop.circle.badge.checkmark")
+                            }
+                            .disabled(agents.forced)
+                            .accessibilityHint(AgentsCopy.settingHelp)
+                            .accessibilityIdentifier("agentsSetting")
+                        }
+                        if model.agents {
+                            row(model.agentCount == 0 ? AgentsCopy.add : AgentsCopy.title, "plus.bubble", .agents).accessibilityIdentifier("agentsItem")
+                        }
+                    } header: { Text(AgentsCopy.title).brandKicker() } footer: {
+                        Text(model.agentsSetting?.forced == true ? AgentsCopy.forced(model.agentsSetting?.on == true) : AgentsCopy.settingHelp)
+                            .font(.brand(.footnote)).foregroundStyle(Brand.muted).accessibilityIdentifier("agentsFooter")
+                    }
                 }
                 KickerSection("More settings") {
                     row(BriefingCopy.settingsItem, "clock", .briefingSettings)
-                    row("Meeting settings", "gearshape", .meetingSettings)
+                    if model.meetingShown { row("Meeting settings", "gearshape", .meetingSettings) }
                     row(AlertCopy.section, "bell.badge", .alerts)
                     if model.voiceLock { row(VoiceLockCopy.title, "lock.shield", .voiceLock) }
                     row(VoicesCopy.title, "waveform", .voices).accessibilityIdentifier("voicesItem")
@@ -297,7 +327,7 @@ struct CallSettingsSheet: View, Equatable {
                     if let line = model.local { Label(line, systemImage: "desktopcomputer").accessibilityIdentifier("localMode") }  // read-only
                     row(AboutCopy.title, "info.circle", .about).accessibilityIdentifier("aboutSetting")
                 }
-                if !model.demo && (labsOnPhone || model.agentsSetting != nil) {
+                if !model.demo && (labsOnPhone || model.labs != nil) {
                     Section {
                         #if os(iOS)
                         Toggle(MachineCopy.labs, isOn: Binding(get: { severalMachines }, set: { severalMachines = $0 }))
@@ -306,15 +336,12 @@ struct CallSettingsSheet: View, Equatable {
                             Button(MachineCopy.add, systemImage: "plus") { act.open(.pairMachine) }.accessibilityIdentifier("settingsAddMachine")
                         }
                         #endif
-                        if let agents = model.agentsSetting {
-                            Toggle(isOn: Binding(get: { agentsWanted ?? agents.on }, set: { agentsWanted = $0; act.setAgents($0) })) {
-                                Label(AgentsCopy.labs, systemImage: "person.crop.circle.badge.checkmark")
-                            }
-                            .disabled(agents.forced)
-                            .accessibilityHint(AgentsCopy.labsHelp)
-                            .accessibilityIdentifier("agentsSetting")
+                        if let labs = model.labs {
+                            lab("meeting", LabsCopy.meeting, LabsCopy.meetingHint, "person.3", labs.meeting)
+                            lab("people", LabsCopy.people, LabsCopy.peopleHint, "person.2", labs.people)
+                            lab("challenge", LabsCopy.challenge, LabsCopy.challengeHint, "figure.fencing", labs.challenge)
                         }
-                    } header: { Text("Labs") } footer: {
+                    } header: { Text(LabsCopy.title) } footer: {
                         Text(labsFooter).font(.brand(.footnote)).foregroundStyle(Brand.muted).accessibilityIdentifier("labsFooter")
                     }
                 }
@@ -347,6 +374,7 @@ struct CallSettingsSheet: View, Equatable {
             .onChange(of: model.neverForSession) { neverWanted = nil }
             .onChange(of: model.autoJoin) { autoJoinWanted = nil }
             .onChange(of: model.agentsSetting) { agentsWanted = nil }
+            .onChange(of: model.labs) { labsWanted = [:] }
             .sheetTitle("Settings")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.buttonStyle(.automatic) } }
         }
@@ -363,10 +391,21 @@ struct CallSettingsSheet: View, Equatable {
         #if os(iOS)
         lines.append(MachineCopy.labsHelp)
         #endif
-        if let agents = model.agentsSetting {
-            lines.append(agents.forced ? AgentsCopy.forced(agents.on) : AgentsCopy.labsHelp)
-        }
+        if model.labs != nil { lines.append(LabsCopy.foot) }
         return lines.joined(separator: " ")
+    }
+
+    /// One switch of Settings → Labs: moves at the tap; the Mac's word replaces it on the next status.
+    private func lab(_ name: String, _ title: String, _ hint: String, _ symbol: String, _ on: Bool) -> some View {
+        Toggle(isOn: Binding(get: { labsWanted[name] ?? on }, set: { labsWanted[name] = $0; act.setLab(name, $0) })) {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(hint).font(.brand(.footnote)).foregroundStyle(Brand.muted)
+                }
+            } icon: { Image(systemName: symbol) }
+        }
+        .accessibilityIdentifier("lab.\(name)")
     }
 
     /// A row that opens its own sheet: this one closes first.

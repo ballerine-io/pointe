@@ -1,0 +1,61 @@
+import SwiftUI
+
+// Settings → Labs (pointe/labs.py): meeting mode, people on a shared machine and challenge, each off until turned on.
+// While one is off its way in is hidden: Start a meeting (the top bar, Settings, the Mac's Call menu), Meeting settings,
+// Challenge in Settings and in a brain dump's review, People in Machines and its Invite. What is already on screen
+// stays: a meeting or a challenge that runs ends from its own button, and people already invited are listed until
+// removed. A Mac that sends no `labs` (an older one) shows everything, as before.
+
+extension API {
+    /// Each one on or off, as the Mac decided (labs.py). Nil from an older Mac.
+    struct Labs: Decodable, Equatable, Sendable {
+        var meeting = true
+        var people = true
+        var challenge = true
+
+        /// A switch moved on this screen: "meeting", "people" or "challenge".
+        mutating func set(_ name: String, _ on: Bool) {
+            switch name {
+            case "meeting": meeting = on
+            case "people": people = on
+            case "challenge": challenge = on
+            default: break
+            }
+        }
+    }
+}
+
+/// The page says the same words (LABS_COPY in pointe/ui_labs.html; tests/test_labs.py).
+enum LabsCopy {
+    static let title = "Labs"
+    static let foot = "Features still taking shape. Each stays off until you turn it on here, and the setting is saved on the Mac."
+    static let meeting = "Meeting mode"
+    static let meetingHint = "Pointe sits in on a meeting, takes notes, and speaks only when you let it."
+    static let meetingOff = "Meeting mode is off. Turn it on in Settings, Labs."
+    static let people = "People on this machine"
+    static let peopleHint = "Invite someone to talk to the sessions on this machine, or only to watch them."
+    static let peopleOff = "People on this machine is off. Turn it on in Settings, Labs, to invite a person."
+    static let challenge = "Challenge me"
+    static let challengeHint = "The voice argues against your plan, one objection at a time. Nothing is sent while it is on."
+    static let challengeOff = "Challenge is off. Turn it on in Settings, Labs."
+    static let failed = "Not changed: the Mac did not answer."
+}
+
+/// Where each way in shows. Every rule is true for a status with no `labs`.
+enum LabsRule {
+    /// Start a meeting: while meeting mode is on, or a meeting runs (its button ends it).
+    static func meeting(_ status: API.Status?) -> Bool {
+        status?.labs?.meeting != false || status?.meeting?.isOn == true
+    }
+
+    /// Challenge: while it is on in Labs, or a challenge runs.
+    static func challenge(_ status: API.Status?) -> Bool {
+        status?.labs?.challenge != false || status?.challenge?.on == true
+    }
+
+    /// Invite a person: while people is on in Labs.
+    static func invite(_ status: API.Status?) -> Bool { status?.labs?.people != false }
+
+    /// People in Machines: while one may be invited, or somebody already is (listed, and removable).
+    static func people(_ status: API.Status?) -> Bool { invite(status) || !(status?.people ?? []).isEmpty }
+}

@@ -94,7 +94,8 @@ struct API {
         @Tolerant var people_settings: PeopleSettings?
         @Tolerant var disclosure: Disclosure? // once after a machine is added: where your voice sends its transcripts, until dismissed
         @Tolerant var agents: AgentsFlag?     // the Mac runs agents (Agents.swift); nil from a Mac without them or with them off
-        @Tolerant var agents_setting: AgentsSetting?  // Settings, Labs, Agents: the owner's switch; nil from an older Mac
+        @Tolerant var agents_setting: AgentsSetting?  // Settings, Agents: the owner's switch; nil from an older Mac
+        @Tolerant var labs: Labs?             // Settings, Labs: meeting mode, people, challenge (Labs.swift); nil from an older Mac
         @Tolerant var agent_disclosure: AgentDisclosure?  // once after an agent is added: which services hear it, until OK
         @Tolerant var direct: Direct?         // a direct conversation with an agent (Direct.swift); nil outside one
         @Tolerant var voice_lines: [VoiceLine]?  // what a voice-only control just did, and why (voice_lines.py)

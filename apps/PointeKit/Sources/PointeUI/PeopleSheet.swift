@@ -181,7 +181,7 @@ struct PeopleSheet: View {
                 } footer: {
                     Group { Text(PeopleCopy.trust(account: status?.account)).accessibilityIdentifier("peopleTrust") }.brandFootnote()
                 }
-                Section { inviteSection }
+                if LabsRule.invite(status) { Section { inviteSection } }  // Settings, Labs: off, those invited stay listed
                 if let settings = model.settings { canDo(settings) }
             }
             .scrollContentBackground(.hidden)

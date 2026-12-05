@@ -230,6 +230,9 @@ public final class MacSession: CallShell {
         return needCount > 0 ? MacCopy.needYou(needCount) : stateTitle
     }
 
+    /// Start a Meeting in the Call menu: while meeting mode is on in Settings, Labs (Labs.swift).
+    public var meetingShown: Bool { LabsRule.meeting(status) }
+
     /// The agents of this Mac, for the menus' "Talk to <agent>" (Direct.swift).
     public var agents: [String] { DirectRule.agents(status) }
     /// The agent the call is in a direct conversation with; nil outside one.

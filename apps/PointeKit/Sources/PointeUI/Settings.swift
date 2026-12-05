@@ -68,7 +68,7 @@ struct MachinesSheet: View {
                 } footer: {
                     if pairMachine != nil { Text(MachineCopy.pairOrAdd).brandFootnote() }
                 }
-                if people != nil, status?.can_invite == true {  // only where the Mac would show an invite
+                if people != nil, status?.can_invite == true, LabsRule.people(status) {  // where the Mac would show an invite; Settings, Labs
                     Section {
                         Button { showPeople = true } label: {
                             LabeledContent {

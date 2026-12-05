@@ -213,7 +213,7 @@ struct BrainDumpReview: View {
     let send: (DumpTarget) async -> Bool
     let more: () async -> Void
     let read: () async -> Void
-    let challenge: () async -> Void
+    let challenge: (() async -> Void)?  // nil: challenge is off in Settings, Labs
     let discard: () async -> Void
     let close: () -> Void
     @State private var text = ""
@@ -301,7 +301,7 @@ struct BrainDumpReview: View {
                     HStack(spacing: 8) {
                         quiet(BrainDumpCopy.addMore, id: "dump.more") { await more() }
                         quiet(BrainDumpCopy.readBack, id: "dump.read") { await read() }
-                        quiet(ChallengeCopy.fromDump, id: "dump.challenge") { await challenge() }
+                        if let challenge { quiet(ChallengeCopy.fromDump, id: "dump.challenge") { await challenge() } }
                     }
                     Button(role: .destructive) {
                         if discardSure { discardSure = false; Task { await discard() } } else {
