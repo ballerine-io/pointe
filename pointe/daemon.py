@@ -14349,9 +14349,13 @@ def main(record_hosts: bool = False) -> None:
     if record_hosts:
         import footprint
         footprint.record_hosts(STATE_DIR)
+    claude_code.clear_stops(STATE_DIR)  # a stop the last run left must not end a turn of this one
     # proxy_headers off: uvicorn trusts X-Forwarded-For from loopback, where another account can send it
     SERVER = uvicorn.Server(uvicorn.Config(app, port=port, log_level="info", proxy_headers=False, access_log=False))
-    SERVER.run(sockets=sockets)
+    try:
+        SERVER.run(sockets=sockets)
+    finally:
+        claude_code.clear_stops(STATE_DIR)
 
 
 # ---------- whisper mode (whisper.py holds the rules) ----------

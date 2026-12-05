@@ -133,7 +133,8 @@ def test_a_redirect_waits_for_the_stop_to_land_before_its_request_goes(d, monkey
         await asyncio.sleep(0.5)
         assert delivered == []  # Claude Code would read it inside the turn being stopped
         flag = stop_flag(s, s.transcript)
-        flag.rename(flag.with_name(flag.name + ".taken"))  # what the hook does
+        (tmp_path / "stop-taken").mkdir()
+        flag.rename(tmp_path / "stop-taken" / flag.name)  # what the hook does
         await asyncio.wait_for(asyncio.create_task(d._watch_stop(s, s.stop_asked_at)), 2)
         await asyncio.wait_for(dispatch, 2)
 
@@ -150,6 +151,21 @@ def test_a_turn_that_ends_on_its_own_drops_its_stop(d, monkeypatch, tmp_path):
     assert not (tmp_path / "stop" / "c0ffee-1234").exists() and s.stop_asked_at is None
 
 
+@pytest.fixture
+def daemon_pid():
+    """A process that looks like a running daemon to the hook (its command names pointe/daemon.py)."""
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)", "pointe/daemon.py"])
+    yield proc.pid
+    proc.kill()
+    proc.wait()
+
+
+def _gone_pid() -> int:
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    proc.wait()
+    return proc.pid
+
+
 def _hook(state: Path, event: dict) -> str:
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_VOICE")}
     env["CLAUDE_VOICE_STATE"] = str(state)
@@ -157,18 +173,19 @@ def _hook(state: Path, event: dict) -> str:
                           timeout=10).stdout
 
 
-def test_the_hook_ends_the_turn_once_for_its_own_session_only(tmp_path):
+def test_the_hook_ends_the_turn_once_for_its_own_session_only(tmp_path, daemon_pid):
     pre = {"hook_event_name": "PreToolUse", "session_id": "c0ffee-1234", "tool_name": "Bash"}
+    stop = f"{time.time()} {daemon_pid}\n"
     assert _hook(tmp_path, pre) == ""  # nothing waiting: no decision, the normal flow
     (tmp_path / "stop").mkdir()
-    (tmp_path / "stop" / "other-5678").write_text("1")
+    (tmp_path / "stop" / "other-5678").write_text(stop)
     assert _hook(tmp_path, pre) == ""  # another session's stop
-    (tmp_path / "stop" / "c0ffee-1234").write_text("1")
+    (tmp_path / "stop" / "c0ffee-1234").write_text(stop)
     out = json.loads(_hook(tmp_path, pre))
     assert out["continue"] is False and out["hookSpecificOutput"]["permissionDecision"] == "deny"
-    assert (tmp_path / "stop" / "c0ffee-1234.taken").exists()
+    assert (tmp_path / "stop-taken" / "c0ffee-1234").exists() and not (tmp_path / "stop" / "c0ffee-1234").exists()
     assert _hook(tmp_path, pre) == ""  # taken once
-    (tmp_path / "stop" / "c0ffee-1234").write_text("1")
+    (tmp_path / "stop" / "c0ffee-1234").write_text(stop)
     post = json.loads(_hook(tmp_path, {**pre, "hook_event_name": "PostToolUse"}))
     assert post == {"continue": False, "stopReason": "Stopped: the user said stop to the voice."}
 
@@ -201,12 +218,55 @@ def test_with_no_stop_waiting_the_hook_ends_in_the_shell_claude_code_starts(tmp_
     assert ran.read_text() == "ran\n"
 
 
-def test_through_its_command_the_hook_still_ends_its_own_sessions_turn(tmp_path):
+def test_through_its_command_the_hook_still_ends_its_own_sessions_turn_and_then_ends_in_the_shell_again(tmp_path, daemon_pid):
+    """A taken stop goes to stop-taken, outside the folder the command checks: the next tool call starts no script."""
     state = tmp_path / "state"
     (state / "stop").mkdir(parents=True)
-    (state / "stop" / "c0ffee-1234").write_text("1")
-    got = _as_claude_code_runs_it(state, ROOT, {"hook_event_name": "PreToolUse", "session_id": "c0ffee-1234", "tool_name": "Bash"})
-    assert json.loads(got.stdout)["continue"] is False and (state / "stop" / "c0ffee-1234.taken").exists()
+    (state / "stop" / "c0ffee-1234").write_text(f"{time.time()} {daemon_pid}\n")
+    event = {"hook_event_name": "PreToolUse", "session_id": "c0ffee-1234", "tool_name": "Bash"}
+    got = _as_claude_code_runs_it(state, ROOT, event)
+    assert json.loads(got.stdout)["continue"] is False and (state / "stop-taken" / "c0ffee-1234").exists()
+    assert list((state / "stop").iterdir()) == []
+
+
+@pytest.mark.parametrize("left", ["gone", "not the daemon", "an older file"])
+def test_a_stop_left_by_a_pointe_that_ended_never_ends_a_later_turn(tmp_path, left):
+    """Pointe killed, or the Mac restarted, with a stop waiting: the session resumed later is not stopped, the file goes,
+    and the hooks end in the shell again."""
+    state = tmp_path / "state"
+    (state / "stop").mkdir(parents=True)
+    said = {"gone": f"{time.time()} {_gone_pid()}\n", "not the daemon": f"{time.time()} {os.getpid()}\n",
+            "an older file": f"{time.time()}\n"}[left]
+    (state / "stop" / "c0ffee-1234").write_text(said)
+    (state / "stop" / "other-5678").write_text(said)
+    got = _as_claude_code_runs_it(state, ROOT, {"hook_event_name": "PostToolUse", "session_id": "c0ffee-1234"})
+    assert (got.returncode, got.stdout) == (0, "") and list((state / "stop").iterdir()) == []
+    assert not (state / "stop-taken").exists()
+
+
+def test_the_daemon_clears_stops_at_its_start_and_its_end(tmp_path):
+    from harnesses.claude_code import clear_stops
+
+    for folder in ("stop", "stop-taken"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "c0ffee-1234").write_text("1 2\n")
+    clear_stops(tmp_path)
+    assert not list((tmp_path / "stop").iterdir()) and not list((tmp_path / "stop-taken").iterdir())
+    text = (ROOT / "pointe" / "daemon.py").read_text()
+    main = text[text.index("def main(record_hosts"):]
+    main = main[:main.index("\n\n\n")]
+    assert main.index("claude_code.clear_stops(STATE_DIR)") < main.index("SERVER.run(") < main.rindex("claude_code.clear_stops(STATE_DIR)")
+    assert "finally:" in main
+
+
+def test_pointe_stop_clears_them_too(tmp_path):
+    for folder in ("stop", "stop-taken"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "c0ffee-1234").write_text("1 2\n")
+    env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "CLAUDE_VOICE_STATE": str(tmp_path), "CLAUDE_VOICE_DAEMON_PORT": "7986"}
+    got = subprocess.run([str(ROOT / "bin" / "voice-daemon"), "stop"], env=env, capture_output=True, text=True, timeout=30)
+    assert got.returncode == 0, got.stderr
+    assert not list((tmp_path / "stop").iterdir()) and not list((tmp_path / "stop-taken").iterdir())
 
 
 def test_every_harness_declares_how_it_stops():

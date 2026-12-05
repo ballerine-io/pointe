@@ -53,6 +53,7 @@ case "$MODE" in
       for _ in $(seq 1 20); do "$LISTENERS" taken "$PORT" || break; sleep 0.25; done
     fi
     rm -f "$PIDFILE" "$STATE/daemon.root"
+    rm -f "$STATE"/stop/* "$STATE"/stop-taken/*  # a stop left now would end a turn after Pointe is gone
     # The local text model holds about 17 GB of memory: stopping the voice frees it.
     [ -f "$STATE/local/server.pid" ] && uv run --no-sync --project "$ROOT" python -I "$ROOT/pointe/local.py" stop
     echo "stopped"; exit 0 ;;

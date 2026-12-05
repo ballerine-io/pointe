@@ -235,12 +235,11 @@ class ClaudeCode(Harness):
         if path is None:
             return False
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        path.write_text(f"{time.time()}\n")
+        path.write_text(f"{time.time()} {os.getpid()}\n")  # the hook honours it only while this process runs
         return True
 
     def stop_landed(self, session) -> bool:
-        path = stop_flag(session, self.transcript_path(session))
-        taken = path.with_name(path.name + ".taken") if path else None
+        taken = _taken(stop_flag(session, self.transcript_path(session)))
         if taken is None or not taken.exists():
             return False
         taken.unlink(missing_ok=True)
@@ -248,7 +247,7 @@ class ClaudeCode(Harness):
 
     def drop_stop(self, session) -> None:
         path = stop_flag(session, self.transcript_path(session))
-        for p in (path, path.with_name(path.name + ".taken")) if path else ():
+        for p in (path, _taken(path)) if path else ():
             p.unlink(missing_ok=True)
 
     def transcript_path(self, session) -> str:
@@ -315,6 +314,20 @@ PORT_ENV = "CLAUDE_VOICE_DAEMON_PORT"
 
 
 STOP_DIR = "stop"  # under the state folder; bin/voice-stop-hook reads the same name
+# Where the hook moves a stop it took: outside STOP_DIR, whose files alone make hooks/hooks.json start the script.
+STOP_TAKEN_DIR = "stop-taken"
+
+
+def _taken(path: Path | None) -> Path | None:
+    return path.parent.parent / STOP_TAKEN_DIR / path.name if path else None
+
+
+def clear_stops(state_dir) -> None:
+    """Every stop left by a Pointe that ended: at the daemon's start and stop. A stop names the process that left it
+    (bin/voice-stop-hook drops one whose process is gone), so none may end a turn of a session resumed later."""
+    for folder in (STOP_DIR, STOP_TAKEN_DIR):
+        for path in (Path(state_dir) / folder).glob("*"):
+            path.unlink(missing_ok=True)
 
 
 def stop_flag(session, transcript: str) -> Path | None:
