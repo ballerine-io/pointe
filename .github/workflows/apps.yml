@@ -14,6 +14,7 @@ on:
       - ".github/workflows/apps.yml"
       - "bin/pointe"
       - "bin/pointe-apps"
+      - "bin/pointe-claude-plugin"
       - "pointe/apps.py"
       - "install.sh"
       - "pointe/agent_profile.py"
