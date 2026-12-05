@@ -709,8 +709,8 @@ LINUX_BRANCHES: dict[str, Branch] = {
     "terminal_setup.py:chrome": B("path", SETUP_ONLY + "; Chrome or Chromium is looked up on the PATH"),
     "terminal_setup.py:desktop": B("path", SETUP_ONLY + "; a screen exists only in a desktop session (DISPLAY, WAYLAND_DISPLAY)"),
     "terminal_setup.py:first_setup": B("path", SETUP_ONLY + "; it says \"this machine\" and does not require Chrome first"),
-    "uninstall.py:_in_keychain": B("path", SETUP_ONLY + "; keys are looked up in the login keyring"),
-    "uninstall.py:plan": B("path", SETUP_ONLY + "; keyring items are listed, and no pre-release Keychain names"),
+    "footprint.py:_in_keychain": B("path", SETUP_ONLY + "; keys are looked up in the login keyring"),
+    "footprint.py:plan": B("path", SETUP_ONLY + "; keyring items are listed, and no pre-release Keychain names"),
     "uninstall.py:remove": B("path", SETUP_ONLY + "; keyring items are removed with secret-tool"),
 }
 
