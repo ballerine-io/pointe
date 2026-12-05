@@ -81,6 +81,33 @@ def test_the_installer_installs_a_checked_release_end_to_end(mac, releases):
     assert not list(mac.pointe_home.glob(".download.*"))  # its temporary folder is gone
 
 
+def fake_claude(mac) -> Path:
+    """A `claude` on the PATH that records what it was asked and does it: nothing reaches the real Claude Code."""
+    log = mac.home.parent / "claude.log"
+    (mac.fake / "claude").write_text(f'#!/bin/sh\necho "$*" >>"{log}"\n')
+    (mac.fake / "claude").chmod(0o755)
+    return log
+
+
+def test_with_claude_code_here_the_install_adds_its_plugin_and_says_so(mac, releases):
+    log = fake_claude(mac)
+    got = install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]))
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "  - add       Pointe to Claude Code" in got.stdout, "the plan names it before anything happens"
+    assert log.read_text().splitlines() == ["plugin marketplace add https://github.com/ballerine-io/pointe.git",
+                                            "plugin install pointe@pointe"]
+    assert "ok       Pointe is added to Claude Code" in got.stdout
+
+
+def test_no_claude_plugin_leaves_claude_code_alone_and_an_update_never_adds_it(mac, releases, tmp_path):
+    log = fake_claude(mac)
+    got = install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]), "--no-claude-plugin")
+    assert got.returncode == 0 and "Pointe to Claude Code" not in got.stdout and not log.exists(), got.stdout
+    got = mac.sh("bash", INSTALL, "--update", "--yes", "--version", "9.9.2", "--url", releases["9.9.2"].as_uri(),
+                 "--sha256", sha_of(releases["9.9.2"]))
+    assert got.returncode == 0 and not log.exists(), got.stdout + got.stderr
+
+
 def test_the_installer_asks_first_and_changes_nothing_on_no(mac, releases):
     got = mac.sh("bash", INSTALL, "--hub", "--version", "9.9.1", "--url", releases["9.9.1"].as_uri(), input="n\n")  # --hub: Linux's question
     assert got.returncode == 1 and "Go ahead?" in got.stdout and "Nothing changed." in got.stdout

@@ -10,6 +10,8 @@
 #   bash install.sh --hub | --node            on Linux: this machine holds the voice (hub), or only its sessions join
 #                                             a hub on another machine (node); asked when not given
 #   bash install.sh --version X.Y.Z           another release, checked against the SHA-256 published with it
+#   bash install.sh --no-claude-plugin        leave Claude Code as it is (by default its Pointe plugin is added when
+#                                             Claude Code is here: /pointe:voice, and sessions join by themselves)
 #   pointe update [--yes]                     (runs install.sh --update) the newest release, checked the same way
 #   pointe uninstall                          removes it again
 #
@@ -42,7 +44,7 @@ standalone() {  # the folders an earlier run of this installer finished, newest 
   return 0
 }
 
-YES=""; VERSION=""; URL=""; SHA=""; MODE=install; ROOT=""; ROLE="${POINTE_ROLE:-}"
+YES=""; VERSION=""; URL=""; SHA=""; MODE=install; ROOT=""; ROLE="${POINTE_ROLE:-}"; CLAUDE_PLUGIN=add
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes)   YES=1 ;;
@@ -52,8 +54,9 @@ while [ $# -gt 0 ]; do
     --update)   MODE=update ;;
     --hub)      ROLE=hub ;;
     --node)     ROLE=node ;;
+    --no-claude-plugin) CLAUDE_PLUGIN=no ;;
     --activate) MODE=activate; ROOT="${2:?--activate needs a folder}"; shift ;;
-    -h|--help)  sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)  sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *)          die "no option $1 (bash install.sh --help lists them)" ;;
   esac
   shift
@@ -164,6 +167,8 @@ else
   say "  - install   Pointe's Python packages into $(pretty "$DEST")/.venv (about 180 MB to download, 530 MB on disk)"
 fi
 say "  - link      ~/.local/bin/pointe, so pointe is a command"
+[ "$MODE" = update ] || [ "$CLAUDE_PLUGIN" = no ] \
+  || say "  - add       Pointe to Claude Code, if it is here and lacks it (claude plugin install pointe@pointe; --no-claude-plugin: not)"
 [ -z "$RESTART" ] || say "  - restart   Pointe on $VERSION (a call in progress ends)"
 while IFS= read -r dir; do [ -z "$dir" ] || say "  - remove    $(pretty "$dir") (Pointe $(version_in "$dir"))"; done <<<"$OLD"
 say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all."
@@ -210,6 +215,13 @@ while IFS= read -r dir; do
 done <<<"$OLD"
 "$DEST/$INSTALLS" advise 2>/dev/null | sed 's/^/note     /' || true  # an older Pointe plugin would break /pointe:voice
 if [ "$MODE" = update ]; then say "Pointe is updated to $VERSION."; exit 0; fi
+# Claude Code's sessions join and are approved by voice only through the plugin's command and hooks (bin/pointe-claude-plugin).
+if [ "$CLAUDE_PLUGIN" = add ] && [ -x "$DEST/bin/pointe-claude-plugin" ] \
+   && [ "$("$DEST/bin/pointe-claude-plugin" status | cut -f1)" = missing ]; then
+  say "Adding Pointe to Claude Code..."
+  if ADDED="$("$DEST/bin/pointe-claude-plugin" add)"; then say "ok       $ADDED"
+  else say "note     $ADDED"; say "         Later: claude plugin marketplace add $REPO.git && claude plugin install pointe@pointe"; fi
+fi
 
 say ""
 case "$ON_PATH" in *":$HOME/.local/bin:"*) CMD="pointe" ;; *) CMD="~/.local/bin/pointe" ;; esac
@@ -226,4 +238,4 @@ else
   say "  file), and your first call. Without a keyring: docs/linux.md, \"Keys\"."
 fi
 say "  It then sets up Codex (pointe join codex) and OpenCode (/voice), if you have them."
-say "  With Claude Code, the plugin is the other way in. Both can be installed: the newer one runs."
+say "  In Claude Code, sessions join through Pointe's plugin (added above when Claude Code was found): /pointe:voice."

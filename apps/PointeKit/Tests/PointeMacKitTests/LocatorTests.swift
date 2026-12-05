@@ -312,3 +312,58 @@ struct Sandbox {
     }
 }
 #endif
+
+#if os(macOS)
+/// Claude Code's Pointe plugin, through the installed copy's own `bin/pointe-claude-plugin` (tests/test_claude_plugin.py
+/// holds the script itself): the app only reads its one line.
+@Suite struct ClaudeCodeTests {
+    func installed(_ box: Sandbox, script: Bool = true) throws -> PluginInstall {
+        let root = try box.plugin(".pointe/1.0.0", version: "1.0.0")
+        if script {
+            try box.write("#!/bin/sh\n", to: ".pointe/1.0.0/bin/pointe-claude-plugin")
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.appendingPathComponent("bin/pointe-claude-plugin").path)
+        }
+        return try #require(PluginInstall(root: root))
+    }
+
+    @Test func theScriptsOneLineIsTheState() async throws {
+        let box = try Sandbox()
+        defer { box.remove() }
+        let plugin = try installed(box)
+        let runner = FakeRunner()
+        let locator = box.locator(runner)
+        let table: [(String, ClaudeCodeState)] = [("installed\t1.2.3\n", .added("1.2.3")), ("missing\t/Users/x/.local/bin/claude\n", .missing),
+                                                  ("no-claude\n", .absent), ("", .unknown)]
+        for (said, state) in table {
+            runner.script = CommandResult(status: 0, output: said)
+            #expect(await locator.claudeCode(plugin) == state, "\(said)")
+        }
+        let (script, arguments, environment) = try #require(runner.ran.last)
+        #expect(script.lastPathComponent == "pointe-claude-plugin" && arguments == ["status"])
+        #expect(environment?["PATH"]?.contains(".local/bin") == true, "where Claude Code's installer puts claude")
+    }
+
+    @Test func aCopyFromBeforeTheScriptIsUnknownAndNothingRuns() async throws {
+        let box = try Sandbox()
+        defer { box.remove() }
+        let plugin = try installed(box, script: false)
+        let runner = FakeRunner()
+        #expect(await box.locator(runner).claudeCode(plugin) == .unknown)
+        #expect(runner.ran.isEmpty)
+    }
+
+    @Test func addingSaysTheScriptsLastLineAndWhetherItWorked() async throws {
+        let box = try Sandbox()
+        defer { box.remove() }
+        let plugin = try installed(box)
+        let runner = FakeRunner()
+        runner.script = CommandResult(status: 0, output: "Pointe is added to Claude Code: /pointe:voice.\n")
+        let added = await box.locator(runner).addToClaudeCode(plugin)
+        #expect(added.ok && added.line == "Pointe is added to Claude Code: /pointe:voice.")
+        #expect(runner.ran.last?.1 == ["add"])
+        runner.script = CommandResult(status: 4, output: "Claude Code needs git to add Pointe: run xcode-select --install, then try again.\n")
+        let refused = await box.locator(runner).addToClaudeCode(plugin)
+        #expect(!refused.ok && refused.line.contains("xcode-select --install"))
+    }
+}
+#endif

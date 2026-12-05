@@ -67,6 +67,11 @@ public enum MacCopy {
     public static let offlineCard = "offline: answer it in its terminal"
     public static let noSessions = "No sessions yet"
     public static let noSessionsHow = "Run /pointe:voice in a Claude Code session to join it to the voice."
+    /// The install step's tick (install.sh --no-claude-plugin when it is off).
+    public static let alsoClaudeCode = "Also add Pointe to Claude Code"
+    public static let claudeCodeAdded = "Pointe is in Claude Code: each new session joins the voice by itself, and /pointe:voice joins one by hand. Restart sessions that were open before."
+    public static let claudeCodeMissing = "Claude Code is on this Mac without Pointe's plugin, so its sessions can't join the voice or be approved by voice yet. Add it: the same two commands as the README, run for you."
+    public static let noClaudeCode = "No Claude Code on this Mac. With Codex: pointe join codex. With OpenCode: /voice in a session."
     public static let nothingSaid = "Nothing said yet"
     public static let typeHere = "Type to Pointe"
     public static let openPage = "Open the page"

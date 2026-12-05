@@ -53,6 +53,18 @@ public struct PluginInstall: Sendable, Equatable {
     }
 }
 
+/// Claude Code and Pointe's plugin on this Mac (`bin/pointe-claude-plugin status`).
+public enum ClaudeCodeState: Equatable, Sendable {
+    /// The plugin is in Claude Code, at this version.
+    case added(String)
+    /// Claude Code is here, without the plugin: one click adds it.
+    case missing
+    /// No Claude Code on this Mac.
+    case absent
+    /// The installed copy cannot tell (it predates the script).
+    case unknown
+}
+
 public enum DaemonState: Equatable, Sendable {
     /// `node.json` names a hub: this machine has no call.
     case node
@@ -209,6 +221,31 @@ public struct DaemonLocator: Sendable {
     public func ensure(_ plugin: PluginInstall) async throws {
         let result = try await runner.run(plugin.daemon, ["ensure"], environment: scriptEnvironment(), timeout: 600)
         guard result.status == 0 else { throw LocatorError.startFailed(Self.lastLines(result.errors.isEmpty ? result.output : result.errors)) }
+    }
+
+    /// Whether Claude Code has Pointe's plugin (its /pointe:voice and the hooks that join a session and let the voice
+    /// answer its prompts), from the installed copy's `bin/pointe-claude-plugin status`. A copy from before that script:
+    /// `.unknown`, and nothing runs.
+    public func claudeCode(_ plugin: PluginInstall) async -> ClaudeCodeState {
+        let script = plugin.root.appendingPathComponent("bin/pointe-claude-plugin")
+        guard FileManager.default.isExecutableFile(atPath: script.path),
+              let result = try? await runner.run(script, ["status"], environment: scriptEnvironment(), timeout: 30) else { return .unknown }
+        let fields = Self.lastLines(result.output, 1).split(separator: "\t").map(String.init)
+        switch fields.first {
+        case "installed": return .added(fields.count > 1 ? fields[1] : "")
+        case "missing": return .missing
+        case "no-claude": return .absent
+        default: return .unknown
+        }
+    }
+
+    /// `pointe-claude-plugin add`: Claude Code's own two commands. Its one line says what changed, or why not.
+    public func addToClaudeCode(_ plugin: PluginInstall) async -> (ok: Bool, line: String) {
+        let script = plugin.root.appendingPathComponent("bin/pointe-claude-plugin")
+        guard let result = try? await runner.run(script, ["add"], environment: scriptEnvironment(), timeout: 300) else {
+            return (false, "Claude Code could not be asked.")
+        }
+        return (result.status == 0, Self.lastLines(result.output.isEmpty ? result.errors : result.output, 1))
     }
 
     /// The page in the browser, as `bin/voice-open` opens it: the browser then holds its own key.
