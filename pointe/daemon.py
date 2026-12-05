@@ -1158,6 +1158,10 @@ class FeedInjector(FrameProcessor):
         awaited = self._updates.has_awaited()
         if state.news_held and not awaited:
             return False  # "hold the reports": the user's next words release them (_release_news)
+        if _READ_OUT_WAITING:
+            # A session blocked on a yes goes first: both wait for the same gap, and the first poll after it won.
+            # Its read-out waits on the same floor or a looser one, so this never holds the news for good.
+            return False
         # One answer at a time: the next waits until the last one offered has had time to start being said.
         skipped = time.time() - self._skipped_at < SKIP_NEXT_SECS  # the owner asked for the next one: no quiet gap
         asked = None if awaited or skipped else _question_out()
