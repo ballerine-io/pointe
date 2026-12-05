@@ -101,11 +101,13 @@ def parse(line: dict) -> dict | None:
 def claim(store: attention.Store, session, request_id: str, decision: str, how: str, via: str | None = None,
           digest: str | None = None, person: str | None = None) -> bool:
     """Before the verdict is delivered: claims the request's item for this answer. False only when a client named a
-    digest that is not the item's (it showed another action): then nothing may be delivered. Any other trouble with the
-    store is logged and the answer goes on. `via`: the screen of the owner's tap; else it follows from `how`."""
+    digest and no waiting item has it (it showed another action, or one this store never held): then nothing may be
+    delivered. Any other trouble with the store is logged and the answer goes on. `via`: the screen of the owner's
+    tap; else it follows from `how`. The caller releases the claim however the delivery ends (a no-op once
+    committed)."""
     item = store.find(attention.permission_key(session.id, request_id))
     if item is None or not item.waiting():
-        return True
+        return digest is None
     kind = by(how)
     principal = f"person:{person}" if person else "pointe" if kind in ("other", "scoped") else "owner"
     try:
@@ -121,14 +123,14 @@ def claim(store: attention.Store, session, request_id: str, decision: str, how: 
 
 
 def shows_another_action(store: attention.Store, session, request_id: str, digest) -> bool:
-    """A client named a digest (the one its card showed) that is not this request's item's."""
+    """A client named a digest (the one its card showed) and this request has no item with it."""
     item = store.find(attention.permission_key(session.id, request_id))
-    return digest is not None and item is not None and not hmac.compare_digest(str(digest).encode(),
-                                                                                item.action_digest.encode())
+    return digest is not None and (item is None or not hmac.compare_digest(str(digest).encode(),
+                                                                           item.action_digest.encode()))
 
 
 def release(store: attention.Store, session, request_id: str) -> None:
-    """The verdict did not arrive: the item waits again."""
+    """The verdict did not arrive (or it did, and was committed: then nothing is claimed): the item waits again."""
     try:
         if (item := store.find(attention.permission_key(session.id, request_id))) is not None:
             store.release(item.id)

@@ -154,7 +154,8 @@ class Store:
         if self._lock is None:
             logger.warning(f"attention: {self._lock_path} is held by another process: nothing is written until it is free")
         self.writer = self._lock is not None
-        self._key = _install_key(folder / KEY_FILE)
+        self._key_path = folder / KEY_FILE
+        self._key = _install_key(self._key_path, self.writer)
         self._load()
 
     def close(self) -> None:
@@ -175,7 +176,9 @@ class Store:
              session_id: str = "", machine: str = "", title: str = "", body: str = "", at: float | None = None) -> Item:
         """The item under `key`. One that waits is returned as it is; an expired one opens again; one answered or
         handed back is returned as it is, never opened again (a sink would post twice). Another action under a key
-        that waits closes the old item and opens a new one; under a closed key it is refused: it takes a new key."""
+        that waits closes the old item (a permission is handed back: the agent asks again) and opens a new one; under a
+        closed key it is refused: it takes a new key. A reported item's body is always BODIES[kind], whatever ingest
+        gives: an agent's words never reach the file."""
         if kind not in KINDS or trust not in TRUSTS or source not in SOURCES or (trust == "held") != (kind == "permission"):
             raise ValueError(f"not an item: kind {kind!r}, trust {trust!r}, source {source!r}")
         found = self.find(key)
@@ -191,11 +194,11 @@ class Store:
             if not found.waiting() and found.state != "expired":
                 raise ValueError(f"key {key!r} was {found.state}: another action takes a new key")
             if found.waiting():
-                self.close_item(found.id, "expired")
+                self.close_item(found.id, "handed_back" if trust == "held" else "expired")
         item = (Held if trust == "held" else Reported)(
             id=secrets.token_hex(6), kind=kind, source=source, action_digest=action_digest, key=key,
             opened_at=time.time() if at is None else at, session=session, session_id=session_id, machine=machine,
-            title=title[:MAX_TEXT], body=body[:MAX_TEXT])
+            title=title[:MAX_TEXT], body=(body if trust == "held" else BODIES[kind])[:MAX_TEXT])
         self._emit("opened", item=item.to_dict())
         return self.items[item.id]
 
@@ -234,10 +237,15 @@ class Store:
         self._claims[item_id] = Answer(decision=decision, principal=principal, via=via, at=0.0, digest=digest, text=text)
 
     def commit(self, item_id: str, record: dict | None = None, at: float | None = None) -> Item:
-        claimed = self._claims.pop(item_id, None)
+        """The claimed answer arrived. A record that names another decision than the claim's is refused: it is not
+        the answer that was claimed."""
+        claimed = self._claims.get(item_id)
         item = self.items.get(item_id)
         if claimed is None or item is None or not item.waiting():
             raise Refused("that was not claimed")
+        if record is not None and record.get("decision", claimed.decision) != claimed.decision:
+            raise Refused(f"the claim is for {claimed.decision}, the record for {record.get('decision')!r}")
+        del self._claims[item_id]
         claimed.at = time.time() if at is None else at
         claimed.record = record
         self._emit("answered", item=item_id, at=claimed.at, answer=asdict(claimed))
@@ -292,6 +300,11 @@ class Store:
     # ---- the file ----
 
     def _emit(self, kind: str, at: float | None = None, **body) -> None:
+        if self.writer and not _holds(self._lock, self._lock_path):
+            # Its lock file was deleted or replaced: another store may lock the new one. Let go and lock it again.
+            logger.warning(f"attention: {self._lock_path} changed under this store: locking it again")
+            os.close(self._lock)
+            self._lock, self.writer = None, False
         if not self.writer:
             self._take_over()
         event = {"seq": self.seq + 1, "epoch": self.epoch, "at": time.time() if at is None else at, "type": kind, **body}
@@ -379,6 +392,7 @@ class Store:
         if (lock := _lock(self._lock_path)) is None:
             return
         self._lock, self.writer, self.epoch = lock, True, secrets.token_hex(4)
+        self._key = _install_key(self._key_path, True)
         self._reload()
 
     def _reload(self) -> None:
@@ -485,20 +499,47 @@ def _lock(path: Path) -> int | None:
         return None
 
 
-def _install_key(path: Path) -> bytes:
-    """32 random bytes, made once per state folder. When it cannot be kept, a key for this run only: digests are
-    stored, never computed again, so a new key at the next start changes no item."""
+def _holds(lock: int | None, path: Path) -> bool:
+    """The locked file is still the one at `path`."""
     try:
-        return bytes.fromhex(path.read_text().strip())
+        a, b = os.fstat(lock), os.stat(path)
+        return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
+    except (OSError, TypeError):
+        return False
+
+
+def _install_key(path: Path, writer: bool) -> bytes:
+    """32 random bytes, kept once per state folder. Only the writer makes or repairs the file (it holds the lock, so two
+    starts never make two keys): written whole to a temporary file, synced, then renamed over a missing or broken one.
+    Until a key is kept, one for this run only: a reported item's digest is computed again at each sync, so a key that
+    changes at each start would close and open every waiting item again."""
+    try:
+        key = bytes.fromhex(path.read_text().strip())
+        if len(key) == 32:
+            return key
     except (OSError, ValueError):
         pass
     key = secrets.token_bytes(32)
+    if not writer:
+        return key
+    temporary = path.with_name(path.name + ".tmp")
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(key.hex())
-    except OSError:
-        pass
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            os.write(fd, key.hex().encode())  # 64 bytes: one write
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.replace(temporary, path)
+        folder = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
+    except OSError as e:
+        logger.warning(f"attention: {path} not kept: {type(e).__name__}: {e}")
+        with contextlib.suppress(OSError):
+            temporary.unlink()
     return key
 
 
@@ -543,6 +584,14 @@ def open_permission(store: Store, session, request_id: str, tool_name: str, prev
         logger.warning(f"attention: permission {session.name}/{request_id} not opened: {type(e).__name__}: {e}")
 
 
+def finished(store: Store, session) -> None:
+    """A session finished a turn."""
+    try:
+        store.done(session.name, source(session), session.machine or "")
+    except Exception as e:
+        logger.warning(f"attention: {session.name} done not recorded: {type(e).__name__}: {e}")
+
+
 def sync(store: Store, entries: list[dict], sessions) -> None:
     """Brings the store in line with what `_attention` finds waiting now, and marks each entry with its item.
 
@@ -559,27 +608,34 @@ def _sync(store: Store, entries: list[dict], sessions) -> None:
     by_name = {s.name: s for s in sessions}
     live = set()
     for entry in entries:
-        s = by_name.get(entry.get("session") or "")
-        sid = s.id if s is not None else ""
-        if entry.get("kind") == "permission":
-            item = store.find(permission_key(sid, str(entry.get("request_id")))) if s is not None else None
-        elif entry.get("kind") in KINDS:
-            key = f"alert:{sid}:{entry['id']}"
-            item = store.open(kind=entry["kind"], trust="reported", source=source(s), action_digest=store.digest(key=key),
-                              key=key, session=str(entry.get("session") or ""), session_id=sid,
-                              machine=(s.machine or "") if s else "", title=str(entry.get("title") or ""),
-                              body=BODIES[entry["kind"]], at=entry.get("at"))
-        else:
-            continue
-        if item is None or not item.waiting():
-            continue
-        live.add(item.key)
-        entry.update(item=item.id, trust=item.trust, action_digest=item.action_digest)
+        try:
+            _sync_entry(store, entry, by_name, live)
+        except Exception as e:  # one entry refused: the others still sync
+            logger.warning(f"attention: {entry.get('kind')} {entry.get('id')} not synced: {type(e).__name__}: {e}")
     for item in [i for i in store.items.values() if i.waiting() and i.key not in live and not store.claimed(i.id)]:
         if item.trust == "reported" and item.key.startswith("alert:"):
             store.close_item(item.id, "expired")
         elif item.kind == "permission":
             store.close_item(item.id, "handed_back")
+
+
+def _sync_entry(store: Store, entry: dict, by_name: dict, live: set) -> None:
+    s = by_name.get(entry.get("session") or "")
+    sid = s.id if s is not None else ""
+    if entry.get("kind") == "permission":
+        item = store.find(permission_key(sid, str(entry.get("request_id")))) if s is not None else None
+    elif entry.get("kind") in KINDS:
+        key = f"alert:{sid}:{entry['id']}"
+        item = store.open(kind=entry["kind"], trust="reported", source=source(s), action_digest=store.digest(key=key),
+                          key=key, session=str(entry.get("session") or ""), session_id=sid,
+                          machine=(s.machine or "") if s else "", title=str(entry.get("title") or ""),
+                          body=BODIES[entry["kind"]], at=entry.get("at"))
+    else:
+        return
+    if item is None or not item.waiting():
+        return
+    live.add(item.key)
+    entry.update(item=item.id, trust=item.trust, action_digest=item.action_digest)
 
 
 def tap_via(request) -> str:

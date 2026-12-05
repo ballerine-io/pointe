@@ -1,7 +1,10 @@
 # Attention items: the schema and the event stream
 
-**Frozen 2026-12-06, second version** (Track B0, launch release item L1; the first version of the same day was revised
-after an independent review: claim before delivery, `session_id`, `epoch`, fixed words in the file, one writer). Tracks
+**Frozen 2026-12-06, third version** (Track B0, launch release item L1; the first version of the same day was revised
+after an independent review: claim before delivery, `session_id`, `epoch`, fixed words in the file, one writer. The
+third, after a second review: a claim is given up however a delivery ends, a commit names the claim's decision, a
+permission replaced by another action is handed back, a digest with no item is refused, fixed words whoever opens a
+reported item, a key kept whole, and the lock checked at each write). Tracks
 C (sinks), D (`pointe mcp`), G2 (first screen) and B1/B2 (hold without a call, the inbox on the page, the Mac and the
 CLI) code against this page. A field is added, never renamed or removed; a change to a field's meaning needs the
 owner's yes and a new date here.
@@ -54,8 +57,9 @@ closed.
 
 **Opening.** `Store.open` under a key returns the item that waits as it is. An expired item seen again opens again
 under its id (event `reopened`, no new message). An item answered or handed back is never opened again under its key: a
-new question takes a new key. Another digest under a key that waits closes the old item as `expired` and opens a new
-one; under a closed key it is refused. A key never changes its kind or trust.
+new question takes a new key. Another digest under a key that waits closes the old item (a permission as
+`handed_back`, any other kind as `expired`) and opens a new one; under a closed key it is refused. A key never changes
+its kind or trust. A reported item's `body` is `BODIES[kind]` whatever ingest passes: `Store.open` replaces it.
 
 ## Answer
 
@@ -86,13 +90,17 @@ One JSON object per line, split on the newline byte only. Every event has `seq` 
 | `carried` | `item` (the whole item) | The file moved aside (below) and this item still waits. Not news: no message. |
 | `done` | `session`, `source`, `machine` | A session finished a turn. Names only, never its report. |
 
-A claim is not an event: nothing is written until the answer arrived.
+A claim is not an event: nothing is written until the answer arrived. `Store.commit` refuses a record whose `decision`
+is not the claim's. The daemon releases the claim however the delivery ends (it failed, raised or was cancelled); once
+committed, there is nothing to release.
 
 ## Reading it
 
 **The daemon is the only writer.** It holds an exclusive lock on `attention.lock` in the state folder; a second store
 on the same folder writes nothing, and takes the file over (reading it again first) once the lock is free, as when a
-restarted daemon starts before the old one has exited. Another process never writes the file: it reads it with
+restarted daemon starts before the old one has exited. Before each write the writer checks that `attention.lock` is
+still the file it locked; when it was deleted or replaced, it locks the file at that path again, or writes nothing
+while another store holds it. Another process never writes the file: it reads it with
 `attention.read(state_folder)` (every event in both files, oldest first, read again if the file moved aside meanwhile)
 and opens or answers items through the daemon over HTTP.
 
@@ -114,8 +122,8 @@ the store's `seq`. When the first event `events_since` returns is past `seq + 1`
 
 `GET /voice/status` keeps its `attention` list as before; each entry also has `item`, `trust` and `action_digest`. The
 entry keeps its own words (an agent's question, a meeting line); the file keeps only the fixed words. A client that
-shows an entry sends its `action_digest` with `POST /voice/approve`; a digest that is not the request's item's gets
-409 "that request changed" and nothing is delivered. Without one (the clients of 0.12), the daemon names the digest it
+shows an entry sends its `action_digest` with `POST /voice/approve`; a digest that is not the request's item's, or a
+digest for a request with no item, gets 409 "that request changed" and nothing is delivered. Without one (the clients of 0.12), the daemon names the digest it
 bound when it opened the item.
 
 How each consumer uses it:
@@ -128,9 +136,12 @@ How each consumer uses it:
   ATTENTION.digest(question=..., options=[...])` and a new key per question, keeps the question's words in memory for
   the live status entry only, and waits on `listen` for `answered` or `closed` on that id. A reply returns
   `answer.text`; `dismiss`, `closed` or the timeout returns "no answer". It never opens a `held` item.
-- **G2, first screen:** `open_items()` under "Needs you"; `done_since(t)` under "Done since".
+- **G2, first screen:** `open_items()` under "Needs you"; `done_since(t)` under "Done since". The item has only fixed
+  words: to show what the agent asked, join each item to the live status entry with the same `item` id and take the
+  words from there, as a sink does. An item with no live entry shows its fixed words.
 - **B1, B2:** a held item is answered through `daemon._apply_answer`, which claims it with the digest the client
-  showed before delivery, releases it if the verdict did not arrive, and commits it after.
+  showed before delivery, releases the claim however the delivery ends, and commits it after the verdict arrived. B2's
+  inbox shows the words the same way G2 does: from the live status entry joined on `item`, never from the file.
 
 ## Who writes what (B0)
 
@@ -139,11 +150,11 @@ Each hook is one call; none raises: a store that fails is logged and the status,
 | Hook point | Event |
 |---|---|
 | `daemon._put_permission`, before a scoped yes can answer it | `opened` a held `permission` (`attention.open_permission`) |
-| `daemon._apply_answer`, `daemon._person_answered`, before delivery | a claim (`approvals.claim`); `approvals.release` when it did not arrive |
+| `daemon._apply_answer`, `daemon._person_answered`, before delivery | a claim (`approvals.claim`); `approvals.release` in a `finally` after delivery (a no-op once committed) |
 | the same, after the verdict reached the session | `answered`, with the approvals record (`approvals.answered`) |
-| `POST /voice/approve` | 409 when the client's `action_digest` is not the item's (`approvals.shows_another_action`) |
+| `POST /voice/approve` | 409 when the client sent an `action_digest` and the request has no item with it (`approvals.shows_another_action`) |
 | `daemon._attention()`, on every status read and every 5 s (`attention.every`, started with the daemon) | `opened`, `reopened`, `closed` for the other kinds; `closed handed_back` for a permission no longer pending and not claimed (`attention.sync`) |
-| `daemon.feed()`, a finished turn | `done` |
+| `daemon.feed()`, a finished turn | `done` (`attention.finished`) |
 
 A dismissal on the page (`POST /voice/attention`) is not yet a snooze.
 
@@ -161,5 +172,9 @@ A dismissal on the page (`POST /voice/attention`) is not yet a snooze.
 - What it keeps: names, fixed words, digests, and for each answered request its approvals record. It never keeps an
   agent's words or a meeting's.
 - A write that fails (a full disk) is logged; the item stays in memory and the daemon goes on.
+- `attention.key`, 0600: the digest key, 32 bytes as hex. Only the writer makes it, or replaces one that is empty or not
+  32 bytes: written to `attention.key.tmp`, synced, renamed over it, and the folder synced. A key that changed at each
+  start would close and open every waiting reported item again (its digest is computed at each sync).
+- `attention.sync` handles each status entry alone: one that cannot open is logged, the others go on.
 - Nothing here reads the journal. Deleting `journal.jsonl` loses no item and no approvals record. The journal's
   approval line stays for one release, and the approvals record reads both, each answer once.

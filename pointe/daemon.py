@@ -3391,7 +3391,7 @@ async def feed(session: Session, text: str, respond: bool) -> None:
         asyncio.create_task(_refresh_brief(session))
         return
     if FINISHED_MARK in text:
-        ATTENTION.done(session.name, attention.source(session), session.machine or "")
+        attention.finished(ATTENTION, session)
         mine, session.turn_mine = session.turn_mine, False
         if not mine and _fleet_quiet_turn(session, text):
             _clear_stop(session)
@@ -7307,11 +7307,17 @@ async def _apply_answer(session: Session, request_id: str, verdict: str, how: st
     screen a tap came from (attention.tap_via). `digest`: the action digest the client showed, when it sent one."""
     if not approvals.claim(ATTENTION, session, request_id, verdict, how, via, digest):
         return False  # the client showed another action: nothing is delivered
+    try:
+        return await _answer_claimed(session, request_id, verdict, how, quiet)
+    finally:  # a delivery that fails, raises or is cancelled gives the claim up
+        approvals.release(ATTENTION, session, request_id)
+
+
+async def _answer_claimed(session: Session, request_id: str, verdict: str, how: str, quiet: bool) -> bool:
     session.permission_id = None
     logger.info(f"permission {session.name}/{request_id} -> {verdict} ({how})")
     if not await (_deliver_remote(session, request_id, verdict, how) if session.machine
                   else _deliver_verdict(session, request_id, verdict)):
-        approvals.release(ATTENTION, session, request_id)
         by = HUB.answered_by.pop(request_id, None) if session.machine else None
         if by:  # a machine with people: somebody answered first, and the machine took that answer
             session.permission_id, session.permission_since = None, None
@@ -10940,11 +10946,17 @@ async def _person_answered(session: Session, request_id: str, verdict: str, how:
     owner's voice says it, and it goes into the notes. The agent sees an approval, as ever. False: not delivered."""
     if session.permission_id != request_id:
         return False
-    full, spoken = session.permission_full, session.permission_spoken
     approvals.claim(ATTENTION, session, request_id, verdict, _PERSON_HOW.get(how, how), person=person["name"])
+    try:
+        return await _person_claimed(session, request_id, verdict, how, person, address)
+    finally:  # a delivery that fails, raises or is cancelled gives the claim up
+        approvals.release(ATTENTION, session, request_id)
+
+
+async def _person_claimed(session: Session, request_id: str, verdict: str, how: str, person: dict, address: str) -> bool:
+    full, spoken = session.permission_full, session.permission_spoken
     session.permission_id = None
     if not await _deliver_verdict(session, request_id, verdict):
-        approvals.release(ATTENTION, session, request_id)
         session.permission_id = request_id
         return False
     session.permission_since = None

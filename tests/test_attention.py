@@ -225,11 +225,12 @@ def test_a_key_never_changes_its_kind_or_trust(tmp_path):
     assert len(store.items) == 1
 
 
-def test_another_action_under_a_waiting_key_closes_the_old_item_and_opens_a_new_one(tmp_path):
+@pytest.mark.parametrize("kind,trust,closed", [("permission", "held", "handed_back"), ("question", "reported", "expired")])
+def test_another_action_under_a_waiting_key_closes_the_old_item_and_opens_a_new_one(tmp_path, kind, trust, closed):
     store = attention.Store(tmp_path)
-    old = opened(store, "permission", "held", key="k", digest=store.digest(command="ls"))
-    new = opened(store, "permission", "held", key="k", digest=store.digest(command="rm -rf build"))
-    assert new.id != old.id and store.get(old.id).state == "expired" and store.find("k").id == new.id
+    old = opened(store, kind, trust, key="k", digest=store.digest(command="ls"))
+    new = opened(store, kind, trust, key="k", digest=store.digest(command="rm -rf build"))
+    assert new.id != old.id and store.get(old.id).state == closed and store.find("k").id == new.id
     with pytest.raises(attention.Refused):
         answer(store, store.get(old.id))
 
@@ -270,9 +271,18 @@ def test_a_claim_holds_the_item_until_it_is_committed_or_released(tmp_path):
     store.release(item.id)
     assert not store.claimed(item.id) and store.get(item.id).state == "open"
     store.claim(item.id, digest=item.action_digest, decision="deny", principal="owner", via="phone")
-    assert store.commit(item.id, record={"request_id": "r"}).answer.decision == "deny"
+    assert store.commit(item.id, record={"request_id": "r", "decision": "deny"}).answer.decision == "deny"
     with pytest.raises(attention.Refused):
         store.commit(item.id)
+
+
+def test_a_commit_for_another_decision_than_the_claim_is_refused(tmp_path):
+    store = attention.Store(tmp_path)
+    item = opened(store, "permission", "held")
+    store.claim(item.id, digest=item.action_digest, decision="allow", principal="owner", via="voice")
+    with pytest.raises(attention.Refused):
+        store.commit(item.id, record={"decision": "deny"})
+    assert store.get(item.id).state == "open"
 
 
 def test_a_reply_has_words(tmp_path):
@@ -308,9 +318,18 @@ def test_an_unknown_kind_source_or_trust_is_not_opened(tmp_path):
 
 def test_title_and_body_are_capped(tmp_path):
     store = attention.Store(tmp_path)
-    item = store.open(kind="question", trust="reported", source="agent", action_digest=store.digest(q=1), key="k",
+    item = store.open(kind="permission", trust="held", source="session", action_digest=store.digest(q=1), key="k",
                       title="t" * 1000, body="b" * 1000)
     assert len(item.title) <= attention.MAX_TEXT and len(item.body) <= attention.MAX_TEXT
+
+
+@pytest.mark.parametrize("kind", [k for k in attention.KINDS if k != "permission"])
+def test_a_reported_item_keeps_fixed_words_whatever_ingest_gives_it(tmp_path, kind):
+    """pointe mcp opens questions with an agent's words at hand: they never reach the file, whoever calls open."""
+    store = attention.Store(tmp_path)
+    item = store.open(kind=kind, trust="reported", source="agent", action_digest=store.digest(q=1), key="k",
+                      title="research asks", body="Delete the staging-7 database? It holds the Q3 numbers.")
+    assert item.body == attention.BODIES[kind] and "staging-7" not in (tmp_path / attention.FILE).read_text()
 
 
 def test_a_snoozed_item_still_waits_and_comes_back_when_its_time_is_up(tmp_path):
@@ -408,6 +427,27 @@ def test_one_writer_per_state_folder(tmp_path):
     assert third.writer and len(third.items) == 1
 
 
+def test_a_lock_file_deleted_under_a_writer_never_makes_two_writers(tmp_path):
+    first = attention.Store(tmp_path)
+    opened(first, key="a")
+    (tmp_path / attention.LOCK_FILE).unlink()
+    second = attention.Store(tmp_path)
+    assert second.writer
+    opened(second, key="b")
+    opened(first, key="c")  # it lost the lock with its file: it writes nothing more
+    assert not first.writer
+    assert [e["item"]["key"] for e in lines(tmp_path / attention.FILE)] == ["a", "b"]
+
+
+def test_one_entry_that_cannot_open_does_not_stop_the_others(tmp_path):
+    store = attention.Store(tmp_path)
+    opened(store, "terminal", "reported", key="alert::question:x:1")  # the key a question entry will want, taken
+    entries = [{"id": "question:x:1", "kind": "question", "session": "", "title": "x needs you", "at": 1.0},
+               {"id": "conflict:c1", "kind": "conflict", "session": "", "title": "Two sessions disagree", "at": 2.0}]
+    attention.sync(store, entries, [])
+    assert "item" not in entries[0] and entries[1]["item"] == store.find("alert::conflict:c1").id
+
+
 def test_a_daemon_started_while_the_old_one_exits_takes_the_file_over_when_it_is_free(tmp_path):
     old = attention.Store(tmp_path)
     opened(old, key="a")
@@ -418,6 +458,29 @@ def test_a_daemon_started_while_the_old_one_exits_takes_the_file_over_when_it_is
     opened(new, key="c")
     assert new.writer and sorted(i.key for i in new.items.values()) == ["a", "b", "c"]
     assert [e["seq"] for e in lines(tmp_path / attention.FILE)] == [1, 2, 3]
+
+
+@pytest.mark.parametrize("kept", ["", "not hex at all", "ab" * 8, "zz" * 32])
+def test_a_key_file_that_is_not_a_key_is_replaced_once_and_kept(tmp_path, kept):
+    """An empty file was a 0-byte key (no key at all); a broken one was never repaired, so each start made a new key and
+    every waiting item closed and opened again: a sink posted again at every restart."""
+    (tmp_path / attention.KEY_FILE).write_text(kept)
+    first = attention.Store(tmp_path)
+    digest = first.digest(command="ls")
+    first.close()
+    assert len(bytes.fromhex((tmp_path / attention.KEY_FILE).read_text())) == 32
+    assert attention.Store(tmp_path).digest(command="ls") == digest
+    assert stat.S_IMODE((tmp_path / attention.KEY_FILE).stat().st_mode) == 0o600
+
+
+def test_a_question_waiting_across_restarts_is_not_opened_again(tmp_path):
+    store = attention.Store(tmp_path)
+    entries = [{"id": "question:billing:1", "kind": "question", "session": "", "title": "billing needs you", "at": 1.0}]
+    attention.sync(store, entries, [])
+    store.close()
+    again = attention.Store(tmp_path)
+    attention.sync(again, [dict(e) for e in entries], [])
+    assert [e["type"] for e in attention.read(tmp_path)] == ["opened"]
 
 
 def test_the_digest_is_keyed_to_this_install_and_its_key_is_private(tmp_path):
@@ -609,6 +672,61 @@ def test_a_scoped_yes_is_answered_by_pointe(d, two):
     assert (item.answer.principal, item.answer.via, item.answer.record["by"]) == ("pointe", "voice", "scoped")
 
 
+@pytest.mark.parametrize("failure", [AssertionError, RuntimeError, asyncio.CancelledError])
+def test_a_delivery_that_raises_gives_the_claim_up(d, two, monkeypatch, failure):
+    """post_channel asserts and catches only aiohttp's errors, and a task can be cancelled: a claim kept by such a
+    failure held the item open for good, and the next answer from another screen committed the old claim."""
+    client, posts = two
+    ask(client, "a1b2c3d4")
+
+    async def raises(*_a, **_k):
+        raise failure("delivery failed")
+
+    monkeypatch.setattr(d, "post_channel", raises)
+    with pytest.raises(failure):
+        asyncio.run(d._apply_answer(lantern(d), "a1b2c3d4", "allow", "user said: 'yes'"))
+    (item,) = d.ATTENTION.items.values()
+    assert item.state == "open" and not d.ATTENTION.claimed(item.id)
+
+    monkeypatch.setattr(d, "post_channel", _ok(posts))
+    lantern(d).permission_id = "a1b2c3d4"
+    assert asyncio.run(d._apply_answer(lantern(d), "a1b2c3d4", "deny", "tapped", via="phone"))
+    assert (item.state, item.answer.decision, item.answer.via) == ("answered", "deny", "phone")
+    assert item.answer.record["decision"] == "deny" and item.answer.record["by"] == "tap"
+
+
+def _ok(posts):
+    async def post(session, path, body):
+        posts.append((session.name, path, body))
+        return True
+    return post
+
+
+def test_a_person_whose_delivery_raises_gives_the_claim_up(d, two, monkeypatch):
+    client, _ = two
+    ask(client, "a1b2c3d4")
+
+    async def raises(*_a, **_k):
+        raise RuntimeError("delivery failed")
+
+    monkeypatch.setattr(d, "_deliver_verdict", raises)
+    with pytest.raises(RuntimeError):
+        asyncio.run(d._person_answered(lantern(d), "a1b2c3d4", "allow", "tap", {"name": "Dana", "id": "p1"}, ""))
+    (item,) = d.ATTENTION.items.values()
+    assert item.state == "open" and not d.ATTENTION.claimed(item.id)
+
+
+def test_a_digest_sent_for_a_request_with_no_item_is_refused(d, two):
+    client, posts = two
+    session = lantern(d)
+    session.permission_id = "f00dcafe"  # pending from before a restart: it never opened an item
+    r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "f00dcafe", "decision": "allow",
+                                            "action_digest": "0" * 64})
+    assert r.status_code == 409 and verdicts(posts) == []
+    assert not asyncio.run(d._apply_answer(session, "f00dcafe", "allow", "tapped", digest="0" * 64))
+    assert verdicts(posts) == [] and session.permission_id == "f00dcafe"
+
+
 def test_an_answer_that_did_not_arrive_leaves_the_item_open_and_unclaimed(d, two, monkeypatch):
     client, _ = two
     ask(client, "a1b2c3d4")
@@ -679,6 +797,22 @@ def test_the_store_follows_the_sessions_with_no_client_open(d, two):
     (item,) = d.ATTENTION.items.values()
     assert item.state == "handed_back"
     assert "attention.every(" in Path(d.__file__).read_text()
+
+
+def test_a_store_that_fails_never_breaks_a_finished_turn(d, two, monkeypatch):
+    async def digest(session, text):
+        return {}
+
+    def fail(*_a, **_k):
+        raise RuntimeError("the store broke")
+
+    monkeypatch.setattr(d, "_digest_turn", digest)
+    monkeypatch.setattr(d.ATTENTION, "done", fail)
+    d.state.conn = None
+    d.state.unconfirmed["e"] = ["Which branch?"]
+    session = next(s for s in d.REGISTRY.sessions.values() if s.name == "bluebell/dev")
+    asyncio.run(d.feed(session, f"[claude-code {d.FINISHED_MARK} {d.FINAL_MARK}Pushed.", True))
+    assert d.state.carried and "Pushed." in d.state.carried[-1][1]
 
 
 def test_a_finished_turn_is_done_since(d, two, monkeypatch):
