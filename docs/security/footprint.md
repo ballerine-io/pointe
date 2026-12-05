@@ -26,7 +26,7 @@ Found by looking, not by remembering: each line is a path that exists now. Point
 | `~/.config/opencode/plugins/pointe-voice.ts` | `pointe join opencode --install-command` | yes |
 | A block in `~/.zshrc`, `~/.bashrc` or `~/.bash_profile` | `pointe alias install`, `pointe setup codex` | the block only; the file stays |
 | `~/.cache/pipecat/kokoro-onnx` | the local voice's download (Pipecat's folder) | yes |
-| Keychain items `pointe.<vendor>-api-key` | `pointe key`, setup | only on their own yes |
+| Keychain items `pointe.<vendor>-api-key`; an agent's credential and device key, `pointe.agent.<name>` and `pointe.agent.<name>.device` (a second state folder's: `pointe.<id>.agent.<name>`); any other item named `pointe.*` | `pointe key`, setup, `pointe agent add` | only on their own yes, before the state folder goes: its `agents.json` is the only list of the agents. Any `pointe.*` item is also found by name (`security dump-keychain`, which prints names and never a secret), so one whose list is gone is still found |
 | Keychain items `<vendor>-api-key`, models in the Hugging Face cache | pre-release builds; `pointe local` | asked separately: another tool may use them |
 | uv: `~/.local/bin/uv`, `uvx`, `env`, the line its installer adds to a shell startup file, `~/.local/share/uv`, `~/.cache/uv` | `bin/install-uv`, only when uv is missing | never: other tools use uv. Listed so you can remove it yourself |
 

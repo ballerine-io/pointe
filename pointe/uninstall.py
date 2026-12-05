@@ -119,13 +119,12 @@ def main(argv: list[str]) -> int:
     if not interactive and "--yes" not in argv:
         print("Nothing removed: run pointe uninstall in a terminal to answer, or pass --yes.")
         return 1
-    chosen = []
-    if groups["own"] and ("--yes" in argv or _ask("Remove Pointe's own files, the plugin and the standalone install?")):
-        chosen += groups["own"]
-    if groups["keys"] and ("--delete-keys" in argv or (interactive and _ask("Delete Pointe's keys from the Keychain?"))):
-        chosen += groups["keys"]
-    if groups["shared"] and interactive and _ask("Also remove the shared items listed above?"):
-        chosen += groups["shared"]
+    own = bool(groups["own"]) and ("--yes" in argv or _ask("Remove Pointe's own files, the plugin and the standalone install?"))
+    keys = bool(groups["keys"]) and ("--delete-keys" in argv or (interactive and _ask("Delete Pointe's keys from the Keychain?")))
+    shared = bool(groups["shared"]) and interactive and _ask("Also remove the shared items listed above?")
+    # Pointe stopped first; then the keys, while the state folder still names its agents; then the rest
+    chosen = (groups["own"][:1] if own else []) + (groups["keys"] if keys else []) + (groups["own"][1:] if own else [])
+    chosen += groups["shared"] if shared else []
     if not chosen:
         print("Nothing removed.")
         return 0

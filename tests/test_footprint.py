@@ -50,6 +50,7 @@ def box(tmp_path, monkeypatch):
                  "UV_CACHE_DIR", "POINTE_HOME"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(footprint, "_in_keychain", lambda name: False)
+    monkeypatch.setattr(footprint, "keychain_names", lambda: [])
     yield type("Box", (), {"home": home, "state": state, "env": env, "fake": fake, "monkeypatch": monkeypatch})
     assert not marker.exists(), f"the Keychain was asked: {marker.read_text()}"
 
@@ -154,6 +155,66 @@ def test_a_pointe_command_or_a_plugin_folder_that_is_not_pointes_is_not_listed(b
     (box.home / ".local" / "bin" / "pointe").write_text("#!/bin/sh\necho another tool\n")
     (box.home / ".claude" / "plugins" / "cache" / "someone-else" / "pointe").mkdir(parents=True)
     assert not [i for i in footprint.plan()["own"] if i.shown and i.path != box.state]
+
+
+# ---------- keys ----------
+
+def _logging(box, *names: str) -> Path:
+    """Fake Keychain tools that record each call, and whether the state folder was still there at the time."""
+    log = box.home.parent / "key-calls"
+    for name in names:
+        (box.fake / name).write_text(f'#!/bin/sh\n[ -d "{box.state}" ] && s=with-state || s=no-state\necho "$* $s" >> "{log}"\n')
+        (box.fake / name).chmod(0o755)
+    return log
+
+
+def test_every_keychain_item_of_pointes_is_listed_and_deleted_while_the_state_folder_still_names_them(box, capsys):
+    """An agent's credential and device key are named only in agents.json, inside the state folder: listed from there,
+    and found by name too, so one left by a removed folder (or a second state folder) is not missed."""
+    import uninstall
+
+    (box.state / "agents.json").write_text(json.dumps({"agents": [{"name": "Claw", "kind": "openclaw", "url": "http://x"}]}))
+    held = {"pointe.gemini-api-key", "pointe.agent.Claw", "pointe.agent.Claw.device"}
+    box.monkeypatch.setattr(footprint, "_in_keychain", lambda name: name in held)
+    box.monkeypatch.setattr(footprint, "keychain_names", lambda: ["pointe.0123456789ab.agent.Old", "pointe.agent.Claw"])
+    keys = [i.keychain for i in footprint.plan()["keys"]]
+    assert keys == ["pointe.gemini-api-key", "pointe.agent.Claw", "pointe.agent.Claw.device", "pointe.0123456789ab.agent.Old"]
+    shown = "\n".join(footprint.report())
+    assert "pointe.agent.Claw.device (the device key of the agent Claw)" in shown
+    assert "pointe.0123456789ab.agent.Old (the credential of the agent Old (saved by a Pointe with another state folder))" in shown
+    log = _logging(box, "security", "secret-tool")
+    assert uninstall.main(["--yes", "--delete-keys"]) == 0, capsys.readouterr().out
+    calls = log.read_text().splitlines()
+    assert len(calls) == 4 and all(c.endswith("with-state") for c in calls), calls
+    assert [c.split()[-2] for c in calls] == keys and not box.state.exists()
+
+
+def test_without_a_yes_to_the_keys_none_is_deleted(box, capsys):
+    import uninstall
+
+    box.monkeypatch.setattr(footprint, "keychain_names", lambda: ["pointe.agent.Claw"])
+    log = _logging(box, "security", "secret-tool")
+    assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
+    assert not log.exists() and not box.state.exists()
+
+
+def test_keychain_items_are_found_by_name_only():
+    mac = ('keychain: "/Users/a/Library/Keychains/login.keychain-db"\nclass: "genp"\nattributes:\n'
+           '    "acct"<blob>="a"\n    "svce"<blob>="pointe.agent.My Claw"\n    "svce"<blob>="pointe.gemini-api-key"\n'
+           '    "svce"<blob>="gemini-api-key"\n    "svce"<blob>="other.pointe.x"\n')
+    assert footprint.pointe_services(mac) == ["pointe.agent.My Claw", "pointe.gemini-api-key"]
+    linux = ("[/org/freedesktop/secrets/collection/login/12]\nlabel = Pointe: pointe.agent.Claw.device\nsecret = s3cr3t\n"
+             "attribute.service = pointe.agent.Claw.device\nattribute.account = a\nattribute.service = gemini-api-key\n")
+    assert footprint.pointe_services(linux) == ["pointe.agent.Claw.device"]
+
+
+def test_the_agent_item_names_follow_agents_py(box):
+    import agents
+
+    assert (footprint.AGENT_ITEM, footprint.DEVICE_SUFFIX) == (agents.ITEM_PREFIX, agents.DEVICE_SUFFIX)
+    assert footprint.agent_prefix() == agents.item_prefix() == "pointe.agent."
+    box.monkeypatch.setenv("CLAUDE_VOICE_STATE", str(box.home / "demo"))
+    assert footprint.agent_prefix() == agents.item_prefix() != "pointe.agent."
 
 
 # ---------- every path in the source is either listed or only read ----------

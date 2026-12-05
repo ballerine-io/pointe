@@ -11,6 +11,7 @@ Standard library only, and Python 3.9: macOS's own python3 runs it, as it runs u
 """
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import os
@@ -39,6 +40,8 @@ MAC_APP_ID = "io.ballerine.pointe.mac"  # apps/macos/tools/make_project.py, PROD
 # What macOS itself makes for an app the first time it runs, under ~/Library, named by its bundle ID.
 MAC_APP_FOLDERS = ("Caches/{id}", "HTTPStorages/{id}", "HTTPStorages/{id}.binarycookies", "WebKit/{id}",
                    "Saved Application State/{id}.savedState", "Application Support/{id}", "Containers/{id}", "Logs/{id}")
+AGENT_ITEM = "pointe.agent."  # agents.ITEM_PREFIX: an agent's credential; its device key adds DEVICE_SUFFIX
+DEVICE_SUFFIX = ".device"  # agents.DEVICE_SUFFIX (tests/test_footprint.py checks both)
 HOSTS_FILE = "hosts.json"  # in the state folder: written by the daemon, read here
 BALLERINE_DOMAINS = ("ballerine.com", "ballerine.io", "ballerine.ai")  # the domains Ballerine runs hosts under
 
@@ -94,6 +97,73 @@ def _in_keychain(name: str) -> bool:
         return subprocess.run(command, capture_output=True, timeout=10).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def keychain_names() -> list[str]:
+    """Every Keychain (on Linux, login keyring) item whose service name starts with "pointe.", read by name only.
+    `security dump-keychain` without -d prints each item's attributes and never its secret. secret-tool has no such
+    listing: `secret-tool search` prints the secrets too, so its output is read into this process, only the service
+    names are kept, and it is dropped. On Linux an item is found by the account keys.save_linux gave it."""
+    if sys.platform == "darwin":
+        command = ["security", "dump-keychain"]
+    else:
+        command = ["secret-tool", "search", "--all", "account", os.environ.get("USER", "pointe")]
+    try:
+        got = subprocess.run(command, capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return pointe_services(got.stdout.decode("utf-8", "replace")) if got.returncode == 0 else []
+
+
+def pointe_services(text: str) -> list[str]:
+    """The service names starting with "pointe." in `security dump-keychain` or `secret-tool search` output."""
+    found = re.findall(r'^\s*"svce"<blob>="(pointe\.[^"\n]+)"\s*$|^attribute\.service = (pointe\.\S[^\n]*?)\s*$', text, re.M)
+    return sorted({a or b for a, b in found})
+
+
+def agent_prefix() -> str:
+    """agents.item_prefix(): pointe.agent. for the default state folder, pointe.<12 hex of its real path>.agent. for any
+    other, so a second Pointe on this Mac never shares an item with the first."""
+    real = os.path.realpath(os.path.expanduser(str(state())))
+    if real == os.path.realpath(str(home() / ".claude-voice")):
+        return AGENT_ITEM
+    return f"pointe.{hashlib.sha256(real.encode()).hexdigest()[:12]}.agent."
+
+
+def saved_agents() -> list[str]:
+    """The names of the agents saved in this state folder (agents.json holds names, never a credential)."""
+    try:
+        data = json.loads((state() / "agents.json").read_text())
+    except (OSError, ValueError):
+        return []
+    agents = data.get("agents") if isinstance(data, dict) else None
+    return [a["name"] for a in agents or [] if isinstance(a, dict) and isinstance(a.get("name"), str)]
+
+
+def _key_label(name: str) -> str:
+    """What a Keychain item of Pointe's holds, from its name alone."""
+    vendor = re.fullmatch(r"pointe\.([a-z]+)-api-key", name)
+    if vendor:
+        return f"the {vendor.group(1)} API key"
+    agent = re.fullmatch(r"pointe\.(?:([0-9a-f]{12})\.)?agent\.(.+?)(\.device)?", name)
+    if agent:
+        what = "device key" if agent.group(3) else "credential"
+        other = agent.group(1) and not name.startswith(agent_prefix())
+        return f"the {what} of the agent {agent.group(2)}" + (" (saved by a Pointe with another state folder)" if other else "")
+    return "saved by Pointe"
+
+
+def key_items(in_keychain) -> list[Item]:
+    """Pointe's keys: the vendor keys, this folder's agents' credentials and device keys (agents.json names them), and
+    any other item whose name starts with "pointe." (an agent removed by hand, a second state folder's agents): found by
+    name, so none is left once agents.json, the only list of the agents, has gone with the state folder."""
+    store = "Keychain item" if sys.platform == "darwin" else "Keyring item"
+    names = [f"pointe.{v}-api-key" for v in KEY_VENDORS]
+    names += list(SINK_ITEMS)
+    names += [agent_prefix() + a + suffix for a in saved_agents() for suffix in ("", DEVICE_SUFFIX)]
+    found = [n for n in dict.fromkeys(names) if in_keychain(n)]
+    found += [n for n in keychain_names() if n not in found]
+    return [Item(f"{store} {n} ({_key_label(n)})", keychain=n) for n in found]
 
 
 def _hf_models() -> list[str]:
@@ -248,10 +318,7 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
         own.append(Item(f"{pointe_home()} ({_size(pointe_home())}: the standalone install, with its Python)",
                         path=pointe_home(), last=True))
     own += _plugin_items()
-    store = "Keychain item" if sys.platform == "darwin" else "Keyring item"
-    keys = [Item(f"{store} pointe.{v}-api-key", keychain=f"pointe.{v}-api-key") for v in KEY_VENDORS
-            if in_keychain(f"pointe.{v}-api-key")]
-    keys += [Item(f"{store} {name}", keychain=name) for name in SINK_ITEMS if in_keychain(name)]
+    keys = key_items(in_keychain) if keys else []
     shared = [Item(f"Keychain item {v}-api-key (the name pre-release builds of Pointe used; another tool may use the same name)",
                    keychain=f"{v}-api-key") for v in KEY_VENDORS
               if sys.platform == "darwin" and in_keychain(f"{v}-api-key")]  # no pre-release build ran on Linux
