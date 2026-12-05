@@ -374,12 +374,18 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
     plugin), its keys, what another tool may share, and what is kept (uv). keys=False never asks the Keychain."""
     in_keychain = _in_keychain if keys else (lambda name: False)
     own: list[Item] = []
-    link = home() / ".local" / "bin" / "pointe"
+    link = Path(os.environ.get("POINTE_LINK_DIR") or home() / ".local" / "bin") / "pointe"  # bin/link-pointe's DIR
     if LINK_MARK in _read(link):
         own.append(Item(f"{link} (the pointe command)", path=link))
     container, image = connector_items()
     own += container  # before the folder that names it
-    if state().exists():
+    if state().is_symlink():  # a dotfiles setup: the link goes; the folder it points to is never deleted from here
+        target = Path(os.path.realpath(state()))
+        own.append(Item(f"{state()} (a link to {target})", path=state()))
+        if target.exists():
+            own.append(Item(f"{target} ({_size(target)}: Pointe's settings, call journal, phone pairings, voiceprint, logs, "
+                            f"reached through the link)", by_hand=f"pointe uninstall removes the link only: rm -r {target}"))
+    elif state().exists():
         own.append(Item(f"{state()} ({_size(state())}: settings, call journal, phone pairings, voiceprint, logs)",
                         path=state()))
     apps = [a for a in (home() / "Applications" / "Pointe.app", system_apps() / "Pointe.app" if system_apps() else None)
@@ -400,9 +406,6 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
         own.append(Item(f"{opencode} (/voice in OpenCode)", path=opencode))
     for rc, what in _rc_files():
         own.append(Item(f"{' and '.join(what).capitalize()} in {rc}", rc=rc))
-    kokoro = home() / ".cache" / "pipecat" / "kokoro-onnx"
-    if kokoro.exists():
-        own.append(Item(f"{kokoro} ({_size(kokoro)}: the local voice)", path=kokoro))
     if pointe_home().exists():
         own.append(Item(f"{pointe_home()} ({_size(pointe_home())}: the standalone install, with its Python)",
                         path=pointe_home(), last=True))
@@ -412,15 +415,68 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
                    keychain=f"{v}-api-key") for v in KEY_VENDORS
               if sys.platform == "darwin" and in_keychain(f"{v}-api-key")]  # no pre-release build ran on Linux
     shared += image
-    for repo in _hf_models():
-        folder = hf_hub() / f"models--{repo.replace('/', '--')}"
+    kokoro = home() / ".cache" / "pipecat" / "kokoro-onnx"
+    if kokoro.exists():
+        shared.append(Item(f"{kokoro} ({_size(kokoro)}: the local voice, in Pipecat's own folder; another Pipecat app may "
+                           f"use it)", path=kokoro))
+    chosen = chosen_models()
+    found = False
+    for repo in dict.fromkeys(_hf_models() + chosen):
+        name = f"models--{repo.replace('/', '--')}"
+        folder, locks = hf_hub() / name, hf_hub() / ".locks" / name
         if folder.exists():
-            shared.append(Item(f"{folder} ({_size(folder)}: a model Pointe downloaded; another app may use it)", path=folder))
+            found = True
+            how = "chosen with pointe local --model" if repo not in _hf_models() else "Pointe downloaded"
+            shared.append(Item(f"{folder} ({_size(folder)}: a model {how}; another app may use it)", path=folder))
+        if locks.exists():
+            shared.append(Item(f"{locks} (huggingface_hub's lock files for that model's download)", path=locks))
+    xet = hf_xet()
+    if found and xet.exists():
+        shared.append(Item(f"{xet} ({_size(xet)}: hf-xet's cache of downloaded pieces, for every Hugging Face download "
+                           f"on this computer, Pointe's among them)", path=xet))
+    shared += profiles()
     return {"own": own, "keys": keys, "shared": shared, "kept": kept()}
 
 
+def _hf_home() -> Path:
+    """huggingface_hub's constants.HF_HOME: $HF_HOME, else $XDG_CACHE_HOME/huggingface, else ~/.cache/huggingface."""
+    return Path(os.environ.get("HF_HOME") or Path(os.environ.get("XDG_CACHE_HOME") or home() / ".cache") / "huggingface")
+
+
 def hf_hub() -> Path:
-    return Path(os.environ.get("HF_HUB_CACHE") or Path(os.environ.get("HF_HOME") or home() / ".cache" / "huggingface") / "hub")
+    return Path(os.environ.get("HF_HUB_CACHE") or _hf_home() / "hub")
+
+
+def hf_xet() -> Path:
+    """huggingface_hub's constants.HF_XET_CACHE: where hf-xet keeps the pieces of what it downloaded."""
+    return Path(os.environ.get("HF_XET_CACHE") or _hf_home() / "xet")
+
+
+def chosen_models() -> list[str]:
+    """Text models `pointe local --model` set in config.json (local.write_config): "local:<repo>" per role."""
+    try:
+        config = json.loads((state() / "config.json").read_text())
+    except (OSError, ValueError):
+        return []
+    roles = [config.get(role) for role in ("brain", "reader", "checker")] if isinstance(config, dict) else []
+    return list(dict.fromkeys(r.split(":", 1)[1] for r in roles if isinstance(r, str) and r.startswith("local:") and "/" in r))
+
+
+APP_ID_BASE = "io.ballerine.pointe"  # apps.BASE_ID: every bundle ID of Pointe's apps starts with it
+
+
+def profiles() -> list[Item]:
+    """Provisioning profiles Xcode made for Pointe's apps when pointe apps signed one for your team
+    (-allowProvisioningUpdates): Xcode's files, found by the bundle ID inside them."""
+    items = []
+    for folder in (home() / "Library/Developer/Xcode/UserData/Provisioning Profiles", home() / "Library/MobileDevice/Provisioning Profiles"):
+        for path in sorted(folder.glob("*.*provision*")) if folder.is_dir() else []:
+            try:
+                if f".{APP_ID_BASE}".encode() in path.read_bytes():
+                    items.append(Item(f"{path} (a provisioning profile Xcode made for Pointe's app, for pointe apps)", path=path))
+            except OSError:
+                continue
+    return items
 
 
 def kept() -> list[Item]:
@@ -643,6 +699,16 @@ def host_lines(record: dict | None) -> list[str]:
 
 # ---------- the report ----------
 
+ELSEWHERE = (
+    "Codex's shared app-server, if pointe setup codex started it: a process of Codex's, which other Codex sessions use; "
+    "Pointe never stops it.",
+    "On an iPhone: the Pointe app, and its pairing, which the iPhone keeps in its Keychain after the app is deleted "
+    "(useless once this computer's state folder is gone). If you installed ~/.claude-voice/tls/pointe-ca.crt for remote "
+    "access, its profile too: Settings, General, VPN & Device Management.",
+    "In the iPhone Simulator, if pointe apps ios --sim installed the app there: remove it there, like any app.",
+)
+
+
 def _tilde(text: str) -> str:
     return text.replace(str(home()) + "/", "~/")
 
@@ -655,7 +721,8 @@ def report(keys: bool = True) -> list[str]:
     """`pointe footprint`. keys=False leaves the Keychain unasked (pointe doctor lists the keys itself)."""
     groups = plan(keys)
     outside = [i for i in groups["own"] if i.shown and i.path != state()]
-    out = [f"Pointe's own folder: {_tilde(str(state()) + '/')}" + (f" ({_size(state())})" if state().exists() else " (not made yet)"), ""]
+    link = f", a link to {os.path.realpath(state())}" if state().is_symlink() else ""
+    out = [f"Pointe's own folder: {_tilde(str(state()) + '/')}{link}" + (f" ({_size(state())})" if state().exists() else " (not made yet)"), ""]
     out.append(f"Outside it, {len(outside)} item{'s' if len(outside) != 1 else ''} (pointe uninstall removes these, after asking):")
     out += [f"  {_shown(i)}" for i in outside] or ["  none"]
     if keys:
@@ -671,6 +738,7 @@ def report(keys: bool = True) -> list[str]:
     out += host_lines(read_hosts())
     out += ["", "Not recorded here: the iPhone and Mac apps, the installers (uv, install.sh, pointe update), and processes "
             "the daemon starts (the local text model). docs/security/egress-allowlist.txt lists every host any part can reach."]
+    out += ["", "Elsewhere, and left by pointe uninstall (the steps are yours):"] + [f"  {line}" for line in ELSEWHERE]
     return out
 
 

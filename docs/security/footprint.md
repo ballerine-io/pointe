@@ -17,7 +17,7 @@ Found by looking, not by remembering: each line is a path that exists now. Point
 
 | Path | Made by | Removed by `pointe uninstall` |
 |---|---|---|
-| `~/.local/bin/pointe` (only when it carries Pointe's mark) | `bin/link-pointe`: setup, `install.sh`, each start | yes |
+| `~/.local/bin/pointe` (only when it carries Pointe's mark; `$POINTE_LINK_DIR/pointe` when that is set) | `bin/link-pointe`: setup, `install.sh`, each start | yes |
 | `~/.pointe/<version>` | `install.sh`, the Mac app | yes |
 | `~/.claude/plugins/cache/pointe`, `marketplaces/pointe`, `data/pointe-pointe`, and the lines for `pointe@pointe` in `installed_plugins.json`, `known_marketplaces.json`, `settings.json` | Claude Code, when you install the plugin; it keeps older versions in the cache. Looked for in `~/.claude` and in `$CLAUDE_CONFIG_DIR`, the lines even when the folders are gone | `claude plugin uninstall`, then `claude plugin marketplace remove`, once for each of those folders that has any of it (with `CLAUDE_CONFIG_DIR` naming it), then the folders they leave. With no `claude` command found, it says how to do it in Claude Code |
 | `~/Applications/Pointe.app` or `/Applications/Pointe.app`, when its bundle ID is Pointe's | `pointe apps mac`, the disk image | yes |
@@ -27,13 +27,20 @@ Found by looking, not by remembering: each line is a path that exists now. Point
 | The Docker container `voice-connector` started (its name is in `~/.claude-voice/twingate-connector.name`; Docker starts it again after each restart until it is removed), and the image `twingate/connector:1` | `voice-connector`, for phone access through Twingate | the container yes, with `docker rm -f`, before the folder that names it; the image is asked separately (another container may use it). With Docker not answering, it says what to run later |
 | `~/.config/opencode/plugins/pointe-voice.ts` | `pointe join opencode --install-command` | yes |
 | A block in `~/.zshrc`, `~/.bashrc` or `~/.bash_profile` | `pointe alias install`, `pointe setup codex` | the block only; the file stays |
-| `~/.cache/pipecat/kokoro-onnx` | the local voice's download (Pipecat's folder) | yes |
 | Keychain items `pointe.<vendor>-api-key`; an agent's credential and device key, `pointe.agent.<name>` and `pointe.agent.<name>.device` (a second state folder's: `pointe.<id>.agent.<name>`); any other item named `pointe.*` | `pointe key`, setup, `pointe agent add` | only on their own yes, before the state folder goes: its `agents.json` is the only list of the agents. Any `pointe.*` item is also found by name (`security dump-keychain`, which prints names and never a secret), so one whose list is gone is still found |
-| Keychain items `<vendor>-api-key`, models in the Hugging Face cache | pre-release builds; `pointe local` | asked separately: another tool may use them |
+| Keychain items `<vendor>-api-key`; the models in the Hugging Face cache (Pointe's own, and a text model `config.json` names, chosen with `pointe local --model`), their lock folders under `hub/.locks`, and hf-xet's cache (`xet`, beside `hub`); `~/.cache/pipecat/kokoro-onnx` (the local voice, in Pipecat's own folder); provisioning profiles with Pointe's bundle ID in Xcode's two profile folders; the Docker image `twingate/connector:1` | pre-release builds; `pointe local`, the local voice; Xcode, when `pointe apps` signs an app for your team; `voice-connector` | asked separately: another tool may use them |
 | uv: `~/.local/bin/uv`, `uvx`, `env`, the line its installer adds to a shell startup file, `~/.local/share/uv`, `~/.cache/uv` | `bin/install-uv`, only when uv is missing | never: other tools use uv. Listed so you can remove it yourself |
 
 Not listed: a folder Pointe made only to hold one of these (`~/.local/bin`, `~/.config/opencode/plugins`). Those
 are shared places other tools use too.
+
+When `~/.claude-voice` is a link (a dotfiles setup), the header says where it points. `pointe uninstall` removes the
+link and never deletes the folder it points to: it prints the command for that.
+
+**Elsewhere, and left to you.** `pointe footprint` also names what is not a file here: Codex's shared app-server, if
+`pointe setup codex` started it (Codex's process, used by other Codex sessions); on an iPhone, the app and its pairing
+(the iPhone keeps it in its Keychain after the app is deleted) and, if you installed it for remote access, the
+certificate profile; the app in the iPhone Simulator.
 
 **How the list is kept exact.** `tests/test_footprint.py` runs what Pointe does that writes outside its folder (the
 `pointe` command, the `cc` shortcut, the codex alias, the OpenCode command, each Claude Code hook) in a throwaway home,
@@ -41,6 +48,18 @@ adds what a download, Claude Code or the Mac app would add, and fails on any new
 not name. It then runs `pointe uninstall --yes` and fails if a listed file is left. A second test reads every path
 under the home folder that the source names (`Path.home()`, `$HOME/...`) and fails on one that is neither in that
 list nor marked as only read, with why.
+
+**What that test cannot see.** It runs what Pointe's own code writes, and plants what others write on its behalf.
+So it does not catch:
+
+- a library that starts writing somewhere new during a real download (huggingface_hub, hf-xet, Pipecat's Kokoro
+  download, mlx). The test plants what they leave today: the model folder, its lock folder, hf-xet's cache, Kokoro's
+  folder;
+- what the Mac and iPhone apps, Xcode and Docker write beyond what is listed (macOS's folders for the Mac app, found by
+  bundle ID; Xcode's provisioning profiles, found by the bundle ID inside them; the connector container and its image);
+- a text model chosen with `pointe local --model` and later replaced: no file names it any more, so it is not listed.
+  The Hugging Face cache lists every model by name (`huggingface-cli scan-cache`);
+- files under Claude Code's or Codex's own folders other than the plugin and its records (transcripts, their caches).
 
 ## Hosts
 

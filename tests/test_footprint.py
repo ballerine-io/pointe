@@ -108,7 +108,13 @@ def _plant_the_rest(box) -> list[Path]:
         ".claude/plugins/cache/pointe/pointe/0.12.6/hooks/hooks.json": (ROOT / "hooks" / "hooks.json").read_text(),
         ".claude/plugins/marketplaces/pointe/README.md": "",
         ".claude/plugins/data/pointe-pointe/.keep": "",
+        ".cache/huggingface/hub/.locks/models--mlx-community--whisper-large-v3-turbo/x.lock": "",  # huggingface_hub
+        ".cache/huggingface/xet/chunk-cache/a/b": "",  # hf-xet, under huggingface_hub
+        ".cache/huggingface/hub/models--someone--chosen-4bit/refs/main": "",  # pointe local --model someone/chosen-4bit
+        "Library/Developer/Xcode/UserData/Provisioning Profiles/1a2b.mobileprovision":  # Xcode, for pointe apps ios
+            "<string>ABCDE12345.io.ballerine.pointe.abcde12345</string>",
     }
+    (box.state / "config.json").write_text(json.dumps({"brain": "local:someone/chosen-4bit", "reader": "local:someone/chosen-4bit"}))
     for name, text in planted.items():
         (home / name).parent.mkdir(parents=True, exist_ok=True)
         (home / name).write_text(text)
@@ -150,7 +156,56 @@ def test_uninstall_leaves_none_of_the_listed_files(box, capsys):
                  box.home / ".claude/plugins/cache/pointe", box.home / ".pointe", box.state):
         assert not path.exists(), path
     assert shell_alias.installed((box.home / ".zshrc").read_text()) is None and footprint.RC_MARK not in (box.home / ".zshrc").read_text()
-    assert (box.home / ".cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo").exists(), "shared: only on its own yes"
+    for shared in (".cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo", ".cache/pipecat/kokoro-onnx",
+                   ".cache/huggingface/xet", ".cache/huggingface/hub/models--someone--chosen-4bit"):
+        assert (box.home / shared).exists(), f"shared: only on its own yes: {shared}"
+
+
+def test_what_another_tool_may_share_is_asked_for_separately(box):
+    _plant_the_rest(box)
+    shared = "\n".join(i.what for i in footprint.plan()["shared"])
+    for what in ("pipecat/kokoro-onnx (", "models--someone--chosen-4bit (", "chosen with pointe local --model",
+                 ".locks/models--mlx-community--whisper-large-v3-turbo (huggingface_hub's lock files", "huggingface/xet (",
+                 "1a2b.mobileprovision (a provisioning profile Xcode made for Pointe's app"):
+        assert what in shared, what
+    assert not [i for i in footprint.plan()["own"] if "kokoro" in i.what]
+
+
+def test_the_hugging_face_folders_follow_huggingface_hubs_rules(box):
+    box.monkeypatch.setenv("XDG_CACHE_HOME", str(box.home / "xdg"))
+    assert (footprint.hf_hub(), footprint.hf_xet()) == (box.home / "xdg/huggingface/hub", box.home / "xdg/huggingface/xet")
+    box.monkeypatch.setenv("HF_HOME", str(box.home / "hf"))
+    box.monkeypatch.setenv("HF_XET_CACHE", str(box.home / "x"))
+    assert (footprint.hf_hub(), footprint.hf_xet()) == (box.home / "hf/hub", box.home / "x")
+
+
+def test_the_pointe_command_is_looked_for_where_link_pointe_wrote_it(box):
+    box.monkeypatch.setenv("POINTE_LINK_DIR", str(box.home / "tools"))
+    box.env["POINTE_LINK_DIR"] = str(box.home / "tools")
+    subprocess.run([str(ROOT / "bin" / "link-pointe"), "--quiet"], env=box.env, check=True)
+    assert [i.path for i in footprint.plan()["own"] if "the pointe command" in i.what] == [box.home / "tools" / "pointe"]
+
+
+def test_a_state_folder_that_is_a_link_loses_the_link_and_keeps_its_target_with_the_command_to_remove_it(box, tmp_path, capsys):
+    import uninstall
+
+    target = tmp_path / "dotfiles" / "pointe-state"
+    target.mkdir(parents=True)
+    (target / "journal.jsonl").write_text("{}\n")
+    box.state.rmdir()
+    box.state.symlink_to(target)
+    shown = "\n".join(footprint.report())
+    assert shown.startswith(f"Pointe's own folder: ~/.claude-voice/, a link to {target}") and f"rm -r {target}" in shown
+    assert uninstall.main(["--yes"]) == 0
+    assert not box.state.is_symlink() and (target / "journal.jsonl").exists()
+    assert f"pointe uninstall removes the link only: rm -r {target}" in capsys.readouterr().out
+
+
+def test_what_is_elsewhere_is_said(box):
+    shown = "\n".join(footprint.report())
+    for what in ("Codex's shared app-server", "pairing, which the iPhone keeps in its Keychain", "VPN & Device Management",
+                 "iPhone Simulator"):
+        assert what in shown, what
 
 
 def test_claude_codes_records_are_found_without_the_plugin_folders_and_removed_in_each_config_folder(box, capsys):
@@ -346,8 +401,6 @@ READ_ONLY = {
     ".local/bin": "on the PATH of each script, so uv and pointe are found; the folder itself is not written",
     "Applications": "where Chrome and the Mac app are looked for; pointe apps mac writes Applications/Pointe.app",
     "Library": "the parent of the provisioning-profile folders, read by pointe apps",
-    "Library/Developer/Xcode/UserData/Provisioning Profiles": "read by pointe apps to sign the iPhone app",
-    "Library/MobileDevice/Provisioning Profiles": "the same",
     "Library/LaunchAgents": "read by the phone check: a launch agent that holds the phone port",
     "Library/Keychains": "checked for a keychain to save a key in (keys.py); never written",
     ".claude/plugins/cache/pointe": "uninstall.plugin_left: whether the plugin is still installed",
@@ -355,7 +408,9 @@ READ_ONLY = {
 }
 # Written outside the folder, and listed: tests above make each and check footprint names it.
 WRITTEN = {".local/bin/pointe", ".zshrc", ".bashrc", ".bash_profile", ".config/opencode/plugins/pointe-voice.ts",
-           ".pointe", ".cache/huggingface", "Applications/Pointe.app", ".local/bin/uv"}
+           ".pointe", ".cache/huggingface", "Applications/Pointe.app", ".local/bin/uv",
+           # Xcode writes a profile there when pointe apps signs for your team: footprint.profiles()
+           "Library/Developer/Xcode/UserData/Provisioning Profiles", "Library/MobileDevice/Provisioning Profiles"}
 
 _PY = re.compile(r'''Path\.home\(\)\s*((?:/\s*["'][^"'\n]*["']\s*)*)|expanduser\(\s*["']~/([^"'\n]*)["']''')
 _SH = re.compile(r'''(?:\$HOME|\$\{HOME\})/([A-Za-z0-9._@-][A-Za-z0-9._/@-]*)''')
