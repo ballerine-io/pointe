@@ -227,25 +227,25 @@ class Store:
                 logger.warning(f"attention: a listener failed on event {event['seq']}: {type(e).__name__}: {e}")
 
     def _apply(self, event: dict) -> None:
-        self.seq = max(self.seq, int(event["seq"]))
-        self.events.append(event)
+        """Raises (KeyError, TypeError) before changing anything when the event is not whole."""
         kind = event["type"]
+        item = self.items.get(str(event.get("item", ""))) if kind not in ("opened", "carried") else None
         if kind in ("opened", "carried"):
             item = Item.from_dict(event["item"])
             self.items[item.id] = item
             self._keys[item.key] = item.id
-            return
-        item = self.items.get(event.get("item", ""))
-        if item is None:
-            return
-        if kind == "reopened":
+        elif item is None:
+            pass
+        elif kind == "reopened":
             item.state, item.closed_at = "open", None
         elif kind == "answered":
-            item.state, item.closed_at, item.answer = "answered", event["at"], Answer(**event["answer"])
+            item.answer, item.state, item.closed_at = Answer(**event["answer"]), "answered", event["at"]
         elif kind == "closed":
             item.state, item.closed_at = event["state"], event["at"]
         elif kind == "snoozed":
-            item.state, item.snoozed_until = "snoozed", event["until"]
+            item.snoozed_until, item.state = event["until"], "snoozed"
+        self.seq = max(self.seq, event["seq"])
+        self.events.append(event)
 
     def _write(self, events: list[dict]) -> bool:
         data = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events).encode()
@@ -283,7 +283,10 @@ class Store:
     def _load(self) -> None:
         for path in (self.older, self.path):
             for event in _events(path, mend=path == self.path):
-                self._apply(event)
+                try:
+                    self._apply(event)
+                except (KeyError, TypeError, ValueError):  # a broken event is skipped; its number is never used again
+                    self.seq = max(self.seq, event["seq"])
 
 
 class Reader:

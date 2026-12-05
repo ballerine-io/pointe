@@ -77,6 +77,16 @@ def test_a_line_cut_short_by_a_crash_is_dropped_and_the_next_event_stands_on_its
     assert [json.loads(line)["seq"] for line in lines] == [1, 2]
 
 
+def test_an_event_that_does_not_parse_as_one_is_skipped_and_the_daemon_still_starts(tmp_path):
+    store = attention.Store(tmp_path)
+    item = opened(store, key="a")
+    with open(tmp_path / attention.FILE, "a") as f:
+        f.write('{"seq": 2, "at": 1.0, "type": "answered", "item": "%s"}\n' % item.id)  # no answer in it
+        f.write('{"seq": 3, "at": 1.0, "type": "opened", "item": {"id": "x"}}\n')
+    again = attention.Store(tmp_path)
+    assert [i.id for i in again.open_items()] == [item.id] and again.seq == 3
+
+
 def test_events_since_a_sequence_number_and_done_since_a_time(tmp_path):
     store = attention.Store(tmp_path)
     item = opened(store, at=100.0)
