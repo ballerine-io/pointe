@@ -1,0 +1,542 @@
+"""pointe footprint: what Pointe placed on this computer outside its own folder, the hooks it runs inside Claude Code,
+and every host the daemon reached since it started.
+
+    pointe footprint
+
+The list of files is the one `pointe uninstall` removes (uninstall.py builds its plan from `plan()` here) and the one
+`pointe doctor` shows. tests/test_footprint.py fails when Pointe writes a file outside its folder that this list does
+not name. docs/security/footprint.md says how each part is found and what it cannot see.
+
+Standard library only, and Python 3.9: macOS's own python3 runs it, as it runs uninstall.py.
+"""
+from __future__ import annotations
+
+import ipaddress
+import json
+import os
+import plistlib
+import pwd
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]  # the checkout
+sys.path.insert(0, str(ROOT / "pointe"))  # run with python -I
+import shell_alias  # noqa: E402  (standard library only too)
+
+LINK_MARK = "# Written by Pointe (bin/link-pointe)"
+RC_MARK = "# Pointe: codex runs on Codex's shared app-server"  # terminal_setup.RC_MARK starts so (tests/test_install.py)
+KEY_VENDORS = ("gemini", "openai", "anthropic", "soniox", "elevenlabs", "cartesia", "deepgram")  # vendors.KEYS (tests/test_uninstall.py)
+SINK_ITEMS = ("pointe.sink.ntfy-token", "pointe.sink.telegram-token", "pointe.sink.webhook-url",
+              "pointe.sink.webhook-secret")  # sinks.ITEMS (tests/test_sinks.py)
+MAC_APP_ID = "io.ballerine.pointe.mac"  # apps/macos/tools/make_project.py, PRODUCT_BUNDLE_IDENTIFIER (tests/test_uninstall.py)
+# What macOS itself makes for an app the first time it runs, under ~/Library, named by its bundle ID.
+MAC_APP_FOLDERS = ("Caches/{id}", "HTTPStorages/{id}", "HTTPStorages/{id}.binarycookies", "WebKit/{id}",
+                   "Saved Application State/{id}.savedState", "Application Support/{id}", "Containers/{id}", "Logs/{id}")
+HOSTS_FILE = "hosts.json"  # in the state folder: written by the daemon, read here
+BALLERINE_DOMAINS = ("ballerine.com", "ballerine.io", "ballerine.ai")  # the domains Ballerine runs hosts under
+
+
+@dataclass
+class Item:
+    what: str
+    path: Path | None = None  # a file or folder to delete
+    keychain: str = ""  # a Keychain item to delete
+    command: tuple = ()  # a command to run
+    rc: Path | None = None  # a shell startup file to take Pointe's codex alias and cc shortcut out of
+    by_hand: str = ""  # nothing here can remove it: how a person does
+    shown: bool = True  # False: how something listed is removed (a claude command), not a thing on disk
+    last: bool = False  # holds the code that runs uninstall: removed after everything else
+    inside: tuple = ()  # another program's files that hold lines for Pointe (Claude Code's records of the plugin)
+
+
+def home() -> Path:
+    return Path(os.environ.get("HOME") or Path.home())
+
+
+def state() -> Path:
+    return Path(os.environ.get("CLAUDE_VOICE_STATE") or home() / ".claude-voice")
+
+
+def pointe_home() -> Path:
+    return Path(os.environ.get("POINTE_HOME") or home() / ".pointe")
+
+
+def claude_dirs() -> list[Path]:
+    """Claude Code's folders for this account: $CLAUDE_CONFIG_DIR when set, and ~/.claude (bin/pointe-installs)."""
+    dirs = [Path(os.environ["CLAUDE_CONFIG_DIR"])] if os.environ.get("CLAUDE_CONFIG_DIR") else []
+    return [d for i, d in enumerate(dirs + [home() / ".claude"]) if d not in dirs[:i]]
+
+
+def _size(path: Path) -> str:
+    total = 0
+    for p in [path, *path.rglob("*")] if path.is_dir() else [path]:
+        try:
+            if p.is_file() and not p.is_symlink():
+                total += p.stat().st_size
+        except OSError:
+            pass
+    return f"{total / 1e9:.1f} GB" if total >= 1e9 else f"{total / 1e6:.0f} MB" if total >= 1e6 else f"{total / 1e3:.0f} KB"
+
+
+def _in_keychain(name: str) -> bool:
+    """Asked by name only: no secret is printed. On Linux, the login keyring through the Secret Service (secret-tool
+    has no lookup by name that leaves the value out: it is read into this process and dropped)."""
+    command = (["security", "find-generic-password", "-s", name] if sys.platform == "darwin"
+               else ["secret-tool", "lookup", "service", name])
+    try:
+        return subprocess.run(command, capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def _hf_models() -> list[str]:
+    text = (ROOT / "pointe" / "assets.py").read_text()
+    block = text[text.index("HF_MODELS = {"):]
+    return re.findall(r'^\s+"([^"]+/[^"]+)":', block[:block.index("\n}")], re.M)
+
+
+def _claude() -> str | None:
+    """The claude CLI: on the PATH, else where Claude Code's own installers put it. A desktop-app install or a shell
+    alias has none on the PATH, and the plugin was then never listed, yet "Pointe is removed" was said."""
+    found = shutil.which("claude")
+    if found:
+        return found
+    for path in (home() / ".claude" / "local" / "claude", home() / ".local" / "bin" / "claude"):
+        if path.is_file() and os.access(path, os.X_OK):
+            return str(path)
+    return None
+
+
+def system_apps() -> Path | None:
+    """Where the disk image's Pointe.app is dragged: /Applications, outside the home folder, so only for this account's
+    real home (a test's throwaway HOME never reaches it). POINTE_SYSTEM_APPLICATIONS names another folder (tests)."""
+    if os.environ.get("POINTE_SYSTEM_APPLICATIONS"):
+        return Path(os.environ["POINTE_SYSTEM_APPLICATIONS"])
+    return Path("/Applications") if home() == Path(pwd.getpwuid(os.getuid()).pw_dir) else None
+
+
+def _ours(app: Path) -> bool:
+    """A Pointe.app in /Applications is removed only when it is this one: another app may have the same name."""
+    try:
+        return plistlib.loads((app / "Contents" / "Info.plist").read_bytes()).get("CFBundleIdentifier") == MAC_APP_ID
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return False
+
+
+def _rc_files() -> list[tuple[Path, list[str]]]:
+    """The shell startup files with Pointe's lines in them, and which: the codex alias, the cc shortcut (pointe alias)."""
+    found, seen = [], set()
+    zdot = Path(os.environ.get("ZDOTDIR") or home())
+    for rc in (zdot / ".zshrc", home() / ".zshrc", home() / ".bash_profile", home() / ".bashrc"):
+        try:
+            text = rc.read_text(errors="replace")
+        except OSError:
+            continue
+        what = (["the codex alias (pointe setup codex)"] if RC_MARK in text else []) + \
+               ([f"the {name} shortcut (pointe alias)"] if (name := shell_alias.installed(text)) else [])
+        if what and rc.resolve() not in seen:
+            seen.add(rc.resolve())
+            found.append((rc, what))
+    return found
+
+
+def hooks_file() -> Path | None:
+    """The hooks.json of the plugin copy Claude Code runs: the one it recorded, else this copy when it is the plugin."""
+    for config in claude_dirs():
+        try:
+            text = (config / "plugins" / "installed_plugins.json").read_text()
+            entry = json.loads(text).get("plugins", {}).get("pointe@pointe") or []
+            path = Path(entry[0]["installPath"]) / "hooks" / "hooks.json" if entry else None
+        except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+            path = None
+        if path and path.is_file():
+            return path
+    return ROOT / "hooks" / "hooks.json" if "/plugins/cache/" in str(ROOT) else None
+
+
+def hook_count(path: Path | None = None) -> int:
+    path = path or ROOT / "hooks" / "hooks.json"
+    return sum(len(group["hooks"]) for groups in json.loads(path.read_text())["hooks"].values() for group in groups)
+
+
+def _plugin_items() -> list[Item]:
+    """The Claude Code plugin: Claude Code's folders for it, removed through the claude command, which also takes its
+    lines out of Claude Code's settings. Without a claude command, a person removes it in Claude Code."""
+    items, claude = [], _claude()
+    for config in claude_dirs():
+        plugins = config / "plugins"
+        cache, market, data = plugins / "cache" / "pointe", plugins / "marketplaces" / "pointe", plugins / "data" / "pointe-pointe"
+        if not (cache.exists() or market.exists()):
+            continue
+        if cache.exists():
+            versions = sorted(p.name for p in (cache / "pointe").glob("*") if p.is_dir())
+            items.append(Item(f"{cache} ({_size(cache)}: the Claude Code plugin pointe@pointe, with its "
+                              f"{hook_count(hooks_file())} hooks and its Python; {len(versions)} "
+                              f"version{'s' if len(versions) != 1 else ''} kept by Claude Code"
+                              f"{': ' + ', '.join(versions) if versions else ''})", path=cache, last=True))
+        if market.exists():
+            items.append(Item(f"{market} ({_size(market)}: the plugin's marketplace, pointe, a git clone Claude Code made)",
+                              path=market, last=True))
+        if data.exists():
+            items.append(Item(f"{data} (the plugin's data folder, made by Claude Code; Pointe keeps nothing there)",
+                              path=data, last=True))
+        records = [f for f in (plugins / "installed_plugins.json", plugins / "known_marketplaces.json", config / "settings.json")
+                   if "pointe@pointe" in _read(f) or re.search(r'"pointe"\s*:', _read(f))]
+        if records:
+            items.append(Item(f"The lines for pointe@pointe in {', '.join(str(f) for f in records)} (Claude Code's "
+                              f"records of the plugin)", inside=tuple(records)))
+    if claude:  # run whatever was found: the plugin may sit where no folder here was looked for
+        # claude plugin uninstall and marketplace remove take Claude Code's records out and delete what they own;
+        # a folder they leave (an older version Claude Code kept) goes after them.
+        commands = [Item("The Claude Code plugin pointe@pointe, with its hooks and its Python (claude plugin uninstall)",
+                         command=(claude, "plugin", "uninstall", "pointe@pointe"), shown=False, last=True),
+                    Item("The plugin's marketplace, pointe (claude plugin marketplace remove)",
+                         command=(claude, "plugin", "marketplace", "remove", "pointe"), shown=False, last=True)]
+        return commands + items
+    return [Item(i.what, by_hand="In Claude Code: /plugin uninstall pointe@pointe, then /plugin marketplace remove pointe.")
+            for i in items]  # nothing to run here: uninstall.PLUGIN_BY_HAND says so
+
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def plan(keys: bool = True) -> dict[str, list[Item]]:
+    """What Pointe placed outside its folder, as `pointe uninstall` removes it: Pointe's own (with its folder and the
+    plugin), its keys, what another tool may share, and what is kept (uv). keys=False never asks the Keychain."""
+    in_keychain = _in_keychain if keys else (lambda name: False)
+    own: list[Item] = []
+    link = home() / ".local" / "bin" / "pointe"
+    if LINK_MARK in _read(link):
+        own.append(Item(f"{link} (the pointe command)", path=link))
+    if state().exists():
+        own.append(Item(f"{state()} ({_size(state())}: settings, call journal, phone pairings, voiceprint, logs)",
+                        path=state()))
+    app = home() / "Applications" / "Pointe.app"
+    if app.exists():
+        own.append(Item(f"{app} (the Mac app)", path=app))
+    app = system_apps() / "Pointe.app" if system_apps() else None
+    if app and _ours(app):
+        own.append(Item(f"{app} (the Mac app, from Pointe.dmg)", path=app))
+    prefs = home() / "Library" / "Preferences" / f"{MAC_APP_ID}.plist"
+    if prefs.exists() and shutil.which("defaults"):  # through defaults: macOS caches a domain, and a deleted file comes back
+        own.append(Item(f"{prefs} (the Mac app's settings)", path=prefs,
+                        command=(shutil.which("defaults"), "delete", MAC_APP_ID)))
+    for folder in MAC_APP_FOLDERS:
+        path = home() / "Library" / folder.format(id=MAC_APP_ID)
+        if path.exists():
+            own.append(Item(f"{path} ({_size(path)}: made by macOS for the Mac app)", path=path))
+    opencode = home() / ".config" / "opencode" / "plugins" / "pointe-voice.ts"
+    if opencode.exists():
+        own.append(Item(f"{opencode} (/voice in OpenCode)", path=opencode))
+    for rc, what in _rc_files():
+        own.append(Item(f"{' and '.join(what).capitalize()} in {rc}", rc=rc))
+    kokoro = home() / ".cache" / "pipecat" / "kokoro-onnx"
+    if kokoro.exists():
+        own.append(Item(f"{kokoro} ({_size(kokoro)}: the local voice)", path=kokoro))
+    if pointe_home().exists():
+        own.append(Item(f"{pointe_home()} ({_size(pointe_home())}: the standalone install, with its Python)",
+                        path=pointe_home(), last=True))
+    own += _plugin_items()
+    store = "Keychain item" if sys.platform == "darwin" else "Keyring item"
+    keys = [Item(f"{store} pointe.{v}-api-key", keychain=f"pointe.{v}-api-key") for v in KEY_VENDORS
+            if in_keychain(f"pointe.{v}-api-key")]
+    keys += [Item(f"{store} {name}", keychain=name) for name in SINK_ITEMS if in_keychain(name)]
+    shared = [Item(f"Keychain item {v}-api-key (the name pre-release builds of Pointe used; another tool may use the same name)",
+                   keychain=f"{v}-api-key") for v in KEY_VENDORS
+              if sys.platform == "darwin" and in_keychain(f"{v}-api-key")]  # no pre-release build ran on Linux
+    for repo in _hf_models():
+        folder = hf_hub() / f"models--{repo.replace('/', '--')}"
+        if folder.exists():
+            shared.append(Item(f"{folder} ({_size(folder)}: a model Pointe downloaded; another app may use it)", path=folder))
+    return {"own": own, "keys": keys, "shared": shared, "kept": kept()}
+
+
+def hf_hub() -> Path:
+    return Path(os.environ.get("HF_HUB_CACHE") or Path(os.environ.get("HF_HOME") or home() / ".cache" / "huggingface") / "hub")
+
+
+def kept() -> list[Item]:
+    """uv, which Pointe installs when it is missing (bin/install-uv) and every other uv project shares: listed, never
+    removed. Its installer also adds a line to the shell's startup files that puts ~/.local/bin on the PATH."""
+    items = []
+    for name in ("uv", "uvx"):
+        path = home() / ".local" / "bin" / name
+        if path.exists():
+            items.append(Item(f"{path} (uv; Pointe installs it only when it is missing)", path=path))
+    for env in (home() / ".local" / "bin" / "env", home() / ".local" / "bin" / "env.fish"):
+        if ".local/bin" in _read(env):
+            items.append(Item(f"{env} (uv's installer wrote it: it puts ~/.local/bin on the PATH)", path=env))
+    for rc in (home() / ".zshrc", home() / ".bashrc", home() / ".profile", home() / ".bash_profile", home() / ".zshenv"):
+        if '.local/bin/env"' in _read(rc):
+            items.append(Item(f'The line . "$HOME/.local/bin/env" in {rc} (uv\'s installer)', rc=rc))
+    for path, what in ((home() / ".local" / "share" / "uv", "the Pythons uv installed"),
+                       (Path(os.environ.get("UV_CACHE_DIR") or home() / ".cache" / "uv"), "uv's download cache, Pointe's packages among others")):
+        if path.exists():
+            items.append(Item(f"{path} ({what})", path=path))
+    return items
+
+
+# ---------- hooks ----------
+
+WHEN = {"PermissionRequest": "each permission prompt", "PreToolUse": "each tool call, before it runs",
+        "PostToolUse": "each tool call, after it runs", "SessionStart": "each session start, resume, /clear, compaction"}
+DOES = {  # each script's own header says the same (bin/)
+    "bin/voice-permission-hook": "holds the prompt for a spoken answer when Pointe runs and this session joined it; "
+                                 "else exits at once and the prompt stays in the terminal",
+    "bin/voice-stop-hook": "ends the turn when you said stop to the voice; else one file check and exit",
+    "bin/voice-first-run": "suggests /pointe:setup until setup has run once; else one file check and exit",
+    "bin/voice-auto-join": "joins the session to a running Pointe (Join every Claude Code session); never starts it",
+}
+
+
+def hook_script(command: str) -> str:
+    """The script a hook's command runs, as bin/<name>; the command itself when it runs no script of Pointe's. The stop
+    hook's command first checks in the shell Claude Code starts whether a stop waits (docs/security/footprint.md)."""
+    found = re.search(r'"?\$\{CLAUDE_PLUGIN_ROOT\}"?/(bin/[\w.-]+)', command)
+    return found.group(1) if found else command
+
+
+def hook_lines(path: Path | None) -> list[str]:
+    if path is None:
+        return ["  None: the Claude Code plugin is not installed. Only the plugin adds hooks."]
+    try:
+        events = json.loads(path.read_text())["hooks"]
+    except (OSError, ValueError, KeyError):
+        return [f"  {path} cannot be read."]
+    rows = []
+    for event, groups in events.items():
+        for group in groups:
+            when = WHEN.get(event, event) if not group.get("matcher") else f"{event} matching {group['matcher']}"
+            for hook in group["hooks"]:
+                script = hook_script(hook.get("command", ""))
+                rows.append(f"  {event:18} {script:28} on {when}; timeout {hook.get('timeout', 60)} s")
+                if script in DOES:
+                    rows.append(f"  {'':18} {DOES[script]}")
+    return rows
+
+
+# ---------- hosts: recorded inside the daemon, read here ----------
+
+def record_hosts(folder: Path | None = None, every: float = 2.0) -> None:
+    """From now on, every host this process connects to or sends a datagram to, written to <state>/hosts.json every
+    `every` seconds while something changed. A Python audit hook sees each socket.connect and socket.sendto, whatever
+    library makes it; the name an address was looked up by comes from socket.getaddrinfo, wrapped to remember its
+    answers. Called once, by the daemon, at its start."""
+    folder = folder or state()
+    path, lock, names = folder / HOSTS_FILE, threading.Lock(), {}
+    record = {"pid": os.getpid(), "started": time.time(), "updated": time.time(), "hosts": {}}
+    dirty = threading.Event()
+    real_getaddrinfo = socket.getaddrinfo
+
+    def getaddrinfo(host, *args, **kwargs):
+        got = real_getaddrinfo(host, *args, **kwargs)
+        if isinstance(host, (bytes, bytearray)):
+            host = host.decode("ascii", "replace")
+        if isinstance(host, str) and not _is_address(host):
+            for *_, sockaddr in got:
+                names[sockaddr[0]] = host
+        return got
+
+    def hook(event, args):
+        if event != "socket.connect" and event != "socket.sendto":
+            return
+        address = args[1] if len(args) > 1 else None
+        if not isinstance(address, tuple) or len(address) < 2:
+            return  # a Unix socket: a file, not a host
+        ip, port = str(address[0]), address[1]
+        host = names.get(ip, ip)
+        with lock:
+            seen = record["hosts"].setdefault(host, {"ports": [], "first": time.time(), "count": 0})
+            seen["count"] += 1
+            seen["last"] = time.time()
+            if port not in seen["ports"]:
+                seen["ports"].append(port)
+        dirty.set()
+
+    def flush():
+        while True:
+            dirty.wait()
+            time.sleep(every)
+            dirty.clear()
+            with lock:
+                record["updated"] = time.time()
+                text = json.dumps(record, indent=1)
+            try:
+                tmp = path.with_name(path.name + ".tmp")
+                tmp.write_text(text)
+                os.chmod(tmp, 0o600)
+                os.replace(tmp, path)
+            except OSError:
+                pass
+
+    folder.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, indent=1))  # since this start: the last run's record is replaced
+    os.chmod(path, 0o600)
+    socket.getaddrinfo = getaddrinfo
+    sys.addaudithook(hook)
+    threading.Thread(target=flush, name="footprint-hosts", daemon=True).start()
+
+
+def _is_address(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host.split("%")[0])
+        return True
+    except ValueError:
+        return False
+
+
+def where(host: str) -> str:
+    """Who an address belongs to, as far as the address itself says: this computer, the user's own network, or the
+    internet. A name says nothing of the kind: it is a host on the internet."""
+    if host == "localhost" or host.endswith(".localhost"):
+        return "this computer"
+    if not _is_address(host):
+        return "internet"
+    ip = ipaddress.ip_address(host.split("%")[0])
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    if ip.is_loopback:
+        return "this computer"
+    if ip.is_private or ip.is_link_local or ip in ipaddress.ip_network("100.64.0.0/10"):
+        return "your network"  # a phone on the Wi-Fi, a machine on the tailnet
+    return "internet"
+
+
+def run_by_ballerine(host: str) -> bool:
+    return any(host == d or host.endswith("." + d) for d in BALLERINE_DOMAINS)
+
+
+def allowlisted(host: str) -> bool | None:
+    """Whether docs/security/egress-allowlist.txt names the host; None when the file is not in this copy."""
+    try:
+        lines = (ROOT / "docs" / "security" / "egress-allowlist.txt").read_text().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        words = line.split()
+        if not words or words[0].startswith("#") or words[0] == "link":
+            continue
+        pattern = words[0]
+        if host == pattern or (pattern.startswith("*.") and host.endswith(pattern[1:])):
+            return True
+    return False
+
+
+def read_hosts(folder: Path | None = None) -> dict | None:
+    try:
+        got = json.loads(((folder or state()) / HOSTS_FILE).read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(got, dict) or not isinstance(got.get("hosts"), dict):
+        return None
+    try:
+        os.kill(int(got.get("pid") or 0), 0)
+        got["running"] = int(got.get("pid") or 0) > 0
+    except (OSError, ValueError):
+        got["running"] = False
+    return got
+
+
+def host_lines(record: dict | None) -> list[str]:
+    if record is None:
+        return ["  No record: Pointe has not started since it began keeping one (pointe restart starts it)."]
+    started = time.strftime("%Y-%m-%d %H:%M", time.localtime(record.get("started") or 0))
+    lines = [f"  {'Since' if record['running'] else 'Pointe is not running. Its last run, from'} {started} "
+             f"(pid {record.get('pid')}):"]
+    order = {"internet": 0, "your network": 1, "this computer": 2}
+    hosts = sorted(record["hosts"].items(), key=lambda kv: (order[where(kv[0])], kv[0]))
+    if not hosts:
+        lines.append("  none")
+    for host, seen in hosts:
+        ports = ",".join(str(p) for p in sorted(seen.get("ports") or [])[:4]) + ("..." if len(seen.get("ports") or []) > 4 else "")
+        place = where(host)
+        note = ""
+        if place == "internet" and not _is_address(host) and allowlisted(host) is False:
+            note = "  (not in docs/security/egress-allowlist.txt: an address you set, or a host to report)"
+        count = seen.get("count", 0)
+        lines.append(f"  {host:38} {place:13} port {ports:12} {count} time{'s' if count != 1 else ''}{note}")
+    public = [h for h in record["hosts"] if where(h) == "internet"]
+    ours = [h for h in public if run_by_ballerine(h)]
+    unnamed = [h for h in public if _is_address(h)]
+    lines.append("")
+    if ours:
+        lines.append(f"  {len(ours)} host{'s' if len(ours) != 1 else ''} run by Ballerine: {', '.join(ours)}.")
+    elif unnamed:
+        lines.append(f"  {len(unnamed)} internet address{'es were' if len(unnamed) != 1 else ' was'} reached by number, with "
+                     "no name looked up: an address alone does not say who runs it, so this cannot say how many hosts "
+                     "Ballerine runs among them.")
+    else:
+        lines.append(f"  0 hosts run by Ballerine (no host under {', '.join(BALLERINE_DOMAINS)}).")
+    return lines
+
+
+# ---------- the report ----------
+
+def _tilde(text: str) -> str:
+    return text.replace(str(home()) + "/", "~/")
+
+
+def _shown(item: Item) -> str:
+    return _tilde(item.what) + (f"  [remove by hand: {item.by_hand}]" if item.by_hand else "")
+
+
+def report(keys: bool = True) -> list[str]:
+    """`pointe footprint`. keys=False leaves the Keychain unasked (pointe doctor lists the keys itself)."""
+    groups = plan(keys)
+    outside = [i for i in groups["own"] if i.shown and i.path != state()]
+    out = [f"Pointe's own folder: {_tilde(str(state()) + '/')}" + (f" ({_size(state())})" if state().exists() else " (not made yet)"), ""]
+    out.append(f"Outside it, {len(outside)} item{'s' if len(outside) != 1 else ''} (pointe uninstall removes these, after asking):")
+    out += [f"  {_shown(i)}" for i in outside] or ["  none"]
+    if keys:
+        out += ["", f"Keys ({len(groups['keys'])}; pointe uninstall deletes them only on their own yes; values never read here):"]
+        out += [f"  {_shown(i)}" for i in groups["keys"]] or ["  none"]
+    out += ["", "Shared with other tools (pointe uninstall asks separately, and keeps them unless you say yes):"]
+    out += [f"  {_shown(i)}" for i in groups["shared"] if keys or not i.keychain] or ["  none"]
+    out += ["", "Kept by pointe uninstall: uv, which other tools use:"]
+    out += [f"  {_shown(i)}" for i in groups["kept"]] or ["  none"]
+    hooks = hooks_file()
+    out += ["", f"Claude Code hooks{f' ({hook_count(hooks)}, from {_tilde(str(hooks))})' if hooks else ''}:"] + hook_lines(hooks)
+    out += ["", "Hosts the daemon reached (recorded inside it: every connection and datagram its Python code made):"]
+    out += host_lines(read_hosts())
+    out += ["", "Not recorded here: the iPhone and Mac apps, the installers (uv, install.sh, pointe update), and processes "
+            "the daemon starts (the local text model). docs/security/egress-allowlist.txt lists every host any part can reach."]
+    return out
+
+
+def summary() -> list[str]:
+    """`pointe doctor`'s part: the same list outside the folder, then the hooks and the hosts in one line each. The
+    Keychain is not asked here: doctor lists the keys itself."""
+    lines = report(keys=False)
+    outside = lines[lines.index(next(line for line in lines if line.startswith("Outside it"))):]
+    outside = outside[:outside.index("")]
+    outside[0] = outside[0].replace("Outside it", f"Outside {_tilde(str(state()) + '/')}", 1)
+    hooks = hooks_file()
+    record = read_hosts()
+    hosts = host_lines(record)[-1].strip() if record else host_lines(None)[0].strip()
+    return ([f"  {line}" for line in outside] +
+            [f"  Claude Code hooks: {hook_count(hooks) if hooks else 'none (the plugin is not installed)'}.",
+             f"  Hosts the daemon reached: {len(record['hosts']) if record else 0}. {hosts}",
+             "  The whole list, with each hook and host: pointe footprint"])
+
+
+def main(argv: list[str]) -> int:
+    if argv:
+        print("usage: pointe footprint")
+        return 2
+    print("\n".join(report()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

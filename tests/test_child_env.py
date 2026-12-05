@@ -38,7 +38,7 @@ NEEDS_KEYS = {("keys.py", "restart"), ("harnesses/join.py", "main"),
               ("harnesses/claude_code.py", "side_question")}
 # Scripts that run on macOS's own python3, standard library only (tests/test_apps.py), and never import vendors: they hold
 # no key from the Keychain, only the environment the person's shell gave them, which their children get as before.
-OWN_ENV = {"apps.py", "uninstall.py"}
+OWN_ENV = {"apps.py", "uninstall.py", "footprint.py"}
 SECRET = "sk-test-keychain-0123456789abcdef"
 
 

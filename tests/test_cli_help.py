@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
 import local  # noqa: E402
 
-COMMANDS = ["start", "attach", "open", "talk", "doctor", "status", "log", "context", "stop", "restart", "uninstall",
+COMMANDS = ["start", "attach", "open", "talk", "doctor", "footprint", "status", "log", "context", "stop", "restart", "uninstall",
             "hub", "people", "share", "machine", "machines", "agent", "agents", "key", "setup", "join", "leave", "local", "apps",
             "inbox", "approve", "deny"]
 

@@ -1,0 +1,330 @@
+"""`pointe footprint`: every file Pointe placed outside its folder, its Claude Code hooks, and the hosts the daemon
+reached. The list must be exact: a file Pointe writes outside its folder that footprint does not name fails here, and
+`pointe uninstall` must leave none of the listed files behind.
+
+Every run has a throwaway HOME and state folder. The Keychain is never asked: footprint's lookup is replaced, and a fake
+`security` and `secret-tool` first on the PATH would record a call if anything still made one."""
+
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+import footprint  # noqa: E402
+import shell_alias  # noqa: E402
+
+
+@pytest.fixture
+def box(tmp_path, monkeypatch):
+    """A HOME and a state folder of their own, a fake claude, codex, defaults, security and secret-tool first on the
+    PATH, and no Keychain lookup."""
+    home, state, fake = tmp_path / "home", tmp_path / "home" / ".claude-voice", tmp_path / "fakebin"
+    for folder in (home, state, fake):
+        folder.mkdir(parents=True, exist_ok=True)
+    marker = tmp_path / "keychain-asked"
+    for name in ("security", "secret-tool"):
+        (fake / name).write_text(f'#!/bin/sh\necho "$0 $*" >> "{marker}"\nexit 1\n')
+    # Claude Code's own uninstall takes its records out; the folders footprint lists are removed by uninstall after it.
+    (fake / "claude").write_text('#!/bin/sh\ncase "$1 $2" in\n'
+                                 '  "plugin uninstall") rm -f "$HOME/.claude/plugins/installed_plugins.json" ;;\n'
+                                 '  "plugin marketplace") rm -f "$HOME/.claude/plugins/known_marketplaces.json" ;;\n'
+                                 'esac\n')
+    (fake / "codex").write_text("#!/bin/sh\nexit 0\n")
+    # never the real one: `defaults delete` acts on this account's preferences, whatever HOME says
+    (fake / "defaults").write_text(f'#!/bin/sh\n[ "$1" = delete ] && rm -f "$HOME/Library/Preferences/$2.plist"\n')
+    for f in fake.iterdir():
+        f.chmod(0o755)
+    env = {"HOME": str(home), "PATH": f"{fake}:/usr/bin:/bin", "CLAUDE_VOICE_STATE": str(state), "SHELL": "/bin/zsh",
+           "CLAUDE_VOICE_DAEMON_PORT": "7988"}
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    for name in ("POINTE_LINK_DIR", "POINTE_SYSTEM_APPLICATIONS", "CLAUDE_CONFIG_DIR", "ZDOTDIR", "HF_HOME", "HF_HUB_CACHE",
+                 "UV_CACHE_DIR", "POINTE_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(footprint, "_in_keychain", lambda name: False)
+    yield type("Box", (), {"home": home, "state": state, "env": env, "fake": fake, "monkeypatch": monkeypatch})
+    assert not marker.exists(), f"the Keychain was asked: {marker.read_text()}"
+
+
+def _files(home: Path) -> set[Path]:
+    """Every file and link under HOME. A folder made only to hold one (mkdir -p) is not a file Pointe placed."""
+    found = set()
+    for folder, dirs, files in os.walk(home):
+        found |= {Path(folder) / name for name in files}
+        found |= {Path(folder) / name for name in dirs if (Path(folder) / name).is_symlink() or not any((Path(folder) / name).iterdir())}
+    return found
+
+
+def _covered(path: Path, groups: dict) -> bool:
+    for item in (i for items in groups.values() for i in items):
+        if item.rc == path or path in item.inside or (item.path and (path == item.path or item.path in path.parents)):
+            return True
+    return False
+
+
+def _run_the_writers(box) -> None:
+    """Each thing Pointe does that writes outside its folder and runs offline, as a person would start it."""
+    env = box.env
+    subprocess.run([str(ROOT / "bin" / "link-pointe"), "--quiet"], env=env, check=True)  # install-uv, install.sh, each start
+    assert shell_alias.install("cc", env=env, compiler=False) == 0  # pointe alias install
+    import terminal_setup
+
+    box.monkeypatch.setattr(terminal_setup, "ask", lambda *a, **k: True)
+    box.monkeypatch.setattr(terminal_setup, "say", lambda *a, **k: None)
+    assert terminal_setup.codex() == 0  # pointe setup codex
+    subprocess.run([sys.executable, "-c", f"import sys; sys.path[:0] = [{str(ROOT / 'pointe')!r}]; "
+                    "from harnesses import opencode; opencode.install_command()"],
+                   env=env, check=True, capture_output=True)  # pointe join opencode --install-command
+    for hook in ("voice-stop-hook", "voice-first-run", "voice-auto-join", "voice-permission-hook"):  # each Claude Code hook
+        subprocess.run([str(ROOT / "bin" / hook)], env=env, input='{"session_id": "s1", "hook_event_name": "PreToolUse"}',
+                       capture_output=True, text=True, timeout=30)
+
+
+def _plant_the_rest(box) -> list[Path]:
+    """What is written by something that cannot run here (a download, the Mac app, Claude Code, install.sh), as it
+    looks on a Mac that has it."""
+    home = box.home
+    planted = {
+        ".cache/pipecat/kokoro-onnx/kokoro-v1.0.onnx": "",  # assets.ensure_kokoro (vendors.py, local.py)
+        ".local/bin/uv": "",  # bin/install-uv, when uv is missing: listed as kept
+        ".cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo/refs/main": "",  # assets.snapshot
+        ".pointe/0.12.6/.pointe-install": "",  # install.sh
+        "Applications/Pointe.app/Contents/Info.plist": "",  # pointe apps mac
+        f"Library/Preferences/{footprint.MAC_APP_ID}.plist": "",  # the Mac app's settings
+        f"Library/Caches/{footprint.MAC_APP_ID}/Cache.db": "",  # macOS, for the Mac app
+        f"Library/HTTPStorages/{footprint.MAC_APP_ID}.binarycookies": "",
+        ".claude/plugins/cache/pointe/pointe/0.12.6/hooks/hooks.json": (ROOT / "hooks" / "hooks.json").read_text(),
+        ".claude/plugins/marketplaces/pointe/README.md": "",
+        ".claude/plugins/data/pointe-pointe/.keep": "",
+    }
+    for name, text in planted.items():
+        (home / name).parent.mkdir(parents=True, exist_ok=True)
+        (home / name).write_text(text)
+    (home / ".claude" / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {"pointe@pointe": [
+        {"installPath": str(home / ".claude/plugins/cache/pointe/pointe/0.12.6")}]}}))
+    (home / ".claude" / "plugins" / "known_marketplaces.json").write_text(json.dumps({"pointe": {}}))
+    return [home / name for name in planted]
+
+
+def test_every_file_pointe_writes_outside_its_folder_is_listed(box):
+    before = _files(box.home)
+    _run_the_writers(box)
+    planted = _plant_the_rest(box)
+    new = {p for p in _files(box.home) - before if box.state not in p.parents and p != box.state}
+    assert box.home / ".local" / "bin" / "pointe" in new and box.home / ".zshrc" in new, "the writers ran"
+    assert box.home / ".config" / "opencode" / "plugins" / "pointe-voice.ts" in new
+    groups = footprint.plan()
+    unlisted = sorted(str(p.relative_to(box.home)) for p in new if not _covered(p, groups))
+    assert not unlisted, f"written outside {box.state} and missing from pointe footprint: {unlisted}"
+    shown = "\n".join(footprint.report())
+    for path in planted + [box.home / ".local" / "bin" / "pointe"]:
+        top = next(i.path for items in groups.values() for i in items if i.path and (i.path == path or i.path in path.parents))
+        assert footprint._tilde(str(top)) in shown, top
+    assert "The codex alias (pointe setup codex) and the cc shortcut (pointe alias) in ~/.zshrc" in shown
+
+
+def test_uninstall_leaves_none_of_the_listed_files(box, capsys):
+    import uninstall
+
+    _run_the_writers(box)
+    _plant_the_rest(box)
+    listed = [i for i in footprint.plan()["own"] if i.shown]
+    assert len(listed) >= 12, [i.what for i in listed]
+    assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
+    left = [i.what for i in footprint.plan()["own"] if i.shown]
+    assert not left, left
+    assert "Outside it, 0 items" in "\n".join(footprint.report())
+    for path in (box.home / ".local/bin/pointe", box.home / ".config/opencode/plugins/pointe-voice.ts",
+                 box.home / ".claude/plugins/cache/pointe", box.home / ".pointe", box.state):
+        assert not path.exists(), path
+    assert shell_alias.installed((box.home / ".zshrc").read_text()) is None and footprint.RC_MARK not in (box.home / ".zshrc").read_text()
+    assert (box.home / ".cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo").exists(), "shared: only on its own yes"
+
+
+def test_a_pointe_command_or_a_plugin_folder_that_is_not_pointes_is_not_listed(box):
+    (box.home / ".local" / "bin").mkdir(parents=True)
+    (box.home / ".local" / "bin" / "pointe").write_text("#!/bin/sh\necho another tool\n")
+    (box.home / ".claude" / "plugins" / "cache" / "someone-else" / "pointe").mkdir(parents=True)
+    assert not [i for i in footprint.plan()["own"] if i.shown and i.path != box.state]
+
+
+# ---------- every path in the source is either listed or only read ----------
+
+# A path under HOME that the source names but Pointe never writes, and why. A path written outside the state folder
+# belongs in footprint.plan() instead, and in _run_the_writers or _plant_the_rest above.
+READ_ONLY = {
+    ".claude": "Claude Code's folder: transcripts and settings are read (harnesses/claude_code.py, discovery.py)",
+    ".claude/local/claude": "where Claude Code's installer puts claude: run by uninstall",
+    ".local/bin/claude": "the same",
+    ".codex": "Codex's folder: its app-server socket is connected to (harnesses/codex.py)",
+    ".config/opencode/service.json": "OpenCode's own service file, read for its address (harnesses/opencode.py)",
+    ".local/bin": "on the PATH of each script, so uv and pointe are found; the folder itself is not written",
+    "Applications": "where Chrome and the Mac app are looked for; pointe apps mac writes Applications/Pointe.app",
+    "Library": "the parent of the provisioning-profile folders, read by pointe apps",
+    "Library/Developer/Xcode/UserData/Provisioning Profiles": "read by pointe apps to sign the iPhone app",
+    "Library/MobileDevice/Provisioning Profiles": "the same",
+    "Library/LaunchAgents": "read by the phone check: a launch agent that holds the phone port",
+    "Library/Keychains": "checked for a keychain to save a key in (keys.py); never written",
+    ".claude/plugins/cache/pointe": "uninstall.plugin_left: whether the plugin is still installed",
+    ".pointe/": "a message naming the standalone install's folder (install.sh)",
+}
+# Written outside the folder, and listed: tests above make each and check footprint names it.
+WRITTEN = {".local/bin/pointe", ".zshrc", ".bashrc", ".bash_profile", ".config/opencode/plugins/pointe-voice.ts",
+           ".pointe", ".cache/huggingface", "Applications/Pointe.app", ".local/bin/uv"}
+
+_PY = re.compile(r'''Path\.home\(\)\s*((?:/\s*["'][^"'\n]*["']\s*)*)|expanduser\(\s*["']~/([^"'\n]*)["']''')
+_SH = re.compile(r'''(?:\$HOME|\$\{HOME\})/([A-Za-z0-9._@-][A-Za-z0-9._/@-]*)''')
+
+
+def _named_paths() -> dict[str, set[str]]:
+    sources = [p for p in (ROOT / "pointe").rglob("*.py") if p.name not in ("footprint.py", "uninstall.py")]
+    sources += [p for p in (ROOT / "bin").iterdir() if p.is_file()] + [ROOT / "install.sh"]
+    found: dict[str, set[str]] = {}
+    for source in sources:
+        text = source.read_text(errors="replace")
+        if source.suffix == ".py":
+            for m in _PY.finditer(text):
+                parts = re.findall(r'''["']([^"'\n]*)["']''', m.group(1) or "") + [m.group(2) or ""]
+                path = "/".join(p.strip("/") for p in parts if p.strip("/"))
+                if path:
+                    found.setdefault(path, set()).add(source.name)
+        else:
+            for m in _SH.finditer(text):
+                found.setdefault(m.group(1).rstrip("."), set()).add(source.name)
+    return found
+
+
+def test_every_home_path_in_the_source_is_listed_or_only_read():
+    state = {".claude-voice"}
+    unknown = {path: sorted(files) for path, files in _named_paths().items()
+               if path.split("/")[0] not in state and path not in READ_ONLY and path not in WRITTEN}
+    assert not unknown, ("a path under HOME that footprint does not account for: list it in footprint.plan() and make it "
+                         f"in this file's writers, or add it to READ_ONLY with why: {unknown}")
+
+
+def test_the_downloads_land_where_footprint_looks(tmp_path):
+    """Kokoro's folder is Pipecat's (KOKORO_CACHE_DIR, read from its source: kokoro-onnx itself is an optional extra) and
+    the model cache is huggingface_hub's, as local.py reads it: footprint's paths follow theirs, with and without HF_HOME."""
+    import importlib.util
+
+    source = Path(importlib.util.find_spec("pipecat").submodule_search_locations[0]) / "services" / "kokoro" / "tts.py"
+    assert 'KOKORO_CACHE_DIR = Path(os.path.expanduser("~/.cache/pipecat/kokoro-onnx"))' in source.read_text()
+    assert 'home() / ".cache" / "pipecat" / "kokoro-onnx"' in (ROOT / "pointe" / "footprint.py").read_text()
+    probe = (f"import sys; sys.path[:0] = [{str(ROOT / 'pointe')!r}]; import footprint, local; "
+             "print(local._hub_repo('a/b').parent); print(footprint.hf_hub())")
+    for extra, hub in (({}, tmp_path / ".cache" / "huggingface" / "hub"), ({"HF_HOME": str(tmp_path / "hf")}, tmp_path / "hf" / "hub")):
+        got = subprocess.run([sys.executable, "-c", probe], env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", **extra},
+                             capture_output=True, text=True, timeout=120)
+        assert got.stdout.strip().split("\n")[-2:] == [str(hub), str(hub)], got.stderr[-800:]
+
+
+# ---------- hooks ----------
+
+def test_each_hook_is_listed_with_what_it_does():
+    lines = footprint.hook_lines(ROOT / "hooks" / "hooks.json")
+    events = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]
+    for event, groups in events.items():
+        for group in groups:
+            for hook in group["hooks"]:
+                script = footprint.hook_script(hook["command"])
+                assert script in footprint.DOES, f"{script}: say what it does in footprint.DOES"
+                assert any(line.split()[:2] == [event, script] for line in lines), (event, script)
+    assert footprint.hook_count(ROOT / "hooks" / "hooks.json") == sum(1 for line in lines if line.split()[0] in events)
+
+
+# ---------- hosts ----------
+
+def test_the_daemon_records_its_hosts_from_its_start():
+    text = (ROOT / "pointe" / "daemon.py").read_text()
+    main = text[text.rindex('if __name__ == "__main__":'):]
+    assert main.index("footprint.record_hosts(") < main.index("main()")
+
+
+def test_each_connection_and_datagram_is_recorded_by_the_name_it_was_looked_up_by(tmp_path):
+    """In a process of its own: an audit hook cannot be taken out of the process that adds it."""
+    script = f"""
+import socket, sys, time
+sys.path[:0] = [{str(ROOT / 'pointe')!r}]
+import footprint
+footprint.record_hosts(__import__('pathlib').Path({str(tmp_path)!r}), every=0.05)
+server = socket.socket(); server.bind(("127.0.0.1", 0)); server.listen()
+port = server.getsockname()[1]
+socket.create_connection(("127.0.0.1", port)).close()  # by number: no name for it yet
+socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", 9))
+socket.create_connection(("localhost", port)).close()  # looked up by name: from here on the address carries it
+time.sleep(0.5)
+print(port)
+"""
+    got = subprocess.run([sys.executable, "-I", "-c", script], capture_output=True, text=True, timeout=30)
+    port = int(got.stdout.strip() or 0)
+    record = json.loads((tmp_path / footprint.HOSTS_FILE).read_text())
+    assert record["hosts"]["127.0.0.1"] == {**record["hosts"]["127.0.0.1"], "ports": [port, 9], "count": 2}, record
+    assert record["hosts"]["localhost"]["ports"] == [port], record
+    assert (tmp_path / footprint.HOSTS_FILE).stat().st_mode & 0o777 == 0o600
+
+
+def _record(*hosts: str, running: bool = True) -> dict:
+    return {"pid": 1, "started": time.time(), "running": running,
+            "hosts": {h: {"ports": [443], "count": 2} for h in hosts}}
+
+
+def test_zero_hosts_run_by_ballerine_is_said_only_when_it_is_true():
+    vendors = _record("api.anthropic.com", "stt-rt.soniox.com", "127.0.0.1", "192.168.1.20", "100.101.102.103")
+    assert footprint.host_lines(vendors)[-1].strip().startswith("0 hosts run by Ballerine")
+    ours = footprint.host_lines(_record("api.anthropic.com", "eng.ballerine.com"))
+    assert "1 host run by Ballerine: eng.ballerine.com." in ours[-1] and "0 hosts" not in "\n".join(ours)
+    unnamed = footprint.host_lines(_record("api.anthropic.com", "8.8.8.8"))
+    assert "Ballerine" in unnamed[-1] and "0 hosts" not in "\n".join(unnamed), unnamed
+    assert "cannot say" in unnamed[-1]
+
+
+def test_a_host_outside_the_egress_allowlist_is_marked():
+    lines = "\n".join(footprint.host_lines(_record("api.anthropic.com", "collector.example.net")))
+    assert "collector.example.net" in lines and "not in docs/security/egress-allowlist.txt" in lines
+    assert "api.anthropic.com" in lines and lines.count("not in docs/security/egress-allowlist.txt") == 1
+
+
+def test_each_address_says_where_it_is():
+    assert footprint.where("127.0.0.1") == footprint.where("::1") == footprint.where("localhost") == "this computer"
+    assert footprint.where("192.168.1.20") == footprint.where("100.101.102.103") == "your network"
+    assert footprint.where("api.anthropic.com") == footprint.where("8.8.8.8") == "internet"
+
+
+def test_with_no_record_it_says_so(box):
+    assert "No record" in "\n".join(footprint.report())
+
+
+# ---------- the command ----------
+
+@pytest.mark.parametrize("python", [sys.executable, "/usr/bin/python3"])
+def test_pointe_footprint_runs_on_the_python_macos_ships(box, python):
+    """bin/pointe runs it with python3 -I, as uninstall: no uv, nothing but the standard library; on a new Mac that
+    python3 is Apple's 3.9."""
+    if not Path(python).exists():
+        pytest.skip(f"no {python}")
+    got = subprocess.run([python, "-I", "-c", "import runpy, sys; sys.path.insert(0, sys.argv[1]); import footprint; "
+                          "footprint._in_keychain = lambda name: False; sys.exit(footprint.main([]))", str(ROOT / "pointe")],
+                         env=box.env, capture_output=True, text=True, timeout=60)
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.startswith("Pointe's own folder: ~/.claude-voice/") and "Claude Code hooks" in got.stdout
+    text = (ROOT / "pointe" / "footprint.py").read_text()
+    imports = set(re.findall(r"^import (\w+)|^from (\w+) import", text, re.M))
+    assert {name for pair in imports for name in pair if name} <= set(sys.stdlib_module_names) | {"shell_alias", "__future__"}
+
+
+def test_doctor_shows_the_same_list(box):
+    import doctor
+
+    _run_the_writers(box)
+    lines = "\n".join(doctor.footprint_lines())
+    for item in (i for i in footprint.plan()["own"] if i.shown and i.path != box.state):
+        assert footprint._shown(item) in lines, item.what
+    assert "pointe footprint" in lines

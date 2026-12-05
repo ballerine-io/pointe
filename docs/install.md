@@ -184,7 +184,8 @@ only for its keys; [Try it for free or cheap](#try-it-for-free-or-cheap) has the
 - **Sends** your speech and your sessions' text to the vendors of the setup you choose, with your keys; and sends
   nothing to Ballerine.
 - **Removes all of it** with `pointe uninstall`: it lists each item, asks, and deletes Keychain items only on their own
-  yes. [What it installs](#what-it-installs) has the sizes and folders.
+  yes. `pointe footprint` shows the same list on your Mac, with each hook and every host Pointe reached since it
+  started ([how it knows](security/footprint.md)). [What it installs](#what-it-installs) has the sizes and folders.
 
 If macOS asks to install the command line developer tools, press Install, wait for it to finish, and run the command
 again: Claude Code needs `git` to fetch the plugin. The standalone install needs no `git`.

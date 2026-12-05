@@ -14760,4 +14760,6 @@ async def read_route(request: Request):
 
 
 if __name__ == "__main__":
+    import footprint
+    footprint.record_hosts(STATE_DIR)  # every host this process reaches from here on: `pointe footprint` lists them
     main()

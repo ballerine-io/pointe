@@ -216,6 +216,16 @@ def install_lines() -> list[str]:
     return lines
 
 
+def footprint_lines() -> list[str]:
+    """What Pointe placed outside its folder: the list `pointe footprint` shows and `pointe uninstall` removes."""
+    import footprint
+
+    try:
+        return footprint.summary()
+    except (OSError, ValueError, KeyError) as e:
+        return [f"  not read ({type(e).__name__}): pointe footprint says more"]
+
+
 def state_dir() -> Path:
     return Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
 
@@ -372,6 +382,8 @@ def _details() -> tuple:
     live, problems, refused, faults = "--live" in sys.argv, 0, [], []
     print("\nInstalled:")
     print("\n".join(install_lines()))
+    print("\nFootprint:")
+    print("\n".join(footprint_lines()))
     print("\nCoding agents:")
     print("\n".join(harnesses_here()))
     present = {v for v in vendors.KEYS if vendors.has(v)}

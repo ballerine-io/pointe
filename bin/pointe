@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for everything. Usage: pointe start|attach|open|talk|doctor|status|inbox|approve|deny|log|context|pair|hub|people|share|node|machine|agent|notify|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
+# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|log|context|pair|hub|people|share|node|machine|agent|notify|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
@@ -14,6 +14,7 @@ usage() {
     open)      echo "pointe open: open the Pointe page in the browser, starting Pointe if it is not running." ;;
     talk)      echo "pointe talk: push to talk from any app; bind it to a system-wide shortcut." ;;
     doctor)    echo "pointe doctor [--live]: what is ready, and the one thing to fix. --live also makes one tiny call per key." ;;
+    footprint) echo "pointe footprint: every file and hook Pointe placed outside its folder, and every host it reached since it started." ;;
     status)    echo "pointe status: whether Pointe is running, and its address." ;;
     inbox)     echo "pointe inbox [--since HH:MM]: what needs you, which sessions are working, and which finished since a time (the last 8 hours)." ;;
     approve)   echo "pointe approve <n>: approve request n of the list pointe inbox showed last, if it has not changed since." ;;
@@ -53,6 +54,7 @@ case "$cmd" in
   open)    "$BIN/voice-daemon" ensure >/dev/null && exec "$BIN/voice-open" "$@" ;;
   talk)    exec "$BIN/voice-talk" "$@" ;;        # push to talk from any app: bind it to a system-wide shortcut
   doctor)  exec "$BIN/voice-doctor" "$@" ;;
+  footprint) exec python3 -I "$BIN/../pointe/footprint.py" "$@" ;;  # standard library only, like uninstall
   status)  exec "$BIN/voice-daemon" status ;;
   log)     exec "$BIN/voice-log" "$@" ;;
   context) exec "$BIN/voice-context" "$@" ;;
@@ -136,7 +138,7 @@ Sessions     pointe join <agent>    add an OpenCode or Codex session (Claude Cod
              pointe open            open the page
              pointe restart         start Pointe again, on new keys or a new setup
              pointe stop            end the call and stop Pointe
-More         pair · apps · local · hub · people · share · node · machine · agent · notify · talk · log · context · status · version · update · uninstall
+More         pair · apps · local · hub · people · share · node · machine · agent · notify · talk · log · context · status · version · update · footprint · uninstall
 In Claude Code: /pointe:setup, /pointe:voice, /pointe:stop
 HELP
            exit 0 ;;
