@@ -73,10 +73,11 @@ Tests: `tests/test_scoped_yes.py` (each rule through the daemon's real approval 
 - An answer that reached the session: approved or denied, by voice, by a tap, by a notification's action. An answer
   that did not arrive ("the answer did not reach billing") is not a row.
 - Not an answer given in the session's own terminal: that never went through Pointe.
-- The record is the daemon's journal (`~/.claude-voice/journal.jsonl` and the one older file it rotates to at 20 MB),
-  read back each time you open it. Nothing else is stored. It is as old as the journal is long, it shows the newest
-  200, and deleting the journal empties it. The journal never leaves the Mac; the iPhone reads the record over the
-  paired link.
+- Each answer is kept on its request's item in `~/.claude-voice/attention.jsonl` (and the one older file it moves to
+  at 4 MB; `docs/design/attention-items.md`), and still written to the daemon's journal for one more release. The
+  record is read back from both each time you open it, each answer once, the newest 200. Deleting the journal no
+  longer empties it; deleting `attention.jsonl` and the journal does. Neither file leaves the Mac; the iPhone reads
+  the record over the paired link.
 - A request answered before this version has no row: the journal then held only the session's name and the answer.
 
 ## The tests
@@ -86,6 +87,7 @@ Tests: `tests/test_scoped_yes.py` (each rule through the daemon's real approval 
 | A scoped yes: 1,300 adversarial trials in six families (a near-identical command, a changed argument, another session, after a revoke, after the session or call ended, a scope never given) approve nothing again, and 300 positive controls are approved again; `uv run --locked --group test-tools python -I bench/approval_fuzz.py` prints the counts | `tests/test_approval_fuzz.py` |
 | Every approval in a fixture journal is in the record, newest first; a tap and a spoken yes are written with the exact request and the score; a lost answer is not; the endpoint is locked like the rest | `tests/test_approvals.py` |
 | The page: every approval is a row, each says when, how, the request and the score | `tests/test_approvals_page.py` |
+| A tap answers the request's item, and the record still lists it after the journal is deleted | `tests/test_attention.py` |
 | The apps decode what the daemon sends for the same journal; a row's words | `apps/PointeKit/Tests/PointeUIUnitTests/ApprovalsTests.swift` |
 | iPhone: Settings opens it, every approval is a row, VoiceOver reads the whole row | `apps/ios/PointeUITests/ApprovalsUITests.swift` |
 | Mac: the same, through the Accessibility API | `apps/macos/e2e/smoke.py` |

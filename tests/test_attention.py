@@ -4,6 +4,7 @@ every change an event in attention.jsonl with a sequence number, rebuilt at star
 uv run pytest -q tests/test_attention.py
 """
 
+import asyncio
 import json
 import os
 import sys
@@ -16,6 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import attention  # noqa: E402
+from test_orchestrator import add, client_for, d, fake_conn, record_channel  # noqa: E402,F401  (d is the daemon fixture)
+
+AUTH = {"authorization": "Bearer secret"}
+BASE = {"cwd": "/tmp/acme-shop", "pid": os.getpid(), "transcript": "/tmp/none.jsonl"}
+
 
 def opened(store, kind="question", trust="reported", key="k1", **fields):
     return store.open(kind=kind, trust=trust, source="session", action_digest=attention.digest(key=key), key=key,
@@ -213,3 +219,135 @@ def test_a_tap_names_its_screen():
     assert tap({"pointe_phone": True}) == "phone"
     assert tap(headers={"x-pointe-proof": "v1.1.a.b.c"}) == "mac"
     assert tap() == "page"
+
+
+# ---------- the daemon writes it ----------
+
+@pytest.fixture
+def two(d, monkeypatch, tmp_path):
+    """Two sessions with channels, the store and the journal in this test's folder."""
+    monkeypatch.setattr(d, "ATTENTION", attention.Store(tmp_path))
+    monkeypatch.setattr(d, "JOURNAL", tmp_path / "journal.jsonl")
+    client = client_for(d)
+    client.post("/voice/register", headers=AUTH, json={"id": "e", "name": "bluebell/dev", "channel_url": "http://127.0.0.1:1/b", **BASE})
+    client.post("/voice/register", headers=AUTH, json={"id": "f", "name": "river-lantern", "channel_url": "http://127.0.0.1:1/r", **BASE})
+    d.state.conn = fake_conn()
+    return client, record_channel(d, monkeypatch)
+
+
+def ask(client, request_id, command="git push origin dev", channel="http://127.0.0.1:1/r"):
+    r = client.post("/voice/permission", headers=AUTH, json={"channel_url": channel, "request_id": request_id,
+                                                             "tool_name": "Bash", "description": "Push",
+                                                             "input_preview": json.dumps({"command": command})})
+    assert r.status_code == 200, r.text
+
+
+def status(client):
+    return client.get("/voice/status").json()["attention"]
+
+
+def test_a_permission_opens_one_held_item_that_the_status_names(d, two):
+    client, _ = two
+    ask(client, "a1b2c3d4")
+    for _ in range(3):
+        entry = next(a for a in status(client) if a["kind"] == "permission")
+    (item,) = d.ATTENTION.open_items()
+    assert isinstance(item, attention.Held) and item.session == "river-lantern" and item.source == "session"
+    assert (entry["item"], entry["trust"], entry["action_digest"]) == (item.id, "held", item.action_digest)
+    assert [e["type"] for e in d.ATTENTION.events_since(0)] == ["opened"]
+    assert "git push" not in json.dumps(item.to_dict())  # the request's text waits for the answer's record
+
+
+def test_the_same_request_in_another_session_is_another_action(d, two):
+    client, _ = two
+    ask(client, "a1b2c3d4")
+    ask(client, "a1b2c3d4", channel="http://127.0.0.1:1/b")
+    digests = {i.session: i.action_digest for i in d.ATTENTION.open_items()}
+    assert set(digests) == {"river-lantern", "bluebell/dev"} and len(set(digests.values())) == 2
+
+
+def test_a_tap_answers_the_item_with_who_and_from_where_and_the_record_outlives_the_journal(d, two, tmp_path):
+    client, _ = two
+    ask(client, "a1b2c3d4")
+    r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "allow"})
+    assert r.status_code == 200, r.text
+    (item,) = [i for i in d.ATTENTION.items.values() if i.kind == "permission"]
+    assert item.state == "answered"
+    assert (item.answer.decision, item.answer.principal, item.answer.via) == ("allow", "owner", "page")
+    assert item.answer.record["by"] == "tap" and item.answer.record["request"].startswith("Bash")
+
+    (tmp_path / "journal.jsonl").unlink(missing_ok=True)
+    (record,) = client.get("/voice/approvals", headers=AUTH).json()["approvals"]
+    assert (record["session"], record["request_id"], record["decision"], record["by"]) == ("river-lantern", "a1b2c3d4", "allow", "tap")
+    assert set(record) == {"at", "session", "machine", "request_id", "decision", "by", "request", "cut", "lock", "score"}
+
+    again = attention.Store(tmp_path)
+    assert again.get(item.id).state == "answered" and again.open_items() == []
+
+
+def test_an_answer_in_the_journal_and_the_store_is_listed_once(d, two, tmp_path):
+    client, _ = two
+    sink = d.logger.add(d._journal, level="INFO", diagnose=False, backtrace=False)
+    try:
+        ask(client, "a1b2c3d4")
+        client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "deny"})
+    finally:
+        d.logger.remove(sink)
+    assert "approval " in (tmp_path / "journal.jsonl").read_text()
+    assert [a["request_id"] for a in client.get("/voice/approvals", headers=AUTH).json()["approvals"]] == ["a1b2c3d4"]
+
+
+def test_a_spoken_yes_is_answered_by_voice(d, two):
+    client, _ = two
+    ask(client, "a1b2c3d4")
+    session = next(s for s in d.REGISTRY.sessions.values() if s.name == "river-lantern")
+    assert asyncio.run(d._apply_answer(session, "a1b2c3d4", "allow", "user said: 'yes'"))
+    (item,) = d.ATTENTION.items.values()
+    assert (item.answer.via, item.answer.principal, item.answer.record["by"]) == ("voice", "owner", "voice")
+
+
+def test_a_request_handed_back_to_its_terminal_closes_as_handed_back(d, two):
+    client, _ = two
+    ask(client, "a1b2c3d4")
+    session = next(s for s in d.REGISTRY.sessions.values() if s.name == "river-lantern")
+    session.permission_id, session.permission_since = None, None  # its terminal answered it
+    assert not [a for a in status(client) if a["kind"] == "permission"]
+    (item,) = d.ATTENTION.items.values()
+    assert item.state == "handed_back" and item.answer is None
+
+
+def test_an_answer_on_its_way_is_not_taken_for_a_hand_back(d, two):
+    client, _ = two
+    ask(client, "a1b2c3d4")
+    session = next(s for s in d.REGISTRY.sessions.values() if s.name == "river-lantern")
+    session.permission_id = None  # _apply_answer, while the verdict travels to the session
+    status(client)
+    assert next(iter(d.ATTENTION.items.values())).state == "open"
+
+
+def test_a_question_opens_once_and_expires_when_it_no_longer_waits(d, two):
+    client, _ = two
+    session = next(s for s in d.REGISTRY.sessions.values() if s.name == "bluebell/dev")
+    session.idle_since, session.needs = 1000.0, {"need": "Which branch should I push?"}
+    for _ in range(3):
+        entry = next(a for a in status(client) if a["kind"] == "question")
+    (item,) = d.ATTENTION.open_items()
+    assert isinstance(item, attention.Reported) and entry["item"] == item.id and entry["trust"] == "reported"
+    assert (item.kind, item.opened_at, item.body) == ("question", 1000.0, entry["body"])
+    session.needs = None
+    status(client)
+    assert d.ATTENTION.get(item.id).state == "expired"
+    assert [e["type"] for e in d.ATTENTION.events_since(0)] == ["opened", "closed"]
+
+
+def test_a_finished_turn_is_done_since(d, two, monkeypatch):
+    async def digest(session, text):
+        return {}
+
+    monkeypatch.setattr(d, "_digest_turn", digest)
+    d.state.conn = None
+    session = next(s for s in d.REGISTRY.sessions.values() if s.name == "bluebell/dev")
+    asyncio.run(d.feed(session, f"[claude-code {d.FINISHED_MARK} {d.FINAL_MARK}Pushed.", True))
+    (done,) = d.ATTENTION.done_since(0)
+    assert (done["session"], done["source"], done["machine"]) == ("bluebell/dev", "session", "")
+    assert "Pushed" not in json.dumps(done)

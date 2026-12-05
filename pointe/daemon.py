@@ -39,6 +39,7 @@ import agent_profile
 import aiohttp
 import alerts
 import approvals
+import attention
 import artifacts
 import briefing
 import braindump
@@ -301,6 +302,7 @@ SHOWS = artifacts.Shows()  # show while it says: what is on screen while the voi
 LINES = voice_lines.Lines()  # what a voice-only control just did, on every screen (voice_lines.py)
 HELD = scope.Held()  # session mode: what the other sessions said meanwhile, shown and not spoken (scope.py)
 JOURNAL = STATE_DIR / "journal.jsonl"
+ATTENTION = attention.Store(STATE_DIR)  # what waits for the user, and what became of it (attention.py)
 JOURNAL_MAX_BYTES = 20_000_000
 HAD_CALLS = JOURNAL.exists()  # before this start writes to it: a Mac used with a pre-release build is not on its first call
 
@@ -3389,6 +3391,7 @@ async def feed(session: Session, text: str, respond: bool) -> None:
         asyncio.create_task(_refresh_brief(session))
         return
     if FINISHED_MARK in text:
+        ATTENTION.done(session.name, attention.source(session), session.machine or "")
         mine, session.turn_mine = session.turn_mine, False
         if not mine and _fleet_quiet_turn(session, text):
             _clear_stop(session)
@@ -7298,8 +7301,10 @@ def _tap_only_text(session: Session) -> str:
     return (f"It runs: {what[:300]}{', and more' if cut else ''}. A spoken yes still can't approve it: tap it, or say no.")
 
 
-async def _apply_answer(session: Session, request_id: str, verdict: str, how: str, quiet: bool = False) -> bool:
-    """`quiet`: nothing said about it (a request the daemon takes back is not the user's no to announce)."""
+async def _apply_answer(session: Session, request_id: str, verdict: str, how: str, quiet: bool = False,
+                        via: str | None = None) -> bool:
+    """`quiet`: nothing said about it (a request the daemon takes back is not the user's no to announce). `via`: the
+    screen a tap came from (attention.tap_via)."""
     session.permission_id = None
     logger.info(f"permission {session.name}/{request_id} -> {verdict} ({how})")
     if not await (_deliver_remote(session, request_id, verdict, how) if session.machine
@@ -7331,9 +7336,11 @@ async def _apply_answer(session: Session, request_id: str, verdict: str, how: st
     if verdict == "allow" and approvals.by(how) == "voice":
         state.voice_allowed_at, state.voice_allowed_session = time.time(), session.id
     spoke = state.last_speaker if approvals.by(how) == "voice" else None
-    logger.info(approvals.event(session=session.name, machine=session.machine or None, request_id=request_id, decision=verdict,
-                                how=how, request=session.permission_full, lock=lock_level(),
-                                score=getattr(spoke, "score", None)))  # the record the page and the apps show
+    record = approvals.event(session=session.name, machine=session.machine or None, request_id=request_id, decision=verdict,
+                             how=how, request=session.permission_full, lock=lock_level(),
+                             score=getattr(spoke, "score", None))  # the record the page and the apps show
+    logger.info(record)
+    approvals.answered(ATTENTION, session, request_id, record, via)
     REGISTRY.save()
     _night_answered(session, request_id, verdict)
     if not quiet:
@@ -10936,9 +10943,11 @@ async def _person_answered(session: Session, request_id: str, verdict: str, how:
     session.permission_since = None
     name = person["name"]
     logger.info(f"permission {session.name}/{request_id} -> {verdict} ({how}, by {name}, a person on this machine)")
-    logger.info(approvals.event(session=session.name, machine=None, request_id=request_id, decision=verdict,
-                                how=_PERSON_HOW.get(how, how), request=full, lock="off", score=None, person=name,
-                                link=address or None))
+    record = approvals.event(session=session.name, machine=None, request_id=request_id, decision=verdict,
+                             how=_PERSON_HOW.get(how, how), request=full, lock="off", score=None, person=name,
+                             link=address or None)
+    logger.info(record)
+    approvals.answered(ATTENTION, session, request_id, record)
     REGISTRY.save()
     _night_answered(session, request_id, verdict)
     what = f" to {mask(_heard_request(spoken))}" if spoken and VERBATIM not in spoken[:40] else ""
@@ -11587,6 +11596,7 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     session.permission_full = f"{readout.visible(tool_name)}{f' in {readout.visible(run_in)}' if elsewhere else ''}\n{runs}"
     note = " ".join(str(description or "").split())
     session.permission_note = readout.visible(note if len(note) <= REQUEST_NOTE_CHARS else note[:REQUEST_NOTE_CHARS] + "…")
+    attention.open_permission(ATTENTION, session, request_id, tool_name, preview, run_in)
     if await _approved_again(session, request_id, tool_name):  # the user said "yes for this session" to exactly this
         return {}
     # A notification shows, and approves, only the short form: a word-for-word read-out is for the ear, in full.
@@ -11812,7 +11822,8 @@ async def approve(request: Request):
     notified = p.get("via") == "notification"  # an action on a notification: the phone could not ask for Face ID
     if notified and decision == "allow" and not (PREFS.get("alerts.watch_approve") and alerts.approvable(session.id, session.permission_id)):
         raise HTTPException(status_code=403, detail="approve this one in the app or on the page")
-    if not await _apply_answer(session, session.permission_id, decision, "from a notification" if notified else "tapped"):
+    if not await _apply_answer(session, session.permission_id, decision, "from a notification" if notified else "tapped",
+                               via=attention.tap_via(request)):
         raise HTTPException(status_code=502, detail="the answer did not reach the session; answer in its terminal")
     return {"ok": True}
 
@@ -11832,9 +11843,10 @@ async def scoped_revoke(request: Request):
 
 @app.get("/voice/approvals")
 async def approvals_record():
-    """The approvals record (approvals.py): every answer that went through Pointe, newest first, from the journal."""
+    """The approvals record (approvals.py): every answer that went through Pointe, newest first, from the attention
+    store's files beside the journal, and from the journal for answers from before the store."""
     return {"approvals": await asyncio.get_running_loop().run_in_executor(
-        None, approvals.read, [JOURNAL.with_suffix(".jsonl.1"), JOURNAL])}
+        None, approvals.read, [JOURNAL.with_suffix(".jsonl.1"), JOURNAL], approvals.LIMIT, JOURNAL.parent)}
 
 
 @app.post("/voice/drive")
@@ -13034,6 +13046,7 @@ def _attention(quiet: bool = False) -> list[dict]:
         items.append(alerts.hand_alert(m.id, m.hand.n, m.hand.line, m.hand.at))
     if alert := _briefing_alert():
         items.append(alert)
+    attention.sync(ATTENTION, items, REGISTRY.sessions.values())  # each entry gains its item: id, trust, action digest
     hushed = {s.name for s in REGISTRY.sessions.values() if _night_quiet(s)}  # a night shift's blockers wait for morning
     return [{"quiet": quiet, **i, **({"quiet": True} if i.get("session") in hushed else {})}
             for i in items if i["id"] not in state.attention_dismissed]

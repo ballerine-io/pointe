@@ -574,7 +574,9 @@ connector's tokens. With the voice lock it holds `voiceprint/` (0700; one file p
 computed and kept only on this Mac, deleted from Settings → Voice lock on the page or in the app. `models/` holds the
 speaker model. With fully local mode, `local/` holds the text-model server's environment, its log (which may hold session
 content in errors) and `config.before-local.json`, the choice `pointe local off` restores; the models themselves sit in
-the Hugging Face cache (`~/.cache/huggingface`) and Kokoro's in `~/.cache/pipecat`. The journal records an ignored utterance's length and score, never its words. `briefings.json` (0600) keeps
+the Hugging Face cache (`~/.cache/huggingface`) and Kokoro's in `~/.cache/pipecat`. The journal records an ignored utterance's length and score, never its words. `attention.jsonl` (0600, and
+`attention.jsonl.1` past 4 MB) keeps what waited for you and what became of it: names, fixed words, and for each
+answered request the approvals record (the request, masked as in the journal). `briefings.json` (0600) keeps
 the last seven briefings, written out per session and redacted. `night-shifts.json` (0600) keeps the last seven night
 shifts: tasks, what sessions reported and any approval request they waited on, with credentials masked. `dictionary.json` (0600) holds the names you added or
 fixed (Settings → Dictionary on the page or in the app shows, edits and deletes each one); it never takes a yes, no or
