@@ -569,6 +569,16 @@ class HostSide:
         return {"code": code, "link": self.invites.link, "svg": qr(self.invites.link), "expires_in": INVITE_SECS,
                 "name": name, "grant": grant}
 
+    def person_refusal(self, of: str | None) -> str | None:
+        """Why the invite out may not add a person now (Settings, Labs); a machine of one's own, or another voice of a
+        person already invited, always may."""
+        return None if self.invite_grant == "mine" or of is not None else self.labs_refusal()
+
+    def end_person_invite(self) -> None:
+        """People turned off: a code shown for a person stops working; one for a machine of one's own stays."""
+        if self.invites.outstanding and self.person_refusal(self.invite_of) is not None:
+            self.invites.cancel()
+
     def invite_status(self) -> dict | None:
         status = self.invites.status()
         if not status:
@@ -589,6 +599,9 @@ class HostSide:
             return refused if refused[0] == 429 else (403, NO_SUCH_INVITE)
         name = " ".join(str(invites.name or "").split())
         of = getattr(self, "invite_of", None)
+        if (why := self.person_refusal(of)) is not None:  # People turned off in Labs after the code was shown
+            invites.cancel()
+            return 409, why
         same = self.people.get(of) if of else None
         problem = None if same is not None and same["name"].lower() == name.lower() else self.name_problem(name)
         if problem:

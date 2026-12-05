@@ -210,6 +210,25 @@ async def hub_and_page(run: Run, browser: Browser) -> None:
     run.check(await run.js("document.getElementById('list') !== null"), "the hub's page opens in headless Chrome")
 
 
+async def labs_from_the_terminal(run: Run) -> None:
+    """A new hub has Settings, Labs all off (pointe/labs.py); a hub with no screen of its own turns one on with
+    `pointe labs`, and the page follows."""
+    off = {"meeting": False, "people": False, "challenge": False}
+    run.check(run.status().get("labs") == off, "a new hub has meeting mode, people and challenge off", str(run.status().get("labs")))
+    pointe = [str(run.tree / "bin" / "pointe"), "labs"]
+    listed = await asyncio.to_thread(subprocess.run, pointe, env=run.hub_env(), capture_output=True, text=True, timeout=300)
+    run.check(listed.returncode == 0 and "meeting    off  Meeting mode" in listed.stdout, "`pointe labs` lists them",
+              (listed.stdout + listed.stderr)[-1500:])
+    on = await asyncio.to_thread(subprocess.run, [*pointe, "on", "meeting"], env=run.hub_env(), capture_output=True,
+                                 text=True, timeout=300)
+    run.check(on.returncode == 0 and "Meeting mode is on." in on.stdout, "`pointe labs on meeting` turns it on",
+              (on.stdout + on.stderr)[-1500:])
+    await run.until("the status has meeting mode on", lambda: (run.status().get("labs") or {}).get("meeting") is True)
+    await run.page_has("the page no longer hides meeting mode", "!document.body.classList.contains('nolab-meeting') && "
+                       "document.body.classList.contains('nolab-challenge')")
+    print("PASS Labs: off on a new hub, `pointe labs on meeting` turns it on and the page follows", flush=True)
+
+
 async def connect(run: Run) -> None:
     await run.click("#connectbtn")
     await run.until("/voice/status says a call is up", lambda: run.status().get("connected"))
@@ -613,6 +632,7 @@ async def main() -> None:
     try:
         async with Browser() as browser:
             await hub_and_page(run, browser)
+            await labs_from_the_terminal(run)
             await connect(run)
             await pair_node(run)
             sessions = await sessions_join(run)

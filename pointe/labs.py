@@ -1,56 +1,43 @@
 """Labs (Settings, Labs): meeting mode, people on a shared machine, and challenge. Each is a saved setting the daemon
 enforces, so a screen that hides it and a voice or a script that asks for it agree.
 
-A new state folder starts with all three off. A folder that already used one keeps it on: `seed` decides once, from
-what the folder holds, and writes all three, so later evidence (the first call, a first meeting) changes nothing and the
-owner's own choice is never overwritten. A Prefs with no word on them (an older prefs.json the seed has not seen yet, a
-test's own) leaves them on, as before Labs existed.
+A new install starts with all three off; one that already had a call keeps all three on, so an existing user never
+loses a button they saw. `seed` decides once per state folder, at the daemon's start, and writes all three, so a later
+first call changes nothing and the owner's own choice is never overwritten. A Prefs with no word on them (an older
+prefs.json the seed has not seen yet, a test's own) leaves them on, as before Labs existed.
 
-    meeting    on when the consent step was accepted once, or a meeting's notes were exported (meetings/)
-    people     on when people.json lists a person (a machine of the owner's own, grant "mine", is not a person)
-    challenge  on when Pointe has answered someone on this Mac (first-hello): a challenge leaves nothing on disk, so
-               any install that had a call keeps the button it had
+    had a call   first-hello (Pointe answered someone here), or journal.jsonl (the calls' record, older than first-hello)
+
+They change from the computer's own page, the owner's apps, or `pointe labs on|off <name>`.
 """
 
-import json
 from pathlib import Path
 
 FEATURES = ("meeting", "people", "challenge")
 KEYS = tuple(f"labs.{name}" for name in FEATURES)
 
-# What the voice, the page and the apps say when one is off. The page and both apps show these words (LABS_COPY in
-# ui_labs.html, LabsCopy in Labs.swift; tests/test_labs.py).
+# Each one's name on the switch; the page and both apps show the same (LABS_COPY in ui_labs.html, LabsCopy in
+# Labs.swift; tests/test_labs.py).
+TITLES = {"meeting": "Meeting mode", "people": "People on this machine", "challenge": "Challenge me"}
+
+# What the voice, a route and a script say while one is off. Where to turn it on is said for every client that may ask,
+# an app from before Labs among them: its own Settings has no switch.
+_WHERE = "Settings, Labs, on your computer's Pointe page or in an updated app"
 REFUSALS = {
-    "meeting": "Meeting mode is off. Turn it on in Settings, Labs.",
-    "people": "People on this machine is off. Turn it on in Settings, Labs, to invite a person.",
-    "challenge": "Challenge is off. Turn it on in Settings, Labs.",
+    "meeting": f"Meeting mode is off. Turn it on in {_WHERE}.",
+    "people": f"People on this machine is off. To invite a person, turn it on in {_WHERE}.",
+    "challenge": f"Challenge me is off. Turn it on in {_WHERE}.",
 }
+USAGE = "pointe labs on|off meeting|people|challenge; pointe labs alone lists them."
 
 
 def seed(prefs, state_dir: Path) -> None:
-    """Once per state folder: write all three from what the folder shows was used. A folder where any of them was
+    """Once per state folder: all three on where the install had a call, else off. A folder where any of them was
     written already is left as it is."""
     if any(key in prefs.values for key in KEYS):
         return
-    prefs.update({"labs.meeting": _met(prefs, state_dir), "labs.people": _has_people(state_dir),
-                  "labs.challenge": (state_dir / "first-hello").exists()}, by="pointe")
-
-
-def _met(prefs, state_dir: Path) -> bool:
-    if prefs.get("meeting.consented"):
-        return True
-    try:
-        return any((state_dir / "meetings").iterdir())
-    except OSError:
-        return False
-
-
-def _has_people(state_dir: Path) -> bool:
-    try:
-        people = json.loads((state_dir / "people.json").read_text()).get("people") or {}
-    except (OSError, ValueError, AttributeError):
-        return False
-    return any(isinstance(p, dict) and p.get("grant") != "mine" for p in people.values())
+    had_call = (state_dir / "first-hello").exists() or (state_dir / "journal.jsonl").exists()
+    prefs.update(dict.fromkeys(KEYS, had_call), by="pointe")
 
 
 def on(prefs, name: str) -> bool:
@@ -65,3 +52,28 @@ def refusal(prefs, name: str) -> str | None:
 def status(prefs) -> dict:
     """What /voice/status adds: each feature on or off. A client that finds no `labs` shows everything (an older Mac)."""
     return {"labs": {name: on(prefs, name) for name in FEATURES}}
+
+
+def main(argv: list[str]) -> None:
+    """`pointe labs`: each one, on or off; `pointe labs on|off <name>` changes one, as the switch in Settings does."""
+    from hub_nodes import _daemon
+
+    if not argv:
+        now = _daemon("GET", "/voice/status").get("labs")
+        if not isinstance(now, dict):
+            raise SystemExit("This Pointe has no Labs: everything is on. pointe update brings the newest.")
+        for name in FEATURES:
+            print(f"{name:<10} {'on ' if now.get(name) else 'off'}  {TITLES[name]}")
+        print("pointe labs on|off <name> changes one.")
+        return
+    if len(argv) != 2 or argv[0] not in ("on", "off") or argv[1] not in FEATURES:
+        raise SystemExit(USAGE)
+    _daemon("POST", "/voice/prefs", {f"labs.{argv[1]}": argv[0] == "on"})
+    print(f"{TITLES[argv[1]]} is {argv[0]}.")
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    main(sys.argv[1:])

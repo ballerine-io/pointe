@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|log|context|pair|hub|people|share|node|machine|agent|notify|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
+# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|log|context|pair|hub|people|share|labs|node|machine|agent|notify|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
@@ -32,6 +32,7 @@ usage() {
     agent)     echo "pointe agent add <openclaw|hermes|a2a|openai> <url> [--name NAME] [--agent ID] | agent remove NAME: talk to agents built on agent frameworks (Settings, Agents)." ;;
     agents)    echo "pointe agents: the agents in your voice, and whether each answers." ;;
     people)    echo "pointe people | people invite NAME [--watch] | people grant NAME send|watch|mine | people remove NAME | people approvals on|off | people starts on|off | people sessions default|ask | people window SECONDS | people hold SECONDS: the people invited to this machine's sessions, and what they may do there." ;;
+    labs)      echo "pointe labs | labs on|off meeting|people|challenge: Settings, Labs from a terminal; for a computer with no screen of its own, or a page opened from elsewhere." ;;
     share)     echo "pointe share SESSION [--private | --shared]: keep a session to yourself, or share it with the people on this machine again." ;;
     notify)    echo "pointe notify test: send a test message through each sink that is on (ntfy, Telegram, webhook; Settings, Alerts)." ;;
     key)       echo "pointe key <vendor> [--no-restart] | key check <vendor>: save a key in the Keychain, checked first." ;;
@@ -79,6 +80,7 @@ case "$cmd" in
   agents)  exec "$0" agent list ;;
   people|share) cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/guests.py "$cmd" "$@" ;;  # people on this machine: invite, grant, remove; share a session or keep it private
   notify)  cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/sinks.py "$@" ;;  # a test message through each sink that is on
+  labs)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/labs.py "$@" ;;  # Settings, Labs: meeting mode, people, challenge
   key)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/keys.py "$@" ;;
   setup)   case "${1:-}" in  # which vendors Pointe uses (setups.py); the two local setups download their models first
              voice-local) exec "$0" local voice ;;
@@ -138,7 +140,7 @@ Sessions     pointe join <agent>    add an OpenCode or Codex session (Claude Cod
              pointe open            open the page
              pointe restart         start Pointe again, on new keys or a new setup
              pointe stop            end the call and stop Pointe
-More         pair · apps · local · hub · people · share · node · machine · agent · notify · talk · log · context · status · version · update · footprint · uninstall
+More         pair · apps · local · hub · people · share · labs · node · machine · agent · notify · talk · log · context · status · version · update · footprint · uninstall
 In Claude Code: /pointe:setup, /pointe:voice, /pointe:stop
 HELP
            exit 0 ;;

@@ -5073,7 +5073,9 @@ async def _challenge_words(text: str) -> bool:
     if state.meeting is not None:
         return False
     if state.challenge is None and challenge.start_intent(text):
-        if refusal := await start_challenge(text):
+        if why := labs.refusal(PREFS, "challenge"):  # Settings, Labs: said as written, it names where to turn it on
+            await _say_exactly(why, "challenge not started")
+        elif refusal := await start_challenge(text):
             await say(f"[challenge refused] {refusal} Tell the user in one short sentence.")
         return True
     if state.challenge is not None and not _dumping() and challenge.end_intent(text):
@@ -13345,7 +13347,7 @@ async def prefs_set(request: Request):
     if {"sessions.skip_ok", "sessions.skip_told"} & set(body):  # the daemon's record of a yes and of a line said
         raise HTTPException(status_code=400, detail="Set by Pointe when a session starts, never by a request.")
     if set(labs.KEYS) & set(body) and not _shows_invite(request):  # Settings, Labs: the owner's screens only
-        raise HTTPException(status_code=403, detail="Change Labs on the Mac's own page or in the app.")
+        raise HTTPException(status_code=403, detail="Change Labs on your computer's own Pointe page, in the app, or with pointe labs.")
     if agents.PREF in body and not _shows_invite(request):  # agents act with the owner's accounts: the owner's screens only
         raise HTTPException(status_code=403, detail="Turn agents on or off on the Mac's own page or in the app.")
     if body.get(auto_join.PREF) is True and not _shows_invite(request):  # the owner's screens only; off from any
@@ -13363,6 +13365,8 @@ async def prefs_set(request: Request):
         await AGENTS.apply()
     if body.get(scoped_yes.PREF) is True:
         SCOPES.clear()  # "Never approve for the whole session": what was approved again ends now
+    if body.get("labs.people") is False:
+        PEOPLE.end_person_invite()  # Settings, Labs: a code already shown for a person stops working
     return prefs if sinks.owner(request) else sinks.private(prefs)
 
 
