@@ -80,7 +80,7 @@ In the daemon (C, D, B1, B2, G2), from `daemon.ATTENTION` (a `Store`); a sink ta
 |---|---|
 | `open_items(now=None)` | Items that wait now, oldest first. A snoozed item is listed once its time is up. |
 | `get(item_id)` | The item, or None. |
-| `events_since(seq)` | Every event after `seq`, in order. When the first one returned is past `seq + 1`, older events were moved aside: read `open_items()` again. |
+| `events_since(seq)` | Every event after `seq`, in order. When the first one returned is past `seq + 1`, older events were moved aside: read `open_items()` again. When the store's `seq` is below yours, its files were deleted: start again from 0. |
 | `done_since(at)` | The `done` events at or after `at`: "Done since 09:40". |
 | `listen(fn)` | Calls `fn(event)` after each event is written; returns the call that stops it. A listener that raises is logged and skipped. It runs on the daemon's event loop: do no slow work in it (a sink queues its post). |
 | `seq` | The last sequence number. |
@@ -124,6 +124,7 @@ yet a snooze.
   lose the last events; `F_FULLFSYNC` was not taken: several milliseconds per event on the event loop, for a record
   that does not claim to be tamper-proof (a hash chain is next-version work).
 - A last line cut short by a crash is cut off the file at the next start, so the next event stands on its own line.
+  An event that is not whole is skipped at start; its sequence number is not used again.
 - Past 4 MB the file moves to `attention.jsonl.1` (one older file kept, as the journal does) and each item that still
   waits is written again as `carried`. Both files are read at start.
 - A write that fails (a full disk) is logged; the item stays in memory and the daemon goes on.
