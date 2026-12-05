@@ -201,3 +201,37 @@ def test_the_site_says_what_a_tap_is_needed_for_and_where_the_iphone_app_is():
     assert "cannot read out whole" not in page and "iPhone beta on TestFlight" not in page
     assert "91.9% for Sonnet" not in page  # withdrawn: no report or raw rows behind it (docs/benchmarks.md)
     assert "A TestFlight beta, or from source" not in _flat("site/pointe/features/index.html")
+
+
+def test_the_lid_page_says_what_keep_awake_does_and_does_not_do():
+    """mac.KeepAwake: caffeinate -i (idle sleep only) during a call from another device, on AC power, never on battery.
+    phone_check.ASLEEP sends doctor's reader to this page."""
+    import mac
+    import phone_check
+
+    text = " ".join((ROOT / "docs" / "lid-and-home.md").read_text().split())
+    assert '"-i"' in Path(mac.__file__).read_text() and "caffeinate -i" in text
+    for fact in ("closed lid sleeps", "never on battery", "Pointe runs no relay", "always-on", "linux.md", "multi-machine.md"):
+        assert fact in text, fact
+    assert "docs/lid-and-home.md" in phone_check.ASLEEP
+    for name in phone_check.STATES.values():
+        assert f"**{name}**" in text, f"the page explains the state {name!r} the surfaces show"
+
+
+def test_the_docs_say_the_truth_about_safari():
+    """The page loads and connects in WebKit (a headless check with a stand-in microphone); a real Safari call is not
+    checked, and setup still asks for Chrome (terminal_setup.chrome). No doc may claim more, or say Chrome-only."""
+    for doc in ("getting-started.md", "install.md"):
+        text = " ".join((ROOT / "docs" / doc).read_text().split())
+        assert "Safari" in text and "a real call in Safari is not checked yet" in text, doc
+
+
+def test_the_phone_docs_lead_with_wifi_and_tailscale_and_say_there_is_no_relay():
+    phone = " ".join((ROOT / "docs" / "phone.md").read_text().split())
+    pick = phone[phone.index("## Which should I pick?"):]
+    assert pick.index("Wi-Fi") < pick.index("Tailscale") < pick.index("Twingate")
+    assert "no relay" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500]
+    wifi = " ".join((ROOT / "docs" / "phone" / "wifi.md").read_text().split())
+    assert "Tailscale route is added beside it" in wifi, "pair.tailnet_beside, said where the Wi-Fi reader looks"
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert "no relay, so away from home you need Tailscale (or your own VPN)" in readme

@@ -86,7 +86,9 @@ in "everywhere" answers. It does not repeat it in every report.
 
 ### When a machine goes offline
 
-A machine that sleeps, or whose network drops, is marked offline within about 12 seconds:
+A machine that sleeps, or whose network drops, is marked offline within about 12 seconds. A laptop with its lid closed
+sleeps; for a voice that stays up, run it on an always-on machine and make the laptop one of its machines
+([Lid closed, and a Mac at home](lid-and-home.md)).
 
 - Its sessions stay listed, dimmed, with "offline since 14:02". A send to one is refused ("devbox is offline").
 - A prompt it held goes back to its own terminal. Its card says "offline: answer it in its terminal", with no Approve or

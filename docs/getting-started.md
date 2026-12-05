@@ -6,7 +6,8 @@ work and keep their context.
 
 This page takes you from nothing to your first call, in about 5 minutes. You need macOS, a coding agent (Claude Code
 2.1.224 or newer, Codex 0.160 or newer, or OpenCode v2), Google Chrome, headphones, and one model key (a free Google key
-is enough to start). Everything Pointe installs, and how to remove it: [Install](install.md).
+is enough to start). The page also loads and connects in current Safari in a headless check with a stand-in
+microphone; a real call in Safari is not checked yet, so setup asks for Chrome. Everything Pointe installs, and how to remove it: [Install](install.md).
 
 ## 1. Install
 
@@ -53,7 +54,7 @@ Your phone, the Mac app and faster setups come after, as optional extras: `/poin
 
 ## 3. The first call
 
-The call is a page in Chrome, on `127.0.0.1`. In any Claude Code session you want to reach, run:
+The call is a page in your default browser (Chrome is the tested one), on `127.0.0.1`. In any Claude Code session you want to reach, run:
 
 ```
 /pointe:voice

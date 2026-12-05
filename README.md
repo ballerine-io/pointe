@@ -112,7 +112,8 @@ More: [docs/architecture.md](docs/architecture.md) and [docs/how-it-works.md](do
   sent back to the session to be redone as plain commands. A request that holds a credential-like value is never read
   out and waits for a tap.
 - **Use headphones.** On laptop speakers the echo guard works only with Soniox as the speech-to-text vendor.
-- **The iPhone reaches your Mac only over a network you set up** (Wi-Fi, Tailscale or a VPN). There is no relay.
+- **The iPhone reaches your Mac only over a network you set up** (Wi-Fi, Tailscale or a VPN). Pointe runs no relay, so away from home you need Tailscale (or your own VPN).
+  A sleeping Mac is out of reach too: a closed lid sleeps it ([Lid closed, and a Mac at home](docs/lid-and-home.md)).
 - **Vendor-hosted cloud sessions cannot be joined.** Claude Code on the web and Codex Cloud have no interface for it.
 - **Most benchmark speech is synthetic.** Only the yes/no approvals and the end-of-turn pauses are measured on
   recorded people. Against a plain LLM-router baseline Pointe is not ahead on every measure:

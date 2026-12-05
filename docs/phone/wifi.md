@@ -1,8 +1,13 @@
 # Connect over Wi-Fi
 
 The phone reaches the computer's address on the network they share. You install nothing. It works only while both devices
-stay on that network, and until the Mac's address changes. For a route that works away from home, use
-[Tailscale](tailscale.md).
+stay on that network, and until the Mac's address changes. Pointe runs no relay, so for a route that works away from
+home, use [Tailscale](tailscale.md).
+
+When this computer is signed in to Tailscale, `pointe pair wifi` (and **Same Wi-Fi** on the page) adds its Tailscale
+route beside the Wi-Fi, with the same certificate. The Tailscale route is added beside it, so one pairing works at home
+and away: the phone tries the Wi-Fi, then Tailscale (with Tailscale on in the phone). Nothing else is added: a listener
+on a network you did not choose is never added unasked.
 
 Two networks work:
 
@@ -54,7 +59,8 @@ address only, not on every interface.
 
 | What you see | Why | Fix |
 |---|---|---|
-| "Not on your Mac's Wi-Fi", after the phone or the Mac moved | One of them left the network | Join the same network again |
+| "Wrong network" and "Not on your Mac's Wi-Fi", after the phone or the Mac moved | One of them left the network | Join the same network again, or use Tailscale away from it |
+| "Mac asleep" and "Your Mac did not answer" | The Mac sleeps: a closed lid, or idle sleep between calls | Wake the Mac ([Lid closed, and a Mac at home](../lid-and-home.md)) |
 | "Your Mac did not answer" on the same network | The Mac's address changed (the router gave it another one, or you joined another network) | Pair again: **Connect your phone**, **Same Wi-Fi** |
 | The app cannot reach the Mac, while the phone's browser can | The app's Local Network access is off (you said no when iOS asked) | iPhone: Settings, Privacy & Security, Local Network, turn Pointe on |
 | It works at home and not at the office | Some networks keep devices from reaching each other (client isolation) | Use the iPhone's hotspot, or [Tailscale](tailscale.md) |
