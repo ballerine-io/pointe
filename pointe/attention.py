@@ -7,18 +7,28 @@ schedule: deleting it loses no item and no answer.
 Three rules live in this module, so no client can get them wrong:
 - `held` (Pointe's answer is the gate) and `reported` (an agent told us) are different types whose answers do not
   overlap: a held item takes allow or deny, a reported one reply or dismiss. A reported item can never be approved.
-- An answer names the action digest it answers, and is refused when that is not the item's.
+- An answer names the action digest it answers, and is refused when that is not the item's. The daemon claims the item
+  with that digest before it delivers anything, and commits the answer once the verdict arrived.
 - Ingest opens items, clients answer them, sinks read them through a `Reader`, which has no way to answer.
 
-Durability: each event is one write(2) of one line to the file opened O_APPEND, then fsync(2). That survives the daemon
-crashing. On macOS fsync does not flush the drive's own cache, so a power cut can lose the last events; F_FULLFSYNC
-would, at several milliseconds per event on the daemon's event loop, for a record that does not claim to be
-tamper-proof. A line cut short by a crash is dropped at the next start. Past MAX_BYTES the file moves to
-attention.jsonl.1 (one older file is kept, as for the journal) and what still waits is carried into the new one.
+The daemon is the only writer: the store takes an exclusive lock on the state folder's attention.lock, and a second
+store on the same folder (another daemon, a test) keeps its events in memory only. Another process reads the files
+(`read`) and opens or answers items through the daemon's HTTP routes.
+
+Durability: each event is one line written whole (a short write is finished; a failed one is cut back off the file) to
+the file opened O_APPEND, then fsync(2). That survives the daemon crashing. On macOS fsync does not flush the drive's
+own cache, so a power cut can lose the last events; F_FULLFSYNC would, at several milliseconds per event on the
+daemon's event loop, for a record that does not claim to be tamper-proof. A line cut short by a crash is dropped at the
+next start. Past MAX_BYTES the file moves to attention.jsonl.1 (one older file is kept, as for the journal) and what
+still waits is carried into the new one.
 """
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import copy
+import fcntl
 import hashlib
 import hmac
 import json
@@ -35,7 +45,11 @@ from loguru import logger
 import local_proof
 
 FILE = "attention.jsonl"
+KEY_FILE = "attention.key"  # the per-install key of the action digests, 0600
+LOCK_FILE = "attention.lock"
 MAX_BYTES = 4_000_000  # with the older file, about 2,000 answered requests: ten times what the approvals record lists
+MAX_TEXT = 200  # a title or a body: fixed words and names, never more
+SYNC_SECS = 5.0  # how often the daemon brings the store in line with its sessions when no client asks
 KINDS = ("permission", "question", "terminal", "agent_reply", "conflict", "hand", "briefing")
 SOURCES = ("session", "agent", "machine")
 TRUSTS = ("held", "reported")
@@ -44,26 +58,30 @@ VIAS = ("voice", "page", "mac", "cli", "phone", "terminal")
 _WAITING = ("open", "snoozed")
 _TOOL = re.compile(r"^[\w.:-]{1,64}$")
 
+# What the file keeps as a reported item's body: fixed words. The live entry on /voice/status keeps its own words (an
+# agent's question, a meeting line), which can hold anything and must not sit on disk for months.
+BODIES = {"question": "Open Pointe to see what it needs.", "terminal": "It waits at its terminal. Answer it there.",
+          "agent_reply": "Open Pointe to read it.", "conflict": "Open Pointe to see both claims.",
+          "hand": "Open Pointe to hear it.", "briefing": "Your briefing is ready."}
+
 
 class Refused(ValueError):
     """An answer the store does not take. The message says why, in words a client can show."""
 
 
-def digest(**what) -> str:
-    """The action digest: a hash of exactly what an answer would allow, the same for the same parts on any machine."""
-    raw = json.dumps(what, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(raw.encode()).hexdigest()
-
-
 @dataclass
 class Answer:
     decision: str
-    principal: str  # "owner", "person:<name>", or "pointe" for a rule Pointe applied (a request taken back)
+    principal: str  # "owner", "person:<name>", or "pointe" for a rule of Pointe's (a scoped yes, a request taken back)
     via: str
     at: float
     digest: str
     text: str = ""  # a reply's words
     record: dict | None = None  # a permission's approvals record (approvals.py), so the record outlives the journal
+
+    @staticmethod
+    def from_dict(d: dict) -> Answer:
+        return Answer(**{k: v for k, v in d.items() if k in _ANSWER_FIELDS})
 
 
 @dataclass
@@ -75,12 +93,13 @@ class Item:
     kind: str
     source: str
     action_digest: str
-    key: str  # ingest's own name for the thing that waits: the same key never opens a second item while one waits
+    key: str  # ingest's own name for the thing that waits: one key, one item
     opened_at: float
     session: str = ""
+    session_id: str = ""
     machine: str = ""
     title: str = ""
-    body: str = ""  # words safe on a lock screen: never a request's text, never a credential
+    body: str = ""  # words safe on a lock screen: never a request's text, never an agent's words, never a credential
     state: str = "open"
     closed_at: float | None = None
     snoozed_until: float | None = None
@@ -98,9 +117,8 @@ class Item:
     @staticmethod
     def from_dict(d: dict) -> Item:
         cls = Held if d.get("trust") == "held" else Reported
-        known = {f.name for f in fields(Item)}
-        item = cls(**{k: v for k, v in d.items() if k in known and k != "answer"})
-        item.answer = Answer(**d["answer"]) if d.get("answer") else None
+        item = cls(**{k: v for k, v in d.items() if k in _ITEM_FIELDS and k != "answer"})
+        item.answer = Answer.from_dict(d["answer"]) if d.get("answer") else None
         return item
 
 
@@ -116,42 +134,78 @@ class Reported(Item):
     DECISIONS = ("reply", "dismiss")
 
 
+_ITEM_FIELDS = {f.name for f in fields(Item)}
+_ANSWER_FIELDS = {f.name for f in fields(Answer)}
+
+
 class Store:
     def __init__(self, folder: Path):
         self.path = folder / FILE
         self.older = folder / f"{FILE}.1"
+        self.epoch = secrets.token_hex(4)  # new at each start: a sequence number lost with a failed write may come again
         self.seq = 0
         self.items: dict[str, Item] = {}
         self.events: list[dict] = []
         self._keys: dict[str, str] = {}
+        self._claims: dict[str, Answer] = {}
         self._listeners: list[Callable[[dict], None]] = []
+        self._lock_path = folder / LOCK_FILE
+        self._lock = _lock(self._lock_path)
+        if self._lock is None:
+            logger.warning(f"attention: {self._lock_path} is held by another process: nothing is written until it is free")
+        self.writer = self._lock is not None
+        self._key = _install_key(folder / KEY_FILE)
         self._load()
+
+    def close(self) -> None:
+        """Gives up the writer's lock (a test that opens the folder again)."""
+        if self._lock is not None:
+            os.close(self._lock)
+            self._lock, self.writer = None, False
+
+    def digest(self, **what) -> str:
+        """The action digest: a keyed hash of exactly what an answer would allow. Keyed per install, so a digest that
+        leaves this machine confirms no guess of the command behind it."""
+        raw = json.dumps(what, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hmac.new(self._key, raw.encode(), hashlib.sha256).hexdigest()
 
     # ---- ingest ----
 
     def open(self, *, kind: str, trust: str, source: str, action_digest: str, key: str, session: str = "",
-             machine: str = "", title: str = "", body: str = "", at: float | None = None) -> Item:
-        """The item waiting under `key`: the one already open, one that had expired opened again, or a new one."""
-        if kind not in KINDS or trust not in TRUSTS or source not in SOURCES:
+             session_id: str = "", machine: str = "", title: str = "", body: str = "", at: float | None = None) -> Item:
+        """The item under `key`. One that waits is returned as it is; an expired one opens again; one answered or
+        handed back is returned as it is, never opened again (a sink would post twice). Another action under a key
+        that waits closes the old item and opens a new one; under a closed key it is refused: it takes a new key."""
+        if kind not in KINDS or trust not in TRUSTS or source not in SOURCES or (trust == "held") != (kind == "permission"):
             raise ValueError(f"not an item: kind {kind!r}, trust {trust!r}, source {source!r}")
         found = self.find(key)
-        if found is not None and found.waiting():
-            return found
-        if found is not None and found.state == "expired":
-            self._emit("reopened", item=found.id)  # not "opened": a sink has already told the user about it
-            return found
+        if found is not None:
+            if (found.kind, found.trust) != (kind, trust):
+                raise ValueError(f"key {key!r} is a {found.trust} {found.kind}, not a {trust} {kind}")
+            same = hmac.compare_digest(found.action_digest.encode(), action_digest.encode())
+            if same and found.state == "expired":
+                self._emit("reopened", item=found.id)  # not "opened": a sink has already told the user about it
+                return found
+            if same:
+                return found
+            if not found.waiting() and found.state != "expired":
+                raise ValueError(f"key {key!r} was {found.state}: another action takes a new key")
+            if found.waiting():
+                self.close_item(found.id, "expired")
         item = (Held if trust == "held" else Reported)(
             id=secrets.token_hex(6), kind=kind, source=source, action_digest=action_digest, key=key,
-            opened_at=time.time() if at is None else at, session=session, machine=machine, title=title, body=body)
+            opened_at=time.time() if at is None else at, session=session, session_id=session_id, machine=machine,
+            title=title[:MAX_TEXT], body=body[:MAX_TEXT])
         self._emit("opened", item=item.to_dict())
         return self.items[item.id]
 
-    def close(self, item_id: str, state: str, at: float | None = None) -> None:
+    def close_item(self, item_id: str, state: str, at: float | None = None) -> None:
         """It stopped waiting with no answer through Pointe: `expired`, or `handed_back` to the agent's own prompt."""
         if state not in ("expired", "handed_back"):
             raise ValueError(f"close as expired or handed_back, not {state!r}")
         item = self.items.get(item_id)
         if item is not None and item.waiting():
+            self._claims.pop(item_id, None)
             self._emit("closed", item=item_id, state=state, at=at)
 
     def done(self, session: str, source: str, machine: str = "", at: float | None = None) -> None:
@@ -160,11 +214,15 @@ class Store:
 
     # ---- clients ----
 
-    def answer(self, item_id: str, *, digest: str, decision: str, principal: str, via: str, text: str = "",
-               record: dict | None = None, at: float | None = None) -> Item:
+    def claim(self, item_id: str, *, digest: str, decision: str, principal: str, via: str, text: str = "") -> None:
+        """Every check of an answer, before it is delivered: the item waits and nobody else is answering it, the
+        decision is one of its type's, the digest is its own. Nothing is written until `commit`; `release` gives it
+        up when the answer did not arrive. A claimed item is not closed meanwhile."""
         item = self.items.get(item_id)
         if item is None or not item.waiting():
             raise Refused("that is no longer waiting")
+        if item_id in self._claims:
+            raise Refused("that is being answered")
         if decision not in item.DECISIONS:
             raise Refused(f"a {item.trust} item is answered with {' or '.join(item.DECISIONS)}, not {decision!r}")
         if not hmac.compare_digest(str(digest).encode(), item.action_digest.encode()):
@@ -173,10 +231,29 @@ class Store:
             raise Refused("an answer names who gave it and where")
         if decision == "reply" and not text.strip():
             raise Refused("a reply has words")
-        when = time.time() if at is None else at
-        self._emit("answered", item=item_id, at=when, answer=asdict(Answer(
-            decision=decision, principal=principal, via=via, at=when, digest=digest, text=text, record=record)))
+        self._claims[item_id] = Answer(decision=decision, principal=principal, via=via, at=0.0, digest=digest, text=text)
+
+    def commit(self, item_id: str, record: dict | None = None, at: float | None = None) -> Item:
+        claimed = self._claims.pop(item_id, None)
+        item = self.items.get(item_id)
+        if claimed is None or item is None or not item.waiting():
+            raise Refused("that was not claimed")
+        claimed.at = time.time() if at is None else at
+        claimed.record = record
+        self._emit("answered", item=item_id, at=claimed.at, answer=asdict(claimed))
         return item
+
+    def release(self, item_id: str) -> None:
+        self._claims.pop(item_id, None)
+
+    def claimed(self, item_id: str) -> bool:
+        return item_id in self._claims
+
+    def answer(self, item_id: str, *, digest: str, decision: str, principal: str, via: str, text: str = "",
+               record: dict | None = None, at: float | None = None) -> Item:
+        """`claim` and `commit` at once, for an answer with nothing to deliver (a reply to a reported question)."""
+        self.claim(item_id, digest=digest, decision=decision, principal=principal, via=via, text=text)
+        return self.commit(item_id, record, at)
 
     def snooze(self, item_id: str, until: float, at: float | None = None) -> None:
         item = self.items.get(item_id)
@@ -215,52 +292,68 @@ class Store:
     # ---- the file ----
 
     def _emit(self, kind: str, at: float | None = None, **body) -> None:
-        event = {"seq": self.seq + 1, "at": time.time() if at is None else at, "type": kind, **body}
+        if not self.writer:
+            self._take_over()
+        event = {"seq": self.seq + 1, "epoch": self.epoch, "at": time.time() if at is None else at, "type": kind, **body}
         written = self._write([event])
         self._apply(event)
         if written and self._size() > MAX_BYTES:
             self._rotate()
         for fn in list(self._listeners):
             try:
-                fn(event)
+                fn(copy.deepcopy(event))
             except Exception as e:  # a sink that fails must not stop what waits from being recorded
                 logger.warning(f"attention: a listener failed on event {event['seq']}: {type(e).__name__}: {e}")
 
     def _apply(self, event: dict) -> None:
-        """Raises (KeyError, TypeError) before changing anything when the event is not whole."""
+        """Raises before changing anything when the event is not whole."""
         kind = event["type"]
-        item = self.items.get(str(event.get("item", ""))) if kind not in ("opened", "carried") else None
+        seq = event["seq"]
+        if not isinstance(seq, int):
+            raise TypeError("seq")
         if kind in ("opened", "carried"):
             item = Item.from_dict(event["item"])
             self.items[item.id] = item
             self._keys[item.key] = item.id
-        elif item is None:
+        elif (item := self.items.get(event.get("item"))) is None:
             pass
         elif kind == "reopened":
             item.state, item.closed_at = "open", None
         elif kind == "answered":
-            item.answer, item.state, item.closed_at = Answer(**event["answer"]), "answered", event["at"]
+            item.answer, item.state, item.closed_at = Answer.from_dict(event["answer"]), "answered", event["at"]
         elif kind == "closed":
             item.state, item.closed_at = event["state"], event["at"]
         elif kind == "snoozed":
             item.snoozed_until, item.state = event["until"], "snoozed"
-        self.seq = max(self.seq, event["seq"])
+        self.seq = max(self.seq, seq)
         self.events.append(event)
 
     def _write(self, events: list[dict]) -> bool:
+        if not self.writer:
+            return False
         data = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events).encode()
         try:
             self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-            try:
-                os.write(fd, data)
-                os.fsync(fd)
-            finally:
-                os.close(fd)
-            return True
         except OSError as e:  # kept in memory: the daemon goes on, and the record misses this event
             logger.warning(f"attention: {self.path} not written: {type(e).__name__}: {e}")
             return False
+        start = None
+        try:
+            start = os.fstat(fd).st_size
+            left = memoryview(data)
+            while left:
+                left = left[os.write(fd, left):]
+            os.fsync(fd)
+            return True
+        except OSError as e:
+            if start is not None:
+                with contextlib.suppress(OSError):
+                    os.ftruncate(fd, start)  # a part of a line would join the next event's line
+            logger.warning(f"attention: {self.path} not written: {type(e).__name__}: {e}")
+            return False
+        finally:
+            os.close(fd)
 
     def _size(self) -> int:
         try:
@@ -275,22 +368,37 @@ class Store:
             logger.warning(f"attention: {self.path} not rotated: {type(e).__name__}: {e}")
             return
         waiting = [i for i in self.items.values() if i.waiting()]
-        self._write([{"seq": self.seq + 1 + n, "at": time.time(), "type": "carried", "item": item.to_dict()}
-                     for n, item in enumerate(waiting)])
+        self._write([{"seq": self.seq + 1 + n, "epoch": self.epoch, "at": time.time(), "type": "carried",
+                      "item": item.to_dict()} for n, item in enumerate(waiting)])
+        self._reload()
+
+    def _take_over(self) -> None:
+        """The daemon before this one held the file while this one started, and has let it go: what it wrote last is
+        read again, and this store writes from here. What this one did meanwhile was never written: a sync opens the
+        reported items again."""
+        if (lock := _lock(self._lock_path)) is None:
+            return
+        self._lock, self.writer, self.epoch = lock, True, secrets.token_hex(4)
+        self._reload()
+
+    def _reload(self) -> None:
+        claims = self._claims
         self.seq, self.items, self.events, self._keys = 0, {}, [], {}
         self._load()
+        self._claims = {k: v for k, v in claims.items() if k in self.items}
 
     def _load(self) -> None:
         for path in (self.older, self.path):
-            for event in _events(path, mend=path == self.path):
+            for event in _events(path, mend=path == self.path and self.writer):
                 try:
                     self._apply(event)
-                except (KeyError, TypeError, ValueError):  # a broken event is skipped; its number is never used again
+                except Exception:  # a broken event is skipped; its number is never used again
                     self.seq = max(self.seq, event["seq"])
 
 
 class Reader:
-    """The store as a sink sees it: what waits and what happened, with no way to open, answer or close an item."""
+    """The store as a sink sees it: copies of what waits and what happened, with no way to open, answer or close an
+    item."""
 
     def __init__(self, store: Store):
         self._store = store
@@ -299,44 +407,62 @@ class Reader:
     def seq(self) -> int:
         return self._store.seq
 
+    @property
+    def epoch(self) -> str:
+        return self._store.epoch
+
     def get(self, item_id: str) -> Item | None:
-        return self._store.get(item_id)
+        return copy.deepcopy(self._store.get(item_id))
 
     def open_items(self, now: float | None = None) -> list[Item]:
-        return self._store.open_items(now)
+        return copy.deepcopy(self._store.open_items(now))
 
     def events_since(self, seq: int) -> list[dict]:
-        return self._store.events_since(seq)
+        return copy.deepcopy(self._store.events_since(seq))
 
     def done_since(self, at: float) -> list[dict]:
-        return self._store.done_since(at)
+        return copy.deepcopy(self._store.done_since(at))
 
     def listen(self, fn: Callable[[dict], None]) -> Callable[[], None]:
         return self._store.listen(fn)
 
 
 def read(folder: Path) -> list[dict]:
-    """Every event in the state folder's files, oldest first, read from disk (for a reader in another process)."""
-    return [e for path in (folder / f"{FILE}.1", folder / FILE) for e in _events(path)]
+    """Every event in the state folder's files, oldest first, read from disk (a reader in another process). Read again
+    when the file moved aside between reading the older file and the current one."""
+    for _ in range(3):
+        before = _identity(folder / FILE)
+        older, current = _events(folder / f"{FILE}.1"), _events(folder / FILE)
+        if _identity(folder / FILE) == before:
+            break
+    return older + current
+
+
+def _identity(path: Path) -> tuple[int, int] | None:
+    """Which file is at `path`: moving the file aside puts a new one there."""
+    try:
+        st = path.stat()
+        return st.st_dev, st.st_ino
+    except OSError:
+        return None
 
 
 def _events(path: Path, mend: bool = False) -> list[dict]:
-    """The events in one file. `mend`: a last line cut short by a crash is cut off the file, so the next append starts
-    on a line of its own."""
+    """The events in one file. Lines are split on a newline byte only: an event's text may hold U+2028 or U+0085,
+    which json.dumps leaves as they are. `mend`: a last line cut short by a crash is cut off the file, so the next
+    append starts on a line of its own."""
     try:
         data = path.read_bytes()
     except OSError:
         return []
     if mend and data and not data.endswith(b"\n"):
         data = data[:data.rfind(b"\n") + 1]
-        try:
+        with contextlib.suppress(OSError):
             os.truncate(path, len(data))
-        except OSError:
-            pass
     found = []
-    for line in data.decode("utf-8", errors="replace").splitlines():
+    for line in data.split(b"\n"):
         try:
-            event = json.loads(line)
+            event = json.loads(line.decode("utf-8", errors="replace"))
         except ValueError:
             continue
         if isinstance(event, dict) and isinstance(event.get("seq"), int) and isinstance(event.get("type"), str):
@@ -344,7 +470,50 @@ def _events(path: Path, mend: bool = False) -> list[dict]:
     return found
 
 
-# ---- the daemon's seams: what it calls at its hook points ----
+def _lock(path: Path) -> int | None:
+    """The writer's lock, or None when another store holds it."""
+    try:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT, 0o600)
+    except OSError:
+        return None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+    except OSError:
+        os.close(fd)
+        return None
+
+
+def _install_key(path: Path) -> bytes:
+    """32 random bytes, made once per state folder. When it cannot be kept, a key for this run only: digests are
+    stored, never computed again, so a new key at the next start changes no item."""
+    try:
+        return bytes.fromhex(path.read_text().strip())
+    except (OSError, ValueError):
+        pass
+    key = secrets.token_bytes(32)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(key.hex())
+    except OSError:
+        pass
+    return key
+
+
+async def every(secs: float, work: Callable[[], object]) -> None:
+    """Runs `work` every `secs` seconds until cancelled. A failing pass is logged and the next one runs."""
+    while True:
+        await asyncio.sleep(secs)
+        try:
+            work()
+        except Exception as e:
+            logger.warning(f"attention: a periodic pass failed: {type(e).__name__}: {e}")
+
+
+# ---- the daemon's seams: what it calls at its hook points. None of them raises: a store that fails is logged, and
+# the status, the permission request and the answer go on as if there were no store.
 
 def permission_key(session_id: str, request_id: str) -> str:
     return f"permission:{session_id}:{request_id}"
@@ -359,15 +528,19 @@ def source(session) -> str:
     return "agent" if getattr(harnesses.of(session), "framework", False) else "session"
 
 
-def open_permission(store: Store, session, request_id: str, tool_name: str, preview: str, run_in: str | None) -> Item:
+def open_permission(store: Store, session, request_id: str, tool_name: str, preview: str, run_in: str | None) -> None:
     """A permission request Pointe now holds. The digest covers what an allow lets run: this session, this request,
-    the tool and its input exactly as the agent sent them, and the folder it runs in."""
-    return store.open(kind="permission", trust="held", source=source(session),
-                      action_digest=digest(session=session.id, request=request_id, tool=tool_name, input=preview,
-                                           run_in=run_in or ""),
-                      key=permission_key(session.id, request_id), session=session.name, machine=session.machine or "",
-                      title=f"{session.name} needs approval",
-                      body=f"{_tool_word(tool_name)}: open Pointe to see the exact request")
+    the tool and its input as the agent sent it (for a session on another machine, the masked preview its machine
+    sent), and the folder it runs in."""
+    try:
+        store.open(kind="permission", trust="held", source=source(session),
+                   action_digest=store.digest(session=session.id, request=request_id, tool=tool_name, input=preview,
+                                              run_in=run_in or ""),
+                   key=permission_key(session.id, request_id), session=session.name, session_id=session.id,
+                   machine=session.machine or "", title=f"{session.name} needs approval",
+                   body=f"{tool_name if _TOOL.match(tool_name or '') else 'a tool'}: open Pointe to see the exact request")
+    except Exception as e:
+        logger.warning(f"attention: permission {session.name}/{request_id} not opened: {type(e).__name__}: {e}")
 
 
 def sync(store: Store, entries: list[dict], sessions) -> None:
@@ -375,42 +548,38 @@ def sync(store: Store, entries: list[dict], sessions) -> None:
 
     An entry seen for the first time opens a reported item; a reported item no longer found has stopped waiting
     (answered in its terminal, heard, gone) and expires. A permission is opened by `open_permission`, never here; once
-    its request is no longer pending it was handed back, unless an answer to it is on its way (`_in_flight`)."""
+    its request is no longer pending it was handed back, unless an answer to it is claimed and on its way."""
+    try:
+        _sync(store, entries, sessions)
+    except Exception as e:
+        logger.warning(f"attention: not in line with the sessions: {type(e).__name__}: {e}")
+
+
+def _sync(store: Store, entries: list[dict], sessions) -> None:
     by_name = {s.name: s for s in sessions}
     live = set()
     for entry in entries:
         s = by_name.get(entry.get("session") or "")
+        sid = s.id if s is not None else ""
         if entry.get("kind") == "permission":
-            item = store.find(permission_key(s.id, str(entry.get("request_id")))) if s is not None else None
-            if item is None or not item.waiting():
-                continue
+            item = store.find(permission_key(sid, str(entry.get("request_id")))) if s is not None else None
         elif entry.get("kind") in KINDS:
-            key = f"alert:{s.id if s is not None else ''}:{entry['id']}"
-            body = str(entry.get("body") or "")
-            item = store.open(kind=entry["kind"], trust="reported", source=source(s),
-                              action_digest=digest(key=key, body=body), key=key, session=str(entry.get("session") or ""),
-                              machine=(s.machine or "") if s else "", title=str(entry.get("title") or ""), body=body,
-                              at=entry.get("at"))
+            key = f"alert:{sid}:{entry['id']}"
+            item = store.open(kind=entry["kind"], trust="reported", source=source(s), action_digest=store.digest(key=key),
+                              key=key, session=str(entry.get("session") or ""), session_id=sid,
+                              machine=(s.machine or "") if s else "", title=str(entry.get("title") or ""),
+                              body=BODIES[entry["kind"]], at=entry.get("at"))
         else:
+            continue
+        if item is None or not item.waiting():
             continue
         live.add(item.key)
         entry.update(item=item.id, trust=item.trust, action_digest=item.action_digest)
-    for item in [i for i in store.items.values() if i.waiting() and i.key not in live]:
+    for item in [i for i in store.items.values() if i.waiting() and i.key not in live and not store.claimed(i.id)]:
         if item.trust == "reported" and item.key.startswith("alert:"):
-            store.close(item.id, "expired")
-        elif item.kind == "permission" and not _in_flight(by_name.get(item.session)):
-            store.close(item.id, "handed_back")
-
-
-def _in_flight(session) -> bool:
-    """`_apply_answer` clears the request id before it delivers the verdict and the start time after: in between, the
-    request is answered and not yet recorded, not handed back."""
-    return session is not None and session.permission_id is None and session.permission_since is not None
-
-
-def _tool_word(tool_name: str) -> str:
-    """The tool's name when it is a plain name (alerts.py's rule), else "a tool": an agent picks the name."""
-    return tool_name if _TOOL.match(tool_name or "") else "a tool"
+            store.close_item(item.id, "expired")
+        elif item.kind == "permission":
+            store.close_item(item.id, "handed_back")
 
 
 def tap_via(request) -> str:

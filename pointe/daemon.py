@@ -7302,13 +7302,16 @@ def _tap_only_text(session: Session) -> str:
 
 
 async def _apply_answer(session: Session, request_id: str, verdict: str, how: str, quiet: bool = False,
-                        via: str | None = None) -> bool:
+                        via: str | None = None, digest: str | None = None) -> bool:
     """`quiet`: nothing said about it (a request the daemon takes back is not the user's no to announce). `via`: the
-    screen a tap came from (attention.tap_via)."""
+    screen a tap came from (attention.tap_via). `digest`: the action digest the client showed, when it sent one."""
+    if not approvals.claim(ATTENTION, session, request_id, verdict, how, via, digest):
+        return False  # the client showed another action: nothing is delivered
     session.permission_id = None
     logger.info(f"permission {session.name}/{request_id} -> {verdict} ({how})")
     if not await (_deliver_remote(session, request_id, verdict, how) if session.machine
                   else _deliver_verdict(session, request_id, verdict)):
+        approvals.release(ATTENTION, session, request_id)
         by = HUB.answered_by.pop(request_id, None) if session.machine else None
         if by:  # a machine with people: somebody answered first, and the machine took that answer
             session.permission_id, session.permission_since = None, None
@@ -7340,7 +7343,7 @@ async def _apply_answer(session: Session, request_id: str, verdict: str, how: st
                              how=how, request=session.permission_full, lock=lock_level(),
                              score=getattr(spoke, "score", None))  # the record the page and the apps show
     logger.info(record)
-    approvals.answered(ATTENTION, session, request_id, record, via)
+    approvals.answered(ATTENTION, session, request_id, record)
     REGISTRY.save()
     _night_answered(session, request_id, verdict)
     if not quiet:
@@ -10882,6 +10885,7 @@ async def _with_housekeeping(_app):
     state.heartbeat = asyncio.create_task(watchdog.heartbeat())
     scheduler = asyncio.create_task(_briefing_scheduler())  # a scheduled briefing is read with no call up too
     keeper = asyncio.create_task(_night_keeper())  # a night shift runs with no call up
+    attending = asyncio.create_task(attention.every(attention.SYNC_SECS, _attention))  # hand-backs with no client open
     try:
         async with _listeners(_app):
             yield
@@ -10890,6 +10894,7 @@ async def _with_housekeeping(_app):
         await asyncio.to_thread(watch.join, 2)  # ended when the lifespan ends, not only asked to: a loaded runner lagged
     scheduler.cancel()
     keeper.cancel()
+    attending.cancel()
 
 
 app.router.lifespan_context = _with_housekeeping
@@ -10936,8 +10941,10 @@ async def _person_answered(session: Session, request_id: str, verdict: str, how:
     if session.permission_id != request_id:
         return False
     full, spoken = session.permission_full, session.permission_spoken
+    approvals.claim(ATTENTION, session, request_id, verdict, _PERSON_HOW.get(how, how), person=person["name"])
     session.permission_id = None
     if not await _deliver_verdict(session, request_id, verdict):
+        approvals.release(ATTENTION, session, request_id)
         session.permission_id = request_id
         return False
     session.permission_since = None
@@ -11822,8 +11829,10 @@ async def approve(request: Request):
     notified = p.get("via") == "notification"  # an action on a notification: the phone could not ask for Face ID
     if notified and decision == "allow" and not (PREFS.get("alerts.watch_approve") and alerts.approvable(session.id, session.permission_id)):
         raise HTTPException(status_code=403, detail="approve this one in the app or on the page")
+    if approvals.shows_another_action(ATTENTION, session, session.permission_id, p.get("action_digest")):
+        raise HTTPException(status_code=409, detail="that request changed: look at it again before you answer")
     if not await _apply_answer(session, session.permission_id, decision, "from a notification" if notified else "tapped",
-                               via=attention.tap_via(request)):
+                               via=attention.tap_via(request), digest=p.get("action_digest")):
         raise HTTPException(status_code=502, detail="the answer did not reach the session; answer in its terminal")
     return {"ok": True}
 

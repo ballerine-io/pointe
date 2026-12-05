@@ -10,9 +10,12 @@ journal line stays for one release, so a record from before the store still show
 own terminal never went through Pointe and is not here.
 """
 
+import hmac
 import json
 import time
 from pathlib import Path
+
+from loguru import logger
 
 import attention
 from readout import mask
@@ -95,19 +98,56 @@ def parse(line: dict) -> dict | None:
             **({"first": str(r["first"])} if r.get("first") else {})}
 
 
-def answered(store: attention.Store, session, request_id: str, line: str, via: str | None = None) -> None:
-    """The answer in this journal line, on its request's item. `via`: the screen of the owner's tap; for any other
-    answer it follows from how it was given. A request that opened no item (one pending from before a restart) gets
-    none: the journal line still records it."""
-    record = parse({"at": "", "event": line})
+def claim(store: attention.Store, session, request_id: str, decision: str, how: str, via: str | None = None,
+          digest: str | None = None, person: str | None = None) -> bool:
+    """Before the verdict is delivered: claims the request's item for this answer. False only when a client named a
+    digest that is not the item's (it showed another action): then nothing may be delivered. Any other trouble with the
+    store is logged and the answer goes on. `via`: the screen of the owner's tap; else it follows from `how`."""
     item = store.find(attention.permission_key(session.id, request_id))
-    if record is None or item is None or not item.waiting():
-        return
-    del record["at"]
-    principal = (f"person:{record['person']}" if record.get("person")
-                 else "pointe" if record["by"] == "other" else "owner")  # "other": a request Pointe took back
-    store.answer(item.id, digest=item.action_digest, decision=record["decision"], principal=principal,
-                 via=via or _VIA.get(record["by"], "voice"), record=record)
+    if item is None or not item.waiting():
+        return True
+    kind = by(how)
+    principal = f"person:{person}" if person else "pointe" if kind in ("other", "scoped") else "owner"
+    try:
+        store.claim(item.id, digest=item.action_digest if digest is None else digest, decision=decision,
+                    principal=principal, via=via or _VIA.get(kind, "voice"))
+    except attention.Refused as e:
+        if digest is not None and not hmac.compare_digest(str(digest).encode(), item.action_digest.encode()):
+            return False
+        logger.warning(f"attention: {session.name}/{request_id} not claimed: {e}")
+    except Exception as e:
+        logger.warning(f"attention: {session.name}/{request_id} not claimed: {type(e).__name__}: {e}")
+    return True
+
+
+def shows_another_action(store: attention.Store, session, request_id: str, digest) -> bool:
+    """A client named a digest (the one its card showed) that is not this request's item's."""
+    item = store.find(attention.permission_key(session.id, request_id))
+    return digest is not None and item is not None and not hmac.compare_digest(str(digest).encode(),
+                                                                                item.action_digest.encode())
+
+
+def release(store: attention.Store, session, request_id: str) -> None:
+    """The verdict did not arrive: the item waits again."""
+    try:
+        if (item := store.find(attention.permission_key(session.id, request_id))) is not None:
+            store.release(item.id)
+    except Exception as e:
+        logger.warning(f"attention: {session.name}/{request_id} not released: {type(e).__name__}: {e}")
+
+
+def answered(store: attention.Store, session, request_id: str, line: str) -> None:
+    """The verdict arrived: the claimed item is answered, with the record in this journal line. A request that opened
+    no item (one pending from before a restart) gets none: the journal line still records it."""
+    try:
+        record = parse({"at": "", "event": line})
+        item = store.find(attention.permission_key(session.id, request_id))
+        if record is None or item is None or not store.claimed(item.id):
+            return
+        del record["at"]
+        store.commit(item.id, record)
+    except Exception as e:
+        logger.warning(f"attention: {session.name}/{request_id} not recorded: {type(e).__name__}: {e}")
 
 
 def read(paths: list[Path], limit: int = LIMIT, state: Path | None = None) -> list[dict]:
@@ -116,7 +156,8 @@ def read(paths: list[Path], limit: int = LIMIT, state: Path | None = None) -> li
     found = _journal(paths)
     if state is not None:
         stored = [{"at": _at(e["answer"]["at"]), **e["answer"]["record"]} for e in attention.read(state)
-                  if e["type"] == "answered" and (e.get("answer") or {}).get("record")]
+                  if e["type"] == "answered" and isinstance(e.get("answer"), dict)
+                  and isinstance(e["answer"].get("record"), dict) and isinstance(e["answer"].get("at"), (int, float))]
         kept = {(r.get("session"), r.get("request_id")) for r in stored}
         found = sorted([r for r in found if (r["session"], r["request_id"]) not in kept] + stored,
                        key=lambda r: r["at"])
