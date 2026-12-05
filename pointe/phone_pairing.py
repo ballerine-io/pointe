@@ -304,10 +304,13 @@ def install(app, link: PhoneLink, page_key: str, listener,
         if not route["current"]:
             await asyncio.to_thread(pair.setup, route["host"], route["listen"], await asyncio.to_thread(_also, route),
                                     route["kind"], keep_added=True)
+        beside = await asyncio.to_thread(pair.tailnet_beside)  # one pairing for home and away (pair.tailnet_beside)
+        if not route["current"] or beside:
             problem = await listener.restart()
             if problem:
                 return PlainTextResponse(problem, status_code=409)
-            logger.info(f"phone route set from the page: {route['kind']} {route['host']}")
+            logger.info(f"phone route set from the page: {route['kind']} {route['host']}"
+                        + (f", Tailscale {beside} beside it" if beside else ""))
         # Before the code shows: does the route reach this Mac's listener? Its words go beside the code (phone_check.py).
         check = await asyncio.to_thread(phone_check.check, link.state_dir, TLS_PORT, route["host"])
         code = link.invites.make()

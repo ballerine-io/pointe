@@ -12,6 +12,10 @@ struct ProblemCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let state = problem.state {  // the link's state, in the words every surface uses (LinkCopy)
+                Text(state.label).font(.brand(.footnote, .semibold)).foregroundStyle(Brand.muted)
+                    .accessibilityIdentifier("problemState")
+            }
             HStack(alignment: .top) {
                 Label(problem.title, systemImage: "exclamationmark.triangle.fill")
                     .font(.brand(.headline)).foregroundStyle(Brand.accent)

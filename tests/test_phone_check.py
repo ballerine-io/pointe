@@ -219,6 +219,27 @@ def test_a_route_being_chosen_is_checked_instead_of_the_one_paired(state, monkey
     assert seen == ["127.0.0.1", "other.example.internal"]
 
 
+def test_each_problem_the_mac_finds_is_one_of_the_link_states(state, monkeypatch):
+    """The state is the first word on every surface: the page, the apps and `pointe doctor` (STATES, LinkCopy)."""
+    scripted(monkeypatch, {"127.0.0.1": "refused"})
+    assert phone_check.check(state, 7443)["state"] == "stopped"
+    for answer in ("no_answer", "other_certificate"):
+        scripted(monkeypatch, {"127.0.0.1": "ok", NAME: answer})
+        assert phone_check.check(state, 7443)["state"] == "wrong_network", answer
+    scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "no_name"})
+    assert phone_check.check(state, 7443)["state"] is None, "unknown is not a state"
+    scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "ok"})
+    assert phone_check.check(state, 7443)["state"] is None
+    (state / "remote.json").write_text(json.dumps({"host": "192.168.1.20", "listen": ["192.168.1.20"]}))
+    assert phone_check.check(state, 7443, wifi="192.168.1.31")["state"] == "needs_pairing"
+    assert set(phone_check.STATES) >= {"connected", "asleep", "wrong_network", "needs_pairing"}
+
+
+def test_the_wifi_fix_says_there_is_no_relay_and_how_to_reach_it_from_anywhere():
+    hint = phone_check.HINTS["wifi"]
+    assert "same Wi-Fi" in hint and "Tailscale" in hint and "no relay" in hint and "pointe pair tailscale --add" in hint
+
+
 def test_nothing_set_up_is_none(tmp_path):
     assert phone_check.check(tmp_path, free_port()) is None
 
@@ -234,6 +255,8 @@ def test_doctor_prints_the_paired_route_and_the_fix(state, monkeypatch):
     assert out.startswith("Phone:")
     assert f"route    {NAME} · a name you route yourself (Twingate, a VPN or a tunnel)" in out
     assert f"PROBLEM  {NAME} does not reach this Mac." in out and "Fix: " + phone_check.HINTS["name"] in out
+    assert "  state    Wrong network" in out, "doctor names the reach problem in the same words as the phone"
+    assert "sleep" in out and "docs/lid-and-home.md" in out, "and what a sleeping Mac does to the phone"
     assert "Help: https://github.com/ballerine-io/pointe/blob/main/docs/" in out
     scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "ok"})
     out = "\n".join(doctor.phone_lines())
@@ -340,6 +363,12 @@ def test_the_phone_and_the_mac_say_each_routes_hint_and_name_in_the_same_words()
         assert app[f"{kind}Hint"] == phone_check.HINTS[kind], kind
         assert app[f"{kind}Label"] == phone_check.LABELS[kind], kind
         assert app[f"{kind}Help"] == phone_check.HELP[kind], kind
+
+
+def test_the_phone_the_page_and_doctor_name_each_link_state_in_the_same_words():
+    app = _swift("LinkCopy")
+    camel = {k: re.sub(r"_(\w)", lambda m: m[1].upper(), k) for k in phone_check.STATES}
+    assert {camel[k]: v for k, v in phone_check.STATES.items()} == app
 
 
 def test_each_routes_guide_link_is_a_page_and_a_section_in_the_repository():

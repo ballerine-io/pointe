@@ -92,7 +92,7 @@ final class ConnectionProblemTests: XCTestCase {
 
     func testEachCauseHasItsOwnTitleAndOneFix() {
         let causes: [ConnectionCause] = [.nameNotFound, .timedOut, .refused, .offline, .wrongNetwork, .localNetworkOff, .certificateChanged,
-                                         .notPaired, .macTooOld, .appTooOld, .codeSpent, .tooManyTries, .other("x")]
+                                         .notPaired, .macTooOld, .appTooOld, .codeSpent, .tooManyTries, .tailnetOff, .other("x")]
         let titles = causes.map { ConnectionProblem(cause: $0, host: mac, port: 7443).title }
         XCTAssertEqual(Set(titles).count, causes.count, "one title each: \(titles)")
         for cause in causes {
@@ -115,11 +115,58 @@ final class ConnectionProblemTests: XCTestCase {
     }
 
     func testEachRouteGivesItsOwnHint() {
-        XCTAssertEqual(ConnectionProblem(cause: .timedOut, host: "studio.tail1234.ts.net", port: 7443).fix, "Is Tailscale connected on both?")
+        XCTAssertEqual(ConnectionProblem(cause: .timedOut, host: "studio.tail1234.ts.net", port: 7443).fix,
+                       "Wake your Mac (open the lid, or press a key), then try again. If it is awake: Is Tailscale connected on both?")
         let wifi = ConnectionProblem(cause: .wrongNetwork, host: "192.168.1.20", port: 7443)
         XCTAssertEqual(wifi.title, "Not on your Mac's Wi-Fi")
         XCTAssertEqual(wifi.detail, "Your Mac is at 192.168.1.20 on its Wi-Fi, and this phone is not on that network.")
-        XCTAssertEqual(wifi.fix, "Both must be on the same network; it stops working when either one moves.")
+        XCTAssertEqual(wifi.fix, "Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both (`pointe pair tailscale --add` on the Mac).")
+    }
+
+    // MARK: the link's state, the first word on every surface (LinkCopy, phone_check.py STATES)
+
+    /// L6's acceptance: a phone on cellular with no VPN, paired over Wi-Fi, gets one screen that says why and what to do.
+    func testAPhoneOnCellularPairedOverWiFiIsTheWrongNetworkWithTheWayToReachItFromAnywhere() {
+        let cause = ConnectionCause.of(URLError(.timedOut), route: .wifi, onMacNetwork: false)
+        let p = ConnectionProblem(cause: cause, host: "192.168.1.20", port: 7443)
+        XCTAssertEqual(p.state, .wrongNetwork)
+        XCTAssertEqual(p.state?.label, "Wrong network")
+        XCTAssertTrue(p.fix.contains("same Wi-Fi") && p.fix.contains("Tailscale") && p.fix.contains("no relay"), p.fix)
+        XCTAssertEqual(p.actions.first, .tryAgain)
+    }
+
+    func testEachCauseIsOneLinkState() {
+        let table: [(ConnectionCause, LinkState?)] = [
+            (.nameNotFound, .wrongNetwork), (.offline, .wrongNetwork), (.wrongNetwork, .wrongNetwork), (.tailnetOff, .wrongNetwork),
+            (.timedOut, .asleep), (.other("x"), .asleep), (.refused, .stopped),
+            (.certificateChanged, .needsPairing), (.notPaired, .needsPairing), (.codeSpent, .needsPairing), (.tooManyTries, .needsPairing),
+            (.macTooOld, .needsUpdate), (.appTooOld, .needsUpdate), (.localNetworkOff, nil),
+        ]
+        for (cause, state) in table { XCTAssertEqual(ConnectionProblem(cause: cause, host: mac, port: 7443).state, state, "\(cause)") }
+        XCTAssertEqual([LinkState.connected, .asleep, .wrongNetwork, .needsPairing].map(\.label),
+                       ["Connected", "Mac asleep", "Wrong network", "Needs pairing"])
+    }
+
+    /// Tailscale off on the phone: its 100.64.0.0/10 address is gone, and the Mac's Tailscale route can't answer.
+    func testATailscaleRouteWithTheTailnetOffOnThisPhoneSaysSo() {
+        for code in [URLError.Code.timedOut, .cannotFindHost, .cannotConnectToHost] {
+            XCTAssertEqual(ConnectionCause.of(URLError(code), route: .tailscale, tailnetUp: false), .tailnetOff, "\(code)")
+            XCTAssertNotEqual(ConnectionCause.of(URLError(code), route: .tailscale, tailnetUp: true), .tailnetOff, "\(code)")
+            XCTAssertNotEqual(ConnectionCause.of(URLError(code), route: .tailscale), .tailnetOff, "not known: no verdict")
+        }
+        XCTAssertEqual(ConnectionCause.of(URLError(.notConnectedToInternet), route: .tailscale, tailnetUp: false), .offline)
+        let p = ConnectionProblem(cause: .tailnetOff, host: "studio.tail1234.ts.net", port: 7443)
+        XCTAssertEqual(p.title, "Tailscale is off on this phone")
+        XCTAssertTrue(p.fix.contains("Tailscale app"), p.fix)
+    }
+
+    func testTheTailnetIsUpOnlyWithATunnelAddressInTailscalesBlock() {
+        let cgnatCellular = LocalNetwork.Named(name: "pdp_ip0", address: IPv4("100.70.1.2")!)
+        let tailscale = LocalNetwork.Named(name: "utun4", address: IPv4("100.101.102.103")!)
+        let otherVPN = LocalNetwork.Named(name: "utun2", address: IPv4("10.8.0.2")!)
+        XCTAssertTrue(LocalNetwork.tailnetUp([otherVPN, tailscale]))
+        XCTAssertFalse(LocalNetwork.tailnetUp([cgnatCellular, otherVPN]), "a carrier's CGNAT address is not Tailscale")
+        XCTAssertFalse(LocalNetwork.tailnetUp([]))
     }
 
     func testARefusalOrANewCertificateLeadsWithPairAgain() {
@@ -150,6 +197,16 @@ final class RedeemProblemTests: XCTestCase {
         } catch {
             XCTFail("a ConnectionProblem, not \(error)")
         }
+    }
+}
+
+final class PairCopyTests: XCTestCase {
+    /// A first-time user learns how the phone reaches the Mac before scanning: Wi-Fi, then Tailscale.
+    func testThePairingScreenLeadsWithWiFiAndTailscale() {
+        let wifi = PairCopy.lead.range(of: "same Wi-Fi"), tailscale = PairCopy.lead.range(of: "Tailscale")
+        XCTAssertNotNil(wifi); XCTAssertNotNil(tailscale)
+        XCTAssertLessThan(wifi!.lowerBound, tailscale!.lowerBound)
+        XCTAssertTrue(PairCopy.lead.hasPrefix("Your phone reaches your Mac"))
     }
 }
 

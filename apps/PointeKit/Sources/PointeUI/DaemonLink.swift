@@ -122,7 +122,9 @@ struct DaemonLink: Hashable, Sendable {
         guard let p = pairing else { return nil }
         let route = PhoneRoute(host: p.host)
         let near = route == .wifi ? LocalNetwork.contains(p.host, in: LocalNetwork.current()) : nil
-        return ConnectionProblem(cause: .of(error, pinRefused: pinRefused, route: route, onMacNetwork: near), host: p.host, port: p.port)
+        let tailnet = route == .tailscale ? LocalNetwork.tailnetUp() : nil
+        return ConnectionProblem(cause: .of(error, pinRefused: pinRefused, route: route, onMacNetwork: near, tailnetUp: tailnet),
+                                 host: p.host, port: p.port)
     }
 
     func problem(status: Int) -> ConnectionProblem? {

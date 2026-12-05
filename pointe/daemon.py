@@ -13507,6 +13507,7 @@ async def page():
             .replace("{{ADDRESSED}}", (here / "ui_addressed.html").read_text())
             .replace("{{TONES}}", (here / "ui_tones.html").read_text())
             .replace("{{VOICES}}", (here / "ui_voices.html").read_text())
+            .replace("{{PHONE_LINK}}", (here / "ui_phone_link.html").read_text())
             .replace("{{QUICK}}", (here / "ui_quick.html").read_text())
             .replace("{{DIRECT}}", (here / "ui_direct.html").read_text())
             .replace("{{SINKS}}", (here / "ui_sinks.html").read_text()))

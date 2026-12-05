@@ -174,7 +174,7 @@ enum MachineCopy {
             let f = DateFormatter()
             f.timeStyle = .short
             f.dateStyle = .none
-            return "Not reachable since \(f.string(from: since)): \(problem.title)"
+            return "Not reachable since \(f.string(from: since)): \(problem.state?.label ?? problem.title)"
         }
     }
 

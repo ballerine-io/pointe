@@ -3312,7 +3312,8 @@
     // The empty stage carries the reason there is no call, next to the button that fixes it; with a conversation on
     // screen the top bar says it.
     const issue = connectIssue(), panel = connectLi.isConnected && !document.body.matches('.meeting, .meetend');
-    text('problem', (panel ? '' : issue) || (Date.now() < pageProblemUntil ? pageProblem : '') || (s && s.problem ? s.problem : ''));
+    text('problem', (panel ? '' : issue) || (Date.now() < pageProblemUntil ? pageProblem : '') || (s && s.problem ? s.problem : '')
+      || (remotePage && fails >= 3 && typeof phoneLinkWhy === 'function' ? phoneLinkWhy() : ''));  // ui_phone_link.html
     if (denied) [st, title] = ['off', CONNECT_COPY.notPairedTitle];
     else if (fails >= 3) [st, title] = ['reconnecting', remotePage ? 'Mac not reachable' : 'Pointe is not answering'];
     else if (wantCall && !mine) [st, title] = ['reconnecting', 'Reconnecting…'];
@@ -5348,6 +5349,7 @@
   async function phoneConnect() {
     $('ph-done').textContent = ''; phonePick = null;
     $('ph-pick').hidden = false; $('ph-actions').hidden = true;
+    if (typeof phoneWhereReset === 'function') phoneWhereReset();  // ui_phone_link.html
     $('ph-routes').replaceChildren(el('div', 'note', 'Looking for ways your phone can reach this Mac…'));
     await phoneRoutes('');
   }
@@ -5392,7 +5394,9 @@
     box.className = c.ok === false ? 'err' : 'note';
     const how = el('a', '', PHONE_HELP.howToFix);
     how.href = c.help; how.target = '_blank'; how.rel = 'noopener';
-    box.replaceChildren(el('div', '', c.said), ...(c.fix ? [el('div', '', c.fix)] : []), how);
+    // the link's state first, in the words every surface uses (phone_check.STATES)
+    box.replaceChildren(...(c.state_label ? [el('div', 'state', c.state_label)] : []), el('div', '', c.said),
+                        ...(c.fix ? [el('div', '', c.fix)] : []), how);
   }
   async function phoneCopyLink() {  // the link stays off the screen (64 hex of fingerprint); the clipboard carries it
     try { await navigator.clipboard.writeText($('ph-link').textContent); $('ph-copy').textContent = 'Copied'; }
@@ -5917,6 +5921,7 @@
 {{ADDRESSED}}
 {{TONES}}
 {{VOICES}}
+{{PHONE_LINK}}
 {{QUICK}}
 {{DIRECT}}
 </body>

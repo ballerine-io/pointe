@@ -340,6 +340,30 @@ def test_choosing_another_route_keeps_the_added_routes_and_the_extra_listen_addr
     assert world.pair.route_list()[0]["listen"] == ["127.0.0.1", "172.17.0.1", "172.18.0.1"]
 
 
+def test_choosing_wifi_puts_tailscale_beside_it_so_one_pairing_works_away_from_home_too(world):
+    """A Wi-Fi route works only on that Wi-Fi. With this Mac signed in to Tailscale, its route goes in beside the Wi-Fi with
+    the same certificate: the phone learns it from the status and tries it on cellular (phone-connect research, 5.2)."""
+    pin = world.pair.fingerprint()
+    made = page(world).post("/voice/phone/invite", json={"kind": "wifi"}).json()
+    assert parse_qs(urlparse(made["link"]).query)["host"] == ["192.168.1.20"], "the code still names the route chosen"
+    assert [(r["kind"], r["host"]) for r in world.pair.route_list()] == [("wifi", "192.168.1.20"), ("tailscale", TS[0])]
+    assert world.listener.restarts == 1 and world.remote.listen == ["192.168.1.20", TS[1]]
+    page(world).post("/voice/phone/invite", json={"kind": "wifi"})
+    assert world.listener.restarts == 1, "already there: nothing restarts"
+    assert world.pair.fingerprint() != pin  # the Wi-Fi address was new to the certificate; Tailscale's adds nothing more
+    pin = world.pair.fingerprint()
+    assert world.pair.tailnet_beside() is None and world.pair.fingerprint() == pin
+
+
+def test_tailscale_never_gets_a_wifi_listener_added_and_no_tailscale_adds_nothing(world, monkeypatch):
+    """Only Tailscale's private network is added by itself: a listener on the Wi-Fi (a cafe's network) only when chosen."""
+    page(world).post("/voice/phone/invite", json={"kind": "tailscale"})
+    assert [r["kind"] for r in world.pair.route_list()] == ["tailscale"]
+    monkeypatch.setattr(world.pair, "_tailscale", lambda: (_ for _ in ()).throw(SystemExit("Tailscale is not running.")))
+    page(world).post("/voice/phone/invite", json={"kind": "wifi"})
+    assert [r["kind"] for r in world.pair.route_list()] == ["wifi"]
+
+
 def test_an_unusable_route_is_refused_with_its_reason(world):
     r = page(world).post("/voice/phone/invite", json={"kind": "host", "host": "bad name;rm"})
     assert r.status_code == 409 and "not a host name" in r.text and world.listener.restarts == 0

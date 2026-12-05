@@ -50,16 +50,47 @@ enum RouteCopy {
     static let nameLabel = "a name you route yourself (Twingate, a VPN or a tunnel)"
     static let nameHint = "Is your VPN app on, on both devices? Is the connector on the Mac running? With Docker or Colima it stops after a restart: run `colima start`."
     static let tailscaleHint = "Is Tailscale connected on both?"
-    static let wifiHint = "Both must be on the same network; it stops working when either one moves."
+    static let wifiHint = "Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both (`pointe pair tailscale --add` on the Mac)."
     static let wifiHelp = "https://github.com/ballerine-io/pointe/blob/main/docs/phone/wifi.md#when-it-stops-working"
     static let tailscaleHelp = "https://github.com/ballerine-io/pointe/blob/main/docs/phone/tailscale.md#when-it-stops-working"
     static let nameHelp = "https://github.com/ballerine-io/pointe/blob/main/docs/phone/twingate.md#when-it-stops-working"
 }
 
+/// The iPhone pairing screen's words (PairView). They lead with the two ways a phone reaches its Mac, since Pointe runs no relay.
+enum PairCopy {
+    static let lead = "Your phone reaches your Mac on the same Wi-Fi, or from anywhere with Tailscale on both. On the Mac, open Pointe (the app or its page): Settings, then Phone, then Connect your phone, and scan the code here. On Linux: pointe pair wifi or pointe pair tailscale."
+}
+
+/// The link's state in one or two words, first on every surface (phone_check.py STATES; tests/test_phone_check.py holds
+/// the two to the same text).
+enum LinkCopy {
+    static let connected = "Connected"
+    static let asleep = "Mac asleep"
+    static let wrongNetwork = "Wrong network"
+    static let needsPairing = "Needs pairing"
+    static let stopped = "Pointe stopped"
+    static let needsUpdate = "Needs an update"
+}
+
+enum LinkState: Equatable, Sendable {
+    case connected, asleep, wrongNetwork, needsPairing, stopped, needsUpdate
+
+    var label: String {
+        switch self {
+        case .connected: LinkCopy.connected
+        case .asleep: LinkCopy.asleep
+        case .wrongNetwork: LinkCopy.wrongNetwork
+        case .needsPairing: LinkCopy.needsPairing
+        case .stopped: LinkCopy.stopped
+        case .needsUpdate: LinkCopy.needsUpdate
+        }
+    }
+}
+
 /// Why the phone did not get through, from what it can see: the system's error, the HTTP answer, the certificate the
 /// pinned connection was offered, and whether this phone is on the Mac's Wi-Fi.
 enum ConnectionCause: Equatable, Sendable {
-    case nameNotFound, timedOut, refused, offline, wrongNetwork, localNetworkOff
+    case nameNotFound, timedOut, refused, offline, wrongNetwork, localNetworkOff, tailnetOff
     case certificateChanged, notPaired
     case macTooOld, appTooOld
     case codeSpent, tooManyTries
@@ -67,7 +98,9 @@ enum ConnectionCause: Equatable, Sendable {
 
     /// A request that got no HTTP answer. `pinRefused`: the pinned delegate was offered a certificate other than the
     /// paired one. `onMacNetwork`: whether a Wi-Fi route's address is on one of this phone's networks (nil: not known).
-    static func of(_ error: Error, pinRefused: Bool = false, route: PhoneRoute, onMacNetwork: Bool? = nil) -> ConnectionCause {
+    /// `tailnetUp`: whether this phone has a Tailscale address now (nil: not known).
+    static func of(_ error: Error, pinRefused: Bool = false, route: PhoneRoute, onMacNetwork: Bool? = nil,
+                   tailnetUp: Bool? = nil) -> ConnectionCause {
         if pinRefused { return .certificateChanged }
         let ns = error as NSError
         let code = (error as? URLError)?.code ?? (ns.domain == NSURLErrorDomain ? URLError.Code(rawValue: ns.code) : nil)
@@ -85,6 +118,8 @@ enum ConnectionCause: Equatable, Sendable {
         }
         // Off the Mac's Wi-Fi, a timeout or a refusal says nothing about the Mac: the phone is looking on another network.
         if route == .wifi, onMacNetwork == false { return .wrongNetwork }
+        // A Tailscale route with Tailscale off on this phone: the address goes out on cellular, or the name has no answer.
+        if route == .tailscale, tailnetUp == false { return .tailnetOff }
         switch code {
         case .cannotFindHost?, .dnsLookupFailed?: return .nameNotFound
         case .timedOut?, .networkConnectionLost?: return .timedOut
@@ -129,6 +164,18 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     let port: Int
     var route: PhoneRoute { PhoneRoute(host: host) }
 
+    /// The state in words, over the title. Nil where none of them is true (Local Network access is a switch on the phone).
+    var state: LinkState? {
+        switch cause {
+        case .nameNotFound, .offline, .wrongNetwork, .tailnetOff: .wrongNetwork
+        case .timedOut, .other: .asleep
+        case .refused: .stopped
+        case .certificateChanged, .notPaired, .codeSpent, .tooManyTries: .needsPairing
+        case .macTooOld, .appTooOld: .needsUpdate
+        case .localNetworkOff: nil
+        }
+    }
+
     var title: String {
         switch cause {
         case .nameNotFound: ProblemCopy.nameNotFoundTitle
@@ -137,6 +184,7 @@ struct ConnectionProblem: Equatable, Sendable, Error {
         case .offline: ProblemCopy.offlineTitle
         case .wrongNetwork: ProblemCopy.wrongNetworkTitle
         case .localNetworkOff: ProblemCopy.localNetworkOffTitle
+        case .tailnetOff: ProblemCopy.tailnetOffTitle
         case .certificateChanged: ProblemCopy.certificateTitle
         case .notPaired: ProblemCopy.notPairedTitle
         case .macTooOld: ProblemCopy.macTooOldTitle
@@ -156,6 +204,7 @@ struct ConnectionProblem: Equatable, Sendable, Error {
         case .offline: ProblemCopy.offline
         case .wrongNetwork: ProblemCopy.wrongNetwork(host)
         case .localNetworkOff: ProblemCopy.localNetworkOff
+        case .tailnetOff: ProblemCopy.tailnetOff
         case .certificateChanged: ProblemCopy.certificate(host)
         case .notPaired: ProblemCopy.notPaired
         case .macTooOld: ProblemCopy.macTooOld
@@ -169,7 +218,9 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     /// What to do: the route's own hint for a road that did not get through, the one fix for the rest.
     var fix: String {
         switch cause {
-        case .nameNotFound, .timedOut, .wrongNetwork, .other: route.hint
+        case .timedOut, .other: ProblemCopy.wake(route.hint)
+        case .nameNotFound, .wrongNetwork: route.hint
+        case .tailnetOff: ProblemCopy.turnOnTailscale
         case .refused: ProblemCopy.startPointe
         case .offline: ProblemCopy.goOnline
         case .localNetworkOff: ProblemCopy.allowLocalNetwork
@@ -208,6 +259,11 @@ enum ProblemCopy {
     static let offlineTitle = "This phone is offline"
     static let wrongNetworkTitle = "Not on your Mac's Wi-Fi"
     static let localNetworkOffTitle = "Pointe can't use your local network"
+    static let tailnetOffTitle = "Tailscale is off on this phone"
+    static let tailnetOff = "Your Mac is on Tailscale, and this phone's Tailscale is not connected."
+    static let turnOnTailscale = "Open the Tailscale app on this phone and connect, then try again."
+    /// A Mac that does not answer is most often asleep: a closed lid sleeps it (docs/lid-and-home.md).
+    static func wake(_ hint: String) -> String { "Wake your Mac (open the lid, or press a key), then try again. If it is awake: \(hint)" }
     static let certificateTitle = "Your Mac's certificate changed"
     static let notPairedTitle = "Not paired"
     static let macTooOldTitle = "Pointe on your Mac is too old"
@@ -248,6 +304,29 @@ enum LocalNetwork {
         guard let ip = IPv4(host) else { return nil }
         if ip.value >> 24 == 127 { return true }
         return interfaces.contains { ($0.address.value & $0.netmask.value) == (ip.value & $0.netmask.value) && $0.netmask.value != 0 }
+    }
+
+    struct Named: Equatable { let name: String; let address: IPv4 }
+
+    /// Tailscale is connected on this device: a tunnel interface (utun) holds an address in 100.64.0.0/10. A carrier's
+    /// CGNAT address in the same block sits on the cellular interface, not a tunnel.
+    static func tailnetUp(_ addresses: [Named]) -> Bool {
+        addresses.contains { $0.name.hasPrefix("utun") && IPv4.tailscale.contains($0.address) }
+    }
+
+    static func tailnetUp() -> Bool {
+        var out: [Named] = []
+        var first: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&first) == 0 else { return false }
+        defer { freeifaddrs(first) }
+        var each = first
+        while let i = each?.pointee {
+            defer { each = i.ifa_next }
+            guard let addr = i.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET), (Int32(i.ifa_flags) & IFF_UP) != 0 else { continue }
+            let a = addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
+            out.append(Named(name: String(cString: i.ifa_name), address: IPv4(value: a)))
+        }
+        return tailnetUp(out)
     }
 
     /// The interfaces that are up, loopback and Tailscale's own excepted.

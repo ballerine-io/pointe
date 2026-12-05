@@ -372,7 +372,7 @@ def test_the_code_shows_the_macs_check_of_the_route_with_its_fix():
         return {bad, unknown, fine, none};
     })()"""))
     assert not got["bad"]["hidden"] and got["bad"]["cls"] == "err", got["bad"]
-    assert got["bad"]["text"].startswith("pointe.example.internal does not reach this Mac.Is your VPN app on"), got["bad"]
+    assert got["bad"]["text"].startswith("pointe.example.internal does not reach this Mac.Is your VPN app on"), got["bad"]  # no state sent: none shown
     assert got["bad"]["label"] == "How to fix" and got["bad"]["link"].endswith("docs/phone.md#pairing"), got["bad"]
     assert not got["unknown"]["hidden"] and got["unknown"]["cls"] == "note", got["unknown"]
     assert got["fine"]["hidden"] and got["fine"]["text"] == "" and got["none"]["hidden"], got

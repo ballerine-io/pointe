@@ -181,7 +181,9 @@ struct PairingInvite: Hashable {
         catch {
             let route = PhoneRoute(host: host)
             let near = route == .wifi ? LocalNetwork.contains(host, in: LocalNetwork.current()) : nil
-            throw ConnectionProblem(cause: .of(error, pinRefused: pin.refused, route: route, onMacNetwork: near), host: host, port: port)
+            let tailnet = route == .tailscale ? LocalNetwork.tailnetUp() : nil
+            throw ConnectionProblem(cause: .of(error, pinRefused: pin.refused, route: route, onMacNetwork: near, tailnetUp: tailnet),
+                                    host: host, port: port)
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

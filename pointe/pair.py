@@ -1,7 +1,8 @@
 """Pair the Pointe phone app with this Mac. Usage:
 
-  pointe pair tailscale      the Mac's Tailscale name (the phone needs Tailscale too)
-  pointe pair wifi           this Mac's address on the current Wi-Fi (pair again if it changes)
+  pointe pair wifi           this Mac's address on the current Wi-Fi (pair again if it changes). With this Mac signed
+                             in to Tailscale, its Tailscale route is added beside it: the same pairing works away
+  pointe pair tailscale      the Mac's Tailscale name, from anywhere both have internet (the phone needs Tailscale too)
   pointe pair host <name>    a name you route yourself (Twingate, a VPN); listens on 127.0.0.1
       --public               the name is on the internet, its port passed straight through: pairing and the pinned
                              certificate are what guard it
@@ -242,6 +243,22 @@ def setup(host: str, listen: str, also: tuple[str, ...] = (), kind: str | None =
             _write_private(path, text)
     finally:
         os.umask(old)
+
+
+def tailnet_beside() -> str | None:
+    """A Wi-Fi route works only on that Wi-Fi. With this machine signed in to Tailscale, its Tailscale route goes in
+    beside the Wi-Fi, with the same certificate, so no pairing changes: a paired phone learns it from the status and tries
+    it when the Wi-Fi does not answer (one pairing, home and away). Only Tailscale's private network is added this way;
+    a listener on a Wi-Fi is never added unasked. Returns the Tailscale name added, else None."""
+    routes = route_list()
+    if not routes or routes[0]["kind"] != "wifi" or any(r["kind"] == "tailscale" for r in routes):
+        return None
+    try:
+        name, ip = _tailscale()
+    except SystemExit:
+        return None
+    setup(name, ip, kind="tailscale", add=True)
+    return name
 
 
 def route_list(config: dict | None = None) -> list[dict]:
@@ -582,6 +599,9 @@ def main(argv: list[str]) -> None:
     also = also if argv[0] == "host" else ()
     kind = "public" if argv[0] == "host" and "--public" in argv else argv[0]
     setup(host, listen, also, kind=kind, add="--add" in argv)
+    if kind == "wifi" and (beside := tailnet_beside()):
+        print(f"Tailscale ({beside}) is added beside the Wi-Fi: away from this Wi-Fi, a phone with Tailscale on reaches "
+              f"this {_here()} with the same pairing.")
     if kind == "public":
         print("This name is on the internet: anyone can reach port 7443. Only a pairing code and the pinned certificate "
               "guard it; keep codes to yourself.")
