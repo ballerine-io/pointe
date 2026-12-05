@@ -100,7 +100,7 @@ opened from elsewhere (over the private network) shows them without the switch.
   already invited (`--another-voice`) are never refused.
 
 The rule and its tests: `pointe/labs.py`, `tests/test_labs.py`, `tests/test_labs_page.py`; the apps: `Labs.swift`,
-`LabsTests`, `LabsUITests` and the Mac's `MacFlowsUITests`; the Linux hub end to end turns one on with `pointe labs`.
+`LabsTests`, `LabsUITests` and the Mac's `MacFlowsUITests`; the Linux hub end to end turns one off and on with `pointe labs`.
 
 ## Core
 

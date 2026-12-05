@@ -211,22 +211,30 @@ async def hub_and_page(run: Run, browser: Browser) -> None:
 
 
 async def labs_from_the_terminal(run: Run) -> None:
-    """A new hub has Settings, Labs all off (pointe/labs.py); a hub with no screen of its own turns one on with
-    `pointe labs`, and the page follows."""
-    off = {"meeting": False, "people": False, "challenge": False}
-    run.check(run.status().get("labs") == off, "a new hub has meeting mode, people and challenge off", str(run.status().get("labs")))
+    """Settings, Labs from a terminal (pointe/labs.py), for a hub with no screen of its own. This hub had a call before
+    (first-hello), so all three start on; `pointe labs off` and `on` move one, and the page follows."""
+    on = {"meeting": True, "people": True, "challenge": True}
+    run.check(run.status().get("labs") == on, "a hub that had a call keeps meeting mode, people and challenge on",
+              str(run.status().get("labs")))
     pointe = [str(run.tree / "bin" / "pointe"), "labs"]
-    listed = await asyncio.to_thread(subprocess.run, pointe, env=run.hub_env(), capture_output=True, text=True, timeout=300)
-    run.check(listed.returncode == 0 and "meeting    off  Meeting mode" in listed.stdout, "`pointe labs` lists them",
+
+    async def cli(*args):
+        return await asyncio.to_thread(subprocess.run, [*pointe, *args], env=run.hub_env(), capture_output=True,
+                                       text=True, timeout=300)
+    listed = await cli()
+    run.check(listed.returncode == 0 and "meeting    on   Meeting mode" in listed.stdout, "`pointe labs` lists them",
               (listed.stdout + listed.stderr)[-1500:])
-    on = await asyncio.to_thread(subprocess.run, [*pointe, "on", "meeting"], env=run.hub_env(), capture_output=True,
-                                 text=True, timeout=300)
-    run.check(on.returncode == 0 and "Meeting mode is on." in on.stdout, "`pointe labs on meeting` turns it on",
-              (on.stdout + on.stderr)[-1500:])
+    off = await cli("off", "meeting")
+    run.check(off.returncode == 0 and "Meeting mode is off." in off.stdout, "`pointe labs off meeting` turns it off",
+              (off.stdout + off.stderr)[-1500:])
+    await run.until("the status has meeting mode off", lambda: (run.status().get("labs") or {}).get("meeting") is False)
+    await run.page_has("the page hides meeting mode", "document.body.classList.contains('nolab-meeting')")
+    back = await cli("on", "meeting")
+    run.check(back.returncode == 0 and "Meeting mode is on." in back.stdout, "`pointe labs on meeting` turns it on",
+              (back.stdout + back.stderr)[-1500:])
     await run.until("the status has meeting mode on", lambda: (run.status().get("labs") or {}).get("meeting") is True)
-    await run.page_has("the page no longer hides meeting mode", "!document.body.classList.contains('nolab-meeting') && "
-                       "document.body.classList.contains('nolab-challenge')")
-    print("PASS Labs: off on a new hub, `pointe labs on meeting` turns it on and the page follows", flush=True)
+    await run.page_has("the page shows meeting mode again", "!document.body.classList.contains('nolab-meeting')")
+    print("PASS Labs: `pointe labs off meeting` and `on meeting` move the setting, and the page follows", flush=True)
 
 
 async def connect(run: Run) -> None:
