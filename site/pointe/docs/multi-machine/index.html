@@ -343,6 +343,9 @@ call.</p>
 a session Pointe starts skips permission prompts by default (<a href="../features/new-session/">New session</a>). Pointe does not
 isolate people from each other on one account. Invite only people you would give a shell on that account. The whole
 trust model: <a href="../security/#people-on-a-machine">SECURITY.md</a>.</p>
+<p>Inviting a person is in Settings → Labs (<strong>People on this machine</strong>): off on a new install, kept on for a machine
+that already had people (<a href="../features/#labs">Labs</a>). While it is off, Invite a person is hidden and
+<code>pointe people invite</code> says where to turn it on; people already invited stay listed until removed.</p>
 <p>The examples use Avi, who owns the machine <code>avi-box</code>, and Dana, whom he invites.</p>
 <h3 id="the-owner-invites-a-person">The owner invites a person</h3>
 <p>The machine must be reachable first, as for a phone (<code>pointe pair tailscale</code>, <code>pointe pair wifi</code> or

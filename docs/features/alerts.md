@@ -28,7 +28,7 @@ What raises an alert: a permission request, a Claude Code session stopped for 15
 terminal (a permission prompt, a question, a sandbox request: the ones the voice does not hold, for example with no call
 up), a session that ended its turn waiting on you, a raised hand in a
 [meeting](meeting-mode.md), a [conflict](conflict-alarm.md), a scheduled [briefing](briefings.md) that is ready, and
-an [agent](../agents.md) that replied while no call was up (only with agents on: Settings, Labs, Agents).
+an [agent](../agents.md) that replied while no call was up (only with agents on: Settings, Agents).
 
 ## Rules
 

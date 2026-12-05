@@ -164,7 +164,7 @@ from any voice denies a pending request, in every mode.</p>
 </tr>
 <tr>
 <td><a href="challenge/">Challenge me</a></td>
-<td>The voice argues against your plan, grounded in your sessions, and cannot send</td>
+<td>The voice argues against your plan, grounded in your sessions, and cannot send; in Labs</td>
 </tr>
 <tr>
 <td><a href="alerts/">Wrist approvals and desktop alerts</a></td>
@@ -224,7 +224,7 @@ from any voice denies a pending request, in every mode.</p>
 </tr>
 <tr>
 <td><a href="meeting-mode/">Meeting mode</a></td>
-<td>Notes, lookups and a raised hand in a meeting, with consent and no sends</td>
+<td>Notes, lookups and a raised hand in a meeting, with consent and no sends; in Labs</td>
 </tr>
 <tr>
 <td><a href="new-session/">Start a new session</a></td>
@@ -321,9 +321,9 @@ from any voice denies a pending request, in every mode.</p>
 <tr>
 <td><a href="challenge/#use-it">Challenge me</a></td>
 <td>"challenge me", then "verdict"</td>
-<td>Challenge in the dock</td>
-<td>Settings → Challenge</td>
-<td>Settings → Challenge</td>
+<td>Settings → Labs → Challenge me; then Challenge in the dock</td>
+<td>Settings → Labs → Challenge me; then Settings → Challenge</td>
+<td>Settings → Labs → Challenge me; then Settings → Challenge</td>
 </tr>
 <tr>
 <td><a href="alerts/#use-it">Wrist approvals and desktop alerts</a></td>
@@ -419,9 +419,9 @@ from any voice denies a pending request, in every mode.</p>
 <tr>
 <td><a href="meeting-mode/#start">Meeting mode</a></td>
 <td>"meeting mode, listening", once consent was given</td>
-<td>Meeting in the dock</td>
-<td>Start a meeting at the top</td>
-<td>Start a meeting at the top; Call → Start a Meeting</td>
+<td>Settings → Labs → Meeting mode; then Meeting in the dock</td>
+<td>Settings → Labs → Meeting mode; then Start a meeting at the top</td>
+<td>Settings → Labs → Meeting mode; then Start a meeting at the top, Call → Start a Meeting</td>
 </tr>
 <tr>
 <td><a href="new-session/#use-it">Start a new session</a></td>
@@ -504,6 +504,30 @@ from any voice denies a pending request, in every mode.</p>
 </table></div>
 <p>Settings in the apps is the ••• button at the top (on the Mac also ⌘,). Call and File are menus in the Mac's menu bar.
 On a narrow page, the sessions and Settings are behind the Sessions button.</p>
+<h2 id="labs">Labs</h2>
+<p>Settings → Labs holds features still taking shape: <strong>Meeting mode</strong>, <strong>People on this machine</strong> (inviting people to a
+<a href="../multi-machine/#a-shared-machine">shared machine</a>) and <strong>Challenge me</strong>. Each has a switch on the page, the iPhone
+and the Mac, saved on the Mac; only the Mac's own page and the owner's apps can change it.</p>
+<ul>
+<li>
+<p><strong>A new install</strong> has all three off. Their buttons, menu items and settings are hidden, and asking by voice or by
+  <code>pointe</code> gets one sentence that says where to turn it on.</p>
+</li>
+<li>
+<p><strong>An install from before Labs</strong> keeps what it used: meeting mode stays on where a meeting consent was recorded or
+  notes were exported, people stays on where a person was invited. Challenge leaves nothing on disk, so it stays on for
+  any Mac that had already made a call.</p>
+</li>
+<li>
+<p><strong>Turning one off</strong> ends nothing that runs: a meeting or a challenge still ends from its own button, and people
+  already invited stay listed, and removable, until removed. Only new ones are refused.</p>
+</li>
+<li>
+<p>A machine of your own (<code>pointe people invite &lt;name&gt; --mine</code>, or another voice of yours) is never refused.</p>
+</li>
+</ul>
+<p>The rule and its tests: <code>pointe/labs.py</code>, <code>tests/test_labs.py</code>, <code>tests/test_labs_page.py</code>; the apps: <code>Labs.swift</code>,
+<code>LabsTests</code>, <code>LabsUITests</code> and the Mac's <code>MacFlowsUITests</code>.</p>
 <h2 id="core">Core</h2>
 <p>Always on, and described elsewhere:</p>
 <ul>
@@ -543,7 +567,14 @@ On a narrow page, the sessions and Settings are behind the Sessions button.</p>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/README.md">docs/features/README.md</a> in the repository.</p>
 <nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../cloud-sessions/"><span class="pg-small">Previous</span>Cloud sessions: what Pointe can and cannot control</a><a class="dx-next" href="voice-lock/"><span class="pg-small">Next</span>Voice lock</a></nav>
 </main>
-
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#labs">Labs</a></li>
+<li class="dx-l2"><a href="#core">Core</a></li>
+</ul>
+</details>
+</aside>
 </div>
 <footer class="pg-footer">
   <div class="pg-wrap dx-wrap pg-footer-grid">

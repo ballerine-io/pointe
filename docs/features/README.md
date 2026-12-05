@@ -15,7 +15,7 @@ from any voice denies a pending request, in every mode.
 | [Push to talk](push-to-talk.md) | Nothing leaves the Mac unless you hold the key or the button |
 | [Audio briefings](briefings.md) | "Brief me on the night": what each session did, failed and waits on |
 | [Brain dump](brain-dump.md) | Dump your thoughts; Pointe structures them into a prompt in your words, and sends it only when you say |
-| [Challenge me](challenge.md) | The voice argues against your plan, grounded in your sessions, and cannot send |
+| [Challenge me](challenge.md) | The voice argues against your plan, grounded in your sessions, and cannot send; in Labs |
 | [Wrist approvals and desktop alerts](alerts.md) | A session needs you: the watch taps, the desktop notifies |
 | [Show while it says](show-while-it-says.md) | The file, diff or failing test appears on screen as the voice mentions it |
 | [Whisper mode](whisper-mode.md) | Quiet replies, a raised microphone, the same approval rules |
@@ -30,7 +30,7 @@ from any voice denies a pending request, in every mode.
 | [Approvals record](approvals-record.md) | Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score; and "yes for this session", which approves the exact same request again |
 | [Accessibility](accessibility.md) | A name for every control, nothing told by sound, motion or colour alone, Reduce Motion, large text |
 | [Conflict alarm](conflict-alarm.md) | Two sessions claim opposite things about the same work: you hear it at once |
-| [Meeting mode](meeting-mode.md) | Notes, lookups and a raised hand in a meeting, with consent and no sends |
+| [Meeting mode](meeting-mode.md) | Notes, lookups and a raised hand in a meeting, with consent and no sends; in Labs |
 | [Start a new session](new-session.md) | "Start a Codex session in shop": read back, started on your yes, only in folders you already work in |
 | [Add sessions](add-sessions.md) | "Connect to the session about the pentest", "reopen yesterday's session about billing": found, read back, joined on your yes; no typing in the session |
 | [Night shift](night-shift.md) | "Tonight: billing fixes the retry tests": the sessions work while you sleep, nothing is approved for you, and the morning briefing leads with it |
@@ -51,7 +51,7 @@ Where each one works, and how to reach it:
 | [Push to talk](push-to-talk.md#use-it) | no: a setting | the switch above the mic; Space | the switch above the mic; Talk to Pointe: the Action button, a Control, a widget | the microphone chip at the top; the talk shortcut |
 | [Audio briefings](briefings.md#use-it) | "brief me on the night" | Briefing in the dock | Settings → Briefing | Settings → Briefing; Call → Briefing |
 | [Brain dump](brain-dump.md#use-it) | "brain dump", then "done" | Brain dump in the dock | Brain dump in the bottom bar | Brain dump in the bottom bar; Call → Brain Dump |
-| [Challenge me](challenge.md#use-it) | "challenge me", then "verdict" | Challenge in the dock | Settings → Challenge | Settings → Challenge |
+| [Challenge me](challenge.md#use-it) | "challenge me", then "verdict" | Settings → Labs → Challenge me; then Challenge in the dock | Settings → Labs → Challenge me; then Settings → Challenge | Settings → Labs → Challenge me; then Settings → Challenge |
 | [Wrist approvals and desktop alerts](alerts.md#use-it) | no: a setting | Settings → Alerts | Settings → Alerts | Settings → Alerts |
 | [Show while it says](show-while-it-says.md#use-it) | nothing to say: it follows the voice | the Showing pane, always on | the Showing card, after Settings → Show while it says | the Showing card, always on |
 | [Whisper mode](whisper-mode.md#use-it) | "whisper mode", "back to normal" | Whisper in the dock or the top bar | Quick settings; Settings → Whisper | the Whisper chip at the top; Settings → Whisper |
@@ -65,7 +65,7 @@ Where each one works, and how to reach it:
 | [Approvals record](approvals-record.md#use-it) | no: a list to read | Settings → Approvals record | Settings → Approvals record | Settings → Approvals record |
 | [Yes for this session](approvals-record.md#yes-for-this-session) | "yes for this session", "stop approving that", "never approve for the whole session" | Settings → Permissions → Never approve for the whole session | Settings → Permissions → Never approve for the whole session | Settings → Permissions → Never approve for the whole session |
 | [Conflict alarm](conflict-alarm.md#use-it) | the alarm is spoken; "I know" dismisses it | the card; Settings → Conflict alarm | the card; Settings → Conflict alarm | the card; Settings → Conflict alarm |
-| [Meeting mode](meeting-mode.md#start) | "meeting mode, listening", once consent was given | Meeting in the dock | Start a meeting at the top | Start a meeting at the top; Call → Start a Meeting |
+| [Meeting mode](meeting-mode.md#start) | "meeting mode, listening", once consent was given | Settings → Labs → Meeting mode; then Meeting in the dock | Settings → Labs → Meeting mode; then Start a meeting at the top | Settings → Labs → Meeting mode; then Start a meeting at the top, Call → Start a Meeting |
 | [Start a new session](new-session.md#use-it) | "start a new Codex session in shop" | New session under the sessions | Sessions → New session | New session under the sessions; File → New Session |
 | [Add sessions](add-sessions.md#use-it) | "connect to the session about the pentest" | Add sessions under the sessions | Sessions → Add sessions | Add sessions under the sessions; File → Add Sessions |
 | [Night shift](night-shift.md#use-it) | "tonight: billing fixes the retry tests" | Night shift under the sessions | Settings → Night shift | Settings → Night shift; Call → Night Shift |
@@ -80,6 +80,24 @@ Where each one works, and how to reach it:
 
 Settings in the apps is the ••• button at the top (on the Mac also ⌘,). Call and File are menus in the Mac's menu bar.
 On a narrow page, the sessions and Settings are behind the Sessions button.
+
+## Labs
+
+Settings → Labs holds features still taking shape: **Meeting mode**, **People on this machine** (inviting people to a
+[shared machine](../multi-machine.md#a-shared-machine)) and **Challenge me**. Each has a switch on the page, the iPhone
+and the Mac, saved on the Mac; only the Mac's own page and the owner's apps can change it.
+
+- **A new install** has all three off. Their buttons, menu items and settings are hidden, and asking by voice or by
+  `pointe` gets one sentence that says where to turn it on.
+- **An install from before Labs** keeps what it used: meeting mode stays on where a meeting consent was recorded or
+  notes were exported, people stays on where a person was invited. Challenge leaves nothing on disk, so it stays on for
+  any Mac that had already made a call.
+- **Turning one off** ends nothing that runs: a meeting or a challenge still ends from its own button, and people
+  already invited stay listed, and removable, until removed. Only new ones are refused.
+- A machine of your own (`pointe people invite <name> --mine`, or another voice of yours) is never refused.
+
+The rule and its tests: `pointe/labs.py`, `tests/test_labs.py`, `tests/test_labs_page.py`; the apps: `Labs.swift`,
+`LabsTests`, `LabsUITests` and the Mac's `MacFlowsUITests`.
 
 ## Core
 

@@ -545,7 +545,7 @@ TOPICS = (
     Topic("meeting", "Meeting mode", ("meeting", "meeting mode", "take notes", "start a meeting", "notes of the meeting",
                                       "פגישה", "מצב פגישה", "לרשום הערות"),
           "Meeting mode sits in and takes notes, and stays quiet unless you let it speak. Nothing is sent to a session "
-          "during it.",
+          "during it. Off on a new install: turn it on in Settings, Labs, Meeting mode.",
           iphone=(("header", "Start a meeting"), ("menu", "Meeting settings")),
           page=(("dock", "Meeting"), ("settings", "Meetings")),
           voice=("meeting mode, listening", "Pointe, join in", "Pointe, just listen",
@@ -553,7 +553,8 @@ TOPICS = (
                  "send the action items to billing"), doc="meeting-mode.md"),
     Topic("challenge", "Challenge me", ("challenge", "challenge me", "devil's advocate", "poke holes", "argue against",
                                         "לאתגר", "תאתגר אותי", "תתקוף את זה"),
-          "Challenge argues against your plan one objection at a time and sends nothing; \"verdict\" ends it.",
+          "Challenge argues against your plan one objection at a time and sends nothing; \"verdict\" ends it. Off on a "
+          "new install: turn it on in Settings, Labs, Challenge me.",
           iphone=(("menu", "Challenge|End challenge"),), page=(("dock", "Challenge"),),
           voice=("challenge me", "verdict"), doc="challenge.md"),
     Topic("drive", "Drive mode", ("drive mode", "driving", "walk mode", "in the car", "carplay", "מצב נהיגה", "נוהג",
@@ -732,7 +733,8 @@ TOPICS = (
            "share this machine", "share my machine", "pointe people invite", "להזמין מישהו", "להזמין אדם"),
           "Invite a person, type their name, and choose whether they can talk to the sessions or only watch. Send them "
           "the line it shows: it works once, for ten minutes. Or run pointe people invite with the name. A person you "
-          "invite can make this machine's agents run commands as its account.",
+          "invite can make this machine's agents run commands as its account. Off on a new install: turn it on in "
+          "Settings, Labs, People on this machine.",
           iphone=(("menu", "Machines"),), page=(("settings", "Machines"),),
           iphone_note="Then People, then Invite a person.", mac_note="Then People, then Invite a person.",
           page_note="Invite a person is under the machines list, on the Mac's own page only."),

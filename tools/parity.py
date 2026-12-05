@@ -290,9 +290,14 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           swift=[ident("agentRemoveConfirm"), r"func removeAgent\("]),
         F("agents.disclosure", "Once after an agent is added: which services hear what it says, until OK",
           web=['id="agent-disclosure"', "/voice/agents/seen"], swift=[ident("agentDisclosureOK"), r'"voice/agents/seen"']),
-        F("agents.setting", "Labs: agents on or off, saved on the Mac; says so when POINTE_AGENTS decides instead",
+        F("agents.setting", "Settings, Agents: agents on or off, saved on the Mac; says so when POINTE_AGENTS decides instead",
           web=['id="agents-on"', r"'agents\.on'", 'id="agents-forced"'],
           swift=[ident("agentsSetting"), r'"agents\.on"', r"AgentsCopy\.forced\("]),
+        F("agents.connect", "Connect an agent, offered while none is connected: the page's first screen, the apps' Settings",
+          web=['id="connect-agent"', r"AGENTS_FIRST"], swift=[ident("agentsItem"), r"AgentsCopy\.add\b"]),
+        F("labs.settings", "Settings, Labs: meeting mode, people on this machine and challenge, each switched on the Mac; off, its way in is hidden",
+          web=['id="g-labs"', r"function setLab\(", r"function labsFollow\("],
+          swift=[r"LabsCopy\.meeting\b", r"LabsCopy\.people\b", r"LabsCopy\.challenge\b", r'"labs\.\\\(name\)"', r"LabsRule\.meeting\("]),
         # A direct conversation with an agent (docs/features/direct-conversation.md). Entering and the local commands are
         # voice; these are what each screen shows and offers.
         F("direct.screen", "A direct conversation with an agent: her name as the header and what she is doing (speaking, working with the time and the tool, listening)",
