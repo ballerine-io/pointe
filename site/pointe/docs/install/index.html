@@ -63,6 +63,7 @@
 <li><a href="../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../iphone-app/">The iPhone app</a></li>
+<li><a href="../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -139,7 +140,12 @@ OpenCode, follow under <a href="#other-ways">Other ways</a>. To work on Pointe i
    inside the app that it checks against a SHA-256 built into it. That installer downloads the release of the app's own
    version, checks it against the SHA-256 pinned in it, installs uv the checked way and Pointe's Python (about 180 MB),
    and makes <code>pointe</code> a command. No Terminal and no password. It installs nothing when Pointe is here already: an
-   existing plugin or standalone install is found and used, and the newer of the two runs, as below.</p>
+   existing plugin or standalone install is found and used, and the newer of the two runs, as below.
+   With Claude Code on the Mac, it also adds Pointe to Claude Code (the box "Also add Pointe to Claude Code", ticked by
+   default): <code>claude plugin marketplace add https://github.com/ballerine-io/pointe.git</code>, then
+   <code>claude plugin install pointe@pointe</code>. That gives each Claude Code session <code>/pointe:voice</code>, the join at session start
+   and voice approvals. Untick the box to leave Claude Code alone; the setup window then offers <strong>Add to Claude Code</strong>
+   later. Claude Code needs git for it: on a Mac without the developer tools, run <code>xcode-select --install</code> first.</p>
 </li>
 <li>
 <p><strong>Your setup.</strong> One question: Start with Free start, or choose another setup from the menu.</p>
@@ -164,7 +170,8 @@ through Claude Code, as below: the app never installs a second copy beside it. T
 <p><strong>Uninstall.</strong> In the app, Pointe → Uninstall Pointe… lists what Pointe added to this Mac, asks once (your keys only if
 you tick their box), removes it, the app included, and quits. <code>pointe uninstall</code> in a terminal does the same.</p>
 <p>Codex and OpenCode sessions join from a terminal, <code>pointe join codex</code> or <code>pointe join opencode</code> (below); a Claude Code
-session joins with <code>/pointe:voice</code> once the plugin is installed too.</p>
+session joins by itself, or with <code>/pointe:voice</code>, once the plugin is added (step 1).</p>
+<p><strong>Browser.</strong> Pointe's page is tested in Google Chrome, and setup asks for it. The page also loads and connects in current Safari (WebKit) in a headless check with a stand-in microphone; a real call in Safari is not checked yet. The page opens in your default browser.</p>
 <h2 id="other-ways">Other ways</h2>
 <p>Install it the way that fits the agent you use: the Claude Code plugin, or the standalone install, which needs no
 Claude Code and is the way in for Codex and OpenCode. Both can be on the same Mac: one Pointe runs, the newer one
@@ -228,6 +235,9 @@ nothing is piped into a shell. It runs as you, with no <code>sudo</code>, shows 
 <li>Installs uv into <code>~/.local/bin</code> if it is missing, the same checked way the plugin does (<code>bin/install-uv</code>).</li>
 <li>Installs Pointe's Python packages into <code>~/.pointe/&lt;version&gt;/.venv</code>, from <code>uv.lock</code> (about 180 MB to download).</li>
 <li>Makes <code>pointe</code> a command: <code>~/.local/bin/pointe</code>.</li>
+<li>With Claude Code on this computer and Pointe not in it yet, adds Pointe to it, the two commands under
+   <a href="#claude-code">Claude Code</a> (<code>bin/pointe-claude-plugin</code>). <code>--no-claude-plugin</code> leaves Claude Code alone; an update
+   never adds it.</li>
 </ol>
 <p><strong>Updates.</strong> <code>pointe update</code> finds the newest release, checks it against the SHA-256 published with it, installs it
 beside the old one, restarts Pointe on it if Pointe ran from the old one (a call in progress ends), and then removes the
@@ -291,7 +301,8 @@ again: Claude Code needs <code>git</code> to fetch the plugin. The standalone in
 also installs from a folder.</p>
 <h2 id="or-let-claude-do-the-install-too">Or let Claude do the install too</h2>
 <p>Open Claude Code (the desktop app's Code tab, or the terminal) in any folder, paste the block below, and send it.
-Claude Code does the rest and asks before each step. You need a Mac, Chrome, and headphones.</p>
+Claude Code does the rest and asks before each step. You need a Mac, Chrome (setup asks for it; Safari: see
+<a href="#mac-download-pointedmg-drag-to-applications-open">above</a>, a real call in Safari is not checked yet), and headphones.</p>
 <div class="dx-code"><pre><code>Install Pointe, an open-source voice tool for Claude Code, on this Mac. I am not a developer: explain each step in
 one plain sentence, do the work yourself, and never ask me to paste a key into this chat.
 

@@ -63,6 +63,7 @@
 <li><a href="../twingate/">Connect over Twingate</a></li>
 <li><a href="../cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -124,8 +125,12 @@
 <article class="dx-doc">
 <h1 id="connect-over-wi-fi">Connect over Wi-Fi</h1>
 <p>The phone reaches the computer's address on the network they share. You install nothing. It works only while both devices
-stay on that network, and until the Mac's address changes. For a route that works away from home, use
-<a href="../tailscale/">Tailscale</a>.</p>
+stay on that network, and until the Mac's address changes. Pointe runs no relay, so for a route that works away from
+home, use <a href="../tailscale/">Tailscale</a>.</p>
+<p>When this computer is signed in to Tailscale, <code>pointe pair wifi</code> (and <strong>Same Wi-Fi</strong> on the page) adds its Tailscale
+route beside the Wi-Fi, with the same certificate. The Tailscale route is added beside it, so one pairing works at home
+and away: the phone tries the Wi-Fi, then Tailscale (with Tailscale on in the phone). Nothing else is added: a listener
+on a network you did not choose is never added unasked.</p>
 <p>Two networks work:</p>
 <ul>
 <li>
@@ -180,9 +185,14 @@ address only, not on every interface.</p>
 </thead>
 <tbody>
 <tr>
-<td>"Not on your Mac's Wi-Fi", after the phone or the Mac moved</td>
+<td>"Wrong network" and "Not on your Mac's Wi-Fi", after the phone or the Mac moved</td>
 <td>One of them left the network</td>
-<td>Join the same network again</td>
+<td>Join the same network again, or use Tailscale away from it</td>
+</tr>
+<tr>
+<td>"Mac asleep" and "Your Mac did not answer"</td>
+<td>The Mac sleeps: a closed lid, or idle sleep between calls</td>
+<td>Wake the Mac (<a href="../../lid-and-home/">Lid closed, and a Mac at home</a>)</td>
 </tr>
 <tr>
 <td>"Your Mac did not answer" on the same network</td>

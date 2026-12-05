@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lid closed, and a Mac at home · Pointe docs</title>
+<meta name="description" content="Pointe runs on your computer. Your phone, the page on another device and your other machines all reach that computer directly: Pointe runs no relay, so…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Lid closed, and a Mac at home">
+<meta property="og:description" content="Pointe runs on your computer. Your phone, the page on another device and your other machines all reach that computer directly: Pointe runs no relay, so…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/lid-and-home/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/lid-and-home/' + location.hash);
+</script>
+<link rel="icon" href="../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../pages.css">
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../features/">Features</a>
+    <a href="../" aria-current="true">Docs</a>
+    <a href="../../benchmarks/">Benchmarks</a>
+    <a href="../../roadmap/">Roadmap</a>
+    <a href="../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../">Pointe documentation</a></li>
+<li><a href="../comparison/">Compared to other tools</a></li>
+<li><a href="../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../getting-started/">Getting started</a></li>
+<li><a href="../install/">Install Pointe</a></li>
+<li><a href="../mac-app/">The Mac app</a></li>
+<li><a href="../linux/">A Linux hub</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../phone/">Connect your phone</a></li>
+<li><a href="../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../iphone-app/">The iPhone app</a></li>
+<li><a href="./" aria-current="page">Lid closed, and a Mac at home</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../models/">Models and setups</a></li>
+<li><a href="../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../architecture/">Architecture</a></li>
+<li><a href="../how-it-works/">How it works</a></li>
+<li><a href="../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../multi-machine/">Machines and people</a></li>
+<li><a href="../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../features/">Features</a></li>
+<li><a href="../features/voice-lock/">Voice lock</a></li>
+<li><a href="../features/vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../features/drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../features/push-to-talk/">Push to talk</a></li>
+<li><a href="../features/briefings/">Audio briefings</a></li>
+<li><a href="../features/brain-dump/">Brain dump</a></li>
+<li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/show-while-it-says/">Show while it says</a></li>
+<li><a href="../features/whisper-mode/">Whisper mode</a></li>
+<li><a href="../features/mute/">Mute</a></li>
+<li><a href="../features/skip/">Skip</a></li>
+<li><a href="../features/thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../features/progress/">Progress updates</a></li>
+<li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../features/session-tones/">Session tones</a></li>
+<li><a href="../features/approvals-record/">Approvals record</a></li>
+<li><a href="../features/accessibility/">Accessibility</a></li>
+<li><a href="../features/conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../features/meeting-mode/">Meeting mode</a></li>
+<li><a href="../features/new-session/">Start a new session</a></li>
+<li><a href="../features/add-sessions/">Add sessions</a></li>
+<li><a href="../features/night-shift/">Night shift</a></li>
+<li><a href="../features/clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../features/quick-settings/">Quick settings</a></li>
+<li><a href="../features/voices/">Voices</a></li>
+<li><a href="../features/voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../features/local/">Fully local</a></li>
+<li><a href="../features/openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../contributing/">Contributing</a></li>
+<li><a href="../releasing/">Releasing</a></li>
+<li><a href="../security/">Security</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="lid-closed-and-a-mac-at-home">Lid closed, and a Mac at home</h1>
+<p>Pointe runs on your computer. Your phone, the page on another device and your other machines all reach that computer
+directly: Pointe runs no relay, so nothing answers for it while it sleeps. This page says what sleep does to the call,
+what Pointe does about it, and how to keep a voice up while your laptop is closed.</p>
+<h2 id="what-the-phone-says">What the phone says</h2>
+<p>Every surface (the iPhone app, the page, the Mac app and <code>pointe doctor</code>) names the link's state in the same words:</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>What it means</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Connected</strong></td>
+<td>The phone reaches Pointe</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td><strong>Mac asleep</strong></td>
+<td>Nothing answered: most often the Mac sleeps</td>
+<td>Wake it (open the lid, or press a key). If it is awake, check the route (<a href="../phone/#troubleshooting">Connect your phone</a>)</td>
+</tr>
+<tr>
+<td><strong>Wrong network</strong></td>
+<td>The phone is not on the network the route needs: another Wi-Fi, cellular, or Tailscale off on the phone</td>
+<td>Join the Mac's Wi-Fi, or turn Tailscale on in the phone (<a href="../phone/tailscale/">Tailscale</a>)</td>
+</tr>
+<tr>
+<td><strong>Needs pairing</strong></td>
+<td>The Mac's certificate changed, the code expired, or the phone was unpaired</td>
+<td>Settings → Phone → Connect your phone, and scan the new code</td>
+</tr>
+<tr>
+<td><strong>Pointe stopped</strong></td>
+<td>The Mac answered, and Pointe does not listen</td>
+<td>Start Pointe: the Mac app's Start, <code>/pointe:voice</code>, or <code>pointe open</code></td>
+</tr>
+<tr>
+<td><strong>Needs an update</strong></td>
+<td>Pointe on the Mac and the app speak different versions</td>
+<td><code>pointe update</code> on the Mac, or update the app</td>
+</tr>
+</tbody>
+</table></div>
+<p>A sleeping Mac and a Mac on another network look the same from the phone (nothing answers), so the app says "Mac
+asleep" when it cannot tell, and "Wrong network" when it can see the cause: a Wi-Fi route while the phone is on another
+network, or a Tailscale route while the phone's Tailscale is off.</p>
+<h2 id="what-a-closed-lid-does">What a closed lid does</h2>
+<p>A closed lid sleeps a MacBook. While it sleeps, Pointe does not run: the phone cannot connect, a call in progress
+drops, and the sessions on that Mac stop until it wakes. Pointe does not change that, and asks for no permission to.</p>
+<p>The one exception is macOS's own closed-display mode: a MacBook on its power adapter, with an external display and an
+external keyboard or mouse, keeps running with the lid closed. Pointe then runs as usual.</p>
+<h2 id="what-pointe-keeps-awake">What Pointe keeps awake</h2>
+<p>While a call from another device (the phone, or the page opened elsewhere) is up and the Mac is on AC power, Pointe runs
+<code>caffeinate -i -w &lt;its pid&gt;</code>. That holds off idle sleep only, for that call only:</p>
+<ul>
+<li>
+<p>It stops when the call ends, or when the Mac goes to battery (checked every 5 seconds). It is never on battery, and
+  never when the power source cannot be read.</p>
+</li>
+<li>
+<p>The display may still sleep. A closed lid still sleeps the Mac.</p>
+</li>
+<li>Between calls, the Mac sleeps when its own Energy settings say so. The phone then shows <strong>Mac asleep</strong>.</li>
+</ul>
+<p><code>/voice/status</code> says whether it holds the Mac awake, and why, in <code>keep_awake</code>. On a Linux hub Pointe does the same with
+<code>systemd-inhibit</code>, where it is installed.</p>
+<h2 id="a-voice-that-stays-up-the-always-on-path">A voice that stays up: the always-on path</h2>
+<p>To reach your sessions from the phone at any hour, run your voice on a machine that does not sleep, and make your
+laptop one of its machines:</p>
+<ol>
+<li>
+<p><strong>Pick the always-on machine.</strong> A Mac mini or another desktop Mac, on power, with sleep turned off: System Settings,
+   Energy (on a laptop, Battery, Options), "Prevent automatic sleeping when the display is off" (the name differs a
+   little between macOS versions). Or a Linux machine: <a href="../linux/">A Linux hub</a>.</p>
+</li>
+<li>
+<p><strong>Install Pointe there</strong>, set it up, and pair your phone with it (<a href="../phone/">Connect your phone</a>). For a phone away
+   from home, use Tailscale on both.</p>
+</li>
+<li>
+<p><strong>Keep Pointe running there.</strong> On a Mac: the Mac app's Settings, This Mac, Keep Pointe running, and Open Pointe at
+   login (<a href="../mac-app/">The Mac app</a>).</p>
+</li>
+<li>
+<p><strong>Make your laptop one of its machines</strong>, so the laptop's sessions join the same voice while it is open
+   (<a href="../multi-machine/#your-own-other-machines">Your own other machines</a>).</p>
+</li>
+</ol>
+<p>When the laptop closes, its sessions show "offline since 14:02" and its held prompts go back to its own terminal; the
+voice, your notes and the sessions on the always-on machine stay reachable. Work you want to go on overnight belongs in
+sessions on the always-on machine (or on a cloud machine of your own: <a href="../cloud-sessions/">Cloud sessions</a>).</p>
+<h2 id="not-checked-yet">Not checked yet</h2>
+<p>A real lid-close run with a real phone (the call drops, the app says <strong>Mac asleep</strong>, it reconnects after the lid opens)
+is not part of the automated tests. The words above are held to the code by <code>tests/test_phone_check.py</code> and
+<code>tests/test_docs_accuracy.py</code>; the keep-awake rules by <code>tests/test_keep_awake.py</code>.</p>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/lid-and-home.md">docs/lid-and-home.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../iphone-app/"><span class="pg-small">Previous</span>The iPhone app</a><a class="dx-next" href="../models/"><span class="pg-small">Next</span>Models and setups</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#what-the-phone-says">What the phone says</a></li>
+<li class="dx-l2"><a href="#what-a-closed-lid-does">What a closed lid does</a></li>
+<li class="dx-l2"><a href="#what-pointe-keeps-awake">What Pointe keeps awake</a></li>
+<li class="dx-l2"><a href="#a-voice-that-stays-up-the-always-on-path">A voice that stays up: the always-on path</a></li>
+<li class="dx-l2"><a href="#not-checked-yet">Not checked yet</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../">Pointe</a>
+      <a href="../">Docs</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>
