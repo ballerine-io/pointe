@@ -1,5 +1,6 @@
 import AppKit
 import PointeKit
+import PointeMacKit
 import PointeUI
 import SwiftUI
 
@@ -10,7 +11,14 @@ import SwiftUI
 @main
 struct PointeMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    private let model = AppModel.shared
+    private var model: AppModel { AppModel.shared }  // not made at all when the app only unregisters its login items
+
+    init() {
+        guard CommandLine.arguments.contains(KeepRunning.unregisterFlag) else { return }
+        let failed = LoginItems.unregisterAll()
+        failed.forEach { FileHandle.standardError.write(Data(($0 + "\n").utf8)) }
+        exit(failed.isEmpty ? 0 : 1)
+    }
 
     var body: some Scene {
         MenuBarExtra {

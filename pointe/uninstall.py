@@ -53,6 +53,10 @@ PLUGIN_BY_HAND = ("The Claude Code plugin is still installed, with its five hook
                   "found. In Claude Code, run /plugin uninstall pointe@pointe, then /plugin marketplace remove pointe.")
 
 
+LOGIN_ITEMS_NOTE = ("If Pointe is still listed in System Settings, General, Login Items & Extensions, remove it there: Apple "
+                    "does not document whether macOS drops the login items of an app that is deleted.")
+
+
 def plan() -> dict[str, list[Item]]:
     """footprint.plan(), with Pointe stopped first. What only a person can remove (the plugin, with no claude command)
     is said once, in PLUGIN_BY_HAND; uv is listed as kept, never removed."""
@@ -137,6 +141,8 @@ def main(argv: list[str]) -> int:
         result = remove(item)
         failed += result.startswith("failed")
         print(f"  {result:9} {item.what}")
+    if sys.platform == "darwin" and any(i.path and i.path.name == "Pointe.app" for i in chosen):
+        print(f"\n{LOGIN_ITEMS_NOTE}")
     if failed:
         print("\nSome items were not removed: see above.")
     elif plugin_left():

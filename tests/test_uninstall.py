@@ -42,7 +42,9 @@ esac
     state = home / ".claude-voice"
     (state / "bin").mkdir(parents=True)
     (state / "journal.jsonl").write_text("{}\n")
-    (home / "Applications" / "Pointe.app").mkdir(parents=True)
+    (home / "Applications" / "Pointe.app" / "Contents").mkdir(parents=True)
+    (home / "Applications" / "Pointe.app" / "Contents" / "Info.plist").write_bytes(
+        __import__("plistlib").dumps({"CFBundleIdentifier": uninstall.MAC_APP_ID}))  # only Pointe's own is removed
     hub = home / ".cache" / "huggingface" / "hub" / "models--mlx-community--whisper-large-v3-turbo"
     hub.mkdir(parents=True)
     for name in ("pointe.gemini-api-key", "soniox-api-key"):

@@ -89,6 +89,9 @@ def _run_the_writers(box) -> None:
                        capture_output=True, text=True, timeout=30)
 
 
+APP_PLIST = __import__("plistlib").dumps({"CFBundleIdentifier": footprint.MAC_APP_ID, "CFBundleExecutable": "Pointe"}).decode()
+
+
 def _plant_the_rest(box) -> list[Path]:
     """What is written by something that cannot run here (a download, the Mac app, Claude Code, install.sh), as it
     looks on a Mac that has it."""
@@ -98,7 +101,7 @@ def _plant_the_rest(box) -> list[Path]:
         ".local/bin/uv": "",  # bin/install-uv, when uv is missing: listed as kept
         ".cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo/refs/main": "",  # assets.snapshot
         ".pointe/0.12.6/.pointe-install": "",  # install.sh
-        "Applications/Pointe.app/Contents/Info.plist": "",  # pointe apps mac
+        "Applications/Pointe.app/Contents/Info.plist": APP_PLIST,  # pointe apps mac
         f"Library/Preferences/{footprint.MAC_APP_ID}.plist": "",  # the Mac app's settings
         f"Library/Caches/{footprint.MAC_APP_ID}/Cache.db": "",  # macOS, for the Mac app
         f"Library/HTTPStorages/{footprint.MAC_APP_ID}.binarycookies": "",
@@ -215,6 +218,56 @@ def test_the_agent_item_names_follow_agents_py(box):
     assert footprint.agent_prefix() == agents.item_prefix() == "pointe.agent."
     box.monkeypatch.setenv("CLAUDE_VOICE_STATE", str(box.home / "demo"))
     assert footprint.agent_prefix() == agents.item_prefix() != "pointe.agent."
+
+
+# ---------- the Mac app's login items ----------
+
+def _mac_app(box, folder: Path, bundle: str = footprint.MAC_APP_ID) -> Path:
+    """A Pointe.app whose executable records how it was started, and whether the app was still there."""
+    app = folder / "Pointe.app"
+    (app / "Contents" / "MacOS").mkdir(parents=True)
+    (app / "Contents" / "Info.plist").write_bytes(__import__("plistlib").dumps({"CFBundleIdentifier": bundle,
+                                                                               "CFBundleExecutable": "Pointe"}))
+    log = box.home.parent / "app-calls"
+    (app / "Contents" / "MacOS" / "Pointe").write_text(f'#!/bin/sh\necho "$* $(ls -d "{app}" >/dev/null 2>&1 && echo app-there)" >> "{log}"\n')
+    (app / "Contents" / "MacOS" / "Pointe").chmod(0o755)
+    return log
+
+
+def test_the_login_items_are_unregistered_by_the_app_before_it_is_deleted(box, capsys):
+    import uninstall
+
+    log = _mac_app(box, box.home / "Applications")
+    launchd = box.home.parent / "launchd"
+    (box.fake / "launchctl").write_text(f'#!/bin/sh\ncase "$1" in\n  bootout) echo "$2" > "{launchd}" ;;\n'
+                                        f'  print) [ ! -f "{launchd}" ] ;;\nesac\n')
+    (box.fake / "launchctl").chmod(0o755)
+    box.monkeypatch.setattr(footprint, "launch_agent_loaded", lambda: True)
+    shown = "\n".join(footprint.report())
+    assert "login items, when turned on: Open at login, and Keep Pointe running" in shown
+    assert f"The launch agent {footprint.LAUNCH_AGENT}, loaded in launchd now" in shown
+    box.monkeypatch.setattr(uninstall.sys, "platform", "darwin")
+    assert uninstall.main(["--yes"]) == 0
+    out = capsys.readouterr().out
+    assert log.read_text() == f"{footprint.UNREGISTER_FLAG} app-there\n", "unregistered while the app is there"
+    assert launchd.read_text().strip() == f"gui/{os.getuid()}/{footprint.LAUNCH_AGENT}"
+    assert not (box.home / "Applications" / "Pointe.app").exists() and "Login Items & Extensions" in out
+
+
+def test_another_apps_pointe_app_and_a_throwaway_homes_launchd_are_left_alone(box):
+    _mac_app(box, box.home / "Applications", bundle="com.example.pointe")
+    calls = box.home.parent / "launchctl-calls"
+    (box.fake / "launchctl").write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\n')
+    (box.fake / "launchctl").chmod(0o755)
+    assert not [i for i in footprint.plan()["own"] if "Pointe.app" in i.what or "launch agent" in i.what]
+    assert not calls.exists(), "this account's launchd is asked only with its own HOME"
+
+
+def test_the_flag_and_the_label_are_the_apps():
+    swift = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeMacKit" / "KeepRunning.swift").read_text()
+    assert f'unregisterFlag = "{footprint.UNREGISTER_FLAG}"' in swift and f'label = "{footprint.LAUNCH_AGENT}"' in swift
+    app = (ROOT / "apps" / "macos" / "PointeMac" / "PointeMacApp.swift").read_text()
+    assert "CommandLine.arguments.contains(KeepRunning.unregisterFlag)" in app and "LoginItems.unregisterAll()" in app
 
 
 # ---------- the Twingate connector ----------

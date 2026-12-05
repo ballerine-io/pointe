@@ -44,6 +44,8 @@ AGENT_ITEM = "pointe.agent."  # agents.ITEM_PREFIX: an agent's credential; its d
 DEVICE_SUFFIX = ".device"  # agents.DEVICE_SUFFIX (tests/test_footprint.py checks both)
 CONNECTOR_IMAGE = "twingate/connector:1"  # bin/voice-connector runs it; the container's name is in $STATE/twingate-connector.name
 PLUGIN_STEP = "In Claude Code: /plugin uninstall pointe@pointe, then /plugin marketplace remove pointe."
+LAUNCH_AGENT = "io.ballerine.pointe.daemon"  # KeepRunning.label: the Mac app's Keep Pointe running
+UNREGISTER_FLAG = "--unregister-login-items"  # KeepRunning.unregisterFlag: the app unregisters both its login items
 HOSTS_FILE = "hosts.json"  # in the state folder: written by the daemon, read here
 BALLERINE_DOMAINS = ("ballerine.com", "ballerine.io", "ballerine.ai")  # the domains Ballerine runs hosts under
 
@@ -186,12 +188,17 @@ def _claude() -> str | None:
     return None
 
 
+def _real_home() -> bool:
+    """HOME is this account's own: a test's throwaway HOME never reaches /Applications or this account's launchd."""
+    return home() == Path(pwd.getpwuid(os.getuid()).pw_dir)
+
+
 def system_apps() -> Path | None:
     """Where the disk image's Pointe.app is dragged: /Applications, outside the home folder, so only for this account's
     real home (a test's throwaway HOME never reaches it). POINTE_SYSTEM_APPLICATIONS names another folder (tests)."""
     if os.environ.get("POINTE_SYSTEM_APPLICATIONS"):
         return Path(os.environ["POINTE_SYSTEM_APPLICATIONS"])
-    return Path("/Applications") if home() == Path(pwd.getpwuid(os.getuid()).pw_dir) else None
+    return Path("/Applications") if _real_home() else None
 
 
 def _ours(app: Path) -> bool:
@@ -200,6 +207,45 @@ def _ours(app: Path) -> bool:
         return plistlib.loads((app / "Contents" / "Info.plist").read_bytes()).get("CFBundleIdentifier") == MAC_APP_ID
     except (OSError, ValueError, plistlib.InvalidFileException):
         return False
+
+
+def _executable(app: Path) -> Path | None:
+    try:
+        name = plistlib.loads((app / "Contents" / "Info.plist").read_bytes()).get("CFBundleExecutable")
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return None
+    path = app / "Contents" / "MacOS" / str(name)
+    return path if name and os.access(path, os.X_OK) else None
+
+
+def launch_agent_loaded() -> bool:
+    """launchd holds the Mac app's launch agent now (Keep Pointe running): for this account's own HOME only."""
+    launchctl = shutil.which("launchctl")
+    if sys.platform != "darwin" or launchctl is None or not _real_home():
+        return False
+    try:
+        return subprocess.run([launchctl, "print", f"gui/{os.getuid()}/{LAUNCH_AGENT}"], capture_output=True,
+                              timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def login_items(apps: list[Path]) -> list[Item]:
+    """What the Mac app registers with macOS when you turn it on (Settings, This Mac): Open at login
+    (SMAppService.mainApp) and Keep Pointe running (the launch agent io.ballerine.pointe.daemon, SMAppService.agent).
+    The app unregisters both when started with UNREGISTER_FLAG, before it is deleted; then launchd lets the agent go."""
+    items = []
+    app = next((a for a in apps if _executable(a)), None)
+    if app is not None:
+        items.append(Item(f"{app}'s login items, when turned on: Open at login, and Keep Pointe running (the launch agent "
+                          f"{LAUNCH_AGENT}); System Settings lists them under General, Login Items & Extensions",
+                          command=(str(_executable(app)), UNREGISTER_FLAG)))
+    if launch_agent_loaded():
+        job = f"gui/{os.getuid()}/{LAUNCH_AGENT}"
+        items.append(Item(f"The launch agent {LAUNCH_AGENT}, loaded in launchd now (Keep Pointe running)",
+                          command=("/bin/sh", "-c", 'launchctl bootout "$1" 2>/dev/null; ! launchctl print "$1" >/dev/null 2>&1',
+                                   "sh", job)))
+    return items
 
 
 def _rc_files() -> list[tuple[Path, list[str]]]:
@@ -327,12 +373,11 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
     if state().exists():
         own.append(Item(f"{state()} ({_size(state())}: settings, call journal, phone pairings, voiceprint, logs)",
                         path=state()))
-    app = home() / "Applications" / "Pointe.app"
-    if app.exists():
-        own.append(Item(f"{app} (the Mac app)", path=app))
-    app = system_apps() / "Pointe.app" if system_apps() else None
-    if app and _ours(app):
-        own.append(Item(f"{app} (the Mac app, from Pointe.dmg)", path=app))
+    apps = [a for a in (home() / "Applications" / "Pointe.app", system_apps() / "Pointe.app" if system_apps() else None)
+            if a is not None and _ours(a)]  # another app may have the same name
+    own += login_items(apps)  # while the app that can unregister them is there
+    for app in apps:
+        own.append(Item(f"{app} (the Mac app{', from Pointe.dmg' if app.parent != home() / 'Applications' else ''})", path=app))
     prefs = home() / "Library" / "Preferences" / f"{MAC_APP_ID}.plist"
     if prefs.exists() and shutil.which("defaults"):  # through defaults: macOS caches a domain, and a deleted file comes back
         own.append(Item(f"{prefs} (the Mac app's settings)", path=prefs,
