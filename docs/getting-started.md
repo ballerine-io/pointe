@@ -54,7 +54,7 @@ Your phone, the Mac app and faster setups come after, as optional extras: `/poin
 
 ## 3. The first call
 
-The call is a page in your default browser (Chrome is the tested one), on `127.0.0.1`. In any Claude Code session you want to reach, run:
+The call is a page in Chrome, the tested browser (it opens in your default one), on `127.0.0.1`. In any Claude Code session you want to reach, run:
 
 ```
 /pointe:voice
