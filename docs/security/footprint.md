@@ -62,3 +62,39 @@ sockets (hf-xet's Rust downloader for a model), the processes the daemon starts 
 installers (uv, `install.sh`, `pointe update`) and the iPhone and Mac apps. Every host any of them can reach is in
 [`egress-allowlist.txt`](egress-allowlist.txt), which `tests/test_supply_chain.py` checks against every URL in the
 source.
+
+## What the hooks cost
+
+Claude Code runs a command hook as `sh -c <command>` with the event on stdin, and waits for it. The stop hook runs on
+every tool call, twice (`PreToolUse` and `PostToolUse`, no matcher: a stop must land on any tool), so its cost is
+paid on each one. The other hooks run once per permission prompt or per session start.
+
+**The stop hook, per tool call: two starts of `sh`, and nothing else.** Its command checks, in the shell Claude Code
+starts, whether a stop waits at all (`set -- <state>/stop/*; [ -e "$1" ] || exit 0`), and only then runs
+`bin/voice-stop-hook`. Starting a shell is what any command hook costs; Pointe's own check adds no measurable time
+above it. Before this check, the command started the script every time (`sh`, then `env`, then `bash`): 16 ms more
+than the shell on each call under the load below, 4.6 ms on a lighter run, so 25 ms per tool call on that lighter run
+(two calls of 12.4 ms), over the 20 ms we allow.
+
+Measured on an Apple M5 Pro (18 cores) running macOS 27.2, under a load of about 36 (other work on the machine),
+300 rounds, each round running every row once in turn so the load reaches each alike. Milliseconds, wall time from
+starting the command to its exit:
+
+| Hook, case | Median | 95th percentile | Above the floor |
+|---|---|---|---|
+| `sh -c true`: the floor, any command hook | 19.4 | 76.1 | |
+| stop hook, no stop waiting (each tool call, twice) | 18.7 to 20.9 | 73 to 77 | -0.7 to 1.5 |
+| stop hook, a stop waiting for another session | 61.0 | 236.5 | 41.7 |
+| stop hook started directly, as before the check | 35.6 | 143.6 | 16.2 |
+| `voice-permission-hook`, never set up (each permission prompt) | 35.5 | 163.1 | 16.1 |
+| `voice-permission-hook`, set up, Pointe not running | 197.5 | 560.2 | 178.2 |
+| `voice-first-run` (each session start) | 34.6 to 35.9 | 139 to 149 | 15.2 to 16.5 |
+| `voice-auto-join` (each session start) | 56.8 to 69.6 | 237 to 291 | 37.4 to 50.2 |
+
+The absolute numbers move with the machine's load (the same floor was 7.7 ms on a lighter run); the column "above
+the floor" is what each script adds. To measure on your Mac: `python3 tools/hook_cost.py`. A throwaway state folder,
+Pointe not running; it never reads `~/.claude-voice`.
+
+`tests/test_voice_stop.py` runs the hook's own command from `hooks/hooks.json` as Claude Code does and fails if the
+script starts with no stop waiting, or if a stop no longer ends the turn. `tests/test_supply_chain.py` allows that
+one check before a hook's script and nothing else.

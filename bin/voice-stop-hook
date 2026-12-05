@@ -2,7 +2,9 @@
 # Claude Code's PreToolUse and PostToolUse hook: a "stop" the user said to the voice ends this session's turn here.
 # The daemon leaves a file named by the session id in $STATE/stop; Claude Code has no supported way to cut a running
 # turn from outside, and "continue": false is the documented way for a hook to end it (code.claude.com/docs/en/hooks).
-# With no stop waiting, it reads nothing and prints nothing: one glob per tool call.
+# With no stop waiting, it reads nothing and prints nothing: one glob per tool call. hooks/hooks.json makes the same
+# check in the `sh -c` Claude Code starts and execs this only when a stop waits: on every tool call no script starts
+# (docs/security/footprint.md has the measured cost). This copy of the check is for a run by hand.
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
 set -- "$STATE"/stop/*
 [ -e "$1" ] || exit 0

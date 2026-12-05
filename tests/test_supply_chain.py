@@ -237,13 +237,20 @@ def test_no_install_path_resolves_unpinned():
     assert not bad, "\n" + "\n".join(bad)
 
 
+# The one shell a hook's command may run before its script: the stop hook's check, in the `sh -c` Claude Code starts,
+# that a stop waits at all (no other process on each tool call: docs/security/footprint.md).
+STOP_GUARD = 'set -- "${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"/stop/*; [ -e "$1" ] || exit 0; exec '
+
+
 def test_nothing_the_plugin_runs_fetches_remote_code():
     """hooks/, plugin/ and bin/ reach only the daemon on loopback; the one download, bin/install-uv, is pinned above."""
     hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text())
     for event in hooks["hooks"].values():
         for group in event:
             for hook in group["hooks"]:
-                assert hook["command"].startswith('"${CLAUDE_PLUGIN_ROOT}"/bin/'), hook["command"]
+                command = hook["command"].removeprefix(STOP_GUARD)
+                assert re.fullmatch(r'"\$\{CLAUDE_PLUGIN_ROOT\}"/bin/[\w-]+', command), hook["command"]
+                assert command == hook["command"] or command.endswith("/bin/voice-stop-hook"), hook["command"]
     for path in files("bin/*", "channel/*.mjs"):
         for n, line in enumerate(path.read_text().replace("\\\n", " ").splitlines(), 1):  # a command continued with \\ is one line
             if line.lstrip().startswith("#") or line.lstrip().startswith("//"):

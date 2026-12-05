@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-stop-hook",
+            "command": "set -- \"${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}\"/stop/*; [ -e \"$1\" ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-stop-hook",
             "timeout": 5
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-stop-hook",
+            "command": "set -- \"${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}\"/stop/*; [ -e \"$1\" ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-stop-hook",
             "timeout": 5
           }
         ]

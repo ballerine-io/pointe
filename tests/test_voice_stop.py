@@ -25,7 +25,8 @@ import harnesses  # noqa: E402
 from harnesses.claude_code import ClaudeCode, stop_flag  # noqa: E402
 from test_orchestrator import add, d, fake_conn, record_dispatch  # noqa: E402,F401  (d is a fixture)
 
-HOOK = Path(__file__).resolve().parents[1] / "bin" / "voice-stop-hook"
+ROOT = Path(__file__).resolve().parents[1]
+HOOK = ROOT / "bin" / "voice-stop-hook"
 
 
 @pytest.mark.parametrize("said", ["Stop.", "stop it now, please", "Cancel that.", "Hold on.", "hold on, stop that",
@@ -170,6 +171,42 @@ def test_the_hook_ends_the_turn_once_for_its_own_session_only(tmp_path):
     (tmp_path / "stop" / "c0ffee-1234").write_text("1")
     post = json.loads(_hook(tmp_path, {**pre, "hook_event_name": "PostToolUse"}))
     assert post == {"continue": False, "stopReason": "Stopped: the user said stop to the voice."}
+
+
+def _as_claude_code_runs_it(state: Path, root: Path, event: dict) -> subprocess.CompletedProcess:
+    """hooks/hooks.json's own command, the way Claude Code runs a command hook: `sh -c`, the plugin root in the string
+    and in the environment, the event on stdin."""
+    command = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"][event["hook_event_name"]][0]["hooks"][0]["command"]
+    env = {"HOME": str(state.parent), "PATH": "/usr/bin:/bin", "CLAUDE_VOICE_STATE": str(state), "CLAUDE_PLUGIN_ROOT": str(root)}
+    return subprocess.run(["/bin/sh", "-c", command.replace("${CLAUDE_PLUGIN_ROOT}", str(root))], input=json.dumps(event),
+                          capture_output=True, text=True, env=env, timeout=10)
+
+
+@pytest.mark.parametrize("event", ["PreToolUse", "PostToolUse"])
+def test_with_no_stop_waiting_the_hook_ends_in_the_shell_claude_code_starts(tmp_path, event):
+    """The stop hook runs on every tool call, twice: with no stop waiting, the command's own check exits before any
+    script starts (docs/security/footprint.md measures the cost). A root whose script only records that it ran shows it."""
+    root, ran = tmp_path / "root with a space", tmp_path / "ran"
+    (root / "bin").mkdir(parents=True)
+    (root / "bin" / "voice-stop-hook").write_text(f'#!/bin/sh\necho ran >> "{ran}"\n')
+    (root / "bin" / "voice-stop-hook").chmod(0o755)
+    state = tmp_path / "state"
+    for stop in (None, "stop"):  # no stop folder at all, then an empty one
+        if stop:
+            (state / stop).mkdir(parents=True)
+        got = _as_claude_code_runs_it(state, root, {"hook_event_name": event, "session_id": "c0ffee-1234"})
+        assert (got.returncode, got.stdout, got.stderr) == (0, "", "") and not ran.exists()
+    (state / "stop" / "other-5678").write_text("1")  # a stop waiting anywhere: the script decides whose it is
+    _as_claude_code_runs_it(state, root, {"hook_event_name": event, "session_id": "c0ffee-1234"})
+    assert ran.read_text() == "ran\n"
+
+
+def test_through_its_command_the_hook_still_ends_its_own_sessions_turn(tmp_path):
+    state = tmp_path / "state"
+    (state / "stop").mkdir(parents=True)
+    (state / "stop" / "c0ffee-1234").write_text("1")
+    got = _as_claude_code_runs_it(state, ROOT, {"hook_event_name": "PreToolUse", "session_id": "c0ffee-1234", "tool_name": "Bash"})
+    assert json.loads(got.stdout)["continue"] is False and (state / "stop" / "c0ffee-1234.taken").exists()
 
 
 def test_every_harness_declares_how_it_stops():
