@@ -53,6 +53,16 @@ final class LabsTests: XCTestCase {
         XCTAssertFalse(LabsRule.invite(people), "nobody new is invited")
     }
 
+    func testACodeOutWhenPeopleGoesOffKeepsItsSectionAndCancel() {
+        let s = status(new, extra: #", "people_invite": {"code": "K7PQ-2MXD", "name": "Dana", "grant": "send"}"#)
+        XCTAssertTrue(LabsRule.invite(s) && LabsRule.people(s), "the code stays on screen with its Cancel until it ends")
+    }
+
+    func testAMachineOfOnesOwnIsNotAPersonToList() {
+        let s = status(new, extra: #", "people": [{"name": "studio", "grant": "mine"}]"#)
+        XCTAssertFalse(LabsRule.people(s))
+    }
+
     func testASwitchMovesOnlyItsOwnFeature() {
         var labs = API.Labs(meeting: false, people: false, challenge: false)
         labs.set("meeting", true)

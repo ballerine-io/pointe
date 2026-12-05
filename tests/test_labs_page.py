@@ -16,6 +16,7 @@ import pytest
 from aiohttp import web
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+ROOT = Path(__file__).resolve().parents[1]
 from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
@@ -98,7 +99,7 @@ def test_what_runs_keeps_its_button_and_people_invited_stay_listed():
                       challenge={"id": "c1", "on": True, "plan": "Ship on Thursday", "items": [], "sessions": [], "objections": 0},
                       people=[DANA], account="avi")
     seen = asyncio.run(_look(running))
-    assert seen["meeting"], "a meeting that runs ends from its button"
+    assert seen["meeting"] and seen["meetingSettings"], "a meeting that runs ends from its button, and keeps its settings"
     assert seen["challenge"], "so does a challenge"
     assert seen["people"] and not seen["invite"], "Dana is listed and can be removed; nobody new is invited"
 
@@ -108,6 +109,28 @@ def test_a_call_with_lines_follows_labs_without_the_first_screen():
     seen = asyncio.run(_look(_status(NEW, talk=fixture(talk=3)["talk"])))
     assert not seen["agent"] and not seen["meeting"] and not seen["challenge"], seen
     assert seen["labs"] and seen["ticks"] == [False, False, False]
+
+
+def test_an_invite_out_when_people_goes_off_keeps_its_code_and_cancel():
+    invite = {"code": "K7PQ-2MXD", "link": "pointe://machine?code=K7PQ-2MXD", "svg": "<svg></svg>", "name": "Dana",
+              "grant": "send", "expires_in": 540}
+    seen = asyncio.run(_look(_status(NEW, people_invite=invite, account="avi")))
+    assert seen["invite"] and seen["people"], "the code and its Cancel stay on screen until it ends"
+
+
+def test_a_machine_of_ones_own_is_not_a_person_to_list():
+    mine = {"name": "studio", "grant": "mine", "online": True, "since": None, "vendors": []}
+    seen = asyncio.run(_look(_status(NEW, people=[mine], account="avi")))
+    assert not seen["people"] and not seen["invite"]
+
+
+def test_a_page_over_the_private_network_shows_labs_and_cannot_change_them():
+    """The daemon takes a Labs change only from the computer's own page, the apps and pointe labs (daemon.prefs_set):
+    over the TLS listener the switches show, disabled, with where to change them."""
+    page = (ROOT / "pointe" / "ui_labs.html").read_text()
+    assert "$('labs-elsewhere').hidden = !remotePage;" in page and "tick.disabled = remotePage;" in page
+    assert "if ($('g-labs').hidden === !!labs) $('g-labs').hidden = !labs;" in page
+    assert "pointe labs on <name>" in page
 
 
 def test_a_labs_switch_posts_the_setting_and_the_button_comes_back():

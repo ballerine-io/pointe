@@ -1489,19 +1489,19 @@ struct CallView: View {
         }
     }
 
-    private func setAgents(_ on: Bool) {
-        Task {
-            if demo != nil { return }
-            if !(await savePrefs(["agents.on": on])) { problem = AgentsCopy.switchFailed }
-        }
+    private func setAgents(_ on: Bool) async -> Bool {
+        if demo != nil { return true }
+        if await savePrefs(["agents.on": on]) { return true }
+        problem = AgentsCopy.switchFailed
+        return false
     }
 
     /// Settings → Labs. A demo plays along on its own status, so its buttons come and go as on a Mac.
-    private func setLab(_ name: String, _ on: Bool) {
-        Task {
-            if demo != nil { status?.labs?.set(name, on); return }
-            if !(await savePrefs(["labs.\(name)": on])) { problem = LabsCopy.failed }
-        }
+    private func setLab(_ name: String, _ on: Bool) async -> Bool {
+        if demo != nil { status?.labs?.set(name, on); return true }
+        if await savePrefs(["labs.\(name)": on]) { return true }
+        problem = LabsCopy.failed
+        return false
     }
 
     private func setProgress(_ on: Bool) {

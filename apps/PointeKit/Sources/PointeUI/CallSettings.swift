@@ -96,9 +96,9 @@ struct CallSettingsActions {
     var setWhisper: (Bool) -> Void = { _ in }
     var setDriveSuggest: (Bool) -> Void = { _ in }
     var setOutside: (Bool) -> Void = { _ in }
-    var setAgents: (Bool) -> Void = { _ in }
+    var setAgents: (Bool) async -> Bool = { _ in true }  // false: not saved, the switch goes back
     /// Settings → Labs: "meeting", "people" or "challenge", on or off.
-    var setLab: (String, Bool) -> Void = { _, _ in }
+    var setLab: (String, Bool) async -> Bool = { _, _ in true }  // false: not saved, the switch goes back
     var open: (CallSettingsLink) -> Void = { _ in }
     var challenge: () -> Void = {}
     /// Out of a demo it is the owner's (PointeRoot): the call ends only once Face ID passed.
@@ -285,7 +285,10 @@ struct CallSettingsSheet: View, Equatable {
                 if model.agents || (model.agentsSetting != nil && !model.demo) {
                     Section {
                         if let agents = model.agentsSetting, !model.demo {
-                            Toggle(isOn: Binding(get: { agentsWanted ?? agents.on }, set: { agentsWanted = $0; act.setAgents($0) })) {
+                            Toggle(isOn: Binding(get: { agentsWanted ?? agents.on }, set: { on in
+                                agentsWanted = on
+                                Task { if !(await act.setAgents(on)) { agentsWanted = nil } }
+                            })) {
                                 Label(AgentsCopy.setting, systemImage: "person.crop.circle.badge.checkmark")
                             }
                             .disabled(agents.forced)
@@ -397,7 +400,10 @@ struct CallSettingsSheet: View, Equatable {
 
     /// One switch of Settings → Labs: moves at the tap; the Mac's word replaces it on the next status.
     private func lab(_ name: String, _ title: String, _ hint: String, _ symbol: String, _ on: Bool) -> some View {
-        Toggle(isOn: Binding(get: { labsWanted[name] ?? on }, set: { labsWanted[name] = $0; act.setLab(name, $0) })) {
+        Toggle(isOn: Binding(get: { labsWanted[name] ?? on }, set: { want in
+            labsWanted[name] = want
+            Task { if !(await act.setLab(name, want)) { labsWanted[name] = nil } }
+        })) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)

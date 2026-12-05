@@ -15,18 +15,21 @@
   // The refusals are the daemon's own (labs.REFUSALS): the page never says them, the voice and a script do.
   const LABS_COPY = {
     title: 'Labs',
-    foot: 'Features still taking shape. Each stays off until you turn it on here, and the setting is saved on the Mac.',
+    foot: 'Features still taking shape. Each stays off until you turn it on here, and the setting is saved on your computer.',
     meeting: 'Meeting mode',
     meetingHint: 'Pointe sits in on a meeting, takes notes, and speaks only when you let it.',
-    meetingOff: 'Meeting mode is off. Turn it on in Settings, Labs.',
+    meetingOff: 'Meeting mode is off. Turn it on in Settings, Labs, on your computer\'s Pointe page or in an updated app.',
     people: 'People on this machine',
-    peopleHint: 'Invite someone to talk to the sessions on this machine, or only to watch them.',
-    peopleOff: 'People on this machine is off. Turn it on in Settings, Labs, to invite a person.',
+    peopleHint: 'Invite someone to talk to the sessions on this machine, or only to watch them. Turning it off keeps the people already invited.',
+    peopleOff: 'People on this machine is off. To invite a person, turn it on in Settings, Labs, on your computer\'s Pointe page or in an updated app.',
     challenge: 'Challenge me',
     challengeHint: 'The voice argues against your plan, one objection at a time. Nothing is sent while it is on.',
-    challengeOff: 'Challenge is off. Turn it on in Settings, Labs.',
+    challengeOff: 'Challenge me is off. Turn it on in Settings, Labs, on your computer\'s Pointe page or in an updated app.',
     failed: 'Not changed: the Mac did not answer.',
   };
+  // A page opened over the private network shows them and cannot change them: the daemon takes a change from the
+  // computer's own page, the owner's apps and the command line only.
+  const LABS_ELSEWHERE = 'Change these on your computer\'s own Pointe page, in the app, or with pointe labs on <name>.';
   // The first screen's way to an agent: the words of the apps' Settings row (AgentsCopy.add).
   const AGENTS_FIRST = {label: 'Connect an agent', title: 'OpenClaw, Hermes or any agent that speaks A2A, in the same call as your sessions'};
   const LAB_NAMES = ['meeting', 'people', 'challenge'];
@@ -45,22 +48,31 @@
       box.append(card);
     }
     const err = el('div', 'err'); err.id = 'labs-err'; err.setAttribute('role', 'alert');
-    box.append(err, el('div', 'note foot', LABS_COPY.foot));
+    const elsewhere = el('div', 'note', LABS_ELSEWHERE); elsewhere.id = 'labs-elsewhere'; elsewhere.hidden = true;
+    box.append(err, elsewhere, el('div', 'note foot', LABS_COPY.foot));
     text('connect-agent', AGENTS_FIRST.label); $('connect-agent').title = AGENTS_FIRST.title;
   })();
   function labsFollow(s) {
     const labs = s && s.labs, off = name => !!labs && labs[name] === false;
     const meeting = !!(s && s.meeting && s.meeting.on), challenge = !!(s && s.challenge && s.challenge.on);
-    const people = (s && Array.isArray(s.people) && s.people.length) || (s && s.people_invite);
+    const invite = !!(s && s.people_invite);  // a code out: it stays on screen with its Cancel
+    const invited = !!(s && Array.isArray(s.people) && s.people.some(p => p && p.grant !== 'mine'));  // a machine of one's own is not a person
     const body = document.body.classList;
     body.toggle('nolab-meeting', off('meeting') && !meeting);  // a meeting that runs ends from its own button
     body.toggle('nolab-challenge', off('challenge') && !challenge);
-    body.toggle('nolab-people', off('people'));
-    body.toggle('nolab-nopeople', off('people') && !people);  // invited before: listed, and removable, until removed
-    if ($('g-meetings').hidden !== off('meeting')) $('g-meetings').hidden = off('meeting');
-    const mine = !!labs && canInvite && !remotePage;  // the daemon takes a change only from the owner's screens
-    if ($('g-labs').hidden === mine) $('g-labs').hidden = !mine;
-    if (mine) for (const name of LAB_NAMES) if (!labBusy[name] && $(`lab-${name}`).checked !== !!labs[name]) $(`lab-${name}`).checked = !!labs[name];
+    body.toggle('nolab-people', off('people') && !invite);
+    body.toggle('nolab-nopeople', off('people') && !invited && !invite);  // invited before: listed, and removable, until removed
+    const meetings = off('meeting') && !meeting;  // a meeting that runs keeps its settings, as in the apps
+    if ($('g-meetings').hidden !== meetings) $('g-meetings').hidden = meetings;
+    if ($('g-labs').hidden === !!labs) $('g-labs').hidden = !labs;
+    if (labs) {
+      $('labs-elsewhere').hidden = !remotePage;  // the daemon takes a change only from the owner's own screens
+      for (const name of LAB_NAMES) {
+        const tick = $(`lab-${name}`);
+        tick.disabled = remotePage;
+        if (!labBusy[name] && tick.checked !== !!labs[name]) tick.checked = !!labs[name];
+      }
+    }
     // The first screen: a way to an agent while none is connected, on the owner's page with agents on. The button is
     // in the connect card, which the conversation replaces once it has a line.
     const pill = $('connect-agent'), setting = s && s.agents_setting, none = !(s && s.agents && s.agents.count);

@@ -28,16 +28,16 @@ extension API {
 /// The page says the same words (LABS_COPY in pointe/ui_labs.html; tests/test_labs.py).
 enum LabsCopy {
     static let title = "Labs"
-    static let foot = "Features still taking shape. Each stays off until you turn it on here, and the setting is saved on the Mac."
+    static let foot = "Features still taking shape. Each stays off until you turn it on here, and the setting is saved on your computer."
     static let meeting = "Meeting mode"
     static let meetingHint = "Pointe sits in on a meeting, takes notes, and speaks only when you let it."
-    static let meetingOff = "Meeting mode is off. Turn it on in Settings, Labs."
+    static let meetingOff = "Meeting mode is off. Turn it on in Settings, Labs, on your computer's Pointe page or in an updated app."
     static let people = "People on this machine"
-    static let peopleHint = "Invite someone to talk to the sessions on this machine, or only to watch them."
-    static let peopleOff = "People on this machine is off. Turn it on in Settings, Labs, to invite a person."
+    static let peopleHint = "Invite someone to talk to the sessions on this machine, or only to watch them. Turning it off keeps the people already invited."
+    static let peopleOff = "People on this machine is off. To invite a person, turn it on in Settings, Labs, on your computer's Pointe page or in an updated app."
     static let challenge = "Challenge me"
     static let challengeHint = "The voice argues against your plan, one objection at a time. Nothing is sent while it is on."
-    static let challengeOff = "Challenge is off. Turn it on in Settings, Labs."
+    static let challengeOff = "Challenge me is off. Turn it on in Settings, Labs, on your computer's Pointe page or in an updated app."
     static let failed = "Not changed: the Mac did not answer."
 }
 
@@ -53,9 +53,12 @@ enum LabsRule {
         status?.labs?.challenge != false || status?.challenge?.on == true
     }
 
-    /// Invite a person: while people is on in Labs.
-    static func invite(_ status: API.Status?) -> Bool { status?.labs?.people != false }
+    /// Invite a person: while people is on in Labs, or a code is out (shown with its Cancel until it ends).
+    static func invite(_ status: API.Status?) -> Bool { status?.labs?.people != false || status?.people_invite != nil }
 
-    /// People in Machines: while one may be invited, or somebody already is (listed, and removable).
-    static func people(_ status: API.Status?) -> Bool { invite(status) || !(status?.people ?? []).isEmpty }
+    /// People in Machines: while one may be invited, or a person already is (listed, and removable). A machine of the
+    /// owner's own (grant "mine") is not a person.
+    static func people(_ status: API.Status?) -> Bool {
+        invite(status) || (status?.people ?? []).contains { $0.grant != "mine" }
+    }
 }
