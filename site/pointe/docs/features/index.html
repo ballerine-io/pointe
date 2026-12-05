@@ -507,27 +507,30 @@ On a narrow page, the sessions and Settings are behind the Sessions button.</p>
 <h2 id="labs">Labs</h2>
 <p>Settings → Labs holds features still taking shape: <strong>Meeting mode</strong>, <strong>People on this machine</strong> (inviting people to a
 <a href="../multi-machine/#a-shared-machine">shared machine</a>) and <strong>Challenge me</strong>. Each has a switch on the page, the iPhone
-and the Mac, saved on the Mac; only the Mac's own page and the owner's apps can change it.</p>
+and the Mac, saved on your computer. It changes from the computer's own Pointe page, the owner's apps, or a terminal:
+<code>pointe labs</code> lists them, <code>pointe labs on meeting</code> (or <code>people</code>, <code>challenge</code>) turns one on, <code>off</code> turns it off. A page
+opened from elsewhere (over the private network) shows them without the switch.</p>
 <ul>
 <li>
-<p><strong>A new install</strong> has all three off. Their buttons, menu items and settings are hidden, and asking by voice or by
-  <code>pointe</code> gets one sentence that says where to turn it on.</p>
+<p><strong>A new install</strong> has all three off. Their buttons, menu items and settings are hidden, and asking by voice, by a
+  script or from an older app gets one sentence that says where to turn it on.</p>
 </li>
 <li>
-<p><strong>An install from before Labs</strong> keeps what it used: meeting mode stays on where a meeting consent was recorded or
-  notes were exported, people stays on where a person was invited. Challenge leaves nothing on disk, so it stays on for
-  any Mac that had already made a call.</p>
+<p><strong>An install that already had a call</strong> (Pointe answered someone there, or it has a call record) has all three on, so
+  nobody loses a button they had.</p>
 </li>
 <li>
 <p><strong>Turning one off</strong> ends nothing that runs: a meeting or a challenge still ends from its own button, and people
-  already invited stay listed, and removable, until removed. Only new ones are refused.</p>
+  already invited stay listed, can still talk and approve, and can be removed. Turning people off also ends an invite
+  code that is out, so it cannot add anybody later.</p>
 </li>
 <li>
-<p>A machine of your own (<code>pointe people invite &lt;name&gt; --mine</code>, or another voice of yours) is never refused.</p>
+<p>Linking another machine of your own (<code>pointe people invite &lt;name&gt; --mine</code>) and adding a second machine for a person
+  already invited (<code>--another-voice</code>) are never refused.</p>
 </li>
 </ul>
 <p>The rule and its tests: <code>pointe/labs.py</code>, <code>tests/test_labs.py</code>, <code>tests/test_labs_page.py</code>; the apps: <code>Labs.swift</code>,
-<code>LabsTests</code>, <code>LabsUITests</code> and the Mac's <code>MacFlowsUITests</code>.</p>
+<code>LabsTests</code>, <code>LabsUITests</code> and the Mac's <code>MacFlowsUITests</code>; the Linux hub end to end turns one on with <code>pointe labs</code>.</p>
 <h2 id="core">Core</h2>
 <p>Always on, and described elsewhere:</p>
 <ul>

@@ -85,19 +85,22 @@ On a narrow page, the sessions and Settings are behind the Sessions button.
 
 Settings → Labs holds features still taking shape: **Meeting mode**, **People on this machine** (inviting people to a
 [shared machine](../multi-machine.md#a-shared-machine)) and **Challenge me**. Each has a switch on the page, the iPhone
-and the Mac, saved on the Mac; only the Mac's own page and the owner's apps can change it.
+and the Mac, saved on your computer. It changes from the computer's own Pointe page, the owner's apps, or a terminal:
+`pointe labs` lists them, `pointe labs on meeting` (or `people`, `challenge`) turns one on, `off` turns it off. A page
+opened from elsewhere (over the private network) shows them without the switch.
 
-- **A new install** has all three off. Their buttons, menu items and settings are hidden, and asking by voice or by
-  `pointe` gets one sentence that says where to turn it on.
-- **An install from before Labs** keeps what it used: meeting mode stays on where a meeting consent was recorded or
-  notes were exported, people stays on where a person was invited. Challenge leaves nothing on disk, so it stays on for
-  any Mac that had already made a call.
+- **A new install** has all three off. Their buttons, menu items and settings are hidden, and asking by voice, by a
+  script or from an older app gets one sentence that says where to turn it on.
+- **An install that already had a call** (Pointe answered someone there, or it has a call record) has all three on, so
+  nobody loses a button they had.
 - **Turning one off** ends nothing that runs: a meeting or a challenge still ends from its own button, and people
-  already invited stay listed, and removable, until removed. Only new ones are refused.
-- A machine of your own (`pointe people invite <name> --mine`, or another voice of yours) is never refused.
+  already invited stay listed, can still talk and approve, and can be removed. Turning people off also ends an invite
+  code that is out, so it cannot add anybody later.
+- Linking another machine of your own (`pointe people invite <name> --mine`) and adding a second machine for a person
+  already invited (`--another-voice`) are never refused.
 
 The rule and its tests: `pointe/labs.py`, `tests/test_labs.py`, `tests/test_labs_page.py`; the apps: `Labs.swift`,
-`LabsTests`, `LabsUITests` and the Mac's `MacFlowsUITests`.
+`LabsTests`, `LabsUITests` and the Mac's `MacFlowsUITests`; the Linux hub end to end turns one on with `pointe labs`.
 
 ## Core
 

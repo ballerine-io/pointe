@@ -785,6 +785,39 @@
    ]
   },
   {
+   "id": "labs",
+   "title": "Labs: meeting mode, people on this machine, challenge me",
+   "ask": [
+    "labs",
+    "turn on meeting mode",
+    "turn on challenge",
+    "where is meeting mode",
+    "where is challenge",
+    "no start a meeting button",
+    "no invite a person",
+    "enable meeting mode",
+    "מעבדה",
+    "להפעיל מצב פגישה"
+   ],
+   "how": "Settings, Labs has three switches, each off on a new install: Meeting mode, People on this machine and Challenge me. Turn one on there, on the computer's own Pointe page or in the app, or with pointe labs on and its name. Turning one off ends nothing that runs and keeps the people already invited.",
+   "iphone": [
+    "Settings (••• at the top) → Meeting mode",
+    "Settings (••• at the top) → People on this machine",
+    "Settings (••• at the top) → Challenge me"
+   ],
+   "iphone_note": "In the Labs section.",
+   "page": [
+    "Settings → Labs"
+   ],
+   "page_note": "On the computer's own page; a page opened from elsewhere shows them without the switch.",
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Meeting mode",
+    "Settings (••• at the top, or ⌘,) → People on this machine",
+    "Settings (••• at the top, or ⌘,) → Challenge me"
+   ],
+   "mac_note": "In the Labs section."
+  },
+  {
    "id": "drive",
    "title": "Drive mode",
    "ask": [
@@ -1868,17 +1901,6 @@
    ]
   },
   {
-   "id": "page-settings-labs",
-   "title": "Labs",
-   "ask": [
-    "labs"
-   ],
-   "how": "",
-   "page": [
-    "Settings → Labs"
-   ]
-  },
-  {
    "id": "page-dock-sessions",
    "title": "Sessions",
    "ask": [
@@ -2000,6 +2022,9 @@
     "Conflict alarm": [],
     "Show while it says": [],
     "About": [],
+    "Meeting mode": [],
+    "People on this machine": [],
+    "Challenge me": [],
     "Exit demo": []
    },
    "switch": [
@@ -2103,6 +2128,9 @@
     "Suggest Drive mode in the car": [],
     "About": [],
     "Pair a machine": [],
+    "Meeting mode": [],
+    "People on this machine": [],
+    "Challenge me": [],
     "Exit demo": [],
     "Unpair this phone": []
    },

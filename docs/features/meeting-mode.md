@@ -15,8 +15,9 @@ The rules live in `pointe/meeting.py`; the meeting reuses the notes stream (`poi
 
 ## Start
 
-Off on a new install: turn it on in Settings → Labs, on the page, the iPhone or the Mac ([Labs](README.md#labs)).
-While it is off, its buttons are hidden and the voice says where to turn it on.
+Off on a new install: turn it on in Settings → Labs, on the page, the iPhone or the Mac, or with
+`pointe labs on meeting` ([Labs](README.md#labs)). While it is off, its buttons are hidden and the voice says where to
+turn it on.
 
 **Meeting** in the dock (page) or the app opens a sheet: Listening or Participating, the context (paste or type an
 agenda), the sessions it may look things up in, and "Auto lookups" (answer open questions from those sessions without

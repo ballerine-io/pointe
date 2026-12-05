@@ -158,9 +158,10 @@ a session Pointe starts skips permission prompts by default ([New session](featu
 isolate people from each other on one account. Invite only people you would give a shell on that account. The whole
 trust model: [SECURITY.md](../SECURITY.md#people-on-a-machine).
 
-Inviting a person is in Settings → Labs (**People on this machine**): off on a new install, kept on for a machine
-that already had people ([Labs](features/README.md#labs)). While it is off, Invite a person is hidden and
-`pointe people invite` says where to turn it on; people already invited stay listed until removed.
+Inviting a person is in Settings → Labs (**People on this machine**), or `pointe labs on people`: off on a new install,
+on for one that already had a call ([Labs](features/README.md#labs)). While it is off, Invite a person is hidden,
+`pointe people invite` says where to turn it on, and a code already out stops working; people already invited stay
+listed, talk and approve as before, until removed.
 
 The examples use Avi, who owns the machine `avi-box`, and Dana, whom he invites.
 

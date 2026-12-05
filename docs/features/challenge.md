@@ -8,8 +8,9 @@ verdict); `pointe/daemon.py` starts, ends and records it.
 
 ## Use it
 
-Off on a new install: turn it on in Settings → Labs, on the page, the iPhone or the Mac ([Labs](README.md#labs)).
-While it is off, its buttons are hidden and the voice says where to turn it on.
+Off on a new install: turn it on in Settings → Labs, on the page, the iPhone or the Mac, or with
+`pointe labs on challenge` ([Labs](README.md#labs)). While it is off, its buttons are hidden and the voice says where to
+turn it on.
 
 - **Start:** "challenge this", "challenge me", "play devil's advocate", "poke holes in this", "תתקוף את זה", "תאתגר
   אותי". During a brain dump, "challenge this" ends the dump and challenges what you said; in its review, the structured

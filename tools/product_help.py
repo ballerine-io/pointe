@@ -113,9 +113,10 @@ class Swift:
             pickers.append((m.start(), m.start() + label.end()))
             for name in self.resolve(label.group(1)):
                 items[name] = self.options(block[m.start():m.start() + label.start()])
-        for m in re.finditer(r"Label\((.+?), systemImage:|Button\(((?:\w+\.\w+)|\"[^\"]+\"), systemImage:|\brow\((.+?), \"", block):
+        for m in re.finditer(r"Label\((.+?), systemImage:|Button\(((?:\w+\.\w+)|\"[^\"]+\"), systemImage:|\brow\((.+?), \"|"
+                             r"\blab\(\"\w+\", (\w+\.\w+),", block):  # lab(...): a switch of Settings, Labs
             if not any(a <= m.start() < b for a, b in pickers):
-                for name in self.resolve(m.group(1) or m.group(2) or m.group(3)):
+                for name in self.resolve(m.group(1) or m.group(2) or m.group(3) or m.group(4)):
                     items.setdefault(name, [])
         return items
 
@@ -557,6 +558,15 @@ TOPICS = (
           "new install: turn it on in Settings, Labs, Challenge me.",
           iphone=(("menu", "Challenge|End challenge"),), page=(("dock", "Challenge"),),
           voice=("challenge me", "verdict"), doc="challenge.md"),
+    Topic("labs", "Labs: meeting mode, people on this machine, challenge me",
+          ("labs", "turn on meeting mode", "turn on challenge", "where is meeting mode", "where is challenge",
+           "no start a meeting button", "no invite a person", "enable meeting mode", "מעבדה", "להפעיל מצב פגישה"),
+          "Settings, Labs has three switches, each off on a new install: Meeting mode, People on this machine and "
+          "Challenge me. Turn one on there, on the computer's own Pointe page or in the app, or with pointe labs on and "
+          "its name. Turning one off ends nothing that runs and keeps the people already invited.",
+          iphone=(("menu", "Meeting mode"), ("menu", "People on this machine"), ("menu", "Challenge me")),
+          page=(("settings", "Labs"),), iphone_note="In the Labs section.", mac_note="In the Labs section.",
+          page_note="On the computer's own page; a page opened from elsewhere shows them without the switch."),
     Topic("drive", "Drive mode", ("drive mode", "driving", "walk mode", "in the car", "carplay", "מצב נהיגה", "נוהג",
                                   "ברכב"),
           "Drive mode gives short answers and approves by voice only what is safe from the road.",

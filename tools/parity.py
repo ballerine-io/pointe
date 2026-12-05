@@ -295,7 +295,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           swift=[ident("agentsSetting"), r'"agents\.on"', r"AgentsCopy\.forced\("]),
         F("agents.connect", "Connect an agent, offered while none is connected: the page's first screen, the apps' Settings",
           web=['id="connect-agent"', r"AGENTS_FIRST"], swift=[ident("agentsItem"), r"AgentsCopy\.add\b"]),
-        F("labs.settings", "Settings, Labs: meeting mode, people on this machine and challenge, each switched on the Mac; off, its way in is hidden",
+        F("labs.settings", "Settings, Labs: meeting mode, people on this machine and challenge, each switched on your computer; off, its way in is hidden",
           web=['id="g-labs"', r"function setLab\(", r"function labsFollow\("],
           swift=[r"LabsCopy\.meeting\b", r"LabsCopy\.people\b", r"LabsCopy\.challenge\b", r'"labs\.\\\(name\)"', r"LabsRule\.meeting\("]),
         # A direct conversation with an agent (docs/features/direct-conversation.md). Entering and the local commands are
