@@ -1,0 +1,1132 @@
+{
+ "version": "v0",
+ "status_keys": [
+  "active",
+  "addressed",
+  "agents",
+  "agents_setting",
+  "attach_pending",
+  "attention",
+  "beta",
+  "brain_dump",
+  "briefing",
+  "call",
+  "can_invite",
+  "challenge",
+  "conflicts",
+  "connected",
+  "dictionary",
+  "direct",
+  "drive",
+  "first_call",
+  "hearing",
+  "held",
+  "hold",
+  "idle_hangup",
+  "invite",
+  "invite_ended",
+  "jobs",
+  "keep_awake",
+  "key_refused",
+  "keys",
+  "local",
+  "mac_idle_secs",
+  "machines",
+  "meeting",
+  "mode",
+  "mode_state",
+  "monologue",
+  "night_shift",
+  "notes",
+  "oldest_phone_protocol",
+  "phase",
+  "phone_listener",
+  "phone_protocol",
+  "phones",
+  "polish",
+  "problem",
+  "ptt",
+  "quick",
+  "reading",
+  "recent",
+  "router",
+  "routes",
+  "sessions",
+  "shift_pending",
+  "show_on_phone",
+  "showing",
+  "shown_earlier",
+  "speaking",
+  "start_pending",
+  "starting",
+  "talk",
+  "talk_command",
+  "tokens",
+  "vendor_fault",
+  "version",
+  "voice_lines",
+  "voice_lock",
+  "whisper"
+ ],
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/voice",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "GET",
+   "path": "/voice/add-sessions",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/add-sessions",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "cancel",
+    "confirm",
+    "join",
+    "pick",
+    "reopen"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/agents",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/agents",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "agent",
+    "kind",
+    "name",
+    "secret",
+    "url"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/agents/seen",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "name"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/voice/agents/{name}",
+   "path_params": [
+    "name"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "GET",
+   "path": "/voice/agents/{name}/profile",
+   "path_params": [
+    "name"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/agents/{name}/profile",
+   "path_params": [
+    "name"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/agents/{name}/replies",
+   "path_params": [
+    "name"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "GET",
+   "path": "/voice/approvals",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/approve",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "decision",
+    "request_id",
+    "session",
+    "via"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/artifact",
+   "path_params": [],
+   "query": {
+    "id": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/attention",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "id"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/briefings",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/briefings",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "action",
+    "length",
+    "scope",
+    "since"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/briefings/latest",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/briefings/schedule",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "WEBSOCKET",
+   "path": "/voice/call",
+   "path_params": [],
+   "query": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/challenge",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "action"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/conflicts",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "action",
+    "id",
+    "side"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/context",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/correct",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "text"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/voice/dictionary",
+   "path_params": [],
+   "query": {
+    "term": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "GET",
+   "path": "/voice/dictionary",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/dictionary",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "action",
+    "lang",
+    "session",
+    "term",
+    "to"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/direct",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "do",
+    "text"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/disconnect",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "id",
+    "name"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/drive",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "on"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/dump",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "action",
+    "session",
+    "text",
+    "to"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/font/{name}",
+   "path_params": [
+    "name"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "GET",
+   "path": "/voice/health",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/held",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "action"
+   ]
+  },
+  {
+   "method": "WEBSOCKET",
+   "path": "/voice/host",
+   "path_params": [],
+   "query": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/host/pair",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "code",
+    "vendors"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/hub/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/hub/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "cancel",
+    "name"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/hub/nodes",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/hub/revoke",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "name"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/hung-up",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "resume"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/key",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "vendor"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/listen",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "on"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/machines/add",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "line",
+    "name",
+    "seen"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/meeting",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "action",
+    "auto_lookups",
+    "brief",
+    "consent",
+    "decision",
+    "label",
+    "mode",
+    "name",
+    "session",
+    "sessions",
+    "text",
+    "transcript"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/meeting/transcript",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/mode",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "mode"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/new-session",
+   "path_params": [],
+   "query": {
+    "machine": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/new-session",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "cancel",
+    "confirm",
+    "folder",
+    "harness",
+    "machine",
+    "name",
+    "permissions",
+    "prompt"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/night-shift",
+   "path_params": [],
+   "query": {
+    "id": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/night-shift",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "action",
+    "hours",
+    "id",
+    "items",
+    "messages",
+    "notify"
+   ]
+  },
+  {
+   "method": "WEBSOCKET",
+   "path": "/voice/node",
+   "path_params": [],
+   "query": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/node/pair",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "code",
+    "name",
+    "os"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/notes",
+   "path_params": [],
+   "query": {
+    "since": {
+     "required": false
+    },
+    "kinds": {
+     "required": false
+    },
+    "changed_since": {
+     "required": false
+    },
+    "meeting": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/notes",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "accept",
+    "state"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/page-event",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "event"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/people",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/people/grant",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "grant",
+    "name"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/people/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/people/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "another_voice",
+    "cancel",
+    "grant",
+    "name"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/people/remove",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "name"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/people/settings",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/people/settings",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/permission",
+   "path_params": [],
+   "query": {},
+   "headers": {
+    "authorization": {
+     "required": false
+    }
+   },
+   "body": {},
+   "body_keys": [
+    "channel_url",
+    "description",
+    "input_preview",
+    "request_id",
+    "tool_name"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/permission-hook",
+   "path_params": [],
+   "query": {},
+   "headers": {
+    "authorization": {
+     "required": false
+    }
+   },
+   "body": {},
+   "body_keys": [
+    "cwd",
+    "session_id",
+    "tool_input",
+    "tool_name"
+   ]
+  },
+  {
+   "method": "WEBSOCKET",
+   "path": "/voice/phone",
+   "path_params": [],
+   "query": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/phone/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/phone/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "cancel",
+    "host",
+    "kind"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/phone/pair",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "code",
+    "device",
+    "id"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/phone/routes",
+   "path_params": [],
+   "query": {
+    "host": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/phone/unpair",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "all",
+    "id"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/polish",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "on"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/prefs",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/prefs",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "sessions.folders",
+    "voice.speed",
+    "voice_lock"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/read",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "through"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/reading",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "on"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/register",
+   "path_params": [],
+   "query": {},
+   "headers": {
+    "authorization": {
+     "required": false
+    }
+   },
+   "body": {},
+   "body_keys": [
+    "approvals",
+    "attached",
+    "auto",
+    "channel_url",
+    "config_dir",
+    "cwd",
+    "harness",
+    "harness_data",
+    "id",
+    "inbox_socket",
+    "inbox_token",
+    "name",
+    "name_given",
+    "pid",
+    "start",
+    "transcript"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/rename",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "name",
+    "new_name"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/say",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "client_id",
+    "text"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/scoped-yes/revoke",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "id",
+    "session"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/setup",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "id"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/share",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "private",
+    "session"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/skip",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "GET",
+   "path": "/voice/status",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/switch",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "name"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/voice/talk",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/voiceprint",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "action",
+    "device",
+    "level"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/voices",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/voices",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "favourite",
+    "language",
+    "mouth",
+    "on",
+    "pick_for",
+    "sample",
+    "voice",
+    "who"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/voice/voices/all",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": []
+  },
+  {
+   "method": "POST",
+   "path": "/voice/voices/preview",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": [
+    "language",
+    "speed",
+    "voice",
+    "who"
+   ]
+  }
+ ]
+}
