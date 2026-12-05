@@ -61,6 +61,7 @@ class Item:
     shown: bool = True  # False: how something listed is removed (a claude command), not a thing on disk
     last: bool = False  # holds the code that runs uninstall: removed after everything else
     inside: tuple = ()  # another program's files that hold lines for Pointe (Claude Code's records of the plugin)
+    env: tuple = ()  # (name, value) set for the command; value None: unset
 
 
 def home() -> Path:
@@ -285,14 +286,14 @@ def hook_count(path: Path | None = None) -> int:
 
 
 def _plugin_items() -> list[Item]:
-    """The Claude Code plugin: Claude Code's folders for it, removed through the claude command, which also takes its
-    lines out of Claude Code's settings. Without a claude command, a person removes it in Claude Code."""
-    items, claude = [], _claude()
+    """The Claude Code plugin, in each of Claude Code's folders for this account: its folders there, and its lines in
+    Claude Code's records, looked for whether or not the folders are still there. Removed through the claude command,
+    run once per folder that has any of it (CLAUDE_CONFIG_DIR set to that folder), which also takes the lines out.
+    Without a claude command, a person removes it in Claude Code."""
+    items, claude, found_in = [], _claude(), []
     for config in claude_dirs():
-        plugins = config / "plugins"
+        plugins, before = config / "plugins", len(items)
         cache, market, data = plugins / "cache" / "pointe", plugins / "marketplaces" / "pointe", plugins / "data" / "pointe-pointe"
-        if not (cache.exists() or market.exists()):
-            continue
         if cache.exists():
             versions = sorted(p.name for p in (cache / "pointe").glob("*") if p.is_dir())
             items.append(Item(f"{cache} ({_size(cache)}: the Claude Code plugin pointe@pointe, with its "
@@ -310,13 +311,21 @@ def _plugin_items() -> list[Item]:
         if records:
             items.append(Item(f"The lines for pointe@pointe in {', '.join(str(f) for f in records)} (Claude Code's "
                               f"records of the plugin)", inside=tuple(records)))
-    if claude:  # run whatever was found: the plugin may sit where no folder here was looked for
+        if len(items) > before:
+            found_in.append(config)
+    if claude:
         # claude plugin uninstall and marketplace remove take Claude Code's records out and delete what they own;
-        # a folder they leave (an older version Claude Code kept) goes after them.
-        commands = [Item("The Claude Code plugin pointe@pointe, with its hooks and its Python (claude plugin uninstall)",
-                         command=(claude, "plugin", "uninstall", "pointe@pointe"), shown=False, last=True),
-                    Item("The plugin's marketplace, pointe (claude plugin marketplace remove)",
-                         command=(claude, "plugin", "marketplace", "remove", "pointe"), shown=False, last=True)]
+        # a folder they leave (an older version Claude Code kept) goes after them. Nothing found: run once anyway, for
+        # Claude Code's own folder, as the plugin may sit where no folder here was looked for.
+        commands = []
+        for config in found_in or [None]:
+            # ~/.claude is Claude Code's folder with CLAUDE_CONFIG_DIR unset; set, it would read another ~/.claude.json
+            env = (("CLAUDE_CONFIG_DIR", None if config in (None, home() / ".claude") else str(config)),)
+            where = f" in {config}" if config is not None and len(found_in) > 1 else ""
+            commands += [Item(f"The Claude Code plugin pointe@pointe{where}, with its hooks and its Python (claude plugin uninstall)",
+                              command=(claude, "plugin", "uninstall", "pointe@pointe"), env=env, shown=False, last=True),
+                         Item(f"The plugin's marketplace, pointe{where} (claude plugin marketplace remove)",
+                              command=(claude, "plugin", "marketplace", "remove", "pointe"), env=env, shown=False, last=True)]
         return commands + items
     return [Item(i.what, by_hand=PLUGIN_STEP) for i in items]  # nothing to run here: uninstall.PLUGIN_BY_HAND says so
 

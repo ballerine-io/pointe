@@ -13,6 +13,7 @@ your Mac", says it in words.
 """
 from __future__ import annotations  # macOS's own python3 (3.9) runs this: `bin/pointe uninstall` needs no uv
 
+import os
 import shutil
 import subprocess
 import sys
@@ -78,7 +79,10 @@ def _ask(question: str) -> bool:
 def remove(item: Item) -> str:
     try:
         if item.command:
-            got = subprocess.run(list(item.command), capture_output=True, text=True, timeout=120)
+            env = dict(os.environ)
+            for name, value in item.env:
+                env.pop(name, None) if value is None else env.__setitem__(name, value)
+            got = subprocess.run(list(item.command), capture_output=True, text=True, timeout=120, env=env)
             return "done" if got.returncode == 0 else f"failed: {(got.stderr or got.stdout).strip()[:200]}"
         if item.rc:
             text = _without_alias(item.rc.read_text())

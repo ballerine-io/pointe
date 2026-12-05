@@ -153,6 +153,24 @@ def test_uninstall_leaves_none_of_the_listed_files(box, capsys):
     assert (box.home / ".cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo").exists(), "shared: only on its own yes"
 
 
+def test_claude_codes_records_are_found_without_the_plugin_folders_and_removed_in_each_config_folder(box, capsys):
+    """A second Claude Code folder (CLAUDE_CONFIG_DIR) whose cache is gone but whose settings still enable pointe@pointe:
+    listed, and the claude commands run once for each folder, with CLAUDE_CONFIG_DIR naming it."""
+    import uninstall
+
+    work = box.home / ".claude-work"
+    work.mkdir()
+    (work / "settings.json").write_text(json.dumps({"enabledPlugins": {"pointe@pointe": True}}))
+    (box.home / ".claude" / "plugins" / "cache" / "pointe" / "pointe" / "0.12.6").mkdir(parents=True)
+    box.monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(work))
+    calls = box.home.parent / "claude-calls"
+    (box.fake / "claude").write_text(f'#!/bin/sh\necho "${{CLAUDE_CONFIG_DIR:-unset}} $*" >> "{calls}"\n')
+    assert "The lines for pointe@pointe in ~/.claude-work/settings.json" in "\n".join(footprint.report())
+    assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
+    assert calls.read_text().splitlines() == [f"{work} plugin uninstall pointe@pointe", f"{work} plugin marketplace remove pointe",
+                                             "unset plugin uninstall pointe@pointe", "unset plugin marketplace remove pointe"]
+
+
 def test_a_pointe_command_or_a_plugin_folder_that_is_not_pointes_is_not_listed(box):
     (box.home / ".local" / "bin").mkdir(parents=True)
     (box.home / ".local" / "bin" / "pointe").write_text("#!/bin/sh\necho another tool\n")
