@@ -60,7 +60,8 @@ def plan() -> dict[str, list[Item]]:
     stop = Item("Stop Pointe (the voice daemon and, in fully local mode, its text model)",
                 command=(str(ROOT / "bin" / "voice-daemon"), "stop"))
     own = [i for i in groups["own"] if (i.path or i.command or i.rc) and not i.by_hand]
-    return {"own": [stop] + own, "keys": groups["keys"], "shared": groups["shared"]}
+    by_hand = [i for i in groups["own"] if i.by_hand and i.by_hand != footprint.PLUGIN_STEP]  # the plugin's: PLUGIN_BY_HAND
+    return {"own": [stop] + own, "keys": groups["keys"], "shared": groups["shared"], "by_hand": by_hand}
 
 
 def _ask(question: str) -> bool:
@@ -102,12 +103,13 @@ def main(argv: list[str]) -> int:
         return 2
     groups = plan()
     titles = {"own": "Pointe's own files, the plugin and the standalone install", "keys": "Pointe's keys in the Keychain",
-              "shared": "Things another tool may share (asked separately; kept unless you say yes)"}
+              "shared": "Things another tool may share (asked separately; kept unless you say yes)",
+              "by_hand": "Nothing here can remove these: how to do it yourself"}
     print("Pointe added these to this Mac:\n")
     for name, items in groups.items():
         if items:
             print(f"{titles[name]}:")
-            print("\n".join(f"  - {i.what}" for i in items) + "\n")
+            print("\n".join(f"  - {i.what}" + (f": {i.by_hand}" if i.by_hand else "") for i in items) + "\n")
     if plugin_left():
         print(f"{PLUGIN_BY_HAND}\n")
     print("Kept: uv, which other tools use (remove it with: uv cache clean, then rm -r ~/.local/bin/uv ~/.local/bin/uvx "
@@ -139,6 +141,8 @@ def main(argv: list[str]) -> int:
         print("\nSome items were not removed: see above.")
     elif plugin_left():
         print(f"\nRemoved what you chose. {PLUGIN_BY_HAND}")
+    elif groups["by_hand"]:
+        print("\nRemoved what you chose. What nothing here can remove is listed above, with how to do it.")
     elif groups["own"] and not set(map(id, groups["own"])) <= set(map(id, chosen)):
         print("\nRemoved what you chose. Pointe itself is still installed: pointe uninstall again removes it.")
     else:

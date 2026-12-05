@@ -217,6 +217,51 @@ def test_the_agent_item_names_follow_agents_py(box):
     assert footprint.agent_prefix() == agents.item_prefix() != "pointe.agent."
 
 
+# ---------- the Twingate connector ----------
+
+def _docker(box, container: bool = True, image: bool = True, down: bool = False) -> Path:
+    """A fake docker: the container and the image exist or not; `rm -f` and `rmi` are recorded, with whether the state
+    folder (which names the container) was still there."""
+    log = box.home.parent / "docker-calls"
+    (box.fake / "docker").write_text(f"""#!/bin/sh
+[ -d "{box.state}" ] && s=with-state || s=no-state
+{'echo "Cannot connect to the Docker daemon" >&2; exit 1' if down else ''}
+case "$1 $2" in
+  "container inspect") {'echo /tg-pointe' if container else 'echo "Error: No such container: tg-pointe" >&2; exit 1'} ;;
+  "image inspect") {'echo sha256:1' if image else 'exit 1'} ;;
+  *) echo "$* $s" >> "{log}" ;;
+esac
+""")
+    (box.fake / "docker").chmod(0o755)
+    (box.state / "twingate-connector.name").write_text("tg-pointe\n")
+    return log
+
+
+def test_the_connector_container_is_listed_and_removed_before_the_folder_that_names_it(box, capsys):
+    import uninstall
+
+    log = _docker(box)
+    groups = footprint.plan()
+    assert [i.command[1:] for i in groups["own"] if i.command and "docker" in i.command[0]] == [("rm", "-f", "tg-pointe")]
+    assert [i.command[1:] for i in groups["shared"] if i.command] == [("rmi", footprint.CONNECTOR_IMAGE)]
+    shown = "\n".join(footprint.report())
+    assert "The Docker container tg-pointe (the Twingate connector" in shown and "twingate/connector:1" in shown
+    assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
+    assert log.read_text() == "rm -f tg-pointe with-state\n", "the container goes first; the image is shared: asked"
+
+
+def test_a_connector_that_is_gone_is_not_listed_and_one_docker_cannot_see_is_left_to_you(box, capsys):
+    import uninstall
+
+    _docker(box, container=False)
+    assert "tg-pointe" not in "\n".join(footprint.report())
+    _docker(box, down=True)
+    assert "when it runs, docker rm -f tg-pointe" in "\n".join(footprint.report())
+    assert uninstall.main(["--yes"]) == 0
+    out = capsys.readouterr().out
+    assert "when it runs, docker rm -f tg-pointe" in out and "Pointe is removed." not in out
+
+
 # ---------- every path in the source is either listed or only read ----------
 
 # A path under HOME that the source names but Pointe never writes, and why. A path written outside the state folder
@@ -372,7 +417,8 @@ def test_pointe_footprint_runs_on_the_python_macos_ships(box, python):
     if not Path(python).exists():
         pytest.skip(f"no {python}")
     got = subprocess.run([python, "-I", "-c", "import runpy, sys; sys.path.insert(0, sys.argv[1]); import footprint; "
-                          "footprint._in_keychain = lambda name: False; sys.exit(footprint.main([]))", str(ROOT / "pointe")],
+                          "footprint._in_keychain = lambda name: False; footprint.keychain_names = lambda: []; "
+                          "sys.exit(footprint.main([]))", str(ROOT / "pointe")],
                          env=box.env, capture_output=True, text=True, timeout=60)
     assert got.returncode == 0, got.stderr
     assert got.stdout.startswith("Pointe's own folder: ~/.claude-voice/") and "Claude Code hooks" in got.stdout

@@ -42,6 +42,8 @@ MAC_APP_FOLDERS = ("Caches/{id}", "HTTPStorages/{id}", "HTTPStorages/{id}.binary
                    "Saved Application State/{id}.savedState", "Application Support/{id}", "Containers/{id}", "Logs/{id}")
 AGENT_ITEM = "pointe.agent."  # agents.ITEM_PREFIX: an agent's credential; its device key adds DEVICE_SUFFIX
 DEVICE_SUFFIX = ".device"  # agents.DEVICE_SUFFIX (tests/test_footprint.py checks both)
+CONNECTOR_IMAGE = "twingate/connector:1"  # bin/voice-connector runs it; the container's name is in $STATE/twingate-connector.name
+PLUGIN_STEP = "In Claude Code: /plugin uninstall pointe@pointe, then /plugin marketplace remove pointe."
 HOSTS_FILE = "hosts.json"  # in the state folder: written by the daemon, read here
 BALLERINE_DOMAINS = ("ballerine.com", "ballerine.io", "ballerine.ai")  # the domains Ballerine runs hosts under
 
@@ -270,8 +272,7 @@ def _plugin_items() -> list[Item]:
                     Item("The plugin's marketplace, pointe (claude plugin marketplace remove)",
                          command=(claude, "plugin", "marketplace", "remove", "pointe"), shown=False, last=True)]
         return commands + items
-    return [Item(i.what, by_hand="In Claude Code: /plugin uninstall pointe@pointe, then /plugin marketplace remove pointe.")
-            for i in items]  # nothing to run here: uninstall.PLUGIN_BY_HAND says so
+    return [Item(i.what, by_hand=PLUGIN_STEP) for i in items]  # nothing to run here: uninstall.PLUGIN_BY_HAND says so
 
 
 def _read(path: Path) -> str:
@@ -279,6 +280,38 @@ def _read(path: Path) -> str:
         return path.read_text(errors="replace")
     except OSError:
         return ""
+
+
+def _docker(*args: str) -> subprocess.CompletedProcess | None:
+    docker = shutil.which("docker")
+    if docker is None:
+        return None
+    try:
+        return subprocess.run([docker, *args], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def connector_items() -> tuple[list[Item], list[Item]]:
+    """The Twingate connector `voice-connector` started for phone access: a Docker container that Docker starts again
+    after every restart until it is removed (--restart=unless-stopped), and its image. Its name is in the state folder,
+    so it is removed before the folder goes. Docker is asked only when that name is there."""
+    try:
+        name = (state() / "twingate-connector.name").read_text().strip()
+    except OSError:
+        return [], []
+    if not re.fullmatch(r"[\w.-]+", name):
+        return [], []
+    what = f"The Docker container {name} (the Twingate connector voice-connector started; Docker starts it again until it is removed)"
+    got = _docker("container", "inspect", "--format", "{{.Name}}", name)
+    if got is None or (got.returncode and "no such" not in (got.stderr + got.stdout).lower()):
+        return [Item(what, by_hand=f"Docker did not answer here: when it runs, docker rm -f {name}")], []
+    docker = shutil.which("docker") or "docker"
+    own = [Item(what, command=(docker, "rm", "-f", name))] if got.returncode == 0 else []
+    image = _docker("image", "inspect", "--format", "{{.Id}}", CONNECTOR_IMAGE)
+    shared = [Item(f"The Docker image {CONNECTOR_IMAGE} (pulled for the connector; another container may use it)",
+                   command=(docker, "rmi", CONNECTOR_IMAGE))] if image is not None and image.returncode == 0 else []
+    return own, shared
 
 
 def plan(keys: bool = True) -> dict[str, list[Item]]:
@@ -289,6 +322,8 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
     link = home() / ".local" / "bin" / "pointe"
     if LINK_MARK in _read(link):
         own.append(Item(f"{link} (the pointe command)", path=link))
+    container, image = connector_items()
+    own += container  # before the folder that names it
     if state().exists():
         own.append(Item(f"{state()} ({_size(state())}: settings, call journal, phone pairings, voiceprint, logs)",
                         path=state()))
@@ -322,6 +357,7 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
     shared = [Item(f"Keychain item {v}-api-key (the name pre-release builds of Pointe used; another tool may use the same name)",
                    keychain=f"{v}-api-key") for v in KEY_VENDORS
               if sys.platform == "darwin" and in_keychain(f"{v}-api-key")]  # no pre-release build ran on Linux
+    shared += image
     for repo in _hf_models():
         folder = hf_hub() / f"models--{repo.replace('/', '--')}"
         if folder.exists():

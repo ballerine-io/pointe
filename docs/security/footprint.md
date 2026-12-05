@@ -23,6 +23,7 @@ Found by looking, not by remembering: each line is a path that exists now. Point
 | `~/Applications/Pointe.app`, or `/Applications/Pointe.app` when its bundle ID is Pointe's | `pointe apps mac`, the disk image | yes |
 | `~/Library/Preferences/io.ballerine.pointe.mac.plist` | the Mac app's settings | yes, through `defaults delete` |
 | `~/Library/{Caches,HTTPStorages,WebKit,Saved Application State,Application Support,Containers,Logs}/io.ballerine.pointe.mac*` | macOS, for the Mac app | yes |
+| The Docker container `voice-connector` started (its name is in `~/.claude-voice/twingate-connector.name`; Docker starts it again after each restart until it is removed), and the image `twingate/connector:1` | `voice-connector`, for phone access through Twingate | the container yes, with `docker rm -f`, before the folder that names it; the image is asked separately (another container may use it). With Docker not answering, it says what to run later |
 | `~/.config/opencode/plugins/pointe-voice.ts` | `pointe join opencode --install-command` | yes |
 | A block in `~/.zshrc`, `~/.bashrc` or `~/.bash_profile` | `pointe alias install`, `pointe setup codex` | the block only; the file stays |
 | `~/.cache/pipecat/kokoro-onnx` | the local voice's download (Pipecat's folder) | yes |
