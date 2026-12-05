@@ -1,5 +1,5 @@
 """Agents built on agent frameworks (OpenClaw, Hermes Agent, any A2A or OpenAI-compatible agent), talked to through
-their own conversation surface (docs/design/agents.md). On or off by the saved setting `agents.on` (Settings, Labs);
+their own conversation surface (docs/design/agents.md). On or off by the saved setting `agents.on` (Settings, Agents);
 POINTE_AGENTS=on|off overrides it.
 
     pointe agent add <kind> <url> [--name NAME] [--agent ID]   connect an agent; its credential is asked for, hidden
@@ -44,7 +44,7 @@ DEVICE_SUFFIX = ".device"  # its device key (OpenClaw): pointe.agent.<name>.devi
 STATES = {"online": "online", "blocked": "connected, not allowed to send", "offline": "offline",
           "unknown": "not checked yet"}  # what `pointe agents` says for each state
 NOT_FOUND = 44  # `security find-generic-password`: errSecItemNotFound
-OFF = "Agents are off. Turn them on in Settings, Labs, Agents (or start Pointe with POINTE_AGENTS=on)."
+OFF = "Agents are off. Turn them on in Settings, Agents (or start Pointe with POINTE_AGENTS=on)."
 NAME_MAX = 30
 SECRET_MAX = 512
 

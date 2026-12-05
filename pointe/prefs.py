@@ -67,7 +67,12 @@ SCHEMA: dict[str, tuple] = {
     "voices.agents": ({}, voices.valid_agents),  # {agent name: {vendor: voice id}}: the voice that says an agent's own words
     "voices.favourites": ({}, voices.valid_favourites),  # {vendor: [voice id]}
     "voices.sample": ({}, voices.valid_sample),  # {"en" | "he": the line a preview says}
-    # Labs: agents built on agent frameworks join the voice as sessions (docs/agents.md). On by default: with no agent
+    # Labs (labs.py): meeting mode, people on a shared machine, challenge. Absent means on, as before Labs existed;
+    # labs.seed writes all three once per state folder, off for a new one. Set only from the owner's page and app.
+    "labs.meeting": (True, bool),
+    "labs.people": (True, bool),
+    "labs.challenge": (True, bool),
+    # Agents built on agent frameworks join the voice as sessions (docs/agents.md). On by default: with no agent
     # configured it registers nothing and adds nothing to the brain (daemon._agents_in_use). POINTE_AGENTS=on|off at the
     # daemon's start overrides it (agents.forced). Set only from the owner's page and app: daemon.prefs_set.
     "agents.on": (True, bool),

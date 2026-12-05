@@ -67,6 +67,7 @@ import agents
 import auto_join
 import guests
 import hub_nodes
+import labs
 import machines
 import phone_pairing
 import presence
@@ -298,7 +299,7 @@ IDLE = mac.IdleClock()  # how long since the user touched this Mac: a phone stay
 KEEP_AWAKE = mac.KeepAwake()  # no idle sleep under a call from another device, on AC power only
 ALARM = conflicts.Alarm()  # two sessions that disagree: their latest reports and the open conflicts
 PREFS = Prefs(STATE_DIR / "prefs.json")
-agents.saved = lambda: bool(PREFS.get(agents.PREF))  # Settings, Labs, Agents; POINTE_AGENTS overrides it
+agents.saved = lambda: bool(PREFS.get(agents.PREF))  # Settings, Agents; POINTE_AGENTS overrides it
 VOICE = speaker.VoiceLock(STATE_DIR / "voiceprint", STATE_DIR / "models")  # who the owner is, by voice: local only
 DICTIONARY = vocabulary.Dictionary(STATE_DIR / "dictionary.json")  # names the user fixed or added: this Mac only
 SHOWS = artifacts.Shows()  # show while it says: what is on screen while the voice reports a turn
@@ -5010,7 +5011,7 @@ async def _challenge_evidence(sessions: list[Session]) -> list[str]:
 async def start_challenge(words: str = "") -> str | None:
     """None when it started, else why not. The plan is the brainstorm being held, else the user's last few turns; the
     evidence is the active session's (and any session the plan names) notes, recent record and diffs."""
-    if refusal := _challenge_refusal():
+    if refusal := labs.refusal(PREFS, "challenge") or _challenge_refusal():  # Settings, Labs first
         return refusal
     brainstorm = ""
     if state.dump is not None:  # dumping: the thoughts; in review: the structured prompt
@@ -5619,6 +5620,9 @@ MEETING_CONSENT_FIRST = ("Meeting mode needs its consent step once: start the fi
 async def _start_meeting_by_voice(heard: str, mode: str) -> None:
     """Fixed words when it does not start: asked to explain, the model once answered with the sessions' status instead."""
     _remember("user", heard)
+    if why := labs.refusal(PREFS, "meeting"):  # Settings, Labs: before the consent step, which it would never reach
+        await _say_exactly(why, "meeting mode not started")
+        return
     if not PREFS.get("meeting.consented"):
         await _say_exactly(MEETING_CONSENT_FIRST, "meeting mode not started")
         return
@@ -11073,6 +11077,7 @@ PEOPLE = guests.HostSide(STATE_DIR, REGISTRY, host_id=lambda: HUB.nodes.hub_id, 
                          owner_hears=lambda s: state.conn is not None or _night_parks(s),
                          open_owner=_open_permission, start=_person_start, start_options=_start_options)
 guests.install(app, PEOPLE, remote_share=_remote_share)
+PEOPLE.labs_refusal = lambda: labs.refusal(PREFS, "people")  # inviting a person: Settings, Labs
 # Agent frameworks (docs/design/agents.md): each configured agent is a session of its kind while agents are on.
 AGENTS = agent_routes.install(app, SimpleNamespace(state_dir=STATE_DIR, registry=REGISTRY, join=lambda body: _join(body),
                                                    drop=lambda session: _drop(session), people=PEOPLE,
@@ -12973,6 +12978,7 @@ async def _status(request: Request) -> dict:
             "conflicts": ALARM.open(),
             "briefing": _briefing_status(),
             "challenge": (state.challenge or state.last_challenge).status() if (state.challenge or state.last_challenge) else None,
+            **labs.status(PREFS),  # Settings, Labs: meeting mode, people, challenge, each on or off
             "voice_lock": VOICE.status(lock_level()),
             "jobs": JOBS.stats(),
             "showing": SHOWS.view(time.time(), ECHO.speaking) if show else None,
@@ -13338,6 +13344,8 @@ async def prefs_set(request: Request):
             f'"sessions.folders": ["/an/absolute/folder"] in {STATE_DIR / "prefs.json"}, then pointe restart'))
     if {"sessions.skip_ok", "sessions.skip_told"} & set(body):  # the daemon's record of a yes and of a line said
         raise HTTPException(status_code=400, detail="Set by Pointe when a session starts, never by a request.")
+    if set(labs.KEYS) & set(body) and not _shows_invite(request):  # Settings, Labs: the owner's screens only
+        raise HTTPException(status_code=403, detail="Change Labs on the Mac's own page or in the app.")
     if agents.PREF in body and not _shows_invite(request):  # agents act with the owner's accounts: the owner's screens only
         raise HTTPException(status_code=403, detail="Turn agents on or off on the Mac's own page or in the app.")
     if body.get(auto_join.PREF) is True and not _shows_invite(request):  # the owner's screens only; off from any
@@ -13422,6 +13430,8 @@ async def meeting_action(request: Request):
     action = body.get("action")
     m = state.meeting
     if action == "start":
+        if why := labs.refusal(PREFS, "meeting"):  # Settings, Labs; refused before the consent is recorded
+            raise HTTPException(status_code=409, detail=why)
         if not body.get("consent"):
             raise HTTPException(status_code=400, detail="the consent step must be accepted: everyone in the room knows it "
                                                         "is transcribed and who receives the audio")
@@ -14337,6 +14347,7 @@ def main(record_hosts: bool = False) -> None:
     parser = argparse.ArgumentParser(description="Pointe voice daemon")
     parser.add_argument("--port", type=int, default=7860)
     port = parser.parse_args().port
+    labs.seed(PREFS, STATE_DIR)  # Settings, Labs: off for a new state folder, kept for one that used them (labs.py)
     global SERVER, PORT
     PORT = harnesses.HOST.port = port  # a session Pointe starts registers with this daemon, not the default one
     try:  # loopback only, both families (guards.loopback_sockets): the phone comes in through remote.py

@@ -358,6 +358,8 @@ class HostSide:
         self.people = People(state_dir / "people.json")
         self.invites = Invites(monotonic)
         self.invite_grant, self.invite_of = "send", None
+        # Why a person may not be invited now (Settings, Labs: daemon.py sets it); a machine of one's own always may.
+        self.labs_refusal: Callable[[], str | None] = lambda: None
         self.links = nodelink.Links()
         self.live: dict[str, Link] = {}
         self.offline_since: dict[str, float] = {p: clock() for p in self.people.people}
@@ -1558,6 +1560,8 @@ def install(app, host: HostSide, link: Callable[[str, str], str] | None = None, 
         grant = body.get("grant", "send")
         if grant not in GRANTS:
             return PlainTextResponse(GRANT_PROBLEM, status_code=409)
+        if grant != "mine" and body.get("another_voice") is not True and (why := host.labs_refusal()):
+            return PlainTextResponse(why, status_code=409)
         same = host.people.by_name(name) if body.get("another_voice") is True else None
         if body.get("another_voice") is True and same is None:
             return PlainTextResponse(f"Nobody called {name} is on this machine yet: invite them first.", status_code=409)

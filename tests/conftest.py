@@ -8,6 +8,8 @@ from pathlib import Path
 _STATE = Path(tempfile.mkdtemp(prefix="cv-test-state-"))
 (_STATE / "token").write_text("test-token")
 (_STATE / "first-hello").write_text("")  # a Mac set up already: tests of the first call remove it (test_first_hello.py)
+# and one that uses the Labs features (labs.py): tests of a new state folder make their own (test_labs.py)
+(_STATE / "prefs.json").write_text('{"labs.meeting": true, "labs.people": true, "labs.challenge": true}')
 os.environ["CLAUDE_VOICE_STATE"] = str(_STATE)
 os.environ["POINTE_LINK_DIR"] = str(_STATE / "link")  # a daemon a test starts never rewrites ~/.local/bin/pointe
 os.environ["POINTE_SYSTEM_APPLICATIONS"] = str(_STATE / "Applications")  # an uninstall a test runs never reaches /Applications
