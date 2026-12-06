@@ -16,7 +16,7 @@ from any voice denies a pending request, in every mode.
 | [Audio briefings](briefings.md) | "Brief me on the night": what each session did, failed and waits on |
 | [Brain dump](brain-dump.md) | Dump your thoughts; Pointe structures them into a prompt in your words, and sends it only when you say |
 | [Challenge me](challenge.md) | The voice argues against your plan, grounded in your sessions, and cannot send; in Labs |
-| [Wrist approvals and desktop alerts](alerts.md) | A session needs you: the watch taps, the desktop notifies |
+| [Watch and desktop alerts](alerts.md) | A session needs you: the iPhone and its mirrored watch alert, the desktop notifies |
 | [Show while it says](show-while-it-says.md) | The file, diff or failing test appears on screen as the voice mentions it |
 | [Whisper mode](whisper-mode.md) | Quiet replies, a raised microphone, the same approval rules |
 | [Mute](mute.md) | One button beside the status line: Pointe writes every reply instead of speaking, approvals unchanged |
@@ -52,7 +52,7 @@ Where each one works, and how to reach it:
 | [Audio briefings](briefings.md#use-it) | "brief me on the night" | Briefing in the dock | Settings → Briefing | Settings → Briefing; Call → Briefing |
 | [Brain dump](brain-dump.md#use-it) | "brain dump", then "done" | Brain dump in the dock | Brain dump in the bottom bar | Brain dump in the bottom bar; Call → Brain Dump |
 | [Challenge me](challenge.md#use-it) | "challenge me", then "verdict" | Settings → Labs → Challenge me; then Challenge in the dock | Settings → Labs → Challenge me; then Settings → Challenge | Settings → Labs → Challenge me; then Settings → Challenge |
-| [Wrist approvals and desktop alerts](alerts.md#use-it) | no: a setting | Settings → Alerts | Settings → Alerts | Settings → Alerts |
+| [Watch and desktop alerts](alerts.md#use-it) | no: a setting | Settings → Alerts | Settings → Alerts | Settings → Alerts |
 | [Show while it says](show-while-it-says.md#use-it) | nothing to say: it follows the voice | the Showing pane, always on | the Showing card, after Settings → Show while it says | the Showing card, always on |
 | [Whisper mode](whisper-mode.md#use-it) | "whisper mode", "back to normal" | Whisper in the dock or the top bar | Quick settings; Settings → Whisper | the Whisper chip at the top; Settings → Whisper |
 | [Mute](mute.md#use-it) | "stop talking, I'll read", "talk again" | the speaker button beside the status line | the speaker button beside the status line | the speaker button beside the status line |
@@ -107,8 +107,8 @@ The rule and its tests: `pointe/labs.py`, `tests/test_labs.py`, `tests/test_labs
 
 Always on, and described elsewhere:
 
-- **Several sessions, one voice.** Say a session's name to talk to it, ask "by the way" questions, choose Orchestrator or
-  Session: [What it does](../../README.md#what-it-does), and the targeting rule in
+- **Several sessions, one voice.** Say a session's name to talk to it, ask "by the way" questions, choose All sessions or
+  One session: [What it does](../../README.md#what-it-does), and the targeting rule in
   [How it works](../how-it-works.md#rules-enforced-in-code). Session mode speaks only about the session in focus; the
   others' news waits as a count on the screen: [Session mode](../how-it-works.md#session-mode-speaks-about-one-session).
 - **Approvals.** A spoken yes approves only right after the daemon's own read-out; a tap always works:

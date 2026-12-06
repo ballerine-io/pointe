@@ -697,9 +697,11 @@ def back_intent(text: str) -> bool:
                           _lower(text)))
 
 
-_ORCHESTRATOR = ("orchestrator", "orchestration", "route automatically", "אורקסטרטור", "אורקסטרייטור", "אורקסטרציה",
-                 "מתזמר")
-_SESSION = ("session mode", "direct mode", "focus mode", "מצב סשן")
+# The screens say "All sessions" and "One session"; the older words still work.
+_ORCHESTRATOR = ("orchestrator", "orchestration", "route automatically", "all sessions mode", "all-sessions mode",
+                 "back to all sessions", "switch to all sessions", "go to all sessions", "אורקסטרטור", "אורקסטרייטור",
+                 "אורקסטרציה", "מתזמר")
+_SESSION = ("session mode", "direct mode", "focus mode", "one-session mode", "מצב סשן")
 _FOCUS = ("focus on", "only talk to", "talk only to", "pin to", "רק עם", "תתמקד ב")
 
 

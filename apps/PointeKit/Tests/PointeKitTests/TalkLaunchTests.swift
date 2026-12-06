@@ -51,7 +51,7 @@ import Testing
         #expect(of(.connecting).kind == .connecting && of(.connecting).title == "Calling studio…")
         #expect(of(.reconnecting).kind == .connecting)
         #expect(of(.live, open: true) == TalkActivityState(kind: .talking, title: "Talking · tap to send",
-                                                           detail: "Orchestrator", needs: 2, mac: "studio"))
+                                                           detail: "All sessions", needs: 2, mac: "studio"))
         #expect(of(.live).kind == .ready && of(.live).title == "On a call")
         #expect(of(.live, note: "Sent").title == "Sent", "the call screen's line right after a send")
         #expect(of(.live, speaking: true, note: "Sent").title == "Speaking")

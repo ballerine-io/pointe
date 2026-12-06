@@ -1212,8 +1212,8 @@
   <section id="modesec">
     <h3 class="label">Mode</h3>
     <div class="seg" role="group" aria-label="Mode">
-      <button id="m-orchestrator" type="button" aria-pressed="true" onclick="setMode('orchestrator')">Orchestrator</button>
-      <button id="m-session" type="button" aria-pressed="false" onclick="setMode('session')">Session</button>
+      <button id="m-orchestrator" type="button" aria-pressed="true" onclick="setMode('orchestrator')">All sessions</button>
+      <button id="m-session" type="button" aria-pressed="false" onclick="setMode('session')">One session</button>
     </div>
     <div class="modehelp" id="modehelp"></div>
   </section>
@@ -1672,7 +1672,7 @@
             <label class="tick"><input type="checkbox" id="pref-watch"> Approve from notifications (iPhone and Apple Watch)</label>
           </div>
           <div class="note foot">A notification shows what Pointe would read out, never the hidden full text. Its Approve needs an
-            unlocked iPhone or a watch on your wrist instead of Face ID, and only for a request Pointe can read out; anything
+            unlocked iPhone, or the Apple Watch iOS mirrors it to, instead of Face ID, and only for a request Pointe can read out; anything
             else opens the app. Phone alerts need the call to be up or the app open.</div>
 {{SINKS}}
         </section>
@@ -2176,7 +2176,8 @@
       if (!watch) tools.append(pen, cut, more);
       // The name is the row's button for a keyboard and a screen reader, named in words; the row takes the pointer's click.
       const state = away ? 'offline' : x.waiting ? 'needs approval' : x.needs ? 'needs you' : x.working ? 'working' : 'idle';
-      const reason = hot ? (x.waiting ? (x.request || '').split('\n')[0] : x.needs) : '';
+      const asks = () => window.inboxOneLine ? inboxOneLine(x.request) : (x.request || '').split('\n')[0];  // ui_inbox.html
+      const reason = hot ? (x.waiting ? asks() : x.needs) : '';
       const nm = el('span', 'nm', short(x.name));
       const facts = [x.owner ? PEOPLE_COPY.whose(x.owner) : '', x.private ? PEOPLE_COPY.privateMark : '', watch ? PEOPLE_COPY.watchOnly : '',
                      x.by && x.by.name ? PEOPLE_COPY.using(x.by.name) : ''].filter(Boolean).map(f => ', ' + f).join('');
@@ -2202,7 +2203,7 @@
       };
       b.append(el('span', 'st' + (hot ? ' wait' : x.working && !away ? ' working' : '')), nm, harnessMark(x), tools);
       ownerMarks(b, x, mv.of(x) === mv.here);
-      if (hot) b.append(el('span', 'why', x.waiting ? (x.request || 'an approval').split('\n').slice(0, 2).join(' ') : x.needs));
+      if (hot) b.append(el('span', 'why', x.waiting ? (x.request ? asks() : 'an approval') : x.needs));
       if (x.by && x.by.name) b.append(byLine(x));
       b.title = x.name + (away ? `: offline since ${sinceText(mv.info(mv.of(x)).since)}; sends are refused`
                           : focused ? (pinned ? ' (focused)' : ' — click to focus on it') : ' — click to talk to it next');
@@ -3081,8 +3082,8 @@
     sendSure: 'Tap again to send',
     sendTo: 'Send to',
     sent: 'Sent to',
-    orchestrator: 'Orchestrator',
-    gone: 'is gone, so this goes to the orchestrator.',
+    orchestrator: 'All sessions',
+    gone: 'is gone, so this goes to all sessions.',
     readBack: 'Read it back',
     fallback: 'Pointe could not structure it; this is what you said.',
     resumed: 'Still here from earlier.',
@@ -3314,7 +3315,7 @@
     // a Mac not answering: the last count it sent is stale, so none is shown
     const where = !s || fails >= 3 ? [] : !(s.sessions || []).length ? ['No sessions yet: /pointe:voice in Claude Code, or pointe join opencode']
       : s.mode === 'session' ? ['Focused on ', {b: short(s.active || '')}]
-      : [`Orchestrating ${sessions.length} session${sessions.length === 1 ? '' : 's'}${on}`,
+      : [`${sessions.length} session${sessions.length === 1 ? '' : 's'}${on}`,
          ...(need ? [' · ', {b: `${need} need${need === 1 ? 's' : ''} you`}] : [])];
     // The empty stage carries the reason there is no call, next to the button that fixes it; with a conversation on
     // screen the top bar says it.

@@ -49,8 +49,8 @@ COPY = {
     "sendSure": "Tap again to send",
     "sendTo": "Send to",
     "sent": "Sent to",
-    "orchestrator": "Orchestrator",
-    "gone": "is gone, so this goes to the orchestrator.",
+    "orchestrator": "All sessions",
+    "gone": "is gone, so this goes to all sessions.",
     "readBack": "Read it back",
     "fallback": "Pointe could not structure it; this is what you said.",
     "resumed": "Still here from earlier.",
@@ -68,7 +68,7 @@ _DONE = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|right|alright|and)\W+)*(?:done|i'?m 
 _SEND_TO = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|right|alright|and|yes|yeah)\W+)*(?:send|ship|give|pass) (?:it|that|this|the dump|the prompt)"
                       r"(?: (?:over|on|out))?(?: to (?P<to>[\w./ -]+?))?\W*$|^\W*(?:תשלח|שלח) את זה(?: ל(?P<to_he>[\w./ -]+?))?\W*$", re.I)
 # "Send it to the orchestrator": the voice model takes the dump as the user's turn, as in orchestrator mode.
-_ORCHESTRATOR = re.compile(r"^(?:the |pointe'?s? )?orchestrator(?: mode)?$|^ה?אורקסטרטור$", re.I)
+_ORCHESTRATOR = re.compile(r"^(?:the |pointe'?s? )?orchestrator(?: mode)?$|^all (?:the )?sessions(?: mode)?$|^ה?אורקסטרטור$", re.I)
 _MORE = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|wait|no|hold on|actually)\W+)*(?:add more|more|not yet|one more thing|keep going|"
                    r"let me add(?: something| more)?|i(?:'ve| have) got more|עוד|רגע, עוד|עוד משהו)\W*$", re.I)
 _DISCARD = re.compile(r"^\W*(?:(?:ok(?:ay)?|so|no|actually)\W+)*(?:discard(?: (?:it|that|this|the dump))?|forget (?:it|that|this|the dump)|"

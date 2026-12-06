@@ -82,7 +82,7 @@ its audio (it sends only while a press holds, its own or the shortcut's).
 
 ## On the iPhone, from outside the app
 
-One press of **Talk to Pointe** opens Pointe talking to the orchestrator: from the Action button, Control Center, the
+One press of **Talk to Pointe** opens Pointe on All sessions, talking: from the Action button, Control Center, the
 Lock Screen or the Home Screen. With no call up it calls your Mac first. Press again, or tap the mic, to send.
 
 **Add it** (once):
@@ -102,9 +102,9 @@ it too.
 
 | The call | Microphone | A press |
 |---|---|---|
-| none | | opens Pointe, dials, opens a press as soon as the call is up ("Talking · tap to send"), and puts the Mac in Orchestrator mode if it was in Session mode |
+| none | | opens Pointe, dials, opens a press as soon as the call is up ("Talking · tap to send"), and puts the Mac in All sessions mode if it was in One session mode |
 | dialling | | opens Pointe; nothing more |
-| up, no press | Push to talk | opens Pointe in Orchestrator mode, with a press open |
+| up, no press | Push to talk | opens Pointe in All sessions mode, with a press open |
 | up, a press open | Push to talk | sends it, as releasing the mic does |
 | up | Always on, or Only when I say Pointe | opens Pointe; it is already listening, and a press never hangs up |
 
@@ -154,11 +154,11 @@ Activity act on the same call.
 **Tested.** `apps/PointeKit/Tests/PointeKitTests/TalkLaunchTests.swift` holds the rules. `apps/ios/e2e/talk_outside_ui.py`
 runs against a stand-in Mac (`talk_mac.py`) in the simulator: the real Control Center control and the real Home Screen
 widget with the app not running (Pointe opens talking, the mic sends, Hang up ends the call), and the Lock Screen's Send
-and Hang up; the Mac must see the press open, Orchestrator mode before the send, the press closed, the hang-up, and no
+and Hang up; the Mac must see the press open, All sessions mode before the send, the press closed, the hang-up, and no
 approval. The simulator has no Action button, no real microphone and no Face ID lock, so these are tried on a phone:
 
 1. Add Talk to Pointe to the Action button. Unlocked, no call: press it. Pointe opens, "Talking · tap to send"; say a
-   sentence; press again (or tap the mic). It is sent as one turn and answered; the Mac is in Orchestrator mode.
+   sentence; press again (or tap the mic). It is sent as one turn and answered; the Mac is in All sessions mode.
 2. Lock the iPhone, press the Action button: it asks for Face ID, then step 1 happens.
 3. With the call up, go Home: the Dynamic Island shows it; lock: Send, then Talk, then Hang up from the Lock Screen.
 4. Add the Control Center control and the Home Screen widget; each does step 1.

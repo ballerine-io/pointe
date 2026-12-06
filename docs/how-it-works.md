@@ -52,8 +52,8 @@ as audio and played from memory, so a turn the daemon answers itself does not wa
 
 ## Session mode speaks about one session
 
-Orchestrator mode speaks for every session. Session mode ("let's focus on billing", "switch to billing", or a tap on a
-session) speaks only about the one in focus, in code (`pointe/scope.py`, `daemon._out_of_focus`), on every path that could
+All sessions mode speaks for every session. Session mode (One session on the screens; "let's focus on billing",
+"switch to billing", or a tap on a session) speaks only about the one in focus, in code (`pointe/scope.py`, `daemon._out_of_focus`), on every path that could
 bring up another session:
 
 | Path | In session mode |
@@ -72,8 +72,8 @@ session and nothing you said picks it, Pointe asks which one; it never sends it 
 Session says which session it focuses on, and a session you start, reopen or add while in session mode takes the focus.
 
 Held news shows on the page, in the iPhone app and in the Mac app as one quiet line, "2 updates from other sessions";
-a tap lists them, and Tell me has them said. They are said, waits first, when you go back to orchestrator mode by any
-path (the mode switch, "orchestrator mode", or the session in focus leaving), or when you ask: "anything from the
+a tap lists them, and Tell me has them said. They are said, waits first, when you go back to all sessions by any
+path (the mode switch, "all sessions", or the session in focus leaving), or when you ask: "anything from the
 others?", "what about the other sessions?", "what did I miss", "מה עם האחרים". Focusing on a session drops its own held
 news: the switch says where it stands. An approval answered meanwhile is no longer listed.
 

@@ -47,7 +47,7 @@ final class BrainDumpTests: XCTestCase {
         let dump = try XCTUnwrap(Demo.make(.brainDumpReview)).status.brain_dump!
         XCTAssertEqual(dump.send_to, API.DumpSendTo(orchestrator: true, session: nil, gone: nil))
         XCTAssertEqual(BrainDumpCopy.target(dump, picked: nil, active: "billing/main", sessions: sessions), .orchestrator)
-        XCTAssertEqual(BrainDumpCopy.choices(dump, sessions: sessions).map(\.label), ["Orchestrator", "billing/main", "docs", "river-lantern"])
+        XCTAssertEqual(BrainDumpCopy.choices(dump, sessions: sessions).map(\.label), ["All sessions", "billing/main", "docs", "river-lantern"])
         XCTAssertNil(BrainDumpCopy.goneNote(dump, target: .orchestrator))
     }
 
@@ -72,7 +72,7 @@ final class BrainDumpTests: XCTestCase {
         let dump = try XCTUnwrap(Demo.make(.brainDumpGone)).status.brain_dump!
         let target = BrainDumpCopy.target(dump, picked: nil, active: "billing/main", sessions: sessions)
         XCTAssertEqual(target, .orchestrator)
-        XCTAssertEqual(BrainDumpCopy.goneNote(dump, target: target), "old-lantern is gone, so this goes to the orchestrator.")
+        XCTAssertEqual(BrainDumpCopy.goneNote(dump, target: target), "old-lantern is gone, so this goes to all sessions.")
         XCTAssertNil(BrainDumpCopy.goneNote(dump, target: .session("docs")), "picked a session: the note no longer applies")
     }
 

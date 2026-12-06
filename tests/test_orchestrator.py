@@ -636,7 +636,7 @@ def test_o19d_switch_to_a_session_by_voice_focuses_on_it_as_a_tap_does(d):
     status = client_for(d).get("/voice/status").json()
     assert status["mode"] == "session" and status["active"] == "billing/main"
     back = asyncio.run(_set_mode(d, "Go back to orchestrator mode."))
-    assert back == {"mode": "orchestrator"} and client_for(d).get("/voice/status").json()["mode"] == "orchestrator"
+    assert back == {"mode": "orchestrator", "shown_as": "All sessions"} and client_for(d).get("/voice/status").json()["mode"] == "orchestrator"
 
 
 def test_o19e_switch_to_the_active_session_right_after_a_rename_still_focuses_on_it(d):
@@ -1473,7 +1473,7 @@ def test_o43_focus_on_an_ambiguous_name_pins_nothing(d):
 def test_o43_focus_on_a_clear_name_or_none_pins_it(d, said):
     lantern = _focus_setup(d)
     result = asyncio.run(_set_mode(d, said))
-    assert result == {"mode": "session", "pinned_to": "river-lantern/main"}
+    assert result == {"mode": "session", "pinned_to": "river-lantern/main", "shown_as": "One session"}
     assert d.REGISTRY.mode == "session" and d.REGISTRY.active is lantern
 
 
@@ -1721,7 +1721,7 @@ def test_r05_control_session_mode_still_refuses_everyone(d, monkeypatch):
     sent = record_dispatch(d, monkeypatch)
     open_gates(d, monkeypatch, "tell everyone to pull dev")
     result = asyncio.run(send(d, "Pull dev"))
-    assert sent == [] and result["error"].startswith("Not sent") and "orchestrator" in result["error"], result
+    assert sent == [] and result["error"].startswith("Not sent") and "all sessions" in result["error"], result
 
 
 def test_r06_a_paraphrased_replay_is_not_sent_to_the_other_clause(d, monkeypatch):

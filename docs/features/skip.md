@@ -34,10 +34,10 @@ before a yes can count, by the same rule as one you talked over.
 
 ## A switch drops what waited
 
-Moving to the orchestrator or to a session, by a click, a tap or by voice, stops Pointe at once and drops every message
+Moving to All sessions or to one session, by a click, a tap or by voice, stops Pointe at once and drops every message
 that waited to be said for the place you left. Nothing queued plays after the switch. The dropped lines stay in the
 conversation as text ("Not said, from billing: …"), and Pointe can still answer "what did billing say?". Going back to
-the orchestrator still gets the one short summary of what the other sessions said while you were focused
+All sessions still gets the one short summary of what the other sessions said while you were focused
 ([session mode](../how-it-works.md#session-mode-speaks-about-one-session)).
 
 ## The wire

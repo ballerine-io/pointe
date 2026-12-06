@@ -70,8 +70,8 @@ For work on the app itself, `apps/macos/build.sh --open` makes a Debug build in 
 
 - **The menu bar item** is the Chorus mark, dimmed with no call, with the number of sessions that wait beside it. Its
   menu has Connect, who needs you, Brain dump, Open Pointe, New Session, the call bubble and Settings.
-- **The window** (Open Pointe, ⌘O). Wide, it has the sessions on the left, grouped by machine, with Orchestrator or
-  Session over them and New session and Settings under them; click a session to make it the one the voice talks to,
+- **The window** (Open Pointe, ⌘O). Wide, it has the sessions on the left, grouped by machine, with All sessions or
+  One session over them and New session and Settings under them; click a session to make it the one the voice talks to,
   right-click it to rename it or take it off the voice. Narrow, the sessions are a strip over the conversation, as on
   the phone. The conversation is on the right; click something you said to fix it. A request shows its exact text with
   Deny and Approve. Approve asks for Touch ID or your password; Deny does not.

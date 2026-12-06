@@ -417,10 +417,10 @@ and their words are not shown or kept).
 - **It fails closed.** When it cannot tell (no model yet, a model error or a score slower than 0.6 s, under 0.3 s of
   audio, a damaged voiceprint), the speech counts as not yours for what the level guards. A tap, Face ID, the terminal
   and typed text still work, so this costs convenience, never control. Deleting the voiceprint turns the lock off.
-- **Only the owner adds a voiceprint.** The first one can be enrolled from anywhere. Once one is stored (damaged
-  counts), the phone key and a page opened over the TLS listener can start another only within a minute of a strong
-  match to it on the call, at any level: with the lock off a voiceprint still guards drive mode's yes, and it counts
-  as soon as the lock goes up. The page on this Mac is not limited. The apps also ask for Face ID first.
+- **Only the owner adds a voiceprint.** The first one can be enrolled from any client that reaches the daemon (the
+  page, the phone key, the Mac app). Once one is stored (damaged counts), the phone key and a page opened over the TLS
+  listener can start another only within a minute of a strong match to it on the call, at any level: with the lock
+  off a voiceprint still guards drive mode's yes, and it counts as soon as the lock goes up. The page on this Mac is not limited. The apps also ask for Face ID first.
 - **Meetings.** The meeting's owner is the one whose addressed words act (end the meeting, ask a session, speak to the
   room). With a voiceprint, a turn that strongly matches it binds the owner. Without one, a label is all Pointe has, so
   only the speaker of the words that started the meeting, or a tap on "That was me", becomes the owner; "Pointe, that's
@@ -537,7 +537,7 @@ meeting you started (it asks for consent and shows a recording indicator), the r
 vendor without a press; talking to Pointe outside the meeting stream still needs one. On the iPhone, Talk to Pointe
 (the Action button, a Control in Control Center or on the Lock Screen, the Home Screen widget, Back Tap, Siri) is a
 press too. It opens the app, so on a locked phone iOS asks for Face ID or the passcode before anything listens; with no
-call up it starts one, to the orchestrator. The call's Live Activity on the Lock Screen (Send, Cancel, Hang up) works
+call up it starts one, on All sessions. The call's Live Activity on the Lock Screen (Send, Cancel, Hang up) works
 without unlocking while a call is up, by design: anyone next to the locked phone can send or end a press you opened. Its
 Talk opens the app, and so needs the unlock. No part of this path approves anything (`tests/test_widget.py`). Settings
 → Talk from outside the app turns the start off.
@@ -1001,7 +1001,7 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
   Diffs read `HEAD` with `git cat-file`, never `git diff`, so a repository's filters and diff drivers do not run.
 - **Approve needs Face ID** or the passcode in the app; deny never does. One opt-in exception: with "Approve from notifications"
   on (`alerts.watch_approve`, off by default; the app asks for Face ID to turn it on), a notification's Approve needs an
-  unlocked iPhone or a watch on the wrist instead. The daemon accepts it (`via: "notification"`) only for a request it can
+  unlocked iPhone or the Apple Watch iOS mirrors it to instead. The daemon accepts it (`via: "notification"`) only for a request it can
   read out, bound to that request's id (`pointe/alerts.py`).
 - **What Face ID protects, and what it does not.** Every Face ID or passcode check in the app (Approve; starting,
   adding or joining sessions; night shift; a machine invite or revoke; lowering the voice lock, deleting a voiceprint

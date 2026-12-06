@@ -207,6 +207,15 @@
     const exact = [...(lead === null ? [] : [inboxMarked(lead)]), ...fields.map(f => inboxMarked(`${f.name}: ${f.value}`))].join('\n');
     return {tool, lead, fields, exact: lead === null && !fields.length ? rest : exact};
   }
+  // The same request on one line, as the card's first lines say it: "Bash: rm -rf build && make test", or the file's
+  // path, or else each field as "name: value". A further line of a value is joined with INBOX_CONT, never dropped, and
+  // the whole is cut at `max` characters. The sessions list shows it; the card below it shows all of it.
+  function inboxOneLine(raw, max = 120) {
+    const shown = inboxParsed(raw || ''), flat = v => inboxLines(v).join(' ' + INBOX_CONT);
+    const what = shown.lead !== null ? flat(shown.lead) : shown.fields.length ? shown.fields.map(f => `${f.name}: ${flat(f.value)}`).join(' · ') : flat(shown.exact);
+    const line = shown.tool ? `${shown.tool}: ${what}` : what;
+    return line.length > max ? line.slice(0, max - 1).trimEnd() + '…' : line;
+  }
 
   // Needs you: held requests first (a machine that is up before one that is not, then the longest waiting; one with no
   // item, from an older Mac, last), then what the agents reported, longest waiting first.

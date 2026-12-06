@@ -84,7 +84,7 @@ def test_ask_claude_code_never_goes_to_another_harness_in_the_thread(d, monkeypa
 def test_what_each_session_needs_covers_every_harness_and_names_the_mode(d):
     _three(d)
     needs = d._needs_now()
-    assert "orchestrator mode" in needs and all(name in needs for name in ("billing/main", "docs/main", "shop"))
+    assert "all-sessions mode" in needs and all(name in needs for name in ("billing/main", "docs/main", "shop"))
 
 
 def test_a_report_from_each_harness_is_read_with_its_own_label(d):

@@ -16,7 +16,7 @@ profile is `pointe/agent_profile.py`; the daemon wires them to the call (`daemon
 | | |
 |---|---|
 | Enter | "talk to mika", "I want to talk with mika", "דבר עם מיקה"; a tap on the agent on any screen |
-| Leave | "back", "go back", "orchestrator mode", "חזור", "תחזור לפוינט" |
+| Leave | "back", "go back", "all sessions", "חזור", "תחזור לפוינט" |
 | On the page | The conversation shows above the sessions while it is open: her reply with the said part marked, what is on screen only, Continue, Again, Stop, Back |
 | On the iPhone and the Mac | The conversation is the screen: her name as the header and what she is doing, your words and hers, Stop and Again in the bar, Continue on a reply that was cut, Back at the top (⌘[ on the Mac) |
 

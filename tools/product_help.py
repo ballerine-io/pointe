@@ -166,7 +166,7 @@ class Swift:
         text = self.file("Sessions.swift")
         title = re.search(r'\.sheetTitle\((?:"([^"]+)"|([A-Z]\w+\.\w+))\)', text)
         sheet = title.group(1) or self.resolve(title.group(2))[0]
-        picks = re.findall(r'Text\("(\w+)"\)\.tag\("(?:orchestrator|session)"\)', text)
+        picks = re.findall(r'Text\("([^"]+)"\)\.tag\("(?:orchestrator|session)"\)', text)
         swipe = _braced(text, text.index(".swipeActions"))
         bar = _braced(text, text.index(".toolbar", text.index(".sheetTitle")))  # its own buttons, named by a copy constant
         named = [x for expr in re.findall(r"Button\(([A-Z]\w+\.\w+)\)", bar) for x in self.resolve(expr)]
@@ -403,8 +403,8 @@ TOPICS = (
            "live activity", "dynamic island", "from the lock screen", "add a control", "talk to pointe",
            "מסך הנעילה", "מסך נעילה", "מרכז הבקרה", "וידג'ט", "ווידג'ט", "בלי לפתוח את האפליקציה"),
           "Add the Talk to Pointe control to Control Center, the Lock Screen or the Action button (iPhone Settings, "
-          "Action Button, Controls), or its widget to the Home Screen. One press opens Pointe talking to the "
-          "orchestrator, calling your Mac first if no call is up; press again or tap the mic to send. A locked iPhone "
+          "Action Button, Controls), or its widget to the Home Screen. One press opens Pointe on All sessions, "
+          "talking, calling your Mac first if no call is up; press again or tap the mic to send. A locked iPhone "
           "asks you to unlock first. A press never approves.",
           iphone=(("menu", "Talk from outside the app"),), mac=(),
           page_note="The page has no control or widget: on the iPhone, add the Talk to Pointe control or widget.",
@@ -645,15 +645,16 @@ TOPICS = (
           iphone=(("header", "Quick settings"),), page=(("top", "Quick settings"),),
           mac_where="the speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘8)",
           voice=("speak faster", "slow down", "normal speed"), doc="quick-settings.md"),
-    Topic("routing-mode", "Orchestrator or session mode", ("orchestrator mode", "session mode", "routing mode",
-                                                           "orchestrator", "pin a session", "talk to one session",
-                                                           "מצב תזמורת", "מצב סשן", "אורקסטרייטור"),
-          "Orchestrator mode sends each request to the session it is about; session mode sends everything to the "
+    Topic("routing-mode", "All sessions or one session", ("all sessions mode", "one session mode", "orchestrator mode",
+                                                          "session mode", "routing mode", "orchestrator", "pin a session",
+                                                          "talk to one session", "מצב תזמורת", "מצב סשן",
+                                                          "אורקסטרייטור"),
+          "All sessions sends each request to the session it is about; One session sends everything to the "
           "active session, unless you name another (then it goes there, and the focus moves with it), and speaks only "
           "about it: the other sessions' news waits as a count on the screen until you go "
-          "back to orchestrator mode or ask \"anything from the others?\".",
-          iphone=(("sessions", "Orchestrator|Session"), ("menu", "Sessions and mode")), page=(("side", "Orchestrator|Session"),),
-          voice=("orchestrator mode", "session mode"), tool="set_mode"),
+          "back to all sessions or ask \"anything from the others?\".",
+          iphone=(("sessions", "All sessions|One session"), ("menu", "Sessions and mode")), page=(("side", "All sessions|One session"),),
+          voice=("all sessions mode", "one session mode"), tool="set_mode"),
     Topic("switch-session", "Switch session", ("switch session", "change session", "go to session",
                                                "focus on a session", "active session", "לעבור לסשן", "להחליף סשן"),
           "Say \"switch to\" and the session's name, or tap it.",

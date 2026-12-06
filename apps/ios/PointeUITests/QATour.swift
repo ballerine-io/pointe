@@ -38,10 +38,11 @@ final class QATour: XCTestCase {
         sleep(5)  // the greeting
         shot("01-live")
 
-        // Orchestrator: the status line counts sessions; no single session is singled out.
+        // All sessions: the status line counts sessions; no single session is singled out.
         let line = app.descendants(matching: .any)["statusLine"]
         XCTAssertTrue(line.waitForExistence(timeout: 10))
-        XCTAssertTrue(line.label.contains("Orchestrating"), "orchestrator status line: \(line.label)")
+        XCTAssertTrue(line.label.range(of: #"\d+ sessions?"#, options: .regularExpression) != nil && !line.label.contains("Focused"),
+                      "all-sessions status line: \(line.label)")
 
         // Typing
         app.buttons["Type"].tap()
@@ -93,8 +94,8 @@ final class QATour: XCTestCase {
             .waitForExistence(timeout: 10), "session mode, focused")
         shot("07-focused")
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "All sessions")).firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS %@", "Orchestrating")).firstMatch
-            .waitForExistence(timeout: 10), "back to orchestrator")
+        XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label MATCHES %@", #".*\d+ sessions?.*"#)).firstMatch
+            .waitForExistence(timeout: 10), "back to all sessions")
         shot("08-orchestrating")
 
         // Sessions sheet: swipe to disconnect gamma

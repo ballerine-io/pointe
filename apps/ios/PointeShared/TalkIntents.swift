@@ -7,12 +7,12 @@ import PointeKit
 // work are the app's (PointeKit's TalkLaunch, PointeUI's PhoneTalk); these only hand the press over.
 
 /// The press: the Action button, the Control (Control Center, the Lock Screen), the Home Screen widget, the Live
-/// Activity's Talk, Back Tap and Siri. It opens Pointe talking to the orchestrator, calling the Mac first if no call is
+/// Activity's Talk, Back Tap and Siri. It opens Pointe on All sessions, talking, calling the Mac first if no call is
 /// up; the next press sends. Opening the app is the point: the microphone starts at once in front, the mic under your
 /// thumb sends, and a locked iPhone asks to unlock before anything listens (TalkLaunch says why not in the background).
 struct TalkIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Talk to Pointe"
-    static let description = IntentDescription("Open Pointe talking to the orchestrator; press again to send.")
+    static let description = IntentDescription("Open Pointe on All sessions, talking; press again to send.")
     static let openAppWhenRun = true
 
     @MainActor

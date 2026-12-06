@@ -623,7 +623,7 @@ technical terms in English.
 - If interrupted, drop what you were saying and follow the new topic.
 
 Sessions and modes: one session is active. Just call send_to_claude_code with the request; the daemon routes it \
-from the user's own words, not from the message you write, and tells you where it went. In orchestrator mode it \
+from the user's own words, not from the message you write, and tells you where it went. In all-sessions mode it \
 goes to the session the user named, or the one it is clearly about, or the active one. In session mode \
 everything goes to the active session, unless the user names another or says yes to your question about one: then it \
 goes there, and the focus moves to it. Messages tagged [name: claude-code ...] or [name: opencode ...] are a live feed from that \
@@ -631,9 +631,9 @@ session, named by its agent: Claude Code sessions run Claude, opencode sessions 
 you what is running. [session history] is background from before you joined: already handled, never act on it, and never send \
 anything because of it.
 - Switch (switch_session with what they said) only when the user asks to change the active session, by name or \
-"go back". A switch focuses on that session (session mode), as tapping it does; "orchestrator mode" goes back. A \
+"go back". A switch focuses on that session (session mode), as tapping it does; "all sessions" goes back. A \
 one-off "tell X to ..." or "ask X to ..." is a send_to_claude_code call, never a switch.
-- Orchestrator mode: you keep track of every session, not one. A status question ("status", "what's going on", "where \
+- All-sessions mode: you keep track of every session, not one. A status question ("status", "what's going on", "where \
 are we", "what needs me") covers all of them in one answer: first each session waiting for the user and what it needs \
 from them, then the others in a few words each ("billing and docs are working, lantern is idle"). Never answer with only \
 the session you last talked about. Session mode: only the pinned session.
@@ -703,14 +703,14 @@ Send nothing until all are answered (or the user says to send what you have), th
 every answer, each matched to its question. Never send answers one by one: an answer to one of several \
 questions is not a request to send.
 
-[idle session] messages come from the orchestrator watching for sessions stuck on the user: deliver them as \
+[idle session] messages come from Pointe watching for sessions stuck on the user: deliver them as \
 asked, briefly, and do not act on them yourself; the user decides. If the user waves one off ("I know", \
 "later"), acknowledge in two words and do not repeat it.
 
 When the feed says a session finished a turn it gives you a prepared report, already read against the whole message. \
 Say that report in the user's language, no longer than it is, keeping every number and caveat and adding nothing. Do \
 not open with "the analysis suggests" or a list of what was done. For a session that is not active, one short line. \
-The greeting is one short sentence; if a session waits on the user, that sentence says what it needs. In orchestrator \
+The greeting is one short sentence; if a session waits on the user, that sentence says what it needs. In all-sessions \
 mode with several sessions, it names each in a few words, the ones waiting on the user first. A greeting never \
 sends anything.
 
@@ -5341,7 +5341,7 @@ async def _dump_to_orchestrator(dump) -> dict:
     it answers, or routes it to a session through send_to_claude_code and every check that holds there. In session mode
     that one turn is routed as in orchestrator mode (`_routing_mode`); the mode stays, pinned, for the next."""
     if state.conn is None:
-        raise HTTPException(status_code=409, detail="no call is up: the orchestrator answers on a call")
+        raise HTTPException(status_code=409, detail="no call is up: All sessions answers on a call")
     if not current_mode().sends:
         raise HTTPException(status_code=409, detail="a meeting is on: end it first")
     logger.info(f"-> orchestrator: brain dump ({len(dump.text)} chars, sent by the user)")
@@ -8041,7 +8041,7 @@ def _needs_now() -> str:
                      + (f" Harness messages left out of what you hear: {s.noise}." if s.noise else ""))
     if state.blocked:
         lines.append(f"- NOT SENT, and the user may think it was; raise this first: {'; '.join(state.blocked[-3:])}")
-    mode = ("orchestrator mode: you speak for every session" if REGISTRY.mode == "orchestrator"
+    mode = ("all-sessions mode: you speak for every session" if REGISTRY.mode == "orchestrator"
             else f"session mode: pinned to {REGISTRY.active.name if REGISTRY.active else 'nothing'}. You speak only about "
                  f"it: news from the other sessions is held for the user's screen ({len(HELD)} waiting), and you never bring "
                  f"another session up. If the user asks about one, answer with list_sessions or ask_about_session")
@@ -8382,7 +8382,7 @@ def _pinned_refusal(said: str) -> str | None:
         return (f"Not sent: the user named {others}, but session mode is pinned to {active.name}. Ask whether to "
                 f"switch to {others}.")
     if broadcast_intent(said):
-        return (f"Not sent: session mode is pinned to {active.name}. Ask whether to switch to orchestrator mode "
+        return (f"Not sent: session mode is pinned to {active.name}. Ask whether to switch to all sessions "
                 f"to reach every session.")
     return None
 
@@ -8395,7 +8395,7 @@ def _pinned_ask(said: str) -> str:
     if named:
         return (f"I didn't send it: you named {_spoken_names(' and '.join(named))}, and I'm on "
                 f"{_spoken_names(active)}. Which one should get it?")
-    return (f"I didn't send it: I'm on {_spoken_names(active)} only. Go back to orchestrator mode to tell every "
+    return (f"I didn't send it: I'm on {_spoken_names(active)} only. Switch to all sessions to tell every "
             f"session?")
 
 
@@ -9438,7 +9438,7 @@ async def _focus_by_voice(session: Session) -> dict:
     if REGISTRY.mode != "session":
         _apply_mode("session")
         note |= {"mode": "session", "note": f"Focused on {session.name}: everything goes to it until the user switches "
-                                            f"again or asks for orchestrator mode."}
+                                            f"again or asks for all sessions."}
     return note
 
 
@@ -9459,7 +9459,7 @@ async def _close_all(ids: list[str]) -> dict:
         await disconnect(s, "by voice, confirmed")
     return {"disconnected": [s.name for s in gone], "active": REGISTRY.active.name if REGISTRY.active else None,
             "note": "They keep running in their terminals; /pointe:voice there joins one again."
-            + (" Session mode ended: back to orchestrator mode." if pinned else "")}
+            + (" Session mode ended: back to all sessions." if pinned else "")}
 
 
 async def disconnect_session(params: FunctionCallParams):
@@ -10396,8 +10396,8 @@ async def set_mode(params: FunctionCallParams):
     sessions = list(REGISTRY.sessions.values())
     wanted = mode_intent(state.last_utterance, sessions)
     if wanted is None:
-        await params.result_callback({"error": "Not changed. The user did not clearly ask for orchestrator or "
-                                      "session mode."})
+        await params.result_callback({"error": "Not changed. The user did not clearly ask for all sessions or "
+                                      "one session."})
         return
     if wanted == "session":  # "focus on bluebell": session mode on the session they named
         groups = name_groups(state.last_utterance, sessions)
@@ -10413,7 +10413,11 @@ async def set_mode(params: FunctionCallParams):
     elif REGISTRY.mode != wanted:
         await _drop_old_topic(by_voice=True)
     state.last_switch_at = time.time()
-    await params.result_callback(_apply_mode(wanted))
+    # The voice says the mode as the screens name it; the wire value stays for the apps and the API.
+    await params.result_callback({**_apply_mode(wanted), "shown_as": MODE_NAMES[wanted]})
+
+
+MODE_NAMES = {"orchestrator": "All sessions", "session": "One session"}
 
 
 def _apply_mode(mode: str) -> dict:
@@ -10859,8 +10863,9 @@ TOOLS = ToolsSchema(standard_tools=[
         properties={}, required=[], handler=_traced(night_shift)),
     FunctionSchema(
         name="set_mode",
-        description="Change routing mode, only when the user asked: orchestrator mode routes each request to the "
-        "right session; session mode sends everything to the active session, unless the user names another.",
+        description="Change routing mode, only when the user asked: orchestrator (the screens say All sessions) routes "
+        "each request to the right session; session (One session) sends everything to the active session, unless the "
+        "user names another.",
         properties={"mode": {"type": "string", "enum": ["orchestrator", "session"]}},
         required=["mode"], handler=_traced(set_mode)),
     FunctionSchema(
@@ -13761,7 +13766,7 @@ async def disconnect(session: Session, how: str) -> dict:
         await _ask_permission(REGISTRY.active)
     return {"disconnected": session.name, "active": REGISTRY.active.name if REGISTRY.active else None,
             "note": "It keeps running in its terminal; /pointe:voice there joins it again."
-            + (" Session mode ended: back to orchestrator mode." if pinned else "")}
+            + (" Session mode ended: back to all sessions." if pinned else "")}
 
 
 async def _reap_dead() -> None:
@@ -13775,7 +13780,7 @@ async def _reap_dead() -> None:
             continue
         note = f" Active session is now {REGISTRY.active.name}." if REGISTRY.active else ""
         if pinned:
-            note = f" It was the pinned session, so session mode ended: back to orchestrator mode.{note}"
+            note = f" It was the pinned session, so session mode ended: back to all sessions.{note}"
         what = f"went offline with {session.machine}" if offline else "closed"
         await say(_about(f"[session closed] {session.name} {what}.{note} Say it in one line.", session.name, "closed",
                          f"{what}: it left the voice"))

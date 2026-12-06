@@ -83,7 +83,7 @@ def test_this_macs_own_page_shows_no_round_trip():
     async def script(stub, page):
         return await page.eval("document.getElementById('sub').textContent")
     sub = _page(fixture(sessions=2, talk=2, connected=True), script)
-    assert "ms" not in sub and sub.startswith("Orchestrating 2 sessions"), sub
+    assert "ms" not in sub and sub.startswith("2 sessions"), sub
 
 
 KEYS = {"line": "Setup: Free start. Every role is filled.", "setup": "free",

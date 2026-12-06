@@ -64,7 +64,7 @@ without them.
   or "offline since 14:02", and how many sessions need you. On the page a click folds a group; in the app the Sessions
   sheet has a section per machine.
 - **Filter chips** at the top: `All · studio · devbox · laptop`. One tap shows only that machine's sessions and narrows
-  the "Orchestrating N sessions" line. A chip is a view only: it sends nothing and changes no mode.
+  the "N sessions" line. A chip is a view only: it sends nothing and changes no mode.
 - Each session carries a **machine tag** while more than one machine has sessions.
 - An approval card, and its notification, say **"shop · devbox needs approval"**.
 - In the app, hold a session chip and choose "Sessions on devbox" to open the Sessions sheet on that machine.
@@ -108,7 +108,7 @@ machine checks again before it answers a prompt:
 - A **notification's Approve** counts only for a request that machine can read out.
 - A **tap** on the page or in the app is trusted from your voice, as a tap on its own sessions is. What the card
   shows is the request with credentials masked; the exact request is in the session's own terminal.
-- A **no** from anywhere denies.
+- A **no** from any of your screens, or by voice, denies.
 
 To answer unreadable prompts only in that machine's terminal, set `"remote_taps": "readable_only"` in its
 `~/.claude-voice/config.json`. Then a tap can approve only what could have been read out. `/pointe:doctor` on that

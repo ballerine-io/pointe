@@ -1,7 +1,7 @@
-# Wrist approvals and desktop alerts
+# Watch and desktop alerts
 
-A session needs you: your watch taps, it shows what the session wants to run, and you deny or, if you allow it, approve
-from the wrist. On the desktop, the same event is a notification that brings the page forward.
+A session needs you: your iPhone, and the Apple Watch iOS mirrors it to, shows what the session wants to run, and you
+deny or, if you allow it, approve from the notification. On the desktop, the same event is a notification that brings the page forward.
 
 This is version 1: iPhone notifications that iOS mirrors to an Apple Watch, and browser notifications on the Mac. There
 is no native watchOS app yet. The rules live in `pointe/alerts.py`; `pointe/daemon.py` builds the attention list from them and checks
@@ -14,7 +14,7 @@ an Approve that comes from a notification.
   shown; a click brings the page forward. Approving stays a click on the card.
 - **iPhone:** Settings (•••) → Alerts → "Alerts on this iPhone" (off until you turn it on). The app posts a local notification
   when a session needs you and the app is not on screen, and withdraws it when the item is answered. iOS mirrors it to
-  a watch on your wrist while the iPhone is locked.
+  the Apple Watch while the iPhone is locked and the app is alive (see "What it cannot do" below).
 - **Mac app:** Settings (••• at the top, or ⌘,) → Alerts → "Alerts on this Mac". A notification when a session needs
   you and the window is not in front, with Deny on it. The app keeps checking from the menu bar, so alerts arrive with
   the window closed. A click opens the window.
@@ -36,12 +36,12 @@ an [agent](../agents.md) that replied while no call was up (only with agents on:
   model's description. That text may hold a secret. A request that cannot be read out shows only
   `"<Tool>: open Pointe to see the exact request"`. A credential-like value is never shown or said.
 - **Approve from a notification** is offered only when the setting is on and the request is one Pointe can read out:
-  exactly what a spoken yes could approve. It needs an unlocked iPhone, or a watch on the wrist, instead of Face ID. The
+  exactly what a spoken yes could approve. It needs an unlocked iPhone, or the Apple Watch iOS mirrors it to, instead of Face ID. The
   daemon accepts it (`via: "notification"`) only for that request's id. Anything else needs the app (Face ID) or the page.
 - **Deny** is always offered for a permission, and is the first action.
 - **A prompt in a session's terminal** has no actions and fixed words ("A permission prompt in its terminal. Answer it
   there."): Pointe does not hold that prompt, so nothing here could answer it. One you answer at the keyboard within 15
-  seconds never alerts, and a dialog you may have opened yourself never does. On a call, in orchestrator mode, the voice
+  seconds never alerts, and a dialog you may have opened yourself never does. On a call, in all-sessions mode, the voice
   says it once the room is quiet, like any session stuck on you.
 - **Quiet while you are at the Mac.** The phone, and the page opened on another device, post nothing while this Mac had
   keyboard, mouse or trackpad input in the last 60 seconds (IOKit's HIDIdleTime, read with `ioreg` at most every 5

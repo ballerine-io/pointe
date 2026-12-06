@@ -780,7 +780,7 @@ def test_a_row_that_scrolls_sideways_fades_where_more_is_hidden():
 
 
 def test_a_mac_that_stopped_answering_leaves_no_stale_sessions_line_and_an_empty_briefing_list_no_heading():
-    """QA round 5: 'Orchestrating 4 sessions · 1 needs you' stayed under 'Pointe is not answering', and the Briefing
+    """QA round 5: '4 sessions · 1 needs you' stayed under 'Pointe is not answering', and the Briefing
     sheet said 'Last 7 briefings' over 'No briefings yet.'"""
     status = fixture(sessions=4, talk=2, approval=True, connected=True)
     down = ("window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));"

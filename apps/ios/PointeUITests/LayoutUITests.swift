@@ -231,8 +231,8 @@ final class LayoutUITests: XCTestCase {
             XCTAssertTrue(app.buttons[name].exists, "\(name) is a named button")
         }
         let line = app.descendants(matching: .any)["statusLine"].firstMatch
-        XCTAssertTrue(line.label.contains("Listening") && line.label.contains("Orchestrating 3 sessions"), line.label)
-        XCTAssertTrue(app.buttons["All sessions, orchestrator mode, on"].exists, "the All chip says its mode")
+        XCTAssertTrue(line.label.contains("Listening") && line.label.contains("3 sessions"), line.label)
+        XCTAssertTrue(app.buttons["All sessions mode, on"].exists, "the All chip says its mode")
         XCTAssertTrue(text(app, "river-lantern, needs you").exists, "a session chip says its name and state")
         XCTAssertTrue(text(app, "Pointe: Docs is on it.").exists, "a reply is read as Pointe's")
         XCTAssertTrue(text(app, "You: ").exists, "a turn of yours is read as yours")
@@ -242,7 +242,7 @@ final class LayoutUITests: XCTestCase {
     /// own container, beside Settings and never inside it, and a plain tap on one lands.
     func testTheSessionChipsAreTheirOwnElementsInStripOrder() {
         let app = launch("call")
-        let chips = ["All sessions, orchestrator mode, on", "river-lantern, needs you", "billing/main, working", "docs, idle"]
+        let chips = ["All sessions mode, on", "river-lantern, needs you", "billing/main, working", "docs, idle"]
         let strip = app.scrollViews.containing(.button, identifier: "harnessMark.codex").firstMatch
         XCTAssertTrue(strip.exists && strip.identifier != "conversation", "the chips sit in a strip of their own")
         XCTAssertEqual(strip.buttons.allElementsBoundByIndex.map(\.label), chips, "in strip order")

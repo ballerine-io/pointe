@@ -1009,7 +1009,7 @@ struct CallView: View {
         let needs = machines.needingYou(machineFilter)
         let count = shown.count
         let on = machines.machine(machineFilter).map { " on \($0)" } ?? (machines.valid(machineFilter) == nil ? "" : " of yours")
-        return "Orchestrating \(count) session\(count == 1 ? "" : "s")\(on)" + (needs > 0 ? " · \(needs) need\(needs == 1 ? "s" : "") you" : "") + health
+        return "\(count) session\(count == 1 ? "" : "s")\(on)" + (needs > 0 ? " · \(needs) need\(needs == 1 ? "s" : "") you" : "") + health
     }
 
     /// Why the device asks who is there. iOS shows the reason as its own sentence; macOS puts it after "Pointe is trying

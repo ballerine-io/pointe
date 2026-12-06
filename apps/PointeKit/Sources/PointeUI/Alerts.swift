@@ -34,7 +34,7 @@ enum AlertCopy {
     static let phone = "Alerts on this iPhone"
     static let watchApprove = "Approve from notifications (iPhone and Apple Watch)"
     static let help = "A notification shows what Pointe would read out, never the hidden full text. Its Approve needs an "
-        + "unlocked iPhone or a watch on your wrist instead of Face ID, and only for a request Pointe can read out; anything "
+        + "unlocked iPhone, or the Apple Watch iOS mirrors it to, instead of Face ID, and only for a request Pointe can read out; anything "
         + "else opens the app. Phone alerts need the call to be up or the app open."
     static let suspended = "With the call down and Pointe in the background, iOS lets it check only now and then, at times "
         + "iOS picks, and not at all after you swipe it away."

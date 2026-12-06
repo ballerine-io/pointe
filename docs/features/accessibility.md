@@ -9,7 +9,7 @@ the Mac, and which test keeps it.
 Every control of the call screen has a name VoiceOver (or a browser's screen reader) can say: the microphone, mute,
 skip, the mode switch above the mic, the bottom bar, the session chips and rows, the request's Approve and Deny, the
 composer and Settings. A button drawn as a symbol or as "×" or "•••" carries a name of words. The state line is one
-element, read as "Thinking…, Orchestrating 3 sessions", and the page says it again when it changes (`role="status"`).
+element, read as "Thinking…, 3 sessions", and the page says it again when it changes (`role="status"`).
 A session's agent is read as "runs on Codex".
 
 VoiceOver speaks through the same speaker as Pointe. Pointe does not lower its voice for VoiceOver and VoiceOver does
