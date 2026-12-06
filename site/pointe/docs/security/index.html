@@ -727,6 +727,11 @@ by voice, but only the terminal approves.</p>
   you is trusted; the Keychain keeps the keys off disk in plain text and out of other users' reach.</p>
 </li>
 <li>
+<p>The sinks' secrets (the ntfy access token, the Telegram bot token, the webhook URL and its signing secret) are
+  Keychain items too, <code>pointe.sink.*</code>, read only while their sink is on; <code>prefs.json</code> never holds them, and a log
+  names a sink and an HTTP status, never its URL. <code>pointe uninstall</code> removes them.</p>
+</li>
+<li>
 <p>They are not in command lines: scripts pass the token to <code>curl</code> through <code>--config</code>.</p>
 </li>
 <li>The page shows vendor errors with key values replaced. Logs hold an error's text as the vendor wrote it, and a
@@ -761,6 +766,10 @@ by voice, but only the terminal approves.</p>
 <tr>
 <td>When you add sessions by voice and a few fit about as well: each one's title, folder name, age and up to 8 keywords (at most 8 sessions, never a transcript)</td>
 <td>The gate vendor</td>
+</tr>
+<tr>
+<td>With a sink on (Settings, Alerts; each off by default): one message per thing that needs you while you are away from the Mac, in fixed words with session names ("billing needs approval"), plus the read-out form only if you add it, never anything credential-like</td>
+<td>The ntfy server (<code>ntfy.sh</code> by default), Telegram (<code>api.telegram.org</code>) or your webhook's host. Nothing comes back: a message cannot answer anything (<code>pointe/sinks.py</code>, <code>tests/test_sinks.py</code>)</td>
 </tr>
 </tbody>
 </table></div>
