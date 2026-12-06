@@ -52,10 +52,12 @@ The session first says "Pointe is installed. Run /pointe:setup to finish." Setup
 
 Your phone, the Mac app and faster setups come after, as optional extras: `/pointe:setup phone`, `/pointe:setup apps`.
 
-**No key yet.** Pointe starts without one. The page, the inbox, approvals and alerts work; only a call needs a key. The
-page and the apps say **Add a voice** where they would say Connect: on the Mac it opens the vendor's key page and the key
-window, checks the key and restarts Pointe on it. The start and `pointe open` say the same as a command:
-`pointe key gemini`.
+**No key yet.** Pointe starts without one. The page, approvals, holds and sessions waiting at a terminal work; a
+call, and what Pointe reads with a model (question alerts, reports), need a key. The page and the apps say **Add a
+voice** where they would say Connect: on the Mac it opens the vendor's key page and the key window, checks the key and
+restarts Pointe on it. The start and `pointe open` say the same as a command: `pointe key gemini`. A key saved any other
+way is found when a call starts, or when the page or the Mac app comes back to the front. A Keychain that is locked, or
+that waits for Always Allow, is said as that, and Pointe asks it again.
 
 ## 3. The first call
 
