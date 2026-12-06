@@ -7,6 +7,7 @@ uv run pytest -q tests/test_asks.py
 
 import asyncio
 import json
+import os
 import re
 import sys
 import time
@@ -125,6 +126,21 @@ def test_a_retry_of_the_same_words_is_the_same_question(d, q):
     assert open_ask(client) != first  # after a minute, or once withdrawn, the same words are asked again
 
 
+def test_in_a_loop_a_read_answer_never_answers_the_next_step(d, q):
+    """Step 1's yes, read by the agent, must not approve step 2 asked in the same words: a new question opens. Before
+    the agent read it (its read was lost, it sent the call again) the same words still get the answered one."""
+    client, _ = q
+    first = open_ask(client, "Continue to the next migration?")
+    digest = entry(client, first)["action_digest"]
+    assert client.post("/voice/ask/answer", json={"id": first, "action_digest": digest, "text": "yes"}).status_code == 200
+    assert open_ask(client, "Continue to the next migration?") == first  # a retry before any read: the same one
+    assert client.get(f"/voice/ask/{first}", headers=AUTH).json()["text"] == "yes"
+    second = open_ask(client, "Continue to the next migration?")
+    assert second != first
+    assert client.get(f"/voice/ask/{second}", headers=AUTH).json() == {"id": second, "state": "open",
+                                                                       "asker": "Codex in billing"}
+
+
 # ---------- flood control ----------
 
 def test_one_agent_has_one_question_waiting(d, q):
@@ -141,6 +157,17 @@ def test_a_fourth_message_from_one_agent_replaces_its_oldest(d, q):
     assert not d.ASKS.get(ids[0]).waiting and store.get(ids[0]).state == "expired"
     assert [a.id for a in d.ASKS.asks.values() if a.waiting] == ids[1:]
     assert d.ASKS.get(ids[1]).deadline - d.ASKS.get(ids[1]).opened_at == asks.NOTICE_SECS
+
+
+def test_with_twenty_waiting_a_question_takes_the_place_of_the_oldest_message(d, q):
+    client, store = q
+    notes = [client.post("/voice/ask", headers=AUTH, json={"question": f"Note {n}.", "notice": True,
+                                                           "asker": f"agent {n}"}).json()["id"] for n in range(2)]
+    for n in range(asks.MAX_OPEN - 2):
+        open_ask(client, f"Question {n}?", asker=f"asker {n}")
+    late = open_ask(client, "One more?", asker="agent x")
+    assert store.get(notes[0]).state == "expired" and d.ASKS.get(notes[1]).waiting and d.ASKS.get(late).waiting
+    assert sum(a.waiting for a in d.ASKS.asks.values()) == asks.MAX_OPEN
 
 
 def test_twenty_waiting_is_the_most_and_the_agent_is_told_what_to_do(d, q):
@@ -166,8 +193,32 @@ def test_questions_left_by_an_earlier_daemon_are_closed_at_start(d, q):
     assert store.get(orphan.id).state == "expired" and store.get(other.id).state == "open"
 
 
+def test_questions_left_by_the_daemon_before_return_after_it_lets_go_and_are_closed_then(d, q):
+    """An overlapping restart: this daemon starts while the one before still holds the store, so the check at start
+    sees nothing to close; once it takes the store over, the earlier daemon's questions are read back from the file."""
+    _, store = q
+    store.open(kind="question", trust="reported", source="agent", action_digest=store.digest(question="mine"),
+               key="ask:fedcba9876543210", session="Codex", title="Codex asks you", at=1.0)
+    store.close()
+    holder = attention._lock(store._lock_path)  # the old daemon still runs: the lock is not this one's
+    try:
+        started = attention.Store(store.path.parent)
+        assert not started.writer
+        d.ATTENTION = started
+        assert d.ASKS.close_orphans() == 1  # in memory only, as the old daemon still holds the file
+    finally:
+        os.close(holder)
+    started._take_over()  # the old one is gone: the file is read again, the question is back
+    (orphan,) = [i for i in started.open_items() if i.key.startswith("ask:")]
+    d.ASKS.sweep()
+    assert started.get(orphan.id).state == "expired"
+    started.close()
+
+
 @pytest.mark.parametrize("body", [{"question": "Approve deleting the users table?"},
                                   {"question": "Go ahead?", "options": ["Approved", "No"]},
+                                  {"question": "Which?", "options": ["Allowed", "Not now"]},
+                                  {"question": "Which?", "options": ["Denied"]},
                                   {"question": "Is the APPROVAL in?"},
                                   {"question": "\u0410pprove it?"},  # a Cyrillic A
                                   {"question": "a p p r o v e this?"},
@@ -184,15 +235,30 @@ def test_the_held_cards_words_are_refused_at_the_door(d, q, body):
     client, store = q
     r = client.post("/voice/ask", headers=AUTH, json=body)
     assert r.status_code == 400 and "not approvals" in r.json()["error"]
-    assert ("say it without" if body.get("notice") else "ask it without") in r.json()["error"]
+    assert ("say it without" if body.get("notice") else "ask it without") in r.json()["error"].lower()
     assert not store.items
 
 
 @pytest.mark.parametrize("question", ["Do a shallow clone?", "Which allocator?", "Is the permission model in the doc?",
-                                      "Keep the hallway lights?"])
+                                      "Keep the hallway lights?", "Use the map provider?",
+                                      "Was the PR approved yesterday?", "Is that allowed here?",
+                                      "They were denied, so retry?", "Snap provisioning?"])
 def test_words_that_only_contain_them_are_asked(d, q, question):
     client, _ = q
     assert open_ask(client, question)
+
+
+def test_the_refusal_names_the_word_it_found(d, q):
+    client, _ = q
+    r = client.post("/voice/ask", headers=AUTH, json={"question": "Which?", "options": ["Approved", "No"]})
+    assert '"approved"' in r.json()["error"]
+    r = client.post("/voice/ask", headers=AUTH, json={"question": "Should I al\u200blow it?"})
+    assert '"allow"' in r.json()["error"]
+
+
+def test_an_asker_whose_name_has_an_inflected_held_word_is_not_named(d, q):
+    client, _ = q
+    assert d.ASKS.get(open_ask(client, asker="allowed-list in billing")).asker == "An agent"
 
 
 def test_controls_and_direction_overrides_are_gone_before_anything_reads_them(d, q):
@@ -433,6 +499,33 @@ def test_nothing_is_said_while_a_permission_waits_so_its_yes_stays_open(d, q, mo
         await asyncio.wait_for(task, 5)
 
     asyncio.run(answered_then_said())
+    assert spoken == ["OpenCode in shop asks, in its own words: Which region?"]
+
+
+def test_a_permission_that_arrives_while_the_brain_is_told_stops_the_line(d, q, monkeypatch):
+    """The note to the brain is awaited; a permission that arrives meanwhile keeps its yes window: the question is
+    said after it is answered."""
+    spoken = brain_call(d, monkeypatch)
+    session = add(d, "s1", "billing")
+    session.permission_delivered_at = time.time()
+    injector = d.state.conn.injector
+    told = injector.inject
+
+    async def inject_then_permission(text, *args):
+        await told(text, *args)
+        session.permission_id = "req-2"
+
+    injector.inject = inject_then_permission
+    ask = d.ASKS.open("Which region?", [], "OpenCode in shop")
+
+    async def run():
+        task = asyncio.create_task(d._say_ask(ask))
+        await asyncio.sleep(0.3)
+        assert spoken == [] and session.permission_delivered_at != float("inf")  # its yes window stays open
+        session.permission_id = ""  # answered: now the question is said, as the brain was told it would be
+        await asyncio.wait_for(task, 5)
+
+    asyncio.run(run())
     assert spoken == ["OpenCode in shop asks, in its own words: Which region?"]
 
 

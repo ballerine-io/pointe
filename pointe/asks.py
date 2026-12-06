@@ -48,7 +48,10 @@ SAME_SECS = 60.0  # the same words from the same agent this soon are the same qu
 # Rule 1 of attention.py: a reported item never shares the held card's words, also not in the agent's own words. Read
 # from a skeleton (NFKC, case folded, marks and invisible characters gone, look-alike letters mapped), so "Аpprove" with
 # a Cyrillic A, "a p p r o v e" and "ALL0W" are caught as the words they look like.
+# Options and the asker's name hold none of these words in any form; a question, only the plain ones: "Was it approved?"
+# and "Is that allowed?" are questions, "Approve it?" and "Allow the push?" ask for a held card's answer.
 _HELD = re.compile(r"^(?:(?:dis|un|pre)?approv|(?:dis)?allow|permit|den(?:y|ies|ied|ying)$)")
+_PLAIN = re.compile(r"^(?:(?:dis|un|pre)?approv(?:e|al|als)|(?:dis)?allow|permit|deny)$")
 _SPELLED = re.compile(r"approv|allow|permit|deni|deny")
 _STRIPPED = re.compile("[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\u2028\u2029]")  # controls, bidi overrides
 _INVISIBLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2060-\u2064"
@@ -81,9 +84,11 @@ COPY = {
     "failed": "The answer did not reach Pointe. Try again.",
     "gone": "That question is no longer waiting.",
 }
-NO_APPROVE = ("Pointe passes questions, not approvals: ask it without the words approve, allow, deny or permit. A "
-              "permission to run something is the agent's own prompt, which Pointe holds for the user on its own.")
-NO_APPROVE_NOTICE = ("Pointe passes messages, not approvals: say it without the words approve, allow, deny or permit.")
+NO_APPROVE = ("Pointe passes questions, not approvals: it found \"{word}\". Ask it without the words approve, allow, "
+              "deny or permit. A permission to run something is the agent's own prompt, which Pointe holds for the user "
+              "on its own.")
+NO_APPROVE_NOTICE = ("Pointe passes messages, not approvals: it found \"{word}\". Say it without the words approve, "
+                     "allow, deny or permit.")
 
 
 @dataclass
@@ -101,6 +106,7 @@ class Ask:
     option: str = ""  # the option they named, when they named exactly one
     via: str = ""
     closed_at: float = 0.0
+    delivered: bool = False  # the agent read its answer: the same words now open a new question
     waiters: list = field(default_factory=list, repr=False)  # (loop, future) of each read waiting for the outcome
 
     @property
@@ -126,8 +132,9 @@ def skeleton(text: str) -> str:
     return "".join(c for c in folded if not unicodedata.combining(c)).translate(_LOOKALIKE)
 
 
-def says_held_word(text: str) -> bool:
-    """The text says approve, allow, deny or permit, in any form a person reads as one of them."""
+def says_held_word(text: str, plain: bool = False) -> str:
+    """The word, as read, when the text says approve, allow, deny or permit in a form a person reads as one of them;
+    else "". `plain`: only the plain forms count (a question's words), not "approved" or "allowed"."""
     words, spelled, run = re.findall(r"[a-z]+", skeleton(text)), [], ""
     for word in words + [""]:  # letters spelled one at a time ("a p p r o v e", "I d.e.n.y") are read as one run
         if len(word) == 1:
@@ -135,8 +142,9 @@ def says_held_word(text: str) -> bool:
         elif run:
             spelled.append(run)
             run = ""
-    return (any(_HELD.match(w) for w in words) or any(_SPELLED.search(r) for r in spelled)
-            or "approv" in "".join(words))
+    found = [w for w in words if (_PLAIN if plain else _HELD).match(w)] + [m.group() for r in spelled
+                                                                             if (m := _SPELLED.search(r))]
+    return found[0] if found else ""
 
 
 def asker_name(raw) -> str:
@@ -201,20 +209,23 @@ class Asks:
             raise Refused("A message has no options: ask a question for a choice.")
         if not isinstance(options, list) or len(options) > MAX_OPTIONS or not all(0 < len(o) <= MAX_OPTION for o in options):
             raise Refused(f"Options are a list of at most {MAX_OPTIONS} short choices of up to {MAX_OPTION} characters.")
-        if says_held_word(question) or any(says_held_word(o) for o in options):
-            raise Refused(NO_APPROVE_NOTICE if notice else NO_APPROVE)
+        if word := says_held_word(question, plain=True) or next(filter(None, map(says_held_word, options)), ""):
+            raise Refused((NO_APPROVE_NOTICE if notice else NO_APPROVE).format(word=word))
         now = time.time() if now is None else now
         self.sweep(now)
         store, name = self.store(), asker_name(asker)
         mine = [a for a in self.asks.values() if a.asker == name and a.notice == notice]
         for same in mine:  # a retry of the same words: the same question, not a second one
             if (same.question, same.options) == (question, options) and now - same.opened_at < SAME_SECS \
-                    and same.outcome in ("open", "answered"):
-                return same
+                    and (same.waiting or (same.outcome == "answered" and not same.delivered)):
+                return same  # answered: only until the agent read the answer, or step 1's yes answers step 2
         waiting = [a for a in mine if a.waiting]
         if waiting and not notice:
             raise Busy(f"{name} already has a question waiting for the user. Wait for its answer before asking another.")
         replaced = min(waiting, key=lambda a: a.opened_at) if notice and len(waiting) >= MAX_NOTICES else None
+        notes = [a for a in self.asks.values() if a.waiting and a.notice]
+        if replaced is None and not notice and notes and sum(a.waiting for a in self.asks.values()) >= MAX_OPEN:
+            replaced = min(notes, key=lambda a: a.opened_at)  # a question waits for words; a message only informs
         if sum(a.waiting for a in self.asks.values()) - (replaced is not None) >= MAX_OPEN:
             raise Busy(f"Pointe already holds {MAX_OPEN} questions and messages from agents for the user. Wait a few "
                        "minutes, then ask again, and send fewer.")
@@ -272,6 +283,7 @@ class Asks:
             finally:
                 ask.waiters.remove(entry)
         self.sweep()
+        ask.delivered = ask.delivered or ask.outcome == "answered"
         return ask
 
     def cancel(self, ask_id: str) -> Ask:
@@ -290,6 +302,7 @@ class Asks:
                 self._close(ask)
             if not ask.waiting and now - (ask.closed_at or now) > KEPT_SECS:
                 del self.asks[ask.id]
+        self.close_orphans()  # also here: after an overlapping restart the earlier daemon's come back with its file
 
     # ---- clients ----
 

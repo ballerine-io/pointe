@@ -10949,13 +10949,18 @@ async def _say_ask(ask) -> None:
         return (any(s.permission_id for s in REGISTRY.sessions.values()) or state.holding
                 or (PREFS.get("microphone") == "ptt" and state.ptt.open))
 
-    while ask.waiting and state.conn is not None and time.time() < ask.deadline and held():
-        await asyncio.sleep(ASK_SAY_POLL_SECS)
-    if (not ask.waiting or state.conn is None or state.meeting is not None or current_mode().speech != "free"
-            or held()):
+    async def free() -> bool:
+        while ask.waiting and state.conn is not None and time.time() < ask.deadline and held():
+            await asyncio.sleep(ASK_SAY_POLL_SECS)
+        return not (not ask.waiting or state.conn is None or state.meeting is not None
+                    or current_mode().speech != "free" or held())
+
+    if not await free():
         return
     if FRONT == "brain" and state.front is not None:
         await state.conn.injector.inject(asks.read_out_prompt(ask, said=True), False)
+        if not await free() or state.front is None:  # a permission that came while the brain was told goes first
+            return
         await state.front._speak(ASKS.spoken(ask), f"ask:{ask.id}")  # an id: no read-back takes its place
     else:
         await say(asks.read_out_prompt(ask))
