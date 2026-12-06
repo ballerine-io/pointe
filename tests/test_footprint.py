@@ -553,16 +553,21 @@ def test_the_flag_and_the_label_are_the_apps():
 
 # ---------- the Twingate connector ----------
 
-def _docker(box, container: bool = True, image: bool = True, down: bool = False) -> Path:
-    """A fake docker: the container and the image exist or not; `rm -f` and `rmi` are recorded, with whether the state
-    folder (which names the container) was still there."""
+def _docker(box, container: bool = True, image: bool = True, down: bool = False, label: str = "voice-connector",
+            context: str = "colima") -> Path:
+    """A fake docker in the context `context`: the container (with the label io.ballerine.pointe=`label`) and the image
+    exist or not. Each command that changes something is recorded, with whether the state folder (which names the
+    container) was still there. `ps` answers the container's id only for the label and the name it was asked for."""
     log = box.home.parent / "docker-calls"
     (box.fake / "docker").write_text(f"""#!/bin/sh
 [ -d "{box.state}" ] && s=with-state || s=no-state
 {'echo "Cannot connect to the Docker daemon" >&2; exit 1' if down else ''}
+if [ "$1" = --context ]; then [ "$2" = "{context}" ] || exit 9; shift 2; elif [ "$1 $2" != "context show" ]; then exit 9; fi
 case "$1 $2" in
-  "container inspect") {'echo /tg-pointe' if container else 'echo "Error: No such container: tg-pointe" >&2; exit 1'} ;;
+  "context show") echo "{context}" ;;
+  "container inspect") {f'echo "{label} twingate/connector:1"' if container else 'echo "Error: No such container: tg-pointe" >&2; exit 1'} ;;
   "image inspect") {'echo sha256:1' if image else 'exit 1'} ;;
+  "ps -aq") case "$*" in *"label=io.ballerine.pointe=voice-connector"*"name=^/tg-pointe$"*) {'echo 0f1e2d' if container and label == "voice-connector" else ':'} ;; esac ;;
   *) echo "$* $s" >> "{log}" ;;
 esac
 """)
@@ -572,16 +577,28 @@ esac
 
 
 def test_the_connector_container_is_listed_and_removed_before_the_folder_that_names_it(box, capsys):
+    """Only the container voice-connector labelled, in the Docker context named, and found again by that label at the
+    time it is removed: a container of the same name in another context, or of another program, is never touched."""
     import uninstall
 
     log = _docker(box)
     groups = footprint.plan()
-    assert [i.command[1:] for i in groups["own"] if i.command and "docker" in i.command[0]] == [("rm", "-f", "tg-pointe")]
-    assert [i.command[1:] for i in groups["shared"] if i.command] == [("rmi", footprint.CONNECTOR_IMAGE)]
     shown = "\n".join(footprint.report())
-    assert "The Docker container tg-pointe (the Twingate connector" in shown and "twingate/connector:1" in shown
+    assert "The Docker container tg-pointe in the Docker context colima (the Twingate connector" in shown
+    assert [i for i in groups["shared"] if i.command and "rmi" in i.command and "colima" in i.command]
     assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
-    assert log.read_text() == "rm -f tg-pointe with-state\n", "the container goes first; the image is shared: asked"
+    assert log.read_text() == "rm -f 0f1e2d with-state\n", "the container goes first; the image is shared: asked"
+
+
+def test_a_connector_without_pointes_label_is_left_to_you(box, capsys):
+    """Started before voice-connector labelled its container: probably Pointe's, so listed, with the command."""
+    import uninstall
+
+    log = _docker(box, label="")
+    shown = "\n".join(footprint.report())
+    assert "probably Pointe's" in shown and "docker --context colima rm -f tg-pointe" in shown
+    assert uninstall.main(["--yes"]) == 0
+    assert not log.exists(), "a container without the label is never removed here"
 
 
 def test_a_connector_that_is_gone_is_not_listed_and_one_docker_cannot_see_is_left_to_you(box, capsys):
@@ -594,6 +611,11 @@ def test_a_connector_that_is_gone_is_not_listed_and_one_docker_cannot_see_is_lef
     assert uninstall.main(["--yes"]) == 0
     out = capsys.readouterr().out
     assert "when it runs, docker rm -f tg-pointe" in out and "Pointe is removed." not in out
+
+
+def test_voice_connector_labels_its_container_with_the_label_footprint_removes_by():
+    run = (ROOT / "bin" / "voice-connector").read_text()
+    assert f"--label {footprint.CONNECTOR_LABEL}" in run and footprint.CONNECTOR_LABEL == "io.ballerine.pointe=voice-connector"
 
 
 # ---------- every path in the source is either listed or only read ----------

@@ -414,25 +414,47 @@ def _docker(*args: str) -> subprocess.CompletedProcess | None:
         return None
 
 
+CONNECTOR_LABEL = "io.ballerine.pointe=voice-connector"  # bin/voice-connector labels its container so
+# Removes the container by its label and name, in the context named, found again at the time it runs
+_RM_LABELLED = ('ids="$("$1" --context "$2" ps -aq --filter "label=$4" --filter "name=^/$3$")"; '
+                '[ -n "$ids" ] && "$1" --context "$2" rm -f $ids')
+
+
 def connector_items() -> tuple[list[Item], list[Item]]:
     """The Twingate connector `voice-connector` started for phone access: a Docker container that Docker starts again
     after every restart until it is removed (--restart=unless-stopped), and its image. Its name is in the state folder,
-    so it is removed before the folder goes. Docker is asked only when that name is there."""
+    so it is removed before the folder goes. Docker is asked only when that name is there, in the context `docker
+    context show` names (a Mac may have several: Docker Desktop, Colima), and the container is removed only if it
+    carries CONNECTOR_LABEL. One without it (started before the label) is probably Pointe's: a step by hand."""
     try:
         name = (state() / "twingate-connector.name").read_text().strip()
     except OSError:
         return [], []
     if not re.fullmatch(r"[\w.-]+", name):
         return [], []
-    what = f"The Docker container {name} (the Twingate connector voice-connector started; Docker starts it again until it is removed)"
-    got = _docker("container", "inspect", "--format", "{{.Name}}", name)
+    shown = _docker("context", "show")
+    context = shown.stdout.strip() if shown is not None and shown.returncode == 0 else ""
+    key, value = CONNECTOR_LABEL.split("=", 1)
+    got = _docker("--context", context, "container", "inspect", "--format",
+                  f'{{{{index .Config.Labels "{key}"}}}} {{{{.Config.Image}}}}', name) if context else None
+    what = (f"The Docker container {name} in the Docker context {context} (the Twingate connector voice-connector "
+            f"started; Docker starts it again until it is removed)")
     if got is None or (got.returncode and "no such" not in (got.stderr + got.stdout).lower()):
-        return [Item(what, by_hand=f"Docker did not answer here: when it runs, docker rm -f {name}")], []
+        return [Item(f"The Docker container {name} (the Twingate connector voice-connector started)",
+                     by_hand=f"Docker did not answer here: when it runs, docker rm -f {name}")], []
     docker = shutil.which("docker") or "docker"
-    own = [Item(what, command=(docker, "rm", "-f", name))] if got.returncode == 0 else []
-    image = _docker("image", "inspect", "--format", "{{.Id}}", CONNECTOR_IMAGE)
-    shared = [Item(f"The Docker image {CONNECTOR_IMAGE} (pulled for the connector; another container may use it)",
-                   command=(docker, "rmi", CONNECTOR_IMAGE))] if image is not None and image.returncode == 0 else []
+    own = []
+    if got.returncode == 0:
+        label, _, image = got.stdout.rstrip("\n").partition(" ")
+        if label == value:
+            own = [Item(what, command=("/bin/sh", "-c", _RM_LABELLED, "sh", docker, context, name, CONNECTOR_LABEL))]
+        elif image == CONNECTOR_IMAGE:
+            own = [Item(f"{what}. It has no label of Pointe's, so it is probably Pointe's",
+                        by_hand=f"docker --context {context} rm -f {name}")]
+    found = _docker("--context", context, "image", "inspect", "--format", "{{.Id}}", CONNECTOR_IMAGE)
+    shared = [Item(f"The Docker image {CONNECTOR_IMAGE} in the Docker context {context} (pulled for the connector; another "
+                   f"container may use it)", command=(docker, "--context", context, "rmi", CONNECTOR_IMAGE))
+              ] if found is not None and found.returncode == 0 else []
     return own, shared
 
 
