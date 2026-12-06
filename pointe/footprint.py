@@ -63,6 +63,7 @@ class Item:
     last: bool = False  # holds the code that runs uninstall: removed after everything else
     inside: tuple = ()  # another program's files that hold lines for Pointe (Claude Code's records of the plugin)
     env: tuple = ()  # (name, value) set for the command; value None: unset
+    account: str | None = None  # with keychain: the item's account, when several items share that service name
     timeout: float = 120  # seconds the command may take
 
 
@@ -106,26 +107,43 @@ def _in_keychain(name: str) -> bool:
         return False
 
 
-def keychain_names() -> list[str]:
-    """Every Keychain (on Linux, login keyring) item whose service name starts with "pointe.", read by name only.
-    `security dump-keychain` without -d prints each item's attributes and never its secret. secret-tool has no such
-    listing: `secret-tool search` prints the secrets too, so its output is read into this process, only the service
-    names are kept, and it is dropped. On Linux an item is found by the account keys.save_linux gave it."""
+APP_PAIRING = "io.ballerine.pointe.pairing"  # PairingStore.service: the Mac app's phone pairings, one item per machine
+# Pointe's own item names; another name starting with "pointe." may be another tool's, and is only listed
+OWN_ITEMS = (rf"pointe\.(?:{'|'.join(KEY_VENDORS)})-api-key", r"pointe\.agent\..+", r"pointe\.[0-9a-f]{12}\..+",
+             r"pointe\.sink\..+", r"io\.ballerine\.pointe\..+")
+
+
+def keychain_entries() -> list[tuple[str, str | None]]:
+    """(service, account) of every Keychain item whose service name starts with "pointe." or "io.ballerine.pointe."
+    (the Mac app's). On a Mac `security dump-keychain` without -d prints each item's attributes and never its secret.
+    On Linux the login keyring is searched for the items keys.save_linux marked application=pointe; secret-tool has no
+    search that leaves the values out, so it hands them to this process, which keeps only the names."""
     if sys.platform == "darwin":
         command = ["security", "dump-keychain"]
     else:
-        command = ["secret-tool", "search", "--all", "account", os.environ.get("USER", "pointe")]
+        command = ["secret-tool", "search", "--all", "application", "pointe"]
     try:
         got = subprocess.run(command, capture_output=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return []
-    return pointe_services(got.stdout.decode("utf-8", "replace")) if got.returncode == 0 else []
+    return entries(got.stdout.decode("utf-8", "replace")) if got.returncode == 0 else []
 
 
-def pointe_services(text: str) -> list[str]:
-    """The service names starting with "pointe." in `security dump-keychain` or `secret-tool search` output."""
-    found = re.findall(r'^\s*"svce"<blob>="(pointe\.[^"\n]+)"\s*$|^attribute\.service = (pointe\.\S[^\n]*?)\s*$', text, re.M)
-    return sorted({a or b for a, b in found})
+def entries(text: str) -> list[tuple[str, str | None]]:
+    """The (service, account) pairs in `security dump-keychain` or `secret-tool search` output whose service starts
+    with "pointe." or "io.ballerine.pointe.". No account (<NULL>, or none given): None."""
+    found = set()
+    for block in re.split(r'^(?=keychain: |\[/)', text, flags=re.M):
+        service = re.search(r'^\s*"svce"<blob>="([^"\n]+)"\s*$|^attribute\.service = (\S[^\n]*?)\s*$', block, re.M)
+        account = re.search(r'^\s*"acct"<blob>="([^"\n]*)"\s*$|^attribute\.account = (\S[^\n]*?)\s*$', block, re.M)
+        name = service and (service.group(1) or service.group(2))
+        if name and name.startswith(("pointe.", "io.ballerine.pointe.")):
+            found.add((name, (account.group(1) or account.group(2)) if account else None))
+    return sorted(found, key=lambda e: (e[0], e[1] or ""))
+
+
+def is_pointes(name: str) -> bool:
+    return any(re.fullmatch(shape, name) for shape in OWN_ITEMS)
 
 
 def agent_prefix() -> str:
@@ -149,6 +167,12 @@ def saved_agents() -> list[str]:
 
 def _key_label(name: str) -> str:
     """What a Keychain item of Pointe's holds, from its name alone."""
+    if name == APP_PAIRING:
+        return "a phone pairing the Mac app saved"
+    if name.startswith("io.ballerine.pointe."):
+        return "saved by the Mac app"
+    if name.startswith("pointe.sink."):
+        return "a notification sink's secret"
     vendor = re.fullmatch(r"pointe\.([a-z]+)-api-key", name)
     if vendor:
         return f"the {vendor.group(1)} API key"
@@ -160,17 +184,30 @@ def _key_label(name: str) -> str:
     return "saved by Pointe"
 
 
-def key_items(in_keychain) -> list[Item]:
-    """Pointe's keys: the vendor keys, this folder's agents' credentials and device keys (agents.json names them), and
-    any other item whose name starts with "pointe." (an agent removed by hand, a second state folder's agents): found by
-    name, so none is left once agents.json, the only list of the agents, has gone with the state folder."""
+def key_items(in_keychain) -> tuple[list[Item], list[Item]]:
+    """Pointe's items in the Keychain, and the other names starting with "pointe." found there. Pointe's: the vendor
+    keys, this folder's agents' credentials and device keys (agents.json names them), and every item whose name has one
+    of OWN_ITEMS' shapes (an agent removed by hand, a second state folder's agents, the Mac app's phone pairings), found
+    by name, so none is left once agents.json has gone with the state folder. The others may be another tool's: listed,
+    with how to remove one, and never deleted here."""
     store = "Keychain item" if sys.platform == "darwin" else "Keyring item"
     names = [f"pointe.{v}-api-key" for v in KEY_VENDORS]
     names += list(SINK_ITEMS)
     names += [agent_prefix() + a + suffix for a in saved_agents() for suffix in ("", DEVICE_SUFFIX)]
-    found = [n for n in dict.fromkeys(names) if in_keychain(n)]
-    found += [n for n in keychain_names() if n not in found]
-    return [Item(f"{store} {n} ({_key_label(n)})", keychain=n) for n in found]
+    found = [(n, None) for n in dict.fromkeys(names) if in_keychain(n)]
+    scanned = keychain_entries()
+    # an item found by its name needs no account: deleting by name takes it
+    found += [(n, a if n == APP_PAIRING else None) for n, a in scanned if is_pointes(n)]
+    found = list(dict.fromkeys(found))
+    found.sort(key=lambda e: (e[0] != APP_PAIRING, e[0] if e[0] == APP_PAIRING else "", e[1] is None))  # accounts first
+    own = [Item(f"{store} {n} ({_key_label(n)}{', for ' + a if a else ''})", keychain=n, account=a) for n, a in found]
+    if sys.platform == "darwin":
+        how = 'security delete-generic-password -s "{}", if it is Pointe\'s'
+    else:
+        how = 'secret-tool clear service "{}", if it is Pointe\'s'
+    other = [Item(f"{store} {n} (its name starts with pointe., but no item of Pointe's is named so: another tool's?)",
+                  by_hand=how.format(n)) for n in dict.fromkeys(n for n, _ in scanned if not is_pointes(n))]
+    return own, other
 
 
 def _hf_models() -> list[str]:
@@ -441,11 +478,11 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
         own.append(Item(f"{pointe_home()} ({_size(pointe_home())}: the standalone install, with its Python)",
                         path=pointe_home(), last=True))
     own += _plugin_items()
-    keys = key_items(in_keychain) if keys else []
+    keys, other_keys = key_items(in_keychain) if keys else ([], [])
     shared = [Item(f"Keychain item {v}-api-key (the name pre-release builds of Pointe used; another tool may use the same name)",
                    keychain=f"{v}-api-key") for v in KEY_VENDORS
               if sys.platform == "darwin" and in_keychain(f"{v}-api-key")]  # no pre-release build ran on Linux
-    shared += image
+    shared += other_keys + image
     kokoro = home() / ".cache" / "pipecat" / "kokoro-onnx"
     if kokoro.exists():
         shared.append(Item(f"{kokoro} ({_size(kokoro)}: the local voice, in Pipecat's own folder; another Pipecat app may "
@@ -797,7 +834,10 @@ def report(keys: bool = True) -> list[str]:
     out.append(f"Outside it, {len(outside)} item{'s' if len(outside) != 1 else ''} (pointe uninstall removes these, after asking):")
     out += [f"  {_shown(i)}" for i in outside] or ["  none"]
     if keys:
-        out += ["", f"Keys ({len(groups['keys'])}; pointe uninstall deletes them only on their own yes; values never read here):"]
+        values = ("values never read here" if sys.platform == "darwin" else
+                  "secret-tool hands over each value with its name: read into this process, not shown or kept")
+        out += ["", f"Keys and credentials ({len(groups['keys'])}; pointe uninstall deletes them only on their own yes; "
+                    f"{values}):"]
         out += [f"  {_shown(i)}" for i in groups["keys"]] or ["  none"]
     out += ["", "Shared with other tools (pointe uninstall asks separately, and keeps them unless you say yes):"]
     out += [f"  {_shown(i)}" for i in groups["shared"] if keys or not i.keychain] or ["  none"]

@@ -407,9 +407,10 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `daemon.py:add_sessions_options` | limit | `sessions.add` | a Linux hub joins its open sessions and its machines' sessions, and does not offer to reopen its own recent ones (reopen_here is false) |
 | `footprint.py:_in_keychain` | path | none | not a feature row: the terminal setup and uninstall, run once; keys are looked up in the login keyring |
 | `footprint.py:key_items` | path | none | not a feature row: the terminal setup and uninstall, run once; they are called keyring items |
-| `footprint.py:keychain_names` | path | none | not a feature row: the terminal setup and uninstall, run once; the names come from `secret-tool search --all`, services only |
+| `footprint.py:keychain_entries` | path | none | not a feature row: the terminal setup and uninstall, run once; the login keyring is searched for application=pointe (secret-tool hands over the values too; only the names are kept) |
 | `footprint.py:launch_agent_loaded` | path | none | not a feature row: the terminal setup and uninstall, run once; there is no launchd agent to list (mac.keep) |
 | `footprint.py:plan` | path | none | not a feature row: the terminal setup and uninstall, run once; keyring items are listed, and no pre-release Keychain names |
+| `footprint.py:report` | path | none | not a feature row: the terminal setup and uninstall, run once; the keys' heading says secret-tool hands over each value |
 | `harnesses/claude_code.py:<module>` | path | none | Claude Code's managed settings are read from /etc/claude-code |
 | `harnesses/claude_code.py:ClaudeCode.can_start` | path | `sessions.new` | starting Claude Code needs tmux; without it the start says how to install it |
 | `harnesses/claude_code.py:could_not_open` | path | `sessions.new`, `sessions.add` | a failed start names tmux |
@@ -431,6 +432,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `terminal_setup.py:chrome` | path | none | not a feature row: the terminal setup and uninstall, run once; Chrome or Chromium is looked up on the PATH |
 | `terminal_setup.py:desktop` | path | none | not a feature row: the terminal setup and uninstall, run once; a screen exists only in a desktop session (DISPLAY, WAYLAND_DISPLAY) |
 | `terminal_setup.py:first_setup` | path | none | not a feature row: the terminal setup and uninstall, run once; it says "this machine" and does not require Chrome first |
+| `uninstall.py:<module>` | path | none | not a feature row: the terminal setup and uninstall, run once; the keys are in the login keyring, and the words say so |
 | `uninstall.py:main` | path | none | not a feature row: the terminal setup and uninstall, run once; no Mac app, so no login items to unregister and no System Settings step |
 | `uninstall.py:remove` | path | none | not a feature row: the terminal setup and uninstall, run once; keyring items are removed with secret-tool |
 | `vendors.py:_local_ears` | path | `local-mode` | local ears are faster-whisper instead of MLX Whisper |

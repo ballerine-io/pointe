@@ -176,7 +176,7 @@ def save_linux(item: str, secret: str) -> str | None:
         return NO_SECRET_TOOL
     try:
         got = subprocess.run([tool, "store", f"--label=Pointe: {item}", "service", item,
-                              "account", os.environ.get("USER", "pointe")],
+                              "account", os.environ.get("USER", "pointe"), "application", "pointe"],
                              input=secret.encode(), capture_output=True, timeout=60, env=childenv.child_env())
         if got.returncode != 0:
             return NO_SECRET_SERVICE

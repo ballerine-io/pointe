@@ -19,6 +19,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
 import footprint  # noqa: E402
+KEYCHAIN_ENTRIES = footprint.keychain_entries if hasattr(footprint, "keychain_entries") else None  # before box stubs it
 import shell_alias  # noqa: E402
 
 
@@ -50,7 +51,7 @@ def box(tmp_path, monkeypatch):
                  "UV_CACHE_DIR", "POINTE_HOME"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(footprint, "_in_keychain", lambda name: False)
-    monkeypatch.setattr(footprint, "keychain_names", lambda: [])
+    monkeypatch.setattr(footprint, "keychain_entries", lambda: [])
     yield type("Box", (), {"home": home, "state": state, "env": env, "fake": fake, "monkeypatch": monkeypatch})
     assert not marker.exists(), f"the Keychain was asked: {marker.read_text()}"
 
@@ -322,7 +323,7 @@ def test_every_keychain_item_of_pointes_is_listed_and_deleted_while_the_state_fo
     (box.state / "agents.json").write_text(json.dumps({"agents": [{"name": "Claw", "kind": "openclaw", "url": "http://x"}]}))
     held = {"pointe.gemini-api-key", "pointe.agent.Claw", "pointe.agent.Claw.device"}
     box.monkeypatch.setattr(footprint, "_in_keychain", lambda name: name in held)
-    box.monkeypatch.setattr(footprint, "keychain_names", lambda: ["pointe.0123456789ab.agent.Old", "pointe.agent.Claw"])
+    box.monkeypatch.setattr(footprint, "keychain_entries", lambda: [("pointe.0123456789ab.agent.Old", "a"), ("pointe.agent.Claw", "a")])
     keys = [i.keychain for i in footprint.plan()["keys"]]
     assert keys == ["pointe.gemini-api-key", "pointe.agent.Claw", "pointe.agent.Claw.device", "pointe.0123456789ab.agent.Old"]
     shown = "\n".join(footprint.report())
@@ -338,20 +339,111 @@ def test_every_keychain_item_of_pointes_is_listed_and_deleted_while_the_state_fo
 def test_without_a_yes_to_the_keys_none_is_deleted(box, capsys):
     import uninstall
 
-    box.monkeypatch.setattr(footprint, "keychain_names", lambda: ["pointe.agent.Claw"])
+    box.monkeypatch.setattr(footprint, "keychain_entries", lambda: [("pointe.agent.Claw", "a")])
     log = _logging(box, "security", "secret-tool")
     assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
     assert not log.exists() and not box.state.exists()
 
 
+MAC_DUMP = """keychain: "/Users/a/Library/Keychains/login.keychain-db"
+version: 512
+class: "genp"
+attributes:
+    "acct"<blob>="a"
+    "svce"<blob>="pointe.agent.My Claw"
+keychain: "/Users/a/Library/Keychains/login.keychain-db"
+class: "genp"
+attributes:
+    "acct"<blob>="mac-studio.7860"
+    "svce"<blob>="io.ballerine.pointe.pairing"
+keychain: "/Users/a/Library/Keychains/login.keychain-db"
+class: "genp"
+attributes:
+    "acct"<blob>=<NULL>
+    "svce"<blob>="io.ballerine.pointe.pairing"
+keychain: "/Users/a/Library/Keychains/login.keychain-db"
+class: "genp"
+attributes:
+    "acct"<blob>="a"
+    "svce"<blob>="gemini-api-key"
+keychain: "/Users/a/Library/Keychains/login.keychain-db"
+class: "genp"
+attributes:
+    "svce"<blob>="pointe.gemini-api-key"
+keychain: "/Users/a/Library/Keychains/login.keychain-db"
+class: "genp"
+attributes:
+    "acct"<blob>="x"
+    "svce"<blob>="pointe.notes-sync"
+    "svce"<blob>="other.pointe.x"
+"""
+
+
 def test_keychain_items_are_found_by_name_only():
-    mac = ('keychain: "/Users/a/Library/Keychains/login.keychain-db"\nclass: "genp"\nattributes:\n'
-           '    "acct"<blob>="a"\n    "svce"<blob>="pointe.agent.My Claw"\n    "svce"<blob>="pointe.gemini-api-key"\n'
-           '    "svce"<blob>="gemini-api-key"\n    "svce"<blob>="other.pointe.x"\n')
-    assert footprint.pointe_services(mac) == ["pointe.agent.My Claw", "pointe.gemini-api-key"]
+    assert footprint.entries(MAC_DUMP) == [("io.ballerine.pointe.pairing", None), ("io.ballerine.pointe.pairing", "mac-studio.7860"),
+                                           ("pointe.agent.My Claw", "a"), ("pointe.gemini-api-key", None),
+                                           ("pointe.notes-sync", "x")]
     linux = ("[/org/freedesktop/secrets/collection/login/12]\nlabel = Pointe: pointe.agent.Claw.device\nsecret = s3cr3t\n"
-             "attribute.service = pointe.agent.Claw.device\nattribute.account = a\nattribute.service = gemini-api-key\n")
-    assert footprint.pointe_services(linux) == ["pointe.agent.Claw.device"]
+             "attribute.service = pointe.agent.Claw.device\nattribute.account = a\nattribute.application = pointe\n"
+             "[/org/freedesktop/secrets/collection/login/13]\nattribute.service = gemini-api-key\n")
+    assert footprint.entries(linux) == [("pointe.agent.Claw.device", "a")]
+
+
+def test_only_names_of_pointes_own_shapes_are_deleted_and_another_pointe_name_is_only_listed(box, capsys):
+    """Pointe's items: pointe.<vendor>-api-key, pointe.agent.*, pointe.<12 hex>.*, pointe.sink.*, and the Mac app's
+    io.ballerine.pointe.* (its phone pairings, one item per machine). Any other name starting with pointe. may be
+    another tool's: listed as shared, with how to remove it, and never deleted here."""
+    import uninstall
+
+    box.monkeypatch.setattr(footprint, "keychain_entries", lambda: footprint.entries(MAC_DUMP))
+    groups = uninstall.plan()
+    assert [(i.keychain, i.account) for i in groups["keys"]] == [
+        ("io.ballerine.pointe.pairing", "mac-studio.7860"), ("io.ballerine.pointe.pairing", None),
+        ("pointe.agent.My Claw", None), ("pointe.gemini-api-key", None)]
+    shown = "\n".join(footprint.report())
+    assert "io.ballerine.pointe.pairing (a phone pairing the Mac app saved, for mac-studio.7860)" in shown
+    unknown = [i for i in footprint.plan()["shared"] if "pointe.notes-sync" in i.what]
+    assert len(unknown) == 1 and unknown[0].by_hand and not unknown[0].keychain
+    assert [i for i in groups["by_hand"] if "pointe.notes-sync" in i.what] and "pointe.notes-sync" not in [
+        i.keychain for i in groups["shared"]]
+    log = _logging(box, "security", "secret-tool")
+    box.monkeypatch.setattr(uninstall.sys, "platform", "darwin")
+    box.monkeypatch.setattr(uninstall.sys.stdin, "isatty", lambda: True)
+    box.monkeypatch.setattr("builtins.input", lambda question: "y")
+    assert uninstall.main(["--delete-keys"]) == 0, capsys.readouterr().out
+    calls = [c.rsplit(" ", 1)[0] for c in log.read_text().splitlines()]
+    assert calls[:2] == ["delete-generic-password -s io.ballerine.pointe.pairing -a mac-studio.7860",
+                         "delete-generic-password -s io.ballerine.pointe.pairing"], calls
+    assert not [c for c in calls if "notes-sync" in c], calls
+
+
+def test_on_linux_the_keyring_is_searched_for_pointes_items_only_and_the_words_say_values_pass_through(box, monkeypatch):
+    """secret-tool has no listing without values: a search by account (every app's items for this user) would load
+    other programs' secrets. Pointe's items carry application=pointe (keys.save_linux), and only those are searched."""
+    asked = []
+
+    def run(command, **kwargs):
+        asked.append(command)
+        return subprocess.CompletedProcess(command, 0, b"", b"")
+
+    monkeypatch.setattr(footprint.sys, "platform", "linux")
+    monkeypatch.setattr(footprint.subprocess, "run", run)
+    KEYCHAIN_ENTRIES()  # the real one: the box stands in for it everywhere else
+    assert asked == [["secret-tool", "search", "--all", "application", "pointe"]]
+    box.monkeypatch.setattr(footprint, "key_items", lambda in_keychain: ([], []))
+    keys_header = next(line for line in footprint.report() if line.startswith("Keys and credentials ("))
+    assert "values never read" not in keys_header and "not shown or kept" in keys_header, keys_header
+
+
+def test_a_key_saved_on_linux_carries_pointes_application_attribute(monkeypatch):
+    import keys
+
+    stored = []
+    monkeypatch.setattr(keys.vendors.shutil, "which", lambda name: "/fake/secret-tool")
+    monkeypatch.setattr(keys.subprocess, "run", lambda command, **kw: stored.append(command) or subprocess.CompletedProcess(command, 0))
+    monkeypatch.setattr(keys.vendors, "from_secret_service", lambda item, timeout=5: "s3cr3t")
+    assert keys.save_linux("pointe.gemini-api-key", "s3cr3t") is None
+    assert stored[0][-2:] == ["application", "pointe"] and stored[0][3:5] == ["service", "pointe.gemini-api-key"], stored
 
 
 def test_the_agent_item_names_follow_agents_py(box):
@@ -710,7 +802,7 @@ def test_pointe_footprint_runs_on_the_python_macos_ships(box, python):
     if not Path(python).exists():
         pytest.skip(f"no {python}")
     got = subprocess.run([python, "-I", "-c", "import runpy, sys; sys.path.insert(0, sys.argv[1]); import footprint; "
-                          "footprint._in_keychain = lambda name: False; footprint.keychain_names = lambda: []; "
+                          "footprint._in_keychain = lambda name: False; footprint.keychain_entries = lambda: []; "
                           "sys.exit(footprint.main([]))", str(ROOT / "pointe")],
                          env=box.env, capture_output=True, text=True, timeout=60)
     assert got.returncode == 0, got.stderr

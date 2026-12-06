@@ -179,7 +179,7 @@ only for its keys; [Try it for free or cheap](#try-it-for-free-or-cheap) has the
 - **Runs** one daemon on `127.0.0.1:7860`, started by `/pointe:voice` or `pointe open`, until `/pointe:stop` or a restart of the Mac.
   Nothing starts at login unless you turn that on in the Mac app. During a call from your phone, on mains power, it
   runs `caffeinate -i` so the Mac does not sleep under the call. After you pair a phone it also listens on port 7443.
-- **Stores** your keys in the macOS Keychain only, as `pointe.<vendor>-api-key` (an agent's as `pointe.agent.<name>`); settings, logs and a journal of each
+- **Stores** your keys in the macOS Keychain only, as `pointe.<vendor>-api-key` (an agent's as `pointe.agent.<name>`; the Mac app's phone pairings as `io.ballerine.pointe.pairing`); settings, logs and a journal of each
   call in `~/.claude-voice` (the journal rotates at 20 MB).
 - **Sends** your speech and your sessions' text to the vendors of the setup you choose, with your keys; and sends
   nothing to Ballerine.

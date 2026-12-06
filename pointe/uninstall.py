@@ -3,9 +3,9 @@
     pointe uninstall                  show what is there, ask, remove
     pointe uninstall --dry-run        show it only
     pointe uninstall --yes            remove Pointe's own files, the plugin and the standalone install without asking
-    pointe uninstall --delete-keys    also Pointe's keys in the Keychain (never without this or a yes to its own question)
+    pointe uninstall --delete-keys    also Pointe's keys and credentials in the Keychain (never without this or a yes to its own question)
 
-Three groups, each with its own question: Pointe's own files, the plugin and the standalone install (~/.pointe); Pointe's keys in the Keychain; and things
+Three groups, each with its own question: Pointe's own files, the plugin and the standalone install (~/.pointe); Pointe's keys and credentials in the Keychain (the login keyring on Linux); and things
 another tool may share (the Keychain items under the plain names pre-release builds of Pointe used, and the model downloads in the
 shared Hugging Face cache). uv stays: other tools use it. Standard library only, so it runs whatever state the plugin's
 Python is in. The list is footprint.plan(): `pointe footprint` shows the same one, and docs/install.md, "What this does to
@@ -25,6 +25,9 @@ import shell_alias  # noqa: E402  (standard library only too)
 import footprint  # noqa: E402  (the list: what `pointe footprint` shows is what this removes)
 from footprint import (KEY_VENDORS, LINK_MARK, MAC_APP_ID, RC_MARK, SINK_ITEMS, Item, _claude, _hf_models, _in_keychain, home,  # noqa: E402,F401
                        pointe_home, state, system_apps)
+
+
+STORE = "Keychain" if sys.platform == "darwin" else "login keyring"
 
 
 def _without_alias(text: str) -> str:
@@ -65,8 +68,9 @@ def plan() -> dict[str, list[Item]]:
     stop = Item("Stop Pointe (the voice daemon and, in fully local mode, its text model)",
                 command=(str(ROOT / "bin" / "voice-daemon"), "stop"))
     own = [i for i in groups["own"] if (i.path or i.command or i.rc) and not i.by_hand]
-    by_hand = [i for i in groups["own"] if i.by_hand and i.by_hand != footprint.PLUGIN_STEP]  # the plugin's: PLUGIN_BY_HAND
-    return {"own": [stop] + own, "keys": groups["keys"], "shared": groups["shared"], "by_hand": by_hand}
+    by_hand = [i for i in groups["own"] + groups["shared"] if i.by_hand and i.by_hand != footprint.PLUGIN_STEP]  # the plugin's: PLUGIN_BY_HAND
+    shared = [i for i in groups["shared"] if not i.by_hand]
+    return {"own": [stop] + own, "keys": groups["keys"], "shared": shared, "by_hand": by_hand}
 
 
 def _ask(question: str) -> bool:
@@ -89,8 +93,8 @@ def remove(item: Item) -> str:
             shell_alias._write(item.rc, shell_alias.without_block(text) if shell_alias.installed(text) else text)
             return "done"
         if item.keychain:
-            command = (["security", "delete-generic-password", "-s", item.keychain] if sys.platform == "darwin"
-                       else ["secret-tool", "clear", "service", item.keychain])
+            command = (["security", "delete-generic-password", "-s", item.keychain] + (["-a", item.account] if item.account else [])
+                       if sys.platform == "darwin" else ["secret-tool", "clear", "service", item.keychain])
             got = subprocess.run(command, capture_output=True, timeout=10)
             return "done" if got.returncode == 0 else "not found"
         if not item.path.exists() and not item.path.is_symlink():
@@ -110,7 +114,7 @@ def main(argv: list[str]) -> int:
         print("usage: pointe uninstall [--dry-run] [--yes] [--delete-keys]")
         return 2
     groups = plan()
-    titles = {"own": "Pointe's own files, the plugin and the standalone install", "keys": "Pointe's keys in the Keychain",
+    titles = {"own": "Pointe's own files, the plugin and the standalone install", "keys": f"Pointe's keys and credentials in the {STORE}",
               "shared": "Things another tool may share (asked separately; kept unless you say yes)",
               "by_hand": "Nothing here can remove these: how to do it yourself"}
     print("Pointe added these to this Mac:\n")
@@ -130,7 +134,7 @@ def main(argv: list[str]) -> int:
         print("Nothing removed: run pointe uninstall in a terminal to answer, or pass --yes.")
         return 1
     own = bool(groups["own"]) and ("--yes" in argv or _ask("Remove Pointe's own files, the plugin and the standalone install?"))
-    keys = bool(groups["keys"]) and ("--delete-keys" in argv or (interactive and _ask("Delete Pointe's keys from the Keychain?")))
+    keys = bool(groups["keys"]) and ("--delete-keys" in argv or (interactive and _ask(f"Delete Pointe's keys and credentials from the {STORE}?")))
     shared = bool(groups["shared"]) and interactive and _ask("Also remove the shared items listed above?")
     # Pointe stopped first; then the keys, while the state folder still names its agents; then the rest
     chosen = (groups["own"][:1] if own else []) + (groups["keys"] if keys else []) + (groups["own"][1:] if own else [])
