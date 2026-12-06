@@ -256,7 +256,7 @@ DESCRIPTION = (
 )
 SCENES = [
     ("Send by name", "Say a session's name, and the machine's when two share it. Pointe sends your words there and speaks the report when it ends."),
-    ("Approve in one place", "A permission prompt on any machine comes to the hub. It is read out, and shown on the page and the phone: say yes, or tap."),
+    ("Approve in one place", "On a call, a permission prompt on any machine comes to the hub. It is read out, and shown on the page and the phone: say yes, or tap."),
     ("Ask about all of them", "“What's going on everywhere?” is answered machine by machine, from the record Pointe keeps of each session."),
 ]
 

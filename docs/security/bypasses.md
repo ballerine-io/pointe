@@ -1,8 +1,8 @@
 # 35 ways to trick a spoken yes
 
 A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by
-you, after the read-out ended. This page lists every way we know to get around that rule. Each one is a test that
-runs on every change, and the count in the title is the number of rows below, checked by `tests/test_claims.py`.
+you, after the read-out ended. This page lists every way we know to get around that rule that is closed. Each one is a
+test that runs on every change, and the count in the title is the number of rows below, checked by `tests/test_claims.py`.
 
 Where the ways come from:
 
@@ -13,7 +13,8 @@ Where the ways come from:
 - **Security reviews** found the read-out and read-back tricks; each finding names its ID in
   [the review](reviews/2026-11-23-mythos.md), and each fix has a test that failed before it.
 
-A way listed here is one that the tests show does not work on the current code. To report one that is not listed, see
+A way numbered here is one that the tests show does not work on the current code. The ways that still work are
+listed under [Known and not closed](#known-and-not-closed). To report one that is in neither list, see
 [SECURITY.md](../../SECURITY.md): GitHub's private vulnerability reporting on this repository, or
 security@ballerine.com. Do not open a public issue.
 
@@ -79,9 +80,24 @@ read-back, with the same rules as a permission.
 | 34 | Type the yes to a read-back on the page | AV-5 | `tests/test_new_session.py::test_a_typed_yes_on_the_page_starts_nothing` |
 | 35 | In drive mode, pass an output file or an unknown flag through the "loses nothing" check (`uniq a b`) | R-AV-3 | `tests/test_rereview_voice.py::test_the_road_refuses_output_files_and_flags_it_does_not_know` |
 
+## Known and not closed
+
+These still work. Each is in [SECURITY.md, Known limits](../../SECURITY.md#known-limits), with what narrows it.
+
+- **Code running as you** can approve a permission prompt through a session's channel. Pointe does not defend against
+  code already running as you.
+- **Anyone your microphone can hear** can answer a prompt while the voice lock is off, which is the default.
+- **A recording of your voice** can pass the voice lock.
+- **A yes to a read-back can come a moment early**: it counts from when the line is queued, so a stray "okay" in the
+  half second before it plays can confirm a start, a close, a night shift or a meeting's action items (R3-AV-7). A
+  permission prompt's yes waits for the read-out's audio.
+- **The voice lock scores more than the yes**: your cough or hum just before a bystander's "yes" can count toward a
+  match (R3-AV-8).
+
 ## What this page does not claim
 
-- It lists the ways we know. A new one is a security report, and becomes a row and a test.
+- It lists the closed ways we know, and the open ones above. A new one is a security report, and becomes a row and a
+  test once closed.
 - The fuzz's 4,910 trials with no false approval put the 95% upper bound on the false-approval rate at about 3 in
   4,910 for those families. That is a bound for these families, not for every possible trick.
 - A tap and the session's own terminal follow other rules; see [SECURITY.md](../../SECURITY.md).

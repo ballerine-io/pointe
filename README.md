@@ -17,8 +17,9 @@
 
 <p align="center"><b>One voice for all your coding agents.</b></p> <!-- fact: F50 -->
 
-Your Claude Code, Codex and OpenCode sessions ask you in one place. Pointe reads you the exact command before a yes
-counts. No account, no server, no telemetry: run `pointe footprint` to check. <!-- fact: F2 F51 F60 F56 F79 F52 -->
+Talk out loud to your Claude Code, Codex and OpenCode sessions, and hear back what each one did. They ask you in one
+place, and on a call Pointe reads you the exact command before a yes counts. No account, no server, no telemetry: run
+`pointe footprint` to check. <!-- fact: F2 F83 F51 F60 F56 F79 F52 -->
 
 <!-- FILM SLOT: the launch film (45 seconds, captions burned in) goes here, dragged into the GitHub editor so it
 becomes a github.com/user-attachments/assets/... line that plays inline. Until then, the picture below stays. -->
@@ -60,7 +61,7 @@ newer, or OpenCode v2; Google Chrome; headphones; one model key (a free Google k
 
 ## Why you can trust a spoken yes
 
-- **Every way we know to trick it is a test.** [35 ways to trick a spoken yes](docs/security/bypasses.md), among them
+- **Every closed way we know to trick it is a test.** [35 ways to trick a spoken yes](docs/security/bypasses.md), among them
   4,910 adversarial trials with no false approval. <!-- fact: F55 F66 -->
 - **What needs you waits in one place.** With no call up, the inbox on the page, in the Mac menu bar and in
   `pointe inbox` lists it, and a Claude Code request in a terminal waits there while one of your screens is live.

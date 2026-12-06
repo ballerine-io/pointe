@@ -1372,7 +1372,8 @@ def _brain_context() -> str:
     session = REGISTRY.active
     notes = _brief_of(session) if session else None
     parts = [f"[right now] The user's latest words are in {lang}: speak {lang}.",
-             f"Active session: {session.name if session else 'none'}. Routing mode: {_routing_mode()}."]
+             f"Active session: {session.name if session else 'none'}. Routing mode: "
+             f"{'all sessions' if _routing_mode() == 'orchestrator' else _routing_mode()}."]
     if session and notes:
         parts.append(render_brief(session.name, notes))
     elif session:
@@ -13959,7 +13960,7 @@ def _opening_context() -> list[dict]:
         # needs the user and the machines are in the [right now] block, and list_sessions has the rest.
         extra = f" {len(others)} other sessions are on the voice: what each needs is told before your reply."
     mode = (f"Routing mode: session mode, pinned to {session.name}." if REGISTRY.mode == "session"
-            else "Routing mode: orchestrator.")  # stated, never guessed from history
+            else "Routing mode: all sessions.")  # stated, never guessed from history
     unread = "" if notes else (" You have only seen its first and latest lines: until notes arrive say you are still catching "
                                "up, and say nothing about what is open.")
     opening = seed + [{"role": "user", "content": f"[voice connected] Active session: {session.name}.{extra} {mode}{unread} "

@@ -1002,7 +1002,7 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
   Diffs read `HEAD` with `git cat-file`, never `git diff`, so a repository's filters and diff drivers do not run.
 - **Approve needs Face ID** or the passcode in the app; deny never does. One opt-in exception: with "Approve from notifications"
   on (`alerts.watch_approve`, off by default; the app asks for Face ID to turn it on), a notification's Approve needs an
-  unlocked iPhone or the Apple Watch iOS mirrors it to instead. The daemon accepts it (`via: "notification"`) only for a request it can
+  unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead. The daemon accepts it (`via: "notification"`) only for a request it can
   read out, bound to that request's id (`pointe/alerts.py`).
 - **What Face ID protects, and what it does not.** Every Face ID or passcode check in the app (Approve; starting,
   adding or joining sessions; night shift; a machine invite or revoke; lowering the voice lock, deleting a voiceprint

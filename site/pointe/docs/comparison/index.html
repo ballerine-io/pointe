@@ -145,7 +145,7 @@ a row.</p>
 <tr>
 <td><a href="https://github.com/pingdotgg/t3code">T3 Code</a> (MIT)</td>
 <td>A desktop and web app for coding agents, with iOS and Android apps</td>
-<td>Your network, Tailscale or SSH, or T3 Connect, a relay that needs an account (<a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md">remote access</a>)</td>
+<td>Your network or Tailscale, or T3 Connect, a relay that needs an account (<a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md">remote access</a>)</td>
 <td>Dictation, transcribed on the phone (<a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/voice-input.md">voice input</a>)</td>
 <td>No</td>
 </tr>
@@ -167,7 +167,7 @@ a row.</p>
 <td><a href="https://github.com/getpaseo/paseo">Paseo</a> (Apache-2.0)</td>
 <td>A daemon on your computer with desktop, iOS, Android, web and CLI clients for many agents</td>
 <td>Directly, Tailscale, or an optional end-to-end encrypted relay</td>
-<td>Dictation, and a voice mode that talks back (off by default); local speech runs on the daemon's computer, not the phone (<a href="https://github.com/getpaseo/paseo/blob/main/public-docs/voice.md">voice</a>)</td>
+<td>Dictation, and a voice mode that talks back (off by default); local speech runs on the daemon's computer (<a href="https://github.com/getpaseo/paseo/blob/main/public-docs/voice.md">voice</a>)</td>
 <td>Not described in its voice docs</td>
 </tr>
 <tr>
@@ -175,7 +175,7 @@ a row.</p>
 <td>An iPhone app for OpenCode (iOS 26); an Android app is <strong>not verified</strong></td>
 <td><code>opencode pair</code> or <code>--remote</code>, through an end-to-end encrypted tunnel, no account</td>
 <td>Voice calls on cloud models, brokered by the OpenCode server (<a href="https://github.com/anomalyco/opencode-mobile/blob/dev/ios/docs/voice.md">voice</a>)</td>
-<td>Yes: the voice model answers a permission through a <code>reply_permission</code> tool (<a href="https://github.com/anomalyco/opencode-mobile/blob/dev/ios/docs/voice-gpt-live.md">voice with GPT Live</a>); we read the docs, not the code</td>
+<td>Yes: a separate delegator model answers through <code>reply_permission</code>, only for a request the user spoke to (<a href="https://github.com/anomalyco/opencode-mobile/blob/dev/ios/docs/voice-gpt-live.md">voice with GPT Live</a>); we read the docs, not the code</td>
 </tr>
 <tr>
 <td><a href="https://code.claude.com/docs/en/remote-control">Claude Code Remote Control</a></td>
@@ -242,14 +242,16 @@ a row.</p>
 <p><strong>Code decides what a spoken yes approves.</strong> Pointe's daemon reads a request out itself, from the command that will
   run: in short when every part of it is on an allowlist, word for word otherwise. It takes a plain yes only right
   after that read-out, on that session; a request that holds a credential-like value is never read out and waits for
-  a tap (<a href="../security/#what-a-spoken-word-can-do">SECURITY.md</a>). Each way we know around this is a test:
+  a tap (<a href="../security/#what-a-spoken-word-can-do">SECURITY.md</a>). Each closed way we know around this is a test:
   <a href="../security/bypasses/">35 ways to trick a spoken yes</a>. OpenCode mobile and Antigravity also approve by voice. In
-  OpenCode mobile's docs the voice model answers through a tool call; Antigravity's docs say a click is needed for
-  destructive actions. We did not read either one's code.</p>
+  OpenCode mobile's docs a separate delegator model answers through <code>reply_permission</code>, only for a request the user
+  spoke to; Antigravity's docs say a click is needed for
+  destructive actions. We read the docs, not the code.</p>
 </li>
 <li>
-<p><strong>Several agents in one place.</strong> Claude Code, Codex and OpenCode sessions wait in one inbox, on the page and in the
-  Mac app, and one voice speaks for all of them (<a href="../harnesses/">harnesses</a>).</p>
+<p><strong>Several agents in one place.</strong> On a call, one voice speaks for all of them. With no call, Claude Code requests in
+  a terminal wait in the inbox; Codex and OpenCode wait at their own prompt (<a href="../harnesses/">harnesses</a>,
+  <a href="../features/inbox/#hold-without-a-call">inbox</a>).</p>
 </li>
 <li>
 <p><strong>No relay and no account.</strong> The call is between your browser or phone and a daemon on your computer. The phone

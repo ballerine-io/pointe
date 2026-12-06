@@ -97,7 +97,7 @@ def test_a_whole_request_is_not_marked_cut(d, monkeypatch):
 
 
 CARD = """(() => { const c = document.querySelector('#attention .ask'); if (!c) return null;
-  return {exact: c.querySelector('.need.exact').textContent, note: (c.querySelector('.need.note') || {}).textContent || '',
+  return {exact: c.querySelector('.need.exact').textContent, tool: (c.querySelector('.need.tool') || {}).textContent || '', note: (c.querySelector('.need.note') || {}).textContent || '',
           cue: !!c.querySelector('.scrollcue'), cut: (c.querySelector('.need.cut') || {}).textContent || '',
           buttons: [...c.querySelectorAll('.answer button')].map(b => b.textContent)}; })()"""
 
@@ -119,7 +119,8 @@ def _card(**request):
 def test_the_page_card_shows_the_note_apart_and_cues_a_request_longer_than_its_box():
     runs = "Bash\n" + json.dumps({"command": " && ".join(f"echo line {i}" for i in range(200))})
     card = _card(request=runs, request_note="List files", request_truncated=False)
-    assert card["exact"] == runs and card["note"] == "Agent's note (not what runs): List files"
+    assert card["tool"] == "Tool: Bash" and card["exact"] == json.loads(runs.split("\n", 1)[1])["command"]
+    assert card["note"] == "Agent's note (not what runs): List files"
     assert card["cue"] and card["buttons"] == ["Deny", "Approve"] and not card["cut"]
     short = _card(request='Bash\n{"command": "ls"}', request_note="", request_truncated=False)
     assert not short["cue"] and short["note"] == ""

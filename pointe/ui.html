@@ -1672,7 +1672,7 @@
             <label class="tick"><input type="checkbox" id="pref-watch"> Approve from notifications (iPhone and Apple Watch)</label>
           </div>
           <div class="note foot">A notification shows what Pointe would read out, never the hidden full text. Its Approve needs an
-            unlocked iPhone, or the Apple Watch iOS mirrors it to, instead of Face ID, and only for a request Pointe can read out; anything
+            unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead of Face ID, and only for a request Pointe can read out; anything
             else opens the app. Phone alerts need the call to be up or the app open.</div>
 {{SINKS}}
         </section>
@@ -2835,8 +2835,12 @@
     // In a direct conversation the request is Pointe's to ask, never the agent's (ui_direct.html DIRECT_COPY).
     const asks = s.direct && window.DIRECT_ASKS ? DIRECT_ASKS : null;
     if (asks) { what.replaceChildren(asks.asks(x.name === s.direct.agent ? s.direct.name : whoLabel(x, machineView(s)))); what.classList.add('asks'); }
-    const exact = el('div', 'need exact', x.request || '');  // what runs, first and whole: this is what a tap approves
-    b.append(what, exact);
+    // What runs, first and whole, as the inbox card shows it (inboxParsed): the tool, then the command or path, then
+    // every field. This is what a tap approves.
+    const shown = inboxParsed(x.request || ''), exact = el('div', 'need exact', shown.exact);
+    b.append(what);
+    if (shown.tool) b.append(el('div', 'need tool', `${INBOX_COPY.tool}: ${shown.tool}`));
+    b.append(exact);
     // A long request scrolls inside its box: say so, so nothing a tap approves sits out of view without a cue.
     requestAnimationFrame(() => { if (exact.isConnected && exact.scrollHeight > exact.clientHeight + 1)
       exact.after(el('div', 'more scrollcue', 'More below: scroll the box to read all of it before you approve.')); });

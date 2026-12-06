@@ -142,5 +142,9 @@
  "F82": {
   "source": "docs/limits.md",
   "says": "You can also build it from source (`pointe apps ios`,"
+ },
+ "F83": {
+  "source": "docs/README.md",
+  "says": "You talk to all your coding-agent sessions by voice: ask what each one did"
  }
 }

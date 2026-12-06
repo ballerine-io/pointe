@@ -67,3 +67,13 @@ def test_a_mode_change_by_voice_hands_the_voice_the_name_the_screens_show(d):
     back = asyncio.run(_set_mode(d, "go back to all sessions", mode="orchestrator"))
     assert back == {"mode": "orchestrator", "shown_as": "All sessions"}, back
     assert d._apply_mode("orchestrator") == {"mode": "orchestrator"}
+
+
+def test_the_context_the_voice_reads_names_all_sessions_never_the_old_word(d):
+    """The opening and the [right now] block are read by the model, which says what it reads."""
+    add(d, "s1", "billing")
+    d.REGISTRY.set_active("s1")
+    d._apply_mode("orchestrator")
+    opening = " ".join(str(m.get("content", "")) for m in d._opening_context())
+    assert "Routing mode: all sessions." in opening and "orchestrat" not in opening.lower(), opening
+    assert "Routing mode: all sessions." in d._brain_context() and "orchestrat" not in d._brain_context().lower()

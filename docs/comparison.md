@@ -9,11 +9,11 @@ a row.
 
 | | What it is | How the phone reaches it | Voice | Approving by voice |
 |---|---|---|---|---|
-| [T3 Code](https://github.com/pingdotgg/t3code) (MIT) | A desktop and web app for coding agents, with iOS and Android apps | Your network, Tailscale or SSH, or T3 Connect, a relay that needs an account ([remote access](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md)) | Dictation, transcribed on the phone ([voice input](https://github.com/pingdotgg/t3code/blob/main/docs/user/voice-input.md)) | No |
+| [T3 Code](https://github.com/pingdotgg/t3code) (MIT) | A desktop and web app for coding agents, with iOS and Android apps | Your network or Tailscale, or T3 Connect, a relay that needs an account ([remote access](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md)) | Dictation, transcribed on the phone ([voice input](https://github.com/pingdotgg/t3code/blob/main/docs/user/voice-input.md)) | No |
 | [Herdr](https://herdr.dev/) (Apache-2.0; the mobile app's source is not public) | A terminal workspace for agents, with free iOS and Android apps | SSH or Tailscale; no relay and no account ([mobile](https://herdr.dev/mobile/)) | Dictation on the phone | No |
 | [Orca](https://github.com/stablyai/orca) (MIT) | A desktop app that runs agents in worktrees, with phone apps in beta | Your network, Tailscale, or Orca Relay, which needs a sign-in ([mobile](https://orca.dev/docs/mobile)) | Dictation | Not described |
-| [Paseo](https://github.com/getpaseo/paseo) (Apache-2.0) | A daemon on your computer with desktop, iOS, Android, web and CLI clients for many agents | Directly, Tailscale, or an optional end-to-end encrypted relay | Dictation, and a voice mode that talks back (off by default); local speech runs on the daemon's computer, not the phone ([voice](https://github.com/getpaseo/paseo/blob/main/public-docs/voice.md)) | Not described in its voice docs |
-| [OpenCode mobile](https://opencode.ai/mobile) (the [repository](https://github.com/anomalyco/opencode-mobile) has no license) | An iPhone app for OpenCode (iOS 26); an Android app is **not verified** | `opencode pair` or `--remote`, through an end-to-end encrypted tunnel, no account | Voice calls on cloud models, brokered by the OpenCode server ([voice](https://github.com/anomalyco/opencode-mobile/blob/dev/ios/docs/voice.md)) | Yes: the voice model answers a permission through a `reply_permission` tool ([voice with GPT Live](https://github.com/anomalyco/opencode-mobile/blob/dev/ios/docs/voice-gpt-live.md)); we read the docs, not the code |
+| [Paseo](https://github.com/getpaseo/paseo) (Apache-2.0) | A daemon on your computer with desktop, iOS, Android, web and CLI clients for many agents | Directly, Tailscale, or an optional end-to-end encrypted relay | Dictation, and a voice mode that talks back (off by default); local speech runs on the daemon's computer ([voice](https://github.com/getpaseo/paseo/blob/main/public-docs/voice.md)) | Not described in its voice docs |
+| [OpenCode mobile](https://opencode.ai/mobile) (the [repository](https://github.com/anomalyco/opencode-mobile) has no license) | An iPhone app for OpenCode (iOS 26); an Android app is **not verified** | `opencode pair` or `--remote`, through an end-to-end encrypted tunnel, no account | Voice calls on cloud models, brokered by the OpenCode server ([voice](https://github.com/anomalyco/opencode-mobile/blob/dev/ios/docs/voice.md)) | Yes: a separate delegator model answers through `reply_permission`, only for a request the user spoke to ([voice with GPT Live](https://github.com/anomalyco/opencode-mobile/blob/dev/ios/docs/voice-gpt-live.md)); we read the docs, not the code |
 | [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control) | A session on your computer, continued from claude.ai/code or the Claude app on iOS and Android | Through Anthropic's service, signed in | None described | No |
 | [Moshi](https://getmoshi.app/) | A phone terminal over SSH or Mosh, with hooks that bring agents' approvals to the phone | SSH or Mosh to your computer | Dictation into the terminal, and replies read aloud ([voice](https://getmoshi.app/docs/voice)) | Only in CarPlay, on the Pro plan ([CarPlay](https://getmoshi.app/docs/carplay)); a tap otherwise |
 
@@ -32,12 +32,14 @@ a row.
 - **Code decides what a spoken yes approves.** Pointe's daemon reads a request out itself, from the command that will
   run: in short when every part of it is on an allowlist, word for word otherwise. It takes a plain yes only right
   after that read-out, on that session; a request that holds a credential-like value is never read out and waits for
-  a tap ([SECURITY.md](../SECURITY.md#what-a-spoken-word-can-do)). Each way we know around this is a test:
+  a tap ([SECURITY.md](../SECURITY.md#what-a-spoken-word-can-do)). Each closed way we know around this is a test:
   [35 ways to trick a spoken yes](security/bypasses.md). OpenCode mobile and Antigravity also approve by voice. In
-  OpenCode mobile's docs the voice model answers through a tool call; Antigravity's docs say a click is needed for
-  destructive actions. We did not read either one's code.
-- **Several agents in one place.** Claude Code, Codex and OpenCode sessions wait in one inbox, on the page and in the
-  Mac app, and one voice speaks for all of them ([harnesses](harnesses.md)).
+  OpenCode mobile's docs a separate delegator model answers through `reply_permission`, only for a request the user
+  spoke to; Antigravity's docs say a click is needed for
+  destructive actions. We read the docs, not the code.
+- **Several agents in one place.** On a call, one voice speaks for all of them. With no call, Claude Code requests in
+  a terminal wait in the inbox; Codex and OpenCode wait at their own prompt ([harnesses](harnesses.md),
+  [inbox](features/inbox.md#hold-without-a-call)).
 - **No relay and no account.** The call is between your browser or phone and a daemon on your computer. The phone
   reaches it only over a network you set up: the same Wi-Fi, Tailscale, Twingate or a Cloudflare tunnel
   ([phone](phone.md)). T3 Code, Orca and Paseo also work without their relay; OpenCode mobile's tunnel needs no

@@ -15,6 +15,7 @@ a claim cannot outlive its source. The launch kit's launch/facts.md holds the sa
 
 import json
 import re
+import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -39,10 +40,17 @@ CODE = sorted([*(ROOT / "pointe").glob("ui*.html"),
                *(ROOT / "apps" / "ios" / "PointeWidget").rglob("*.swift"),
                ROOT / "pointe" / "braindump.py", ROOT / "pointe" / "inbox.py", ROOT / "bin" / "pointe"])
 
+# Where the phone reaches from is a network the person set up, never a relay of ours: "through our relay" is no condition.
+NETWORK_SET_UP = re.compile(r"Tailscale|Twingate|Cloudflare Tunnel|VPN|network you set up|a network both reach|runs no relay"
+                            r"|no relay|\b(?:never|not|nothing)\b[^.;:]{0,20}\banywhere\b", re.I)
+
 CONDITIONS = {
     "orchestrator": (re.compile(r"\borchestrat\w*", re.I), None, None),
-    "from anywhere": (re.compile(r"\bfrom anywhere\b(?! else)", re.I), None,
-                      re.compile(r"Tailscale|VPN|network you set up|a network both reach|relay", re.I)),
+    "from anywhere": (re.compile(r"\bfrom anywhere\b(?! else)", re.I), None, NETWORK_SET_UP),
+    # "anywhere" beside the phone, reaching or talking: the same claim in other words
+    "anywhere": (re.compile(r"\b(?:phones?|iPhone|reach\w*|talk\w*)\b[^.;:]{0,40}\banywhere\b(?! else)"
+                            r"|\banywhere\b(?! else)[^.;:]{0,40}\b(?:phones?|iPhone|reach\w*|talk\w*)\b", re.I), None,
+                 NETWORK_SET_UP),
     "wrist": (re.compile(r"\bwrist\b", re.I), None,
               re.compile(r"mirrors?|while the (?:iPhone )?app|the app runs|app is (?:open|running)", re.I)),
     # "push" as a claim about a phone or a notification; push to talk and git's push are other words
@@ -124,6 +132,10 @@ def test_the_check_catches_each_banned_word_and_lets_its_condition_through():
     assert _offences(["Switch to Orchestrator mode."]) and _offences(["Reach your sessions from anywhere."])
     assert _offences(["Approve from the wrist."]) and _offences(["We push a notification to your phone."])
     assert not _offences(["From anywhere your Tailscale reaches, the app connects.", "It never takes a path from anywhere else."])
+    assert _offences(["Reach your sessions from anywhere, through our relay."])
+    assert _offences(["Talk to your agents anywhere."]) and _offences(["Your phone works anywhere."])
+    assert not _offences(["Pointe runs no relay: the phone works anywhere your Tailscale reaches."])
+    assert not _offences(["It is read on the phone, and never sent anywhere."])
     assert not _offences(["iOS mirrors it to a watch on your wrist while the iPhone is locked."])
     assert not _offences(["ntfy pushes a notification to your phone."])
     assert not _offences(["Hold the button: push to talk.", "It pushes the branch."])
@@ -248,3 +260,12 @@ def test_the_bypass_page_counts_its_rows_and_each_names_a_test_that_exists():
     named = {r[3] for r in rows if r[3]}
     assert named == set(adversarial), f"every adversarial family is a row, and only those: {sorted(set(adversarial) ^ named)}"
     assert f"in {len(adversarial)} families" in page
+    sys.path.insert(0, str(ROOT / "tests"))
+    import test_approval_fuzz as fuzz  # the trials as the fuzz generates them, from its fixed seed
+    trials = {f: len(fuzz._trials(f)) for f in fuzz.FAMILIES}
+    hostile, controls = sum(trials[f] for f in fuzz.ADVERSARIAL), sum(trials[f] for f in fuzz.CONTROLS)
+    flat = " ".join(page.split())
+    assert f"{hostile:,} adversarial trials" in flat and f"{controls:,} positive controls" in flat, (hostile, controls)
+    for number, path, function, family in rows:
+        if family:
+            assert re.search(rf"(?m)^\| {number} \|.*\| {trials[family]} \| `", page), f"row {number}: {trials[family]} trials"

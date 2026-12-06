@@ -36,7 +36,7 @@ an [agent](../agents.md) that replied while no call was up (only with agents on:
   model's description. That text may hold a secret. A request that cannot be read out shows only
   `"<Tool>: open Pointe to see the exact request"`. A credential-like value is never shown or said.
 - **Approve from a notification** is offered only when the setting is on and the request is one Pointe can read out:
-  exactly what a spoken yes could approve. It needs an unlocked iPhone, or the Apple Watch iOS mirrors it to, instead of Face ID. The
+  exactly what a spoken yes could approve. It needs an unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead of Face ID. The
   daemon accepts it (`via: "notification"`) only for that request's id. Anything else needs the app (Face ID) or the page.
 - **Deny** is always offered for a permission, and is the first action.
 - **A prompt in a session's terminal** has no actions and fixed words ("A permission prompt in its terminal. Answer it

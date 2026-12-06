@@ -127,8 +127,8 @@
 <article class="dx-doc">
 <h1 id="35-ways-to-trick-a-spoken-yes">35 ways to trick a spoken yes</h1>
 <p>A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by
-you, after the read-out ended. This page lists every way we know to get around that rule. Each one is a test that
-runs on every change, and the count in the title is the number of rows below, checked by <code>tests/test_claims.py</code>.</p>
+you, after the read-out ended. This page lists every way we know to get around that rule that is closed. Each one is a
+test that runs on every change, and the count in the title is the number of rows below, checked by <code>tests/test_claims.py</code>.</p>
 <p>Where the ways come from:</p>
 <ul>
 <li>
@@ -142,7 +142,8 @@ runs on every change, and the count in the title is the number of rows below, ch
   <a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/reviews/2026-11-23-mythos.md">the review</a>, and each fix has a test that failed before it.</p>
 </li>
 </ul>
-<p>A way listed here is one that the tests show does not work on the current code. To report one that is not listed, see
+<p>A way numbered here is one that the tests show does not work on the current code. The ways that still work are
+listed under <a href="#known-and-not-closed">Known and not closed</a>. To report one that is in neither list, see
 <a href="../">SECURITY.md</a>: GitHub's private vulnerability reporting on this repository, or
 security@ballerine.com. Do not open a public issue.</p>
 <h2 id="when-who-and-how-the-yes-is-said">When, who and how the yes is said</h2>
@@ -411,9 +412,33 @@ read-back, with the same rules as a permission.</p>
 </tr>
 </tbody>
 </table></div>
+<h2 id="known-and-not-closed">Known and not closed</h2>
+<p>These still work. Each is in <a href="../#known-limits">SECURITY.md, Known limits</a>, with what narrows it.</p>
+<ul>
+<li>
+<p><strong>Code running as you</strong> can approve a permission prompt through a session's channel. Pointe does not defend against
+  code already running as you.</p>
+</li>
+<li>
+<p><strong>Anyone your microphone can hear</strong> can answer a prompt while the voice lock is off, which is the default.</p>
+</li>
+<li><strong>A recording of your voice</strong> can pass the voice lock.</li>
+<li>
+<p><strong>A yes to a read-back can come a moment early</strong>: it counts from when the line is queued, so a stray "okay" in the
+  half second before it plays can confirm a start, a close, a night shift or a meeting's action items (R3-AV-7). A
+  permission prompt's yes waits for the read-out's audio.</p>
+</li>
+<li>
+<p><strong>The voice lock scores more than the yes</strong>: your cough or hum just before a bystander's "yes" can count toward a
+  match (R3-AV-8).</p>
+</li>
+</ul>
 <h2 id="what-this-page-does-not-claim">What this page does not claim</h2>
 <ul>
-<li>It lists the ways we know. A new one is a security report, and becomes a row and a test.</li>
+<li>
+<p>It lists the closed ways we know, and the open ones above. A new one is a security report, and becomes a row and a
+  test once closed.</p>
+</li>
 <li>
 <p>The fuzz's 4,910 trials with no false approval put the 95% upper bound on the false-approval rate at about 3 in
   4,910 for those families. That is a bound for these families, not for every possible trick.</p>
@@ -433,6 +458,7 @@ read-back, with the same rules as a permission.</p>
 <li class="dx-l2"><a href="#yes-for-this-session">&quot;Yes for this session&quot;</a></li>
 <li class="dx-l2"><a href="#what-the-read-out-could-leave-unsaid">What the read-out could leave unsaid</a></li>
 <li class="dx-l2"><a href="#read-backs-meetings-and-drive-mode">Read-backs, meetings and drive mode</a></li>
+<li class="dx-l2"><a href="#known-and-not-closed">Known and not closed</a></li>
 <li class="dx-l2"><a href="#what-this-page-does-not-claim">What this page does not claim</a></li>
 </ul>
 </details>
