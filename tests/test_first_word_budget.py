@@ -51,3 +51,16 @@ def test_breakdown(d, monkeypatch):  # noqa: F811
     if path := os.environ.get("POINTE_FIRST_WORD_OUT"):
         with open(path, "w") as f:
             json.dump(results, f)
+
+
+def test_the_turn_is_taken_when_its_settle_time_ends_not_at_the_next_poll(d, monkeypatch):  # noqa: F811
+    """The settle is counted from the last word; the loop that waits for it also watches for the user talking again.
+    With a slow poll the turn must still come on time: the poll used to add up to its whole length to every turn."""
+    monkeypatch.setattr(d, "SETTLE_POLL_SECS", 0.5)
+
+    async def run():
+        rig = Rig(d, monkeypatch)
+        return await rig.turn("What does idempotent mean?", ANSWER)  # the final 0.7 s after the last word: 0.6 s left
+
+    out = asyncio.run(run())
+    assert out["settle_over_ms"] < 40, out["settle_over_ms"]

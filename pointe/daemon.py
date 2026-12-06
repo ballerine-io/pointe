@@ -585,7 +585,7 @@ BARGE_CONFIRM_SECS = 0.25  # a loud voice over the bot cuts it after this much m
 BARGE_WORDS_SECS = 0.8  # and, while it has no live words yet, up to this much longer: a wordless "mm-hm" lasts about 0.9 s
 DUCK_GAIN = 0.3  # about -10 dB: the voice steps back at a voice's onset over it, while its words decide (_duck_voice)
 DUCK_MAX_SECS = 2.5  # past the longest decision (BARGE_CONFIRM_SECS + BARGE_WORDS_SECS): the voice never stays ducked
-SETTLE_POLL_SECS = 0.03  # how often held words are checked for their settle time: what it adds to every turn
+SETTLE_POLL_SECS = 0.03  # how often held words look again for the user talking, a final or a judgement still to come
 ECHO_SETTLE_SECS = 0.8  # how far the mirror's transcript can trail the user's ears
 LEVEL = LevelGate()
 # soniox: Soniox transcribes, the model gets text. native: the model hears the audio itself.
@@ -2872,7 +2872,8 @@ class SonioxEars(FrameProcessor):
                 state.user_started_at > state.user_stopped_at
                 or time.time() - self._quiet_since() < wait
                 or self._judging or (state.hearing[1] and time.time() - state.hearing[0] < HEARING_SECS)):
-            await asyncio.sleep(SETTLE_POLL_SECS)
+            due = wait - (time.time() - self._quiet_since())  # slept to the moment: a poll's length is not added to the turn
+            await asyncio.sleep(min(SETTLE_POLL_SECS, due) if due > 0 else SETTLE_POLL_SECS)
         if self._held == held:
             self._held = ""
             await self._take_timed(held)
