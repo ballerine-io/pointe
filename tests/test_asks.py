@@ -436,6 +436,40 @@ def test_nothing_is_said_while_a_permission_waits_so_its_yes_stays_open(d, q, mo
     assert spoken == ["OpenCode in shop asks, in its own words: Which region?"]
 
 
+def test_hold_the_reports_holds_an_agents_question_too(d, q, monkeypatch):
+    """"Hold the reports, I need to think" (test_hold_reports.py): nothing unasked is said, an agent's question neither."""
+    client, _ = q
+    ask = d.ASKS.get(open_ask(client))
+    spoken = brain_call(d, monkeypatch)
+    d.state.holding = True
+    ask.deadline = time.time() + 0.6
+    asyncio.run(d._say_ask(ask))
+    assert spoken == [] and d.state.conn.injector.fed == [] and ask.waiting  # still on the screen
+
+
+def test_a_meeting_never_hears_an_agents_question(d, q, monkeypatch):
+    """Labs, meeting mode: the room hears only what the owner asked for. The question waits on the screen."""
+    client, _ = q
+    ask = d.ASKS.get(open_ask(client))
+    spoken = brain_call(d, monkeypatch)
+    d.state.meeting = object()
+    asyncio.run(d._say_ask(ask))
+    assert spoken == [] and d.state.conn.injector.fed == [] and ask.waiting
+
+
+def test_in_the_inbox_an_agents_question_is_reported_and_never_approvable(d, q):
+    """B2's `pointe inbox` lists it as a reported row with fixed words: `pointe approve <n>` refuses a reported row."""
+    import inbox
+
+    client, _ = q
+    ask_id = open_ask(client, INJECTION)
+    rows = inbox.needs(d._attention(), [], working=lambda s: False, online=lambda s: True,
+                       asked_first=lambda s: None)["needs_you"]
+    (row,) = [r for r in rows if r["item"] == ask_id]
+    assert (row["trust"], row["can_approve"], row["can_deny"]) == ("reported", False, False)
+    assert row["words"] == "Codex in billing asks you something" and "Ignore" not in json.dumps(row)
+
+
 def test_a_credential_or_hidden_text_is_never_said(d, q, monkeypatch):
     client, _ = q
     opened = [d.ASKS.get(open_ask(client, question, asker=asker)) for asker, question in

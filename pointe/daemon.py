@@ -10945,8 +10945,8 @@ async def _say_ask(ask) -> None:
     """Never while a permission waits: any other line closes its spoken yes (_note_bot_speech). Then, on the brain
     front, the daemon's mouth says it word for word and the brain gets only a note with the words JSON-quoted (never
     the raw words as a user-role line); a model that speaks for itself gets the same quoted data to read out."""
-    def held() -> bool:  # a permission waits for its answer, or the user holds the talk button
-        return (any(s.permission_id for s in REGISTRY.sessions.values())
+    def held() -> bool:  # a permission waits for its answer, the user holds the talk button, or "hold the reports"
+        return (any(s.permission_id for s in REGISTRY.sessions.values()) or state.holding
                 or (PREFS.get("microphone") == "ptt" and state.ptt.open))
 
     while ask.waiting and state.conn is not None and time.time() < ask.deadline and held():
