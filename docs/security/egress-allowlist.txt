@@ -108,3 +108,4 @@ link *.openai.azure.com    the placeholder Azure OpenAI address in an example (s
 link developers.cloudflare.com  Cloudflare Tunnel and Access docs, linked from the phone guide (site/pointe/docs, docs/phone/cloudflare.md)
 link www.twingate.com      Twingate's site and docs, linked from the phone guide (site/pointe/docs, docs/phone/twingate.md)
 link *.example.com         placeholder addresses in the docs' examples (site/pointe/docs)
+link modelcontextprotocol.io  the MCP specification pointe mcp follows, named in a comment (mcp_server.py); never contacted
