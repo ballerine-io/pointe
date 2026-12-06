@@ -1,6 +1,6 @@
 """A key in a real login keyring on Linux (docs/linux.md, "Keys"), for CI's `linux-hub` job only: saved by Pointe's own
 keys.save (secret-tool, the key on its standard input), then the installed hub starts with no key in its environment,
-which it can only do by reading that key back from the keyring. The key is made up and never sent. Removed at the end.
+which has a voice only by reading that key back from the keyring (with no key anywhere it starts without one). The key is made up and never sent. Removed at the end.
 
     dbus-run-session -- bash -c 'printf <throwaway> | gnome-keyring-daemon --unlock && <hub python> -I keyring.py <tree>'
 
@@ -43,8 +43,8 @@ def main() -> None:
     check(vendors.from_secret_service(ITEM) is None, "the keyring starts with no Gemini key")
     before = ensure()
     subprocess.run([str(daemon), "stop"], env=env, capture_output=True, timeout=60)
-    check(before.returncode != 0, "with no key anywhere the hub does not start (the control)",
-          (before.stdout + before.stderr)[-600:])
+    check(before.returncode == 0 and "Add a voice: pointe key gemini" in before.stderr,
+          "with no key anywhere the hub starts without a voice (the control): Add a voice", (before.stdout + before.stderr)[-600:])
     check(keys.save(ITEM, KEY) is None, "keys.save puts a key in the login keyring and reads it back")
     check(vendors.from_secret_service(ITEM) == KEY, "secret-tool gives back the same key")
 
@@ -64,6 +64,8 @@ def main() -> None:
             check(False, "the hub answers /voice/health")
         setup = next((line for line in log.read_text().splitlines() if "setup: Setup(" in line), "")
         check("gemini" in setup, "the hub's setup uses Gemini: the key it found is the keyring's", setup[-300:])
+        check("Add a voice" not in started.stdout + started.stderr, "with the keyring's key there is a voice: no Add a voice",
+              (started.stdout + started.stderr)[-600:])
         check(KEY not in log.read_text(), "the key is in no log")
     finally:
         subprocess.run([str(daemon), "stop"], env=env, capture_output=True, timeout=60)

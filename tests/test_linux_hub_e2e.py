@@ -73,7 +73,7 @@ def test_the_hub_job_reads_a_key_from_a_real_keyring_after_a_control_without_one
     assert "gnome-keyring-daemon --unlock" in steps and "dbus-run-session" in steps
     assert "tests/e2e/linux_hub/keyring.py ~/.pointe/9.9.9" in steps, "the installed release, not the checkout"
     script = (ROOT / "tests" / "e2e" / "linux_hub" / "keyring.py").read_text()
-    assert script.index("(the control)") < script.index("save(ITEM, KEY) is None"), "the hub fails to start before the key is saved"
+    assert script.index("(the control)") < script.index("save(ITEM, KEY) is None"), "the hub starts without a voice before the key is saved"
     assert 'os.environ.get("CI") == "true"' in script and 'sys.platform == "linux"' in script, "never on a person's keyring"
 
 
