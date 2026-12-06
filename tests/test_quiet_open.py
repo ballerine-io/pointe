@@ -85,15 +85,86 @@ def test_the_first_call_ever_keeps_the_hello_check(d, monkeypatch, tmp_path):  #
 def test_a_held_permission_opens_on_its_read_out_with_no_greeting_before_it(d, monkeypatch):  # noqa: F811
     s = _billing(d)
     s.permission_id, s.permission_since = "p1", time.time()
-    _, spoken, steps = _open(d, monkeypatch)
+    front, spoken, steps = _open(d, monkeypatch)
     assert spoken == [] and steps == []  # _on_connect's _ask_permission says the read-out: the first words of the call
+    assert front.brain.messages[-1]["content"].endswith(quiet_open.READ_OUT)  # and the model knows nothing else waits
+
+
+def test_a_held_permission_with_more_waiting_tells_the_model_to_say_the_rest_after_it(d, monkeypatch):  # noqa: F811
+    s = _billing(d)
+    s.permission_id, s.permission_since = "p1", time.time()
+    other = add(d, "s2", "docs")
+    other.open_questions = ["Publish the changelog now?"]
+    front, spoken, steps = _open(d, monkeypatch)
+    assert spoken == [] and steps == []
+    assert front.brain.messages[-1]["content"].endswith(quiet_open.READ_OUT_THEN)
+
+
+def test_a_held_permissions_own_store_item_is_not_something_else_that_waits(d, monkeypatch, tmp_path):  # noqa: F811
+    store = _store(d, monkeypatch, tmp_path / "a")
+    s = _billing(d)
+    s.permission_id, s.permission_since = "p1", time.time()
+    store.open(kind="permission", trust="held", source="session", action_digest=store.digest(key="k"),
+               key=d.attention.permission_key("s1", "p1"), session="billing", session_id="s1", title="billing asks")
+    assert d.opening_note() == quiet_open.READ_OUT
+    store.close()
+
+
+def test_a_permission_asked_of_somebody_else_first_is_not_read_out_so_the_greeting_says_it(d, monkeypatch):  # noqa: F811
+    s = _billing(d)
+    s.permission_id, s.permission_since = "p1", time.time()
+    monkeypatch.setattr(d, "_asked_first", lambda session: {"name": "Dana", "until": time.time() + 60})
+    assert d.opening_note() is None
+
+
+def test_a_permission_read_out_in_the_last_call_is_read_out_first_again_in_the_next(d, monkeypatch):  # noqa: F811
+    """Review blocker: read in call 1, the call dropped; call 2 opened silent and _read_out_when_quiet saw it read."""
+    from test_orchestrator import fake_conn
+
+    s = _billing(d)
+    s.permission_id, s.permission_since = "p1", time.time()
+    s.permission_text = "[permission request] Bash: run the migration\n{\"command\": \"npm run migrate\"}"
+    s.permission_read_at = s.permission_delivered_at = time.time() - 30  # read out, and the call dropped
+    d._call_ended()
+    monkeypatch.setattr(d, "online", lambda s: True)
+    monkeypatch.setattr(d, "_floor_blocked", lambda **k: None)
+    read = []
+
+    async def read_out(session, unsure=False, early=False, urgent=False):
+        read.append(session.name)
+        session.permission_read_at = time.time()
+
+    monkeypatch.setattr(d, "_read_out", read_out)
+    monkeypatch.setattr(d.state, "front", SimpleNamespace(brain=None))
+
+    async def run():
+        await d._on_connect(fake_conn())
+        for _ in range(50):
+            if read:
+                break
+            await asyncio.sleep(0.01)
+
+    asyncio.run(run())
+    assert read == ["billing"], "the request read in the last call was not read out in this one"
+
+
+def test_a_new_call_shuts_the_yes_window_of_the_last_one(d, monkeypatch):  # noqa: F811
+    from test_orchestrator import fake_conn
+
+    s = _billing(d)
+    s.permission_id, s.permission_since = "p1", time.time()
+    s.permission_read_at = s.permission_delivered_at = time.time() - 30
+    monkeypatch.setattr(d, "_ask_permission", lambda session: asyncio.sleep(0))
+    asyncio.run(d._on_connect(fake_conn()))
+    assert s.permission_read_at == 0.0 and s.permission_delivered_at == float("inf")
+    assert d.opening_note() == quiet_open.READ_OUT  # the read-out opens this call too
 
 
 def test_a_permission_whose_machine_is_offline_is_not_read_out_so_the_greeting_says_it(d, monkeypatch):  # noqa: F811
     s = _billing(d, machine="kite")
     s.permission_id, s.permission_since = "p1", time.time()
     monkeypatch.setattr(d, "online", lambda s: False)
-    assert not d.opens_quietly()
+    assert d.opening_note() is None
 
 
 def test_a_session_waiting_on_the_users_answer_is_greeted(d, monkeypatch):  # noqa: F811
@@ -115,9 +186,9 @@ def test_session_mode_speaks_only_of_its_pinned_session(d, monkeypatch):  # noqa
     other = add(d, "s2", "docs")
     other.open_questions = ["Publish the changelog now?"]
     d.REGISTRY.mode = "session"
-    assert d.opens_quietly()  # docs' question is held for the screens in session mode, as its news is
+    assert d.opening_note() == quiet_open.QUIET  # docs' question is held for the screens in session mode, as its news is
     d.REGISTRY.mode = "orchestrator"
-    assert not d.opens_quietly()
+    assert d.opening_note() is None
 
 
 def _store(d, monkeypatch, tmp_path):  # noqa: F811
@@ -136,7 +207,7 @@ def _waiting(store, key: str, session_id: str = "", session: str = ""):
 def test_an_item_open_in_the_attention_store_is_greeted(d, monkeypatch, tmp_path):  # noqa: F811
     store = _store(d, monkeypatch, tmp_path / "a")
     _billing(d)
-    assert d.opens_quietly()
+    assert d.opening_note() == quiet_open.QUIET
     _waiting(store, "agent:mika:q1")  # an agent's question: no session holds it
     _, spoken, steps = _open(d, monkeypatch)
     assert steps and spoken == ["Billing waits on you."]
@@ -148,7 +219,7 @@ def test_an_answered_item_no_longer_waits(d, monkeypatch, tmp_path):  # noqa: F8
     _billing(d)
     item = _waiting(store, "agent:mika:q1")
     store.answer(item.id, digest=item.action_digest, decision="dismiss", principal="owner", via="page")
-    assert d.opens_quietly()
+    assert d.opening_note() == quiet_open.QUIET
     store.close()
 
 
@@ -158,7 +229,14 @@ def test_session_mode_counts_the_pinned_sessions_items_and_those_of_no_session(d
     add(d, "s2", "docs")
     d.REGISTRY.mode = "session"
     _waiting(store, "agent:docs:q1", session_id="s2", session="docs")
-    assert d.opens_quietly()  # docs is not the pinned session
+    assert d.opening_note() == quiet_open.QUIET  # docs is not the pinned session
     _waiting(store, "agent:billing:q1", session_id="s1", session="billing")
-    assert not d.opens_quietly()
+    assert d.opening_note() is None
     store.close()
+
+
+def test_another_sessions_permission_is_not_read_out_at_the_open_so_the_greeting_says_it(d, monkeypatch):  # noqa: F811
+    _billing(d)
+    other = add(d, "s2", "docs")
+    other.permission_id, other.permission_since = "p2", time.time()  # not the active session: _on_connect names it
+    assert d.opening_note() is None

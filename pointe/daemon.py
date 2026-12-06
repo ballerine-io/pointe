@@ -1748,16 +1748,26 @@ def fixed_greeting() -> str | None:
     return None
 
 
-def opens_quietly() -> bool:
-    """No greeting at all: nothing waits on the user (quiet_open.py). Session mode speaks of its pinned session only.
-    An item open in the attention store waits too: _attention() first brings the store in line with the sessions."""
+def _read_out_at_open(s: Session) -> bool:
+    """The call's first words will be this session's read-out: the conditions _read_out_when_quiet reads it on, and
+    nobody else is asked first (_asked_first)."""
+    return (s is REGISTRY.active and bool(s.permission_id) and online(s) and current_mode().reads_out
+            and not s.permission_read_at and _asked_first(s) is None)
+
+
+def opening_note() -> str | None:
+    """How the call opens (quiet_open.py): None greets as before; otherwise nothing is said before any read-out and the
+    model gets this note. Session mode speaks of its pinned session only. An item open in the attention store waits
+    too: _attention() first brings the store in line with the sessions."""
     spoken = [s for s in REGISTRY.sessions.values() if REGISTRY.mode != "session" or s is REGISTRY.active]
     _attention()
     ids = {s.id for s in spoken}
-    items = [i for i in ATTENTION.open_items() if not i.session_id or i.session_id in ids]  # a conflict, a briefing: no session
-    return quiet_open.quiet(first_call(), spoken, lambda s: bool(s.permission_id) and online(s) and current_mode().reads_out,
-                            _waiting_items, bool(items or state.carried or state.asked_before_connect
-                                                 or _questions_out(time.time())))
+    read = {s.id for s in spoken if _read_out_at_open(s)}
+    items = [i for i in ATTENTION.open_items() if (not i.session_id or i.session_id in ids)  # a conflict: no session
+             and not (i.kind == "permission" and i.session_id in read)]  # the read-out's own item
+    waits = any(_waiting_items(s)[1:] if s.id in read else _waiting_items(s) for s in spoken)  # [0]: its permission
+    others = bool(items or waits or state.carried or state.asked_before_connect or _questions_out(time.time()))
+    return quiet_open.opening(first_call(), bool(read), others)
 
 
 def _key_refused_line(vendor: str) -> str | None:
@@ -2426,8 +2436,8 @@ class BrainFront(FrameProcessor):
             if state.meeting is not None:  # a call that reconnects mid-meeting: no greeting into the room
                 self.brain.append(self._opening)
                 return
-            if opens_quietly():
-                self.brain.append(f"{self._opening}\n{quiet_open.QUIET}")
+            if note := opening_note():
+                self.brain.append(f"{self._opening}\n{note}")
                 return
             greeting = fixed_greeting()
             if greeting:
@@ -13800,6 +13810,9 @@ async def _on_connect(conn: Connection) -> None:
         VOICE.load_soon()  # loaded before the first utterance, never while it waits
     for session in REGISTRY.sessions.values():
         session.on_hold = False
+        if session.permission_id:
+            # Read out in a call that dropped: this call reads it again, and a yes counts only after that read-out.
+            session.permission_read_at, session.permission_delivered_at = 0.0, float("inf")
     await _night_watchers(None)  # the call's own workers follow the sessions from here
     for session in REGISTRY.sessions.values():
         await _add_worker(session)

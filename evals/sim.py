@@ -387,9 +387,9 @@ class BrainSim(Sim):
         for m in opening[:-1]:
             self.brain.append(m["content"])
         greeting = d.fixed_greeting()
-        if d.opens_quietly():  # as BrainFront does at LLMRunFrame
-            self.brain.append(f"{opening[-1]['content']}\n{quiet_open.QUIET}")
-            self.event("opened_quietly")
+        if note := d.opening_note():  # as BrainFront does at LLMRunFrame
+            self.brain.append(f"{opening[-1]['content']}\n{note}")
+            self.event("opened_quietly" if note == quiet_open.QUIET else "opened_on_read_out")
         elif greeting:
             self.brain.append(opening[-1]["content"])
             d._remember("assistant", greeting)
