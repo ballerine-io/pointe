@@ -11022,11 +11022,13 @@ def _held_for_screens(session: Session) -> bool:
                                                   PREFS.get("approvals.hold_for_phone"))
 
 
-def _screens_let_go(session: Session) -> bool:
-    """A request held only for the user's screens, with none live now: it goes back to its terminal, so an agent never
-    waits its whole deadline on a Pointe nobody looks at. Never on a call, a night shift, or with `approvals.hold` = "call"."""
-    return (PREFS.get("approvals.hold") == "present" and state.conn is None and not _night_parks(session)
-            and not PEOPLE.can_hold(session) and not _held_for_screens(session))
+def _held_only_for_screens(session: Session) -> bool:
+    """A request of this machine's session that waits only because of the user's screens: no call, no night shift, no
+    person on this machine who could answer it. With `approvals.hold` = "call" no request is held so. Once held it is
+    kept to its deadline even when the screens go: its own dialog is drawn all along. Only such a hold watches Claude
+    Code's transcript for an answer in its dialog, and only the owner is offered it: people on this machine keep 0.12's
+    behaviour."""
+    return state.conn is None and not session.machine and not _night_parks(session) and not PEOPLE.can_hold(session)
 
 
 def _start_options() -> dict:
@@ -11461,8 +11463,9 @@ def _hand_prompts_back() -> None:
             continue  # a night shift's request stays held for the user: it is on the ledger, and answered in the morning
         if PEOPLE.holds(session):
             continue  # a person on this machine can still answer it: it goes to the terminal when nobody can
-        if _held_for_screens(session):
-            continue  # a screen of the user's is live: it waits there, as one asked with no call does
+        offer = PEOPLE.offers.get(session.id)
+        if _held_for_screens(session) and (offer is None or offer.done):
+            continue  # a screen of the user's is live: it waits there, as one asked with no call does; never for people
         if session.permission_answer is not None and not session.permission_answer.done():
             session.permission_answer.set_result(None)
 
@@ -11476,12 +11479,16 @@ async def permission_hook(request: Request, authorization: str | None = Header(N
     session = REGISTRY.find(p.get("session_id"))  # after a /clear the hook carries the session's new id
     if session is None or session.channel_url or _nobody_hears(session):
         return {}
+    if p.get("agent_id") and _held_only_for_screens(session):
+        return {}  # a subagent runs in the background: its dialog is not drawn in the main view (2026-12-06), as in 0.12
     # Claude Code's hook is its adapter's approval path: the same rules as any harness's (_harness_permission)
     run_in = p.get("cwd") if isinstance(p.get("cwd"), str) else None  # the shell's folder now: a cd earlier persists
     rephrase = _rephrase_first(session, str(p.get("tool_name")), p.get("tool_input") or {}, run_in)
     if rephrase is not None:
         return rephrase
-    gone = presence.answered_at_its_prompt(session.transcript, request.is_disconnected, lambda: state.conn is None)
+    transcript = p.get("transcript_path") if isinstance(p.get("transcript_path"), str) and p.get("transcript_path") \
+        else current_transcript(session)  # the file it writes now: session.transcript is refreshed only on a call
+    gone = presence.answered_at_its_prompt(transcript, request.is_disconnected, lambda: _held_only_for_screens(session))
     verdict = await _harness_permission(session, str(p.get("tool_name")), p.get("tool_input") or {}, gone, run_in=run_in)
     if verdict is None:
         return {}
@@ -11569,6 +11576,14 @@ async def hold_permission(session: Session, tool_name: str, tool_input: dict, go
 
 
 _PERMISSION_LOCKS: dict[str, asyncio.Lock] = {}
+_GONE: dict[str, tuple] = {}  # session id: (request id, gone()) while it is held: a tap checks it first
+
+
+async def _answered_at_its_prompt(session: Session) -> bool:
+    """The pending request was answered at the agent's own prompt (or its hook dropped) since the hold last looked,
+    which it does once a second: a tap then must not deliver a second answer."""
+    request_id, gone = _GONE.get(session.id, (None, None))
+    return gone is not None and request_id == session.permission_id and await gone()
 
 
 async def _hold_one(session: Session, tool_name: str, tool_input: dict, preview: str, gone, deadline: float,
@@ -11579,15 +11594,16 @@ async def _hold_one(session: Session, tool_name: str, tool_input: dict, preview:
     session.permission_answer = answer
     request_id = secrets.token_hex(4)
     await _put_permission(session, request_id, tool_name, str(tool_input.get("description") or ""), preview, run_in=run_in)
+    if gone is not None:
+        _GONE[session.id] = (request_id, gone)
     try:
         while time.time() < deadline and not answer.done():
             await asyncio.wait([answer], timeout=1.0)
             if gone is not None and await gone():  # answered in the terminal's place, or the turn was stopped
                 break
-            if _screens_let_go(session):
-                logger.info(f"permission {session.name}/{request_id}: no screen of the user's is live")
-                break
     finally:
+        if _GONE.get(session.id, (None,))[0] == request_id:
+            del _GONE[session.id]
         verdict = answer.result() if answer.done() else None
         if not answer.done():
             answer.cancel()
@@ -11655,7 +11671,7 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     state.drive.note(request_id, tool_name, tool_input, session.cwd, remote=bool(session.machine), run_in=run_in)
     REGISTRY.save()
     _night_blocked_now(session)
-    if not session.machine:
+    if not session.machine and not _held_only_for_screens(session):
         # The people on this machine who may approve see it too (guests.py). A session a person started asks that
         # person first, and then this voice waits its turn as theirs does.
         held = session.permission_answer is not None and not session.permission_answer.done()
@@ -11865,6 +11881,8 @@ async def approve(request: Request):
         raise HTTPException(status_code=409, detail="that request is no longer pending")
     if not online(session):
         raise HTTPException(status_code=409, detail=f"{session.machine} is offline: answer it in its terminal")
+    if await _answered_at_its_prompt(session):
+        raise HTTPException(status_code=409, detail="it was answered in its terminal")
     first = _asked_first(session) if session.machine else None  # at their own machine the owner's tap always counts
     if first:
         raise HTTPException(status_code=409, detail=f"{first['name']} is asked first. You can answer in a moment.")

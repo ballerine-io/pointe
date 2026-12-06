@@ -11,6 +11,8 @@ The words are here once; the page's INBOX_COPY and the apps' InboxCopy hold the 
 (tests/test_inbox.py). A `held` card says Approve; a `reported` card never does: its words are Reply, Hear it or Dismiss.
 """
 
+from __future__ import annotations  # `pointe inbox` imports this on macOS's own python3 (3.9)
+
 import math
 import time
 
@@ -88,7 +90,7 @@ def needs(entries: list[dict], sessions, *, working, online, asked_first) -> dic
         row = {"kind": e["kind"], "trust": e["trust"], "item": e["item"], "action_digest": e["action_digest"],
                "session": e.get("session") or "", "title": e.get("title") or "", "at": e.get("at")}
         if e["trust"] == "held" and s is not None and s.permission_id == e.get("request_id"):
-            first = asked_first(s)
+            first = asked_first(s) if s.machine else None  # at its own machine the owner's tap always counts
             row.update(request_id=s.permission_id, request=s.permission_full, note=s.permission_note,
                        can_deny=online(s) and not first,
                        can_approve=online(s) and not first and not s.permission_truncated,

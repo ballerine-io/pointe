@@ -169,7 +169,7 @@ def test_during_a_call_nothing_changes_whatever_the_setting_or_the_screens(h):
         h.PREFS.update({"approvals.hold": setting})
         for live in (True, False):
             page(h, live)
-            assert h._nobody_hears(s) is False and h._screens_let_go(s) is False
+            assert h._nobody_hears(s) is False and h._held_only_for_screens(s) is False
 
 
 def test_with_no_screen_the_hook_leaves_the_prompt_to_the_terminal_at_once(h):
@@ -263,18 +263,24 @@ def test_an_answer_at_its_own_prompt_clears_the_request_everywhere(h):
     asyncio.run(go())
 
 
-def test_once_no_screen_is_live_the_request_goes_back_to_its_terminal(h):
+def test_once_held_it_is_kept_when_the_screens_go_and_can_still_be_answered(h):
+    """No live screen decides only at the start. A held request keeps its deadline when the screens go (a reload, an
+    app switch, a screen reader moving away): its dialog is drawn all along, and handing it back only takes Pointe away."""
     s = add(h, "s1", "billing")
     page(h)
 
     async def go():
         task = await _held(h, s)
-        await asyncio.sleep(1.2)
-        assert not task.done()  # still looked at
+        rid = s.permission_id
         h.PRESENCE.test_clock.now += presence.LIVE_SECS + 1
-        t = time.monotonic()
-        assert await asyncio.wait_for(task, 3) is None
-        assert time.monotonic() - t < 2.0
+        assert h.PRESENCE.live() == []
+        await asyncio.sleep(2.2)
+        assert not task.done() and s.permission_id == rid
+        async with client(h, cli=True) as cli:
+            r = await cli.post("/voice/approve", json={"session": "billing", "request_id": rid, "decision": "allow",
+                                                       "action_digest": _item(h, s, rid).action_digest})
+            assert r.status_code == 200
+        assert await task == "allow"
 
     asyncio.run(go())
 
@@ -458,3 +464,214 @@ def test_an_entry_the_store_could_not_open_is_not_listed(h):
     entries = [{"id": "question:docs:1", "kind": "question", "session": "docs", "title": "docs needs you", "at": 1.0}]
     got = h.inbox.needs(entries, [], working=lambda x: False, online=lambda x: True, asked_first=lambda x: None)
     assert got["needs_you"] == []  # nothing an answer could name
+
+
+
+# ---------- review fixes: the file the hook names, subagents, who else is offered it, the answer that came first ----------
+
+def _hook(c, sid="cc-1", **extra):
+    return asyncio.create_task(c.post("/voice/permission-hook", json={
+        "session_id": sid, "tool_name": "Bash", "tool_input": {"command": "touch a.txt"}, "cwd": "/tmp", **extra}))
+
+
+def test_a_session_moved_to_a_new_file_is_watched_in_the_file_the_hook_names(h, tmp_path):
+    """After /clear or /resume with no call, session.transcript still names the old file: the hook's own
+    transcript_path is the one its dialog's answer is written to."""
+    old, new = tmp_path / "old.jsonl", tmp_path / "new.jsonl"
+    old.write_text("x\n")
+    new.write_text("y\n")
+    s = add(h, "cc-1", "billing", transcript=str(old))
+    page(h)
+
+    async def go():
+        async with client(h, cli=True) as c:
+            hook = _hook(c, transcript_path=str(new))
+            assert await until(lambda: bool(s.permission_id))
+            rid = s.permission_id
+            await asyncio.sleep(1.2)
+            with old.open("a") as f:
+                f.write("the old file moves: nothing to do with this request\n")
+            await asyncio.sleep(1.2)
+            assert not hook.done()
+            with new.open("a") as f:
+                f.write('{"type": "user"}\n')  # answered in its dialog
+            assert (await asyncio.wait_for(hook, 3)).json() == {}
+            await c.get("/voice/status")  # each status read syncs the store
+            assert _item(h, s, rid).state == "handed_back"
+
+    asyncio.run(go())
+
+
+def test_with_no_path_in_the_hook_the_file_the_session_writes_now_is_watched(h, tmp_path, monkeypatch):
+    old, new = tmp_path / "old.jsonl", tmp_path / "new.jsonl"
+    old.write_text("x\n")
+    new.write_text("y\n")
+    s = add(h, "cc-1", "billing", transcript=str(old))
+    monkeypatch.setattr(h, "current_transcript", lambda session: str(new) if session is s else session.transcript)
+    page(h)
+
+    async def go():
+        async with client(h, cli=True) as c:
+            hook = _hook(c)
+            assert await until(lambda: bool(s.permission_id))
+            await asyncio.sleep(1.2)
+            with new.open("a") as f:
+                f.write("z\n")
+            assert (await asyncio.wait_for(hook, 3)).json() == {}
+
+    asyncio.run(go())
+
+
+def test_a_subagents_request_with_no_call_stays_with_its_terminal(h, tmp_path):
+    """A Task subagent runs in the background: its dialog is not drawn in the main view (checked 2026-12-06), so with
+    no call its request is never held for the screens, as in 0.12. Its hook names it with `agent_id`."""
+    main = tmp_path / "main.jsonl"
+    main.write_text("x\n")
+    s = add(h, "cc-1", "billing", transcript=str(main))
+    page(h)
+
+    async def go():
+        async with client(h, cli=True) as c:
+            t = time.monotonic()
+            hook = _hook(c, transcript_path=str(main), agent_id="a1", agent_type="general-purpose")
+            try:
+                r = await asyncio.wait_for(asyncio.shield(hook), 2)
+            except asyncio.TimeoutError:
+                s.permission_answer.set_result(None)  # it was held: let the hook end, and fail below
+                r = await hook
+            return r.json(), time.monotonic() - t
+
+    got, took = asyncio.run(go())
+    assert got == {} and took < 1.0 and not s.permission_id
+
+
+def test_a_subagents_request_is_held_as_before_on_a_call(h, tmp_path):
+    main = tmp_path / "main.jsonl"
+    main.write_text("x\n")
+    s = add(h, "cc-1", "billing", transcript=str(main))
+    h.state.conn = fake_conn()
+
+    async def go():
+        async with client(h, cli=True) as c:
+            hook = _hook(c, transcript_path=str(main), agent_id="a1", agent_type="general-purpose")
+            assert await until(lambda: bool(s.permission_id))
+            s.permission_answer.set_result(None)
+            await asyncio.wait_for(hook, 3)
+
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("setting", ["present", "call"])
+@pytest.mark.parametrize("why", ["night shift", "a person"])
+def test_a_night_shift_or_person_hold_never_watches_the_transcript(h, tmp_path, monkeypatch, setting, why):
+    """0.12 exactly: a night shift's request is never handed back, and a request a person on this machine can answer
+    ends only when answered or when its hook drops, whatever the screens and the setting."""
+    transcript = tmp_path / "cc.jsonl"
+    transcript.write_text("x\n")
+    s = add(h, "cc-1", "billing", transcript=str(transcript))
+    h.PREFS.update({"approvals.hold": setting})
+    page(h)
+    if why == "night shift":
+        monkeypatch.setattr(h, "_night_parks", lambda session: session is s)
+    else:
+        monkeypatch.setattr(h.PEOPLE, "can_hold", lambda session: session is s)
+
+    async def go():
+        async with client(h, cli=True) as c:
+            hook = _hook(c, transcript_path=str(transcript))
+            assert await until(lambda: bool(s.permission_id))
+            assert not h._held_only_for_screens(s)
+            with transcript.open("a") as f:
+                f.write("moved\n")
+            await asyncio.sleep(2.2)
+            assert not hook.done()
+            s.permission_answer.set_result(None)
+            await asyncio.wait_for(hook, 3)
+
+    asyncio.run(go())
+
+
+def test_people_are_not_offered_a_request_held_only_for_the_owners_screens(h, monkeypatch):
+    s = add(h, "s1", "billing")
+    offered = []
+
+    async def offer(session, request_id, *a, **k):
+        offered.append(request_id)
+        return False
+
+    monkeypatch.setattr(h.PEOPLE, "offer", offer)
+    page(h)
+
+    async def go(person):
+        monkeypatch.setattr(h.PEOPLE, "can_hold", lambda session: person)
+        task = await _held(h, s)
+        rid = s.permission_id
+        s.permission_answer.set_result(None)
+        await task
+        return rid
+
+    only_screens = asyncio.run(go(False))
+    with_a_person = asyncio.run(go(True))
+    assert offered == [with_a_person] and only_screens not in offered
+
+
+def test_the_call_ending_hands_back_what_people_were_offered_even_with_a_screen_live(h, monkeypatch):
+    """A request offered to people during the call ends as it did in 0.12 when none of them can answer any more; a
+    screen being live does not keep it for them."""
+    from types import SimpleNamespace
+
+    s = add(h, "s1", "billing")
+    page(h)
+
+    async def go(offer):
+        monkeypatch.setattr(h.PEOPLE, "offers", {s.id: offer} if offer else {})
+        s.permission_answer = asyncio.get_running_loop().create_future()
+        h._hand_prompts_back()
+        return s.permission_answer.done()
+
+    assert asyncio.run(go(SimpleNamespace(done=False))) is True
+    assert asyncio.run(go(SimpleNamespace(done=True))) is False
+    assert asyncio.run(go(None)) is False
+
+
+def test_a_tap_after_an_answer_at_its_own_prompt_is_refused_before_the_hold_looks_again(h):
+    """The hold looks once a second; a tap in that second must not deliver a second answer."""
+    s = add(h, "s1", "billing")
+    page(h)
+    answered_there = []
+
+    async def gone():
+        return bool(answered_there)
+
+    async def go():
+        task = await _held(h, s, gone=gone)
+        rid = s.permission_id
+        await asyncio.sleep(1.1)  # the hold has just looked
+        answered_there.append(True)  # "No" in its dialog
+        async with client(h, cli=True) as cli:
+            r = await cli.post("/voice/approve", json={"session": "billing", "request_id": rid, "decision": "allow",
+                                                       "action_digest": _item(h, s, rid).action_digest})
+        assert r.status_code == 409 and "answered in its terminal" in r.json()["detail"]
+        assert await asyncio.wait_for(task, 3) is None
+        async with client(h) as c:
+            await c.get("/voice/status")  # each status read syncs the store
+        assert _item(h, s, rid).state == "handed_back"
+
+    asyncio.run(go())
+
+
+def test_the_owner_at_this_machine_may_answer_from_the_command_line_while_a_person_is_asked_first(h):
+    """The tap's rule: at its own machine the owner's answer always counts; on another machine whoever is asked first
+    goes first."""
+    s = add(h, "s1", "billing")
+    s.permission_id, s.permission_full, s.permission_note, s.permission_truncated = "r1", "Bash\n{}", "", False
+    entry = {"kind": "permission", "trust": "held", "item": "i1", "action_digest": "d" * 64, "session": "billing",
+             "title": "t", "at": 1.0, "request_id": "r1"}
+    first = {"name": "Dana", "until": 0}
+    [row] = h.inbox.needs([entry], [s], working=lambda x: False, online=lambda x: True,
+                          asked_first=lambda x: first)["needs_you"]
+    assert row["can_approve"] and row["can_deny"] and row["why"] == ""
+    s.machine = "devbox"
+    [row] = h.inbox.needs([entry], [s], working=lambda x: False, online=lambda x: True,
+                          asked_first=lambda x: first)["needs_you"]
+    assert not row["can_approve"] and "Dana is asked first" in row["why"]

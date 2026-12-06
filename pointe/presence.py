@@ -12,8 +12,8 @@ terminal at once, as before. "call" is the behaviour of 0.12: held only on a cal
 prompt stays answerable while Pointe holds the request (AGENTS, from the day-1 check): an answer at that prompt
 ends the hold and clears the item."""
 
-import os
 import time
+from pathlib import Path
 
 LIVE_SECS = 30.0  # a screen that reported within this is live
 PING_SECS = 10.0  # how often a live screen reports: three chances inside LIVE_SECS
@@ -63,17 +63,20 @@ def holds(harness: str, setting: str, live: list[str], for_phone: bool) -> bool:
     return harness in AGENTS and setting == "present" and (bool(live) or for_phone)
 
 
-def answered_at_its_prompt(transcript: str | None, disconnected, no_call):
+def answered_at_its_prompt(transcript: str | None, disconnected, screen_hold):
     """`gone()` for a Claude Code hook. Claude Code keeps its PermissionRequest hook running, connected, when the user
     answers its own dialog (checked 2026-12-06 on 2.1.337): the hook's connection does not say it. The transcript does:
-    it does not move while the dialog waits, and the answer writes the tool's result at once. So with no call (`no_call()`),
-    a transcript that moved since the request came means it was answered there: the hold ends and the item is handed
-    back. A tool of another step that finishes meanwhile also moves it: the request then leaves Pointe early and is still
-    answered at its own prompt, which is the safe side. During a call nothing changes (only a dropped hook ends it)."""
+    nothing is written while the dialog waits, and the answer writes the tool's result at once. `transcript` is the
+    file the hook names (Claude Code moves a session to a new file on /clear and /resume). A subagent's request is never
+    held so (its dialog is not in the main view), so the main file is the one. Armed only while `screen_hold()`: a
+    request held because the user's screens are live, with no call, no night shift and no person who can answer it;
+    everywhere else only a dropped hook ends it, as in 0.12. Any change, including a step of the same turn writing
+    meanwhile, ends the hold: the request then leaves Pointe early and is still answered at its own prompt, which is
+    the safe side."""
     def size() -> int | None:
         try:
-            return os.stat(transcript).st_size
-        except (OSError, TypeError, ValueError):
+            return Path(transcript).stat().st_size if transcript else None
+        except OSError:
             return None
 
     start = size()
@@ -81,7 +84,7 @@ def answered_at_its_prompt(transcript: str | None, disconnected, no_call):
     async def gone() -> bool:
         if await disconnected():
             return True
-        return no_call() and start is not None and size() != start
+        return start is not None and screen_hold() and size() != start
 
     return gone
 
