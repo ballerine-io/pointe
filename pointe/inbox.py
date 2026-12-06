@@ -48,6 +48,8 @@ COPY = {
     "clear": "Clear",
     "open_to_answer": "Open Pointe to answer it",
     "more_below": "More below: scroll the box to read all of it before you approve.",
+    "tool": "Tool",
+    "read_first": "Read it first.",
     "keys": "⌘↩ approves the first request, ⌘⌫ denies it",
 }
 

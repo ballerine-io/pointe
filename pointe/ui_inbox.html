@@ -45,10 +45,14 @@
   .ib-head .state { font-size: 13px; color: var(--muted); }
   .ib-card.held .ib-head .state { color: var(--accent); font-weight: 600; }
   .ib-head .when { margin-left: auto; color: var(--dim); font-size: 12px; white-space: nowrap; }
-  .ib-what { color: var(--muted); font-size: 13px; line-height: 1.45; margin-top: 8px; overflow-wrap: anywhere; }
+  .ib-tool { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-top: 8px; overflow-wrap: anywhere; }
   .ib-exact:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .ib-exact { display: block; margin: 8px 0 0; padding: 9px 11px; border-radius: 10px; background: var(--raised); color: var(--text);
               font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
+  .ib-exact .ib-lead { font-size: 13.5px; }
+  .ib-exact .ib-field { margin-top: 4px; }
+  .ib-exact .ib-field .k { color: var(--muted); }
+  .ib-exact .ib-field.minor { font-size: 11.5px; color: var(--muted); }
   .ib-words { margin: 10px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--line-strong); color: var(--text);
               font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
   .ib-line { color: var(--muted); font-size: 12.5px; margin-top: 8px; line-height: 1.45; }
@@ -123,6 +127,8 @@
     clear: 'Clear',
     openToAnswer: 'Open Pointe to answer it',
     moreBelow: 'More below: scroll the box to read all of it before you approve.',
+    tool: 'Tool',
+    readFirst: 'Read it first.',
     keys: '⌘↩ approves the first request, ⌘⌫ denies it',
   };
   // A reported item's state, by kind: what the agent told us, never a request Pointe holds.
@@ -176,17 +182,26 @@
   }
   const inboxArmKey = (x, digest) => `${x.request_id}|${digest || ''}|${x.request || ''}`;
 
-  // The daemon sends "Tool: description" and then the tool's input as JSON. A shell command is shown alone, exactly;
-  // a file's path alone; any other input whole (the apps' RequestCard.parse, the same rule: tests/test_inbox_page.py).
+  // The daemon sends the tool's name (and " in <folder>" when it runs elsewhere), Pointe's own line, then the tool's
+  // input as JSON without the agent's description (that comes apart, as request_note). Approve allows all of the
+  // input, so the card shows all of it: the command, or else the file's path, first and alone, then every other field
+  // as "name: value", sorted, a known-harmless one last and smaller, none left out. The apps' RequestText is the same
+  // rule (Inbox.swift).
+  const INBOX_MINOR = new Set(['timeout']);
   function inboxParsed(raw) {
     const at = raw.indexOf('\n');
-    if (at < 0) return {what: null, exact: raw};
+    if (at < 0) return {tool: null, lead: null, fields: [], exact: raw};
+    const tool = raw.slice(0, at), rest = raw.slice(at + 1);
     let input = null;
-    try { input = JSON.parse(raw.slice(at + 1)); } catch (e) {}
-    if (!input || typeof input !== 'object' || Array.isArray(input)) return {what: null, exact: raw};
-    if (typeof input.command === 'string') return {what: raw.slice(0, at), exact: input.command};
-    if (typeof input.file_path === 'string') return {what: raw.slice(0, at), exact: input.file_path};
-    return {what: raw.slice(0, at), exact: raw.slice(at + 1)};
+    try { input = JSON.parse(rest); } catch (e) {}
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return {tool, lead: null, fields: [], exact: rest};
+    const leadKey = ['command', 'file_path'].find(k => typeof input[k] === 'string');
+    const lead = leadKey ? input[leadKey] : null;
+    const fields = Object.keys(input).filter(k => k !== leadKey)
+      .sort((a, b) => INBOX_MINOR.has(a) - INBOX_MINOR.has(b) || (a < b ? -1 : a > b ? 1 : 0))
+      .map(k => ({name: k, value: typeof input[k] === 'string' ? input[k] : JSON.stringify(input[k]), minor: INBOX_MINOR.has(k)}));
+    const exact = [...(lead === null ? [] : [lead]), ...fields.map(f => `${f.name}: ${f.value}`)].join('\n');
+    return {tool, lead, fields, exact: lead === null && !fields.length ? rest : exact};
   }
 
   // Needs you: held requests first (a machine that is up before one that is not, then the longest waiting; one with no
@@ -251,8 +266,8 @@
     if (wait > 0) b._arm = setTimeout(() => inboxSync(b), wait);
   }
 
-  // A held request: what the agent says it is, then exactly what runs, and Deny and Approve. Only what the card shows
-  // is approved: the answer names the digest the card was drawn with.
+  // A held request: all of what runs first, then the tool's name, the agent's note, and Deny and Approve. Only what the
+  // card shows is approved: the answer names the digest the card was drawn with.
   function inboxHeldCard(item, s, top, badges) {
     const x = item.x, card = el('article', 'ib-card held');
     card.dataset.trust = 'held'; card.dataset.session = x.name; card.dataset.request = x.request_id; card.dataset.arm = item.arm;
@@ -261,10 +276,16 @@
     card.setAttribute('aria-labelledby', head.id);
     const shown = inboxParsed(x.request || '');
     card.append(head);
-    if (shown.what) card.append(el('div', 'ib-what', shown.what));
-    const exact = el('pre', 'ib-exact', shown.exact);
+    const exact = el('div', 'ib-exact');
+    if (shown.lead !== null || !shown.fields.length) exact.append(el('div', 'ib-lead', shown.lead === null ? shown.exact : shown.lead));
+    for (const f of shown.fields) {
+      const line = el('div', 'ib-field' + (f.minor ? ' minor' : ''));
+      line.append(el('span', 'k', f.name + ':'), ' ' + f.value);
+      exact.append(line);
+    }
     exact.tabIndex = 0; exact.setAttribute('aria-label', 'What runs: ' + shown.exact);
     card.append(exact);
+    if (shown.tool) card.append(el('div', 'ib-tool', `${INBOX_COPY.tool}: ${shown.tool}`));
     if (x.request_note) card.append(el('div', 'ib-line', "Agent's note (not what runs): " + x.request_note));
     if (x.request_truncated) card.append(el('div', 'ib-line warn', INBOX_COPY.cutShort));
     inboxNote(card, x.name);
@@ -389,7 +410,7 @@
     cards.append(...drawn.map(d => d[1]));
     const needs = items.length ? [cards] : [el('div', 'ib-none', INBOX_COPY.nothingNeeds)];
     const keys = top && top.digest ? el('span', 'ib-keys', INBOX_MAC ? INBOX_COPY.keys : INBOX_COPY.keys.replaceAll('⌘', 'Ctrl+')) : null;
-    parts.push(inboxSection(INBOX_COPY.needsYou, items.length, needs, keys));
+    parts.push(inboxSection(INBOX_COPY.needsYou, inboxCount(s), needs, keys));
 
     const list = el('ul', 'ib-rows');
     list.append(...working.map(x => {
@@ -419,11 +440,17 @@
     parts.push(inboxSection(inboxFirst ? INBOX_COPY.doneRecent : `${INBOX_COPY.doneSince} ${sinceText(inboxSince)}`, done.length,
                             done.length ? [doneList] : [el('div', 'ib-none', INBOX_COPY.nothingDone)], done.length ? clear : null));
     // Drawn again as nodes: focus stays on the control it was on (each has an id), and nothing else is read out again.
+    // A request box keeps where it was scrolled to (and inboxRead whether it was read to its end).
     const focused = inboxBox.contains(document.activeElement) ? document.activeElement.id : '';
+    const scrolled = new Map([...inboxBody.querySelectorAll('.ib-card.held')].map(c => [c.dataset.arm, c.querySelector('.ib-exact').scrollTop]));
     inboxBody.replaceChildren(...parts);
     inboxEver = true;
     inboxDrawn = new Map(drawn.filter(d => d[0].trust === 'held').map(d => [d[0].arm, d[0]]));
-    for (const [i, card] of drawn) if (i.trust === 'held') inboxGate(card);
+    for (const [i, card] of drawn) {
+      if (i.trust !== 'held') continue;
+      if (scrolled.get(i.arm)) card.querySelector('.ib-exact').scrollTop = scrolled.get(i.arm);
+      inboxGate(card);
+    }
     if (focused && document.getElementById(focused)) document.getElementById(focused).focus({preventScroll: true});
   }
 
@@ -449,7 +476,7 @@
       const why = changed ? INBOX_COPY.changed : r.status ? ('Not answered: ' + (r.detail || `the Mac said ${r.status}`)).replace(/[.!?]?$/, m => m || '.') : NOT_REACHED;
       inboxNotes.set(x.name, {text: why, until: Date.now() + 12000});
     }
-    inboxShown = ''; refresh();
+    inboxShown = ''; render(); refresh();  // drawn now: a key right after the answer sees the buttons as they are
   }
   async function inboxDismiss(id) {
     inboxBusy.add(id); inboxShown = ''; render();
@@ -477,7 +504,11 @@
     if (!now || now.arm !== item.arm) return;  // the request changed since its card was drawn: the redraw shows it first
     if (!inCard) { const top = inboxTopHeld(status); if (!top || top.arm !== item.arm) return; }
     const allow = e.key === 'Enter', b = card.querySelector(allow ? 'button.allow' : 'button.deny');
-    if (!b || b.disabled || (allow && !item.digest)) return;
+    if (!b || (allow && !item.digest)) return;
+    if (b.disabled) {  // not armed yet, or a long request not read to its end: say why nothing happened
+      if (allow && !inboxBusy.has(item.x.request_id)) { inboxNotes.set(item.x.name, {text: INBOX_COPY.readFirst, until: Date.now() + 4000}); inboxShown = ''; render(); }
+      return;
+    }
     inboxAnswer(item, allow ? 'allow' : 'deny');
   });
 </script>

