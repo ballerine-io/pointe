@@ -125,7 +125,8 @@ def main(argv: list[str]) -> int:
     if plugin_left():
         print(f"{PLUGIN_BY_HAND}\n")
     print("Kept: uv, which other tools use (remove it with: uv cache clean, then rm -r ~/.local/bin/uv ~/.local/bin/uvx "
-          "~/.local/share/uv).\n")
+          "~/.local/share/uv), and the lines its installer added to put ~/.local/bin on the PATH (pointe footprint lists "
+          "them).\n")
     if "--dry-run" in argv:
         print("Dry run: nothing removed.")
         return 0
