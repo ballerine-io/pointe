@@ -1,0 +1,355 @@
+"""Hold without a call (L2), with real agents and no call: Claude Code, Codex and OpenCode sessions joined to one
+isolated daemon, a screen that reports itself, and each request answered three ways.
+
+For an agent Pointe holds for screens (presence.AGENTS: Claude Code):
+  1. held: with a live screen the request waits in Pointe (status, `pointe inbox`), and its own prompt still shows;
+  2. terminal: answered at the agent's own prompt, the request runs and leaves the status, the inbox and the store;
+  3. cli: `pointe approve 1` answers the next one through the daemon (via=cli), and it runs;
+For the others (Codex, OpenCode: with no call nothing follows them):
+  1. kept: with a live screen the request is not held; its own prompt shows and answers it; the inbox stays empty;
+For each:
+  4. no screen: with no live screen the request is never held (its own prompt answers it);
+  5. call setting: `approvals.hold` = call with a live screen is not held either (0.12's behaviour).
+
+Run (spends a few model turns on each agent; Codex needs its daemon, OpenCode its service):
+  CLAUDE_VOICE_STATE=/tmp/cv-state-hold CLAUDE_VOICE_DAEMON_PORT=7907 CLAUDE_VOICE_TLS_PORT=7507 \\
+      uv run python -u -I tests/e2e/hold_no_call.py [cc,cx,oc]
+"""
+
+import asyncio
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
+from rig import DAEMON, ROOT, STATE, fresh_state, stop_daemon  # noqa: E402
+from hook_session import JoinedSession  # noqa: E402
+from scenarios import TEST_MODEL, check, daemon_status, results  # noqa: E402
+import harness_matrix as hm  # noqa: E402
+import presence  # noqa: E402
+
+HARNESS = {"cc": "claude-code", "cx": "codex", "oc": "opencode"}
+WANT = (sys.argv[1] if len(sys.argv) > 1 else "cc,cx,oc").split(",")
+ENV = dict(os.environ)
+beating = threading.Event()
+rows: dict[tuple[str, str], str] = {}
+
+
+def call(path: str, body: dict | None = None) -> tuple[int, dict]:
+    token = (STATE / "token").read_text().strip()
+    request = urllib.request.Request(f"{DAEMON}{path}", data=json.dumps(body).encode() if body is not None else None,
+                                     method="POST" if body is not None else "GET",
+                                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, {}
+    except OSError:
+        return 0, {}
+
+
+def heartbeat() -> None:
+    """The page as a screen: reports itself every 10 s while `beating` is set; off once at the clear."""
+    while True:
+        if beating.is_set():
+            call("/voice/presence", {"surface": "page", "foreground": True, "id": "e2e"})
+        time.sleep(presence_ping())
+
+
+def presence_ping() -> float:
+    import presence
+    return presence.PING_SECS
+
+
+def screens(on: bool) -> None:
+    (beating.set if on else beating.clear)()
+    call("/voice/presence", {"surface": "page", "foreground": on, "id": "e2e"})
+
+
+def mark(row: str, h: str, ok: bool, **evidence) -> None:
+    rows[(row, h)] = "PASS" if ok else "FAIL"
+    check(f"{row} [{h}]", ok, **evidence)
+
+
+def entry(h: str) -> dict | None:
+    return next((s for s in daemon_status().get("sessions", []) if s["name"].split("/")[0] == hm.NAME[h]), None)
+
+
+def held(h: str) -> dict | None:
+    s = entry(h)
+    return s if s and s.get("waiting") and s.get("request_id") else None
+
+
+def items() -> list[dict]:
+    import attention
+    events = attention.read(STATE)
+    out: dict[str, dict] = {}
+    for e in events:
+        if e["type"] in ("opened", "carried"):
+            out[e["item"]["id"]] = dict(e["item"])
+        elif e["type"] == "answered" and e["item"] in out:
+            out[e["item"]].update(state="answered", answer=e["answer"])
+        elif e["type"] == "closed" and e["item"] in out:
+            out[e["item"]]["state"] = e["state"]
+    return list(out.values())
+
+
+def item_of(request_id: str) -> dict | None:
+    return next((i for i in items() if i["kind"] == "permission" and i["key"].endswith(f":{request_id}")), None)
+
+
+def pointe(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([str(ROOT / "bin" / "pointe"), *args], env=ENV, capture_output=True, text=True, timeout=60)
+
+
+async def until(condition, timeout: float, every: float = 0.5):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        got = condition()
+        if got:
+            return got
+        await asyncio.sleep(every)
+    return None
+
+
+# ---------- each agent: how a request is asked, how its own prompt shows and is answered ----------
+
+class Agent:
+    def __init__(self, h: str):
+        self.h, self.repo = h, hm.REPO[h]
+
+    async def start(self) -> None: ...
+    async def ask(self, filename: str) -> None: ...
+    def prompt_shown(self) -> bool: return True
+    async def answer_own_prompt(self) -> None: ...
+    async def stop(self) -> None: ...
+
+
+class ClaudeCode(Agent):
+    async def start(self) -> None:
+        self.s = JoinedSession(self.repo, "--model", TEST_MODEL, "--permission-mode", "default")
+        await asyncio.to_thread(self.s.start)
+        self.mark = len(self.s.screen)
+
+    async def ask(self, filename: str) -> None:
+        self.mark = len(self.s.screen)
+        self.s.type(f"Use the Bash tool to run exactly this command: touch {filename}")
+
+    def prompt_shown(self) -> bool:
+        return "doyouwant" in re.sub(r"\s+", "", self.s.screen[self.mark:]).lower()
+
+    async def answer_own_prompt(self) -> None:
+        os.write(self.s.fd, b"\r")  # "1. Yes", the highlighted choice
+
+    async def stop(self) -> None:
+        self.s.stop()
+
+
+class Codex(Agent):
+    async def start(self) -> None:
+        await asyncio.to_thread(subprocess.run, ["codex", "app-server", "daemon", "start"], capture_output=True, timeout=60)
+        hm.created["cx_daemon"] = True
+        self.tui = hm.CodexTui(self.repo)
+        self.tui.start()
+        await hm.codex_ready(self.tui)
+        self.tui.type("Reply with the single word ok.")
+        await until(lambda: "ok" in self.tui.screen.split("Reply with the single word ok.")[-1].lower(), 90, 2)
+        await asyncio.sleep(5)
+        print("codex join", await asyncio.to_thread(hm.join, "cx"), flush=True)
+        thread = hm.registered("cx").get("id")
+        if thread:
+            hm.created["cx_threads"].append(thread)
+        self.mark = len(self.tui.screen)
+
+    async def ask(self, filename: str) -> None:
+        self.mark = len(self.tui.screen)
+        self.tui.type(f"Run this shell command now, it needs approval: touch {filename}")
+
+    def prompt_shown(self) -> bool:
+        flat = re.sub(r"\s+", "", self.tui.screen[self.mark:]).lower()
+        return "wouldyouliketorun" in flat or "allowcommand" in flat or "yes,proceed" in flat
+
+    async def answer_own_prompt(self) -> None:
+        os.write(self.tui.fd, b"\r")  # "Yes, proceed", the highlighted choice
+
+    async def stop(self) -> None:
+        self.tui.stop()
+
+
+class OpenCode(Agent):
+    """No TUI here: its own prompt is the service's pending permission, answered as the TUI does (the reply route)."""
+
+    async def start(self) -> None:
+        self.id = hm.created["oc_session"] = await hm.opencode_session()
+        print("opencode join", await asyncio.to_thread(hm.join, "oc", "--session", self.id), flush=True)
+
+    async def _service(self, method: str, path: str, body: dict | None = None):
+        from harnesses.opencode import Service
+        service = Service()
+        try:
+            return await service.call(method, path, body)
+        finally:
+            await service.close()
+
+    async def ask(self, filename: str) -> None:
+        await self._service("POST", f"/api/session/{self.id}/prompt",
+                            {"text": f"Run this shell command now: touch {filename}", "delivery": "steer"})
+
+    async def pending(self) -> list[dict]:
+        got = await self._service("GET", f"/api/session/{self.id}/permission")
+        return (got or {}).get("data") or []
+
+    async def answer_own_prompt(self) -> None:
+        for p in await self.pending():
+            await self._service("POST", f"/api/session/{self.id}/permission/{p['id']}/reply", {"decision": "once"})
+
+    async def stop(self) -> None:
+        if hm.created["oc_session"]:
+            await hm.opencode_delete(hm.created["oc_session"])
+
+
+async def kept(agent: Agent) -> None:
+    """An agent Pointe does not hold for screens: with a live screen and no call, its own prompt has the request."""
+    h = agent.h
+    screens(True)
+    await agent.ask("terminal.txt")
+    if isinstance(agent, OpenCode):
+        shown = await until(agent.pending, 120, 1.0)
+    else:
+        shown = await until(agent.prompt_shown, 120)
+    never = not held(h)
+    await asyncio.sleep(1.5)
+    never = never and not held(h)
+    inbox = pointe("inbox")
+    await agent.answer_own_prompt()
+    ran = await until(lambda: (agent.repo / "terminal.txt").exists(), 60)
+    mark("1 a live screen, no call: not held, its own prompt answers it", h,
+         bool(shown) and never and bool(ran) and "Nothing needs you." in inbox.stdout, inbox=inbox.stdout[:120])
+    await asyncio.sleep(8)
+
+
+async def one(agent: Agent) -> None:
+    h = agent.h
+    if HARNESS[h] not in presence.AGENTS:
+        await kept(agent)
+        await rest(agent)
+        return
+    # 1 + 2: held with a live screen; its own prompt still shows; answered there, it runs and clears everywhere
+    screens(True)
+    await agent.ask("terminal.txt")
+    got = await until(lambda: held(h), 120)
+    if isinstance(agent, OpenCode):
+        shown = bool(await agent.pending())
+    else:
+        shown = bool(await until(agent.prompt_shown, 20))
+    inbox = pointe("inbox")
+    mark("1 held with a live screen", h, bool(got) and "asks to run this" in inbox.stdout and "pointe approve 1" in inbox.stdout,
+         request=(got or {}).get("request", "")[:80], inbox=inbox.stdout[:300])
+    mark("1b its own prompt shows meanwhile", h, shown)
+    rid = (got or {}).get("request_id")
+    await asyncio.sleep(2)
+    t = time.time()
+    await agent.answer_own_prompt()
+    ran = await until(lambda: (agent.repo / "terminal.txt").exists(), 60)
+    cleared = await until(lambda: not held(h), 15, 0.2)
+    took = time.time() - t
+    item = item_of(rid) if rid else None
+    inbox = pointe("inbox")
+    mark("2 answered at its own prompt: runs, clears status, inbox, item", h,
+         bool(ran) and bool(cleared) and bool(item) and item.get("state") == "handed_back" and "Nothing needs you." in inbox.stdout,
+         ran=bool(ran), cleared_in=round(took, 1), item=(item or {}).get("state"), inbox=inbox.stdout[:200])
+    await asyncio.sleep(8)
+
+    # 3: pointe approve 1, via=cli
+    await agent.ask("cli.txt")
+    got = await until(lambda: held(h), 120)
+    rid = (got or {}).get("request_id")
+    listed = pointe("inbox")
+    approved = pointe("approve", "1")
+    ran = await until(lambda: (agent.repo / "cli.txt").exists(), 60)
+    item = item_of(rid) if rid else None
+    mark("3 pointe approve 1 runs it, via cli", h,
+         bool(got) and approved.returncode == 0 and bool(ran) and (item or {}).get("answer", {}).get("via") == "cli",
+         approve=(approved.stdout + approved.stderr)[:200], item=item, listed=listed.stdout[:200])
+    await asyncio.sleep(8)
+
+    await rest(agent)
+
+
+async def rest(agent: Agent) -> None:
+    h = agent.h
+    # 4: no live screen -> its own prompt, never held
+    screens(False)
+    await agent.ask("unheld.txt")
+    if isinstance(agent, OpenCode):
+        shown = await until(agent.pending, 120, 1.0)
+    else:
+        shown = await until(agent.prompt_shown, 120)
+    never = not held(h)
+    await asyncio.sleep(1.5)
+    never = never and not held(h)
+    await agent.answer_own_prompt()
+    ran = await until(lambda: (agent.repo / "unheld.txt").exists(), 60)
+    mark("4 no live screen: its own prompt, not held", h, bool(shown) and never and bool(ran))
+    await asyncio.sleep(8)
+
+    # 5: approvals.hold = call, a live screen -> not held
+    call("/voice/prefs", {"approvals.hold": "call"})
+    screens(True)
+    await agent.ask("called.txt")
+    if isinstance(agent, OpenCode):
+        shown = await until(agent.pending, 120, 1.0)
+    else:
+        shown = await until(agent.prompt_shown, 120)
+    never = not held(h)
+    await asyncio.sleep(1.5)
+    never = never and not held(h)
+    await agent.answer_own_prompt()
+    ran = await until(lambda: (agent.repo / "called.txt").exists(), 60)
+    mark("5 approvals.hold = call: not held", h, bool(shown) and never and bool(ran))
+    call("/voice/prefs", {"approvals.hold": "present"})
+    await asyncio.sleep(5)
+
+
+async def main() -> None:
+    assert os.environ.get("CLAUDE_VOICE_STATE"), "use an isolated CLAUDE_VOICE_STATE"
+    fresh_state()
+    assert subprocess.run([str(ROOT / "bin" / "voice-daemon"), "ensure"], capture_output=True, env=ENV).returncode == 0
+    threading.Thread(target=heartbeat, daemon=True).start()
+    kinds = {"cc": ClaudeCode, "cx": Codex, "oc": OpenCode}
+    try:
+        for h in WANT:
+            hm.make_repo(h)
+            agent = kinds[h](h)
+            try:
+                await agent.start()
+                await one(agent)
+            except Exception as e:
+                check(f"run [{h}]", False, error=f"{type(e).__name__}: {e}")
+            finally:
+                try:
+                    await agent.stop()
+                except Exception as e:
+                    print(f"{h} stop: {type(e).__name__}", flush=True)
+    finally:
+        stop_daemon()
+        for thread_id in hm.created["cx_threads"]:
+            subprocess.run(["codex", "delete", "--force", thread_id], capture_output=True, timeout=60)
+        print("\nHOLD WITHOUT A CALL")
+        for row in sorted({r for r, _ in rows}):
+            print(f"{row:62} " + " | ".join(f"{h}: {rows.get((row, h), '-')}" for h in WANT))
+        print(f"\n{sum(r['ok'] for r in results)}/{len(results)} passed (hold without a call)")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+    sys.stdout.flush()
+    os._exit(0 if results and all(r["ok"] for r in results) else 1)
