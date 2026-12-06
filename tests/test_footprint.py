@@ -768,6 +768,32 @@ def test_the_last_seconds_are_saved_at_exit(tmp_path):
     assert record["addresses"]["127.0.0.1"]["names"] == ["api.example.com"], record
 
 
+def test_past_16_names_for_one_address_a_ballerine_name_is_still_kept(tmp_path):
+    """A shared CDN address answers for many names, and the list per address is capped; a name of Ballerine's is kept
+    past the cap, or "0 hosts run by Ballerine" could be said of an address that served one."""
+    record = _recording(tmp_path, """
+for i in range(20):
+    socket.getaddrinfo(f"site{i}.example.com", port)
+socket.getaddrinfo("eng.ballerine.com", port)
+socket.create_connection(("127.0.0.1", port)).close()
+""")
+    names = record["addresses"]["127.0.0.1"]["names"]
+    assert "eng.ballerine.com" in names and len(names) == 17, names
+
+
+def test_a_record_whose_pid_now_belongs_to_another_program_is_not_called_running(tmp_path):
+    """After a restart the daemon's old pid may be another process's: running means that pid is Pointe's daemon or node."""
+    (tmp_path / footprint.HOSTS_FILE).write_text(json.dumps({"pid": os.getpid(), "who": "daemon", "started": 1, "addresses": {}}))
+    assert footprint.read_hosts(tmp_path)["running"] is False
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "pointe/daemon.py"])
+    try:
+        (tmp_path / footprint.HOSTS_FILE).write_text(json.dumps({"pid": proc.pid, "who": "daemon", "started": 1, "addresses": {}}))
+        assert footprint.read_hosts(tmp_path)["running"] is True
+    finally:
+        proc.kill()
+        proc.wait()
+
+
 def _record(*addresses, running: bool = True) -> dict:
     """Each address as "ip" or ("ip", ["name", ...])."""
     rows = [a if isinstance(a, tuple) else (a, []) for a in addresses]

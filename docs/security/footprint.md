@@ -69,7 +69,9 @@ start that cannot bind leaves the running one's record alone; the record is save
 and at exit. A Python audit hook sees every `socket.connect` and `socket.sendto`, whichever library makes it (an SDK,
 aiohttp, websockets, the standard library). Each address keeps every name it was looked up by (from
 `socket.getaddrinfo`, wrapped to remember its answers), in lower case and without a final dot, as DNS compares them:
-two names for one address are both shown.
+two names for one address are both shown. An address shared by many names (a CDN) keeps its first 16, and any name
+of Ballerine's past those. "Running" means the record's pid is Pointe's daemon or node now, not another program that
+took the pid after a restart.
 
 Each address is shown as on this computer (loopback), on a tailnet or VPN of yours (Tailscale's and Twingate's
 `100.64.0.0/10`, `fd7a:115c:a1e0::/48`), on your own network (a private or link-local address: your phone on the

@@ -661,7 +661,7 @@ def record_hosts(folder: Path | None = None, every: float = 2.0, who: str = "dae
         if isinstance(host, str) and not _is_address(host):
             for *_, sockaddr in got:
                 known = names.setdefault(sockaddr[0], [])
-                if _norm(host) not in known and len(known) < 16:
+                if _norm(host) not in known and (len(known) < 16 or run_by_ballerine(host)):  # Ballerine's: past the cap too
                     known.append(_norm(host))
         return got
 
@@ -773,12 +773,21 @@ def read_hosts(folder: Path | None = None) -> dict | None:
         return None
     if not isinstance(got, dict) or not isinstance(got.get("addresses"), dict):
         return None
-    try:
-        os.kill(int(got.get("pid") or 0), 0)
-        got["running"] = int(got.get("pid") or 0) > 0
-    except (OSError, ValueError):
-        got["running"] = False
+    got["running"] = _pointe_runs(got.get("pid"))
     return got
+
+
+def _pointe_runs(pid) -> bool:
+    """The process is Pointe's daemon or node: after a restart its old pid may be any other program's."""
+    try:
+        pid = int(pid or 0)
+        if pid <= 0:
+            return False
+        os.kill(pid, 0)
+        command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+    return bool(re.search(r"pointe/(?:daemon|node)\.py", command))
 
 
 def _who(record: dict) -> str:
