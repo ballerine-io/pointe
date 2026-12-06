@@ -326,14 +326,22 @@ struct Sandbox {
         return try #require(PluginInstall(root: root))
     }
 
+    /// The line from the last click stays while it is still true: a new state (added, removed, updated) clears it.
+    @Test func theLastClicksLineGoesWhenTheStateChanges() {
+        #expect(ClaudeCodeState.missing.keeps("Claude Code did not add Pointe: offline", from: .missing) == "Claude Code did not add Pointe: offline")
+        #expect(ClaudeCodeState.added("1.2.3").keeps("Claude Code did not add Pointe: offline", from: .missing) == nil)
+        #expect(ClaudeCodeState.missing.keeps("Adding Pointe to Claude Code…", from: .added("1.2.3")) == nil)
+    }
+
     @Test func theScriptsOneLineIsTheState() async throws {
         let box = try Sandbox()
         defer { box.remove() }
         let plugin = try installed(box)
         let runner = FakeRunner()
         let locator = box.locator(runner)
-        let table: [(String, ClaudeCodeState)] = [("installed\t1.2.3\n", .added("1.2.3")), ("missing\t/Users/x/.local/bin/claude\n", .missing),
-                                                  ("no-claude\n", .absent), ("", .unknown)]
+        let table: [(String, ClaudeCodeState)] = [("installed\t1.2.3\tpointe\n", .added("1.2.3")), ("installed\t1.2.3\n", .added("1.2.3")),
+                                                  ("stale\t1.2.2\tpointe\n", .stale("1.2.2")),
+                                                  ("missing\t/Users/x/.local/bin/claude\n", .missing), ("no-claude\n", .absent), ("", .unknown)]
         for (said, state) in table {
             runner.script = CommandResult(status: 0, output: said)
             #expect(await locator.claudeCode(plugin) == state, "\(said)")

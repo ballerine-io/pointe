@@ -1,60 +1,98 @@
 #!/usr/bin/env bash
 # Pointe in Claude Code: the plugin gives each Claude Code session /pointe:voice, and the hooks that join it to the voice
 # and let the voice answer its permission prompts (hooks/hooks.json). The standalone install (install.sh, the Mac app)
-# has none of that until the plugin is added; both add it with this script, the same two commands docs/install.md gives.
-# Usage: pointe-claude-plugin status | add
-#   status   one line: "installed<TAB>version", "missing<TAB>the claude it found", or "no-claude"
-#   add      adds the plugin when it is missing (exit 0), and says what changed in one line. Exit 3: no Claude Code
-#            here; 4: no git for Claude Code to fetch it with; 1: Claude Code refused (its own reason is said).
+# has none of that until the plugin is added; both add it with this script. The marketplace is this installed folder
+# (its .claude-plugin/marketplace.json): the plugin is this version, checked as the install was, with no git and no
+# network. Claude Code reads a folder marketplace where it is, so `pointe update` points it at the new folder.
+# Usage: pointe-claude-plugin status | add | update
+#   status   one line: "installed<TAB>version<TAB>marketplace" (as new as this folder, or newer), "stale<TAB>version<TAB>
+#            marketplace" (older), "missing<TAB>the claude it found", or "no-claude"
+#   add      adds the plugin when it is missing, updates it when stale (exit 0), and says what changed in one line.
+#            Exit 3: no Claude Code here; 1: Claude Code refused (its own reason is said), or an older Pointe plugin
+#            from another marketplace is in the way (how to remove it is said).
+#   update   brings a stale plugin to this folder's version; nothing when there is none, or it is as new.
 set -euo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REPO_URL="https://github.com/ballerine-io/pointe.git"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+SYSTEM="${POINTE_SYSTEM_ROOT:-}"  # tests put the system folders under their own root
 
-find_claude() {  # the PATH first; a Mac app's PATH is short, so also where Claude Code's installers put it
+find_claude() {  # the PATH first; a Mac app's PATH is short, so also where Claude Code's installers and npm put it
   local p
   p="$(command -v claude 2>/dev/null || true)"
   [ -n "$p" ] && { echo "$p"; return 0; }
-  for p in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" /opt/homebrew/bin/claude /usr/local/bin/claude; do
+  for p in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" "$HOME/.npm-global/bin/claude" "$HOME/.volta/bin/claude" \
+           "$HOME/.bun/bin/claude" $(ls -d "$HOME"/.nvm/versions/node/*/bin/claude 2>/dev/null | sort -rV) \
+           "$SYSTEM/opt/homebrew/bin/claude" "$SYSTEM/usr/local/bin/claude"; do
     [ -x "$p" ] && { echo "$p"; return 0; }
   done
+  p="$("${SHELL:-/bin/zsh}" -lc 'command -v claude' </dev/null 2>/dev/null | tail -1 || true)"  # a custom npm prefix
+  [ -n "$p" ] && [ -x "$p" ] && { echo "$p"; return 0; }
   return 1
 }
 
-installed() {  # the version of the pointe@pointe plugin Claude Code has, if any (bin/pointe-installs reads its folders)
-  "$HERE/bin/pointe-installs" list 2>/dev/null | awk -F '\t' '$1 == "plugin" { print $2; exit }'
-}
+newer_or_same() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
 
-has_git() {  # on a Mac without the developer tools, /usr/bin/git only opens Apple's "install the tools" dialog
-  [ "$(uname -s)" = Darwin ] || return 0
-  xcode-select -p >/dev/null 2>&1 && return 0
-  local git; git="$(command -v git 2>/dev/null || true)"
-  [ -n "$git" ] && [ "$git" != /usr/bin/git ]
+plugin() {  # the newest Pointe plugin Claude Code has, from any marketplace: version, marketplace
+  local market root version
+  "$HERE/bin/pointe-installs" plugins 2>/dev/null | while IFS=$'\t' read -r market root; do
+    version="$("$HERE/bin/pointe-installs" version "$root" 2>/dev/null)" || continue
+    printf '%s\t%s\n' "$version" "$market"
+  done | sort -t $'\t' -k1,1Vr | head -1
 }
 
 status() {
-  local version claude
-  version="$(installed)"
-  if [ -n "$version" ]; then printf 'installed\t%s\n' "$version"; return 0; fi
+  local found version market claude
+  found="$(plugin)"
+  if [ -n "$found" ]; then
+    IFS=$'\t' read -r version market <<<"$found"
+    if newer_or_same "$version" "$(mine)"; then printf 'installed\t%s\t%s\n' "$version" "$market"
+    else printf 'stale\t%s\t%s\n' "$version" "$market"; fi
+    return 0
+  fi
   if claude="$(find_claude)"; then printf 'missing\t%s\n' "$claude"; else echo no-claude; fi
 }
 
+mine() { "$HERE/bin/pointe-installs" version "$HERE"; }
+
+point_here() {  # this folder as the marketplace "pointe" (Claude Code re-points one added from elsewhere), read again
+  "$1" plugin marketplace add "$HERE" >/dev/null 2>&1 || true
+  "$1" plugin marketplace update pointe >/dev/null 2>&1 || true
+}
+
+said() { printf '%s\n' "$1" | grep -v '^[[:space:]]*$' | tail -1; }
+
+JOINED="New Claude Code sessions join the voice by themselves (pointe auto-join off stops that), and their permission prompts reach Pointe through a hook; /pointe:voice joins one by hand. Restart sessions that are open now."
+
 add() {
-  local version claude out
-  version="$(installed)"
-  if [ -n "$version" ]; then echo "Pointe $version is in Claude Code already: /pointe:voice works in its sessions."; return 0; fi
-  claude="$(find_claude)" || { echo "Claude Code is not on this computer. With Codex or OpenCode: pointe join codex, or /voice in OpenCode."; return 3; }
-  has_git || { echo "Claude Code needs git to add Pointe, and this Mac has none yet: run xcode-select --install, then try again."; return 4; }
-  # Added before (an earlier install, or by hand): bring it up to date instead.
-  "$claude" plugin marketplace add "$REPO_URL" >/dev/null 2>&1 || "$claude" plugin marketplace update pointe >/dev/null 2>&1 || true
-  if ! out="$("$claude" plugin install pointe@pointe 2>&1)"; then
-    echo "Claude Code did not add Pointe: $(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -1)"
+  local state version market claude out
+  IFS=$'\t' read -r state version market <<<"$(status)"
+  case "$state" in
+    installed) echo "Pointe $version is in Claude Code already$([ "$market" = pointe ] || echo ", from the marketplace \"$market\""): /pointe:voice works in its sessions."; return 0 ;;
+    stale) update; return ;;
+    no-claude) echo "Claude Code is not on this computer. With Codex or OpenCode: pointe join codex, or /voice in OpenCode."; return 3 ;;
+  esac
+  claude="$version"  # missing: the second field is the claude found
+  point_here "$claude"
+  if ! out="$("$claude" plugin install pointe@pointe 2>&1)"; then echo "Claude Code did not add Pointe: $(said "$out")"; return 1; fi
+  echo "Pointe $(mine) is added to Claude Code. $JOINED"
+}
+
+update() {
+  local state version market claude out
+  IFS=$'\t' read -r state version market <<<"$(status)"
+  [ "$state" = stale ] || { echo "Nothing to update: $([ "$state" = installed ] && echo "Pointe $version is in Claude Code" || echo "Pointe is not in Claude Code")."; return 0; }
+  if [ "$market" != pointe ]; then
+    echo "An older Pointe plugin ($version) from the marketplace \"$market\" is in Claude Code. Remove it: claude plugin uninstall pointe@$market, then run this again."
     return 1
   fi
-  echo "Pointe is added to Claude Code: each new Claude Code session joins the voice by itself (pointe auto-join off stops that), and /pointe:voice joins one by hand. Restart sessions that are open now."
+  claude="$(find_claude)" || { echo "Claude Code is not on this computer."; return 3; }
+  point_here "$claude"
+  if ! out="$("$claude" plugin update pointe@pointe 2>&1)"; then echo "Claude Code did not update Pointe: $(said "$out")"; return 1; fi
+  echo "Pointe in Claude Code is updated from $version to $(mine). Restart Claude Code sessions that are open now."
 }
 
 case "${1:-status}" in
   status) status ;;
   add)    add ;;
-  *)      echo "usage: pointe-claude-plugin status | add" >&2; exit 2 ;;
+  update) update ;;
+  *)      echo "usage: pointe-claude-plugin status | add | update" >&2; exit 2 ;;
 esac

@@ -94,9 +94,11 @@ def test_with_claude_code_here_the_install_adds_its_plugin_and_says_so(mac, rele
     got = install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]))
     assert got.returncode == 0, got.stdout + got.stderr
     assert "  - add       Pointe to Claude Code" in got.stdout, "the plan names it before anything happens"
-    assert log.read_text().splitlines() == ["plugin marketplace add https://github.com/ballerine-io/pointe.git",
-                                            "plugin install pointe@pointe"]
-    assert "ok       Pointe is added to Claude Code" in got.stdout
+    folder = (mac.pointe_home / "9.9.1").resolve()
+    assert log.read_text().splitlines() == [f"plugin marketplace add {folder}", "plugin marketplace update pointe",
+                                            "plugin install pointe@pointe"], "this installed folder is the marketplace"
+    assert "ok       Pointe 9.9.1 is added to Claude Code. New Claude Code sessions join the voice" in got.stdout
+    assert "permission prompts reach Pointe through a hook" in got.stdout
 
 
 def test_no_claude_plugin_leaves_claude_code_alone_and_an_update_never_adds_it(mac, releases, tmp_path):
@@ -106,6 +108,38 @@ def test_no_claude_plugin_leaves_claude_code_alone_and_an_update_never_adds_it(m
     got = mac.sh("bash", INSTALL, "--update", "--yes", "--version", "9.9.2", "--url", releases["9.9.2"].as_uri(),
                  "--sha256", sha_of(releases["9.9.2"]))
     assert got.returncode == 0 and not log.exists(), got.stdout + got.stderr
+
+
+def test_an_update_points_an_older_plugin_at_the_new_folder_before_the_old_one_goes(mac, releases):
+    """Claude Code reads a folder marketplace where it is: after the update its plugin is the new version, and the
+    folder it read from is never removed under it."""
+    log = fake_claude(mac)
+    assert install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"])).returncode == 0
+    cache = mac.home / ".claude" / "plugins" / "cache" / "pointe" / "pointe" / "9.9.1"
+    shutil.copytree(mac.pointe_home / "9.9.1" / ".claude-plugin", cache / ".claude-plugin")
+    log.unlink()
+    got = mac.sh("bash", INSTALL, "--update", "--yes", "--version", "9.9.2", "--url", releases["9.9.2"].as_uri(),
+                 "--sha256", sha_of(releases["9.9.2"]))
+    assert got.returncode == 0, got.stdout + got.stderr
+    new = (mac.pointe_home / "9.9.2").resolve()
+    assert log.read_text().splitlines() == [f"plugin marketplace add {new}", "plugin marketplace update pointe",
+                                            "plugin update pointe@pointe"]
+    out = got.stdout
+    assert out.index("Pointe in Claude Code is updated from 9.9.1 to 9.9.2") < out.index("ok       removed "), out
+
+
+def test_pointe_update_with_no_newer_release_still_brings_an_older_plugin_up(mac, releases):
+    log = fake_claude(mac)
+    assert install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"])).returncode == 0
+    cache = mac.home / ".claude" / "plugins" / "cache" / "pointe" / "pointe" / "9.9.0"
+    shutil.copytree(mac.pointe_home / "9.9.1" / ".claude-plugin", cache / ".claude-plugin")
+    (cache / ".claude-plugin" / "plugin.json").write_text('{"name": "pointe", "version": "9.9.0"}')
+    log.unlink()
+    got = mac.sh(mac.link, "update", "--yes", "--version", "9.9.1")
+    assert got.returncode == 0 and "Pointe 9.9.1 is up to date" in got.stdout, got.stdout + got.stderr
+    assert "Pointe in Claude Code is updated from 9.9.0 to 9.9.1" in got.stdout
+    assert log.read_text().splitlines()[-1] == "plugin update pointe@pointe"
+    assert "updates through Claude Code" not in got.stdout, "this install's plugin follows it: no manual steps"
 
 
 def test_the_installer_asks_first_and_changes_nothing_on_no(mac, releases):

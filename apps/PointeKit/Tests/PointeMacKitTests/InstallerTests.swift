@@ -61,7 +61,7 @@ import Testing
             "Pointe 1.0.0, a conversational layer for your coding agents.", "Downloading Pointe 1.0.0...",
             "ok       SHA-256 matches (\(String(repeating: "c", count: 64)))", "ok       uv 0.12.21 installed in /Users/x/.local/bin",
             "Installing Pointe's Python packages (about 180 MB the first time)...", "ok       Pointe 1.0.0 is installed in ~/.pointe/1.0.0",
-            "Adding Pointe to Claude Code...", "ok       Pointe is added to Claude Code: each new Claude Code session joins the voice by itself.",
+            "Adding Pointe to Claude Code...", "ok       Pointe 0.12.6 is added to Claude Code. New Claude Code sessions join the voice by themselves.",
         ]
         let steps = lines.compactMap { Installer.progress(after: $0, version: "1.0.0") }
         #expect(steps.count == 6)

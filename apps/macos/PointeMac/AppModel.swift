@@ -407,10 +407,12 @@ final class AppModel {
     /// only through the plugin's command and hooks.
     func refreshClaudeCode() async {
         guard Self.preview == nil, !session.isDemo, let plugin else { return }
-        claudeCode = await locator.claudeCode(plugin)
+        let now = await locator.claudeCode(plugin)
+        claudeCodeNote = now.keeps(claudeCodeNote, from: claudeCode)
+        claudeCode = now
     }
 
-    /// One click: Claude Code's own two commands, run by the installed copy's script.
+    /// One click: the installed copy's script adds the plugin, or updates an older one.
     func addClaudeCode() async {
         guard let plugin, !claudeCodeBusy else { return }
         claudeCodeBusy = true

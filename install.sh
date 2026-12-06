@@ -11,7 +11,8 @@
 #                                             a hub on another machine (node); asked when not given
 #   bash install.sh --version X.Y.Z           another release, checked against the SHA-256 published with it
 #   bash install.sh --no-claude-plugin        leave Claude Code as it is (by default its Pointe plugin is added when
-#                                             Claude Code is here: /pointe:voice, and sessions join by themselves)
+#                                             Claude Code is here: /pointe:voice, sessions join by themselves, and
+#                                             their permission prompts reach Pointe through a hook)
 #   pointe update [--yes]                     (runs install.sh --update) the newest release, checked the same way
 #   pointe uninstall                          removes it again
 #
@@ -127,7 +128,14 @@ if [ "$MODE" = update ]; then
     VERSION="${LATEST##*/tag/v}"
     case "$VERSION" in [0-9]*.[0-9]*.[0-9]*) ;; *) die "github.com did not name a release ($LATEST)" ;; esac
   fi
-  if ! newer "$VERSION" "$HAVE"; then say "Pointe $HAVE is up to date: $VERSION is not newer."; exit 0; fi
+  if ! newer "$VERSION" "$HAVE"; then
+    say "Pointe $HAVE is up to date: $VERSION is not newer."
+    HERE_NOW="$(standalone | awk -F '\t' 'NR == 1 { print $2 }')"  # its Claude Code plugin may still be older
+    if [ -x "$HERE_NOW/bin/pointe-claude-plugin" ] && [ "$("$HERE_NOW/bin/pointe-claude-plugin" status | cut -f1)" = stale ]; then
+      if UPDATED="$("$HERE_NOW/bin/pointe-claude-plugin" update)"; then say "ok       $UPDATED"; else say "note     $UPDATED"; fi
+    fi
+    exit 0
+  fi
 fi
 
 VERSION="${VERSION:-$POINTE_VERSION}"
@@ -168,7 +176,8 @@ else
 fi
 say "  - link      ~/.local/bin/pointe, so pointe is a command"
 [ "$MODE" = update ] || [ "$CLAUDE_PLUGIN" = no ] \
-  || say "  - add       Pointe to Claude Code, if it is here and lacks it (claude plugin install pointe@pointe; --no-claude-plugin: not)"
+  || { say "  - add       Pointe to Claude Code, if it is here and lacks it (claude plugin install pointe@pointe, from this folder;"
+       say "              --no-claude-plugin: not). New Claude Code sessions join the voice, and their permission prompts reach Pointe through a hook."; }
 [ -z "$RESTART" ] || say "  - restart   Pointe on $VERSION (a call in progress ends)"
 while IFS= read -r dir; do [ -z "$dir" ] || say "  - remove    $(pretty "$dir") (Pointe $(version_in "$dir"))"; done <<<"$OLD"
 say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all."
@@ -202,6 +211,12 @@ fi
 
 "$DEST/install.sh" --activate "$DEST"
 
+# Claude Code reads the plugin's folder marketplace where it is: point it at the new folder before the old one goes.
+if [ "$MODE" = update ] && [ -x "$DEST/bin/pointe-claude-plugin" ] \
+   && [ "$("$DEST/bin/pointe-claude-plugin" status | cut -f1)" = stale ]; then
+  if UPDATED="$("$DEST/bin/pointe-claude-plugin" update)"; then say "ok       $UPDATED"; else say "note     $UPDATED"; fi
+fi
+
 KEEP=""  # a refused restart leaves Pointe running from its old folder: that one stays
 if [ -n "$RESTART" ]; then
   if "$DEST/$ENTRY" restart >/dev/null; then say "ok       Pointe restarted on $VERSION"
@@ -216,11 +231,12 @@ done <<<"$OLD"
 "$DEST/$INSTALLS" advise 2>/dev/null | sed 's/^/note     /' || true  # an older Pointe plugin would break /pointe:voice
 if [ "$MODE" = update ]; then say "Pointe is updated to $VERSION."; exit 0; fi
 # Claude Code's sessions join and are approved by voice only through the plugin's command and hooks (bin/pointe-claude-plugin).
-if [ "$CLAUDE_PLUGIN" = add ] && [ -x "$DEST/bin/pointe-claude-plugin" ] \
-   && [ "$("$DEST/bin/pointe-claude-plugin" status | cut -f1)" = missing ]; then
-  say "Adding Pointe to Claude Code..."
-  if ADDED="$("$DEST/bin/pointe-claude-plugin" add)"; then say "ok       $ADDED"
-  else say "note     $ADDED"; say "         Later: claude plugin marketplace add $REPO.git && claude plugin install pointe@pointe"; fi
+if [ "$CLAUDE_PLUGIN" = add ] && [ -x "$DEST/bin/pointe-claude-plugin" ]; then
+  case "$("$DEST/bin/pointe-claude-plugin" status | cut -f1)" in missing|stale)
+    say "Adding Pointe to Claude Code..."
+    if ADDED="$("$DEST/bin/pointe-claude-plugin" add)"; then say "ok       $ADDED"
+    else say "note     $ADDED"; say "         Later: $(pretty "$DEST")/bin/pointe-claude-plugin add"; fi ;;
+  esac
 fi
 
 say ""

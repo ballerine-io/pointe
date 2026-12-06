@@ -57,12 +57,17 @@ public struct PluginInstall: Sendable, Equatable {
 public enum ClaudeCodeState: Equatable, Sendable {
     /// The plugin is in Claude Code, at this version.
     case added(String)
+    /// The plugin is in Claude Code at this version, older than the installed copy: one click updates it.
+    case stale(String)
     /// Claude Code is here, without the plugin: one click adds it.
     case missing
     /// No Claude Code on this Mac.
     case absent
     /// The installed copy cannot tell (it predates the script).
     case unknown
+
+    /// The line from the last click, kept only while the state it was said in holds.
+    public func keeps(_ note: String?, from before: ClaudeCodeState) -> String? { self == before ? note : nil }
 }
 
 public enum DaemonState: Equatable, Sendable {
@@ -233,13 +238,14 @@ public struct DaemonLocator: Sendable {
         let fields = Self.lastLines(result.output, 1).split(separator: "\t").map(String.init)
         switch fields.first {
         case "installed": return .added(fields.count > 1 ? fields[1] : "")
+        case "stale": return .stale(fields.count > 1 ? fields[1] : "")
         case "missing": return .missing
         case "no-claude": return .absent
         default: return .unknown
         }
     }
 
-    /// `pointe-claude-plugin add`: Claude Code's own two commands. Its one line says what changed, or why not.
+    /// `pointe-claude-plugin add`: adds the plugin from the installed folder, or updates an older one. Its one line says what changed, or why not.
     public func addToClaudeCode(_ plugin: PluginInstall) async -> (ok: Bool, line: String) {
         let script = plugin.root.appendingPathComponent("bin/pointe-claude-plugin")
         guard let result = try? await runner.run(script, ["add"], environment: scriptEnvironment(), timeout: 300) else {

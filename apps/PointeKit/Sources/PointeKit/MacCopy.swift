@@ -69,8 +69,13 @@ public enum MacCopy {
     public static let noSessionsHow = "Run /pointe:voice in a Claude Code session to join it to the voice."
     /// The install step's tick (install.sh --no-claude-plugin when it is off).
     public static let alsoClaudeCode = "Also add Pointe to Claude Code"
+    /// Under the box, and in install.sh's plan: what the plugin changes in Claude Code.
+    public static let claudeCodeJoins = "New Claude Code sessions join the voice, and their permission prompts reach Pointe through a hook."
     public static let claudeCodeAdded = "Pointe is in Claude Code: each new session joins the voice by itself, and /pointe:voice joins one by hand. Restart sessions that were open before."
-    public static let claudeCodeMissing = "Claude Code is on this Mac without Pointe's plugin, so its sessions can't join the voice or be approved by voice yet. Add it: the same two commands as the README, run for you."
+    public static let claudeCodeMissing = "Claude Code is on this Mac without Pointe's plugin, so its sessions can't join the voice or be approved by voice yet. Add it: one click adds it from this install."
+    public static func claudeCodeStale(_ version: String) -> String {
+        "Claude Code has Pointe \(version), older than this install: /pointe:voice and its hooks may not match. One click updates it."
+    }
     public static let noClaudeCode = "No Claude Code on this Mac. With Codex: pointe join codex. With OpenCode: /voice in a session."
     public static let nothingSaid = "Nothing said yet"
     public static let typeHere = "Type to Pointe"

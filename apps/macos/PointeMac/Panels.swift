@@ -222,9 +222,12 @@ struct SetupPanel: View {
                 Button(model.installProblem == nil ? "Install Pointe" : "Try Again") { Task { await model.installPointe() } }
                     .buttonStyle(.borderedProminent).tint(PointeLook.primary).keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("install")
-                Toggle(MacCopy.alsoClaudeCode, isOn: Binding(get: { model.installClaudePlugin }, set: { model.installClaudePlugin = $0 }))
-                    .toggleStyle(.checkbox).font(PointeLook.font(.footnote))
-                    .accessibilityIdentifier("install.claudeCode")
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle(MacCopy.alsoClaudeCode, isOn: Binding(get: { model.installClaudePlugin }, set: { model.installClaudePlugin = $0 }))
+                        .toggleStyle(.checkbox).font(PointeLook.font(.footnote))
+                        .accessibilityIdentifier("install.claudeCode")
+                    Text(MacCopy.claudeCodeJoins).font(PointeLook.font(.caption)).foregroundStyle(.secondary)
+                }
             }
         } else {
             step(done: false, title: "The Pointe plugin", detail: "\(MacCopy.noPlugin) Install it in a terminal, then come back:") {
@@ -248,6 +251,12 @@ struct SetupPanel: View {
         case .missing:
             step(done: false, title: "Claude Code", detail: model.claudeCodeNote ?? MacCopy.claudeCodeMissing) {
                 Button("Add to Claude Code") { Task { await model.addClaudeCode() } }
+                    .buttonStyle(.borderedProminent).tint(PointeLook.primary).disabled(model.claudeCodeBusy)
+                    .accessibilityIdentifier("setup.claudeCode")
+            }
+        case .stale(let version):
+            step(done: false, title: "Claude Code", detail: model.claudeCodeNote ?? MacCopy.claudeCodeStale(version)) {
+                Button("Update in Claude Code") { Task { await model.addClaudeCode() } }
                     .buttonStyle(.borderedProminent).tint(PointeLook.primary).disabled(model.claudeCodeBusy)
                     .accessibilityIdentifier("setup.claudeCode")
             }
