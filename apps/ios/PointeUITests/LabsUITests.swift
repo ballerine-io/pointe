@@ -34,11 +34,12 @@ final class LabsUITests: XCTestCase {
     private func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     /// Whether Settings has the item anywhere: the list is longer than a screen and draws only what is near, so it is
-    /// looked for at every step from the top to the bottom.
+    /// looked for at every step from the top to the bottom. Settings opens again to start at its top: a swipe down at
+    /// the top of a sheet closes it.
     private func inSettings(_ id: String) -> Bool {
+        app.closeSettings()
         app.openSettings()
         let list = app.collectionViews.firstMatch
-        for _ in 0..<8 { list.swipeDown(velocity: .fast) }
         for _ in 0..<12 {
             if any(id).exists { return true }
             list.swipeUp(velocity: .slow)
