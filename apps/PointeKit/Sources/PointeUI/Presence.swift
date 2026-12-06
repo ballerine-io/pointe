@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// Hold without a call (pointe/presence.py): an app tells the Mac it can answer a held request, about every
 /// `every` seconds, so a request with no call waits for it instead of going to its terminal. The Mac app reports while it
@@ -30,6 +31,10 @@ public struct PresenceBeat: Sendable {
         last = nil
         return body(false)
     }
+
+    /// In front unless in the background: Face ID, the passcode, Notification Center or a banner make the app
+    /// `.inactive` for a moment, and a request held for the phone must not be handed back for that.
+    public static func inFront(_ phase: ScenePhase) -> Bool { phase != .background }
 
     private func body(_ on: Bool) -> [String: any Sendable] { ["surface": surface, "foreground": on, "id": id] }
 }

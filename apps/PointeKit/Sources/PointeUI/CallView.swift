@@ -2160,7 +2160,7 @@ struct CallView: View {
                 call.follow(fresh.ptt)
                 await AlertCenter.shared.sync(fresh.attention, api: call.api, machines: MachineView(fresh), from: link.pairing)
                 #if os(iOS)
-                if let body = beat.due(Date(), foreground: scenePhase == .active) { try? await call.api.presence(body) }
+                if let body = beat.due(Date(), foreground: PresenceBeat.inFront(scenePhase)) { try? await call.api.presence(body) }
                 #endif
                 reach = .ok
                 trouble = link.problem(version: fresh)

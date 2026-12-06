@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import PointeUI
 
@@ -25,5 +26,11 @@ final class PresenceTests: XCTestCase {
         XCTAssertEqual(gone?["foreground"] as? Bool, false)
         XCTAssertNil(beat.due(t.addingTimeInterval(2), foreground: false))
         XCTAssertEqual(beat.due(t.addingTimeInterval(3), foreground: true)?["foreground"] as? Bool, true)
+    }
+
+    func testFaceIDOrABannerKeepsThePhoneInFront() {
+        XCTAssertTrue(PresenceBeat.inFront(.active))
+        XCTAssertTrue(PresenceBeat.inFront(.inactive), "Face ID, the passcode, a banner: still in front")
+        XCTAssertFalse(PresenceBeat.inFront(.background))
     }
 }
