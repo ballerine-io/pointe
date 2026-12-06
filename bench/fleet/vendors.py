@@ -135,7 +135,7 @@ class CodexMachine:
         await self._push({"id": rid, "method": "item/commandExecution/requestApproval",
                           "params": {"threadId": tid, "turnId": f"{tid[:8]}-ask", "itemId": f"{tid[:8]}-cmd{rid}",
                                      "command": f"/bin/zsh -lc '{command}'", "reason": reason, "cwd": self.threads[tid]["cwd"],
-                                     "availableDecisions": ["accept", "decline", "cancel"]}})
+                                     "availableDecisions": ["accept", "decline", "cancel"], "environmentId": "local"}})
         return rid
 
 

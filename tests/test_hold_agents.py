@@ -343,9 +343,11 @@ class CodexDaemon(FakeCodex):
         return super().answer(method, params)
 
     async def ask(self, request_id=3, method="item/commandExecution/requestApproval", **params):
-        await self.push(method, {"threadId": THREAD, "itemId": "it1", "turnId": "turn9",
-                                 "command": "/bin/zsh -lc 'rm -rf build'", "cwd": "/repo",
-                                 "availableDecisions": ["accept", "decline", "cancel"], **params}, request_id=request_id)
+        command = {"environmentId": "local"} if method == "item/commandExecution/requestApproval" else {}
+        await self.push(method, {"threadId": THREAD, "itemId": "it1", "turnId": "turn9",  # as 0.160.0 sends it
+                                 "command": "/bin/zsh -lc 'rm -rf build'", "cwd": "/repo", "startedAtMs": 1,
+                                 "availableDecisions": ["accept", "decline", "cancel"], **command, **params},
+                        request_id=request_id)
 
     async def answer_in_tui(self, request_id=3):
         await self.push("serverRequest/resolved", {"threadId": THREAD, "requestId": request_id})

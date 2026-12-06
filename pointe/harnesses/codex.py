@@ -42,6 +42,7 @@ START_HINT = 'start Codex with `codex --remote unix:// -C "$PWD"` (alias codex t
 # Held with no call from this version: the control socket and `codex --remote unix://` (0.131.0) on top of approvals
 # sent to every subscriber and serverRequest/resolved (0.107.0).
 HOLDS_FROM = (0, 131, 0)
+LOCAL_ENVIRONMENT = "local"  # Codex's id for the environment of the machine its daemon runs on
 LOCKED_RETRY_SECS = 60.0  # a thread inside a plain `codex` is tried again this often (it may be restarted with --remote)
 _SHELL = re.compile(r"^/bin/(?:z|ba)?sh -l?c '(.*)'$", re.S)
 # What an approval request may carry and still be what its card says: ids, times, the command and its folder, the
@@ -187,7 +188,9 @@ def tool_request(method: str, params: dict) -> tuple[str, dict] | None:
             asked["kind"] = str(params["kind"])  # "writeStdin": input typed into a command that already runs
         if params.get("additionalPermissions"):  # a sandbox grant for this command: folders it may write, the network
             asked["permissions"] = params["additionalPermissions"]
-        if params.get("environmentId"):  # it runs elsewhere than this Mac's folder
+        # Codex names the environment on every command approval, "local" for this Mac's own (0.160.0:
+        # core/src/tools/approvals.rs, exec-server/src/environment.rs): only another one is shown, and takes a tap.
+        if params.get("environmentId") not in (None, "", LOCAL_ENVIRONMENT):
             asked["environment"] = str(params["environmentId"])
         known = _COMMAND_FIELDS | {"networkApprovalContext", "kind", "additionalPermissions", "environmentId"}
         return "Bash", {**asked, **_unknown(params, known)}

@@ -170,7 +170,8 @@ own prompt at once, as before. What holds:
   input to a running command, or a field Pointe does not know; an OpenCode edit, whose change is only in its own
   prompt; an OpenCode shell command, whose request names only parts of it and not its folder. On a call each of these
   is on the card and in its action digest, and takes a tap, never a spoken or session-wide yes; an OpenCode shell
-  command is read whole from the tool call that asked, or shown as its parts.
+  command is read whole from the tool call that asked, or shown as its parts with a note that its whole command is
+  only in OpenCode's prompt (a tap on such a card approves the whole command).
 - **An answer goes back to the request it was for.** Codex numbers its requests anew each time its daemon restarts:
   Pointe answers only on the connection a request came on, and a card from before a restart closes and refuses a tap.
 - **Nothing reads the session.** With no call, Pointe follows a joined Codex or OpenCode session only for its

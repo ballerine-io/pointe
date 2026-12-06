@@ -214,7 +214,7 @@ def test_an_approval_goes_through_the_daemons_flow_and_the_answer_goes_back(fake
         task = asyncio.create_task(cx.watch(_session(tmp_path), lambda *a: asyncio.sleep(0))[0])
         await asyncio.sleep(0.4)
         await fake.push("item/commandExecution/requestApproval", {
-            "threadId": THREAD, "command": "/bin/zsh -lc 'touch x'", "availableDecisions": ["accept", "cancel"]}, request_id=0)
+            "threadId": THREAD, "environmentId": "local", "command": "/bin/zsh -lc 'touch x'", "availableDecisions": ["accept", "cancel"]}, request_id=0)
         await asyncio.sleep(0.4)
         task.cancel()
         await cx.link.close()
@@ -240,7 +240,7 @@ def test_an_approval_is_read_from_the_folder_codex_runs_it_in(fake, tmp_path, mo
         task = asyncio.create_task(cx.watch(_session(tmp_path), lambda *a: asyncio.sleep(0))[0])
         await asyncio.sleep(0.4)
         await fake.push("item/commandExecution/requestApproval", {
-            "threadId": THREAD, "command": "rm -rf build", "cwd": "/Users/u/other-repo",
+            "threadId": THREAD, "environmentId": "local", "command": "rm -rf build", "cwd": "/Users/u/other-repo",
             "availableDecisions": ["accept", "cancel"]}, request_id=4)
         await asyncio.sleep(0.4)
         task.cancel()
@@ -265,7 +265,7 @@ def test_an_approval_answered_in_the_tui_first_is_let_go(fake, tmp_path, monkeyp
         task = asyncio.create_task(cx.watch(_session(tmp_path), lambda *a: asyncio.sleep(0))[0])
         await asyncio.sleep(0.4)
         await fake.push("item/commandExecution/requestApproval", {
-            "threadId": THREAD, "command": "rm -rf build", "availableDecisions": ["accept", "cancel"]}, request_id=3)
+            "threadId": THREAD, "environmentId": "local", "command": "rm -rf build", "availableDecisions": ["accept", "cancel"]}, request_id=3)
         await asyncio.sleep(0.2)
         await fake.push("serverRequest/resolved", {"threadId": THREAD, "requestId": 3})
         await asyncio.sleep(0.4)

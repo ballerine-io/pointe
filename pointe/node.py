@@ -38,6 +38,8 @@ import prefs  # noqa: E402
 import readout  # noqa: E402
 import shipping  # noqa: E402
 from harnesses.base import HOST  # noqa: E402
+
+HOST_FIELDS = ("hold_permission", "post_channel", "state_dir", "known_homes")  # what a node wires in the harness host
 from sessions import Registry, Session, wait_state  # noqa: E402
 from shipping import Tail, size as _size  # noqa: E402
 
@@ -282,6 +284,7 @@ class Node:
     # ---- lifecycle ----
 
     async def start(self) -> None:
+        self._host_before = {name: getattr(HOST, name) for name in HOST_FIELDS}  # put back by stop()
         HOST.hold_permission = self.hold
         HOST.post_channel = self._no_channel
         HOST.state_dir = self.state
@@ -304,6 +307,13 @@ class Node:
         self.tasks.clear()
         if self.ws is not None and not self.ws.closed:
             await self.ws.close()
+        self.put_host_back()
+
+    def put_host_back(self) -> None:
+        """The harness host as start() found it: a daemon in the same process (a test's) gets its own wiring back."""
+        if HOST.hold_permission == self.hold:
+            for name, value in getattr(self, "_host_before", {}).items():
+                setattr(HOST, name, value)
 
     @staticmethod
     async def _no_channel(session, path, body) -> bool:

@@ -232,13 +232,12 @@ def _log_sinks_end_with_their_test():
 
 @pytest.fixture(autouse=True)
 def _harness_host_ends_with_its_test():
-    """The harness host (harnesses.base.HOST) is wired once per process by the daemon; a Node a test starts rewires it
-    to itself (Node.start) and nothing puts it back, so a later test in the same worker handed its requests to that
-    dead node. Each test puts back what was wired before it; what was still unwired stays as the test left it, since
-    the daemon wires it once, when a test first imports it."""
+    """A Node a test started wires the harness host (harnesses.base.HOST) to itself; Node.stop puts it back. A test
+    that never stopped its node would leave it so, and a later test in the same worker would hand its requests to that
+    dead node: put back here too."""
+    yield
     from harnesses.base import HOST
 
-    before = {name: value for name, value in vars(HOST).items() if value is not None}
-    yield
-    for name, value in before.items():
-        setattr(HOST, name, value)
+    owner = getattr(HOST.hold_permission, "__self__", None)
+    if type(owner).__name__ == "Node":
+        owner.put_host_back()

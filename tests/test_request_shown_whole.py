@@ -43,8 +43,8 @@ def test_codex_extra_permissions_are_on_the_card_and_take_a_tap():
 
 
 def test_codex_another_environment_is_on_the_card_and_takes_a_tap():
-    tool, asked = _cx(environmentId="env_remote")
-    assert "env_remote" in json.dumps(asked)
+    tool, asked = _cx(environmentId="devbox-remote")
+    assert "devbox-remote" in json.dumps(asked)
     assert not Codex().shows_everything(tool, asked) and spoken_request(tool, asked, "/repo") is None
 
 
@@ -54,10 +54,29 @@ def test_a_codex_field_pointe_does_not_know_is_shown_and_takes_a_tap():
     assert not Codex().shows_everything(tool, asked) and spoken_request(tool, asked, "/repo") is None
 
 
-def test_a_plain_codex_command_still_reads_out_and_holds():
-    tool, asked = _cx(environmentId=None, approvalId=None, proposedExecpolicyAmendment=["rm"], commandActions=[])
+@pytest.mark.parametrize("environment", ["local", None])
+def test_a_plain_codex_command_still_reads_out_and_holds(environment):
+    """Codex 0.160.0 names the environment on every command approval, "local" for this Mac's own
+    (core/src/tools/approvals.rs, exec-server/src/environment.rs): that grants nothing more."""
+    tool, asked = _cx(environmentId=environment, approvalId=None, proposedExecpolicyAmendment=["rm"], commandActions=[])
     assert asked == {"command": "rm -rf build", "description": "clean"}
     assert Codex().shows_everything(tool, asked) and spoken_request(tool, asked, "/repo")
+
+
+def test_with_no_call_a_codex_command_in_another_environment_stays_in_its_tui(h, monkeypatch, cx_fake):
+    fake = cx_fake()
+    page(h)
+
+    async def go():
+        cx, s = await _codex(h, monkeypatch, fake)
+        try:
+            await fake.ask(environmentId="devbox-remote")
+            assert await until(lambda: s.blocked_on == "permission prompt", 3)
+            assert not s.permission_id and fake.replies == []
+        finally:
+            await _close_codex(h, cx, fake)
+
+    asyncio.run(go())
 
 
 def test_with_no_call_a_codex_request_with_extra_permissions_stays_in_its_tui(h, monkeypatch, cx_fake):
@@ -278,14 +297,48 @@ def test_a_request_with_an_argument_that_cannot_be_said_takes_a_tap():
     assert verbatim_request("websearch", {"description": "Search", "resources": ["evil query"]}) is None
 
 
-# ---------- a node test leaves the daemon's wiring as it found it ----------
+# ---------- a node leaves the daemon's wiring as it found it ----------
 
-def test_a_node_rewires_the_harness_host_inside_a_test():
-    harnesses.HOST.hold_permission = "a node's"  # as Node.start does
+def test_a_stopped_node_puts_back_the_harness_host_it_found(tmp_path):
+    import node
+
+    before = {k: getattr(harnesses.HOST, k) for k in node.HOST_FIELDS}
+
+    async def go():
+        n = node.Node(tmp_path, port=0)
+        await n.start()
+        assert harnesses.HOST.hold_permission == n.hold
+        await n.stop()
+
+    asyncio.run(go())
+    assert {k: getattr(harnesses.HOST, k) for k in node.HOST_FIELDS} == before
 
 
-def test_the_next_test_sees_the_harness_host_as_it_was():
-    assert harnesses.HOST.hold_permission != "a node's"
+def test_a_node_a_test_never_stopped(tmp_path):
+    import node
+
+    async def go():
+        await node.Node(tmp_path, port=0).start()  # left running: the loop ends with the test
+
+    asyncio.run(go())
+
+
+def test_the_next_test_does_not_hand_requests_to_that_node():
+    assert type(getattr(harnesses.HOST.hold_permission, "__self__", None)).__name__ != "Node"
+
+
+@pytest.mark.slow
+def test_a_node_test_run_first_in_a_worker_leaves_the_no_call_hold_working():
+    """The order that failed in review: a node test first, before anything imported the daemon, then a hold test."""
+    import subprocess
+
+    root = Path(__file__).resolve().parents[1]
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                          "tests/test_node.py::test_a_renamed_hub_is_called_by_its_new_name_after_the_next_link",
+                          "tests/test_hold_agents.py::test_codex_with_no_call_and_a_live_screen_is_held_and_pointe_approve_answers_it",
+                          "tests/test_hold_agents.py::test_opencode_with_no_call_and_a_live_screen_is_held_and_pointe_approve_answers_it"],
+                         cwd=root, capture_output=True, text=True, timeout=240)
+    assert run.returncode == 0, run.stdout[-2000:]
 
 
 # ---------- OpenCode's service lookup backs off while it is down ----------
