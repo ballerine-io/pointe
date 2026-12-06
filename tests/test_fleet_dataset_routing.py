@@ -631,7 +631,7 @@ def test_the_same_task_for_another_session_some_turns_later_is_not_a_correction(
     first, second = [s for s in rig.by_id.values() if not s.machine and s.name != "shop"][:2]
     withdrawn: list[str] = []
 
-    async def withdraw(session, message, since):
+    async def withdraw(session, message, since, *_):
         withdrawn.append(session.name)
     monkeypatch.setattr(d, "_withdraw", withdraw)
 

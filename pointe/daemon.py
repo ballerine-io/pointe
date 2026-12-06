@@ -3346,6 +3346,7 @@ class State:
     # (when, text): what the bot said lately, in a meeting or just before one (its echo lands in the next meeting's stream)
     bot_spoke: deque = field(default_factory=lambda: deque(maxlen=8))
     recent_said: deque = field(default_factory=lambda: deque(maxlen=6))  # (when, what): the user's last few sentences
+    heard_log: deque = field(default_factory=lambda: deque(maxlen=6))  # Asked for each of those, as it was heard
     hearing: tuple[float, str] = (0.0, "")  # the user's words as they speak, echo removed: the live transcript
     unfinalized: bool = False  # the ears gave words with no final transcript yet (PttGate asks for them, turns.finalize_due)
     turn_sound: float | None = None  # how finished the voice sounded at its last stop (turnsound.score); None: not judged
@@ -6450,6 +6451,7 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     state.recent_said.append((time.time(), text))
     _mark_read()  # talking or typing after a reply: it was read
     _remember("user", text)
+    state.heard_log.append(_asked_now())
     state.utterance_spent = False
     state.readback = None  # a read-back not said by now is not said over the user's next words
     _update_holds(text)
@@ -8138,15 +8140,26 @@ async def _await_fresh_speech(since: float) -> bool:
 
 @dataclass(frozen=True)
 class Asked:
-    """The user's words a send answers, fixed when it passes the one-request gate. Everything that checks or aims the
-    send reads these: the next thing the user says replaces state.last_utterance while the checks run (seconds), and a
-    meeting, a challenge or a hold rewrites it without counting it as speech. Read live, "run the unit tests" for shop
-    went to docs, named in words said meanwhile. Only _abandoned reads newer words, to drop a send, never to aim one."""
+    """The user's words a send answers: the latest when the brain made the call, or the first heard after it when the
+    call came before its transcript (_words_of). Everything that checks or aims the send reads these: the next thing the
+    user says replaces state.last_utterance while the checks run (seconds), or while the call waits behind another send,
+    and a meeting, a challenge or a hold rewrites it without counting it as speech. Read live, "run the unit tests" for
+    shop went to docs, named in words said meanwhile. Only _abandoned reads newer words, to drop a send, never to aim
+    one; _relay_refusal reads them too, since it only refuses."""
     text: str
     at: float  # its last_user_speech_at
     talk: tuple  # state.conversation as it was, ending with these words
     turn: int  # its state.user_turn
     recent: tuple  # state.recent_said as it was
+
+
+@dataclass
+class Call:
+    """One send_to_claude_code call: the words as they were when the brain made it, and the words it was judged
+    against, which a refusal is counted for (MAX_REFUSALS_PER_UTTERANCE)."""
+    words: Asked
+    spent: float  # state.last_delegation_at when it was made: its words were fresh if newer
+    judged: float | None = None  # the time of the words it was judged against, once fixed
 
 
 def _asked_now() -> Asked:
@@ -8656,13 +8669,15 @@ async def send_to_claude_code(params: FunctionCallParams):
     if not REGISTRY.sessions:
         await params.result_callback({"error": "No session is registered. Run /pointe:voice in Claude Code, or `pointe join opencode` for OpenCode."})
         return
+    call = Call(_asked_now(), state.last_delegation_at)  # before the lock: a call waiting there answers these words
     async with state.sending:
         # Set under the lock: a call the brain makes while another send is checked waits here, and must not aim that one
         state.brain_target = params.arguments.get("session")
-        result = await _send(message)
+        result = await _send(message, call)
         if "error" in result:
-            same = state.refusals[0] == state.last_user_speech_at
-            state.refusals = (state.last_user_speech_at, state.refusals[1] + 1 if same else 1)
+            at = call.words.at if call.judged is None else call.judged
+            same = state.refusals[0] == at
+            state.refusals = (at, state.refusals[1] + 1 if same else 1)
             if "Do not mention" not in result["error"] and "do not mention" not in result["error"]:
                 state.blocked = [*state.blocked, message][-3:]
     await params.result_callback(result)
@@ -8693,40 +8708,49 @@ def typed_approval_refusal(message: str, target) -> dict | None:
     return None
 
 
-def _howto_refusal(message: str) -> dict | None:
+def _howto_refusal(message: str, asked: Asked) -> dict | None:
     """The user asked how to use Pointe: the voice answers that from its help (how_to_use_pointe), and a session never
     gets it. Once per utterance: sent again, it goes, for when they did mean a session to work on Pointe's code."""
-    words = state.last_utterance
-    if state.howto_refused == state.last_user_speech_at or not howto.about_pointe(words) \
+    words = asked.text
+    if state.howto_refused == asked.at or not howto.about_pointe(words) \
             or named_sessions(words, list(REGISTRY.sessions.values())):
         return None
-    state.howto_refused = state.last_user_speech_at
-    _record(message, [], "blocked: a question about using Pointe")
+    state.howto_refused = asked.at
+    _record(message, [], "blocked: a question about using Pointe", asked=asked)
     return {"error": "Not sent: they asked how to use Pointe itself. Do not mention this. Call how_to_use_pointe and "
                      "answer from it. Only if they want a session to work on Pointe's code, send it again."}
 
 
-async def _send(message: str) -> dict:
+MEETING_REFUSAL = "Not sent: a meeting is on. End the meeting first; nothing goes to a session during one."
+
+
+def _not_now(message: str, asked: Asked | None = None) -> dict:
+    """A send while a challenge or a meeting is on: nothing goes to a session during one. A listening meeting lets the
+    voice say nothing, so the user hears it once the meeting ends (_after_quiet); it is never sent on its own."""
     if state.challenge is not None:
-        _record(message, [], "blocked: a challenge is on")
+        _record(message, [], "blocked: a challenge is on", asked=asked)
         return {"error": challenge.SEND_REFUSAL + " Say that to the user."}
-    if refusal := _howto_refusal(message):
-        return refusal
+    _record(message, [], "blocked: a meeting is on", asked=asked)
+    if current_mode().speech == "never":
+        state.monologue_held.append((f"[not sent: a meeting began first] {message!r} did not go to any session. Tell the "
+                                     "user in one line; send it only if they ask for it again.", True))
+    return {"error": MEETING_REFUSAL}
+
+
+async def _send(message: str, call: Call | None = None) -> dict:
+    if state.challenge is not None:
+        return _not_now(message)
     named = (state.brain_target or "").strip().lower()
     target = next((x for x in REGISTRY.sessions.values() if x.name.lower() == named), None) if named else REGISTRY.active
     if refusal := typed_approval_refusal(message, target):
         _record(message, [], "blocked: relays an approval that must be typed")
         return refusal
-    if refusal := _take_back_refusal(message):
-        _record(message, [], "blocked: a take-back the daemon sends itself")
-        return refusal
     if refusal := _relay_refusal(message, target):
         _record(message, [], "blocked: a relay goes through relay_reply, on the user's yes")
         return refusal
     if not current_mode().sends:
-        _record(message, [], "blocked: a meeting is on")
-        return {"error": "Not sent: a meeting is on. End the meeting first; nothing goes to a session during one."}
-    return await _send_now(message)
+        return _not_now(message)
+    return await _send_now(message, call)
 
 
 ABANDONED = {"error": "Not sent: the user talked over you before this went, and then said something new. Their new "
@@ -8786,30 +8810,56 @@ async def _abandoned(message: str) -> bool:
     return True
 
 
-async def _send_now(message: str) -> dict:
-    # Gemini keeps re-wording a refused call, about one a second, and stays silent while it does.
-    if state.refusals[0] == state.last_user_speech_at and state.refusals[1] >= MAX_REFUSALS_PER_UTTERANCE:
-        _record(message, [], "blocked: refused too many times for one utterance")
-        return {"error": "Not sent, and do not try again. Stop calling tools. Tell the user you did not send it and "
-                         "ask what to send."}
+def _other_session(words: Asked) -> bool:
+    """These words asked several sessions, and a send of them already went to another: "both", one breath, two sends.
+    Compared with where the brain aimed the last send, not where it landed: a misrouted send made the same message look
+    like a request for a second session, and it went out twice."""
+    return bool(state.last_sent[0] == words.at and state.brain_target
+                and state.brain_target not in (state.last_sent[1], state.last_aimed)
+                and not broadcast_intent(words.text)
+                and (_asked_of_several(words.text) or _second_part_asks(words.text, state.brain_target)))
+
+
+async def _first_words_after(words: Asked) -> Asked:
+    """The first words heard after `words`, waited for as long as a transcript can land after its tool call: never the
+    newest, which may be said while an earlier send is checked. `words` again if none come."""
+    if not await _await_fresh_speech(words.at):
+        return words
+    # Not in the ears' log when set elsewhere (a correction, a hold): read as it is
+    return next((a for a in state.heard_log if a.at > words.at), None) or _asked_now()
+
+
+async def _send_now(message: str, call: Call | None = None) -> dict:
+    call = call or Call(_asked_now(), state.last_delegation_at)
     if await _abandoned(message):
         return dict(ABANDONED)
+    # The words this call answers: the latest when it was made if they were fresh then (a call waiting behind another
+    # send answers those, not an "okay" said meanwhile), or else the first heard after it (it beat its transcript).
+    words = call.words
+    other_session = _other_session(words)
+    if not other_session and words.at <= call.spent:
+        words = await _first_words_after(words)
+        other_session = _other_session(words)
+    call.judged = words.at
+    # Gemini keeps re-wording a refused call, about one a second, and stays silent while it does.
+    if state.refusals[0] == words.at and state.refusals[1] >= MAX_REFUSALS_PER_UTTERANCE:
+        _record(message, [], "blocked: refused too many times for one utterance", asked=words)
+        return {"error": "Not sent, and do not try again. Stop calling tools. Tell the user you did not send it and "
+                         "ask what to send."}
     # One request per thing the user said, across all sessions: no replays after a reconnect,
     # no tasks the model chains on its own.
-    # Compared with where the brain aimed the last send, not where it landed: a misrouted send made the same message
-    # look like a request for a second session, and it went out twice.
-    other_session = (state.last_sent[0] == state.last_user_speech_at and state.brain_target
-                     and state.brain_target not in (state.last_sent[1], state.last_aimed)
-                     and not broadcast_intent(state.last_utterance)
-                     and (_asked_of_several(state.last_utterance)
-                          or _second_part_asks(state.last_utterance, state.brain_target)))
-    if not other_session and not await _await_fresh_speech(state.last_delegation_at):  # "both": one breath, two sessions
+    if not other_session and not (words.at > state.last_delegation_at and await _await_fresh_speech(state.last_delegation_at)):
         logger.warning(f"send_to_claude_code refused, user has not spoken: {message!r}")
-        _record(message, [], "blocked: user had not asked for anything new")
+        _record(message, [], "blocked: user had not asked for anything new", asked=words)
         return {"error": "Not sent, because the user has not asked for anything new. Do not mention this; answer what they said."}
     # The utterance this send answers, and the one it spends: words said while it is checked or waits for Claude Code's
     # receipt stay fresh for a send of their own.
-    asked = _asked_now()
+    asked = words
+    if refusal := _howto_refusal(message, asked):
+        return refusal
+    if refusal := _take_back_refusal(message, asked):
+        _record(message, [], "blocked: a take-back the daemon sends itself", asked=asked)
+        return refusal
     if state.target_asked is not None and state.target_asked == asked.at:
         # The voice asked which session this is for and the user has not answered: no guess goes, in this turn or a
         # later one the user did not speak in (W4's fleet dialogue: a queued update's turn sent it to its own pick).
@@ -8952,9 +9002,8 @@ async def _send_now(message: str) -> dict:
     message = relay.as_heard(relay.keep_lines(message, said), said, known)
     if await _abandoned(message):  # again, at the last moment: the checks above take a second or two, time to cut in
         return dict(ABANDONED)
-    if not current_mode().sends:  # a meeting began while it was checked: nothing goes to a session during one
-        _record(message, [], "blocked: a meeting is on", asked=asked)
-        return {"error": "Not sent: a meeting is on. End the meeting first; nothing goes to a session during one."}
+    if not current_mode().sends:  # a meeting or a challenge began while it was checked
+        return _not_now(message, asked)
     wrong = _sent_by_mistake(message, targets, asked)
     taken_back, since = state.last_message, wrong.last_delegation_at if wrong else 0.0
     sent_to, failed, set_aside, turned_down = [], [], [], []
@@ -9008,7 +9057,7 @@ async def _send_now(message: str) -> dict:
             asyncio.create_task(_settle_questions(target, message, asked.text))
     result["note"] = "Sent is not done: say you asked Claude, not that it happened."
     if wrong is not None:
-        await _withdraw(wrong, taken_back, since)
+        await _withdraw(wrong, taken_back, since, asked)
         result["say"] = (result.get("say", "") + f" {wrong.name} was told to drop it: say so in a few words.").strip()
     if failed:
         result["failed"] = failed
@@ -9066,15 +9115,15 @@ _TAKE_BACK = re.compile(r"\b(?:disregard|ignore|never ?mind|cancel|drop|scratch)
                         r"session\b", re.I)
 
 
-def _take_back_refusal(message: str) -> dict | None:
+def _take_back_refusal(message: str, asked: Asked) -> dict | None:
     """The model's own "Disregard the earlier request" to the session a correction moves the request away from: refused,
     and the request itself goes to the named one, which takes it back from the first (_withdraw). r14 at bb36fafb: the
     disregard was routed to the right session, and the request was then refused as a second send."""
     first = state.last_sent[1]
-    if not _TAKE_BACK.search(message) or not first or not state.brain_target or state.last_sent[0] >= state.last_user_speech_at \
+    if not _TAKE_BACK.search(message) or not first or not state.brain_target or state.last_sent[0] >= asked.at \
             or state.brain_target.strip().lower() != first.lower():
         return None
-    named = [g[0] for g in name_groups(state.last_utterance, list(REGISTRY.sessions.values()))
+    named = [g[0] for g in name_groups(asked.text, list(REGISTRY.sessions.values()))
              if len(g) == 1 and g[0].name.lower() != first.lower()]
     if not named:
         return None
@@ -9082,7 +9131,7 @@ def _take_back_refusal(message: str) -> dict | None:
                      f"from {first}; send {first} nothing."}
 
 
-async def _withdraw(session: Session, message: str, since: float) -> None:
+async def _withdraw(session: Session, message: str, since: float, asked: Asked | None = None) -> None:
     """The request sent to `session` by mistake, taken back: a no to what it asked for since (a no is always safe: at
     worst it asks again), and a line telling it to drop the work. rec-02 in tester round 6: billing went on with it,
     its request stayed open, and the nudges about it kept quarry's own request waiting."""
@@ -9092,7 +9141,7 @@ async def _withdraw(session: Session, message: str, since: float) -> None:
             f"changes for it.")
     logger.info(f"-> {session.name}: {line!r} (taken back: the user re-aimed it)")
     await _dispatch(session, line)
-    _record(line, [session.name], "taken back: the user re-aimed it")
+    _record(line, [session.name], "taken back: the user re-aimed it", asked=asked)
 
 
 def _corrects_last_send(message: str, asked: Asked) -> bool:
@@ -10827,7 +10876,8 @@ async def relay_reply(params: FunctionCallParams):
     first; sent on the user's next spoken yes (a permission prompt's rules), refused otherwise. Every hop asks."""
     pending = _relay_pending()
     fresh = await _await_fresh_speech(pending[0] if pending else state.last_relay_at)
-    said, said_at = state.last_utterance, state.last_user_speech_at  # the yes it answers; later words stay fresh
+    asked = _asked_now()  # the yes it answers; words said while it is delivered stay fresh
+    said, said_at = asked.text, asked.at
     if pending and not fresh:
         await params.result_callback({"error": f"Nothing sent yet: you asked \"{pending[1]['line']}\". Wait for the "
                                       "answer; do not ask again."})
@@ -10862,7 +10912,8 @@ async def relay_reply(params: FunctionCallParams):
         RELAYS.note(target.id, what["text"])
         RELAYS.passed(target.id, what["depth"] + 1, before[0] if before else None)
         LINES.add(voice_lines.RELAY, voice_lines.relay_done(what["source_name"], target.name, what["cut"]))
-        _record(f"relay of {what['source_name']}'s reply", [target.name], "relay: the user said yes to the read-back")
+        _record(f"relay of {what['source_name']}'s reply", [target.name], "relay: the user said yes to the read-back",
+                asked=asked)
         target.last_delegation_at = time.time()
         state.last_delegation_at = max(state.last_delegation_at, said_at)
         state.unconfirmed.setdefault(target.id, []).append(f"{what['source_name']}'s reply, relayed")
