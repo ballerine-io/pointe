@@ -171,7 +171,7 @@ class Rig:
         self.said: list[str] = []
         self.dispatched: list[str] = []
 
-        async def send_now(message):
+        async def send_now(message, *_):
             self.dispatched.append(message)
             return {"sent_to": [d.REGISTRY.active.name]}
 

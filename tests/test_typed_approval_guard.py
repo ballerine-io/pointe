@@ -44,7 +44,7 @@ def test_questions_and_unrelated_sends_are_not(message, pending):
 def typed_session(monkeypatch):
     sent = []
 
-    async def send_now(message):
+    async def send_now(message, *_):
         sent.append(message)
         return {"sent_to": ["outbox"]}
 
