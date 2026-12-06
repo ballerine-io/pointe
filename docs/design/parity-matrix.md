@@ -9,10 +9,10 @@ without a reason. What the rows mean, how the scan works and the component spec:
 
 | Surface | yes | partial | no | n/a (bound to another surface) |
 |---|---|---|---|---|
-| Page | 161 | 0 | 0 | 33 |
-| iPhone | 173 | 0 | 0 | 21 |
-| Mac | 180 | 0 | 0 | 14 |
-| Linux hub | 161 | 0 | 0 | 33 |
+| Page | 162 | 0 | 0 | 33 |
+| iPhone | 173 | 0 | 0 | 22 |
+| Mac | 181 | 0 | 0 | 14 |
+| Linux hub | 162 | 0 | 0 | 33 |
 
 Before this work (a pre-release build (2026-11-21)), by the same scan:
 
@@ -28,18 +28,18 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Feature | Page | iPhone | Mac | Linux hub |
 |---|---|---|---|---|
 | Connect, Try again, Cancel and Hang up, with the reason a call did not start <br>`call.connect` | yes `ui.html:1857` | yes `apps/PointeKit/Sources/PointeUI/Connect.swift:138` | yes `apps/PointeKit/Sources/PointeUI/Connect.swift:138` | yes (the page) |
-| A dropped call is redialled; a refused or idle-ended one is not, and says why <br>`call.redial` | yes `ui.html:3048` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:201` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:201` | yes (the page) |
-| A dropped link comes back on the same call: its token in the hello, the copy while it does <br>`call.resume` | yes `ui.html:3019` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:184` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:184` | yes (the page) |
-| The state line: listening, speaking, muted, holding, reconnecting <br>`call.state` | yes `ui.html:1821` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2305` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2305` | yes (the page) |
+| A dropped call is redialled; a refused or idle-ended one is not, and says why <br>`call.redial` | yes `ui.html:3051` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:201` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:201` | yes (the page) |
+| A dropped link comes back on the same call: its token in the hello, the copy while it does <br>`call.resume` | yes `ui.html:3022` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:184` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:184` | yes (the page) |
+| The state line: listening, speaking, muted, holding, reconnecting <br>`call.state` | yes `ui.html:1821` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2308` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2308` | yes (the page) |
 | Mute and unmute the microphone <br>`call.mute` | yes `ui.html:1947` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:213` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:213` | yes (the page) |
 | An AirPods press talks or mutes <br>`ios.airpods` | n/a | yes `apps/PointeKit/Sources/PointeUI/AirPods.swift:11` | yes `apps/PointeKit/Sources/PointeUI/AirPods.swift:9` | n/a |
 | The conversation, newest line followed <br>`call.transcript` | yes `ui.html:1224` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:532` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:532` | yes (the page) |
 | A New pill when lines arrive while you read further up <br>`call.new-pill` | yes `ui.html:1864` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:561` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:561` | yes (the page) |
 | Your words as you speak them <br>`call.hearing` | yes `ui.html:1924` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:153` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:153` | yes (the page) |
 | Type instead of talking <br>`call.type` | yes `ui.html:1925` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:266` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:266` | yes (the page) |
-| A new line in a typed message: Enter sends; Shift+Enter, Option+Enter, or New line on the iPhone <br>`call.newline` | yes `ui.html:3670` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:295` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:271` | yes (the page) |
-| A typed line shows at once, Sending then Sent; one the Mac did not take can be sent again <br>`call.type-sending` | yes `ui.html:3629` | yes `apps/PointeKit/Sources/PointeUI/Outbox.swift:71` | yes `apps/PointeKit/Sources/PointeUI/Outbox.swift:71` | yes (the page) |
-| Fix what was heard in a line of yours <br>`call.correct` | yes `ui.html:3620` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:217` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:217` | yes (the page) |
+| A new line in a typed message: Enter sends; Shift+Enter, Option+Enter, or New line on the iPhone <br>`call.newline` | yes `ui.html:3675` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:295` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:271` | yes (the page) |
+| A typed line shows at once, Sending then Sent; one the Mac did not take can be sent again <br>`call.type-sending` | yes `ui.html:3634` | yes `apps/PointeKit/Sources/PointeUI/Outbox.swift:71` | yes `apps/PointeKit/Sources/PointeUI/Outbox.swift:71` | yes (the page) |
+| Fix what was heard in a line of yours <br>`call.correct` | yes `ui.html:3625` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:217` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:217` | yes (the page) |
 | Clean up my words <br>`call.polish` | yes `ui_quick.html:121` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:199` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:199` | yes (the page) |
 | The daemon's last problem (a refused key, a vendor down) on screen <br>`call.problem` | yes `ui.html:1828` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:168` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:168` | yes (the page) |
 | Hebrew lines read right to left <br>`call.rtl` | yes `ui.html:1267` | yes `apps/PointeKit/Sources/PointeUI/TextDirection.swift:6` | yes `apps/PointeKit/Sources/PointeUI/TextDirection.swift:6` | yes (the page) |
@@ -56,11 +56,11 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Talk button: Hold to talk or Tap to talk <br>`talk.style` | yes `ui.html:1600` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:145` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:145` | yes (the page) |
 | The mic is the talk button: hold it, or tap it <br>`talk.ring` | yes `ui.html:1851` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:247` | yes `apps/macos/PointeMac/AppModel.swift:588` | yes (the page) |
 | A draft of what a press has heard so far <br>`talk.draft` | yes `ui.html:1924` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:518` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:518` | yes (the page) |
-| Why the Mac closed a press by itself (held too long, no audio) <br>`talk.closed-why` | yes `ui.html:5560` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:29` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:29` | yes (the page) |
+| Why the Mac closed a press by itself (held too long, no audio) <br>`talk.closed-why` | yes `ui.html:5565` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:29` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:29` | yes (the page) |
 | Talk without touching the screen: a key, a system-wide shortcut, or the Action button <br>`talk.key` | yes `ui.html:1601` | yes `apps/ios/PointeShared/TalkIntents.swift:13` | yes `apps/macos/PointeMac/HotKey.swift:5` | yes (the page) |
 | Skip from any app: a system-wide shortcut, set in Settings <br>`skip.key` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:105` | n/a |
 | Wait before answering: Quick, Normal or Patient <br>`talk.patience` | yes `ui.html:1621` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:151` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:151` | yes (the page) |
-| Hold mode ("don't interrupt me"): quiet until you release it <br>`talk.hold` | yes `ui.html:2959` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:22` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:22` | yes (the page) |
+| Hold mode ("don't interrupt me"): quiet until you release it <br>`talk.hold` | yes `ui.html:2962` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:22` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:22` | yes (the page) |
 
 ## Quick settings
 
@@ -70,7 +70,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Speaking speed, 0.8× to 1.5×, this device's own, on every voice: Pointe makes it itself, with the pitch kept <br>`quick.speed` | yes `ui_quick.html:113` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:254` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:406` | yes (the page) |
 | Clean up my words and Whisper as switches in the row, their state never colour alone <br>`quick.toggles` | yes `ui_quick.html:121` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:264` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:410` | yes (the page) |
 | A change by voice glows on its chip <br>`quick.glow` | yes `ui_quick.html:179` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:345` | yes (the page) |
-| On a narrow screen the row keeps its values: the page moves it to More, the Mac drops the words <br>`quick.narrow` | yes `ui.html:5734` | n/a | yes `apps/macos/PointeMac/Bubble.swift:187` | yes (the page) |
+| On a narrow screen the row keeps its values: the page moves it to More, the Mac drops the words <br>`quick.narrow` | yes `ui.html:5739` | n/a | yes `apps/macos/PointeMac/Bubble.swift:187` | yes (the page) |
 | A Quick button in the iPhone's header, with a dot while a quick setting is off its default <br>`quick.button` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:217` | n/a | n/a |
 | The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘8 speed, ⇧⌘K clean up my words <br>`quick.keys` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:85` | n/a |
 
@@ -79,12 +79,12 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Feature | Page | iPhone | Mac | Linux hub |
 |---|---|---|---|---|
 | Sessions, grouped by machine, with each one's agent and state <br>`sessions.list` | yes `ui.html:1208` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:185` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:185` | yes (the page) |
-| Focus on a session <br>`sessions.switch` | yes `ui.html:3467` | yes `apps/PointeKit/Sources/PointeUI/API.swift:658` | yes `apps/PointeKit/Sources/PointeUI/API.swift:658` | yes (the page) |
-| Orchestrator or Session mode <br>`sessions.mode` | yes `ui.html:1215` | yes `apps/PointeKit/Sources/PointeUI/API.swift:696` | yes `apps/PointeKit/Sources/PointeUI/API.swift:696` | yes (the page) |
+| Focus on a session <br>`sessions.switch` | yes `ui.html:3472` | yes `apps/PointeKit/Sources/PointeUI/API.swift:677` | yes `apps/PointeKit/Sources/PointeUI/API.swift:677` | yes (the page) |
+| Orchestrator or Session mode <br>`sessions.mode` | yes `ui.html:1215` | yes `apps/PointeKit/Sources/PointeUI/API.swift:715` | yes `apps/PointeKit/Sources/PointeUI/API.swift:715` | yes (the page) |
 | Session mode holds the other sessions' news: a quiet count, the list, Tell me <br>`sessions.held` | yes `ui.html:1826` | yes `apps/PointeKit/Sources/PointeUI/Held.swift:62` | yes `apps/PointeKit/Sources/PointeUI/Held.swift:62` | yes (the page) |
-| Rename a session <br>`sessions.rename` | yes `ui.html:3449` | yes `apps/PointeKit/Sources/PointeUI/API.swift:664` | yes `apps/PointeKit/Sources/PointeUI/API.swift:664` | yes (the page) |
-| Disconnect a session from the voice <br>`sessions.disconnect` | yes `ui.html:3739` | yes `apps/PointeKit/Sources/PointeUI/API.swift:661` | yes `apps/PointeKit/Sources/PointeUI/API.swift:661` | yes (the page) |
-| Show only one machine's sessions <br>`sessions.filter` | yes `ui.html:1223` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:717` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:717` | yes (the page) |
+| Rename a session <br>`sessions.rename` | yes `ui.html:3454` | yes `apps/PointeKit/Sources/PointeUI/API.swift:683` | yes `apps/PointeKit/Sources/PointeUI/API.swift:683` | yes (the page) |
+| Disconnect a session from the voice <br>`sessions.disconnect` | yes `ui.html:3744` | yes `apps/PointeKit/Sources/PointeUI/API.swift:680` | yes `apps/PointeKit/Sources/PointeUI/API.swift:680` | yes (the page) |
+| Show only one machine's sessions <br>`sessions.filter` | yes `ui.html:1223` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:719` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:719` | yes (the page) |
 | Start a new session: agent, folder, machine, name, first prompt <br>`sessions.new` | yes `ui.html:1751` | yes `apps/PointeKit/Sources/PointeUI/NewSession.swift:78` | yes `apps/PointeKit/Sources/PointeUI/NewSession.swift:78` | yes (the page) |
 | The read-back card of a session asked for by voice: Start or Cancel <br>`sessions.new.readback` | yes `ui.html:1916` | yes `apps/PointeKit/Sources/PointeUI/NewSession.swift:220` | yes `apps/PointeKit/Sources/PointeUI/NewSession.swift:220` | yes (the page) |
 | Add sessions already open, or reopen one from this week: search, by machine and agent <br>`sessions.add` | yes `ui.html:1766` | yes `apps/PointeKit/Sources/PointeUI/AddSessions.swift:14` | yes `apps/PointeKit/Sources/PointeUI/AddSessions.swift:14` | yes (the page) |
@@ -92,14 +92,14 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Which folders a new session may start in <br>`sessions.new.folders` | yes `ui.html:1653` | n/a | yes `apps/macos/PointeMac/MacSettings.swift:96` | yes (the page) |
 | Permissions for new sessions: Skip permission prompts (default) or Ask before actions <br>`sessions.new.permissions` | yes `ui.html:1649` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:229` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:229` | yes (the page) |
 | Join every Claude Code session: Settings → New sessions, on by default, so each session joins as it starts and stays itself after a resume, /clear or compaction <br>`sessions.auto_join.setting` | yes `ui.html:1645` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:219` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:219` | yes (the page) |
-| The risk line under a start, the first time a session skips permission prompts <br>`sessions.new.notice` | yes `ui.html:2421` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:153` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:153` | yes (the page) |
+| The risk line under a start, the first time a session skips permission prompts <br>`sessions.new.notice` | yes `ui.html:2424` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:153` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:153` | yes (the page) |
 | Machines on this voice: online, sessions, round trip, key fingerprint <br>`machines.list` | yes `ui.html:1386` | yes `apps/PointeKit/Sources/PointeUI/Settings.swift:10` | yes `apps/PointeKit/Sources/PointeUI/Settings.swift:10` | yes (the page) |
 | Invite a machine with a one-time code, cancel it, revoke a machine <br>`machines.invite` | yes `ui.html:1398` | yes `apps/PointeKit/Sources/PointeUI/Settings.swift:195` | yes `apps/PointeKit/Sources/PointeUI/Settings.swift:195` | yes (the page) |
 | Add a machine somebody invited you to, from its owner's line: paste it (the iPhone also scans it) <br>`machines.add` | yes `ui.html:1404` | yes `apps/PointeKit/Sources/PointeUI/AddMachine.swift:137` | yes `apps/PointeKit/Sources/PointeUI/AddMachine.swift:137` | yes (the page) |
 | Once after a machine is added: which services your voice sends its transcripts to, until OK <br>`machines.disclosure` | yes `ui.html:1414` | yes `apps/PointeKit/Sources/PointeUI/AddMachine.swift:116` | yes `apps/PointeKit/Sources/PointeUI/AddMachine.swift:116` | yes (the page) |
 | Agents built on agent frameworks on this voice: kind, address, whether each answers <br>`agents.list` | yes `ui.html:1462` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:192` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:192` | yes (the page) |
 | Connect an agent: OpenClaw, Hermes, any A2A or OpenAI-compatible agent; its credential goes to the Keychain <br>`agents.add` | yes `ui.html:1466` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:335` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:335` | yes (the page) |
-| Remove an agent and its saved credential, after a confirm <br>`agents.remove` | yes `ui.html:4789` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:249` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:249` | yes (the page) |
+| Remove an agent and its saved credential, after a confirm <br>`agents.remove` | yes `ui.html:4794` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:249` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:249` | yes (the page) |
 | Once after an agent is added: which services hear what it says, until OK <br>`agents.disclosure` | yes `ui.html:1475` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:211` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:211` | yes (the page) |
 | Labs: agents on or off, saved on the Mac; says so when POINTE_AGENTS decides instead <br>`agents.setting` | yes `ui.html:1459` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:315` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:315` | yes (the page) |
 | A direct conversation with an agent: her name as the header and what she is doing (speaking, working with the time and the tool, listening) <br>`direct.screen` | yes `ui_direct.html:106` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:22` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:22` | yes (the page) |
@@ -113,14 +113,14 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | A word Pointe caught as a command, with Send to <agent> instead <br>`direct.caught` | yes `ui_direct.html:119` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:267` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:267` | yes (the page) |
 | Your own words to the agent, as you said them, above the reply they got <br>`direct.mine` | n/a | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:53` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:53` | n/a |
 | In a conversation the other sessions' updates wait in one quiet strip, with Tell me <br>`direct.held` | yes `ui.html:1826` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:143` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:143` | yes (the page) |
-| In a conversation a request is Pointe's to ask: Pointe asks, No, Yes once, and the words for a yes for this session where the Mac allows one <br>`direct.approval` | yes `ui_direct.html:101` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2354` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2354` | yes (the page) |
+| In a conversation a request is Pointe's to ask: Pointe asks, No, Yes once, and the words for a yes for this session where the Mac allows one <br>`direct.approval` | yes `ui_direct.html:101` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2360` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2360` | yes (the page) |
 | An open microphone with no voice lock, in a conversation: said once, with Hold to talk and Only when I say Pointe <br>`direct.mic-notice` | yes `ui_direct.html:111` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:222` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:222` | yes (the page) |
 | A Hebrew reply reads from the right, each line of the screen part in its own direction <br>`direct.rtl` | yes `ui_direct.html:167` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:368` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:368` | yes (the page) |
-| A tap on an agent opens the conversation with it: its row, and Talk in Settings, Agents <br>`direct.tap` | yes `ui.html:3467` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:277` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:277` | yes (the page) |
+| A tap on an agent opens the conversation with it: its row, and Talk in Settings, Agents <br>`direct.tap` | yes `ui.html:3472` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:277` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:277` | yes (the page) |
 | From an agent's replies (a tap on "<agent> replied") into the conversation; on a call the tap opens it at once <br>`direct.reply-talk` | n/a | yes `apps/PointeKit/Sources/PointeUI/AgentReply.swift:112` | yes `apps/PointeKit/Sources/PointeUI/AgentReply.swift:112` | n/a |
 | pointe://talk/<agent> asks "Talk to <agent>?" and enters on a tap; a link never enters or dials by itself <br>`direct.link` | n/a | yes `apps/PointeKit/Sources/PointeUI/PointeRoot.swift:118` | n/a | n/a |
 | Talk to <agent> from Siri, Shortcuts and the Action button <br>`direct.intent` | n/a | yes `apps/ios/Pointe/TalkIntent.swift:32` | n/a | n/a |
-| Talk to <agent> from the menu bar item and the Call menu <br>`direct.menu` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:248` | n/a |
+| Talk to <agent> from the menu bar item and the Call menu <br>`direct.menu` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:263` | n/a |
 | The Lock Screen and the Dynamic Island in a conversation: With <agent>, Stop, the talk button, Back <br>`direct.live-activity` | n/a | yes `apps/ios/PointeWidget/TalkLiveActivity.swift:110` | n/a | n/a |
 | An agent's conversation profile: name, refer, voice, speed, language, length, style, call me, long replies, code, pipe, the stricter choices <br>`profile.editor` | yes `ui_direct.html:252` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:359` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:359` | yes (the page) |
 | The exact brief the agent receives, how its framework gets it, and how often it followed it <br>`profile.brief` | yes `ui_direct.html:312` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:509` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:509` | yes (the page) |
@@ -128,29 +128,29 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | A change the Mac does not take is said in the Mac's own words; a choice goes back, typed words stay <br>`profile.refusal` | yes `ui_direct.html:351` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:406` | yes `apps/PointeKit/Sources/PointeUI/AgentProfile.swift:406` | yes (the page) |
 | The profile opens from the agent's row in Settings, Agents, and from the conversation <br>`profile.open` | yes `ui_direct.html:224` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:283` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:283` | yes (the page) |
 | What a voice-only control did stays on screen: keep quiet, send it anyway, a busy session, a relay's read-back <br>`voice.lines` | yes `ui.html:1827` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:444` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:444` | yes (the page) |
-| Whose a machine and a session is, shown only where it is not yours <br>`machines.owner` | yes `ui.html:2174` | yes `apps/PointeKit/Sources/PointeUI/People.swift:389` | yes `apps/PointeKit/Sources/PointeUI/People.swift:389` | yes (the page) |
-| Mine: show only your own sessions, while somebody else's are in your voice <br>`sessions.mine` | yes `ui.html:2135` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:725` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:725` | yes (the page) |
+| Whose a machine and a session is, shown only where it is not yours <br>`machines.owner` | yes `ui.html:2177` | yes `apps/PointeKit/Sources/PointeUI/People.swift:389` | yes `apps/PointeKit/Sources/PointeUI/People.swift:389` | yes (the page) |
+| Mine: show only your own sessions, while somebody else's are in your voice <br>`sessions.mine` | yes `ui.html:2138` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:727` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:727` | yes (the page) |
 | Invite a person to this machine: a name, talk or watch only, a one-time line and its code; cancel it <br>`people.invite` | yes `ui.html:1438` | yes `apps/PointeKit/Sources/PointeUI/PeopleSheet.swift:155` | yes `apps/PointeKit/Sources/PointeUI/PeopleSheet.swift:155` | yes (the page) |
-| Change what a person may do: talk to the sessions, or watch only <br>`people.grant` | yes `ui.html:5263` | yes `apps/PointeKit/Sources/PointeUI/People.swift:185` | yes `apps/PointeKit/Sources/PointeUI/People.swift:185` | yes (the page) |
-| Remove a person from this machine, after a confirm <br>`people.remove` | yes `ui.html:5272` | yes `apps/PointeKit/Sources/PointeUI/People.swift:187` | yes `apps/PointeKit/Sources/PointeUI/People.swift:187` | yes (the page) |
+| Change what a person may do: talk to the sessions, or watch only <br>`people.grant` | yes `ui.html:5268` | yes `apps/PointeKit/Sources/PointeUI/People.swift:185` | yes `apps/PointeKit/Sources/PointeUI/People.swift:185` | yes (the page) |
+| Remove a person from this machine, after a confirm <br>`people.remove` | yes `ui.html:5277` | yes `apps/PointeKit/Sources/PointeUI/People.swift:187` | yes `apps/PointeKit/Sources/PointeUI/People.swift:187` | yes (the page) |
 | Private: keep a session of this machine to yourself, or share it with people again <br>`sessions.private` | yes `ui.html:1808` | yes `apps/PointeKit/Sources/PointeUI/People.swift:200` | yes `apps/PointeKit/Sources/PointeUI/People.swift:200` | yes (the page) |
 | What people can do on this machine: approve requests, start sessions, how their sessions start <br>`people.settings` | yes `ui.html:1446` | yes `apps/PointeKit/Sources/PointeUI/People.swift:190` | yes `apps/PointeKit/Sources/PointeUI/People.swift:190` | yes (the page) |
-| Start a session on a machine somebody invited you to: its folders, whose it is, how it starts sessions <br>`sessions.new.there` | yes `ui.html:2477` | yes `apps/PointeKit/Sources/PointeUI/API.swift:707` | yes `apps/PointeKit/Sources/PointeUI/API.swift:707` | yes (the page) |
+| Start a session on a machine somebody invited you to: its folders, whose it is, how it starts sessions <br>`sessions.new.there` | yes `ui.html:2480` | yes `apps/PointeKit/Sources/PointeUI/API.swift:726` | yes `apps/PointeKit/Sources/PointeUI/API.swift:726` | yes (the page) |
 
 ## Approvals and alerts
 
 | Feature | Page | iPhone | Mac | Linux hub |
 |---|---|---|---|---|
-| A permission request as a card with the exact request, Deny and Approve <br>`approve.card` | yes `ui.html:1915` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2321` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2321` | yes (the page) |
-| A request somebody else is asked first for: who and how long, Approve only once it is yours, and who answered <br>`approve.asked` | yes `ui.html:4960` | yes `apps/PointeKit/Sources/PointeUI/Drive.swift:149` | yes `apps/PointeKit/Sources/PointeUI/Drive.swift:149` | yes (the page) |
-| Any request can be approved by a spoken yes: read out short or word for word; the card says which (a secret is never said: tap) <br>`approve.voice` | yes `ui.html:2853` | yes `apps/PointeKit/Sources/PointeUI/API.swift:515` | yes `apps/PointeKit/Sources/PointeUI/API.swift:515` | yes (the page) |
-| Approve asks that it is you: Face ID on the phone, Touch ID or the password on the Mac <br>`approve.owner` | n/a | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:1326` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:1326` | n/a |
-| How many more requests wait <br>`approve.more` | yes `ui.html:2839` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:827` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:827` | yes (the page) |
-| A request whose machine went offline says it is back in its terminal <br>`approve.offline` | yes `ui.html:2137` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2375` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2375` | yes (the page) |
-| A notification when a session needs you and you are not looking <br>`alerts.notify` | yes `ui.html:5771` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:213` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:213` | yes (the page) |
-| Approve from notifications, as a setting <br>`alerts.approve` | yes `ui.html:1671` | yes `apps/PointeKit/Sources/PointeUI/API.swift:445` | yes `apps/PointeKit/Sources/PointeUI/API.swift:445` | yes (the page) |
+| A permission request as a card with the exact request, Deny and Approve <br>`approve.card` | yes `ui.html:1915` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2324` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2324` | yes (the page) |
+| A request somebody else is asked first for: who and how long, Approve only once it is yours, and who answered <br>`approve.asked` | yes `ui.html:4965` | yes `apps/PointeKit/Sources/PointeUI/Drive.swift:149` | yes `apps/PointeKit/Sources/PointeUI/Drive.swift:149` | yes (the page) |
+| Any request can be approved by a spoken yes: read out short or word for word; the card says which (a secret is never said: tap) <br>`approve.voice` | yes `ui.html:2856` | yes `apps/PointeKit/Sources/PointeUI/API.swift:523` | yes `apps/PointeKit/Sources/PointeUI/API.swift:523` | yes (the page) |
+| Approve asks that it is you: Face ID on the phone, Touch ID or the password on the Mac <br>`approve.owner` | n/a | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:1329` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:1329` | n/a |
+| How many more requests wait <br>`approve.more` | yes `ui.html:2842` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:829` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:829` | yes (the page) |
+| A request whose machine went offline says it is back in its terminal <br>`approve.offline` | yes `ui.html:2140` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2382` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2382` | yes (the page) |
+| A notification when a session needs you and you are not looking <br>`alerts.notify` | yes `ui.html:5776` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:213` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:213` | yes (the page) |
+| Approve from notifications, as a setting <br>`alerts.approve` | yes `ui.html:1671` | yes `apps/PointeKit/Sources/PointeUI/API.swift:451` | yes `apps/PointeKit/Sources/PointeUI/API.swift:451` | yes (the page) |
 | Deny and Approve on the notification itself <br>`alerts.actions` | n/a | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:277` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:277` | n/a |
-| An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:5773` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:395` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:395` | yes (the page) |
+| An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:5778` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:395` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:395` | yes (the page) |
 | ntfy, Telegram and webhook messages while you are away from the computer <br>`alerts.sinks` | yes `ui_sinks.html:14` | n/a | n/a | yes (the page) |
 | Alerts keep arriving while the app is in the background <br>`alerts.background` | n/a | yes `apps/ios/Pointe/PointeApp.swift:17` | yes `apps/macos/PointeMac/PointeMacApp.swift:16` | n/a |
 
@@ -191,11 +191,11 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Alerts about a night shift's blockers: off unless asked for <br>`night.notify` | yes `ui.html:1788` | yes `apps/PointeKit/Sources/PointeUI/NightShift.swift:116` | yes `apps/PointeKit/Sources/PointeUI/NightShift.swift:116` | yes (the page) |
 | Whisper: short quiet replies, with the notes it held back <br>`whisper` | yes `ui.html:1962` | yes `apps/PointeKit/Sources/PointeUI/Whisper.swift:61` | yes `apps/PointeKit/Sources/PointeUI/Whisper.swift:61` | yes (the page) |
 | Mute Pointe: one button beside the status line, every reply as text, each device's own choice <br>`mute` | yes `ui.html:1821` | yes `apps/PointeKit/Sources/PointeUI/Mute.swift:71` | yes `apps/PointeKit/Sources/PointeUI/Mute.swift:71` | yes (the page) |
-| Muted, the state line says Writing… where it would say Speaking… <br>`mute.writing` | yes `ui.html:3329` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:25` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:25` | yes (the page) |
+| Muted, the state line says Writing… where it would say Speaking… <br>`mute.writing` | yes `ui.html:3332` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:25` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:25` | yes (the page) |
 | Muting mid-reply stops what the device still holds to play <br>`mute.cut` | yes `ui_mute.html:53` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:216` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:216` | yes (the page) |
 | The status line says Thinking… from the end of the turn until the reply <br>`thinking` | yes `ui_thinking.html:20` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:27` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:27` | yes (the page) |
 | The status line names the session that has the request: "billing is working…" <br>`thinking.working` | yes `ui_thinking.html:21` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:36` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:36` | yes (the page) |
-| The call's own link says the turn was taken: Thinking… without waiting for a status <br>`thinking.link` | yes `ui.html:3033` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:638` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:638` | yes (the page) |
+| The call's own link says the turn was taken: Thinking… without waiting for a status <br>`thinking.link` | yes `ui.html:3036` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:638` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:638` | yes (the page) |
 | The state's dot tells thinking, speaking and working apart by motion, and Reduce Motion stops it <br>`thinking.motion` | yes `ui_thinking.html:13` | yes `apps/PointeKit/Sources/PointeUI/Thinking.swift:60` | yes `apps/PointeKit/Sources/PointeUI/Thinking.swift:60` | yes (the page) |
 | Session tones: a setting, off by default, and a session's row names its tone <br>`tones` | yes `ui.html:1635` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:177` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:177` | yes (the page) |
 | Voices: what the voice in use can do; what it cannot is greyed, with one line of reason and the vendor key that does it best <br>`voices.features` | yes `ui.html:1503` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:278` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:278` | yes (the page) |
@@ -203,23 +203,23 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Voices: Pointe's Hebrew voice is greyed on a voice with no Hebrew, with the key that brings one <br>`voices.hebrew` | yes `ui_voices.html:159` | yes `apps/PointeKit/Sources/PointeUI/Voices.swift:628` | yes `apps/PointeKit/Sources/PointeUI/Voices.swift:628` | yes (the page) |
 | Voices: two who sound alike in one call are named, with Pick for me; nothing is blocked <br>`voices.alike` | yes `ui.html:1499` | yes `apps/PointeKit/Sources/PointeUI/Voices.swift:587` | yes `apps/PointeKit/Sources/PointeUI/Voices.swift:587` | yes (the page) |
 | Voices: where voices come from, the vendors compared by Hebrew, first sound and price <br>`voices.vendors` | yes `ui.html:1505` | yes `apps/PointeKit/Sources/PointeUI/Voices.swift:696` | yes `apps/PointeKit/Sources/PointeUI/Voices.swift:696` | yes (the page) |
-| Voices: each voice says the sample line before you choose, made with your own key and kept <br>`voices.previews` | yes `ui_voices.html:237` | yes `apps/PointeKit/Sources/PointeUI/API.swift:863` | yes `apps/PointeKit/Sources/PointeUI/API.swift:863` | yes (the page) |
-| Voices: All voices, the vendor's own list with your own voices first, and a search <br>`voices.all` | yes `ui_voices.html:182` | yes `apps/PointeKit/Sources/PointeUI/API.swift:858` | yes `apps/PointeKit/Sources/PointeUI/API.swift:858` | yes (the page) |
+| Voices: each voice says the sample line before you choose, made with your own key and kept <br>`voices.previews` | yes `ui_voices.html:237` | yes `apps/PointeKit/Sources/PointeUI/API.swift:882` | yes `apps/PointeKit/Sources/PointeUI/API.swift:882` | yes (the page) |
+| Voices: All voices, the vendor's own list with your own voices first, and a search <br>`voices.all` | yes `ui_voices.html:182` | yes `apps/PointeKit/Sources/PointeUI/API.swift:877` | yes `apps/PointeKit/Sources/PointeUI/API.swift:877` | yes (the page) |
 | Voices: one picker for every screen that names a voice (the Voices sheet, an agent's profile) <br>`voices.field` | yes `ui_voices.html:211` | yes `apps/PointeKit/Sources/PointeUI/Voices.swift:368` | yes `apps/PointeKit/Sources/PointeUI/Voices.swift:368` | yes (the page) |
 | Voices: speak with another vendor from the next call <br>`voices.vendor` | yes `ui_voices.html:203` | n/a | yes `apps/PointeKit/Sources/PointeUI/Voices.swift:704` | yes (the page) |
 | Only when I say Pointe: the microphone setting between Always on and push to talk, and the state line says how to talk <br>`mic.addressed` | yes `ui.html:1943` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:141` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:141` | yes (the page) |
 | The approvals record: each answer that went through Pointe, when, by voice or tap, the exact request, the voice lock's score <br>`approvals.record` | yes `ui.html:1688` | yes `apps/PointeKit/Sources/PointeUI/Approvals.swift:92` | yes `apps/PointeKit/Sources/PointeUI/Approvals.swift:92` | yes (the page) |
 | Never approve for the whole session: Settings → Permissions, off by default, so a scoped yes (“yes for this session”) is allowed <br>`approvals.scoped.setting` | yes `ui.html:1681` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:250` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:250` | yes (the page) |
-| What a scoped yes approves again: a line per request, how often, and Stop <br>`approvals.scoped.card` | yes `ui.html:4994` | yes `apps/PointeKit/Sources/PointeUI/ScopedYes.swift:32` | yes `apps/PointeKit/Sources/PointeUI/ScopedYes.swift:32` | yes (the page) |
+| What a scoped yes approves again: a line per request, how often, and Stop <br>`approvals.scoped.card` | yes `ui.html:4999` | yes `apps/PointeKit/Sources/PointeUI/ScopedYes.swift:32` | yes `apps/PointeKit/Sources/PointeUI/ScopedYes.swift:32` | yes (the page) |
 | The approvals record names an approval a scoped yes gave <br>`approvals.scoped.record` | yes `ui_approvals.html:31` | yes `apps/PointeKit/Sources/PointeUI/Approvals.swift:54` | yes `apps/PointeKit/Sources/PointeUI/Approvals.swift:54` | yes (the page) |
 | Reduce Motion: no animation runs, no symbol pulses and no scroll glides <br>`a11y.motion` | yes `ui.html:1202` | yes `apps/PointeKit/Sources/PointeUI/Motion.swift:30` | yes `apps/PointeKit/Sources/PointeUI/Motion.swift:30` | yes (the page) |
-| A screen reader hears the state line as one element, with the line under it <br>`a11y.state` | yes `ui.html:1824` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2304` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2304` | yes (the page) |
-| A session's agent is its name in plain text, read as "runs on Codex" <br>`a11y.agent` | yes `ui.html:2312` | yes `apps/PointeKit/Sources/PointeUI/Brand.swift:181` | yes `apps/PointeKit/Sources/PointeUI/Brand.swift:181` | yes (the page) |
+| A screen reader hears the state line as one element, with the line under it <br>`a11y.state` | yes `ui.html:1824` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2307` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2307` | yes (the page) |
+| A session's agent is its name in plain text, read as "runs on Codex" <br>`a11y.agent` | yes `ui.html:2315` | yes `apps/PointeKit/Sources/PointeUI/Brand.swift:181` | yes `apps/PointeKit/Sources/PointeUI/Brand.swift:181` | yes (the page) |
 | The call bubble and the menu bar item show thinking <br>`thinking.bubble` | n/a | n/a | yes `apps/macos/PointeMac/Bubble.swift:277` | n/a |
 | The waiting sound: a setting, on by default <br>`thinking.cue` | yes `ui.html:1627` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:161` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:161` | yes (the page) |
 | Progress updates while a session works: a setting, off by default <br>`progress` | yes `ui.html:1631` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:169` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:169` | yes (the page) |
 | Skip what Pointe is saying: one button beside the status line, after the mute button, only while it speaks <br>`skip` | yes `ui.html:1822` | yes `apps/PointeKit/Sources/PointeUI/Skip.swift:18` | yes `apps/PointeKit/Sources/PointeUI/Skip.swift:18` | yes (the page) |
-| Skipping stops what the device still holds to play <br>`skip.cut` | yes `ui_skip.html:24` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2038` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2038` | yes (the page) |
+| Skipping stops what the device still holds to play <br>`skip.cut` | yes `ui_skip.html:24` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2041` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2041` | yes (the page) |
 | The conversation's text can be selected and copied <br>`talk.copy` | yes `ui.html:506` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:93` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:93` | yes (the page) |
 | Drive mode on screen: the one line, the request, Stop <br>`drive.screen` | yes `ui.html:1909` | yes `apps/PointeKit/Sources/PointeUI/Drive.swift:87` | yes `apps/PointeKit/Sources/PointeUI/Drive.swift:87` | yes (the page) |
 | Turn drive mode on from the screen <br>`drive.start` | n/a | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:608` | n/a | n/a |
@@ -251,16 +251,17 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Local mode, as one read-only line <br>`local-mode` | yes `ui.html:1576` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:64` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:64` | yes (the page) |
 | The voice knows where this surface keeps each control (product_help.json) <br>`help` | yes `product_help.json (55 topics)` | yes `product_help.json (56 topics)` | yes `product_help.json (55 topics)` | yes (the page) |
 | A demo with invented sessions, no Mac needed <br>`demo` | n/a | yes `apps/PointeKit/Sources/PointeUI/Demo.swift:7` | yes `apps/PointeKit/Sources/PointeUI/Demo.swift:7` | n/a |
-| Keyboard: a key for every main action <br>`keys` | yes `ui.html:3667` | n/a | yes `apps/macos/PointeMac/Panels.swift:223` | yes (the page) |
+| Keyboard: a key for every main action <br>`keys` | yes `ui.html:3672` | n/a | yes `apps/macos/PointeMac/Panels.swift:223` | yes (the page) |
 
 ## The Mac shell
 
 | Feature | Page | iPhone | Mac | Linux hub |
 |---|---|---|---|---|
 | A menu bar item with the state and who needs you <br>`mac.menubar` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:16` | n/a |
+| The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the Mac: its menu bar item) <br>`inbox` | yes `ui_inbox.html:391` | n/a | yes `apps/PointeKit/Sources/PointeUI/InboxMenu.swift:156` | yes (the page) |
 | A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × <br>`mac.bubble` | n/a | n/a | yes `apps/macos/PointeMac/Bubble.swift:145` | n/a |
 | The talk mode and the talk shortcut ("Hold ⌃⌥Space"), in the window and the bubble <br>`mac.talkmode` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:178` | n/a |
-| Play/pause in a call: Mute Pointe, Skip or Nothing, set in Settings; taken only during a call; the window and bubble say what an AirPods press does <br>`mac.airpods` | n/a | n/a | yes `apps/PointeKit/Sources/PointeUI/MacShell.swift:353` | n/a |
+| Play/pause in a call: Mute Pointe, Skip or Nothing, set in Settings; taken only during a call; the window and bubble say what an AirPods press does <br>`mac.airpods` | n/a | n/a | yes `apps/PointeKit/Sources/PointeUI/MacShell.swift:364` | n/a |
 | Open at login <br>`mac.login` | n/a | n/a | yes `apps/macos/PointeMac/Platform.swift:5` | n/a |
 | Keep Pointe running: launchd starts it at login and again if it dies, on by default, with a switch and macOS's approval <br>`mac.keep` | n/a | n/a | yes `apps/macos/PointeMac/Platform.swift:25` | n/a |
 | Find, start and restart Pointe on this Mac; say when versions differ <br>`mac.daemon` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:257` | n/a |
@@ -347,6 +348,7 @@ A feature a surface cannot have, and why. Everything else is on all four.
 | A menu bar item with the state and who needs you | Page | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
 | A menu bar item with the state and who needs you | iPhone | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
 | A menu bar item with the state and who needs you | Linux hub | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
+| The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the Mac: its menu bar item) | iPhone | not yet: the iPhone answers from its alerts and the call screen's card (docs/features/inbox.md) |
 | A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × | Page | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
 | A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × | iPhone | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
 | A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × | Linux hub | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
