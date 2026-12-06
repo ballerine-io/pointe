@@ -149,3 +149,18 @@ def test_a_query_that_is_not_utf8_logs_one_line(app, logs):
     asyncio.run(_call(app, _scope("http", "/voice/status", b"key=\xff")))
     ours = [line for line in lines if "/voice/status" in line]
     assert len(ours) == 1 and "400" in ours[0] and "UTF-8" in ours[0], lines
+
+
+def test_a_nodes_listener_logs_one_line_for_a_malformed_body(tmp_path, logs):
+    """A node (node.py) runs a listener of its own on this machine: the same client fault is one line there too."""
+    import node
+
+    caplog, lines = logs
+    raw = BAD_BODY.replace(b"/voice/status", b"/voice/register")
+    with Served(node.Node(tmp_path / "state", port=0).app()) as served:
+        assert served.send(raw).startswith(b"HTTP/1.1 400")
+    texts = [r.getMessage() for r in caplog.records]
+    assert not [r for r in caplog.records if r.exc_info], "a client's malformed request logged a traceback"
+    assert not [t for t in texts if "Exception in ASGI application" in t or "without completing" in t], texts
+    ours = [line for line in lines if "/voice/register" in line]
+    assert len(ours) == 1 and "403" in ours[0] and "client" in ours[0], lines

@@ -511,7 +511,8 @@ class Node:
         async def leave():
             return {"left": True, "told_hub": await self.leave()}
 
-        return guards.ClientSkew(_LocalOnly(api, lambda: self.token), _version())  # a script of another version hears why
+        # A script of another version hears why (ClientSkew); a request the client broke is one log line (ClientErrors)
+        return guards.ClientErrors(guards.ClientSkew(_LocalOnly(api, lambda: self.token), _version()))
 
     # ---- the link ----
 
