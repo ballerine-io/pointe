@@ -152,6 +152,7 @@ Only `ui` has two tiers; `test` (about 8 minutes) and `apps` (about 13) run all 
 | Talk directly with an agent | `DirectUITests/testBackLeavesAndATapOnAnAgentOpensItsConversation`; Mac: `testADirectConversationShowsHerWordsAndBackLeaves`, `testTheCallMenuTalksToAnAgent`; `tests/test_direct_conversation.py` |
 | Skip and mute while Pointe speaks | `SkipUITests/testSkipSitsBesideMuteWhilePointeSpeaksAndEndsTheLine` |
 | The Mac app starts on the call screen | `PointeMacUITests/testTheCallScreenIsTheSharedOneWithTheSessionsColumn`; `apps` `macos` |
+| A first run with no model key starts and says Add a voice | Mac: `MacNoVoiceUITests/testTheWindowAndTheMenusSayAddAVoiceInsteadOfConnect`; `tests/test_no_voice.py`, `tests/test_no_voice_page.py`; `test` `linux-hub` (its no-key step) |
 | A Linux hub installs, starts and answers `pointe doctor` | `test` `linux-hub` |
 | A call from the page | `test` `page`; `linux-hub-e2e` |
 | A node joins a hub | `linux-hub-e2e`; `tests/test_integration_join.py` |

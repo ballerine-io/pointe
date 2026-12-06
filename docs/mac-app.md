@@ -78,7 +78,8 @@ For work on the app itself, `apps/macos/build.sh --open` makes a Debug build in 
 - **Opening the app** from Finder, Spotlight or the Dock opens the window, even when the menu bar item is hidden behind
   the notch. Opened at login, it stays in the menu bar.
 - **Connect** (⌘↩): the first time, macOS asks for the microphone. A call that does not start opens the window, where
-  Connect says why and what to do.
+  Connect says why and what to do. With no model key yet it reads **Add a voice**, in the window and both menus: it
+  opens the vendor's key page and the key window, and Pointe restarts on the key.
 - **The talk mode** is named at the top of the window and in the bubble: Always on, or in push to talk the shortcut,
   as in "Hold ⌃⌥Space".
 - **Talking.** The switch over the mic chooses Always on or push to talk. In push to talk, hold the mic, or hold Space

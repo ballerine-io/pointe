@@ -52,6 +52,11 @@ The session first says "Pointe is installed. Run /pointe:setup to finish." Setup
 
 Your phone, the Mac app and faster setups come after, as optional extras: `/pointe:setup phone`, `/pointe:setup apps`.
 
+**No key yet.** Pointe starts without one. The page, the inbox, approvals and alerts work; only a call needs a key. The
+page and the apps say **Add a voice** where they would say Connect: on the Mac it opens the vendor's key page and the key
+window, checks the key and restarts Pointe on it. The start and `pointe open` say the same as a command:
+`pointe key gemini`.
+
 ## 3. The first call
 
 The call is a page in Chrome, the tested browser (it opens in your default one), on `127.0.0.1`. In any Claude Code session you want to reach, run:

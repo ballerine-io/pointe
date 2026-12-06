@@ -6,7 +6,8 @@ that hub's voice ([Machines](multi-machine.md)).
 
 **What is tested on Linux.** On every push, CI installs the release as a hub on Ubuntu 24.04 (`.github/workflows/test.yml`).
 `linux-hub` checks that its health, status and page answer, and that a key saved in a real login keyring (gnome-keyring)
-is read back by a hub started with no key in its environment; with no key there, the same hub does not start.
+is read back by a hub started with no key in its environment; with no key anywhere, the same hub starts without a voice,
+says Add a voice, answers its status and inbox, and refuses only a call.
 `linux-hub-e2e` (`tests/e2e/linux_hub/driver.py`) runs the hub with stand-ins for the speech, model and voice vendors
 and drives it through its page in headless Chrome: a call from the page, a Linux node paired with `pointe node join`
 and the invite the page shows, two Claude Code sessions that join (one through the node), typed sends to both, a

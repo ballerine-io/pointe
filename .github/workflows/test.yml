@@ -85,6 +85,37 @@ jobs:
           cat "$RUNNER_TEMP/doctor.txt"
           [ "$status" -le 1 ] && grep -q "^Pointe is" "$RUNNER_TEMP/doctor.txt" && grep -q "^Installed:" "$RUNNER_TEMP/doctor.txt" \
             && ! grep -q Traceback "$RUNNER_TEMP/doctor.txt"
+      # docs/getting-started.md, "No key yet": the same hub with no key anywhere (no keyring on this runner yet) starts
+      # without a voice, says Add a voice at the start, in its status and to `pointe open`, answers its inbox, and refuses
+      # only a call, with the same words as its close reason.
+      - name: With no key, the hub starts without a voice and refuses only a call
+        env:
+          CLAUDE_VOICE_DAEMON_PORT: "7872"
+        run: |
+          CLAUDE_VOICE_DAEMON_PORT=7871 ~/.pointe/9.9.9/bin/voice-daemon stop || true
+          ~/.pointe/9.9.9/bin/voice-daemon ensure 2> "$RUNNER_TEMP/nokey.txt"
+          cat "$RUNNER_TEMP/nokey.txt"
+          grep -q "Add a voice: pointe key gemini" "$RUNNER_TEMP/nokey.txt" && ! grep -qi error "$RUNNER_TEMP/nokey.txt"
+          get() { curl -s -w '\n%{http_code}' --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.claude-voice/token)") "http://127.0.0.1:7872$1"; }
+          get /voice/status | tee "$RUNNER_TEMP/status.txt" | tail -1 | grep -qx 200
+          head -1 "$RUNNER_TEMP/status.txt" | python3 -c 'import json, sys; s = json.load(sys.stdin); assert s["no_voice"]["vendor"] == "gemini", s["no_voice"]'
+          get /voice/inbox | tail -1 | grep -qx 200
+          grep -qx "Add a voice: pointe key gemini" ~/.claude-voice/no-voice
+          ~/.pointe/9.9.9/.venv/bin/python -I -c '
+          import asyncio, pathlib, sys
+          from websockets.asyncio.client import connect
+          async def main():
+              key = (pathlib.Path.home() / ".claude-voice" / "page_key").read_text().strip()
+              async with connect("ws://localhost:7872/voice/call", additional_headers={"Cookie": f"pointe_local={key}"}) as ws:
+                  try:
+                      await asyncio.wait_for(ws.recv(), 10)
+                  except Exception:
+                      pass
+              print(ws.close_code, ws.close_reason)
+              assert ws.close_code == 4500 and ws.close_reason.startswith("Add a voice: "), (ws.close_code, ws.close_reason)
+          asyncio.run(main())'
+          ~/.local/bin/pointe status | grep -q '^running'
+          ~/.pointe/9.9.9/bin/voice-daemon stop
       # docs/linux.md, "Keys": a made-up key saved by keys.save in a real login keyring (gnome-keyring, unlocked with a
       # throwaway password in this job's own D-Bus session), and the hub started with no key in its environment.
       - name: A key in a real login keyring, read back by the hub with no key in its environment
