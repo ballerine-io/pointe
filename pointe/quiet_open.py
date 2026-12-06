@@ -9,7 +9,8 @@ up, the screen says so, and the user came to say something. So the call opens qu
   it next speaks.
 - Anything else that waits is greeted, as before: a session waits on the user (daemon._waiting_items), an item is open
   in the attention store (attention.py: an unheard agent reply, a conflict, a briefing), or the user waits on a session
-  (an answer carried over a dropped call, a question still out).
+  (an answer carried over a dropped call, a question still out). An agent's question or message (asks.py) is named in
+  the greeting, or in the line after a read-out: Asks.opening_note.
 """
 
 QUIET = ("[the call opened quietly: nothing waits on the user, so nothing was said. Do not greet them and do not say "

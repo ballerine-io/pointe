@@ -1793,6 +1793,8 @@ def fixed_greeting() -> str | None:
         names = [_spoken_names(x.name).split("/")[0] for x in asked]
         return (f"Back. Still waiting on {names[0]}'s answer." if len(names) == 1 else
                 f"Back. Still waiting on answers from {', '.join(names[:-1])} and {names[-1]}.")
+    if ASKS.opening_note():  # an agent's question waits: the model greets with it (_opening_context)
+        return None
     session = REGISTRY.active
     if session is None:
         return "Connected. Run slash pointe voice in Claude Code, or pointe join in another agent, and I'll pick it up."
@@ -14095,6 +14097,15 @@ def _greeting_state(session: Session) -> str:
 
 
 def _opening_context() -> list[dict]:
+    """The call's first turn. An agent's question already waiting (asks.py) is named in it, added after the sessions'
+    part is logged: its words stay off disk."""
+    opening = _sessions_opening()
+    if note := ASKS.opening_note():
+        opening[-1] = {"role": "user", "content": f"{opening[-1]['content']}\n{note}"}
+    return opening
+
+
+def _sessions_opening() -> list[dict]:
     session = REGISTRY.active
     if session is None:
         return [{"role": "user", "content": "[voice connected] No session is registered yet. Greet the user and "

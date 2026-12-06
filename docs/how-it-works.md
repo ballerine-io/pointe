@@ -33,7 +33,8 @@ Built on [Pipecat](https://github.com/pipecat-ai/pipecat).
   holds opens the call with its read-out, read again in each new call, and anything else that waits is said in one
   line when the voice next speaks. Otherwise a session waiting on your answer, an item open in your inbox (an agent's reply you have not heard,
   a conflict, a briefing), or an answer you are waiting for is said as the greeting. The first call on a Mac asks you to
-  say hello, to check that it hears you (`pointe/quiet_open.py`).
+  say hello, to check that it hears you (`pointe/quiet_open.py`). An agent's question or message that waits is named
+  there in its own words, quoted: "Codex in billing asks: ..."; with several, how many and the first.
 - **No code read aloud:** a reply that holds a code block, a diff or a list of three or more paths is sent back to the
   model once with the reason; if the next one has code too, it is said without it: "The change: timeout 30 to 60",
   "That names 4 files; the list is in the session", or "That part is code, so I left it out" (`guards.code_in_speech`). A first sentence is not said ahead of the rest while the reply so far holds code.

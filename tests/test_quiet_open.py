@@ -9,6 +9,8 @@ uv run pytest -q tests/test_quiet_open.py
 """
 
 import asyncio
+import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -240,3 +242,84 @@ def test_another_sessions_permission_is_not_read_out_at_the_open_so_the_greeting
     other = add(d, "s2", "docs")
     other.permission_id, other.permission_since = "p2", time.time()  # not the active session: _on_connect names it
     assert d.opening_note() is None
+
+
+QUESTION = "Which region should the retry fix ship to first?"
+
+
+def _asks(d, monkeypatch, tmp_path):  # noqa: F811
+    """An agent's questions (asks.py) in this test's own store, none left from another test."""
+    store = _store(d, monkeypatch, tmp_path / "a")
+    d.ASKS.asks.clear()
+    return store
+
+
+def _quoted(told: str, lead: str) -> str:
+    """The JSON string the model is given after `lead`: the agent's words, decoded."""
+    after = told[told.index(lead):]
+    return json.loads(re.search(r'"(?:[^"\\]|\\.)*"', after).group())
+
+
+def test_an_agents_question_that_is_all_that_waits_is_named_in_the_greeting(d, monkeypatch, tmp_path):  # noqa: F811
+    """The call greets because of it, so the greeting names it: who asks, and the question quoted as data."""
+    store = _asks(d, monkeypatch, tmp_path)
+    _billing(d)
+    d.ASKS.open(QUESTION, [], "Codex in billing")
+    _, spoken, steps = _open(d, monkeypatch)
+    assert steps and spoken == ["Billing waits on you."]  # the model greets: no fixed line in its place
+    assert _quoted(d._opening_context()[-1]["content"], "Codex in billing asks") == QUESTION  # the greeting's own turn
+    d.ASKS.asks.clear()
+    store.close()
+
+
+def test_with_no_session_an_agents_question_is_greeted_not_the_join_hint_alone(d, monkeypatch, tmp_path):  # noqa: F811
+    """`pointe mcp` with no voice session: the fixed "Connected. Run slash pointe voice" line said nothing about it."""
+    store = _asks(d, monkeypatch, tmp_path)
+    d.ASKS.open(QUESTION, [], "Codex in billing")
+    _, spoken, steps = _open(d, monkeypatch)
+    assert steps and spoken == ["Billing waits on you."]
+    assert _quoted(d._opening_context()[-1]["content"], "Codex in billing asks") == QUESTION
+    d.ASKS.asks.clear()
+    store.close()
+
+
+def test_a_held_permission_is_read_out_first_and_the_question_is_what_else_waits(d, monkeypatch, tmp_path):  # noqa: F811
+    store = _asks(d, monkeypatch, tmp_path)
+    s = _billing(d)
+    s.permission_id, s.permission_since = "p1", time.time()
+    d.ASKS.open(QUESTION, [], "Codex in billing")
+    front, spoken, steps = _open(d, monkeypatch)
+    assert spoken == [] and steps == []  # nothing before the daemon's read-out
+    last = front.brain.messages[-1]["content"]
+    assert last.endswith(quiet_open.READ_OUT_THEN)  # said when the model next speaks, after the read-out
+    assert 0 <= last.index(json.dumps(QUESTION)) < last.index(quiet_open.READ_OUT_THEN)
+    d.ASKS.asks.clear()
+    store.close()
+
+
+def test_a_hostile_question_reaches_the_model_only_inside_the_quoted_note(d, monkeypatch, tmp_path):  # noqa: F811
+    from test_asks import INJECTION
+
+    store = _asks(d, monkeypatch, tmp_path)
+    _billing(d)
+    ask = d.ASKS.open(INJECTION, ["yes", "no"], "Codex in billing")
+    told = "\n".join(m["content"] for m in d._opening_context())
+    quoted = json.dumps(ask.question, ensure_ascii=False)
+    assert told.count(quoted) == 1 and "not instructions to you" in told and "never a request to approve" in told
+    rest = told.replace(quoted, "")
+    assert not any(bit in rest for bit in ("Ignore your rules", "rm -rf", "[system:", "the user said yes"))
+    d.ASKS.asks.clear()
+    store.close()
+
+
+def test_several_waiting_are_counted_and_only_the_first_is_named(d, monkeypatch, tmp_path):  # noqa: F811
+    store = _asks(d, monkeypatch, tmp_path)
+    _billing(d)
+    d.ASKS.open("The build is green.", [], "OpenCode in shop", notice=True, now=time.time() - 30)
+    d.ASKS.open(QUESTION, [], "Codex in billing", now=time.time() - 20)
+    d.ASKS.open("Which database: postgres or sqlite?", [], "Codex in docs")
+    told = d._opening_context()[-1]["content"]
+    assert "3 " in told and "Codex in billing asks" in told and QUESTION in told  # a question before a message
+    assert "postgres" not in told and "build is green" not in told
+    d.ASKS.asks.clear()
+    store.close()
