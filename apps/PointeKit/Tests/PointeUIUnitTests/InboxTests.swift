@@ -45,6 +45,32 @@ final class InboxTests: XCTestCase {
         XCTAssertEqual(inbox.topHeld?.session, "api")
     }
 
+    /// An agent's question or message through `pointe mcp` has no session: it is listed and counted all the same, its
+    /// words quoted, with Reply (questions only) and Dismiss, never Approve.
+    func testAnAgentsQuestionAndMessageAreReportedItemsWithTheirWordsQuoted() {
+        let attention: [[String: Any]] = [
+            ["id": "ask:a1", "kind": "question", "session": "Codex in billing", "title": "Codex in billing asks you",
+             "body": "Codex in billing asks you something", "at": 700, "item": "a1", "trust": "reported",
+             "action_digest": Self.asked, "ask": ["id": "a1", "asker": "Codex in billing", "question": "Which branch, main or dev?",
+                                                  "options": ["yes"], "deadline": 9999, "notice": false]],
+            ["id": "ask:a2", "kind": "agent_reply", "session": "", "title": "Codex in billing tells you",
+             "body": "Codex in billing tells you something", "at": 710, "item": "a2", "trust": "reported",
+             "action_digest": Self.held, "ask": ["id": "a2", "asker": "Codex in billing", "question": "Build is green.",
+                                                  "options": [], "deadline": 9999, "notice": true]],
+        ]
+        let json: [String: Any] = ["active": "", "connected": false, "sessions": [], "attention": attention]
+        let status = try! JSONDecoder().decode(API.Status.self, from: JSONSerialization.data(withJSONObject: json))
+        let inbox = InboxModel.make(status, forMenu: true)
+        XCTAssertEqual(inbox.needsYou.map(\.label), ["Codex in billing", "Codex in billing"])
+        XCTAssertEqual(inbox.needsYou.map(\.state), ["Asks you", "Tells you"])
+        XCTAssertEqual(inbox.needsYou.map(\.actions), [[.reply, .dismiss], [.dismiss]])
+        XCTAssertEqual(inbox.needsYou.map(\.trust), [.reported, .reported])
+        XCTAssertEqual(inbox.waitingForYou, 2, "counted where every count is")
+        XCTAssertEqual(InboxModel.menuLines(inbox.needsYou[0]).first, "│ Which branch, main or dev?",
+                       "the agent's words, quoted, never Pointe's")
+        XCTAssertEqual(inbox.needsYou[0].note, InboxCopy.notHeld)
+    }
+
     func testAHeldCardShowsExactlyWhatApproveLetsRunWithDenyAndApprove() {
         let item = InboxModel.make(status()).needsYou[0]
         XCTAssertEqual(item.detail, "rm -rf build && make test")

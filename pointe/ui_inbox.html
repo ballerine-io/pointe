@@ -112,6 +112,7 @@
     asks: 'Asks you',
     atTerminal: 'Waiting at its terminal',
     replied: 'Replied',
+    tells: 'Tells you',
     approve: 'Approve',
     deny: 'Deny',
     reply: 'Reply',
@@ -228,8 +229,11 @@
         return {trust: 'held', key: 'p:' + x.request_id, x, at: a.at || 0, digest, arm: inboxArmKey(x, digest)};
       })
       .sort((a, b) => (a.x.online === false) - (b.x.online === false) || (a.at || Infinity) - (b.at || Infinity));
-    const reported = att.filter(a => INBOX_REPORTED[a.kind] && rows.has(a.session) && grantOf(s, rows.get(a.session)) !== 'watch')
+    const reported = att.filter(a => !a.ask && INBOX_REPORTED[a.kind] && rows.has(a.session) && grantOf(s, rows.get(a.session)) !== 'watch')
       .map(a => ({trust: 'reported', key: 'r:' + a.id, x: rows.get(a.session), a, at: a.at || 0}))
+      // an agent's question through pointe mcp (asks.py, ui_asks.html) has no session: its asker stands in for one
+      .concat(att.filter(a => a.ask && a.trust === 'reported')
+                 .map(a => ({trust: 'reported', key: 'a:' + a.id, x: {name: a.ask.asker, online: true}, a, at: a.at || 0})))
       .sort((a, b) => (a.at || Infinity) - (b.at || Infinity));
     return [...held, ...reported];
   }
@@ -239,7 +243,7 @@
     if (!s) return 0;
     const shown = sessions ? new Set(sessions.map(x => x.name)) : null;
     return inboxItems(s).filter(i => i.x.online !== false && (i.trust === 'reported' || i.x.can_answer !== false)
-                                     && (!shown || shown.has(i.x.name))).length;
+                                     && (!shown || shown.has(i.x.name) || (i.a && i.a.ask))).length;
   }
   const inboxTopHeld = s => inboxItems(s).find(i => i.trust === 'held' && i.x.online !== false && i.x.can_answer !== false);
   const inboxAgo = t => {
@@ -378,6 +382,40 @@
     return card;
   }
 
+  // An agent's question or message through pointe mcp: its words quoted, Reply to its card (where it is answered in
+  // words), Dismiss (the agent hears it was dismissed: /voice/attention, asks.dismiss_entry). No Approve, ever.
+  function inboxAskCard(item) {
+    const a = item.a, q = a.ask, card = el('article', 'ib-card reported');
+    card.dataset.trust = 'reported'; card.dataset.item = a.id; card.dataset.ask = q.id;
+    const head = el('div', 'ib-head');
+    head.id = inboxId(item, 'head');
+    head.append(el('span', 'nm', q.asker), el('span', 'state', q.notice ? INBOX_COPY.tells : INBOX_COPY.asks));
+    const when = inboxAgo(item.at);
+    if (when) head.append(el('span', 'when', when));
+    card.setAttribute('aria-labelledby', head.id);
+    const words = el('blockquote', 'ib-words', q.question); words.setAttribute('aria-label', `${INBOX_COPY.itsWords}: ${q.question}`);
+    card.append(head, words);
+    if (!q.notice) card.append(el('div', 'ib-line', INBOX_COPY.notHeld));
+    const row = el('div', 'ib-actions'), busy = inboxBusy.has(a.id);
+    if (!q.notice) {
+      const b = el('button', '', INBOX_COPY.reply); b.type = 'button'; b.disabled = busy; b.id = inboxId(item, 'talk');
+      b.onclick = () => inboxAskReply(q.id);
+      row.append(b);
+    }
+    const d = el('button', 'quiet', INBOX_COPY.dismiss); d.type = 'button'; d.disabled = busy; d.id = inboxId(item, 'dismiss');
+    d.setAttribute('aria-label', `${INBOX_COPY.dismiss}: ${q.asker}`);
+    d.onclick = () => inboxDismiss(a.id);
+    row.append(d);
+    card.append(row);
+    return card;
+  }
+  function inboxAskReply(id) {  // the question's own card (ui_asks.html), its answer box in focus
+    const card = [...document.querySelectorAll('#agentasks .agentask')].find(c => c.dataset.ask === id);
+    if (!card) return;
+    card.scrollIntoView({block: 'center'});
+    (card.querySelector('input') || card.querySelector('button')).focus();
+  }
+
   function inboxSection(title, count, body, extra) {
     const sec = el('section'), h = el('h3', '', title);
     if (count) h.append(el('span', 'n', String(count)));
@@ -423,7 +461,8 @@
     const parts = [];
 
     const cards = el('div', 'ib-cards');
-    const drawn = items.map(i => [i, i.trust === 'held' ? inboxHeldCard(i, s, !!top && i.key === top.key, badges) : inboxReportedCard(i, s, badges)]);
+    const drawn = items.map(i => [i, i.trust === 'held' ? inboxHeldCard(i, s, !!top && i.key === top.key, badges)
+                                     : i.a.ask ? inboxAskCard(i) : inboxReportedCard(i, s, badges)]);
     cards.append(...drawn.map(d => d[1]));
     const needs = items.length ? [cards] : [el('div', 'ib-none', INBOX_COPY.nothingNeeds)];
     const keys = top && top.digest ? el('span', 'ib-keys', INBOX_MAC ? INBOX_COPY.keys : INBOX_COPY.keys.replaceAll('⌘', 'Ctrl+')) : null;

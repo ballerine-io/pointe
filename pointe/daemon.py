@@ -13293,7 +13293,9 @@ async def artifact(request: Request, id: str = ""):
 
 @app.post("/voice/attention")
 async def attention_seen(request: Request):
-    state.attention_dismissed.add(str((await request.json()).get("id") or ""))
+    seen = str((await request.json()).get("id") or "")
+    if not ASKS.dismiss_entry(seen, attention.tap_via(request)):  # an agent's question: dismissed, and it hears so
+        state.attention_dismissed.add(seen)
     return {"attention": _attention(quiet=_quiet_here(request))}
 
 

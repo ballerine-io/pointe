@@ -394,6 +394,15 @@ struct API {
         var item: String? = nil
         var trust: String? = nil
         var action_digest: String? = nil
+        /// An agent's question or message through `pointe mcp` (asks.py): its words, quoted where shown. Never held.
+        var ask: AgentAsk? = nil
+    }
+
+    struct AgentAsk: Decodable, Equatable {
+        let id: String
+        let asker: String
+        let question: String
+        var notice: Bool? = nil
     }
 
     struct Note: Decodable, Equatable, Identifiable {

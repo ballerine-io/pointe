@@ -32,6 +32,7 @@ COPY = {
     "asks": "Asks you",
     "at_terminal": "Waiting at its terminal",
     "replied": "Replied",
+    "tells": "Tells you",  # an agent's message through pointe mcp (asks.py)
     # a held card's answers
     "approve": "Approve",
     "deny": "Deny",
@@ -99,6 +100,8 @@ def needs(entries: list[dict], sessions, *, working, online, asked_first) -> dic
                             COPY["cut_short"] if s.permission_truncated else ""))
         else:
             row.update(words=e.get("text") or e.get("body") or "", can_approve=False, can_deny=False)
+            if isinstance(e.get("ask"), dict):  # an agent through pointe mcp: its own words, shown quoted
+                row.update(question=str(e["ask"].get("question") or ""), notice=e["ask"].get("notice") is True)
         rows.append(row)
     for n, row in enumerate(rows, 1):
         row["n"] = n

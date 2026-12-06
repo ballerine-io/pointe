@@ -336,6 +336,15 @@ class Asks:
                 raise
         return ask
 
+    def dismiss_entry(self, entry_id: str, via: str) -> bool:
+        """A screen's Dismiss on its status entry (`ask:<id>`, POST /voice/attention): the question is answered as
+        dismissed, so the agent hears so, instead of only leaving the screen while it waits. False: not one of these."""
+        ask = self.asks.get(entry_id[4:]) if str(entry_id).startswith("ask:") else None
+        if ask is None or not ask.waiting:
+            return ask is not None
+        self.answer(ask.id, digest=ask.digest, dismiss=True, via=via)
+        return True
+
     def answer_by_voice(self, words: str, spoken_at: float, asker: str = "", spent: bool = False) -> dict:
         """The brain's answer tool: the user's own latest words go back, never words the model chose. They answer one
         question, spoken after it opened, and only words that answered nothing else (`spent`: a permission's yes)."""

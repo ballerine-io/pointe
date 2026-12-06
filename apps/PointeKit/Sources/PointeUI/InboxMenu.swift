@@ -111,7 +111,7 @@ extension MacSession {
     /// Reply or Hear it: the session in focus, and the call. The caller brings the window forward.
     public func talk(about item: InboxItem) async {
         guard item.trust == .reported, !isDemo else { return }
-        try? await call.api.switchTo(item.session)
+        if !item.session.isEmpty { try? await call.api.switchTo(item.session) }  // an agent's question has none
         await connect()
     }
 }

@@ -58,6 +58,10 @@ coding agents" shows only on an empty home.
   request that came cut short offers Deny only; approve it in its terminal.
 - A reported card never says "approve" and never has an Approve button. When the agent's own words ask for approval,
   the card adds: "Pointe does not hold this request. A reply goes to the agent as words."
+- An agent's question or message through `pointe mcp` ([harnesses.md](../harnesses.md#any-agent-pointe-mcp)) has no
+  session: its card names the agent ("Asks you", or "Tells you" for a message), quotes its words, and is counted.
+  Its Reply goes to the question's own card on the page (on the Mac, it starts a call), and its Dismiss answers it as
+  dismissed, so the agent hears so.
 - Reply and Hear it put the session in focus and start a call, so you answer by voice. Dismiss takes the item out of
   view on every screen until it changes.
 - A prompt waiting in its own terminal has no answer here: answer it there.
@@ -227,7 +231,7 @@ Limits:
 | Route | What |
 |---|---|
 | `POST /voice/presence` | `{surface: "page" \| "mac" \| "phone", foreground: true \| false, id}`. Returns `{live, hold, hold_for_phone}` |
-| `GET /voice/inbox?since=<epoch seconds>` | `since`, `done` (`[{session, machine, source, turns, first_at, last_at}]`), `epoch`, `seq`; and, for `pointe inbox`, `needs_you` (each with `n`, `kind`, `trust`, `item`, `action_digest`, `session`, `title`, `at`; a held one adds `request_id`, `request`, `note`, `can_approve`, `can_deny`, `why`; a reported one `words`), `working` (`[{session}]`) and `presence` |
+| `GET /voice/inbox?since=<epoch seconds>` | `since`, `done` (`[{session, machine, source, turns, first_at, last_at}]`), `epoch`, `seq`; and, for `pointe inbox`, `needs_you` (each with `n`, `kind`, `trust`, `item`, `action_digest`, `session`, `title`, `at`; a held one adds `request_id`, `request`, `note`, `can_approve`, `can_deny`, `why`; a reported one `words`, and an agent's question through `pointe mcp` also `question` and `notice`), `working` (`[{session}]`) and `presence` |
 | `GET /voice/status` | gains `presence` `{live, hold, hold_for_phone}` |
 
 Answer a held item with `POST /voice/approve {session, request_id, decision, action_digest}`, as a tap does.

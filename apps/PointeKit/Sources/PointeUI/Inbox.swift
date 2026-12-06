@@ -22,6 +22,7 @@ public enum InboxCopy {
     static let asks = "Asks you"
     static let atTerminal = "Waiting at its terminal"
     static let replied = "Replied"
+    static let tells = "Tells you"
     static let approve = "Approve"
     static let deny = "Deny"
     static let reply = "Reply"
@@ -196,6 +197,7 @@ public struct InboxModel: Equatable, Sendable {
         }
         .sorted { ($0.1 ? 1 : 0, $0.2) < ($1.1 ? 1 : 0, $1.2) }  // an item with no time (an older Mac) waits last
         let reported: [(InboxItem, Double)] = attention.compactMap { a in
+            if let q = a.ask { return (askItem(a, q), a.at ?? .infinity) }  // an agent through pointe mcp: no session
             guard let kind = a.kind, let state = reportedState[kind], let name = a.session, let s = rows[name], !machines.watchOnly(s)
             else { return nil }
             return (reportedItem(a, s, state, machines), a.at ?? .infinity)
@@ -224,6 +226,16 @@ public struct InboxModel: Equatable, Sendable {
                          state: InboxCopy.needsApproval, tool: shown.tool, detail: request, note: note, actions: actions,
                          requestId: s.request_id, attentionId: a?.id, digest: a?.action_digest, at: a?.at ?? 0,
                          waitsForYou: !s.isOffline && machines.waitsFor(s) == nil)
+    }
+
+    /// An agent's question or message (asks.py): its words quoted, Reply (by voice: the call) and Dismiss, never Approve.
+    /// The page's card answers it in words; here Reply starts the call, where the user's own words answer it.
+    private static func askItem(_ a: API.Attention, _ q: API.AgentAsk) -> InboxItem {
+        let notice = q.notice == true
+        return InboxItem(id: a.id, trust: .reported, kind: a.kind ?? "", session: "", label: q.asker,
+                         state: notice ? InboxCopy.tells : InboxCopy.asks, detail: q.question,
+                         note: notice ? nil : InboxCopy.notHeld, actions: notice ? [.dismiss] : [.reply, .dismiss],
+                         requestId: nil, attentionId: a.id, digest: a.action_digest, at: a.at ?? 0)
     }
 
     private static func reportedItem(_ a: API.Attention, _ s: API.Session, _ state: String, _ machines: MachineView) -> InboxItem {

@@ -85,3 +85,33 @@ def test_typed_words_and_skip():
 def test_a_notice_has_only_dismiss():
     (card,), _, _ = asyncio.run(_page([entry("The deploy finished.", (), notice=True)]))
     assert card["buttons"] == ["Dismiss"] and "tells you" in card["text"] and "approv" not in card["text"].lower()
+
+
+INBOX = """(() => [...document.querySelectorAll('#inbox .ib-card[data-ask]')].map(c => ({ask: c.dataset.ask, text: c.textContent,
+  quote: c.querySelector('blockquote').textContent, imgs: c.querySelectorAll('img').length,
+  buttons: [...c.querySelectorAll('button')].map(b => b.textContent),
+  count: (document.querySelector('#inbox section h3 .n') || {}).textContent})))()"""
+
+
+def test_the_inbox_lists_and_counts_it_reply_goes_to_its_card_and_dismiss_tells_the_agent():
+    """B2's Needs you: the agent's question as a reported card, its words quoted, no Approve. Reply puts the answer box
+    of its own card in focus; Dismiss goes to /voice/attention, which answers it as dismissed (asks.dismiss_entry)."""
+    async def act(page, stub):
+        shown = []
+        for _ in range(50):
+            shown = await page.eval(INBOX)
+            if shown:
+                break
+            await asyncio.sleep(0.1)
+        await page.eval("document.querySelector('#inbox .ib-card[data-ask] .ib-actions button').click(); true")
+        focus = await page.eval("(() => { const f = document.activeElement; return !!f.closest('#agentasks .agentask')"
+                                " && f.tagName; })()")
+        await page.eval("document.querySelector('#inbox .ib-card[data-ask] button.quiet').click(); true")
+        return shown, focus, await stub.posted("/voice/attention", 1)
+
+    _, title, (shown, focus, posted) = asyncio.run(_page([entry()], act))
+    (card,) = shown
+    assert card["quote"] == QUESTION and card["imgs"] == 0 and title != "pwned"
+    assert card["buttons"] == ["Reply", "Dismiss"] and card["count"] == "1"
+    assert "Asks you" in card["text"] and "approv" not in card["text"].replace(QUESTION, "").lower()
+    assert focus == "INPUT" and posted == [{"id": "ask:abc123def456"}]

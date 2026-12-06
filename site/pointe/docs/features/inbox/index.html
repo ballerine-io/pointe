@@ -233,6 +233,12 @@ coding agents" shows only on an empty home.</p>
   the card adds: "Pointe does not hold this request. A reply goes to the agent as words."</p>
 </li>
 <li>
+<p>An agent's question or message through <code>pointe mcp</code> (<a href="../../harnesses/#any-agent-pointe-mcp">harnesses.md</a>) has no
+  session: its card names the agent ("Asks you", or "Tells you" for a message), quotes its words, and is counted.
+  Its Reply goes to the question's own card on the page (on the Mac, it starts a call), and its Dismiss answers it as
+  dismissed, so the agent hears so.</p>
+</li>
+<li>
 <p>Reply and Hear it put the session in focus and start a call, so you answer by voice. Dismiss takes the item out of
   view on every screen until it changes.</p>
 </li>
@@ -481,7 +487,7 @@ Code names such a request in its hook (<code>agent_id</code>) from 2.1.69; an ol
 </tr>
 <tr>
 <td><code>GET /voice/inbox?since=&lt;epoch seconds&gt;</code></td>
-<td><code>since</code>, <code>done</code> (<code>[{session, machine, source, turns, first_at, last_at}]</code>), <code>epoch</code>, <code>seq</code>; and, for <code>pointe inbox</code>, <code>needs_you</code> (each with <code>n</code>, <code>kind</code>, <code>trust</code>, <code>item</code>, <code>action_digest</code>, <code>session</code>, <code>title</code>, <code>at</code>; a held one adds <code>request_id</code>, <code>request</code>, <code>note</code>, <code>can_approve</code>, <code>can_deny</code>, <code>why</code>; a reported one <code>words</code>), <code>working</code> (<code>[{session}]</code>) and <code>presence</code></td>
+<td><code>since</code>, <code>done</code> (<code>[{session, machine, source, turns, first_at, last_at}]</code>), <code>epoch</code>, <code>seq</code>; and, for <code>pointe inbox</code>, <code>needs_you</code> (each with <code>n</code>, <code>kind</code>, <code>trust</code>, <code>item</code>, <code>action_digest</code>, <code>session</code>, <code>title</code>, <code>at</code>; a held one adds <code>request_id</code>, <code>request</code>, <code>note</code>, <code>can_approve</code>, <code>can_deny</code>, <code>why</code>; a reported one <code>words</code>, and an agent's question through <code>pointe mcp</code> also <code>question</code> and <code>notice</code>), <code>working</code> (<code>[{session}]</code>) and <code>presence</code></td>
 </tr>
 <tr>
 <td><code>GET /voice/status</code></td>

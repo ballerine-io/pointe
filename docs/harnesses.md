@@ -156,10 +156,14 @@ Any agent that speaks MCP (Model Context Protocol) can ask you something through
 
 - `ask_human(question, options?, timeout_seconds?)` opens the question in Pointe and waits for your answer. With a
   call up, Pointe says it ("Codex in billing asks, in its own words: ..."), but never while a permission waits for
-  your yes: it waits until that is answered. With no call, it waits on your screens. Answer by voice ("tell Codex
-  eu-west") or on the page, on the Mac or in a paired phone's browser: type words, pick one of its choices, or Skip.
-  The Mac and iPhone apps and a sink (ntfy, Telegram, a webhook) show only "Codex in billing asks you something"; the
-  iPhone app opens the page to answer. The agent gets your words back, tagged as relayed by Pointe (a spoken answer keeps the voice's own
+  your yes: it waits until that is answered, and while you hold the reports or in a meeting it is not said. With no
+  call, it waits on your screens. Answer on Pointe's page (type words, pick one of its choices, or Skip), or by voice
+  ("tell Codex eu-west"). The iPhone app has no place to answer it: its notification and a sink (ntfy, Telegram, a
+  webhook) show only "Codex in billing asks you something", and a tap opens the app; answer on the page or by voice.
+  The inbox (the page's and the Mac menu's) lists it under Needs you, its words quoted: Reply goes to its card on the
+  page (on the Mac, it starts a call), and Dismiss answers it as dismissed. `pointe inbox` shows its words and says
+  where to answer. A question that asks for an approval is refused at the door: a permission is the agent's own
+  prompt, which Pointe holds on its own. The agent gets your words back, tagged as relayed by Pointe (a spoken answer keeps the voice's own
   tag, `[Voice request from the user, relayed by their voice assistant`). Nobody answering in time (600 seconds by
   default, at most 3,600) or Skip returns a line that starts "No answer"; with Pointe not running, the call says so as
   an error, and nobody was asked.
@@ -167,7 +171,9 @@ Any agent that speaks MCP (Model Context Protocol) can ask you something through
 
 An agent in a loop cannot bury you: each agent has at most one question and three messages waiting (a fourth message
 replaces its oldest), all agents together at most 20, and past that the agent is told to wait and ask again. The same
-words from the same agent within a minute are the same question, so a retried call opens no second card.
+words from the same agent within a minute are the same question, so a retried call opens no second card, until the
+agent has read its answer: then the same words are a new question, so in a loop the first step's answer never answers
+the next. With 20 waiting, a question takes the place of the oldest message.
 
 Add it to an agent once. If `pointe` is not on the agent's PATH, use the full path `~/.claude-voice/bin/pointe`
 (spelled out: `/Users/<you>/.claude-voice/bin/pointe`), which Pointe writes at each start and which survives updates:
@@ -192,9 +198,11 @@ project, so it needs none (the tools are marked read-only). Claude Code waits ab
 What keeps it safe:
 
 - **Questions, never approvals.** Each question is a `reported` item in the attention store
-  ([design/attention-items.md](design/attention-items.md)): it takes words or Skip, never Approve. A question, a
-  choice or an agent name with the held card's words (approve, allow, deny, permit), also spelled with look-alike
-  letters, spaces or hidden characters, is refused, so the agent asks it another way; a permission to run something
+  ([design/attention-items.md](design/attention-items.md)): it takes words or Skip, never Approve. A question with
+  the held card's words (approve, approval, allow, deny, permit), also spelled with look-alike letters, single spaced
+  letters or hidden characters, is refused, and the refusal names the word, so the agent asks it another way; "Was it
+  approved?" or "Is that allowed?" is a question and is asked. A choice or an agent name with any form of those words
+  (approved, allowed, permitted, denied) is refused, or the name is shown as "An agent"; a permission to run something
   stays the agent's own prompt, which Pointe holds for you as before. The card says your answer goes back as words and
   Pointe does not check what the agent does next.
 - **The agent's words are data.** A question is at most 500 characters and up to 6 choices of 80. The voice model

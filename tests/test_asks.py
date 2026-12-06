@@ -551,16 +551,34 @@ def test_a_meeting_never_hears_an_agents_question(d, q, monkeypatch):
 
 
 def test_in_the_inbox_an_agents_question_is_reported_and_never_approvable(d, q):
-    """B2's `pointe inbox` lists it as a reported row with fixed words: `pointe approve <n>` refuses a reported row."""
+    """B2's `pointe inbox` lists it as a reported row: the agent's words quoted, how to answer it, and `pointe approve
+    <n>` refuses a reported row."""
     import inbox
+    import inbox_cli
 
     client, _ = q
     ask_id = open_ask(client, INJECTION)
+    note = client.post("/voice/ask", headers=AUTH, json={"question": "Build is green.", "notice": True,
+                                                          "asker": "OpenCode in shop"}).json()["id"]
     rows = inbox.needs(d._attention(), [], working=lambda s: False, online=lambda s: True,
                        asked_first=lambda s: None)["needs_you"]
     (row,) = [r for r in rows if r["item"] == ask_id]
     assert (row["trust"], row["can_approve"], row["can_deny"]) == ("reported", False, False)
-    assert row["words"] == "Codex in billing asks you something" and "Ignore" not in json.dumps(row)
+    assert row["words"] == "Codex in billing asks you something" and row["question"] == d.ASKS.get(ask_id).question
+    shown = inbox_cli.render({"needs_you": rows})
+    assert f'"{d.ASKS.get(ask_id).question}" (its own words)' in shown
+    assert "on Pointe's page (pointe open), or by voice" in shown and "in its session" not in shown
+    assert '"Build is green." (its own words)' in shown and [r for r in rows if r["item"] == note][0]["notice"]
+
+
+def test_dismiss_on_any_screens_inbox_closes_the_question_and_the_agent_hears_so(d, q):
+    """The page's inbox and the Mac menu dismiss through /voice/attention: for an agent's question that is its answer
+    (dismissed), never only out of view while the agent waits."""
+    client, _ = q
+    ask_id = open_ask(client)
+    client.post("/voice/attention", json={"id": f"ask:{ask_id}"})
+    assert client.get(f"/voice/ask/{ask_id}", headers=AUTH).json()["state"] == "dismissed"
+    assert f"ask:{ask_id}" not in d.state.attention_dismissed
 
 
 def test_a_credential_or_hidden_text_is_never_said(d, q, monkeypatch):

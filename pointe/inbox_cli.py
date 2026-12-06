@@ -88,6 +88,11 @@ def render(view: dict) -> str:
                 out.append(f"     {_clean(row.get('why'))} Deny: pointe deny {n}")
             else:
                 out.append(f"     {_clean(row.get('why'))}")
+        elif "question" in row:  # an agent through pointe mcp: no session to answer it in
+            out.append(f"  {n}. {_clean(row.get('title')) or session}")
+            out.append(f"     \"{_clean(row['question'])}\" (its own words)")
+            if not row.get("notice"):
+                out.append("     Answer it on Pointe's page (pointe open), or by voice on a call.")
         else:
             out.append(f"  {n}. {_clean(row.get('title')) or session}")
             if row.get("words"):
