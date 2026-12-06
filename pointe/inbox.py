@@ -72,3 +72,33 @@ def view(reader, since: float, now: float | None = None) -> dict:
         g["first_at"], g["last_at"] = min(g["first_at"], at), max(g["last_at"], at)
     done = sorted(groups.values(), key=lambda g: -g["last_at"])[:LIMIT]
     return {"since": since, "done": done, "epoch": reader.epoch, "seq": reader.seq}
+
+
+def needs(entries: list[dict], sessions, *, working, online, asked_first) -> dict:
+    """"Needs you" and "Working" as `pointe inbox` prints them (inbox_cli.py). `entries`: the live status entries
+    (`daemon._attention()`), each carrying its `item`, `trust` and `action_digest`; `sessions`: the registry's.
+    A held entry names the exact request and whether it can be approved or denied from here; a reported one never can.
+    Numbered from 1, oldest first: `pointe approve <n>`."""
+    by_name = {s.name: s for s in sessions}
+    rows = []
+    for e in sorted(entries, key=lambda e: e.get("at") or 0):
+        if not e.get("item"):
+            continue  # not in the store (an entry it could not open): nothing an answer could name
+        s = by_name.get(e.get("session") or "")
+        row = {"kind": e["kind"], "trust": e["trust"], "item": e["item"], "action_digest": e["action_digest"],
+               "session": e.get("session") or "", "title": e.get("title") or "", "at": e.get("at")}
+        if e["trust"] == "held" and s is not None and s.permission_id == e.get("request_id"):
+            first = asked_first(s)
+            row.update(request_id=s.permission_id, request=s.permission_full, note=s.permission_note,
+                       can_deny=online(s) and not first,
+                       can_approve=online(s) and not first and not s.permission_truncated,
+                       why=(COPY["offline_answer"] if not online(s) else
+                            f"{first['name']} is asked first. You can answer in a moment." if first else
+                            COPY["cut_short"] if s.permission_truncated else ""))
+        else:
+            row.update(words=e.get("text") or e.get("body") or "", can_approve=False, can_deny=False)
+        rows.append(row)
+    for n, row in enumerate(rows, 1):
+        row["n"] = n
+    waiting = {row["session"] for row in rows}
+    return {"needs_you": rows, "working": [{"session": s.name} for s in sessions if working(s) and s.name not in waiting]}

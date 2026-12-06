@@ -307,6 +307,34 @@ for one (<code>owner_yes_relay</code>). And the model may not say a waiting requ
 one is read word for word.</p>
 <p>Text-to-speech is not a proof. It can mispronounce a command, and you may not catch a dangerous flag by ear, so the page shows
 the exact request. If you want no voice approvals, set <code>approvals: terminal</code>.</p>
+<h3 id="approvals-with-no-call">Approvals with no call</h3>
+<p>With no call up, a permission request of a Claude Code session on this machine waits in Pointe while one of your
+screens is live (an open Pointe page, the Mac app, the iPhone app in the foreground), or when you turned on Hold
+for my phone (<a href="../features/inbox/#hold-without-a-call">Inbox</a>; <code>pointe/presence.py</code>, tests in
+<code>tests/test_hold_without_call.py</code>). Otherwise it is in its terminal at once, as before. What holds:</p>
+<ul>
+<li>
+<p><strong>Nothing is approved by voice</strong>: there is no call. A tap on the page, the Mac app or the iPhone (Face ID first), or
+  <code>pointe approve &lt;n&gt;</code>, answers it, under every rule of a tap above: only the request still pending, only the action
+  the screen showed (its action digest; another one is refused and nothing is delivered), never one that came cut
+  short.</p>
+</li>
+<li>
+<p><strong>Its own prompt still answers it.</strong> The agent's terminal shows it all along; an answer there ends the hold and
+  clears it from every screen. The same deadline as on a call (280 seconds), then the terminal. Codex and OpenCode
+  requests stay in their own prompt with no call.</p>
+</li>
+<li>
+<p><strong>Never for nobody.</strong> When the last screen stops reporting, the request goes back to its terminal; with no screen it
+  never waits in Pointe. <code>approvals.hold: call</code> keeps the behaviour of a Pointe that holds only on a call, and
+  <code>approvals: terminal</code> still keeps every prompt in the terminal.</p>
+</li>
+<li>
+<p><strong>The limit.</strong> A screen proves only that something holding a Pointe key reported in the last 30 seconds. Code
+  running as you can report a screen, as it can approve (Known limits): at worst a request waits in Pointe until its
+  deadline instead of the terminal, and its own prompt still answers it.</p>
+</li>
+</ul>
 <h3 id="a-spoken-request-to-an-agent-is-the-speakers-own">A spoken request to an agent is the speaker's own</h3>
 <p>An agent built on an agent framework (OpenClaw, Hermes Agent, A2A, OpenAI-compatible; <code>docs/agents.md</code>) reads each
 request with the speaker's name in front, "[Avi, by voice through Pointe #…]", and is told to treat it like text that
@@ -1356,8 +1384,12 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
 <p>the approvals record (<code>/voice/approvals</code>: who answered which request, read only);</p>
 </li>
 <li>
-<p>the inbox's "Done since" (<code>/voice/inbox</code>: which sessions finished a turn since a time, names and times only, read
-  only);</p>
+<p>the inbox (<code>/voice/inbox</code>: which sessions finished a turn since a time, names and times only; and what needs you
+  and what is working, as the status already says; read only);</p>
+</li>
+<li>
+<p>its own presence (<code>/voice/presence</code>: the app in the foreground, or leaving it; with no call, a Claude Code request
+  waits in Pointe while a screen is live, and its terminal still answers it; it approves nothing);</p>
 </li>
 <li>
 <p>Stop approving on a scoped yes's line (<code>/voice/scoped-yes/revoke</code>: it only takes approval away);</p>
@@ -1468,6 +1500,7 @@ uses.</p>
 <li class="dx-l2"><a href="#what-pointe-is">What Pointe is</a></li>
 <li class="dx-l2"><a href="#who-may-connect">Who may connect</a></li>
 <li class="dx-l2"><a href="#what-a-spoken-word-can-do">What a spoken word can do</a></li>
+<li class="dx-l3"><a href="#approvals-with-no-call">Approvals with no call</a></li>
 <li class="dx-l3"><a href="#a-spoken-request-to-an-agent-is-the-speakers-own">A spoken request to an agent is the speaker&#x27;s own</a></li>
 <li class="dx-l3"><a href="#approvals-by-people">Approvals by people</a></li>
 <li class="dx-l3"><a href="#sessions-people-start">Sessions people start</a></li>

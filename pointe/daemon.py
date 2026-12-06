@@ -69,6 +69,7 @@ import guests
 import hub_nodes
 import machines
 import phone_pairing
+import presence
 import nodelink
 from harnesses import FINISHED_MARK, claude_code
 import local
@@ -305,6 +306,7 @@ LINES = voice_lines.Lines()  # what a voice-only control just did, on every scre
 HELD = scope.Held()  # session mode: what the other sessions said meanwhile, shown and not spoken (scope.py)
 JOURNAL = STATE_DIR / "journal.jsonl"
 ATTENTION = attention.Store(STATE_DIR)  # what waits for the user, and what became of it (attention.py)
+PRESENCE = presence.Presence()  # the user's screens that can answer a held request now (presence.py)
 JOURNAL_MAX_BYTES = 20_000_000
 HAD_CALLS = JOURNAL.exists()  # before this start writes to it: a Mac used with a pre-release build is not on its first call
 
@@ -11010,7 +11012,21 @@ def _nobody_hears(session: Session) -> bool:
     prompt is its terminal's."""
     if state.conn is not None or _night_parks(session):
         return False
-    return vendors.config().get("approvals") == "terminal" or not PEOPLE.can_hold(session)
+    return vendors.config().get("approvals") == "terminal" or not (PEOPLE.can_hold(session) or _held_for_screens(session))
+
+
+def _held_for_screens(session: Session) -> bool:
+    """Hold without a call (presence.py): a request of this machine's session waits for the user's screens, a live one
+    or the phone they asked it to wait for, instead of going to its terminal. False with `approvals.hold` = "call"."""
+    return not session.machine and presence.holds(session.harness, PREFS.get("approvals.hold"), PRESENCE.live(),
+                                                  PREFS.get("approvals.hold_for_phone"))
+
+
+def _screens_let_go(session: Session) -> bool:
+    """A request held only for the user's screens, with none live now: it goes back to its terminal, so an agent never
+    waits its whole deadline on a Pointe nobody looks at. Never on a call, a night shift, or with `approvals.hold` = "call"."""
+    return (PREFS.get("approvals.hold") == "present" and state.conn is None and not _night_parks(session)
+            and not PEOPLE.can_hold(session) and not _held_for_screens(session))
 
 
 def _start_options() -> dict:
@@ -11063,6 +11079,8 @@ AGENTS = agent_routes.install(app, SimpleNamespace(state_dir=STATE_DIR, registry
 SINKS = sinks.install(app, SimpleNamespace(reader=ATTENTION.reader(), prefs=PREFS, folder=STATE_DIR, at_mac=IDLE.at_mac,
                                            live=lambda: _attention(),
                                            hub_node=lambda m: getattr(sessions_module.MACHINES.get(m), "dialed", True) is False))
+# The inbox as data and the screens' heartbeat (inbox.py, presence.py): `pointe inbox` and any screen read it.
+presence.install(app, lambda: PRESENCE, lambda: PREFS)
 
 
 def _voice_mouth() -> str:
@@ -11443,6 +11461,8 @@ def _hand_prompts_back() -> None:
             continue  # a night shift's request stays held for the user: it is on the ledger, and answered in the morning
         if PEOPLE.holds(session):
             continue  # a person on this machine can still answer it: it goes to the terminal when nobody can
+        if _held_for_screens(session):
+            continue  # a screen of the user's is live: it waits there, as one asked with no call does
         if session.permission_answer is not None and not session.permission_answer.done():
             session.permission_answer.set_result(None)
 
@@ -11461,8 +11481,8 @@ async def permission_hook(request: Request, authorization: str | None = Header(N
     rephrase = _rephrase_first(session, str(p.get("tool_name")), p.get("tool_input") or {}, run_in)
     if rephrase is not None:
         return rephrase
-    verdict = await _harness_permission(session, str(p.get("tool_name")), p.get("tool_input") or {}, request.is_disconnected,
-                                        run_in=run_in)
+    gone = presence.answered_at_its_prompt(session.transcript, request.is_disconnected, lambda: state.conn is None)
+    verdict = await _harness_permission(session, str(p.get("tool_name")), p.get("tool_input") or {}, gone, run_in=run_in)
     if verdict is None:
         return {}
     decision = {"behavior": verdict, **({"message": "The user denied this."} if verdict == "deny" else {})}
@@ -11563,6 +11583,9 @@ async def _hold_one(session: Session, tool_name: str, tool_input: dict, preview:
         while time.time() < deadline and not answer.done():
             await asyncio.wait([answer], timeout=1.0)
             if gone is not None and await gone():  # answered in the terminal's place, or the turn was stopped
+                break
+            if _screens_let_go(session):
+                logger.info(f"permission {session.name}/{request_id}: no screen of the user's is live")
                 break
     finally:
         verdict = answer.result() if answer.done() else None
@@ -11882,8 +11905,11 @@ async def approvals_record():
 @app.get("/voice/inbox")
 async def inbox_route(since: float = 0):
     """The inbox's "Done since": the sessions that finished a turn after `since` (epoch seconds), from the attention
-    store (inbox.py). The rest of the inbox is the status's attention list and sessions."""
-    return inbox.view(ATTENTION.reader(), since)
+    store (inbox.py). Also "Needs you" and "Working" as `pointe inbox` prints them, from the live status entries."""
+    return {**inbox.view(ATTENTION.reader(), since),
+            **inbox.needs(_attention(), list(REGISTRY.sessions.values()), working=_working, online=online,
+                          asked_first=_asked_first),
+            "presence": presence.status(PRESENCE, PREFS)}
 
 
 @app.post("/voice/drive")
@@ -12932,6 +12958,7 @@ async def _status(request: Request) -> dict:
             "hearing": state.ptt.draft() if state.ptt.collecting  # a press's words, kept until it is sent
             else state.hearing[1] if time.time() - state.hearing[0] < HEARING_SECS else "",
             "machines": _status_machines(),
+            "presence": presence.status(PRESENCE, PREFS),  # the screens live now, and the hold's settings
             **_disclosure(request),
             **({"agents": {"count": len(AGENTS.store.agents)}} if agents.enabled() and _shows_invite(request) else {}),
             # The Labs toggle: on, and whether POINTE_AGENTS decides instead of the saved setting (the toggle then

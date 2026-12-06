@@ -145,6 +145,27 @@ one is read word for word.
 Text-to-speech is not a proof. It can mispronounce a command, and you may not catch a dangerous flag by ear, so the page shows
 the exact request. If you want no voice approvals, set `approvals: terminal`.
 
+### Approvals with no call
+
+With no call up, a permission request of a Claude Code session on this machine waits in Pointe while one of your
+screens is live (an open Pointe page, the Mac app, the iPhone app in the foreground), or when you turned on Hold
+for my phone ([Inbox](docs/features/inbox.md#hold-without-a-call); `pointe/presence.py`, tests in
+`tests/test_hold_without_call.py`). Otherwise it is in its terminal at once, as before. What holds:
+
+- **Nothing is approved by voice**: there is no call. A tap on the page, the Mac app or the iPhone (Face ID first), or
+  `pointe approve <n>`, answers it, under every rule of a tap above: only the request still pending, only the action
+  the screen showed (its action digest; another one is refused and nothing is delivered), never one that came cut
+  short.
+- **Its own prompt still answers it.** The agent's terminal shows it all along; an answer there ends the hold and
+  clears it from every screen. The same deadline as on a call (280 seconds), then the terminal. Codex and OpenCode
+  requests stay in their own prompt with no call.
+- **Never for nobody.** When the last screen stops reporting, the request goes back to its terminal; with no screen it
+  never waits in Pointe. `approvals.hold: call` keeps the behaviour of a Pointe that holds only on a call, and
+  `approvals: terminal` still keeps every prompt in the terminal.
+- **The limit.** A screen proves only that something holding a Pointe key reported in the last 30 seconds. Code
+  running as you can report a screen, as it can approve (Known limits): at worst a request waits in Pointe until its
+  deadline instead of the terminal, and its own prompt still answers it.
+
 ### A spoken request to an agent is the speaker's own
 
 An agent built on an agent framework (OpenClaw, Hermes Agent, A2A, OpenAI-compatible; `docs/agents.md`) reads each
@@ -928,8 +949,10 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
     `/voice/people/remove`, and `/voice/share` (keep a session private, or share it again), and what they may do there
     (`/voice/people/settings`: answer prompts, start sessions, how long the owner is asked first);
   - the approvals record (`/voice/approvals`: who answered which request, read only);
-  - the inbox's "Done since" (`/voice/inbox`: which sessions finished a turn since a time, names and times only, read
-    only);
+  - the inbox (`/voice/inbox`: which sessions finished a turn since a time, names and times only; and what needs you
+    and what is working, as the status already says; read only);
+  - its own presence (`/voice/presence`: the app in the foreground, or leaving it; with no call, a Claude Code request
+    waits in Pointe while a screen is live, and its terminal still answers it; it approves nothing);
   - Stop approving on a scoped yes's line (`/voice/scoped-yes/revoke`: it only takes approval away);
   - agents (`/voice/agents`: the list, and adding one, its credential going to the machine's Keychain only;
     `/voice/agents/seen`; `/voice/agents/<name>/replies`, an agent's replies; and `/voice/agents/<name>`, taking one

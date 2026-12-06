@@ -639,8 +639,13 @@ def _sync_entry(store: Store, entry: dict, by_name: dict, live: set) -> None:
 
 
 def tap_via(request) -> str:
-    """The screen a tap came from: the phone app (it holds a pairing key), the Mac app (it signs each request,
-    local_proof.py), else the page. Read with defaults: naming the screen must never stop an answer."""
+    """The screen a tap came from: the phone app (it holds a pairing key), `pointe approve` (the daemon's token, and
+    voice-ask's `cli` client name), the Mac app (it signs each request, local_proof.py), else the page. Read with
+    defaults: naming the screen must never stop an answer."""
     if (getattr(request, "scope", None) or {}).get("state", {}).get("pointe_phone"):
         return "phone"
-    return "mac" if (getattr(request, "headers", None) or {}).get(local_proof.HEADER) is not None else "page"
+    headers = getattr(request, "headers", None) or {}
+    if str(headers.get("authorization") or "").startswith("Bearer ") and \
+            str(headers.get("x-pointe-client") or "").startswith("cli/"):
+        return "cli"
+    return "mac" if headers.get(local_proof.HEADER) is not None else "page"

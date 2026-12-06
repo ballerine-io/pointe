@@ -9,6 +9,7 @@ import os
 import time
 from pathlib import Path
 
+import presence
 import quick
 import sinks
 import voices
@@ -86,6 +87,11 @@ SCHEMA: dict[str, tuple] = {
     # What a tap on a message opens: nothing by default (an iPhone app before sinks.APP_WITH_LINK shows its pairing sheet
     # for pointe://open), the app, or an https page.
     "sinks.link": ("", sinks.valid_link),
+    # Hold without a call (presence.py): "present" holds a permission request for the user's screens while one is live
+    # (an open page, the Mac app, the iPhone app in the foreground); "call" holds it only on a call, as 0.12 did.
+    "approvals.hold": ("present", presence.SETTINGS),
+    # Hold for my phone: with no call and no live screen, a request still waits for the user (until its deadline).
+    "approvals.hold_for_phone": (False, bool),
 }
 CHANGES_MAX_BYTES = 256_000  # the change log keeps its newer half past this
 

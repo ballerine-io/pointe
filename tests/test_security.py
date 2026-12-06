@@ -528,7 +528,10 @@ def test_the_phone_key_gained_the_three_machines_routes_and_nothing_else():
                                      # the Mac's own copy (a caller's text is refused). It answers no request
                                      "/voice/direct",
                                      # the inbox's "Done since" (docs/features/inbox.md): session names and times, read only
-                                     "/voice/inbox"}
+                                     "/voice/inbox",
+                                     # the app's presence (docs/features/inbox.md, hold without a call): a request
+                                     # waits for a live screen instead of the terminal; it approves nothing
+                                     "/voice/presence"}
     assert before <= _PHONE_PATHS
 
 
