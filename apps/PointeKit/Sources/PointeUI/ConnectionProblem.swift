@@ -153,6 +153,15 @@ enum ConnectionCause: Equatable, Sendable {
         return (error.userInfo[NSUnderlyingErrorKey] as? NSError).flatMap(posix)
     }
 
+    /// A failed request's codes, for the log: its domain and code, the stream's, the one under it, and the POSIX code
+    /// read from them. No host and no text, so it may be logged in public.
+    static func trace(_ error: NSError) -> String {
+        let stream = (error.userInfo["_kCFStreamErrorDomainKey"] as? Int).map { d in
+            " stream \(d)/\((error.userInfo["_kCFStreamErrorCodeKey"] as? Int).map(String.init) ?? "-")" } ?? ""
+        let under = (error.userInfo[NSUnderlyingErrorKey] as? NSError).map { " under \($0.domain) \($0.code)" } ?? ""
+        return "\(error.domain) \(error.code)\(stream)\(under) posix \(posix(error).map(String.init) ?? "-")"
+    }
+
     /// An HTTP answer that is a refusal: nil for one that is not about the connection. `pairing`: the answer to the
     /// one-time code (POST /voice/phone/pair), where 403 is a spent code and 404 a Mac whose Pointe has no such route.
     static func of(status: Int, pairing: Bool) -> ConnectionCause? {
@@ -275,7 +284,8 @@ struct ConnectionProblem: Equatable, Sendable, Error {
 
 extension ConnectionProblem {
     /// Why a paired Mac did not answer this phone's request. A Wi-Fi route off its network says nothing about the Mac:
-    /// when the pairing also has a Tailscale route and no tunnel is up, Tailscale off is the cause to show.
+    /// when the pairing also has a Tailscale route, no tunnel up means Tailscale off; with one up, the Tailscale route
+    /// may be the one that failed, so no state is claimed (the machines list, which tries it, may say Mac asleep).
     static func diagnose(_ error: Error, pinRefused: Bool, pairing p: Pairing, interfaces: [LocalNetwork.Interface],
                          tunnelUp: Bool) -> ConnectionProblem {
         let route = PhoneRoute(host: p.host)
@@ -283,8 +293,9 @@ extension ConnectionProblem {
         let first = ConnectionProblem(cause: .of(error, pinRefused: pinRefused, route: route, host: p.host, onMacNetwork: near,
                                                  tunnelUp: route == .tailscale ? tunnelUp : nil), host: p.host, port: p.port)
         let tailscale = p.allRoutes.dropFirst().first { PhoneRoute(host: $0.host) == .tailscale && $0.kind != "ssh" }
-        guard let tailscale, !tunnelUp else { return first }
-        return choose(first, tailscale: ConnectionProblem(cause: .tailnetOff, host: tailscale.host, port: tailscale.port))
+        guard let tailscale else { return first }
+        let cause: ConnectionCause = tunnelUp ? .other((error as NSError).localizedDescription) : .tailnetOff
+        return choose(first, tailscale: ConnectionProblem(cause: cause, host: tailscale.host, port: tailscale.port))
     }
 
     /// The Wi-Fi's own problem, unless the phone is off that Wi-Fi: then the Tailscale route's (tried, or known off).

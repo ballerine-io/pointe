@@ -210,14 +210,27 @@ final class ConnectionProblemTests: XCTestCase {
         XCTAssertEqual(off.cause, .tailnetOff)
         XCTAssertEqual(off.host, "studio.tail1234.ts.net", "the screen names the route that would have reached it")
         let on = ConnectionProblem.diagnose(URLError(.timedOut), pinRefused: false, pairing: pairing, interfaces: away, tunnelUp: true)
-        XCTAssertEqual(on.cause, .wrongNetwork, "the call's error is the Wi-Fi's: no verdict on Tailscale from it")
+        XCTAssertEqual(on.cause, .other(URLError(.timedOut).localizedDescription),
+                       "off the Wi-Fi, with a tunnel up, the Tailscale route may be the one that failed: no state")
+        XCTAssertNil(on.state, "never Wrong network while the machines list may say Mac asleep")
+        XCTAssertEqual(on.host, "studio.tail1234.ts.net")
         let viaTailscale = ConnectionProblem(cause: .timedOut, host: "studio.tail1234.ts.net", port: 7443)
-        XCTAssertEqual(ConnectionProblem.choose(on, tailscale: viaTailscale), viaTailscale)
+        let wifiOff = ConnectionProblem(cause: .wrongNetwork, host: "192.168.1.20", port: 7443)
+        XCTAssertEqual(ConnectionProblem.choose(wifiOff, tailscale: viaTailscale), viaTailscale, "the machines list tried it")
         let home = ConnectionProblem(cause: .refused, host: "192.168.1.20", port: 7443)
         XCTAssertEqual(ConnectionProblem.choose(home, tailscale: viaTailscale), home, "on its Wi-Fi the Wi-Fi's own cause stands")
         let alone = Pairing(host: "192.168.1.20", port: 7443, fingerprint: pairing.fingerprint, key: "k", via: "wifi")
         XCTAssertEqual(ConnectionProblem.diagnose(URLError(.timedOut), pinRefused: false, pairing: alone, interfaces: away,
                                                   tunnelUp: false).cause, .wrongNetwork)
+    }
+
+    /// What a failed request logs for the device check (qa device-checklist G2): its codes only, never a host or a text.
+    func testAFailureTraceHoldsCodesOnly() {
+        let inner = NSError(domain: NSPOSIXErrorDomain, code: 61)
+        let error = NSError(domain: NSURLErrorDomain, code: NSURLErrorCannotConnectToHost, userInfo: [
+            NSUnderlyingErrorKey: inner, "_kCFStreamErrorDomainKey": 1, "_kCFStreamErrorCodeKey": 61,
+            NSURLErrorFailingURLStringErrorKey: "https://192.168.1.20:7443/voice/status", NSLocalizedDescriptionKey: "secret words"])
+        XCTAssertEqual(ConnectionCause.trace(error), "NSURLErrorDomain -1004 stream 1/61 under NSPOSIXErrorDomain 61 posix 61")
     }
 
     func testARefusalOrANewCertificateLeadsWithPairAgain() {
