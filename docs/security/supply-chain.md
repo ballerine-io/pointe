@@ -48,13 +48,13 @@ allowlist.
 
 | Host | Why | When |
 |---|---|---|
-| `api.anthropic.com` | brain, reader, checker (Anthropic SDK) | with an Anthropic key |
+| `api.anthropic.com` | brain, reader, checker (Anthropic SDK); a HEAD with no key when the voice starts or stops on a call, to open the brain's connection ahead of its request | with an Anthropic key |
 | `generativelanguage.googleapis.com` | Gemini text, ears, mouth, realtime front (google-genai) | with a Gemini key |
 | `api.openai.com` | OpenAI text, ears, mouth, realtime front | with an OpenAI key |
-| `api.elevenlabs.io` | ElevenLabs ears and mouth | with an ElevenLabs key |
+| `api.elevenlabs.io` | ElevenLabs ears and mouth; a HEAD with no key when the voice starts or stops on a call, to open the mouth's connection | with an ElevenLabs key |
 | `stt-rt.soniox.com`, `tts-rt.soniox.com` | Soniox ears, meeting ears, mouth (WebSocket) | with a Soniox key |
-| `api.cartesia.ai` | Cartesia mouth and its list of voices; one GET to tell whether a saved key works | with a Cartesia key, chosen in Settings, Voices |
-| `api.deepgram.com` | Deepgram mouth; one GET of the key's projects to tell whether a saved key works | with a Deepgram key, chosen in Settings, Voices |
+| `api.cartesia.ai` | Cartesia mouth and its list of voices; one GET to tell whether a saved key works; the mouth's HEAD as for ElevenLabs | with a Cartesia key, chosen in Settings, Voices |
+| `api.deepgram.com` | Deepgram mouth; one GET of the key's projects to tell whether a saved key works; the mouth's HEAD as for ElevenLabs | with a Deepgram key, chosen in Settings, Voices |
 | `api.soniox.com` | One GET of the models list, to tell whether a saved key works; a redirect is not followed | `pointe key check soniox` only |
 | `ntfy.sh` | the ntfy sink's default server: one message per item that needs you, in fixed words unless you add the read-out form | only while the ntfy sink is on (Settings, Alerts; off by default). A self-hosted ntfy server is yours to choose and not listed |
 | `api.telegram.org` | the Telegram sink: one `sendMessage` to your own bot per item that needs you | only while the Telegram sink is on (Settings, Alerts; off by default) |

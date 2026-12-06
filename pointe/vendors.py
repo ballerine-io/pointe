@@ -215,7 +215,54 @@ def _gemini():
 def _anthropic():
     import anthropic
 
-    return _clients.setdefault("anthropic", anthropic.AsyncAnthropic(api_key=key("anthropic"), base_url=ANTHROPIC_URL))
+    return _clients.setdefault("anthropic", anthropic.AsyncAnthropic(api_key=key("anthropic"), base_url=ANTHROPIC_URL,
+                                                                     http_client=_anthropic_http()))
+
+
+def _anthropic_http():
+    """The Anthropic client's connection pool, with the SDK's own defaults: held here so preconnect opens the connection
+    the next request takes."""
+    import anthropic
+
+    if "anthropic-http" not in _clients:
+        _clients["anthropic-http"] = anthropic.DefaultAsyncHttpxClient()
+    return _clients["anthropic-http"]
+
+
+# A connection idle past its pool's keep-alive (httpx 5 s, aiohttp 15 s) is closed, and the next request opens a new one
+# first, on the path to the first word: on the release suite's calls the mouth's first byte took 267 ms after more than
+# 15 s idle and 190 ms within it (tests/first_word_rig.py). These hosts' pools can be opened ahead; the other vendors'
+# requests open theirs as before.
+HTTP_HOSTS = {"anthropic": ANTHROPIC_URL, "elevenlabs": "https://api.elevenlabs.io", "deepgram": "https://api.deepgram.com",
+              "cartesia": "https://api.cartesia.ai"}
+PRECONNECT = True  # off in tests (tests/conftest.py): a HEAD to a real host is a vendor call
+PRECONNECT_EVERY_SECS = 2.0  # a host is looked at no more often: a pause in a long sentence keeps its connection open
+PRECONNECT_TIMEOUT_SECS = 3.0
+_preconnected: dict[str, float] = {}
+
+
+async def preconnect(choice: str, http=None) -> bool:
+    """Opens the connection the next request to `choice`'s vendor will ride on, while the user still talks: a HEAD to its
+    host, with no key, which the pool keeps for the request that follows. The brain's pool is the Anthropic client's own;
+    a mouth's is the call's aiohttp session (`http`). Never raises. Returns whether a HEAD was sent."""
+    vendor = choice.split(":")[0]
+    url = HTTP_HOSTS.get(vendor)
+    client = _anthropic_http() if vendor == "anthropic" else http
+    now = time.time()
+    if not PRECONNECT or url is None or client is None or now - _preconnected.get(vendor, 0.0) < PRECONNECT_EVERY_SECS:
+        return False
+    _preconnected[vendor] = now
+    try:
+        if vendor == "anthropic":
+            await client.head(url, timeout=PRECONNECT_TIMEOUT_SECS)
+        else:
+            import aiohttp
+
+            async with client.head(url, timeout=aiohttp.ClientTimeout(total=PRECONNECT_TIMEOUT_SECS)):
+                pass
+    except Exception as e:  # the request that follows opens its own, as it always did
+        logger.debug(f"preconnect to {vendor} failed: {type(e).__name__}")
+    return True
 
 
 def openai_url() -> str | None:

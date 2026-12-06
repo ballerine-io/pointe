@@ -2599,6 +2599,17 @@ def _foreseeable(heard: str) -> bool:
                      or braindump.start_intent(heard) or progress.intent(heard) is not None))
 
 
+def _preconnect() -> None:
+    """The user's voice started or stopped: the brain's and the mouth's connections are opened now if they went cold, so
+    the reply's requests find them open (vendors.preconnect). At the start for a long sentence's sake too: a pause in it
+    stops the voice, and the stop looks again."""
+    if state.conn is None or not isinstance(state.front, BrainFront):
+        return
+    loop = asyncio.get_running_loop()
+    loop.create_task(vendors.preconnect(setup().brain))
+    loop.create_task(vendors.preconnect(getattr(state.mouth, "_pointe_vendor", ""), state.http))
+
+
 class SonioxEars(FrameProcessor):
     """Hands the model Soniox's text instead of the raw audio, minus the bot's own echo.
 
@@ -2614,6 +2625,8 @@ class SonioxEars(FrameProcessor):
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
+        if isinstance(frame, (VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame)):
+            _preconnect()
         if isinstance(frame, VADUserStartedSpeakingFrame):
             state.user_started_at = state.ptt.speech_began(time.time(), PREFS.get("microphone"))
             state.floor.user_started(time.time())

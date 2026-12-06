@@ -28,6 +28,13 @@ ROOT = Path(__file__).resolve().parents[1]
 RECORDED = ROOT / "bench/results/2026-11-25-v0.8.5/dialogues"
 NORMAL = turns.LEVELS["normal"]  # before a fixture shortens it: the settle a call really waits
 PLAYBACK_MS = 2  # first byte to first sound on real calls, median (bench/results rows)
+SPEECH_SECS = 1.0  # the user's words before their last one: VAD start to last word
+# What a closed connection added to a request on real calls: the median with one opened anew less the median with one
+# still open. Mouth: the 84 answers below, idle over 15 s 267 ms (n 71) against 2 to 15 s 190 ms (n 12). Brain: every
+# recorded turn timing line (demo rehearsals, setup runs, the release suite), first token after more than 5 s idle
+# 1013 ms (n 1218) against 883 ms (n 85). Replayed times keep them unless the code opened the connection in time.
+MOUTH_COLD_MS, MOUTH_KEEPALIVE_SECS = 77, 15.0
+BRAIN_COLD_MS, BRAIN_KEEPALIVE_SECS = 130, 5.0
 # The same questions tests/e2e/latency.py asks: plain answers, no session named.
 QUESTIONS = ["What's the difference between a mutex and a semaphore?", "What's a good name for a pricing microservice?",
              "Should we use feature flags for a small change like this?", "How does TCP slow start work?",
@@ -88,6 +95,7 @@ class Script:
     ttft: float
     writing: float
     text: str
+    cold_ms: int = 0  # part of ttft that was a new connection on the real call
 
 
 @dataclass
@@ -100,6 +108,39 @@ class Call:
     cancelled: bool = False
 
 
+class Pool:
+    """A connection pool's HEADs (vendors.preconnect), as httpx (head is a coroutine) or aiohttp (a context manager)."""
+
+    def __init__(self, aiohttp: bool = False) -> None:
+        self.heads: list[float] = []
+        self.aiohttp = aiohttp
+
+    def head(self, url, **_kwargs):
+        heads = self.heads
+
+        class Response:
+            async def __aenter__(self):
+                heads.append(time.time())
+                return SimpleNamespace(status=404)
+
+            async def __aexit__(self, *exc):
+                return False
+
+        if self.aiohttp:
+            return Response()
+
+        async def head():
+            heads.append(time.time())
+            return SimpleNamespace(status_code=404)
+        return head()
+
+    def saved(self, at: float, cold_ms: int, keepalive: float) -> float:
+        """Seconds of a new connection's cost a request at `at` is spared: a HEAD that opened it within the keep-alive
+        spares all of it, one sent less than that long before the request the part already done."""
+        opened = [h for h in self.heads if at - keepalive <= h <= at]
+        return min(cold_ms / 1000, at - opened[-1]) if opened and cold_ms else 0.0
+
+
 class FakeAnthropic:
     """The part of anthropic.AsyncAnthropic the adapter uses: messages.stream and messages.create. Each request takes the
     next script; with none left it answers "Okay." at once (a watch that asks again)."""
@@ -109,7 +150,11 @@ class FakeAnthropic:
     def __init__(self) -> None:
         self.scripts: list[Script] = []
         self.calls: list[Call] = []
+        self.pool = Pool()
         self.messages = SimpleNamespace(stream=self._stream, create=self._create)
+
+    def _ttft(self, call: Call) -> float:
+        return call.script.ttft - self.pool.saved(call.at, call.script.cold_ms, BRAIN_KEEPALIVE_SECS)
 
     def _next(self) -> Call:
         script = self.scripts.pop(0) if self.scripts else Script(0.0, 0.0, "Okay.")
@@ -134,7 +179,7 @@ class FakeAnthropic:
 
             async def __aiter__(self):
                 try:
-                    await asyncio.sleep(call.script.ttft)
+                    await asyncio.sleep(rig._ttft(call))
                     call.first_event = time.time()
                     yield SimpleNamespace(type="content_block_start", index=0,
                                           content_block=SimpleNamespace(type="tool_use", name="speak", id="toolu"))
@@ -160,7 +205,7 @@ class FakeAnthropic:
 
     async def _create(self, **_request):
         call = self._next()
-        await asyncio.sleep(call.script.ttft + call.script.writing)
+        await asyncio.sleep(self._ttft(call) + call.script.writing)
         call.first_event = call.done = time.time()
         return self._final(call)
 
@@ -206,10 +251,16 @@ class Rig:
         monkeypatch.setattr(d, "_setup", d.vendors.Setup(brain="anthropic:claude-sonnet-5-5", reader="anthropic:r",
                                                          checker="anthropic:c", ears="soniox", mouth="elevenlabs:m"))
         monkeypatch.setattr(d.vendors, "_anthropic", lambda: self.fake)
+        self.mouth_pool = Pool(aiohttp=True)
+        self.mouth_cold_ms = 0
+        monkeypatch.setattr(d.vendors, "PRECONNECT", True, raising=False)
+        monkeypatch.setattr(d.vendors, "_preconnected", {}, raising=False)
+        monkeypatch.setattr(d.vendors, "_anthropic_http", lambda: self.fake.pool, raising=False)
         for i, name in enumerate(["billing", "quarry", "tariff-api", "docs", "shop"][:sessions]):
             add(d, f"s{i}", name)
         d.state.conn = fake_conn()
         d.state.conn.injector.queued_reports = lambda: {}
+        d.state.http, d.state.mouth = self.mouth_pool, SimpleNamespace(_pointe_vendor="elevenlabs")
         self.front = d.BrainFront(d._opening_context())
         d.state.front = self.front
         self.front.create_task = lambda coro, name=None: asyncio.ensure_future(coro)
@@ -235,23 +286,35 @@ class Rig:
     async def _mouth(self) -> None:
         """The first line of the turn reaches the mouth: its request, its first byte after the recorded time, its sound."""
         self.d._stage("tts_request")
-        await asyncio.sleep(self.ttfb)
+        self.mouth_saved = self.mouth_pool.saved(time.time(), self.mouth_cold_ms, MOUTH_KEEPALIVE_SECS)
+        await asyncio.sleep(self.ttfb - self.mouth_saved)
         self.d._stage("tts_first_byte")
         await asyncio.sleep(PLAYBACK_MS / 1000)
         self.d._stage("first_sound")
         self.d.state.wait.sound(time.time())
 
     async def turn(self, words: str, rec: Recorded, timeout: float = 20.0) -> dict:
-        from pipecat.frames.frames import TranscriptionFrame
+        """The user speaks for SPEECH_SECS, the voice detector stops VAD_STOP_SECS after their last word, and the final
+        transcript comes the recorded time after it."""
+        from pipecat.frames.frames import TranscriptionFrame, VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame
 
         d = self.d
-        self.pushed, self.ttfb = [], rec.ttfb / 1000
-        self.fake.scripts = [Script(rec.ttft / 1000, rec.writing / 1000, rec.text)]
+        self.pushed, self.ttfb, self.mouth_saved = [], rec.ttfb / 1000, 0.0
+        self.mouth_cold_ms = MOUTH_COLD_MS if rec.idle > MOUTH_KEEPALIVE_SECS else 0
+        brain_cold = BRAIN_COLD_MS if rec.brain_idle > BRAIN_KEEPALIVE_SECS else 0
+        self.fake.scripts = [Script(rec.ttft / 1000, rec.writing / 1000, rec.text, brain_cold)]
         first_call = len(self.fake.calls)
         lag = LoopLag()
         lag.start()
         before = d.state.timing
-        d.state.user_stopped_at = time.time() - rec.stt / 1000  # the last word, as the ears' clock has it
+        await d.SonioxEars.process_frame(self.ears, VADUserStartedSpeakingFrame(), self._direction)
+        await asyncio.sleep(SPEECH_SECS)
+        last_word = time.time()
+        stop = min(d.VAD_STOP_SECS, rec.stt / 1000)
+        await asyncio.sleep(stop)
+        await d.SonioxEars.process_frame(self.ears, VADUserStoppedSpeakingFrame(), self._direction)
+        await asyncio.sleep(max(0.0, last_word + rec.stt / 1000 - time.time()))
+        d.state.user_stopped_at = last_word  # the ears' word clock: the settle counts from the last word
         d.state.user_heard_at = 0.0
         final_at = time.time()
         await d.SonioxEars.process_frame(self.ears, TranscriptionFrame(text=words, user_id="u", timestamp="t"),
@@ -270,6 +333,8 @@ class Rig:
         calls = self.fake.calls[first_call:]
         used = next((c for c in reversed(calls) if c.done), None)
         out = {"record": d.state.timing.record(), "early": bool(d.state.timing.info.get("early")), "recorded_ms": rec.first_sound,
+               "brain_cold_ms": brain_cold, "mouth_cold_ms": self.mouth_cold_ms, "mouth_warmed_ms": 1000 * self.mouth_saved,
+               "brain_warmed_ms": 1000 * self.fake.pool.saved(calls[-1].at, brain_cold, BRAIN_KEEPALIVE_SECS) if calls else 0,
                "requests": len(calls), "loop_lag_ms": worst * 1000}
         if used is not None:
             out["final_to_request_ms"] = (used.at - final_at) * 1000
@@ -323,6 +388,10 @@ def breakdown(results: list[dict]) -> list[tuple[str, float, float, str]]:
             ("turn taken to first sound", gap("settled", "first_sound"), "total"),
             ("LAST WORD TO FIRST SOUND", gap("last_word", "first_sound"), "total"),
             ("the same turns on the real calls", [r.get("recorded_ms") for r in results], "recorded"),
+            ("new connection spared, brain (of the recorded cold ones)", [r.get("brain_warmed_ms") for r in results
+                                                                          if r.get("brain_cold_ms")], "modeled"),
+            ("new connection spared, mouth (of the recorded cold ones)", [r.get("mouth_warmed_ms") for r in results
+                                                                          if r.get("mouth_cold_ms")], "modeled"),
             ("event loop held, worst in the turn", [r.get("loop_lag_ms") for r in results], "code")]
     return [(name, pct(xs, 0.5), pct(xs, 0.9), kind) for name, xs, kind in rows if any(x is not None for x in xs)]
 
