@@ -432,6 +432,20 @@ final class PeopleApproveTests: XCTestCase {
 
     // MARK: the demo screens and the words
 
+    /// Avi is asked first for 14 s, as a person watches it; a UI test asks for a longer window (`-demoAskedSecs`), so a slow
+    /// runner still sees the card count down (PeopleUITests: at 14 s it had run out before the test looked).
+    func testTheAskedFirstWindowIsFourteenSecondsUnlessATestAsksForLonger() throws {
+        func until(_ json: String) throws -> Double? {
+            try JSONDecoder().decode(API.Status.self, from: Data(json.utf8)).sessions.first { $0.name == "tide" }?.asked?.until
+        }
+        XCTAssertEqual(try until(Demo.peopleJSON(.peopleAsked, now: 1000)), 1014)
+        XCTAssertEqual(try until(Demo.peopleJSON(.peopleAsked, now: 1000, askedFor: 120)), 1120)
+        XCTAssertEqual(Demo.askedSecs(["-demo", "peopleAsked"]), 14)
+        XCTAssertEqual(Demo.askedSecs(["-demo", "peopleAsked", "-demoAskedSecs", "120"]), 120)
+        XCTAssertEqual(Demo.askedSecs(["-demoAskedSecs", "-3"]), 14, "only a positive number of seconds")
+        XCTAssertEqual(Demo.askedSecs(["-demoAskedSecs"]), 14)
+    }
+
     func testThePhase3DemoScreensDecode() throws {
         let asked = try XCTUnwrap(Demo.make(.peopleAsked)).status
         XCTAssertEqual(MachineView(asked).waitsFor(asked.sessions[2])?.name, "avi")
