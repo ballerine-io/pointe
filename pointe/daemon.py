@@ -11250,10 +11250,41 @@ def _nobody_hears(session: Session) -> bool:
 
 def _held_for_screens(session: Session) -> bool:
     """Hold without a call (presence.py): a request of this machine's session waits for the user's screens, a live one
-    or the phone they asked it to wait for, instead of going to its terminal. False with `approvals.hold` = "call"."""
-    return not session.machine and presence.holds(session.harness, PREFS.get("approvals.hold"), PRESENCE.live(),
-                                                  PREFS.get("approvals.hold_for_phone"),
-                                                  session.harness_data.get("entrypoint"))
+    or the phone they asked it to wait for, instead of going to its own prompt. Only for an agent whose own prompt
+    stays answerable meanwhile (its adapter's `held_without_call`). False with `approvals.hold` = "call"."""
+    return not session.machine and presence.holds(harnesses.of(session).held_without_call(session),
+                                                  PREFS.get("approvals.hold"), PRESENCE.live(),
+                                                  PREFS.get("approvals.hold_for_phone"))
+
+
+_APPROVAL_WATCH: dict[str, list] = {}  # session id -> its approvals-only watcher, while no call is up
+
+
+def _approval_watched(session: Session) -> bool:
+    """With no call up nothing follows a Codex or OpenCode session, so its requests would never reach Pointe: while a
+    hold is possible its adapter's approvals-only watcher runs (no record, no feed). Not beside a call's workers or a
+    night shift's watcher, which bring its requests themselves."""
+    return (state.conn is None and not session.machine and not session.followed and session.id not in _NIGHT_WATCH
+            and PREFS.get("approvals.hold") == "present" and vendors.config().get("approvals") != "terminal"
+            and harnesses.of(session).held_without_call(session))
+
+
+async def _approval_watchers() -> None:
+    """Start and stop the approvals-only watchers (_approval_watched). A request one of them already put to the user
+    stays held when it stops: its own task waits on, and its adapter still notices an answer at its prompt."""
+    wanted = {s.id for s in REGISTRY.sessions.values() if _approval_watched(s)}
+    gone = [sid for sid in _APPROVAL_WATCH if sid not in wanted]
+    for sid in gone:
+        tasks = _APPROVAL_WATCH.pop(sid)
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+    for sid in wanted - set(_APPROVAL_WATCH):
+        session = REGISTRY.sessions[sid]
+        coroutines = harnesses.of(session).watch_approvals(session)
+        if coroutines:
+            _APPROVAL_WATCH[sid] = [asyncio.create_task(c) for c in coroutines]
+            logger.info(f"{session.name}: its permission requests are followed with no call (approvals only)")
 
 
 def _held_only_for_screens(session: Session) -> bool:
@@ -11793,6 +11824,9 @@ async def _harness_permission(session: Session, tool_name: str, tool_input: dict
                               run_in: str | None = None) -> str | None:
     """A harness adapter's permission request (OpenCode's permission.asked): the same rules as Claude Code's hook."""
     if session.id not in REGISTRY.sessions or _nobody_hears(session):
+        return None
+    if _held_only_for_screens(session) and not harnesses.of(session).shows_everything(tool_name, tool_input):
+        logger.info(f"permission {session.name}: {tool_name} with no call: its card cannot show the change, its own prompt does")
         return None
     if vendors.config().get("approvals") == "terminal":
         await say(_about(f"[{session.name} needs approval in its terminal] The user chose to approve there. Tell them in "
@@ -13881,6 +13915,7 @@ async def _liveness_round() -> None:
     steps = (("probing sessions", _probe_harnesses), ("reaping sessions", _reap_dead), ("following titles", _follow_titles),
              ("watching machines", _watch_machines), ("following the pairing", _follow_pairing),
              ("rechecking local mode", _recheck_local),
+             ("following requests with no call", _approval_watchers),
              ("telling the call", _notify_call),  # also catches a change of the approvals setting in config.json
              # unplugged mid-call: released within one round
              ("keeping awake", lambda: KEEP_AWAKE.update(state.call_from_elsewhere)))
@@ -14013,6 +14048,7 @@ async def _on_connect(conn: Connection) -> None:
             # Read out in a call that dropped: this call reads it again, and a yes counts only after that read-out.
             session.permission_read_at, session.permission_delivered_at = 0.0, float("inf")
     await _night_watchers(None)  # the call's own workers follow the sessions from here
+    await _approval_watchers()  # and bring their requests
     for session in REGISTRY.sessions.values():
         await _add_worker(session)
     _start_briefs()

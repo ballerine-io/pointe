@@ -6,11 +6,11 @@ is open, the Mac app while it runs, the iPhone app only while it is in the foreg
 after its last report; `foreground: false` ends it at once (the phone going to the background, a page closing).
 Nothing is written to disk: after a restart no screen is live until it reports again.
 
-The rule (`holds`): with no call, a request is held when the setting `approvals.hold` is "present" (the default) and
-a screen is live, or the user turned on "hold for my phone" (`approvals.hold_for_phone`). Otherwise it goes to its
-terminal at once, as before. "call" is the behaviour of 0.12: held only on a call. Only for the agents whose own
-prompt stays answerable while Pointe holds the request (AGENTS, from the day-1 check): an answer at that prompt
-ends the hold and clears the item."""
+The rule (`holds`): with no call, a request is held when its agent can be held so (`held_without_call` of its harness
+adapter: its own prompt stays drawn and answerable while Pointe holds the request, and an answer there ends the hold),
+the setting `approvals.hold` is "present" (the default) and a screen is live, or the user turned on "hold for my phone"
+(`approvals.hold_for_phone`). Otherwise it goes to its own prompt at once, as before. "call" is the behaviour of 0.12:
+held only on a call. Which agents and why: docs/features/inbox.md, "Which agents, and why"."""
 
 import re
 import time
@@ -20,14 +20,6 @@ LIVE_SECS = 30.0  # a screen that reported within this is live
 PING_SECS = 10.0  # how often a live screen reports: three chances inside LIVE_SECS
 SURFACES = ("page", "mac", "phone")
 SETTINGS = ("present", "call")  # approvals.hold
-# The agents whose own terminal prompt stays answerable while Pointe holds the request, and whose answer there ends the
-# hold (checked 2026-12-06 with each agent; tests/e2e/hold_no_call.py). Claude Code: its dialog is drawn while the
-# PermissionRequest hook waits; an answer there does not end the hook, so `answered_at_its_prompt` watches its
-# transcript. Only Claude Code in a terminal (CLAUDE_CODE_ENTRYPOINT "cli", recorded at join): an IDE (VS Code,
-# JetBrains), the desktop app or an unknown kind was not checked, and keeps 0.12. Not Codex or OpenCode: their requests
-# reach Pointe only through a follower of the session, and with no call nothing follows one (a follower would digest
-# every turn through the reader, and parts of it need a call). Their requests stay in their own prompt with no call.
-AGENTS = {"claude-code": frozenset({"cli"})}  # harness: the entrypoints held
 NAMES_SUBAGENTS = (2, 1, 69)  # Claude Code's hooks carry agent_id for a subagent's request from this version (changelog)
 MAX_CLIENTS = 64  # reporting screens kept at once; the oldest goes first
 MAX_ID = 64
@@ -60,10 +52,11 @@ class Presence:
         return [s for s in SURFACES if s in on]
 
 
-def holds(harness: str, setting: str, live: list[str], for_phone: bool, entrypoint: str | None = None) -> bool:
-    """With no call, no night shift and nobody else who could answer: whether a request of this agent, of this kind
-    (`entrypoint`), waits for the user's screens instead of going to its terminal."""
-    return entrypoint in AGENTS.get(harness, ()) and setting == "present" and (bool(live) or for_phone)
+def holds(agent_can: bool, setting: str, live: list[str], for_phone: bool) -> bool:
+    """With no call, no night shift and nobody else who could answer: whether a request waits for the user's screens
+    instead of going to its own prompt. `agent_can`: its agent's own prompt stays answerable while Pointe holds it
+    (the harness adapter's `held_without_call`)."""
+    return agent_can and setting == "present" and (bool(live) or for_phone)
 
 
 def answered_at_its_prompt(transcript: str | None, disconnected, screen_hold):

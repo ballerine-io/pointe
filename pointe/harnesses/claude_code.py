@@ -53,6 +53,13 @@ class ClaudeCode(Harness):
     # turn after the hook runs, so the stop lands at the next tool step; a command already running finishes first.
     interrupts = "next_step"
 
+    def held_without_call(self, session) -> bool:
+        """Only Claude Code in a terminal (CLAUDE_CODE_ENTRYPOINT "cli", recorded at join): its dialog is drawn while
+        the PermissionRequest hook waits on Pointe and answers it (checked 2026-12-06 on 2.1.337), and an answer there
+        moves its transcript (presence.answered_at_its_prompt). An IDE (VS Code, JetBrains), the desktop app or an
+        unknown kind was not checked. Its version (2.1.69, subagents named) is read from the transcript by the hook."""
+        return session.harness_data.get("entrypoint") == "cli"
+
     def __init__(self) -> None:
         self._gone: dict[int, bool] = {}  # pid -> the last probe found it a zombie (or unknown to ps)
         self._roster: dict[str, tuple[float, dict[int, str]]] = {}  # config dir -> when it was read, and pid -> its wait

@@ -107,20 +107,30 @@ def test_only_the_three_surfaces_report_and_the_clients_are_capped():
     assert ("mac", "x" * presence.MAX_ID) in seen._seen
 
 
-@pytest.mark.parametrize("harness,setting,live,phone,held", [
-    ("claude-code", "present", ["page"], False, True),
-    ("codex", "present", ["mac"], True, False),  # followed only on a call: its TUI keeps it (the day-1 check)
-    ("opencode", "present", ["phone"], True, False),
-    ("claude-code", "present", [], False, False),  # nobody looks: the terminal, as before
-    ("claude-code", "present", [], True, True),  # hold for my phone
-    ("claude-code", "call", ["page"], True, False),  # 0.12's behaviour: only a call holds
-    ("hermes", "present", ["page"], True, False),  # an agent not checked for its own prompt: never held for screens
-    ("openclaw", "present", ["page"], False, False),
+@pytest.mark.parametrize("setting,live,phone,held", [
+    ("present", ["page"], False, True),
+    ("present", [], False, False),  # nobody looks: its own prompt, as before
+    ("present", [], True, True),  # hold for my phone
+    ("call", ["page"], True, False),  # 0.12's behaviour: only a call holds
 ])
-def test_the_rule(harness, setting, live, phone, held):
-    assert presence.holds(harness, setting, live, phone, "cli") is held
-    assert presence.holds(harness, setting, live, phone, "claude-vscode") is False
-    assert presence.holds(harness, setting, live, phone) is False  # a kind nobody told us
+def test_the_rule(setting, live, phone, held):
+    assert presence.holds(True, setting, live, phone) is held
+    assert presence.holds(False, setting, live, phone) is False  # an agent whose own prompt was not checked: never
+
+
+@pytest.mark.parametrize("harness,data,held", [
+    ("claude-code", {"entrypoint": "cli"}, True),
+    ("claude-code", {"entrypoint": "claude-vscode"}, False),  # an IDE: not checked
+    ("claude-code", {}, False),  # a kind nobody told us
+    ("hermes", {}, False),  # an agent framework: never held for screens
+    ("openclaw", {}, False),
+])
+def test_which_agents_can_be_held(harness, data, held):
+    """Codex and OpenCode by their version: tests/test_hold_agents.py."""
+    import harnesses
+
+    s = Session(id="x", name="x", cwd="/tmp", pid=0, transcript="", harness=harness, harness_data=dict(data))
+    assert harnesses.of(s).held_without_call(s) is held
 
 
 # ---------- the route, the status and the settings ----------
@@ -356,11 +366,12 @@ def test_a_cut_short_request_can_be_denied_here_but_not_approved(h):
     asyncio.run(go())
 
 
-# ---------- OpenCode and Codex: with no call their prompts stay theirs, a live screen or not ----------
+# ---------- OpenCode and Codex of a version not known to hold: their prompts stay theirs, a live screen or not ----------
 
 def test_opencode_with_no_call_keeps_its_own_prompt_even_with_a_screen_live(h, tmp_path, monkeypatch):
-    """With no call nothing follows an OpenCode session, so its requests never reach Pointe; when something does (a
-    follower left running), Pointe still leaves the request to OpenCode's own prompt."""
+    """An OpenCode whose service names no version (this fake): when a follower brings its request with no call (a
+    night shift's watcher left running), Pointe still leaves it to OpenCode's own prompt. Held ones:
+    tests/test_hold_agents.py."""
     from test_opencode import FakeOpenCode, _serve
 
     monkeypatch.setattr(h.harnesses.HOST, "state_dir", tmp_path)
@@ -393,6 +404,7 @@ def test_opencode_with_no_call_keeps_its_own_prompt_even_with_a_screen_live(h, t
 
 
 def test_codex_with_no_call_keeps_its_own_prompt_even_with_a_screen_live(h, tmp_path, monkeypatch):
+    """A Codex daemon whose version is unknown (this fake): the same, its TUI keeps it."""
     import tempfile
 
     from harnesses.codex import Codex, Connection
