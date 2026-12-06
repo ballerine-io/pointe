@@ -55,6 +55,7 @@ print(json.dumps({
     "config_dir": os.environ["CONFIG_DIR"],
     **({"start": os.environ["START"]} if os.environ.get("START") else {}),
     **({"auto": True} if os.environ.get("AUTO") else {}),
+    **({"entrypoint": os.environ["CLAUDE_CODE_ENTRYPOINT"]} if os.environ.get("CLAUDE_CODE_ENTRYPOINT") else {}),
 }))')"
 
 # The token and the body (it holds the inbox token) go by file descriptor, never on a command line, and only to the

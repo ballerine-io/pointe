@@ -11019,7 +11019,8 @@ def _held_for_screens(session: Session) -> bool:
     """Hold without a call (presence.py): a request of this machine's session waits for the user's screens, a live one
     or the phone they asked it to wait for, instead of going to its terminal. False with `approvals.hold` = "call"."""
     return not session.machine and presence.holds(session.harness, PREFS.get("approvals.hold"), PRESENCE.live(),
-                                                  PREFS.get("approvals.hold_for_phone"))
+                                                  PREFS.get("approvals.hold_for_phone"),
+                                                  session.harness_data.get("entrypoint"))
 
 
 def _held_only_for_screens(session: Session) -> bool:
@@ -11149,6 +11150,8 @@ async def _join(body: dict) -> dict:
         harness_data=body.get("harness_data") if isinstance(body.get("harness_data"), dict) else {})
     if body.get("approvals") is False:  # an attached session where Pointe's PermissionRequest hook does not run
         session.harness_data["approvals"] = False
+    if isinstance(body.get("entrypoint"), str) and body["entrypoint"]:
+        session.harness_data["entrypoint"] = body["entrypoint"][:64]  # CLAUDE_CODE_ENTRYPOINT: "cli" is a terminal
     auto = body.get("auto") is True  # the plugin's SessionStart hook (bin/voice-auto-join), not the user's own join
     started = str(body.get("start") or "") in STARTS
     # The same Claude Code session again: a compaction, a /clear or /resume in the same process (a new id), a reopen
@@ -11157,6 +11160,8 @@ async def _join(body: dict) -> dict:
     if existing:
         for key in ("inbox_socket", "inbox_token", "channel_url", "transcript", "pid", "home"):
             setattr(existing, key, getattr(session, key) or getattr(existing, key))
+        if "entrypoint" in session.harness_data:
+            existing.harness_data["entrypoint"] = session.harness_data["entrypoint"]
         if not auto:
             REGISTRY.joined_by_hand(existing.id, existing.pid, existing.inbox_socket)
         REGISTRY.save()
@@ -11479,15 +11484,22 @@ async def permission_hook(request: Request, authorization: str | None = Header(N
     session = REGISTRY.find(p.get("session_id"))  # after a /clear the hook carries the session's new id
     if session is None or session.channel_url or _nobody_hears(session):
         return {}
-    if p.get("agent_id") and _held_only_for_screens(session):
-        return {}  # a subagent runs in the background: its dialog is not drawn in the main view (2026-12-06), as in 0.12
+    transcript = p.get("transcript_path") if isinstance(p.get("transcript_path"), str) and p.get("transcript_path") \
+        else current_transcript(session)  # the file it writes now: session.transcript is refreshed only on a call
+    if _held_only_for_screens(session):
+        # A subagent runs in the background: its dialog is not drawn in the main view (2026-12-06). Its hook names it
+        # (agent_id) from Claude Code 2.1.69; an older or unknown one cannot be told apart. Either way: 0.12, its terminal.
+        if p.get("agent_id"):
+            logger.info(f"permission {session.name}: a subagent's request (agent_id, {p.get('agent_type')}) stays with its terminal")
+            return {}
+        if (presence.version_of(transcript) or (0,)) < presence.NAMES_SUBAGENTS:
+            logger.info(f"permission {session.name}: its Claude Code does not name a subagent's request: its terminal's")
+            return {}
     # Claude Code's hook is its adapter's approval path: the same rules as any harness's (_harness_permission)
     run_in = p.get("cwd") if isinstance(p.get("cwd"), str) else None  # the shell's folder now: a cd earlier persists
     rephrase = _rephrase_first(session, str(p.get("tool_name")), p.get("tool_input") or {}, run_in)
     if rephrase is not None:
         return rephrase
-    transcript = p.get("transcript_path") if isinstance(p.get("transcript_path"), str) and p.get("transcript_path") \
-        else current_transcript(session)  # the file it writes now: session.transcript is refreshed only on a call
     gone = presence.answered_at_its_prompt(transcript, request.is_disconnected, lambda: _held_only_for_screens(session))
     verdict = await _harness_permission(session, str(p.get("tool_name")), p.get("tool_input") or {}, gone, run_in=run_in)
     if verdict is None:
@@ -11881,19 +11893,22 @@ async def approve(request: Request):
         raise HTTPException(status_code=409, detail="that request is no longer pending")
     if not online(session):
         raise HTTPException(status_code=409, detail=f"{session.machine} is offline: answer it in its terminal")
+    request_id = session.permission_id  # the one the client named (checked above)
     if await _answered_at_its_prompt(session):
         raise HTTPException(status_code=409, detail="it was answered in its terminal")
+    if session.permission_id != request_id:  # another came while it was checked: never answer a request nobody saw
+        raise HTTPException(status_code=409, detail="that request is no longer pending")
     first = _asked_first(session) if session.machine else None  # at their own machine the owner's tap always counts
     if first:
         raise HTTPException(status_code=409, detail=f"{first['name']} is asked first. You can answer in a moment.")
     if decision == "allow" and session.permission_truncated:  # what runs is not all on the card: approve where it is
         raise HTTPException(status_code=409, detail="this request came cut short: approve it in its terminal, or deny it here")
     notified = p.get("via") == "notification"  # an action on a notification: the phone could not ask for Face ID
-    if notified and decision == "allow" and not (PREFS.get("alerts.watch_approve") and alerts.approvable(session.id, session.permission_id)):
+    if notified and decision == "allow" and not (PREFS.get("alerts.watch_approve") and alerts.approvable(session.id, request_id)):
         raise HTTPException(status_code=403, detail="approve this one in the app or on the page")
-    if approvals.shows_another_action(ATTENTION, session, session.permission_id, p.get("action_digest")):
+    if approvals.shows_another_action(ATTENTION, session, request_id, p.get("action_digest")):
         raise HTTPException(status_code=409, detail="that request changed: look at it again before you answer")
-    if not await _apply_answer(session, session.permission_id, decision, "from a notification" if notified else "tapped",
+    if not await _apply_answer(session, request_id, decision, "from a notification" if notified else "tapped",
                                via=attention.tap_via(request), digest=p.get("action_digest")):
         raise HTTPException(status_code=502, detail="the answer did not reach the session; answer in its terminal")
     return {"ok": True}

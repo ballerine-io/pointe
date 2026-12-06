@@ -18,7 +18,15 @@ import guards  # noqa: E402
 import presence  # noqa: E402
 import skew  # noqa: E402
 from sessions import Session  # noqa: E402
-from test_orchestrator import add, d, fake_conn  # noqa: E402,F401  (d is a fixture)
+from test_orchestrator import add as _add, d, fake_conn  # noqa: E402,F401  (d is a fixture)
+
+
+def add(d, *a, entrypoint: str | None = "cli", **k) -> Session:
+    """A session as a Claude Code in a terminal joins it: its entrypoint, from CLAUDE_CODE_ENTRYPOINT, is `cli`."""
+    s = _add(d, *a, **k)
+    if entrypoint:
+        s.harness_data["entrypoint"] = entrypoint
+    return s
 
 
 class Clock:
@@ -36,6 +44,9 @@ def h(d, monkeypatch):
     monkeypatch.setattr(d, "PRESENCE", presence.Presence(clock))
     d.PRESENCE.test_clock = clock
     return d
+
+
+LINE = '{"type": "assistant", "version": "2.1.337"}\n'  # each line Claude Code writes names its version
 
 
 def page(d, on: bool = True, client: str = "") -> None:
@@ -107,7 +118,9 @@ def test_only_the_three_surfaces_report_and_the_clients_are_capped():
     ("openclaw", "present", ["page"], False, False),
 ])
 def test_the_rule(harness, setting, live, phone, held):
-    assert presence.holds(harness, setting, live, phone) is held
+    assert presence.holds(harness, setting, live, phone, "cli") is held
+    assert presence.holds(harness, setting, live, phone, "claude-vscode") is False
+    assert presence.holds(harness, setting, live, phone) is False  # a kind nobody told us
 
 
 # ---------- the route, the status and the settings ----------
@@ -417,7 +430,7 @@ def test_codex_with_no_call_keeps_its_own_prompt_even_with_a_screen_live(h, tmp_
 
 def test_claude_codes_hook_held_with_no_call_is_handed_back_once_its_transcript_moves(h, tmp_path):
     transcript = tmp_path / "cc.jsonl"
-    transcript.write_text('{"type": "assistant"}\n')
+    transcript.write_text(LINE)
     s = add(h, "cc-1", "billing", transcript=str(transcript))
     page(h)
 
@@ -478,8 +491,8 @@ def test_a_session_moved_to_a_new_file_is_watched_in_the_file_the_hook_names(h, 
     """After /clear or /resume with no call, session.transcript still names the old file: the hook's own
     transcript_path is the one its dialog's answer is written to."""
     old, new = tmp_path / "old.jsonl", tmp_path / "new.jsonl"
-    old.write_text("x\n")
-    new.write_text("y\n")
+    old.write_text(LINE)
+    new.write_text(LINE)
     s = add(h, "cc-1", "billing", transcript=str(old))
     page(h)
 
@@ -504,8 +517,8 @@ def test_a_session_moved_to_a_new_file_is_watched_in_the_file_the_hook_names(h, 
 
 def test_with_no_path_in_the_hook_the_file_the_session_writes_now_is_watched(h, tmp_path, monkeypatch):
     old, new = tmp_path / "old.jsonl", tmp_path / "new.jsonl"
-    old.write_text("x\n")
-    new.write_text("y\n")
+    old.write_text(LINE)
+    new.write_text(LINE)
     s = add(h, "cc-1", "billing", transcript=str(old))
     monkeypatch.setattr(h, "current_transcript", lambda session: str(new) if session is s else session.transcript)
     page(h)
@@ -526,7 +539,7 @@ def test_a_subagents_request_with_no_call_stays_with_its_terminal(h, tmp_path):
     """A Task subagent runs in the background: its dialog is not drawn in the main view (checked 2026-12-06), so with
     no call its request is never held for the screens, as in 0.12. Its hook names it with `agent_id`."""
     main = tmp_path / "main.jsonl"
-    main.write_text("x\n")
+    main.write_text(LINE)
     s = add(h, "cc-1", "billing", transcript=str(main))
     page(h)
 
@@ -547,7 +560,7 @@ def test_a_subagents_request_with_no_call_stays_with_its_terminal(h, tmp_path):
 
 def test_a_subagents_request_is_held_as_before_on_a_call(h, tmp_path):
     main = tmp_path / "main.jsonl"
-    main.write_text("x\n")
+    main.write_text(LINE)
     s = add(h, "cc-1", "billing", transcript=str(main))
     h.state.conn = fake_conn()
 
@@ -564,10 +577,12 @@ def test_a_subagents_request_is_held_as_before_on_a_call(h, tmp_path):
 @pytest.mark.parametrize("setting", ["present", "call"])
 @pytest.mark.parametrize("why", ["night shift", "a person"])
 def test_a_night_shift_or_person_hold_never_watches_the_transcript(h, tmp_path, monkeypatch, setting, why):
-    """0.12 exactly: a night shift's request is never handed back, and a request a person on this machine can answer
-    ends only when answered or when its hook drops, whatever the screens and the setting."""
+    """0.12: a night shift's request is never handed back, and a request a person on this machine can answer ends only
+    when answered or when its hook drops, whatever the screens and the setting. A person hold that loses its person
+    goes to its terminal through the people's own path (guests.py), as in 0.12, even with a screen live: it is not
+    turned into a screens hold (not literally the same code path, the same outcome)."""
     transcript = tmp_path / "cc.jsonl"
-    transcript.write_text("x\n")
+    transcript.write_text(LINE)
     s = add(h, "cc-1", "billing", transcript=str(transcript))
     h.PREFS.update({"approvals.hold": setting})
     page(h)
@@ -675,3 +690,124 @@ def test_the_owner_at_this_machine_may_answer_from_the_command_line_while_a_pers
     [row] = h.inbox.needs([entry], [s], working=lambda x: False, online=lambda x: True,
                           asked_first=lambda x: first)["needs_you"]
     assert not row["can_approve"] and "Dana is asked first" in row["why"]
+
+
+
+# ---------- only Claude Code in a terminal: its entrypoint, recorded at join ----------
+
+@pytest.mark.parametrize("entrypoint,held", [("cli", True), ("claude-vscode", False), ("claude-desktop", False),
+                                             (None, False), ("", False)])
+def test_only_a_claude_code_in_a_terminal_is_held_for_the_screens(h, entrypoint, held):
+    """An IDE (VS Code, JetBrains), the desktop app or an unknown kind keeps 0.12: its prompt is its terminal's."""
+    s = add(h, "s1", "billing", entrypoint=entrypoint)
+    page(h)
+    assert h._nobody_hears(s) is (not held)
+
+
+def test_the_join_records_the_entrypoint_and_a_rejoin_updates_it(h, tmp_path):
+    body = {"id": "cc-ep", "name": "billing", "cwd": str(tmp_path), "pid": os.getpid(),
+            "transcript": str(tmp_path / "t.jsonl"), "entrypoint": "cli"}
+
+    async def go():
+        await h._join(body)
+        first = h.REGISTRY.sessions["cc-ep"].harness_data.get("entrypoint")
+        await h._join({**body, "entrypoint": "claude-vscode"})
+        return first, h.REGISTRY.sessions["cc-ep"].harness_data.get("entrypoint")
+
+    assert asyncio.run(go()) == ("cli", "claude-vscode")
+
+
+def test_a_join_with_no_entrypoint_or_a_strange_one_is_not_a_terminal(h, tmp_path):
+    body = {"id": "cc-ep", "name": "billing", "cwd": str(tmp_path), "pid": os.getpid(),
+            "transcript": str(tmp_path / "t.jsonl")}
+
+    async def go(extra):
+        await h._join({**body, **extra})
+        return h.REGISTRY.sessions["cc-ep"].harness_data.get("entrypoint")
+
+    assert asyncio.run(go({})) is None
+    assert asyncio.run(go({"entrypoint": 5})) is None
+    assert asyncio.run(go({"entrypoint": "x" * 500})) == "x" * 64
+
+
+def test_register_session_sends_the_entrypoint_claude_code_gave_it(tmp_path):
+    from test_auto_join_hook import _run, _session_env
+    from test_scripts_token import FakeDaemon
+
+    for entrypoint in ("cli", "claude-vscode", None):
+        fake = FakeDaemon(tmp_path / f"state-{entrypoint}", {"name": "shop", "active": True})
+        try:
+            env = _session_env(fake)
+            if entrypoint is None:
+                env.pop("CLAUDE_CODE_ENTRYPOINT")
+            else:
+                env["CLAUDE_CODE_ENTRYPOINT"] = entrypoint
+            _run(env)
+            body = __import__("json").loads(fake.requests[0]["body"])
+            assert body.get("entrypoint") == entrypoint
+        finally:
+            fake.close()
+
+
+
+# ---------- a Claude Code too old to name a subagent's request is not held ----------
+
+def test_the_version_is_read_from_the_last_line_that_names_one(tmp_path):
+    t = tmp_path / "t.jsonl"
+    t.write_text('{"version": "2.1.60"}\n{"type": "x"}\n{"version":"2.1.337"}\n{"type": "y"}\n')
+    assert presence.version_of(str(t)) == (2, 1, 337)
+    t.write_text('{"type": "no version"}\n')
+    assert presence.version_of(str(t)) is None
+    assert presence.version_of(str(tmp_path / "missing.jsonl")) is None and presence.version_of(None) is None
+
+
+@pytest.mark.parametrize("line,held", [('{"version": "2.1.69"}', True), ('{"version": "2.1.68"}', False),
+                                       ('{"version": "2.0.99"}', False), ('{"type": "no version"}', False)])
+def test_only_a_claude_code_that_names_subagent_requests_is_held(h, tmp_path, line, held):
+    """Claude Code names a subagent's request (agent_id) from 2.1.69 (its changelog): before that, or with no version
+    in the file, a subagent's request could not be told apart, so nothing is held for the screens."""
+    transcript = tmp_path / "cc.jsonl"
+    transcript.write_text(line + "\n")
+    s = add(h, "cc-1", "billing", transcript=str(transcript))
+    page(h)
+
+    async def go():
+        async with client(h, cli=True) as c:
+            hook = _hook(c, transcript_path=str(transcript))
+            try:
+                r = await asyncio.wait_for(asyncio.shield(hook), 1.5)
+                return False, r.json()
+            except asyncio.TimeoutError:
+                s.permission_answer.set_result(None)
+                await hook
+                return True, None
+
+    got_held, reply = asyncio.run(go())
+    assert got_held is held and (held or reply == {})
+
+
+def test_a_tap_answers_only_the_request_it_named_even_if_another_came_while_it_was_checked(h, monkeypatch):
+    """The route awaits the dialog check; a new request that arrives meanwhile is not answered by a tap on the old one."""
+    s = add(h, "s1", "billing")
+    page(h)
+
+    async def go():
+        task = await _held(h, s)
+        old = s.permission_id
+        digest = _item(h, s, old).action_digest
+        newer = asyncio.get_running_loop().create_future()
+
+        async def checked(session):
+            session.permission_id, session.permission_answer = "newer-1", newer  # a second request came meanwhile
+            return False
+
+        monkeypatch.setattr(h, "_answered_at_its_prompt", checked)
+        async with client(h, cli=True) as cli:
+            r = await cli.post("/voice/approve", json={"session": "billing", "request_id": old, "decision": "allow"})
+            assert r.status_code == 409 and not newer.done()  # a client of 0.12 sends no digest: the id alone decides
+            r = await cli.post("/voice/approve", json={"session": "billing", "request_id": old, "decision": "allow",
+                                                       "action_digest": digest})
+        assert r.status_code == 409 and not newer.done()
+        task.cancel()
+
+    asyncio.run(go())
