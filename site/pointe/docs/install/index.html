@@ -274,7 +274,8 @@ only for its keys; <a href="#try-it-for-free-or-cheap">Try it for free or cheap<
 <li>
 <p><strong>Installs</strong> the plugin into Claude Code's plugin folder, or, with <code>install.sh</code> or the Mac app, a checked release into
   <code>~/.pointe/&lt;version&gt;</code>; <a href="https://docs.astral.sh/uv/">uv</a> into <code>~/.local/bin</code> if it
-  is missing (one pinned version, its installer checked against a SHA-256 first); about 180 MB of Python packages on
+  is missing (one pinned version, its installer checked against a SHA-256 first, and two lines in your shell's startup
+  file when <code>~/.local/bin</code> is not on your PATH); about 180 MB of Python packages on
   the first run (about 530 MB on disk); and <code>~/.local/bin/pointe</code>, so <code>pointe</code> is a command in your terminal.</p>
 </li>
 <li>
@@ -291,7 +292,7 @@ only for its keys; <a href="#try-it-for-free-or-cheap">Try it for free or cheap<
   runs <code>caffeinate -i</code> so the Mac does not sleep under the call. After you pair a phone it also listens on port 7443.</p>
 </li>
 <li>
-<p><strong>Stores</strong> your keys in the macOS Keychain only, as <code>pointe.&lt;vendor&gt;-api-key</code>; settings, logs and a journal of each
+<p><strong>Stores</strong> your keys in the macOS Keychain only, as <code>pointe.&lt;vendor&gt;-api-key</code> (an agent's as <code>pointe.agent.&lt;name&gt;</code>); settings, logs and a journal of each
   call in <code>~/.claude-voice</code> (the journal rotates at 20 MB).</p>
 </li>
 <li>

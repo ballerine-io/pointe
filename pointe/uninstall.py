@@ -28,18 +28,20 @@ from footprint import (KEY_VENDORS, LINK_MARK, MAC_APP_ID, RC_MARK, SINK_ITEMS, 
 
 
 def _without_alias(text: str) -> str:
-    """The file without the two lines `pointe setup codex` added: the mark and the alias under it."""
-    lines, out, skip = text.splitlines(keepends=True), [], False
+    """The file without the lines Pointe added under a mark of its own: the codex alias (`pointe setup codex`) and the
+    PATH line (bin/install-uv), each the mark and the line under it."""
+    lines, out, skip = text.splitlines(keepends=True), [], ""
     for line in lines:
-        if line.startswith(RC_MARK):
-            skip = True
+        mark = "alias codex=" if line.startswith(RC_MARK) else "export PATH=" if line.startswith(footprint.PATH_MARK) else ""
+        if mark:
+            skip = mark
             if out and out[-1].strip() == "":
                 out.pop()  # the blank line written before the mark
             continue
-        if skip and line.startswith("alias codex="):
-            skip = False
+        if skip and line.startswith(skip):
+            skip = ""
             continue
-        skip = False
+        skip = ""
         out.append(line)
     return "".join(out)
 

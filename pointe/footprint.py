@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT / "pointe"))  # run with python -I
 import shell_alias  # noqa: E402  (standard library only too)
 
 LINK_MARK = "# Written by Pointe (bin/link-pointe)"
+PATH_MARK = "# Written by Pointe (bin/install-uv): ~/.local/bin"  # the two lines install-uv adds when it installs uv
 RC_MARK = "# Pointe: codex runs on Codex's shared app-server"  # terminal_setup.RC_MARK starts so (tests/test_install.py)
 KEY_VENDORS = ("gemini", "openai", "anthropic", "soniox", "elevenlabs", "cartesia", "deepgram")  # vendors.KEYS (tests/test_uninstall.py)
 SINK_ITEMS = ("pointe.sink.ntfy-token", "pointe.sink.telegram-token", "pointe.sink.webhook-url",
@@ -260,7 +261,8 @@ def _rc_files() -> list[tuple[Path, list[str]]]:
         except OSError:
             continue
         what = (["the codex alias (pointe setup codex)"] if RC_MARK in text else []) + \
-               ([f"the {name} shortcut (pointe alias)"] if (name := shell_alias.installed(text)) else [])
+               ([f"the {name} shortcut (pointe alias)"] if (name := shell_alias.installed(text)) else []) + \
+               (["the line that puts ~/.local/bin on the PATH (bin/install-uv, when it installed uv)"] if PATH_MARK in text else [])
         if what and rc.resolve() not in seen:
             seen.add(rc.resolve())
             found.append((rc, what))
@@ -406,7 +408,8 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
     if opencode.exists():
         own.append(Item(f"{opencode} (/voice in OpenCode)", path=opencode))
     for rc, what in _rc_files():
-        own.append(Item(f"{' and '.join(what).capitalize()} in {rc}", rc=rc))
+        said = ", ".join(what[:-1]) + " and " + what[-1] if len(what) > 1 else what[0]
+        own.append(Item(f"{said[:1].upper()}{said[1:]} in {rc}", rc=rc))
     if pointe_home().exists():
         own.append(Item(f"{pointe_home()} ({_size(pointe_home())}: the standalone install, with its Python)",
                         path=pointe_home(), last=True))

@@ -12,8 +12,8 @@ set -- "$STATE"/stop/*
 # that ended (killed, the Mac restarted) is dropped here, so it never ends a turn of a session resumed later, and the
 # check above goes back to ending in the shell.
 live() {
-  local at pid
-  read -r at pid _ <"$1" 2>/dev/null || return 1
+  local at="" pid=""
+  read -r at pid _ <"$1" 2>/dev/null  # no final newline: read fails, and the words are still set
   case "$pid" in ''|*[!0-9]*) return 1 ;; esac
   kill -0 "$pid" 2>/dev/null && ps -o command= -p "$pid" 2>/dev/null | grep -q 'pointe/daemon\.py'
 }

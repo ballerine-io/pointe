@@ -71,9 +71,29 @@ def _covered(path: Path, groups: dict) -> bool:
     return False
 
 
+def _install_uv(box, path: str | None = None) -> subprocess.CompletedProcess:
+    """bin/install-uv as on a Mac without uv: curl and shasum are fakes (the installer they hand over passes the pinned
+    SHA-256, records its arguments and puts a uv in ~/.local/bin), so nothing is downloaded."""
+    pinned = re.search(r'INSTALLER_SHA256="([0-9a-f]{64})"', (ROOT / "bin" / "install-uv").read_text()).group(1)
+    args = box.home.parent / "uv-installer-args"
+    (box.fake / "curl").write_text(f"""#!/bin/sh
+while [ "$1" != -o ]; do shift; done
+cat > "$2" <<'EOF2'
+echo "$*" > "{args}"
+mkdir -p "$HOME/.local/bin" && printf '#!/bin/sh\\necho "uv 0.12.21"\\n' > "$HOME/.local/bin/uv" && chmod 755 "$HOME/.local/bin/uv"
+EOF2
+""")
+    (box.fake / "shasum").write_text(f'#!/bin/sh\necho "{pinned}  $3"\n')
+    for name in ("curl", "shasum"):
+        (box.fake / name).chmod(0o755)
+    env = {**box.env, "PATH": path or box.env["PATH"]}
+    return subprocess.run([str(ROOT / "bin" / "install-uv")], env=env, capture_output=True, text=True, timeout=60)
+
+
 def _run_the_writers(box) -> None:
     """Each thing Pointe does that writes outside its folder and runs offline, as a person would start it."""
     env = box.env
+    assert _install_uv(box).returncode == 0  # /pointe:setup, install.sh: uv when it is missing, then link-pointe
     subprocess.run([str(ROOT / "bin" / "link-pointe"), "--quiet"], env=env, check=True)  # install-uv, install.sh, each start
     assert shell_alias.install("cc", env=env, compiler=False) == 0  # pointe alias install
     import terminal_setup
@@ -138,7 +158,8 @@ def test_every_file_pointe_writes_outside_its_folder_is_listed(box):
     for path in planted + [box.home / ".local" / "bin" / "pointe"]:
         top = next(i.path for items in groups.values() for i in items if i.path and (i.path == path or i.path in path.parents))
         assert footprint._tilde(str(top)) in shown, top
-    assert "The codex alias (pointe setup codex) and the cc shortcut (pointe alias) in ~/.zshrc" in shown
+    assert ("The codex alias (pointe setup codex), the cc shortcut (pointe alias) and the line that puts ~/.local/bin "
+            "on the PATH (bin/install-uv, when it installed uv) in ~/.zshrc") in shown
 
 
 def test_uninstall_leaves_none_of_the_listed_files(box, capsys):
@@ -155,7 +176,9 @@ def test_uninstall_leaves_none_of_the_listed_files(box, capsys):
     for path in (box.home / ".local/bin/pointe", box.home / ".config/opencode/plugins/pointe-voice.ts",
                  box.home / ".claude/plugins/cache/pointe", box.home / ".pointe", box.state):
         assert not path.exists(), path
-    assert shell_alias.installed((box.home / ".zshrc").read_text()) is None and footprint.RC_MARK not in (box.home / ".zshrc").read_text()
+    rc = (box.home / ".zshrc").read_text()
+    assert shell_alias.installed(rc) is None and footprint.RC_MARK not in rc and footprint.PATH_MARK not in rc, rc
+    assert ".local/bin" not in rc, rc
     for shared in (".cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo", ".cache/pipecat/kokoro-onnx",
                    ".cache/huggingface/xet", ".cache/huggingface/hub/models--someone--chosen-4bit"):
         assert (box.home / shared).exists(), f"shared: only on its own yes: {shared}"
@@ -231,6 +254,40 @@ def test_a_pointe_command_or_a_plugin_folder_that_is_not_pointes_is_not_listed(b
     (box.home / ".local" / "bin" / "pointe").write_text("#!/bin/sh\necho another tool\n")
     (box.home / ".claude" / "plugins" / "cache" / "someone-else" / "pointe").mkdir(parents=True)
     assert not [i for i in footprint.plan()["own"] if i.shown and i.path != box.state]
+
+
+# ---------- uv's installer ----------
+
+def test_uvs_installer_never_edits_a_startup_file_and_pointe_adds_its_own_two_lines_once(box):
+    got = _install_uv(box)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "--no-modify-path" in (box.home.parent / "uv-installer-args").read_text().split()
+    rc = (box.home / ".zshrc").read_text()
+    assert rc.count(footprint.PATH_MARK) == 1 and 'export PATH="$HOME/.local/bin:$PATH"' in rc
+    assert not (box.home / ".local" / "bin" / "env").exists()
+    (box.home / ".local" / "bin" / "uv").unlink()
+    assert _install_uv(box).returncode == 0 and (box.home / ".zshrc").read_text().count(footprint.PATH_MARK) == 1
+
+
+def test_with_local_bin_on_the_path_already_no_line_is_added(box):
+    assert _install_uv(box, path=f"{box.fake}:{box.home}/.local/bin:/usr/bin:/bin").returncode == 0
+    assert not (box.home / ".zshrc").exists()
+
+
+@pytest.mark.parametrize("shell,profile", [("/bin/zsh", None), ("/bin/bash", None), ("/bin/bash", "export X=1\n"),
+                                           ("/bin/bash", ". ~/.bashrc\n"), ("/usr/bin/fish", None)])
+def test_install_uv_picks_the_startup_file_shell_alias_does(box, shell, profile):
+    if profile is not None:
+        (box.home / ".bash_profile").write_text(profile)
+    box.env["SHELL"] = shell
+    _install_uv(box)
+    written = sorted(p.name for p in box.home.iterdir() if p.is_file() and footprint.PATH_MARK in p.read_text())
+    expected = shell_alias.rc_file({"SHELL": shell, "HOME": str(box.home)})
+    assert written == ([expected.name] if expected else []), (written, expected)
+
+
+def test_the_mark_is_install_uvs():
+    assert footprint.PATH_MARK in (ROOT / "bin" / "install-uv").read_text()
 
 
 # ---------- keys ----------
@@ -470,6 +527,22 @@ def test_each_hook_is_listed_with_what_it_does():
                 assert script in footprint.DOES, f"{script}: say what it does in footprint.DOES"
                 assert any(line.split()[:2] == [event, script] for line in lines), (event, script)
     assert footprint.hook_count(ROOT / "hooks" / "hooks.json") == sum(1 for line in lines if line.split()[0] in events)
+
+
+def test_with_pointe_stopped_the_permission_hook_never_runs_lsof(box):
+    """Set up, then stopped: a pid file whose process is gone. lsof (100 to 200 ms) is not needed to know nothing of
+    ours listens."""
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    (box.state / "token").write_text("t")
+    (box.state / "daemon.pid").write_text(f"{gone.pid}\n")
+    calls = box.home.parent / "lsof-calls"
+    for name in ("lsof", "ss", "curl"):
+        (box.fake / name).write_text(f'#!/bin/sh\necho {name} >> "{calls}"\nexit 1\n')
+        (box.fake / name).chmod(0o755)
+    for script in ("voice-permission-hook", "voice-ours"):
+        got = subprocess.run([str(ROOT / "bin" / script)], env=box.env, input="{}", capture_output=True, text=True, timeout=30)
+        assert got.stdout == "" and not calls.exists(), (script, calls.read_text() if calls.exists() else "")
 
 
 # ---------- hosts ----------

@@ -7,7 +7,32 @@ set -euo pipefail
 UV_VERSION="0.12.21"  # the same version as .github/workflows/test.yml and tests/e2e/linux_node/*Dockerfile; tests/test_supply_chain.py checks
 INSTALLER_SHA256="0722d6c438395e39e1c27a86a79054d3b2820dd9399c7f8b0f6f84cd27ce36c3"  # of https://astral.sh/uv/0.12.21/install.sh
 INSTALLER_URL="https://astral.sh/uv/$UV_VERSION/install.sh"
+BEFORE="$PATH"  # this terminal's PATH, as the person's shell set it
 PATH="$PATH:$HOME/.local/bin"
+# uv's installer runs with --no-modify-path: it would write ~/.local/bin/env and a line into several shell startup
+# files, which nothing could tell from the person's own and `pointe uninstall` would have to leave. When ~/.local/bin is
+# not on the PATH, Pointe adds its own two lines to the one startup file the shell reads (the file shell_alias.rc_file
+# picks), under this mark: pointe footprint lists them and pointe uninstall takes them out.
+PATH_MARK="# Written by Pointe (bin/install-uv): ~/.local/bin, where uv and pointe are, on the PATH"
+rc_file() {
+  case "$(basename "${SHELL:-}")" in
+    zsh) echo "${ZDOTDIR:-$HOME}/.zshrc" ;;
+    bash) if [ -f "$HOME/.bash_profile" ] && ! grep -qF .bashrc "$HOME/.bash_profile"; then echo "$HOME/.bash_profile"
+          else echo "$HOME/.bashrc"; fi ;;
+  esac
+}
+on_path() {
+  case ":$BEFORE:" in *":$HOME/.local/bin:"*) return 0 ;; esac
+  local rc; rc="$(rc_file)"
+  [ -n "$rc" ] && grep -qsF "$PATH_MARK" "$rc"
+}
+add_path() {
+  on_path && return 0
+  local rc; rc="$(rc_file)"
+  if [ -z "$rc" ]; then echo "note     add $HOME/.local/bin to your shell's PATH, so uv and pointe are found"; return 0; fi
+  printf '\n%s\nexport PATH="$HOME/.local/bin:$PATH"\n' "$PATH_MARK" >>"$rc"
+  echo "ok       $rc puts ~/.local/bin on the PATH from the next terminal (pointe uninstall removes the two lines)"
+}
 
 if command -v uv >/dev/null 2>&1; then
   HAVE="$(uv --version | cut -d' ' -f2)"
@@ -24,6 +49,7 @@ if [ "$GOT" != "$INSTALLER_SHA256" ]; then
   echo "install-uv: the installer for uv $UV_VERSION does not match its pinned SHA-256 (got $GOT); not running it" >&2
   exit 1
 fi
-sh "$WORK/install.sh" --quiet
+sh "$WORK/install.sh" --quiet --no-modify-path
 echo "ok       uv $UV_VERSION installed in $HOME/.local/bin (the installer and the binary were both checked against pinned SHA-256s)"
+add_path
 exec "$(dirname "${BASH_SOURCE[0]}")/link-pointe"

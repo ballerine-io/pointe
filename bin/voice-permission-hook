@@ -4,6 +4,10 @@
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
 PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
 [ -r "$STATE/token" ] || exit 0
+# Set up, and Pointe stopped: no process behind the pid file, so the prompt stays in the terminal at once (voice-ours
+# would say the same after lsof, 100 to 200 ms later: docs/security/footprint.md).
+PID=""; read -r PID 2>/dev/null <"$STATE/daemon.pid"  # no final newline: read fails, and PID is still set
+[ -n "$PID" ] && kill -0 "$PID" 2>/dev/null || exit 0
 # The reply can approve a tool call, so it must come from our daemon (or node), not from whatever holds the port now.
 # No lsof (a Linux box): ss, then /proc; with none of them, nothing is forwarded.
 BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"

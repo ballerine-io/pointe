@@ -39,5 +39,5 @@ quiet "${1:-}" && exit 0
 echo "ok       pointe is a command now: $LINK runs Pointe (pointe uninstall removes it)"
 case ":$PATH:" in
   *":$DIR:"*) ;;
-  *) echo "note     $DIR is not on this terminal's PATH yet: open a new terminal (uv's installer adds it), or run $LINK" ;;
+  *) echo "note     $DIR is not on this terminal's PATH: open a new terminal if setup just added it, or run $LINK" ;;
 esac
