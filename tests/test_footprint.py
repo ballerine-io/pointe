@@ -457,6 +457,25 @@ def test_the_agent_item_names_follow_agents_py(box):
     assert footprint.agent_prefix() == agents.item_prefix() != "pointe.agent."
 
 
+def test_the_standalone_install_is_listed_with_its_python_and_the_link_claude_code_reads_the_plugin_through(box, capsys):
+    """install.sh keeps each version's Python in ~/.pointe/.venvs/<version> and points ~/.pointe/.claude-marketplace at
+    the version installed; Claude Code copies the plugin from there into its cache. All of it goes."""
+    import uninstall
+
+    install = box.home / ".pointe"
+    (install / "0.13.0" / ".claude-plugin").mkdir(parents=True)
+    (install / ".venvs" / "0.13.0" / "bin").mkdir(parents=True)
+    (install / ".claude-marketplace").symlink_to("0.13.0")
+    cache = box.home / ".claude" / "plugins" / "cache" / "pointe" / "pointe" / "0.13.0"
+    (cache / "hooks").mkdir(parents=True)
+    (cache / "hooks" / "hooks.json").write_text((ROOT / "hooks" / "hooks.json").read_text())
+    shown = "\n".join(footprint.report())
+    assert "~/.pointe (" in shown and ".venvs/<version>" in shown and ".claude-marketplace" in shown, shown
+    assert "~/.claude/plugins/cache/pointe" in shown
+    assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
+    assert not install.exists() and not install.is_symlink()
+
+
 # ---------- alert sinks ----------
 
 def test_the_sinks_secrets_are_pointes_keys_listed_by_what_each_holds_and_deleted_on_their_yes(box, capsys):

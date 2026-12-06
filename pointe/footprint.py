@@ -509,7 +509,8 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
         said = ", ".join(what[:-1]) + " and " + what[-1] if len(what) > 1 else what[0]
         own.append(Item(f"{said[:1].upper()}{said[1:]} in {rc}", rc=rc))
     if pointe_home().exists():
-        own.append(Item(f"{pointe_home()} ({_size(pointe_home())}: the standalone install, with its Python)",
+        own.append(Item(f"{pointe_home()} ({_size(pointe_home())}: the standalone install: each version, its Python in "
+                        f".venvs/<version>, and .claude-marketplace, the link Claude Code reads the plugin through)",
                         path=pointe_home(), last=True))
     own += _plugin_items()
     keys, other_keys = key_items(in_keychain) if keys else ([], [])
