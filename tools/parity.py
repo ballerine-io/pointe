@@ -715,7 +715,7 @@ LINUX_BRANCHES: dict[str, Branch] = {
     "footprint.py:keychain_entries": B("path", SETUP_ONLY + "; the login keyring is searched for application=pointe "
                                        "(secret-tool hands over the values too; only the names are kept)"),
     "footprint.py:report": B("path", SETUP_ONLY + "; the keys' heading says secret-tool hands over each value"),
-    "uninstall.py:<module>": B("path", SETUP_ONLY + "; the keys are in the login keyring, and the words say so"),
+    "uninstall.py:_store": B("path", SETUP_ONLY + "; the keys are in the login keyring, and the words say so"),
     "footprint.py:key_items": B("path", SETUP_ONLY + "; they are called keyring items"),
     "footprint.py:launch_agent_loaded": B("path", SETUP_ONLY + "; there is no launchd agent to list (mac.keep)"),
     "uninstall.py:main": B("path", SETUP_ONLY + "; no Mac app, so no login items to unregister and no System Settings step"),

@@ -432,7 +432,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `terminal_setup.py:chrome` | path | none | not a feature row: the terminal setup and uninstall, run once; Chrome or Chromium is looked up on the PATH |
 | `terminal_setup.py:desktop` | path | none | not a feature row: the terminal setup and uninstall, run once; a screen exists only in a desktop session (DISPLAY, WAYLAND_DISPLAY) |
 | `terminal_setup.py:first_setup` | path | none | not a feature row: the terminal setup and uninstall, run once; it says "this machine" and does not require Chrome first |
-| `uninstall.py:<module>` | path | none | not a feature row: the terminal setup and uninstall, run once; the keys are in the login keyring, and the words say so |
+| `uninstall.py:_store` | path | none | not a feature row: the terminal setup and uninstall, run once; the keys are in the login keyring, and the words say so |
 | `uninstall.py:main` | path | none | not a feature row: the terminal setup and uninstall, run once; no Mac app, so no login items to unregister and no System Settings step |
 | `uninstall.py:remove` | path | none | not a feature row: the terminal setup and uninstall, run once; keyring items are removed with secret-tool |
 | `vendors.py:_local_ears` | path | `local-mode` | local ears are faster-whisper instead of MLX Whisper |

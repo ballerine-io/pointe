@@ -287,6 +287,7 @@ def test_uvs_own_path_lines_are_listed_as_kept_and_uninstall_leaves_them(box, ca
     assert {p: p.read_text() for p in written} == written
 
 
+@pytest.mark.keychain  # calls code that would run the keychain tool (tests/test_keychain_guard.py)
 def test_uninstall_replaces_a_startup_file_whole_or_leaves_it(box):
     """A shell startup file cut short would break every new terminal: the edited text is written beside it and renamed
     over it (shell_alias._write), so a failure leaves the file as it was."""
@@ -435,6 +436,7 @@ def test_on_linux_the_keyring_is_searched_for_pointes_items_only_and_the_words_s
     assert "values never read" not in keys_header and "not shown or kept" in keys_header, keys_header
 
 
+@pytest.mark.keychain  # calls code that would run the keychain tool (tests/test_keychain_guard.py)
 def test_a_key_saved_on_linux_carries_pointes_application_attribute(monkeypatch):
     import keys
 
@@ -504,6 +506,7 @@ def test_a_debug_build_whose_code_is_in_a_dylib_beside_the_executable_counts(box
     assert footprint.supports_unregister(macos.parent.parent)
 
 
+@pytest.mark.keychain  # calls code that would run the keychain tool (tests/test_keychain_guard.py)
 def test_an_app_that_hangs_on_the_flag_is_cut_off_in_seconds(box):
     import uninstall
 
