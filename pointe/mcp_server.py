@@ -35,6 +35,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # run with python -I: its own folder is not on the path
+import childenv  # noqa: E402
 import skew  # noqa: E402
 
 MODERN = ("2026-07-28",)
@@ -114,7 +115,7 @@ class Daemon:
         """What listens on the port is Pointe (bin/voice-ours): never send the token to another program there."""
         try:
             return subprocess.run([str(self.bin / "voice-ours")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL, timeout=10).returncode == 0
+                                  stderr=subprocess.DEVNULL, timeout=10, env=childenv.child_env()).returncode == 0
         except (OSError, subprocess.SubprocessError):
             return False
 
