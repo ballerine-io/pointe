@@ -598,6 +598,18 @@ def _standalone(box) -> tuple[Path, Path]:
     return install, calls
 
 
+def test_a_linked_pointe_home_is_removed_as_a_link_and_its_target_is_said_to_be_kept(box, capsys):
+    import uninstall
+
+    target = box.home.parent / "elsewhere"
+    (target / "0.13.0").mkdir(parents=True)
+    (box.home / ".pointe").symlink_to(target)
+    item = next(i for i in footprint.plan()["own"] if i.path == box.home / ".pointe")
+    assert f"a link to {target}: pointe uninstall removes the link only; {target} is kept (rm -r {target})" in item.what, item.what
+    uninstall.main(["--yes"])
+    assert not (box.home / ".pointe").is_symlink() and (target / "0.13.0").is_dir()
+
+
 def test_claude_code_removes_the_plugin_before_the_install_its_marketplace_links_to_is_deleted(box, capsys):
     import uninstall
 
@@ -666,6 +678,10 @@ def test_the_hosts_a_sink_contacts_are_said_only_while_it_is_on(box):
     assert "ntfy: on, posts to ntfy.sh" in shown and "Telegram" not in after and "Webhook" not in after, "off: not said"
     prefs.write_text(json.dumps({"sinks.ntfy": True, "sinks.ntfy_server": "https://ntfy.example.org/", "sinks.ntfy_topic": "t",
                                  "sinks.telegram": True, "sinks.telegram_chat": "42", "sinks.webhook": True}))
+    shown = lines()
+    assert "Telegram: on, but its bot token is not in the Keychain: it contacts nothing" in shown, shown
+    assert "Webhook: on, but its URL is not in the Keychain: it contacts nothing" in shown, shown
+    box.monkeypatch.setattr(footprint, "_in_keychain", lambda name: name in footprint.SINK_ITEMS)
     shown = lines()
     assert "ntfy: on, posts to ntfy.example.org" in shown and "Telegram: on, posts to api.telegram.org" in shown
     assert "Webhook: on, posts to the host of its URL" in shown and "not read here" in shown

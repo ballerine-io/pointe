@@ -234,10 +234,11 @@ nothing is piped into a shell. It runs as you, with no <code>sudo</code>, shows 
 <p>Unpacks it into <code>~/.pointe/&lt;version&gt;</code>.</p>
 </li>
 <li>
-<p>Installs uv into <code>~/.local/bin</code> if it is missing, the same checked way the plugin does (<code>bin/install-uv</code>). When a new
-   terminal would not have <code>~/.local/bin</code> on its PATH (asked of your login shell), it runs <code>uv tool update-shell</code>,
-   uv's own command, which adds uv's own line to <code>.zshenv</code> (zsh), <code>.bashrc</code> and <code>.bash_profile</code> (bash) or fish's
-   <code>config.fish</code>. <code>pointe uninstall</code> keeps that line: uv, <code>claude</code> and other tools live in <code>~/.local/bin</code> too.</p>
+<p>Installs uv into <code>~/.local/bin</code> if it is missing, the same checked way the plugin does (<code>bin/install-uv</code>). Then it
+   starts your login shell once, as a new terminal would (its startup files run; stopped after 20 seconds), to read
+   its PATH. When that lacks <code>~/.local/bin</code>, it runs <code>uv tool update-shell</code>, uv's own command, which adds uv's own line
+   to <code>.zshenv</code> (zsh), <code>.bashrc</code> and <code>.bash_profile</code> (bash) or fish's <code>config.fish</code>. <code>pointe uninstall</code> keeps that
+   line: uv, <code>claude</code> and other tools live in <code>~/.local/bin</code> too.</p>
 </li>
 <li>
 <p>Installs Pointe's Python packages into <code>~/.pointe/.venvs/&lt;version&gt;</code> (linked as <code>~/.pointe/&lt;version&gt;/.venv</code>, so

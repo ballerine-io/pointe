@@ -528,7 +528,11 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
         said = ", ".join(what[:-1]) + " and " + what[-1] if len(what) > 1 else what[0]
         own.append(Item(f"{said[:1].upper()}{said[1:]} in {rc}", rc=rc))
     own += _plugin_items()  # before ~/.pointe: Claude Code reads the plugin through its .claude-marketplace link
-    if pointe_home().exists():
+    if pointe_home().is_symlink():  # as the state folder: the link goes, what it points at is said
+        target = pointe_home().resolve()
+        own.append(Item(f"{pointe_home()} (the standalone install, a link to {target}: pointe uninstall removes the link "
+                        f"only; {target} is kept (rm -r {target}))", path=pointe_home(), last=True))
+    elif pointe_home().exists():
         own.append(Item(f"{pointe_home()} ({_size(pointe_home())}: the standalone install: each version, its Python in "
                         f".venvs/<version>, and .claude-marketplace, the link Claude Code reads the plugin through)",
                         path=pointe_home(), last=True))
@@ -893,10 +897,13 @@ def sink_lines() -> list[str]:
         server = str(prefs.get("sinks.ntfy_server") or NTFY_SERVER)
         host = re.sub(r"^[a-z]+://", "", server).split("/")[0].split("@")[-1] or server
         lines.append(f"  ntfy: on, posts to {host} (one message per item that needs you, while you are away)")
+    # as sinks.targets(): Telegram and the webhook contact nothing without their secret (whether it is there; never read)
     if prefs.get("sinks.telegram") and prefs.get("sinks.telegram_chat"):
-        lines.append(f"  Telegram: on, posts to {TELEGRAM_HOST} (your bot's chat)")
+        lines.append(f"  Telegram: on, posts to {TELEGRAM_HOST} (your bot's chat)" if _in_keychain(SINK_ITEMS[1]) else
+                     "  Telegram: on, but its bot token is not in the Keychain: it contacts nothing")
     if prefs.get("sinks.webhook"):
-        lines.append("  Webhook: on, posts to the host of its URL, which is a secret in the Keychain and not read here")
+        lines.append("  Webhook: on, posts to the host of its URL, which is a secret in the Keychain and not read here"
+                     if _in_keychain(SINK_ITEMS[2]) else "  Webhook: on, but its URL is not in the Keychain: it contacts nothing")
     return lines or ["  No alert sink is on: none contacts a host."]
 
 

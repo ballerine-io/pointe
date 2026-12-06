@@ -125,10 +125,11 @@ nothing is piped into a shell. It runs as you, with no `sudo`, shows what it wil
    SHA-256 written in the installer (or, for another version with `--version`, the SHA-256 published with that release).
    On any difference it stops before anything is unpacked.
 2. Unpacks it into `~/.pointe/<version>`.
-3. Installs uv into `~/.local/bin` if it is missing, the same checked way the plugin does (`bin/install-uv`). When a new
-   terminal would not have `~/.local/bin` on its PATH (asked of your login shell), it runs `uv tool update-shell`,
-   uv's own command, which adds uv's own line to `.zshenv` (zsh), `.bashrc` and `.bash_profile` (bash) or fish's
-   `config.fish`. `pointe uninstall` keeps that line: uv, `claude` and other tools live in `~/.local/bin` too.
+3. Installs uv into `~/.local/bin` if it is missing, the same checked way the plugin does (`bin/install-uv`). Then it
+   starts your login shell once, as a new terminal would (its startup files run; stopped after 20 seconds), to read
+   its PATH. When that lacks `~/.local/bin`, it runs `uv tool update-shell`, uv's own command, which adds uv's own line
+   to `.zshenv` (zsh), `.bashrc` and `.bash_profile` (bash) or fish's `config.fish`. `pointe uninstall` keeps that
+   line: uv, `claude` and other tools live in `~/.local/bin` too.
 4. Installs Pointe's Python packages into `~/.pointe/.venvs/<version>` (linked as `~/.pointe/<version>/.venv`, so
    Claude Code's copy of the plugin leaves them out), from `uv.lock` (about 180 MB to download).
 5. Makes `pointe` a command: `~/.local/bin/pointe`.
