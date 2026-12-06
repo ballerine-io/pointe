@@ -84,7 +84,7 @@ def remove(item: Item) -> str:
             env = dict(os.environ)
             for name, value in item.env:
                 env.pop(name, None) if value is None else env.__setitem__(name, value)
-            got = subprocess.run(list(item.command), capture_output=True, text=True, timeout=120, env=env)
+            got = subprocess.run(list(item.command), capture_output=True, text=True, timeout=item.timeout, env=env)
             return "done" if got.returncode == 0 else f"failed: {(got.stderr or got.stdout).strip()[:200]}"
         if item.rc:
             text = _without_alias(item.rc.read_text())

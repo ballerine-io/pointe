@@ -64,6 +64,7 @@ class Item:
     last: bool = False  # holds the code that runs uninstall: removed after everything else
     inside: tuple = ()  # another program's files that hold lines for Pointe (Claude Code's records of the plugin)
     env: tuple = ()  # (name, value) set for the command; value None: unset
+    timeout: float = 120  # seconds the command may take
 
 
 def home() -> Path:
@@ -233,22 +234,50 @@ def launch_agent_loaded() -> bool:
         return False
 
 
+def supports_unregister(app: Path) -> bool:
+    """The app handles UNREGISTER_FLAG: its executable holds the flag's text (PointeMacKit is linked into it;
+    .github/workflows/apps.yml checks a fresh build). Released apps, 0.12.6 and before, do not: started with it they open
+    their window, and may register Keep Pointe running again, which would start Pointe after its folder is deleted."""
+    path = _executable(app)
+    try:
+        return path is not None and UNREGISTER_FLAG.encode() in path.read_bytes()
+    except OSError:
+        return False
+
+
+LOGIN_ITEMS_STEP = ("in Pointe, Settings, This Mac, turn off Open at login and Keep Pointe running, before deleting the "
+                    "app; or, after, in System Settings, General, Login Items & Extensions, turn Pointe off")
+
+
 def login_items(apps: list[Path]) -> list[Item]:
     """What the Mac app registers with macOS when you turn it on (Settings, This Mac): Open at login
     (SMAppService.mainApp) and Keep Pointe running (the launch agent io.ballerine.pointe.daemon, SMAppService.agent).
-    The app unregisters both when started with UNREGISTER_FLAG, before it is deleted; then launchd lets the agent go."""
+    An app that handles UNREGISTER_FLAG unregisters both, before it is deleted; with any other, or with the app gone
+    but used here (macOS kept its settings), they are a step by hand. A loaded launch agent is booted out either way."""
     items = []
+    named = (f"login items, when turned on: Open at login, and Keep Pointe running (the launch agent {LAUNCH_AGENT}); "
+             f"System Settings lists them under General, Login Items & Extensions")
     app = next((a for a in apps if _executable(a)), None)
-    if app is not None:
-        items.append(Item(f"{app}'s login items, when turned on: Open at login, and Keep Pointe running (the launch agent "
-                          f"{LAUNCH_AGENT}); System Settings lists them under General, Login Items & Extensions",
-                          command=(str(_executable(app)), UNREGISTER_FLAG)))
+    if app is not None and supports_unregister(app):
+        items.append(Item(f"{app}'s {named}", command=(str(_executable(app)), UNREGISTER_FLAG), timeout=10))
+    elif app is not None:
+        items.append(Item(f"{app}'s {named}. This version of the app cannot remove them itself", by_hand=LOGIN_ITEMS_STEP))
+    elif _mac_app_used():
+        items.append(Item(f"The Mac app's {named}. The app is gone; macOS may keep them",
+                          by_hand=LOGIN_ITEMS_STEP.split("; or, after, ")[1]))
     if launch_agent_loaded():
         job = f"gui/{os.getuid()}/{LAUNCH_AGENT}"
         items.append(Item(f"The launch agent {LAUNCH_AGENT}, loaded in launchd now (Keep Pointe running)",
                           command=("/bin/sh", "-c", 'launchctl bootout "$1" 2>/dev/null; ! launchctl print "$1" >/dev/null 2>&1',
-                                   "sh", job)))
+                                   "sh", job), timeout=30))
     return items
+
+
+def _mac_app_used() -> bool:
+    """The Mac app ran on this account: macOS keeps its settings, or a folder it made, after the app is deleted."""
+    library = home() / "Library"
+    return (library / "Preferences" / f"{MAC_APP_ID}.plist").exists() or any(
+        (library / folder.format(id=MAC_APP_ID)).exists() for folder in MAC_APP_FOLDERS)
 
 
 def _rc_files() -> list[tuple[Path, list[str]]]:

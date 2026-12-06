@@ -352,16 +352,62 @@ def test_the_agent_item_names_follow_agents_py(box):
 
 # ---------- the Mac app's login items ----------
 
-def _mac_app(box, folder: Path, bundle: str = footprint.MAC_APP_ID) -> Path:
-    """A Pointe.app whose executable records how it was started, and whether the app was still there."""
+def _mac_app(box, folder: Path, bundle: str = footprint.MAC_APP_ID, knows: bool = True, hangs: bool = False) -> Path:
+    """A Pointe.app whose executable records how it was started, and whether the app was still there. knows=False: a
+    released app (0.12.6 and before), whose binary has no UNREGISTER_FLAG; started with it, it would open its window.
+    hangs: it never exits."""
     app = folder / "Pointe.app"
     (app / "Contents" / "MacOS").mkdir(parents=True)
     (app / "Contents" / "Info.plist").write_bytes(__import__("plistlib").dumps({"CFBundleIdentifier": bundle,
                                                                                "CFBundleExecutable": "Pointe"}))
     log = box.home.parent / "app-calls"
-    (app / "Contents" / "MacOS" / "Pointe").write_text(f'#!/bin/sh\necho "$* $(ls -d "{app}" >/dev/null 2>&1 && echo app-there)" >> "{log}"\n')
+    (app / "Contents" / "MacOS" / "Pointe").write_text(
+        f'#!/bin/sh\n{"# handles " + footprint.UNREGISTER_FLAG if knows else "# a released app"}\n'
+        f'echo "$* $(ls -d "{app}" >/dev/null 2>&1 && echo app-there)" >> "{log}"\n{"sleep 300" if hangs else ""}\n')
     (app / "Contents" / "MacOS" / "Pointe").chmod(0o755)
     return log
+
+
+def test_a_released_app_that_does_not_know_the_flag_is_never_started(box, capsys):
+    """Started with a flag it does not know, a released app opens its window and may register Keep Pointe running
+    again, which would start Pointe after its folder was deleted. So it is not started: a step by hand instead, and
+    the launch agent is still booted out."""
+    import uninstall
+
+    log = _mac_app(box, box.home / "Applications", knows=False)
+    launchd = box.home.parent / "launchd"
+    (box.fake / "launchctl").write_text(f'#!/bin/sh\ncase "$1" in\n  bootout) echo "$2" > "{launchd}" ;;\n'
+                                        f'  print) [ ! -f "{launchd}" ] ;;\nesac\n')
+    (box.fake / "launchctl").chmod(0o755)
+    box.monkeypatch.setattr(footprint, "launch_agent_loaded", lambda: True)
+    groups = uninstall.plan()
+    assert not [i for i in groups["own"] if footprint.UNREGISTER_FLAG in i.command]
+    step = [i.by_hand for i in groups["by_hand"] if "login items" in i.what]
+    assert step and "Keep Pointe running" in step[0] and "System Settings" in step[0], groups["by_hand"]
+    box.monkeypatch.setattr(uninstall.sys, "platform", "darwin")
+    uninstall.main(["--yes"])
+    assert not log.exists(), "the released app was started"
+    assert launchd.read_text().strip() == f"gui/{os.getuid()}/{footprint.LAUNCH_AGENT}"
+
+
+def test_an_app_that_hangs_on_the_flag_is_cut_off_in_seconds(box):
+    import uninstall
+
+    _mac_app(box, box.home / "Applications", hangs=True)
+    item = next(i for i in footprint.plan()["own"] if footprint.UNREGISTER_FLAG in i.command)
+    assert item.timeout <= 10
+    item.timeout = 1
+    start = time.monotonic()
+    assert uninstall.remove(item).startswith("failed") and time.monotonic() - start < 5
+
+
+def test_with_the_app_already_gone_its_login_items_are_still_named(box):
+    """The app was used here (macOS keeps its settings) and deleted by hand: its login items may still be on."""
+    (box.home / "Library" / "Preferences").mkdir(parents=True)
+    (box.home / "Library" / "Preferences" / f"{footprint.MAC_APP_ID}.plist").write_bytes(b"")
+    step = [i for i in footprint.plan()["own"] if "login items" in i.what]
+    assert len(step) == 1 and "System Settings" in step[0].by_hand and not step[0].command
+    assert "Login Items & Extensions" in "\n".join(footprint.report())
 
 
 def test_the_login_items_are_unregistered_by_the_app_before_it_is_deleted(box, capsys):
