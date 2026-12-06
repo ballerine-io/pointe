@@ -56,6 +56,22 @@ final class ParityUITests: XCTestCase {
         XCTAssertFalse(app.buttons["memoryPaused"].exists, "memory runs: no chip")
     }
 
+    /// "Tell me when it's done": the phone is not a screen for the list of watches, so its home says how many sessions are
+    /// watched, and never which. None armed, no line.
+    func testTheHomeSaysHowManySessionsAreWatchedAndNoName() throws {
+        launch("armed")
+        let line = any("armedCount")
+        XCTAssertTrue(line.waitForExistence(timeout: 15))
+        XCTAssertEqual(line.label, "Watching 2 sessions")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Watching \"")).firstMatch.exists,
+                       "no session's name on the phone")
+        shot("armed-count")
+        app.terminate()
+        launch("call")
+        XCTAssertTrue(any("statusLine").waitForExistence(timeout: 15))
+        XCTAssertFalse(any("armedCount").exists, "nothing armed: no line")
+    }
+
     /// A screenshot for the eye: XCUITest cannot see where a glyph lands. Hebrew and Arabic end at the left edge.
     func testRightToLeftMessagesSnapshot() throws {
         launch("rtl")
