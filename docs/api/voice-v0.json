@@ -29,6 +29,7 @@
   "keep_awake": "object",
   "key_refused": "null",
   "keys": "object",
+  "labs": "object",
   "local": "object",
   "mac_idle_secs": "null",
   "machines": "list",
@@ -1189,6 +1190,9 @@
    "headers": {},
    "body": {},
    "body_keys": {
+    "labs.people": {
+     "required": false
+    },
     "sessions.folders": {
      "required": false
     },
