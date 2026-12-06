@@ -38,6 +38,8 @@ public enum InboxCopy {
     static let clear = "Clear"
     static let openToAnswer = "Open Pointe to answer it"
     static let moreBelow = "More below: scroll the box to read all of it before you approve."
+    static let tool = "Tool"
+    static let readFirst = "Read it first."
     static let keys = "⌘↩ approves the first request, ⌘⌫ denies it"
 }
 
@@ -55,9 +57,10 @@ public struct InboxItem: Identifiable, Equatable, Sendable {
     public let label: String
     /// Its state in words: "Needs approval", "Asks you", "Waiting at its terminal", "Replied".
     public let state: String
-    /// A held request: the agent's line for it ("Bash: Run the tests again"), shown above what runs.
-    public var what: String? = nil
-    /// A held request: exactly what runs (a shell command alone, RequestText). A reported item: what it said, or
+    /// A held request: the tool's name, and the folder when it runs elsewhere ("Bash in /tmp/x"): Pointe's own line,
+    /// shown under what runs.
+    public var tool: String? = nil
+    /// A held request: all of what runs, the command or path first (RequestText). A reported item: what it said, or
     /// Pointe's fixed words.
     public let detail: String
     /// A line under it: cut short, offline, too long for the menu, or that Pointe holds nothing.
@@ -73,7 +76,7 @@ public struct InboxItem: Identifiable, Equatable, Sendable {
     var waitsForYou = true
 
     /// A request by its action: the same id with another action is another request, armed and checked again.
-    var armKey: String { "\(id)|\(digest ?? "")|\(what ?? "")|\(detail)" }
+    var armKey: String { "\(id)|\(digest ?? "")|\(tool ?? "")|\(detail)" }
 
     /// A button's title in a menu, where a line of an agent's could read like one: Approve and Deny name the request.
     public func button(_ action: Action) -> String {
@@ -97,8 +100,9 @@ public struct InboxItem: Identifiable, Equatable, Sendable {
     /// "s4-docs: Asks you".
     public var headline: String { "\(label): \(state)" }
 
-    /// The detail's lines, as a menu shows them, one item each.
-    public var lines: [String] { detail.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) }
+    /// The detail's lines, as a menu shows them, one item each: broken at every line break a screen breaks at (U+2028
+    /// too), so no part of it starts a line without its mark.
+    public var lines: [String] { detail.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init) }
 }
 
 /// What finished since the screen last looked: one line per session (GET /voice/inbox).
@@ -133,16 +137,18 @@ public struct InboxModel: Equatable, Sendable {
     static let menuLines = 8
     static let menuLineChars = 120
 
-    /// What a menu shows of an item, one disabled menu item per line: a held request whole; one too long for the menu,
-    /// and what an agent said, as one cut line. Every line that is an agent's starts with `quote`, so none can pass for
-    /// Pointe's words or for a button ("Approve", "billing: Needs approval"); a terminal prompt's line is Pointe's own.
+    /// What a menu shows of an item, one menu item per line: a held request whole, then its tool's name; one too long
+    /// for the menu, and what an agent said, as one cut line. Every line an agent wrote (a request's input too) starts
+    /// with `quote`, so none can pass for Pointe's words or for a button ("Approve", "billing: Needs approval"); the
+    /// tool's name and a terminal prompt's line are Pointe's own.
     static func menuLines(_ item: InboxItem) -> [String] {
         let theirs = item.kind != "terminal"
         let mark: (String) -> String = { theirs ? quote + $0 : $0 }
-        if item.trust == .held && item.actions.contains(.approve) { return item.lines.map(mark) }
+        let tool = item.trust == .held ? item.tool.map { ["\(InboxCopy.tool): \($0)"] } ?? [] : []
+        if item.trust == .held && item.actions.contains(.approve) { return item.lines.map(mark) + tool }
         let first = item.lines.first ?? ""
         let cut = first.count > menuLineChars || item.lines.count > 1
-        return first.isEmpty ? [] : [mark(cut ? String(first.prefix(menuLineChars)) + "…" : first)]
+        return (first.isEmpty ? [] : [mark(cut ? String(first.prefix(menuLineChars)) + "…" : first)]) + tool
     }
 
     public static let empty = InboxModel(needsYou: [], working: [], idle: [], offline: [])
@@ -169,9 +175,21 @@ public struct InboxModel: Equatable, Sendable {
     static func make(_ status: API.Status?, forMenu: Bool = false, hidden: Set<String> = []) -> InboxModel {
         guard let status else { return .empty }
         let machines = MachineView(status)
-        let attention = status.attention ?? []
-        let rows = Dictionary(status.sessions.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
-        let held: [(InboxItem, Bool, Double)] = status.sessions.compactMap { s in
+        let needs = items(status.sessions, machines, forMenu: forMenu).filter { !hidden.contains($0.id) }
+        let named = Set(needs.map(\.session))
+        let rest = status.sessions.filter { !named.contains($0.name) }
+        return InboxModel(needsYou: needs,
+                          working: rest.filter { $0.working && !$0.isOffline }.map(machines.label),
+                          idle: rest.filter { !$0.working && !$0.isOffline }.map(machines.label),
+                          offline: rest.filter(\.isOffline).map(machines.label))
+    }
+
+    /// Needs you, from these sessions: held requests first (a machine that is up first, then the longest waiting), then
+    /// what agents reported, longest waiting first. MachineView.needingYou counts these too: one count everywhere.
+    static func items(_ sessions: [API.Session], _ machines: MachineView, forMenu: Bool = false) -> [InboxItem] {
+        let attention = machines.attention
+        let rows = Dictionary(sessions.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        let held: [(InboxItem, Bool, Double)] = sessions.compactMap { s in
             guard s.waiting, let id = s.request_id, s.canApprove, !machines.watchOnly(s) else { return nil }
             let a = attention.first { $0.kind == "permission" && $0.session == s.name && $0.request_id == id }
             return (heldItem(s, a, machines, forMenu: forMenu), s.isOffline, a?.at ?? .infinity)
@@ -183,13 +201,7 @@ public struct InboxModel: Equatable, Sendable {
             return (reportedItem(a, s, state, machines), a.at ?? .infinity)
         }
         .sorted { $0.1 < $1.1 }
-        let needs = (held.map(\.0) + reported.map(\.0)).filter { !hidden.contains($0.id) }
-        let named = Set(needs.map(\.session))
-        let rest = status.sessions.filter { !named.contains($0.name) }
-        return InboxModel(needsYou: needs,
-                          working: rest.filter { $0.working && !$0.isOffline }.map(machines.label),
-                          idle: rest.filter { !$0.working && !$0.isOffline }.map(machines.label),
-                          offline: rest.filter(\.isOffline).map(machines.label))
+        return held.map(\.0) + reported.map(\.0)
     }
 
     /// A reported item's state, by kind: what the agent told us, never a request Pointe holds.
@@ -209,7 +221,7 @@ public struct InboxModel: Equatable, Sendable {
             actions = cut || tooLong ? [.deny] : [.deny, .approve]
         }
         return InboxItem(id: "p:\(s.request_id ?? "")", trust: .held, kind: "permission", session: s.name, label: machines.label(s),
-                         state: InboxCopy.needsApproval, what: shown.what, detail: request, note: note, actions: actions,
+                         state: InboxCopy.needsApproval, tool: shown.tool, detail: request, note: note, actions: actions,
                          requestId: s.request_id, attentionId: a?.id, digest: a?.action_digest, at: a?.at ?? 0,
                          waitsForYou: !s.isOffline && machines.waitsFor(s) == nil)
     }
@@ -225,16 +237,43 @@ public struct InboxModel: Equatable, Sendable {
     }
 }
 
-/// The daemon sends "Tool: description" and then the tool's input as JSON. A shell command is shown alone, exactly; a
-/// file's path alone; any other input whole. The window's card and the inbox, and the page's inboxParsed (ui_inbox.html).
+/// The daemon sends the tool's name (and " in <folder>" when it runs elsewhere), Pointe's own line, then the tool's
+/// input as JSON without the agent's description (that comes apart, as request_note). Approve allows all of the input,
+/// so all of it is shown: the command, or else the file's path, first and alone, then every other field as "name:
+/// value", sorted, a known-harmless one last (and smaller where a screen can), none left out. The window's card, the
+/// inbox and the page's inboxParsed (ui_inbox.html) follow this one rule.
 enum RequestText {
-    static func parse(_ raw: String) -> (what: String?, exact: String) {
-        let lines = raw.split(separator: "\n", maxSplits: 1).map(String.init)
-        guard lines.count == 2, let data = lines[1].data(using: .utf8),
-              let input = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return (nil, raw) }
-        if let command = input["command"] as? String { return (lines[0], command) }
-        if let path = input["file_path"] as? String { return (lines[0], path) }
-        return (lines[0], lines[1])
+    struct Field: Equatable { let name: String; let value: String; let minor: Bool }
+    struct Shown: Equatable {
+        var tool: String?
+        var lead: String?
+        var fields: [Field] = []
+        /// All of it as text, a line per field: what a menu lists and what an answer's arming is keyed on.
+        var exact: String
+    }
+
+    static let minor: Set<String> = ["timeout"]
+
+    static func parse(_ raw: String) -> Shown {
+        let lines = raw.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        guard lines.count == 2 else { return Shown(tool: nil, lead: nil, exact: raw) }
+        guard let data = lines[1].data(using: .utf8), let input = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return Shown(tool: lines[0], lead: nil, exact: lines[1]) }  // cut short: what came, as it came
+        let leadKey = ["command", "file_path"].first { input[$0] is String }
+        let fields = input.keys.filter { $0 != leadKey }
+            .sorted { (minor.contains($0) ? 1 : 0, $0) < (minor.contains($1) ? 1 : 0, $1) }
+            .map { Field(name: $0, value: text(input[$0]!), minor: minor.contains($0)) }
+        let lead = leadKey.flatMap { input[$0] as? String }
+        let all = (lead.map { [$0] } ?? []) + fields.map { "\($0.name): \($0.value)" }
+        return Shown(tool: lines[0], lead: lead, fields: fields, exact: all.isEmpty ? lines[1] : all.joined(separator: "\n"))
+    }
+
+    /// A string as it is; anything else as compact JSON ("true", "600000", ["--force"]).
+    private static func text(_ value: Any) -> String {
+        if let s = value as? String { return s }
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys, .withoutEscapingSlashes])
+        else { return "\(value)" }
+        return String(decoding: data, as: UTF8.self)
     }
 }
 
@@ -260,6 +299,9 @@ struct InboxArming {
         for item in held where seen[item.armKey] == nil { seen[item.armKey] = now }
         if let first = inbox.topHeld?.armKey, top?.key != first { top = (first, now) }
     }
+
+    /// What a key or click before Approve is armed says: nothing happened, and why.
+    func refusal(_ item: InboxItem, now: Date) -> String? { ready(item, now: now) ? nil : InboxCopy.readFirst }
 
     func ready(_ item: InboxItem, now: Date) -> Bool {
         guard let at = seen[item.armKey] else { return false }

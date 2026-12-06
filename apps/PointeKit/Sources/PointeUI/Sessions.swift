@@ -620,15 +620,10 @@ struct MachineView: Equatable {
     }
     /// The filter as a machine's name: nil for All and for Mine, which is not a machine.
     func machine(_ filter: String?) -> String? { valid(filter).flatMap { $0 == Self.mineFilter ? nil : $0 } }
-    /// What waits for you, by item as the inbox lists it (a request, a question, a prompt in its terminal, a reply): the
-    /// call screen's "· 3 need you", the menu bar's, the widget's count. A session this person may only watch never
-    /// waits for them; an older Mac without items counts a session's request and its question.
+    /// What waits for you: the items the inbox lists (InboxModel.items) that wait for this person now, its machine up
+    /// and nobody else asked first. The call screen's "· 3 need you", the menu bar's, the widget's and the inbox's count.
     func needingYou(_ filter: String? = nil) -> Int {
-        shown(filter).filter { !$0.isOffline && !watchOnly($0) && waitsFor($0) == nil }.reduce(0) { n, s in
-            let held = s.waiting && s.canApprove ? 1 : 0
-            let reported = attention.filter { $0.session == s.name && InboxModel.reportedState[$0.kind ?? ""] != nil }.count
-            return n + held + (reported > 0 ? reported : (s.needs != nil || (s.waiting && !s.canApprove) ? 1 : 0))
-        }
+        InboxModel.items(shown(filter), self).filter(\.waitsForYou).count
     }
     func shown(_ filter: String?) -> [API.Session] {
         guard let f = valid(filter) else { return sessions }

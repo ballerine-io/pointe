@@ -68,7 +68,7 @@ extension MacSession {
     public func answer(_ item: InboxItem, allow: Bool) async {
         guard item.trust == .held, item.actions.contains(allow ? .approve : .deny) else { return }
         if allow {
-            guard inboxArming.ready(item, now: Date()) else { return }
+            if let wait = inboxArming.refusal(item, now: Date()) { inboxProblem = InboxProblem(text: wait, item: item.id); return }
             let first = item.lines.first.map { $0.count > 60 ? String($0.prefix(60)) + "…" : $0 } ?? ""
             do {
                 guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
@@ -193,11 +193,13 @@ public struct InboxMenu: View {
         }
     }
 
-    /// The agent's words, quoted and disabled (InboxModel.menuLines), a line of Pointe's under them when there is one,
-    /// and the answers, each named for its request.
+    /// The item's lines (InboxModel.menuLines: the agent's quoted), a line of Pointe's under them when there is one, and
+    /// the answers, each named for its request. A held request's lines are items that open Pointe on it: a menu greys a
+    /// disabled item, and what Approve runs must read at full contrast. Other lines are disabled.
     @ViewBuilder private func contents(_ item: InboxItem, keys: Bool) -> some View {
-        if let what = item.what { Text(InboxModel.quote + what) }
-        ForEach(Array(InboxModel.menuLines(item).enumerated()), id: \.offset) { Text($0.element) }
+        ForEach(Array(InboxModel.menuLines(item).enumerated()), id: \.offset) { line in
+            if item.trust == .held { Button(line.element, action: open) } else { Text(line.element) }
+        }
         if let note = item.note { Text(note) }
         ForEach(item.actions.filter { answers || ($0 != .approve && $0 != .deny) }, id: \.self) { action in
             Button(item.button(action)) { act(item, action) }

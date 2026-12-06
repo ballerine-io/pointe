@@ -15,7 +15,8 @@ final class MacInboxUITests: XCTestCase {
     override func tearDown() { app?.terminate() }
 
     private static func status(held: Bool) -> String {
-        let request = #"Bash: Push the fix\n{\"command\": \"git push --force-with-lease origin retry-fix\"}"#
+        // As the daemon sends it: the tool's name, then the whole input (the agent's description comes apart).
+        let request = #"Bash\n{\"command\": \"git push --force-with-lease origin retry-fix\", \"run_in_background\": true}"#
         let sessions = [
             #"{"name": "billing/main", "working": true, "waiting": false}"#,
             #"{"name": "docs", "working": false, "waiting": false, "needs": "\#(tricky)"}"#,
@@ -94,8 +95,9 @@ final class MacInboxUITests: XCTestCase {
         launch(held: true)
         let (menu, titles) = openMenu()
         XCTAssertTrue(titles.contains("api: Needs approval"), "\(titles)")
-        XCTAssertTrue(titles.contains("│ Bash: Push the fix"), "the agent's line, quoted: \(titles)")
-        XCTAssertTrue(titles.contains("│ git push --force-with-lease origin retry-fix"), "the command alone: \(titles)")
+        XCTAssertTrue(titles.contains("│ git push --force-with-lease origin retry-fix"), "the command, quoted: \(titles)")
+        XCTAssertTrue(titles.contains("│ run_in_background: true"), "every other field Approve allows: \(titles)")
+        XCTAssertTrue(titles.contains("Tool: Bash"), "the tool's name, Pointe's own line: \(titles)")
         XCTAssertTrue(titles.contains("Approve api's request") && titles.contains("Deny api's request"), "\(titles)")
         assertNoAgentLinePassesForPointe(titles)
         let first = titles.firstIndex(of: "api: Needs approval") ?? .max, connect = titles.firstIndex { $0.hasPrefix("Connect") } ?? -1
@@ -114,6 +116,7 @@ final class MacInboxUITests: XCTestCase {
         let offered = submenu("api: Needs approval")
         XCTAssertFalse(offered.contains { $0.hasPrefix("Approve") || $0.hasPrefix("Deny") }, "\(offered)")
         XCTAssertTrue(offered.contains("Open Pointe to answer it"), "\(offered)")
+        shot("inbox-menu-call-light")
         app.typeKey(.escape, modifierFlags: [])
     }
 }

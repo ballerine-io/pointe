@@ -820,7 +820,9 @@ struct CallView: View {
             } else if let request = shownRequest {
                 RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines,
                             asks: directAsks(request), digest: status?.digest(for: request), answer: answer)
-                    .id("\(request.request_id ?? "")|\(status?.digest(for: request) ?? "")")  // another action under the same id: a new card  // a new request gets a new card: never the last one's busy buttons or refusal
+                    // A new request gets a new card: never the last one's busy buttons or refusal.
+                    // Another action under the same id is a new request too.
+                    .id("\(request.request_id ?? "")|\(status?.digest(for: request) ?? "")")
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 if voiceUnsure { unsureNote }
                 if waiting.count > 1 {
@@ -2362,10 +2364,9 @@ struct RequestCard: View {
                 }
                 if showAgent { AgentBadge(session: session).accessibilityIdentifier("requestAgent") }
             }
-            if let what = parsed.what { Text(what).font(.brand(.subheadline)).foregroundStyle(Brand.muted) }
             // A long command scrolls in its box, which gives up height to the rest of the card when the dock is short.
             FitScroll(limit: Self.commandLimit(room: room, chrome: cardHeight - boxHeight)) {
-                Text(parsed.exact)  // word for word: this is what Approve runs
+                Text(parsed.exact)  // word for word, every field: this is what Approve runs
                     .font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
@@ -2373,6 +2374,7 @@ struct RequestCard: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { boxHeight = $0 }
             .background(Brand.raised, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("requestCommand")
+            if let tool = parsed.tool { Text("\(InboxCopy.tool): \(tool)").font(.brand(.caption)).foregroundStyle(Brand.muted) }
             if session.isOffline {  // its machine dropped: the prompt is back in its terminal, and an answer would be stale
                 Label(MachinesCopy.offlineCard, systemImage: "bolt.horizontal.circle")
                     .font(.brand(.subheadline)).foregroundStyle(Brand.muted)
@@ -2447,8 +2449,9 @@ struct RequestCard: View {
         return min(150, max(56, room - chrome))
     }
 
-    /// What the agent says it is, and exactly what runs (RequestText, the inbox's rule too).
-    private var parsed: (what: String?, exact: String) { RequestText.parse(session.request ?? "") }
+    /// All of what runs, then the tool's name (RequestText, the inbox's rule too).
+    static func shown(_ session: API.Session) -> RequestText.Shown { RequestText.parse(session.request ?? "") }
+    private var parsed: RequestText.Shown { Self.shown(session) }
 
     private func act(_ allow: Bool) {
         busy = true

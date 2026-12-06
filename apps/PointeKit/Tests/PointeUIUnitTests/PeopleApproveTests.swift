@@ -157,7 +157,7 @@ final class PeopleApproveTests: XCTestCase {
 
     func testTheScreensUseTheTurn() throws {
         let call = try Repo.source("CallView.swift")
-        XCTAssertTrue(call.contains("turn: machines, answer: answer"), "the card is told who answers")
+        XCTAssertEqual(call.components(separatedBy: "turn: machines,").count - 1, 2, "both cards are told who answers")
         XCTAssertTrue(call.contains("turn.waitsFor(session) != nil"), "and offers no answer while somebody else is asked first")
         XCTAssertTrue(call.contains("machines.mayAnswer(request), !driving"), "nor does the Call menu's Approve")
         XCTAssertTrue(try Repo.source("MacShell.swift").contains("machines.waitsFor(s) == nil"), "nor the Mac's menu bar and bubble")
