@@ -74,7 +74,8 @@ SCHEMA: dict[str, tuple] = {
     # Off by default: the owner's rule, the lowest friction by default and a stricter choice always available.
     "approvals.never_for_session": (False, bool),
     # Sinks (sinks.py, docs/features/alerts.md): a message on the phone through ntfy, Telegram or a webhook while the
-    # user is away from the Mac. Each off by default; their secrets live in the Keychain, never here.
+    # user is away from this computer. Each off by default; their secrets live in the Keychain, never here. Changed only
+    # through POST /voice/sinks (daemon.prefs_set refuses them).
     "sinks.ntfy": (False, bool),
     "sinks.ntfy_server": (sinks.NTFY_SERVER, sinks.valid_server),
     "sinks.ntfy_topic": ("", sinks.valid_topic),  # made by Pointe when ntfy is turned on: long and random
@@ -82,7 +83,9 @@ SCHEMA: dict[str, tuple] = {
     "sinks.telegram_chat": ("", sinks.valid_chat),
     "sinks.webhook": (False, bool),
     "sinks.readout": (False, bool),  # the read-out form in a message, not only the fixed words
-    "sinks.link": (sinks.LINK, sinks.valid_link),  # what a tap on a message opens: the app, an https page, or nothing
+    # What a tap on a message opens: nothing by default (an iPhone app before sinks.APP_WITH_LINK shows its pairing sheet
+    # for pointe://open), the app, or an https page.
+    "sinks.link": ("", sinks.valid_link),
 }
 CHANGES_MAX_BYTES = 256_000  # the change log keeps its newer half past this
 

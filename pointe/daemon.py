@@ -11057,10 +11057,11 @@ guests.install(app, PEOPLE, remote_share=_remote_share)
 AGENTS = agent_routes.install(app, SimpleNamespace(state_dir=STATE_DIR, registry=REGISTRY, join=lambda body: _join(body),
                                                    drop=lambda session: _drop(session), people=PEOPLE,
                                                    vendors=lambda: _vendor_names(), switched=_agent_tools))
-# Sinks (sinks.py): ntfy, Telegram and webhook messages for what waits, while the user is away from the Mac. They read
+# Sinks (sinks.py): ntfy, Telegram and webhook messages for what waits, while the user is away from this computer. They read
 # the store and never answer.
 SINKS = sinks.install(app, SimpleNamespace(reader=ATTENTION.reader(), prefs=PREFS, folder=STATE_DIR, at_mac=IDLE.at_mac,
-                                           live=lambda: _attention()))
+                                           live=lambda: _attention(),
+                                           hub_node=lambda m: getattr(sessions_module.MACHINES.get(m), "dialed", True) is False))
 
 
 def _voice_mouth() -> str:
@@ -13250,8 +13251,8 @@ async def briefings_schedule(request: Request):
 
 
 @app.get("/voice/prefs")
-async def prefs_get():
-    return PREFS.all()
+async def prefs_get(request: Request):
+    return PREFS.all() if sinks.owner(request) else sinks.private(PREFS.all())
 
 
 @app.post("/voice/prefs")
@@ -13259,6 +13260,8 @@ async def prefs_set(request: Request):
     body = await _body(request)
     if "voice_lock" in body:  # one write path, where the voiceprint is checked
         raise HTTPException(status_code=400, detail="set the voice lock with POST /voice/voiceprint {action: level}")
+    if sinks.refused_in_prefs(body):
+        raise HTTPException(status_code=400, detail="Set ntfy, Telegram and webhooks with POST /voice/sinks.")
     if "sessions.folders" in body and _off_the_mac(request):  # where an agent may start is decided at the Mac only
         raise HTTPException(status_code=403, detail=phone_check.at_the_machine(
             "Change the folders new sessions may start in",
