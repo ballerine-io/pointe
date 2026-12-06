@@ -19,6 +19,7 @@ COPY = {
     "needs_you": "Needs you",
     "working": "Working",
     "done_since": "Done since",
+    "done_recent": "Done in the last 12 hours",
     "nothing_needs": "Nothing needs you.",
     "nothing_working": "No session is working.",
     "nothing_done": "Nothing has finished since then.",
@@ -45,6 +46,8 @@ COPY = {
     "finished_at": "Finished at",
     "turns_last": "turns, last at",
     "clear": "Clear",
+    "open_to_answer": "Open Pointe to answer it",
+    "more_below": "More below: scroll the box to read all of it before you approve.",
     "keys": "⌘↩ approves the first request, ⌘⌫ denies it",
 }
 
