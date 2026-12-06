@@ -23,6 +23,7 @@ import uninstall  # noqa: E402
 
 INSTALL = ROOT / "install.sh"
 UV = shutil.which("uv")
+UV_STAT = (lambda s: (s.st_size, s.st_mtime_ns))(os.stat(UV)) if UV else None
 # keychain: the installer runs here with only a fake `security` first on PATH between it and the real tool
 pytestmark = [pytest.mark.keychain, pytest.mark.skipif(UV is None, reason="needs uv")]
 
@@ -44,7 +45,9 @@ def mac(tmp_path):
     home, fake = tmp_path / "home", tmp_path / "fakebin"
     home.mkdir()
     fake.mkdir()
-    (fake / "uv").symlink_to(UV)
+    # a script, never a link: anything a test writes to fakebin/uv would go through a link into the real uv
+    (fake / "uv").write_text(f'#!/bin/sh\nexec "{UV}" "$@"\n')
+    (fake / "uv").chmod(0o755)
     (fake / "security").write_text("#!/bin/sh\nexit 44\n")  # never the real Keychain
     (fake / "security").chmod(0o755)
     env = {"HOME": str(home), "PATH": f"{fake}:/usr/bin:/bin:/usr/sbin:/sbin", "CLAUDE_VOICE_STATE": str(tmp_path / "state"),
@@ -54,8 +57,9 @@ def mac(tmp_path):
     def sh(*args, **kw):
         return subprocess.run([str(a) for a in args], env=env, capture_output=True, text=True, timeout=600, **kw)
 
-    return type("Mac", (), {"home": home, "env": env, "sh": staticmethod(sh), "fake": fake,
-                            "link": home / ".local" / "bin" / "pointe", "pointe_home": home / ".pointe"})
+    yield type("Mac", (), {"home": home, "env": env, "sh": staticmethod(sh), "fake": fake,
+                           "link": home / ".local" / "bin" / "pointe", "pointe_home": home / ".pointe"})
+    assert (lambda s: (s.st_size, s.st_mtime_ns))(os.stat(UV)) == UV_STAT, f"{UV} was changed"
 
 
 def sha_of(archive: Path) -> str:
