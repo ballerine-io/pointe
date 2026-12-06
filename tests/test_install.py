@@ -350,6 +350,7 @@ def test_the_plugin_recorded_by_claude_code_is_the_plugin(mac):
 def test_plugin_and_standalone_side_by_side_one_command_one_daemon_the_newer_wins(mac, newer):
     versions = {"plugin": ("1.31.0", "1.30.0"), "standalone": ("1.30.0", "1.31.0"), "tie": ("1.30.0", "1.30.0")}[newer]
     plugin = copy_of(mac.home / ".claude" / "plugins" / "cache" / "pointe" / "pointe" / versions[0], versions[0], daemon="plugin")
+    (plugin / ".venv").mkdir()  # a plugin that has started once (a GitHub one): its own Python, so a start may go there
     standalone = copy_of(mac.pointe_home / versions[1], versions[1], marker=True, daemon="standalone")
     winner = {"plugin": plugin, "standalone": standalone, "tie": standalone}[newer]
     for starter in (plugin, standalone):

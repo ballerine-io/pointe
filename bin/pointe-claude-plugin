@@ -82,6 +82,7 @@ link_here() {  # the stable path, made when it is missing or names a folder that
 marketplace() {  # Claude Code's marketplace "pointe": "<source><TAB><path, repo or url>", nothing when there is none
   local raw found py="$HERE/.venv/bin/python"
   raw="$("$1" plugin marketplace list --json 2>/dev/null)" || return 1
+  [ -n "$(printf '%s' "$raw" | tr -d '[:space:]')" ] || raw="[]"  # nothing at all: no marketplaces
   # The install's own Python reads JSON however it is laid out, when it is there; never the system's (on a Mac without
   # the developer tools it opens their install dialog).
   if [ -x "$py" ]; then

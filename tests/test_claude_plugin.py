@@ -185,6 +185,16 @@ def test_a_listing_on_one_line_is_never_read_as_no_marketplace(mac):
     assert mac.asked() == ["plugin marketplace list --json"]
 
 
+@pytest.mark.parametrize("said,ok", [("", True), ("Configured marketplaces: pointe (GitHub)", False)])
+def test_with_the_installs_python_an_empty_listing_is_none_and_text_fails_closed(mac, said, ok):
+    import sys
+    (mac.root / ".venv" / "bin").mkdir(parents=True)
+    os.symlink(sys.executable, mac.root / ".venv" / "bin" / "python")
+    mac.claude(mac.fake / "claude", f'case "$*" in "plugin marketplace list --json") echo "{said}";; esac')
+    got = mac.run("add")
+    assert (got.returncode == 0) is ok and (f"plugin marketplace add {stable(mac)}" in mac.asked()) is ok, got
+
+
 def test_the_installs_own_python_reads_the_listing_however_it_is_laid_out(mac):
     import sys
     (mac.root / ".venv" / "bin").mkdir(parents=True)
