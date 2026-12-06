@@ -19,6 +19,7 @@ import sessions  # noqa: E402
 
 FINAL = {"type": "assistant", "message": {"stop_reason": "end_turn",
                                           "content": [{"type": "text", "text": "The branch is fix-refund-rounding."}]}}
+END = {"type": "system", "subtype": "turn_duration", "durationMs": 1}  # Claude Code's end of the turn
 
 
 def _follow_for(session, secs):
@@ -51,7 +52,7 @@ def test_an_answer_written_between_two_followers_is_read(tmp_path, monkeypatch):
     s, path = _session(tmp_path, monkeypatch)
     _follow_for(s, 0.4)
     with path.open("a") as f:
-        f.write(json.dumps(FINAL) + "\n")  # written while no call was up
+        f.write(json.dumps(FINAL) + "\n" + json.dumps(END) + "\n")  # written while no call was up
     fed = _follow_for(s, 0.8)
     assert any("fix-refund-rounding" in t for t in fed)
 

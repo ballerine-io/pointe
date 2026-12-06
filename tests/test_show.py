@@ -19,7 +19,7 @@ import pytest
 
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_orchestrator import _entry, add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
+from test_orchestrator import TURN_DURATION_ENTRY, _entry, add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
 import artifacts  # noqa: E402
 from fake_secrets import fake  # noqa: E402
@@ -165,7 +165,7 @@ def test_the_follower_collects_a_claude_code_turn(d, tmp_path):
 
     lines = [_entry("assistant", [use("t1", "Bash", command="pytest -q")]),
              _entry("user", [result("t1", "1 failed")]),
-             _entry("assistant", [{"type": "text", "text": "One test fails."}], "end_turn")]
+             _entry("assistant", [{"type": "text", "text": "One test fails."}], "end_turn"), json.dumps(TURN_DURATION_ENTRY) + "\n"]
 
     async def scenario():
         from sessions import follow_transcript

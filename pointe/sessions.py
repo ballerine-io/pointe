@@ -1070,6 +1070,27 @@ def _turn_ended(session: Session) -> None:
 
 REPOINT_EVERY_SECS = 5.0
 RESUME_FOLLOW_SECS = 120.0  # a follower within this long of the last one on the same file reads what it missed
+# Claude Code ends a turn with a `system` `turn_duration` entry, after its Stop hooks: end_turn alone is not the end, as
+# one message's end_turn comes in several entries and a Stop hook can send the agent back to work. A record that never
+# writes turn_duration: end_turn is the end once nothing else follows for this long.
+END_SETTLE_SECS = 5.0
+DURATION_SCAN_BYTES = 2_000_000
+
+
+def _writes_durations(path: Path) -> bool:
+    """Whether this Claude Code record ends its turns with `turn_duration`, read from its recent past."""
+    with path.open("rb") as f:
+        f.seek(max(0, f.seek(0, os.SEEK_END) - DURATION_SCAN_BYTES))
+        tail = f.read()
+    for line in tail.splitlines():
+        if b"turn_duration" in line:
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(entry, dict) and entry.get("type") == "system" and entry.get("subtype") == "turn_duration":
+                return True
+    return False
 
 
 def _ids(session: Session) -> list[str]:
@@ -1110,6 +1131,25 @@ async def _follow_one(session: Session, feed: Feed, on_turn_end: Callable[[], No
         session.transcript = current_transcript(session)
         path = Path(session.transcript)
     checked = time.time()
+    claude = harness.name == "claude-code"  # the other agents' records are Pointe's own: one end_turn per finished turn
+    durations = claude and _writes_durations(path)
+    said: list[str] = []  # the final words of a turn Claude Code has not ended yet
+    said_at, said_from = 0.0, 0
+
+    async def report() -> None:
+        text = "\n\n".join(said)
+        said.clear()
+        session.artifacts = session.turn.finish(text, session.cwd, local=not session.machine)
+        _turn_ended(session)
+        on_turn_end()
+        await feed(session, f"{finished_tag(who)} {FINAL_MARK}{text}", True)
+
+    async def back_to_work() -> None:
+        """A Stop hook sent it back to work: what it said is progress, not its report."""
+        for text in said:
+            await feed(session, f"[{who} wrote]\n{text}", False)
+        said.clear()
+
     with path.open() as f:
         f.seek(0, os.SEEK_END)
         last = session.followed_to
@@ -1117,9 +1157,13 @@ async def _follow_one(session: Session, feed: Feed, on_turn_end: Callable[[], No
         if last and last[0] == str(path) and time.time() - last[2] < RESUME_FOLLOW_SECS and last[1] <= f.tell():
             f.seek(last[1])
         while True:
-            session.followed_to = (str(path), f.tell(), time.time())
+            # Words not yet reported are read again by a follower that resumes here.
+            session.followed_to = (str(path), said_from if said else f.tell(), time.time())
+            at = f.tell()
             line = f.readline()
             if not line:
+                if said and not durations and time.time() - said_at >= END_SETTLE_SECS:
+                    await report()
                 await asyncio.sleep(0.3)
                 if time.time() - checked > REPOINT_EVERY_SECS:
                     checked = time.time()
@@ -1131,16 +1175,31 @@ async def _follow_one(session: Session, feed: Feed, on_turn_end: Callable[[], No
                 entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            if claude and entry.get("type") == "system" and entry.get("subtype") == "turn_duration" \
+                    and not entry.get("isSidechain"):
+                durations = True
+                if said:
+                    await report()
+                continue
             if entry.get("isSidechain") or entry.get("type") not in ("user", "assistant"):
                 continue
             message = entry.get("message") or {}
             content = message.get("content")
             _moved(session)
             if entry["type"] == "user":
-                for block in content if isinstance(content, list) else []:
-                    if isinstance(block, dict) and block.get("type") == "tool_result":
-                        session.turn.result(block)
-                if _text(content).strip().startswith("[Request interrupted by user"):
+                results = [b for b in (content if isinstance(content, list) else []) if isinstance(b, dict)
+                           and b.get("type") == "tool_result"]
+                # Not typed by the user (a Stop hook's feedback is one): Claude Code goes on working with it.
+                meta = bool(entry.get("isMeta"))
+                typed = harness.noise(content) if isinstance(content, str) and not meta else ""
+                stopped = _text(content).strip().startswith("[Request interrupted by user")
+                if said and (meta or stopped):
+                    await back_to_work()
+                elif said and (typed or (entry.get("origin") or {}).get("kind") == "task-notification"):
+                    await report()  # a new turn begins: the last one ended, whether or not its end was written
+                for block in results:
+                    session.turn.result(block)
+                if stopped:
                     session.turn.reset()
                     _turn_ended(session)
                     on_turn_end()
@@ -1151,7 +1210,6 @@ async def _follow_one(session: Session, feed: Feed, on_turn_end: Callable[[], No
                     await feed(session, f"[a background agent of {who} reported, keep this in mind, say nothing yet] {finding[:3000]}", False)
                 if isinstance(content, str) and entry.get("isCompactSummary"):
                     await feed(session, f"[{who} compacted its context; its own summary, keep this in mind, say nothing] {content[:4000]}", False)
-                typed = harness.noise(content) if isinstance(content, str) else ""
                 if isinstance(content, str) and content.strip() and not typed:
                     session.noise += 1
                 if typed:
@@ -1162,6 +1220,8 @@ async def _follow_one(session: Session, feed: Feed, on_turn_end: Callable[[], No
                 if typed and not from_a_voice(typed):
                     await feed(session, f"[the user typed this straight to {who}, which already has it: nothing to send] {typed}", False)
                 continue
+            if said and message.get("stop_reason") != "end_turn":
+                await back_to_work()
             for block in content if isinstance(content, list) else []:
                 if block.get("type") == "tool_use":
                     session.turn.use(block, session.cwd)
@@ -1173,10 +1233,12 @@ async def _follow_one(session: Session, feed: Feed, on_turn_end: Callable[[], No
                 elif block.get("type") == "text" and block.get("text", "").strip():
                     text = block["text"].strip()
                     if message.get("stop_reason") == "end_turn":
-                        session.artifacts = session.turn.finish(text, session.cwd, local=not session.machine)
-                        _turn_ended(session)
-                        on_turn_end()
-                        await feed(session, f"{finished_tag(who)} {FINAL_MARK}{text}", True)
+                        if not said:
+                            said_from = at
+                        said.append(text)
+                        said_at = time.time()
+                        if not claude:
+                            await report()
                     else:
                         await feed(session, f"[{who} wrote]\n{text}", False)
 

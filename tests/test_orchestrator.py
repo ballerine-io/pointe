@@ -1228,6 +1228,9 @@ def test_o38_no_nudge_right_after_connect(d, monkeypatch):
 
 # ---------- O36: the transcript clears stale state ----------
 
+TURN_DURATION_ENTRY = {"type": "system", "subtype": "turn_duration", "durationMs": 1}  # Claude Code's end of a turn
+
+
 def _entry(kind: str, content, stop_reason=None) -> str:
     message = {"content": content}
     if stop_reason:
@@ -1261,7 +1264,8 @@ def test_o36_a_permission_answered_in_the_terminal_is_dropped(d, monkeypatch, tm
     with_permission(s, "p1", delivered_at=1.0)
     posts = record_channel(d, monkeypatch)
     lines = [_entry("assistant", [{"type": "tool_use", "name": "Bash", "input": {"command": "rm -rf build"}}]),
-             _entry("assistant", [{"type": "text", "text": "Deleted the build folder."}], "end_turn")]
+             _entry("assistant", [{"type": "text", "text": "Deleted the build folder."}], "end_turn"),
+             json.dumps(TURN_DURATION_ENTRY) + "\n"]
 
     async def scenario():
         await _follow(s, lines, lambda: s.permission_id is None, path)
@@ -2466,7 +2470,8 @@ def test_o79_the_follower_hands_over_the_whole_final_message_and_no_harness_text
         task = asyncio.create_task(follow_transcript(s, feed, lambda: None))
         await asyncio.sleep(0.1)
         lines = [{"type": "user", "message": {"content": "<system-reminder>x</system-reminder>"}},
-                 {"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": LONG_FINAL}]}}]
+                 {"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": LONG_FINAL}]}},
+                 TURN_DURATION_ENTRY]
         with t.open("a") as f:
             f.write("".join(json.dumps(x) + "\n" for x in lines))
         await asyncio.sleep(0.5)
