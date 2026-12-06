@@ -18,6 +18,8 @@ from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 
 NO_VOICE = {"vendor": "gemini", "line": vendors.no_voice_line("gemini")}
+LOCKED = {"vendor": "gemini", "keychain": True, "line": "Pointe could not read its Gemini key from the Keychain: unlock "
+          "the Keychain, or choose Always Allow when it asks, then try again."}
 SHOWN = """[document.getElementById('state').textContent, document.getElementById('connect-title').textContent,
   document.getElementById('connect-why').textContent, document.getElementById('connectbtn-label').textContent,
   document.getElementById('topconnect').textContent, document.getElementById('connectbtn').hidden,
@@ -102,8 +104,57 @@ def test_on_a_paired_phone_the_stage_says_where_and_offers_no_button(monkeypatch
         return shown, [path for path, _, _ in stub.posts]
     (state, title, why, button, pill, hidden, bad, text), posts = _run(script, phone=True, monkeypatch=monkeypatch)
     assert state == title == "Add a voice" and hidden and not bad
-    assert why == "Add a voice on the Mac: Add a voice on its page or in the Pointe app, or pointe key gemini."
+    assert why == "Add a voice on the Mac's Pointe page or in its Pointe app, or run pointe key gemini there."
     assert "/voice/recheck" not in posts and "/voice/key" not in posts, "the Mac refuses both from a phone: nothing asked"
+
+
+def test_on_a_paired_phone_the_line_starts_where_the_hint_does(monkeypatch):
+    """No button on the phone: nothing holds a place for it before the line."""
+    async def script(stub, page):
+        return await page.eval("""[document.getElementById('connect-why').getBoundingClientRect().x,
+          document.querySelector('#connectempty .hint').getBoundingClientRect().x]""")
+    why_x, hint_x = _run(script, phone=True, monkeypatch=monkeypatch)
+    assert why_x == hint_x
+
+
+# ---------- a Keychain that would not give the key: not Add a voice, which would save it again ----------
+
+def test_a_locked_keychain_says_pointe_cannot_read_its_key_with_try_again():
+    async def script(stub, page):
+        return await page.eval(SHOWN)
+    state, title, why, button, pill, hidden, bad, text = _run(script, no_voice=LOCKED)
+    assert state == title == "Pointe can't read its key" and button == pill == "Try again"
+    assert why == LOCKED["line"] and not bad and not hidden and "Add a voice" not in text
+
+
+def test_try_again_asks_the_mac_to_read_the_key_again_and_opens_no_key_window():
+    async def script(stub, page):
+        await page.eval("document.getElementById('connectbtn').click()")
+        rechecked = await stub.posted("/voice/recheck", 1)
+        await asyncio.sleep(0.6)
+        return rechecked, [path for path, _, _ in stub.posts], stub.calls, await page.eval(
+            "[document.getElementById('problem').textContent, document.getElementById('problem').classList.contains('note')]")
+    rechecked, posts, calls, (problem, note) = _run(script, no_voice=LOCKED)
+    assert rechecked == [{}] and "/voice/key" not in posts and calls == []
+    assert problem == "Pointe still could not read the key." and note, "still locked: said, as a step"
+
+
+def test_once_the_keychain_gives_the_key_connect_is_back():
+    async def script(stub, page):
+        stub.status["no_voice"] = None
+        await page.eval("document.getElementById('connectbtn').click()")
+        await stub.posted("/voice/recheck", 1)
+        await asyncio.sleep(0.6)
+        return await page.eval(SHOWN)
+    state, title, why, button, pill, hidden, bad, text = _run(script, no_voice=LOCKED)
+    assert button == "Connect" and "can't read" not in text and "still could not" not in text
+
+
+def test_on_a_paired_phone_a_locked_keychain_is_said_with_no_button(monkeypatch):
+    async def script(stub, page):
+        return await page.eval(SHOWN)
+    state, title, why, button, pill, hidden, bad, text = _run(script, no_voice=LOCKED, phone=True, monkeypatch=monkeypatch)
+    assert state == title == "Pointe can't read its key" and why == LOCKED["line"] and hidden and not bad
 
 
 def test_a_dial_by_any_other_way_is_not_started_either():
