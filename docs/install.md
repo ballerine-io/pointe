@@ -36,7 +36,8 @@ a warning.
 of its window: it installs the app's version beside the old one, checked, restarts Pointe on it (a call in progress
 ends), and removes the old one. `pointe update` in a terminal does the same. A Claude Code plugin install updates
 through Claude Code, as below: the app never installs a second copy beside it. The app itself: download the new
-`Pointe.dmg` and drag it to Applications again.
+`Pointe.dmg` and drag it to Applications again. A page already open in your browser says "Pointe was updated" with a Reload button once
+Pointe runs a new version; it does not reload by itself, so a call or words you were typing stay until you choose.
 
 **Uninstall.** In the app, Pointe → Uninstall Pointe… lists what Pointe added to this Mac, asks once (your keys only if
 you tick their box), removes it, the app included, and quits. `pointe uninstall` in a terminal does the same.

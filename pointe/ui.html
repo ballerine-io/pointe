@@ -486,6 +486,7 @@
   #problem { color: var(--accent); font-size: 13px; overflow-wrap: anywhere; }
   #problem:empty { display: none; }
   #problem.note { color: var(--muted); }
+  #updated { font-size: 13px; color: var(--muted); } #updated button { margin-left: 6px; }
 
   .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   /* A wide screen: the call keeps a column of about 1,100 px in the middle (a 750 px Approve, a 2,000 px text box read
@@ -1829,6 +1830,7 @@
       <div id="heldnews" role="status"></div>
       <ul id="voicelines" role="status" aria-label="What Pointe did with your spoken words"></ul>
       <div id="problem" role="alert" dir="auto"></div>
+      <div id="updated" role="status" hidden><span id="updated-line"></span><button type="button" class="pill" id="updated-reload" onclick="location.reload()">Reload</button></div>
       <button class="pill" id="fixkey" hidden onclick="fixKey()">Fix the key</button>
       <div id="vlproblem" role="alert"></div>
       <button id="vlignored" onclick="openIgnored()"></button>
@@ -2047,13 +2049,23 @@
     try { await poll(); } finally { inflight = false; }
     if (again) { again = false; refresh(); }
   }
+  // The version of the Pointe that served this page, from its first status: a later one from another version means
+  // Pointe was updated under an open tab. Said with a Reload button, never reloaded by itself: a call, typed words and
+  // an open sheet stay until the user chooses.
+  let servedBy = '';
+  function noteVersion(ver) {
+    if (!ver) return;
+    servedBy = servedBy || ver;
+    $('updated').hidden = ver === servedBy;
+    if (ver !== servedBy) text('updated-line', `Pointe was updated. Reload this page to use the new version.${call.state === 'off' ? '' : ' Reloading ends the call.'}`);
+  }
   async function poll() {
     const started = Date.now();
     try {
       const r = await fetch('/voice/status');
       // 401 or 403 is the Mac refusing this page's key: not the same as the Mac being away, and said differently
       denied = r.status === 401 || r.status === 403;
-      if (!denied) { status = await r.json(); const ver = status.version ? status.version + (status.beta ? ' beta' : '') : ''; text('ver', ver); text('about-ver', ver); }
+      if (!denied) { status = await r.json(); const ver = status.version ? status.version + (status.beta ? ' beta' : '') : ''; text('ver', ver); text('about-ver', ver); noteVersion(ver); }
       fails = 0;
     } catch (e) {
       fails++;
