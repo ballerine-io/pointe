@@ -285,6 +285,82 @@
   },
   {
    "method": "POST",
+   "path": "/voice/ask",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "asker": {
+     "required": false
+    },
+    "notice": {
+     "required": false
+    },
+    "options": {
+     "required": false
+    },
+    "question": {
+     "required": false
+    },
+    "timeout_seconds": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/ask/answer",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action_digest": {
+     "required": false
+    },
+    "dismiss": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    },
+    "option": {
+     "required": false
+    },
+    "text": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/ask/{ask_id}",
+   "path_params": [
+    "ask_id"
+   ],
+   "query": {
+    "wait": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/ask/{ask_id}/cancel",
+   "path_params": [
+    "ask_id"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
    "path": "/voice/attention",
    "path_params": [],
    "query": {},
