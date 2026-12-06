@@ -12,12 +12,12 @@ phone needs a private way to reach that port.
 
 Pointe runs no relay, so away from home you need Tailscale (or your own VPN). The page asks "Where will you use your
 phone?" before it shows the code, and gives the steps for your answer. **At home, on this Wi-Fi** pairs over the Wi-Fi
-only. **Anywhere** pairs over the Wi-Fi and adds the Mac's Tailscale route beside it (the Mac signed in to Tailscale), so
-the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
-Mac's pinned certificate on every route. App builds 0.12.6 and earlier also check that the certificate names the address
-they dial: a Wi-Fi or Tailscale certificate Pointe makes names the Mac's Wi-Fi and Tailscale addresses, so they use the
+only. **Anywhere** pairs over the Wi-Fi and adds your computer's Tailscale route beside it (the computer signed in to
+Tailscale), so the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
+computer's pinned certificate on every route. App builds 0.12.6 and earlier also check that the certificate names the address
+they dial: a Wi-Fi or Tailscale certificate Pointe makes names the computer's Wi-Fi and Tailscale addresses, so they use the
 Tailscale route too; with an older certificate they may need a new pairing to use it away from home, and the page says
-so. The phone also needs the Mac awake: a closed lid sleeps it
+so. The phone also needs your computer awake: a Mac with its lid closed sleeps
 ([Lid closed, and a Mac at home](lid-and-home.md)).
 
 Each guide is a few numbered steps for a Mac and for Linux, and ends with a check you run on the phone.
@@ -30,7 +30,7 @@ phone.
 
 | Route | Works when | You install | iPhone app | Phone browser | Guide |
 |---|---|---|---|---|---|
-| **Wi-Fi** | The phone and the Mac are on the same Wi-Fi, or the Mac is on the iPhone's hotspot. Only while both stay on it. | Nothing | Yes | Yes, after a certificate warning | [Wi-Fi](phone/wifi.md) |
+| **Wi-Fi** | The phone and your computer are on the same Wi-Fi, or the computer is on the iPhone's hotspot. Only while both stay on it. | Nothing | Yes | Yes, after a certificate warning | [Wi-Fi](phone/wifi.md) |
 | **Tailscale** | Anywhere both have internet | Tailscale on the computer and the phone, one account | Yes | Yes, after a certificate warning | [Tailscale](phone/tailscale.md) |
 | **Twingate** | Anywhere the phone's Twingate client is on | A Twingate network, a connector in Docker on the computer (Colima on a Mac), the Twingate client on the phone | Yes | Yes, after a certificate warning, or with [a certificate the phone trusts](#a-certificate-the-phone-trusts) | [Twingate](phone/twingate.md) |
 | **Cloudflare Tunnel with Access** | Anywhere, through a public name that only you can open | A Cloudflare account with a domain, `cloudflared` on the Mac | No | Yes | [Cloudflare](phone/cloudflare.md) |

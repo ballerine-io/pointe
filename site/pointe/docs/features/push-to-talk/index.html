@@ -89,7 +89,7 @@
 <li><a href="../briefings/">Audio briefings</a></li>
 <li><a href="../brain-dump/">Brain dump</a></li>
 <li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
 <li><a href="../show-while-it-says/">Show while it says</a></li>
 <li><a href="../whisper-mode/">Whisper mode</a></li>
 <li><a href="../mute/">Mute</a></li>
@@ -119,6 +119,7 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">35 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -232,7 +233,7 @@ Settings", "No call is up: press Connect on the page or in the app first", "Poin
 <p>Either way the gate on the Mac is pressed, so the rules below hold, and the client that holds the call is told to send
 its audio (it sends only while a press holds, its own or the shortcut's).</p>
 <h2 id="on-the-iphone-from-outside-the-app">On the iPhone, from outside the app</h2>
-<p>One press of <strong>Talk to Pointe</strong> opens Pointe talking to the orchestrator: from the Action button, Control Center, the
+<p>One press of <strong>Talk to Pointe</strong> opens Pointe on All sessions, talking: from the Action button, Control Center, the
 Lock Screen or the Home Screen. With no call up it calls your Mac first. Press again, or tap the mic, to send.</p>
 <p><strong>Add it</strong> (once):</p>
 <ol>
@@ -267,7 +268,7 @@ it too.</p>
 <tr>
 <td>none</td>
 <td></td>
-<td>opens Pointe, dials, opens a press as soon as the call is up ("Talking · tap to send"), and puts the Mac in Orchestrator mode if it was in Session mode</td>
+<td>opens Pointe, dials, opens a press as soon as the call is up ("Talking · tap to send"), and puts the Mac in All sessions mode if it was in One session mode</td>
 </tr>
 <tr>
 <td>dialling</td>
@@ -277,7 +278,7 @@ it too.</p>
 <tr>
 <td>up, no press</td>
 <td>Push to talk</td>
-<td>opens Pointe in Orchestrator mode, with a press open</td>
+<td>opens Pointe in All sessions mode, with a press open</td>
 </tr>
 <tr>
 <td>up, a press open</td>
@@ -329,12 +330,12 @@ Activity act on the same call.</p>
 <p><strong>Tested.</strong> <code>apps/PointeKit/Tests/PointeKitTests/TalkLaunchTests.swift</code> holds the rules. <code>apps/ios/e2e/talk_outside_ui.py</code>
 runs against a stand-in Mac (<code>talk_mac.py</code>) in the simulator: the real Control Center control and the real Home Screen
 widget with the app not running (Pointe opens talking, the mic sends, Hang up ends the call), and the Lock Screen's Send
-and Hang up; the Mac must see the press open, Orchestrator mode before the send, the press closed, the hang-up, and no
+and Hang up; the Mac must see the press open, All sessions mode before the send, the press closed, the hang-up, and no
 approval. The simulator has no Action button, no real microphone and no Face ID lock, so these are tried on a phone:</p>
 <ol>
 <li>
 <p>Add Talk to Pointe to the Action button. Unlocked, no call: press it. Pointe opens, "Talking · tap to send"; say a
-   sentence; press again (or tap the mic). It is sent as one turn and answered; the Mac is in Orchestrator mode.</p>
+   sentence; press again (or tap the mic). It is sent as one turn and answered; the Mac is in All sessions mode.</p>
 </li>
 <li>
 <p>Lock the iPhone, press the Action button: it asks for Face ID, then step 1 happens.</p>

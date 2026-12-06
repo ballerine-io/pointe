@@ -89,7 +89,7 @@
 <li><a href="../features/briefings/">Audio briefings</a></li>
 <li><a href="../features/brain-dump/">Brain dump</a></li>
 <li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../features/mute/">Mute</a></li>
@@ -119,6 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">35 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -186,8 +187,8 @@ goes on; anything else cuts it. Short lines it says often ("Sent to billing.", "
 as audio and played from memory, so a turn the daemon answers itself does not wait on the voice vendor
 (<code>pointe/phrases.py</code>).</p>
 <h2 id="session-mode-speaks-about-one-session">Session mode speaks about one session</h2>
-<p>Orchestrator mode speaks for every session. Session mode ("let's focus on billing", "switch to billing", or a tap on a
-session) speaks only about the one in focus, in code (<code>pointe/scope.py</code>, <code>daemon._out_of_focus</code>), on every path that could
+<p>All sessions mode speaks for every session. Session mode (One session on the screens; "let's focus on billing",
+"switch to billing", or a tap on a session) speaks only about the one in focus, in code (<code>pointe/scope.py</code>, <code>daemon._out_of_focus</code>), on every path that could
 bring up another session:</p>
 <div class="dx-table"><table>
 <thead>
@@ -229,8 +230,8 @@ Pointe says so ("Sent to quarry. You're on quarry now, not atlas."). When the vo
 session and nothing you said picks it, Pointe asks which one; it never sends it to the session in focus instead. A tap on
 Session says which session it focuses on, and a session you start, reopen or add while in session mode takes the focus.</p>
 <p>Held news shows on the page, in the iPhone app and in the Mac app as one quiet line, "2 updates from other sessions";
-a tap lists them, and Tell me has them said. They are said, waits first, when you go back to orchestrator mode by any
-path (the mode switch, "orchestrator mode", or the session in focus leaving), or when you ask: "anything from the
+a tap lists them, and Tell me has them said. They are said, waits first, when you go back to all sessions by any
+path (the mode switch, "all sessions", or the session in focus leaving), or when you ask: "anything from the
 others?", "what about the other sessions?", "what did I miss", "<span lang="he" dir="rtl">מה עם האחרים</span>". Focusing on a session drops its own held
 news: the switch says where it stands. An approval answered meanwhile is no longer listed.</p>
 <p><strong>Why a chime for an approval.</strong> A request blocks its agent, and goes back to its terminal when its harness's time runs

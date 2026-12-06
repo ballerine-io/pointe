@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wrist approvals and desktop alerts · Pointe docs</title>
-<meta name="description" content="A session needs you: your watch taps, it shows what the session wants to run, and you deny or, if you allow it, approve from the wrist. On the desktop, the…">
+<title>Watch and desktop alerts · Pointe docs</title>
+<meta name="description" content="A session needs you: your iPhone, and the Apple Watch iOS mirrors it to, shows what the session wants to run, and you deny or, if you allow it, approve from…">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
-<meta property="og:title" content="Wrist approvals and desktop alerts">
-<meta property="og:description" content="A session needs you: your watch taps, it shows what the session wants to run, and you deny or, if you allow it, approve from the wrist. On the desktop, the…">
+<meta property="og:title" content="Watch and desktop alerts">
+<meta property="og:description" content="A session needs you: your iPhone, and the Apple Watch iOS mirrors it to, shows what the session wants to run, and you deny or, if you allow it, approve from…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/alerts/">
 <meta name="twitter:card" content="summary_large_image">
@@ -89,7 +89,7 @@
 <li><a href="../briefings/">Audio briefings</a></li>
 <li><a href="../brain-dump/">Brain dump</a></li>
 <li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="./" aria-current="page">Wrist approvals and desktop alerts</a></li>
+<li><a href="./" aria-current="page">Watch and desktop alerts</a></li>
 <li><a href="../show-while-it-says/">Show while it says</a></li>
 <li><a href="../whisper-mode/">Whisper mode</a></li>
 <li><a href="../mute/">Mute</a></li>
@@ -119,14 +119,15 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">35 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
 <main id="main" class="dx-main">
 <article class="dx-doc">
-<h1 id="wrist-approvals-and-desktop-alerts">Wrist approvals and desktop alerts</h1>
-<p>A session needs you: your watch taps, it shows what the session wants to run, and you deny or, if you allow it, approve
-from the wrist. On the desktop, the same event is a notification that brings the page forward.</p>
+<h1 id="watch-and-desktop-alerts">Watch and desktop alerts</h1>
+<p>A session needs you: your iPhone, and the Apple Watch iOS mirrors it to, shows what the session wants to run, and you
+deny or, if you allow it, approve from the notification. On the desktop, the same event is a notification that brings the page forward.</p>
 <p>This is version 1: iPhone notifications that iOS mirrors to an Apple Watch, and browser notifications on the Mac. There
 is no native watchOS app yet. The rules live in <code>pointe/alerts.py</code>; <code>pointe/daemon.py</code> builds the attention list from them and checks
 an Approve that comes from a notification.</p>
@@ -140,7 +141,7 @@ an Approve that comes from a notification.</p>
 <li>
 <p><strong>iPhone:</strong> Settings (•••) → Alerts → "Alerts on this iPhone" (off until you turn it on). The app posts a local notification
   when a session needs you and the app is not on screen, and withdraws it when the item is answered. iOS mirrors it to
-  a watch on your wrist while the iPhone is locked.</p>
+  the Apple Watch while the iPhone is locked and the app is alive (see "What it cannot do" below).</p>
 </li>
 <li>
 <p><strong>Mac app:</strong> Settings (••• at the top, or ⌘,) → Alerts → "Alerts on this Mac". A notification when a session needs
@@ -171,7 +172,7 @@ an <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">age
 </li>
 <li>
 <p><strong>Approve from a notification</strong> is offered only when the setting is on and the request is one Pointe can read out:
-  exactly what a spoken yes could approve. It needs an unlocked iPhone, or a watch on the wrist, instead of Face ID. The
+  exactly what a spoken yes could approve. It needs an unlocked iPhone, or the Apple Watch iOS mirrors it to, instead of Face ID. The
   daemon accepts it (<code>via: "notification"</code>) only for that request's id. Anything else needs the app (Face ID) or the page.</p>
 </li>
 <li>
@@ -180,7 +181,7 @@ an <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">age
 <li>
 <p><strong>A prompt in a session's terminal</strong> has no actions and fixed words ("A permission prompt in its terminal. Answer it
   there."): Pointe does not hold that prompt, so nothing here could answer it. One you answer at the keyboard within 15
-  seconds never alerts, and a dialog you may have opened yourself never does. On a call, in orchestrator mode, the voice
+  seconds never alerts, and a dialog you may have opened yourself never does. On a call, in all-sessions mode, the voice
   says it once the room is quiet, like any session stuck on you.</p>
 </li>
 <li>

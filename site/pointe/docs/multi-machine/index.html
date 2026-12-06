@@ -89,7 +89,7 @@
 <li><a href="../features/briefings/">Audio briefings</a></li>
 <li><a href="../features/brain-dump/">Brain dump</a></li>
 <li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../features/mute/">Mute</a></li>
@@ -119,6 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">35 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -220,7 +221,7 @@ without them.</p>
 </li>
 <li>
 <p><strong>Filter chips</strong> at the top: <code>All · studio · devbox · laptop</code>. One tap shows only that machine's sessions and narrows
-  the "Orchestrating N sessions" line. A chip is a view only: it sends nothing and changes no mode.</p>
+  the "N sessions" line. A chip is a view only: it sends nothing and changes no mode.</p>
 </li>
 <li>
 <p>Each session carries a <strong>machine tag</strong> while more than one machine has sessions.</p>
@@ -296,7 +297,7 @@ machine checks again before it answers a prompt:</p>
   shows is the request with credentials masked; the exact request is in the session's own terminal.</p>
 </li>
 <li>
-<p>A <strong>no</strong> from anywhere denies.</p>
+<p>A <strong>no</strong> from any of your screens, or by voice, denies.</p>
 </li>
 </ul>
 <p>To answer unreadable prompts only in that machine's terminal, set <code>"remote_taps": "readable_only"</code> in its

@@ -58,7 +58,7 @@ def _flat(path: str) -> str:
 
 def test_the_docs_say_invited_people_may_answer_prompts_after_the_owner_first_time():
     """Since 0.10.2 a person who may send can answer a shared session's prompt (guests.Host.offer); docs said they
-    could not. The owner-first time the README states is the code's default."""
+    could not. The owner-first time the limits page states is the code's default."""
     import guests
 
     assert guests.DEFAULTS["approve"] != "off"
@@ -66,7 +66,7 @@ def test_the_docs_say_invited_people_may_answer_prompts_after_the_owner_first_ti
     for path in ("README.md", "docs/architecture.md", "docs/multi-machine.md", "SECURITY.md"):
         text = _flat(path)
         assert "cannot approve its prompts" not in text and "owner's voice and terminal only" not in text, path
-    assert secs in _flat("README.md") and secs in _flat("docs/architecture.md")
+    assert secs in _flat("docs/limits.md") and secs in _flat("docs/architecture.md")
 
 
 def test_the_docs_say_a_request_with_no_short_form_is_read_word_for_word():

@@ -1,7 +1,8 @@
 # Security
 
 Report a vulnerability through GitHub's private vulnerability reporting on this repository, or by email to
-security@ballerine.com. Do not open a public issue.
+security@ballerine.com. Do not open a public issue. The ways to trick a spoken yes that we know of, each with the test
+that tries it, are in [docs/security/bypasses.md](docs/security/bypasses.md).
 
 ## What Pointe is
 
@@ -65,8 +66,8 @@ With the default brain, a permission prompt is approved only when all of these h
   project is said in full. Anything else
   (unknown programs or flags, `$`, backticks, globs, braces, subshells, heredocs, several lines, wrappers such as `sudo`
   or `env`, `VAR=` other than a few harmless ones, more than 25 words, or a credential-like value such as a key, a
-  token or `password=`: `readout.redact`) has no short form. Two adversarial reviews found 24
-  ways around earlier versions; each is now a test. File tools are read as their path. The line ends in "Should it?",
+  token or `password=`: `readout.redact`) has no short form. Each way around this found so far is a test, listed in
+  [35 ways to trick a spoken yes](docs/security/bypasses.md). File tools are read as their path. The line ends in "Should it?",
   with no consent word, so it cannot come back through the speakers as a yes.
 - Everything can be approved by voice, and nothing that was not said in full (the owner's rule since 0.8.4). One
   exception: a session on another machine whose read-out is over 1000 characters is approved by a tap only

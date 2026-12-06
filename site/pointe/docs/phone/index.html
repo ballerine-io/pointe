@@ -89,7 +89,7 @@
 <li><a href="../features/briefings/">Audio briefings</a></li>
 <li><a href="../features/brain-dump/">Brain dump</a></li>
 <li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../features/mute/">Mute</a></li>
@@ -119,6 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">35 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -136,12 +137,12 @@ phone needs a private way to reach that port.</p>
 </ul>
 <p>Pointe runs no relay, so away from home you need Tailscale (or your own VPN). The page asks "Where will you use your
 phone?" before it shows the code, and gives the steps for your answer. <strong>At home, on this Wi-Fi</strong> pairs over the Wi-Fi
-only. <strong>Anywhere</strong> pairs over the Wi-Fi and adds the Mac's Tailscale route beside it (the Mac signed in to Tailscale), so
-the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
-Mac's pinned certificate on every route. App builds 0.12.6 and earlier also check that the certificate names the address
-they dial: a Wi-Fi or Tailscale certificate Pointe makes names the Mac's Wi-Fi and Tailscale addresses, so they use the
+only. <strong>Anywhere</strong> pairs over the Wi-Fi and adds your computer's Tailscale route beside it (the computer signed in to
+Tailscale), so the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
+computer's pinned certificate on every route. App builds 0.12.6 and earlier also check that the certificate names the address
+they dial: a Wi-Fi or Tailscale certificate Pointe makes names the computer's Wi-Fi and Tailscale addresses, so they use the
 Tailscale route too; with an older certificate they may need a new pairing to use it away from home, and the page says
-so. The phone also needs the Mac awake: a closed lid sleeps it
+so. The phone also needs your computer awake: a Mac with its lid closed sleeps
 (<a href="../lid-and-home/">Lid closed, and a Mac at home</a>).</p>
 <p>Each guide is a few numbered steps for a Mac and for Linux, and ends with a check you run on the phone.</p>
 <p>The iPhone app is on the <a href="https://apps.apple.com/app/id6838678047">App Store</a> (next versions early on <a href="https://testflight.apple.com/join/gkRJccpc">TestFlight</a>). You can also build it from source
@@ -162,7 +163,7 @@ phone.</p>
 <tbody>
 <tr>
 <td><strong>Wi-Fi</strong></td>
-<td>The phone and the Mac are on the same Wi-Fi, or the Mac is on the iPhone's hotspot. Only while both stay on it.</td>
+<td>The phone and your computer are on the same Wi-Fi, or the computer is on the iPhone's hotspot. Only while both stay on it.</td>
 <td>Nothing</td>
 <td>Yes</td>
 <td>Yes, after a certificate warning</td>

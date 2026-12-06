@@ -89,7 +89,7 @@
 <li><a href="../features/briefings/">Audio briefings</a></li>
 <li><a href="../features/brain-dump/">Brain dump</a></li>
 <li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../features/mute/">Mute</a></li>
@@ -119,6 +119,7 @@
 <li><a href="./" aria-current="page">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">35 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -129,6 +130,11 @@
 licensed and community-supported. Pull requests, bug reports, test reports from machines we do not have, and ideas are
 all welcome. What may come next, sorted by votes: <a href="https://github.com/ballerine-io/pointe/blob/main/ROADMAP.md">ROADMAP.md</a>. Teams that use Pointe in real work can join
 the <a href="#the-voice-coding-working-group">Voice Coding Working Group</a>.</p>
+<h2 id="how-pointe-is-built">How Pointe is built</h2>
+<p>Most of Pointe is written with Claude Code. Each commit co-written with Claude Code carries a
+<code>Co-Authored-By: Claude</code> trailer, so <code>git log --grep "Co-Authored-By: Claude" --oneline | wc -l</code> counts them. The
+<a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/reviews/README.md">security reviews</a> run in Claude Code too. Pull requests written
+with any tool, or none, are welcome under the same rules.</p>
 <h2 id="your-first-pull-request-in-15-minutes">Your first pull request in 15 minutes</h2>
 <p>You need git and a Mac or a Linux machine. No keys and no cost, until step 4.</p>
 <ol>
@@ -650,6 +656,7 @@ so write nothing there you would not publish.</p>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
 <ul>
+<li class="dx-l2"><a href="#how-pointe-is-built">How Pointe is built</a></li>
 <li class="dx-l2"><a href="#your-first-pull-request-in-15-minutes">Your first pull request in 15 minutes</a></li>
 <li class="dx-l2"><a href="#development-setup">Development setup</a></li>
 <li class="dx-l2"><a href="#repository-layout">Repository layout</a></li>

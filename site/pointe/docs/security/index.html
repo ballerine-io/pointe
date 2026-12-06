@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Security · Pointe docs</title>
-<meta name="description" content="Report a vulnerability through GitHub&#x27;s private vulnerability reporting on this repository, or by email to security@ballerine.com. Do not open a public issue.">
+<meta name="description" content="Report a vulnerability through GitHub&#x27;s private vulnerability reporting on this repository, or by email to security@ballerine.com. Do not open a public…">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Security">
-<meta property="og:description" content="Report a vulnerability through GitHub&#x27;s private vulnerability reporting on this repository, or by email to security@ballerine.com. Do not open a public issue.">
+<meta property="og:description" content="Report a vulnerability through GitHub&#x27;s private vulnerability reporting on this repository, or by email to security@ballerine.com. Do not open a public…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/security/">
 <meta name="twitter:card" content="summary_large_image">
@@ -89,7 +89,7 @@
 <li><a href="../features/briefings/">Audio briefings</a></li>
 <li><a href="../features/brain-dump/">Brain dump</a></li>
 <li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../features/mute/">Mute</a></li>
@@ -119,6 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="./" aria-current="page">Security</a></li>
+<li><a href="bypasses/">35 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -126,7 +127,8 @@
 <article class="dx-doc">
 <h1 id="security">Security</h1>
 <p>Report a vulnerability through GitHub's private vulnerability reporting on this repository, or by email to
-security@ballerine.com. Do not open a public issue.</p>
+security@ballerine.com. Do not open a public issue. The ways to trick a spoken yes that we know of, each with the test
+that tries it, are in <a href="bypasses/">docs/security/bypasses.md</a>.</p>
 <h2 id="what-pointe-is">What Pointe is</h2>
 <p>A voice call into your Claude Code sessions. Words you speak can make a session do work, so a stranger who reaches the
 daemon, or a web page that reaches it, must get nothing. The rules below are enforced in code and have tests, mostly in
@@ -204,8 +206,8 @@ reopen, and new sessions under Ask before actions.</p>
   project is said in full. Anything else
   (unknown programs or flags, <code>$</code>, backticks, globs, braces, subshells, heredocs, several lines, wrappers such as <code>sudo</code>
   or <code>env</code>, <code>VAR=</code> other than a few harmless ones, more than 25 words, or a credential-like value such as a key, a
-  token or <code>password=</code>: <code>readout.redact</code>) has no short form. Two adversarial reviews found 24
-  ways around earlier versions; each is now a test. File tools are read as their path. The line ends in "Should it?",
+  token or <code>password=</code>: <code>readout.redact</code>) has no short form. Each way around this found so far is a test, listed in
+  <a href="bypasses/">35 ways to trick a spoken yes</a>. File tools are read as their path. The line ends in "Should it?",
   with no consent word, so it cannot come back through the speakers as a yes.</p>
 </li>
 <li>
@@ -660,10 +662,10 @@ and their words are not shown or kept).</p>
   and typed text still work, so this costs convenience, never control. Deleting the voiceprint turns the lock off.</p>
 </li>
 <li>
-<p><strong>Only the owner adds a voiceprint.</strong> The first one can be enrolled from anywhere. Once one is stored (damaged
-  counts), the phone key and a page opened over the TLS listener can start another only within a minute of a strong
-  match to it on the call, at any level: with the lock off a voiceprint still guards drive mode's yes, and it counts
-  as soon as the lock goes up. The page on this Mac is not limited. The apps also ask for Face ID first.</p>
+<p><strong>Only the owner adds a voiceprint.</strong> The first one can be enrolled from any client that reaches the daemon (the
+  page, the phone key, the Mac app). Once one is stored (damaged counts), the phone key and a page opened over the TLS
+  listener can start another only within a minute of a strong match to it on the call, at any level: with the lock
+  off a voiceprint still guards drive mode's yes, and it counts as soon as the lock goes up. The page on this Mac is not limited. The apps also ask for Face ID first.</p>
 </li>
 <li>
 <p><strong>Meetings.</strong> The meeting's owner is the one whose addressed words act (end the meeting, ask a session, speak to the
@@ -822,7 +824,7 @@ meeting you started (it asks for consent and shows a recording indicator), the r
 vendor without a press; talking to Pointe outside the meeting stream still needs one. On the iPhone, Talk to Pointe
 (the Action button, a Control in Control Center or on the Lock Screen, the Home Screen widget, Back Tap, Siri) is a
 press too. It opens the app, so on a locked phone iOS asks for Face ID or the passcode before anything listens; with no
-call up it starts one, to the orchestrator. The call's Live Activity on the Lock Screen (Send, Cancel, Hang up) works
+call up it starts one, on All sessions. The call's Live Activity on the Lock Screen (Send, Cancel, Hang up) works
 without unlocking while a call is up, by design: anyone next to the locked phone can send or end a press you opened. Its
 Talk opens the app, and so needs the unlock. No part of this path approves anything (<code>tests/test_widget.py</code>). Settings
 → Talk from outside the app turns the start off.</p>
@@ -1457,7 +1459,7 @@ uses.</p>
 <li>
 <p><strong>Approve needs Face ID</strong> or the passcode in the app; deny never does. One opt-in exception: with "Approve from notifications"
   on (<code>alerts.watch_approve</code>, off by default; the app asks for Face ID to turn it on), a notification's Approve needs an
-  unlocked iPhone or a watch on the wrist instead. The daemon accepts it (<code>via: "notification"</code>) only for a request it can
+  unlocked iPhone or the Apple Watch iOS mirrors it to instead. The daemon accepts it (<code>via: "notification"</code>) only for a request it can
   read out, bound to that request's id (<code>pointe/alerts.py</code>).</p>
 </li>
 <li>
@@ -1505,7 +1507,7 @@ uses.</p>
 </ul>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/SECURITY.md">SECURITY.md</a> in the repository.</p>
-<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../releasing/"><span class="pg-small">Previous</span>Releasing</a><span></span></nav>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../releasing/"><span class="pg-small">Previous</span>Releasing</a><a class="dx-next" href="bypasses/"><span class="pg-small">Next</span>35 ways to trick a spoken yes</a></nav>
 </main>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>

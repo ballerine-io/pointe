@@ -5,6 +5,13 @@ licensed and community-supported. Pull requests, bug reports, test reports from 
 all welcome. What may come next, sorted by votes: [ROADMAP.md](ROADMAP.md). Teams that use Pointe in real work can join
 the [Voice Coding Working Group](#the-voice-coding-working-group).
 
+## How Pointe is built
+
+Most of Pointe is written with Claude Code. Each commit co-written with Claude Code carries a
+`Co-Authored-By: Claude` trailer, so `git log --grep "Co-Authored-By: Claude" --oneline | wc -l` counts them. The
+[security reviews](docs/security/reviews/README.md) run in Claude Code too. Pull requests written
+with any tool, or none, are welcome under the same rules.
+
 ## Your first pull request in 15 minutes
 
 You need git and a Mac or a Linux machine. No keys and no cost, until step 4.
