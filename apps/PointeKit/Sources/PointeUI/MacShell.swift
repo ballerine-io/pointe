@@ -55,6 +55,10 @@ public final class MacSession: CallShell {
     @ObservationIgnored var inboxFetched = Date.distantPast
     @ObservationIgnored var inboxOpen = false
     @ObservationIgnored var inboxArming = InboxArming()
+    // "Tell me when it's done" (Handoffs.swift): the watches this Mac has armed, read while the menu is open, and those
+    // canceled from here that the Mac has not dropped from its list yet.
+    var handoffs = API.Handoffs()
+    var watchesCanceled: Set<String> = []
 
     /// `daemon`: where the app verified Pointe to be on this Mac. A demo given at launch (`-demo call`) needs none.
     public init(daemon: LocalDaemon) {

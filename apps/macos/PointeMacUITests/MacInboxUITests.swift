@@ -31,14 +31,18 @@ final class MacInboxUITests: XCTestCase {
 
     /// `call`: a call is up (the demo's default). `dark`: the app's own Appearance at Dark, for the screenshot; the
     /// system, and so the menu bar's menus, stay as they are.
-    @MainActor private func launch(held: Bool, call: Bool = false, dark: Bool = false) {
+    @MainActor private func launch(held: Bool, call: Bool = false, dark: Bool = false, handoffs: String? = nil) {
         app?.terminate()
         app = XCUIApplication()
         app.launchArguments = ["-demo", "call", "-demoEnglish", "-demoStatus", Self.status(held: held), "-PointeOpenWindow", "YES",
                                "-ApplePersistenceIgnoreState", "YES"] + (call ? [] : ["-demoNoCall"]) + (dark ? ["-pointe.theme", "dark"] : [])
+            + (handoffs.map { ["-demoHandoffs", $0] } ?? [])
         app.launch()
     }
 
+    /// Two watches as the Mac sends them: `said` is Pointe's own name, already quoted; `name` is the sidebar's title.
+    private static let handoffs = #"{"armed": [{"id": "h1", "source": "s1", "name": "Fix the checkout flow", "said": "\"shop\""},"#
+        + #" {"id": "h2", "source": "s2", "name": "billing/main", "said": "\"billing\" (started 14:02)"}], "outcomes": []}"#
 
     /// The menu bar item's menu, open, and the titles of its items in order.
     @MainActor private func openMenu() -> (XCUIElement, [String]) {
@@ -107,6 +111,27 @@ final class MacInboxUITests: XCTestCase {
         menu.menuItems["Deny api's request"].firstMatch.click()  // Deny needs no one
         let (_, after) = openMenu()
         XCTAssertFalse(after.contains("api: Needs approval"), "answered: out of the menu: \(after)")
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
+    /// "Tell me when it's done": Armed lists each watch by Pointe's own name, never a title, and Cancel takes it out.
+    /// A Mac with nothing armed shows no Armed block.
+    @MainActor func testArmedWatchesAreListedByPointesOwnNameWithCancel() {
+        launch(held: false, handoffs: Self.handoffs)
+        let (menu, titles) = openMenu()
+        XCTAssertTrue(titles.contains("Armed"), "\(titles)")
+        XCTAssertTrue(titles.contains(#"Watching "shop""#) && titles.contains(#"Watching "billing" (started 14:02)"#), "\(titles)")
+        XCTAssertFalse(titles.contains { $0.contains("Fix the checkout flow") }, "never the session's title: \(titles)")
+        XCTAssertEqual(submenu(#"Watching "shop""#), ["Cancel"])
+        shot("inbox-menu-armed-light")
+        menu.menuItems["Cancel"].firstMatch.click()
+        let (_, after) = openMenu()
+        XCTAssertFalse(after.contains(#"Watching "shop""#), "canceled: out of the menu: \(after)")
+        XCTAssertTrue(after.contains(#"Watching "billing" (started 14:02)"#), "\(after)")
+        app.typeKey(.escape, modifierFlags: [])
+        launch(held: false)
+        let (_, none) = openMenu()
+        XCTAssertFalse(none.contains("Armed"), "nothing armed, no block: \(none)")
         app.typeKey(.escape, modifierFlags: [])
     }
 

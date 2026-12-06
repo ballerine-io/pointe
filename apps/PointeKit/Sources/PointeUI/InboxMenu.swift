@@ -32,7 +32,7 @@ extension MacSession {
     public var inboxProblemLine: String? { inboxProblem?.text }
 
     /// Each status check: what is new is armed, an answered item that left is no longer hidden, a refusal for an item
-    /// that left is dropped. "Done since" is read only while the menu is open, every few seconds.
+    /// that left is dropped. "Done since" and the armed watches are read only while the menu is open, every few seconds.
     func inboxTick() async {
         let now = InboxModel.make(status, forMenu: true)
         inboxArming.saw(InboxModel.make(status, forMenu: true, hidden: inboxHidden), now: Date())
@@ -42,6 +42,7 @@ extension MacSession {
         guard inboxOpen, !isDemo, Date().timeIntervalSince(inboxFetched) > 5 else { return }
         inboxFetched = Date()
         if let list = try? await call.api.inboxDone(since: inboxSince) { inboxDone = list.done }
+        await handoffsTick()
     }
 
     /// The menu opened: "Done since" is read now, and while it stays open.
@@ -185,6 +186,16 @@ public struct InboxMenu: View {
             ForEach(inbox.working, id: \.self) { Text("\($0): \(InboxCopy.working)") }
             if !inbox.idle.isEmpty { Text("\(InboxCopy.idle): \(inbox.idle.joined(separator: ", "))") }
             if !inbox.offline.isEmpty { Text("\(InboxCopy.offline): \(inbox.offline.joined(separator: ", "))") }
+        }
+        let armed = session.armedWatches
+        if !armed.isEmpty {  // "tell me when it's done" (Handoffs.swift): what it told comes in as an item above
+            Section(HandoffsCopy.armed) {
+                ForEach(armed) { watch in
+                    Menu(HandoffsCopy.watching(watch)) {
+                        Button(HandoffsCopy.cancel) { Task { await session.cancel(watch) } }
+                    }
+                }
+            }
         }
         Section(session.inboxDoneTitle) {
             let done = session.inboxDoneLines
