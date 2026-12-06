@@ -38,6 +38,7 @@ class FakeCodex:
         self.replies: list[tuple[object, dict]] = []
         self.clients: list = []
         self.server = None
+        self.slow: dict[str, float] = {}  # method -> seconds before it is answered: a loaded machine's daemon
 
     async def start(self):
         from websockets.asyncio.server import unix_serve
@@ -68,6 +69,7 @@ class FakeCodex:
                 self.calls.append((m["method"], m.get("params") or {}))
                 if "id" not in m:
                     continue
+                await asyncio.sleep(self.slow.get(m["method"], 0))
                 result, error = self.answer(m["method"], m.get("params") or {})
                 await ws.send(json.dumps({"jsonrpc": "2.0", "id": m["id"], **({"error": {"message": error}} if error else {"result": result})}))
         finally:
@@ -340,18 +342,24 @@ def test_joining_picks_the_loaded_thread_here_or_explains_why_not(fake, tmp_path
     assert found["id"] == THREAD and "--remote unix://" in refused
 
 
-def test_a_side_question_goes_to_an_ephemeral_read_only_fork(fake, tmp_path):
+@pytest.mark.parametrize("slow_fork", [0, 0.6])
+def test_a_side_question_goes_to_an_ephemeral_read_only_fork(fake, tmp_path, slow_fork):
+    """The fork answers once its turn has started, not after a fixed wait: on a loaded CI runner the answer pushed at
+    0.3 s came before the fork's reply, so nothing was listening for it and the question waited its full 110 s."""
+    fake.slow["thread/fork"] = slow_fork
+
     async def scenario():
         await fake.start()
         cx = Codex(Connection(fake.path))
 
         async def answer_later():
-            await asyncio.sleep(0.3)
+            while not any(m == "turn/start" and p.get("threadId") == "fork1" for m, p in fake.calls):
+                await asyncio.sleep(0.01)
             await fake.push("turn/completed", {"threadId": "fork1", "turn": {"id": "t", "items": [
                 {"type": "agentMessage", "text": "The fork says hello."}]}})
 
         asyncio.create_task(answer_later())
-        got = await cx.side_question(_session(tmp_path), "what changed?")
+        got = await asyncio.wait_for(cx.side_question(_session(tmp_path), "what changed?"), 10)
         await cx.link.close()
         await fake.stop()
         return got
