@@ -132,6 +132,9 @@ def status(daemon) -> dict[str, str]:
     from fastapi.testclient import TestClient
 
     daemon.no_voice = lambda: None  # a daemon with its voice, whatever keys this machine has: no_voice null, as key_refused
+    # and an empty secret store: the status says which keys are there, and this tool never reads this machine's Keychain
+    # (on 2026-12-06 two agents' runs read the owner's, 8 items each). tests/test_no_keychain_outside_pytest.py
+    daemon.vendors.from_store = lambda name, timeout=5: None
     page = TestClient(daemon.app, base_url="http://127.0.0.1:7860", cookies={"pointe_local": daemon.PAGE_KEY})
     got = page.get("/voice/status")
     got.raise_for_status()

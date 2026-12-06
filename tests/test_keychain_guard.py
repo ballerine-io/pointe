@@ -25,6 +25,8 @@ ONLY_TEXT = {
     "tests/test_supply_chain.py": "greps the source for `security` named without its full path; runs nothing",
     "tests/test_no_keychain.py": "every child process is replaced before keys.save is called: the test fails if one starts",
     "tests/test_no_voice_recovery.py": "an autouse fixture refuses every child process; each read is given its answer",
+    "tests/test_no_keychain_outside_pytest.py": "its children run under tests/no_keychain, which refuses the tools before "
+                                                "they start; the paths it names do not exist",
 }
 
 
