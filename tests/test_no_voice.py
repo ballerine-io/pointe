@@ -257,7 +257,7 @@ def test_with_no_key_the_alerts_read_what_waits_and_their_settings_answer(nokey)
 
 # ---------- pointe open says it too ----------
 
-def _voice_open(tmp_path, no_voice: str | None, opener: str = "works") -> subprocess.CompletedProcess:
+def _voice_open(tmp_path, no_voice: str | None, opener: str = "works", args: tuple = ()) -> subprocess.CompletedProcess:
     """bin/voice-open as shipped, beside a voice-ours that finds Pointe running, with a browser opener that records."""
     import shutil
 
@@ -292,7 +292,7 @@ def _voice_open(tmp_path, no_voice: str | None, opener: str = "works") -> subpro
     ls.write_bytes(plistlib.dumps({"LSHandlers": [{"LSHandlerURLScheme": "https", "LSHandlerRoleAll": "com.google.chrome"}]}))
     env = {"PATH": path, "HOME": str(tmp_path), "CLAUDE_VOICE_STATE": str(state),
            "CLAUDE_VOICE_DAEMON_PORT": "7999", "POINTE_CHROME": ""}
-    return subprocess.run([str(bin_ / "voice-open")], env=env, capture_output=True, text=True, timeout=30)
+    return subprocess.run([str(bin_ / "voice-open"), *args], env=env, capture_output=True, text=True, timeout=30)
 
 
 def test_pointe_open_says_add_a_voice_while_pointe_has_none(tmp_path):
@@ -325,6 +325,21 @@ def _unreadable(vendor):
 def test_pointe_open_says_nothing_of_it_with_a_voice(tmp_path):
     got = _voice_open(tmp_path, None)
     assert got.returncode == 0 and got.stdout == "", got.stdout + got.stderr
+
+
+def test_the_page_opens_at_an_anchor_a_screen_names(tmp_path):
+    """The Mac app's "Memory paused" opens the page at its Memory section: `voice-open memory`. An older page without
+    that anchor shows its top, as any browser does for an anchor it does not have."""
+    got = _voice_open(tmp_path, None, args=("memory",))
+    assert got.returncode == 0, got.stderr
+    assert (tmp_path / "opened").read_text().strip() == "http://localhost:7999/voice?key=synthetic-page-key#memory"
+
+
+@pytest.mark.parametrize("anchor", ["Memory", "#memory", "memory;open -a Calculator", "a b", "x" * 40, ""])
+def test_anything_but_a_plain_anchor_opens_the_page_at_its_top(tmp_path, anchor):
+    got = _voice_open(tmp_path, None, args=(anchor,))
+    assert got.returncode == 0, got.stderr
+    assert (tmp_path / "opened").read_text().strip() == "http://localhost:7999/voice?key=synthetic-page-key"
 
 
 def test_a_call_that_fails_later_for_no_voice_gives_the_same_reason(nokey):

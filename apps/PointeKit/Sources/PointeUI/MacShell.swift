@@ -537,19 +537,19 @@ public struct PointeMacRoot: View {
     @AppStorage(Theme.key) private var theme = Theme.fallback.rawValue
 
     private let settings: AnyView?
-    private let openPage: (() -> Void)?
+    private let openMemory: (() -> Void)?
 
     /// `settings`: the sections of Settings that belong to this Mac alone (the shortcut, the bubble, Pointe on this Mac),
-    /// which the app draws: they come after the ones every surface has. `openPage`: the app's Open the page.
-    public init<Sections: View>(session: MacSession, openPage: (() -> Void)? = nil, @ViewBuilder settings: () -> Sections) {
+    /// which the app draws: they come after the ones every surface has. `openMemory`: the page, at its Memory section.
+    public init<Sections: View>(session: MacSession, openMemory: (() -> Void)? = nil, @ViewBuilder settings: () -> Sections) {
         self.session = session
-        self.openPage = openPage
+        self.openMemory = openMemory
         self.settings = AnyView(settings())
     }
 
     public init(session: MacSession) {
         self.session = session
-        openPage = nil
+        openMemory = nil
         settings = nil
     }
 
@@ -562,7 +562,7 @@ public struct PointeMacRoot: View {
             }
             .environment(\.macSettings, settings)
             // This Mac's page, for a call on this Mac only: another machine's Memory is on that machine
-            .environment(\.openPointePage, session.remote == nil && !session.isDemo ? openPage : nil)
+            .environment(\.openMemory, session.remote == nil && !session.isDemo ? openMemory : nil)
             .preferredColorScheme(Theme.stored(theme).scheme)
             .tint(Brand.accent)
             .font(.brand(.body))

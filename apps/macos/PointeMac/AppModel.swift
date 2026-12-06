@@ -301,11 +301,16 @@ final class AppModel {
 
     var pageURL: URL { DaemonEndpoint(port: locator.paths.port, credential: .token("")).pageURL }
 
-    /// The page, opened the way `bin/voice-open` does, so the browser has its own key.
-    func openPage() {
-        guard let plugin else { NSWorkspace.shared.open(pageURL); return }
+    /// The page, opened the way `bin/voice-open` does, so the browser has its own key; at `anchor` ("memory") when given.
+    func openPage(anchor: String? = nil) {
+        guard let plugin else {
+            var url = URLComponents(url: pageURL, resolvingAgainstBaseURL: false)
+            url?.fragment = anchor
+            NSWorkspace.shared.open(url?.url ?? pageURL)
+            return
+        }
         let locator = locator
-        Task.detached { try? await locator.openPage(plugin) }  // through the runner: started disclaimed
+        Task.detached { try? await locator.openPage(plugin, anchor: anchor) }  // through the runner: started disclaimed
     }
 
     // MARK: installing Pointe (install.sh, built into the app)
