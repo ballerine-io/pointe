@@ -359,6 +359,7 @@ class StubMac:
 # ---------- the browser ----------
 
 CDP_WAIT_SECS = 60  # one DevTools command; the slowest, a screenshot on a busy runner, takes a few seconds
+LISTEN_SECS = 30.0  # one Chrome launch, until it opens its debugging port; a launch that does not is tried once more
 
 
 async def devtools_port(profile: Path, proc: subprocess.Popen, timeout: float = 30.0) -> int:
@@ -459,34 +460,58 @@ class Browser:
 
     def __init__(self):
         self.port = None  # Chrome's DevTools port, read from the profile once it listens (devtools_port)
-        self.profile = Path(tempfile.mkdtemp(prefix="pointe-page-perf-"))
+        self.profile = None
         self.proc = None
         self.ws = None
 
     async def __aenter__(self) -> "Browser":
+        self._launch()
+        return self
+
+    def _launch(self) -> None:
+        """Chrome on a fresh profile folder; --remote-debugging-port=0 lets it pick a port of its own each time."""
+        self.profile = Path(tempfile.mkdtemp(prefix="pointe-page-perf-"))
         self.proc = subprocess.Popen(
             [CHROME, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.profile / 'profile'}",
              "--no-first-run", "--use-mock-keychain", "--password-store=basic", "--window-size=1440,900", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
              "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return self
 
-    async def __aexit__(self, *exc):
-        if self.ws:
-            await self.ws.close()
+    def _stop(self) -> None:
         if self.proc:
             self.proc.terminate()
             try:
                 self.proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-        shutil.rmtree(self.profile, ignore_errors=True)
+                self.proc.wait()
+        if self.profile:
+            shutil.rmtree(self.profile, ignore_errors=True)
+
+    async def listening(self) -> int:
+        """The port Chrome listens on. A busy runner has seen a launch that never opened its port (three page tests
+        failed before any step): that Chrome is stopped and launched once more, and the retry is said."""
+        try:
+            return await devtools_port(self.profile / "profile", self.proc, LISTEN_SECS)
+        except RuntimeError as e:
+            if "did not listen" not in str(e):
+                raise
+        print(f"page_rig: Chrome did not listen within {LISTEN_SECS:.0f} s; launching it once more with a fresh profile",
+              file=sys.stderr)
+        self._stop()
+        self._launch()
+        return await devtools_port(self.profile / "profile", self.proc, LISTEN_SECS)
+
+    async def __aexit__(self, *exc):
+        if self.ws:
+            await self.ws.close()
+        self._stop()
 
     async def open(self, url: str) -> Chrome:
         from websockets.asyncio.client import connect
 
         target = None
-        self.port = self.port or await devtools_port(self.profile / "profile", self.proc)
+        self.port = self.port or await self.listening()
         for _ in range(80):
             try:
                 tabs = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json", timeout=1).read())
