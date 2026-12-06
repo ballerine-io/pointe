@@ -112,6 +112,15 @@ public struct InboxModel: Equatable, Sendable {
     static let menuLines = 8
     static let menuLineChars = 120
 
+    /// What a menu shows of an item, one menu item per line: a held request whole (an empty line kept as a space, so a
+    /// menu draws it); one too long for the menu, and what an agent said, as one cut line.
+    static func menuLines(_ item: InboxItem) -> [String] {
+        if item.trust == .held && item.actions.contains(.approve) { return item.lines.map { $0.isEmpty ? " " : $0 } }
+        let first = item.lines.first ?? ""
+        let cut = first.count > menuLineChars || item.lines.count > 1
+        return first.isEmpty ? [] : [cut ? String(first.prefix(menuLineChars)) + "…" : first]
+    }
+
     public static let empty = InboxModel(needsYou: [], working: [], idle: [], offline: [])
 
     /// The first held request that can be approved here: what ⌘↩ approves and ⌘⌫ denies.

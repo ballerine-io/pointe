@@ -163,23 +163,13 @@ public struct InboxMenu: View {
 
     /// The exact request (or what the agent said), a line under it when there is one, and its answers.
     @ViewBuilder private func contents(_ item: InboxItem, first: Bool) -> some View {
-        let lines = Self.shown(item)
+        let lines = InboxModel.menuLines(item)
         ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element) }
         if let note = item.note { Text(note) }
         ForEach(item.actions, id: \.self) { action in
             Button(InboxItem.label(action)) { act(item, action) }
                 .keyboardShortcut(first ? Self.key(action) : nil)
         }
-    }
-
-    /// A held request whole, line by line (an empty line kept as a space, so a menu draws it); one too long for the
-    /// menu, and what an agent said, as one cut line.
-    static func shown(_ item: InboxItem) -> [String] {
-        let whole = item.trust == .held && item.actions.contains(.approve)
-        if whole { return item.lines.map { $0.isEmpty ? " " : $0 } }
-        let first = item.lines.first ?? ""
-        let cut = first.count > InboxModel.menuLineChars || item.lines.count > 1
-        return first.isEmpty ? [] : [cut ? String(first.prefix(InboxModel.menuLineChars)) + "…" : first]
     }
 
     static func key(_ action: InboxItem.Action) -> KeyboardShortcut? {

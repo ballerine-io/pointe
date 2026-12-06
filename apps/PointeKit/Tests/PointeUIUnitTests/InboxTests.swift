@@ -47,7 +47,7 @@ final class InboxTests: XCTestCase {
         let item = InboxModel.make(status()).needsYou[0]
         XCTAssertEqual(item.detail, "Bash: Run the tests again\n{\"command\": \"rm -rf build && make test\"}")
         XCTAssertEqual(item.actions, [.deny, .approve])
-        XCTAssertEqual(InboxMenu.shown(item), ["Bash: Run the tests again", "{\"command\": \"rm -rf build && make test\"}"],
+        XCTAssertEqual(InboxModel.menuLines(item), ["Bash: Run the tests again", "{\"command\": \"rm -rf build && make test\"}"],
                        "the menu shows it whole, line by line")
     }
 
@@ -91,7 +91,7 @@ final class InboxTests: XCTestCase {
         let menu = InboxModel.make(status(request: long), forMenu: true).needsYou[0]
         XCTAssertEqual(menu.actions, [.deny])
         XCTAssertEqual(menu.note, InboxCopy.tooLong)
-        XCTAssertEqual(InboxMenu.shown(menu), ["line 1…"])
+        XCTAssertEqual(InboxModel.menuLines(menu), ["line 1…"])
         XCTAssertEqual(InboxModel.make(status(request: long)).needsYou[0].actions, [.deny, .approve], "the window shows all of it")
         let cut = InboxModel.make(status(truncated: true)).needsYou[0]
         XCTAssertEqual(cut.actions, [.deny])
