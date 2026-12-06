@@ -81,6 +81,9 @@ def _ask(question: str) -> bool:
         return False
 
 
+SEC_NOT_FOUND = 44  # errSecItemNotFound: `security delete-generic-password`'s exit when there is no such item
+
+
 def remove(item: Item) -> str:
     try:
         if item.command:
@@ -96,8 +99,12 @@ def remove(item: Item) -> str:
         if item.keychain:
             command = (["security", "delete-generic-password", "-s", item.keychain] + (["-a", item.account] if item.account else [])
                        if sys.platform == "darwin" else ["secret-tool", "clear", "service", item.keychain])
-            got = subprocess.run(command, capture_output=True, timeout=10)
-            return "done" if got.returncode == 0 else "not found"
+            got = subprocess.run(command, capture_output=True, text=True, timeout=item.timeout)  # a password dialog may wait
+            if got.returncode == 0:
+                return "done"
+            if sys.platform == "darwin" and got.returncode == SEC_NOT_FOUND:
+                return "not found"
+            return f"failed: {(got.stderr or got.stdout).strip()[:200] or f'exit {got.returncode}'}"
         if not item.path.exists() and not item.path.is_symlink():
             return "done"  # gone already: claude plugin uninstall deletes the folders it owns
         if item.path.is_dir() and not item.path.is_symlink():

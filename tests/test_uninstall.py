@@ -32,7 +32,7 @@ def mac(tmp_path, monkeypatch):
     (fake / "security").write_text(f"""#!/bin/sh
 case "$1" in
   find-generic-password) [ -f "{keychain}/$3" ] ;;
-  delete-generic-password) rm "{keychain}/$3" ;;
+  delete-generic-password) rm "{keychain}/$3" 2>/dev/null || exit 44 ;;  # errSecItemNotFound
   *) exit 2 ;;
 esac
 """)

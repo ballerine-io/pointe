@@ -376,6 +376,31 @@ def _logging(box, *names: str) -> Path:
     return log
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="security's exit 44 (errSecItemNotFound) is macOS's")
+def test_a_keychain_delete_that_fails_is_counted_as_failed_and_only_exit_44_is_not_found(box, capsys):
+    """`security delete-generic-password` exits 44 when the item is not there; any other non-zero exit (a locked
+    Keychain, a password dialog cancelled) left it in place. It may wait on a password dialog: 120 seconds."""
+    import uninstall
+
+    gone, stuck = "pointe.gemini-api-key", "pointe.openai-api-key"
+    box.monkeypatch.setattr(footprint, "_in_keychain", lambda name: name in (gone, stuck))
+    (box.fake / "security").write_text(f'#!/bin/sh\ncase "$*" in *{gone}*) exit 44 ;; *{stuck}*) echo "user canceled" >&2; exit 128 ;; esac\n')
+    (box.fake / "security").chmod(0o755)
+    waits, real = [], subprocess.run
+
+    def run(command, *args, **kwargs):
+        if command[0] == "security":
+            waits.append(kwargs.get("timeout"))
+        return real(command, *args, **kwargs)
+
+    box.monkeypatch.setattr(subprocess, "run", run)
+    code = uninstall.main(["--yes", "--delete-keys"])
+    out = capsys.readouterr().out
+    assert code == 1 and "Pointe is removed." not in out, out
+    assert re.search(rf"not found +Keychain item {gone}", out) and re.search(rf"failed: user canceled +Keychain item {stuck}", out), out
+    assert waits and set(waits) == {120}, waits
+
+
 def test_every_keychain_item_of_pointes_is_listed_and_deleted_while_the_state_folder_still_names_them(box, capsys):
     """An agent's credential and device key are named only in agents.json, inside the state folder: listed from there,
     and found by name too, so one left by a removed folder (or a second state folder) is not missed."""
