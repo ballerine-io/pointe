@@ -348,6 +348,11 @@ struct CallView: View {
             .task { if demo == nil { sensors.start() } }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active, demo == nil { Task { await call.resume() } }  // back from the background: redial if it dropped
+                #if os(iOS)
+                if phase == .background, demo == nil, let body = beat.due(Date(), foreground: false) {  // held requests: not here now
+                    Task { try? await call.api.presence(body) }
+                }
+                #endif
                 if phase == .background, demo == nil {  // leaving the screen: what waits now goes to the lock screen and the watch
                     Task { await AlertCenter.shared.sync(status?.attention, api: call.api, machines: machines); AlertCenter.schedule() }
                 }
@@ -944,6 +949,8 @@ struct CallView: View {
     private var machines: MachineView { MachineView(status) }
 
     @Environment(\.scenePhase) private var scenePhase
+    /// Hold without a call: in the foreground this phone can answer a held request (PresenceBeat).
+    @State private var beat = PresenceBeat(surface: "phone")
 
     /// The link to the Mac, from the call's own heartbeat: shown so "connected" is never a guess.
     private var health: String {
@@ -2152,6 +2159,9 @@ struct CallView: View {
                 if !outbox.lines.isEmpty { outbox.settle(fresh.talk ?? []) }
                 call.follow(fresh.ptt)
                 await AlertCenter.shared.sync(fresh.attention, api: call.api, machines: MachineView(fresh), from: link.pairing)
+                #if os(iOS)
+                if let body = beat.due(Date(), foreground: scenePhase == .active) { try? await call.api.presence(body) }
+                #endif
                 reach = .ok
                 trouble = link.problem(version: fresh)
             } catch API.Failure.status(let code, _) where code == 401 || code == 403 {

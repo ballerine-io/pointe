@@ -43,6 +43,7 @@ public final class MacSession: CallShell {
     private var unconfirmed: [(id: Int, change: QuickChange)] = []
     private var changes = 0
     private var poller: Task<Void, Never>?
+    @ObservationIgnored private var beat = PresenceBeat(surface: "mac")
     @ObservationIgnored let presses = CallPresses(center: MacRemoteCommands())
     // The inbox in the menu (InboxMenu.swift): what finished since the menu last closed, why the last answer from it
     // did not land, and what was answered from it and is not yet gone from the status.
@@ -250,6 +251,7 @@ public final class MacSession: CallShell {
             while !Task.isCancelled {
                 await self?.check()
                 await self?.inboxTick()
+                await self?.report()
                 try? await Task.sleep(for: .milliseconds(700))
             }
         }
@@ -269,6 +271,12 @@ public final class MacSession: CallShell {
         } catch {
             if reach != .unreachable { reach = .unreachable }
         }
+    }
+
+    /// Hold without a call: while this app runs, a held request waits for it instead of going to its terminal.
+    private func report() async {
+        guard demo == nil, let body = beat.due(Date(), foreground: true) else { return }
+        try? await call.api.presence(body)
     }
 
     /// Right now, after something changed that the next check should not wait for (the daemon just started).

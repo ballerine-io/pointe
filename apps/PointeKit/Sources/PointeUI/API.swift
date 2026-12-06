@@ -645,6 +645,9 @@ struct API {
         try JSONDecoder().decode(Status.self, from: try await checked(request("voice/status")))
     }
 
+    /// Hold without a call: this screen can answer a held request now, or no longer (PresenceBeat).
+    func presence(_ body: [String: any Sendable]) async throws { try await post("voice/presence", body) }
+
     /// The window's card: bound to the request and the action digest the card was drawn with (nil from an older Mac).
     func answer(_ s: Session, digest: String?, allow: Bool) async throws {
         guard let id = s.request_id else { return }

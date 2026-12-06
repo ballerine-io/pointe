@@ -5920,6 +5920,18 @@
     const box = $('challenge'); box.scrollTop = box.scrollHeight;
   }
 </script>
+<script>
+  // Presence (hook point for hold without a call, presence.py): while this page is open it tells Pointe a screen that can
+  // answer a held request is here, every 10 s; closing it says so at once. With no screen live, a request goes to its terminal.
+  (() => {
+    const id = Math.random().toString(36).slice(2);
+    const say = on => fetch('/voice/presence', {method: 'POST', keepalive: true, headers: {'content-type': 'application/json'},
+                                                body: JSON.stringify({surface: 'page', foreground: on, id})}).catch(() => {});
+    say(true); setInterval(() => say(true), 10000);
+    addEventListener('pagehide', () => say(false));
+    addEventListener('pageshow', e => { if (e.persisted) say(true); });
+  })();
+</script>
 {{DICTIONARY}}
 {{WHISPER}}
 {{MUTE}}
