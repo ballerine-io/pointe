@@ -138,5 +138,9 @@
  "F81": {
   "source": "docs/lid-and-home.md",
   "says": "Pointe runs no relay, so nothing answers for it while it sleeps."
+ },
+ "F82": {
+  "source": "docs/limits.md",
+  "says": "You can also build it from source (`pointe apps ios`,"
  }
 }

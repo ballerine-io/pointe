@@ -231,7 +231,7 @@ def test_every_link_in_the_readme_lands():
 def test_the_bypass_page_counts_its_rows_and_each_names_a_test_that_exists():
     """docs/security/bypasses.md: the number in its title is the number of rows, and each row names a test function or
     an approval-fuzz family that exists, so the page cannot claim a way the tests do not try."""
-    page = (ROOT / "docs" / "security" / "bypasses.md").read_text()
+    page = (ROOT / "docs/security/bypasses.md").read_text()
     title = int(re.match(r"# (\d+) ways to trick a spoken yes", page).group(1))
     rows = re.findall(r"(?m)^\| (\d+) \|.*\| `(tests/[\w/]+\.py)(?:::(\w+))?`(?: family `([\w-]+)`)? \|$", page)
     assert [int(r[0]) for r in rows] == list(range(1, title + 1)), "rows are numbered 1 to the count in the title"

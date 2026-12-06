@@ -50,7 +50,7 @@ claude plugin marketplace add https://github.com/ballerine-io/pointe.git && clau
 - **Mac app.** [Pointe.dmg](https://github.com/ballerine-io/pointe/releases/latest/download/Pointe.dmg): drag it to
   Applications and open it. It installs the rest and adds Pointe to Claude Code. <!-- fact: F53 -->
 - **iPhone.** [Pointe on the App Store](https://apps.apple.com/app/id6838678047), then `/pointe:setup phone` on your
-  computer. <!-- fact: F62 -->
+  computer. You can also build it from source with `pointe apps ios`. <!-- fact: F62 F82 -->
 - **Codex or OpenCode only, or Linux:** the [standalone install](docs/install.md#the-standalone-install), then
   `pointe join codex` or `pointe join opencode` in the session's folder. <!-- fact: F63 -->
 
