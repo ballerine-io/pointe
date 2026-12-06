@@ -613,7 +613,8 @@ for each answered request the approvals record (the request, masked as in the jo
 meeting's. `attention.key` (0600) is the random key of those digests, made once per install. `calls/` (0700) holds one text record per call, the
 newest 100 (0600, up to 2 MB each): what you and Pointe said, each send and where it went, and each answer to a
 permission. Secret-looking values are masked (`readout.mask`) and the keys Pointe holds, the page key and the token are
-written as `[key]`; a meeting's words, and its action items, only as something said or sent. `briefings.json` (0600) keeps
+written as `[key]`; a meeting's words, and its action items read back and sent after it, only as something said or
+sent and its length. `briefings.json` (0600) keeps
 the last seven briefings, written out per session and redacted. `night-shifts.json` (0600) keeps the last seven night
 shifts: tasks, what sessions reported and any approval request they waited on, with credentials masked. `dictionary.json` (0600) holds the names you added or
 fixed (Settings → Dictionary on the page or in the app shows, edits and deletes each one); it never takes a yes, no or

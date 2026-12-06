@@ -30,8 +30,8 @@ Built on [Pipecat](https://github.com/pipecat-ai/pipecat).
 - **Who may connect:** localhost, with a secret on every route, and `Origin` checked against `Host`. After you pair, a
   separate TLS listener on 7443 also takes phones, your other machines and invited people.
 - **A quiet start:** a call says nothing when it opens unless something waits on you. A permission the active session
-  holds opens the call with its read-out, read again in each new call, and anything else that waits is said after it in
-  one line. Otherwise a session waiting on your answer, an item open in your inbox (an agent's reply you have not heard,
+  holds opens the call with its read-out, read again in each new call, and anything else that waits is said in one
+  line when the voice next speaks. Otherwise a session waiting on your answer, an item open in your inbox (an agent's reply you have not heard,
   a conflict, a briefing), or an answer you are waiting for is said as the greeting. The first call on a Mac asks you to
   say hello, to check that it hears you (`pointe/quiet_open.py`).
 - **No code read aloud:** a reply that holds a code block, a diff or a list of three or more paths is sent back to the
@@ -175,8 +175,8 @@ Each call also writes its own text record, `~/.claude-voice/calls/<start time, U
 up to 2 MB each): every utterance, yours and Pointe's, each send with the sessions it went to (or why it did not go), and
 each answer to a permission, with the person's name when an invited person gave it and whether it reached the session,
 one JSON line each, written as it happens (`pointe/callrecord.py`). Secret-looking values are masked and the keys
-Pointe holds are written as `[key]`; a meeting's words, and its action items sent after it, are noted as said or sent,
-never what. The conversation on the page shows
+Pointe holds are written as `[key]`; a meeting's words, and its action items read back and sent after it, are noted
+as said or sent with their length, never what. A call that says nothing leaves no file. The conversation on the page shows
 under your words where they were sent: "➜ shop (Codex)".
 
 ## Tests
