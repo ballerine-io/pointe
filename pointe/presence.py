@@ -64,9 +64,9 @@ def answered_at_its_prompt(transcript: str | None, disconnected, screen_hold):
     answers its own dialog (checked 2026-12-06 on 2.1.337): the hook's connection does not say it. The transcript does:
     nothing is written while the dialog waits, and the answer writes the tool's result at once. `transcript` is the
     file the hook names (Claude Code moves a session to a new file on /clear and /resume). A subagent's request is never
-    held so (its dialog is not in the main view), so the main file is the one. Armed only while `screen_hold()`: a
-    request held because the user's screens are live, with no call, no night shift and no person who can answer it;
-    everywhere else only a dropped hook ends it, as in 0.12. Any change, including a step of the same turn writing
+    held so (its dialog is not in the main view), so the main file is the one. Armed only while `screen_hold()` (the
+    daemon's `_watches_its_dialog`: this machine's session, no night shift parking it, no person who can answer it), on
+    a call too; elsewhere only a dropped hook ends it, as in 0.12. Any change, including a step of the same turn writing
     meanwhile, ends the hold: the request then leaves Pointe early and is still answered at its own prompt, which is
     the safe side."""
     def size() -> int | None:

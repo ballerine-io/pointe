@@ -466,24 +466,36 @@ def test_claude_codes_hook_held_with_no_call_is_handed_back_once_its_transcript_
     asyncio.run(go())
 
 
-def test_the_transcript_signal_never_acts_during_a_call(tmp_path):
+def test_on_a_call_an_answer_in_its_own_dialog_ends_the_hold_too(h, tmp_path):
+    """The user answered Claude Code's dialog in the terminal while on a call: Pointe let go at once, as with no call,
+    instead of holding a request nobody can answer any more until its deadline (and asking about it meanwhile)."""
     transcript = tmp_path / "cc.jsonl"
-    transcript.write_text("x\n")
-    calling = [True]
+    transcript.write_text(LINE)
+    s = add(h, "cc-1", "billing", transcript=str(transcript))
+    h.state.conn = fake_conn()
 
+    async def go():
+        async with client(h, cli=True) as c:
+            hook = _hook(c)
+            assert await until(lambda: bool(s.permission_id))
+            rid = s.permission_id
+            await asyncio.sleep(1.2)
+            assert not hook.done()  # on the call, the voice asks; the transcript is still
+            with transcript.open("a") as f:
+                f.write('{"type": "user", "message": {"content": [{"type": "tool_result"}]}}\n')  # answered in its dialog
+            assert (await asyncio.wait_for(hook, 3)).json() == {}
+            assert s.permission_id is None  # nothing left for "yes" to approve, nothing on the card
+            assert not [a for a in (await c.get("/voice/status")).json()["attention"] if a["kind"] == "permission"]
+            assert _item(h, s, rid).state == "handed_back"
+
+    asyncio.run(go())
+
+
+def test_the_transcript_signal_needs_a_transcript(tmp_path):
     async def disconnected():
         return False
 
-    gone = presence.answered_at_its_prompt(str(transcript), disconnected, lambda: not calling[0])
-
-    async def go():
-        transcript.write_text("x\ny\n")
-        during = await gone()
-        calling[0] = False
-        return during, await gone()
-
-    assert asyncio.run(go()) == (False, True)
-    assert asyncio.run(presence.answered_at_its_prompt(None, disconnected, lambda: True)()) is False  # no transcript
+    assert asyncio.run(presence.answered_at_its_prompt(None, disconnected, lambda: True)()) is False
 
 
 def test_an_entry_the_store_could_not_open_is_not_listed(h):

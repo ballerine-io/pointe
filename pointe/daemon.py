@@ -11395,6 +11395,13 @@ def _held_only_for_screens(session: Session) -> bool:
     return state.conn is None and not session.machine and not _night_parks(session) and not PEOPLE.can_hold(session)
 
 
+def _watches_its_dialog(session: Session) -> bool:
+    """A request whose answer in Claude Code's own dialog Pointe can see in the transcript: this machine's session, with
+    no night shift parking it and no person on this machine who could answer it. With or without a call: answered in
+    the terminal, Pointe lets go at once instead of holding (and asking about) a request nobody can answer any more."""
+    return not session.machine and not _night_parks(session) and not PEOPLE.can_hold(session)
+
+
 def _start_options() -> dict:
     """What a person's New session sheet lists for this machine: the owner's own folders, agents and default."""
     return {"folders": _start_folders(), "harnesses": _start_harnesses(),
@@ -11868,7 +11875,7 @@ async def permission_hook(request: Request, authorization: str | None = Header(N
     rephrase = _rephrase_first(session, str(p.get("tool_name")), p.get("tool_input") or {}, run_in)
     if rephrase is not None:
         return rephrase
-    gone = presence.answered_at_its_prompt(transcript, request.is_disconnected, lambda: _held_only_for_screens(session))
+    gone = presence.answered_at_its_prompt(transcript, request.is_disconnected, lambda: _watches_its_dialog(session))
     verdict = await _harness_permission(session, str(p.get("tool_name")), p.get("tool_input") or {}, gone, run_in=run_in)
     if verdict is None:
         return {}
