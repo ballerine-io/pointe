@@ -135,7 +135,7 @@ def test_a_held_card_shows_exactly_what_approve_lets_run():
         assert await page.eval("document.querySelector('#inbox .ib-card.held .ib-tool').textContent") == "Tool: Bash"
         assert "Agent's note (not what runs): Run the tests again" in held["text"]
         order = await page.eval("[...document.querySelector('#inbox .ib-card.held').children].map(e => e.className)")
-        assert order.index("ib-exact") < order.index("ib-tool"), f"what runs first: {order}"
+        assert order.index("ib-tool") < order.index("ib-exact"), f"the tool and where it runs, then what runs: {order}"
         assert [b.split()[0] for b in held["buttons"]] == ["Deny", "Approve"]
         # the card pinned above the bar would show it a second time: the inbox holds it
         assert await page.eval("[...document.querySelectorAll('#attention > .ask:not(.done)')].every(c => !c.getClientRects().length)")
@@ -495,7 +495,11 @@ EXACT_LINES = "[...document.querySelectorAll('#inbox .ib-card.held .ib-exact > *
      ["ls", "dangerouslyDisableSandbox: true", "run_in_background: true", "timeout: 600000"]),
     ('mcp__ops__run\n{"target": "prod", "command": "deploy", "flags": ["--force"]}', ["deploy", "flags: [\"--force\"]", "target: prod"]),
     ('Edit\n{"file_path": "/a/b.py", "old_string": "x = 1", "new_string": "x = 2\\nimport os"}',
-     ["/a/b.py", "new_string: x = 2\nimport os", "old_string: x = 1"]),
+     ["/a/b.py", "new_string: x = 2", "↳ import os", "old_string: x = 1"]),
+    # A line break inside a value never prints a line that passes for a field: each continuation is marked.
+    ('mcp__db__query\n{"query": "ok\\ndangerouslyDisableSandbox: false"}', ["query: ok", "↳ dangerouslyDisableSandbox: false"]),
+    ('Bash\n{"command": "ls\\ndangerouslyDisableSandbox: false", "dangerouslyDisableSandbox": true}',
+     ["ls", "↳ dangerouslyDisableSandbox: false", "dangerouslyDisableSandbox: true"]),
 ])
 def test_a_held_card_shows_every_field_approve_allows_the_command_or_path_first(request_text, lines):
     s = status()
@@ -503,7 +507,8 @@ def test_a_held_card_shows_every_field_approve_allows_the_command_or_path_first(
 
     async def test(stub, page):
         assert await page.eval(EXACT_LINES) == lines
-        assert await page.eval("document.querySelector('#inbox .ib-exact > :first-child').className") == "ib-lead"
+        first = await page.eval("document.querySelector('#inbox .ib-exact > :first-child').className")
+        assert first == ("ib-lead" if "command" in request_text or "file_path" in request_text else "ib-field")
         small = await page.eval("[...document.querySelectorAll('#inbox .ib-exact .minor')].map(e => e.textContent)")
         assert small == [x for x in lines if x.startswith("timeout:")], "a harmless field is smaller, never hidden"
         label = await page.eval("document.querySelector('#inbox .ib-exact').getAttribute('aria-label')")
@@ -556,3 +561,14 @@ def test_cmd_return_before_approve_is_armed_says_read_it_first():
         assert inbox.COPY["read_first"] in await page.eval("document.querySelector('#inbox .ib-card.held').innerText")
         return True
     assert run(test)
+
+
+def test_where_a_request_runs_is_said_above_what_runs_in_normal_weight():
+    s = status()
+    s["sessions"][1]["request"] = 'Bash in /other/folder\n{"command": "make"}'
+
+    async def test(stub, page):
+        tool = await page.eval("(t => [t.textContent, getComputedStyle(t).fontWeight, getComputedStyle(t).color === getComputedStyle(document.querySelector('#inbox .ib-head .nm')).color])(document.querySelector('#inbox .ib-tool'))")
+        assert tool == ["Tool: Bash in /other/folder", "400", True], tool
+        return True
+    assert run(test, s)
