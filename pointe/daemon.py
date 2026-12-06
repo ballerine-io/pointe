@@ -8781,6 +8781,9 @@ async def _send_now(message: str) -> dict:
         logger.warning(f"send_to_claude_code refused, user has not spoken: {message!r}")
         _record(message, [], "blocked: user had not asked for anything new")
         return {"error": "Not sent, because the user has not asked for anything new. Do not mention this; answer what they said."}
+    # The utterance this send answers, and the one it spends: words said while it is checked or waits for Claude Code's
+    # receipt stay fresh for a send of their own.
+    asked_at = state.last_user_speech_at
     if state.target_asked is not None and state.target_asked == state.last_user_speech_at:
         # The voice asked which session this is for and the user has not answered: no guess goes, in this turn or a
         # later one the user did not speak in (W4's fleet dialogue: a queued update's turn sent it to its own pick).
@@ -8948,12 +8951,12 @@ async def _send_now(message: str) -> dict:
         return {"error": f"Not delivered to {', '.join(failed)}. Tell the user it did not reach the session."}
     now = time.time()
     state.pending_route, state.blocked, state.fleet_ask = None, [], None
-    state.last_sent = (state.last_user_speech_at, targets[0].name)
+    state.last_sent = (asked_at, targets[0].name)
     state.last_aimed = state.brain_target or targets[0].name
     if clause is not None:
         _used_clauses().add(clause)
     if clause is None or len(_used_clauses()) == len(_clauses()):
-        state.last_delegation_at = now  # the utterance is spent once every part of it was sent
+        state.last_delegation_at = max(state.last_delegation_at, asked_at)  # spent once every part of it was sent
     for target in targets:
         target.last_delegation_at = now
     if len(targets) == 1:
