@@ -51,7 +51,9 @@ class SimInjector:
         return bool(self.queue)
 
     def queued_reports(self) -> dict[str, str]:
-        return {}  # the queue holds what the model is asked to say, not reports by session (brain news_ahead)
+        # The queue holds what the model is asked to say, not reports by session. So news_ahead (brain.py), which
+        # sends back a reply that says queued news early, never fires in the sim: a sim run does not test that rule.
+        return {}
 
     async def inject(self, text: str, respond: bool) -> None:
         self.sim.event("feed", text=text, respond=respond)
