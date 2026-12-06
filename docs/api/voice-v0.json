@@ -633,6 +633,19 @@
    }
   },
   {
+   "method": "GET",
+   "path": "/voice/inbox",
+   "path_params": [],
+   "query": {
+    "since": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
    "method": "POST",
    "path": "/voice/key",
    "path_params": [],
