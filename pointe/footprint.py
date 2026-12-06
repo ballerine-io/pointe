@@ -527,11 +527,11 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
     for rc, what in _rc_files():
         said = ", ".join(what[:-1]) + " and " + what[-1] if len(what) > 1 else what[0]
         own.append(Item(f"{said[:1].upper()}{said[1:]} in {rc}", rc=rc))
+    own += _plugin_items()  # before ~/.pointe: Claude Code reads the plugin through its .claude-marketplace link
     if pointe_home().exists():
         own.append(Item(f"{pointe_home()} ({_size(pointe_home())}: the standalone install: each version, its Python in "
                         f".venvs/<version>, and .claude-marketplace, the link Claude Code reads the plugin through)",
                         path=pointe_home(), last=True))
-    own += _plugin_items()
     keys, other_keys = key_items(in_keychain) if keys else ([], [])
     shared = [Item(f"Keychain item {v}-api-key (the name pre-release builds of Pointe used; another tool may use the same name)",
                    keychain=f"{v}-api-key") for v in KEY_VENDORS

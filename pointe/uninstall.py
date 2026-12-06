@@ -153,10 +153,16 @@ def main(argv: list[str]) -> int:
         return 0
     # last: the plugin and the standalone install hold the code running this
     plugin = [i for i in chosen if i.last]
-    failed = 0
+    failed, running = 0, False
     for item in [i for i in chosen if i not in plugin] + plugin:
+        if running and item.path == pointe_home():  # its Python in .venvs is what a running Pointe runs on
+            failed += 1
+            print(f"  {'kept':9} {item.what}: Pointe still runs from it (it did not stop). After pointe stop, run pointe "
+                  f"uninstall again")
+            continue
         result = remove(item)
         failed += result.startswith("failed")
+        running = running or (item is groups["own"][0] and result.startswith("failed"))  # the stop
         print(f"  {result:9} {item.what}")
     if sys.platform == "darwin" and any(i.path and i.path.name == "Pointe.app" for i in chosen):
         print(f"\n{LOGIN_ITEMS_NOTE}")

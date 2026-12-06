@@ -581,6 +581,55 @@ def test_the_standalone_install_is_listed_with_its_python_and_the_link_claude_co
     assert not install.exists() and not install.is_symlink()
 
 
+def _standalone(box) -> tuple[Path, Path]:
+    """~/.pointe with one version, its Python and the .claude-marketplace link; the plugin in Claude Code's cache; and a
+    claude that records each call and whether the link was still there."""
+    install = box.home / ".pointe"
+    (install / "0.13.0" / ".claude-plugin").mkdir(parents=True)
+    (install / ".venvs" / "0.13.0" / "bin").mkdir(parents=True)
+    (install / ".claude-marketplace").symlink_to("0.13.0")
+    cache = box.home / ".claude" / "plugins" / "cache" / "pointe" / "pointe" / "0.13.0"
+    (cache / "hooks").mkdir(parents=True)
+    (cache / "hooks" / "hooks.json").write_text((ROOT / "hooks" / "hooks.json").read_text())
+    calls = box.home.parent / "claude-calls"
+    (box.fake / "claude").write_text(f'#!/bin/sh\n[ -L "{install}/.claude-marketplace" ] && s=link-there || s=link-gone\n'
+                                     f'echo "$* $s" >> "{calls}"\n')
+    (box.fake / "claude").chmod(0o755)
+    return install, calls
+
+
+def test_claude_code_removes_the_plugin_before_the_install_its_marketplace_links_to_is_deleted(box, capsys):
+    import uninstall
+
+    install, calls = _standalone(box)
+    assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
+    assert calls.read_text().splitlines() == ["plugin uninstall pointe@pointe link-there",
+                                              "plugin marketplace remove pointe link-there"], calls.read_text()
+    assert not install.exists()
+
+
+def test_with_pointe_still_running_the_standalone_install_is_kept_and_said_why(box, capsys):
+    """voice-daemon stop failed: Pointe's Python in ~/.pointe/.venvs is in use. Deleting it under a running process
+    would break it mid-call; kept, as install.sh keeps a version Pointe still runs from."""
+    import dataclasses
+
+    import uninstall
+
+    install, _ = _standalone(box)
+    real = uninstall.plan
+
+    def plan():
+        groups = real()
+        groups["own"][0] = dataclasses.replace(groups["own"][0], command=("/bin/sh", "-c", "echo still running >&2; exit 1"))
+        return groups
+
+    box.monkeypatch.setattr(uninstall, "plan", plan)
+    code = uninstall.main(["--yes"])
+    out = capsys.readouterr().out
+    assert code == 1 and install.is_dir() and (install / ".venvs" / "0.13.0").is_dir(), out
+    assert re.search(r"kept +.*\.pointe.*Pointe still runs from it", out) and "Pointe is removed." not in out, out
+
+
 # ---------- alert sinks ----------
 
 def test_the_sinks_secrets_are_pointes_keys_listed_by_what_each_holds_and_deleted_on_their_yes(box, capsys):
