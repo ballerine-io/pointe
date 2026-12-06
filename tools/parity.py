@@ -657,6 +657,8 @@ LINUX_BRANCHES: dict[str, Branch] = {
                                "not in a Mac dialog", "agents.add"),
     "agents.py:delete_secret": B("path", "removing an agent deletes its credential from the Secret Service (secret-tool), not the "
                                  "Keychain", "agents.remove"),
+    "sinks.py:Keychain.forget": B("path", "a sink's secret taken off is deleted from the Secret Service (secret-tool), not the "
+                                  "Keychain"),
     "agents.py:_absent": B("path", "an OpenClaw agent's device key is made when the Secret Service has none (secret-tool "
                            "cannot tell a missing item from a locked keyring; saving fails while it is locked)", "agents.add"),
     "harnesses/openclaw.py:<module>": B("path", "the words for approving an OpenClaw device say \"this computer\", not "

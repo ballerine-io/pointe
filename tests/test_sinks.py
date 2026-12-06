@@ -419,7 +419,7 @@ def test_the_egress_allowlist_names_each_sink_host_as_on_only_when_its_sink_is_o
     rig.prefs.update({"sinks.telegram": True, "sinks.telegram_chat": "1", "sinks.webhook": True})
     assert rig.sinks.hosts() == ["api.telegram.org", "hooks.example", "ntfy.sh"]
     allow = {}
-    for line in (ROOT / "docs" / "security" / "egress-allowlist.txt").read_text().splitlines():
+    for line in (ROOT / "docs/security/egress-allowlist.txt").read_text().splitlines():
         words = line.split(None, 1)
         if words and not words[0].startswith("#"):
             allow[words[0]] = words[1] if len(words) > 1 else ""
