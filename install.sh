@@ -77,6 +77,10 @@ if [ "$MODE" = activate ]; then
   ROOT="$(cd "$ROOT" && pwd)"
   [ -f "$ROOT/$MARKER" ] || die "$ROOT was not unpacked by install.sh"
   "$ROOT/$INSTALL_UV"  # uv if missing, checked against its pinned SHA-256; then ~/.local/bin/pointe (bin/link-pointe)
+  # The Python beside the version, linked: Claude Code copies a plugin's folder into its cache and leaves out links that
+  # point outside it, so its copy holds the code, not 530 MB of packages.
+  VENV="$(dirname "$ROOT")/.venvs/$(basename "$ROOT")"
+  if [ ! -e "$ROOT/.venv" ]; then mkdir -p "$VENV" && ln -s "$VENV" "$ROOT/.venv"; fi
   if [ "$ROLE" = node ]; then  # a node has no voice: pointe node join syncs its own small environment (no Pipecat)
     say "ok       no voice packages: a node needs none (pointe node join sets up what it runs)"
     mkdir -p "$STATE" && chmod 700 "$STATE"
@@ -172,7 +176,7 @@ say "  - install   uv into ~/.local/bin if it is missing (one pinned version, it
 if [ "$ROLE" = node ]; then
   say "  - skip      the voice packages: a node needs none"
 else
-  say "  - install   Pointe's Python packages into $(pretty "$DEST")/.venv (about 180 MB to download, 530 MB on disk)"
+  say "  - install   Pointe's Python packages into $(pretty "$POINTE_HOME")/.venvs/$VERSION (about 180 MB to download, 530 MB on disk)"
 fi
 say "  - link      ~/.local/bin/pointe, so pointe is a command"
 [ "$MODE" = update ] || [ "$CLAUDE_PLUGIN" = no ] \
@@ -210,6 +214,9 @@ else
 fi
 
 "$DEST/install.sh" --activate "$DEST"
+# Claude Code's marketplace for this install reads ~/.pointe/.claude-marketplace (bin/pointe-claude-plugin): moved to
+# this version before any old one goes, plugin box ticked or not, so no Claude Code is left reading a removed folder.
+ln -sfn "$VERSION" "$POINTE_HOME/.claude-marketplace"
 
 # Claude Code reads the plugin's folder marketplace where it is: point it at the new folder before the old one goes.
 if [ "$MODE" = update ] && [ -x "$DEST/bin/pointe-claude-plugin" ] \
@@ -222,11 +229,22 @@ if [ -n "$RESTART" ]; then
   if "$DEST/$ENTRY" restart >/dev/null; then say "ok       Pointe restarted on $VERSION"
   else say "note     Pointe did not restart on $VERSION: pointe doctor says why, then pointe restart"; KEEP="$RAN"; fi
 fi
+read_by_claude() {  # a Claude Code config folder's marketplace still names this folder (an older Pointe pointed it there)
+  local real cfg
+  real="$(cd "$1" && pwd -P)"
+  for cfg in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR"} "$HOME/.claude"; do
+    grep -qsF -e "\"$1\"" -e "\"$real\"" "$cfg/plugins/known_marketplaces.json" && return 0
+  done
+  return 1
+}
 while IFS= read -r dir; do
   [ -n "$dir" ] || continue
   if [ -n "$KEEP" ] && [ "$(cd "$dir" && pwd -P)" = "$KEEP" ]; then
     say "note     kept $(pretty "$dir"): Pointe still runs from it. After pointe restart, remove it: rm -rf $(pretty "$dir")"
-  else rm -rf "$dir" && say "ok       removed $(pretty "$dir")"; fi
+  elif read_by_claude "$dir"; then
+    say "note     kept $(pretty "$dir"): Claude Code's marketplace reads Pointe from it. Run $(pretty "$DEST")/bin/pointe-claude-plugin add"
+    say "         with that Claude Code (its CLAUDE_CONFIG_DIR), then remove it: rm -rf $(pretty "$dir")"
+  else rm -rf "$dir" "$POINTE_HOME/.venvs/$(basename "$dir")" && say "ok       removed $(pretty "$dir")"; fi
 done <<<"$OLD"
 "$DEST/$INSTALLS" advise 2>/dev/null | sed 's/^/note     /' || true  # an older Pointe plugin would break /pointe:voice
 if [ "$MODE" = update ]; then say "Pointe is updated to $VERSION."; exit 0; fi

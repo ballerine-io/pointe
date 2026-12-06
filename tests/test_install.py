@@ -94,9 +94,10 @@ def test_with_claude_code_here_the_install_adds_its_plugin_and_says_so(mac, rele
     got = install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]))
     assert got.returncode == 0, got.stdout + got.stderr
     assert "  - add       Pointe to Claude Code" in got.stdout, "the plan names it before anything happens"
-    folder = (mac.pointe_home / "9.9.1").resolve()
-    assert log.read_text().splitlines() == [f"plugin marketplace add {folder}", "plugin marketplace update pointe",
-                                            "plugin install pointe@pointe"], "this installed folder is the marketplace"
+    stable = mac.pointe_home.resolve() / ".claude-marketplace"
+    assert log.read_text().splitlines() == ["plugin marketplace list --json", f"plugin marketplace add {stable}",
+                                            "plugin install pointe@pointe"], "the installed version, through a link"
+    assert os.readlink(stable) == "9.9.1"
     assert "ok       Pointe 9.9.1 is added to Claude Code. New Claude Code sessions join the voice" in got.stdout
     assert "permission prompts reach Pointe through a hook" in got.stdout
 
@@ -121,9 +122,9 @@ def test_an_update_points_an_older_plugin_at_the_new_folder_before_the_old_one_g
     got = mac.sh("bash", INSTALL, "--update", "--yes", "--version", "9.9.2", "--url", releases["9.9.2"].as_uri(),
                  "--sha256", sha_of(releases["9.9.2"]))
     assert got.returncode == 0, got.stdout + got.stderr
-    new = (mac.pointe_home / "9.9.2").resolve()
-    assert log.read_text().splitlines() == [f"plugin marketplace add {new}", "plugin marketplace update pointe",
-                                            "plugin update pointe@pointe"]
+    stable = mac.pointe_home.resolve() / ".claude-marketplace"
+    assert os.readlink(stable) == "9.9.2", "the link moved: Claude Code reads the new folder through the same path"
+    assert log.read_text().splitlines()[-1] == "plugin update pointe@pointe"
     out = got.stdout
     assert out.index("Pointe in Claude Code is updated from 9.9.1 to 9.9.2") < out.index("ok       removed "), out
 
@@ -140,6 +141,36 @@ def test_pointe_update_with_no_newer_release_still_brings_an_older_plugin_up(mac
     assert "Pointe in Claude Code is updated from 9.9.0 to 9.9.1" in got.stdout
     assert log.read_text().splitlines()[-1] == "plugin update pointe@pointe"
     assert "updates through Claude Code" not in got.stdout, "this install's plugin follows it: no manual steps"
+
+
+def test_the_python_lives_beside_the_version_so_claude_codes_copy_of_the_plugin_stays_small(mac, releases):
+    """Claude Code copies the plugin's folder into its cache, and leaves out links that point outside it: the 530 MB of
+    Python stay in ~/.pointe/.venvs/<version>, and go with the version."""
+    assert install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]), "--no-claude-plugin").returncode == 0
+    venv = mac.pointe_home / "9.9.1" / ".venv"
+    assert venv.is_symlink() and os.readlink(venv) == str(mac.pointe_home.resolve() / ".venvs" / "9.9.1")
+    assert (venv / "bin" / "python").exists()
+    got = mac.sh("bash", INSTALL, "--update", "--yes", "--version", "9.9.2", "--url", releases["9.9.2"].as_uri(),
+                 "--sha256", sha_of(releases["9.9.2"]))
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert sorted(p.name for p in (mac.pointe_home / ".venvs").iterdir()) == ["9.9.2"]
+    assert os.readlink(mac.pointe_home / ".claude-marketplace") == "9.9.2", "moved without the plugin box ticked too"
+
+
+def test_a_folder_a_claude_code_marketplace_still_reads_is_kept(mac, releases, tmp_path):
+    """A second Claude Code config folder (CLAUDE_CONFIG_DIR) may name an old folder: removing it would break /pointe:voice
+    there ("failed to load: cache-miss")."""
+    assert install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]), "--no-claude-plugin").returncode == 0
+    other = tmp_path / "work-claude"
+    (other / "plugins").mkdir(parents=True)
+    old = (mac.pointe_home / "9.9.1").resolve()
+    (other / "plugins" / "known_marketplaces.json").write_text(json.dumps(
+        {"pointe": {"source": {"source": "directory", "path": str(old)}, "installLocation": str(old)}}))
+    env = {**mac.env, "CLAUDE_CONFIG_DIR": str(other)}
+    got = subprocess.run(["bash", str(INSTALL), "--update", "--yes", "--version", "9.9.2", "--url", releases["9.9.2"].as_uri(),
+                          "--sha256", sha_of(releases["9.9.2"])], env=env, capture_output=True, text=True, timeout=600)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert old.is_dir() and "Claude Code's marketplace" in got.stdout and "pointe-claude-plugin add" in got.stdout, got.stdout
 
 
 def test_the_installer_asks_first_and_changes_nothing_on_no(mac, releases):

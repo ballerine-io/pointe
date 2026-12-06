@@ -89,39 +89,100 @@ def test_claude_is_found_where_the_login_shell_finds_it(mac, tmp_path):
     assert mac.run("status").stdout == f"missing\t{path}\n"
 
 
-def test_add_takes_the_plugin_from_this_installed_folder_so_it_is_this_version(mac):
-    """The installed folder is the marketplace: the plugin is the version this install is, checked as it was, and no git
-    or network is needed (a GitHub marketplace takes main, and needs git)."""
-    mac.claude(mac.fake / "claude")
+def stable(mac) -> Path:
+    return mac.root.resolve().parent / ".claude-marketplace"
+
+
+def listing(*markets: dict) -> str:
+    """A fake `claude` that answers `plugin marketplace list --json` as Claude Code 2.1.337 does."""
+    return f"""case "$*" in "plugin marketplace list --json") cat <<'JSON'
+{json.dumps(list(markets), indent=2)}
+JSON
+;; esac"""
+
+
+def test_add_takes_the_plugin_through_a_path_that_never_moves(mac):
+    """The marketplace is ~/.pointe/.claude-marketplace, a link to the installed version: an update moves the link, so
+    Claude Code never reads a folder that was removed (its "failed to load: cache-miss"). No git, no network."""
+    mac.claude(mac.fake / "claude", listing())
     got = mac.run("add")
     assert got.returncode == 0, got
-    assert mac.asked() == [f"plugin marketplace add {mac.root.resolve()}", "plugin marketplace update pointe",
+    assert mac.asked() == ["plugin marketplace list --json", f"plugin marketplace add {stable(mac)}",
                            "plugin install pointe@pointe"]
+    assert os.readlink(stable(mac)) == "9.9.1", "relative: the folder may move with the home folder"
     assert "/pointe:voice" in got.stdout and "New Claude Code sessions join the voice" in got.stdout and "hook" in got.stdout
 
 
-def test_a_marketplace_added_before_is_pointed_here_and_updated(mac):
-    mac.claude(mac.fake / "claude", 'case "$*" in "plugin marketplace add"*) echo "already added" >&2; exit 1;; esac')
-    got = mac.run("add")
-    assert got.returncode == 0, got
+def test_a_link_left_dangling_is_pointed_at_this_install(mac):
+    os.symlink("9.8.0", stable(mac))
+    mac.claude(mac.fake / "claude", listing())
+    assert mac.run("add").returncode == 0 and os.readlink(stable(mac)) == "9.9.1"
+
+
+def test_the_marketplace_at_the_stable_path_is_read_again_not_added(mac):
+    mac.claude(mac.fake / "claude", listing({"name": "pointe", "source": "directory", "path": str(stable(mac))}))
+    assert mac.run("add").returncode == 0
     assert mac.asked()[1:] == ["plugin marketplace update pointe", "plugin install pointe@pointe"]
 
 
+def test_a_marketplace_on_an_old_install_folder_is_moved_to_the_stable_path(mac):
+    old = mac.root.resolve().parent / "9.9.0"
+    mac.claude(mac.fake / "claude", listing({"name": "pointe", "source": "directory", "path": str(old)}))
+    plugin_installed(mac, "9.9.0")
+    assert mac.run("update").returncode == 0
+    assert mac.asked()[1:] == [f"plugin marketplace add {stable(mac)}", "plugin update pointe@pointe"]
+
+
+@pytest.mark.parametrize("theirs", [{"name": "pointe", "source": "github", "repo": "ballerine-io/pointe"},
+                                    {"name": "pointe", "source": "directory", "path": "/Users/x/src/pointe"}])
+def test_a_marketplace_the_person_chose_is_never_moved(mac, theirs):
+    """A GitHub marketplace, or a clone of their own: added by them, it updates through Claude Code (pointe help update)."""
+    mac.claude(mac.fake / "claude", listing(theirs))
+    got = mac.run("add")
+    assert got.returncode == 0 and mac.asked()[1:] == ["plugin install pointe@pointe"], got
+    assert "updates through Claude Code" in got.stdout
+    plugin_installed(mac, "9.9.0")
+    got = mac.run("update")
+    assert got.returncode == 1 and not any("marketplace add" in a or "plugin update" in a for a in mac.asked()), mac.asked()
+    assert "claude plugin marketplace update pointe && claude plugin update pointe@pointe" in got.stdout, got.stdout
+
+
+def test_add_moves_an_installed_plugins_marketplace_off_an_old_folder(mac):
+    """install.sh keeps an old folder a Claude Code marketplace still reads, and says to run add with that Claude Code."""
+    old = mac.root.resolve().parent / "9.9.0"
+    mac.claude(mac.fake / "claude", listing({"name": "pointe", "source": "directory", "path": str(old)}))
+    plugin_installed(mac, "9.9.1")
+    got = mac.run("add")
+    assert got.returncode == 0 and mac.asked() == ["plugin marketplace list --json", f"plugin marketplace add {stable(mac)}"], got
+
+
+def test_a_claude_code_that_cannot_list_its_marketplaces_is_not_guessed_at(mac):
+    mac.claude(mac.fake / "claude", 'case "$*" in "plugin marketplace list --json") echo "unknown option" >&2; exit 1;; esac')
+    got = mac.run("add")
+    assert got.returncode == 1 and "update Claude Code" in got.stdout, got
+    assert mac.asked() == ["plugin marketplace list --json"], "no marketplace a person added is moved on a guess"
+
+
 def test_an_older_plugin_is_stale_and_update_brings_it_to_this_version(mac):
-    """After pointe update the plugin follows the new folder: Claude Code reads a folder marketplace from where it is,
-    so the update points it at the new one before the old folder goes."""
-    mac.claude(mac.fake / "claude")
+    mac.claude(mac.fake / "claude", listing({"name": "pointe", "source": "directory", "path": str(stable(mac))}))
     plugin_installed(mac, "9.9.0")
     assert mac.run("status").stdout == "stale\t9.9.0\tpointe\n"
     got = mac.run("update")
-    assert got.returncode == 0, got
-    assert mac.asked() == [f"plugin marketplace add {mac.root.resolve()}", "plugin marketplace update pointe",
-                           "plugin update pointe@pointe"]
-    assert mac.run("add").returncode == 0 and len(mac.asked()) == 6, "add of a stale plugin updates it too"
+    assert got.returncode == 0 and "from 9.9.0 to 9.9.1" in got.stdout, got
+    assert mac.asked() == ["plugin marketplace list --json", "plugin marketplace update pointe", "plugin update pointe@pointe"]
+    assert mac.run("add").returncode == 0 and mac.asked()[-1] == "plugin update pointe@pointe", "add of a stale one updates"
+
+
+def test_pointes_own_marketplace_is_the_one_said_even_beside_a_newer_one(mac):
+    """pointe@pointe is the plugin this install keeps current: a newer one from elsewhere does not hide it."""
+    mac.claude(mac.fake / "claude", listing())
+    plugin_installed(mac, "9.9.0")
+    plugin_installed(mac, "9.9.5", market="friends")
+    assert mac.run("status").stdout == "stale\t9.9.0\tpointe\n"
 
 
 def test_a_plugin_from_another_marketplace_counts_and_is_never_added_twice(mac):
-    mac.claude(mac.fake / "claude")
+    mac.claude(mac.fake / "claude", listing())
     plugin_installed(mac, "9.9.1", market="friends")
     assert mac.run("status").stdout == "installed\t9.9.1\tfriends\n"
     got = mac.run("add")
@@ -134,6 +195,14 @@ def test_a_plugin_from_another_marketplace_counts_and_is_never_added_twice(mac):
     assert got.returncode == 1 and "claude plugin uninstall pointe@friends" in got.stdout and mac.asked() == [], got
 
 
+def test_a_slow_login_shell_holds_the_search_up_for_seconds_only(mac):
+    tool(mac.fake, "login-shell", "sleep 30")
+    import time
+    t = time.monotonic()
+    assert mac.run("status").stdout == "no-claude\n"
+    assert time.monotonic() - t < 10
+
+
 def test_a_refused_install_says_claude_codes_own_reason_and_fails(mac):
     mac.claude(mac.fake / "claude", 'case "$*" in "plugin install"*) echo "Error: no network to fetch it" >&2; exit 1;; esac')
     got = mac.run("add")
@@ -141,11 +210,11 @@ def test_a_refused_install_says_claude_codes_own_reason_and_fails(mac):
 
 
 def test_an_installed_plugin_is_said_with_its_version_and_add_changes_nothing(mac):
-    mac.claude(mac.fake / "claude")
+    mac.claude(mac.fake / "claude", listing())
     plugin_installed(mac, "9.9.2")
     assert mac.run("status").stdout == "installed\t9.9.2\tpointe\n"
     got = mac.run("add")
-    assert got.returncode == 0 and "already" in got.stdout and mac.asked() == []
+    assert got.returncode == 0 and "already" in got.stdout and mac.asked() == ["plugin marketplace list --json"]
 
 
 def test_a_mac_without_the_developer_tools_still_gets_the_plugin(mac):
