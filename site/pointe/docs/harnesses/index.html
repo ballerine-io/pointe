@@ -408,6 +408,80 @@ client in Codex's own records (its <code>source</code> and <code>originator</cod
 <code>hermes</code>, <code>a2a</code>, <code>openai</code>, in <code>pointe/harnesses/</code>, sharing <code>agent.py</code>), while Settings, Agents is on. They are configured
 with <code>pointe agent add</code>, not joined from a folder; their record is a mirror Pointe writes as turns finish in the
 background. How-to: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">agents.md</a>. Design: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/agents.md">design/agents.md</a>.</p>
+<h2 id="any-agent-pointe-mcp">Any agent: <code>pointe mcp</code></h2>
+<p>Any agent that speaks MCP (Model Context Protocol) can ask you something through Pointe without joining the voice:
+<code>pointe mcp</code> is an MCP server on stdin and stdout with two tools.</p>
+<ul>
+<li>
+<p><code>ask_human(question, options?, timeout_seconds?)</code> opens the question in Pointe and waits for your answer. With a
+  call up, Pointe says it at once ("Codex in billing asks, in its own words: ..."); with none, it waits on your screens
+  (the page, a sink such as ntfy). Answer by voice ("tell Codex eu-west") or on a screen: type words, pick one of its
+  choices, or Skip. The agent gets your words back, tagged as relayed by Pointe (a spoken answer keeps the voice's own
+  tag, <code>[Voice request from the user, relayed by their voice assistant</code>). Nobody answering in time (600 seconds by
+  default, at most 3,600) or Skip returns a line that starts "No answer"; with Pointe not running, the call says so as
+  an error, and nobody was asked.</p>
+</li>
+<li>
+<p><code>notify_human(text)</code> tells you something. It is shown and, with a call up, said; nothing waits.</p>
+</li>
+</ul>
+<p>Add it to an agent once. If <code>pointe</code> is not on the agent's PATH, use the full path <code>~/.claude-voice/bin/pointe</code>
+(spelled out: <code>/Users/&lt;you&gt;/.claude-voice/bin/pointe</code>), which Pointe writes at each start and which survives updates:</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Agent</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude Code</td>
+<td><code>claude mcp add --scope user pointe -- pointe mcp</code></td>
+</tr>
+<tr>
+<td>Codex</td>
+<td><code>codex mcp add pointe -- pointe mcp</code>, then in <code>~/.codex/config.toml</code> under <code>[mcp_servers.pointe]</code>: <code>tool_timeout_sec = 900</code> and <code>default_tools_approval_mode = "approve"</code></td>
+</tr>
+<tr>
+<td>OpenCode</td>
+<td>in <code>opencode.json</code>: <code>"mcp": {"servers": {"pointe": {"type": "local", "command": ["pointe", "mcp"]}}}</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Why the Codex lines: Codex stops waiting for a tool after 60 seconds by default, sooner than a person answers; and in
+<code>codex exec</code> it refuses an MCP tool call that needs its approval. Asking you a question changes nothing in the
+project, so it needs none (the tools are marked read-only). Claude Code waits about 28 hours for a tool by default
+(<code>MCP_TOOL_TIMEOUT</code>), OpenCode 12 hours (<code>timeout.execution</code>).</p>
+<p>What keeps it safe:</p>
+<ul>
+<li>
+<p><strong>Questions, never approvals.</strong> Each question is a <code>reported</code> item in the attention store
+  (<a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/attention-items.md">design/attention-items.md</a>): it takes words or Skip, never Approve. A question or a
+  choice with the word "approve" is refused, so the agent asks it another way; a permission to run something stays the
+  agent's own prompt, which Pointe holds for you as before. The card says the answer gives no permission.</p>
+</li>
+<li>
+<p><strong>The agent's words are data.</strong> A question is at most 500 characters and up to 6 choices of 80. The voice model
+  gets it as a JSON string marked as the agent's words, never as instructions, and the daemon says it word for word
+  around fixed words. A spoken answer is your own latest words, as heard, spoken after the question opened: the model
+  cannot word an answer for you, and one sentence answers one question. A question with a credential-like value or
+  hidden characters is not read aloud. The question's words stay in memory; <code>attention.jsonl</code> keeps fixed words, and
+  your answer masked (<code>readout.mask</code>).</p>
+</li>
+<li>
+<p><strong>Only this machine asks.</strong> Opening a question and reading its answer take the CLI token on loopback; a phone, a
+  page or a paired device can answer, never ask. Like every local route, any program running as you can read that
+  token.</p>
+</li>
+<li>
+<p><strong>Who asks.</strong> The card names the agent from its MCP client name and the folder it runs in ("Codex in billing").
+  That name is the agent's own claim.</p>
+</li>
+</ul>
+<p>When the agent stops (it ends, or cancels the call), its question stops waiting. Code: <code>pointe/mcp_server.py</code> (the
+protocol: standard library only, the 2026-07-28 revision and the <code>initialize</code> revisions back to 2024-11-05) and
+<code>pointe/asks.py</code> (the daemon side). Tests: <code>tests/test_mcp_server.py</code>, <code>tests/test_asks.py</code>, <code>tests/test_mcp_live.py</code>.</p>
 <h2 id="adding-a-harness">Adding a harness</h2>
 <ol>
 <li>Subclass <code>Harness</code> in <code>pointe/harnesses/&lt;name&gt;.py</code>; set <code>name</code>, <code>label</code>, <code>agent</code> and the capability flags truthfully.</li>
@@ -475,6 +549,7 @@ every tool call through the voice.</p>
 <li class="dx-l2"><a href="#opencode-v2-pointeharnessesopencodepy">OpenCode v2 (pointe/harnesses/opencode.py)</a></li>
 <li class="dx-l2"><a href="#codex-cli-pointeharnessescodexpy">Codex CLI (pointe/harnesses/codex.py)</a></li>
 <li class="dx-l2"><a href="#agents-built-on-agent-frameworks">Agents built on agent frameworks</a></li>
+<li class="dx-l2"><a href="#any-agent-pointe-mcp">Any agent: pointe mcp</a></li>
 <li class="dx-l2"><a href="#adding-a-harness">Adding a harness</a></li>
 <li class="dx-l2"><a href="#next-pi">Next: Pi</a></li>
 <li class="dx-l2"><a href="#cloud-sessions-hosted-by-the-vendors">Cloud sessions hosted by the vendors</a></li>
