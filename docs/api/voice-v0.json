@@ -1328,6 +1328,15 @@
   },
   {
    "method": "POST",
+   "path": "/voice/recheck",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
    "path": "/voice/register",
    "path_params": [],
    "query": {},

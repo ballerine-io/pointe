@@ -181,6 +181,7 @@ fi
 
 # Per-daemon secret for registration, hooks and channels; 0600 so only this user can read it.
 ( umask 077; openssl rand -hex 24 >"$STATE/token" )
+rm -f "$STATE/no-voice"  # a stale Add a voice from the last run: the daemon writes it again if it starts without one
 
 # Keys are read by the daemon itself (vendors.py): only those its setup needs, from the environment or the Keychain.
 # Detached so it outlives whichever session started it.

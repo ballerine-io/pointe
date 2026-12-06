@@ -310,6 +310,11 @@ def main(argv: list[str]) -> int:
                   f"Pointe for one start only, from your own secret store: {env}=\"$(<your command that prints it>)\" "
                   f"pointe restart. Never put it in a file or your shell's startup file (docs/linux.md).")
         return 1
+    state = os.environ.get("CLAUDE_VOICE_STATE") or os.path.join(os.path.expanduser("~"), ".claude-voice")
+    try:
+        os.remove(os.path.join(state, "no-voice"))  # `pointe open` no longer says Add a voice: a key is saved
+    except FileNotFoundError:
+        pass
     works = f"The {LABEL[vendor]} key works" if ok else f"Saved the {LABEL[vendor]} key, but it could not be checked ({said})"
     where = store_name()
     if "--no-restart" in flags or not running():

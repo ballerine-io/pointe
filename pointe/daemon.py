@@ -283,21 +283,63 @@ PAGE_KEY = PAGE_KEY_FILE.read_text().strip()
 REGISTRY.load(STATE_DIR / "sessions.json")
 FRONT = os.environ.get("CLAUDE_VOICE_FRONT", "brain")  # or a realtime model that also decides: gemini, openai
 _setup: vendors.Setup | vendors.NoVoice | None = None
+START_READ_SECS = 5  # a start never waits on a Keychain prompt: retry_keychain asks again, with the minute
+_NO_VOICE_REPORTS: set[str] = set()  # the sessions whose reports were said to be excerpts while there is no voice
+
+
+def _resolve() -> vendors.Setup | vendors.NoVoice:
+    """The setup, or why a call cannot start for lack of a key: missing (Add a voice), or a store that would not give it.
+    A setting that cannot run still raises its SystemExit."""
+    try:
+        return vendors.resolve(FRONT)
+    except vendors.MissingKey as e:
+        return vendors.NoVoice(str(e), vendors.missing_voice())
+    except vendors.KeyUnreadable as e:
+        return vendors.NoVoice(str(e), vendors.unreadable_voice(e))
 
 
 def setup() -> vendors.Setup:
-    """Which vendor plays each role. Resolved once, on first use: reading a key can touch the Keychain. With no setup
-    that can run (no key: a first run) it raises vendors.NoVoice, an ordinary exception, and keeps that answer as it
-    keeps a setup: the status asks twice a second, and each look for a missing key runs the Keychain's tool."""
+    """Which vendor plays each role. Resolved once, on first use: reading a key can touch the Keychain. With no key it
+    raises vendors.NoVoice, an ordinary exception, and keeps that answer until recheck_voice: the status asks twice a
+    second, and each look for a missing key runs the Keychain's tool."""
     global _setup
     if _setup is None:
-        try:
-            _setup = vendors.resolve(FRONT)
-        except SystemExit as e:
-            _setup = vendors.NoVoice(str(e), vendors.missing_voice())
+        _setup = _resolve()
     if isinstance(_setup, vendors.NoVoice):
         raise vendors.NoVoice(*_setup.args)
     return _setup
+
+
+async def recheck_voice() -> dict | None:
+    """Look for the key again while Pointe has no voice (a call starting; the page or the Mac app back in front; the
+    Keychain asked again): a key saved by any route is used without a restart. Off the loop: a read can wait on an
+    Allow prompt. Returns no_voice()."""
+    global _setup
+    if isinstance(_setup, vendors.NoVoice):
+        try:
+            found = await asyncio.to_thread(_resolve)
+        except SystemExit as e:  # a setting changed under a running Pointe: its start would say so; this keeps the answer
+            logger.warning(f"no voice yet: {e}")
+            return no_voice()
+        if isinstance(_setup, vendors.NoVoice):
+            _setup = found
+            if isinstance(found, vendors.Setup):
+                NO_VOICE_FILE.unlink(missing_ok=True)
+                logger.info(f"setup: {found}")
+    return no_voice()
+
+
+async def retry_keychain() -> dict | None:
+    """Ask the store again only when it would not say (locked, denied, no answer in time): a missing key waits for one
+    to be added."""
+    missing = no_voice()
+    return await recheck_voice() if missing and missing.get("keychain") else missing
+
+
+async def _keychain_retries(every: float = 30) -> None:
+    while True:
+        await asyncio.sleep(every)
+        await retry_keychain()
 
 
 def no_voice() -> dict | None:
@@ -3883,6 +3925,11 @@ async def _digest_turn(session: Session, text: str) -> dict:
                 REPORT_TIMEOUT_SECS)
             if unsupported(f"{report.get('say', '')} {report.get('line', '')}", f"{final} {recent}"):  # still wrong: the excerpt is safer
                 report = {k: v for k, v in report.items() if k not in ("say", "line")}
+    except vendors.NoVoice:  # no key yet: an excerpt each turn, said once a session
+        if session.name not in _NO_VOICE_REPORTS:
+            _NO_VOICE_REPORTS.add(session.name)
+            logger.info(f"report for {session.name}: an excerpt until Pointe has a voice (no model key yet)")
+        report = {}
     except Exception as e:
         logger.error(f"report for {session.name} failed ({type(e).__name__}); using an excerpt")
         report = {}
@@ -11047,7 +11094,11 @@ def _say_no_voice() -> vendors.Setup | None:
 @asynccontextmanager
 async def _with_housekeeping(_app):
     """Exited sessions drop off and titles are followed even when no call is connected."""
-    s = _say_no_voice()
+    brief = vendors.READ_SECS.set(START_READ_SECS)
+    try:
+        s = _say_no_voice()
+    finally:
+        vendors.READ_SECS.reset(brief)
     _start_journal()
     _write_launcher()  # ~/.claude-voice/bin/pointe: what Settings → Microphone tells a Shortcut to run
     if state.liveness is None or state.liveness.done():
@@ -11064,6 +11115,7 @@ async def _with_housekeeping(_app):
     scheduler = asyncio.create_task(_briefing_scheduler())  # a scheduled briefing is read with no call up too
     keeper = asyncio.create_task(_night_keeper())  # a night shift runs with no call up
     attending = asyncio.create_task(attention.every(attention.SYNC_SECS, _attention))  # hand-backs with no client open
+    asking = asyncio.create_task(_keychain_retries())  # a Keychain that would not give the key at the start
     try:
         async with _listeners(_app):
             yield
@@ -11073,6 +11125,7 @@ async def _with_housekeeping(_app):
     scheduler.cancel()
     keeper.cancel()
     attending.cancel()
+    asking.cancel()
 
 
 app.router.lifespan_context = _with_housekeeping
@@ -13029,6 +13082,12 @@ def _run_on_the_mac(*commands: list[str]) -> None:
 POINTE_CLI = REPO / "bin" / "pointe"
 
 
+@app.post("/voice/recheck")
+async def recheck(request: Request):
+    """The page and the Mac app back in front while Pointe has no voice: a key saved meanwhile, by any route, is found."""
+    return {"no_voice": await recheck_voice()}
+
+
 @app.post("/voice/key")
 async def add_key(request: Request):
     """Settings → Model keys, Add… and Fix the key, on the page on this Mac: `pointe key <vendor>` opens the vendor's
@@ -14096,7 +14155,7 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
     """One call at a time: a second page or phone is turned away while one is talking, unless its hello carries this
     call's token (calllink.py): then it is the same client back on a new link, and the call goes on over it."""
     await websocket.accept()
-    if missing := no_voice():  # before anything starts: a client of any version shows the reason
+    if no_voice() and (missing := await recheck_voice()):  # before anything starts: a client of any version shows it
         await websocket.close(code=CALL_FAILED, reason=_no_voice_reason(missing))
         return
     phone_id = (getattr(websocket, "scope", None) or {}).get("state", {}).get("pointe_phone_id")

@@ -206,7 +206,7 @@ def test_a_brain_error_logged_with_no_setup_names_no_vendor_and_raises_nothing(m
     import daemon
 
     def no_setup(front):
-        raise SystemExit("CLAUDE_VOICE_READER: no key found")
+        raise vendors.MissingKey("CLAUDE_VOICE_READER: no key found")
     monkeypatch.setattr(vendors, "resolve", no_setup)
     monkeypatch.setattr(daemon, "_setup", None)
     assert daemon._brain_vendor() == ""
@@ -218,7 +218,7 @@ def test_a_fault_or_a_refused_key_shown_with_no_setup_still_answers_the_status(m
     import daemon
 
     def no_setup(front):
-        raise SystemExit("CLAUDE_VOICE_READER: no key found")
+        raise vendors.MissingKey("CLAUDE_VOICE_READER: no key found")
     monkeypatch.setattr(vendors, "resolve", no_setup)
     monkeypatch.setattr(daemon, "_setup", None)
     monkeypatch.setattr(daemon.state, "lost", None)

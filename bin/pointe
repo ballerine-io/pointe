@@ -62,9 +62,11 @@ case "$cmd" in
   context) exec "$BIN/voice-context" "$@" ;;
   stop)    exec "$BIN/voice-daemon" stop ;;
   serve)   exec "$BIN/voice-daemon" serve ;;  # the Mac app's launch agent (apps/macos/LaunchAgents)
-  restart) # after a key or setup change. A running Pointe is stopped only once the new setup can talk: a missing or
-           # refused key keeps the call up, and the words say what to fix (a first start without a key is a step).
-           if "$BIN/voice-daemon" status | grep -q '^running'; then
+  restart) # after a key or setup change. A running Pointe with a voice is stopped only once the new setup can talk: a
+           # missing or refused key keeps the call up, and the words say what to fix. One without a voice (no-voice, its
+           # Add a voice line) has nothing to keep: it restarts, and a start without a key is a step.
+           STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+           if "$BIN/voice-daemon" status | grep -q '^running' && [ ! -e "$STATE/no-voice" ]; then
              "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
              uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/doctor.py" --preflight --restart >&2 || {
                echo "Not restarted: Pointe keeps running as it was. Fix the above, then pointe restart again." >&2; exit 1; }

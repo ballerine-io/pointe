@@ -123,24 +123,36 @@ def preflight(restart: bool = False) -> int:
         for note in resolved.notes:
             print(note)
         return check_keys(resolved)
-    except SystemExit as e:
-        present = {v for v in vendors.KEYS if vendors.has(v)}
-        chosen = setups.chosen(vendors.config())
-        status = vendors.key_status(present, vendors.voice_local(), chosen)
-        if not status["fix"]:
-            print(f"{e}\n\npointe doctor shows each role.")
-            return 1
-        print(("The new setup has no voice. " if restart else "Pointe starts without a voice. ")
-              + f"{vendors.add_voice_command(status['fix'])} (it needs {vendors._a(setups.NAMES[status['fix']])} key to talk)."
-              + ("" if restart else " Approvals, the inbox and alerts work meanwhile.") + "\n")
-        if not present and chosen is None:
-            print(NO_KEY)
-        else:
-            print(f"{status['line']}\n  Fix it: pointe key {status['fix']} (opens the key page and a Mac window, and checks the "
-                  f"key), or /pointe:setup in Claude Code. The full path: {POINTE}\n\nWhat do I need? "
-                  f"{textwrap.fill(vendors.WHAT_YOU_NEED, 100)}\n{textwrap.fill(vendors.WHY_KEYS, 118)}\n"
-                  "pointe doctor shows each role.")
+    except vendors.MissingKey as e:
+        missing = e  # a first run: a step, below
+    except vendors.KeyUnreadable as e:
+        print(vendors.unreadable_voice(e)["line"])
         return 1 if restart else 0
+    except SystemExit as e:  # a setting that cannot run: never passes for a missing key
+        print(f"{e}\n\npointe doctor shows each role.")
+        return 1
+    try:
+        with vendors.strict_reads():
+            present = {v for v in vendors.KEYS if vendors.has(v)}
+    except vendors.KeyUnreadable as e:
+        print(vendors.unreadable_voice(e)["line"])
+        return 1 if restart else 0
+    chosen = setups.chosen(vendors.config())
+    status = vendors.key_status(present, vendors.voice_local(), chosen)
+    if not status["fix"]:  # a role chosen by hand whose key is not there: the setting says which
+        print(f"{missing}\n\npointe doctor shows each role.")
+        return 1
+    print(("The new setup has no voice. " if restart else "Pointe starts without a voice. ")
+          + f"{vendors.add_voice_command(status['fix'])} (a key for its speech service)."
+          + ("" if restart else f" {vendors.WITHOUT_A_VOICE.replace('without it', 'meanwhile')}") + "\n")
+    if not present and chosen is None:
+        print(NO_KEY)
+    else:
+        print(f"{status['line']}\n  Fix it: pointe key {status['fix']} (opens the key page and a Mac window, and checks the "
+              f"key), or /pointe:setup in Claude Code. The full path: {POINTE}\n\nWhat do I need? "
+              f"{textwrap.fill(vendors.WHAT_YOU_NEED, 100)}\n{textwrap.fill(vendors.WHY_KEYS, 118)}\n"
+              "pointe doctor shows each role.")
+    return 1 if restart else 0
 
 
 def check_keys(resolved) -> int:
@@ -359,7 +371,7 @@ def verdict(problems: int, status: dict, setup, refused: list[str], faults: list
     if status["fix"]:
         vendor = status["fix"]
         where = f" (get one: {keys_where(vendor)})" if keys_where(vendor) else ""
-        return [f"Pointe is not ready to talk: add a voice, {vendors._a(setups.NAMES[vendor])} key.", f"Fix: pointe key {vendor}{where}",
+        return [f"Pointe is not ready to talk. Add a voice: {vendors._a(setups.NAMES[vendor])} key for its speech service.", f"Fix: pointe key {vendor}{where}",
                 "In Claude Code, /pointe:setup does this for you. Other setups: pointe setup"]
     return ["Pointe is not ready: see the roles below.", "Fix: pointe setup, or /pointe:setup in Claude Code."]
 

@@ -1,4 +1,4 @@
-"""A first run with no model key (docs/getting-started.md): Pointe starts, serves the page, the inbox, holds and alerts,
+"""A first run with no model key (docs/getting-started.md): Pointe starts, serves the page, approvals, holds and the inbox,
 and refuses only a call, saying "Add a voice" with the one thing to do. A refused key or a bad setting still stops a
 start in words, and a running Pointe is never replaced by a setup that cannot talk."""
 
@@ -37,7 +37,8 @@ def keys(tmp_path, monkeypatch):
 def test_with_no_key_the_voice_lacks_the_one_key_that_starts_it(keys):
     got = vendors.missing_voice()
     assert got == {"vendor": "gemini", "line": vendors.no_voice_line("gemini")}
-    assert got["line"].startswith("No voice yet") and "Gemini key" in got["line"] and "inbox" in got["line"]
+    assert got["line"].startswith("No voice yet") and "Gemini key for its speech service" in got["line"]
+    assert "Approvals, holds" in got["line"] and "alerts" not in got["line"], "an alert's question needs the reader"
 
 
 def test_part_of_a_set_lacks_the_key_that_fills_the_empty_roles(keys):
@@ -102,7 +103,7 @@ def test_a_setting_that_cannot_run_still_stops_the_start(keys, capsys, monkeypat
 
 def test_the_doctor_says_add_a_voice_and_keeps_the_verdict_words_setup_reads():
     lines = doctor.verdict(0, {"needed": ["gemini"], "fix": "gemini"}, None, [])
-    assert lines[0].startswith("Pointe is not ready") and "add a voice" in lines[0] and "Gemini key" in lines[0]
+    assert lines[0] == "Pointe is not ready to talk. Add a voice: a Gemini key for its speech service."
     assert lines[1].startswith("Fix: pointe key gemini")
     assert "error" not in " ".join(lines).lower()
 
@@ -146,7 +147,7 @@ def test_no_setup_is_an_ordinary_exception_never_one_that_ends_the_server(nokey)
 
 def test_the_failure_is_kept_and_the_keychain_is_not_asked_again(nokey, monkeypatch):
     asked = []
-    monkeypatch.setattr(vendors, "has", lambda v: asked.append(v) or False)
+    monkeypatch.setattr(vendors, "has", lambda v, **k: asked.append(v) or False)
     for _ in range(5):
         assert nokey.no_voice()["vendor"] == "gemini"
     first = len(asked)
@@ -249,7 +250,7 @@ def test_with_no_key_the_alerts_read_what_waits_and_their_settings_answer(nokey)
 
 # ---------- pointe open says it too ----------
 
-def _voice_open(tmp_path, no_voice: str | None) -> subprocess.CompletedProcess:
+def _voice_open(tmp_path, no_voice: str | None, opener: bool = True) -> subprocess.CompletedProcess:
     """bin/voice-open as shipped, beside a voice-ours that finds Pointe running, with a browser opener that records."""
     import shutil
 
@@ -258,9 +259,13 @@ def _voice_open(tmp_path, no_voice: str | None) -> subprocess.CompletedProcess:
         folder.mkdir()
     shutil.copy(ROOT / "bin" / "voice-open", bin_ / "voice-open")
     (bin_ / "voice-ours").write_text("#!/bin/bash\nexit 0\n")
-    for opener in ("open", "xdg-open"):
-        (fake / opener).write_text(f'#!/bin/bash\necho "$@" >> {tmp_path / "opened"}\n')
-    for f in (bin_ / "voice-open", bin_ / "voice-ours", fake / "open", fake / "xdg-open"):
+    for name in ("open", "xdg-open") if opener else ():
+        (fake / name).write_text(f'#!/bin/bash\necho "$@" >> {tmp_path / "opened"}\n')
+        (fake / name).chmod(0o755)
+    if not opener:  # a Linux hub with no desktop: xdg-open is what it would look for, and it is not there
+        (fake / "uname").write_text("#!/bin/bash\necho Linux\n")
+        (fake / "uname").chmod(0o755)
+    for f in (bin_ / "voice-open", bin_ / "voice-ours"):
         f.chmod(0o755)
     (state / "page_key").write_text("synthetic-page-key")
     if no_voice is not None:
@@ -273,7 +278,13 @@ def _voice_open(tmp_path, no_voice: str | None) -> subprocess.CompletedProcess:
 def test_pointe_open_says_add_a_voice_while_pointe_has_none(tmp_path):
     got = _voice_open(tmp_path, vendors.add_voice_command("gemini"))
     assert got.returncode == 0 and (tmp_path / "opened").exists(), got.stderr
-    assert "Add a voice: pointe key gemini" in got.stdout and "inbox" in got.stdout
+    assert "Add a voice: pointe key gemini" in got.stdout and "Approvals, holds" in got.stdout and "alerts" not in got.stdout
+
+
+def test_a_hub_with_no_browser_still_says_add_a_voice(tmp_path):
+    """A Linux hub has no desktop to open the page on: the line still comes first, before the opener is missed."""
+    got = _voice_open(tmp_path, vendors.add_voice_command("gemini"), opener=False)
+    assert "Add a voice: pointe key gemini" in got.stdout and "no browser opener" in got.stderr, got.stdout + got.stderr
 
 
 def test_pointe_open_says_nothing_of_it_with_a_voice(tmp_path):

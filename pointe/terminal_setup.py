@@ -125,6 +125,7 @@ def first_setup(no_open: bool) -> int:
         say(f"Setup: {chosen.name}.")
 
     say("\nStep 3 of 4: your key.")
+    voiceless = (state() / "no-voice").exists()  # Pointe runs without a voice: the key saved below needs a fresh start
     for vendor in missing(chosen):
         name = setups.NAMES[vendor]
         if no_open:
@@ -152,6 +153,8 @@ def first_setup(no_open: bool) -> int:
 
     say("\nStep 4 of 4: your first call.")
     say("Starting Pointe (the first start takes up to a minute)...")
+    if voiceless:  # `ensure` leaves a running Pointe as it is, and this one started before its key
+        run("voice-daemon", "stop")
     if run("voice-daemon", "ensure"):
         say("Pointe did not start: pointe doctor says why.")
         return 1

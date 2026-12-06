@@ -520,7 +520,7 @@ def test_status_answers_when_no_setup_can_be_resolved(tmp_path, monkeypatch):
     import vendors
 
     def no_setup(front):
-        raise SystemExit("CLAUDE_VOICE_READER: no key found")
+        raise vendors.MissingKey("CLAUDE_VOICE_READER: no key found")
     monkeypatch.setattr(vendors, "resolve", no_setup)
     monkeypatch.setattr(vendors, "local_only", lambda: False)
     monkeypatch.setattr(daemon, "_setup", None)
