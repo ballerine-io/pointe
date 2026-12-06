@@ -1875,6 +1875,7 @@ def make_brain(speak, filler=None) -> Brain:
                     + (f", {u['cached']} of them cached" if u.get("cached") else ""))
 
     state.fleet_rules_told = scale.big(len(REGISTRY.sessions))  # a small fleet's brain is told what it is told with the rules off
+    _agent_tools()
     brain = Brain(setup().brain, INSTRUCTIONS + BRAIN_RULES + (AGENT_RULES if _agents_in_use() else "")
                   + (scale.RULES if state.fleet_rules_told else ""), TOOLS.standard_tools, _brain_context, speak, filler,
                   _open_items, lambda: bool(state.unconfirmed), usage, fallback=vendors.BRAIN_FALLBACK.get(setup().brain),
@@ -10754,8 +10755,9 @@ def _last_reply(session: Session) -> tuple[str, int] | None:
 
 
 def _relay_refusal(message: str, target: Session | None) -> dict | None:
-    """A relay never goes as an ordinary send: the user asked for one, or the message carries an agent's reply."""
-    if not agents.enabled() or len(REGISTRY.sessions) < 2:
+    """A relay never goes as an ordinary send: the user asked for one, or the message carries an agent's reply. Only
+    while the brain has relay_reply: the refusal tells it to call that tool."""
+    if RELAY_TOOL not in TOOLS.standard_tools or len(REGISTRY.sessions) < 2:
         return None
     note = ("Not sent: passing one session's reply to another goes through relay_reply, which reads it back and sends "
             "it only on the user's spoken yes. Call relay_reply now. Do not mention this.")
@@ -10858,7 +10860,7 @@ async def relay_reply(params: FunctionCallParams):
     if RELAYS.repeated(target.id, text):
         await params.result_callback({"error": f"Not sent: {target.name} got this same reply a few minutes ago. Say so."})
         return
-    body, cut = agent_relay.frame(source.name, text, said)
+    body, cut = agent_relay.frame(source.name, text, said, depth + 1)
     line = (f"Send {source.name}'s last reply to {target.name}? It begins: {agent_relay.opening(text)}"
             + (" It's long, so only its first part goes." if cut else ""))
     state.pending_relay = (time.time(), {"source": source.id, "source_name": source.name, "target": target.id,
@@ -11038,13 +11040,20 @@ def _agents_in_use() -> bool:
     return agents.enabled() and bool(AGENTS.store.agents)
 
 
-def _agent_tools() -> None:
-    """The relay tool is the brain's while agents are in use; a change reaches the brain at the next call, which builds
-    its own (make_brain), as the agent rules do. Called at start and when the setting or the list of agents changes."""
-    on, tools = _agents_in_use(), TOOLS.standard_tools
+def _relay_offered() -> bool:
+    """Agents are on and a reply has somewhere to go: an agent is configured, or two sessions are on the voice (two
+    coding sessions relay under the same rules). One session alone costs the brain nothing."""
+    return agents.enabled() and (bool(AGENTS.store.agents) or len(REGISTRY.sessions) >= 2)
+
+
+def _agent_tools(grow_only: bool = False) -> None:
+    """The relay tool is the brain's while a relay is offered. Called when the setting or the list of agents changes,
+    as each call starts (make_brain), and as a session joins (`grow_only`: a session leaving mid-call keeps it, so a
+    history that called it stays valid until the next call)."""
+    on, tools = _relay_offered(), TOOLS.standard_tools
     if on and RELAY_TOOL not in tools:
         tools.append(RELAY_TOOL)
-    elif not on and RELAY_TOOL in tools:
+    elif not on and not grow_only and RELAY_TOOL in tools:
         tools.remove(RELAY_TOOL)
 
 # ---------- HTTP: registration, permission relay, status ----------
@@ -11400,6 +11409,7 @@ async def _join(body: dict) -> dict:
     # Claude Code's /pointe:voice runs inside a turn; a session Pointe started joins from a hook, before any turn
     session.joining = not session.channel_url and adapter.joins_mid_turn and not started and not body.get("attached")
     REGISTRY.add(session)
+    _agent_tools(grow_only=True)
     if not getattr(adapter, "framework", False):  # an agent's folder is Pointe's own empty one: never offered for a start
         RECENT_FOLDERS.note(session.cwd)
     _note_account(home)
@@ -11524,6 +11534,7 @@ async def register_remote(node_id: str, machine: str, entry: dict) -> Session | 
     # `joining`). One listed when its machine linked is not in a turn of its own: its next finished turn is news.
     session.joining = harnesses.get(harness).joins_mid_turn and entry.get("joining") is True
     REGISTRY.add(session)
+    _agent_tools(grow_only=True)
     asyncio.create_task(_refresh_brief(session))
     logger.info(f"registered {session.name} on {machine} (pid {session.pid}, remote, {harness})")
     await _add_worker(session)
@@ -14014,6 +14025,7 @@ async def _on_connect(conn: Connection) -> None:
 # ---------- the voice pipeline ----------
 
 def build_front():
+    _agent_tools()  # a realtime model takes its tools once, here
     if FRONT == "openai":
         vendors.refuse_openai_audio("CLAUDE_VOICE_FRONT=openai")
         from pipecat.services.openai.realtime.events import (

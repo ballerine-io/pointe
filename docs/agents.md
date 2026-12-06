@@ -18,7 +18,8 @@ says so.
   shows "openclaw replied", once until you hear or read it; a tap opens the reply.
 - "What did hermes say?"
 - "Give hermes's answer to openclaw": Pointe reads back what it will pass on and sends it only after your spoken yes.
-  Every hop asks. The receiving agent sees it marked as another agent's output.
+  Every hop asks. The receiving agent sees it marked as another agent's output. The same works between two coding
+  sessions: "send billing's reply to shop".
 
 ## How agents see your voice
 
