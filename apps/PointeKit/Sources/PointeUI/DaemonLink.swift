@@ -120,11 +120,8 @@ struct DaemonLink: Hashable, Sendable {
     /// at its own Mac and says so in its own words (MacCopy).
     func problem(_ error: Error, pinRefused: Bool) -> ConnectionProblem? {
         guard let p = pairing else { return nil }
-        let route = PhoneRoute(host: p.host)
-        let near = route == .wifi ? LocalNetwork.contains(p.host, in: LocalNetwork.current()) : nil
-        let tailnet = route == .tailscale ? LocalNetwork.tailnetUp() : nil
-        return ConnectionProblem(cause: .of(error, pinRefused: pinRefused, route: route, onMacNetwork: near, tailnetUp: tailnet),
-                                 host: p.host, port: p.port)
+        return ConnectionProblem.diagnose(error, pinRefused: pinRefused, pairing: p, interfaces: LocalNetwork.current(),
+                                          tunnelUp: LocalNetwork.tunnelUp())
     }
 
     func problem(status: Int) -> ConnectionProblem? {

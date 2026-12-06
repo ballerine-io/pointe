@@ -11,12 +11,22 @@ final class MachinesWatch {
 
     func state(_ p: Pairing) -> MachineReach { reach[p.storeKey] ?? .unknown }
 
-    /// The first other route that answers its status, pinned as always; none after a refusal (the caller checks).
-    static func answering(_ p: Pairing) async -> Pairing.Route? {
+    /// The first other route that answers its status, pinned as always; none after a refusal (the caller checks). With
+    /// none, why its Tailscale route did not answer, if it has one: off the Mac's Wi-Fi that is the cause to show.
+    static func answering(_ p: Pairing) async -> (route: Pairing.Route?, tailscale: ConnectionProblem?) {
+        var tailscale: ConnectionProblem?
         for route in RouteOrder.alternatives(p, ssh: false) {
-            if (try? await API.standalone(DaemonLink(p.using(route))).status()) != nil { return route }
+            let link = DaemonLink(p.using(route))
+            do {
+                _ = try await API.standalone(link).status()
+                return (route, nil)
+            } catch {
+                guard tailscale == nil, PhoneRoute(host: route.host) == .tailscale else { continue }
+                tailscale = if case API.Failure.status(let code, _) = error { link.problem(status: code) }
+                    else { link.problem(error, pinRefused: false) }
+            }
         }
-        return nil
+        return (nil, tailscale)
     }
 
     func run(_ flow: PairingFlow) async {
@@ -29,17 +39,17 @@ final class MachinesWatch {
     func check(_ flow: PairingFlow) async {
         let current = flow.pairing?.storeKey
         // Another route is tried inside the machine's own task: in the result loop it held every other row back.
-        await withTaskGroup(of: (Pairing, Result<API.Status, Error>, Pairing.Route?).self) { group in
+        await withTaskGroup(of: (Pairing, Result<API.Status, Error>, (route: Pairing.Route?, tailscale: ConnectionProblem?)).self) { group in
             for p in flow.pairings {
                 group.addTask {
-                    do { return (p, .success(try await API.standalone(DaemonLink(p)).status()), nil) }
+                    do { return (p, .success(try await API.standalone(DaemonLink(p)).status()), (nil, nil)) }
                     catch {
-                        if case API.Failure.status = error { return (p, .failure(error), nil) }  // it answered, and refused
+                        if case API.Failure.status = error { return (p, .failure(error), (nil, nil)) }  // it answered, and refused
                         return (p, .failure(error), await Self.answering(p))
                     }
                 }
             }
-            for await (p, result, route) in group {
+            for await (p, result, other) in group {
                 switch result {
                 case .success(let status):
                     downSince[p.storeKey] = nil
@@ -52,7 +62,7 @@ final class MachinesWatch {
                     }
                 case .failure(let error):
                     if Task.isCancelled { continue }  // the list closed: a check cut short says nothing about the machine
-                    if let route, flow.reroute(p, to: route) {  // another of its routes answers: use it from now on
+                    if let route = other.route, flow.reroute(p, to: route) {  // another of its routes answers: use it from now on
                         downSince[p.storeKey] = nil
                         reach[p.storeKey] = .unknown
                         continue
@@ -62,7 +72,8 @@ final class MachinesWatch {
                         else { link.problem(error, pinRefused: false) }
                     let since = downSince[p.storeKey] ?? Date()
                     downSince[p.storeKey] = since
-                    reach[p.storeKey] = .down(problem ?? ConnectionProblem(cause: .other("no answer"), host: p.host, port: p.port), since: since)
+                    let first = problem ?? ConnectionProblem(cause: .other("no answer"), host: p.host, port: p.port)
+                    reach[p.storeKey] = .down(ConnectionProblem.choose(first, tailscale: other.tailscale), since: since)
                 }
             }
         }

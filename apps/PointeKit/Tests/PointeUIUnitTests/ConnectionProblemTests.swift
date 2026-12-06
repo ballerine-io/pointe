@@ -21,7 +21,6 @@ final class ConnectionProblemTests: XCTestCase {
         let table: [(URLError.Code, ConnectionCause)] = [
             (.cannotFindHost, .nameNotFound), (.dnsLookupFailed, .nameNotFound),
             (.timedOut, .timedOut), (.networkConnectionLost, .timedOut),
-            (.cannotConnectToHost, .refused),
             (.notConnectedToInternet, .offline), (.dataNotAllowed, .offline),
             (.serverCertificateUntrusted, .certificateChanged), (.secureConnectionFailed, .certificateChanged),
             (.serverCertificateHasUnknownRoot, .certificateChanged),
@@ -32,6 +31,27 @@ final class ConnectionProblemTests: XCTestCase {
         let odd = ConnectionCause.of(URLError(.badServerResponse), route: .name)
         guard case .other(let why) = odd else { return XCTFail("\(odd)") }
         XCTAssertFalse(why.isEmpty, "the system's own words are kept")
+    }
+
+    /// "Could not connect" (-1004) is a refusal only when the socket says so (ECONNREFUSED): a sleeping Mac on the same
+    /// Wi-Fi gives -1004 too, as host down or unreachable.
+    func testCannotConnectIsReadFromTheSocketsOwnError() {
+        func failed(_ posix: Int32?) -> NSError {
+            var info: [String: Any] = [:]
+            if let posix { info["_kCFStreamErrorDomainKey"] = 1; info["_kCFStreamErrorCodeKey"] = Int(posix) }
+            return NSError(domain: NSURLErrorDomain, code: NSURLErrorCannotConnectToHost, userInfo: info)
+        }
+        XCTAssertEqual(ConnectionCause.of(failed(ECONNREFUSED), route: .wifi, onMacNetwork: true), .refused)
+        XCTAssertEqual(ConnectionCause.of(failed(ECONNREFUSED), route: .tailscale, host: "100.101.102.103", tunnelUp: true), .refused)
+        for down in [EHOSTDOWN, EHOSTUNREACH] {
+            XCTAssertEqual(ConnectionCause.of(failed(down), route: .wifi, onMacNetwork: true), .timedOut, "on its Wi-Fi: asleep")
+        }
+        let under = NSError(domain: NSURLErrorDomain, code: NSURLErrorCannotConnectToHost,
+                            userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ECONNREFUSED))])
+        XCTAssertEqual(ConnectionCause.of(under, route: .name), .refused, "the POSIX error under it counts too")
+        guard case .other = ConnectionCause.of(failed(nil), route: .wifi, onMacNetwork: true) else {
+            return XCTFail("no socket error: no verdict")
+        }
     }
 
     func testAnNSErrorInTheURLDomainIsReadTheSameWay() {
@@ -116,11 +136,12 @@ final class ConnectionProblemTests: XCTestCase {
 
     func testEachRouteGivesItsOwnHint() {
         XCTAssertEqual(ConnectionProblem(cause: .timedOut, host: "studio.tail1234.ts.net", port: 7443).fix,
-                       "Wake your Mac (open the lid, or press a key), then try again. If it is awake: Is Tailscale connected on both?")
+                       "Wake your Mac (open the lid, or press a key), then try again. Still nothing? Is Tailscale connected on both?")
         let wifi = ConnectionProblem(cause: .wrongNetwork, host: "192.168.1.20", port: 7443)
         XCTAssertEqual(wifi.title, "Not on your Mac's Wi-Fi")
         XCTAssertEqual(wifi.detail, "Your Mac is at 192.168.1.20 on its Wi-Fi, and this phone is not on that network.")
-        XCTAssertEqual(wifi.fix, "Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both (`pointe pair tailscale --add` on the Mac).")
+        XCTAssertEqual(wifi.fix, "Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both.")
+        XCTAssertFalse(wifi.fix.contains("pointe pair"), "a phone has no terminal")
     }
 
     // MARK: the link's state, the first word on every surface (LinkCopy, phone_check.py STATES)
@@ -138,7 +159,7 @@ final class ConnectionProblemTests: XCTestCase {
     func testEachCauseIsOneLinkState() {
         let table: [(ConnectionCause, LinkState?)] = [
             (.nameNotFound, .wrongNetwork), (.offline, .wrongNetwork), (.wrongNetwork, .wrongNetwork), (.tailnetOff, .wrongNetwork),
-            (.timedOut, .asleep), (.other("x"), .asleep), (.refused, .stopped),
+            (.timedOut, .asleep), (.other("x"), nil), (.refused, .stopped),
             (.certificateChanged, .needsPairing), (.notPaired, .needsPairing), (.codeSpent, .needsPairing), (.tooManyTries, .needsPairing),
             (.macTooOld, .needsUpdate), (.appTooOld, .needsUpdate), (.localNetworkOff, nil),
         ]
@@ -147,26 +168,56 @@ final class ConnectionProblemTests: XCTestCase {
                        ["Connected", "Mac asleep", "Wrong network", "Needs pairing"])
     }
 
-    /// Tailscale off on the phone: its 100.64.0.0/10 address is gone, and the Mac's Tailscale route can't answer.
-    func testATailscaleRouteWithTheTailnetOffOnThisPhoneSaysSo() {
+    /// Tailscale off on the phone: no tunnel holds an address in 100.64.0.0/10, so the Mac's Tailscale route can't answer.
+    func testATailscaleRouteWithNoTunnelOnThisPhoneSaysTailscaleIsOff() {
         for code in [URLError.Code.timedOut, .cannotFindHost, .cannotConnectToHost] {
-            XCTAssertEqual(ConnectionCause.of(URLError(code), route: .tailscale, tailnetUp: false), .tailnetOff, "\(code)")
-            XCTAssertNotEqual(ConnectionCause.of(URLError(code), route: .tailscale, tailnetUp: true), .tailnetOff, "\(code)")
+            XCTAssertEqual(ConnectionCause.of(URLError(code), route: .tailscale, tunnelUp: false), .tailnetOff, "\(code)")
+            XCTAssertNotEqual(ConnectionCause.of(URLError(code), route: .tailscale, tunnelUp: true), .tailnetOff, "\(code)")
             XCTAssertNotEqual(ConnectionCause.of(URLError(code), route: .tailscale), .tailnetOff, "not known: no verdict")
         }
-        XCTAssertEqual(ConnectionCause.of(URLError(.notConnectedToInternet), route: .tailscale, tailnetUp: false), .offline)
+        XCTAssertEqual(ConnectionCause.of(URLError(.notConnectedToInternet), route: .tailscale, tunnelUp: false), .offline)
         let p = ConnectionProblem(cause: .tailnetOff, host: "studio.tail1234.ts.net", port: 7443)
         XCTAssertEqual(p.title, "Tailscale is off on this phone")
         XCTAssertTrue(p.fix.contains("Tailscale app"), p.fix)
     }
 
-    func testTheTailnetIsUpOnlyWithATunnelAddressInTailscalesBlock() {
+    /// A tunnel in 100.64.0.0/10 may be Twingate's, not Tailscale's. A Tailscale name that resolved proves Tailscale is
+    /// on (only its resolver answers .ts.net names), so a timeout there is the Mac; to a bare address it proves nothing.
+    func testATimeoutIsTheMacAsleepOnlyWhereThePathIsKnownToWork() {
+        XCTAssertEqual(ConnectionCause.of(URLError(.timedOut), route: .tailscale, host: "studio.tail1234.ts.net", tunnelUp: true), .timedOut)
+        guard case .other = ConnectionCause.of(URLError(.timedOut), route: .tailscale, host: "100.101.102.103", tunnelUp: true) else {
+            return XCTFail("a VPN is up, maybe not Tailscale: no verdict")
+        }
+        XCTAssertEqual(ConnectionCause.of(URLError(.timedOut), route: .wifi, onMacNetwork: true), .timedOut)
+    }
+
+    func testATunnelIsCountedOnlyWithAnAddressInTheSharedBlock() {
         let cgnatCellular = LocalNetwork.Named(name: "pdp_ip0", address: IPv4("100.70.1.2")!)
         let tailscale = LocalNetwork.Named(name: "utun4", address: IPv4("100.101.102.103")!)
         let otherVPN = LocalNetwork.Named(name: "utun2", address: IPv4("10.8.0.2")!)
-        XCTAssertTrue(LocalNetwork.tailnetUp([otherVPN, tailscale]))
-        XCTAssertFalse(LocalNetwork.tailnetUp([cgnatCellular, otherVPN]), "a carrier's CGNAT address is not Tailscale")
-        XCTAssertFalse(LocalNetwork.tailnetUp([]))
+        XCTAssertTrue(LocalNetwork.tunnelUp([otherVPN, tailscale]))
+        XCTAssertFalse(LocalNetwork.tunnelUp([cgnatCellular, otherVPN]), "a carrier's CGNAT address is not a tunnel")
+        XCTAssertFalse(LocalNetwork.tunnelUp([]))
+    }
+
+    /// Off the Mac's Wi-Fi, the Wi-Fi route says nothing about the Mac. A pairing that also has a Tailscale route is
+    /// judged by it: Tailscale off on the phone, or the Mac not answering on it.
+    func testOffTheWiFiAPairingsTailscaleRouteNamesTheCause() {
+        let pairing = Pairing(host: "192.168.1.20", port: 7443, fingerprint: String(repeating: "ab", count: 32), key: "k",
+                              via: "wifi", routes: [.init(kind: "tailscale", host: "studio.tail1234.ts.net", port: 7443)])
+        let away = [LocalNetwork.Interface(address: IPv4("10.20.30.40")!, netmask: IPv4("255.255.255.0")!)]
+        let off = ConnectionProblem.diagnose(URLError(.timedOut), pinRefused: false, pairing: pairing, interfaces: away, tunnelUp: false)
+        XCTAssertEqual(off.cause, .tailnetOff)
+        XCTAssertEqual(off.host, "studio.tail1234.ts.net", "the screen names the route that would have reached it")
+        let on = ConnectionProblem.diagnose(URLError(.timedOut), pinRefused: false, pairing: pairing, interfaces: away, tunnelUp: true)
+        XCTAssertEqual(on.cause, .wrongNetwork, "the call's error is the Wi-Fi's: no verdict on Tailscale from it")
+        let viaTailscale = ConnectionProblem(cause: .timedOut, host: "studio.tail1234.ts.net", port: 7443)
+        XCTAssertEqual(ConnectionProblem.choose(on, tailscale: viaTailscale), viaTailscale)
+        let home = ConnectionProblem(cause: .refused, host: "192.168.1.20", port: 7443)
+        XCTAssertEqual(ConnectionProblem.choose(home, tailscale: viaTailscale), home, "on its Wi-Fi the Wi-Fi's own cause stands")
+        let alone = Pairing(host: "192.168.1.20", port: 7443, fingerprint: pairing.fingerprint, key: "k", via: "wifi")
+        XCTAssertEqual(ConnectionProblem.diagnose(URLError(.timedOut), pinRefused: false, pairing: alone, interfaces: away,
+                                                  tunnelUp: false).cause, .wrongNetwork)
     }
 
     func testARefusalOrANewCertificateLeadsWithPairAgain() {
@@ -181,6 +232,27 @@ final class ConnectionProblemTests: XCTestCase {
         XCTAssertEqual(ConnectionProblem(cause: .appTooOld, host: mac, port: 7443).fix, "Update Pointe from the App Store, or TestFlight if you test it there.")
         XCTAssertEqual(ConnectionProblem(cause: .refused, host: mac, port: 7443).detail,
                        "pointe.example.internal answered, but nothing listens on port 7443.")
+    }
+}
+
+/// The pin is the identity: once the certificate is the paired one, the name the phone dialled does not have to be in it
+/// (a route added beside the one paired, under the same certificate, still connects).
+final class PinnedTrustTests: XCTestCase {
+    /// A synthetic self-signed certificate naming only 192.168.1.20 (no key anywhere; made for this test).
+    private let der = Data(base64Encoded: "MIIBaDCCAQ6gAwIBAgIULBT+r+GTy9KhIOpw7oo/foL/Ok4wCgYIKoZIzj0EAwIwFzEVMBMGA1UEAwwMMTkyLjE2OC4xLjIwMCAXDTI2MDEwMTAwMDAwMFoYDzIxMjUwMTAxMDAwMDAwWjAXMRUwEwYDVQQDDAwxOTIuMTY4LjEuMjAwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS0KUnrfrrAj6zdfld1Jyn0avXA9gasw3nWUj//HO6AjK0Zn77ll5XokQ292qa/iVuQDeI5f6Xl/4i0hI5D5/reozYwNDAPBgNVHREECDAGhwTAqAEUMAwGA1UdEwEB/wQCMAAwEwYDVR0lBAwwCgYIKwYBBQUHAwEwCgYIKoZIzj0EAwIDSAAwRQIgOdZkzvdbUZqiqCnWiDv38FqmwvQZ7R8EAG0CtT4ZUqsCIQDa2l/0NaqLtIbMi+5iGUV+kg1QoPxkGZEhB2jHkhwFMA==")!
+
+    private func trust(dialled host: String) -> (SecTrust, SecCertificate) {
+        let leaf = SecCertificateCreateWithData(nil, der as CFData)!
+        var trust: SecTrust?
+        XCTAssertEqual(SecTrustCreateWithCertificates(leaf, SecPolicyCreateSSL(true, host as CFString), &trust), errSecSuccess)
+        return (trust!, leaf)
+    }
+
+    func testThePinnedCertificateIsTrustedOnARouteItDoesNotName() {
+        let (t, leaf) = trust(dialled: "studio.tail1234.ts.net")
+        XCTAssertTrue(PinnedDelegate.trusts(t, pinned: leaf))
+        let (home, homeLeaf) = trust(dialled: "192.168.1.20")
+        XCTAssertTrue(PinnedDelegate.trusts(home, pinned: homeLeaf))
     }
 }
 
