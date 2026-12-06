@@ -9,10 +9,10 @@ without a reason. What the rows mean, how the scan works and the component spec:
 
 | Surface | yes | partial | no | n/a (bound to another surface) |
 |---|---|---|---|---|
-| Page | 160 | 0 | 0 | 33 |
-| iPhone | 173 | 0 | 0 | 20 |
-| Mac | 180 | 0 | 0 | 13 |
-| Linux hub | 160 | 0 | 0 | 33 |
+| Page | 161 | 0 | 0 | 33 |
+| iPhone | 173 | 0 | 0 | 21 |
+| Mac | 180 | 0 | 0 | 14 |
+| Linux hub | 161 | 0 | 0 | 33 |
 
 Before this work (a pre-release build (2026-11-21)), by the same scan:
 
@@ -151,6 +151,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Approve from notifications, as a setting <br>`alerts.approve` | yes `ui.html:1671` | yes `apps/PointeKit/Sources/PointeUI/API.swift:445` | yes `apps/PointeKit/Sources/PointeUI/API.swift:445` | yes (the page) |
 | Deny and Approve on the notification itself <br>`alerts.actions` | n/a | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:277` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:277` | n/a |
 | An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:5766` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:395` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:395` | yes (the page) |
+| ntfy, Telegram and webhook messages while you are away from the computer <br>`alerts.sinks` | yes `ui_sinks.html:14` | n/a | n/a | yes (the page) |
 | Alerts keep arriving while the app is in the background <br>`alerts.background` | n/a | yes `apps/ios/Pointe/PointeApp.swift:17` | yes `apps/macos/PointeMac/PointeMacApp.swift:16` | n/a |
 
 ## Brain dump and challenge
@@ -322,6 +323,8 @@ A feature a surface cannot have, and why. Everything else is on all four.
 | Approve asks that it is you: Face ID on the phone, Touch ID or the password on the Mac | Linux hub | a browser page cannot ask for Touch ID without WebAuthn enrolment; the page is on the unlocked Mac beside the terminal |
 | Deny and Approve on the notification itself | Page | a web notification has no authenticated action; the click opens the page |
 | Deny and Approve on the notification itself | Linux hub | a web notification has no authenticated action; the click opens the page |
+| ntfy, Telegram and webhook messages while you are away from the computer | iPhone | set on the computer's page: the messages arrive in ntfy, Telegram or the webhook, with the app closed |
+| ntfy, Telegram and webhook messages while you are away from the computer | Mac | set on the computer's page: the messages arrive in ntfy, Telegram or the webhook, with the app closed |
 | Alerts keep arriving while the app is in the background | Page | a background tab keeps its timer; there is nothing to schedule |
 | Alerts keep arriving while the app is in the background | Linux hub | a background tab keeps its timer; there is nothing to schedule |
 | Voices: speak with another vendor from the next call | iPhone | where voices come from is changed at the Mac itself: the choice is written to the Mac's own configuration |
@@ -416,6 +419,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `pair.py:main` | path | `pair.show` | Twingate through a Docker-bridged connector gets the --listen docker hint |
 | `phone_check.py:<module>` | path | `pair.show` | the route check and `pointe doctor` say "this computer", not "this Mac", and the connector hint is `docker start` or Twingate's Linux package, not `colima start` |
 | `sinks.py:Keychain.forget` | path | none | a sink's secret taken off is deleted from the Secret Service (secret-tool), not the Keychain |
+| `sinks.py:Sinks.view` | limit | `alerts.sinks` | a Linux hub cannot read its idle time, so it sends even while you are at it, and the card says so; secrets are in the login keyring |
 | `terminal_setup.py:chrome` | path | none | not a feature row: the terminal setup and uninstall, run once; Chrome or Chromium is looked up on the PATH |
 | `terminal_setup.py:desktop` | path | none | not a feature row: the terminal setup and uninstall, run once; a screen exists only in a desktop session (DISPLAY, WAYLAND_DISPLAY) |
 | `terminal_setup.py:first_setup` | path | none | not a feature row: the terminal setup and uninstall, run once; it says "this machine" and does not require Chrome first |

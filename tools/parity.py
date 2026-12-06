@@ -403,6 +403,9 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           swift=[r"UNNotificationAction\("], web="a web notification has no authenticated action; the click opens the page"),
         F("alerts.agent-reply", "An agent replied with no call up: one notification, and a tap opens its replies",
           web=[r"openAgentReply\(a\.session\)", 'id="replysheet"'], swift=[r"AlertOpen\.agentReply\(", r"struct AgentReplySheet\b"]),
+        F("alerts.sinks", "ntfy, Telegram and webhook messages while you are away from the computer",
+          web=['id="sinks"', r"data-remove="],
+          swift="set on the computer's page: the messages arrive in ntfy, Telegram or the webhook, with the app closed"),
         F("alerts.background", "Alerts keep arriving while the app is in the background",
           ios=[r"BGAppRefreshTask|backgroundTask\(\.appRefresh"], mac=[r"MenuBarExtra"],
           web="a background tab keeps its timer; there is nothing to schedule"),
@@ -657,6 +660,8 @@ LINUX_BRANCHES: dict[str, Branch] = {
                                "not in a Mac dialog", "agents.add"),
     "agents.py:delete_secret": B("path", "removing an agent deletes its credential from the Secret Service (secret-tool), not the "
                                  "Keychain", "agents.remove"),
+    "sinks.py:Sinks.view": B("limit", "a Linux hub cannot read its idle time, so it sends even while you are at it, and "
+                             "the card says so; secrets are in the login keyring", "alerts.sinks"),
     "sinks.py:Keychain.forget": B("path", "a sink's secret taken off is deleted from the Secret Service (secret-tool), not the "
                                   "Keychain"),
     "agents.py:_absent": B("path", "an OpenClaw agent's device key is made when the Secret Service has none (secret-tool "
