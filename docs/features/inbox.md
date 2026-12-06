@@ -64,7 +64,7 @@ approve a request nobody read.
 
 - Approve asks for Touch ID or your password, as the window's Approve does. Deny never asks.
 - The first held request is shown inline: its session, each line of the request, then Approve (⌘↩) and Deny (⌘⌫).
-  Every other item is a submenu with the same parts.
+  Every other item is a submenu with the same parts. Click a line of the request to open Pointe on it.
 - A menu cannot scroll a long request: past 8 lines, or a line over 120 characters, the menu offers Deny only and says
   "Too long for the menu. Open Pointe to read all of it before you approve." The window shows all of it.
 - When an answer from the menu is refused, the reason is the first line of the menu the next time you open it.
