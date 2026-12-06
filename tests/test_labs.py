@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import labs  # noqa: E402
+from hub_nodes import NO_SUCH_INVITE  # noqa: E402
 from prefs import Prefs  # noqa: E402
 from test_guests import add, invite, linked, served, world  # noqa: E402,F401  (fixtures)
 from test_hub_nodes import run  # noqa: E402
@@ -173,9 +174,10 @@ def test_people_off_refuses_a_person_and_never_a_machine_of_ones_own(served):
 
 
 def test_a_code_made_before_people_went_off_is_not_redeemed(world):
+    """The invitee gets what any dead code gets: the owner's Settings are not theirs to read or act on."""
     made = invite(world, "Dana", "send")
     world.host.labs_refusal = lambda: labs.REFUSALS["people"]
-    assert world.host.pair({"code": made["code"]}, "10.0.0.9") == (409, labs.REFUSALS["people"])
+    assert world.host.pair({"code": made["code"]}, "10.0.0.9") == (403, NO_SUCH_INVITE)
     assert world.host.people.people == {} and world.host.invite_status() is None, "nobody added, the code ended"
 
 

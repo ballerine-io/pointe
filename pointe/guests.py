@@ -599,9 +599,9 @@ class HostSide:
             return refused if refused[0] == 429 else (403, NO_SUCH_INVITE)
         name = " ".join(str(invites.name or "").split())
         of = getattr(self, "invite_of", None)
-        if (why := self.person_refusal(of)) is not None:  # People turned off in Labs after the code was shown
-            invites.cancel()
-            return 409, why
+        if self.person_refusal(of) is not None:  # People turned off in Labs after the code was shown
+            invites.cancel()  # the invitee hears what any dead code says: the owner's Settings are not theirs
+            return 403, NO_SUCH_INVITE
         same = self.people.get(of) if of else None
         problem = None if same is not None and same["name"].lower() == name.lower() else self.name_problem(name)
         if problem:
