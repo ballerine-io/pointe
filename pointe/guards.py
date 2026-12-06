@@ -984,7 +984,7 @@ def loopback_sockets(port: int) -> list[socket.socket]:
 LOCAL_COOKIE = "pointe_local"
 _OPEN_PATHS = {"/voice/health"}
 _PHONE_PATHS = {"/voice/phone", "/voice/approve", "/voice/status", "/voice/listen", "/voice/switch", "/voice/skip", "/voice/hung-up", "/voice/disconnect", "/voice/rename", "/voice/new-session", "/voice/add-sessions", "/voice/night-shift", "/voice/mode", "/voice/say", "/voice/correct", "/voice/polish", "/voice/meeting", "/voice/meeting/transcript", "/voice/notes", "/voice/prefs", "/voice/attention", "/voice/voiceprint", "/voice/artifact", "/voice/briefings", "/voice/briefings/latest", "/voice/briefings/schedule", "/voice/conflicts", "/voice/dictionary", "/voice/challenge", "/voice/drive", "/voice/held", "/voice/reading", "/voice/read", "/voice/dump", "/voice/hub/invite", "/voice/hub/nodes", "/voice/hub/revoke", "/voice/machines/add", "/voice/people", "/voice/people/invite", "/voice/people/grant", "/voice/people/remove", "/voice/share",
-                "/voice/approvals", "/voice/scoped-yes/revoke", "/voice/agents", "/voice/agents/seen", "/voice/people/settings",
+                "/voice/approvals", "/voice/inbox", "/voice/scoped-yes/revoke", "/voice/agents", "/voice/agents/seen", "/voice/people/settings",
                 "/voice/voices", "/voice/voices/all", "/voice/voices/preview", "/voice/direct"}  # all the phone app needs; nothing else takes its key
 # Routes with a name in them, one segment: an agent's replies, and taking one out (agent_routes.py).
 _PHONE_PATTERNS = (re.compile(r"/voice/agents/[^/]+(?:/replies|/profile)?"),)

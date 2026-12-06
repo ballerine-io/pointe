@@ -40,6 +40,7 @@ import aiohttp
 import alerts
 import approvals
 import attention
+import inbox
 import artifacts
 import briefing
 import braindump
@@ -11876,6 +11877,13 @@ async def approvals_record():
         None, approvals.read, [JOURNAL.with_suffix(".jsonl.1"), JOURNAL], approvals.LIMIT, JOURNAL.parent)}
 
 
+@app.get("/voice/inbox")
+async def inbox_route(since: float = 0):
+    """The inbox's "Done since": the sessions that finished a turn after `since` (epoch seconds), from the attention
+    store (inbox.py). The rest of the inbox is the status's attention list and sessions."""
+    return inbox.view(ATTENTION.reader(), since)
+
+
 @app.post("/voice/drive")
 async def drive_route(request: Request):
     """The Drive button on the page and in the app: {"on": true|false}."""
@@ -13510,7 +13518,8 @@ async def page():
             .replace("{{PHONE_LINK}}", (here / "ui_phone_link.html").read_text())
             .replace("{{QUICK}}", (here / "ui_quick.html").read_text())
             .replace("{{DIRECT}}", (here / "ui_direct.html").read_text())
-            .replace("{{SINKS}}", (here / "ui_sinks.html").read_text()))
+            .replace("{{SINKS}}", (here / "ui_sinks.html").read_text())
+            .replace("{{INBOX}}", (here / "ui_inbox.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
 
 

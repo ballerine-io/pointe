@@ -2097,6 +2097,7 @@
     if (window.directFollow) directFollow(status);
     showHeld(status);
     showVoiceLines(status);
+    if (window.showInbox) showInbox(status);  // the home while no call is up (ui_inbox.html)
     if (!status || renaming) return;  // never redraw the list under an open rename box
     const s = status;
     text('ctx', s.tokens ? `Context ${(s.tokens.context / 1000).toFixed(1)}k tokens` : 'Context');
@@ -3417,7 +3418,7 @@
     let why = null;
     try {
       const r = await fetch('/voice/approve', {method: 'POST', headers: {'content-type': 'application/json'},
-                                               body: JSON.stringify({session: x.name, request_id: x.request_id, decision})});
+                                               body: JSON.stringify({session: x.name, request_id: x.request_id, decision, ...actionDigest(x)})});
       if (!r.ok) why = ('Not answered: ' + ((await r.json().catch(() => ({}))).detail || `the Mac said ${r.status}`)).replace(/[.!?]?$/, m => m || '.');  // the Mac's sentence, with its own full stop
     } catch (e) { why = 'Not sent: the Mac did not answer. Check the connection, then tap again.'; }
     if (button.parentNode) delete button.parentNode.dataset.answering;
@@ -5927,5 +5928,6 @@
 {{PHONE_LINK}}
 {{QUICK}}
 {{DIRECT}}
+{{INBOX}}
 </body>
 </html>

@@ -1,0 +1,375 @@
+<!-- The inbox (inbox.py, docs/features/inbox.md): the page's home while no call is up. "Needs you" (each thing that waits,
+     from the status's attention list joined to its session), "Working" (the sessions at work, in words), and "Done
+     since" (GET /voice/inbox: what finished since this tab was last left). A held request's card shows the exact
+     request with Deny and Approve, and its Approve names the action digest it showed; a reported item's card never says
+     approve: Reply, Hear it or Dismiss. Served inside ui.html at {{INBOX}}; drawn by showInbox from render(). The apps'
+     menu has the same words (InboxCopy in Inbox.swift; tests/test_inbox.py). -->
+<style>
+  #inbox { display: none; width: 100%; max-width: 760px; margin: 0 auto; padding: 22px var(--gutter) 8px; }
+  body.inboxhome #inbox { display: block; }
+  /* While the inbox is home, the stage scrolls as one: the inbox first, then a small Connect strip under it. */
+  body.inboxhome .stage { overflow-y: auto; }
+  body.inboxhome #talk { flex: none; overflow: visible; padding: 4px var(--gutter) 24px; }
+  body.inboxhome #talk > li:not(#connectempty), body.inboxhome #newpill { display: none !important; }
+  /* Typing goes to a call: with none up its box only says "connect first". The dock's Type opens it once a call is. */
+  body.inboxhome #compose, body.inboxhome #typed-err { display: none; }
+  body.inboxhome #connectempty { max-width: 760px; width: 100%; margin: 0 auto; padding: 14px 16px; border-radius: 14px;
+                                 flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start;
+                                 gap: 6px 14px; text-align: left; box-shadow: inset 0 0 0 1px var(--line); background: var(--surface); }
+  body.inboxhome #connectempty .ic, body.inboxhome #connectempty .ct { display: none; }
+  body.inboxhome #connectempty .cb { order: -1; margin-top: 0; }
+  body.inboxhome #connectempty .cw { flex: 1 1 220px; }
+  body.inboxhome #connectempty .hint { flex-basis: 100%; }
+  /* The inbox holds the request's card: the one pinned above the bar would say it twice. Its answered and scoped lines stay. */
+  body.inboxhome #attention > .ask:not(.done) { display: none; }
+
+  #inbox .ib-title { font: 400 26px/1.2 var(--display); letter-spacing: -.02em; margin: 0; color: var(--text); }
+  #inbox .ib-sum { color: var(--muted); font-size: 13.5px; margin: 6px 0 0; }
+  #inbox .ib-sum b { color: var(--text); font-weight: 600; }
+  #inbox section { margin-top: 26px; }
+  #inbox h3 { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
+              margin: 0 0 10px; display: flex; align-items: baseline; gap: 8px; }
+  #inbox h3 .n { letter-spacing: 0; color: var(--muted); }
+  #inbox h3 button { margin-left: auto; border: 0; background: none; color: var(--muted); font: 500 12px var(--font);
+                     letter-spacing: 0; text-transform: none; cursor: pointer; padding: 4px 6px; border-radius: 8px; }
+  #inbox h3 button:hover { background: var(--raised); color: var(--text); }
+  #inbox .ib-none { color: var(--dim); font-size: 13.5px; padding: 2px 0; }
+  #inbox .ib-cards { display: flex; flex-direction: column; gap: 10px; }
+
+  .ib-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--card); color: var(--text); }
+  .ib-card.held { border-color: var(--orange-line); }
+  .ib-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+  .ib-head .nm { font-weight: 600; font-size: 14.5px; overflow-wrap: anywhere; }
+  .ib-head .state { font-size: 13px; color: var(--muted); }
+  .ib-card.held .ib-head .state { color: var(--accent); font-weight: 600; }
+  .ib-head .when { margin-left: auto; color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .ib-exact { display: block; margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; background: var(--raised); color: var(--text);
+              font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
+  .ib-words { margin: 10px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--line-strong); color: var(--text);
+              font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+  .ib-line { color: var(--muted); font-size: 12.5px; margin-top: 8px; line-height: 1.45; }
+  .ib-line.warn { color: var(--accent); font-weight: 600; }
+  .ib-line.err { color: var(--danger-text); font-weight: 600; }
+  .ib-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .ib-actions button { flex: 1 1 0; min-width: max-content; min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 0;
+                       font: 600 14px var(--font); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+                       background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .ib-actions button:hover:not(:disabled) { background: var(--raised); }
+  .ib-actions button.allow { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+  .ib-actions button.allow:hover:not(:disabled) { background: var(--primary); opacity: .9; }
+  .ib-card.reported .ib-actions button { flex: 0 0 auto; min-height: 38px; padding: 8px 14px; font-size: 13.5px; }
+  .ib-card.reported .ib-actions button.quiet { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+  .ib-actions button:disabled { opacity: .45; cursor: default; }
+  .ib-actions kbd { font: 500 11.5px var(--font); opacity: .6; }
+  @media (hover: none), (max-width: 600px) { .ib-actions kbd, #inbox .ib-keys { display: none; } }
+  #inbox .ib-keys { color: var(--dim); font-size: 12px; margin-top: 8px; }
+
+  .ib-rows { list-style: none; margin: 0; padding: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); background: var(--card); }
+  .ib-rows li { display: flex; align-items: baseline; gap: 8px; padding: 11px 16px; border-top: 1px solid var(--line); font-size: 14px; }
+  .ib-rows li:first-child { border-top: 0; }
+  .ib-rows .nm { font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
+  .ib-rows .what { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .ib-rows li.working .what { color: var(--success-text); }
+  #inbox .ib-idle { color: var(--dim); font-size: 12.5px; margin-top: 8px; overflow-wrap: anywhere; }
+  @media (max-width: 600px) {
+    #inbox { padding-top: 16px; }
+    #inbox .ib-title { font-size: 22px; }
+    .ib-actions button { flex-basis: 100%; }
+    .ib-card.held .ib-actions button { flex: 1 1 0; }
+  }
+</style>
+<script>
+  // The words, word for word inbox.COPY and InboxCopy in the apps (tests/test_inbox.py).
+  const INBOX_COPY = {
+    tagline: 'One voice for all your coding agents',
+    needsYou: 'Needs you',
+    working: 'Working',
+    doneSince: 'Done since',
+    nothingNeeds: 'Nothing needs you.',
+    nothingWorking: 'No session is working.',
+    nothingDone: 'Nothing has finished since then.',
+    idle: 'Idle',
+    offline: 'Offline',
+    needsApproval: 'Needs approval',
+    asks: 'Asks you',
+    atTerminal: 'Waiting at its terminal',
+    replied: 'Replied',
+    approve: 'Approve',
+    deny: 'Deny',
+    reply: 'Reply',
+    hearIt: 'Hear it',
+    dismiss: 'Dismiss',
+    notHeld: 'Pointe does not hold this request. A reply goes to the agent as words.',
+    itsWords: 'Its words',
+    changed: 'That request changed. Look at it again before you answer.',
+    cutShort: 'Cut short: not all of what runs is here. Approve it in its terminal, or deny it here.',
+    offlineAnswer: 'Offline: answer it in its terminal.',
+    tooLong: 'Too long for the menu. Open Pointe to read all of it before you approve.',
+    finishedAt: 'Finished at',
+    turnsLast: 'turns, last at',
+    clear: 'Clear',
+    keys: '⌘↩ approves the first request, ⌘⌫ denies it',
+  };
+  // A reported item's state, by kind: what the agent told us, never a request Pointe holds.
+  const INBOX_REPORTED = {question: INBOX_COPY.asks, terminal: INBOX_COPY.atTerminal, agent_reply: INBOX_COPY.replied};
+  const INBOX_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const INBOX_SEEN = 'pointe.inbox.seen';
+  const INBOX_FIRST_LOOK = 12 * 3600;  // a first visit shows the last twelve hours
+  const inboxBox = el('div');
+  inboxBox.id = 'inbox'; inboxBox.setAttribute('role', 'region'); inboxBox.setAttribute('aria-label', 'Inbox');
+  document.querySelector('.stage').prepend(inboxBox);
+  let inboxShown = '', inboxDone = null, inboxDoneAt = 0, inboxDoneBusy = false;
+  const inboxBusy = new Set();       // request ids and item ids an answer is on its way for
+  const inboxNotes = new Map();      // session -> {text, until}: why the last answer did not land, kept through redraws
+  const inboxSeen = new Map();       // request id -> when its card was first drawn: Approve waits ARM_MS after that
+  let inboxPainted = false;
+  // "Done since": the time this tab was last left. Leaving it (hidden, closed) writes the time; coming back reads it.
+  let inboxSince = Number(localStorage.getItem(INBOX_SEEN)) || Date.now() / 1000 - INBOX_FIRST_LOOK;
+  const inboxLeft = () => { try { localStorage.setItem(INBOX_SEEN, String(Date.now() / 1000)); } catch (e) {} };
+  addEventListener('pagehide', inboxLeft);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { inboxLeft(); return; }
+    inboxDoneAt = 0; refresh();
+  });
+
+  // The page's home while no call is up on it or anywhere, and the Mac answers this page's key.
+  const inboxHome = s => !!s && !s.connected && call.state === 'off' && !wantCall && !denied && fails < 3
+                         && !document.body.matches('.meeting, .meetend');
+
+  // What the card a request is answered from showed: its item's action digest, from the status's attention list. The
+  // Mac refuses an answer whose digest is not the request's (409 "that request changed").
+  function actionDigest(x) {
+    const a = ((status && status.attention) || []).find(a => a.kind === 'permission' && a.session === x.name && a.request_id === x.request_id);
+    return a && a.action_digest ? {action_digest: a.action_digest} : {};
+  }
+
+  // Needs you: held requests first (a machine that is up before one that is not, then the longest waiting), then what
+  // the agents reported. Each from the session it is about; the words from the live status, never from the store.
+  function inboxItems(s) {
+    const rows = new Map((s.sessions || []).map(x => [x.name, x]));
+    const att = s.attention || [];
+    const held = (s.sessions || []).filter(x => x.waiting && x.request_id && (x.capabilities || {}).approvals !== false && grantOf(s, x) !== 'watch')
+      .map(x => {
+        const a = att.find(a => a.kind === 'permission' && a.session === x.name && a.request_id === x.request_id) || {};
+        return {trust: 'held', key: 'p:' + x.request_id, x, at: a.at || 0, digest: a.action_digest || ''};
+      })
+      .sort((a, b) => (a.x.online === false) - (b.x.online === false) || a.at - b.at);
+    const reported = att.filter(a => INBOX_REPORTED[a.kind] && rows.has(a.session) && grantOf(s, rows.get(a.session)) !== 'watch')
+      .map(a => ({trust: 'reported', key: 'r:' + a.id, x: rows.get(a.session), a, at: a.at || 0}))
+      .sort((a, b) => a.at - b.at);
+    return [...held, ...reported];
+  }
+  const inboxTopHeld = s => inboxItems(s).find(i => i.trust === 'held' && i.x.online !== false && i.x.can_answer !== false);
+  const inboxAgo = t => {
+    if (!t) return '';
+    const m = Math.round((Date.now() / 1000 - t) / 60);
+    return m < 1 ? 'just now' : m < 60 ? `${m} min` : sinceText(t);
+  };
+
+  function inboxHead(item, s, state) {
+    const head = el('div', 'ib-head'), id = 'ib-' + item.key.replace(/[^\w-]/g, '_');
+    head.id = id;
+    head.append(el('span', 'nm', whoLabel(item.x, machineView(s))));
+    if (agentBadges) head.append(el('span', 'hmark', agentOf(item.x)));
+    head.append(el('span', 'state', state));
+    const when = inboxAgo(item.at);
+    if (when) head.append(el('span', 'when', when));
+    return head;
+  }
+  function inboxNote(card, name) {
+    const n = inboxNotes.get(name);
+    if (n && Date.now() < n.until) { const line = el('div', 'ib-line err', n.text); line.setAttribute('role', 'alert'); card.append(line); }
+  }
+
+  // A held request: the exact request, whole, and Deny and Approve. Only what the card shows is approved.
+  function inboxHeldCard(item, s, top) {
+    const x = item.x, card = el('article', 'ib-card held');
+    card.dataset.trust = 'held'; card.dataset.session = x.name; card.dataset.request = x.request_id;
+    const head = inboxHead(item, s, INBOX_COPY.needsApproval);
+    card.setAttribute('aria-labelledby', head.id);
+    card.append(head, el('pre', 'ib-exact', x.request || ''));
+    if (x.request_note) card.append(el('div', 'ib-line', "Agent's note (not what runs): " + x.request_note));
+    if (x.request_truncated) card.append(el('div', 'ib-line warn', INBOX_COPY.cutShort));
+    inboxNote(card, x.name);
+    if (x.online === false) { card.append(el('div', 'ib-line', INBOX_COPY.offlineAnswer)); return card; }
+    if (x.can_answer === false) {  // somebody is asked first on that machine: no buttons until the status says so
+      if (x.asked && x.asked.name) card.append(el('div', 'ib-line', askedText(x.asked)));
+      return card;
+    }
+    if (!x.voice_can_approve && !x.request_truncated) card.append(el('div', 'ib-line', 'Has a secret, never said aloud: check it, then tap.'));
+    const row = el('div', 'ib-actions'), busy = inboxBusy.has(x.request_id);
+    if (!inboxSeen.has(x.request_id)) inboxSeen.set(x.request_id, inboxPainted ? Date.now() : 0);
+    for (const [label, decision, key] of [[INBOX_COPY.deny, 'deny', '⌘⌫'], [INBOX_COPY.approve, 'allow', '⌘↩']]) {
+      if (decision === 'allow' && x.request_truncated) continue;  // cut short: approved only in its terminal
+      const b = el('button', decision); b.type = 'button';
+      b.append(label);
+      if (top) { const k = el('kbd', '', INBOX_MAC ? key : key.replace('⌘', 'Ctrl+')); k.setAttribute('aria-hidden', 'true'); b.append(k); }
+      b.setAttribute('aria-label', `${label}: ${x.name}`);
+      if (top) b.setAttribute('aria-keyshortcuts', decision === 'allow' ? 'Meta+Enter Control+Enter' : 'Meta+Backspace Control+Backspace');
+      b.disabled = busy;
+      if (decision === 'allow' && !busy) {
+        const wait = inboxSeen.get(x.request_id) + ARM_MS - Date.now();  // a card that just landed under the pointer
+        if (wait > 0) { b.disabled = true; setTimeout(() => { if (b.isConnected && !inboxBusy.has(x.request_id)) b.disabled = false; }, wait); }
+      }
+      b.onclick = () => inboxAnswer(item, decision);
+      row.append(b);
+    }
+    card.append(row);
+    return card;
+  }
+
+  // What an agent told us: its words, quoted as its own, and words back or out of view. No Approve, ever.
+  function inboxReportedCard(item, s) {
+    const a = item.a, x = item.x, card = el('article', 'ib-card reported');
+    card.dataset.trust = 'reported'; card.dataset.session = x.name; card.dataset.item = a.id;
+    const head = inboxHead(item, s, INBOX_REPORTED[a.kind]);
+    card.setAttribute('aria-labelledby', head.id);
+    card.append(head);
+    const said = a.body || a.text || '';
+    if (a.kind === 'terminal') card.append(el('div', 'ib-line', said));  // Pointe's own fixed words, never the session's
+    else if (said) {
+      const q = el('blockquote', 'ib-words', said); q.setAttribute('aria-label', `${INBOX_COPY.itsWords}: ${said}`);
+      card.append(q);
+    }
+    if (/\bapprov/i.test(said)) card.append(el('div', 'ib-line', INBOX_COPY.notHeld));  // its words ask; Pointe holds nothing
+    inboxNote(card, x.name);
+    const row = el('div', 'ib-actions'), busy = inboxBusy.has(a.id);
+    const talk = a.kind === 'question' ? INBOX_COPY.reply : a.kind === 'agent_reply' ? INBOX_COPY.hearIt : '';
+    if (talk && x.online !== false) {  // by voice: the session in focus, and the call started
+      const b = el('button', '', talk); b.type = 'button'; b.disabled = busy;
+      b.title = `Talk to ${x.name}: starts a call with it in focus`;
+      b.onclick = () => inboxTalk(x.name);
+      row.append(b);
+    }
+    const d = el('button', 'quiet', INBOX_COPY.dismiss); d.type = 'button'; d.disabled = busy;
+    d.setAttribute('aria-label', `${INBOX_COPY.dismiss}: ${x.name}`);
+    d.onclick = () => inboxDismiss(a.id);
+    row.append(d);
+    card.append(row);
+    return card;
+  }
+
+  function inboxSection(title, count, body, extra) {
+    const sec = el('section'), h = el('h3', '', title);
+    if (count) h.append(el('span', 'n', String(count)));
+    if (extra) h.append(extra);
+    sec.append(h, ...body);
+    return sec;
+  }
+
+  function showInbox(s) {
+    const home = inboxHome(s);
+    document.body.classList.toggle('inboxhome', home);
+    if (!home) { inboxShown = ''; return; }
+    if (Date.now() - inboxDoneAt > 5000) inboxFetchDone();
+    const items = inboxItems(s), top = inboxTopHeld(s);
+    const names = new Set(items.map(i => i.x.name));
+    const rest = (s.sessions || []).filter(x => !names.has(x.name));
+    const working = rest.filter(x => x.working && x.online !== false), idle = rest.filter(x => !x.working && x.online !== false);
+    const away = rest.filter(x => x.online === false);
+    const now = Date.now();
+    const key = JSON.stringify([items.map(i => [i.key, i.x, i.a, i.digest, inboxBusy.has(i.x.request_id) || inboxBusy.has((i.a || {}).id)]),
+                                working.map(x => [x.name, x.machine, x.harness]), idle.map(x => x.name), away.map(x => x.name),
+                                inboxDone, inboxSince, agentBadges, top && top.key, Math.floor(now / 60000),
+                                [...inboxNotes].filter(([, n]) => now < n.until).map(([k, n]) => k + n.text)]);
+    if (key === inboxShown) return;
+    inboxShown = key;
+    const mv = machineView(s);
+    const parts = [];
+    const head = el('div', 'ib-top');
+    const h = el('h2', 'ib-title', INBOX_COPY.tagline);
+    const sum = el('p', 'ib-sum');
+    const counts = [[items.length, `${items.length} need${items.length === 1 ? 's' : ''} you`, true], [working.length, `${working.length} working`]]
+      .filter(c => c[0]);
+    if (!(s.sessions || []).length) sum.textContent = 'No sessions yet. Join one: /pointe:voice in Claude Code, or pointe join opencode in its folder.';
+    else if (!counts.length) sum.textContent = 'All quiet.';
+    else counts.forEach(([, words, bold], i) => { if (i) sum.append(' · '); if (bold) { const b = document.createElement('b'); b.textContent = words; sum.append(b); } else sum.append(words); });
+    head.append(h, sum);
+    parts.push(head);
+
+    const cards = el('div', 'ib-cards');
+    cards.setAttribute('aria-live', 'polite');
+    cards.append(...items.map(i => i.trust === 'held' ? inboxHeldCard(i, s, i === top) : inboxReportedCard(i, s)));
+    const needs = items.length ? [cards] : [el('div', 'ib-none', INBOX_COPY.nothingNeeds)];
+    if (top) needs.push(el('div', 'ib-keys', INBOX_MAC ? INBOX_COPY.keys : INBOX_COPY.keys.replaceAll('⌘', 'Ctrl+')));
+    parts.push(inboxSection(INBOX_COPY.needsYou, items.length, needs));
+
+    const list = el('ul', 'ib-rows');
+    list.append(...working.map(x => {
+      const li = el('li', 'working');
+      li.append(el('span', 'nm', whoLabel(x, mv)));
+      if (agentBadges) li.append(el('span', 'hmark', agentOf(x)));
+      li.append(el('span', 'what', INBOX_COPY.working));
+      return li;
+    }));
+    const quiet = [...idle.map(x => `${whoLabel(x, mv)}`)].join(', ');
+    const work = working.length ? [list] : [el('div', 'ib-none', INBOX_COPY.nothingWorking)];
+    if (quiet) work.push(el('div', 'ib-idle', `${INBOX_COPY.idle}: ${quiet}`));
+    if (away.length) work.push(el('div', 'ib-idle', `${INBOX_COPY.offline}: ${away.map(x => whoLabel(x, mv)).join(', ')}`));
+    parts.push(inboxSection(INBOX_COPY.working, working.length, work));
+
+    const done = (inboxDone && inboxDone.done) || [];
+    const clear = el('button', '', INBOX_COPY.clear); clear.type = 'button';
+    clear.title = 'Count from now';
+    clear.onclick = () => { inboxSince = Date.now() / 1000; inboxLeft(); inboxDone = {done: []}; inboxDoneAt = 0; inboxShown = ''; render(); };
+    const doneList = el('ul', 'ib-rows');
+    doneList.append(...done.map(g => {
+      const li = el('li', 'done'), name = g.machine ? `${short(g.session)} · ${g.machine}` : short(g.session);
+      li.append(el('span', 'nm', name),
+                el('span', 'what', g.turns > 1 ? `${g.turns} ${INBOX_COPY.turnsLast} ${hhmm(g.last_at)}` : `${INBOX_COPY.finishedAt} ${hhmm(g.last_at)}`));
+      return li;
+    }));
+    parts.push(inboxSection(`${INBOX_COPY.doneSince} ${sinceText(inboxSince)}`, done.length,
+                            done.length ? [doneList] : [el('div', 'ib-none', INBOX_COPY.nothingDone)], done.length ? clear : null));
+    inboxBox.replaceChildren(...parts);
+    inboxPainted = true;
+  }
+
+  async function inboxFetchDone() {
+    if (inboxDoneBusy) return;
+    inboxDoneBusy = true; inboxDoneAt = Date.now();
+    try {
+      const r = await fetch('/voice/inbox?since=' + encodeURIComponent(inboxSince));
+      if (r.ok) { inboxDone = await r.json(); render(); }
+    } catch (e) {} finally { inboxDoneBusy = false; }
+  }
+
+  async function inboxAnswer(item, decision) {
+    const x = item.x;
+    if (inboxBusy.has(x.request_id)) return;
+    inboxBusy.add(x.request_id); inboxShown = ''; render();
+    const r = await postSafe('/voice/approve', {session: x.name, request_id: x.request_id, decision,
+                                                ...(item.digest ? {action_digest: item.digest} : {})});
+    inboxBusy.delete(x.request_id);
+    if (r.ok) inboxNotes.delete(x.name);
+    else {
+      const changed = r.status === 409 && /^that request changed/i.test(r.detail);
+      const why = changed ? INBOX_COPY.changed : r.status ? ('Not answered: ' + (r.detail || `the Mac said ${r.status}`)).replace(/[.!?]?$/, m => m || '.') : NOT_REACHED;
+      inboxNotes.set(x.name, {text: why, until: Date.now() + 12000});
+    }
+    inboxShown = ''; refresh();
+  }
+  async function inboxDismiss(id) {
+    inboxBusy.add(id); inboxShown = ''; render();
+    const r = await postSafe('/voice/attention', {id});
+    inboxBusy.delete(id);
+    if (!r.ok) sayProblem(r.status ? r.detail || 'Not dismissed.' : NOT_REACHED);
+    inboxShown = ''; refresh();
+  }
+  function inboxTalk(name) {  // Reply, Hear it: the session in focus, then the call
+    switchTo(name);
+    if (call.state === 'off' && !wantCall) connectTap();
+  }
+
+  // ⌘↩ approves the first held request, ⌘⌫ denies it (Ctrl on other systems). Esc never answers: it closes things.
+  document.addEventListener('keydown', e => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !['Enter', 'Backspace'].includes(e.key)) return;
+    if (!inboxHome(status) || trapBox() || e.target.closest('input, textarea, select, [contenteditable]')) return;
+    const top = inboxTopHeld(status);
+    if (!top) return;
+    const allow = e.key === 'Enter';
+    if (allow && (top.x.request_truncated || (inboxSeen.get(top.x.request_id) || 0) + ARM_MS > Date.now())) return;
+    e.preventDefault();
+    inboxAnswer(top, allow ? 'allow' : 'deny');
+  });
+</script>

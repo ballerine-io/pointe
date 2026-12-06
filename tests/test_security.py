@@ -526,7 +526,9 @@ def test_the_phone_key_gained_the_three_machines_routes_and_nothing_else():
                                      # the app's conversation with an agent (docs/features/direct-conversation.md):
                                      # Stop, Again, Continue, Back, and Send for the words Pointe caught, which are
                                      # the Mac's own copy (a caller's text is refused). It answers no request
-                                     "/voice/direct"}
+                                     "/voice/direct",
+                                     # the inbox's "Done since" (docs/features/inbox.md): session names and times, read only
+                                     "/voice/inbox"}
     assert before <= _PHONE_PATHS
 
 
