@@ -10,7 +10,8 @@
       --add                  (any route) beside the routes there are, with the same certificate: no client pairs again.
                              Older iPhone app versions also check that the certificate names the route: a new
                              Wi-Fi or Tailscale certificate names this Mac's Wi-Fi and Tailscale, and rotate names every
-                             route
+                             route. Not --public beside Wi-Fi or Tailscale: anyone reads that certificate, and it
+                             names this Mac's own addresses
                              (Cloudflare Tunnel with Access: the phone's browser only; the app pins this Mac's certificate)
       --listen <address>     also on this private address of this machine (repeat it, or a comma list; 127.0.0.1
                              stays): `docker` is Docker's bridge, for a Twingate connector in a container on the
@@ -636,6 +637,10 @@ def main(argv: list[str]) -> None:
         raise SystemExit(__doc__.strip())
     also = also if argv[0] == "host" else ()
     kind = "public" if argv[0] == "host" and "--public" in argv else argv[0]
+    if kind == "public" and "--add" in argv and any(r["kind"] in PRIVATE_KINDS for r in route_list()):
+        raise SystemExit(f"{host} is not added: the routes share one certificate, which anyone who reaches a public name "
+                         f"reads before pairing, and it names this {_here()}'s Wi-Fi address or Tailscale name. Use the "
+                         f"public name alone (every phone and machine pairs again): pointe pair host {host} --public")
     setup(host, listen, also, kind=kind, add="--add" in argv)
     named = "127.0.0.1" if kind == "ssh" else host
     if "--add" in argv and not _covers(named):

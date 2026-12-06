@@ -136,3 +136,16 @@ def test_an_invite_and_the_route_check_never_take_an_ssh_target_for_a_host_name(
     monkeypatch.setattr(phone_check, "probe", lambda host, *a, **k: looked_up.append(host) or "ok")
     found = phone_check.check(tmp_path, pair.TLS_PORT)
     assert found["ok"] is True and looked_up == ["127.0.0.1"] and found["host"] == "alon@kite.example.com"
+
+
+def test_a_public_name_is_never_added_under_a_certificate_that_names_this_macs_own_addresses(pair):
+    """The certificate is read before pairing: added beside a Wi-Fi or Tailscale route, it would show the LAN address and
+    the Tailscale name to the internet. Refused, with the way that keeps them off it."""
+    pair.setup("mac.tail1234.ts.net", "100.64.0.1", kind="tailscale")
+    with pytest.raises(SystemExit) as refused:
+        pair.main(["host", "pointe.example.com", "--public", "--add"])
+    said = str(refused.value)
+    assert "pointe pair host pointe.example.com --public" in said and "--add" not in said.split("pointe pair host")[1], said
+    assert [r["kind"] for r in pair.route_list()] == ["tailscale"]
+    pair.main(["host", "kite.example.internal", "--add"])  # a name you route yourself stays allowed beside it
+    assert [r["kind"] for r in pair.route_list()] == ["tailscale", "host"]
