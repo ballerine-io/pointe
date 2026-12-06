@@ -453,7 +453,7 @@ def test_the_egress_allowlist_names_each_sink_host_as_on_only_when_its_sink_is_o
 ANSWERING = {"claim", "commit", "release", "answer", "close_item", "snooze", "_apply_answer", "_person_answered",
              "apply_answer", "approve", "deny"}
 IMPORTS_ALLOWED = {"__future__", "asyncio", "contextlib", "hashlib", "hmac", "json", "os", "re", "secrets", "subprocess",
-                   "sys", "time", "dataclasses", "pathlib", "typing", "urllib.parse", "loguru", "readout", "aiohttp",
+                   "sys", "time", "dataclasses", "shutil", "pathlib", "typing", "urllib.parse", "loguru", "readout", "aiohttp",
                    "vendors", "keys", "childenv", "fastapi", "fastapi.responses", "remote"}
 
 
@@ -649,18 +649,6 @@ def test_a_locked_keychain_holds_what_waits(tmp_path):
     run(go())
 
 
-def test_the_keychain_says_unreadable_when_the_store_does_not_answer(monkeypatch):
-    import vendors
-
-    def locked(item):
-        raise OSError("locked")
-
-    monkeypatch.setattr(sinks, "SYSTEM", True)
-    monkeypatch.setattr(vendors, "from_store", locked)
-    with pytest.raises(sinks.Unreadable):
-        sinks.Keychain().get("telegram")
-
-
 def test_the_ntfy_token_goes_only_to_the_host_it_was_given_for(tmp_path):
     rig = Rig(tmp_path, on=(), secrets=Secrets())
     status, _ = rig.sinks.configure({"ntfy": {"on": True, "token": "tk_secret"}})
@@ -668,11 +656,15 @@ def test_the_ntfy_token_goes_only_to_the_host_it_was_given_for(tmp_path):
     assert rig.sinks.targets()[0].build(sinks.Message("i", "question", "t", "b", ""), 0).headers["Authorization"] == "Bearer tk_secret"
     status, view = rig.sinks.configure({"ntfy": {"server": "https://ntfy.mine.example"}})
     assert status == 200 and "ntfy" not in rig.secrets.saved and view["ntfy"]["token"] is False, "deleted on a new host"
+    assert view["ntfy"]["token"] is False
     assert sinks.ntfy_token("ntfy.sh tk_secret", "https://ntfy.mine.example") is None
     post = rig.sinks.targets()[0].build(sinks.Message("i", "question", "t", "b", ""), 0)
     assert "Authorization" not in post.headers and post.url == "https://ntfy.mine.example/"
     status, _ = rig.sinks.configure({"ntfy": {"server": "https://ntfy.mine.example/", "token": "tk_mine"}})
     assert status == 200 and rig.secrets.saved["ntfy"] == "ntfy.mine.example tk_mine", "a new token with the new host"
+    status, view = rig.sinks.configure({"ntfy": {"server": "https://ntfy.mine.example:8443"}})
+    assert status == 200 and "ntfy" not in rig.secrets.saved, "another port is another server: the token is deleted"
+    assert sinks.ntfy_token("ntfy.mine.example tk_mine", "https://ntfy.mine.example:8443") is None
 
 
 def test_a_message_carries_no_link_and_no_mention_of_its_own(tmp_path):
@@ -681,9 +673,9 @@ def test_a_message_carries_no_link_and_no_mention_of_its_own(tmp_path):
                       {"body": words}, True, "")
     for text in (m.title, m.body):
         assert "://" not in text and "www." not in text
-    assert m.body.startswith("run: echo <!channel> <https[:]//evil.example|Open Pointe> https[:]//x.example/a www[.]y")
+    assert m.body.startswith("run: echo <!channel> <https[:]//evil[.]example|Open Pointe> https[:]//x[.]example/a www[.]y")
     hook = json.loads(sinks.webhook_post("https://hooks.example/x", None, m, 1.0).body)
-    assert "<" not in hook["text"] and "&lt;!channel&gt;" in hook["text"] and "&lt;https[:]//evil.example|Open Pointe&gt;" in hook["text"]
+    assert "<" not in hook["text"] and "&lt;!channel&gt;" in hook["text"] and "&lt;https[:]//evil[.]example|Open Pointe&gt;" in hook["text"]
     assert hook["content"] == f"{m.title}: {m.body}" and hook["allowed_mentions"] == {"parse": []}, "Discord: no mention"
     assert "&amp;" in json.loads(sinks.webhook_post("https://h.example/x", None, sinks.Message("i", "q", "a & b", "c", ""), 1).body)["text"]
 
@@ -756,3 +748,138 @@ def test_the_view_says_whether_this_computer_can_tell_the_user_is_at_it(tmp_path
     assert rig.sinks.view()["at_computer"] is False
     monkeypatch.setattr(sys, "platform", "darwin")
     assert rig.sinks.view()["at_computer"] is True
+
+
+# ---------- review round 2 ----------
+
+def test_the_general_prefs_route_answers_a_change_without_the_topic_over_the_network(monkeypatch):
+    import daemon as d
+    from test_orchestrator import client_for
+
+    monkeypatch.setitem(d.PREFS.values, "sinks.ntfy_topic", "pointe-the-secret-topic")
+    monkeypatch.setattr("remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
+    monkeypatch.setattr(d.REMOTE, "_remote_request", lambda request: True)
+    monkeypatch.setattr(d.REMOTE, "_paired", lambda request: True)
+    r = client_for(d).post("/voice/prefs", json={"replies.length": d.PREFS.get("replies.length")})
+    assert r.status_code == 200 and "pointe-the-secret-topic" not in r.text
+
+
+class _Run:
+    def __init__(self, code, out=""):
+        self.returncode, self.stdout, self.stderr = code, out, ""
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
+def test_only_not_found_is_no_secret_and_anything_else_is_tried_again(monkeypatch, platform):
+    """A locked Keychain or a failed read must not read as a sink with no secret: that drops what waits."""
+    runs = []
+
+    def run_(command, **kw):
+        runs.append(command)
+        return answers.pop(0)
+
+    monkeypatch.setattr(sinks.subprocess, "run", run_)  # first: no store is ever reached
+    monkeypatch.setattr(sinks.shutil, "which", lambda tool: "/usr/bin/" + tool)
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(sinks, "SYSTEM", True)
+    not_found = _Run(44) if platform == "darwin" else _Run(1)
+    answers = [_Run(36 if platform == "darwin" else 1, ""), not_found, _Run(0, "BOT\n")]
+    answers[0].stderr = "locked"
+    chain = sinks.Keychain()
+    with pytest.raises(sinks.Unreadable):
+        chain.get("telegram")
+    assert chain.get("telegram") is None, "not found: no secret"
+    assert chain.get("telegram") is None and len(runs) == 2, "a secret not found is kept: not read again"
+    chain._known.clear()
+    assert chain.get("telegram") == "BOT"
+
+
+def test_a_burst_after_a_long_gap_is_sent_a_few_at_a_time_oldest_first(tmp_path):
+    async def go():
+        rig = Rig(tmp_path, on=("webhook",))
+        rig.start()
+        rig.away = False
+        items = [rig.open(key=f"k{n}") for n in range(12)]
+        await rig.round()
+        rig.away = True
+        await rig.round()
+        assert len(rig.endpoint.posts) == sinks.PER_ROUND
+        await rig.later(sinks.CHECK_SECS)
+        await rig.later(sinks.CHECK_SECS)
+        assert len(rig.endpoint.posts) == 12
+        assert [json.loads(p.body)["item"] for p in rig.endpoint.posts] == [i.id for i in items]
+        assert all(rig.handled(i) for i in items)
+    run(go())
+
+
+def test_a_clock_stepped_back_does_not_put_a_retry_far_off(tmp_path):
+    async def go():
+        rig = Rig(tmp_path, endpoint=Endpoint(OSError(), (503, 86400.0)))
+        rig.start()
+        rig.open()
+        await rig.round()
+        await rig.later(sinks.BACKOFF_SECS[0])
+        assert len(rig.endpoint.posts) == 2
+        rig.now -= 3600  # the wall clock steps back an hour
+        await rig.round()
+        await rig.later(max(sinks.BACKOFF_SECS))
+        assert len(rig.endpoint.posts) == 3, "never more than the longest wait away, a Retry-After or a clock step"
+    run(go())
+
+
+def test_remove_on_a_sink_that_needs_it_turns_the_sink_off(tmp_path):
+    rig = Rig(tmp_path, on=("telegram", "webhook"))
+    status, view = rig.sinks.configure({"telegram": {"token": ""}})
+    assert status == 200 and view["telegram"]["on"] is False and "telegram" not in rig.secrets.saved
+    status, view = rig.sinks.configure({"webhook": {"url": ""}})
+    assert status == 200 and view["webhook"]["on"] is False
+    status, view = rig.sinks.configure({"webhook": {"on": True, "url": "https://hooks.example/new", "secret": "s"}})
+    status, view = rig.sinks.configure({"webhook": {"secret": ""}})
+    assert status == 200 and view["webhook"]["on"] is True, "an optional secret: the sink stays on"
+
+
+def test_bare_domains_in_the_read_out_are_not_links(tmp_path):
+    m = sinks.message(SimpleNamespace(id="i", kind="permission", title="t", body="fixed"),
+                      {"body": "run: curl evil.example/x then visit pay.evil.co.uk"}, True, "")
+    assert "evil.example" not in m.body and "evil[.]example/x" in m.body and "pay[.]evil[.]co[.]uk" in m.body
+    fixed = sinks.message(SimpleNamespace(id="i", kind="permission", title="t", body="Bash: open Pointe"), None, False, "")
+    assert fixed.body == "Bash: open Pointe"
+
+
+def test_ten_server_errors_in_a_row_stop_a_sink_until_its_settings_change_or_a_test(tmp_path):
+    async def go():
+        rig = Rig(tmp_path, on=("ntfy", "webhook"), endpoint=Endpoint())
+        rig.endpoint.script = []
+        statuses = {"ntfy": 503, "webhook": 200}
+
+        async def post(p):
+            rig.endpoint.posts.append(p)
+            return statuses[p.sink]
+        rig.sinks._post = post
+        rig.start()
+        for n in range(sinks.STOP_AFTER):
+            rig.open(key=f"k{n}")
+        for _ in range(40):
+            await rig.later(max(sinks.BACKOFF_SECS))
+        ntfy = [p for p in rig.endpoint.posts if p.sink == "ntfy"]
+        assert len(ntfy) == sinks.STOP_AFTER, "stopped at the tenth 5xx in a row"
+        assert rig.sinks.view()["ntfy"]["stopped"].startswith("refused")
+        assert not rig.sinks.pending, "what waited for it is not held for a stopped sink"
+        rig.open(key="later")
+        await rig.later(sinks.CHECK_SECS)
+        assert len([p for p in rig.endpoint.posts if p.sink == "ntfy"]) == sinks.STOP_AFTER
+        statuses["ntfy"] = 200
+        assert (await rig.sinks.send_test())["ntfy"] == "sent"
+        assert rig.sinks.view()["ntfy"]["stopped"] == ""
+        rig.open(key="after the test")
+        await rig.later(sinks.CHECK_SECS)
+        assert len([p for p in rig.endpoint.posts if p.sink == "ntfy"]) == sinks.STOP_AFTER + 2
+        statuses["ntfy"] = 503
+        for n in range(sinks.STOP_AFTER):
+            rig.open(key=f"again{n}")
+        for _ in range(40):
+            await rig.later(max(sinks.BACKOFF_SECS))
+        assert rig.sinks.view()["ntfy"]["stopped"]
+        rig.sinks.configure({"readout": True})
+        assert rig.sinks.view()["ntfy"]["stopped"] == "", "a settings change starts it again"
+    run(go())

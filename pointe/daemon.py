@@ -13285,7 +13285,7 @@ async def prefs_set(request: Request):
         await AGENTS.apply()
     if body.get(scoped_yes.PREF) is True:
         SCOPES.clear()  # "Never approve for the whole session": what was approved again ends now
-    return prefs
+    return prefs if sinks.owner(request) else sinks.private(prefs)
 
 
 def _owner_heard_recently() -> bool:

@@ -662,6 +662,8 @@ LINUX_BRANCHES: dict[str, Branch] = {
                                  "Keychain", "agents.remove"),
     "sinks.py:Sinks.view": B("limit", "a Linux hub cannot read its idle time, so it sends even while you are at it, and "
                              "the card says so; secrets are in the login keyring", "alerts.sinks"),
+    "sinks.py:_lookup": B("path", "a sink's secret is read with secret-tool; a failure with nothing on stderr is \"not there\", any "
+                          "other failure is tried again"),
     "sinks.py:Keychain.forget": B("path", "a sink's secret taken off is deleted from the Secret Service (secret-tool), not the "
                                   "Keychain"),
     "agents.py:_absent": B("path", "an OpenClaw agent's device key is made when the Secret Service has none (secret-tool "

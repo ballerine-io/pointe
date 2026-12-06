@@ -33,6 +33,7 @@ import json
 import os
 import re
 import secrets as _random
+import shutil
 import subprocess
 import sys
 import time
@@ -75,6 +76,8 @@ TIMEOUT_SECS = 10.0
 # Before the next try of a post not reached: quick at first, then every ten minutes for as long as the item waits.
 BACKOFF_SECS = (5.0, 15.0, 45.0, 120.0, 300.0, 600.0)
 CHECK_SECS = 5.0  # how often what waits is looked at again
+PER_ROUND = 5  # tries a sink is given each round, oldest item first: a long absence does not end in a burst
+STOP_AFTER = 10  # server errors (5xx) in a row that stop a sink until its settings change or a test
 MAX_TEXT = 200  # attention.MAX_TEXT: a message is as short as an item's own words
 SECRET_MAX = 1024
 TEST_TITLE = "Pointe"
@@ -87,6 +90,8 @@ _CHAT = re.compile(r"^(?:-?\d{1,20}|@[A-Za-z0-9_]{5,32})$")  # a chat id, or a c
 _BOT = re.compile(r"^\d{3,15}:[A-Za-z0-9_-]{20,64}$")  # BotFather's token: the bot's id, a colon, its secret
 _SCHEME = re.compile(r"\b([A-Za-z][A-Za-z0-9+.-]{1,15}):(?=//)")
 _WWW = re.compile(r"\bwww\.", re.I)
+_DOMAIN = re.compile(r"\b(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b")  # a bare name a chat makes a link of: evil.example
+NOT_FOUND = 44  # /usr/bin/security's exit for an item that is not there (errSecItemNotFound)
 
 
 class Unreadable(Exception):
@@ -130,6 +135,11 @@ def host_of(url: str) -> str:
     return (urlsplit(url).hostname or "").lower()
 
 
+def server_of(url: str) -> str:
+    """The host and its port: another port is another server, whose token is not this one's."""
+    return urlsplit(url).netloc.lower()
+
+
 def _secret_ok(value) -> bool:
     return isinstance(value, str) and 0 < len(value) <= SECRET_MAX and value.isascii() and value.isprintable()
 
@@ -160,7 +170,7 @@ def message(item, entry: dict | None, read_out: bool, link: str) -> Message:
     body = item.body
     shown = (entry or {}).get("body")
     if read_out and isinstance(shown, str) and shown.strip() and shareable(shown):
-        body = shown
+        body = _DOMAIN.sub(lambda m: m.group(0).replace(".", "[.]"), defang(shown))  # the agent's words: no name links
     return Message(item=item.id, kind=item.kind, title=defang(item.title or "Pointe needs you")[:MAX_TEXT],
                    body=defang(body)[:MAX_TEXT], link=link)
 
@@ -235,17 +245,13 @@ class Keychain:
         self._known: dict[str, str | None] = {}
 
     def get(self, name: str) -> str | None:
-        """None when there is none; Unreadable when the store did not answer."""
+        """None when there is none; Unreadable when the store did not answer (locked, timed out, failed): that is not
+        kept, so the next round reads it again."""
         if name in self._known:
             return self._known[name]
         if not SYSTEM:
             return None
-        import vendors
-
-        try:
-            value = vendors.from_store(ITEMS[name])
-        except (OSError, subprocess.TimeoutExpired) as e:
-            raise Unreadable(name) from e
+        value = _lookup(ITEMS[name])
         self._known[name] = value
         return value
 
@@ -272,10 +278,33 @@ class Keychain:
             subprocess.run(command, capture_output=True, timeout=10, env=childenv.child_env())
 
 
+def _lookup(item: str) -> str | None:
+    """One read of the system's store. Only "not there" is None (the Keychain's exit 44; secret-tool's failure with
+    nothing on stderr); anything else raises Unreadable. vendors.from_store gives None for both, which would read a
+    locked Keychain as a sink with no secret."""
+    import childenv
+
+    if sys.platform == "darwin":
+        command = ["/usr/bin/security", "find-generic-password", "-s", item, "-w"]
+    elif tool := shutil.which("secret-tool"):
+        command = [tool, "lookup", "service", item]
+    else:
+        return None  # no Secret Service at all: nothing is saved there either
+    try:
+        got = subprocess.run(command, capture_output=True, text=True, timeout=5, env=childenv.child_env())
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Unreadable(item) from e
+    if got.returncode == 0:
+        return got.stdout.strip() or None
+    if got.returncode == NOT_FOUND if sys.platform == "darwin" else not got.stderr.strip():
+        return None
+    raise Unreadable(item)
+
+
 def ntfy_token(saved: str | None, server: str) -> str | None:
-    """The ntfy token is saved as `<host> <token>`: it goes only to the host it was given for."""
-    host, _, token = (saved or "").partition(" ")
-    return token if token and host == host_of(server) else None
+    """The ntfy token is saved as `<host:port> <token>`: it goes only to the server it was given for."""
+    where, _, token = (saved or "").partition(" ")
+    return token if token and where == server_of(server) else None
 
 
 # ---------- delivery ----------
@@ -323,6 +352,8 @@ class Sinks:
         self._task: asyncio.Task | None = None
         self._tasks: set[asyncio.Task] = set()
         self._saved: tuple[str, int] = ("", -1)
+        self.errors: dict[str, int] = {}  # server errors in a row, by sink
+        self.stopped: dict[str, str] = {}  # sinks stopped after STOP_AFTER of them: why, for the card
 
     # ---- what is on ----
 
@@ -431,7 +462,7 @@ class Sinks:
         if not self.pending:
             return
         try:
-            targets = {t.name: t for t in await asyncio.to_thread(self.targets)}
+            targets = {t.name: t for t in await asyncio.to_thread(self.targets) if t.name not in self.stopped}
         except Unreadable:
             return  # a locked Keychain is not a sink turned off: everything waits for the next round
         for item_id, d in list(self.pending.items()):
@@ -444,7 +475,7 @@ class Sinks:
             self._finish(item_id, d)
         if not self.pending or await self._at_mac():
             return
-        entries = None
+        entries, given = None, dict.fromkeys(targets, 0)
         read_out, link = bool(self.prefs.get("sinks.readout")), self.prefs.get("sinks.link")
         for item_id, d in list(self.pending.items()):
             item = self.reader.get(item_id)
@@ -462,8 +493,11 @@ class Sinks:
             elif item is None or not item.waiting(now):
                 continue  # snoozed since its first try: tried again once it waits again
             for name in d.hosts:
-                if name in d.done or name in d.flying or d.next_at.get(name, 0.0) > now:
+                if name in d.next_at:  # a clock stepped back: never more than the longest wait away
+                    d.next_at[name] = min(d.next_at[name], now + BACKOFF_SECS[-1])
+                if name in d.done or name in d.flying or d.next_at.get(name, 0.0) > now or given[name] >= PER_ROUND:
                     continue
+                given[name] += 1
                 d.flying.add(name)
                 task = asyncio.get_running_loop().create_task(self._attempt(item_id, d, targets[name]))
                 self._tasks.add(task)
@@ -471,15 +505,31 @@ class Sinks:
 
     async def _attempt(self, item_id: str, d: Delivery, target: Target) -> None:
         try:
-            result, wait = await self.try_once(target.build(d.message, self._clock()))
+            result, wait, status = await self._try(target.build(d.message, self._clock()))
         finally:
             d.flying.discard(target.name)
-        if result == "not reached":
+        self._count(target.name, status)
+        if result == "not reached" and target.name not in self.stopped:
             n = d.tries[target.name] = d.tries.get(target.name, 0) + 1
-            d.next_at[target.name] = self._clock() + max(wait or 0.0, BACKOFF_SECS[min(n, len(BACKOFF_SECS)) - 1])
+            wait = min(max(wait or 0.0, BACKOFF_SECS[min(n, len(BACKOFF_SECS)) - 1]), BACKOFF_SECS[-1])
+            d.next_at[target.name] = self._clock() + wait
         else:
             d.done.add(target.name)
         self._finish(item_id, d)
+
+    def _count(self, name: str, status: int | None) -> None:
+        """A server error (5xx) counts; an answer from the server ends the count; a network error leaves it."""
+        if status is None:
+            return
+        self.errors[name] = self.errors.get(name, 0) + 1 if status >= 500 else 0
+        if self.errors[name] >= STOP_AFTER and name not in self.stopped:
+            self.stopped[name] = f"refused ({STOP_AFTER} server errors in a row: check the server, then Send a test)"
+            logger.warning(f"sinks: {name} stopped after {STOP_AFTER} server errors in a row")
+
+    def restart(self) -> None:
+        """The settings changed, or a test was sent: a stopped sink is tried again."""
+        self.errors.clear()
+        self.stopped.clear()
 
     def _finish(self, item_id: str, d: Delivery) -> None:
         """Handled once every sink of its first try sent it, refused it, or was turned off or moved."""
@@ -488,21 +538,26 @@ class Sinks:
 
     async def try_once(self, post: Post) -> tuple[str, float | None]:
         """`sent`, `refused (<status>: <what to check>)` (not tried again: the setting is wrong) or `not reached`
-        (tried again), and how long the server asked to wait. Logs the sink and the status only: a URL or an error's
-        text can hold a token."""
+        (tried again), and how long the server asked to wait (its Retry-After header: a body is never read)."""
+        result, wait, _ = await self._try(post)
+        return result, wait
+
+    async def _try(self, post: Post) -> tuple[str, float | None, int | None]:
+        """try_once, with the status (None when no server answered). Logs the sink and the status only: a URL or an
+        error's text can hold a token."""
         try:
             got = await asyncio.wait_for(self._post(post), TIMEOUT_SECS + 5)
         except Exception as e:
             logger.info(f"sinks: {post.sink} not reached ({type(e).__name__})")
-            return "not reached", None
+            return "not reached", None, None
         status, wait = got if isinstance(got, tuple) else (got, None)
         if 200 <= status < 300:
-            return "sent", None
+            return "sent", None, status
         if status in (408, 429) or status >= 500:
             logger.info(f"sinks: {post.sink} answered {status}: tried again")
-            return "not reached", wait
+            return "not reached", wait, status
         logger.warning(f"sinks: {post.sink} refused the message ({status}): check its setting")
-        return f"refused ({status}: {REFUSED.get(status, 'check the settings')})", None
+        return f"refused ({status}: {REFUSED.get(status, 'check the settings')})", None, status
 
     async def send_test(self) -> dict:
         """`pointe notify test` and the page's Send a test: one try per sink that is on, with the saved settings, now,
@@ -511,6 +566,7 @@ class Sinks:
             targets = await asyncio.to_thread(self.targets)
         except Unreadable:
             return {"keychain": "not read: unlock it and try again"}
+        self.restart()
         m = Message(item="test", kind="test", title=TEST_TITLE, body=TEST_BODY, link=self.prefs.get("sinks.link"))
         results = await asyncio.gather(*(self.try_once(t.build(m, self._clock())) for t in targets))
         return {t.name: r for t, (r, _) in zip(targets, results)}
@@ -568,11 +624,13 @@ class Sinks:
         return {
             "ntfy": {"on": get("sinks.ntfy"), "server": server, "topic": topic,
                      "subscribe": f"{server.rstrip('/')}/{topic}" if topic else "", "public": host_of(server) == "ntfy.sh",
-                     "token": bool(ntfy) if get("sinks.ntfy") else None},
+                     "token": bool(ntfy) if get("sinks.ntfy") else None, "stopped": self.stopped.get("ntfy", "")},
             "telegram": {"on": get("sinks.telegram"), "chat": get("sinks.telegram_chat"),
-                         "token": has("telegram") if get("sinks.telegram") else None},
+                         "token": has("telegram") if get("sinks.telegram") else None,
+                         "stopped": self.stopped.get("telegram", "")},
             "webhook": {"on": get("sinks.webhook"), "host": host_of(webhook) if webhook else "",
-                        "secret": has("webhook_secret") if get("sinks.webhook") else None},
+                        "secret": has("webhook_secret") if get("sinks.webhook") else None,
+                        "stopped": self.stopped.get("webhook", "")},
             "readout": get("sinks.readout"), "link": get("sinks.link"), "app_with_link": APP_WITH_LINK,
             # Off a Mac the idle time is not read (mac.IdleClock): the user is never "at this computer", so it posts.
             "at_computer": sys.platform == "darwin", "keychain": "Keychain" if sys.platform == "darwin" else "login keyring",
@@ -615,6 +673,8 @@ class Sinks:
         for name, part in (("ntfy", ntfy), ("telegram", telegram), ("webhook", webhook)):
             if "on" in part:
                 changes[f"sinks.{name}"] = part["on"]
+            elif name in ("telegram", "webhook") and name in forget:  # Remove of what it cannot send without: off too
+                changes[f"sinks.{name}"] = False
         keys = ("sinks.ntfy", "sinks.ntfy_server", "sinks.ntfy_topic", "sinks.telegram", "sinks.telegram_chat",
                 "sinks.webhook")
         will = {**{k: self.prefs.get(k) for k in keys}, **changes}
@@ -626,13 +686,13 @@ class Sinks:
                 return 409, "Telegram needs its bot token and a chat id."
             if will["sinks.webhook"] is True and not has("webhook"):
                 return 409, "The webhook needs its URL."
-            moved = host_of(will["sinks.ntfy_server"]) != host_of(self.prefs.get("sinks.ntfy_server"))
+            moved = server_of(will["sinks.ntfy_server"]) != server_of(self.prefs.get("sinks.ntfy_server"))
             if moved and "ntfy" not in saves and "ntfy" not in forget and self.secrets.get("ntfy"):
                 forget.append("ntfy")  # a token is for the server it was given for, never the next one
         except Unreadable:
             return 409, "The Keychain did not answer: unlock it and try again."
         if "ntfy" in saves:
-            saves["ntfy"] = f"{host_of(will['sinks.ntfy_server'])} {saves['ntfy']}"
+            saves["ntfy"] = f"{server_of(will['sinks.ntfy_server'])} {saves['ntfy']}"
         try:
             self.prefs.check(changes)
         except ValueError as e:
@@ -650,6 +710,7 @@ class Sinks:
         if status != 200:
             return status, result
         self.prefs.update(result)
+        self.restart()
         return 200, self.view()
 
 
@@ -689,6 +750,7 @@ def install(app, host) -> Sinks:
         if status != 200:
             return PlainTextResponse(result, status_code=status)
         sinks.prefs.update(result)  # on the event loop, as every other change of the daemon's prefs
+        sinks.restart()
         return await asyncio.to_thread(sinks.view)
 
     @app.post("/voice/sinks/test")
