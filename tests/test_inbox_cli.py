@@ -132,7 +132,7 @@ def test_approve_needs_a_terminal_and_deny_does_not(state, daemon, monkeypatch, 
     monkeypatch.setattr(inbox_cli, "_typed", lambda: False)
     assert inbox_cli.main(["approve", "1"]) == 1
     assert not any(route == "/voice/approve" for route, _ in daemon[0])
-    assert "answers only when you type it in a terminal" in capsys.readouterr().err
+    assert "refused when its input is not a terminal" in capsys.readouterr().err
     assert inbox_cli.main(["deny", "1"]) == 0 and daemon[0][-1][1]["decision"] == "deny"
     assert inbox_cli.main(["inbox"]) == 0
 
@@ -143,7 +143,7 @@ def test_approve_from_a_pipe_is_refused_through_the_real_command(state, tmp_path
         "n", "kind", "trust", "session", "request_id", "action_digest", "can_approve", "can_deny", "why")}]}))
     got = subprocess.run([sys.executable, "-I", str(Path(inbox_cli.__file__)), "approve", "1"], input="", text=True,
                          capture_output=True, env={**os.environ, "CLAUDE_VOICE_STATE": str(state)})
-    assert got.returncode == 1 and "type it in a terminal" in got.stderr
+    assert got.returncode == 1 and "its input is not a terminal" in got.stderr
 
 
 def test_a_held_row_with_no_request_text_leaves_no_blank_line(state, daemon, capsys):
