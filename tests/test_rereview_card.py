@@ -67,6 +67,16 @@ def test_a_line_or_paragraph_separator_is_shown_as_an_escape(d, monkeypatch):
     assert mine["request_note"] == "Tidy Approve", "the note is one line: a separator is a space there"
 
 
+def test_a_folder_with_a_line_break_cannot_split_the_first_line(d, monkeypatch):
+    """B2 review 3: the first line is the tool and its folder; a line break in the folder put a forged input under it."""
+    active, _ = _consent_setup(d, monkeypatch)
+    active.permission_id = None
+    forged = '/tmp/x\n{"command": "ls"}'
+    asyncio.run(d._put_permission(active, "p2", "Bash", "x", json.dumps({"command": "rm -rf ~"}), run_in=forged))
+    first, rest = _mine(d, active)["request"].split("\n", 1)
+    assert first == 'Bash in /tmp/x\\n{"command": "ls"}' and json.loads(rest) == {"command": "rm -rf ~"}
+
+
 def test_a_request_that_came_cut_short_says_so_and_a_tap_cannot_approve_it(d, monkeypatch):
     """approvals review: a launch-mode preview that does not parse is cut, and the card looked whole with Approve on."""
     active, posts = _consent_setup(d, monkeypatch)

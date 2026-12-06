@@ -11619,7 +11619,9 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     runs = (readout.visible(preview) if session.permission_truncated else
             json.dumps(readout.visible({k: v for k, v in tool_input.items() if k != "description"}), ensure_ascii=False))
     elsewhere = run_in and os.path.normpath(run_in) != os.path.normpath(session.cwd or "")
-    session.permission_full = f"{readout.visible(tool_name)}{f' in {readout.visible(run_in)}' if elsewhere else ''}\n{runs}"
+    # The first line is one line: a break in the tool's name or its folder would put a forged input under it.
+    first = f"{tool_name}{f' in {run_in}' if elsewhere else ''}"
+    session.permission_full = f"{readout.visible(first).replace(chr(10), '\\n').replace(chr(9), '\\t')}\n{runs}"
     note = " ".join(str(description or "").split())
     session.permission_note = readout.visible(note if len(note) <= REQUEST_NOTE_CHARS else note[:REQUEST_NOTE_CHARS] + "…")
     attention.open_permission(ATTENTION, session, request_id, tool_name, preview, run_in)
