@@ -160,9 +160,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// status is asked. A test builds what it needs.
     static let hostsTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
+    private var menuWatch: [NSObjectProtocol] = []
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !Self.hostsTests else { return }
         AppModel.shared.launch(openWindow: Self.opensWindow(asLoginItem: Self.launchedAsLoginItem))
+        // The inbox's "Done since" counts from the last time the menu closed; it is read again as the menu opens.
+        menuWatch = InboxLook.watch(marker: MenuContent.bubble, opened: { AppModel.shared.session.inboxOpened() },
+                                    closed: { AppModel.shared.session.inboxLooked() })
     }
 
     /// A launch the person made opens the window, so the app is always in reach: the menu bar item can sit behind the
@@ -230,6 +235,8 @@ struct MenuBarLabel: View {
 
 /// The menu: the state, the call, who needs you, and the ways in.
 struct MenuContent: View {
+    /// An item only this menu has: how the app tells it apart from its own menus as it opens and closes (InboxLook).
+    static let bubble = "Show Call Bubble During Calls"
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -248,17 +255,15 @@ struct MenuContent: View {
                 Button(MacMenu.talkTo(name)) { model.talk(to: name) }.disabled(session.talkingTo == name)
             }
         }
-        let waiting = session.waiting
-        if !waiting.isEmpty {
+        // The inbox (docs/features/inbox.md): what needs you, with Deny and Approve; what works; what finished since.
+        if model.ready, session.reachable {
             Divider()
-            ForEach(waiting) { item in
-                Button("\(item.label): \(MacCopy.tagApprove)…") { model.windows.showMain() }
-            }
+            InboxMenu(session: session) { model.windows.showMain() }
         }
         Divider()
         Button("Open Pointe") { model.windows.showMain() }.keyboardShortcut("o")
         Button(MacMenu.newSession) { model.ask(.newSession) }.disabled(!model.ready || model.sheetUp)  // as the app menu's
-        Toggle("Show Call Bubble During Calls", isOn: Binding(get: { model.bubbleOn }, set: { model.bubbleOn = $0 }))
+        Toggle(MenuContent.bubble, isOn: Binding(get: { model.bubbleOn }, set: { model.bubbleOn = $0 }))
         Button("Settings…") { model.ask(.settings) }.keyboardShortcut(",").disabled(model.sheetUp)
         Divider()
         Button("Quit Pointe") { NSApp.terminate(nil) }.keyboardShortcut("q")

@@ -44,6 +44,13 @@ public final class MacSession: CallShell {
     private var changes = 0
     private var poller: Task<Void, Never>?
     @ObservationIgnored let presses = CallPresses(center: MacRemoteCommands())
+    // The inbox in the menu (InboxMenu.swift): what finished since the menu last closed, why the last answer from it
+    // did not land, and what was answered from it and is not yet gone from the status.
+    var inboxDone: [InboxDone] = []
+    var inboxProblem: String?
+    var inboxHidden: Set<String> = []
+    var inboxSince: Double = InboxLook.stored()
+    @ObservationIgnored var inboxFetched = Date.distantPast
 
     /// `daemon`: where the app verified Pointe to be on this Mac. A demo given at launch (`-demo call`) needs none.
     public init(daemon: LocalDaemon) {
@@ -239,6 +246,7 @@ public final class MacSession: CallShell {
         poller = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.check()
+                await self?.inboxTick()
                 try? await Task.sleep(for: .milliseconds(700))
             }
         }
