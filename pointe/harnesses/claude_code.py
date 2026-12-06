@@ -526,13 +526,17 @@ MANAGED_SETTINGS = Path("/Library/Application Support/ClaudeCode/managed-setting
 INBOUND_ORDER = {"accept": 0, "hold": 1, "refuse": 2}
 BYPASS_MODES = ("bypassPermissions", "plan")  # plan counts as bypassing when bypass is available: assume it can be
 MODE_TAIL_BYTES = 256 << 10
+UNKNOWN_MODE = "unknown"
+MODE_SCAN_BYTES = 16 << 20  # a session busy for hours has its last turn up to about 12 MB back (Claude Code 2.1.337)
 
 
 def may_hold(session) -> bool:
     """Whether Claude Code could hold or refuse a message from the voice, so the send should ask for its receipt.
     Claude Code's rule: a `crossSessionInbound` value decides (managed, else user settings; the repository's own
     settings may only tighten it); with none, a session that bypasses permission prompts holds a message from a sender
-    that asserts no mode, which the voice never does. Unknown counts as no: a reply address costs every answer."""
+    that asserts no mode, which the voice never does. An unknown mode counts as yes, as Claude Code itself holds when it
+    cannot tell its own: else a held message is called delivered. The receipt costs up to RECEIPT_SECS, and a reply
+    address the session may answer through, until the session's first turn records its mode."""
     value = None
     for path in (MANAGED_SETTINGS, home_of(session) / "settings.json"):
         value = _inbound(path)
@@ -545,7 +549,8 @@ def may_hold(session) -> bool:
             value = repo
     if value is not None:
         return value != "accept"
-    return permission_mode(session.transcript) in BYPASS_MODES
+    mode = permission_mode(session.transcript)
+    return mode == UNKNOWN_MODE or mode in BYPASS_MODES
 
 
 def _inbound(path: Path) -> str | None:
@@ -557,23 +562,33 @@ def _inbound(path: Path) -> str | None:
 
 
 def permission_mode(transcript: str) -> str:
-    """The session's permission mode as its transcript last recorded it (Claude Code writes it at every turn), or ""."""
+    """The session's permission mode when its last turn started, from that turn's user entry (typed, or a message from
+    the voice, another session or a task), or UNKNOWN_MODE when the last MODE_SCAN_BYTES hold none. Never the
+    `permission-mode` entries: Claude Code re-appends them for resuming, saves `auto` there as `bypassPermissions`, and
+    can save `default` for a session that bypasses. A Shift+Tab change during a turn shows from the next turn."""
     try:
         with open(transcript, "rb") as f:
-            f.seek(0, os.SEEK_END)
-            f.seek(max(0, f.tell() - MODE_TAIL_BYTES))
-            tail = f.read().decode(errors="replace")
+            size = f.seek(0, os.SEEK_END)
+            span = MODE_TAIL_BYTES
+            while True:
+                start = max(0, size - span)
+                f.seek(start)
+                lines = f.read(size - start).decode(errors="replace").splitlines()
+                for line in reversed(lines[1:] if start else lines):  # the first line is cut unless the file starts there
+                    if '"permissionMode"' not in line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict) and entry.get("type") == "user" \
+                            and isinstance(entry.get("permissionMode"), str) and entry["permissionMode"]:
+                        return entry["permissionMode"]
+                if not start or span >= MODE_SCAN_BYTES:
+                    return UNKNOWN_MODE
+                span *= 4
     except (OSError, TypeError):
-        return ""
-    for line in reversed(tail.splitlines()):
-        if '"permissionMode"' in line:
-            try:
-                mode = json.loads(line).get("permissionMode")
-            except (ValueError, AttributeError):
-                continue
-            if isinstance(mode, str):
-                return mode
-    return ""
+        return UNKNOWN_MODE
 
 
 def turn_open(transcript: str) -> bool | None:

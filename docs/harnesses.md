@@ -86,7 +86,9 @@ second, and the user's answer in the terminal later (`delivered`, `denied`, `exp
 answer. A session given a reply address also tries to answer through it, which costs tool calls and adds words to its
 reply, so `may_hold` offers one only where Claude Code could hold or refuse the message: a `crossSessionInbound` of
 `hold` or `refuse` in the settings Pointe can read (managed, the account's, the repository's), or none and a bypassing
-permission mode in the transcript. A `--settings` flag cannot be seen from outside. The address is a socket beside the
+permission mode on the transcript's last turn, or no turn yet to tell by (Claude Code also holds when it cannot tell its
+own mode). The transcript's `permission-mode` entries are not read: Claude Code saves them for resuming and records
+`auto` there as `bypassPermissions`. A `--settings` flag cannot be seen from outside. The address is a socket beside the
 session's own (Claude Code answers no other) that lives for one message, or until a held one is answered (at most 10
 minutes). A held or refused send is not delivered: the voice says so and names the setting, and `/voice/status` gives
 the session `needs` with the same words; a held one is also a wait in its terminal, so it alerts like one.
