@@ -144,6 +144,10 @@ def test_idle_on_a_slow_cpu_runs_no_long_task():
     assert layouts <= 3, layouts  # nothing changed on screen: the polls must not lay the page out
 
 
+# Posts the page sends on its own, not for a control: its events, and its presence (hold without a call, presence.py)
+BACKGROUND_POSTS = {"/voice/page-event", "/voice/presence"}
+
+
 @needs_chrome
 def test_controls_change_on_the_click_not_after_the_mac_answers():
     """The Mac stalls 2 s on every request: the row, the mode switch, the microphone switch and Settings still move
@@ -157,7 +161,7 @@ def test_controls_change_on_the_click_not_after_the_mac_answers():
             got["row"] = await page.eval(f"""(() => {{ const b = document.querySelectorAll('#list .s')[6];
                 window.__picked = ({ROW_NAME})(b); b.click();
                 return __until(() => [...document.querySelectorAll('#list .s.on')].some({ROW_NAME.replace('b =>', 'x =>').replace('b.title', 'x.title')} === __picked), 1500); }})()""")
-            got["posts_answered_at_click"] = len(stub.posts)
+            got["posts_answered_at_click"] = len([q for q in stub.posts if q[0] not in BACKGROUND_POSTS])
             got["mode"] = await page.eval("""(() => { document.getElementById('m-orchestrator').click();
                 return __until(() => document.getElementById('m-orchestrator').className === 'on', 1500); })()""")
             got["mic"] = await page.eval("""(() => { document.getElementById('micmode-ptt').click();
@@ -179,7 +183,7 @@ def test_controls_change_on_the_click_not_after_the_mac_answers():
     assert got["posts_answered_at_click"] == 0  # the row changed before the Mac answered anything
     assert got["mac"] == ("orchestrator", "ptt")
     assert got["shown"] == ["on", True, "ptt"]
-    assert ["/voice/switch", "/voice/mode", "/voice/prefs"] == [p for p in got["posts"] if p != "/voice/page-event"][:3]
+    assert ["/voice/switch", "/voice/mode", "/voice/prefs"] == [p for p in got["posts"] if p not in BACKGROUND_POSTS][:3]
 
 
 @needs_chrome
