@@ -783,8 +783,11 @@ def test_a_mac_that_stopped_answering_leaves_no_stale_sessions_line_and_an_empty
     """QA round 5: '4 sessions · 1 needs you' stayed under 'Pointe is not answering', and the Briefing
     sheet said 'Last 7 briefings' over 'No briefings yet.'"""
     status = fixture(sessions=4, talk=2, approval=True, connected=True)
-    down = ("window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));"
-            " for (let i = 0; i < 4; i++) await poll();")
+    # A poll already on its way with the real fetch would answer after the outage and undo it ("On a call elsewhere"
+    # under -n auto): the outage starts once none is, and lasts until the page has counted it.
+    down = ("while (inflight) await new Promise(r => setTimeout(r, 10));"
+            " window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));"
+            " for (let i = 0; i < 20 && (fails < 3 || inflight); i++) { await poll(); await new Promise(r => setTimeout(r, 10)); }")
     got = _run([(1280, "showBriefings([]);", "document.getElementById('brf-list-h').hidden"),
                 (1280, down, "[document.getElementById('state').textContent, document.getElementById('sub').textContent]")], status)
     assert got[0] is True, got
