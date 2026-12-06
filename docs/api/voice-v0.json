@@ -44,6 +44,7 @@
   "phone_protocol": "number",
   "phones": "object",
   "polish": "bool",
+  "presence": "object",
   "problem": "null",
   "ptt": "object",
   "quick": "object",
@@ -1050,6 +1051,12 @@
    },
    "body": {},
    "body_keys": {
+    "agent_id": {
+     "required": false
+    },
+    "agent_type": {
+     "required": false
+    },
     "cwd": {
      "required": false
     },
@@ -1060,6 +1067,9 @@
      "required": false
     },
     "tool_name": {
+     "required": false
+    },
+    "transcript_path": {
      "required": false
     }
    }
@@ -1192,6 +1202,25 @@
   },
   {
    "method": "POST",
+   "path": "/voice/presence",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "foreground": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    },
+    "surface": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
    "path": "/voice/read",
    "path_params": [],
    "query": {},
@@ -1245,6 +1274,9 @@
     },
     "cwd": {
      "required": true
+    },
+    "entrypoint": {
+     "required": false
     },
     "harness": {
      "required": false
