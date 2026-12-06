@@ -124,29 +124,25 @@ if [ "$MODE" = serve ]; then
 fi
 
 # One start at a time: two sessions running /pointe:voice together each started a daemon, the pidfile named the one
-# that lost the port, and the winner ran on where status and stop could not see it. The lock is a directory (macOS has
-# no flock); a holder that died leaves it behind, and the next start takes it over.
-LOCK="$STATE/start.lock"
+# that lost the port, and the winner ran on where status and stop could not see it. The lock is the kernel's (flock on
+# fd 9, a file never deleted): it ends with its holder, however that ends, so no start ever judges another's lock stale.
+# The directory lock before it did, and a waiter that read a holder's pid just before that holder ended deleted the
+# lock the next start had just taken: two starts, two daemons. flock(1) where there is one (Linux), else perl (macOS).
+# fd 9 is this start's alone: a process that outlives it is started with 9>&-, or it would hold every later start back.
+LOCKFILE="$STATE/start.flock"
 take_lock() {
-  local holder empty=0
-  for _ in $(seq 1 4800); do  # 20 minutes: a first start downloads, a fully local one loads a 17 GB model
-    if mkdir "$LOCK" 2>/dev/null; then
-      echo $$ >"$LOCK/pid"; trap 'rm -rf "$LOCK"' EXIT; return 0
-    fi
-    holder="$(cat "$LOCK/pid" 2>/dev/null || true)"
-    if [ -n "$holder" ]; then
-      kill -0 "$holder" 2>/dev/null || rm -rf "$LOCK"
-    elif [ $((empty += 1)) -gt 40 ]; then
-      rm -rf "$LOCK"  # made, and its holder died before it wrote its pid
-    fi
-    sleep 0.25
-  done
-  echo "voice-daemon: another start is still running ($LOCK)" >&2; exit 1
+  exec 9>>"$LOCKFILE"
+  if command -v flock >/dev/null 2>&1; then
+    flock -w 1200 9 && return 0  # 20 minutes: a first start downloads, a fully local one loads a 17 GB model
+  else
+    perl -MFcntl=:flock -e '$SIG{ALRM} = sub { exit 1 }; alarm 1200; open(my $f, ">&=", 9) or exit 1; flock($f, LOCK_EX) or exit 1' && return 0
+  fi
+  echo "voice-daemon: another start is still running ($LOCKFILE)" >&2; exit 1
 }
 take_lock
 
 if running; then
-  [ "$MODE" = serve ] && { rm -rf "$LOCK"; trap - EXIT; exec "$ROOT/bin/voice-daemon" serve; }  # started meanwhile: wait for it
+  [ "$MODE" = serve ] && { exec 9>&-; exec "$ROOT/bin/voice-daemon" serve; }  # started meanwhile: wait for it
   wait_healthy  # up, or still starting: never report a URL nothing answers on
 fi
 rm -f "$PIDFILE"
@@ -167,7 +163,7 @@ fi
 "$ROOT/bin/uv-sync" --quiet --project "$ROOT" ${EXTRA[@]+"${EXTRA[@]}"}  # offline first: see bin/uv-sync
 # Fully local mode: its text-model server is started here, and loaded, before the first call needs it.
 if [ -f "$STATE/config.json" ] && grep -qE '"local_only": *true' "$STATE/config.json"; then
-  uv run --no-sync --project "$ROOT" python -I "$ROOT/pointe/local.py" ensure >&2 || true  # preflight explains a failure
+  uv run --no-sync --project "$ROOT" python -I "$ROOT/pointe/local.py" ensure >&2 9>&- || true  # preflight explains a failure
 fi
 if [ "$MODE" = serve ]; then
   # No live key check: launchd may start this every ThrottleInterval, and each check is a call to a vendor. A refused key
@@ -193,14 +189,14 @@ UNSET=(-u CLAUDE_CONFIG_DIR -u CLAUDECODE -u CLAUDE_PID)
 for var in $(env | sed -n 's/^\(CLAUDE_CODE_[A-Z_]*\)=.*/\1/p'); do UNSET+=(-u "$var"); done
 if [ "$MODE" = serve ]; then  # launchd's child: the daemon runs under this process, which waits for it
   env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" uv run --no-sync --project "$ROOT" python "$ROOT/pointe/daemon.py" --port "$PORT" \
-    >"$STATE/daemon.log" 2>&1 </dev/null &
+    >"$STATE/daemon.log" 2>&1 </dev/null 9>&- &
   CHILD=$!
   echo "$CHILD" >"$PIDFILE"
   echo "$ROOT" >"$STATE/daemon.root"
   ASKED=""  # launchd's own stop (log out, the switch turned off) reaches the daemon, and is not a crash
   trap 'ASKED=1; kill -TERM "$CHILD" 2>/dev/null || true' TERM INT
   until_healthy && echo "Pointe runs (pid $CHILD) $URL" || true
-  rm -rf "$LOCK"; trap - EXIT  # a later start's lock is not this one's to remove when the daemon ends
+  exec 9>&-  # the next start's turn: this one only waits for the daemon from here
   RC=0; wait "$CHILD" || RC=$?
   while kill -0 "$CHILD" 2>/dev/null; do RC=0; wait "$CHILD" || RC=$?; done  # a trapped signal ends the first wait early
   if [ -f "$STOPPED" ] || [ -n "$ASKED" ]; then rm -f "$STOPPED"; echo "stopped on purpose"; exit 0; fi
@@ -208,7 +204,7 @@ if [ "$MODE" = serve ]; then  # launchd's child: the daemon runs under this proc
   exit "$RC"
 fi
 env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" nohup uv run --no-sync --project "$ROOT" python "$ROOT/pointe/daemon.py" --port "$PORT" \
-  >"$STATE/daemon.log" 2>&1 </dev/null &
+  >"$STATE/daemon.log" 2>&1 </dev/null 9>&- &
 echo $! >"$PIDFILE"
 echo "$ROOT" >"$STATE/daemon.root"  # which copy runs: pointe doctor says it
 disown || true

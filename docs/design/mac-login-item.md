@@ -62,7 +62,7 @@ retry every 30 s, and each check is a call to a vendor. A refused key still show
   say), `ensure` starts it itself, which says why in words, as before.
 - **Already running when the agent loads** (started from a terminal, or by an older app): `serve` waits for it and
   starts nothing. If it ends with `pointe stop`, `serve` ends with 0. If it dies, `serve` takes over and starts it.
-- **Two starts at once** still meet at `start.lock`; `serve` that loses the race goes back to waiting.
+- **Two starts at once** still meet at the start lock (`start.flock`, flock on a file never deleted); `serve` that loses the race goes back to waiting.
 - Only the default state folder and port (`~/.claude-voice`, 7860) go through launchd: the job runs those. A Pointe
   with `CLAUDE_VOICE_STATE` or `CLAUDE_VOICE_DAEMON_PORT` of its own (tests, a second instance) never asks launchd, and
   the app does not register the agent when it runs with them.

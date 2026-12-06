@@ -5,6 +5,7 @@ launchd restarts it only on a non-zero exit (KeepAlive SuccessfulExit false), so
 starts the daemon through launchd, so there is never a second daemon beside launchd's.
 """
 
+import fcntl
 import os
 import shutil
 import signal
@@ -122,7 +123,8 @@ def test_serve_runs_the_daemon_under_itself_and_pointe_stop_ends_it_with_0(rig):
     _run(rig, "stop")
     assert serve.wait(timeout=20) == 0, _log(rig)
     assert not _listeners(rig.port) and not (rig.state / "stop.requested").exists()
-    assert not (rig.state / "start.lock").exists()
+    with open(rig.state / "start.flock", "a") as lock:  # nothing holds the start lock, the daemon least of all
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def test_a_daemon_that_dies_ends_serve_non_zero_so_launchd_starts_it_again(rig):
