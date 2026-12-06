@@ -4761,7 +4761,9 @@
   });
   // Settings → Agents (docs/design/agents.md): the Labs switch, then agents built on agent frameworks while the Mac runs
   // them. Connect sends the credential once; the Mac checks it and keeps it in its Keychain.
-  let agentsPage = null, agentsShown = '', agentRemoving = null, agentAdding = false, agentSeen = new Set();
+  // agentsStale: a change was made, the list is fetched again; the one shown stays until the new one comes (never a blank
+  // list in between, which says the agent is gone after a refused Remove).
+  let agentsPage = null, agentsStale = false, agentsShown = '', agentRemoving = null, agentAdding = false, agentSeen = new Set();
   async function loadAgents() {
     try { const r = await fetch('/voice/agents'); agentsPage = r.ok ? await r.json() : null; } catch (e) { agentsPage = null; }
   }
@@ -4783,7 +4785,7 @@
     $('agents-body').hidden = !s.agents;
     if (!s.agents) return;
     const count = s.agents.count || 0;
-    if (!agentsPage || (agentsPage.agents || []).length !== count) { if (!showAgents.loading) { showAgents.loading = true; loadAgents().then(() => { showAgents.loading = false; agentsShown = ''; showAgents(status); }); } }
+    if (!agentsPage || agentsStale || (agentsPage.agents || []).length !== count) { if (!showAgents.loading) { showAgents.loading = true; agentsStale = false; loadAgents().then(() => { showAgents.loading = false; agentsShown = ''; showAgents(status); }); } }
     const page = agentsPage || {agents: [], kinds: []};
     if (!$('agent-kind').options.length && page.kinds.length) {
       for (const k of page.kinds) $('agent-kind').append(new Option(k.title, k.kind));
@@ -4823,7 +4825,7 @@
     const r = await postSafe('/voice/prefs', {'agents.on': on});
     setAgentsOn.busy = false;
     if (!r.ok) { $('agents-on').checked = !on; $('agents-err').textContent = r.detail || 'Not changed: the Mac did not answer.'; }
-    agentsPage = null; agentsShown = '';
+    agentsStale = true; agentsShown = '';
     refresh();
   }
   function agentKindPicked() {
@@ -4849,7 +4851,7 @@
     $('agent-secret').value = '';
     const made = await r.json().catch(() => ({}));
     $('agents-done').textContent = `${made.name} is in your voice.` + (made.needs ? ` Before it takes a message: ${made.needs}` : '');
-    agentsPage = null; agentsShown = '';
+    agentsStale = true; agentsShown = '';
     refresh();
   }
   async function removeAgent(name) {
@@ -4861,7 +4863,7 @@
     try { r = await fetch('/voice/agents/' + encodeURIComponent(name), {method: 'DELETE'}); } catch (e) { r = null; }
     if (!r || !r.ok) $('agents-err').textContent = r ? await refusal(r) : 'The Mac did not answer.';
     else $('agents-done').textContent = `${name} is no longer in your voice.`;
-    agentsPage = null; agentsShown = '';
+    agentsStale = true; agentsShown = '';
     refresh();
   }
 
