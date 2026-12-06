@@ -253,3 +253,30 @@ def test_an_interrupt_between_end_turn_and_the_turns_end_is_not_a_report(tmp_pat
     steps = [user("go"), end("m1", "Starting the deploy."), user("[Request interrupted by user]"), duration()]
     fed, ends = asyncio.run(_follow(s, path, steps))
     assert _finished(fed) == [] and len(ends) == 1
+
+
+def test_a_crash_after_end_turn_is_heard_as_closed_never_as_finished(d, monkeypatch, tmp_path, fast):
+    """Claude Code wrote its answer, then died before its Stop hooks ended the turn: the call hears that the session
+    closed (daemon._reap_dead), not a report of a turn that never ended."""
+    no_reading_model(d, monkeypatch)
+    path = tmp_path / "rec.jsonl"
+    path.write_text(json.dumps(duration()) + "\n")
+    s = add(d, "b", "billing", transcript=str(path))
+    d.REGISTRY.active_id = s.id
+    d.state.conn = conn = fake_conn()
+
+    async def go():
+        task = asyncio.create_task(sessions.follow_transcript(s, d.feed, lambda: None))
+        await asyncio.sleep(0.4)
+        with path.open("a") as f:
+            f.write(json.dumps(user("deploy it")) + "\n" + json.dumps(end("m1", "Deployed to staging.")) + "\n")
+        await asyncio.sleep(0.8)
+        monkeypatch.setattr(s, "alive", lambda: False, raising=False)
+        await d._reap_dead()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(go())
+    said = spoken(conn)
+    assert "billing closed" in said and "Deployed to staging." not in said
+    assert d.FINISHED_MARK not in said
