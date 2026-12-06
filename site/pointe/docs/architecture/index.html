@@ -152,7 +152,7 @@ where state lives and where the trust boundaries are. How the call pipeline deci
 </tr>
 <tr>
 <td><strong>Plugin and hooks</strong></td>
-<td>The Claude Code plugin: the <code>/pointe:*</code> commands, and four hooks active in every session. <code>PermissionRequest</code> hands a joined session's permission prompts to the daemon while a call is up, and leaves them in the terminal otherwise. <code>PreToolUse</code> and <code>PostToolUse</code> end a joined session's turn at its next tool step after you say "stop". <code>SessionStart</code> suggests <code>/pointe:setup</code> until setup is done, and joins the session to the voice while Join every Claude Code session is on (<code>bin/voice-auto-join</code>; on a resume, <code>/clear</code> or compaction it stays the same session).</td>
+<td>The Claude Code plugin: the <code>/pointe:*</code> commands, and four hooks active in every session. <code>PermissionRequest</code> hands a joined session's permission prompts to the daemon while a call is up or, with no call, while one of your screens is live (the page, the Mac app, the iPhone app in the foreground; <a href="../features/inbox/#hold-without-a-call">Inbox</a>), and leaves them in the terminal otherwise; the terminal's own dialog answers them either way. <code>PreToolUse</code> and <code>PostToolUse</code> end a joined session's turn at its next tool step after you say "stop". <code>SessionStart</code> suggests <code>/pointe:setup</code> until setup is done, and joins the session to the voice while Join every Claude Code session is on (<code>bin/voice-auto-join</code>; on a resume, <code>/clear</code> or compaction it stays the same session).</td>
 </tr>
 <tr>
 <td><strong>Harness adapters</strong></td>

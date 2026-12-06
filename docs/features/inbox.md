@@ -8,12 +8,17 @@ The words live in `pointe/inbox.py` (`COPY`); the page draws the inbox in `point
 "Working" come from `GET /voice/status`; "Done since" from `GET /voice/inbox?since=<epoch seconds>`, read from the
 attention store ([attention items](../design/attention-items.md)).
 
+`pointe inbox` prints the same list on the command line, and `pointe approve <n>` answers from there (below). With no
+call, a Claude Code request waits in the inbox while one of your screens is live ([Hold without a call](#hold-without-a-call);
+`pointe/presence.py`).
+
 ## Use it
 
 | Surface | Where |
 |---|---|
 | The page | The home, whenever no call is up. A call takes the screen back; hang up and the inbox returns |
 | Mac | Click the Pointe item in the menu bar |
+| Command line | `pointe inbox`, then `pointe approve <n>` or `pointe deny <n>` ([below](#on-the-command-line)) |
 
 ## What it shows
 
@@ -99,3 +104,98 @@ first one, so a hand meant for the card before it does not approve a request nob
 - When an answer from the menu is refused, the reason is the first line of the menu until the menu closes or the
   item leaves. A Dismiss the Mac refused keeps the item, and says why.
 - "Done since" is read when the menu opens, and every few seconds while it is open; never with the menu closed.
+
+## On the command line
+
+```
+pointe inbox [--since HH:MM]
+pointe approve <n>
+pointe deny <n>
+```
+
+`pointe inbox` prints the same three groups, in the same words:
+
+```
+Needs you
+  1. billing asks to run this:
+     Bash
+     {"command": "rm -rf build"}
+     Its note: Remove the old build
+     Answer: pointe approve 1, or pointe deny 1
+  2. docs needs you
+     Which branch should I use?
+     Answer it in its session, or on a call.
+
+Working
+  shop
+
+Done since 09:40
+  ledger: 2 turns, last at 10:12
+  atlas on devbox: Finished at 09:52
+```
+
+- **Needs you**: oldest first. A request Pointe holds shows the exact request, as the card on the page does (hidden and
+  control characters written as escapes), and how to answer it. Anything an agent only told Pointe about (a question,
+  a prompt in its own terminal, a reply) says where it is answered, and never offers approve.
+- **Working**: sessions running a turn that wait for nothing.
+- **Done since**: each session that finished a turn since the time. Without `--since`, the last 8 hours.
+
+`pointe approve <n>` and `pointe deny <n>` answer item `n` of the list `pointe inbox` printed last. They take the same
+path and the same checks as a tap on the page, and the approvals record says the answer came from the command line
+(`via: cli`). The list names each request by its id and its action digest: if the request changed or was answered
+meanwhile, Pointe refuses ("that request changed" or "no longer pending") and nothing reaches the session. Run
+`pointe inbox` again and answer what it shows. A request that reached Pointe cut short can be denied here, never
+approved: approve it in its terminal.
+
+Both need a running Pointe. The list is kept in `inbox-shown.json` in Pointe's folder (0600), with no request text.
+
+## Hold without a call
+
+With no call up, a permission request of a Claude Code session on this machine waits in Pointe when one of your
+screens is live: an open Pointe page, the Mac app, or the iPhone app in the foreground. Each reports itself every
+10 seconds (`POST /voice/presence`) and counts for 30 seconds after its last report. The request then shows on the page,
+in the Mac menu and in `pointe inbox`, and any of them answers it. Its own prompt in the agent's terminal still shows it
+and still answers it; an answer there clears it from Pointe within about a second.
+
+Otherwise it goes to its terminal at once, as before:
+
+- no screen is live (and "hold for my phone" is off);
+- `approvals.hold` is `call`;
+- `approvals: terminal` is set;
+- the session is a Codex or OpenCode session (below), runs on another machine, or is an agent built on an agent
+  framework.
+
+A held request keeps the same deadline as on a call (280 seconds), then goes back to its terminal. When your last
+screen stops reporting (you closed the page, the phone went to the background) it goes back to its terminal within
+about a second after the 30 seconds. A call that ends leaves a request held while a
+screen is live. During a call nothing changes.
+
+| Setting (`prefs.json`) | Values | Default |
+|---|---|---|
+| `approvals.hold` | `present`: held while a screen is live. `call`: held only on a call, as before | `present` |
+| `approvals.hold_for_phone` | Hold for my phone: with no live screen a request still waits for you, until its deadline | off |
+
+Set them on the page or in the apps once those show them, or with `POST /voice/prefs`.
+
+### Which agents, and why
+
+Checked with each agent on 2026-12-06 (`tests/e2e/hold_no_call.py`), with no call and a live screen:
+
+| Agent | Held with no call | Why |
+|---|---|---|
+| Claude Code | yes | Its dialog is drawn while its PermissionRequest hook waits on Pointe, and answers the request. Claude Code does not end the hook when its dialog is answered, so Pointe watches the session's transcript: the answer writes the tool's result, and the request leaves Pointe within about a second |
+| Codex | no: its TUI | A request reaches Pointe only through a follower of the session, and with no call nothing follows one. Its TUI answers it, as before |
+| OpenCode | no: its prompt | The same as Codex |
+
+With Claude Code, a step of the same turn that finishes while the request waits also moves the transcript: the request
+then leaves Pointe early and is answered in its terminal.
+
+## For screens and scripts
+
+| Route | What |
+|---|---|
+| `POST /voice/presence` | `{surface: "page" \| "mac" \| "phone", foreground: true \| false, id}`. Returns `{live, hold, hold_for_phone}` |
+| `GET /voice/inbox?since=<epoch seconds>` | `since`, `done` (`[{session, machine, source, turns, first_at, last_at}]`), `epoch`, `seq`; and, for `pointe inbox`, `needs_you` (each with `n`, `kind`, `trust`, `item`, `action_digest`, `session`, `title`, `at`; a held one adds `request_id`, `request`, `note`, `can_approve`, `can_deny`, `why`; a reported one `words`), `working` (`[{session}]`) and `presence` |
+| `GET /voice/status` | gains `presence` `{live, hold, hold_for_phone}` |
+
+Answer a held item with `POST /voice/approve {session, request_id, decision, action_digest}`, as a tap does.

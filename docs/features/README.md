@@ -26,7 +26,7 @@ from any voice denies a pending request, in every mode.
 | [Only when I say Pointe](addressed-speech.md) | A microphone setting between Always on and Push to talk: side talk is dropped, words that say Pointe's name or a session's are acted on |
 | [A direct conversation with an agent](direct-conversation.md) | "Talk to mika": your words reach an agent as you said them, her words are read as written in her own voice, and each agent has a profile |
 | [Session tones](session-tones.md) | Off by default: a short tone before a background session's report, the same one for that session every time |
-| [Inbox](inbox.md) | The home when no call is up, on the page and in the Mac menu bar: what needs you, what is working, what finished since you last looked; Approve only on a request Pointe holds |
+| [Inbox](inbox.md) | The home when no call is up, on the page and in the Mac menu bar: what needs you, what is working, what finished since you last looked; Approve only on a request Pointe holds; `pointe inbox` and `pointe approve <n>` on the command line; with no call, a Claude Code request waits while one of your screens is live |
 | [Approvals record](approvals-record.md) | Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score; and "yes for this session", which approves the exact same request again |
 | [Accessibility](accessibility.md) | A name for every control, nothing told by sound, motion or colour alone, Reduce Motion, large text |
 | [Conflict alarm](conflict-alarm.md) | Two sessions claim opposite things about the same work: you hear it at once |

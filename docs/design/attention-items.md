@@ -142,6 +142,25 @@ How each consumer uses it:
 - **B1, B2:** a held item is answered through `daemon._apply_answer`, which claims it with the digest the client
   showed before delivery, releases the claim however the delivery ends, and commits it after the verdict arrived. B2's
   inbox shows the words the same way G2 does: from the live status entry joined on `item`, never from the file.
+- **B1, hold without a call** (`pointe/presence.py`, `pointe/inbox.py`; [Inbox](../features/inbox.md)): with no
+  call, a Claude Code request is held while a screen of the user's is live, so `held` items now open with no call.
+  - `POST /voice/presence {surface: "page" | "mac" | "phone", foreground: bool, id: str}`, authenticated as the other
+    local routes and allowed on the phone listener: each screen reports itself every 10 s, and is live for 30 s after
+    its last report; `foreground: false` ends it at once. Returns `{live, hold, hold_for_phone}`. 400 for another
+    surface, a `foreground` that is not a bool, or an `id` that is not a string.
+  - `GET /voice/status` gains `presence: {live: [surfaces], hold: "present" | "call", hold_for_phone: bool}`, from the
+    settings `approvals.hold` and `approvals.hold_for_phone`.
+  - `GET /voice/inbox?since=<epoch seconds>` (default the last 8 hours): `needs_you`, each a live status entry with an
+    `item`, oldest first, numbered `n` from 1, with `kind`, `trust`, `item`, `action_digest`, `session`, `title`, `at`;
+    a held one adds `request_id`, `request` (the card's text), `note`, `can_approve`, `can_deny` and `why` (empty, or
+    the reason it cannot be answered here); a reported one adds `words` and is never answerable (`can_approve` and
+    `can_deny` false). Then `working: [{session}]`, `done_since: {since, sessions: [{session, turns, at}]}` (from
+    `done_since`), and `presence`.
+  - `pointe approve <n>` / `pointe deny <n>` post `/voice/approve` with the `request_id` and `action_digest` the list
+    showed, as a tap does. The answer's `via` is `cli`: the token and an `X-Pointe-Client: cli/…` header
+    (`attention.tap_via`).
+  - A held request answered at its own prompt is `closed handed_back`, as on a call. For Claude Code, whose hook
+    Claude Code does not end, the daemon sees it from the session's transcript moving (`presence.answered_at_its_prompt`).
 
 ## Who writes what (B0)
 
