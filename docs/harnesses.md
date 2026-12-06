@@ -213,7 +213,8 @@ What keeps it safe:
 
 When the agent stops (it ends, or cancels the call), its question stops waiting; questions left from before Pointe
 restarted are closed when it starts. On a Mac without the Command Line Tools, `python3` is Apple's placeholder:
-`pointe mcp` says to run `xcode-select --install`. Code: `pointe/mcp_server.py` (the
+`pointe mcp` says to run `xcode-select --install`. `pointe footprint` and `pointe uninstall` list each agent entry that
+runs `pointe mcp`, with how to remove it. Code: `pointe/mcp_server.py` (the
 protocol: standard library only, the 2026-07-28 revision and the `initialize` revisions back to 2024-11-05) and
 `pointe/asks.py` (the daemon side). Tests: `tests/test_mcp_server.py`, `tests/test_asks.py`, `tests/test_mcp_live.py`.
 

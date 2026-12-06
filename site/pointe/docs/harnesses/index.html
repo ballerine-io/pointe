@@ -499,7 +499,8 @@ project, so it needs none (the tools are marked read-only). Claude Code waits ab
 </ul>
 <p>When the agent stops (it ends, or cancels the call), its question stops waiting; questions left from before Pointe
 restarted are closed when it starts. On a Mac without the Command Line Tools, <code>python3</code> is Apple's placeholder:
-<code>pointe mcp</code> says to run <code>xcode-select --install</code>. Code: <code>pointe/mcp_server.py</code> (the
+<code>pointe mcp</code> says to run <code>xcode-select --install</code>. <code>pointe footprint</code> and <code>pointe uninstall</code> list each agent entry that
+runs <code>pointe mcp</code>, with how to remove it. Code: <code>pointe/mcp_server.py</code> (the
 protocol: standard library only, the 2026-07-28 revision and the <code>initialize</code> revisions back to 2024-11-05) and
 <code>pointe/asks.py</code> (the daemon side). Tests: <code>tests/test_mcp_server.py</code>, <code>tests/test_asks.py</code>, <code>tests/test_mcp_live.py</code>.</p>
 <h2 id="adding-a-harness">Adding a harness</h2>

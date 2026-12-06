@@ -428,6 +428,67 @@ def _read(path: Path) -> str:
         return ""
 
 
+def _runs_pointe_mcp(command, args=()) -> bool:
+    """An MCP server entry whose command is `pointe mcp`: the command named pointe (any path), its first argument mcp."""
+    words = list(command) if isinstance(command, list) else str(command or "").split()
+    words += list(args) if isinstance(args, list) else []
+    return len(words) >= 2 and Path(str(words[0])).name == "pointe" and words[1] == "mcp"
+
+
+def _json_file(path: Path) -> dict:
+    """A JSON settings file, also JSONC: whole-line // comments and trailing commas are dropped first."""
+    text = re.sub(r",(\s*[}\]])", r"\1", "\n".join(l for l in _read(path).splitlines() if not l.strip().startswith("//")))
+    try:
+        got = json.loads(text) if text.strip() else {}
+    except ValueError:
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def _servers(table) -> list[str]:
+    return [name for name, s in (table.items() if isinstance(table, dict) else ())
+            if isinstance(s, dict) and _runs_pointe_mcp(s.get("command"), s.get("args") or [])]
+
+
+def mcp_entries() -> list[Item]:
+    """`pointe mcp` added to an agent (docs/harnesses.md, "Any agent: pointe mcp"). Pointe never writes these: you
+    did, or the agent's own `mcp add` did. Once pointe is gone each entry is a server that fails at the agent's start,
+    so each is listed with how to remove it. Looked for in each agent's own user-level file; a project's .mcp.json,
+    .cursor/mcp.json or opencode.json is not."""
+    items = []
+    configs = [home() / ".claude.json"]  # Claude Code's own file; with CLAUDE_CONFIG_DIR set, the one in that folder
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        configs.append(Path(os.environ["CLAUDE_CONFIG_DIR"]) / ".claude.json")
+    for path in dict.fromkeys(configs):
+        claude = _json_file(path)
+        for name in _servers(claude.get("mcpServers")):
+            items.append(Item(f"The MCP server {name} in {path} (Claude Code runs pointe mcp from it)",
+                              by_hand=f"claude mcp remove --scope user {name}"))
+        for project, entry in (claude.get("projects") or {}).items() if isinstance(claude.get("projects"), dict) else ():
+            for name in _servers((entry or {}).get("mcpServers") if isinstance(entry, dict) else None):
+                items.append(Item(f"The MCP server {name} in {path}, for {project} (Claude Code runs pointe mcp from it)",
+                                  by_hand=f"in {project}: claude mcp remove --scope local {name}"))
+    codex = Path(os.environ.get("CODEX_HOME") or home() / ".codex") / "config.toml"
+    for _, name, body in re.findall(r'(?ms)^\[mcp_servers\.("?)([^\]".]+)\1\]\s*$(.*?)(?=^\[|\Z)', _read(codex)):
+        command = re.search(r'(?m)^\s*command\s*=\s*"([^"]*)"', body)
+        args = re.findall(r'"([^"]*)"', (re.search(r'(?m)^\s*args\s*=\s*\[([^\]]*)\]', body) or [None, ""])[1])
+        if command and _runs_pointe_mcp(command.group(1), args):
+            items.append(Item(f"The MCP server {name} in {codex} (Codex runs pointe mcp from it)",
+                              by_hand=f"codex mcp remove {name}"))
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or home() / ".config") / "opencode"
+    for path in (config / "opencode.json", config / "opencode.jsonc"):
+        mcp = _json_file(path).get("mcp")
+        tables = [mcp.get("servers"), mcp] if isinstance(mcp, dict) else []  # OpenCode's shape, and its older one
+        for name in dict.fromkeys(n for t in tables for n in _servers(t)):
+            items.append(Item(f"The MCP server {name} in {path} (OpenCode runs pointe mcp from it)",
+                              by_hand=f"delete the {name} entry under \"mcp\" in {path}"))
+    cursor = home() / ".cursor" / "mcp.json"
+    for name in _servers(_json_file(cursor).get("mcpServers")):
+        items.append(Item(f"The MCP server {name} in {cursor} (Cursor runs pointe mcp from it)",
+                          by_hand=f"delete the {name} entry under \"mcpServers\" in {cursor}"))
+    return items
+
+
 def _docker(*args: str) -> subprocess.CompletedProcess | None:
     docker = shutil.which("docker")
     if docker is None:
@@ -529,6 +590,7 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
     for rc, what in _rc_files():
         said = ", ".join(what[:-1]) + " and " + what[-1] if len(what) > 1 else what[0]
         own.append(Item(f"{said[:1].upper()}{said[1:]} in {rc}", rc=rc))
+    own += mcp_entries()
     own += _plugin_items()  # before ~/.pointe: Claude Code reads the plugin through its .claude-marketplace link
     if pointe_home().is_symlink():  # as the state folder: the link goes, what it points at is said
         target = pointe_home().resolve()

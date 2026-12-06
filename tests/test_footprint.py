@@ -1189,3 +1189,36 @@ def test_the_state_folder_says_it_holds_each_calls_text_record(box):
     (box.state / "calls" / "2026-12-06-090000.jsonl").write_text("{}\n")
     shown = "\n".join(footprint.report())
     assert "\n  calls/: 1 call record (" in shown and "each send and each answer to a permission" in shown
+
+
+def test_pointe_mcp_added_to_an_agent_is_listed_with_how_to_remove_it(box):
+    """docs/harnesses.md tells a person to add `pointe mcp` to their agents. Pointe never writes those files, but once
+    it is uninstalled each entry is a server that fails at the agent's start: footprint names each, and how."""
+    home = box.home
+    (home / ".claude.json").write_text(json.dumps({
+        "mcpServers": {"pointe": {"type": "stdio", "command": "pointe", "args": ["mcp"]},
+                       "other": {"command": "npx", "args": ["-y", "something", "mcp"]}},
+        "projects": {"/w/billing": {"mcpServers": {"ask": {"command": "/u/.claude-voice/bin/pointe", "args": ["mcp"]}}}}}))
+    (home / ".codex").mkdir()
+    (home / ".codex" / "config.toml").write_text('model = "x"\n\n[mcp_servers.pointe]\ncommand = "pointe"\nargs = ["mcp"]\n'
+                                                 'tool_timeout_sec = 900\n\n[mcp_servers.pointe.env]\nA = "b"\n\n'
+                                                 '[mcp_servers.docs]\ncommand = "docs-mcp"\n')
+    (home / ".config" / "opencode").mkdir(parents=True)
+    (home / ".config" / "opencode" / "opencode.jsonc").write_text(
+        '{\n  // mine\n  "mcp": {"servers": {"pointe": {"type": "local", "command": ["pointe", "mcp"],},},\n'
+        '          "old": {"type": "local", "command": ["pointe", "mcp"], "enabled": true}},\n}\n')
+    (home / ".cursor").mkdir()
+    (home / ".cursor" / "mcp.json").write_text('{"mcpServers": {"pointe": {"command": "pointe", "args": ["mcp"]}}}')
+    listed = {i.what.split(" (")[0]: i.by_hand for i in footprint.plan(keys=False)["own"] if "MCP server" in i.what}
+    assert listed == {
+        f"The MCP server pointe in {home / '.claude.json'}": "claude mcp remove --scope user pointe",
+        f"The MCP server ask in {home / '.claude.json'}, for /w/billing": "in /w/billing: claude mcp remove --scope local ask",
+        f"The MCP server pointe in {home / '.codex' / 'config.toml'}": "codex mcp remove pointe",
+        f"The MCP server pointe in {home / '.config' / 'opencode' / 'opencode.jsonc'}":
+            f"delete the pointe entry under \"mcp\" in {home / '.config' / 'opencode' / 'opencode.jsonc'}",
+        f"The MCP server old in {home / '.config' / 'opencode' / 'opencode.jsonc'}":
+            f"delete the old entry under \"mcp\" in {home / '.config' / 'opencode' / 'opencode.jsonc'}",
+        f"The MCP server pointe in {home / '.cursor' / 'mcp.json'}":
+            f"delete the pointe entry under \"mcpServers\" in {home / '.cursor' / 'mcp.json'}"}
+    import uninstall
+    assert sum("MCP server" in i.what for i in uninstall.plan()["by_hand"]) == 6
