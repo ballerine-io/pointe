@@ -729,7 +729,10 @@ by voice, but only the terminal approves.</p>
 <li>
 <p>The sinks' secrets (the ntfy access token, the Telegram bot token, the webhook URL and its signing secret) are
   Keychain items too, <code>pointe.sink.*</code>, read only while their sink is on; <code>prefs.json</code> never holds them, and a log
-  names a sink and an HTTP status, never its URL. <code>pointe uninstall</code> removes them.</p>
+  names a sink and an HTTP status, never its URL. The ntfy token is kept with its server's host and deleted when the
+  server changes. The sinks' settings change only through <code>POST /voice/sinks</code> (the owner's page and app), so a page
+  opened over the private network cannot point the messages and the token elsewhere. Turning a sink off keeps its
+  secrets; Remove on the card, or <code>pointe uninstall</code>, deletes them.</p>
 </li>
 <li>
 <p>They are not in command lines: scripts pass the token to <code>curl</code> through <code>--config</code>.</p>
@@ -768,8 +771,8 @@ by voice, but only the terminal approves.</p>
 <td>The gate vendor</td>
 </tr>
 <tr>
-<td>With a sink on (Settings, Alerts; each off by default): one message per thing that needs you while you are away from the Mac, in fixed words with session names ("billing needs approval"), plus the read-out form only if you add it, never anything credential-like</td>
-<td>The ntfy server (<code>ntfy.sh</code> by default), Telegram (<code>api.telegram.org</code>) or your webhook's host. Nothing comes back: a message cannot answer anything (<code>pointe/sinks.py</code>, <code>tests/test_sinks.py</code>)</td>
+<td>With a sink on (Settings, Alerts; each off by default): one message per thing that needs you while you are away from the computer, in fixed words with session and machine names ("billing needs approval"), plus the agent's question or command only if you add the read-out form, never anything credential-like. On ntfy.sh, anyone who knows the topic can read these. They name your sessions and machines. ntfy.sh keeps each message for hours</td>
+<td>The ntfy server (<code>ntfy.sh</code> by default), Telegram (<code>api.telegram.org</code>) or your webhook's host. Nothing comes back: a message cannot answer anything (<code>pointe/sinks.py</code>, <code>tests/test_sinks.py</code>, <a href="../features/alerts/#ntfysh-is-public">alerts.md</a>)</td>
 </tr>
 </tbody>
 </table></div>

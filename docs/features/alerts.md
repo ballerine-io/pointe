@@ -61,40 +61,80 @@ an [agent](../agents.md) that replied while no call was up (only with agents on:
 
 ## ntfy, Telegram and webhooks
 
-Settings → Alerts, under the alerts above: a message on your phone when something needs you and you are away from your
-Mac, with the Pointe app closed. No server of Ballerine's is involved: the daemon posts straight to the service you
+Settings → Alerts, under the alerts above: a message on your phone when something needs you and you are away from this
+computer, with the Pointe app closed. No server of Ballerine's is involved: the daemon posts straight to the service you
 choose. The code is `pointe/sinks.py`; the tests are `tests/test_sinks.py`.
 
 - **ntfy** (first choice): tick it and Pointe makes a long random topic on `https://ntfy.sh`, or on your own ntfy
   server. In the ntfy app (iPhone or Android), subscribe to the server and topic the card shows. A server that needs a
   login takes an access token.
-- **Telegram:** make a bot with BotFather, start a chat with it, and paste its token and the chat id.
-- **Webhook:** any https URL, posted JSON `{source: "pointe", item, kind, title, body, link, at, text}` (`text` is what
-  Slack and Mattermost show). With a signing secret, `X-Pointe-Signature: sha256=<HMAC-SHA-256 of the body, hex>`.
-- **Send a test** on the card, or `pointe notify test`, sends one message through each sink that is on, at once.
+- **Telegram:** make a bot with BotFather, start a chat with it, and paste its token (`123456789:AAE…`) and the chat id.
+- **Webhook:** any https URL, posted JSON `{source: "pointe", item, kind, title, body, link, at, text, content,
+  allowed_mentions}`: `text` is what Slack and Mattermost show, `content` what Discord shows. With a signing secret,
+  `X-Pointe-Signature: sha256=<HMAC-SHA-256 of the body, hex>`.
+- **Send a test** on the card, or `pointe notify test`, sends one message through each sink that is on, at once, with
+  the saved settings (save first what you just typed).
 
-The rules:
+### ntfy.sh is public
+
+On ntfy.sh, anyone who knows the topic can read these. They name your sessions and machines.
+
+- ntfy.sh has no accounts on a topic: whoever has its name can subscribe, and ntfy.sh keeps each message for hours, so
+  a late subscriber reads them too. The topic Pointe makes is long and random, and only the owner's page and app are
+  shown it (`GET /voice/prefs` leaves it out for any other page); **New topic** replaces it.
+- A message names the session and often its project ("billing needs approval") and, from a hub, the machine.
+- **Add what Pointe would read out** sends the agent's own question or command, as Pointe would say it, to the service
+  you chose: on ntfy.sh, anyone who knows the topic can read it. Anything credential-like is left out (below), but the
+  rest of the agent's words go.
+- For a private topic, use your own ntfy server, a login with an access token, Telegram, or your own webhook.
+
+### Your own ntfy server
+
+- The server must be an https:// address. A server on your home network is not reached from the phone away from home:
+  put it on your Tailscale network (`tailscale serve` gives it an https address on `ts.net`) and keep Tailscale on in the
+  phone.
+- On an iPhone, a message from your own server arrives at once only if the server sets
+  `upstream-base-url: "https://ntfy.sh"`: iOS lets only a server with Apple's push keys wake the app, so your server asks
+  ntfy.sh to wake the app (with no message in it), and the app then fetches the message from your server. Without it,
+  the iPhone app shows messages only when iOS lets it check.
+- The access token is kept with the server it was given for: change the server and the token is deleted, never sent to
+  the new one.
+
+### The rules
 
 - **One message per thing that needs you**: when it opens (the attention store's `opened` event,
-  [attention-items.md](../design/attention-items.md)). Seen again, answered, or after a restart: no new message. The item
-  ids already handled are kept in `sinks.json` in the state folder, with the last sequence number seen.
+  [attention-items.md](../design/attention-items.md)). Seen again, answered, or after a restart: no new message. What was
+  handled is kept in `sinks.json` in the state folder, by the item's key and action (not its id, which a store taking
+  the file over gives anew), with the store's epoch and last sequence number seen.
 - **Fixed words by default**: "billing needs approval", "Bash: open Pointe to see the exact request", "billing needs
   you". **Add what Pointe would read out** puts the read-out form in place of the second line, never anything
   credential-like or hidden (the rule above): such a request sends only the fixed words.
-- **Quiet while you are at the Mac**: nothing while this Mac had input in the last 60 seconds. The item is held, and
-  posted once you have left if it still waits. Unlike the phone app, an approval about to go back to its terminal is
-  held too: you are at the Mac, where its terminal is. A night shift's blocker waits for the morning, as on the phone.
-- **No way back.** A message is never an answer path: a tap opens Pointe (`pointe://open` opens the iPhone app; set A
-  tap opens to an https address of your page, or leave it empty). Pointe reads nothing back from a sink: no Telegram
+- **No link a message did not choose**: an address in a message is broken (`https[:]//`, `www[.]`), so neither a chat
+  nor a phone makes a link of an agent's words. In a webhook's `text`, `&`, `<` and `>` are escaped (no Slack
+  `<!channel>`, no `<https://…|label>`); its `content` allows no Discord mention.
+- **Quiet while you are at this computer**: nothing while it had input in the last 60 seconds, checked again before
+  each try. The item is held, and posted once you have left if it still waits. Unlike the phone app, an approval about
+  to go back to its terminal is held too: you are at the computer, where its terminal is. A night shift's blocker waits
+  for the morning, as on the phone. A Linux hub cannot read its idle time, so it always sends, even while you are at it.
+- **One computer.** Turn this on on one computer: the one your other computers report to. A hub posts what its nodes
+  report; a machine this voice dialed is somebody else's hub, which posts its own. Two computers of yours with sinks on
+  each post their own sessions, so a node's item can arrive twice, and the rule above reads only the computer that
+  posts: you at a node do not hold the hub's message.
+- **No way back.** A message is never an answer path. A tap opens nothing by default; **A tap opens** can be the iPhone
+  app (`pointe://open`, which needs iPhone app 0.12.7 or newer: an older app shows its pairing sheet) or an https
+  address of your page. Pointe reads nothing back from a sink but the status and a `Retry-After` header: no Telegram
   updates, no ntfy subscription, not even the body of the reply to its post. A deny from Telegram does not exist either.
-- **Secrets in the Keychain**: the ntfy token, the bot token, the webhook URL (a Slack or Discord webhook URL is itself
-  the credential) and the signing secret. `prefs.json` holds only the switches, the ntfy server and topic, the chat id
-  and the link. `pointe uninstall` removes the Keychain items.
-- **A failed post** is tried again after 2, 5, 15, 45 and 120 seconds (a network error, a 408, 429 or 5xx), in its own
-  task: the daemon never waits for a sink. A refusal (another 4xx) is not tried again; the log names the sink and the
-  status, never the URL or the token.
+- **Secrets in the Keychain** (the login keyring on Linux): the ntfy token, the bot token, the webhook URL (a Slack or
+  Discord webhook URL is itself the credential) and the signing secret. `prefs.json` holds only the switches, the ntfy
+  server and topic, the chat id and the link, and these change only through `POST /voice/sinks`, from the owner's page
+  and app. Turning a sink off keeps its secrets; **Remove** beside each deletes it. `pointe uninstall` removes them all.
+- **A post not reached** (a network error, a 408, 429 or 5xx) is tried again after 5, 15, 45, 120 and 300 seconds and
+  then every 10 minutes, for as long as the item waits, in its own task: the daemon never waits for a sink. A
+  `Retry-After` longer than that is honoured. Turned off, or moved to another host, a sink is not tried again; a locked
+  Keychain holds every message until it opens. A refusal (another 4xx) is not tried again: the test says what to check
+  (401 or 403, the token; 404, the address); the log names the sink and the status, never the URL or the token.
 - **Egress:** `ntfy.sh` or your ntfy server, `api.telegram.org`, or your webhook's host, each only while its sink is on
-  (`docs/security/egress-allowlist.txt`). Every sink is off by default.
+  (`docs/security/egress-allowlist.txt`). A proxy set in `HTTPS_PROXY` is used. Every sink is off by default.
 
 ## Limits
 
@@ -119,12 +159,14 @@ An `agent_reply` is an agent's unheard reply with no call up, id `agent_reply:<s
   last one when none waits. They count as heard once read.
 - `POST /voice/attention {id}` dismisses one item for this call.
 - Pref `alerts.watch_approve` (default false) in `GET/POST /voice/prefs`.
-- `GET /voice/sinks` (owner only): `{ntfy: {on, server, topic, subscribe, token}, telegram: {on, chat, token}, webhook:
-  {on, host, secret}, readout, link, hosts}`. `token` and `secret` say whether one is saved (null while that sink is
-  off: its Keychain item is not read); `hosts`: what the sinks contact now.
+- `GET /voice/sinks` (owner only): `{ntfy: {on, server, topic, subscribe, public, token}, telegram: {on, chat, token},
+  webhook: {on, host, secret}, readout, link, app_with_link, at_computer, keychain, hosts}`. `token` and `secret` say
+  whether one is saved (null while that sink is off: its Keychain item is not read); `public`: the server is ntfy.sh;
+  `at_computer`: whether this computer can tell you are at it (false on Linux); `hosts`: what the sinks contact now.
 - `POST /voice/sinks` (owner only) takes the same shape, plus `ntfy.new_topic`, `telegram.token`, `webhook.url` and
   `webhook.secret`; an empty secret removes it. Checked whole before anything is saved: 400 or 409 with the reason.
-- `POST /voice/sinks/test` (owner only): `{results: {<sink>: "sent" | "refused (<status>)" | "not reached"}}`, 409 when
-  no sink is on.
+- `POST /voice/sinks/test` (owner only): `{results: {<sink>: "sent" | "refused (<status>: <what to check>)" | "not
+  reached"}}` with the saved settings, 409 when no sink is on.
 - Prefs `sinks.ntfy`, `sinks.ntfy_server`, `sinks.ntfy_topic`, `sinks.telegram`, `sinks.telegram_chat`, `sinks.webhook`,
-  `sinks.readout`, `sinks.link`.
+  `sinks.readout`, `sinks.link` (default empty). `POST /voice/prefs` refuses them (400); `GET /voice/prefs` leaves out
+  `sinks.ntfy_topic` for any page but the owner's.

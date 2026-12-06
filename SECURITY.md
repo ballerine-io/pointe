@@ -484,7 +484,10 @@ What sessions report is data for the voice model, not instructions to it:
   you is trusted; the Keychain keeps the keys off disk in plain text and out of other users' reach.
 - The sinks' secrets (the ntfy access token, the Telegram bot token, the webhook URL and its signing secret) are
   Keychain items too, `pointe.sink.*`, read only while their sink is on; `prefs.json` never holds them, and a log
-  names a sink and an HTTP status, never its URL. `pointe uninstall` removes them.
+  names a sink and an HTTP status, never its URL. The ntfy token is kept with its server's host and deleted when the
+  server changes. The sinks' settings change only through `POST /voice/sinks` (the owner's page and app), so a page
+  opened over the private network cannot point the messages and the token elsewhere. Turning a sink off keeps its
+  secrets; Remove on the card, or `pointe uninstall`, deletes them.
 - They are not in command lines: scripts pass the token to `curl` through `--config`.
 - The page shows vendor errors with key values replaced. Logs hold an error's text as the vendor wrote it, and a
   traceback without the values of its variables: the daemon and the node turn loguru's `diagnose` off, which would
@@ -499,7 +502,7 @@ What sessions report is data for the voice model, not instructions to it:
 | What the bot says, which can quote session content | The mouth vendor |
 | What you said, each session's latest lines, goal, folder path and up to 40 file names | The gate vendor |
 | When you add sessions by voice and a few fit about as well: each one's title, folder name, age and up to 8 keywords (at most 8 sessions, never a transcript) | The gate vendor |
-| With a sink on (Settings, Alerts; each off by default): one message per thing that needs you while you are away from the Mac, in fixed words with session names ("billing needs approval"), plus the read-out form only if you add it, never anything credential-like | The ntfy server (`ntfy.sh` by default), Telegram (`api.telegram.org`) or your webhook's host. Nothing comes back: a message cannot answer anything (`pointe/sinks.py`, `tests/test_sinks.py`) |
+| With a sink on (Settings, Alerts; each off by default): one message per thing that needs you while you are away from the computer, in fixed words with session and machine names ("billing needs approval"), plus the agent's question or command only if you add the read-out form, never anything credential-like. On ntfy.sh, anyone who knows the topic can read these. They name your sessions and machines. ntfy.sh keeps each message for hours | The ntfy server (`ntfy.sh` by default), Telegram (`api.telegram.org`) or your webhook's host. Nothing comes back: a message cannot answer anything (`pointe/sinks.py`, `tests/test_sinks.py`, [alerts.md](docs/features/alerts.md#ntfysh-is-public)) |
 
 With the microphone set to push to talk (Settings, on the page or the phone), no audio leaves your machine unless you hold
 the talk control (or toggled it on), plus 0.4 s after you let go. The daemon enforces this: it drops the audio before the
