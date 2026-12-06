@@ -54,6 +54,10 @@ the keyring each time it starts. `pointe uninstall` removes it.
 
 The login keyring is open while you are logged in to the desktop (GNOME, KDE and others run a Secret Service). Over SSH
 it works while you are also logged in at the desktop. A locked keyring cannot be read, and Pointe does not wait for it.
+`secret-tool` answers a locked keyring and a missing key the same way (no key, exit 1), so on Linux a locked keyring
+usually shows as no key: Pointe says **Add a voice**, not "can't read its key" as on a Mac. Only an unlock prompt left
+unanswered past the read's time limit shows as "can't read its key". Unlock the keyring and start a call (or
+`pointe restart`) before you save the key again.
 
 **With no keyring** (a server with no desktop, CI), give the key in the environment of the one command that starts
 Pointe, from your own secret store:
