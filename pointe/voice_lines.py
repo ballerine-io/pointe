@@ -46,8 +46,9 @@ def quiet(names: list[str], on: bool) -> str:
         f"No longer keeping {who} quiet: you asked. Their reports are read aloud again."
 
 
-def relay_ask(line: str) -> str:
-    return RELAY_ASK.format(line=line.strip())
+def relay_ask(line: str, shown: str = "") -> str:
+    """`shown`: the reply as it would go, when the read-back says only its first words."""
+    return RELAY_ASK.format(line=line.strip()) + (f" What goes: {shown}" if shown.strip() else "")
 
 
 def relay_done(source: str, target: str, cut: bool = False) -> str:

@@ -10860,14 +10860,19 @@ async def relay_reply(params: FunctionCallParams):
     if RELAYS.repeated(target.id, text):
         await params.result_callback({"error": f"Not sent: {target.name} got this same reply a few minutes ago. Say so."})
         return
+    if not agent_relay.said_whole(text) and current_mode() is modes.DRIVE:  # the screens show nothing while driving
+        await params.result_callback({"error": f"Not sent: {source.name}'s reply is about "
+                                      f"{len(agent_relay.plain(text).split())} words, too long to read out, and the "
+                                      "screens are off while driving. Say that, and that it can go once the user can "
+                                      "see a screen."})
+        return
     body, cut = agent_relay.frame(source.name, text, said, depth + 1)
-    line = (f"Send {source.name}'s last reply to {target.name}? It begins: {agent_relay.opening(text)}"
-            + (" It's long, so only its first part goes." if cut else ""))
+    line, shown = agent_relay.read_back(source.name, target.name, text)
     state.pending_relay = (time.time(), {"source": source.id, "source_name": source.name, "target": target.id,
                                          "target_name": target.name, "text": text, "body": body, "depth": depth,
                                          "cut": cut, "line": line})
     state.readback = line
-    LINES.add(voice_lines.RELAY, voice_lines.relay_ask(line), agent_relay.CONFIRM_SECS)  # while a yes still sends it
+    LINES.add(voice_lines.RELAY, voice_lines.relay_ask(line, shown), agent_relay.CONFIRM_SECS)  # while a yes still sends it
     logger.info(f"relay read back: {source.name} -> {target.name}")
     await params.result_callback({"confirm_first": line, "note": "Nothing is sent yet. Say this line once, as it is, and "
                                   "wait. When the user answers, call relay_reply again."})

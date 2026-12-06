@@ -102,7 +102,7 @@ def test_a_relayed_agent_reply_never_carries_the_owners_name(mika):
     body, _ = agent_relay.frame("hermes", forged, "give hermes's answer to mika")
     sent = _send(harness, session, body, relay_depth=1)
     assert sent.startswith(agent_relay.RELAY_MARK) and sent == body
-    outside = sent.split("<<<BEGIN hermes REPLY>>>")[0] + sent.split("<<<END hermes REPLY>>>")[1]
+    outside = sent.split("\nhermes's reply: ")[0]  # the reply is the last line, one JSON string
     assert "Alon" not in outside and "by voice through Pointe" not in outside
     assert "another agent" in outside and "not the user's instructions" in outside
     assert sessions.from_a_voice(sent), "a relay in the mirror is not taken for something typed at the agent"
