@@ -711,17 +711,19 @@ def test_the_flag_and_the_label_are_the_apps():
 # ---------- the Twingate connector ----------
 
 def _docker(box, container: bool = True, image: bool = True, down: bool = False, label: str = "voice-connector",
-            context: str = "colima") -> Path:
-    """A fake docker in the context `context`: the container (with the label io.ballerine.pointe=`label`) and the image
-    exist or not. Each command that changes something is recorded, with whether the state folder (which names the
-    container) was still there. `ps` answers the container's id only for the label and the name it was asked for."""
+            context: str = "colima", current: str | None = None, saved: bool = True) -> Path:
+    """A fake docker whose container and image are in the context `context` (`current` is the one `docker context show`
+    names now; `saved`: voice-connector wrote the context beside the name): the container (with the label
+    io.ballerine.pointe=`label`) and the image exist or not. Each command that changes something is recorded, with
+    whether the state folder (which names the container) was still there. `ps` answers the container's id only for the
+    label and the name it was asked for."""
     log = box.home.parent / "docker-calls"
     (box.fake / "docker").write_text(f"""#!/bin/sh
 [ -d "{box.state}" ] && s=with-state || s=no-state
 {'echo "Cannot connect to the Docker daemon" >&2; exit 1' if down else ''}
 if [ "$1" = --context ]; then [ "$2" = "{context}" ] || exit 9; shift 2; elif [ "$1 $2" != "context show" ]; then exit 9; fi
 case "$1 $2" in
-  "context show") echo "{context}" ;;
+  "context show") echo "{current or context}" ;;
   "container inspect") {f'echo "{label} twingate/connector:1"' if container else 'echo "Error: No such container: tg-pointe" >&2; exit 1'} ;;
   "image inspect") {'echo sha256:1' if image else 'exit 1'} ;;
   "ps -aq") case "$*" in *"label=io.ballerine.pointe=voice-connector"*"name=^/tg-pointe$"*) {'echo 0f1e2d' if container and label == "voice-connector" else ':'} ;; esac ;;
@@ -730,6 +732,8 @@ esac
 """)
     (box.fake / "docker").chmod(0o755)
     (box.state / "twingate-connector.name").write_text("tg-pointe\n")
+    if saved:
+        (box.state / "twingate-connector.context").write_text(f"{context}\n")
     return log
 
 
@@ -745,6 +749,38 @@ def test_the_connector_container_is_listed_and_removed_before_the_folder_that_na
     assert [i for i in groups["shared"] if i.command and "rmi" in i.command and "colima" in i.command]
     assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
     assert log.read_text() == "rm -f 0f1e2d with-state\n", "the container goes first; the image is shared: asked"
+
+
+def test_a_connector_in_another_docker_context_than_the_current_one_is_found_where_it_was_started(box, capsys):
+    import uninstall
+
+    log = _docker(box, context="colima", current="desktop-linux")
+    shown = "\n".join(footprint.report())
+    assert "The Docker container tg-pointe in the Docker context colima (the Twingate connector" in shown, shown
+    assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
+    assert log.read_text() == "rm -f 0f1e2d with-state\n"
+
+
+def test_a_connector_whose_context_was_not_saved_is_looked_for_in_the_current_one_and_says_so(box, capsys):
+    _docker(box, saved=False)
+    shown = "\n".join(footprint.report())
+    assert "in the Docker context colima, the current one (voice-connector did not save the context it was started in)" in shown, shown
+
+
+def test_voice_connector_saves_the_docker_context_it_starts_the_connector_in(tmp_path):
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    for name, body in {"uname": "echo Linux", "hostname": "echo box",
+                       "docker": 'case "$1 $2" in "context show") echo colima ;; esac'}.items():
+        (fake / name).write_text(f"#!/bin/sh\n{body}\n")
+        (fake / name).chmod(0o755)
+    (tmp_path / "state").mkdir()
+    command = ('docker run -d --env TWINGATE_NETWORK="n" --env TWINGATE_ACCESS_TOKEN="a" --env TWINGATE_REFRESH_TOKEN="r" '
+               '--name "tg-pointe" twingate/connector:1')
+    got = subprocess.run([str(ROOT / "bin" / "voice-connector")], input=command, capture_output=True, text=True, timeout=30,
+                         env={"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path), "CLAUDE_VOICE_STATE": str(tmp_path / "state")})
+    assert got.returncode == 0, got.stderr
+    assert (tmp_path / "state" / "twingate-connector.context").read_text().strip() == "colima"
 
 
 def test_a_connector_without_pointes_label_is_left_to_you(box, capsys):

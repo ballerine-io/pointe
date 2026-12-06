@@ -435,21 +435,28 @@ _RM_LABELLED = ('ids="$("$1" --context "$2" ps -aq --filter "label=$4" --filter 
 def connector_items() -> tuple[list[Item], list[Item]]:
     """The Twingate connector `voice-connector` started for phone access: a Docker container that Docker starts again
     after every restart until it is removed (--restart=unless-stopped), and its image. Its name is in the state folder,
-    so it is removed before the folder goes. Docker is asked only when that name is there, in the context `docker
-    context show` names (a Mac may have several: Docker Desktop, Colima), and the container is removed only if it
-    carries CONNECTOR_LABEL. One without it (started before the label) is probably Pointe's: a step by hand."""
+    so it is removed before the folder goes. Docker is asked only when that name is there, in the context
+    voice-connector saved beside it (else the current one, said), as a Mac may have several (Docker Desktop, Colima);
+    the container is removed only if it carries CONNECTOR_LABEL. One without it (started before the label) is probably
+    Pointe's: a step by hand."""
     try:
         name = (state() / "twingate-connector.name").read_text().strip()
     except OSError:
         return [], []
     if not re.fullmatch(r"[\w.-]+", name):
         return [], []
-    shown = _docker("context", "show")
-    context = shown.stdout.strip() if shown is not None and shown.returncode == 0 else ""
+    try:
+        context, current = (state() / "twingate-connector.context").read_text().strip(), ""
+    except OSError:  # started by a voice-connector that did not save it: the current one, said
+        shown = _docker("context", "show")
+        context = shown.stdout.strip() if shown is not None and shown.returncode == 0 else ""
+        current = ", the current one (voice-connector did not save the context it was started in)"
+    if not re.fullmatch(r"[\w.+-]+", context):
+        context = ""
     key, value = CONNECTOR_LABEL.split("=", 1)
     got = _docker("--context", context, "container", "inspect", "--format",
                   f'{{{{index .Config.Labels "{key}"}}}} {{{{.Config.Image}}}}', name) if context else None
-    what = (f"The Docker container {name} in the Docker context {context} (the Twingate connector voice-connector "
+    what = (f"The Docker container {name} in the Docker context {context}{current} (the Twingate connector voice-connector "
             f"started; Docker starts it again until it is removed)")
     if got is None or (got.returncode and "no such" not in (got.stderr + got.stdout).lower()):
         return [Item(f"The Docker container {name} (the Twingate connector voice-connector started)",
