@@ -320,7 +320,7 @@ def test_a_machine_added_elsewhere_shows_its_card_in_the_conversation():
         await page.cdp("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "text": "\r"})
         await page.cdp("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13})
         assert await until(page, "!document.querySelector('#disclosure .ask')")
-        return said, posts(stub, "/voice/machines/add")
+        return said, await stub.posted("/voice/machines/add", 1)  # the card closes first, the POST goes after it
     said, sent = asyncio.run(on_page(status, steps))
     assert said == "Your voice sends the transcripts of the sessions on avi-box to no outside service. Avi sees this list next to your name."
     assert sent == [{"seen": "avi-box"}]
