@@ -1,73 +1,104 @@
 {
  "version": "v0",
- "status_keys": [
-  "active",
-  "addressed",
-  "agents",
-  "agents_setting",
-  "attach_pending",
-  "attention",
-  "beta",
-  "brain_dump",
-  "briefing",
-  "call",
-  "can_invite",
-  "challenge",
-  "conflicts",
-  "connected",
-  "dictionary",
-  "direct",
-  "drive",
-  "first_call",
-  "hearing",
-  "held",
-  "hold",
-  "idle_hangup",
-  "invite",
-  "invite_ended",
-  "jobs",
-  "keep_awake",
-  "key_refused",
-  "keys",
-  "local",
-  "mac_idle_secs",
-  "machines",
-  "meeting",
-  "mode",
-  "mode_state",
-  "monologue",
-  "night_shift",
-  "notes",
-  "oldest_phone_protocol",
-  "phase",
-  "phone_listener",
-  "phone_protocol",
-  "phones",
-  "polish",
-  "problem",
-  "ptt",
-  "quick",
-  "reading",
-  "recent",
-  "router",
-  "routes",
-  "sessions",
-  "shift_pending",
-  "show_on_phone",
-  "showing",
-  "shown_earlier",
-  "speaking",
-  "start_pending",
-  "starting",
-  "talk",
-  "talk_command",
-  "tokens",
-  "vendor_fault",
-  "version",
-  "voice_lines",
-  "voice_lock",
-  "whisper"
- ],
+ "status": {
+  "active": "null",
+  "addressed": "null",
+  "agents": "object",
+  "agents_setting": "object",
+  "attach_pending": "null",
+  "attention": "list",
+  "beta": "bool",
+  "brain_dump": "null",
+  "briefing": "object",
+  "call": "object",
+  "can_invite": "bool",
+  "challenge": "null",
+  "conflicts": "list",
+  "connected": "bool",
+  "dictionary": "object",
+  "direct": "null",
+  "drive": "object",
+  "first_call": "bool",
+  "hearing": "string",
+  "held": "object",
+  "hold": "null",
+  "idle_hangup": "bool",
+  "invite": "null",
+  "invite_ended": "null",
+  "jobs": "object",
+  "keep_awake": "object",
+  "key_refused": "null",
+  "keys": "object",
+  "local": "object",
+  "mac_idle_secs": "null",
+  "machines": "list",
+  "meeting": "null",
+  "mode": "string",
+  "mode_state": "object",
+  "monologue": "null",
+  "night_shift": "null",
+  "notes": "object",
+  "oldest_phone_protocol": "number",
+  "phase": "null",
+  "phone_listener": "bool",
+  "phone_protocol": "number",
+  "phones": "object",
+  "polish": "bool",
+  "problem": "null",
+  "ptt": "object",
+  "quick": "object",
+  "reading": "object",
+  "recent": "list",
+  "router": "string",
+  "routes": "list",
+  "sessions": "list",
+  "shift_pending": "null",
+  "show_on_phone": "bool",
+  "showing": "null",
+  "shown_earlier": "list",
+  "speaking": "null",
+  "start_pending": "null",
+  "starting": "list",
+  "talk": "list",
+  "talk_command": "string",
+  "tokens": "null",
+  "vendor_fault": "null",
+  "version": "string",
+  "voice_lines": "list",
+  "voice_lock": "object",
+  "whisper": "object"
+ },
+ "messages": {
+  "call": [
+   "codec",
+   "grace",
+   "resume",
+   "resumed"
+  ],
+  "duck": [
+   "gain"
+  ],
+  "handoff": [
+   "machine"
+  ],
+  "interrupt": [],
+  "phase": [
+   "name",
+   "session"
+  ],
+  "ping": [
+   "heard_ms",
+   "id",
+   "rtt_ms"
+  ],
+  "ptt": [
+   "by",
+   "open"
+  ],
+  "reading": [
+   "on"
+  ]
+ },
  "routes": [
   {
    "method": "GET",
@@ -76,7 +107,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "GET",
@@ -85,7 +116,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -94,13 +125,23 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "cancel",
-    "confirm",
-    "join",
-    "pick",
-    "reopen"
-   ]
+   "body_keys": {
+    "cancel": {
+     "required": false
+    },
+    "confirm": {
+     "required": false
+    },
+    "join": {
+     "required": false
+    },
+    "pick": {
+     "required": false
+    },
+    "reopen": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -109,7 +150,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -118,13 +159,23 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "agent",
-    "kind",
-    "name",
-    "secret",
-    "url"
-   ]
+   "body_keys": {
+    "agent": {
+     "required": false
+    },
+    "kind": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "secret": {
+     "required": false
+    },
+    "url": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -133,9 +184,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "name"
-   ]
+   "body_keys": {
+    "name": {
+     "required": false
+    }
+   }
   },
   {
    "method": "DELETE",
@@ -146,7 +199,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "GET",
@@ -157,7 +210,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -168,7 +221,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -179,7 +232,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "GET",
@@ -188,7 +241,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -197,12 +250,20 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "decision",
-    "request_id",
-    "session",
-    "via"
-   ]
+   "body_keys": {
+    "decision": {
+     "required": false
+    },
+    "request_id": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    },
+    "via": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -215,7 +276,7 @@
    },
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -224,9 +285,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "id"
-   ]
+   "body_keys": {
+    "id": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -235,7 +298,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -244,12 +307,20 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "action",
-    "length",
-    "scope",
-    "since"
-   ]
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "length": {
+     "required": false
+    },
+    "scope": {
+     "required": false
+    },
+    "since": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -258,7 +329,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -267,7 +338,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "WEBSOCKET",
@@ -282,9 +353,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "action"
-   ]
+   "body_keys": {
+    "action": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -293,11 +366,17 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "action",
-    "id",
-    "side"
-   ]
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    },
+    "side": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -306,7 +385,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -315,9 +394,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "text"
-   ]
+   "body_keys": {
+    "text": {
+     "required": false
+    }
+   }
   },
   {
    "method": "DELETE",
@@ -330,7 +411,7 @@
    },
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "GET",
@@ -339,7 +420,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -348,13 +429,23 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "action",
-    "lang",
-    "session",
-    "term",
-    "to"
-   ]
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "lang": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    },
+    "term": {
+     "required": false
+    },
+    "to": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -363,10 +454,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "do",
-    "text"
-   ]
+   "body_keys": {
+    "do": {
+     "required": false
+    },
+    "text": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -375,10 +470,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "id",
-    "name"
-   ]
+   "body_keys": {
+    "id": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -387,9 +486,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "on"
-   ]
+   "body_keys": {
+    "on": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -398,12 +499,20 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "action",
-    "session",
-    "text",
-    "to"
-   ]
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    },
+    "text": {
+     "required": false
+    },
+    "to": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -414,7 +523,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "GET",
@@ -423,7 +532,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -432,9 +541,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "action"
-   ]
+   "body_keys": {
+    "action": {
+     "required": false
+    }
+   }
   },
   {
    "method": "WEBSOCKET",
@@ -449,10 +560,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "code",
-    "vendors"
-   ]
+   "body_keys": {
+    "code": {
+     "required": false
+    },
+    "vendors": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -461,7 +576,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -470,10 +585,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "cancel",
-    "name"
-   ]
+   "body_keys": {
+    "cancel": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -482,7 +601,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -491,9 +610,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "name"
-   ]
+   "body_keys": {
+    "name": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -502,9 +623,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "resume"
-   ]
+   "body_keys": {
+    "resume": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -513,9 +636,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "vendor"
-   ]
+   "body_keys": {
+    "vendor": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -524,9 +649,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "on"
-   ]
+   "body_keys": {
+    "on": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -535,11 +662,17 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "line",
-    "name",
-    "seen"
-   ]
+   "body_keys": {
+    "line": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "seen": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -548,20 +681,44 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "action",
-    "auto_lookups",
-    "brief",
-    "consent",
-    "decision",
-    "label",
-    "mode",
-    "name",
-    "session",
-    "sessions",
-    "text",
-    "transcript"
-   ]
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "auto_lookups": {
+     "required": false
+    },
+    "brief": {
+     "required": false
+    },
+    "consent": {
+     "required": false
+    },
+    "decision": {
+     "required": false
+    },
+    "label": {
+     "required": false
+    },
+    "mode": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    },
+    "sessions": {
+     "required": false
+    },
+    "text": {
+     "required": false
+    },
+    "transcript": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -570,7 +727,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -579,9 +736,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "mode"
-   ]
+   "body_keys": {
+    "mode": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -594,7 +753,7 @@
    },
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -603,16 +762,32 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "cancel",
-    "confirm",
-    "folder",
-    "harness",
-    "machine",
-    "name",
-    "permissions",
-    "prompt"
-   ]
+   "body_keys": {
+    "cancel": {
+     "required": false
+    },
+    "confirm": {
+     "required": false
+    },
+    "folder": {
+     "required": false
+    },
+    "harness": {
+     "required": false
+    },
+    "machine": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "permissions": {
+     "required": false
+    },
+    "prompt": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -625,7 +800,7 @@
    },
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -634,14 +809,26 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "action",
-    "hours",
-    "id",
-    "items",
-    "messages",
-    "notify"
-   ]
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "hours": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    },
+    "items": {
+     "required": false
+    },
+    "messages": {
+     "required": false
+    },
+    "notify": {
+     "required": false
+    }
+   }
   },
   {
    "method": "WEBSOCKET",
@@ -656,11 +843,17 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "code",
-    "name",
-    "os"
-   ]
+   "body_keys": {
+    "code": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "os": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -682,7 +875,7 @@
    },
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -691,10 +884,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "accept",
-    "state"
-   ]
+   "body_keys": {
+    "accept": {
+     "required": false
+    },
+    "state": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -703,9 +900,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "event"
-   ]
+   "body_keys": {
+    "event": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -714,7 +913,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -723,10 +922,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "grant",
-    "name"
-   ]
+   "body_keys": {
+    "grant": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -735,7 +938,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -744,12 +947,20 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "another_voice",
-    "cancel",
-    "grant",
-    "name"
-   ]
+   "body_keys": {
+    "another_voice": {
+     "required": false
+    },
+    "cancel": {
+     "required": false
+    },
+    "grant": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -758,9 +969,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "name"
-   ]
+   "body_keys": {
+    "name": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -769,7 +982,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -778,7 +991,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -791,13 +1004,23 @@
     }
    },
    "body": {},
-   "body_keys": [
-    "channel_url",
-    "description",
-    "input_preview",
-    "request_id",
-    "tool_name"
-   ]
+   "body_keys": {
+    "channel_url": {
+     "required": false
+    },
+    "description": {
+     "required": true
+    },
+    "input_preview": {
+     "required": true
+    },
+    "request_id": {
+     "required": true
+    },
+    "tool_name": {
+     "required": true
+    }
+   }
   },
   {
    "method": "POST",
@@ -810,12 +1033,20 @@
     }
    },
    "body": {},
-   "body_keys": [
-    "cwd",
-    "session_id",
-    "tool_input",
-    "tool_name"
-   ]
+   "body_keys": {
+    "cwd": {
+     "required": false
+    },
+    "session_id": {
+     "required": false
+    },
+    "tool_input": {
+     "required": false
+    },
+    "tool_name": {
+     "required": false
+    }
+   }
   },
   {
    "method": "WEBSOCKET",
@@ -830,7 +1061,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -839,11 +1070,17 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "cancel",
-    "host",
-    "kind"
-   ]
+   "body_keys": {
+    "cancel": {
+     "required": false
+    },
+    "host": {
+     "required": false
+    },
+    "kind": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -852,11 +1089,17 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "code",
-    "device",
-    "id"
-   ]
+   "body_keys": {
+    "code": {
+     "required": false
+    },
+    "device": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -869,7 +1112,7 @@
    },
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -878,10 +1121,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "all",
-    "id"
-   ]
+   "body_keys": {
+    "all": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -890,9 +1137,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "on"
-   ]
+   "body_keys": {
+    "on": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -901,7 +1150,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -910,11 +1159,17 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "sessions.folders",
-    "voice.speed",
-    "voice_lock"
-   ]
+   "body_keys": {
+    "sessions.folders": {
+     "required": false
+    },
+    "voice.speed": {
+     "required": false
+    },
+    "voice_lock": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -923,9 +1178,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "through"
-   ]
+   "body_keys": {
+    "through": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -934,9 +1191,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "on"
-   ]
+   "body_keys": {
+    "on": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -949,24 +1208,56 @@
     }
    },
    "body": {},
-   "body_keys": [
-    "approvals",
-    "attached",
-    "auto",
-    "channel_url",
-    "config_dir",
-    "cwd",
-    "harness",
-    "harness_data",
-    "id",
-    "inbox_socket",
-    "inbox_token",
-    "name",
-    "name_given",
-    "pid",
-    "start",
-    "transcript"
-   ]
+   "body_keys": {
+    "approvals": {
+     "required": false
+    },
+    "attached": {
+     "required": false
+    },
+    "auto": {
+     "required": false
+    },
+    "channel_url": {
+     "required": false
+    },
+    "config_dir": {
+     "required": false
+    },
+    "cwd": {
+     "required": true
+    },
+    "harness": {
+     "required": false
+    },
+    "harness_data": {
+     "required": false
+    },
+    "id": {
+     "required": true
+    },
+    "inbox_socket": {
+     "required": false
+    },
+    "inbox_token": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "name_given": {
+     "required": false
+    },
+    "pid": {
+     "required": false
+    },
+    "start": {
+     "required": false
+    },
+    "transcript": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -975,10 +1266,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "name",
-    "new_name"
-   ]
+   "body_keys": {
+    "name": {
+     "required": false
+    },
+    "new_name": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -987,10 +1282,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "client_id",
-    "text"
-   ]
+   "body_keys": {
+    "client_id": {
+     "required": false
+    },
+    "text": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -999,10 +1298,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "id",
-    "session"
-   ]
+   "body_keys": {
+    "id": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -1011,9 +1314,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "id"
-   ]
+   "body_keys": {
+    "id": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -1022,10 +1327,14 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "private",
-    "session"
-   ]
+   "body_keys": {
+    "private": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -1034,7 +1343,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "GET",
@@ -1043,7 +1352,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -1052,9 +1361,11 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "name"
-   ]
+   "body_keys": {
+    "name": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",
@@ -1063,7 +1374,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -1072,11 +1383,17 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "action",
-    "device",
-    "level"
-   ]
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "device": {
+     "required": false
+    },
+    "level": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -1085,7 +1402,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -1094,16 +1411,32 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "favourite",
-    "language",
-    "mouth",
-    "on",
-    "pick_for",
-    "sample",
-    "voice",
-    "who"
-   ]
+   "body_keys": {
+    "favourite": {
+     "required": false
+    },
+    "language": {
+     "required": false
+    },
+    "mouth": {
+     "required": false
+    },
+    "on": {
+     "required": false
+    },
+    "pick_for": {
+     "required": false
+    },
+    "sample": {
+     "required": false
+    },
+    "voice": {
+     "required": false
+    },
+    "who": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",
@@ -1112,7 +1445,7 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": []
+   "body_keys": {}
   },
   {
    "method": "POST",
@@ -1121,12 +1454,20 @@
    "query": {},
    "headers": {},
    "body": {},
-   "body_keys": [
-    "language",
-    "speed",
-    "voice",
-    "who"
-   ]
+   "body_keys": {
+    "language": {
+     "required": false
+    },
+    "speed": {
+     "required": false
+    },
+    "voice": {
+     "required": false
+    },
+    "who": {
+     "required": false
+    }
+   }
   }
  ]
 }

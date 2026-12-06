@@ -162,6 +162,10 @@ jobs:
             security dump-keychain login.keychain | awk '/^keychain:/ {n++} END {print n+0, "items"}'; } | tee "$RUNNER_TEMP/login-after"
           diff "$RUNNER_TEMP/login-before" "$RUNNER_TEMP/login-after"
           if ls -d /tmp/pointe-keychain-* 2>/dev/null; then echo "a throwaway keychain was left behind"; exit 1; fi
+      # docs/security/footprint.md, "What the hooks cost": the same numbers on a Mac with nothing else running.
+      - name: What the Claude Code hooks cost
+        if: ${{ !cancelled() }}
+        run: python3 tools/hook_cost.py --runs 300 | tee -a "$GITHUB_STEP_SUMMARY"
   # docs/security/supply-chain.md. Fails on an unpinned action, a lockfile that drifted from pyproject.toml, a package
   # missing from docs/security/dependencies-allowlist.txt, a URL to a host missing from docs/security/egress-allowlist.txt,
   # an install path that resolves unpinned, a download without a hash, or a known vulnerability in any locked version.
