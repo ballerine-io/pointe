@@ -61,7 +61,7 @@ struct API {
         var quick: QuickStatus? // quick settings (QuickSettings.swift); nil from a Mac before them
         let meeting: Meeting?   // on, or ended and not yet discarded; nil otherwise
         let notes: NotesVersion?
-        let attention: [Attention]?
+        var attention: [Attention]?
         let ptt: PTTStatus?     // push to talk; nil from a Mac without it
         var voice_lock: VoiceLock?  // the owner-voice lock; nil from a Mac without it, and the app hides the feature
         var conflicts: [Conflict]?  // two sessions that disagree (Conflicts.swift); nil from a Mac without the alarm

@@ -27,6 +27,28 @@ final class DemoTests: XCTestCase {
         XCTAssertTrue(hebrew(Demo.source(.machines)), "the default keeps its Hebrew session: the right-to-left checks read it")
     }
 
+    /// A session that waits on the user's words shows "needs you" on its chip; the Mac sends an attention entry with it,
+    /// so the inbox lists it and every count counts it. Each demo screen does the same: no chip disagrees with a count.
+    func testEveryDemoSessionThatNeedsYouIsAnItem() throws {
+        for screen in Demo.Screen.allCases {
+            let status = try XCTUnwrap(Demo.make(screen)?.status, "\(screen)")
+            let listed = Set(InboxModel.make(status).needsYou.map(\.session))
+            for s in status.sessions where !s.working && !s.waiting && !(s.needs ?? "").isEmpty {
+                XCTAssertTrue(listed.contains(s.name), "\(screen): \(s.name) needs you, and is no item")
+            }
+        }
+    }
+
+    func testTheMachinesDemoCountsTheRequestAndTheQuestion() throws {
+        let status = try XCTUnwrap(Demo.make(.machines)?.status)
+        let machines = MachineView(status)
+        XCTAssertEqual(machines.needingYou(), 2, "shop devbox's request and api's question")
+        XCTAssertEqual(machines.needingYou("devbox"), 2)
+        XCTAssertEqual(machines.needingYou("studio"), 0)
+        XCTAssertEqual(Demo.make(.call)?.status.attention?.filter { $0.kind == "question" }.map(\.session), ["river-lantern"])
+        XCTAssertEqual(Demo.make(.conflict)?.status.attention?.map(\.kind), ["conflict", "question"], "a screen's own entries stay")
+    }
+
     /// The scoped yes's UI tests: two requests approved again, one used three times and one not yet.
     func testTheScopedYesScreenHasTwoRequestsApprovedAgain() throws {
         let scoped = try XCTUnwrap(Demo.make(.scopedYes)?.status.sessions.first?.approving_again)

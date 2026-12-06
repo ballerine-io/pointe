@@ -60,10 +60,26 @@ struct Demo {
     static func make(_ screen: Screen, english: Bool = false) -> Demo? {
         let json = english ? inEnglish(source(screen)) : source(screen)
         guard var status = try? JSONDecoder().decode(API.Status.self, from: Data(json.utf8)) else { return nil }
+        status.attention = withQuestions(status)
         if status.reading == nil { status.reading = API.ReadingStatus(on: false) }  // every screen: a Mac with the mute button
         if status.quick == nil { status.quick = .demo }  // and with quick settings
         let notes = (try? JSONDecoder().decode([API.Note].self, from: Data(notesJSON.utf8))) ?? []
         return Demo(screen: screen, status: status, notes: [.meeting, .meetingHand, .meetingEnd].contains(screen) ? notes : [])
+    }
+
+    /// The attention entries a Mac sends with the screen's sessions: a session done with its turn that waits on the user's
+    /// words (`needs`, no request) has a question entry (alerts.question_alert), and only an entry is an item the inbox
+    /// lists and every count counts. A fixture names the session's `needs`; this adds its entry, as the daemon does.
+    static func withQuestions(_ status: API.Status) -> [API.Attention]? {
+        let entries = status.attention ?? []
+        let listed = Set(entries.compactMap(\.session))
+        let since = (Date().timeIntervalSince1970 - 300).rounded()
+        let questions = status.sessions.filter { !$0.working && !$0.waiting && !($0.needs ?? "").isEmpty && !listed.contains($0.name) }.map { s in
+            API.Attention(id: "question:\(s.name):\(Int(since))", kind: "question", text: s.needs, session: s.name,
+                          title: "\(s.name) needs you", body: s.needs, approvable: false, at: since,
+                          item: "demo-\(s.name)", trust: "reported", action_digest: "demo-digest-\(s.name)")
+        }
+        return questions.isEmpty ? status.attention : entries + questions
     }
 
     /// The status a screen shows, as the Mac would send it.
