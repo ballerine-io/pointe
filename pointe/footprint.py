@@ -204,8 +204,14 @@ def key_items(in_keychain) -> tuple[list[Item], list[Item]]:
     names += [agent_prefix() + a + suffix for a in saved_agents() for suffix in ("", DEVICE_SUFFIX)]
     found = [(n, None) for n in dict.fromkeys(names) if in_keychain(n)]
     scanned = keychain_entries()
-    # an item found by its name needs no account: deleting by name takes it
-    found += [(n, a if n == APP_PAIRING else None) for n, a in scanned if is_pointes(n)]
+    accounts: dict[str, set] = {}
+    for n, a in scanned:
+        accounts.setdefault(n, set()).add(a)
+    # An item found by its name needs no account: deleting by name takes it. A name under several accounts does, as
+    # `security delete-generic-password -s` takes only the first; the pairings always name their machine.
+    each = {n for n, accs in accounts.items() if n == APP_PAIRING or len(accs) > 1}
+    found = [(n, a) for n, a in found if n not in each]
+    found += [(n, a if n in each else None) for n, a in scanned if is_pointes(n)]
     found = list(dict.fromkeys(found))
     found.sort(key=lambda e: (e[0] != APP_PAIRING, e[0] if e[0] == APP_PAIRING else "", e[1] is None))  # accounts first
     own = [Item(f"{store} {n} ({_key_label(n, a)}{', for ' + a if a and n != APP_PAIRING else ''})", keychain=n, account=a)
@@ -310,12 +316,13 @@ def login_items(apps: list[Path]) -> list[Item]:
     items = []
     named = (f"login items, when turned on: Open at login, and Keep Pointe running (the launch agent {LAUNCH_AGENT}); "
              f"System Settings lists them under General, Login Items & Extensions")
-    app = next((a for a in apps if _executable(a)), None)
-    if app is not None and supports_unregister(app):
-        items.append(Item(f"{app}'s {named}", command=(str(_executable(app)), UNREGISTER_FLAG), timeout=10))
-    elif app is not None:
-        items.append(Item(f"{app}'s {named}. This version of the app cannot remove them itself", by_hand=LOGIN_ITEMS_STEP))
-    elif _mac_app_used():
+    found = [a for a in apps if _executable(a)]  # each copy registers its own Open at login
+    for app in found:
+        if supports_unregister(app):
+            items.append(Item(f"{app}'s {named}", command=(str(_executable(app)), UNREGISTER_FLAG), timeout=10))
+        else:
+            items.append(Item(f"{app}'s {named}. This version of the app cannot remove them itself", by_hand=LOGIN_ITEMS_STEP))
+    if not found and _mac_app_used():
         items.append(Item(f"The Mac app's {named}. The app is gone; macOS may keep them",
                           by_hand=LOGIN_ITEMS_STEP.split("; or, after, ")[1]))
     if launch_agent_loaded():

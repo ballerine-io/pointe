@@ -475,6 +475,24 @@ def test_keychain_items_are_found_by_name_only():
     assert footprint.entries(linux) == [("pointe.agent.Claw.device", "a")]
 
 
+def test_a_pointe_item_saved_twice_under_two_accounts_is_deleted_once_per_account(box, capsys):
+    """`security delete-generic-password -s` deletes the first item of that name only: a key saved twice (two
+    accounts) would be left behind while the run said done."""
+    import uninstall
+
+    dump = "".join(f'keychain: "/Users/a/Library/Keychains/login.keychain-db"\nclass: "genp"\nattributes:\n    "acct"<blob>="{a}"\n    "svce"<blob>="pointe.openai-api-key"\n'
+                   for a in ("alon", "work"))
+    box.monkeypatch.setattr(footprint, "keychain_entries", lambda: footprint.entries(dump))
+    box.monkeypatch.setattr(footprint, "_in_keychain", lambda name: name == "pointe.openai-api-key")
+    assert [(i.keychain, i.account) for i in uninstall.plan()["keys"]] == [
+        ("pointe.openai-api-key", "alon"), ("pointe.openai-api-key", "work")]
+    log = _logging(box, "security", "secret-tool")
+    box.monkeypatch.setattr(uninstall.sys, "platform", "darwin")
+    assert uninstall.main(["--yes", "--delete-keys"]) == 0, capsys.readouterr().out
+    assert [c.rsplit(" ", 1)[0] for c in log.read_text().splitlines()] == [
+        "delete-generic-password -s pointe.openai-api-key -a alon", "delete-generic-password -s pointe.openai-api-key -a work"]
+
+
 def test_only_names_of_pointes_own_shapes_are_deleted_and_another_pointe_name_is_only_listed(box, capsys):
     """Pointe's items: pointe.<vendor>-api-key, pointe.agent.*, pointe.<12 hex>.*, pointe.sink.*, and the Mac app's
     io.ballerine.pointe.* (its pairings with other machines, one item per machine). Any other name starting with pointe. may be
@@ -692,6 +710,22 @@ def test_the_login_items_are_unregistered_by_the_app_before_it_is_deleted(box, c
     assert log.read_text() == f"{footprint.UNREGISTER_FLAG} app-there\n", "unregistered while the app is there"
     assert launchd.read_text().strip() == f"gui/{os.getuid()}/{footprint.LAUNCH_AGENT}"
     assert not (box.home / "Applications" / "Pointe.app").exists() and "Login Items & Extensions" in out
+
+
+def test_each_copy_of_the_app_unregisters_its_own_login_items(box, capsys):
+    """~/Applications and /Applications may each hold a Pointe.app, and each registers its own Open at login."""
+    import uninstall
+
+    system = box.home.parent / "system-apps"
+    system.mkdir()
+    box.monkeypatch.setenv("POINTE_SYSTEM_APPLICATIONS", str(system))
+    log = _mac_app(box, box.home / "Applications")
+    _mac_app(box, system)
+    unregister = [i for i in footprint.plan()["own"] if i.command and footprint.UNREGISTER_FLAG in i.command]
+    assert sorted(i.command[0] for i in unregister) == sorted(str(a / "Pointe.app" / "Contents" / "MacOS" / "Pointe")
+                                                             for a in (box.home / "Applications", system))
+    assert uninstall.main(["--yes"]) in (0, 1)
+    assert log.read_text() == f"{footprint.UNREGISTER_FLAG} app-there\n" * 2
 
 
 def test_another_apps_pointe_app_and_a_throwaway_homes_launchd_are_left_alone(box):
