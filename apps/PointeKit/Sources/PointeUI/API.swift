@@ -946,6 +946,16 @@ struct API {
 
     func dismissAttention(_ id: String) async throws { try await post("voice/attention", ["id": id]) }
 
+    // MARK: tell me when it's done (Handoffs.swift)
+
+    func handoffs() async throws -> Handoffs {
+        try JSONDecoder().decode(Handoffs.self, from: try await checked(request("voice/handoffs")))
+    }
+
+    func cancelHandoff(_ watch: Handoffs.Armed) async throws {
+        try await post("voice/handoffs/cancel", Handoffs.cancelBody(watch))
+    }
+
     // MARK: challenge me
 
     /// start or end. 409 carries the Mac's reason: no call, a meeting on, one already on, none on. Starting reads the

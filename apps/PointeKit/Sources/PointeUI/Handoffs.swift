@@ -1,0 +1,75 @@
+import SwiftUI
+
+// "Tell me when it's done" (docs/features/handoffs.md, pointe/api/handoffs.py): the watches armed on this Mac, each with
+// Cancel. What a watch told arrives as an inbox item, as every agent reply does. The Mac answers GET /voice/handoffs and
+// a screen's cancel on its own loopback listener only, never on the phone's TLS listener: the phone has no list.
+
+extension API {
+    /// GET /voice/handoffs, as far as a screen shows it: what is armed. Proposals arm nothing and are not listed here.
+    struct Handoffs: Decodable, Equatable {
+        var armed: [Armed] = []
+
+        struct Armed: Decodable, Equatable, Identifiable, Sendable {
+            let id: String
+            /// Pointe's own name for the session, already quoted ("\"shop\"", "\"shop\" (started 14:02)"): shown as it is.
+            var said: String? = nil
+            var expires_at: Double? = nil
+        }
+
+        init(armed: [Armed] = []) { self.armed = armed }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            // An entry this app cannot read is left out, never shown under another name.
+            armed = ((try? c.decodeIfPresent([Tolerant<Armed>].self, forKey: .armed)) ?? nil)?.compactMap(\.wrappedValue) ?? []
+        }
+
+        private enum Keys: String, CodingKey { case armed }
+
+        /// A screen's cancel names the watch by its id: two sessions can go by one name.
+        static func cancelBody(_ watch: Armed) -> [String: String] { ["id": watch.id] }
+    }
+}
+
+/// The words of the Armed block: the page's ("Armed"), and Pointe's own name for each session, never a title.
+enum HandoffsCopy {
+    static let armed = "Armed"
+    static let cancel = "Cancel"
+    static let watchingUnnamed = "Watching a session"
+    static let notCanceled = "Not canceled. Try again, or stop it on the page."
+
+    static func watching(_ watch: API.Handoffs.Armed) -> String {
+        guard let said = watch.said?.trimmingCharacters(in: .whitespacesAndNewlines), !said.isEmpty else { return watchingUnnamed }
+        return "Watching \(said)"
+    }
+}
+
+#if os(macOS)
+extension MacSession {
+    /// The watches the menu lists: the demo's, or this Mac's own. A paired machine answers this on its TLS listener
+    /// with a refusal, so with the call on another machine there is none to show.
+    var armedWatches: [API.Handoffs.Armed] {
+        (demo?.handoffs?.armed ?? (remote == nil ? handoffs.armed : [])).filter { !watchesCanceled.contains($0.id) }
+    }
+
+    /// Read while the menu is open, with "Done since". A Mac without tell (404) has none.
+    func handoffsTick() async {
+        guard !isDemo, remote == nil else { return }
+        handoffs = (try? await call.api.handoffs()) ?? API.Handoffs()
+        watchesCanceled = watchesCanceled.intersection(handoffs.armed.map(\.id))  // gone from the Mac: nothing left to hide
+    }
+
+    /// Cancel, a screen's: the Mac stops the watch at once. A refusal says so on the menu's problem line.
+    func cancel(_ watch: API.Handoffs.Armed) async {
+        if isDemo { watchesCanceled.insert(watch.id); return }
+        do {
+            try await call.api.cancelHandoff(watch)
+            watchesCanceled.insert(watch.id)
+            inboxProblem = nil
+        } catch {
+            inboxProblem = InboxProblem(text: HandoffsCopy.notCanceled, item: nil)
+        }
+        await handoffsTick()
+    }
+}
+#endif
