@@ -2779,7 +2779,7 @@ def test_o99_the_session_the_brain_names_beats_a_word_in_another_name(d):
     assert d._resolve_target("harbor/dedupe") == (harbor, None)
 
 
-def test_o100_a_yes_that_answered_a_permission_gets_one_reply(d):
+def test_o100_a_yes_that_answered_a_permission_gets_one_reply(d, monkeypatch):
     a = add(d, "a", "alpha")
     d.REGISTRY.active_id = a.id
     d.state.conn = fake_conn(bot_started_at=time.time() + 1)
@@ -2788,7 +2788,7 @@ def test_o100_a_yes_that_answered_a_permission_gets_one_reply(d):
     async def posted(*_a):
         return True
 
-    d.post_channel = posted
+    monkeypatch.setattr(d, "post_channel", posted)  # assigned plainly, it stayed for every later test (tests/test_test_order.py)
     asyncio.run(d.on_user_utterance("yes"))
     assert d.state.utterance_spent is True
     asyncio.run(d.on_user_utterance("and the docs?"))
