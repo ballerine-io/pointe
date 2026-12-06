@@ -37,6 +37,27 @@ def test_adding_a_route_keeps_the_certificate_and_the_routes_before_it(pair, tmp
     assert not listener.changed(), "nor a new file: the running listener would restart, and drop every link"
 
 
+def test_adding_a_route_the_certificate_does_not_name_keeps_every_pairing_and_says_what_the_app_needs(pair, capsys):
+    """Machines pin the fingerprint alone, so an added route keeps every pairing. The iPhone app also checks that the
+    certificate names the host: pointe pair says so, and how to get one that names every route."""
+    pair.setup("mac.tail1234.ts.net", "100.64.0.1", kind="tailscale")
+    pin = pair.fingerprint()
+    pair.main(["host", "kite.example.internal", "--add"])
+    assert pair.fingerprint() == pin
+    out = capsys.readouterr().out
+    assert "does not name kite.example.internal" in out and "pointe pair rotate" in out, out
+    pair.rotate()
+    assert all(pair._covers(n) for n in ("mac.tail1234.ts.net", "100.64.0.1", "kite.example.internal")), \
+        "rotate names every route there is"
+
+
+def test_choosing_wifi_in_a_terminal_adds_no_tailscale_listener(pair, monkeypatch):
+    monkeypatch.setattr(pair, "_tailscale", lambda: ("mac.tail1234.ts.net", "100.64.0.1"))
+    monkeypatch.setattr(pair, "_wifi", lambda: ("192.168.7.22", "192.168.7.22"))
+    pair.main(["wifi"])
+    assert [r["kind"] for r in pair.route_list()] == ["wifi"], "Tailscale only with pointe pair tailscale --add"
+
+
 def test_without_add_a_route_replaces_the_others_as_before(pair, tmp_path):
     pair.setup("mac.tail1234.ts.net", "100.64.0.1", kind="tailscale")
     pair.setup("kite.example.internal", "127.0.0.1", kind="host", add=True)

@@ -136,13 +136,39 @@ def test_the_probe_tells_nothing_listening_from_no_answer_from_no_name(state, li
     assert phone_check.probe("nowhere.invalid", stall, fp) == "no_name", "a reserved name never resolves"
 
 
+def test_the_probe_checks_the_name_as_the_phone_does(state, listener, monkeypatch):
+    """The iPhone app pins the fingerprint and then checks that the certificate names the host it dialled: a route the
+    certificate does not name fails on the phone, so it fails here too, not "ok"."""
+    import pair
+    port, fp = listener().port, pair.fingerprint()  # the certificate names NAME only
+    resolves(monkeypatch, {NAME: ["127.0.0.1"], "other.example.internal": ["127.0.0.1"]})
+    assert phone_check.probe(NAME, port, fp, name=NAME) == "ok"
+    assert phone_check.probe("other.example.internal", port, fp, name="other.example.internal") == "wrong_name"
+    assert phone_check.probe("127.0.0.1", port, fp, name="127.0.0.1") == "wrong_name", "an address must be named too"
+    assert phone_check.probe("127.0.0.1", port, fp) == "ok", "the listener's own address: the fingerprint alone"
+
+
+def test_a_route_the_certificate_does_not_name_says_why_and_the_fix(state, monkeypatch):
+    seen = []
+
+    def probe(host, port, fingerprint, timeout=phone_check.TIMEOUT, name=None):
+        seen.append((host, name))
+        return "ok" if name is None else "wrong_name"
+    monkeypatch.setattr(phone_check, "probe", probe)
+    found = phone_check.check(state, 7443)
+    assert seen == [("127.0.0.1", None), (NAME, NAME)], "the listener by fingerprint, the route by its name as well"
+    assert found["ok"] is False and found["state"] == "needs_pairing"
+    assert found["said"] == f"{NAME} reaches this Mac's Pointe, but its certificate does not name {NAME}, and the iPhone app checks the name."
+    assert "pointe pair rotate" in found["fix"]
+
+
 # ---------- the check, and its words ----------
 
 def scripted(monkeypatch, answers: dict):
     """What each address answers, instead of a handshake: (host) -> a probe result."""
     seen = []
 
-    def probe(host, port, fingerprint, timeout=phone_check.TIMEOUT):
+    def probe(host, port, fingerprint, timeout=phone_check.TIMEOUT, name=None):
         seen.append(host)
         return answers[host]
     monkeypatch.setattr(phone_check, "probe", probe)
@@ -197,10 +223,13 @@ def test_tailscale_and_wifi_say_their_own_hint(state, monkeypatch):
     scripted(monkeypatch, {"100.101.102.103": "ok", "studio.tail1234.ts.net": "no_answer"})
     found = phone_check.check(state, 7443)
     assert found["ok"] is False and found["kind"] == "tailscale" and found["fix"] == "Is Tailscale connected on both?"
+    import pair
     (state / "remote.json").write_text(json.dumps({"host": "192.168.1.20", "listen": ["192.168.1.20"]}))
     seen = scripted(monkeypatch, {"192.168.1.20": "ok"})
+    assert phone_check.check(state, 7443, wifi="192.168.1.20")["state"] == "needs_pairing", "the certificate names NAME only"
+    pair._certificate(["192.168.1.20"])
     assert phone_check.check(state, 7443, wifi="192.168.1.20")["ok"] is True
-    assert seen == ["192.168.1.20"], "on Wi-Fi the listener's address is the route: one handshake"
+    assert seen == ["192.168.1.20"] * 2, "on Wi-Fi the listener's address is the route: one handshake"
 
 
 def test_a_wifi_route_paired_at_an_old_address_says_pair_again(state, monkeypatch):
@@ -223,13 +252,16 @@ def test_each_problem_the_mac_finds_is_one_of_the_link_states(state, monkeypatch
     """The state is the first word on every surface: the page, the apps and `pointe doctor` (STATES, LinkCopy)."""
     scripted(monkeypatch, {"127.0.0.1": "refused"})
     assert phone_check.check(state, 7443)["state"] == "stopped"
-    for answer in ("no_answer", "other_certificate"):
+    scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "no_answer"})
+    assert phone_check.check(state, 7443)["state"] == "wrong_network"
+    for answer in ("other_certificate", "wrong_name"):  # the phone says "certificate changed": pair again, as it does
         scripted(monkeypatch, {"127.0.0.1": "ok", NAME: answer})
-        assert phone_check.check(state, 7443)["state"] == "wrong_network", answer
+        assert phone_check.check(state, 7443)["state"] == "needs_pairing", answer
     scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "no_name"})
     assert phone_check.check(state, 7443)["state"] is None, "unknown is not a state"
     scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "ok"})
-    assert phone_check.check(state, 7443)["state"] is None
+    found = phone_check.check(state, 7443)
+    assert found["state"] == "connected" and found["state_label"] == "Connected", "a route that reaches says so"
     (state / "remote.json").write_text(json.dumps({"host": "192.168.1.20", "listen": ["192.168.1.20"]}))
     assert phone_check.check(state, 7443, wifi="192.168.1.31")["state"] == "needs_pairing"
     assert set(phone_check.STATES) >= {"connected", "asleep", "wrong_network", "needs_pairing"}
@@ -237,7 +269,8 @@ def test_each_problem_the_mac_finds_is_one_of_the_link_states(state, monkeypatch
 
 def test_the_wifi_fix_says_there_is_no_relay_and_how_to_reach_it_from_anywhere():
     hint = phone_check.HINTS["wifi"]
-    assert "same Wi-Fi" in hint and "Tailscale" in hint and "no relay" in hint and "pointe pair tailscale --add" in hint
+    assert "same Wi-Fi" in hint and "Tailscale" in hint and "no relay" in hint
+    assert "pointe pair" not in hint, "the phone shows these words, and a phone has no terminal"
 
 
 def test_nothing_set_up_is_none(tmp_path):
@@ -261,6 +294,7 @@ def test_doctor_prints_the_paired_route_and_the_fix(state, monkeypatch):
     scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "ok"})
     out = "\n".join(doctor.phone_lines())
     assert f"ok       {NAME} reaches this Mac's Pointe." in out and "Fix:" not in out and "Help:" not in out
+    assert "  state    Connected" in out and "docs/lid-and-home.md" not in out, "no sleep warning under a route that works"
 
 
 def test_doctor_on_linux_says_this_computer_and_no_mac_or_colima(state, monkeypatch):

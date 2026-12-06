@@ -12,6 +12,7 @@ os.environ["CLAUDE_VOICE_STATE"] = str(_STATE)
 os.environ["POINTE_LINK_DIR"] = str(_STATE / "link")  # a daemon a test starts never rewrites ~/.local/bin/pointe
 os.environ["POINTE_SYSTEM_APPLICATIONS"] = str(_STATE / "Applications")  # an uninstall a test runs never reaches /Applications
 os.environ["CLAUDE_VOICE_SKIP_KEY_CHECK"] = "1"  # no test reaches a vendor with its synthetic keys (doctor.check_keys)
+os.environ["POINTE_CERT_NAMES_HERE"] = "0"  # a certificate a test makes never names this machine's real Wi-Fi or Tailscale
 
 import faulthandler  # noqa: E402
 import signal  # noqa: E402

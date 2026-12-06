@@ -26,8 +26,7 @@ HINTS = {
     "name": ("Is your VPN app on, on both devices? Is the connector on the Mac running? With Docker or Colima it stops "
              "after a restart: run `colima start`."),
     "tailscale": "Is Tailscale connected on both?",
-    "wifi": ("Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both "
-             "(`pointe pair tailscale --add` on the Mac)."),
+    "wifi": "Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both.",
 }
 # The link's state in one or two words, first on every surface: the page, the Mac app, the iPhone and `pointe doctor`.
 # The app's are LinkCopy in ConnectionProblem.swift; tests/test_phone_check.py holds the two to the same text.
@@ -71,10 +70,22 @@ def _resolve(host: str) -> list[str]:
         return []
 
 
-def probe(host: str, port: int, fingerprint: str, timeout: float = TIMEOUT) -> str:
+def names_in(der: bytes) -> set[str]:
+    """The names a certificate is for: its subjectAltName's DNS names and IP addresses."""
+    from cryptography import x509
+
+    try:
+        alt = x509.load_der_x509_certificate(der).extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    except (ValueError, x509.ExtensionNotFound):
+        return set()
+    return {n.lower() for n in alt.get_values_for_type(x509.DNSName)} | {str(a) for a in alt.get_values_for_type(x509.IPAddress)}
+
+
+def probe(host: str, port: int, fingerprint: str, timeout: float = TIMEOUT, name: str | None = None) -> str:
     """One TLS handshake with whatever answers at host:port: "ok" when it is the listener with this certificate,
     "no_name" (the name does not resolve here), "refused" (nothing listens), "no_answer" (no reply in time, or the
-    connection dropped), "other_certificate" (something else answers)."""
+    connection dropped), "other_certificate" (something else answers). With `name`, the certificate must also name it,
+    as the iPhone app checks after the pin: "wrong_name" when it does not."""
     addresses = _resolve(host)
     if not addresses:
         return "no_name"
@@ -89,7 +100,9 @@ def probe(host: str, port: int, fingerprint: str, timeout: float = TIMEOUT) -> s
         return "refused"
     except (OSError, ssl.SSLError):
         return "no_answer"
-    return "ok" if hashlib.sha256(der).hexdigest() == fingerprint else "other_certificate"
+    if hashlib.sha256(der).hexdigest() != fingerprint:
+        return "other_certificate"
+    return "ok" if name is None or name.lower().rstrip(".") in names_in(der) else "wrong_name"
 
 
 def _here() -> str:
@@ -132,7 +145,8 @@ def check(state: Path, port: int, host: str | None = None, wifi: str | None = No
         if probe("127.0.0.1", port, fingerprint) != "ok":
             return _result(False, "name", host, f"Pointe's phone listener does not answer on 127.0.0.1:{port}.", START_POINTE,
                            "stopped")
-        return _result(True, "name", host, f"The SSH tunnel's end, 127.0.0.1:{port}, reaches this {_here()}'s Pointe.", None)
+        return _result(True, "name", host, f"The SSH tunnel's end, 127.0.0.1:{port}, reaches this {_here()}'s Pointe.", None,
+                       "connected")
     kind = route_kind(host)
     if kind == "wifi" and wifi and wifi != host:
         return _result(False, kind, host, f"This {_here()}'s Wi-Fi address is now {wifi}, not {host}.",
@@ -141,19 +155,34 @@ def check(state: Path, port: int, host: str | None = None, wifi: str | None = No
     if at_listener != "ok":
         return _result(False, kind, host, f"Pointe's phone listener does not answer on {listen}:{port}.", START_POINTE,
                        "stopped")
-    if kind != "name" and host == listen:
-        return _result(True, kind, host, f"{host} reaches this {_here()}'s Pointe.", None)
-    seen = probe(host, port, fingerprint)
+    seen = probe(host, port, fingerprint, name=host) if kind == "name" or host != listen else \
+        "ok" if host.lower() in _named(state) else "wrong_name"
     if seen == "ok":
-        return _result(True, kind, host, f"{host} reaches this {_here()}'s Pointe.", None)
+        return _result(True, kind, host, f"{host} reaches this {_here()}'s Pointe.", None, "connected")
+    if seen == "wrong_name":
+        return _result(False, kind, host, f"{host} reaches this {_here()}'s Pointe, but its certificate does not name "
+                       f"{host}, and the iPhone app checks the name.",
+                       "Run pointe pair rotate on this Mac: a new certificate names every route (every phone pairs "
+                       "again), then connect your phone again.", "needs_pairing")
     if seen == "no_name":
         return _result(None, kind, host, f"This {_here()} can't look up {host}, so it can't check the route.",
                        f"If your phone can't reach it either: {_hint(kind)}")
     if seen == "other_certificate":
         return _result(False, kind, host,
                        f"{host} answers with another certificate: it does not reach this {_here()}'s Pointe.",
-                       f"Check where the name points: it must reach this {_here()}'s port {port}.", "wrong_network")
+                       f"Check where the name points: it must reach this {_here()}'s port {port}.", "needs_pairing")
     return _result(False, kind, host, f"{host} does not reach this {_here()}.", _hint(kind), "wrong_network")
+
+
+def _named(state: Path) -> set[str]:
+    return names_in(_der(state))
+
+
+def _der(state: Path) -> bytes:
+    from cryptography import x509
+    from cryptography.hazmat.primitives import serialization
+
+    return x509.load_pem_x509_certificate((state / "tls" / "cert.pem").read_bytes()).public_bytes(serialization.Encoding.DER)
 
 
 def _fingerprint(state: Path) -> str:
@@ -177,7 +206,7 @@ def lines(found: dict | None) -> list[str]:
         out.append(f"  Fix: {found['fix']}")
     if found["ok"] is not True:
         out.append(f"  Help: {found['help']}")
-    if ON_MAC:
+    if ON_MAC and found["ok"] is not True:
         out.append(f"  Note: {ASLEEP}")
     return out
 

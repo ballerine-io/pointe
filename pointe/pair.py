@@ -1,13 +1,15 @@
 """Pair the Pointe phone app with this Mac. Usage:
 
-  pointe pair wifi           this Mac's address on the current Wi-Fi (pair again if it changes). With this Mac signed
-                             in to Tailscale, its Tailscale route is added beside it: the same pairing works away
+  pointe pair wifi           this Mac's address on the current Wi-Fi (pair again if it changes); away from it too:
+                             pointe pair tailscale --add, beside it
   pointe pair tailscale      the Mac's Tailscale name, from anywhere both have internet (the phone needs Tailscale too)
   pointe pair host <name>    a name you route yourself (Twingate, a VPN); listens on 127.0.0.1
       --public               the name is on the internet, its port passed straight through: pairing and the pinned
                              certificate are what guard it
   pointe pair ssh <user@host>  a client's own SSH tunnel to this machine's 127.0.0.1 (the Mac app, other machines)
-      --add                  (any route) beside the routes there are, with the same certificate: no client pairs again
+      --add                  (any route) beside the routes there are, with the same certificate: no client pairs again.
+                             The iPhone app also checks that the certificate names the route: a new certificate names
+                             this Mac's Wi-Fi and Tailscale, and rotate names every route
                              (Cloudflare Tunnel with Access: the phone's browser only; the app pins this Mac's certificate)
       --listen <address>     also on this private address of this machine (repeat it, or a comma list; 127.0.0.1
                              stays): `docker` is Docker's bridge, for a Twingate connector in a container on the
@@ -148,24 +150,48 @@ def _listen_address(typed: str) -> str:
     return str(address)
 
 
-def _certificate(host: str) -> None:
-    """A self-signed certificate for this one name. The app trusts it by fingerprint, not through any CA."""
+def _present_names() -> list[str]:
+    """This machine's Wi-Fi address and Tailscale name and address now, those it has. Tests set POINTE_CERT_NAMES_HERE=0:
+    a certificate a test makes never names the real machine's."""
+    if os.environ.get("POINTE_CERT_NAMES_HERE") == "0":
+        return []
+    names = []
+    for find in (_wifi, _tailscale):
+        try:
+            names += find()
+        except SystemExit:
+            pass
+    return names
+
+
+def _route_names(routes: list[dict]) -> list[str]:
+    """The names a client dials on these routes: an SSH tunnel arrives at this machine's loopback."""
+    return [n for r in routes for n in (["127.0.0.1"] if r["kind"] == "ssh" else [r["host"], *r.get("listen", [])])]
+
+
+def _certificate(names: list[str] | str) -> None:
+    """A self-signed certificate for these names, the first its subject. The app trusts it by fingerprint, not through any
+    CA, and then checks that it names the host it dialled (as a browser does): so a new certificate names every route this
+    machine has then, and a route added beside it later keeps the pin."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.x509.oid import NameOID
 
-    try:
-        alt = x509.IPAddress(ipaddress.ip_address(host))
-    except ValueError:
-        alt = x509.DNSName(host)
+    names = list(dict.fromkeys(n.lower().rstrip(".") for n in ([names] if isinstance(names, str) else names) if n))
+    alt = []
+    for host in names:
+        try:
+            alt.append(x509.IPAddress(ipaddress.ip_address(host)))
+        except ValueError:
+            alt.append(x509.DNSName(host))
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, names[0])])
     now = datetime.datetime.now(datetime.timezone.utc)
     cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
             .serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(minutes=5))
             .not_valid_after(now + datetime.timedelta(days=800))
-            .add_extension(x509.SubjectAlternativeName([alt]), critical=False)
+            .add_extension(x509.SubjectAlternativeName(alt), critical=False)
             .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
             # iOS refuses a TLS server certificate without it (error -9802), even one the app pins; localhost is exempt.
             .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
@@ -221,7 +247,7 @@ def setup(host: str, listen: str, also: tuple[str, ...] = (), kind: str | None =
     keep = add and bool(before) and (STATE / "tls" / "key.pem").exists()
     name = "127.0.0.1" if kind == "ssh" else host  # a tunnel arrives at this machine's loopback
     if not keep and not _covers(name):
-        _certificate(name)
+        _certificate([name, *_route_names(before), *_present_names()])
         _say_nodes_pair_again(_paired_nodes(), revoke=True)
     old = os.umask(0o077)
     try:
@@ -245,20 +271,27 @@ def setup(host: str, listen: str, also: tuple[str, ...] = (), kind: str | None =
         os.umask(old)
 
 
-def tailnet_beside() -> str | None:
-    """A Wi-Fi route works only on that Wi-Fi. With this machine signed in to Tailscale, its Tailscale route goes in
-    beside the Wi-Fi, with the same certificate, so no pairing changes: a paired phone learns it from the status and tries
-    it when the Wi-Fi does not answer (one pairing, home and away). Only Tailscale's private network is added this way;
-    a listener on a Wi-Fi is never added unasked. Returns the Tailscale name added, else None."""
-    routes = route_list()
-    if not routes or routes[0]["kind"] != "wifi" or any(r["kind"] == "tailscale" for r in routes):
-        return None
+TAILNET_UNNAMED = ("Tailscale is not added: this {here}'s certificate does not name {name}, and the iPhone app checks "
+                   "the name. A new certificate names it, and every phone and machine pairs again: run pointe pair "
+                   "rotate on this {here}, then connect your phone again.")
+
+
+def add_tailnet() -> tuple[str | None, str | None]:
+    """The answer "Anywhere" to "Where will you use your phone?": this machine's Tailscale route beside the routes there
+    are, under the same certificate, so a phone paired on the Wi-Fi tries Tailscale away from it. Only when the
+    certificate names it: else the phone's name check would fail, and a new one unpairs every phone. Returns (the name
+    added, None) or (None, why not). (None, None): it is a route already."""
     try:
         name, ip = _tailscale()
-    except SystemExit:
-        return None
-    setup(name, ip, kind="tailscale", add=True)
-    return name
+    except SystemExit as e:
+        return None, str(e)
+    routes = route_list()
+    if any(r["kind"] == "tailscale" for r in routes):
+        return None, None
+    if routes and not _covers(name):
+        return None, TAILNET_UNNAMED.format(here=_here(), name=name)
+    setup(name, ip, kind="tailscale", add=bool(routes))
+    return name, None
 
 
 def route_list(config: dict | None = None) -> list[dict]:
@@ -530,7 +563,7 @@ def _home_path(path: Path) -> str:
 def rotate() -> None:
     """For a lost phone or a pairing QR, link or invite seen by someone else: a new certificate and a new browser
     pairing secret, and every phone, browser and machine signed out."""
-    _certificate(_config()["host"])
+    _certificate([_config()["host"], *_route_names(route_list()), *_present_names()])
     nodes = _paired_nodes()
     people = _sign_everyone_out()
     _write_private(STATE / "remote_token", os.urandom(32).hex())
@@ -599,9 +632,11 @@ def main(argv: list[str]) -> None:
     also = also if argv[0] == "host" else ()
     kind = "public" if argv[0] == "host" and "--public" in argv else argv[0]
     setup(host, listen, also, kind=kind, add="--add" in argv)
-    if kind == "wifi" and (beside := tailnet_beside()):
-        print(f"Tailscale ({beside}) is added beside the Wi-Fi: away from this Wi-Fi, a phone with Tailscale on reaches "
-              f"this {_here()} with the same pairing.")
+    named = "127.0.0.1" if kind == "ssh" else host
+    if "--add" in argv and not _covers(named):
+        print(f"The certificate does not name {named}, and the iPhone app checks the name, so the app cannot use this "
+              f"route yet; Pointe's other machines can. pointe pair rotate makes a certificate that names every route "
+              f"(every phone and machine pairs again).")
     if kind == "public":
         print("This name is on the internet: anyone can reach port 7443. Only a pairing code and the pinned certificate "
               "guard it; keep codes to yourself.")

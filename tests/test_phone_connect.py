@@ -36,6 +36,7 @@ def pair(tmp_path, monkeypatch):
     import pair as module
 
     monkeypatch.setattr(module, "STATE", tmp_path)
+    monkeypatch.setenv("POINTE_CERT_NAMES_HERE", "1")  # this "machine"'s names are the stand-ins below
     monkeypatch.setattr(module, "_tailscale", lambda: TS)
     monkeypatch.setattr(module, "_wifi", lambda: ("192.168.1.20", "192.168.1.20"))
     monkeypatch.setattr(module, "_resolve", lambda host: {"pointe.example.internal": ["100.96.0.7"],
@@ -70,7 +71,9 @@ def test_the_route_paired_before_is_recommended_and_switching_says_it_makes_a_ne
     assert found["current"] == "pointe.example.internal"
     assert here["current"] and here["recommended"] and here["usable"] and not here["new_certificate"]
     assert "100.96.0.7" in here["words"]
-    assert routes[("tailscale", TS[0])]["new_certificate"]  # the paired phone and machines would have to pair again
+    assert not routes[("tailscale", TS[0])]["new_certificate"], "the certificate named this Mac's Tailscale when made"
+    typed = by_kind(pair.routes("public.example.com"))[("host", "public.example.com")]
+    assert typed["new_certificate"]  # the paired phone and machines would have to pair again
 
 
 def test_a_typed_name_that_resolves_to_a_private_address_is_offered_on_loopback(pair):
@@ -150,10 +153,12 @@ def world(tmp_path, pair, monkeypatch):
     async def on_unpair(ids):
         unpaired.append(ids)
 
-    phone_pairing.install(app, link, page_key="page-key", listener=listener, on_unpair=on_unpair)
+    call_live = [False]
+    phone_pairing.install(app, link, page_key="page-key", listener=listener, on_unpair=on_unpair,
+                          call_live=lambda: call_live[0])
     app.add_middleware(LocalAuth, token="daemon-token", page_key="page-key", remote=remote, phone=phones.allowed)
     return SimpleNamespace(app=app, phones=phones, link=link, clock=clock, mono=mono, listener=listener,
-                           unpaired=unpaired, state=tmp_path, remote=remote, pair=pair)
+                           unpaired=unpaired, state=tmp_path, remote=remote, pair=pair, call_live=call_live)
 
 
 def page(w):
@@ -224,7 +229,7 @@ def test_the_code_comes_with_the_macs_own_check_of_the_route(world, monkeypatch)
     monkeypatch.setattr(phone_check, "ON_MAC", True, raising=False)
     tried = []
 
-    def probe(host, port, fingerprint, timeout=phone_check.TIMEOUT):
+    def probe(host, port, fingerprint, timeout=phone_check.TIMEOUT, name=None):
         tried.append((host, port))
         return "ok" if host == "127.0.0.1" else "no_answer"
     monkeypatch.setattr(phone_check, "probe", probe)
@@ -340,28 +345,70 @@ def test_choosing_another_route_keeps_the_added_routes_and_the_extra_listen_addr
     assert world.pair.route_list()[0]["listen"] == ["127.0.0.1", "172.17.0.1", "172.18.0.1"]
 
 
-def test_choosing_wifi_puts_tailscale_beside_it_so_one_pairing_works_away_from_home_too(world):
-    """A Wi-Fi route works only on that Wi-Fi. With this Mac signed in to Tailscale, its route goes in beside the Wi-Fi with
-    the same certificate: the phone learns it from the status and tries it on cellular (phone-connect research, 5.2)."""
-    pin = world.pair.fingerprint()
-    made = page(world).post("/voice/phone/invite", json={"kind": "wifi"}).json()
+def test_a_new_certificate_names_every_route_this_mac_has_then(world):
+    """The iPhone app pins the certificate and then checks it names the host it dials, so the certificate made when a
+    route is chosen names this Mac's Wi-Fi address and its Tailscale name and address: either can be added later with
+    the same pin, and no phone pairs again."""
+    from phone_check import names_in
+    page(world).post("/voice/phone/invite", json={"kind": "wifi"})
+    der = (world.state / "tls" / "cert.pem").read_bytes()
+    from cryptography import x509
+    from cryptography.hazmat.primitives import serialization
+    named = names_in(x509.load_pem_x509_certificate(der).public_bytes(serialization.Encoding.DER))
+    assert {"192.168.1.20", TS[0], TS[1]} <= named, named
+    assert all(world.pair._covers(n) for n in ("192.168.1.20", TS[0], TS[1]))
+
+
+def test_at_home_on_this_wifi_adds_no_tailscale_listener(world):
+    """The answer to "Where will you use your phone?" is the consent: "At home, on this Wi-Fi" listens on the Wi-Fi only."""
+    page(world).post("/voice/phone/invite", json={"kind": "wifi"})
+    assert [(r["kind"], r["host"]) for r in world.pair.route_list()] == [("wifi", "192.168.1.20")]
+    assert world.remote.listen == ["192.168.1.20"]
+
+
+def test_anywhere_adds_tailscale_beside_the_wifi_with_the_same_certificate(world):
+    """"Anywhere": Tailscale's route beside the Wi-Fi, under the same pin, so a phone paired either way tries both."""
+    page(world).post("/voice/phone/invite", json={"kind": "wifi"})
+    pin, restarts = world.pair.fingerprint(), world.listener.restarts
+    made = page(world).post("/voice/phone/invite", json={"kind": "wifi", "beside": "tailscale"}).json()
     assert parse_qs(urlparse(made["link"]).query)["host"] == ["192.168.1.20"], "the code still names the route chosen"
     assert [(r["kind"], r["host"]) for r in world.pair.route_list()] == [("wifi", "192.168.1.20"), ("tailscale", TS[0])]
-    assert world.listener.restarts == 1 and world.remote.listen == ["192.168.1.20", TS[1]]
+    assert world.pair.fingerprint() == pin and made["beside"] == {"added": TS[0], "note": None}
+    assert world.listener.restarts == restarts + 1 and world.remote.listen == ["192.168.1.20", TS[1]]
+    page(world).post("/voice/phone/invite", json={"kind": "wifi", "beside": "tailscale"})
+    assert world.listener.restarts == restarts + 1, "already there: nothing restarts"
+
+
+def test_a_certificate_that_does_not_name_tailscale_is_kept_and_the_page_says_why(world):
+    """A certificate from before names only the Wi-Fi: adding Tailscale under it would fail on the phone (the name check),
+    and a new one unpairs every phone. Nothing changes, and the page says so and what to do."""
     page(world).post("/voice/phone/invite", json={"kind": "wifi"})
-    assert world.listener.restarts == 1, "already there: nothing restarts"
-    assert world.pair.fingerprint() != pin  # the Wi-Fi address was new to the certificate; Tailscale's adds nothing more
+    world.pair._certificate(["192.168.1.20"])
     pin = world.pair.fingerprint()
-    assert world.pair.tailnet_beside() is None and world.pair.fingerprint() == pin
+    made = page(world).post("/voice/phone/invite", json={"kind": "wifi", "beside": "tailscale"}).json()
+    assert [r["kind"] for r in world.pair.route_list()] == ["wifi"] and world.pair.fingerprint() == pin
+    assert made["beside"]["added"] is None
+    assert "does not name" in made["beside"]["note"] and "pairs again" in made["beside"]["note"], made["beside"]
+
+
+def test_tailscale_is_not_added_under_a_live_call_and_the_page_says_when(world):
+    """Adding a route restarts the phone listener, which would drop a call from the phone."""
+    world.call_live[0] = True
+    page(world).post("/voice/phone/invite", json={"kind": "wifi"})
+    restarts = world.listener.restarts
+    made = page(world).post("/voice/phone/invite", json={"kind": "wifi", "beside": "tailscale"}).json()
+    assert [r["kind"] for r in world.pair.route_list()] == ["wifi"] and world.listener.restarts == restarts
+    assert "after the call" in made["beside"]["note"]
 
 
 def test_tailscale_never_gets_a_wifi_listener_added_and_no_tailscale_adds_nothing(world, monkeypatch):
-    """Only Tailscale's private network is added by itself: a listener on the Wi-Fi (a cafe's network) only when chosen."""
-    page(world).post("/voice/phone/invite", json={"kind": "tailscale"})
+    """Only the route chosen, and Tailscale beside it only for "Anywhere": never a listener on a Wi-Fi (a cafe's network)."""
+    page(world).post("/voice/phone/invite", json={"kind": "tailscale", "beside": "tailscale"})
     assert [r["kind"] for r in world.pair.route_list()] == ["tailscale"]
     monkeypatch.setattr(world.pair, "_tailscale", lambda: (_ for _ in ()).throw(SystemExit("Tailscale is not running.")))
-    page(world).post("/voice/phone/invite", json={"kind": "wifi"})
+    made = page(world).post("/voice/phone/invite", json={"kind": "wifi", "beside": "tailscale"}).json()
     assert [r["kind"] for r in world.pair.route_list()] == ["wifi"]
+    assert made["beside"]["added"] is None and "Tailscale is not running" in made["beside"]["note"]
 
 
 def test_an_unusable_route_is_refused_with_its_reason(world):

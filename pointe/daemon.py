@@ -11099,7 +11099,7 @@ async def _end_phone_call(ids: set[str] | None) -> None:
 
 
 phone_pairing.install(app, phone_pairing.PhoneLink(STATE_DIR, PHONES, machine_id=lambda: HUB.nodes.hub_id), page_key=PAGE_KEY, listener=REMOTE,
-                      on_unpair=_end_phone_call)
+                      on_unpair=_end_phone_call, call_live=lambda: state.call_from_elsewhere)
 
 
 @app.post("/voice/register")
