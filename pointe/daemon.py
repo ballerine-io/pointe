@@ -11875,7 +11875,8 @@ async def permission_hook(request: Request, authorization: str | None = Header(N
     rephrase = _rephrase_first(session, str(p.get("tool_name")), p.get("tool_input") or {}, run_in)
     if rephrase is not None:
         return rephrase
-    gone = presence.answered_at_its_prompt(transcript, request.is_disconnected, lambda: _watches_its_dialog(session))
+    gone = presence.answered_at_its_prompt(transcript, request.is_disconnected, lambda: _watches_its_dialog(session),
+                                           str(p.get("tool_name")), p.get("tool_input") or {})
     verdict = await _harness_permission(session, str(p.get("tool_name")), p.get("tool_input") or {}, gone, run_in=run_in)
     if verdict is None:
         return {}

@@ -232,7 +232,8 @@ For Codex this keeps Pointe subscribed to the thread while it is joined, as a ca
 thread's client in its own hooks and plugin checks for later turns ([harnesses](../harnesses.md#codex-cli-pointeharnessescodexpy)).
 
 For Claude Code, Pointe watches the file the hook names (Claude Code moves a session to a new file on `/clear` and
-`/resume`). For every agent, a tap that comes after an answer at its own prompt, before Pointe looked again, is refused
+`/resume`), with or without a call: an answer in its own dialog lets Pointe go at once. Pointe finds the request's own
+tool call in that file, and only that tool's result counts as the answer. For every agent, a tap that comes after an answer at its own prompt, before Pointe looked again, is refused
 ("it was answered in its terminal") and nothing is delivered. The same holds for a tap after Claude Code's hook
 dropped, on a call too: 0.12 tried to deliver it, now it gets 409.
 
@@ -242,11 +243,12 @@ Code names such a request in its hook (`agent_id`) from 2.1.69; an older Claude 
 
 Limits:
 
-- A step of the same turn, or a subagent's result, written while the request waits also moves the file: the request
-  then leaves Pointe early and is answered in its terminal.
-- Several requests at once (tools run in parallel): the second waits its turn behind the first, and once the first is
-  answered the file has moved, so the second goes back to its terminal at once rather than to Pointe. A Codex or
-  OpenCode request that waits its turn stays at its own prompt meanwhile, and an answer there takes it out of the line.
+- When Pointe cannot find the request's own tool call in the file (an input written differently there), any change
+  counts: a step of the same turn, or a subagent's result, written while the request waits then lets it leave Pointe
+  early, and it is answered in its terminal.
+- Several requests at once (tools run in parallel): the second waits its turn behind the first, and is held and shown
+  once the first is answered; the first tool's result is not its answer. A Codex or OpenCode request that waits its
+  turn stays at its own prompt meanwhile, and an answer there takes it out of the line.
 - An OpenCode TUI in auto-accept (`opencode --auto`) answers each request itself as it comes: Pointe lets go at once.
 - A No from Pointe to an OpenCode request also rejects the other requests of the same step that wait at OpenCode's
   prompt (OpenCode does this itself).

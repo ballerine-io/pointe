@@ -3,6 +3,7 @@
 `approvals.hold` = "call" and a call itself behave exactly as before."""
 
 import asyncio
+import json
 import os
 import sys
 import time
@@ -858,3 +859,63 @@ def test_a_held_request_is_never_dismissed_out_of_every_inbox(h):
     r, held, still, needs = asyncio.run(go())
     assert r.status_code == 409 and "Approve or Deny" in r.json()["detail"]
     assert still == [held] and [n["trust"] for n in needs] == ["held"]
+
+
+def _tools(*commands) -> str:
+    """The assistant message asking for tools at once, as Claude Code writes it before it asks permission for each."""
+    return json.dumps({"type": "assistant", "version": "2.1.337", "message": {"id": "m1", "stop_reason": "tool_use", "content": [
+        {"type": "tool_use", "id": f"toolu_{i}", "name": "Bash", "input": {"command": c}} for i, c in enumerate(commands)]}}) + "\n"
+
+
+def _result(i: int, error: bool = False) -> str:
+    return json.dumps({"type": "user", "message": {"content": [
+        {"type": "tool_result", "tool_use_id": f"toolu_{i}", "content": "ok", **({"is_error": True} if error else {})}]}}) + "\n"
+
+
+def test_the_second_of_two_parallel_requests_is_held_after_the_first_is_answered_not_sent_to_its_terminal(h, tmp_path):
+    """Claude Code asked for two tools at once. The first, answered on a screen, ran and wrote its result to the
+    transcript while the second waited its turn: that is not an answer to the second, which is held and shown next."""
+    transcript = tmp_path / "cc.jsonl"
+    transcript.write_text(LINE + _tools("touch a.txt", "touch b.txt"))
+    s = add(h, "cc-1", "billing", transcript=str(transcript))
+    page(h)
+
+    async def go():
+        async with client(h, cli=True) as c:
+            first = _hook(c, transcript_path=str(transcript))
+            assert await until(lambda: bool(s.permission_id))
+            rid = s.permission_id
+            second = _hook(c, transcript_path=str(transcript), tool_input={"command": "touch b.txt"})
+            await asyncio.sleep(0.3)
+            r = await c.post("/voice/approve", json={"session": "billing", "request_id": rid, "decision": "allow"})
+            assert r.status_code == 200
+            await asyncio.wait_for(first, 3)
+            assert await until(lambda: bool(s.permission_id) and s.permission_id != rid, 3)
+            with transcript.open("a") as f:
+                f.write(_result(0))  # the first one ran, after the second's hold began
+            await asyncio.sleep(1.2)  # the hold looks at the transcript each second
+            held = not second.done() and "touch b.txt" in (s.permission_full or "")
+            r = await c.post("/voice/approve", json={"session": "billing", "request_id": s.permission_id, "decision": "deny"})
+            return held, r.status_code, (await asyncio.wait_for(second, 3)).json()
+
+    held, code, answer = asyncio.run(go())
+    assert held and code == 200
+    assert answer["hookSpecificOutput"]["decision"]["behavior"] == "deny"
+
+
+def test_a_request_answered_in_its_own_dialog_is_let_go_by_its_own_result(h, tmp_path):
+    """Its tool's result (run, or refused in the dialog) names its tool_use id: that ends its hold at once."""
+    transcript = tmp_path / "cc.jsonl"
+    transcript.write_text(LINE + _tools("touch a.txt"))
+    s = add(h, "cc-1", "billing", transcript=str(transcript))
+    page(h)
+
+    async def go():
+        async with client(h, cli=True) as c:
+            hook = _hook(c, transcript_path=str(transcript))
+            assert await until(lambda: bool(s.permission_id))
+            with transcript.open("a") as f:
+                f.write(_result(0, error=True))  # "No" in its dialog
+            return (await asyncio.wait_for(hook, 3)).json(), s.permission_id
+
+    assert asyncio.run(go()) == ({}, None)
