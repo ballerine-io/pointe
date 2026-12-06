@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(Path(__file__).resolve().parent)]
 import vendors  # noqa: E402
 import page_rig  # noqa: E402
-from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
+from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 
@@ -144,7 +144,8 @@ def test_once_the_keychain_gives_the_key_connect_is_back():
         stub.status["no_voice"] = None
         await page.eval("document.getElementById('connectbtn').click()")
         await stub.posted("/voice/recheck", 1)
-        await asyncio.sleep(0.6)
+        await until(page, "document.getElementById('connectbtn-label').textContent === 'Connect' && !['can\\'t read', "
+                          "'still could not'].some(w => document.body.innerText.includes(w))")
         return await page.eval(SHOWN)
     state, title, why, button, pill, hidden, bad, text = _run(script, no_voice=LOCKED)
     assert button == "Connect" and "can't read" not in text and "still could not" not in text
