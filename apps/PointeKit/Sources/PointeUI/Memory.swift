@@ -20,15 +20,16 @@ enum MemoryCopy {
 }
 
 extension EnvironmentValues {
-    /// Opens Pointe's page on this Mac (the Mac app's Open the page): where Memory is. Nil where there is no such page.
-    @Entry public var openPointePage: (() -> Void)? = nil
+    /// Opens Pointe's page on this Mac at its Memory section (/voice#memory; an older page shows its top). Nil where
+    /// there is no such page: the phone, a demo, a call on another machine.
+    @Entry public var openMemory: (() -> Void)? = nil
 }
 
 /// The chip itself. On the Mac it opens the page, where Memory is; the phone cannot open this Mac's page, so it says
 /// where Memory is.
 struct MemoryPausedChip: View {
     let line: String
-    @Environment(\.openPointePage) private var openPage
+    @Environment(\.openMemory) private var openPage
     @State private var explain = false
 
     var body: some View {
