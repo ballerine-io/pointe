@@ -60,6 +60,15 @@ def _kill_listeners(port: int) -> None:
         os.kill(int(pid), signal.SIGKILL)
 
 
+# A start's download waits until all three starts are in a download or at the lock: with no lock, all three are past
+# the "is one running?" check before any of them launches, every run (it was 1 run in 3 that caught a missing lock).
+ALL_THREE_SYNC = """#!/bin/bash
+echo $$ >>"$HOOKS/syncs"
+n() { [ -f "$HOOKS/$1" ] && wc -l <"$HOOKS/$1" | tr -d ' ' || echo 0; }
+until [ "$(n syncs)" -ge 3 ] || [ "$(n lockers)" -ge 3 ]; do sleep 0.01; done
+"""
+
+
 def _lock_free(state: Path) -> bool:
     """Nothing holds the start lock: no start, and no daemon that inherited it."""
     with open(state / "start.flock", "a") as f:
@@ -73,7 +82,7 @@ def _lock_free(state: Path) -> bool:
 
 @pytest.fixture
 def plugin(tmp_path):
-    script, env, port, state, _, hooks = _make(tmp_path)
+    script, env, port, state, _, hooks = _make(tmp_path, ALL_THREE_SYNC)
     yield script, env, port, state, hooks
     _kill_listeners(port)
 
@@ -99,6 +108,7 @@ def test_two_starts_at_once_leave_one_daemon_that_status_and_stop_see(plugin):
               for _ in range(3)]
     results = [p.communicate(timeout=120) for p in starts]
     said = _said(starts, results, port, state)
+    assert _lines(hooks / "launches") == 1, said
     assert [p.returncode for p in starts] == [0, 0, 0], said
     assert _lock_free(state), "the daemon must not inherit the start lock"
     assert all(out.strip() == f"http://127.0.0.1:{port}" for out, _ in results), said
@@ -112,6 +122,7 @@ def test_a_start_that_died_holding_the_lock_leaves_it_free(plugin):
     """A start killed while it held the lock (kill -9, a crash) holds nothing: the kernel drops its lock. The directory
     an older version locked with, left behind, stops nothing either."""
     script, env, port, state, _ = plugin
+    (script.parent / "uv-sync").write_text("#!/bin/bash\nexit 0\n")  # one start here: nothing to wait for
     (state / "start.lock").mkdir(parents=True)
     (state / "start.lock" / "pid").write_text("999999")
     holder = subprocess.Popen([sys.executable, "-c", "import fcntl, sys, time; f = open(sys.argv[1], 'a'); "
