@@ -39,6 +39,12 @@ enum HandoffsCopy {
     static let watchingUnnamed = "Watching a session"
     static let notStopped = "Still watching. Try again, or stop it on the page."
 
+    /// The phone's line: how many sessions are watched, never which (the phone is not a screen for the list).
+    static func watchingCount(_ status: API.Status?) -> String? {
+        guard let n = status?.armed, n > 0 else { return nil }
+        return n == 1 ? "Watching 1 session" : "Watching \(n) sessions"
+    }
+
     static func watching(_ watch: API.Handoffs.Armed) -> String {
         guard let said = watch.said?.trimmingCharacters(in: .whitespacesAndNewlines), !said.isEmpty else { return watchingUnnamed }
         return "Watching \(said)"

@@ -67,9 +67,11 @@ struct Demo {
         if status.reading == nil { status.reading = API.ReadingStatus(on: false) }  // every screen: a Mac with the mute button
         if status.quick == nil { status.quick = .demo }  // and with quick settings
         if screen == .memoryPaused { status.memory_paused = "call" }  // the chip under the call's state (Memory.swift)
+        let watches = screen == .armed ? try? JSONDecoder().decode(API.Handoffs.self, from: Data(armedJSON.utf8)) : nil
+        if let watches { status.armed = watches.armed.count }  // what /voice/status says beside them: the phone's count
         let notes = (try? JSONDecoder().decode([API.Note].self, from: Data(notesJSON.utf8))) ?? []
         var demo = Demo(screen: screen, status: status, notes: [.meeting, .meetingHand, .meetingEnd].contains(screen) ? notes : [])
-        if screen == .armed { demo.handoffs = try? JSONDecoder().decode(API.Handoffs.self, from: Data(armedJSON.utf8)) }
+        demo.handoffs = watches
         return demo
     }
 

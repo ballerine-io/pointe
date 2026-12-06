@@ -52,6 +52,23 @@ final class HandoffsTests: XCTestCase {
         XCTAssertEqual(demo.handoffs?.armed.map(HandoffsCopy.watching), [#"Watching "shop""#, #"Watching "billing""#])
     }
 
+    /// The phone is not a screen for /voice/handoffs: it shows how many watches there are, from /voice/status `armed`,
+    /// and no name.
+    func testThePhoneSaysHowManySessionsAreWatchedAndNoName() throws {
+        func status(_ armed: String) throws -> API.Status {
+            try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": false, "sessions": [], "armed": \#(armed)}"#.utf8))
+        }
+        XCTAssertEqual(HandoffsCopy.watchingCount(try status("1")), "Watching 1 session")
+        XCTAssertEqual(HandoffsCopy.watchingCount(try status("2")), "Watching 2 sessions", "with no call up too")
+        for nothing in ["0", "null", "-1", #""2""#, "{}"] {
+            XCTAssertNil(HandoffsCopy.watchingCount(try status(nothing)), nothing)
+        }
+        XCTAssertNil(HandoffsCopy.watchingCount(try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": true, "sessions": []}"#.utf8))),
+                     "an older Mac sends no count")
+        XCTAssertNil(HandoffsCopy.watchingCount(nil))
+        XCTAssertEqual(Demo.make(.armed)?.status.armed, 2, "the demo's count matches its two watches")
+    }
+
     func testTheWordsHaveNoEmDash() throws {
         for line in [HandoffsCopy.armed, HandoffsCopy.stop, HandoffsCopy.watchingUnnamed, HandoffsCopy.notStopped]
             + (try view(Self.view).armed.map(HandoffsCopy.watching)) {
