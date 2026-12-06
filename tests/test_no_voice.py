@@ -285,8 +285,13 @@ def _voice_open(tmp_path, no_voice: str | None, opener: str = "works") -> subpro
     (state / "page_key").write_text("synthetic-page-key")
     if no_voice is not None:
         (state / "no-voice").write_text(no_voice + "\n")
+    import plistlib  # a user whose default browser is Chrome: which browser opens it is tests/test_voice_open.py's
+
+    ls = tmp_path / "Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist"
+    ls.parent.mkdir(parents=True)
+    ls.write_bytes(plistlib.dumps({"LSHandlers": [{"LSHandlerURLScheme": "https", "LSHandlerRoleAll": "com.google.chrome"}]}))
     env = {"PATH": path, "HOME": str(tmp_path), "CLAUDE_VOICE_STATE": str(state),
-           "CLAUDE_VOICE_DAEMON_PORT": "7999"}
+           "CLAUDE_VOICE_DAEMON_PORT": "7999", "POINTE_CHROME": ""}
     return subprocess.run([str(bin_ / "voice-open")], env=env, capture_output=True, text=True, timeout=30)
 
 

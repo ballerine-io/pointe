@@ -44,7 +44,7 @@ you tick their box), removes it, the app included, and quits. `pointe uninstall`
 Codex and OpenCode sessions join from a terminal, `pointe join codex` or `pointe join opencode` (below); a Claude Code
 session joins by itself, or with `/pointe:voice`, once the plugin is added (step 1).
 
-**Browser.** Pointe's page is tested in Google Chrome, and setup asks for it. Safari is not checked. The page opens in your default browser.
+**Browser.** Pointe's page is tested in Google Chrome, and setup asks for it. Safari and Firefox are not checked. The page opens in your default browser when that is Chrome or another Chromium browser (Brave, Edge, Arc, Vivaldi, Opera); otherwise Pointe opens it in Chrome and says so. With no Chrome, it opens in your default browser with a line that it is not checked.
 
 ## Other ways
 
