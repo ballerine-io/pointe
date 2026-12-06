@@ -130,10 +130,12 @@ home, use <a href="../tailscale/">Tailscale</a>.</p>
 <p><code>pointe pair wifi</code> (and <strong>At home, on this Wi-Fi</strong> on the page) adds a Wi-Fi listener only: a listener on a network you
 did not choose is never added. For the same pairing to work away from home too, choose <strong>Anywhere</strong> on the page, or run
 <code>pointe pair tailscale --add</code> on a computer signed in to Tailscale. That adds the computer's Tailscale route beside the Wi-Fi,
-with the same certificate, and the phone tries the Wi-Fi, then Tailscale (with Tailscale on in the phone). The App
-Store app checks that the certificate names the address it dials. A certificate Pointe makes names every Wi-Fi and
-Tailscale address the computer has then; when an older one does not name Tailscale, Pointe says so, and
-<code>pointe pair rotate</code> makes one that does (every phone pairs again). During a call from another device, the route is
+with the same certificate, and the phone tries the Wi-Fi, then Tailscale (with Tailscale on in the phone; app 0.11 or
+newer). The app trusts the pinned certificate on every route. App builds 0.12.6 and earlier also check that the
+certificate names the address they dial: a Wi-Fi or Tailscale certificate Pointe makes names the computer's Wi-Fi and
+Tailscale addresses, so they use the Tailscale route too; with an older certificate they may need a new pairing to use
+it away from home, and Pointe says so. A certificate for a name you route yourself, or a public one, never names the
+computer's own addresses. During a call from another device, the route is
 added after the call, since adding it restarts the phone listener.</p>
 <p>Two networks work:</p>
 <ul>

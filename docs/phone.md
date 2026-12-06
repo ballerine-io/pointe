@@ -13,10 +13,11 @@ phone needs a private way to reach that port.
 Pointe runs no relay, so away from home you need Tailscale (or your own VPN). The page asks "Where will you use your
 phone?" before it shows the code, and gives the steps for your answer. **At home, on this Wi-Fi** pairs over the Wi-Fi
 only. **Anywhere** pairs over the Wi-Fi and adds the Mac's Tailscale route beside it (the Mac signed in to Tailscale), so
-the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer. The App Store app also checks that the
-Mac's certificate names the address it dials. A certificate Pointe makes names every Wi-Fi and Tailscale address the Mac
-has then; when an older one does not name Tailscale, the page says so, and `pointe pair rotate` makes one that does
-(every phone pairs again). The phone also needs the Mac awake: a closed lid sleeps it
+the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
+Mac's pinned certificate on every route. App builds 0.12.6 and earlier also check that the certificate names the address
+they dial: a Wi-Fi or Tailscale certificate Pointe makes names the Mac's Wi-Fi and Tailscale addresses, so they use the
+Tailscale route too; with an older certificate they may need a new pairing to use it away from home, and the page says
+so. The phone also needs the Mac awake: a closed lid sleeps it
 ([Lid closed, and a Mac at home](lid-and-home.md)).
 
 Each guide is a few numbered steps for a Mac and for Linux, and ends with a check you run on the phone.

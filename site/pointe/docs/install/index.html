@@ -142,10 +142,10 @@ OpenCode, follow under <a href="#other-ways">Other ways</a>. To work on Pointe i
    and makes <code>pointe</code> a command. No Terminal and no password. It installs nothing when Pointe is here already: an
    existing plugin or standalone install is found and used, and the newer of the two runs, as below.
    With Claude Code on the Mac, it also adds Pointe to Claude Code (the box "Also add Pointe to Claude Code", ticked by
-   default): <code>claude plugin marketplace add https://github.com/ballerine-io/pointe.git</code>, then
+   default), from the installed folder: <code>claude plugin marketplace add ~/.pointe/.claude-marketplace</code>, then
    <code>claude plugin install pointe@pointe</code>. That gives each Claude Code session <code>/pointe:voice</code>, the join at session start
    and voice approvals. Untick the box to leave Claude Code alone; the setup window then offers <strong>Add to Claude Code</strong>
-   later. Claude Code needs git for it: on a Mac without the developer tools, run <code>xcode-select --install</code> first.</p>
+   later. No git and no network: the plugin is the version installed.</p>
 </li>
 <li>
 <p><strong>Your setup.</strong> One question: Start with Free start, or choose another setup from the menu.</p>
@@ -233,16 +233,24 @@ nothing is piped into a shell. It runs as you, with no <code>sudo</code>, shows 
 <p>Unpacks it into <code>~/.pointe/&lt;version&gt;</code>.</p>
 </li>
 <li>Installs uv into <code>~/.local/bin</code> if it is missing, the same checked way the plugin does (<code>bin/install-uv</code>).</li>
-<li>Installs Pointe's Python packages into <code>~/.pointe/&lt;version&gt;/.venv</code>, from <code>uv.lock</code> (about 180 MB to download).</li>
-<li>Makes <code>pointe</code> a command: <code>~/.local/bin/pointe</code>.</li>
-<li>With Claude Code on this computer and Pointe not in it yet, adds Pointe to it, the two commands under
-   <a href="#claude-code">Claude Code</a> (<code>bin/pointe-claude-plugin</code>). <code>--no-claude-plugin</code> leaves Claude Code alone; an update
-   never adds it.</li>
+<li>
+<p>Installs Pointe's Python packages into <code>~/.pointe/.venvs/&lt;version&gt;</code> (linked as <code>~/.pointe/&lt;version&gt;/.venv</code>, so
+   Claude Code's copy of the plugin leaves them out), from <code>uv.lock</code> (about 180 MB to download).</p>
+</li>
+<li>
+<p>Makes <code>pointe</code> a command: <code>~/.local/bin/pointe</code>.</p>
+</li>
+<li>With Claude Code on this computer and Pointe not in it yet, adds Pointe to it from the installed folder
+   (<code>bin/pointe-claude-plugin</code>): the marketplace is <code>~/.pointe/.claude-marketplace</code>, a link to the installed version.
+   <code>--no-claude-plugin</code> leaves Claude Code alone; an update never adds it. A <code>pointe</code> marketplace you added yourself
+   (GitHub, a clone) is left as it is.</li>
 </ol>
 <p><strong>Updates.</strong> <code>pointe update</code> finds the newest release, checks it against the SHA-256 published with it, installs it
 beside the old one, restarts Pointe on it if Pointe ran from the old one (a call in progress ends), and then removes the
-old one. It asks first; <code>--yes</code> for a script. The plugin updates through Claude Code: <code>claude plugin marketplace update
-pointe</code>, then <code>claude plugin update pointe@pointe</code>, then <code>pointe restart</code>.</p>
+old one. It asks first; <code>--yes</code> for a script. It moves <code>~/.pointe/.claude-marketplace</code> to the new version before the old
+one goes, and updates the Claude Code plugin added from it. A plugin from your own marketplace (GitHub, a clone)
+updates through Claude Code: <code>claude plugin marketplace update pointe</code>, then <code>claude plugin update pointe@pointe</code>, then
+<code>pointe restart</code>.</p>
 <p><strong>Both on one Mac.</strong> The plugin and the standalone install can both be here. There is still one daemon and one
 <code>~/.local/bin/pointe</code>: both go to the newer version (the standalone install on a tie), and a start from the other one
 hands over to it. <code>pointe doctor</code> lists both under "Installed" and says which one runs.</p>

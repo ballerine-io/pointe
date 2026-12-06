@@ -13,7 +13,7 @@ Every surface (the iPhone app, the page, the Mac app and `pointe doctor`) names 
 | **Connected** | The phone reaches Pointe | Nothing |
 | **Mac asleep** | The connection timed out on a route that works from where the phone is: most often the Mac sleeps | Wake it (open the lid, or press a key). If it is awake, check the route ([Connect your phone](phone.md#troubleshooting)) |
 | **Wrong network** | The phone is not on the network the route needs: another Wi-Fi, cellular, or Tailscale off on the phone | Join the Mac's Wi-Fi, or turn Tailscale on in the phone ([Tailscale](phone/tailscale.md)) |
-| **Needs pairing** | The Mac's certificate changed or does not name the route, the code expired, or the phone was unpaired | Settings → Phone → Connect your phone, and scan the new code (for a certificate that does not name the route: `pointe pair rotate` first) |
+| **Needs pairing** | The Mac's certificate changed or does not name the route, the code expired, or the phone was unpaired | Settings → Phone → Connect your phone, and scan the new code (app 0.12.6 and earlier, with a certificate that does not name the route: `pointe pair rotate` first) |
 | **Pointe stopped** | The Mac answered, and Pointe does not listen | Start Pointe: the Mac app's Start, `/pointe:voice`, or `pointe open` |
 | **Needs an update** | Pointe on the Mac and the app speak different versions | `pointe update` on the Mac, or update the app |
 

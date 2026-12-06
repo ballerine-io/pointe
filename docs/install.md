@@ -18,10 +18,10 @@ The app sets up the rest, in one window with a progress bar, in about five minut
    and makes `pointe` a command. No Terminal and no password. It installs nothing when Pointe is here already: an
    existing plugin or standalone install is found and used, and the newer of the two runs, as below.
    With Claude Code on the Mac, it also adds Pointe to Claude Code (the box "Also add Pointe to Claude Code", ticked by
-   default): `claude plugin marketplace add https://github.com/ballerine-io/pointe.git`, then
+   default), from the installed folder: `claude plugin marketplace add ~/.pointe/.claude-marketplace`, then
    `claude plugin install pointe@pointe`. That gives each Claude Code session `/pointe:voice`, the join at session start
    and voice approvals. Untick the box to leave Claude Code alone; the setup window then offers **Add to Claude Code**
-   later. Claude Code needs git for it: on a Mac without the developer tools, run `xcode-select --install` first.
+   later. No git and no network: the plugin is the version installed.
 2. **Your setup.** One question: Start with Free start, or choose another setup from the menu.
 3. **Your key.** Add… opens the vendor's key page in your browser and a small Mac window for the key, which goes
    straight to your Keychain; Pointe tries it with one tiny call.
@@ -126,16 +126,20 @@ nothing is piped into a shell. It runs as you, with no `sudo`, shows what it wil
    On any difference it stops before anything is unpacked.
 2. Unpacks it into `~/.pointe/<version>`.
 3. Installs uv into `~/.local/bin` if it is missing, the same checked way the plugin does (`bin/install-uv`).
-4. Installs Pointe's Python packages into `~/.pointe/<version>/.venv`, from `uv.lock` (about 180 MB to download).
+4. Installs Pointe's Python packages into `~/.pointe/.venvs/<version>` (linked as `~/.pointe/<version>/.venv`, so
+   Claude Code's copy of the plugin leaves them out), from `uv.lock` (about 180 MB to download).
 5. Makes `pointe` a command: `~/.local/bin/pointe`.
-6. With Claude Code on this computer and Pointe not in it yet, adds Pointe to it, the two commands under
-   [Claude Code](#claude-code) (`bin/pointe-claude-plugin`). `--no-claude-plugin` leaves Claude Code alone; an update
-   never adds it.
+6. With Claude Code on this computer and Pointe not in it yet, adds Pointe to it from the installed folder
+   (`bin/pointe-claude-plugin`): the marketplace is `~/.pointe/.claude-marketplace`, a link to the installed version.
+   `--no-claude-plugin` leaves Claude Code alone; an update never adds it. A `pointe` marketplace you added yourself
+   (GitHub, a clone) is left as it is.
 
 **Updates.** `pointe update` finds the newest release, checks it against the SHA-256 published with it, installs it
 beside the old one, restarts Pointe on it if Pointe ran from the old one (a call in progress ends), and then removes the
-old one. It asks first; `--yes` for a script. The plugin updates through Claude Code: `claude plugin marketplace update
-pointe`, then `claude plugin update pointe@pointe`, then `pointe restart`.
+old one. It asks first; `--yes` for a script. It moves `~/.pointe/.claude-marketplace` to the new version before the old
+one goes, and updates the Claude Code plugin added from it. A plugin from your own marketplace (GitHub, a clone)
+updates through Claude Code: `claude plugin marketplace update pointe`, then `claude plugin update pointe@pointe`, then
+`pointe restart`.
 
 **Both on one Mac.** The plugin and the standalone install can both be here. There is still one daemon and one
 `~/.local/bin/pointe`: both go to the newer version (the standalone install on a tie), and a start from the other one

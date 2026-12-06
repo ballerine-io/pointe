@@ -245,11 +245,13 @@ def test_the_linux_page_says_a_hub_is_kept_awake_during_a_call():
 
 
 def test_one_pairing_for_home_and_away_is_said_only_with_its_condition():
-    """The answer to "Where will you use your phone?" is the consent to a Tailscale listener (phone_pairing._beside), and
-    the App Store app checks that the certificate names the address it dials (pair._certificate)."""
+    """The answer to "Where will you use your phone?" is the consent to a Tailscale listener (phone_pairing._beside).
+    The app trusts the pinned certificate on any route (Pairing.trusts); builds up to 0.12.6 also check the name, and
+    try a second route from 0.11 on."""
     for doc in ("phone.md", "phone/wifi.md"):
         text = " ".join((ROOT / "docs" / doc).read_text().split())
-        assert "Anywhere" in text and "names" in text and "pointe pair rotate" in text, doc
+        assert "Anywhere" in text and "App builds 0.12.6 and earlier" in text and "0.11 or newer" in text, doc
+        assert "The App Store app also checks" not in text and "The App Store app checks" not in text, doc
         assert "one pairing does both" not in text and "so one pairing works at home and away" not in text, doc
     wifi = " ".join((ROOT / "docs" / "phone" / "wifi.md").read_text().split())
     assert "adds its Tailscale route beside the Wi-Fi" not in wifi, "pair wifi adds no Tailscale listener by itself"
@@ -259,3 +261,12 @@ def test_mac_asleep_is_said_only_for_a_timeout_on_a_route_that_works_from_there(
     text = " ".join((ROOT / "docs" / "lid-and-home.md").read_text().split())
     assert "Your Mac is not answering" in text and "timed out" in text
     assert "so the app says \"Mac asleep\" when it cannot tell" not in text
+
+
+def test_install_says_where_the_plugin_and_the_python_of_a_standalone_install_live():
+    """bin/pointe-claude-plugin: the marketplace is ~/.pointe/.claude-marketplace, a link install.sh moves to each
+    version, with no git; install.sh --activate: the Python is in ~/.pointe/.venvs/<version>."""
+    text = " ".join((ROOT / "docs" / "install.md").read_text().split())
+    assert "~/.pointe/.claude-marketplace" in text and "~/.pointe/.venvs/<version>" in text
+    assert "Claude Code needs git for it" not in text
+    assert "The plugin updates through Claude Code: `claude plugin marketplace update pointe`" not in text
