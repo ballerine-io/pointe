@@ -251,6 +251,9 @@
    "headers": {},
    "body": {},
    "body_keys": {
+    "action_digest": {
+     "required": false
+    },
     "decision": {
      "required": false
     },
