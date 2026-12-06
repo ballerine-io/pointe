@@ -18,10 +18,13 @@ extension XCUIApplication {
         let item = descendants(matching: type)[id].firstMatch
         let list = collectionViews.firstMatch
         let bottom = windows.firstMatch.frame.maxY - 60  // clear of the screen's edge, where a tap can miss
-        func shown() -> Bool { item.exists && item.isHittable && item.frame.maxY < bottom }
+        // A row scrolled up under the title bar still reads as hittable, but a tap there reaches the sheet's edge.
+        let top = navigationBars["Settings"].frame.maxY
+        func below() -> Bool { item.exists && item.isHittable && item.frame.minY >= top }
+        func shown() -> Bool { below() && item.frame.maxY < bottom }
         var swiped = false
         for _ in 0..<6 where !shown() { list.swipeUp(velocity: .slow); swiped = true }  // the last row stays near the edge
-        for _ in 0..<6 where !(item.exists && item.isHittable) { list.swipeDown(velocity: .slow); swiped = true }
+        for _ in 0..<6 where !below() { list.swipeDown(velocity: .slow); swiped = true }
         if swiped { sleep(1) }  // a tap while the list still glides stops it instead of reaching the item
         return item
     }
