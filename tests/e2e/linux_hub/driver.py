@@ -345,12 +345,13 @@ def decision(done: subprocess.CompletedProcess) -> str:
 
 
 def exact(command: str) -> str:
-    """A Bash request as the card shows it and a scope holds it: the tool, then its input (the description is not what
-    runs, so it is not there)."""
+    """A Bash request as the status sends it and a scope holds it: the tool, then its input (the description is not what
+    runs, so it is not there). The card shows the tool on its own line and the command alone, as the inbox does."""
     return "Bash\n" + json.dumps({"command": command})
 
 
 CARD = "document.querySelector('.ask:not(.done) .need.exact')"
+CARD_TOOL = "document.querySelector('.ask:not(.done) .need.tool')"
 APPROVE = "document.querySelector('.ask:not(.done) .answer button.allow')"
 SCOPED = "document.querySelector('.ask.scoped')"
 
@@ -417,7 +418,8 @@ async def approvals(run: Run, shop: StandIn) -> None:
     command = "npm test -- --runInBand"
     task = hook(run, shop, command)
     card = await run.page_has("the request's card", f"{CARD}?.textContent || ''")
-    run.check(card == exact(command), "the card shows the request word for word", repr(card))
+    tool = await run.page_has("the request's tool", f"{CARD_TOOL}?.textContent || ''")
+    run.check(card == command and tool == "Tool: Bash", "the card shows the request word for word", repr((tool, card)))
     await run.until("the status has shop's request, word for word", lambda: any(
         s["name"] == "shop" and s.get("waiting") and s.get("request") == exact(command) for s in run.status()["sessions"]))
     await run.shot("card")
@@ -431,7 +433,7 @@ async def approvals(run: Run, shop: StandIn) -> None:
 
     command = "pytest -q tests/test_cart.py"
     task = hook(run, shop, command)
-    await run.page_has("the second request's card", f"({CARD}?.textContent || '') === {json.dumps(exact(command))}")
+    await run.page_has("the second request's card", f"({CARD}?.textContent || '') === {json.dumps(command)}")
     await read_out_done(run, "pytest")
     since = len(run.said())
     await run.heard("yes for this session")
@@ -459,7 +461,7 @@ async def approvals(run: Run, shop: StandIn) -> None:
     await run.until("the status has no scope after Stop", lambda: not scoped())
     await run.page_has("the scoped line is gone", f"!{SCOPED}")
     task = hook(run, shop, command)
-    await run.page_has("after Stop the same request is asked again", f"({CARD}?.textContent || '') === {json.dumps(exact(command))}")
+    await run.page_has("after Stop the same request is asked again", f"({CARD}?.textContent || '') === {json.dumps(command)}")
     await run.click(".ask:not(.done) .answer button.deny")
     done = await task
     run.check(decision(done) == "deny", "Deny on the page answers the hook: deny", decision(done))
