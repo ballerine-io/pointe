@@ -227,6 +227,8 @@ struct SetupPanel: View {
                         .toggleStyle(.checkbox).font(PointeLook.font(.footnote))
                         .accessibilityIdentifier("install.claudeCode")
                     Text(MacCopy.claudeCodeJoins).font(PointeLook.font(.caption)).foregroundStyle(.secondary)
+                    Text("It also adds \(MacCopy.pathLine).").font(PointeLook.font(.caption)).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("install.path")
                 }
             }
         } else {

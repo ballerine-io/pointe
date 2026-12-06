@@ -179,12 +179,13 @@ else
   say "  - install   Pointe's Python packages into $(pretty "$POINTE_HOME")/.venvs/$VERSION (about 180 MB to download, 530 MB on disk)"
 fi
 say "  - link      ~/.local/bin/pointe, so pointe is a command"
+say "  - add       ~/.local/bin to a new terminal's PATH (uv tool update-shell: one line in your shell's startup file), if it lacks it"
 [ "$MODE" = update ] || [ "$CLAUDE_PLUGIN" = no ] \
   || { say "  - add       Pointe to Claude Code, if it is here and lacks it (claude plugin install pointe@pointe, from this folder;"
        say "              --no-claude-plugin: not). New Claude Code sessions join the voice, and their permission prompts reach Pointe through a hook."; }
 [ -z "$RESTART" ] || say "  - restart   Pointe on $VERSION (a call in progress ends)"
 while IFS= read -r dir; do [ -z "$dir" ] || say "  - remove    $(pretty "$dir") (Pointe $(version_in "$dir"))"; done <<<"$OLD"
-say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all."
+say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all but uv and its PATH line, which other tools use."
 ask "Go ahead?" || { say "Nothing changed."; exit 1; }
 
 mkdir -p "$POINTE_HOME"

@@ -70,6 +70,8 @@ public enum MacCopy {
     /// The install step's tick (install.sh --no-claude-plugin when it is off).
     public static let alsoClaudeCode = "Also add Pointe to Claude Code"
     /// Under the box, and in install.sh's plan: what the plugin changes in Claude Code.
+    /// install.sh's plan line for install-uv's PATH step (tests/test_claude_plugin.py): the app shows it on its install screen.
+    public static let pathLine = "~/.local/bin to a new terminal's PATH (uv tool update-shell: one line in your shell's startup file), if it lacks it"
     public static let claudeCodeJoins = "New Claude Code sessions join the voice, and their permission prompts reach Pointe through a hook."
     public static let claudeCodeAdded = "Pointe is in Claude Code: each new session joins the voice by itself, and /pointe:voice joins one by hand. Restart sessions that were open before."
     public static let claudeCodeMissing = "Claude Code is on this Mac without Pointe's plugin, so its sessions can't join the voice or be approved by voice yet. Add it: one click adds it from this install."

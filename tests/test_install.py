@@ -6,6 +6,7 @@ opens a browser or a window or reads the Keychain: `security` is a fake, and the
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -87,6 +88,18 @@ def fake_claude(mac) -> Path:
     (mac.fake / "claude").write_text(f'#!/bin/sh\necho "$*" >>"{log}"\n')
     (mac.fake / "claude").chmod(0o755)
     return log
+
+
+def test_the_plan_names_the_startup_file_edit_and_the_mac_app_shows_the_same_line(mac, releases):
+    """install-uv may run `uv tool update-shell` (a line in .zshenv, .bashrc and .bash_profile, or config.fish), uv
+    there or not, on an update too: the plan says so before anything happens, and the Mac app's install screen shows
+    the same words, as it runs install.sh with no plan of its own."""
+    copy = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeKit" / "MacCopy.swift").read_text()
+    line = re.search(r'static let pathLine = "([^"]*)"', copy).group(1)  # tests/test_claude_plugin.py checks the rest
+    got = install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]))
+    assert got.returncode == 0, got.stdout + got.stderr
+    plan = got.stdout.split("Go ahead?")[0] if "Go ahead?" in got.stdout else got.stdout.split("Downloading")[0]
+    assert f"  - add       {line}" in plan, plan
 
 
 def test_with_claude_code_here_the_install_adds_its_plugin_and_says_so(mac, releases):

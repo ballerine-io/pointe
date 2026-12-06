@@ -288,6 +288,17 @@ def test_the_mac_app_and_the_installer_say_what_the_plugin_adds():
     assert "README" not in missing, "a person who installed the app from a DMG has no README"
 
 
+def test_the_mac_app_and_the_installer_say_install_uv_may_add_local_bin_to_a_new_terminals_path():
+    """install-uv may run `uv tool update-shell`, uv there or not, on an update too. The Mac app runs install.sh with no
+    plan of its own, so its install screen shows install.sh's plan line, the same words."""
+    import re
+    copy = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeKit" / "MacCopy.swift").read_text()
+    line = re.search(r'static let pathLine = "([^"]*)"', copy).group(1)
+    assert "uv tool update-shell" in line and "~/.local/bin" in line
+    assert f'say "  - add       {line}"' in (ROOT / "install.sh").read_text()
+    assert "MacCopy.pathLine" in (ROOT / "apps" / "macos" / "PointeMac" / "Panels.swift").read_text()
+
+
 def test_a_script_started_through_the_link_stays_on_its_version_folder(mac, tmp_path):
     """install.sh moves ~/.pointe/.claude-marketplace to the next version: a daemon started through it must keep
     importing its own version's code, and KEEP protects the folder it really runs from."""
