@@ -131,6 +131,7 @@ def status(daemon) -> dict[str, str]:
     when something is so: optional by design."""
     from fastapi.testclient import TestClient
 
+    daemon.no_voice = lambda: None  # a daemon with its voice, whatever keys this machine has: no_voice null, as key_refused
     page = TestClient(daemon.app, base_url="http://127.0.0.1:7860", cookies={"pointe_local": daemon.PAGE_KEY})
     got = page.get("/voice/status")
     got.raise_for_status()
