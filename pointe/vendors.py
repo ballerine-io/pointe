@@ -117,8 +117,8 @@ def saved(vendor: str) -> bool:
     return _stored(vendor, keep=False) is not None
 
 
-KEY_READ_SECS = 60  # a read can wait on the key's owner: the Keychain's Always Allow, or its unlock
-READ_SECS = contextvars.ContextVar("READ_SECS", default=KEY_READ_SECS)  # a launchd start asks briefly, and again later
+KEY_READ_SECS = 60  # a read off the loop (a recheck, a save) can wait on the Keychain's Always Allow, or its unlock
+READ_SECS = contextvars.ContextVar("READ_SECS", default=5)  # on the daemon's loop a minute would freeze approvals and holds
 
 
 class KeyUnreadable(OSError):
@@ -476,7 +476,7 @@ WITHOUT_A_VOICE = "Approvals, holds and sessions waiting at a terminal work with
 
 def no_voice_line(vendor: str) -> str:
     """What every screen says under Add a voice: the daemon runs, only a call (and what reads with a model) needs the key."""
-    return f"No voice yet: Pointe needs {_a(NAMES[vendor])} key for its speech service. {WITHOUT_A_VOICE}"
+    return f"No voice yet: Pointe needs {_a(NAMES[vendor])} key to talk. {WITHOUT_A_VOICE}"
 
 
 def store_name() -> str:
@@ -487,7 +487,7 @@ def unreadable_voice(e: KeyUnreadable) -> dict:
     """What every screen says while the store will not give the key: not Add a voice, which would save it again."""
     return {"vendor": e.vendor, "keychain": True,
             "line": f"Pointe could not read its {NAMES.get(e.vendor, e.vendor)} key from the {store_name()}: unlock the "
-                    f"{store_name()}, or choose Always Allow when it asks. Pointe asks again."}
+                    f"{store_name()}, or choose Always Allow when it asks, then try again."}
 
 
 def add_voice_command(vendor: str) -> str:

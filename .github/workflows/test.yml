@@ -117,7 +117,7 @@ jobs:
           ~/.local/bin/pointe status | grep -q '^running'
           set +e; timeout 120 ~/.local/bin/pointe doctor > "$RUNNER_TEMP/nokey-doctor.txt" 2>&1; set -e
           echo "::group::pointe doctor with no key"; cat "$RUNNER_TEMP/nokey-doctor.txt"; echo "::endgroup::"
-          grep -q "^Pointe is not ready to talk. Add a voice: a Gemini key for its speech service." "$RUNNER_TEMP/nokey-doctor.txt"
+          grep -q "^Pointe is not ready to talk. Add a voice: a Gemini key." "$RUNNER_TEMP/nokey-doctor.txt"
           ! grep -q Traceback "$RUNNER_TEMP/nokey-doctor.txt"
           BROWSER=true ~/.local/bin/pointe open > "$RUNNER_TEMP/nokey-open.txt" 2>&1 || true
           echo "::group::pointe open with no key"; cat "$RUNNER_TEMP/nokey-open.txt"; echo "::endgroup::"

@@ -37,7 +37,7 @@ def keys(tmp_path, monkeypatch):
 def test_with_no_key_the_voice_lacks_the_one_key_that_starts_it(keys):
     got = vendors.missing_voice()
     assert got == {"vendor": "gemini", "line": vendors.no_voice_line("gemini")}
-    assert got["line"].startswith("No voice yet") and "Gemini key for its speech service" in got["line"]
+    assert got["line"].startswith("No voice yet") and "Pointe needs a Gemini key to talk." in got["line"]
     assert "Approvals, holds" in got["line"] and "alerts" not in got["line"], "an alert's question needs the reader"
 
 
@@ -101,9 +101,16 @@ def test_a_setting_that_cannot_run_still_stops_the_start(keys, capsys, monkeypat
     assert "unknown vendor" in capsys.readouterr().out
 
 
+def test_doctor_says_a_running_pointe_has_no_voice_yet_never_no_problem():
+    voiceless = {"version": "1.2.3", "no_voice": {"vendor": "gemini", "line": vendors.no_voice_line("gemini")}}
+    assert doctor.running_line(voiceless) == "Running Pointe 1.2.3: no voice yet"
+    assert doctor.running_line({"version": "1.2.3"}) == "Running Pointe 1.2.3: no problem reported"
+    assert doctor.running_line({"version": "1.2.3", "problem": "skew", **voiceless}) == "Running Pointe 1.2.3: skew"
+
+
 def test_the_doctor_says_add_a_voice_and_keeps_the_verdict_words_setup_reads():
     lines = doctor.verdict(0, {"needed": ["gemini"], "fix": "gemini"}, None, [])
-    assert lines[0] == "Pointe is not ready to talk. Add a voice: a Gemini key for its speech service."
+    assert lines[0] == "Pointe is not ready to talk. Add a voice: a Gemini key."
     assert lines[1].startswith("Fix: pointe key gemini")
     assert "error" not in " ".join(lines).lower()
 
@@ -295,6 +302,19 @@ def test_a_hub_with_no_browser_still_says_add_a_voice(tmp_path, opener):
     got = _voice_open(tmp_path, vendors.add_voice_command("gemini"), opener=opener)
     assert got.returncode != 0 and "Add a voice: pointe key gemini" in got.stdout, got.stdout + got.stderr
     assert ("no browser opener" if opener == "missing" else "no method available") in got.stderr, got.stderr
+
+
+def test_pointe_open_says_the_keychain_line_as_it_is(tmp_path):
+    line = vendors.unreadable_voice(_unreadable("gemini"))["line"]
+    got = _voice_open(tmp_path, line)
+    assert got.stdout.startswith(f"Pointe has no voice yet. {line} Approvals, holds"), got.stdout
+    assert "/pointe:setup" not in got.stdout and "Add a voice" not in got.stdout
+
+
+def _unreadable(vendor):
+    e = vendors.KeyUnreadable("pointe.gemini-api-key", "locked")
+    e.vendor = vendor
+    return e
 
 
 def test_pointe_open_says_nothing_of_it_with_a_voice(tmp_path):

@@ -1,6 +1,6 @@
 """After a start with no voice (tests/test_no_voice.py): only a missing key is a step; a bad setting still stops the
-start in its own words; a Keychain that will not answer is said as that, never as "no key", and is asked again; and a
-key added by any route reaches the running Pointe without a restart. The Keychain's tool is never run: its answers are
+start in its own words; a Keychain that will not answer is said as that, never as "no key", and is asked again on a
+call or a Try again; and a key added by any route reaches the running Pointe without a restart. The Keychain's tool is never run: its answers are
 given (44 is "not found")."""
 
 import asyncio
@@ -102,11 +102,20 @@ def test_only_not_found_is_no_key(monkeypatch):
         vendors.from_keychain("pointe.gemini-api-key")
 
 
-def test_a_key_read_waits_a_minute_for_its_owner_to_allow_it(keys, monkeypatch):
+def test_a_read_from_the_loop_waits_seconds_and_only_a_recheck_waits_a_minute(nokey, monkeypatch):
+    """The status, the Voices sheet and a meeting read keys on the daemon's loop: a minute there freezes approvals and
+    holds. Only a recheck (off the loop) and a key save wait for the owner to allow the read."""
     seen = []
     keychain(monkeypatch, 44, seen=seen)
     assert not vendors.has("gemini")
+    assert seen and set(seen) == {vendors.READ_SECS.get()} and vendors.READ_SECS.get() == 5
+    assert nokey.no_voice()["vendor"] == "gemini" and set(seen) == {5}, "the start and the status: on the loop"
+    seen.clear()
+    assert asyncio.run(nokey.recheck_voice())["vendor"] == "gemini"
     assert seen and set(seen) == {vendors.KEY_READ_SECS} and vendors.KEY_READ_SECS == 60
+    seen.clear()
+    assert not vendors.has("gemini"), "the minute stays inside the recheck's thread"
+    assert set(seen) == {5}
 
 
 def test_an_unreadable_keychain_says_so_with_the_one_thing_to_do(keys, monkeypatch, capsys):
@@ -177,26 +186,29 @@ def test_a_locked_keychain_is_said_and_asked_again_never_kept_as_no_key(nokey, m
     assert got["keychain"] is True and "could not read its" in got["line"]
     s = client_for(nokey).get("/voice/status", headers=BEARER).json()["no_voice"]
     assert s == got
-    keychain(monkeypatch, 0, "synthetic-key")  # unlocked, or Always Allow chosen
-    assert asyncio.run(nokey.retry_keychain()) is None
+    keychain(monkeypatch, 0, "synthetic-key")  # unlocked, or Always Allow chosen, then Try again
+    assert client_for(nokey).post("/voice/recheck", json={}, headers=BEARER).json() == {"no_voice": None}
     assert nokey.no_voice() is None
 
 
-def test_the_keychain_retry_leaves_a_missing_key_alone(nokey, monkeypatch):
+def test_a_refused_keychain_is_not_asked_again_by_itself(nokey, monkeypatch):
+    """A prompt that comes back every 30 s nags whoever said Deny: the next ask is a call start or a Try again."""
+    assert not hasattr(nokey, "_keychain_retries") and not hasattr(nokey, "retry_keychain")
+
+
+def test_a_keychain_refusal_at_the_start_leaves_its_own_line_for_pointe_open(nokey, monkeypatch, tmp_path):
+    keychain(monkeypatch, 51)
+    monkeypatch.setattr(nokey, "NO_VOICE_FILE", tmp_path / "no-voice")
+    assert nokey._say_no_voice() is None
+    line = (tmp_path / "no-voice").read_text().strip()
+    assert line == nokey.no_voice()["line"] and "Add a voice" not in line and "could not read its" in line
+
+
+def test_a_recheck_is_refused_off_the_mac(nokey, monkeypatch):
+    monkeypatch.setattr(nokey, "_off_the_mac", lambda request: True)
     asked = []
-    assert nokey.no_voice()["vendor"] == "gemini"
-    monkeypatch.setattr(vendors, "has", lambda v, **k: asked.append(v) or False)
-    assert asyncio.run(nokey.retry_keychain())["vendor"] == "gemini" and asked == [], "only a store that would not say"
-
-
-def test_a_start_asks_the_keychain_briefly_and_never_waits_a_minute(nokey, monkeypatch):
-    seen = []
-    keychain(monkeypatch, 44, seen=seen)
-    monkeypatch.setattr(nokey, "_start_journal", lambda: None)
-    monkeypatch.setattr(nokey, "_liveness", lambda: asyncio.sleep(0))
-    with TestClient(nokey.app, base_url="http://127.0.0.1:7860", cookies={"pointe_local": nokey.PAGE_KEY}):
-        pass
-    assert seen and max(seen) <= nokey.START_READ_SECS < vendors.KEY_READ_SECS
+    monkeypatch.setattr(nokey, "recheck_voice", lambda: asked.append(1))
+    assert client_for(nokey).post("/voice/recheck", json={}, headers=BEARER).status_code == 403 and not asked
 
 
 # ---------- the terminal's setup, pointe restart, and the line pointe open says ----------

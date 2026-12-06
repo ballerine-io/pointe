@@ -143,7 +143,7 @@ def preflight(restart: bool = False) -> int:
         print(f"{missing}\n\npointe doctor shows each role.")
         return 1
     print(("The new setup has no voice. " if restart else "Pointe starts without a voice. ")
-          + f"{vendors.add_voice_command(status['fix'])} (a key for its speech service)."
+          + f"{vendors.add_voice_command(status['fix'])} ({vendors._a(setups.NAMES[status['fix']])} key to talk)."
           + ("" if restart else f" {vendors.WITHOUT_A_VOICE.replace('without it', 'meanwhile')}") + "\n")
     if not present and chosen is None:
         print(NO_KEY)
@@ -266,6 +266,11 @@ def running_status() -> dict | None:
     return got if isinstance(got, dict) else None
 
 
+def running_line(running: dict) -> str:
+    said = running.get("problem") or ("no voice yet" if running.get("no_voice") else "no problem reported")
+    return f"Running Pointe {running.get('version') or ''}".rstrip() + f": {said}"
+
+
 def phone_port() -> int:
     from remote import TLS_PORT
 
@@ -371,7 +376,7 @@ def verdict(problems: int, status: dict, setup, refused: list[str], faults: list
     if status["fix"]:
         vendor = status["fix"]
         where = f" (get one: {keys_where(vendor)})" if keys_where(vendor) else ""
-        return [f"Pointe is not ready to talk. Add a voice: {vendors._a(setups.NAMES[vendor])} key for its speech service.", f"Fix: pointe key {vendor}{where}",
+        return [f"Pointe is not ready to talk. Add a voice: {vendors._a(setups.NAMES[vendor])} key.", f"Fix: pointe key {vendor}{where}",
                 "In Claude Code, /pointe:setup does this for you. Other setups: pointe setup"]
     return ["Pointe is not ready: see the roles below.", "Fix: pointe setup, or /pointe:setup in Claude Code."]
 
@@ -470,8 +475,7 @@ def _details() -> tuple:
             refused.append(seen["vendor"])
         elif (seen := running.get("vendor_fault")) and seen.get("kind") in ("quota", "rate", "down", "lost"):
             faults.append((seen["kind"], seen.get("vendor") or ""))
-        print(f"Running Pointe {running.get('version') or ''}".rstrip() + ": "
-              + (running.get("problem") or "no problem reported"))
+        print(running_line(running))
     elif not live and not vendors.local_only() and chosen:
         # Not running: the start's own check, one tiny call per key, so a refused key is not "ready" while the start
         # refuses it. Offline or a vendor not answering stays unknown, as at the start.

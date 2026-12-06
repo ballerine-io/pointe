@@ -283,7 +283,6 @@ PAGE_KEY = PAGE_KEY_FILE.read_text().strip()
 REGISTRY.load(STATE_DIR / "sessions.json")
 FRONT = os.environ.get("CLAUDE_VOICE_FRONT", "brain")  # or a realtime model that also decides: gemini, openai
 _setup: vendors.Setup | vendors.NoVoice | None = None
-START_READ_SECS = 5  # a start never waits on a Keychain prompt: retry_keychain asks again, with the minute
 _NO_VOICE_REPORTS: set[str] = set()  # the sessions whose reports were said to be excerpts while there is no voice
 
 
@@ -310,14 +309,19 @@ def setup() -> vendors.Setup:
     return _setup
 
 
+def _resolve_patiently() -> vendors.Setup | vendors.NoVoice:
+    vendors.READ_SECS.set(vendors.KEY_READ_SECS)  # this thread's own copy of the context: the loop keeps its seconds
+    return _resolve()
+
+
 async def recheck_voice() -> dict | None:
     """Look for the key again while Pointe has no voice (a call starting; the page or the Mac app back in front; the
-    Keychain asked again): a key saved by any route is used without a restart. Off the loop: a read can wait on an
-    Allow prompt. Returns no_voice()."""
+    Keychain's Try again): a key saved by any route is used without a restart. Off the loop, so only here a read may
+    wait the minute an Allow prompt or an unlock takes (vendors.READ_SECS). Returns no_voice()."""
     global _setup
     if isinstance(_setup, vendors.NoVoice):
         try:
-            found = await asyncio.to_thread(_resolve)
+            found = await asyncio.to_thread(_resolve_patiently)
         except SystemExit as e:  # a setting changed under a running Pointe: its start would say so; this keeps the answer
             logger.warning(f"no voice yet: {e}")
             return no_voice()
@@ -327,19 +331,6 @@ async def recheck_voice() -> dict | None:
                 NO_VOICE_FILE.unlink(missing_ok=True)
                 logger.info(f"setup: {found}")
     return no_voice()
-
-
-async def retry_keychain() -> dict | None:
-    """Ask the store again only when it would not say (locked, denied, no answer in time): a missing key waits for one
-    to be added."""
-    missing = no_voice()
-    return await recheck_voice() if missing and missing.get("keychain") else missing
-
-
-async def _keychain_retries(every: float = 30) -> None:
-    while True:
-        await asyncio.sleep(every)
-        await retry_keychain()
 
 
 def no_voice() -> dict | None:
@@ -11083,8 +11074,9 @@ def _say_no_voice() -> vendors.Setup | None:
         s = setup()
     except vendors.NoVoice as e:
         logger.info(f"no voice: {e}")  # the page, the inbox, holds and alerts run; a call waits for a key
-        if e.missing:
-            NO_VOICE_FILE.write_text(vendors.add_voice_command(e.missing["vendor"]) + "\n")
+        if e.missing:  # a store that would not give the key says so, not Add a voice (bin/voice-open)
+            line = e.missing["line"] if e.missing.get("keychain") else vendors.add_voice_command(e.missing["vendor"])
+            NO_VOICE_FILE.write_text(line + "\n")
         return None
     NO_VOICE_FILE.unlink(missing_ok=True)
     logger.info(f"setup: {s}")
@@ -11094,11 +11086,7 @@ def _say_no_voice() -> vendors.Setup | None:
 @asynccontextmanager
 async def _with_housekeeping(_app):
     """Exited sessions drop off and titles are followed even when no call is connected."""
-    brief = vendors.READ_SECS.set(START_READ_SECS)
-    try:
-        s = _say_no_voice()
-    finally:
-        vendors.READ_SECS.reset(brief)
+    s = _say_no_voice()
     _start_journal()
     _write_launcher()  # ~/.claude-voice/bin/pointe: what Settings → Microphone tells a Shortcut to run
     if state.liveness is None or state.liveness.done():
@@ -11115,7 +11103,6 @@ async def _with_housekeeping(_app):
     scheduler = asyncio.create_task(_briefing_scheduler())  # a scheduled briefing is read with no call up too
     keeper = asyncio.create_task(_night_keeper())  # a night shift runs with no call up
     attending = asyncio.create_task(attention.every(attention.SYNC_SECS, _attention))  # hand-backs with no client open
-    asking = asyncio.create_task(_keychain_retries())  # a Keychain that would not give the key at the start
     try:
         async with _listeners(_app):
             yield
@@ -11125,7 +11112,6 @@ async def _with_housekeeping(_app):
     scheduler.cancel()
     keeper.cancel()
     attending.cancel()
-    asking.cancel()
 
 
 app.router.lifespan_context = _with_housekeeping
@@ -13084,7 +13070,10 @@ POINTE_CLI = REPO / "bin" / "pointe"
 
 @app.post("/voice/recheck")
 async def recheck(request: Request):
-    """The page and the Mac app back in front while Pointe has no voice: a key saved meanwhile, by any route, is found."""
+    """The page and the Mac app back in front, or Try again, while Pointe has no voice: a key saved meanwhile, by any
+    route, is found. Not from the phone: a read may bring up the Keychain's prompt on the Mac."""
+    if _off_the_mac(request):
+        raise HTTPException(status_code=403, detail=phone_check.at_the_machine("Try again", "pointe doctor"))
     return {"no_voice": await recheck_voice()}
 
 

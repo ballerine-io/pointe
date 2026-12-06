@@ -14,7 +14,9 @@ fi
 # Pointe runs without a voice (no key yet): the page says Add a voice; the terminal says the command (daemon.py, no-voice).
 # First: a hub with no browser to open stops below.
 if [ -s "$STATE/no-voice" ]; then
-  echo "Pointe has no voice yet. $(head -1 "$STATE/no-voice") (or /pointe:setup in Claude Code). Approvals, holds and sessions waiting at a terminal work meanwhile."
+  LINE="$(head -1 "$STATE/no-voice")"
+  case "$LINE" in "Add a voice"*) LINE="$LINE (or /pointe:setup in Claude Code)." ;; esac  # else the Keychain's own line
+  echo "Pointe has no voice yet. $LINE Approvals, holds and sessions waiting at a terminal work meanwhile."
 fi
 URL="http://localhost:$PORT/voice?key=$(cat "$STATE/page_key")"
 OPENER=xdg-open; [ "$(uname -s)" = Darwin ] && OPENER=open  # Debian's `open` is openvt (the kbd package)
