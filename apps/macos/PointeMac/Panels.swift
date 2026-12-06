@@ -16,7 +16,7 @@ struct MainWindow: View {
     var body: some View {
         Group {
             if model.ready {
-                PointeMacRoot(session: model.session) { MacSettingsSections().environment(model) }
+                PointeMacRoot(session: model.session, openPage: { model.openPage() }) { MacSettingsSections().environment(model) }
             } else if model.undecided {
                 Color.clear
             } else {

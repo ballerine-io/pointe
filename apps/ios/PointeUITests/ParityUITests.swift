@@ -35,6 +35,27 @@ final class ParityUITests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 5), "the local mode line is in Settings")
     }
 
+    /// The page's "Memory paused" chip, under the call's state: the phone cannot open the Mac's page, so a tap says where
+    /// Memory is. A call whose memory runs has no chip.
+    func testMemoryPausedShowsUnderTheCallsStateAndATapSaysWhereMemoryIs() throws {
+        launch("memoryPaused")
+        let chip = app.buttons["memoryPaused"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 15))
+        XCTAssertEqual(chip.label, "Memory paused for this call")
+        XCTAssertGreaterThan(chip.frame.minY, any("statusLine").frame.minY, "under the call's state")
+        shot("memory-paused")
+        chip.tap()
+        let alert = app.alerts["Memory paused for this call"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "open Pointe's page there, then Settings, Memory")).firstMatch.exists)
+        shot("memory-paused-tapped")
+        alert.buttons["OK"].tap()
+        app.terminate()
+        launch("call")
+        XCTAssertTrue(any("statusLine").waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["memoryPaused"].exists, "memory runs: no chip")
+    }
+
     /// A screenshot for the eye: XCUITest cannot see where a glyph lands. Hebrew and Arabic end at the left edge.
     func testRightToLeftMessagesSnapshot() throws {
         launch("rtl")
