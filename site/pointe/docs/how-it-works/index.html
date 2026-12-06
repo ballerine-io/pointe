@@ -160,6 +160,22 @@
 <p><strong>Who may connect:</strong> localhost, with a secret on every route, and <code>Origin</code> checked against <code>Host</code>. After you pair, a
   separate TLS listener on 7443 also takes phones, your other machines and invited people.</p>
 </li>
+<li>
+<p><strong>A quiet start:</strong> a call says nothing when it opens unless something waits on you. A held permission opens the call
+  with its read-out. A session waiting on your answer, an item open in your inbox (an agent's reply you have not heard,
+  a conflict, a briefing), or an answer you are waiting for is said as the greeting. The first call on a Mac asks you to
+  say hello, to check that it hears you (<code>pointe/quiet_open.py</code>).</p>
+</li>
+<li>
+<p><strong>No code read aloud:</strong> a reply that holds a code block, a diff or a list of three or more paths is sent back to the
+  model once with the reason; if the next one has code too, it is said without it, or as "That part is code, so I left
+  it out" (<code>guards.code_in_speech</code>). A first sentence is not said ahead of the rest while the reply so far holds code.</p>
+</li>
+<li>
+<p><strong>Permissions before news:</strong> when a permission and finished reports wait for the same gap, the read-out goes first.
+  One or two finished sessions are then each said in a short line; three or more at once are one line of names
+  ("Three finished: docs, search and atlas."), and their results wait for you to ask.</p>
+</li>
 </ul>
 <p>Background sessions stay quiet except for a one-line "finished" or "needs approval". A report you talk over comes back once
 your question is answered.</p>
@@ -317,6 +333,11 @@ it: <code>bin/voice-log --call</code> (the latest call, with everything the mode
 <code>bin/voice-log --since 14:20</code>, <code>bin/voice-log --grep 'refused|blocked'</code>. <code>bin/voice-context notes</code> shows the notes, and
 <code>/pointe:voice-review</code> in a session investigates a call from there.
 <code>daemon.log</code> keeps the full library-level detail.</p>
+<p>Each call also writes its own text record, <code>~/.claude-voice/calls/&lt;start time&gt;.jsonl</code> (0600, the newest 100 calls, up
+to 2 MB each): every utterance, yours and Pointe's, each send with the sessions it went to (or why it did not go), and
+each answer to a permission, one JSON line each, written as it happens (<code>pointe/callrecord.py</code>). Secret-looking values
+are masked; in a meeting it notes that something was said or sent, never what. The conversation on the page shows
+under your words where they were sent: "➜ shop (Codex)".</p>
 <h2 id="tests">Tests</h2>
 <p>The offline suite, the end-to-end suites that drive real Claude Code sessions through a fake browser speaking
 synthesized utterances (<code>tests/e2e/rig.py</code>), and the voice evals: <a href="../contributing/#running-the-tests">Running the tests</a>.</p>
