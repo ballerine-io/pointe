@@ -1073,6 +1073,12 @@ class LocalAuth:
         scope.setdefault("state", {})["pointe_page"] = True  # phone_pairing's owner-only routes honour it
         await self.app(scope, receive, send)
 
+    async def _not_utf8(self, scope, receive, send) -> None:
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+        else:
+            await PlainTextResponse("bad request: the query string is not UTF-8", status_code=400)(scope, receive, send)
+
     async def _refuse(self, scope, receive, send, text: str = "forbidden") -> None:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
@@ -1082,6 +1088,10 @@ class LocalAuth:
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
+        try:  # parse_qs below reads it as UTF-8; on a socket, uvicorn's h11 parser already answers such a request 400
+            scope.get("query_string", b"").decode()
+        except UnicodeDecodeError:
+            return await self._not_utf8(scope, receive, send)
         connection = HTTPConnection(scope)
 
         async def framed(message):
