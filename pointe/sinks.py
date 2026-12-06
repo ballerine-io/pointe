@@ -42,7 +42,9 @@ from pathlib import Path
 from typing import Awaitable, Callable
 from urllib.parse import urlsplit
 
-import readout
+if __name__ == "__main__":  # `pointe notify` runs it with python -I: its own folder is not on the path, and readout is there
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import readout  # noqa: E402
 
 
 class _Logger:
@@ -824,5 +826,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))  # run with python -I: its own folder is not on the path
     sys.exit(main(sys.argv[1:]))
