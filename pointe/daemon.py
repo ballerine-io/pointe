@@ -307,7 +307,7 @@ DICTIONARY = vocabulary.Dictionary(STATE_DIR / "dictionary.json")  # names the u
 SHOWS = artifacts.Shows()  # show while it says: what is on screen while the voice reports a turn
 LINES = voice_lines.Lines()  # what a voice-only control just did, on every screen (voice_lines.py)
 HELD = scope.Held()  # session mode: what the other sessions said meanwhile, shown and not spoken (scope.py)
-CALL_RECORD = callrecord.CallRecord(STATE_DIR / "calls")  # each call's words, sends and answers, on disk
+CALL_RECORD = callrecord.CallRecord(STATE_DIR / "calls", secrets=lambda: (*vendors.known_keys(), PAGE_KEY, TOKEN))
 JOURNAL = STATE_DIR / "journal.jsonl"
 ATTENTION = attention.Store(STATE_DIR)  # what waits for the user, and what became of it (attention.py)
 PRESENCE = presence.Presence()  # the user's screens that can answer a held request now (presence.py)
@@ -7375,6 +7375,7 @@ async def _answer_claimed(session: Session, request_id: str, verdict: str, how: 
     logger.info(f"permission {session.name}/{request_id} -> {verdict} ({how})")
     if not await (_deliver_remote(session, request_id, verdict, how) if session.machine
                   else _deliver_verdict(session, request_id, verdict)):
+        CALL_RECORD.answered(session.name, verdict, approvals.by(how), session.permission_full, delivered=False)
         by = HUB.answered_by.pop(request_id, None) if session.machine else None
         if by:  # a machine with people: somebody answered first, and the machine took that answer
             session.permission_id, session.permission_since = None, None
@@ -11025,6 +11026,7 @@ async def _person_claimed(session: Session, request_id: str, verdict: str, how: 
                              link=address or None)
     logger.info(record)
     approvals.answered(ATTENTION, session, request_id, record)
+    CALL_RECORD.answered(session.name, verdict, approvals.by(_PERSON_HOW.get(how, how)), full, person=name)
     REGISTRY.save()
     _night_answered(session, request_id, verdict)
     what = f" to {mask(_heard_request(spoken))}" if spoken and VERBATIM not in spoken[:40] else ""

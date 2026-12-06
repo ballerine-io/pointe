@@ -120,17 +120,89 @@ def test_secrets_are_masked_and_the_file_is_the_owners_alone(tmp_path):
     assert stat.S_IMODE(record.path.stat().st_mode) == 0o600
 
 
-def test_only_the_newest_calls_are_kept(tmp_path, monkeypatch):
+def test_only_the_newest_calls_are_kept_by_when_they_were_written(tmp_path, monkeypatch):
     monkeypatch.setattr(callrecord, "KEEP", 3)
     folder = tmp_path / "calls"
     folder.mkdir()
-    for i in range(5):
-        (folder / f"2026-12-0{i + 1}-120000.jsonl").write_text("{}\n")
+    for i, name in enumerate(["z-oldest", "y", "x", "b", "a-newest"]):  # names sort against their age: age decides
+        path = folder / f"{name}.jsonl"
+        path.write_text("{}\n")
+        os.utime(path, (1_700_000_000 + i * 60,) * 2)
     record = callrecord.CallRecord(folder)
     record.start()
     record.said("pointe", "Sent to billing.")
-    assert sorted(p.name for p in folder.glob("*.jsonl")) == ["2026-12-04-120000.jsonl", "2026-12-05-120000.jsonl",
-                                                              record.path.name]
+    assert sorted(p.name for p in folder.glob("*.jsonl")) == sorted(["b.jsonl", "a-newest.jsonl", record.path.name])
+
+
+def test_a_calls_file_is_named_by_its_start_in_utc(tmp_path):
+    import re
+    import time as clock
+
+    record = callrecord.CallRecord(tmp_path / "calls")
+    record.start(1_765_000_000.0)
+    assert record.path.name == clock.strftime("%Y-%m-%dT%H%M%SZ.jsonl", clock.gmtime(1_765_000_000.0))
+    record.start(1_765_000_000.0)  # a second call in the same second
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d{6}Z-2\.jsonl", record.path.name)
+
+
+def test_a_calls_folder_made_looser_is_tightened_to_the_owners_alone(tmp_path):
+    folder = tmp_path / "calls"
+    folder.mkdir(mode=0o755)
+    os.chmod(folder, 0o755)
+    callrecord.CallRecord(folder).start()
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+
+
+def test_the_keys_pointe_holds_never_reach_the_file(tmp_path):
+    record = callrecord.CallRecord(tmp_path / "calls", secrets=lambda: ["pagekey-0123456789abcdef", "", "tok-9f8e7d6c"])
+    record.start()
+    record.said("user", "the page key is pagekey-0123456789abcdef and the token tok-9f8e7d6c")
+    record.sent("use tok-9f8e7d6c", ["billing"], "named")
+    text = record.path.read_text()
+    assert "pagekey-0123456789abcdef" not in text and "tok-9f8e7d6c" not in text and "[key]" in text
+
+
+def test_the_daemon_masks_its_own_page_key_and_token(d, monkeypatch, tmp_path):  # noqa: F811
+    record = d.CALL_RECORD
+    record.start()
+    d._remember("user", f"my token is {d.TOKEN} and my page key {d.PAGE_KEY}")
+    text = record.path.read_text()
+    assert d.TOKEN not in text and d.PAGE_KEY not in text
+
+
+def test_a_persons_answer_is_recorded_with_their_name(d, monkeypatch, tmp_path):  # noqa: F811
+    record = _recorded(d, monkeypatch, tmp_path)
+    record.start()
+    s = add(d, "s1", "billing")
+
+    async def deliver(session, request_id, verdict):
+        return True
+
+    monkeypatch.setattr(d, "_deliver_verdict", deliver)
+    s.permission_id, s.permission_full = "p1", 'Bash\n{"command": "make deploy"}'
+    assert asyncio.run(d._person_claimed(s, "p1", "allow", "tap", {"name": "Dana"}, ""))
+    answer = next(x for x in lines(record) if x["kind"] == "approval")
+    assert answer["person"] == "Dana" and answer["decision"] == "allow" and answer["by"] == "tap"
+
+
+def test_an_answer_that_did_not_reach_its_session_is_recorded_as_not_delivered(d, monkeypatch, tmp_path):  # noqa: F811
+    record = _recorded(d, monkeypatch, tmp_path)
+    record.start()
+    s = add(d, "s1", "billing")
+    d.state.conn = fake_conn()
+
+    async def deliver(session, request_id, verdict):
+        return False
+
+    async def say(text):
+        pass
+
+    monkeypatch.setattr(d, "_deliver_verdict", deliver)
+    monkeypatch.setattr(d, "say", say)
+    s.permission_id, s.permission_full = "p1", 'Bash\n{"command": "make deploy"}'
+    assert not asyncio.run(d._answer_claimed(s, "p1", "allow", "user said: 'yes'", False))
+    answer = next(x for x in lines(record) if x["kind"] == "approval")
+    assert answer["delivered"] is False and answer["decision"] == "allow"
 
 
 @pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
