@@ -162,3 +162,30 @@ def test_two_finish_while_one_waits_on_a_yes_the_yes_first_then_the_result_asked
     assert [kind for _, _, kind, _ in lines] == ["answer", "permission", "update"], lines
     asked = lines[2][3]  # what the brain is asked to say: the reader's one line, under "one short line"
     assert asked.startswith("[docs finished") and "Say one short line" in asked and FINISHED["docs"] in asked, asked
+
+
+def test_news_is_not_delivered_while_a_read_out_waits_for_the_same_gap_and_is_after_it(d, monkeypatch):  # noqa: F811
+    """The rule the timed tests above race for, on no clock: a free floor, a report queued, a read-out waiting."""
+    monkeypatch.setattr(d, "_floor_blocked", lambda **k: None)
+    monkeypatch.setattr(d, "_question_out", lambda: None)
+    monkeypatch.setattr(d, "REPLY_WAIT_SECS", 0.0)
+    monkeypatch.setattr(d.FrameProcessor, "process_frame", lambda self, f, dirn: asyncio.sleep(0))
+    add(d, "s2", "docs")
+    said = []
+    report = f"[docs finished its turn, not the active session] Say one short line, starting with its name:\n{FINISHED['docs']}"
+    monkeypatch.setattr(d, "_READ_OUT_WAITING", {"p1"})
+
+    async def respond(text):
+        said.append(text)
+
+    async def run():
+        injector = d.FeedInjector()
+        injector._respond = respond
+        injector._queue_update(report)
+        held = await injector._deliver_if_free()
+        d._READ_OUT_WAITING.clear()
+        return held, list(said), await injector._deliver_if_free()
+
+    held, before, delivered = asyncio.run(run())
+    assert held is False and before == [], "the news went while billing's read-out waited for the same gap"
+    assert delivered is True and said == [report]
