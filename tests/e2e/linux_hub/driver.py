@@ -273,7 +273,8 @@ def join_session(run: Run, name: str, state: Path, port: int) -> StandIn:
     config = run.work / f"{name}-claude"
     (config / "projects" / "p").mkdir(parents=True)
     session.transcript = config / "projects" / "p" / f"{session.id}.jsonl"
-    session.transcript.write_text(json.dumps({"type": "user", "message": {"content": "hi"}}) + "\n")
+    # A turn as Claude Code writes it, with its mode: with none, Pointe cannot tell the mode and asks for a receipt
+    session.transcript.write_text(json.dumps({"type": "user", "message": {"content": "hi"}, "permissionMode": "default"}) + "\n")
     joined = subprocess.run([str(run.tree / "bin" / "register-session"), "--name", name], cwd=session.cwd, stdin=subprocess.DEVNULL,
                             env={**run.env(state, port), "CLAUDE_CODE_SESSION_ID": session.id, "CLAUDE_PID": str(sleeper.pid),
                                  "CLAUDE_CONFIG_DIR": str(config), "CLAUDE_CODE_MESSAGING_SOCKET": str(session.socket),
