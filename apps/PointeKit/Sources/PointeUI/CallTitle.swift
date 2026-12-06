@@ -9,7 +9,9 @@ enum CallTitle {
                      speaking: Bool, muted: Bool) -> String {
         switch phase {
         case .off:
-            if reach == .ok, status?.connected != true, status?.no_voice != nil { return ConnectCopy.addVoice }  // no key yet
+            if reach == .ok, status?.connected != true, let missing = status?.no_voice {  // no key yet, or none the Keychain gives
+                return missing.locked ? ConnectCopy.cantRead : ConnectCopy.addVoice
+            }
             return ConnectCopy.offTitle(reach: reach, macOnACall: status?.connected == true)
         case .connecting: return ConnectCopy.connecting(macName)
         case .reconnecting: return "Reconnecting…"

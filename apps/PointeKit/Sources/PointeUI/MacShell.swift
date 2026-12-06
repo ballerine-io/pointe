@@ -326,17 +326,21 @@ public final class MacSession: CallShell {
     }
 
     public func toggleCall() async {
-        if call.state == .off, let missing = noVoice { await addVoice(missing); return }
+        if call.state == .off, let missing = noVoice {
+            if missing.locked { if demo == nil { await call.readKeyAgain() } } else { await addVoice(missing) }
+            return
+        }
         if call.state == .off { await connect() } else { hangUp() }
     }
 
     /// No model key on the machine the call goes to (status `no_voice`): Connect is Add a voice, in the menus and the window.
     var noVoice: API.NoVoice? { call.state == .off && reach == .ok && status?.connected != true ? status?.no_voice : nil }
     public var needsVoice: Bool { noVoice != nil }
+    public var keyLocked: Bool { noVoice?.locked == true }
 
     /// The Connect item's words, in the menu bar item's menu and the Call menu.
-    public static func connectLabel(phase: Phase, needsVoice: Bool) -> String {
-        phase != .off ? MacCopy.hangUp : needsVoice ? MacCopy.addVoice : MacCopy.connect
+    public static func connectLabel(phase: Phase, needsVoice: Bool, keyLocked: Bool = false) -> String {
+        phase != .off ? MacCopy.hangUp : needsVoice ? (keyLocked ? MacCopy.tryAgain : MacCopy.addVoice) : MacCopy.connect
     }
 
     /// The key window on the Mac (`pointe key`, through the daemon, as the window's Add a voice does).

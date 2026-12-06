@@ -37,6 +37,9 @@ struct API {
     struct NoVoice: Decodable, Equatable, Sendable {
         let vendor: String
         let line: String
+        /// The key is saved but the Keychain would not give it (locked, denied): Try again, not Add a voice.
+        var keychain: Bool? = nil
+        var locked: Bool { keychain == true }
     }
 
     struct Status: Decodable, Equatable {
@@ -667,7 +670,13 @@ struct API {
     func addVoice(vendor: String) async throws { try await post("voice/key", ["vendor": vendor]) }
 
     /// Back in front while the Mac has no voice: Pointe looks for a key saved meanwhile, by any route.
-    func recheckVoice() async throws { try await post("voice/recheck") }
+    /// The answer is what is still missing (nil: Pointe has a voice now).
+    @discardableResult
+    func recheckVoice() async throws -> NoVoice? {
+        struct Answer: Decodable { let no_voice: NoVoice? }
+        let data = try await checked(request("voice/recheck", method: "POST", body: [:]))
+        return (try? JSONDecoder().decode(Answer.self, from: data))?.no_voice
+    }
 
     /// Hold without a call: this screen can answer a held request now, or no longer (PresenceBeat).
     func presence(_ body: [String: any Sendable]) async throws { try await post("voice/presence", body) }

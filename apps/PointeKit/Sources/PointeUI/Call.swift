@@ -126,6 +126,12 @@ final class Call {
         do { try await api.addVoice(vendor: vendor); voiceNote = VoiceNote.after(nil) } catch { voiceNote = VoiceNote.after(error) }
     }
 
+    /// Try again, with the key saved but the Keychain not giving it: the Mac reads it again.
+    func readKeyAgain() async {
+        voiceNote = nil
+        do { voiceNote = VoiceNote.afterRecheck(try await api.recheckVoice(), nil) } catch { voiceNote = VoiceNote.afterRecheck(nil, error) }
+    }
+
     /// Back in front with no voice: the key window has closed, so its note goes, and a key saved meanwhile is found.
     func recheckVoice() async {
         voiceNote = nil

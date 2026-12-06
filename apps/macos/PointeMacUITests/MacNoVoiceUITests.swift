@@ -6,7 +6,7 @@ import XCTest
 /// the key window through Pointe on this Mac, which a demo has none of (NoVoiceTests holds where it goes).
 final class MacNoVoiceUITests: XCTestCase {
     private var app: XCUIApplication!
-    private static let line = "No voice yet: Pointe needs a Gemini key for its speech service. Approvals, holds and sessions waiting at a terminal work without it."
+    private static let line = "No voice yet: Pointe needs a Gemini key to talk. Approvals, holds and sessions waiting at a terminal work without it."
 
     override func setUp() { continueAfterFailure = false }
     override func tearDown() { app?.terminate() }

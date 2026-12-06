@@ -9,7 +9,7 @@ import PointeKit
 final class NoVoiceTests: XCTestCase {
     private let call = Call(link: DaemonLink(local: LocalDaemon(endpoint: { nil })))
 
-    private func status(_ extra: String = #", "no_voice": {"vendor": "gemini", "line": "No voice yet: Pointe needs a Gemini key for its speech service. Approvals, holds and sessions waiting at a terminal work without it."}"#,
+    private func status(_ extra: String = #", "no_voice": {"vendor": "gemini", "line": "No voice yet: Pointe needs a Gemini key to talk. Approvals, holds and sessions waiting at a terminal work without it."}"#,
                         connected: Bool = false) throws -> API.Status {
         try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": \#(connected), "sessions": []\#(extra)}"#.utf8))
     }
@@ -20,7 +20,7 @@ final class NoVoiceTests: XCTestCase {
     }
 
     func testTheStatusCarriesWhichKeyAndAMacWithoutItCarriesNothing() throws {
-        XCTAssertEqual(try status().no_voice, API.NoVoice(vendor: "gemini", line: "No voice yet: Pointe needs a Gemini key for its speech service. Approvals, holds and sessions waiting at a terminal work without it."))
+        XCTAssertEqual(try status().no_voice, API.NoVoice(vendor: "gemini", line: "No voice yet: Pointe needs a Gemini key to talk. Approvals, holds and sessions waiting at a terminal work without it."))
         XCTAssertNil(try status("").no_voice, "an older Mac, or one with a voice")
         XCTAssertNil(try status(#", "no_voice": null"#).no_voice)
         XCTAssertNil(try status(#", "no_voice": 7"#).no_voice, "a shape this app does not know is no voice problem")
@@ -67,7 +67,7 @@ final class NoVoiceTests: XCTestCase {
     func testTheWordsAreThePagesAndNeverSayError() {
         XCTAssertEqual(ConnectCopy.addVoice, "Add a voice")
         XCTAssertEqual(MacCopy.addVoice, ConnectCopy.addVoice)
-        XCTAssertEqual(ConnectCopy.addVoiceOnMac("gemini"), "Add a voice on the Mac: Add a voice on its page or in the Pointe app, or pointe key gemini.")
+        XCTAssertEqual(ConnectCopy.addVoiceOnMac("gemini"), "Add a voice on the Mac's Pointe page or in its Pointe app, or run pointe key gemini there.")
         XCTAssertEqual(ConnectCopy.typeNoVoice, "Once Pointe has a voice, tap the keyboard to type", "the page's typeNoVoice")
         XCTAssertEqual(ConnectCopy.hint(addsVoice: true), ConnectCopy.typeNoVoice)
         XCTAssertEqual(ConnectCopy.hint(addsVoice: false), ConnectCopy.typeLaterHere)
@@ -102,11 +102,45 @@ final class NoVoiceTests: XCTestCase {
         XCTAssertFalse(ConnectCopy.voiceNoAnswer.lowercased().contains("error"))
     }
 
+    // A Keychain that would not give the key (status no_voice.keychain): the key is there, so not Add a voice, which
+    // would save it again. The page's CONNECT_COPY.cantRead and stillCantRead.
+    private let locked = #", "no_voice": {"vendor": "gemini", "keychain": true, "line": "Pointe could not read its Gemini key from the Keychain: unlock the Keychain, or choose Always Allow when it asks, then try again."}"#
+
+    func testALockedKeychainSaysPointeCannotReadItsKeyWithTryAgain() throws {
+        XCTAssertEqual(ConnectCopy.cantRead, "Pointe can't read its key")
+        XCTAssertEqual(ConnectCopy.stillCantRead, "Pointe still could not read the key.")
+        let missing = try XCTUnwrap(try status(locked).no_voice)
+        XCTAssertTrue(missing.locked)
+        XCTAssertFalse(try XCTUnwrap(try status().no_voice).locked)
+        XCTAssertEqual(title(.off, try status(locked)), "Pointe can't read its key")
+        let face = ConnectFace.make(phase: .off, reach: .ok, host: "h:1", problem: nil, macOnACall: false, noVoice: missing)
+        XCTAssertTrue(face.readsKey)
+        XCTAssertFalse(face.bad)
+        XCTAssertEqual(face.why, missing.line, "on the phone too: the line says what to do on the Mac")
+        XCTAssertEqual(face.button, Surface.isMac ? "Try again" : "")
+        XCTAssertEqual(face.pill, face.button)
+        XCTAssertFalse(ConnectFace.make(phase: .off, reach: .ok, host: "h:1", problem: nil, macOnACall: false,
+                                        noVoice: try XCTUnwrap(try status().no_voice)).readsKey)
+    }
+
+    func testTryAgainAsksTheMacToReadTheKeyAndSaysWhenItStillCannot() async throws {
+        let still = try await api(200, #"{"no_voice": {"vendor": "gemini", "keychain": true, "line": "x"}}"#).recheckVoice()
+        XCTAssertEqual(HubStub.bodies.first?["path"] as? String, "/voice/recheck")
+        XCTAssertEqual(VoiceNote.afterRecheck(still, nil), ConnectCopy.stillCantRead)
+        let read = try await api(200, #"{"no_voice": null}"#).recheckVoice()
+        XCTAssertNil(VoiceNote.afterRecheck(read, nil), "read: Connect is back")
+        do { _ = try await api(403, #"{"detail": "Try again on the Mac itself."}"#).recheckVoice(); XCTFail() } catch {
+            XCTAssertEqual(VoiceNote.afterRecheck(nil, error), "Try again on the Mac itself.")
+        }
+    }
+
     #if os(macOS)
     func testTheMenusSayAddAVoiceWhileThereIsNone() throws {
         XCTAssertEqual(MacSession.connectLabel(phase: .off, needsVoice: true), "Add a voice")
         XCTAssertEqual(MacSession.connectLabel(phase: .off, needsVoice: false), MacCopy.connect)
         XCTAssertEqual(MacSession.connectLabel(phase: .live, needsVoice: true), MacCopy.hangUp)
+        XCTAssertEqual(MacSession.connectLabel(phase: .off, needsVoice: true, keyLocked: true), "Try again")
+        XCTAssertEqual(MacSession.connectLabel(phase: .live, needsVoice: true, keyLocked: true), MacCopy.hangUp)
     }
     #endif
 }

@@ -996,7 +996,9 @@ struct CallView: View {
 
     /// Connect, Try again, Cancel or Hang up: the one button, by state.
     private func connectTap() {
-        if face.addsVoice, let missing = status?.no_voice {  // no key on the Mac yet: its key window, never a dial
+        if face.readsKey {
+            Task { await call.readKeyAgain() }
+        } else if face.addsVoice, let missing = status?.no_voice {  // no key on the Mac yet: its key window, never a dial
             Task { await call.addVoice(vendor: missing.vendor) }
         } else if phase == .off { Task { await call.start() } } else { call.hangUp() }
     }
