@@ -9,7 +9,7 @@ import PointeKit
 final class NoVoiceTests: XCTestCase {
     private let call = Call(link: DaemonLink(local: LocalDaemon(endpoint: { nil })))
 
-    private func status(_ extra: String = #", "no_voice": {"vendor": "gemini", "line": "No voice yet: Pointe needs a Gemini key to talk. Approvals, the inbox and alerts work without it."}"#,
+    private func status(_ extra: String = #", "no_voice": {"vendor": "gemini", "line": "No voice yet: Pointe needs a Gemini key for its speech service. Approvals, holds and sessions waiting at a terminal work without it."}"#,
                         connected: Bool = false) throws -> API.Status {
         try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": \#(connected), "sessions": []\#(extra)}"#.utf8))
     }
@@ -20,7 +20,7 @@ final class NoVoiceTests: XCTestCase {
     }
 
     func testTheStatusCarriesWhichKeyAndAMacWithoutItCarriesNothing() throws {
-        XCTAssertEqual(try status().no_voice, API.NoVoice(vendor: "gemini", line: "No voice yet: Pointe needs a Gemini key to talk. Approvals, the inbox and alerts work without it."))
+        XCTAssertEqual(try status().no_voice, API.NoVoice(vendor: "gemini", line: "No voice yet: Pointe needs a Gemini key for its speech service. Approvals, holds and sessions waiting at a terminal work without it."))
         XCTAssertNil(try status("").no_voice, "an older Mac, or one with a voice")
         XCTAssertNil(try status(#", "no_voice": null"#).no_voice)
         XCTAssertNil(try status(#", "no_voice": 7"#).no_voice, "a shape this app does not know is no voice problem")
@@ -48,8 +48,8 @@ final class NoVoiceTests: XCTestCase {
             XCTAssertEqual(face.why, ConnectCopy.addVoiceOnMac("gemini"))
         }
         let opened = ConnectFace.make(phase: .off, reach: .ok, host: "h:1", problem: nil, macOnACall: false, noVoice: missing,
-                                      note: ConnectCopy.keyWindow)
-        XCTAssertEqual(opened.why, Surface.isMac ? ConnectCopy.keyWindow : ConnectCopy.addVoiceOnMac("gemini"))
+                                      note: ConnectCopy.voiceWindow)
+        XCTAssertEqual(opened.why, Surface.isMac ? ConnectCopy.voiceWindow : ConnectCopy.addVoiceOnMac("gemini"))
     }
 
     func testAProblemOrADialOrACallElsewhereComesFirst() throws {
@@ -68,10 +68,38 @@ final class NoVoiceTests: XCTestCase {
         XCTAssertEqual(ConnectCopy.addVoice, "Add a voice")
         XCTAssertEqual(MacCopy.addVoice, ConnectCopy.addVoice)
         XCTAssertEqual(ConnectCopy.addVoiceOnMac("gemini"), "Add a voice on the Mac: Add a voice on its page or in the Pointe app, or pointe key gemini.")
-        XCTAssertEqual(ConnectCopy.keyWindow, "A window opened on the Mac: paste the new key there. Pointe checks it and restarts.")
-        for line in [ConnectCopy.addVoice, ConnectCopy.addVoiceOnMac("gemini"), ConnectCopy.keyWindow] {
+        XCTAssertEqual(ConnectCopy.typeNoVoice, "Once Pointe has a voice, tap the keyboard to type", "the page's typeNoVoice")
+        XCTAssertEqual(ConnectCopy.hint(addsVoice: true), ConnectCopy.typeNoVoice)
+        XCTAssertEqual(ConnectCopy.hint(addsVoice: false), ConnectCopy.typeLaterHere)
+        for line in [ConnectCopy.addVoice, ConnectCopy.addVoiceOnMac("gemini"), ConnectCopy.voiceWindow] {
             XCTAssertFalse(line.lowercased().contains("error"))
         }
+    }
+
+    private func api(_ status: Int, _ reply: String) -> API {
+        HubStub.reply = (status, reply); HubStub.bodies = []
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [HubStub.self]
+        return API(pairing: Demo.pairing, session: URLSession(configuration: config))
+    }
+
+    func testAddAVoiceAsksPointeOnTheMacAndALookAgainAsksItToo() async throws {
+        try await api(200, "{}").addVoice(vendor: "gemini")
+        XCTAssertEqual(HubStub.bodies.first?["path"] as? String, "/voice/key")
+        XCTAssertEqual((HubStub.bodies.first?["body"] as? [String: Any])?["vendor"] as? String, "gemini")
+        try await api(200, #"{"no_voice": null}"#).recheckVoice()
+        XCTAssertEqual(HubStub.bodies.first?["path"] as? String, "/voice/recheck")
+    }
+
+    /// The window's button, the menu bar item and the Call menu: one line on the stage for what happened, never silence.
+    func testWhatAddAVoiceDidIsSaidWhicheverWayItWasAskedFor() async {
+        XCTAssertEqual(VoiceNote.after(nil), ConnectCopy.voiceWindow)
+        XCTAssertEqual(ConnectCopy.voiceWindow, "A window opened on the Mac: paste the key there. Pointe checks it and restarts.")
+        do { try await api(403, #"{"detail": "add a key at the Mac"}"#).addVoice(vendor: "gemini"); XCTFail() } catch {
+            XCTAssertEqual(VoiceNote.after(error), "Add a key at the Mac.")
+        }
+        XCTAssertEqual(VoiceNote.after(URLError(.cannotConnectToHost)), ConnectCopy.voiceNoAnswer)
+        XCTAssertFalse(ConnectCopy.voiceNoAnswer.lowercased().contains("error"))
     }
 
     #if os(macOS)

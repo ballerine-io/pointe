@@ -197,7 +197,7 @@ public final class MacSession: CallShell {
 
     /// The call screen's own state line.
     public var stateTitle: String {
-        CallTitle.line(phase: demo == nil ? call.state : .live, reach: reach, status: status, call: call, macName: macName,
+        CallTitle.line(phase: demo.map { $0.noCall ? .off : .live } ?? call.state, reach: reach, status: status, call: call, macName: macName,
                        dumping: status?.dumping ?? false, talking: talking, speaking: speaking, muted: muted)
     }
 
@@ -342,7 +342,7 @@ public final class MacSession: CallShell {
     /// The key window on the Mac (`pointe key`, through the daemon, as the window's Add a voice does).
     func addVoice(_ missing: API.NoVoice) async {
         guard demo == nil else { return }
-        try? await call.api.addVoice(vendor: missing.vendor)
+        await call.addVoice(vendor: missing.vendor)  // the window, which the app brings forward, says what happened
     }
 
     public func toggleMute() { if live, !call.talk.ptt { call.toggleMute() } }

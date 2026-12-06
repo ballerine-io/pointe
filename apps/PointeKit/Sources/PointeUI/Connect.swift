@@ -17,9 +17,10 @@ enum ConnectCopy {
     static let cannotHear = "Cannot hear you"
     static let cannotAnswer = "Cannot answer you"
     static let fixKey = "Fix the key"
-    /// No key yet (status no_voice): the page's CONNECT_COPY.addVoice, addVoiceOnMac and keyWindow.
+    /// No key yet (status no_voice): the page's CONNECT_COPY.addVoice, addVoiceOnMac, voiceWindow and voiceNoAnswer.
     static let addVoice = "Add a voice"
-    static let keyWindow = "A window opened on the Mac: paste the new key there. Pointe checks it and restarts."
+    static let voiceWindow = "A window opened on the Mac: paste the key there. Pointe checks it and restarts."
+    static let voiceNoAnswer = "Pointe on the Mac did not answer: pointe doctor says why."
     static func addVoiceOnMac(_ vendor: String) -> String {
         "Add a voice on the Mac: Add a voice on its page or in the Pointe app, or pointe key \(vendor)."
     }
@@ -62,6 +63,9 @@ extension ConnectCopy {
     static var micDeniedHere: String { Surface.isMac ? MacCopy.micDenied : micDenied }
     static var elsewhereWhyHere: String { Surface.isMac ? MacCopy.elsewhereWhy : elsewhereWhy }
     static var typeLaterHere: String { Surface.isMac ? MacCopy.typeLater : typeLaterTap }
+    static let typeNoVoice = "Once Pointe has a voice, tap the keyboard to type"
+    /// Under the stage's button: how typing comes in, and with no key yet, that it waits for one too.
+    static func hint(addsVoice: Bool) -> String { addsVoice ? typeNoVoice : typeLaterHere }
     static func unreachableHere(_ host: String) -> String { Surface.isMac ? MacCopy.daemonDown : unreachable(host) }
 }
 
@@ -117,14 +121,14 @@ struct ConnectPanel: View {
             ZStack {
                 Circle().fill(Brand.raised).frame(width: 72, height: 72)
                     .overlay(Circle().stroke(Brand.line))
-                Image(systemName: "phone.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(Brand.muted)
+                Image(systemName: face.addsVoice ? "key.fill" : "phone.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(Brand.muted)
             }
             if let trouble = face.trouble, !face.dialling, let act {
                 ProblemCard(problem: trouble) { act($0) }
             } else {
                 stage
             }
-            Text(ConnectCopy.typeLaterHere).font(.brand(.caption)).foregroundStyle(Brand.dim)
+            Text(ConnectCopy.hint(addsVoice: face.addsVoice)).font(.brand(.caption)).foregroundStyle(Brand.dim)
                 .accessibilityIdentifier("connectHint")
         }
         .padding(.horizontal, 28)
@@ -189,5 +193,19 @@ struct ConnectPill: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("topConnect")
+    }
+}
+
+/// What the stage says after Add a voice, asked from the window, the menu bar item or the Call menu: the key window
+/// opened, or why not (the Mac's own words, a 403 from elsewhere, or no answer). Never silence.
+enum VoiceNote {
+    static func after(_ error: Error?) -> String {
+        guard let error else { return ConnectCopy.voiceWindow }
+        if case API.Failure.status(_, let detail) = error, !detail.isEmpty, !detail.hasPrefix("HTTP ") {
+            let t = detail.trimmingCharacters(in: .whitespaces)
+            let body = t.prefix(1).uppercased() + t.dropFirst()
+            return ".!?".contains(body.last ?? ".") ? body : body + "."
+        }
+        return ConnectCopy.voiceNoAnswer
     }
 }

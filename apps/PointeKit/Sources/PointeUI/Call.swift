@@ -117,6 +117,20 @@ final class Call {
     }
 
     var api: API { API(link: link, session: session) }
+
+    /// What the last Add a voice did, for the stage (VoiceNote): kept until Pointe looks for the key again.
+    private(set) var voiceNote: String?
+
+    /// Add a voice from the window, the menu bar item or the Call menu: one path, so each says what happened.
+    func addVoice(vendor: String) async {
+        do { try await api.addVoice(vendor: vendor); voiceNote = VoiceNote.after(nil) } catch { voiceNote = VoiceNote.after(error) }
+    }
+
+    /// Back in front with no voice: the key window has closed, so its note goes, and a key saved meanwhile is found.
+    func recheckVoice() async {
+        voiceNote = nil
+        try? await api.recheckVoice()
+    }
     /// The mute requests of this call's device, one at a time (MuteRequests.swift).
     let muteRequests = MuteRequests()
     /// Where the Mac is dialled, for a reason that names it.

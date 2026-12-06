@@ -19,7 +19,6 @@ struct CallView: View {
     @State private var trouble: ConnectionProblem?
     @State private var helping: ConnectionProblem?  // "How to fix" open on this problem
     @State private var problem: String?
-    @State private var voiceNote: String?  // what the last Add a voice did: the key window opened, or why not
     @State private var showSessions = false
     @State private var editing: API.Turn?
     @State private var typing = false
@@ -350,6 +349,7 @@ struct CallView: View {
             .task { if demo == nil { sensors.start() } }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active, demo == nil { Task { await call.resume() } }  // back from the background: redial if it dropped
+                if phase == .active, demo == nil, Surface.isMac, status?.no_voice != nil { Task { await call.recheckVoice() } }
                 #if os(iOS)
                 if phase == .background, demo == nil, let body = beat.due(Date(), foreground: false) {  // held requests: not here now
                     Task { try? await call.api.presence(body) }
@@ -976,7 +976,7 @@ struct CallView: View {
     /// What Connect shows: the reason the last attempt failed, or what a tap does.
     private var face: ConnectFace {
         ConnectFace.make(phase: phase, reach: reach, host: call.place, problem: call.problem, macOnACall: status?.connected == true,
-                         trouble: trouble, noVoice: status?.no_voice, note: voiceNote)
+                         trouble: trouble, noVoice: status?.no_voice, note: call.voiceNote)
     }
 
     /// The empty stage: no call up here and nothing said yet. Its Connect is the only one on screen; the header's pill
@@ -997,12 +997,7 @@ struct CallView: View {
     /// Connect, Try again, Cancel or Hang up: the one button, by state.
     private func connectTap() {
         if face.addsVoice, let missing = status?.no_voice {  // no key on the Mac yet: its key window, never a dial
-            let api = call.api
-            Task {
-                do { try await api.addVoice(vendor: missing.vendor); voiceNote = ConnectCopy.keyWindow }
-                catch API.Failure.status(_, let detail) { voiceNote = Self.sentence(detail) }
-                catch { voiceNote = "The Mac did not answer." }
-            }
+            Task { await call.addVoice(vendor: missing.vendor) }
         } else if phase == .off { Task { await call.start() } } else { call.hangUp() }
     }
 

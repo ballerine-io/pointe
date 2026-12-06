@@ -6,7 +6,7 @@ import XCTest
 /// the key window through Pointe on this Mac, which a demo has none of (NoVoiceTests holds where it goes).
 final class MacNoVoiceUITests: XCTestCase {
     private var app: XCUIApplication!
-    private static let line = "No voice yet: Pointe needs a Gemini key to talk. Approvals, the inbox and alerts work without it."
+    private static let line = "No voice yet: Pointe needs a Gemini key for its speech service. Approvals, holds and sessions waiting at a terminal work without it."
 
     override func setUp() { continueAfterFailure = false }
     override func tearDown() { app?.terminate() }
@@ -52,8 +52,10 @@ final class MacNoVoiceUITests: XCTestCase {
         let menu = item.descendants(matching: .menu).firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         let titles = menu.descendants(matching: .menuItem).allElementsBoundByIndex.map(\.title)
-        XCTAssertTrue(titles.contains { $0.hasPrefix("Add a voice") }, "\(titles)")
-        XCTAssertFalse(titles.contains { $0.hasPrefix("Connect") }, "\(titles)")
+        // A menu item is in title case (MacMenu.title): Add a Voice.
+        XCTAssertTrue(titles.contains("Add a Voice"), "\(titles)")
+        XCTAssertFalse(titles.contains { $0.hasPrefix("Connect") } || titles.contains("Listening"), "\(titles)")
+        XCTAssertTrue(titles.contains("Add a voice"), "the state line at the top says it too: \(titles)")
         shot("nokey-mac-menu-light")
         app.typeKey(.escape, modifierFlags: [])
         launch(dark: true)

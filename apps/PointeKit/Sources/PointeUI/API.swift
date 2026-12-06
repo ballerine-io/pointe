@@ -666,6 +666,9 @@ struct API {
     /// key and restarts Pointe on it. The key never passes through this app. The Mac refuses it from elsewhere (403).
     func addVoice(vendor: String) async throws { try await post("voice/key", ["vendor": vendor]) }
 
+    /// Back in front while the Mac has no voice: Pointe looks for a key saved meanwhile, by any route.
+    func recheckVoice() async throws { try await post("voice/recheck") }
+
     /// Hold without a call: this screen can answer a held request now, or no longer (PresenceBeat).
     func presence(_ body: [String: any Sendable]) async throws { try await post("voice/presence", body) }
 
