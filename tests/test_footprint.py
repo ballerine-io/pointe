@@ -457,6 +457,47 @@ def test_the_agent_item_names_follow_agents_py(box):
     assert footprint.agent_prefix() == agents.item_prefix() != "pointe.agent."
 
 
+# ---------- alert sinks ----------
+
+def test_the_sinks_secrets_are_pointes_keys_listed_by_what_each_holds_and_deleted_on_their_yes(box, capsys):
+    import sinks
+    import uninstall
+
+    assert set(footprint.SINK_ITEMS) == set(sinks.ITEMS.values())
+    assert footprint.NTFY_SERVER == sinks.NTFY_SERVER and sinks.TELEGRAM_API == f"https://{footprint.TELEGRAM_HOST}"
+    import prefs as prefs_module
+
+    assert {"sinks.ntfy", "sinks.ntfy_server", "sinks.ntfy_topic", "sinks.telegram", "sinks.telegram_chat",
+            "sinks.webhook"} <= set(prefs_module.SCHEMA)
+    held = {sinks.ITEMS["telegram"], sinks.ITEMS["webhook"], sinks.ITEMS["webhook_secret"], sinks.ITEMS["ntfy"]}
+    box.monkeypatch.setattr(footprint, "_in_keychain", lambda name: name in held)
+    shown = "\n".join(footprint.report())
+    for name, what in ((sinks.ITEMS["ntfy"], "the ntfy server's access token"), (sinks.ITEMS["telegram"], "the Telegram bot's token"),
+                       (sinks.ITEMS["webhook"], "the webhook's URL"), (sinks.ITEMS["webhook_secret"], "the webhook's signing secret")):
+        assert f"{name} ({what})" in shown, (name, shown)
+    log = _logging(box, "security", "secret-tool")
+    assert uninstall.main(["--yes", "--delete-keys"]) == 0, capsys.readouterr().out
+    assert {c.split()[-2] for c in log.read_text().splitlines()} == held
+
+
+def test_the_hosts_a_sink_contacts_are_said_only_while_it_is_on(box):
+    """The sinks run inside the daemon, so what they reached is in its record; this says which hosts each would contact
+    now, from prefs.json, without reading a secret (a webhook's URL is one)."""
+    prefs = box.state / "prefs.json"
+    lines = lambda: "\n".join(footprint.report())
+    assert "No alert sink is on: none contacts a host." in lines()
+    prefs.write_text(json.dumps({"sinks.ntfy": True, "sinks.ntfy_topic": "pointe-abc", "sinks.telegram": False,
+                                 "sinks.telegram_chat": "42", "sinks.webhook": False}))
+    shown = lines()
+    after = shown.split("Alert sinks")[1]
+    assert "ntfy: on, posts to ntfy.sh" in shown and "Telegram" not in after and "Webhook" not in after, "off: not said"
+    prefs.write_text(json.dumps({"sinks.ntfy": True, "sinks.ntfy_server": "https://ntfy.example.org/", "sinks.ntfy_topic": "t",
+                                 "sinks.telegram": True, "sinks.telegram_chat": "42", "sinks.webhook": True}))
+    shown = lines()
+    assert "ntfy: on, posts to ntfy.example.org" in shown and "Telegram: on, posts to api.telegram.org" in shown
+    assert "Webhook: on, posts to the host of its URL" in shown and "not read here" in shown
+
+
 # ---------- the Mac app's login items ----------
 
 def _mac_app(box, folder: Path, bundle: str = footprint.MAC_APP_ID, knows: bool = True, hangs: bool = False) -> Path:

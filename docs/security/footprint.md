@@ -85,6 +85,14 @@ alone does not say who runs it, so with one of those the line says it cannot tel
 daemon: when Pointe was installed with `install.sh` (a `~/.pointe` folder), the next line says that script was
 downloaded from `eng.ballerine.com`, which Ballerine runs. The plugin comes from GitHub, through Claude Code.
 
+**Alert sinks** (Settings, Alerts; [alerts.md](../features/alerts.md)) send a message off this computer through ntfy,
+Telegram or a webhook, from inside the daemon, so what they reach is in the record above. `pointe footprint` also says
+which hosts each would contact now, each only while it is on: the ntfy server (`ntfy.sh` unless you set your own),
+`api.telegram.org`, and the webhook's host. A webhook's URL is a Keychain item (`pointe.sink.webhook-url`), so its
+host is not named there: it shows in the record once a message went. Their settings are `sinks.*` keys in
+`~/.claude-voice/prefs.json` and what they sent is in `~/.claude-voice/sinks.json`, both removed with the folder;
+their secrets (`pointe.sink.*`) are listed and deleted with Pointe's keys.
+
 **What the record cannot see.** Connections made by native code inside a library that does not go through Python's
 sockets (hf-xet's Rust downloader for a model), the processes the daemon starts (the local text model's server;
 `claude -p`, for a side question; git), the installers (uv, `install.sh`, `pointe update`) and the iPhone and Mac

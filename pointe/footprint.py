@@ -37,6 +37,10 @@ RC_MARK = "# Pointe: codex runs on Codex's shared app-server"  # terminal_setup.
 KEY_VENDORS = ("gemini", "openai", "anthropic", "soniox", "elevenlabs", "cartesia", "deepgram")  # vendors.KEYS (tests/test_uninstall.py)
 SINK_ITEMS = ("pointe.sink.ntfy-token", "pointe.sink.telegram-token", "pointe.sink.webhook-url",
               "pointe.sink.webhook-secret")  # sinks.ITEMS (tests/test_sinks.py)
+SINK_LABELS = dict(zip(SINK_ITEMS, ("the ntfy server's access token", "the Telegram bot's token", "the webhook's URL",
+                                     "the webhook's signing secret")))
+NTFY_SERVER = "https://ntfy.sh"  # sinks.NTFY_SERVER: the ntfy sink's default
+TELEGRAM_HOST = "api.telegram.org"  # sinks.TELEGRAM_API's host
 MAC_APP_ID = "io.ballerine.pointe.mac"  # apps/macos/tools/make_project.py, PRODUCT_BUNDLE_IDENTIFIER (tests/test_uninstall.py)
 # What macOS itself makes for an app the first time it runs, under ~/Library, named by its bundle ID.
 MAC_APP_FOLDERS = ("Caches/{id}", "HTTPStorages/{id}", "HTTPStorages/{id}.binarycookies", "WebKit/{id}",
@@ -171,8 +175,8 @@ def _key_label(name: str) -> str:
         return "a phone pairing the Mac app saved"
     if name.startswith("io.ballerine.pointe."):
         return "saved by the Mac app"
-    if name.startswith("pointe.sink."):
-        return "a notification sink's secret"
+    if name in SINK_LABELS:
+        return SINK_LABELS[name]
     vendor = re.fullmatch(r"pointe\.([a-z]+)-api-key", name)
     if vendor:
         return f"the {vendor.group(1)} API key"
@@ -480,10 +484,10 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
         target = Path(os.path.realpath(state()))
         own.append(Item(f"{state()} (a link to {target})", path=state()))
         if target.exists():
-            own.append(Item(f"{target} ({_size(target)}: Pointe's settings, call journal, phone pairings, voiceprint, logs, "
+            own.append(Item(f"{target} ({_size(target)}: Pointe's settings, call journal, phone pairings, voiceprint, logs, what the alert sinks sent, "
                             f"reached through the link)", by_hand=f"pointe uninstall removes the link only: rm -r {target}"))
     elif state().exists():
-        own.append(Item(f"{state()} ({_size(state())}: settings, call journal, phone pairings, voiceprint, logs)",
+        own.append(Item(f"{state()} ({_size(state())}: settings, call journal, phone pairings, voiceprint, logs, what the alert sinks sent)",
                         path=state()))
     apps = [a for a in (home() / "Applications" / "Pointe.app", system_apps() / "Pointe.app" if system_apps() else None)
             if a is not None and _ours(a)]  # another app may have the same name
@@ -844,6 +848,29 @@ def ballerine_line(record: dict) -> str:
     return f"{who} 0 hosts run by Ballerine (no host under {', '.join(BALLERINE_DOMAINS)})."
 
 
+# ---------- alert sinks: from prefs.json, never a secret ----------
+
+def sink_lines() -> list[str]:
+    """The hosts the alert sinks (sinks.py) would contact now, each only while it is on. Read from prefs.json, which
+    holds no secret; a webhook's URL is a Keychain item, so its host is not named here (the daemon's record above shows
+    it once a message went)."""
+    try:
+        prefs = json.loads((state() / "prefs.json").read_text())
+    except (OSError, ValueError):
+        prefs = {}
+    prefs = prefs if isinstance(prefs, dict) else {}
+    lines = []
+    if prefs.get("sinks.ntfy") and prefs.get("sinks.ntfy_topic"):
+        server = str(prefs.get("sinks.ntfy_server") or NTFY_SERVER)
+        host = re.sub(r"^[a-z]+://", "", server).split("/")[0].split("@")[-1] or server
+        lines.append(f"  ntfy: on, posts to {host} (one message per item that needs you, while you are away)")
+    if prefs.get("sinks.telegram") and prefs.get("sinks.telegram_chat"):
+        lines.append(f"  Telegram: on, posts to {TELEGRAM_HOST} (your bot's chat)")
+    if prefs.get("sinks.webhook"):
+        lines.append("  Webhook: on, posts to the host of its URL, which is a secret in the Keychain and not read here")
+    return lines or ["  No alert sink is on: none contacts a host."]
+
+
 # ---------- the report ----------
 
 ELSEWHERE = (
@@ -887,6 +914,7 @@ def report(keys: bool = True) -> list[str]:
     out += ["", "Hosts the daemon reached (recorded inside it, or inside the node on a machine that is one: every "
             "connection and datagram its Python code made):"]
     out += host_lines(read_hosts())
+    out += ["", "Alert sinks (Settings, Alerts; inside the daemon, so what they reached is in the record above):"] + sink_lines()
     out += ["", "Not recorded here: the iPhone and Mac apps, the installers (uv, install.sh, pointe update), and the "
             "processes the daemon starts (the local text model's server; claude -p, for a side question; git). "
             "docs/security/egress-allowlist.txt lists every host any part can reach."]
