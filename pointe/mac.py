@@ -78,6 +78,13 @@ class IdleClock:
         idle = self.secs()
         return idle is not None and idle < AT_MAC_SECS
 
+    async def at_mac(self) -> bool:
+        """in_use(), from a reading made now when the last one is IDLE_READ_SECS old: a sink decides with no client
+        asking, so no status poll keeps the reading fresh."""
+        if self._clock() - self.at >= IDLE_READ_SECS:
+            await self._refresh()
+        return self.in_use()
+
     async def _refresh(self) -> None:
         idle = await self._read()
         if idle is None and self.idle is not None:

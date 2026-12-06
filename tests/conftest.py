@@ -34,6 +34,10 @@ import mac  # noqa: E402
 
 mac.SYSTEM = False  # nor this Mac's idle time, power or sleep
 
+import sinks  # noqa: E402
+
+sinks.SYSTEM = False  # nor a sink's Keychain items, nor a real post to ntfy, Telegram or a webhook
+
 
 def pytest_runtest_setup(item):
     """A conversational benchmark's tests run with its own harness importable (tests/conv_suite.py).

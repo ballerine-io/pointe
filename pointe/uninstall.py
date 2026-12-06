@@ -29,6 +29,8 @@ import shell_alias  # noqa: E402  (standard library only too)
 LINK_MARK = "# Written by Pointe (bin/link-pointe)"
 RC_MARK = "# Pointe: codex runs on Codex's shared app-server"  # terminal_setup.RC_MARK starts so (tests/test_install.py)
 KEY_VENDORS = ("gemini", "openai", "anthropic", "soniox", "elevenlabs", "cartesia", "deepgram")  # vendors.KEYS (tests/test_uninstall.py)
+SINK_ITEMS = ("pointe.sink.ntfy-token", "pointe.sink.telegram-token", "pointe.sink.webhook-url",
+              "pointe.sink.webhook-secret")  # sinks.ITEMS (tests/test_sinks.py)
 MAC_APP_ID = "io.ballerine.pointe.mac"  # apps/macos/tools/make_project.py, PRODUCT_BUNDLE_IDENTIFIER (tests/test_uninstall.py)
 
 
@@ -194,6 +196,7 @@ def plan() -> dict[str, list[Item]]:
     store = "Keychain item" if sys.platform == "darwin" else "Keyring item"
     keys = [Item(f"{store} pointe.{v}-api-key", keychain=f"pointe.{v}-api-key") for v in KEY_VENDORS
             if _in_keychain(f"pointe.{v}-api-key")]
+    keys += [Item(f"{store} {name}", keychain=name) for name in SINK_ITEMS if _in_keychain(name)]
     shared = [Item(f"Keychain item {v}-api-key (the name pre-release builds of Pointe used; another tool may use the same name)",
                    keychain=f"{v}-api-key") for v in KEY_VENDORS
               if sys.platform == "darwin" and _in_keychain(f"{v}-api-key")]  # no pre-release build ran on Linux

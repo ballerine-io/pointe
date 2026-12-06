@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import quick
+import sinks
 import voices
 from briefing import valid_days, valid_time
 from newsession import valid_folders
@@ -72,6 +73,16 @@ SCHEMA: dict[str, tuple] = {
     # The stricter choice for a scoped yes (scoped_yes.py): on, "yes for this session" approves the one request only.
     # Off by default: the owner's rule, the lowest friction by default and a stricter choice always available.
     "approvals.never_for_session": (False, bool),
+    # Sinks (sinks.py, docs/features/alerts.md): a message on the phone through ntfy, Telegram or a webhook while the
+    # user is away from the Mac. Each off by default; their secrets live in the Keychain, never here.
+    "sinks.ntfy": (False, bool),
+    "sinks.ntfy_server": (sinks.NTFY_SERVER, sinks.valid_server),
+    "sinks.ntfy_topic": ("", sinks.valid_topic),  # made by Pointe when ntfy is turned on: long and random
+    "sinks.telegram": (False, bool),
+    "sinks.telegram_chat": ("", sinks.valid_chat),
+    "sinks.webhook": (False, bool),
+    "sinks.readout": (False, bool),  # the read-out form in a message, not only the fixed words
+    "sinks.link": (sinks.LINK, sinks.valid_link),  # what a tap on a message opens: the app, an https page, or nothing
 }
 CHANGES_MAX_BYTES = 256_000  # the change log keeps its newer half past this
 
@@ -96,11 +107,15 @@ class Prefs:
     def all(self) -> dict:
         return {k: self.get(k) for k in SCHEMA}
 
-    def update(self, changes: dict, by: str = "app") -> dict:
-        """`by`: where the change came from ("app", "voice", "pointe"), for the change log."""
+    def check(self, changes: dict) -> None:
+        """ValueError naming every key that is not a setting or has a wrong value."""
         bad = [k for k, v in changes.items() if k not in SCHEMA or not _ok(k, v)]
         if bad:
             raise ValueError(f"not a setting, or a wrong value: {', '.join(sorted(bad))}")
+
+    def update(self, changes: dict, by: str = "app") -> dict:
+        """`by`: where the change came from ("app", "voice", "pointe"), for the change log."""
+        self.check(changes)
         changed = _changed_keys(self.all(), changes)
         self.values.update(changes)
         self.path.parent.mkdir(parents=True, exist_ok=True)

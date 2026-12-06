@@ -81,6 +81,7 @@ import progress
 import quick
 import scope
 import scoped_yes
+import sinks
 import skip
 import thinking
 import timestretch
@@ -11056,6 +11057,10 @@ guests.install(app, PEOPLE, remote_share=_remote_share)
 AGENTS = agent_routes.install(app, SimpleNamespace(state_dir=STATE_DIR, registry=REGISTRY, join=lambda body: _join(body),
                                                    drop=lambda session: _drop(session), people=PEOPLE,
                                                    vendors=lambda: _vendor_names(), switched=_agent_tools))
+# Sinks (sinks.py): ntfy, Telegram and webhook messages for what waits, while the user is away from the Mac. They read
+# the store and never answer.
+SINKS = sinks.install(app, SimpleNamespace(reader=ATTENTION.reader(), prefs=PREFS, folder=STATE_DIR, at_mac=IDLE.at_mac,
+                                           live=lambda: _attention()))
 
 
 def _voice_mouth() -> str:

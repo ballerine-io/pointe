@@ -26,6 +26,12 @@ api.cartesia.ai            Cartesia mouth, its list of voices, and pointe key ch
 api.deepgram.com           Deepgram mouth, and pointe key check deepgram: one GET of the key's projects (pipecat; keys.py)
 api.soniox.com             pointe key check soniox: one GET of the models list, to tell a working key from a refused one; a redirect is not followed, so the key goes nowhere else (keys.py)
 
+# sinks (pointe/sinks.py, docs/features/alerts.md): a message on the user's phone while they are away from the Mac. Each
+# host is contacted only while the user has turned its sink on (Settings, Alerts); every sink is off by default. A
+# self-hosted ntfy server and a webhook's URL are the user's to choose, as openai_url is, so they are not listed.
+ntfy.sh                    the ntfy sink's default server: one POST per item that needs the user, only while the ntfy sink is on (sinks.py)
+api.telegram.org           the Telegram sink: sendMessage to the user's own bot, only while the Telegram sink is on (sinks.py)
+
 # models, at the commits and hashes pinned in assets.py. Hugging Face and GitHub pick the hosts a download is redirected
 # to; tests/e2e/egress_redirects.py fetches through a recording proxy and fails on a host that is not here.
 huggingface.co             model repositories (huggingface_hub, mlx-whisper, mlx-audio, faster-whisper; bench)
