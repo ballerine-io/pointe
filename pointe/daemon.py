@@ -13556,7 +13556,12 @@ async def artifact(request: Request, id: str = ""):
 
 @app.post("/voice/attention")
 async def attention_seen(request: Request):
+    """Dismiss: a reported item leaves every screen until it changes (docs/features/inbox.md). A held request is never
+    dismissed so: it waits for Approve, Deny or its terminal, and every screen keeps showing it."""
     seen = str((await request.json()).get("id") or "")
+    if any(a.get("id") == seen and a.get("trust") == "held" for a in _attention()):
+        raise HTTPException(status_code=409, detail="A request waiting for approval is answered with Approve or Deny, "
+                                                    "or in its terminal; it cannot be dismissed.")
     if not ASKS.dismiss_entry(seen, attention.tap_via(request)):  # an agent's question: dismissed, and it hears so
         state.attention_dismissed.add(seen)
     return {"attention": _attention(quiet=_quiet_here(request))}

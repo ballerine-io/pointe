@@ -358,9 +358,12 @@ An <code>agent_reply</code> is an agent's unheard reply with no call up, id <cod
   last one when none waits. They count as heard once read.</p>
 </li>
 <li>
-<p><code>POST /voice/attention {id}</code> dismisses one item for this call.</p>
+<p><code>POST /voice/attention {id}</code> dismisses one reported item on every screen until it changes. A held request is refused
+  (409): it is answered with Approve or Deny, or in its terminal.</p>
 </li>
-<li>Pref <code>alerts.watch_approve</code> (default false) in <code>GET/POST /voice/prefs</code>.</li>
+<li>
+<p>Pref <code>alerts.watch_approve</code> (default false) in <code>GET/POST /voice/prefs</code>.</p>
+</li>
 <li>
 <p><code>GET /voice/sinks</code> (owner only): <code>{ntfy: {on, server, topic, subscribe, public, token}, telegram: {on, chat, token},
   webhook: {on, host, secret}, readout, link, app_with_link, at_computer, keychain, hosts}</code>; each sink also has

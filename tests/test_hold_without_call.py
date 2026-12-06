@@ -836,3 +836,25 @@ def test_a_tap_answers_only_the_request_it_named_even_if_another_came_while_it_w
         task.cancel()
 
     asyncio.run(go())
+
+
+def test_a_held_request_is_never_dismissed_out_of_every_inbox(h):
+    """Dismiss is a reported card's (docs/features/inbox.md): a held request waits for Approve, Deny or its terminal.
+    A dismiss naming it is refused in words, and it stays on every screen."""
+    s = add(h, "s1", "billing")
+    page(h)
+
+    async def go():
+        task = await _held(h, s)
+        async with client(h) as page_client, client(h, cli=True) as cli:
+            entry = next(a for a in (await page_client.get("/voice/status")).json()["attention"] if a["kind"] == "permission")
+            r = await page_client.post("/voice/attention", json={"id": entry["id"]})
+            still = [a["id"] for a in (await cli.get("/voice/status")).json()["attention"] if a["kind"] == "permission"]
+            needs = (await cli.get("/voice/inbox")).json()["needs_you"]
+            await cli.post("/voice/approve", json={"session": "billing", "request_id": s.permission_id, "decision": "deny"})
+            await task
+            return r, entry["id"], still, needs
+
+    r, held, still, needs = asyncio.run(go())
+    assert r.status_code == 409 and "Approve or Deny" in r.json()["detail"]
+    assert still == [held] and [n["trust"] for n in needs] == ["held"]

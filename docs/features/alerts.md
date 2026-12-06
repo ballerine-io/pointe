@@ -162,7 +162,8 @@ An `agent_reply` is an agent's unheard reply with no call up, id `agent_reply:<s
   heard>`: every later reply shares it until the user hears or reads them.
 - `POST /voice/agents/{name}/replies` (owner only): `{agent, replies: [{text, at}]}`, the replies not heard yet, or the
   last one when none waits. They count as heard once read.
-- `POST /voice/attention {id}` dismisses one item for this call.
+- `POST /voice/attention {id}` dismisses one reported item on every screen until it changes. A held request is refused
+  (409): it is answered with Approve or Deny, or in its terminal.
 - Pref `alerts.watch_approve` (default false) in `GET/POST /voice/prefs`.
 - `GET /voice/sinks` (owner only): `{ntfy: {on, server, topic, subscribe, public, token}, telegram: {on, chat, token},
   webhook: {on, host, secret}, readout, link, app_with_link, at_computer, keychain, hosts}`; each sink also has
