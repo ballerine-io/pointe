@@ -206,8 +206,9 @@ def test_uninstall_leaves_none_of_the_listed_files(box, capsys):
         assert not path.exists(), path
     rc = (box.home / ".zshrc").read_text()
     assert shell_alias.installed(rc) is None and footprint.RC_MARK not in rc, rc
-    assert f'export PATH="{box.home}/.local/bin:$PATH"' in (box.home / ".zshenv").read_text(), \
-        "uv's line (uv tool update-shell, run by install-uv) is kept: claude and other tools live in ~/.local/bin too"
+    if os.access("/bin/zsh", os.X_OK):  # the box's login shell; without it install-uv says what to run instead
+        assert f'export PATH="{box.home}/.local/bin:$PATH"' in (box.home / ".zshenv").read_text(), \
+            "uv's line (uv tool update-shell, run by install-uv) is kept: claude and other tools live in ~/.local/bin too"
     for shared in (".cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo", ".cache/pipecat/kokoro-onnx",
                    ".cache/huggingface/xet", ".cache/huggingface/hub/models--someone--chosen-4bit"):
         assert (box.home / shared).exists(), f"shared: only on its own yes: {shared}"
@@ -331,6 +332,7 @@ def test_a_new_terminal_finds_pointe_and_uv_after_install_uv(box, shell, capsys)
     assert {rc: rc.read_text() for rc in rcs} == written
 
 
+@pytest.mark.skipif(not os.access("/bin/zsh", os.X_OK), reason="the box's login shell is zsh")
 def test_install_uv_edits_no_startup_file_when_a_new_terminal_has_local_bin(box):
     zprofile = box.home / ".zprofile"
     zprofile.write_text('export PATH="$HOME/.local/bin:$PATH"\n')
