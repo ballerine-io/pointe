@@ -44,6 +44,7 @@ import inbox
 import artifacts
 import briefing
 import braindump
+import callrecord
 import challenge
 import childenv
 import conversation as flow  # State has a field named conversation
@@ -306,6 +307,7 @@ DICTIONARY = vocabulary.Dictionary(STATE_DIR / "dictionary.json")  # names the u
 SHOWS = artifacts.Shows()  # show while it says: what is on screen while the voice reports a turn
 LINES = voice_lines.Lines()  # what a voice-only control just did, on every screen (voice_lines.py)
 HELD = scope.Held()  # session mode: what the other sessions said meanwhile, shown and not spoken (scope.py)
+CALL_RECORD = callrecord.CallRecord(STATE_DIR / "calls")  # each call's words, sends and answers, on disk
 JOURNAL = STATE_DIR / "journal.jsonl"
 ATTENTION = attention.Store(STATE_DIR)  # what waits for the user, and what became of it (attention.py)
 PRESENCE = presence.Presence()  # the user's screens that can answer a held request now (presence.py)
@@ -3045,6 +3047,7 @@ def _journal_bot_turn() -> None:
 
 def _remember(who: str, text: str) -> None:
     """The recent conversation, so a short "yes" or "both" can be read against what it answers."""
+    CALL_RECORD.said(who, text, meeting=state.meeting is not None)
     if who == "user":
         _journal_bot_turn()
         DICTIONARY.heard(text)
@@ -3395,6 +3398,16 @@ def _record(message: str, to: list[str], how: str) -> None:
     state.dispatches.append({"at": time.strftime("%H:%M:%S"), "said": state.last_utterance, "message": message,
                              "to": to, "how": how})
     del state.dispatches[:-20]
+    CALL_RECORD.sent(message, to, how, state.user_turn, meeting=state.meeting is not None, shown=[_target(n) for n in to])
+
+
+def _target(name: str) -> str:
+    """A send's target as the conversation shows it: "shop (Codex)"."""
+    s = next((x for x in REGISTRY.sessions.values() if x.name == name), None)
+    try:
+        return f"{name} ({_harness_title(s.harness)})" if s is not None else name
+    except Exception:  # a harness this daemon does not know (a newer node's): the name alone
+        return name
 
 
 def _tag(session: Session) -> str:
@@ -4371,6 +4384,7 @@ async def _briefing_scheduler() -> None:
 def _call_ended() -> None:
     """"The night" starts here; a briefing does not outlive its call."""
     state.call_break = True
+    CALL_RECORD.end()
     SCOPES.clear()  # a scoped yes ends with its call: the next call may be anyone's
     state.wait.clear()
     state.watch.clear()
@@ -5301,6 +5315,7 @@ async def _send_dump(name: str = "", orchestrator: bool = False) -> dict:
     state.dispatches.append({"at": time.strftime("%H:%M:%S"), "said": "(brain dump)", "message": text, "to": [target.name],
                              "how": "brain dump: sent by the user"})
     del state.dispatches[:-20]
+    CALL_RECORD.sent(text, [target.name], "brain dump: sent by the user", shown=[_target(target.name)])
     state.unconfirmed.setdefault(target.id, []).append(text)
     asyncio.create_task(_refresh_brief_soon(target))
     state.dump = None
@@ -7380,6 +7395,7 @@ async def _answer_claimed(session: Session, request_id: str, verdict: str, how: 
                              score=getattr(spoke, "score", None))  # the record the page and the apps show
     logger.info(record)
     approvals.answered(ATTENTION, session, request_id, record)
+    CALL_RECORD.answered(session.name, verdict, approvals.by(how), session.permission_full)
     REGISTRY.save()
     _night_answered(session, request_id, verdict)
     if not quiet:
@@ -12550,7 +12566,8 @@ def _talk() -> list[dict]:
         if text.strip():
             out.append({"id": turn_id, "who": who, "text": text.strip(), **({"understood": state.understood[turn_id]}
                         if turn_id in state.understood else {}), "typed": turn_id in state.typed, "corrected": turn_id in state.corrected,
-                        "unread": who == "assistant" and turn_id > state.read_through})
+                        "unread": who == "assistant" and turn_id > state.read_through,
+                        **({"sent_to": CALL_RECORD.targets[turn_id]} if turn_id in CALL_RECORD.targets else {})})
     return out
 
 
@@ -13753,6 +13770,7 @@ async def _on_connect(conn: Connection) -> None:
     """A new voice connection: nothing said before it counts, and pending permissions are asked again."""
     now = time.time()
     state.conn, state.idle_hangup = conn, False
+    CALL_RECORD.start(now)
     # Before _notify_call: a node re-offers its held prompt as soon as it hears the call is up, and that lands while this
     # runs. Marked held on this link first, it is asked once, below; marked after, it was read out twice back to back.
     for s in REGISTRY.sessions.values():

@@ -3598,8 +3598,9 @@
     li.title = 'Click to fix what it heard';
     if (polish && t.understood && t.understood !== t.text) li.append(el('span', 'raw', t.text), el('span', 'meant', t.understood));
     else li.append(el('span', 'meant', t.text));
-    if (t.typed || t.corrected) {
+    if (t.typed || t.corrected || t.sent_to) {
       const badges = el('span', 'badges');
+      if (t.sent_to) badges.append(el('span', 'badge sent', '\u279c ' + t.sent_to.join(', ')));
       if (t.typed) badges.append(el('span', 'badge', 'typed'));
       if (t.corrected) badges.append(el('span', 'badge', 'edited'));
       li.append(badges);
