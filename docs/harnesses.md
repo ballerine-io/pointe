@@ -203,11 +203,14 @@ What keeps it safe:
   letters or hidden characters, is refused, and the refusal names the word, so the agent asks it another way; "Was it
   approved?" or "Is that allowed?" is a question and is asked. A choice with any form of those words (approved,
   allowed, permitted, denied) is refused; an agent or folder name with one as a whole word is shown as "An agent" (a
-  folder named "allowlist" keeps its name); a permission to run something
+  folder named "allowlist" keeps its name), and so is a name that starts as "Pointe". The same holds in Hebrew: "to
+  approve", "will you approve", "to allow" and their kin are refused in a question; the words for "possible",
+  "confirmation", "which" and "postpone" are not, as ordinary questions use them, but any form is refused in a choice
+  or a name. A permission to run something
   stays the agent's own prompt, which Pointe holds for you as before. The card says your answer goes back as words and
   Pointe does not check what the agent does next.
 - **The agent's words are data.** A question is at most 500 characters and up to 6 choices of 80. The voice model
-  gets it only as a JSON string marked as the agent's words, never as instructions or as your words, and the daemon
+  gets it, and the agent's name, only as JSON strings marked as the agent's words, never as instructions or as your words, and the daemon
   says it word for word around fixed words. Control characters and text-direction overrides are removed when it
   arrives. A spoken answer is your own latest words, as heard, spoken after the question opened and not already used
   to answer a permission: the model cannot word an answer for you, and one sentence answers one question. A choice is

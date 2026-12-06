@@ -14099,13 +14099,15 @@ def _greeting_state(session: Session) -> str:
 def _opening_context() -> list[dict]:
     """The call's first turn. An agent's question already waiting (asks.py) is named in it, added after the sessions'
     part is logged: its words stay off disk."""
-    opening = _sessions_opening()
-    if note := ASKS.opening_note():
+    note = ASKS.opening_note()
+    opening = _sessions_opening(asked=bool(note))
+    if note:
         opening[-1] = {"role": "user", "content": f"{opening[-1]['content']}\n{note}"}
     return opening
 
 
-def _sessions_opening() -> list[dict]:
+def _sessions_opening(asked: bool = False) -> list[dict]:
+    """`asked`: an agent's question is named after this, so a session not yet read does not silence what waits."""
     session = REGISTRY.active
     if session is None:
         return [{"role": "user", "content": "[voice connected] No session is registered yet. Greet the user and "
@@ -14132,7 +14134,7 @@ def _sessions_opening() -> list[dict]:
     mode = (f"Routing mode: session mode, pinned to {session.name}." if REGISTRY.mode == "session"
             else "Routing mode: all sessions.")  # stated, never guessed from history
     unread = "" if notes else (" You have only seen its first and latest lines: until notes arrive say you are still catching "
-                               "up, and say nothing about what is open.")
+                               "up" + ("." if asked else ", and say nothing about what is open."))
     opening = seed + [{"role": "user", "content": f"[voice connected] Active session: {session.name}.{extra} {mode}{unread} "
                        "Greet the user in one short sentence that says where it stands. Send nothing."}]
     logger.info(f"opening context: {json.dumps(opening, ensure_ascii=False)}")
