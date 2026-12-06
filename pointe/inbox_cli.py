@@ -12,6 +12,8 @@ an agent only told Pointe about is answered in its session or on a call.
     pointe deny <n>
 """
 
+from __future__ import annotations  # run by macOS's own python3 (3.9): no `X | None` at run time
+
 import json
 import os
 import re
@@ -77,7 +79,7 @@ def render(view: dict) -> str:
         n, session = row["n"], _clean(row.get("session")) or "Pointe"
         if row.get("trust") == "held":
             out.append(f"  {n}. {session} asks to run this:")
-            out += [f"     {_clean(line)}" for line in str(row.get("request") or "").split("\n")]
+            out += [f"     {_clean(line)}" for line in str(row.get("request") or "").split("\n") if line]
             if row.get("note"):
                 out.append(f"     Its note: {_clean(row['note'])}")
             if row.get("can_approve"):
@@ -141,11 +143,21 @@ def show(argv: list[str]) -> int:
     return 0
 
 
+def _typed() -> bool:
+    return sys.stdin.isatty()
+
+
 def answer(decision: str, argv: list[str]) -> int:
     word = "approve" if decision == "allow" else "deny"
     if len(argv) != 1 or not argv[0].isdigit():
         print(f"usage: pointe {word} <n>, a number from pointe inbox", file=sys.stderr)
         return 2
+    if decision == "allow" and not _typed():
+        # An agent's shell tool has no terminal on its input: one easy command must not let it approve its own
+        # request. A deny takes nothing away, so it needs none. Code running as you can still approve (SECURITY.md).
+        print("pointe approve answers only when you type it in a terminal. Approve on the page, in the app, or in "
+              "the agent's own prompt.", file=sys.stderr)
+        return 1
     n = int(argv[0])
     try:
         shown = json.loads((_state() / SHOWN).read_text())

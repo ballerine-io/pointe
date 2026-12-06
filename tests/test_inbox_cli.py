@@ -2,9 +2,12 @@
 list kept for approve, and that an answer names the request and the digest the list showed, and never approves
 something an agent only reported."""
 
+import ast
 import json
 import os
+import shutil
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -39,6 +42,7 @@ def daemon(monkeypatch):
         return replies[route.split("?")[0]]
 
     monkeypatch.setattr(inbox_cli, "_ask", ask)
+    monkeypatch.setattr(inbox_cli, "_typed", lambda: True)  # typed in a terminal
     return calls, replies
 
 
@@ -119,3 +123,63 @@ def test_since_is_today_at_that_time_or_yesterday(monkeypatch):
     assert inbox_cli._since("09:40", now) == now - 20 * 60
     assert inbox_cli._since("11:00", now) == now + 3600 - 86400
     assert inbox_cli._since("9h", now) is None
+
+
+def test_approve_needs_a_terminal_and_deny_does_not(state, daemon, monkeypatch, capsys):
+    """An agent's shell tool has no terminal on its input: `pointe approve` refuses it, so an agent cannot approve its own
+    request with one easy command. A deny takes nothing away."""
+    inbox_cli.main(["inbox"])
+    monkeypatch.setattr(inbox_cli, "_typed", lambda: False)
+    assert inbox_cli.main(["approve", "1"]) == 1
+    assert not any(route == "/voice/approve" for route, _ in daemon[0])
+    assert "answers only when you type it in a terminal" in capsys.readouterr().err
+    assert inbox_cli.main(["deny", "1"]) == 0 and daemon[0][-1][1]["decision"] == "deny"
+    assert inbox_cli.main(["inbox"]) == 0
+
+
+def test_approve_from_a_pipe_is_refused_through_the_real_command(state, tmp_path):
+    """The real stdin check, not the test's stand-in: stdin from a pipe."""
+    (state / inbox_cli.SHOWN).write_text(json.dumps({"items": [{k: HELD.get(k) for k in (
+        "n", "kind", "trust", "session", "request_id", "action_digest", "can_approve", "can_deny", "why")}]}))
+    got = subprocess.run([sys.executable, "-I", str(Path(inbox_cli.__file__)), "approve", "1"], input="", text=True,
+                         capture_output=True, env={**os.environ, "CLAUDE_VOICE_STATE": str(state)})
+    assert got.returncode == 1 and "type it in a terminal" in got.stderr
+
+
+def test_a_held_row_with_no_request_text_leaves_no_blank_line(state, daemon, capsys):
+    daemon[1]["/voice/inbox"] = ({**INBOX, "needs_you": [{**HELD, "request": ""}]}, "")
+    inbox_cli.main(["inbox"])
+    out = capsys.readouterr().out
+    assert "asks to run this:\n     Its note:" in out and "\n     \n" not in out
+
+
+CLI_MODULES = ["inbox_cli.py", "inbox.py", "childenv.py"]  # what `pointe inbox` imports, with python3 -I
+
+
+def test_what_the_command_imports_parses_as_python_3_9():
+    """bin/pointe runs it with the Mac's own python3, 3.9: no newer syntax, and no `X | None` evaluated at run time."""
+    root = Path(inbox_cli.__file__).parent
+    for name in CLI_MODULES:
+        text = (root / name).read_text()
+        tree = ast.parse(text, feature_version=(3, 9))
+        future = any(isinstance(n, ast.ImportFrom) and n.module == "__future__" and any(a.name == "annotations" for a in n.names)
+                     for n in tree.body)
+        unions = [n for n in ast.walk(tree) if isinstance(n, (ast.arg, ast.FunctionDef, ast.AnnAssign))
+                  and any(isinstance(x, ast.BinOp) and isinstance(x.op, ast.BitOr)
+                          for a in (getattr(n, "annotation", None), getattr(n, "returns", None)) if a is not None
+                          for x in ast.walk(a))]
+        assert future or not unions, f"{name}: `X | Y` in an annotation needs `from __future__ import annotations`"
+
+
+@pytest.mark.skipif(not shutil.which("python3.9") and not (Path("/usr/bin/python3").exists() and subprocess.run(
+    ["/usr/bin/python3", "-c", "import sys; assert sys.version_info[:2] == (3, 9)"], capture_output=True).returncode == 0),
+    reason="no python 3.9 here")
+def test_the_command_runs_on_python_3_9(state):
+    py = shutil.which("python3.9") or "/usr/bin/python3"
+    got = subprocess.run([py, "-I", str(Path(inbox_cli.__file__)), "approve", "x"], capture_output=True, text=True,
+                         env={**os.environ, "CLAUDE_VOICE_STATE": str(state)})
+    assert got.returncode == 2 and "usage: pointe approve" in got.stderr, got.stderr
+    got = subprocess.run([py, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import inbox_cli, inbox, childenv; "
+                          "print(inbox_cli.render({'needs_you': [], 'working': [], 'since': 0, 'done': []}))",
+                          str(Path(inbox_cli.__file__).parent)], capture_output=True, text=True)
+    assert got.returncode == 0 and "Nothing needs you." in got.stdout, got.stderr
