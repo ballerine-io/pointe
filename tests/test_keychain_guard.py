@@ -3,6 +3,7 @@ would (with a fake, a throwaway keychain file or a faked platform in between), i
 runs only in CI or with POINTE_KEYCHAIN_TESTS=1 (tests/conftest.py). On 2026-11-29 a test run on the owner's Mac put
 "Keychain Not Found: a keychain cannot be found to store ..." on his screen, with a default button that resets it."""
 
+import os
 import re
 import subprocess
 import sys
@@ -84,3 +85,20 @@ def test_the_inner_loop_takes_ci_and_the_opt_in_out_of_its_environment():
 @pytest.mark.parametrize("name", ["tests/test_key_save.py", "tests/test_uninstall.py", "tests/test_linux_keys.py"])
 def test_the_files_known_to_reach_one_carry_the_mark(name):
     assert _collected([name], "-m", "keychain"), name
+
+
+def test_where_keychain_tests_do_not_run_no_test_can_start_the_tools(tmp_path):
+    """tests/conftest.py turns tests/no_keychain on in every worker and its Python children, so an unmarked test that
+    reaches the Keychain (an in-process /voice/status) is refused before `security` runs. Off in CI, where the
+    keychain tests need the real tool. The program named here does not exist: had it been let through, nothing ran."""
+    nowhere = str(tmp_path / "security")
+    if conftest.keychain_tests_run(os.environ):
+        with pytest.raises(FileNotFoundError):
+            subprocess.run([nowhere, "find-generic-password", "-s", "x"])
+        return
+    with pytest.raises(PermissionError):
+        subprocess.run([nowhere, "find-generic-password", "-s", "x"])
+    assert str(conftest.NO_KEYCHAIN) in os.environ["PYTHONPATH"].split(os.pathsep)
+    child = subprocess.run([sys.executable, "-c", f"import subprocess; subprocess.run([{nowhere!r}])"],
+                           capture_output=True, text=True, timeout=60)
+    assert "PermissionError" in child.stderr, child.stderr[-2000:]

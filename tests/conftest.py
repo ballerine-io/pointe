@@ -99,6 +99,18 @@ def keychain_tests_run(env) -> bool:
     return str(env.get("CI", "")).lower() in ("1", "true") or env.get(KEYCHAIN_OPT_IN) == "1"
 
 
+NO_KEYCHAIN = Path(__file__).resolve().parent / "no_keychain"
+if not keychain_tests_run(os.environ):
+    # Where keychain tests do not run, nothing else reaches one either: the first /voice/status a worker asks read seven
+    # Keychain items on the owner's Mac (vendors.has per vendor). tests/no_keychain refuses security, secret-tool and
+    # osascript in this process and, through PYTHONPATH, in every Python child a test starts.
+    import importlib.util  # noqa: E402
+
+    _guard = importlib.util.spec_from_file_location("no_keychain_guard", NO_KEYCHAIN / "sitecustomize.py")
+    _guard.loader.exec_module(importlib.util.module_from_spec(_guard))
+    os.environ["PYTHONPATH"] = os.pathsep.join([str(NO_KEYCHAIN), *filter(None, [os.environ.get("PYTHONPATH")])])
+
+
 def pytest_addoption(parser):
     parser.addoption("--runslow", action="store_true", help="run the tests marked slow too (CI and the release gate do)")
 

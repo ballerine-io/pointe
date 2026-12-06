@@ -378,6 +378,7 @@ def _logging(box, *names: str) -> Path:
     return log
 
 
+@pytest.mark.keychain  # runs `security delete-generic-password`, the box's fake first on PATH (tests/test_keychain_guard.py)
 @pytest.mark.skipif(sys.platform != "darwin", reason="security's exit 44 (errSecItemNotFound) is macOS's")
 def test_a_keychain_delete_that_fails_is_counted_as_failed_and_only_exit_44_is_not_found(box, capsys):
     """`security delete-generic-password` exits 44 when the item is not there; any other non-zero exit (a locked
@@ -403,6 +404,7 @@ def test_a_keychain_delete_that_fails_is_counted_as_failed_and_only_exit_44_is_n
     assert waits and set(waits) == {120}, waits
 
 
+@pytest.mark.keychain  # runs `security delete-generic-password`, the box's fake first on PATH (tests/test_keychain_guard.py)
 def test_every_keychain_item_of_pointes_is_listed_and_deleted_while_the_state_folder_still_names_them(box, capsys):
     """An agent's credential and device key are named only in agents.json, inside the state folder: listed from there,
     and found by name too, so one left by a removed folder (or a second state folder) is not missed."""
@@ -477,6 +479,7 @@ def test_keychain_items_are_found_by_name_only():
     assert footprint.entries(linux) == [("pointe.agent.Claw.device", "a")]
 
 
+@pytest.mark.keychain  # runs `security delete-generic-password`, the box's fake first on PATH (tests/test_keychain_guard.py)
 def test_a_pointe_item_saved_twice_under_two_accounts_is_deleted_once_per_account(box, capsys):
     """`security delete-generic-password -s` deletes the first item of that name only: a key saved twice (two
     accounts) would be left behind while the run said done."""
@@ -495,6 +498,7 @@ def test_a_pointe_item_saved_twice_under_two_accounts_is_deleted_once_per_accoun
         "delete-generic-password -s pointe.openai-api-key -a alon", "delete-generic-password -s pointe.openai-api-key -a work"]
 
 
+@pytest.mark.keychain  # runs `security delete-generic-password`, the box's fake first on PATH (tests/test_keychain_guard.py)
 def test_only_names_of_pointes_own_shapes_are_deleted_and_another_pointe_name_is_only_listed(box, capsys):
     """Pointe's items: pointe.<vendor>-api-key, pointe.agent.*, pointe.<12 hex>.*, pointe.sink.*, and the Mac app's
     io.ballerine.pointe.* (its pairings with other machines, one item per machine). Any other name starting with pointe. may be
@@ -646,6 +650,7 @@ def test_with_pointe_still_running_the_standalone_install_is_kept_and_said_why(b
 
 # ---------- alert sinks ----------
 
+@pytest.mark.keychain  # runs `security delete-generic-password`, the box's fake first on PATH (tests/test_keychain_guard.py)
 def test_the_sinks_secrets_are_pointes_keys_listed_by_what_each_holds_and_deleted_on_their_yes(box, capsys):
     import sinks
     import uninstall
