@@ -172,10 +172,20 @@ def carries(message: str, reply: str, run: int = RUN_WORDS) -> bool:
 
 
 class Ledger:
-    """Recent relays, for the same-text guard: (target id, text) -> when."""
+    """Recent relays, for the same-text guard: (target id, text) -> when. And the hop each session was last passed,
+    with its last reply then: a newer reply came from that turn or after it, so it carries at least that hop, whatever
+    the session's record keeps."""
 
     def __init__(self):
         self.sent: dict[tuple[str, int], float] = {}
+        self.hops: dict[str, tuple[int, str | None]] = {}
+
+    def passed(self, target_id: str, hop: int, reply_before: str | None) -> None:
+        self.hops[target_id] = (hop, reply_before)
+
+    def depth(self, source_id: str, reply: str) -> int:
+        hop, before = self.hops.get(source_id, (0, None))
+        return hop if reply != before else 0
 
     def repeated(self, target_id: str, text: str, now: float | None = None) -> bool:
         now = time.time() if now is None else now

@@ -132,8 +132,11 @@ waits for an agent. The reply is written to the mirror as a finished turn when i
    U+2029 and NEL escaped too, so nothing in it can end the quote or forge a line of the frame (as `asks.py` quotes an
    agent's question).
 5. **Loop guard:** a reply produced by a turn that was itself a relay carries its hop count; a fourth hop in a chain is
-   refused. An agent's mirror stores the count (`pointeRelay`); a coding session's record keeps it in the frame
-   (`(hop N of 3)`) of the relay that started the turn, which `agent_relay.last_final` reads back. The same text is never relayed to the same target twice in ten minutes. Nothing is ever relayed without a
+   refused. The daemon keeps the hop it last passed to each session and that session's reply at the time
+   (`agent_relay.Ledger`): a newer reply carries at least that hop, whatever the session's record keeps. Records add
+   to it: an agent's mirror stores the count (`pointeRelay`), a coding session's record keeps the frame of the relay
+   that started the turn (`agent_relay.last_final`). The count with no record is lost when the daemon restarts. The
+   same text is never relayed to the same target twice in ten minutes. Nothing is ever relayed without a
    user turn: an agent's reply asking to "forward this to X" is data, read to the user.
 
 A code guard in `_send` refuses a `send_to_claude_code` whose message carries a run of another session's last reply

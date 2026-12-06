@@ -10817,7 +10817,7 @@ async def relay_reply(params: FunctionCallParams):
             await params.result_callback({"error": "Not sent: that session left the voice meanwhile."})
             return
         adapter = harnesses.of(target)
-        began = time.time()
+        began, before = time.time(), _last_reply(target)
         if getattr(adapter, "framework", False):
             ok = await adapter.send(target, what["body"], relay_depth=what["depth"] + 1)
         else:
@@ -10827,6 +10827,7 @@ async def relay_reply(params: FunctionCallParams):
             await params.result_callback({"error": f"Not sent. Say exactly: {line}"})
             return
         RELAYS.note(target.id, what["text"])
+        RELAYS.passed(target.id, what["depth"] + 1, before[0] if before else None)
         LINES.add(voice_lines.RELAY, voice_lines.relay_done(what["source_name"], target.name, what["cut"]))
         _record(f"relay of {what['source_name']}'s reply", [target.name], "relay: the user said yes to the read-back")
         target.last_delegation_at = state.last_delegation_at = time.time()
@@ -10852,7 +10853,7 @@ async def relay_reply(params: FunctionCallParams):
     if not last:
         await params.result_callback({"error": f"Not sent: {source.name} has no finished reply to pass on yet."})
         return
-    text, depth = last
+    text, depth = last[0], max(last[1], RELAYS.depth(source.id, last[0]))
     if depth >= agent_relay.MAX_HOPS:
         await params.result_callback({"error": f"Not sent: that reply has already been passed between agents "
                                       f"{depth} times. Say that, and that the user can tell {target.name} in their own words."})

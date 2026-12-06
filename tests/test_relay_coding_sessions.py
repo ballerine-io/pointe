@@ -254,3 +254,35 @@ def test_while_driving_a_reply_too_long_to_read_out_is_not_offered(d, coding, tm
     finally:
         asyncio.run(d.set_drive(False, "button"))
 
+
+def test_a_relay_loop_between_two_coding_sessions_stops_at_the_fourth_hop(d, coding, tmp_path, monkeypatch):  # noqa: F811
+    """A -> B -> A -> B -> A: each session answers what it was passed. The hop count is the daemon's own (what it sent
+    where), so it holds even when a session's record does not keep the relayed prompt."""
+    a = add(d, "a1", "alpha", transcript=_record(tmp_path / "a.jsonl", _user("start"), _final("Alpha's first answer.")))
+    b = add(d, "b1", "beta", transcript=_record(tmp_path / "b.jsonl"))
+    d._agent_tools()
+    n = iter(range(100))
+
+    async def deliver(session, text, anyway=False):  # the session answers; its record keeps only the answer
+        coding.append((session.name, text))
+        with open(session.transcript, "a") as f:
+            f.write(json.dumps(_final(f"{session.name} answer {next(n)}.")) + "\n")
+        return True
+
+    monkeypatch.setattr(d, "deliver", deliver)
+
+    async def hop(src, dst):
+        first = await _relay(d, f"send {src}'s reply to {dst}")
+        if "confirm_first" not in first:
+            return first
+        return await _relay(d, "yes")
+
+    async def scenario():
+        for src, dst in (("alpha", "beta"), ("beta", "alpha"), ("alpha", "beta")):
+            assert (await hop(src, dst)).get("sent_to") == [dst]
+        return await hop("beta", "alpha")
+
+    fourth = asyncio.run(scenario())
+    assert "already been passed between agents 3 times" in fourth.get("error", ""), fourth
+    assert [name for name, _ in coding] == ["beta", "alpha", "beta"]
+    assert a and b
