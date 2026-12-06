@@ -203,12 +203,14 @@ final class ParityUITests: XCTestCase {
         }
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(chip("shop devbox, on devbox").exists, "a machine badge on each chip while machines mix")
-        XCTAssertTrue(label("6 sessions · 2 need you").exists)
+        // One item waits: shop devbox's request. api's question comes with no item (no attention entry), and the line
+        // counts items, as the inbox lists them.
+        XCTAssertTrue(label("6 sessions · 1 needs you").exists)
         shot("machines-all")
         filterMachine("devbox")
         XCTAssertTrue(chip("billing/main").waitForNonExistence(timeout: 5), "devbox only")
         XCTAssertTrue(chip("api").exists)
-        XCTAssertTrue(label("3 sessions on devbox · 2 need you").waitForExistence(timeout: 5), "the line is filtered too")
+        XCTAssertTrue(label("3 sessions on devbox · 1 needs you").waitForExistence(timeout: 5), "the line is filtered too")
         XCTAssertTrue(app.buttons["All sessions mode, on"].exists, "a chip changes no mode")
         shot("machines-filter-devbox")
         filterMachine("all")
