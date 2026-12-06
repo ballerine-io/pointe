@@ -3403,12 +3403,14 @@ def _auth(authorization: str | None) -> None:
         raise HTTPException(status_code=403)
 
 
-def _record(message: str, to: list[str], how: str) -> None:
-    """One line in the voice tab's routing panel: what was said, what went where, or why not."""
+def _record(message: str, to: list[str], how: str, room: bool = False) -> None:
+    """One line in the voice tab's routing panel: what was said, what went where, or why not. `room`: the words are a
+    meeting's, sent after it ended: the call record keeps only where they went."""
     state.dispatches.append({"at": time.strftime("%H:%M:%S"), "said": state.last_utterance, "message": message,
                              "to": to, "how": how})
     del state.dispatches[:-20]
-    CALL_RECORD.sent(message, to, how, state.user_turn, meeting=state.meeting is not None, shown=[_target(n) for n in to])
+    CALL_RECORD.sent(message, to, how, state.user_turn, meeting=room or state.meeting is not None,
+                     shown=[_target(n) for n in to])
 
 
 def _target(name: str) -> str:
@@ -6215,7 +6217,7 @@ async def _send_meeting_actions(target, items: str) -> bool:
     logger.info(f"-> {target.name}: meeting action items ({len(items)} chars, sent by the user)" if ok
                 else f"action items did not reach {target.name}")
     _record(text, [target.name] if ok else [], "the meeting's action items, confirmed by the user" if ok
-            else "the action items did not reach the session")
+            else "the action items did not reach the session", room=True)
     if state.conn is not None:
         await say(f"[action items sent] They went to {target.name}, as read back. Say so in a few words." if ok else
                   f"[action items not sent] They did not reach {target.name}. Tell the user in one line.")

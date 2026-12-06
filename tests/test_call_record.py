@@ -198,3 +198,19 @@ def test_a_send_in_a_meeting_keeps_where_it_went_and_not_its_words(d, monkeypatc
     send_line = lines(record)[-1]
     assert send_line["to"] == ["billing"] and send_line["meeting"] is True and "text" not in send_line
     assert "Dana" not in record.path.read_text()
+
+
+def test_a_meetings_action_items_sent_after_it_ended_keep_their_target_and_length_not_their_words(d, monkeypatch, tmp_path):  # noqa: F811
+    record = _recorded(d, monkeypatch, tmp_path)
+    record.start()
+    target = add(d, "s1", "billing")
+
+    async def dispatch(session, text):
+        return True
+
+    monkeypatch.setattr(d, "_dispatch", dispatch)
+    assert d.state.meeting is None  # the end sheet sends them once the meeting is over
+    assert asyncio.run(d._send_meeting_actions(target, "Dana moves the launch to March, due Friday"))
+    send_line = lines(record)[-1]
+    assert send_line["to"] == ["billing"] and send_line["meeting"] is True and send_line["chars"] > 0
+    assert "Dana" not in record.path.read_text()

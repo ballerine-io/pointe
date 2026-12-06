@@ -68,7 +68,7 @@ class CallRecord:
              shown: list[str] | None = None) -> None:
         """`shown`: the targets as the page shows them ("shop (Codex)"); the file keeps the names in `to`."""
         line = {"kind": "send", "to": list(to), "how": mask(how)}
-        self._write({**line, "meeting": True} if meeting else {**line, "text": mask(message)})
+        self._write({**line, "meeting": True, "chars": len(message)} if meeting else {**line, "text": mask(message)})
         if to and turn is not None:
             names = self.targets.setdefault(turn, [])
             names += [n for n in (shown or to) if n not in names]
