@@ -10914,9 +10914,12 @@ RELAY_TOOL = FunctionSchema(
 
 
 async def answer_agent(params: FunctionCallParams):
-    """The user's own latest words go back to the agent that asked (asks.py); the model never words the answer."""
+    """The user's own latest words go back to the agent that asked (asks.py); the model never words the answer, and
+    words a permission's yes already used answer nothing else."""
+    await _await_fresh_speech(ASKS.voice_used_at)  # the transcript can land just after the tool call
     await params.result_callback(ASKS.answer_by_voice(state.last_utterance, state.last_user_speech_at,
-                                                      str(params.arguments.get("asker") or "")))
+                                                      str(params.arguments.get("asker") or ""),
+                                                      spent=state.utterance_spent))
 
 
 ANSWER_TOOL = FunctionSchema(
@@ -10931,15 +10934,34 @@ ANSWER_TOOL = FunctionSchema(
 
 def _ask_said(ask) -> None:
     """A question opened: from now on the brain has its answer tool (kept until the daemon restarts, so a history
-    that called it stays valid), and with a call up the daemon says it, word for word."""
+    that called it stays valid), and with a call up it is said."""
     if ANSWER_TOOL not in TOOLS.standard_tools:
         TOOLS.standard_tools.append(ANSWER_TOOL)
-    if state.conn is None or current_mode().speech != "free":
+    if state.conn is not None:
+        asyncio.get_running_loop().create_task(_say_ask(ask))
+
+
+async def _say_ask(ask) -> None:
+    """Never while a permission waits: any other line closes its spoken yes (_note_bot_speech). Then, on the brain
+    front, the daemon's mouth says it word for word and the brain gets only a note with the words JSON-quoted (never
+    the raw words as a user-role line); a model that speaks for itself gets the same quoted data to read out."""
+    def held() -> bool:  # a permission waits for its answer, or the user holds the talk button
+        return (any(s.permission_id for s in REGISTRY.sessions.values())
+                or (PREFS.get("microphone") == "ptt" and state.ptt.open))
+
+    while ask.waiting and state.conn is not None and time.time() < ask.deadline and held():
+        await asyncio.sleep(ASK_SAY_POLL_SECS)
+    if (not ask.waiting or state.conn is None or state.meeting is not None or current_mode().speech != "free"
+            or held()):
         return
-    if FRONT == "brain" and state.front is not None:  # the daemon's own mouth says it; the model only reads a note
-        asyncio.get_running_loop().create_task(_say_exactly(ASKS.spoken(ask), "an agent's question"))
-    else:  # a model that speaks for itself never gets the words as a line to say: they come quoted, as data
-        asyncio.get_running_loop().create_task(say(asks.read_out_prompt(ask)))
+    if FRONT == "brain" and state.front is not None:
+        await state.conn.injector.inject(asks.read_out_prompt(ask, said=True), False)
+        await state.front._speak(ASKS.spoken(ask), f"ask:{ask.id}")  # an id: no read-back takes its place
+    else:
+        await say(asks.read_out_prompt(ask))
+
+
+ASK_SAY_POLL_SECS = 0.5
 
 
 def _agents_in_use() -> bool:

@@ -57,7 +57,7 @@ def test_the_card_quotes_the_agent_and_never_says_approve_in_its_own_words():
     assert card["quote"] == QUESTION and card["imgs"] == 0 and title != "pwned"  # text, never markup
     assert card["buttons"] == ["postgres", "sqlite", "Send answer", "Skip"]
     own = card["text"].replace(QUESTION, "")
-    assert "approv" not in own.lower() and "gives no permission" in own
+    assert "approv" not in own.lower() and "does not check what it does next" in own
 
 
 def test_a_choice_sends_the_option_with_the_digest_the_card_showed():
