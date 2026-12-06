@@ -117,6 +117,7 @@ def test_a_poll_that_changes_one_session_touches_that_row_only():
 
 
 @needs_chrome
+@pytest.mark.serial  # a long task is wall time: beside other Chromes the runner's scheduler, not the page, made one
 def test_idle_on_a_slow_cpu_runs_no_long_task():
     async def run():
         stub, browser, page = await _page(fixture(sessions=20, machines=3, talk=200, approval=True), throttle=4)

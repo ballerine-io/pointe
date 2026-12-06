@@ -51,7 +51,7 @@ def test_the_offline_suite_the_page_and_the_supply_chain_gate_run_on_every_push_
     runs = {job: " ".join(step.get("run", "") for step in doc["jobs"][job]["steps"]) for job in ("offline", "page")}
     assert all("-n auto" in run and "--runslow" in run for run in runs.values())
     assert '-m "not chrome and not serial"' in runs["offline"] and '-m "serial and not chrome"' in runs["offline"]
-    assert "-m chrome" in runs["page"], "between them, every test"
+    assert '-m "chrome and not serial"' in runs["page"] and '-m "chrome and serial"' in runs["page"], "between them, every test"
 
 
 def test_the_keychain_tests_run_on_a_mac_on_every_push():
