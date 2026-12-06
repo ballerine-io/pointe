@@ -6,8 +6,8 @@ work and keep their context.
 
 This page takes you from nothing to your first call, in about 5 minutes. You need macOS, a coding agent (Claude Code
 2.1.224 or newer, Codex 0.160 or newer, or OpenCode v2), Google Chrome, headphones, and one model key (a free Google key
-is enough to start). The page also loads and connects in current Safari in a headless check with a stand-in
-microphone; a real call in Safari is not checked yet, so setup asks for Chrome. Everything Pointe installs, and how to remove it: [Install](install.md).
+is enough to start). Chrome is the browser Pointe is tested in, so setup asks for it; Safari is not checked.
+Everything Pointe installs, and how to remove it: [Install](install.md).
 
 ## 1. Install
 

@@ -133,10 +133,13 @@ phone needs a private way to reach that port.</p>
 <li><strong><a href="tailscale/">Tailscale</a>:</strong> the easiest for personal use. Works anywhere both have internet.</li>
 <li><strong><a href="twingate/">Twingate</a>:</strong> if your company already uses it.</li>
 </ul>
-<p>Pointe runs no relay, so away from home you need Tailscale (or your own VPN). With the Mac signed in to Tailscale, one
-pairing does both: pair over Wi-Fi and the Tailscale route is added beside it, so the phone tries Wi-Fi first and
-Tailscale when the Wi-Fi does not answer. The page asks "Where will you use your phone?" before it shows the code, and
-gives the steps for your answer. The phone also needs the Mac awake: a closed lid sleeps it
+<p>Pointe runs no relay, so away from home you need Tailscale (or your own VPN). The page asks "Where will you use your
+phone?" before it shows the code, and gives the steps for your answer. <strong>At home, on this Wi-Fi</strong> pairs over the Wi-Fi
+only. <strong>Anywhere</strong> pairs over the Wi-Fi and adds the Mac's Tailscale route beside it (the Mac signed in to Tailscale), so
+the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer. The App Store app also checks that the
+Mac's certificate names the address it dials. A certificate Pointe makes names every Wi-Fi and Tailscale address the Mac
+has then; when an older one does not name Tailscale, the page says so, and <code>pointe pair rotate</code> makes one that does
+(every phone pairs again). The phone also needs the Mac awake: a closed lid sleeps it
 (<a href="../lid-and-home/">Lid closed, and a Mac at home</a>).</p>
 <p>Each guide is a few numbered steps for a Mac and for Linux, and ends with a check you run on the phone.</p>
 <p>The iPhone app is on the <a href="https://apps.apple.com/app/id6838678047">App Store</a> (next versions early on <a href="https://testflight.apple.com/join/gkRJccpc">TestFlight</a>). You can also build it from source

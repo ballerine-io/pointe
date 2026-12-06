@@ -44,7 +44,7 @@ you tick their box), removes it, the app included, and quits. `pointe uninstall`
 Codex and OpenCode sessions join from a terminal, `pointe join codex` or `pointe join opencode` (below); a Claude Code
 session joins by itself, or with `/pointe:voice`, once the plugin is added (step 1).
 
-**Browser.** Pointe's page is tested in Google Chrome, and setup asks for it. The page also loads and connects in current Safari (WebKit) in a headless check with a stand-in microphone; a real call in Safari is not checked yet. The page opens in your default browser.
+**Browser.** Pointe's page is tested in Google Chrome, and setup asks for it. Safari is not checked. The page opens in your default browser.
 
 ## Other ways
 
@@ -192,8 +192,7 @@ also installs from a folder.
 ## Or let Claude do the install too
 
 Open Claude Code (the desktop app's Code tab, or the terminal) in any folder, paste the block below, and send it.
-Claude Code does the rest and asks before each step. You need a Mac, Chrome (setup asks for it; Safari: see
-[above](#mac-download-pointedmg-drag-to-applications-open), a real call in Safari is not checked yet), and headphones.
+Claude Code does the rest and asks before each step. You need a Mac, Chrome (setup asks for it; Safari is not checked), and headphones.
 
 ```
 Install Pointe, an open-source voice tool for Claude Code, on this Mac. I am not a developer: explain each step in

@@ -4,10 +4,14 @@ The phone reaches the computer's address on the network they share. You install 
 stay on that network, and until the Mac's address changes. Pointe runs no relay, so for a route that works away from
 home, use [Tailscale](tailscale.md).
 
-When this computer is signed in to Tailscale, `pointe pair wifi` (and **Same Wi-Fi** on the page) adds its Tailscale
-route beside the Wi-Fi, with the same certificate. The Tailscale route is added beside it, so one pairing works at home
-and away: the phone tries the Wi-Fi, then Tailscale (with Tailscale on in the phone). Nothing else is added: a listener
-on a network you did not choose is never added unasked.
+`pointe pair wifi` (and **At home, on this Wi-Fi** on the page) adds a Wi-Fi listener only: a listener on a network you
+did not choose is never added. For the same pairing to work away from home too, choose **Anywhere** on the page, or run
+`pointe pair tailscale --add` on a computer signed in to Tailscale. That adds the computer's Tailscale route beside the Wi-Fi,
+with the same certificate, and the phone tries the Wi-Fi, then Tailscale (with Tailscale on in the phone). The App
+Store app checks that the certificate names the address it dials. A certificate Pointe makes names every Wi-Fi and
+Tailscale address the computer has then; when an older one does not name Tailscale, Pointe says so, and
+`pointe pair rotate` makes one that does (every phone pairs again). During a call from another device, the route is
+added after the call, since adding it restarts the phone listener.
 
 Two networks work:
 

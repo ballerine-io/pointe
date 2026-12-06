@@ -206,7 +206,9 @@ screens, what each person hears and the limits: [Machines and people](multi-mach
   by hand ([Local](features/local.md)); not measured.
 - **The page and the CLI say "Mac"** in many places. On a Linux hub they mean this machine.
 - **No Mac app, and the iPhone app is built on a Mac.** The phone's browser needs nothing built.
-- **Idle and power checks** (sleep, battery) are macOS only; on Linux they are off.
+- **Idle time** (whether you are at the keyboard) is read on macOS only. Power works on Linux: during a call from
+  another device, on AC power, the hub holds off sleep with `systemd-inhibit` where it is installed
+  ([Lid closed, and a Mac at home](lid-and-home.md#what-pointe-keeps-awake)).
 - **Nothing starts at login.** `pointe open` or `/pointe:voice` starts the hub when needed.
 - **No reopening a recent session.** Add sessions on a Linux hub joins sessions that are open; it does not offer to
   reopen one from this week, as a Mac does. Run `claude --resume` in the session's folder yourself:

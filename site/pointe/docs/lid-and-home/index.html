@@ -145,7 +145,7 @@ what Pointe does about it, and how to keep a voice up while your laptop is close
 </tr>
 <tr>
 <td><strong>Mac asleep</strong></td>
-<td>Nothing answered: most often the Mac sleeps</td>
+<td>The connection timed out on a route that works from where the phone is: most often the Mac sleeps</td>
 <td>Wake it (open the lid, or press a key). If it is awake, check the route (<a href="../phone/#troubleshooting">Connect your phone</a>)</td>
 </tr>
 <tr>
@@ -155,8 +155,8 @@ what Pointe does about it, and how to keep a voice up while your laptop is close
 </tr>
 <tr>
 <td><strong>Needs pairing</strong></td>
-<td>The Mac's certificate changed, the code expired, or the phone was unpaired</td>
-<td>Settings → Phone → Connect your phone, and scan the new code</td>
+<td>The Mac's certificate changed or does not name the route, the code expired, or the phone was unpaired</td>
+<td>Settings → Phone → Connect your phone, and scan the new code (for a certificate that does not name the route: <code>pointe pair rotate</code> first)</td>
 </tr>
 <tr>
 <td><strong>Pointe stopped</strong></td>
@@ -170,9 +170,10 @@ what Pointe does about it, and how to keep a voice up while your laptop is close
 </tr>
 </tbody>
 </table></div>
-<p>A sleeping Mac and a Mac on another network look the same from the phone (nothing answers), so the app says "Mac
-asleep" when it cannot tell, and "Wrong network" when it can see the cause: a Wi-Fi route while the phone is on another
-network, or a Tailscale route while the phone's Tailscale is off.</p>
+<p>A sleeping Mac and a Mac on another network look the same from the phone (nothing answers). The app says "Wrong
+network" when it can see the cause: a Wi-Fi route while the phone is on another network, or a Tailscale route while
+the phone has no VPN tunnel up. It says "Mac asleep" only when the connection timed out on a route the phone can use
+from there. Anything else it says as "Your Mac is not answering", with the error and the route's fix, and no state.</p>
 <h2 id="what-a-closed-lid-does">What a closed lid does</h2>
 <p>A closed lid sleeps a MacBook. While it sleeps, Pointe does not run: the phone cannot connect, a call in progress
 drops, and the sessions on that Mac stop until it wakes. Pointe does not change that, and asks for no permission to.</p>

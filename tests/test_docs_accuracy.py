@@ -219,11 +219,12 @@ def test_the_lid_page_says_what_keep_awake_does_and_does_not_do():
 
 
 def test_the_docs_say_the_truth_about_safari():
-    """The page loads and connects in WebKit (a headless check with a stand-in microphone); a real Safari call is not
-    checked, and setup still asks for Chrome (terminal_setup.chrome). No doc may claim more, or say Chrome-only."""
+    """Chrome is the browser the page is tested in, and setup asks for it (terminal_setup.chrome). Nothing in this
+    repository checks Safari, so no doc may say it was checked."""
     for doc in ("getting-started.md", "install.md"):
         text = " ".join((ROOT / "docs" / doc).read_text().split())
-        assert "Safari" in text and "a real call in Safari is not checked yet" in text, doc
+        assert "Safari is not checked" in text, doc
+        assert "headless check" not in text and "loads and connects in current Safari" not in text, doc
 
 
 def test_the_phone_docs_lead_with_wifi_and_tailscale_and_say_there_is_no_relay():
@@ -232,6 +233,29 @@ def test_the_phone_docs_lead_with_wifi_and_tailscale_and_say_there_is_no_relay()
     assert pick.index("Wi-Fi") < pick.index("Tailscale") < pick.index("Twingate")
     assert "no relay" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500]
     wifi = " ".join((ROOT / "docs" / "phone" / "wifi.md").read_text().split())
-    assert "Tailscale route is added beside it" in wifi, "pair.tailnet_beside, said where the Wi-Fi reader looks"
+    assert "pointe pair tailscale --add" in wifi, "pair.add_tailnet, said where the Wi-Fi reader looks"
     readme = " ".join((ROOT / "README.md").read_text().split())
     assert "no relay, so away from home you need Tailscale (or your own VPN)" in readme
+
+
+def test_the_linux_page_says_a_hub_is_kept_awake_during_a_call():
+    """mac.py: Linux reads its power from /sys and holds off sleep with systemd-inhibit; only the idle time is Mac-only."""
+    text = " ".join((ROOT / "docs" / "linux.md").read_text().split())
+    assert "on Linux they are off" not in text and "systemd-inhibit" in text
+
+
+def test_one_pairing_for_home_and_away_is_said_only_with_its_condition():
+    """The answer to "Where will you use your phone?" is the consent to a Tailscale listener (phone_pairing._beside), and
+    the App Store app checks that the certificate names the address it dials (pair._certificate)."""
+    for doc in ("phone.md", "phone/wifi.md"):
+        text = " ".join((ROOT / "docs" / doc).read_text().split())
+        assert "Anywhere" in text and "names" in text and "pointe pair rotate" in text, doc
+        assert "one pairing does both" not in text and "so one pairing works at home and away" not in text, doc
+    wifi = " ".join((ROOT / "docs" / "phone" / "wifi.md").read_text().split())
+    assert "adds its Tailscale route beside the Wi-Fi" not in wifi, "pair wifi adds no Tailscale listener by itself"
+
+
+def test_mac_asleep_is_said_only_for_a_timeout_on_a_route_that_works_from_there():
+    text = " ".join((ROOT / "docs" / "lid-and-home.md").read_text().split())
+    assert "Your Mac is not answering" in text and "timed out" in text
+    assert "so the app says \"Mac asleep\" when it cannot tell" not in text
