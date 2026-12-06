@@ -9,6 +9,7 @@ import contextlib
 import json
 import random
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1259,6 +1260,11 @@ def test_a_real_voice_is_offered_a_prompt_owner_first_then_approves_by_tap_and_b
             assert resolved[-1] == ("p3", "answered", {"by": "Avi", "verdict": "deny"})
         finally:
             await dialer.close()
+            # The server stops once the link's close has gone through: uvicorn 0.54's shutdown sends its own close on a
+            # websocket the client is closing at that moment, and websockets raises InvalidState ("connection is closing").
+            deadline = time.monotonic() + 10
+            while server.server_state.connections and time.monotonic() < deadline:
+                await asyncio.sleep(0.01)
             server.should_exit = True
             await serving
 
