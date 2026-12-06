@@ -173,6 +173,10 @@ six things from the agent, and each harness adapter in <code>pointe/harnesses/</
 an adapter also lists what its harness runs and ran (<code>discover(since, cap)</code>, returning <code>discovery.Found</code> records), builds
 the register body a session would send itself (<code>attach_body(found)</code>), and brings a closed one back (<code>reopen(found,
 start_id)</code>; by default the same as joining). Design: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/attach-by-voice.md">design/attach-by-voice.md</a>.</p>
+<p>To let a request wait for the user's screens with no call while its own prompt still answers it
+(<a href="../features/inbox/#hold-without-a-call">Hold without a call</a>), an adapter says so (<code>held_without_call(session)</code>),
+says which requests a card can show in full (<code>shows_everything(tool, input)</code>), and, when its requests reach Pointe only
+through a follower, gives one for its permission requests alone (<code>watch_approvals(session)</code>).</p>
 <p>Each adapter also declares what it can do, and <code>/voice/status</code> shows it per session (<code>capabilities</code>), so the brain and
 the screens never promise a missing feature: <code>approvals</code>, <code>side_questions</code>, <code>attach</code> (joins a session the user already
 runs), <code>spawn</code> (drives only sessions Pointe starts), <code>interrupt</code> (<code>now</code>: the harness cuts the turn, a running command
@@ -318,7 +322,11 @@ the same session the user is typing in.</p>
 </tr>
 <tr>
 <td>Approvals</td>
-<td><code>permission.asked</code> (or a pending request listed by <code>/api/session/{id}/permission</code>) goes through <code>hold_permission</code>; the answer is <code>POST …/permission/{id}/reply</code> with <code>once</code> or <code>reject</code>. If the user answers in OpenCode first, the voice lets go.</td>
+<td><code>permission.asked</code> (or a pending request listed by <code>/api/session/{id}/permission</code>) goes through <code>hold_permission</code>; the answer is <code>POST …/permission/{id}/reply</code> with <code>once</code> or <code>reject</code>. If the user answers in OpenCode first (<code>permission.replied</code>), or the request leaves the pending list (an interrupt drops it with no event), the voice lets go. A request the voice let go is not put to the user again until a call starts.</td>
+</tr>
+<tr>
+<td>With no call</td>
+<td><code>watch_approvals</code>: the event stream and the pending list only, for its permission requests (no mirror, no feed), while holding is on (<a href="../features/inbox/#hold-without-a-call">Hold without a call</a>). Held from v2.0.4 (the reply route's <code>decision</code>), its version read from <code>GET /api/info</code> or <code>/api/status</code>; an edit is never held so (its request names the file, not the change). OpenCode sends <code>permission.asked</code> to every client and <code>permission.replied</code> to all, so the TUI keeps its own prompt (read in v2.3.2's source).</td>
 </tr>
 <tr>
 <td>Side questions</td>
@@ -378,7 +386,11 @@ command above; <code>pointe setup codex</code> starts the app-server and offers 
 </tr>
 <tr>
 <td>Approvals</td>
-<td>the server's <code>item/commandExecution/requestApproval</code> and <code>item/fileChange/requestApproval</code> go through <code>hold_permission</code>, with the command unwrapped from Codex's <code>/bin/zsh -lc '…'</code> so the read-out applies, and read from the folder Codex runs it in (<code>cwd</code>). A file change names no file: it is read word for word as what Codex sent (its grant root), and a yes or a tap answers it. The answer is a decision Codex offered: <code>accept</code>; <code>decline</code> if offered, else <code>cancel</code>. <code>serverRequest/resolved</code> means the TUI answered first, and the voice lets go. Permission-grant requests (<code>item/permissions/requestApproval</code>) stay with the TUI.</td>
+<td>the server's <code>item/commandExecution/requestApproval</code> and <code>item/fileChange/requestApproval</code> go through <code>hold_permission</code>, with the command unwrapped from Codex's <code>/bin/zsh -lc '…'</code> so the read-out applies, and read from the folder Codex runs it in (<code>cwd</code>). A network grant (<code>networkApprovalContext</code>) or input to a running command (<code>kind: writeStdin</code>) adds <code>network</code> or <code>kind</code> to the card. A file change names no file: it is read word for word as what Codex sent (its grant root), and a yes or a tap answers it. The answer is a decision Codex offered: <code>accept</code>; <code>decline</code> if offered, else <code>cancel</code>. <code>serverRequest/resolved</code> means the TUI answered first (or an interrupt ended it), and the voice lets go. A resume sends the requests still pending again: each is put to the user once. Permission-grant requests (<code>item/permissions/requestApproval</code>) stay with the TUI.</td>
+</tr>
+<tr>
+<td>With no call</td>
+<td><code>watch_approvals</code>: <code>thread/resume</code> subscribes for the approval requests only (no mirror, no feed), while holding is on (<a href="../features/inbox/#hold-without-a-call">Hold without a call</a>). Held from 0.131.0, read from <code>initialize</code>'s <code>userAgent</code>; only a plain command is held so (a file change, a network grant or input to a running command stays with the TUI). Codex sends an approval request to every subscribed client with one id and <code>serverRequest/resolved</code> to all, so the TUI keeps its own prompt (read in 0.160.0's source).</td>
 </tr>
 <tr>
 <td>Side questions</td>
@@ -403,8 +415,10 @@ command above; <code>pointe setup codex</code> starts the app-server and offers 
 </tbody>
 </table></div>
 <p>The daemon updates itself and restarts when idle: the link reconnects and resumes every joined thread, and turns that
-finished meanwhile are read from <code>thread/turns/list</code>. Resuming a thread from Pointe marks it as touched by another
-client in Codex's own records (its <code>source</code> and <code>originator</code>). Each Codex turn costs Codex about 95k input tokens.</p>
+finished meanwhile are read from <code>thread/turns/list</code>. Resuming a thread from Pointe makes Pointe the thread's client in
+Codex's records: later turns, the TUI's too, carry Pointe's client name to Codex hooks (<code>client</code>) and plugin checks
+(0.160.0's source). With holding on, that happens from the join, not only at a call. Each Codex turn costs Codex about
+95k input tokens.</p>
 <h2 id="agents-built-on-agent-frameworks">Agents built on agent frameworks</h2>
 <p>OpenClaw, Hermes Agent and any A2A or OpenAI-compatible agent join as sessions of four more harnesses (<code>openclaw</code>,
 <code>hermes</code>, <code>a2a</code>, <code>openai</code>, in <code>pointe/harnesses/</code>, sharing <code>agent.py</code>), while Settings, Agents is on. They are configured
@@ -539,7 +553,12 @@ protocol: standard library only, the 2026-07-28 revision and the <code>initializ
 </li>
 <li>
 <p>Approvals: call <code>HOST.hold_permission(session, tool_name, tool_input, gone, deadline)</code> and send its answer back. If
-   the harness has no approvals, leave <code>approvals = False</code>: do not make Pointe its permission policy.</p>
+   the harness has no approvals, leave <code>approvals = False</code>: do not make Pointe its permission policy. To hold its
+   requests with no call, return True from <code>held_without_call</code> only once its own prompt is shown to stay drawn and
+   answerable while Pointe holds one, and <code>gone()</code> to end the hold when it is answered there; return False from
+   <code>shows_everything</code> for a request whose card cannot show what a yes grants; and, if its requests reach Pointe only
+   through a follower, give <code>watch_approvals</code> (permission requests only: no record, no feed). Never through a hook or
+   plugin that runs before the agent draws its prompt: one that waits hides that prompt.</p>
 </li>
 <li>
 <p><code>side_question</code> if it can fork; otherwise the transcript reader answers.</p>

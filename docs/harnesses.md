@@ -17,6 +17,11 @@ an adapter also lists what its harness runs and ran (`discover(since, cap)`, ret
 the register body a session would send itself (`attach_body(found)`), and brings a closed one back (`reopen(found,
 start_id)`; by default the same as joining). Design: [design/attach-by-voice.md](design/attach-by-voice.md).
 
+To let a request wait for the user's screens with no call while its own prompt still answers it
+([Hold without a call](features/inbox.md#hold-without-a-call)), an adapter says so (`held_without_call(session)`),
+says which requests a card can show in full (`shows_everything(tool, input)`), and, when its requests reach Pointe only
+through a follower, gives one for its permission requests alone (`watch_approvals(session)`).
+
 Each adapter also declares what it can do, and `/voice/status` shows it per session (`capabilities`), so the brain and
 the screens never promise a missing feature: `approvals`, `side_questions`, `attach` (joins a session the user already
 runs), `spawn` (drives only sessions Pointe starts), `interrupt` (`now`: the harness cuts the turn, a running command
@@ -104,7 +109,8 @@ the same session the user is typing in.
 | Watch | one SSE connection to `/api/event`; an event naming the session triggers a re-read of `/api/session/{id}/message` (the stream has no replay), plus a 5-second poll. New, finished messages go to a mirror transcript under `~/.claude-voice/harness/opencode/`. With no call up, the daemon's liveness loop probes `/api/session/{id}`: a deleted session drops off, and its OpenCode title is followed. |
 | Send | `POST /api/session/{id}/prompt` with `delivery: "steer"` |
 | Stop | `POST /api/session/{id}/interrupt` (the service's `session.interrupt`, v2.3): it cuts the running execution, a running command included, and says whether one ran |
-| Approvals | `permission.asked` (or a pending request listed by `/api/session/{id}/permission`) goes through `hold_permission`; the answer is `POST …/permission/{id}/reply` with `once` or `reject`. If the user answers in OpenCode first, the voice lets go. |
+| Approvals | `permission.asked` (or a pending request listed by `/api/session/{id}/permission`) goes through `hold_permission`; the answer is `POST …/permission/{id}/reply` with `once` or `reject`. If the user answers in OpenCode first (`permission.replied`), or the request leaves the pending list (an interrupt drops it with no event), the voice lets go. A request the voice let go is not put to the user again until a call starts. |
+| With no call | `watch_approvals`: the event stream and the pending list only, for its permission requests (no mirror, no feed), while holding is on ([Hold without a call](features/inbox.md#hold-without-a-call)). Held from v2.0.4 (the reply route's `decision`), its version read from `GET /api/info` or `/api/status`; an edit is never held so (its request names the file, not the change). OpenCode sends `permission.asked` to every client and `permission.replied` to all, so the TUI keeps its own prompt (read in v2.3.2's source). |
 | Side questions | `POST /api/session/{id}/fork`, a prompt to the fork, its answer, then the fork is deleted |
 | Start | `POST /api/session {location: {directory}, title}`; no agent, model or permission rules are sent |
 | Discover | `GET /api/session?limit=` and `GET /api/session/active`: active sessions and ones touched in the last 2 hours are open, older ones recent; both join the same way (the service keeps them all) |
@@ -133,7 +139,8 @@ command above; `pointe setup codex` starts the app-server and offers the alias, 
 | Watch | `turn/started`, `turn/completed`, `thread/closed`, `thread/name/updated` for the thread; on each turn end, `thread/turns/list {itemsView: full}` is read, and finished turns go to a mirror transcript under `~/.claude-voice/harness/codex/` (user message, commands as `Bash` tool uses, file changes as `Edit` with their paths, the final answer as the end of the turn). |
 | Send | `turn/start` when idle; `turn/steer {expectedTurnId}` during a turn (a steer to a turn that just ended falls back to `turn/start`) |
 | Stop | `turn/interrupt {threadId, turnId}` on the running turn (app-server protocol v2, checked against `codex app-server generate-json-schema` of 0.160) |
-| Approvals | the server's `item/commandExecution/requestApproval` and `item/fileChange/requestApproval` go through `hold_permission`, with the command unwrapped from Codex's `/bin/zsh -lc '…'` so the read-out applies, and read from the folder Codex runs it in (`cwd`). A file change names no file: it is read word for word as what Codex sent (its grant root), and a yes or a tap answers it. The answer is a decision Codex offered: `accept`; `decline` if offered, else `cancel`. `serverRequest/resolved` means the TUI answered first, and the voice lets go. Permission-grant requests (`item/permissions/requestApproval`) stay with the TUI. |
+| Approvals | the server's `item/commandExecution/requestApproval` and `item/fileChange/requestApproval` go through `hold_permission`, with the command unwrapped from Codex's `/bin/zsh -lc '…'` so the read-out applies, and read from the folder Codex runs it in (`cwd`). A network grant (`networkApprovalContext`) or input to a running command (`kind: writeStdin`) adds `network` or `kind` to the card. A file change names no file: it is read word for word as what Codex sent (its grant root), and a yes or a tap answers it. The answer is a decision Codex offered: `accept`; `decline` if offered, else `cancel`. `serverRequest/resolved` means the TUI answered first (or an interrupt ended it), and the voice lets go. A resume sends the requests still pending again: each is put to the user once. Permission-grant requests (`item/permissions/requestApproval`) stay with the TUI. |
+| With no call | `watch_approvals`: `thread/resume` subscribes for the approval requests only (no mirror, no feed), while holding is on ([Hold without a call](features/inbox.md#hold-without-a-call)). Held from 0.131.0, read from `initialize`'s `userAgent`; only a plain command is held so (a file change, a network grant or input to a running command stays with the TUI). Codex sends an approval request to every subscribed client with one id and `serverRequest/resolved` to all, so the TUI keeps its own prompt (read in 0.160.0's source). |
 | Side questions | `thread/fork {ephemeral, sandbox: read-only, approvalPolicy: never}`, a turn on the fork, its final answer; nothing is kept |
 | Start | `thread/start {cwd}` and `thread/name/set`; no approval policy or sandbox is sent, and an answer with approvals `never` and sandbox `dangerFullAccess` is archived and refused |
 | Discover | `thread/loaded/list` (open) and `thread/list {sortKey: updated_at}` (recent), sub-agent and ephemeral threads left out |
@@ -141,8 +148,10 @@ command above; `pointe setup codex` starts the app-server and offers the alias, 
 | Liveness | `thread/closed`, or status `notLoaded` (the TUI closed it); the daemon unreachable for a minute. With no call up, the liveness loop reads `thread/read`. |
 
 The daemon updates itself and restarts when idle: the link reconnects and resumes every joined thread, and turns that
-finished meanwhile are read from `thread/turns/list`. Resuming a thread from Pointe marks it as touched by another
-client in Codex's own records (its `source` and `originator`). Each Codex turn costs Codex about 95k input tokens.
+finished meanwhile are read from `thread/turns/list`. Resuming a thread from Pointe makes Pointe the thread's client in
+Codex's records: later turns, the TUI's too, carry Pointe's client name to Codex hooks (`client`) and plugin checks
+(0.160.0's source). With holding on, that happens from the join, not only at a call. Each Codex turn costs Codex about
+95k input tokens.
 
 ## Agents built on agent frameworks
 
@@ -247,7 +256,12 @@ protocol: standard library only, the 2026-07-28 revision and the `initialize` re
    (or `files: [...]`), a read as `Read`. A tool with no result is never shown.
 4. `send`, `alive` (never blocking), and `probe` if liveness needs a network check.
 5. Approvals: call `HOST.hold_permission(session, tool_name, tool_input, gone, deadline)` and send its answer back. If
-   the harness has no approvals, leave `approvals = False`: do not make Pointe its permission policy.
+   the harness has no approvals, leave `approvals = False`: do not make Pointe its permission policy. To hold its
+   requests with no call, return True from `held_without_call` only once its own prompt is shown to stay drawn and
+   answerable while Pointe holds one, and `gone()` to end the hold when it is answered there; return False from
+   `shows_everything` for a request whose card cannot show what a yes grants; and, if its requests reach Pointe only
+   through a follower, give `watch_approvals` (permission requests only: no record, no feed). Never through a hook or
+   plugin that runs before the agent draws its prompt: one that waits hides that prompt.
 6. `side_question` if it can fork; otherwise the transcript reader answers.
 7. To let Pointe start its sessions: set `starts = True`; `can_start()` says why not in fixed words (not installed)
    or returns None; `start(cwd, name, start_id, skip=False)` starts one in the harness's default permission mode and

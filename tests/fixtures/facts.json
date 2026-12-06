@@ -45,7 +45,7 @@
  },
  "F57": {
   "source": "docs/features/inbox.md",
-  "says": "a permission request of a Claude Code session running in a terminal on this machine waits in Pointe when one of your screens is live"
+  "says": "That is a Claude Code session running in a terminal, a Codex session (0.131.0 or later) or an OpenCode session (v2.0.4 or later)."
  },
  "F58": {
   "source": "SECURITY.md",
@@ -105,7 +105,7 @@
  },
  "F73": {
   "source": "docs/features/inbox.md",
-  "says": "the session is a Codex or OpenCode session (below), a Claude Code in an IDE (VS Code, JetBrains) or the desktop app"
+  "says": "the session is a Claude Code in an IDE (VS Code, JetBrains) or the desktop app"
  },
  "F74": {
   "source": "docs/agents.md",
@@ -146,5 +146,9 @@
  "F83": {
   "source": "docs/README.md",
   "says": "You talk to all your coding-agent sessions by voice: ask what each one did"
+ },
+ "F84": {
+  "source": "docs/features/inbox.md",
+  "says": "the card could not show what a yes grants: a Codex file change, a Codex network grant or input to a running command, or an OpenCode edit"
  }
 }

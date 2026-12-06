@@ -148,18 +148,27 @@ the exact request. If you want no voice approvals, set `approvals: terminal`.
 
 ### Approvals with no call
 
-With no call up, a permission request of a Claude Code session running in a terminal on this machine (2.1.69 or
-later, not a subagent's) waits in Pointe when one of your screens is live as it comes (an open Pointe page, the Mac app, the iPhone app in front), or when you turned on Hold
-for my phone ([Inbox](docs/features/inbox.md#hold-without-a-call); `pointe/presence.py`, tests in
-`tests/test_hold_without_call.py`). Otherwise it is in its terminal at once, as before. What holds:
+With no call up, a permission request of a session on this machine waits in Pointe when one of your screens is live as
+it comes (an open Pointe page, the Mac app, the iPhone app in front), or when you turned on Hold for my phone: a Claude
+Code session running in a terminal (2.1.69 or later, not a subagent's), a Codex session (0.131.0 or later; a plain
+command, not a file change, network grant or input to a running command) or an OpenCode session (v2.0.4 or later; not
+an edit) ([Inbox](docs/features/inbox.md#hold-without-a-call); `pointe/presence.py` and each adapter's
+`held_without_call`, tests in `tests/test_hold_without_call.py` and `tests/test_hold_agents.py`). Otherwise it is at its
+own prompt at once, as before. What holds:
 
 - **Nothing is approved by voice**: there is no call. A tap on the page, the Mac app or the iPhone (Face ID first), or
   `pointe approve <n>`, answers it, under every rule of a tap above: only the request still pending, only the action
   the screen showed (its action digest; another one is refused and nothing is delivered), never one that came cut
   short.
 - **Its own prompt still answers it.** The agent's terminal shows it all along; an answer there ends the hold and
-  clears it from every screen, and a tap that comes after it, or after the hook dropped, is refused (409). The same deadline as on a call (280
-  seconds), then the terminal. Codex and OpenCode requests stay in their own prompt with no call.
+  clears it from every screen, and a tap that comes after it, or after the hook dropped, is refused (409). The same
+  deadline as on a call (280 seconds for Claude Code, 600 for Codex and OpenCode), then its own prompt alone. Codex
+  and OpenCode send the request to every client, the TUI too, and tell every client when one answered (read in Codex
+  0.160.0's and OpenCode v2.3.2's source; not yet checked live).
+- **Only what the card shows.** A request whose card cannot show what a yes grants (a Codex file change, network grant
+  or input to a running command; an OpenCode edit, whose change is only in its own prompt) is never held with no call.
+- **Nothing reads the session.** With no call, Pointe follows a joined Codex or OpenCode session only for its
+  permission requests: no record is kept, no model reads it, nothing is paid for.
 - **Never for nobody.** With no screen live as the request comes, it never waits in Pointe. `approvals.hold: call`
   keeps the behaviour of a Pointe that holds only on a call, and `approvals: terminal` still keeps every prompt in the
   terminal.
@@ -961,8 +970,9 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
   - the approvals record (`/voice/approvals`: who answered which request, read only);
   - the inbox (`/voice/inbox`: which sessions finished a turn since a time, names and times only; and what needs you
     and what is working, as the status already says; read only);
-  - its own presence (`/voice/presence`: the app in the foreground, or leaving it; with no call, a Claude Code request
-    waits in Pointe while a screen is live, and its terminal still answers it; it approves nothing);
+  - its own presence (`/voice/presence`: the app in the foreground, or leaving it; with no call, a Claude Code, Codex
+    or OpenCode request waits in Pointe while a screen is live, and its own prompt still answers it; it approves
+    nothing);
   - Stop approving on a scoped yes's line (`/voice/scoped-yes/revoke`: it only takes approval away);
   - agents (`/voice/agents`: the list, and adding one, its credential going to the machine's Keychain only;
     `/voice/agents/seen`; `/voice/agents/<name>/replies`, an agent's replies; and `/voice/agents/<name>`, taking one

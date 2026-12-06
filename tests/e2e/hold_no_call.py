@@ -1,23 +1,22 @@
 """Hold without a call (L2), with real agents and no call: Claude Code, Codex and OpenCode sessions joined to one
 isolated daemon, a screen that reports itself, and each request answered three ways.
 
-For an agent Pointe holds for screens (presence.AGENTS: Claude Code):
+For each agent (Claude Code in a terminal; Codex 0.131.0+ and OpenCode v2.0.4+ through their approvals-only watcher):
   1. held: with a live screen the request waits in Pointe (status, `pointe inbox`), and its own prompt still shows;
-  2. terminal: answered at the agent's own prompt, the request runs and leaves the status, the inbox and the store;
+  2. its prompt: answered at the agent's own prompt, the request runs and leaves the status, the inbox and the store;
   3. cli: `pointe approve 1` typed in a terminal answers the next one through the daemon (via=cli), and it runs; from
      a pipe (an agent's shell tool) it is refused;
-  3b, 3c. "No" and Esc in its own dialog: it does not run, and it leaves the status, the inbox and the store;
-  6. a subagent's request (the Agent tool, in the background) arrives with agent_id and is not held: its dialog
-     is not in the main view;
-For the others (Codex, OpenCode: with no call nothing follows them):
-  1. kept: with a live screen the request is not held; its own prompt shows and answers it; the inbox stays empty;
-For each:
+  3b, 3c. "No" (and Esc, where there is a TUI here) at its own prompt: it does not run, and it leaves Pointe;
   4. no screen: with no live screen the request is never held (its own prompt answers it);
   5. call setting: `approvals.hold` = call with a live screen is not held either (0.12's behaviour).
+Claude Code only:
+  6. a subagent's request (the Agent tool, in the background) arrives with agent_id and is not held: its dialog
+     is not in the main view.
 
-Run (spends a few model turns on each agent; Codex needs its daemon, OpenCode its service):
+Run (spends a few model turns on each agent, on its own login; Codex needs its daemon, OpenCode its service):
   CLAUDE_VOICE_STATE=/tmp/cv-state-hold CLAUDE_VOICE_DAEMON_PORT=7907 CLAUDE_VOICE_TLS_PORT=7507 \\
-      uv run python -u -I tests/e2e/hold_no_call.py [cc,cx,oc]
+      uv run python -u -I tests/e2e/hold_no_call.py [cc,cx,oc] [quick]
+`quick` runs rows 1, 1b, 2 and 4 only: about two minutes for `cx,oc`.
 """
 
 import asyncio
@@ -41,6 +40,7 @@ import presence  # noqa: E402
 
 HARNESS = {"cc": "claude-code", "cx": "codex", "oc": "opencode"}
 WANT = (sys.argv[1] if len(sys.argv) > 1 else "cc,cx,oc").split(",")
+QUICK = "quick" in sys.argv[2:]
 ENV = dict(os.environ)
 beating = threading.Event()
 rows: dict[tuple[str, str], str] = {}
@@ -204,6 +204,9 @@ class Codex(Agent):
     async def answer_own_prompt(self) -> None:
         os.write(self.tui.fd, b"\r")  # "Yes, proceed", the highlighted choice
 
+    async def refuse_at_its_prompt(self, how: str) -> None:
+        os.write(self.tui.fd, b"\x1b")  # "No, and tell Codex what to do differently (esc)": Esc is its No
+
     async def stop(self) -> None:
         self.tui.stop()
 
@@ -235,37 +238,17 @@ class OpenCode(Agent):
         for p in await self.pending():
             await self._service("POST", f"/api/session/{self.id}/permission/{p['id']}/reply", {"decision": "once"})
 
+    async def refuse_at_its_prompt(self, how: str) -> None:
+        for p in await self.pending():
+            await self._service("POST", f"/api/session/{self.id}/permission/{p['id']}/reply", {"decision": "reject"})
+
     async def stop(self) -> None:
         if hm.created["oc_session"]:
             await hm.opencode_delete(hm.created["oc_session"])
 
 
-async def kept(agent: Agent) -> None:
-    """An agent Pointe does not hold for screens: with a live screen and no call, its own prompt has the request."""
-    h = agent.h
-    screens(True)
-    await agent.ask("terminal.txt")
-    if isinstance(agent, OpenCode):
-        shown = await until(agent.pending, 120, 1.0)
-    else:
-        shown = await until(agent.prompt_shown, 120)
-    never = not held(h)
-    await asyncio.sleep(1.5)
-    never = never and not held(h)
-    inbox = pointe("inbox")
-    await agent.answer_own_prompt()
-    ran = await until(lambda: (agent.repo / "terminal.txt").exists(), 60)
-    mark("1 a live screen, no call: not held, its own prompt answers it", h,
-         bool(shown) and never and bool(ran) and "Nothing needs you." in inbox.stdout, inbox=inbox.stdout[:120])
-    await asyncio.sleep(8)
-
-
 async def one(agent: Agent) -> None:
     h = agent.h
-    if HARNESS[h] not in presence.AGENTS:
-        await kept(agent)
-        await rest(agent)
-        return
     # 1 + 2: held with a live screen; its own prompt still shows; answered there, it runs and clears everywhere
     screens(True)
     await agent.ask("terminal.txt")
@@ -291,6 +274,9 @@ async def one(agent: Agent) -> None:
          bool(ran) and bool(cleared) and bool(item) and item.get("state") == "handed_back" and "Nothing needs you." in inbox.stdout,
          ran=bool(ran), cleared_in=round(took, 1), item=(item or {}).get("state"), inbox=inbox.stdout[:200])
     await asyncio.sleep(8)
+    if QUICK:
+        await rest(agent)
+        return
 
     # 3: pointe approve 1, via=cli
     await agent.ask("cli.txt")
@@ -308,11 +294,14 @@ async def one(agent: Agent) -> None:
     await asyncio.sleep(8)
 
     # 3b, 3c: "No" and Esc in its own dialog: it does not run, and it leaves the status, the inbox and the store
-    for how, name in (("no", "refused.txt"), ("esc", "escaped.txt")):
+    for how, name in (("no", "refused.txt"), ("esc", "escaped.txt"))[:1 if isinstance(agent, OpenCode) else 2]:
         await agent.ask(name)
         got = await until(lambda: held(h), 120)
         rid = (got or {}).get("request_id")
-        await until(agent.prompt_shown, 20)
+        if isinstance(agent, OpenCode):
+            await until(agent.pending, 20, 1.0)
+        else:
+            await until(agent.prompt_shown, 20)
         await asyncio.sleep(1)
         await agent.refuse_at_its_prompt(how)
         cleared = await until(lambda: not held(h), 15, 0.2)
@@ -327,7 +316,8 @@ async def one(agent: Agent) -> None:
     await asyncio.sleep(8)
 
     await rest(agent)
-    await subagent(agent)
+    if isinstance(agent, ClaudeCode):
+        await subagent(agent)
 
 
 async def subagent(agent: Agent) -> None:
@@ -364,6 +354,8 @@ async def rest(agent: Agent) -> None:
     ran = await until(lambda: (agent.repo / "unheld.txt").exists(), 60)
     mark("4 no live screen: its own prompt, not held", h, bool(shown) and never and bool(ran))
     await asyncio.sleep(8)
+    if QUICK:
+        return
 
     # 5: approvals.hold = call, a live screen -> not held
     call("/voice/prefs", {"approvals.hold": "call"})

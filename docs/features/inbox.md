@@ -9,8 +9,8 @@ The words live in `pointe/inbox.py` (`COPY`); the page draws the inbox in `point
 attention store ([attention items](../design/attention-items.md)).
 
 `pointe inbox` prints the same list on the command line, and `pointe approve <n>` answers from there (below). With no
-call, a Claude Code request waits in the inbox while one of your screens is live ([Hold without a call](#hold-without-a-call);
-`pointe/presence.py`).
+call, a Claude Code, Codex or OpenCode request waits in the inbox while one of your screens is live
+([Hold without a call](#hold-without-a-call); `pointe/presence.py`).
 
 ## Use it
 
@@ -157,23 +157,29 @@ Both need a running Pointe. The list is kept in `inbox-shown.json` in Pointe's f
 
 ## Hold without a call
 
-With no call up, a permission request of a Claude Code session running in a terminal on this machine waits in Pointe
-when one of your screens is live: an open Pointe page, the Mac app, or the iPhone app in the foreground. Each reports itself every
+With no call up, a permission request of a session on this machine waits in Pointe when one of your screens is live:
+an open Pointe page, the Mac app, or the iPhone app in the foreground. That is a Claude Code session running in a
+terminal, a Codex session (0.131.0 or later) or an OpenCode session (v2.0.4 or later). Each screen reports itself every
 10 seconds (`POST /voice/presence`) and counts for 30 seconds after its last report. The request then shows on the page,
 in the Mac menu and in `pointe inbox`, and any of them answers it. Its own prompt in the agent's terminal still shows it
 and still answers it; an answer there clears it from Pointe within about a second.
 
-Otherwise it goes to its terminal at once, as before:
+Otherwise it goes to its own prompt at once, as before:
 
 - no screen is live (and "hold for my phone" is off);
 - `approvals.hold` is `call`;
 - `approvals: terminal` is set;
-- the session is a Codex or OpenCode session (below), a Claude Code in an IDE (VS Code, JetBrains) or the desktop
-  app, or of a kind it did not say (it is recorded at join, from `CLAUDE_CODE_ENTRYPOINT`; only `cli` is a terminal),
-  runs on another machine, or is an agent built on an agent framework. IDE sessions may follow after a check of their
-  own dialog;
+- the session is a Claude Code in an IDE (VS Code, JetBrains) or the desktop app, or of a kind it did not say (it is
+  recorded at join, from `CLAUDE_CODE_ENTRYPOINT`; only `cli` is a terminal), runs on another machine, or is an agent
+  built on an agent framework. IDE sessions may follow after a check of their own dialog;
 - its Claude Code is older than 2.1.69 (read from its transcript): before that its hook does not say which requests
-  are a subagent's (below).
+  are a subagent's (below);
+- its Codex is older than 0.131.0, its OpenCode older than v2.0.4, or Pointe cannot read the version;
+- the card could not show what a yes grants: a Codex file change, a Codex network grant or input to a running command,
+  or an OpenCode edit (below).
+
+When Pointe sees a Codex or OpenCode request it does not hold, the screens list it as "Waiting at its terminal" (a
+permission prompt in its terminal; answer it there) until it is answered there. They never offer to approve it.
 
 Whether a screen is live decides only when the request comes. Once held, it keeps the same deadline as on a call (280
 seconds) even if your screens go (a reload, an app switch, the phone locked): its own dialog is drawn all along, and
@@ -202,18 +208,28 @@ Set them on the page or in the apps once those show them, or with `POST /voice/p
 
 ### Which agents, and why
 
-Checked with each agent on 2026-12-06 (`tests/e2e/hold_no_call.py`), with no call and a live screen:
-
 | Agent | Held with no call | Why |
 |---|---|---|
-| Claude Code | yes | Its dialog is drawn while its PermissionRequest hook waits on Pointe, and answers the request. Claude Code does not end the hook when its dialog is answered, so Pointe watches the session's transcript: the answer writes the tool's result, and the request leaves Pointe within about a second |
-| Codex | no: its TUI | A request reaches Pointe only through a follower of the session, and with no call nothing follows one. Its TUI answers it, as before |
-| OpenCode | no: its prompt | The same as Codex |
+| Claude Code (terminal) | yes | Its dialog is drawn while its PermissionRequest hook waits on Pointe, and answers the request. Claude Code does not end the hook when its dialog is answered, so Pointe watches the session's transcript: the answer writes the tool's result, and the request leaves Pointe within about a second. Checked live, 2.1.337 (`tests/e2e/hold_no_call.py`) |
+| Codex 0.131.0+ | yes, a plain command | Codex's daemon sends an approval request to every client of the thread, so its TUI draws its own prompt while Pointe has it; the first answer wins and every client hears `serverRequest/resolved`, which ends Pointe's hold. A pending request has no timeout. Read in Codex 0.160.0's source, not yet checked live |
+| Codex: a file change, a network grant, input to a running command | no: its TUI | The request names a folder, not the change, or a yes grants more than its command: a card could not show what Approve allows. Its TUI does |
+| OpenCode v2.0.4+ | yes, all but edits | Its service sends `permission.asked` to every client, so its TUI draws its own prompt; `permission.replied` ends Pointe's hold, and so does the request leaving its pending list (an interrupt sends no event). A pending request has no timeout. Read in OpenCode v2.3.2's source, not yet checked live |
+| OpenCode: an edit | no: its prompt | The request names the file, not the change. Its prompt shows the change |
 
-Pointe watches the file the hook names (Claude Code moves a session to a new file on `/clear` and `/resume`). A tap
-that comes after an answer in the dialog, before Pointe looked again, is refused ("it was answered in its terminal")
-and nothing is delivered. The same holds for a tap after the hook's connection dropped, on a call too: 0.12 tried to
-deliver it, now it gets 409.
+With no call, nothing else follows a Codex or OpenCode session, so Pointe runs a watcher for each joined one that only
+brings its permission requests (`watch_approvals` in `pointe/harnesses/codex.py` and `opencode.py`): no record, no
+report, nothing a model reads, no paid call. It runs while `approvals.hold` is `present` and `approvals` is not
+`terminal`, and stops when a call or a night shift follows the session; a request it already brought stays held. A
+request Pointe let go (no screen, or its deadline) is not offered again until a call starts. The deadline is 600
+seconds for both, as on a call.
+
+For Codex this keeps Pointe subscribed to the thread while it is joined, as a call did: Codex then names Pointe as the
+thread's client in its own hooks and plugin checks for later turns ([harnesses](../harnesses.md#codex-cli-pointeharnessescodexpy)).
+
+For Claude Code, Pointe watches the file the hook names (Claude Code moves a session to a new file on `/clear` and
+`/resume`). For every agent, a tap that comes after an answer at its own prompt, before Pointe looked again, is refused
+("it was answered in its terminal") and nothing is delivered. The same holds for a tap after Claude Code's hook
+dropped, on a call too: 0.12 tried to deliver it, now it gets 409.
 
 A subagent's request (the Task or Agent tool) is not held with no call: the subagent runs in the background, and its
 dialog is not drawn in the main view (it is under "↓ to manage"), so it stays with its terminal, as before. Claude
@@ -224,7 +240,9 @@ Limits:
 - A step of the same turn, or a subagent's result, written while the request waits also moves the file: the request
   then leaves Pointe early and is answered in its terminal.
 - Several requests at once (tools run in parallel): the second waits its turn behind the first, and once the first is
-  answered the file has moved, so the second goes back to its terminal at once rather than to Pointe.
+  answered the file has moved, so the second goes back to its terminal at once rather than to Pointe. A Codex or
+  OpenCode request that waits its turn stays at its own prompt meanwhile, and an answer there takes it out of the line.
+- An OpenCode TUI in auto-accept (`opencode --auto`) answers each request itself as it comes: Pointe lets go at once.
 
 ## For screens and scripts
 

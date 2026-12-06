@@ -64,8 +64,8 @@ newer, or OpenCode v2; Google Chrome; headphones; one model key (a free Google k
 - **Every closed way we know to trick it is a test.** [35 ways to trick a spoken yes](docs/security/bypasses.md), among them
   4,910 adversarial trials with no false approval. <!-- fact: F55 F66 -->
 - **What needs you waits in one place.** With no call up, the inbox on the page, in the Mac menu bar and in
-  `pointe inbox` lists it, and a Claude Code request in a terminal waits there while one of your screens is live.
-  <!-- fact: F51 F57 -->
+  `pointe inbox` lists it. A request of Claude Code in a terminal, a Codex command, or an OpenCode request that is not an
+  edit waits there while one of your screens is live. <!-- fact: F51 F57 F84 -->
 - **One command shows what Pointe touched.** `pointe footprint` lists every file and hook it placed outside its folder
   and every host the daemon reached; `pointe uninstall` removes that list. <!-- fact: F52 F67 -->
 
@@ -81,8 +81,8 @@ prompts by default; Settings, Permissions for new sessions changes that. <!-- fa
 - **macOS, or Linux as a hub.** No Windows, and no Android app. <!-- fact: F5 F70 -->
 - **You bring the model keys.** A Claude subscription cannot run Pointe's own models: a free Google key to start, a
   paid key for about $1 a busy hour, or fully local mode on a 32 GB Mac. <!-- fact: F71 F72 -->
-- **Outside a call, only Claude Code in a terminal waits in Pointe.** Codex, OpenCode, a Claude Code in an IDE or the
-  desktop app, and a session on another machine wait at their own prompt until you call. <!-- fact: F73 -->
+- **Outside a call, some requests wait only at their own prompt.** A Claude Code in an IDE or the desktop app, a Codex
+  file change, an OpenCode edit, and a session on another machine wait there until you call. <!-- fact: F73 F84 -->
 
 Everything else: [docs/limits.md](docs/limits.md). Similar tools, and where each is ahead:
 [docs/comparison.md](docs/comparison.md). <!-- fact: F78 -->

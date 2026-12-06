@@ -310,10 +310,13 @@ one is read word for word.</p>
 <p>Text-to-speech is not a proof. It can mispronounce a command, and you may not catch a dangerous flag by ear, so the page shows
 the exact request. If you want no voice approvals, set <code>approvals: terminal</code>.</p>
 <h3 id="approvals-with-no-call">Approvals with no call</h3>
-<p>With no call up, a permission request of a Claude Code session running in a terminal on this machine (2.1.69 or
-later, not a subagent's) waits in Pointe when one of your screens is live as it comes (an open Pointe page, the Mac app, the iPhone app in front), or when you turned on Hold
-for my phone (<a href="../features/inbox/#hold-without-a-call">Inbox</a>; <code>pointe/presence.py</code>, tests in
-<code>tests/test_hold_without_call.py</code>). Otherwise it is in its terminal at once, as before. What holds:</p>
+<p>With no call up, a permission request of a session on this machine waits in Pointe when one of your screens is live as
+it comes (an open Pointe page, the Mac app, the iPhone app in front), or when you turned on Hold for my phone: a Claude
+Code session running in a terminal (2.1.69 or later, not a subagent's), a Codex session (0.131.0 or later; a plain
+command, not a file change, network grant or input to a running command) or an OpenCode session (v2.0.4 or later; not
+an edit) (<a href="../features/inbox/#hold-without-a-call">Inbox</a>; <code>pointe/presence.py</code> and each adapter's
+<code>held_without_call</code>, tests in <code>tests/test_hold_without_call.py</code> and <code>tests/test_hold_agents.py</code>). Otherwise it is at its
+own prompt at once, as before. What holds:</p>
 <ul>
 <li>
 <p><strong>Nothing is approved by voice</strong>: there is no call. A tap on the page, the Mac app or the iPhone (Face ID first), or
@@ -323,8 +326,18 @@ for my phone (<a href="../features/inbox/#hold-without-a-call">Inbox</a>; <code>
 </li>
 <li>
 <p><strong>Its own prompt still answers it.</strong> The agent's terminal shows it all along; an answer there ends the hold and
-  clears it from every screen, and a tap that comes after it, or after the hook dropped, is refused (409). The same deadline as on a call (280
-  seconds), then the terminal. Codex and OpenCode requests stay in their own prompt with no call.</p>
+  clears it from every screen, and a tap that comes after it, or after the hook dropped, is refused (409). The same
+  deadline as on a call (280 seconds for Claude Code, 600 for Codex and OpenCode), then its own prompt alone. Codex
+  and OpenCode send the request to every client, the TUI too, and tell every client when one answered (read in Codex
+  0.160.0's and OpenCode v2.3.2's source; not yet checked live).</p>
+</li>
+<li>
+<p><strong>Only what the card shows.</strong> A request whose card cannot show what a yes grants (a Codex file change, network grant
+  or input to a running command; an OpenCode edit, whose change is only in its own prompt) is never held with no call.</p>
+</li>
+<li>
+<p><strong>Nothing reads the session.</strong> With no call, Pointe follows a joined Codex or OpenCode session only for its
+  permission requests: no record is kept, no model reads it, nothing is paid for.</p>
 </li>
 <li>
 <p><strong>Never for nobody.</strong> With no screen live as the request comes, it never waits in Pointe. <code>approvals.hold: call</code>
@@ -1403,8 +1416,9 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
   and what is working, as the status already says; read only);</p>
 </li>
 <li>
-<p>its own presence (<code>/voice/presence</code>: the app in the foreground, or leaving it; with no call, a Claude Code request
-  waits in Pointe while a screen is live, and its terminal still answers it; it approves nothing);</p>
+<p>its own presence (<code>/voice/presence</code>: the app in the foreground, or leaving it; with no call, a Claude Code, Codex
+  or OpenCode request waits in Pointe while a screen is live, and its own prompt still answers it; it approves
+  nothing);</p>
 </li>
 <li>
 <p>Stop approving on a scoped yes's line (<code>/voice/scoped-yes/revoke</code>: it only takes approval away);</p>

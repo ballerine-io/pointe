@@ -8,10 +8,12 @@ What does not work yet, and what was not measured. Each feature page lists its o
   Cloudflare tunnel ([Connect your phone](phone.md)). Pointe runs no relay, so away from home you need Tailscale (or
   your own VPN). A sleeping computer is out of reach too: a Mac with its lid closed sleeps
   ([Lid closed, and a Mac at home](lid-and-home.md)).
-- **Outside a call, only Claude Code in a terminal waits in Pointe.** With no call up, a Claude Code session running in
-  a terminal on this computer holds its request in the inbox while one of your screens is live. A Codex or OpenCode
-  session, a Claude Code in an IDE or the desktop app, and a session on another machine wait at their own prompt until
-  you call ([Hold without a call](features/inbox.md#hold-without-a-call)).
+- **Outside a call, some requests wait only at their own prompt.** With no call up, a request of Claude Code in a
+  terminal, a Codex command, or an OpenCode request that is not an edit waits in the inbox while one of your screens is
+  live. A Claude Code in an IDE or the desktop app, a Codex file change or network grant, an OpenCode edit, an older
+  Codex or OpenCode, and a session on another machine wait at their own prompt until you call
+  ([Hold without a call](features/inbox.md#hold-without-a-call)). Codex and OpenCode holds were read in their source,
+  not yet checked live.
 - **You bring the model keys.** A Claude subscription cannot run Pointe's own models, so it needs an API key billed per
   use, or a 32 GB Mac for fully local mode: [Which keys](install.md#which-keys).
 - **Claude Code cannot be interrupted from outside.** "Stop" ends a Claude Code turn at its next tool step, and a

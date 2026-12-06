@@ -37,9 +37,9 @@ a row.
   OpenCode mobile's docs a separate delegator model answers through `reply_permission`, only for a request the user
   spoke to; Antigravity's docs say a click is needed for
   destructive actions. We read the docs, not the code.
-- **Several agents in one place.** On a call, one voice speaks for all of them. With no call, Claude Code requests in
-  a terminal wait in the inbox; Codex and OpenCode wait at their own prompt ([harnesses](harnesses.md),
-  [inbox](features/inbox.md#hold-without-a-call)).
+- **Several agents in one place.** On a call, one voice speaks for all of them. With no call, requests of Claude Code
+  in a terminal, Codex commands and OpenCode requests other than edits wait in the inbox; the rest wait at their own
+  prompt ([harnesses](harnesses.md), [inbox](features/inbox.md#hold-without-a-call)).
 - **No relay and no account.** The call is between your browser or phone and a daemon on your computer. The phone
   reaches it only over a network you set up: the same Wi-Fi, Tailscale, Twingate or a Cloudflare tunnel
   ([phone](phone.md)). T3 Code, Orca and Paseo also work without their relay; OpenCode mobile's tunnel needs no
