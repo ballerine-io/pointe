@@ -29,7 +29,8 @@ hours". Clear, on the page, counts from now.
 
 Every count is of items, as Needs you lists them, and the same on every screen: "3 need you" on the page's line under
 the state, in the tab's title, in the Mac's menu bar item and its menu, and on the window's line. A request on a machine
-that is down, or one somebody else is asked first, is listed but not counted. The tagline "One voice for all your
+that is down, or one somebody else is asked first, is listed but not counted. One function counts (inboxCount on the
+page, MachineView.needingYou from InboxModel.items in the apps), so no screen counts what the inbox does not list. The tagline "One voice for all your
 coding agents" shows only on an empty home.
 
 ## Held and reported never share a card
@@ -39,10 +40,14 @@ coding agents" shows only on an empty home.
 | Held | A permission request Pointe holds: its answer is the gate | Needs approval | **Deny** and **Approve** |
 | Reported | Something an agent told us: a question, a prompt waiting in its own terminal, a reply | Asks you · Waiting at its terminal · Replied | **Reply** (a question) or **Hear it** (a reply), and **Dismiss** |
 
-- A held card shows the agent's line for the request ("Bash: Run the tests again"), then exactly what runs: a shell
-  command alone, a file's path alone, any other input whole (the rule of the window's card). A long request scrolls in
-  its box with "More below: scroll the box to read all of it before you approve.", and Approve waits until the box was
-  read to its end. A request that came cut short offers Deny only; approve it in its terminal.
+- A held card shows everything Approve allows: the command, or else the file's path, first and alone, then every
+  other field of the tool's input as "name: value", sorted (`content` of a Write, `old_string` and `new_string` of an
+  Edit, `dangerouslyDisableSandbox`, any field of an MCP tool). A known-harmless field (`timeout`) comes last and
+  smaller, never hidden. Under it, "Tool: Bash" (with " in <folder>" when it runs elsewhere), Pointe's own line, then
+  the agent's description as "Agent's note (not what runs)". The window's card and the Mac menu follow the same rule.
+  A long request scrolls in its box with "More below: scroll the box to read all of it before you approve.", and
+  Approve waits until the box was read to its end; a redraw keeps where the box was scrolled and that it was read. A
+  request that came cut short offers Deny only; approve it in its terminal.
 - A reported card never says "approve" and never has an Approve button. When the agent's own words ask for approval,
   the card adds: "Pointe does not hold this request. A reply goes to the agent as words."
 - Reply and Hear it put the session in focus and start a call, so you answer by voice. Dismiss takes the item out of
@@ -68,8 +73,8 @@ during a call, on the page and in the iPhone and Mac windows.
 Esc is pressed by reflex to close things, so it never answers a request; ⌘⌫ is the Mac's chord for "delete" and needs
 two keys. With focus in what an agent reported, the keys answer nothing. A key held down (repeating) answers nothing.
 Approve, by click or key, waits 0.7 seconds after its request was first drawn, and again after its card became the
-first one, so a hand meant for the card before it does not approve a request nobody read. A request with no digest (an
-older Mac) is answered with a click only.
+first one, so a hand meant for the card before it does not approve a request nobody read; ⌘↩ in that moment says
+"Read it first." A request with no digest (an older Mac) is answered with a click only.
 
 ## Mac menu specifics
 
@@ -79,10 +84,13 @@ older Mac) is answered with a click only.
 - Approve asks for Touch ID or your password, as the window's Approve does, and the prompt names the session and the
   first line of what runs. After the check the request must still be the one the menu showed, by its action, or the
   menu says it changed. Deny never asks.
-- The first held request is shown inline: its session, then the agent's line and what runs, then "Approve api's
-  request" (⌘↩) and "Deny api's request" (⌘⌫). Every other item is a submenu with the same parts.
-- Every line an agent wrote is greyed and starts with "│ ", so none reads as Pointe's words or as a button, even one
-  that says "Approve".
+- The first held request is shown inline: its session, then what runs, line by line, then "Tool: Bash", then
+  "Approve api's request" (⌘↩) and "Deny api's request" (⌘⌫). Every other item is a submenu with the same parts.
+- Every line an agent wrote, a request's input included, starts with "│ ", so none reads as Pointe's words or as a
+  button, even one that says "Approve". A held request's lines are at full contrast and open Pointe on it; what an
+  agent reported is greyed. Text is broken at every line break a screen breaks at (U+2028 and U+2029 too), and the Mac
+  writes those two as `\u2028`, `\u2029`, so no part of an agent's text starts a line without the mark.
+- ⌘↩ in the moment after a request appears or becomes the first says "Read it first." and approves nothing.
 - A menu cannot scroll a long request: past 8 lines, or a line over 120 characters, the menu offers Deny only and says
   "Too long for the menu. Open Pointe to read all of it before you approve." The window shows all of it.
 - When an answer from the menu is refused, the reason is the first line of the menu until the menu closes or the
