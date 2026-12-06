@@ -140,6 +140,21 @@ def test_a_diff_that_changes_a_credential_is_never_said_by_value(diff):
     assert said == "It changes 2 lines; the diff is in the session.", said
 
 
+@pytest.mark.parametrize("diff,said", [
+    ("-author = old_name\n+author = new_name", "The change: author old_name to new_name."),
+    ("-authority = 2\n+authority = 3", "The change: authority 2 to 3."),
+    ("-authored_by = ann\n+authored_by = bea", "The change: authored by ann to bea."),
+])
+def test_a_name_that_only_starts_like_auth_is_said(diff, said):
+    """"auth" names a credential (auth_token, oauth, AUTH, authorization); "author" does not."""
+    assert guards.without_code(diff) == said
+
+
+@pytest.mark.parametrize("name", ["auth", "AUTH_HEADER", "oauth", "authToken", "authorization", "Authorisation"])
+def test_a_name_that_is_auth_is_never_said_by_value(name):
+    assert guards.without_code(f"-{name} = old12\n+{name} = new34") == "It changes 2 lines; the diff is in the session."
+
+
 def test_in_hebrew_a_path_list_is_said_in_hebrew():
     reply = "נגעתי ב-billing/retry.py, billing/tests/test_retry.py ו-docs/billing.md. הכול עובר."
     said = guards.without_code(reply, hebrew=True)

@@ -1427,7 +1427,8 @@ _DIFF_HEADER = re.compile(r"(?m)^(?:diff --git |@@ -\d|(?:---|\+\+\+) (?:a/|b/|/
 _CODE_EXT = r"(?:py|ts|tsx|js|jsx|mjs|go|rb|rs|java|kt|swift|json|ya?ml|toml|sql|sh|md|html|css|txt|lock|cfg|ini|ipynb)"
 _PATH = re.compile(rf"(?<![\w@/])(?:~|\.{{1,2}})?/?[\w.-]+(?:/[\w.-]+)+/?|(?<![\w/.@-])[\w-]+\.{_CODE_EXT}\b")
 _CODE_MARK = "\x00code\x00"  # where a block or a diff was, in without_code
-_SECRET_NAME = re.compile(r"key|token|secret|passw(?:or)?d|pwd|credential|auth", re.I)
+# "auth" in a name is a credential (auth_token, oauth, AUTH, authorization), "author" and "authority" are not.
+_SECRET_NAME = re.compile(r"key|token|secret|passw(?:or)?d|pwd|credential|auth(?!or(?!i[sz]ation))", re.I)
 
 
 def _diff_line(line: str) -> bool:
