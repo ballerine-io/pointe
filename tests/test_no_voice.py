@@ -250,7 +250,7 @@ def test_with_no_key_the_alerts_read_what_waits_and_their_settings_answer(nokey)
 
 # ---------- pointe open says it too ----------
 
-def _voice_open(tmp_path, no_voice: str | None, opener: bool = True) -> subprocess.CompletedProcess:
+def _voice_open(tmp_path, no_voice: str | None, opener: str = "works") -> subprocess.CompletedProcess:
     """bin/voice-open as shipped, beside a voice-ours that finds Pointe running, with a browser opener that records."""
     import shutil
 
@@ -259,18 +259,26 @@ def _voice_open(tmp_path, no_voice: str | None, opener: bool = True) -> subproce
         folder.mkdir()
     shutil.copy(ROOT / "bin" / "voice-open", bin_ / "voice-open")
     (bin_ / "voice-ours").write_text("#!/bin/bash\nexit 0\n")
-    for name in ("open", "xdg-open") if opener else ():
+    for name in ("open", "xdg-open") if opener == "works" else ():
         (fake / name).write_text(f'#!/bin/bash\necho "$@" >> {tmp_path / "opened"}\n')
         (fake / name).chmod(0o755)
-    if not opener:  # a Linux hub with no desktop: xdg-open is what it would look for, and it is not there
+    path = f"{fake}:/usr/bin:/bin"
+    if opener in ("failing", "missing"):  # a Linux hub with no desktop: xdg-open fails there, or is not installed
         (fake / "uname").write_text("#!/bin/bash\necho Linux\n")
         (fake / "uname").chmod(0o755)
+    if opener == "failing":
+        (fake / "xdg-open").write_text('#!/bin/bash\necho "xdg-open: no method available" >&2\nexit 3\n')
+        (fake / "xdg-open").chmod(0o755)
+    if opener == "missing":  # only the tools voice-open uses, so no system xdg-open is found
+        for tool in ("bash", "env", "grep", "sed", "head", "cat", "dirname"):
+            (fake / tool).symlink_to(shutil.which(tool, path="/usr/bin:/bin"))
+        path = str(fake)
     for f in (bin_ / "voice-open", bin_ / "voice-ours"):
         f.chmod(0o755)
     (state / "page_key").write_text("synthetic-page-key")
     if no_voice is not None:
         (state / "no-voice").write_text(no_voice + "\n")
-    env = {"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path), "CLAUDE_VOICE_STATE": str(state),
+    env = {"PATH": path, "HOME": str(tmp_path), "CLAUDE_VOICE_STATE": str(state),
            "CLAUDE_VOICE_DAEMON_PORT": "7999"}
     return subprocess.run([str(bin_ / "voice-open")], env=env, capture_output=True, text=True, timeout=30)
 
@@ -281,10 +289,12 @@ def test_pointe_open_says_add_a_voice_while_pointe_has_none(tmp_path):
     assert "Add a voice: pointe key gemini" in got.stdout and "Approvals, holds" in got.stdout and "alerts" not in got.stdout
 
 
-def test_a_hub_with_no_browser_still_says_add_a_voice(tmp_path):
-    """A Linux hub has no desktop to open the page on: the line still comes first, before the opener is missed."""
-    got = _voice_open(tmp_path, vendors.add_voice_command("gemini"), opener=False)
-    assert "Add a voice: pointe key gemini" in got.stdout and "no browser opener" in got.stderr, got.stdout + got.stderr
+@pytest.mark.parametrize("opener", ["failing", "missing"])
+def test_a_hub_with_no_browser_still_says_add_a_voice(tmp_path, opener):
+    """A Linux hub has no desktop to open the page on: the line still comes first, before the opener fails or is missed."""
+    got = _voice_open(tmp_path, vendors.add_voice_command("gemini"), opener=opener)
+    assert got.returncode != 0 and "Add a voice: pointe key gemini" in got.stdout, got.stdout + got.stderr
+    assert ("no browser opener" if opener == "missing" else "no method available") in got.stderr, got.stderr
 
 
 def test_pointe_open_says_nothing_of_it_with_a_voice(tmp_path):
