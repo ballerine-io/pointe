@@ -106,8 +106,11 @@ NO_KEY = f"""No model key yet. {NO_KEY_ABOUT}
 {NO_KEY_ELSEWHERE}"""
 
 
-def preflight() -> int:
-    """Run before the daemon starts: a missing key is reported here, in words, not as a daemon that died."""
+def preflight(restart: bool = False) -> int:
+    """Run before the daemon starts. A missing key is a step, said here in words: Pointe starts without a voice, and the
+    page, the inbox, holds and alerts work; only a call waits for the key. `restart`: a running Pointe is to be replaced
+    (`pointe restart`), and a setup that cannot talk would replace a working voice with none, so a missing key fails.
+    A refused key, or a setting that cannot run, fails either way."""
     if vendors.local_only() and not local.answering():
         print(f"Fully local mode is on, but the local text model does not answer at "
               f"{vendors.config().get('local_url') or local.url()}. Start it: pointe local start (or run pointe local).")
@@ -124,16 +127,20 @@ def preflight() -> int:
         present = {v for v in vendors.KEYS if vendors.has(v)}
         chosen = setups.chosen(vendors.config())
         status = vendors.key_status(present, vendors.voice_local(), chosen)
+        if not status["fix"]:
+            print(f"{e}\n\npointe doctor shows each role.")
+            return 1
+        print(("The new setup has no voice. " if restart else "Pointe starts without a voice. ")
+              + f"{vendors.add_voice_command(status['fix'])} (it needs {vendors._a(setups.NAMES[status['fix']])} key to talk)."
+              + ("" if restart else " Approvals, the inbox and alerts work meanwhile.") + "\n")
         if not present and chosen is None:
             print(NO_KEY)
-        elif status["needed"]:
+        else:
             print(f"{status['line']}\n  Fix it: pointe key {status['fix']} (opens the key page and a Mac window, and checks the "
                   f"key), or /pointe:setup in Claude Code. The full path: {POINTE}\n\nWhat do I need? "
                   f"{textwrap.fill(vendors.WHAT_YOU_NEED, 100)}\n{textwrap.fill(vendors.WHY_KEYS, 118)}\n"
                   "pointe doctor shows each role.")
-        else:
-            print(f"{e}\n\npointe doctor shows each role.")
-        return 1
+        return 1 if restart else 0
 
 
 def check_keys(resolved) -> int:
@@ -352,8 +359,7 @@ def verdict(problems: int, status: dict, setup, refused: list[str], faults: list
     if status["fix"]:
         vendor = status["fix"]
         where = f" (get one: {keys_where(vendor)})" if keys_where(vendor) else ""
-        return [f"Pointe is not ready: it needs {'an' if vendor in ('anthropic', 'openai', 'elevenlabs') else 'a'} "
-                f"{setups.NAMES[vendor]} key.", f"Fix: pointe key {vendor}{where}",
+        return [f"Pointe is not ready to talk: add a voice, {vendors._a(setups.NAMES[vendor])} key.", f"Fix: pointe key {vendor}{where}",
                 "In Claude Code, /pointe:setup does this for you. Other setups: pointe setup"]
     return ["Pointe is not ready: see the roles below.", "Fix: pointe setup, or /pointe:setup in Claude Code."]
 
@@ -366,7 +372,7 @@ def keys_where(vendor: str) -> str:
 
 def main() -> int:
     if "--preflight" in sys.argv:
-        return preflight()
+        return preflight(restart="--restart" in sys.argv)
     if (node := node_lines()) is not None:
         print("\n".join(node))
         return 0 if node[0].startswith("Pointe is ready") else 1

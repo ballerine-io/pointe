@@ -2,7 +2,7 @@
 # The one shared voice daemon. Usage: voice-daemon ensure|serve|stop|status
 # ensure: start it if it is not running (prints its URL). Sessions then register with it.
 # serve: run it in the foreground, for launchd: the Mac app's "Keep Pointe running" (docs/design/mac-login-item.md).
-#   Exit 0 when it was stopped on purpose or cannot start until something changes (no key, a node), so launchd leaves it;
+#   Exit 0 when it was stopped on purpose or cannot start until something changes (a refused setting, a node), so launchd leaves it;
 #   non-zero when it died, so launchd starts it again.
 # capability: serve  (the Mac app registers its launch agent only with a copy that has this line: PluginInstall.canServe)
 set -euo pipefail
@@ -171,7 +171,8 @@ if [ -f "$STATE/config.json" ] && grep -qE '"local_only": *true' "$STATE/config.
 fi
 if [ "$MODE" = serve ]; then
   # No live key check: launchd may start this every ThrottleInterval, and each check is a call to a vendor. A refused key
-  # shows on the call (key_refused) and in pointe doctor. A missing key is said here, and a retry would not add it.
+  # shows on the call (key_refused) and in pointe doctor. A missing key starts Pointe without a voice (no_voice): the
+  # page and the apps say Add a voice, and only a call waits for the key.
   CLAUDE_VOICE_SKIP_KEY_CHECK=1 uv run --no-sync --project "$ROOT" python "$ROOT/pointe/doctor.py" --preflight \
     || { echo "not started: fix the above, then pointe restart"; exit 0; }
 else

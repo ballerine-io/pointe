@@ -186,14 +186,14 @@ def test_the_doctor_names_the_one_key_an_empty_role_needs(keys, capsys, monkeypa
 
 def test_preflight_with_part_of_a_set_says_which_key_and_what_is_enough(keys, capsys):
     keys("anthropic")
-    assert doctor.preflight() == 1
+    assert doctor.preflight() == 0  # a step, not a failure: Pointe starts without a voice (tests/test_no_voice.py)
     out = " ".join(capsys.readouterr().out.split())
     assert "Pointe cannot hear you or speak yet: add a Soniox key." in out and "key soniox" in out
     assert vendors.WHAT_YOU_NEED in out and vendors.WHY_KEYS in out
 
 
 def test_preflight_with_no_key_shows_what_is_enough(keys, capsys):
-    assert doctor.preflight() == 1
+    assert doctor.preflight() == 0  # a step, not a failure: Pointe starts without a voice (tests/test_no_voice.py)
     out = " ".join(capsys.readouterr().out.split())
     assert vendors.WHAT_YOU_NEED in out and vendors.WHY_KEYS in out
 

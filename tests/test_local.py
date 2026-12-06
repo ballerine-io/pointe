@@ -110,7 +110,7 @@ def test_preflight_with_no_key_offers_the_local_mode(state, monkeypatch, capsys)
     import doctor
 
     monkeypatch.setattr(vendors, "key", lambda vendor: None)
-    assert doctor.preflight() == 1
+    assert doctor.preflight() == 0  # Pointe starts without a voice (tests/test_no_voice.py)
     assert "pointe local" in capsys.readouterr().out
 
 

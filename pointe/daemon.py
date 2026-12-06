@@ -113,7 +113,7 @@ from urllib.parse import unquote, urlparse
 import numpy as np
 from fastapi import FastAPI, Header, HTTPException, Request, WebSocket
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from loguru import logger
 
 from brain import Brain, plain as _plain_speech, spoken_code
@@ -282,15 +282,38 @@ if not PAGE_KEY_FILE.exists() or not PAGE_KEY_FILE.read_text().strip():  # empty
 PAGE_KEY = PAGE_KEY_FILE.read_text().strip()
 REGISTRY.load(STATE_DIR / "sessions.json")
 FRONT = os.environ.get("CLAUDE_VOICE_FRONT", "brain")  # or a realtime model that also decides: gemini, openai
-_setup: vendors.Setup | None = None
+_setup: vendors.Setup | vendors.NoVoice | None = None
 
 
 def setup() -> vendors.Setup:
-    """Which vendor plays each role. Resolved once, on first use: reading a key can touch the Keychain."""
+    """Which vendor plays each role. Resolved once, on first use: reading a key can touch the Keychain. With no setup
+    that can run (no key: a first run) it raises vendors.NoVoice, an ordinary exception, and keeps that answer as it
+    keeps a setup: the status asks twice a second, and each look for a missing key runs the Keychain's tool."""
     global _setup
     if _setup is None:
-        _setup = vendors.resolve(FRONT)
+        try:
+            _setup = vendors.resolve(FRONT)
+        except SystemExit as e:
+            _setup = vendors.NoVoice(str(e), vendors.missing_voice())
+    if isinstance(_setup, vendors.NoVoice):
+        raise vendors.NoVoice(*_setup.args)
     return _setup
+
+
+def no_voice() -> dict | None:
+    """The key a call lacks, while Pointe runs without one ({"vendor", "line"}): the page and the apps say Add a voice
+    in place of Connect. None with a voice."""
+    try:
+        setup()
+    except vendors.NoVoice as e:
+        return e.missing
+    return None
+
+
+def _no_voice_reason(missing: dict) -> str:
+    """The call socket's close reason (123 bytes at most), which an app or page of any version shows."""
+    vendor = missing["vendor"]
+    return f"{vendors.ADD_A_VOICE}: Pointe needs {vendors._a(vendors.NAMES[vendor])} key to talk (pointe key {vendor})"
 
 
 
@@ -356,7 +379,7 @@ def _brain_vendor() -> str:
     """The brain's vendor, or "" when no setup can run (no key at all): a log sink must not raise SystemExit."""
     try:
         return (setup().brain or "").split(":")[0]
-    except SystemExit:
+    except vendors.NoVoice:
         return ""
 
 
@@ -364,7 +387,7 @@ def _ears_vendor() -> str:
     """The ears' vendor, or "" when no setup can run: /voice/status asks while a fault's line is shown."""
     try:
         return (setup().ears or "").split(":")[0]
-    except SystemExit:
+    except vendors.NoVoice:
         return ""
 
 
@@ -1636,7 +1659,7 @@ def _vendor_names() -> list[str]:
         return []
     try:
         s = setup()
-    except SystemExit:
+    except vendors.NoVoice:
         return []
     named = [(getattr(s, role, "") or "").split(":")[0] for role in ("brain", "reader", "checker", "ears", "mouth")]
     return list(dict.fromkeys(_VENDOR_LABELS[v] for v in named if v in _VENDOR_LABELS))
@@ -4332,7 +4355,7 @@ def _keys_status() -> dict:
         try:
             s = setup()
             running = {"brain": s.brain, "reader": s.reader, "checker": s.checker, "ears": s.ears, "mouth": s.mouth}
-        except SystemExit:  # no setup can run (no key at all): a request must not end the server, as SystemExit would
+        except vendors.NoVoice:  # no setup can run (no key at all)
             running = {}
         uses = {v: [role for role, choice in running.items() if choice and choice.split(":")[0] == v] for v in vendors.KEYS}
         unread = vendors.AUDIO_ONLY if vendors.voice_local() else ()  # as the doctor says: never read, so nothing to add
@@ -10988,6 +11011,12 @@ def _agent_tools() -> None:
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)  # Swagger UI would load a CDN script into the page's origin
 app.add_middleware(NoExit)  # innermost, in the route's own task: asyncio lets SystemExit out of any task it reaches
+
+
+@app.exception_handler(vendors.NoVoice)
+async def _needs_a_voice(_request: Request, e: vendors.NoVoice):
+    """A route that needs the voice, on a Pointe with no key: the words every screen says, not a 500."""
+    return JSONResponse({"detail": e.missing["line"] if e.missing else str(e)}, status_code=409)
 app.add_middleware(JsonPosts)  # inside the guards: the guards below answer a caller without a secret before it
 REMOTE = remote.Remote(STATE_DIR)
 remote.install(REMOTE, app)  # localhost as before; a paired phone over HTTPS through the private network
@@ -10998,16 +11027,33 @@ app.add_middleware(ClientSkew, version=VERSION)  # outermost: a script of anothe
 _listeners = app.router.lifespan_context  # remote.install's: the phone's HTTPS listener runs inside it
 
 
+NO_VOICE_FILE = STATE_DIR / "no-voice"  # `pointe open` says its one line: Add a voice, and the command
+
+
+def _say_no_voice() -> vendors.Setup | None:
+    """The setup, or None when Pointe starts without a voice: then the line goes to the log and to NO_VOICE_FILE."""
+    try:
+        s = setup()
+    except vendors.NoVoice as e:
+        logger.info(f"no voice: {e}")  # the page, the inbox, holds and alerts run; a call waits for a key
+        if e.missing:
+            NO_VOICE_FILE.write_text(vendors.add_voice_command(e.missing["vendor"]) + "\n")
+        return None
+    NO_VOICE_FILE.unlink(missing_ok=True)
+    logger.info(f"setup: {s}")
+    return s
+
+
 @asynccontextmanager
 async def _with_housekeeping(_app):
-    logger.info(f"setup: {setup()}")  # fails here, with the command to fix it, rather than when a call starts
     """Exited sessions drop off and titles are followed even when no call is connected."""
+    s = _say_no_voice()
     _start_journal()
     _write_launcher()  # ~/.claude-voice/bin/pointe: what Settings → Microphone tells a Shortcut to run
     if state.liveness is None or state.liveness.done():
         state.liveness = asyncio.create_task(_liveness())
-    s = setup()  # load the model libraries now, off the loop, not in the middle of the first reply
-    asyncio.create_task(asyncio.to_thread(vendors.warm, [getattr(s, role, "") for role in ("brain", "reader", "checker")]))
+    if s is not None:  # load the model libraries now, off the loop, not in the middle of the first reply
+        asyncio.create_task(asyncio.to_thread(vendors.warm, [getattr(s, role, "") for role in ("brain", "reader", "checker")]))
     mouth = getattr(s, "mouth", "")
     if mouth.startswith(f"{vendors.LOCAL}:kokoro-mlx"):  # its first sentence builds a pipeline: not the greeting's wait
         import kokoro_mlx
@@ -13065,6 +13111,7 @@ async def _status(request: Request) -> dict:
             "problem": current_problem(),
             "key_refused": key_refused(),
             "vendor_fault": vendor_fault(),
+            "no_voice": no_voice(),  # no key yet: Pointe runs, and a call waits for one (Add a voice)
             "first_call": first_call(),  # the page keeps its advanced controls out of the way until Pointe answered once
             "idle_hangup": state.idle_hangup,
             "monologue": state.dump.compat() if _dumping() else None,  # an older app reads this
@@ -13108,7 +13155,7 @@ async def _status(request: Request) -> dict:
             "show_on_phone": PREFS.get("show.on_phone"),
             "dictionary": _dictionary_status(),
             "tokens": state.tokens,
-            "router": (f"orchestrator: named session → auto ({_setup.checker if _setup else 'gate'}) → active session"
+            "router": (f"orchestrator: named session → auto ({_setup.checker if isinstance(_setup, vendors.Setup) else 'gate'}) → active session"
                        if REGISTRY.mode == "orchestrator" else "session mode: every request goes to the active session"),
             "recent": state.dispatches[-8:],
             # The conversation as the phone and page show it: the last turns, and the user's words while they speak.
@@ -14049,6 +14096,9 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
     """One call at a time: a second page or phone is turned away while one is talking, unless its hello carries this
     call's token (calllink.py): then it is the same client back on a new link, and the call goes on over it."""
     await websocket.accept()
+    if missing := no_voice():  # before anything starts: a client of any version shows the reason
+        await websocket.close(code=CALL_FAILED, reason=_no_voice_reason(missing))
+        return
     phone_id = (getattr(websocket, "scope", None) or {}).get("state", {}).get("pointe_phone_id")
     if state.conn is not None or (state.call_link is not None and not state.call_link.ended):
         link = state.call_link
@@ -14134,6 +14184,8 @@ NO_AUDIO_LINE = "I'm not getting any audio from {device}."
 def _call_failed(error: BaseException) -> str:
     """Why a call could not start, short enough for a WebSocket close (123 bytes) and plain enough to show after "The call
     did not connect: " (the page's and the app's words)."""
+    if isinstance(error, vendors.NoVoice) and error.missing:
+        return _no_voice_reason(error.missing)
     ears = _ears_vendor()
     if ears and not vendors.has(ears):
         why = f"there is no {vendors.NAMES.get(ears, ears)} key on this computer (pointe key {ears} saves one)"

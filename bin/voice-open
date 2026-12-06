@@ -15,3 +15,7 @@ URL="http://localhost:$PORT/voice?key=$(cat "$STATE/page_key")"
 OPENER=xdg-open; [ "$(uname -s)" = Darwin ] && OPENER=open  # Debian's `open` is openvt (the kbd package)
 if command -v "$OPENER" >/dev/null 2>&1; then "$OPENER" "$URL"
 else echo "voice-open: no browser opener found; open http://localhost:$PORT/voice?key= followed by the contents of $STATE/page_key" >&2; exit 1; fi
+# Pointe runs without a voice (no key yet): the page says Add a voice; the terminal says the command (daemon.py, no-voice).
+if [ -s "$STATE/no-voice" ]; then
+  echo "Pointe has no voice yet. $(head -1 "$STATE/no-voice") (or /pointe:setup in Claude Code). Approvals, the inbox and alerts work meanwhile."
+fi

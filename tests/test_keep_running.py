@@ -167,7 +167,7 @@ def test_pointe_stop_of_a_daemon_started_elsewhere_ends_serve_without_a_start(ri
 
 
 def test_serve_ends_with_0_when_a_retry_cannot_help_and_never_calls_a_vendor(rig):
-    rig.env["PREFLIGHT_RC"] = "1"  # no key
+    rig.env["PREFLIGHT_RC"] = "1"  # a refused key or a setting that cannot run (a missing key starts it: test_no_voice.py)
     serve = rig.serve()
     assert serve.wait(timeout=60) == 0
     assert not _listeners(rig.port)

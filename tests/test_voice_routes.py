@@ -134,7 +134,8 @@ def test_another_vendor_is_chosen_at_the_mac_only_with_its_key_and_the_next_call
     monkeypatch.setenv("DEEPGRAM_API_KEY", "synthetic-deepgram")
     assert c.client.post("/voice/voices", json={"mouth": "deepgram:aura-2"}).status_code == 200
     assert json.loads((tmp_path / "config.json").read_text())["mouth"] == "deepgram:aura-2"
-    assert c.d._setup is None, "the next call resolves its setup anew"
+    # The ElevenLabs setup is gone: the next look resolves anew (here, with no text key, into no voice, kept as one).
+    assert not isinstance(c.d._setup, c.d.vendors.Setup), "the next call resolves its setup anew"
     assert c.d.vendors.pick("CLAUDE_VOICE_MOUTH", c.d.vendors.MOUTH_ORDER) == "deepgram:aura-2"
     c.client.post("/voice/voices", json={"mouth": "auto"})
     assert "mouth" not in json.loads((tmp_path / "config.json").read_text())

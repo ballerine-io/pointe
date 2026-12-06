@@ -412,6 +412,40 @@ def key_status(present: set[str], voice_on_mac: bool = False, setup: "setups.Set
             "uses": uses, "line": line}
 
 
+ADD_A_VOICE = "Add a voice"  # the title, and the button, wherever a call cannot start for lack of a key (page, apps, CLI)
+
+
+def no_voice_line(vendor: str) -> str:
+    """What every screen says under Add a voice: the daemon runs, only a call needs the key."""
+    return f"No voice yet: Pointe needs {_a(NAMES[vendor])} key to talk. Approvals, the inbox and alerts work without it."
+
+
+def add_voice_command(vendor: str) -> str:
+    return f"{ADD_A_VOICE}: pointe key {vendor}"
+
+
+class NoVoice(Exception):
+    """No setup can run, so no call can start: raised by the daemon's setup() in place of resolve's SystemExit, which
+    would end the server from any task it reached. `missing`: missing_voice(), or None when the cause is not a key."""
+
+    def __init__(self, why: str, missing: dict | None):
+        super().__init__(why, missing)
+        self.missing = missing
+
+    def __str__(self) -> str:
+        return self.args[0]
+
+
+def missing_voice() -> dict | None:
+    """The one key a call lacks, when a missing key is what stops it: {"vendor", "line"}. None in fully local mode and
+    when no key is missing; a refused key or a setting that cannot run is said in its own words. Reads only whether each
+    key is there."""
+    if local_only():
+        return None
+    status = key_status({v for v in KEYS if has(v)}, voice_local(), setups.chosen(config()))
+    return {"vendor": status["fix"], "line": no_voice_line(status["fix"])} if status["fix"] else None
+
+
 # ---------- text models: one call shape for the gates and the reader ----------
 
 _EXHAUSTED: dict[str, float] = {}  # vendor -> when it last refused for quota or rate: skipped for a while
