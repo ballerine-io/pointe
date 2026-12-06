@@ -37,7 +37,7 @@ The code is `pointe/attention.py`; the tests are `tests/test_attention.py`.
 | `source` | str | `session` (a coding session on this machine), `agent` (an agent framework such as OpenClaw or Hermes, or an agent asking through `pointe mcp`), `machine` (a session on another machine, named in `machine`; or Pointe itself, with no session). |
 | `trust` | str | `held` or `reported`. Follows from the type; written in every item's JSON. |
 | `action_digest` | str | 64 hex: HMAC-SHA-256, with a random key made once per install (`attention.key` in the state folder, 0600), of exactly what an answer would allow (`Store.digest`). A digest that leaves the machine confirms no guess of the command. For a permission: the session's id, the request's id, the tool, its input as it reached this daemon, and the folder it runs in. For a session on another machine that input is the masked preview its machine sent. |
-| `key` | str | Ingest's own name for the thing that waits. One key, one item: see "Opening" below. |
+| `key` | str | Ingest's own name for the thing that waits. One key, one item: see "Opening" below. A key names the session by its id, never its name: a name is free again once its session leaves, and a new session under it must not find the old one's items. A reported alert stored under its session's name (before this rule) is keyed and digested by the id when the file loads (`Store._keyed_by_id`), so it is found again rather than opened twice. |
 | `state` | str | `open`, `answered`, `expired`, `handed_back`, `snoozed` (`attention.STATES`). |
 | `opened_at` | float | Epoch seconds: when it began to wait. |
 | `closed_at` | float or null | When it was answered, expired or handed back. |
@@ -88,7 +88,7 @@ One JSON object per line, split on the newline byte only. Every event has `seq` 
 | `closed` | `item` (id), `state` (`expired` or `handed_back`) | It stopped waiting with no answer through Pointe. |
 | `snoozed` | `item` (id), `until` | Out of view until then. |
 | `carried` | `item` (the whole item) | The file moved aside (below) and this item still waits. Not news: no message. |
-| `done` | `session`, `source`, `machine` | A session finished a turn. Names only, never its report. |
+| `done` | `session`, `session_id`, `source`, `machine` | A session finished a turn. Its name and id only, never its report. "Done since" counts by the id, so a new session under an old name has a row of its own; a `done` from before the id was recorded counts by its name. |
 
 A claim is not an event: nothing is written until the answer arrived. `Store.commit` refuses a record whose `decision`
 is not the claim's. The daemon releases the claim however the delivery ends (it failed, raised or was cancelled); once

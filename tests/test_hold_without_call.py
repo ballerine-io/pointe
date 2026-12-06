@@ -694,7 +694,7 @@ def test_the_owner_at_this_machine_may_answer_from_the_command_line_while_a_pers
     s = add(h, "s1", "billing")
     s.permission_id, s.permission_full, s.permission_note, s.permission_truncated = "r1", "Bash\n{}", "", False
     entry = {"kind": "permission", "trust": "held", "item": "i1", "action_digest": "d" * 64, "session": "billing",
-             "title": "t", "at": 1.0, "request_id": "r1"}
+             "session_id": "s1", "title": "t", "at": 1.0, "request_id": "r1"}
     first = {"name": "Dana", "until": 0}
     [row] = h.inbox.needs([entry], [s], working=lambda x: False, online=lambda x: True,
                           asked_first=lambda x: first)["needs_you"]

@@ -45,7 +45,7 @@ def test_done_since_keeps_names_and_times_only(tmp_path):
     store = attention.Store(tmp_path)
     store.done("billing", "session", at=1000.0)
     (line,) = inbox.view(store.reader(), 0, now=2000.0)["done"]
-    assert set(line) == {"session", "machine", "source", "turns", "first_at", "last_at"}
+    assert set(line) == {"session", "session_id", "machine", "source", "turns", "first_at", "last_at"}
 
 
 def test_the_route_serves_what_finished_and_takes_the_phones_key(d, two):

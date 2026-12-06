@@ -57,6 +57,8 @@ STATES = ("open", "answered", "expired", "handed_back", "snoozed")
 VIAS = ("voice", "page", "mac", "cli", "phone", "terminal")
 _WAITING = ("open", "snoozed")
 _TOOL = re.compile(r"^[\w.:-]{1,64}$")
+# A reported alert's key before alert ids named the session by its id (alerts.py): alert:<id>:<kind>:<name>:<n>.
+_NAME_KEY = re.compile(r"alert:(?P<sid>[^:]+):(?P<kind>question|terminal|agent_reply):(?P<name>.*):(?P<n>-?\d+)")
 
 # What the file keeps as a reported item's body: fixed words. The live entry on /voice/status keeps its own words (an
 # agent's question, a meeting line), which can hold anything and must not sit on disk for months.
@@ -211,9 +213,10 @@ class Store:
             self._claims.pop(item_id, None)
             self._emit("closed", item=item_id, state=state, at=at)
 
-    def done(self, session: str, source: str, machine: str = "", at: float | None = None) -> None:
-        """A session finished a turn: what "done since" lists. Names only: a report can hold anything."""
-        self._emit("done", session=session, source=source, machine=machine, at=at)
+    def done(self, session: str, source: str, machine: str = "", at: float | None = None, session_id: str = "") -> None:
+        """A session finished a turn: what "done since" lists. Names and the session's id only: a report can hold
+        anything."""
+        self._emit("done", session=session, session_id=session_id, source=source, machine=machine, at=at)
 
     # ---- clients ----
 
@@ -325,7 +328,7 @@ class Store:
         if not isinstance(seq, int):
             raise TypeError("seq")
         if kind in ("opened", "carried"):
-            item = Item.from_dict(event["item"])
+            item = self._keyed_by_id(Item.from_dict(event["item"]))
             self.items[item.id] = item
             self._keys[item.key] = item.id
         elif (item := self.items.get(event.get("item"))) is None:
@@ -340,6 +343,16 @@ class Store:
             item.snoozed_until, item.state = event["until"], "snoozed"
         self.seq = max(self.seq, seq)
         self.events.append(event)
+
+    def _keyed_by_id(self, item: Item) -> Item:
+        """An alert stored under its session's name is keyed and digested as sync asks for it now, so what waits is
+        found again after the update instead of opened a second time. Only reported items: a held item's key and
+        digest always named the session's id, and an approval stays bound to the digest the user saw."""
+        m = _NAME_KEY.fullmatch(item.key)
+        if item.trust == "reported" and m and m["sid"] == item.session_id and m["name"] == item.session != m["sid"]:
+            item.key = f"alert:{m['sid']}:{m['kind']}:{m['sid']}:{m['n']}"
+            item.action_digest = self.digest(key=item.key)
+        return item
 
     def _write(self, events: list[dict]) -> bool:
         if not self.writer:
@@ -587,7 +600,7 @@ def open_permission(store: Store, session, request_id: str, tool_name: str, prev
 def finished(store: Store, session) -> None:
     """A session finished a turn."""
     try:
-        store.done(session.name, source(session), session.machine or "")
+        store.done(session.name, source(session), session.machine or "", session_id=session.id)
     except Exception as e:
         logger.warning(f"attention: {session.name} done not recorded: {type(e).__name__}: {e}")
 
@@ -605,11 +618,11 @@ def sync(store: Store, entries: list[dict], sessions) -> None:
 
 
 def _sync(store: Store, entries: list[dict], sessions) -> None:
-    by_name = {s.name: s for s in sessions}
+    by_id = {s.id: s for s in sessions}  # never by name: a name is free again once its session leaves
     live = set()
     for entry in entries:
         try:
-            _sync_entry(store, entry, by_name, live)
+            _sync_entry(store, entry, by_id, live)
         except Exception as e:  # one entry refused: the others still sync
             logger.warning(f"attention: {entry.get('kind')} {entry.get('id')} not synced: {type(e).__name__}: {e}")
     for item in [i for i in store.items.values() if i.waiting() and i.key not in live and not store.claimed(i.id)]:
@@ -619,8 +632,8 @@ def _sync(store: Store, entries: list[dict], sessions) -> None:
             store.close_item(item.id, "handed_back")
 
 
-def _sync_entry(store: Store, entry: dict, by_name: dict, live: set) -> None:
-    s = by_name.get(entry.get("session") or "")
+def _sync_entry(store: Store, entry: dict, by_id: dict, live: set) -> None:
+    s = by_id.get(entry.get("session_id") or "")
     sid = s.id if s is not None else ""
     if entry.get("kind") == "permission":
         item = store.find(permission_key(sid, str(entry.get("request_id")))) if s is not None else None

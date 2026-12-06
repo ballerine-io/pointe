@@ -132,6 +132,17 @@ final class InboxTests: XCTestCase {
         XCTAssertNil(inbox.topHeld)
     }
 
+    func testTwoSessionsUnderOneNameAreTwoDoneRows() {
+        // One "shop" left, another joined under its name: each is its own row, never one with the other's turns.
+        let list = try? JSONDecoder().decode(InboxDoneList.self, from: Data("""
+        {"since": 5, "done": [{"session": "shop", "session_id": "b", "machine": "", "turns": 1, "last_at": 9},
+                              {"session": "shop", "session_id": "a", "machine": "", "turns": 2, "last_at": 4},
+                              {"session": "shop", "machine": "", "turns": 1, "last_at": 2}], "epoch": "e1", "seq": 3}
+        """.utf8))
+        XCTAssertEqual(list?.done.map(\.id), ["b|", "a|", "shop|"], "an older Pointe names no id: the name stands in")
+        XCTAssertEqual(Set(list?.done.map(\.id) ?? []).count, 3)
+    }
+
     func testDoneSinceSaysTurnsAndTimes() {
         let clock: (Double) -> String = { _ in "10:42" }
         XCTAssertEqual(InboxDone(session: "shop", machine: "", turns: 3, last_at: 1).line(clock), "shop: 3 turns, last at 10:42")

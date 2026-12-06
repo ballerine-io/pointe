@@ -109,10 +109,12 @@ public struct InboxItem: Identifiable, Equatable, Sendable {
 /// What finished since the screen last looked: one line per session (GET /voice/inbox).
 struct InboxDone: Decodable, Equatable, Sendable, Identifiable {
     let session: String
+    /// Two sessions under one name (one left, another joined under it) are two rows. Empty from an older Pointe.
+    var session_id: String? = nil
     var machine: String? = nil
     var turns: Int = 1
     var last_at: Double = 0
-    var id: String { "\(session)|\(machine ?? "")" }
+    var id: String { "\((session_id ?? "").isEmpty ? session : session_id!)|\(machine ?? "")" }
 
     /// "s0-shop: 3 turns, last at 10:42", or "billing: Finished at 09:20".
     func line(_ clock: (Double) -> String = InboxModel.clock) -> String {

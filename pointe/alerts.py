@@ -51,22 +51,25 @@ def permission_alert(session: str, session_id: str, request_id: str, at: float, 
     tool = (_REQUESTS.get((session_id, request_id)) or {}).get("tool", "")
     tool = tool if _TOOL.match(tool or "") else "a tool"
     body = shown or f"{tool}: open Pointe to see the exact request"
-    return {"id": f"permission:{request_id}", "kind": "permission", "session": session, "request_id": request_id,
+    return {"id": f"permission:{request_id}", "kind": "permission", "session": session, "session_id": session_id,
+            "request_id": request_id,
             "title": f"{title or session} needs approval", "body": body, "text": body, "approvable": bool(shown), "at": at}
 
 
-def question_alert(session: str, need: str, since: float) -> dict:
-    """A session finished its turn waiting on the user. No actions: answering it takes words."""
+def question_alert(session: str, session_id: str, need: str, since: float) -> dict:
+    """A session finished its turn waiting on the user. No actions: answering it takes words. An alert's id names
+    the session by its id, never its name: a name is free again once its session leaves, and a new session under it
+    must not share an id the user dismissed (or a phone posted) for the old one."""
     body = need if need and readout.redact(need) and not _hidden(need) else "open Pointe to see what it needs"
-    return {"id": f"question:{session}:{int(since)}", "kind": "question", "session": session,
+    return {"id": f"question:{session_id}:{int(since)}", "kind": "question", "session": session, "session_id": session_id,
             "title": f"{session} needs you", "body": body, "text": body, "approvable": False, "at": since}
 
 
-def terminal_alert(session: str, wait: str, since: float, title: str = "") -> dict:
+def terminal_alert(session: str, session_id: str, wait: str, since: float, title: str = "") -> dict:
     """A session stopped at a prompt in its own terminal, which the voice does not hold. No actions: only the terminal
     answers it. `wait` is the daemon's fixed wording (sessions.terminal_wait), never text from the session."""
     body = f"{wait[:1].upper()}{wait[1:]}. Answer it there."
-    return {"id": f"terminal:{session}:{int(since)}", "kind": "terminal", "session": session,
+    return {"id": f"terminal:{session_id}:{int(since)}", "kind": "terminal", "session": session, "session_id": session_id,
             "title": f"{title or session} waits in its terminal", "body": body, "text": body, "approvable": False, "at": since}
 
 
@@ -91,13 +94,13 @@ def conflict_alert(conflict_id: str, a: str, b: str, at: float) -> dict:
             "text": body, "approvable": False, "at": at}
 
 
-def agent_reply_alert(session: str, heard: int, at: float, title: str = "") -> dict:
+def agent_reply_alert(session: str, session_id: str, heard: int, at: float, title: str = "") -> dict:
     """An agent (docs/design/agents.md) replied while no call was up. Its name only, as for a conflict: the reply is the
     agent's own words, which may hold anything, so they stay in the app and the page. `heard`: how far the user had
     heard its record. Every reply after that shares the id, so a client posts one notification until the user hears or
     reads them; the next reply after that is a new id."""
     body = "Open Pointe to read it."
-    return {"id": f"agent_reply:{session}:{heard}", "kind": "agent_reply", "session": session,
+    return {"id": f"agent_reply:{session_id}:{heard}", "kind": "agent_reply", "session": session, "session_id": session_id,
             "title": f"{title or session} replied", "body": body, "text": body, "approvable": False, "at": at}
 
 

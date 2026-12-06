@@ -13503,11 +13503,11 @@ def _attention_of(s: Session, items: list[dict], quiet: bool) -> None:
         item["quiet"] = quiet and not _permission_urgent(s)
         items.append(item if online(s) else {**item, "approvable": False})  # answered in its terminal now
     elif since := terminal_wait_since(s, time.time()):
-        items.append(alerts.terminal_alert(s.name, terminal_wait(s), since, _alert_name(s)))
+        items.append(alerts.terminal_alert(s.name, s.id, terminal_wait(s), since, _alert_name(s)))
     elif unheard := _agent_unheard(s):
-        items.append(alerts.agent_reply_alert(s.name, *unheard, _alert_name(s)))
+        items.append(alerts.agent_reply_alert(s.name, s.id, *unheard, _alert_name(s)))
     elif s.idle_since and s.needs and s.needs.get("need"):
-        items.append(alerts.question_alert(s.name, s.needs["need"], s.idle_since))
+        items.append(alerts.question_alert(s.name, s.id, s.needs["need"], s.idle_since))
 
 
 def _attention(quiet: bool = False) -> list[dict]:
@@ -13620,8 +13620,9 @@ async def conflict_action(request: Request):
         raise HTTPException(status_code=409, detail="no call is up")
     if state.meeting is not None:
         raise HTTPException(status_code=409, detail="nothing goes to a session during a meeting")
-    name, question, claim = (c.a_name, c.question_a, c.claim_a) if side == "a" else (c.b_name, c.question_b, c.claim_b)
-    target = next((s for s in REGISTRY.sessions.values() if s.name == name), None)
+    sid, name, question, claim = ((c.a, c.a_name, c.question_a, c.claim_a) if side == "a" else
+                                  (c.b, c.b_name, c.question_b, c.claim_b))
+    target = REGISTRY.find(sid)  # the session that reported it: another under its name since knows nothing of it
     if target is None:
         raise HTTPException(status_code=409, detail=f"{name} is no longer on the voice")
     # The question is a reading model's, written over two sessions' reports: it is sent as the card shows it, framed as

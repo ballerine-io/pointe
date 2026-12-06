@@ -61,16 +61,19 @@ LIMIT = 50  # sessions listed under "Done since"; more is a briefing's work
 
 def view(reader, since: float, now: float | None = None) -> dict:
     """What finished since `since`: one entry per session (and machine), newest first, with how many turns it finished
-    and when the first and the last of them were. Names and times only, never what the session said: a `done` event
+    and when the first and the last of them were. Names, ids and times only, never what the session said: a `done` event
     keeps nothing else. A `since` that is not a number, or is in the future, reads as now."""
     now = time.time() if now is None else now
     since = since if isinstance(since, (int, float)) and math.isfinite(since) and since <= now else now
     groups: dict[tuple[str, str], dict] = {}
     for e in reader.done_since(since):
-        key = (str(e.get("session") or ""), str(e.get("machine") or ""))
+        # By the session's id: a new session under a departed one's name has a row of its own. A `done` written
+        # before events named the id has none: its name stands in.
+        sid, name = str(e.get("session_id") or ""), str(e.get("session") or "")
+        key = (sid or f"name:{name}", str(e.get("machine") or ""))
         at = float(e.get("at") or 0)
-        g = groups.setdefault(key, {"session": key[0], "machine": key[1], "source": str(e.get("source") or ""),
-                                    "turns": 0, "first_at": at, "last_at": at})
+        g = groups.setdefault(key, {"session": name, "session_id": sid, "machine": key[1],
+                                    "source": str(e.get("source") or ""), "turns": 0, "first_at": at, "last_at": at})
         g["turns"] += 1
         g["first_at"], g["last_at"] = min(g["first_at"], at), max(g["last_at"], at)
     done = sorted(groups.values(), key=lambda g: -g["last_at"])[:LIMIT]
@@ -82,12 +85,12 @@ def needs(entries: list[dict], sessions, *, working, online, asked_first) -> dic
     (`daemon._attention()`), each carrying its `item`, `trust` and `action_digest`; `sessions`: the registry's.
     A held entry names the exact request and whether it can be approved or denied from here; a reported one never can.
     Numbered from 1, oldest first: `pointe approve <n>`."""
-    by_name = {s.name: s for s in sessions}
+    by_id = {s.id: s for s in sessions}  # never by name: a name is free again once its session leaves
     rows = []
     for e in sorted(entries, key=lambda e: e.get("at") or 0):
         if not e.get("item"):
             continue  # not in the store (an entry it could not open): nothing an answer could name
-        s = by_name.get(e.get("session") or "")
+        s = by_id.get(e.get("session_id") or "")
         row = {"kind": e["kind"], "trust": e["trust"], "item": e["item"], "action_digest": e["action_digest"],
                "session": e.get("session") or "", "title": e.get("title") or "", "at": e.get("at")}
         if e["trust"] == "held" and s is not None and s.permission_id == e.get("request_id"):
