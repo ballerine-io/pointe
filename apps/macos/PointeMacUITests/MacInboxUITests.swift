@@ -24,12 +24,12 @@ final class MacInboxUITests: XCTestCase {
         return #"{"active": "billing/main", "connected": false, "mode": "orchestrator", "polish": false, "hearing": "", "sessions": [\#(sessions.joined(separator: ","))], "attention": [\#(attention.joined(separator: ","))], "talk": []}"#
     }
 
-    /// `dark`: the app in Dark Mode (its menus follow), for the dark screenshot; the system is left as it is.
+    /// `dark`: the app's own Appearance setting at Dark (its menus follow), for the dark screenshot; the system is left as it is.
     @MainActor private func launch(held: Bool, dark: Bool = false) {
         app?.terminate()
         app = XCUIApplication()
         app.launchArguments = ["-demo", "call", "-demoEnglish", "-demoStatus", Self.status(held: held), "-PointeOpenWindow", "YES",
-                               "-ApplePersistenceIgnoreState", "YES"] + (dark ? ["-AppleInterfaceStyle", "Dark"] : [])
+                               "-ApplePersistenceIgnoreState", "YES"] + (dark ? ["-pointe.theme", "dark"] : [])
         app.launch()
     }
 

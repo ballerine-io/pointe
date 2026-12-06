@@ -141,7 +141,7 @@ public struct InboxMenu: View {
             if inbox.needsYou.isEmpty { Text(InboxCopy.nothingNeeds) }
             ForEach(inbox.needsYou) { item in
                 if item.id == top {
-                    Text(item.headline)
+                    Button(item.headline, action: open)
                     contents(item, first: true)
                 } else {
                     Menu(item.headline) { contents(item, first: false) }
@@ -161,10 +161,11 @@ public struct InboxMenu: View {
         }
     }
 
-    /// The exact request (or what the agent said), a line under it when there is one, and its answers.
+    /// The exact request (or what the agent said), a line under it when there is one, and its answers. The lines are
+    /// items that open Pointe: a menu greys a plain line, and the request is what must read clearly.
     @ViewBuilder private func contents(_ item: InboxItem, first: Bool) -> some View {
         let lines = InboxModel.menuLines(item)
-        ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element) }
+        ForEach(Array(lines.enumerated()), id: \.offset) { Button($0.element, action: open) }
         if let note = item.note { Text(note) }
         ForEach(item.actions, id: \.self) { action in
             Button(InboxItem.label(action)) { act(item, action) }
