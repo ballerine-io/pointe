@@ -6,6 +6,7 @@
     sim.py --sock /tmp/x.sock final --file reply.md [--session NAME]      Claude Code ends its turn with this message
     sim.py --sock /tmp/x.sock wrote|typed --text "..." [--session NAME]   Claude Code text mid-turn | the user typed
     sim.py --sock /tmp/x.sock tool --text "Bash: run the tests"           Claude Code ran a tool
+    sim.py --sock /tmp/x.sock ask --text "Which region?" [--session "Codex in billing"]   an agent asks (pointe mcp)
     sim.py --sock /tmp/x.sock wait | show | record | stop                record: the call's record file (callrecord.py)
 
 What is real: INSTRUCTIONS and the tools, every gate and router, the transcript follower, feed, the session reader
@@ -291,6 +292,8 @@ class Sim:
             name, _, detail = cmd["text"].partition(":")
             self.write(session, {"type": "assistant", "message": {"role": "assistant", "stop_reason": "tool_use", "content": [
                 {"type": "tool_use", "name": name.strip(), "input": {"description": detail.strip()}}]}})
+        elif op == "ask":  # an agent asks through `pointe mcp` (asks.py); --session names the agent
+            d.ASKS.open(cmd["text"], [], cmd.get("session") or "Codex in billing")
         elif op == "stop":
             self.done.set()
             return {"stopped": True}
@@ -301,7 +304,9 @@ class Sim:
         elif op == "show":
             return {"active": d.REGISTRY.active.name if d.REGISTRY.active else None, "mode": d.REGISTRY.mode,
                     "delegations": self.delegations, "conversation": d.state.conversation,
-                    "needs": {s.name: s.needs for s in self.sessions.values()}}
+                    "needs": {s.name: s.needs for s in self.sessions.values()},
+                    "asks": [{"asker": a.asker, "question": a.question, "outcome": a.outcome, "answer": a.text}
+                             for a in d.ASKS.asks.values()]}
         await asyncio.sleep(1.0)  # the follower polls the transcript
         await self.settle()
         return {"events": self.drain()}
@@ -450,7 +455,7 @@ def main() -> None:
     serve_p.add_argument("--scenario", required=True)
     serve_p.add_argument("--sock", required=True, dest="sock")
     serve_p.add_argument("--front", default="brain", choices=["live", "brain"])
-    for op in ("user", "final", "wrote", "typed", "tool", "wait", "show", "record", "stop"):
+    for op in ("user", "final", "wrote", "typed", "tool", "ask", "wait", "show", "record", "stop"):
         c = sub.add_parser(op)
         c.add_argument("positional", nargs="?")
         c.add_argument("--text")
