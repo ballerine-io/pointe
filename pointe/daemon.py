@@ -6179,11 +6179,14 @@ def _actions_pending_view() -> dict | None:
                                         "expires_in": round(newsession.CONFIRM_SECS - (time.time() - pending[0]))}
 
 
-async def _say_exactly(line: str, tag: str, readback: bool = False) -> None:
+async def _say_exactly(line: str, tag: str, readback: bool = False, room: bool = False) -> None:
     """Fixed words, said as they are: a read-back the yes then answers. Only the brain front says the daemon's own
-    words; a realtime model words them itself, so a read-back it says takes a tap, never a spoken yes."""
+    words; a realtime model words them itself, so a read-back it says takes a tap, never a spoken yes. `room`: the line
+    holds a meeting's words (its action items): the call record keeps only its length."""
     if state.conn is None:
         return
+    if room:
+        CALL_RECORD.room(line)
     if FRONT == "brain" and state.front is not None:
         await state.conn.injector.inject(f"[{tag}; said to the user, by the daemon] {line} Do not say it again.", False)
         await state.front._speak(line)
@@ -6275,7 +6278,7 @@ async def _meeting_actions_words(text: str) -> bool:
     line = _actions_line(found[0], items)
     state.pending_actions = (time.time(), found[0].id, meetings.action_items_text(done, NOTES), line)
     logger.info(f"action items read back: {len(items)} for {found[0].name}")
-    await _say_exactly(line, "action items read back", readback=True)
+    await _say_exactly(line, "action items read back", readback=True, room=True)
     return True
 
 

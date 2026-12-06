@@ -141,6 +141,7 @@ def test_a_calls_file_is_named_by_its_start_in_utc(tmp_path):
     record = callrecord.CallRecord(tmp_path / "calls")
     record.start(1_765_000_000.0)
     assert record.path.name == clock.strftime("%Y-%m-%dT%H%M%SZ.jsonl", clock.gmtime(1_765_000_000.0))
+    record.said("user", "hello")
     record.start(1_765_000_000.0)  # a second call in the same second
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d{6}Z-2\.jsonl", record.path.name)
 
@@ -286,3 +287,56 @@ def test_a_meetings_action_items_sent_after_it_ended_keep_their_target_and_lengt
     send_line = lines(record)[-1]
     assert send_line["to"] == ["billing"] and send_line["meeting"] is True and send_line["chars"] > 0
     assert "Dana" not in record.path.read_text()
+
+
+
+def test_the_action_items_read_back_after_a_meeting_keep_only_their_length(d, monkeypatch, tmp_path):  # noqa: F811
+    record = _recorded(d, monkeypatch, tmp_path)
+    record.start()
+    target = add(d, "s1", "billing")
+    d.state.conn = fake_conn()
+    spoken = []
+
+    async def speak(text, request_id=None):  # BrainFront._speak's bookkeeping, without the audio
+        spoken.append(text)
+        d._bot_says(text, request_id)
+
+    monkeypatch.setattr(d.state, "front", type("Front", (), {"_speak": staticmethod(speak)})())
+    monkeypatch.setattr(d, "FRONT", "brain")
+    line = d._actions_line(target, [{"what": "Dana moves the launch to March", "due": "Friday"}])
+    asyncio.run(d._say_exactly(line, "action items read back", readback=True, room=True))
+    assert spoken == [line]
+    said = [x for x in lines(record) if x["kind"] == "pointe"]
+    assert said and said[-1]["meeting"] is True and said[-1]["chars"] == len(line) and "text" not in said[-1]
+    assert "Dana" not in record.path.read_text()
+
+
+def test_the_send_the_action_items_command_reads_them_back_as_a_room_line(d, monkeypatch):  # noqa: F811
+    add(d, "s1", "billing")
+    d.state.last_meeting = object()
+    monkeypatch.setattr(d.meetings, "action_items", lambda done, notes: [{"what": "Dana moves the launch to March"}])
+    monkeypatch.setattr(d.meetings, "action_items_text", lambda done, notes: "Dana moves the launch to March")
+    said = []
+
+    async def say_exactly(line, tag, readback=False, room=False):
+        said.append((tag, room))
+
+    monkeypatch.setattr(d, "_say_exactly", say_exactly)
+    assert asyncio.run(d._meeting_actions_words("send the action items to billing"))
+    assert said == [("action items read back", True)]
+
+
+def test_a_call_that_said_nothing_leaves_no_file(tmp_path):
+    record = callrecord.CallRecord(tmp_path / "calls")
+    record.start()
+    path = record.path
+    record.end()
+    assert not path.exists()
+    record.start(1_765_000_000.0)
+    path = record.path
+    record.start(1_765_000_060.0)  # it came back without an end
+    assert not path.exists() and record.path != path
+    record.said("user", "hello")
+    kept = record.path
+    record.end()
+    assert kept.exists()

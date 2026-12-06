@@ -42,9 +42,12 @@ class CallRecord:
         self.targets: dict[int, list[str]] = {}
         self._failed = False
         self._cut = False
+        self._room: set[str] = set()  # lines Pointe is about to say that hold a meeting's words (room)
+        self._wrote = False
 
     def start(self, now: float | None = None) -> None:
         now = time.time() if now is None else now
+        self.end()  # a call that came back without its end: the last one's file, if empty, goes
         stamp = time.strftime("%Y-%m-%dT%H%M%SZ", time.gmtime(now))
         try:
             self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -60,19 +63,31 @@ class CallRecord:
                     break
                 except FileExistsError:
                     n += 1
-            self.path, self._failed, self._cut = path, False, False
+            self.path, self._failed, self._cut, self._wrote = path, False, False, False
         except OSError as e:
             self.path = None
             logger.warning(f"call record: not started ({type(e).__name__})")
 
     def end(self) -> None:
+        """A call that wrote nothing leaves no file: a run of reconnects would push real calls out of the newest KEEP."""
+        if self.path is not None and not self._wrote:
+            self.path.unlink(missing_ok=True)
         self.path = None
+        self._room.clear()
+
+    def room(self, text: str) -> None:
+        """`text`, when Pointe says it, holds a meeting's words (the action items read back after it): kept as their
+        length only, as a meeting's lines are."""
+        self._room.add(text.strip())
 
     def said(self, who: str, text: str, meeting: bool = False) -> None:
         if not text.strip():
             return
-        kind = "user" if who == "user" else "pointe"
-        self._write({"kind": kind, "meeting": True} if meeting else {"kind": kind, "text": mask(text.strip())})
+        kind, text = "user" if who == "user" else "pointe", text.strip()
+        if text in self._room:
+            self._room.discard(text)
+            meeting = True
+        self._write({"kind": kind, "meeting": True, "chars": len(text)} if meeting else {"kind": kind, "text": mask(text)})
 
     def sent(self, message: str, to: list[str], how: str, turn: int | None = None, meeting: bool = False,
              shown: list[str] | None = None) -> None:
@@ -103,6 +118,7 @@ class CallRecord:
                     self._cut = True
                     text = _line({"t": round(time.time(), 3), "kind": "cut"})
                 f.write(text)
+                self._wrote = True
         except OSError as e:
             if not self._failed:  # once per call: the call goes on without it
                 logger.warning(f"call record: a line was not written ({type(e).__name__})")
