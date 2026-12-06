@@ -12,6 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(Path(__file__).resolve().parent)]
 import vendors  # noqa: E402
+import page_rig  # noqa: E402
 from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
@@ -23,7 +24,12 @@ SHOWN = """[document.getElementById('state').textContent, document.getElementByI
   document.getElementById('connect-why').classList.contains('bad'), document.body.innerText]"""
 
 
-def _run(script, no_voice=NO_VOICE):
+def _run(script, no_voice=NO_VOICE, phone=False, monkeypatch=None):
+    if phone:  # the page as a paired phone opens it, through the Mac's HTTPS listener (remotePage)
+        html = page_rig.page_html()
+        monkeypatch.setattr(page_rig, "page_html", lambda: html.replace(
+            "const remotePage = location.protocol === 'https:';", "const remotePage = true;"))
+
     async def run():
         stub = await StubMac().start()
         stub.status = {**fixture(sessions=2), "no_voice": no_voice}
@@ -54,7 +60,50 @@ def test_its_button_opens_the_key_window_on_the_mac_and_never_dials():
         return body, stub.calls, await page.eval("[call.state, document.getElementById('problem').textContent]")
     body, calls, (state, problem) = _run(script)
     assert body == [{"vendor": "gemini"}] and calls == [] and state == "off"
-    assert "window opened on the Mac" in problem
+    assert problem == "A window opened on the Mac: paste the key there. Pointe checks it and restarts."
+
+
+def test_the_button_is_a_key_and_nothing_says_connect_first():
+    async def script(stub, page):
+        return await page.eval("""[document.querySelector('#connectbtn svg path').getAttribute('d'),
+          document.getElementById('mic').title, document.getElementById('keyhint').textContent,
+          document.getElementById('connect-hint').textContent]""")
+    icon, mic, keyhint, hint = _run(script)
+    assert icon.startswith("M12.65 10"), "the key, not the phone"
+    assert mic == keyhint == "Add a voice first" and hint == "Once Pointe has a voice, tap the keyboard to type"
+
+
+def test_with_a_voice_the_button_is_the_phone_again():
+    async def script(stub, page):
+        return await page.eval("document.querySelector('#connectbtn svg path').getAttribute('d')")
+    assert _run(script, no_voice=None).startswith("M6.6 10.8")
+
+
+def test_the_note_after_add_a_voice_is_neutral_and_goes_when_the_page_is_back_in_front():
+    async def script(stub, page):
+        await page.eval("document.getElementById('connectbtn').click()")
+        await stub.posted("/voice/key", 1)
+        await asyncio.sleep(0.5)
+        neutral = await page.eval("document.getElementById('problem').classList.contains('note')")
+        await page.eval("window.dispatchEvent(new Event('focus'))")
+        rechecked = await stub.posted("/voice/recheck", 1)
+        await asyncio.sleep(0.6)
+        return neutral, rechecked, await page.eval("document.getElementById('problem').textContent")
+    neutral, rechecked, after = _run(script)
+    assert neutral, "a step, not a problem: not in the accent colour"
+    assert rechecked == [{}] and after == "", "the key window closed: its note goes, and Pointe looks for the key"
+
+
+def test_on_a_paired_phone_the_stage_says_where_and_offers_no_button(monkeypatch):
+    async def script(stub, page):
+        shown = await page.eval(SHOWN)
+        await page.eval("window.dispatchEvent(new Event('focus'))")
+        await asyncio.sleep(0.6)
+        return shown, [path for path, _, _ in stub.posts]
+    (state, title, why, button, pill, hidden, bad, text), posts = _run(script, phone=True, monkeypatch=monkeypatch)
+    assert state == title == "Add a voice" and hidden and not bad
+    assert why == "Add a voice on the Mac: Add a voice on its page or in the Pointe app, or pointe key gemini."
+    assert "/voice/recheck" not in posts and "/voice/key" not in posts, "the Mac refuses both from a phone: nothing asked"
 
 
 def test_a_dial_by_any_other_way_is_not_started_either():

@@ -148,6 +148,10 @@ GROUPS: list[tuple[str, list[Feature]]] = [
     ("The call", [
         F("call.connect", "Connect, Try again, Cancel and Hang up, with the reason a call did not start",
           web=['id="connectbtn"', 'id="hangup"', "CONNECT_COPY"], swift=[ident("connectButton"), r"ConnectCopy\.|MacCopy\.tryAgain"]),
+        F("call.add-voice", "With no model key, Add a voice in place of Connect: the key window on the Mac, looked for again in front",
+          web=[r"addVoice: 'Add a voice'", r"postSafe\('/voice/key', \{vendor\}\)", r"postSafe\('/voice/recheck'"],
+          ios="the key is added on the Mac; the stage says where",
+          mac=[r'(?<!public )static let addVoice = "Add a voice"', r"connectLabel\(phase:", r"call\.recheckVoice\(\)"]),
         F("call.redial", "A dropped call is redialled; a refused or idle-ended one is not, and says why",
           web=["e.code === 4409", "idleHangup"], swift=[r"func refusal\(|static func refusal", "idleHangup"]),
         F("call.resume", "A dropped link comes back on the same call: its token in the hello, the copy while it does",
@@ -678,6 +682,8 @@ LINUX_BRANCHES: dict[str, Branch] = {
                            "cannot tell a missing item from a locked keyring; saving fails while it is locked)", "agents.add"),
     "harnesses/openclaw.py:<module>": B("path", "the words for approving an OpenClaw device say \"this computer\", not "
                                         "\"this Mac\"", "agents.list"),
+    "vendors.py:store_name": B("path", "a key the login keyring will not give is said as the login keyring's, not the "
+                               "Keychain's", "keys.status"),
     "vendors.py:from_store": B("path", "keys are read from the Secret Service (secret-tool), not the Keychain", "keys.status"),
     "vendors.py:_stored": B("path", "only Pointe's own key names are read: the pre-release names are a Mac Keychain history",
                             "keys.status"),
