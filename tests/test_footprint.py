@@ -477,7 +477,7 @@ def test_keychain_items_are_found_by_name_only():
 
 def test_only_names_of_pointes_own_shapes_are_deleted_and_another_pointe_name_is_only_listed(box, capsys):
     """Pointe's items: pointe.<vendor>-api-key, pointe.agent.*, pointe.<12 hex>.*, pointe.sink.*, and the Mac app's
-    io.ballerine.pointe.* (its phone pairings, one item per machine). Any other name starting with pointe. may be
+    io.ballerine.pointe.* (its pairings with other machines, one item per machine). Any other name starting with pointe. may be
     another tool's: listed as shared, with how to remove it, and never deleted here."""
     import uninstall
 
@@ -487,7 +487,9 @@ def test_only_names_of_pointes_own_shapes_are_deleted_and_another_pointe_name_is
         ("io.ballerine.pointe.pairing", "mac-studio.7860"), ("io.ballerine.pointe.pairing", None),
         ("pointe.agent.My Claw", None), ("pointe.gemini-api-key", None)]
     shown = "\n".join(footprint.report())
-    assert "io.ballerine.pointe.pairing (a phone pairing the Mac app saved, for mac-studio.7860)" in shown
+    assert ("io.ballerine.pointe.pairing (the Mac app's pairing with the machine mac-studio.7860: it opens a microphone "
+            "into that machine's sessions; macOS may ask for your password to delete it)") in shown, shown
+    assert "phone pairing" not in "\n".join(i.what for i in groups["keys"])
     unknown = [i for i in footprint.plan()["shared"] if "pointe.notes-sync" in i.what]
     assert len(unknown) == 1 and unknown[0].by_hand and not unknown[0].keychain
     assert [i for i in groups["by_hand"] if "pointe.notes-sync" in i.what] and "pointe.notes-sync" not in [

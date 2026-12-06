@@ -111,7 +111,9 @@ def _in_keychain(name: str) -> bool:
         return False
 
 
-APP_PAIRING = "io.ballerine.pointe.pairing"  # PairingStore.service: the Mac app's phone pairings, one item per machine
+# PairingStore.service: the Mac app's pairings with other machines (MacShell.swift, when it redeems an invite), one item
+# per machine, its account the machine
+APP_PAIRING = "io.ballerine.pointe.pairing"
 # Pointe's own item names; another name starting with "pointe." may be another tool's, and is only listed
 OWN_ITEMS = (rf"pointe\.(?:{'|'.join(KEY_VENDORS)})-api-key", r"pointe\.agent\..+", r"pointe\.[0-9a-f]{12}\..+",
              r"pointe\.sink\..+", r"io\.ballerine\.pointe\..+")
@@ -169,10 +171,12 @@ def saved_agents() -> list[str]:
     return [a["name"] for a in agents or [] if isinstance(a, dict) and isinstance(a.get("name"), str)]
 
 
-def _key_label(name: str) -> str:
-    """What a Keychain item of Pointe's holds, from its name alone."""
+def _key_label(name: str, account: str | None = None) -> str:
+    """What a Keychain item of Pointe's holds, from its name (and a pairing's account, the machine)."""
     if name == APP_PAIRING:
-        return "a phone pairing the Mac app saved"
+        machine = f"the machine {account}" if account else "a machine (saved before the app named each)"
+        return (f"the Mac app's pairing with {machine}: it opens a microphone into that machine's sessions; macOS may "
+                f"ask for your password to delete it")
     if name.startswith("io.ballerine.pointe."):
         return "saved by the Mac app"
     if name in SINK_LABELS:
@@ -191,7 +195,7 @@ def _key_label(name: str) -> str:
 def key_items(in_keychain) -> tuple[list[Item], list[Item]]:
     """Pointe's items in the Keychain, and the other names starting with "pointe." found there. Pointe's: the vendor
     keys, this folder's agents' credentials and device keys (agents.json names them), and every item whose name has one
-    of OWN_ITEMS' shapes (an agent removed by hand, a second state folder's agents, the Mac app's phone pairings), found
+    of OWN_ITEMS' shapes (an agent removed by hand, a second state folder's agents, the Mac app's pairings with other machines), found
     by name, so none is left once agents.json has gone with the state folder. The others may be another tool's: listed,
     with how to remove one, and never deleted here."""
     store = "Keychain item" if sys.platform == "darwin" else "Keyring item"
@@ -204,7 +208,8 @@ def key_items(in_keychain) -> tuple[list[Item], list[Item]]:
     found += [(n, a if n == APP_PAIRING else None) for n, a in scanned if is_pointes(n)]
     found = list(dict.fromkeys(found))
     found.sort(key=lambda e: (e[0] != APP_PAIRING, e[0] if e[0] == APP_PAIRING else "", e[1] is None))  # accounts first
-    own = [Item(f"{store} {n} ({_key_label(n)}{', for ' + a if a else ''})", keychain=n, account=a) for n, a in found]
+    own = [Item(f"{store} {n} ({_key_label(n, a)}{', for ' + a if a and n != APP_PAIRING else ''})", keychain=n, account=a)
+           for n, a in found]
     if sys.platform == "darwin":
         how = 'security delete-generic-password -s "{}", if it is Pointe\'s'
     else:
