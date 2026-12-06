@@ -58,6 +58,8 @@
     app: version => `Open the iPhone app (needs iPhone app ${version} or newer)`,
     saved: store => `Saved. Secrets are in your ${store}.`,
     removed: store => `Removed from your ${store}.`,
+    off: name => `${name} is off: it cannot send without it.`,
+    stopped: (name, why) => `${name} stopped: ${why}.`,
     secretSaved: 'Saved: paste to replace',
     elsewhere: "Set this up on the computer's own page.",
     failed: 'Not saved: the computer did not answer.',
@@ -65,7 +67,7 @@
     hosts: hosts => hosts.length ? `Sends to: ${hosts.join(', ')}.` : 'Sends to nothing now: every sink is off.',
   };
   document.addEventListener('DOMContentLoaded', () => {
-    const c = SINKS_COPY, names = ['ntfy', 'telegram', 'webhook'];
+    const c = SINKS_COPY, names = ['ntfy', 'telegram', 'webhook'], label = {ntfy: 'ntfy', telegram: 'Telegram', webhook: 'The webhook'};
     let topicNew = false, store = 'Keychain';
     $('sink-note').textContent = c.note;
     $('sink-readout-warn').textContent = c.readout;
@@ -92,7 +94,8 @@
         $(id).closest('.sink-secret').querySelector('[data-remove]').toggleAttribute('data-hidden', !has);
       }
       if (v.webhook.host) $('sink-webhook-url').placeholder = `${c.secretSaved} (${v.webhook.host})`;
-      say(c.hosts(v.hosts || []) + (v.at_computer === false ? ' ' + c.always : ''));
+      const stopped = names.filter(n => v[n].stopped).map(n => ' ' + c.stopped(label[n], v[n].stopped)).join('');
+      say(c.hosts(v.hosts || []) + (v.at_computer === false ? ' ' + c.always : '') + stopped);
       toggle();
     }
     async function load() {
@@ -106,7 +109,8 @@
       try { r = await fetch('/voice/sinks', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}); } catch (e) {}
       if (!r) return say(c.failed);
       if (!r.ok) return say(await r.text());
-      fill(await r.json()); say(`${done(store)} ${$('sink-status').textContent}`);
+      const v = await r.json();
+      fill(v); say(`${done(store, v)} ${$('sink-status').textContent}`);
       return true;
     }
     function secret(id) { const v = $(id).value.trim(); return v ? v : undefined; }
@@ -135,8 +139,9 @@
     $('sink-test').addEventListener('click', test);
     // Remove: the one secret, from the Keychain; the rest of the card is not saved with it.
     $('sinks').querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {
-      const [sink, field] = b.dataset.remove.split('.');
-      post({[sink]: {[field]: ''}}, c.removed);
+      const [sink, field] = b.dataset.remove.split('.'), wasOn = $(`sink-${sink}-on`).checked;
+      // A sink that cannot send without this one is turned off with it (sinks.py prepare), and the card says so.
+      post({[sink]: {[field]: ''}}, (store, v) => c.removed(store) + (wasOn && !v[sink].on ? ' ' + c.off(label[sink]) : ''));
     }));
     // Loaded each time Settings opens, as the approvals record is: another screen may have changed it.
     let open = false;

@@ -260,8 +260,8 @@ choose. The code is <code>pointe/sinks.py</code>; the tests are <code>tests/test
   the iPhone app shows messages only when iOS lets it check.</p>
 </li>
 <li>
-<p>The access token is kept with the server it was given for: change the server and the token is deleted, never sent to
-  the new one.</p>
+<p>The access token is kept with the server it was given for (its host and port): change either and the token is deleted,
+  never sent to the new server.</p>
 </li>
 </ul>
 <h3 id="the-rules">The rules</h3>
@@ -278,8 +278,8 @@ choose. The code is <code>pointe/sinks.py</code>; the tests are <code>tests/test
   credential-like or hidden (the rule above): such a request sends only the fixed words.</p>
 </li>
 <li>
-<p><strong>No link a message did not choose</strong>: an address in a message is broken (<code>https[:]//</code>, <code>www[.]</code>), so neither a chat
-  nor a phone makes a link of an agent's words. In a webhook's <code>text</code>, <code>&amp;</code>, <code>&lt;</code> and <code>&gt;</code> are escaped (no Slack
+<p><strong>No link a message did not choose</strong>: an address in a message is broken (<code>https[:]//</code>, <code>www[.]</code>), and in the read-out
+  form a bare name too (<code>evil[.]example</code>), so neither a chat nor a phone makes a link of an agent's words. In a webhook's <code>text</code>, <code>&amp;</code>, <code>&lt;</code> and <code>&gt;</code> are escaped (no Slack
   <code>&lt;!channel&gt;</code>, no <code>&lt;https://…|label&gt;</code>); its <code>content</code> allows no Discord mention.</p>
 </li>
 <li>
@@ -304,13 +304,18 @@ choose. The code is <code>pointe/sinks.py</code>; the tests are <code>tests/test
 <p><strong>Secrets in the Keychain</strong> (the login keyring on Linux): the ntfy token, the bot token, the webhook URL (a Slack or
   Discord webhook URL is itself the credential) and the signing secret. <code>prefs.json</code> holds only the switches, the ntfy
   server and topic, the chat id and the link, and these change only through <code>POST /voice/sinks</code>, from the owner's page
-  and app. Turning a sink off keeps its secrets; <strong>Remove</strong> beside each deletes it. <code>pointe uninstall</code> removes them all.</p>
+  and app. Turning a sink off keeps its secrets; <strong>Remove</strong> beside each deletes it, and turns Telegram or the webhook
+  off when it removes what that sink cannot send without (the card says so). <code>pointe uninstall</code> removes them all. A
+  Keychain that does not answer (locked) is not read as "no secret": what waits is held until it answers.</p>
 </li>
 <li>
 <p><strong>A post not reached</strong> (a network error, a 408, 429 or 5xx) is tried again after 5, 15, 45, 120 and 300 seconds and
   then every 10 minutes, for as long as the item waits, in its own task: the daemon never waits for a sink. A
-  <code>Retry-After</code> longer than that is honoured. Turned off, or moved to another host, a sink is not tried again; a locked
-  Keychain holds every message until it opens. A refusal (another 4xx) is not tried again: the test says what to check
+  <code>Retry-After</code> header is honoured up to 10 minutes (the header only: a reply's body, Telegram's <code>retry_after</code> in it
+  included, is never read). Turned off, or moved to another host, a sink is not tried again; a locked Keychain holds
+  every message until it opens. After a long absence, a sink sends at most 5 messages every 5 seconds, oldest first.
+  After 10 server errors (5xx) in a row a sink is stopped, as a refusal is: the card says so, and it sends again once
+  its settings are saved or <strong>Send a test</strong> is pressed. A refusal (another 4xx) is not tried again: the test says what to check
   (401 or 403, the token; 404, the address); the log names the sink and the status, never the URL or the token.</p>
 </li>
 <li>
@@ -355,7 +360,8 @@ An <code>agent_reply</code> is an agent's unheard reply with no call up, id <cod
 <li>Pref <code>alerts.watch_approve</code> (default false) in <code>GET/POST /voice/prefs</code>.</li>
 <li>
 <p><code>GET /voice/sinks</code> (owner only): <code>{ntfy: {on, server, topic, subscribe, public, token}, telegram: {on, chat, token},
-  webhook: {on, host, secret}, readout, link, app_with_link, at_computer, keychain, hosts}</code>. <code>token</code> and <code>secret</code> say
+  webhook: {on, host, secret}, readout, link, app_with_link, at_computer, keychain, hosts}</code>; each sink also has
+  <code>stopped</code>, why it stopped after server errors, or "". <code>token</code> and <code>secret</code> say
   whether one is saved (null while that sink is off: its Keychain item is not read); <code>public</code>: the server is ntfy.sh;
   <code>at_computer</code>: whether this computer can tell you are at it (false on Linux); <code>hosts</code>: what the sinks contact now.</p>
 </li>

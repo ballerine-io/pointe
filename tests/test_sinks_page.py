@@ -66,7 +66,8 @@ class _SinksMac(StubMac):
         body = await request.json()
         self.saves.append(body)
         if body.get("telegram", {}).get("token") == "":
-            self.view["telegram"]["token"] = False
+            self.view["telegram"].update(token=False, on=False)
+            self.view["ntfy"]["stopped"] = "refused (10 server errors in a row: check the server, then Send a test)"
         elif "telegram" in body:
             self.view["telegram"] = {"on": body["telegram"]["on"], "chat": body["telegram"]["chat"], "token": True}
             self.view["hosts"] = ["api.telegram.org", "ntfy.sh"]
@@ -121,4 +122,5 @@ def test_the_card_shows_the_topic_and_saves_a_secret_it_never_shows_again():
     assert "token" not in saves[0]["ntfy"], "an empty secret field sends nothing: the saved one stays"
     assert after[0] == "" and after[1].startswith("Saved") and "api.telegram.org" in after[2]
     assert saves[1] == {"telegram": {"token": ""}}, "Remove sends that one secret, nothing else"
-    assert removed[0] is True and removed[1].startswith("Removed from your Keychain.")
+    assert removed[0] is True and removed[1].startswith("Removed from your Keychain. Telegram is off: it cannot send without it.")
+    assert removed[1].endswith("ntfy stopped: refused (10 server errors in a row: check the server, then Send a test).")
