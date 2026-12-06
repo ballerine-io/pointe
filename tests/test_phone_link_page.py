@@ -91,10 +91,13 @@ def test_the_page_says_when_tailscale_was_not_added_and_why():
         const a = document.getElementById('ph-beside').textContent;
         phoneBesideSaid({added: 'mac.tail1234.ts.net', note: null});
         const b = document.getElementById('ph-beside').textContent;
+        phoneBesideSaid({added: 'mac.tail1234.ts.net', note: 'iPhone app 0.12.6 and earlier check the name.'});
+        const c = document.getElementById('ph-beside').textContent;
         phoneBesideSaid(null);
-        return [a, b, document.getElementById('ph-beside').hidden];
+        return [a, b, document.getElementById('ph-beside').hidden, c];
     })()"""))
     assert got[0].startswith("Tailscale is not added") and "mac.tail1234.ts.net" in got[1] and got[2] is True, got
+    assert "mac.tail1234.ts.net" in got[3] and got[3].endswith("iPhone app 0.12.6 and earlier check the name."), got
 
 
 def test_a_page_on_the_phone_that_loses_its_mac_says_why_and_what_to_do():

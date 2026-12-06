@@ -71,9 +71,11 @@ def test_the_route_paired_before_is_recommended_and_switching_says_it_makes_a_ne
     assert found["current"] == "pointe.example.internal"
     assert here["current"] and here["recommended"] and here["usable"] and not here["new_certificate"]
     assert "100.96.0.7" in here["words"]
-    assert not routes[("tailscale", TS[0])]["new_certificate"], "the certificate named this Mac's Tailscale when made"
+    assert routes[("tailscale", TS[0])]["new_certificate"], "a host route's certificate never names this Mac's Tailscale"
     typed = by_kind(pair.routes("public.example.com"))[("host", "public.example.com")]
     assert typed["new_certificate"]  # the paired phone and machines would have to pair again
+    pair.setup("192.168.1.20", "192.168.1.20", kind="wifi")
+    assert not by_kind(pair.routes())[("tailscale", TS[0])]["new_certificate"], "a Wi-Fi one does: Anywhere keeps the pin"
 
 
 def test_a_typed_name_that_resolves_to_a_private_address_is_offered_on_loopback(pair):
@@ -379,16 +381,35 @@ def test_anywhere_adds_tailscale_beside_the_wifi_with_the_same_certificate(world
     assert world.listener.restarts == restarts + 1, "already there: nothing restarts"
 
 
-def test_a_certificate_that_does_not_name_tailscale_is_kept_and_the_page_says_why(world):
-    """A certificate from before names only the Wi-Fi: adding Tailscale under it would fail on the phone (the name check),
-    and a new one unpairs every phone. Nothing changes, and the page says so and what to do."""
+def test_a_certificate_that_does_not_name_tailscale_still_gets_it_beside_and_the_page_says_older_apps_may_pair_again(world):
+    """The app trusts the pinned certificate on any route; older versions check the name, and try Tailscale only after
+    the Wi-Fi fails, so they fail away from home as before. The route is added under the same pin, with that said."""
     page(world).post("/voice/phone/invite", json={"kind": "wifi"})
     world.pair._certificate(["192.168.1.20"])
     pin = world.pair.fingerprint()
     made = page(world).post("/voice/phone/invite", json={"kind": "wifi", "beside": "tailscale"}).json()
-    assert [r["kind"] for r in world.pair.route_list()] == ["wifi"] and world.pair.fingerprint() == pin
-    assert made["beside"]["added"] is None
-    assert "does not name" in made["beside"]["note"] and "pairs again" in made["beside"]["note"], made["beside"]
+    assert [r["kind"] for r in world.pair.route_list()] == ["wifi", "tailscale"] and world.pair.fingerprint() == pin
+    assert made["beside"]["added"] == TS[0]
+    note = made["beside"]["note"]
+    assert "iPhone app 0.12.6 and earlier" in note and "pair again" in note and "rotate" not in note, note
+
+
+def _named(world) -> set[str]:
+    from cryptography import x509
+    from cryptography.hazmat.primitives import serialization
+    from phone_check import names_in
+    der = x509.load_pem_x509_certificate((world.state / "tls" / "cert.pem").read_bytes())
+    return names_in(der.public_bytes(serialization.Encoding.DER))
+
+
+@pytest.mark.parametrize("kind", ["host", "public"])
+def test_a_name_routes_certificate_never_names_this_macs_own_addresses(world, kind):
+    """The certificate is read before any pairing, on every address the listener has: a Twingate or public name must not
+    carry the Mac's Wi-Fi address or its Tailscale name (which often holds the owner's name)."""
+    world.pair.setup("kite.example.internal", "127.0.0.1", kind=kind)
+    assert _named(world) == {"kite.example.internal"}
+    world.pair.rotate()
+    assert _named(world) == {"kite.example.internal", "127.0.0.1"}, "rotate names the routes, not this Mac's addresses"
 
 
 def test_tailscale_is_not_added_under_a_live_call_and_the_page_says_when(world):

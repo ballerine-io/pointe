@@ -32,7 +32,8 @@
   // After the code: Tailscale added beside the route, or why not (the certificate, a call on, Tailscale off here).
   function phoneBesideSaid(b) {
     const box = $('ph-beside');
-    box.textContent = !b ? '' : b.added ? `Tailscale (${b.added}) is added beside it: away from this Wi-Fi the phone uses it.` : (b.note || '');
+    const added = b && b.added ? `Tailscale (${b.added}) is added beside it: away from this Wi-Fi the phone uses it.` : '';
+    box.textContent = !b ? '' : [added, b.note || ''].filter(Boolean).join(' ');
     box.hidden = !box.textContent;
   }
   (() => {
