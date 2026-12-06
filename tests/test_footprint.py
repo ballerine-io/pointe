@@ -630,6 +630,20 @@ def test_voice_connector_labels_its_container_with_the_label_footprint_removes_b
     assert f"--label {footprint.CONNECTOR_LABEL}" in run and footprint.CONNECTOR_LABEL == "io.ballerine.pointe=voice-connector"
 
 
+@pytest.mark.parametrize("where", [".local/bin", ".claude/local", ".npm-global/bin", ".volta/bin", ".bun/bin",
+                                   ".nvm/versions/node/v22.3.0/bin"])
+def test_uninstall_finds_claude_wherever_pointe_claude_plugin_does(box, where):
+    """bin/pointe-claude-plugin adds the plugin with the claude it finds off the PATH too (a Mac app's PATH is short);
+    uninstall must find that claude to take the plugin out again."""
+    plugin = (ROOT / "bin" / "pointe-claude-plugin").read_text()
+    assert f'$HOME/{where.split("/v")[0] if "nvm" in where else where}' in plugin.replace('"$HOME"/', "$HOME/")
+    (box.home / where).mkdir(parents=True)
+    (box.home / where / "claude").write_text("#!/bin/sh\n")
+    (box.home / where / "claude").chmod(0o755)
+    box.monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    assert footprint._claude() == str(box.home / where / "claude")
+
+
 # ---------- every path in the source is either listed or only read ----------
 
 # A path under HOME that the source names but Pointe never writes, and why. A path written outside the state folder
@@ -638,6 +652,9 @@ READ_ONLY = {
     ".claude": "Claude Code's folder: transcripts and settings are read (harnesses/claude_code.py, discovery.py)",
     ".claude/local/claude": "where Claude Code's installer puts claude: run by uninstall",
     ".local/bin/claude": "the same",
+    ".npm-global/bin/claude": "where npm puts claude: run by uninstall, as by pointe-claude-plugin",
+    ".volta/bin/claude": "where Volta puts claude: the same",
+    ".bun/bin/claude": "where Bun puts claude: the same",
     ".codex": "Codex's folder: its app-server socket is connected to (harnesses/codex.py)",
     ".config/opencode/service.json": "OpenCode's own service file, read for its address (harnesses/opencode.py)",
     ".local/bin": "on the PATH of each script, so uv and pointe are found; the folder itself is not written",

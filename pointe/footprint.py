@@ -217,12 +217,18 @@ def _hf_models() -> list[str]:
 
 
 def _claude() -> str | None:
-    """The claude CLI: on the PATH, else where Claude Code's own installers put it. A desktop-app install or a shell
-    alias has none on the PATH, and the plugin was then never listed, yet "Pointe is removed" was said."""
+    """The claude CLI: on the PATH, else where bin/pointe-claude-plugin looks for it (Claude Code's installers, npm,
+    Volta, Bun, nvm; Homebrew and /usr/local for this account's own HOME only). A desktop-app install or a shell alias
+    has none on the PATH, and the plugin was then never listed, yet "Pointe is removed" was said."""
     found = shutil.which("claude")
     if found:
         return found
-    for path in (home() / ".claude" / "local" / "claude", home() / ".local" / "bin" / "claude"):
+    nvm = sorted(home().glob(".nvm/versions/node/*/bin/claude"), reverse=True,
+                 key=lambda p: [int(n) for n in re.findall(r"\d+", p.parts[-3])])
+    places = [home() / ".local" / "bin" / "claude", home() / ".claude" / "local" / "claude",
+              home() / ".npm-global" / "bin" / "claude", home() / ".volta" / "bin" / "claude", home() / ".bun" / "bin" / "claude",
+              *nvm, *([Path("/opt/homebrew/bin/claude"), Path("/usr/local/bin/claude")] if _real_home() else [])]
+    for path in places:
         if path.is_file() and os.access(path, os.X_OK):
             return str(path)
     return None

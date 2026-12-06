@@ -1074,6 +1074,9 @@
    "headers": {},
    "body": {},
    "body_keys": {
+    "beside": {
+     "required": false
+    },
     "cancel": {
      "required": false
     },
@@ -1338,6 +1341,33 @@
      "required": false
     }
    }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/sinks",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/sinks",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/sinks/test",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
   },
   {
    "method": "POST",
