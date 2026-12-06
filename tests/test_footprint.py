@@ -1181,3 +1181,11 @@ def test_doctor_shows_the_same_list(box):
     for item in (i for i in footprint.plan()["own"] if i.shown and i.path != box.state):
         assert footprint._shown(item) in lines, item.what
     assert "pointe footprint" in lines
+
+
+def test_the_state_folder_says_it_holds_each_calls_text_record(box):
+    """callrecord.py writes calls/ there: what was said, sent and answered in each call (NEXT.md L10)."""
+    (box.state / "calls").mkdir()
+    (box.state / "calls" / "2026-12-06-090000.jsonl").write_text("{}\n")
+    shown = "\n".join(footprint.report())
+    assert "\n  calls/: 1 call record (" in shown and "each send and each answer to a permission" in shown

@@ -13,7 +13,9 @@
 
 ## Files
 
-Found by looking, not by remembering: each line is a path that exists now. Pointe's own folder is listed first. Then:
+Found by looking, not by remembering: each line is a path that exists now. Pointe's own folder is listed first, with
+the count of call records in its `calls/` (what you and Pointe said in each call, each send and each answer; see
+[How it works](../how-it-works.md)). Then:
 
 | Path | Made by | Removed by `pointe uninstall` |
 |---|---|---|

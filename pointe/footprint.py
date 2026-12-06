@@ -503,10 +503,12 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
         target = Path(os.path.realpath(state()))
         own.append(Item(f"{state()} (a link to {target})", path=state()))
         if target.exists():
-            own.append(Item(f"{target} ({_size(target)}: Pointe's settings, call journal, phone pairings, voiceprint, logs, what the alert sinks sent, "
+            own.append(Item(f"{target} ({_size(target)}: Pointe's settings, call journal, each call's text record, phone pairings, voiceprint, logs, "
+                            f"what the alert sinks sent, "
                             f"reached through the link)", by_hand=f"pointe uninstall removes the link only: rm -r {target}"))
     elif state().exists():
-        own.append(Item(f"{state()} ({_size(state())}: settings, call journal, phone pairings, voiceprint, logs, what the alert sinks sent)",
+        own.append(Item(f"{state()} ({_size(state())}: settings, call journal, each call's text record, phone pairings, voiceprint, logs, "
+                        f"what the alert sinks sent)",
                         path=state()))
     apps = [a for a in (home() / "Applications" / "Pointe.app", system_apps() / "Pointe.app" if system_apps() else None)
             if a is not None and _ours(a)]  # another app may have the same name
@@ -932,7 +934,12 @@ def report(keys: bool = True) -> list[str]:
     groups = plan(keys)
     outside = [i for i in groups["own"] if i.shown and i.path != state()]
     link = f", a link to {os.path.realpath(state())}" if state().is_symlink() else ""
-    out = [f"Pointe's own folder: {_tilde(str(state()) + '/')}{link}" + (f" ({_size(state())})" if state().exists() else " (not made yet)"), ""]
+    out = [f"Pointe's own folder: {_tilde(str(state()) + '/')}{link}" + (f" ({_size(state())})" if state().exists() else " (not made yet)")]
+    calls = sorted((state() / "calls").glob("*.jsonl")) if (state() / "calls").is_dir() else []
+    if calls:  # session content, so said by name: callrecord.py
+        out.append(f"  calls/: {len(calls)} call record{'s' if len(calls) != 1 else ''} ({_size(state() / 'calls')}): what "
+                   f"you and Pointe said in each call, each send and each answer to a permission")
+    out.append("")
     out.append(f"Outside it, {len(outside)} item{'s' if len(outside) != 1 else ''} (pointe uninstall removes these, after asking):")
     out += [f"  {_shown(i)}" for i in outside] or ["  none"]
     if keys:
