@@ -261,6 +261,15 @@ def test_an_asker_whose_name_has_an_inflected_held_word_is_not_named(d, q):
     assert d.ASKS.get(open_ask(client, asker="allowed-list in billing")).asker == "An agent"
 
 
+@pytest.mark.parametrize("asker,shown", [("Codex in allowlist", "Codex in allowlist"),
+                                         ("Codex in approvers-guide", "Codex in approvers-guide"),
+                                         ("approve-bot", "An agent"), ("Codex in allow", "An agent"),
+                                         ("deny in shop", "An agent")])
+def test_a_folder_name_keeps_its_name_unless_a_whole_word_is_held(d, q, asker, shown):
+    client, _ = q
+    assert d.ASKS.get(open_ask(client, asker=asker)).asker == shown
+
+
 def test_controls_and_direction_overrides_are_gone_before_anything_reads_them(d, q):
     client, _ = q
     ask_id = open_ask(client, "Which\u202e esab atad\u202c one?\x07\u2028Really?")
@@ -569,6 +578,14 @@ def test_in_the_inbox_an_agents_question_is_reported_and_never_approvable(d, q):
     assert f'"{d.ASKS.get(ask_id).question}" (its own words)' in shown
     assert "on Pointe's page (pointe open), or by voice" in shown and "in its session" not in shown
     assert '"Build is green." (its own words)' in shown and [r for r in rows if r["item"] == note][0]["notice"]
+
+
+def test_a_dismiss_racing_an_answer_in_flight_is_told_so_not_a_server_error(d, q):
+    client, store = q
+    ask_id = open_ask(client)
+    store.claim(ask_id, digest=d.ASKS.get(ask_id).digest, decision="reply", principal="owner", via="page", text="yes")
+    r = client.post("/voice/attention", json={"id": f"ask:{ask_id}"})
+    assert r.status_code == 409 and "changed" in r.json()["detail"]
 
 
 def test_dismiss_on_any_screens_inbox_closes_the_question_and_the_agent_hears_so(d, q):

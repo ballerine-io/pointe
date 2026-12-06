@@ -51,6 +51,9 @@ SAME_SECS = 60.0  # the same words from the same agent this soon are the same qu
 # Options and the asker's name hold none of these words in any form; a question, only the plain ones: "Was it approved?"
 # and "Is that allowed?" are questions, "Approve it?" and "Allow the push?" ask for a held card's answer.
 _HELD = re.compile(r"^(?:(?:dis|un|pre)?approv|(?:dis)?allow|permit|den(?:y|ies|ied|ying)$)")
+# An agent's or folder's name: whole words only, so "allowlist" keeps its name and "approve-bot" does not.
+_NAMED = re.compile(r"^(?:(?:dis|un|pre)?approv(?:e|es|ed|ing|al|als)|(?:dis)?allow(?:s|ed|ing)?|permit(?:s|ted|ting)?"
+                    r"|den(?:y|ies|ied|ying))$")
 _PLAIN = re.compile(r"^(?:(?:dis|un|pre)?approv(?:e|al|als)|(?:dis)?allow|permit|deny)$")
 _SPELLED = re.compile(r"approv|allow|permit|deni|deny")
 _STRIPPED = re.compile("[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\u2028\u2029]")  # controls, bidi overrides
@@ -72,6 +75,7 @@ COPY = {
     "dismiss": "Dismiss",
     "note": "A question from an agent, in its own words. Your answer goes back to it as words. Pointe does not check "
             "what it does next.",
+    "changed": "That question changed while you looked at it. Look at it again.",
     "about": "{asker} asks you something",  # what a notification, a sink and a lock screen show: never the agent's words
     "notice_about": "{asker} tells you something",
     "spoken": "{asker} asks, in its own words: {question}",
@@ -132,9 +136,10 @@ def skeleton(text: str) -> str:
     return "".join(c for c in folded if not unicodedata.combining(c)).translate(_LOOKALIKE)
 
 
-def says_held_word(text: str, plain: bool = False) -> str:
+def says_held_word(text: str, plain: bool = False, named: bool = False) -> str:
     """The word, as read, when the text says approve, allow, deny or permit in a form a person reads as one of them;
-    else "". `plain`: only the plain forms count (a question's words), not "approved" or "allowed"."""
+    else "". `plain`: only the plain forms count (a question's words), not "approved" or "allowed". `named`: whole
+    words in any form (a name), not a word that only starts with one ("allowlist")."""
     words, spelled, run = re.findall(r"[a-z]+", skeleton(text)), [], ""
     for word in words + [""]:  # letters spelled one at a time ("a p p r o v e", "I d.e.n.y") are read as one run
         if len(word) == 1:
@@ -142,7 +147,7 @@ def says_held_word(text: str, plain: bool = False) -> str:
         elif run:
             spelled.append(run)
             run = ""
-    found = [w for w in words if (_PLAIN if plain else _HELD).match(w)] + [m.group() for r in spelled
+    found = [w for w in words if (_PLAIN if plain else _NAMED if named else _HELD).match(w)] + [m.group() for r in spelled
                                                                              if (m := _SPELLED.search(r))]
     return found[0] if found else ""
 
@@ -151,7 +156,7 @@ def asker_name(raw) -> str:
     """The agent's name as the card shows it: its MCP client name and folder, letters and a few marks, or "An agent".
     A name that says a held card's word ("approve-bot") is not shown."""
     name = " ".join(_ASKER.sub(" ", _clean(raw)).split())[:MAX_ASKER]
-    return name if name and not says_held_word(name) else "An agent"
+    return name if name and not says_held_word(name, named=True) else "An agent"
 
 
 def _clean(text) -> str:
@@ -342,7 +347,12 @@ class Asks:
         ask = self.asks.get(entry_id[4:]) if str(entry_id).startswith("ask:") else None
         if ask is None or not ask.waiting:
             return ask is not None
-        self.answer(ask.id, digest=ask.digest, dismiss=True, via=via)
+        try:
+            self.answer(ask.id, digest=ask.digest, dismiss=True, via=via)
+        except (Refused, attention.Refused):  # an answer from another screen is in flight, or just landed
+            from fastapi import HTTPException
+
+            raise HTTPException(status_code=409, detail=COPY["changed"])
         return True
 
     def answer_by_voice(self, words: str, spoken_at: float, asker: str = "", spent: bool = False) -> dict:

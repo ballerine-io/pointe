@@ -201,8 +201,9 @@ What keeps it safe:
   ([design/attention-items.md](design/attention-items.md)): it takes words or Skip, never Approve. A question with
   the held card's words (approve, approval, allow, deny, permit), also spelled with look-alike letters, single spaced
   letters or hidden characters, is refused, and the refusal names the word, so the agent asks it another way; "Was it
-  approved?" or "Is that allowed?" is a question and is asked. A choice or an agent name with any form of those words
-  (approved, allowed, permitted, denied) is refused, or the name is shown as "An agent"; a permission to run something
+  approved?" or "Is that allowed?" is a question and is asked. A choice with any form of those words (approved,
+  allowed, permitted, denied) is refused; an agent or folder name with one as a whole word is shown as "An agent" (a
+  folder named "allowlist" keeps its name); a permission to run something
   stays the agent's own prompt, which Pointe holds for you as before. The card says your answer goes back as words and
   Pointe does not check what the agent does next.
 - **The agent's words are data.** A question is at most 500 characters and up to 6 choices of 80. The voice model
