@@ -605,7 +605,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
         F("mac.login", "Open at login",
           mac=[r"SMAppService"], web=MAC_SHELL, ios=MAC_SHELL),
         F("mac.keep", "Keep Pointe running: launchd starts it at login and again if it dies, on by default, with a switch and macOS's approval",
-          mac=[r"SMAppService\.agent\(", ident("settings.keepRunning"), ident("keepRunningNotice")], web=MAC_SHELL, ios=MAC_SHELL,
+          mac=[r"service: SMAppService \{ SMAppService\.agent\(", ident("settings.keepRunning"), ident("keepRunningNotice")], web=MAC_SHELL, ios=MAC_SHELL,
           linux="not yet on a Linux hub: a systemd --user unit running `pointe serve` is the counterpart (docs/design/mac-login-item.md)"),
         F("mac.daemon", "Find, start and restart Pointe on this Mac; say when versions differ",
           mac=[r"func startDaemon\(", r"func restartDaemon\("], web=NO_DAEMON_NO_PAGE, ios="the phone reaches a Mac that already runs Pointe"),
@@ -712,6 +712,10 @@ LINUX_BRANCHES: dict[str, Branch] = {
     "footprint.py:_in_keychain": B("path", SETUP_ONLY + "; keys are looked up in the login keyring"),
     "footprint.py:plan": B("path", SETUP_ONLY + "; keyring items are listed, and no pre-release Keychain names"),
     "uninstall.py:remove": B("path", SETUP_ONLY + "; keyring items are removed with secret-tool"),
+    "footprint.py:keychain_names": B("path", SETUP_ONLY + "; the names come from `secret-tool search --all`, services only"),
+    "footprint.py:key_items": B("path", SETUP_ONLY + "; they are called keyring items"),
+    "footprint.py:launch_agent_loaded": B("path", SETUP_ONLY + "; there is no launchd agent to list (mac.keep)"),
+    "uninstall.py:main": B("path", SETUP_ONLY + "; no Mac app, so no login items to unregister and no System Settings step"),
 }
 
 
