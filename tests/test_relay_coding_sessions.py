@@ -56,8 +56,11 @@ def coding(d, tmp_path, monkeypatch):  # noqa: F811
 
     monkeypatch.setattr(d, "deliver", deliver)
     d.state.conn = fake_conn()
+    monkeypatch.setattr(d, "PRESENCE", d.presence.Presence())  # no screen live unless a test reports one
     d.state.pending_relay, d.state.last_relay_at = None, 0.0
     d.RELAYS.sent.clear()
+    d.RELAYS.hops.clear()  # the daemon module outlives a test: another test's hops and lines would count here
+    d.LINES.clear()
     return sent
 
 
@@ -222,6 +225,7 @@ def test_a_long_reply_is_on_the_screen_before_the_yes_with_its_length_said(d, co
     add(d, "s1", "shop", transcript=_record(tmp_path / "s1.jsonl"))
     d._agent_tools()
     d.LINES.clear()
+    d.PRESENCE.report("page", True, "tab-1")
     first = asyncio.run(_relay(d, "send billing's reply to shop"))
     words = len(text.split())
     assert first["confirm_first"].startswith(f"Send billing's last reply to shop? It is about {words} words, all on your "
@@ -235,6 +239,7 @@ def test_a_reply_over_the_cap_says_what_is_left_out_in_the_read_back(d, coding, 
     add(d, "b1", "billing", transcript=_record(tmp_path / "b1.jsonl", _user("plan it"), _final(text)))
     add(d, "s1", "shop", transcript=_record(tmp_path / "s1.jsonl"))
     d._agent_tools()
+    d.PRESENCE.report("mac", True, "mac-1")
     first = asyncio.run(_relay(d, "send billing's reply to shop"))
     left = len(text.strip()) - agent_relay.MAX_CHARS
     assert first["confirm_first"].endswith(f"Only its first {agent_relay.MAX_CHARS} characters go: {left} more are left "
@@ -246,6 +251,7 @@ def test_while_driving_a_reply_too_long_to_read_out_is_not_offered(d, coding, tm
     add(d, "b1", "billing", transcript=_record(tmp_path / "b1.jsonl", _user("plan it"), _final(text.strip())))
     add(d, "s1", "shop", transcript=_record(tmp_path / "s1.jsonl"))
     d._agent_tools()
+    d.PRESENCE.report("phone", True, "phone-1")  # the phone is up, but its screen shows nothing while driving
     asyncio.run(d.set_drive(True, "button"))
     try:
         result = asyncio.run(_relay(d, "send billing's reply to shop"))
@@ -286,3 +292,35 @@ def test_a_relay_loop_between_two_coding_sessions_stops_at_the_fourth_hop(d, cod
     assert "already been passed between agents 3 times" in fourth.get("error", ""), fourth
     assert [name for name, _ in coding] == ["beta", "alpha", "beta"]
     assert a and b
+
+
+@pytest.mark.parametrize("screen", ["none", "stale", "gone"])
+def test_with_no_live_screen_a_reply_too_long_to_read_out_is_refused_and_nothing_goes(d, coding, tmp_path, screen,  # noqa: F811
+                                                                                     monkeypatch):
+    """"All on your screen" must be true: a screen that reported within presence.LIVE_SECS, as the hold uses."""
+    text = "Step one: run the migration on staging and check the totals. " * 10
+    add(d, "b1", "billing", transcript=_record(tmp_path / "b1.jsonl", _user("plan it"), _final(text.strip())))
+    add(d, "s1", "shop", transcript=_record(tmp_path / "s1.jsonl"))
+    d._agent_tools()
+    now = [1000.0]
+    monkeypatch.setattr(d, "PRESENCE", d.presence.Presence(clock=lambda: now[0]))
+    if screen != "none":
+        d.PRESENCE.report("page", True, "tab-1")
+        if screen == "stale":
+            now[0] += d.presence.LIVE_SECS + 1
+        else:
+            d.PRESENCE.report("page", False, "tab-1")  # the page closed
+    result = asyncio.run(_relay(d, "send billing's reply to shop"))
+    words = len(text.split())
+    assert result.get("error", "").startswith(f"Not sent. Say exactly: It's about {words} words, too long to read out. "
+                                              "Open Pointe on a screen and ask again."), result
+    assert d.state.pending_relay is None and coding == []
+    assert not [x for x in d.LINES.view() if x["kind"] == "relay"], "no read-back waits for a yes"
+
+
+def test_with_no_live_screen_a_short_reply_is_still_read_back_whole(d, coding, tmp_path):  # noqa: F811
+    add(d, "b1", "billing", transcript=_record(tmp_path / "b1.jsonl", _user("fix the export"), _final(BILLING_SAYS)))
+    add(d, "s1", "shop", transcript=_record(tmp_path / "s1.jsonl"))
+    d._agent_tools()
+    first = asyncio.run(_relay(d, "send billing's reply to shop"))
+    assert first["confirm_first"] == f"Send billing's last reply to shop? It says: {BILLING_SAYS}"

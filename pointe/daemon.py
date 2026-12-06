@@ -10861,12 +10861,17 @@ async def relay_reply(params: FunctionCallParams):
     if RELAYS.repeated(target.id, text):
         await params.result_callback({"error": f"Not sent: {target.name} got this same reply a few minutes ago. Say so."})
         return
-    if not agent_relay.said_whole(text) and current_mode() is modes.DRIVE:  # the screens show nothing while driving
-        await params.result_callback({"error": f"Not sent: {source.name}'s reply is about "
-                                      f"{len(agent_relay.plain(text).split())} words, too long to read out, and the "
-                                      "screens are off while driving. Say that, and that it can go once the user can "
-                                      "see a screen."})
-        return
+    if not agent_relay.said_whole(text):  # "all on your screen" must be true: a live screen (presence.py), not driving
+        words = len(agent_relay.plain(text).split())
+        if current_mode() is modes.DRIVE:  # the screens show nothing while driving
+            await params.result_callback({"error": f"Not sent: {source.name}'s reply is about {words} words, too long "
+                                          "to read out, and the screens are off while driving. Say that, and that it "
+                                          "can go once the user can see a screen."})
+            return
+        if not PRESENCE.live():
+            await params.result_callback({"error": f"Not sent. Say exactly: It's about {words} words, too long to "
+                                          "read out. Open Pointe on a screen and ask again."})
+            return
     body, cut = agent_relay.frame(source.name, text, said, depth + 1)
     line, shown = agent_relay.read_back(source.name, target.name, text)
     state.pending_relay = (time.time(), {"source": source.id, "source_name": source.name, "target": target.id,

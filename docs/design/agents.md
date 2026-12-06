@@ -120,8 +120,10 @@ waits for an agent. The reply is written to the mirror as a finished turn when i
 2. It reads it back, and nothing is sent yet. A reply of 40 words or fewer is said whole ("Send hermes's last reply
    to openclaw? It says: …"). A longer one: its length and first words are said ("It is about 900 words, all on your
    screen. It begins: …"), and the whole text that would go is on the screens while the yes still sends it. Over the
-   8,000-character cap the read-back says how many characters are left out. While driving the screens are off, so a
-   reply too long to say whole is not offered.
+   8,000-character cap the read-back says how many characters are left out. A reply too long to say whole needs a
+   live screen (one that reported within 30 s, `presence.py`, the signal the hold uses) and no drive mode: otherwise
+   nothing is sent and the voice says "It's about N words, too long to read out. Open Pointe on a screen and ask
+   again."
 3. Only a spoken yes to that read-back, under a permission prompt's rules (`_readback_answer`: spoken, not typed, after
    the read-back ended, not the bot's own echo, the voice lock respected) sends it. A no, silence, a typed yes or
    anything else drops it, and the voice says it was not sent.
