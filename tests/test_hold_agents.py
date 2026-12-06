@@ -31,9 +31,6 @@ def h(d, monkeypatch, tmp_path):
     monkeypatch.setattr(d, "PRESENCE", presence.Presence(Clock()))
     monkeypatch.setattr(d, "_APPROVAL_WATCH", {})
     monkeypatch.setattr(d.harnesses.HOST, "state_dir", tmp_path)
-    # A test that starts a Node (test_machines, test_mixed_harnesses, ...) rewires HOST.hold_permission to its own and
-    # leaves it so: in a shared worker the adapters would hand this daemon's requests to that dead node.
-    monkeypatch.setattr(d.harnesses.HOST, "hold_permission", d._harness_permission)
     monkeypatch.setattr("sessions.TERMINAL_NEWS_AFTER_SECS", 0.0)  # a wait at its own prompt is listed at once here
     d.harnesses.names()  # the registry loaded, so a test can put its own adapter in
     return d
@@ -97,7 +94,9 @@ class Service2(FakeOpenCode):
         self.permissions = [p for p in self.permissions if p["id"] != rid]
         return web.json_response({})
 
-    async def ask(self, rid="per_1", action="bash", resources=("rm -rf build",), **extra):
+    async def ask(self, rid="per_1", action="read", resources=("/home/me/.aws/credentials",), **extra):
+        """A request held with no call: a read outside the project (a shell request is not held, see
+        test_request_shown_whole.py)."""
         request = {"id": rid, "sessionID": "ses_live", "action": action, "resources": list(resources), **extra}
         self.permissions.append(request)
         await self.events.put({"type": "permission.asked", "data": request})
@@ -147,7 +146,7 @@ def test_opencode_with_no_call_and_a_live_screen_is_held_and_pointe_approve_answ
             await fake.ask()
             assert await until(lambda: bool(s.permission_id))
             [row] = await _inbox(h)
-            assert row["trust"] == "held" and row["can_approve"] and "rm -rf build" in row["request"]
+            assert row["trust"] == "held" and row["can_approve"] and ".aws/credentials" in row["request"]
             assert fake.permissions  # OpenCode's own prompt still has it meanwhile
             r = await _approve(h, s)
             assert r.status_code == 200

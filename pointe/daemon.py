@@ -11863,9 +11863,10 @@ _PERMISSION_LOCKS: dict[str, asyncio.Lock] = {}
 _GONE: dict[str, tuple] = {}  # session id: (request id, gone()) while it is held: a tap checks it first
 
 
-async def _answered_at_its_prompt(session: Session) -> bool:
+async def _answered_at_its_prompt(session: Session) -> bool | str:
     """The pending request was answered at the agent's own prompt (or its hook dropped) since the hold last looked,
-    which it does once a second: a tap then must not deliver a second answer."""
+    which it does once a second: a tap then must not deliver a second answer. A harness's `gone()` may say why in
+    words instead ("that request is gone: Codex restarted")."""
     request_id, gone = _GONE.get(session.id, (None, None))
     return gone is not None and request_id == session.permission_id and await gone()
 
@@ -12166,8 +12167,8 @@ async def approve(request: Request):
     if not online(session):
         raise HTTPException(status_code=409, detail=f"{session.machine} is offline: answer it in its terminal")
     request_id = session.permission_id  # the one the client named (checked above)
-    if await _answered_at_its_prompt(session):
-        raise HTTPException(status_code=409, detail="it was answered in its terminal")
+    if why := await _answered_at_its_prompt(session):
+        raise HTTPException(status_code=409, detail=why if isinstance(why, str) else "it was answered in its terminal")
     if session.permission_id != request_id:  # another came while it was checked: never answer a request nobody saw
         raise HTTPException(status_code=409, detail="that request is no longer pending")
     first = _asked_first(session) if session.machine else None  # at their own machine the owner's tap always counts

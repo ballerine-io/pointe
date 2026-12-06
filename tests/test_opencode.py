@@ -120,9 +120,16 @@ def _session(tmp_path):
                    transcript=str(OpenCode.mirror_path("ses_live")), harness="opencode")
 
 
+def _shell_call(command, call_id="call_1"):
+    return {"type": "tool", "id": call_id, "name": "shell", "state": {"status": "running", "input": {"command": command}}}
+
+
 def test_permission_requests_become_the_daemons_tool_requests():
-    assert tool_request({"action": "bash", "resources": ["git push --force"], "message": "Push"}) == \
+    """A shell request's command is read from its tool call: the request names only the parts OpenCode checks."""
+    asked = {"action": "bash", "resources": ["git push --force"], "message": "Push"}
+    assert tool_request(asked, _shell_call("git push --force")) == \
         ("Bash", {"command": "git push --force", "description": "Push"})
+    assert "command" not in tool_request(asked)[1]
     assert tool_request({"action": "edit", "resources": ["/repo/a.py"], "metadata": {"filePath": "/repo/a.py"}})[1][
         "file_path"] == "/repo/a.py"
     assert tool_request({"action": "websearch", "resources": [], "message": "Search"})[0] == "websearch"
@@ -170,6 +177,8 @@ def test_a_permission_goes_through_the_daemons_flow_and_the_answer_goes_back(fak
         asked.append((tool_name, tool_input["command"]))
         return verdict
 
+    fake.messages.append({"id": "msg_9", "type": "assistant", "time": {"created": 9}, "content": [_shell_call("rm -rf build")]})
+
     monkeypatch.setattr(harnesses.HOST, "hold_permission", hold)
 
     async def scenario():
@@ -177,7 +186,8 @@ def test_a_permission_goes_through_the_daemons_flow_and_the_answer_goes_back(fak
         task = asyncio.create_task(oc.watch(_session(tmp_path), lambda *a: asyncio.sleep(0))[0])
         await asyncio.sleep(0.4)
         await fake.events.put({"type": "permission.asked", "data": {
-            "id": "per_1", "sessionID": "ses_live", "action": "bash", "resources": ["rm -rf build"]}})
+            "id": "per_1", "sessionID": "ses_live", "action": "bash", "resources": ["rm -rf build"],
+            "source": {"type": "tool", "messageID": "msg_9", "id": "call_1"}}})
         await asyncio.sleep(0.6)
         task.cancel()
         await oc.service.close()
@@ -325,6 +335,6 @@ def test_a_v2_shell_request_is_read_out_like_a_bash_one():
     from guards import readable_request
     from harnesses.opencode import tool_request
 
-    tool, tool_input = tool_request({"action": "shell", "resources": ["touch created.txt"],
-                                     "metadata": {"command": "touch created.txt"}})
+    tool, tool_input = tool_request({"action": "shell", "resources": ["touch created.txt"]},
+                                    _shell_call("touch created.txt"))
     assert tool == "Bash" and readable_request(tool, tool_input, "/repo") == "run: touch created.txt"

@@ -127,6 +127,14 @@ def unfinished(text: str) -> bool:
 _ASKS_THE_USER = {"AskUserQuestion", "ExitPlanMode"}  # an answer, not an approval: "allow" would send none
 _LISTS = re.compile(r"(?:^|[\s;&|(])(?:find|git\s+ls-files)(?=\s|$)")
 _FILE_VERBS = {"Edit": "edit", "MultiEdit": "edit", "NotebookEdit": "edit", "Write": "write", "Read": "read"}
+# A command's input that a spoken yes may approve: what runs, the agent's note, and how long or where it waits. Any
+# other field that says something (a network grant, input to a running command, a sandbox grant, another environment,
+# the sandbox off) is approved by more than "run: …" says: the card shows it and a tap answers it.
+_COMMAND_ONLY = {"command", "description", "timeout", "run_in_background"}
+
+
+def _more_than_its_command(tool_input: dict) -> bool:
+    return any(v not in (None, "", False, [], {}) for k, v in tool_input.items() if k not in _COMMAND_ONLY)
 
 
 def readable_request(tool: str, tool_input: dict, cwd: str | None = None, run_in: str | None = None) -> str | None:
@@ -140,6 +148,8 @@ def readable_request(tool: str, tool_input: dict, cwd: str | None = None, run_in
         return None
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
     if tool == "Bash":
+        if _more_than_its_command(tool_input):
+            return None
         raw = str(tool_input.get("command") or "")
         look = readout.looking(raw, cwd, run_in)
         # No short form of what it runs: it may still only look (readout.looking), which is said as that. A command that
@@ -184,8 +194,12 @@ def verbatim_request(tool: str, tool_input: dict) -> str | None:
     if tool in _ASKS_THE_USER:
         return None
     if tool == "Bash":
+        if _more_than_its_command(tool_input):
+            return None
         body = str(tool_input.get("command") or "")
     else:
+        if any(isinstance(v, (list, dict)) and v for v in tool_input.values()):
+            return None  # a list or an object is not said: a yes after the rest would approve it unheard
         body = "; ".join(f"{k}: {v}" for k, v in tool_input.items() if isinstance(v, (str, int, float, bool)))
     if not body.strip() or readout.redact(body) is None:
         return None

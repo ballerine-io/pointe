@@ -40,6 +40,7 @@ import childenv
 
 from .base import HOST, Harness, StartError, refuse_bypass
 
+LOOKUP_BACKOFF_MAX = 60.0  # `opencode service status` runs at most this rarely while the service is down
 SERVICE_FILE = Path(os.environ.get("OPENCODE_SERVICE_FILE", Path.home() / ".config" / "opencode" / "service.json"))
 RESYNC_SECS = 5.0  # a slow poll under the event stream: the stream drops a slow reader and does not replay
 GONE_AFTER_SECS = 60.0  # the service unreachable this long, or the session deleted: it is off the voice
@@ -55,15 +56,22 @@ class Service:
     def __init__(self, url: str | None = None, password: str | None = None):
         self._url, self._password = url, password
         self._http: aiohttp.ClientSession | None = None
+        self._next_lookup = 0.0  # while the service is down, `opencode service status` waits until then
+        self._lookup_wait = 0.0
 
     def url(self) -> str:
         if not self._url:
+            down = ConnectionError("the OpenCode service is not running (start OpenCode, or `opencode service start`)")
+            if time.monotonic() < self._next_lookup:  # every watcher and probe asks: one process, not one each
+                raise down
             got = subprocess.run(["opencode", "service", "status"], capture_output=True, text=True, timeout=10,
                                  env=childenv.child_env())
             words = got.stdout.split()
             if got.returncode or not words or not words[0].startswith("http"):
-                raise ConnectionError("the OpenCode service is not running (start OpenCode, or `opencode service start`)")
-            self._url = words[0]
+                self._lookup_wait = min(max(self._lookup_wait * 2, 2.0), LOOKUP_BACKOFF_MAX)
+                self._next_lookup = time.monotonic() + self._lookup_wait
+                raise down
+            self._url, self._lookup_wait, self._next_lookup = words[0], 0.0, 0.0
         return self._url
 
     def forget_url(self) -> None:
@@ -107,18 +115,35 @@ class Service:
                         continue
 
 
-def tool_request(request: dict) -> tuple[str, dict]:
-    """An OpenCode permission request as the daemon's (tool name, tool input), so the read-out allowlist applies."""
+def tool_request(request: dict, call: dict | None = None) -> tuple[str, dict]:
+    """An OpenCode permission request as the daemon's (tool name, tool input), so the read-out allowlist applies.
+
+    A shell request names only the commands it checks (`resources`: `export`, `cd` and the like are left out) and not
+    its folder, so its whole command and folder come from the tool call that asked (`call`, OpenCode._shell_call), and
+    only when that command holds every part. Without it the parts are shown as parts, never as the command: a tap
+    answers it, and its own prompt shows it whole."""
     action = str(request.get("action") or "tool")
     meta = request.get("metadata") or {}
     resources = [str(r) for r in request.get("resources") or []]
     name = TOOL_NAMES.get(action.lower(), action)
-    if name in ("Bash", "Edit", "Write", "Read", "MultiEdit") and len(resources) > 1 and not (
-            meta.get("command") or meta.get("filePath") or meta.get("file_path") or meta.get("path")):
-        return name, {"description": str(request.get("message") or action), "resources": resources}  # all shown, none read out
     if name == "Bash":
-        return name, {"command": str(meta.get("command") or (resources[0] if resources else "")),
-                      "description": str(request.get("message") or meta.get("description") or "")}
+        note = str(request.get("message") or meta.get("description") or "")
+        given = ((call or {}).get("state") or {}).get("input") or {}
+        command = given.get("command")
+        if isinstance(command, str) and command.strip() and all(r in command for r in resources):
+            asked = {"command": command, "description": note}
+            if isinstance(given.get("workdir"), str) and given["workdir"]:
+                asked["workdir"] = given["workdir"]  # the folder it runs in: the caller resolves it (run_in)
+            if given.get("timeout"):
+                asked["timeout"] = given["timeout"]
+            if given.get("background"):
+                asked["run_in_background"] = True
+            return name, asked
+        return name, {"description": note, "resources": resources,
+                      "whole command": "not sent by OpenCode: its own prompt shows it"}
+    if name in ("Edit", "Write", "Read", "MultiEdit") and len(resources) > 1 and not (
+            meta.get("filePath") or meta.get("file_path") or meta.get("path")):
+        return name, {"description": str(request.get("message") or action), "resources": resources}  # all shown, none read out
     if name in ("Edit", "Write", "Read", "MultiEdit"):
         path = str(meta.get("filePath") or meta.get("file_path") or meta.get("path") or (resources[0] if resources else ""))
         return name, {"file_path": path, "description": str(request.get("message") or "")}
@@ -234,9 +259,10 @@ class OpenCode(Harness):
         return self.version is not None and self.version >= HOLDS_FROM
 
     def shows_everything(self, tool_name: str, tool_input: dict) -> bool:
-        """An edit's request names its file, not the change (the diff is only in OpenCode's own prompt): a card cannot
-        show what a yes lets run, so with no call it is never held."""
-        return tool_name not in ("Edit", "Write", "MultiEdit")
+        """An edit's request names its file, not the change (the diff is only in OpenCode's own prompt), and a shell
+        request names only parts of its command and not its folder (its whole command is read from the tool call, not
+        yet checked against a live OpenCode): a card cannot show what a yes lets run, so with no call neither is held."""
+        return tool_name not in ("Edit", "Write", "MultiEdit", "Bash")
 
     def join(self, argv: list[str]) -> dict:
         import argparse
@@ -415,6 +441,24 @@ class OpenCode(Harness):
             if everything:
                 await self.sync(session)  # the stream does not replay: read again what may have been missed
 
+    async def _shell_call(self, session, request: dict) -> dict | None:
+        """The tool call a shell request came from (its `source`: the assistant message and the call's id), whose
+        input has the whole command and its folder. None when it is not listed (yet)."""
+        source = request.get("source") or {}
+        if not (source.get("messageID") and source.get("id")):
+            return None
+        try:
+            got = await self.service.call("GET", f"/api/session/{session.id}/message?limit=20", timeout=5)
+        except Exception:
+            return None
+        for message in (got or {}).get("data") or []:
+            if isinstance(message, dict) and message.get("id") == source["messageID"]:
+                for part in message.get("content") or []:
+                    if (isinstance(part, dict) and part.get("type") == "tool" and part.get("id") == source["id"]
+                            and str(part.get("name") or "").lower() in ("shell", "bash")):
+                        return part
+        return None
+
     async def _pending(self, session) -> set[str] | None:
         """The ids of the session's requests waiting at OpenCode's prompt now, or None when the service cannot say."""
         try:
@@ -451,7 +495,11 @@ class OpenCode(Harness):
             return  # put to the user once: one the voice let go stays with OpenCode's prompt (its deadline is final)
         self._asking.add(request_id)
         try:
-            tool_name, tool_input = tool_request(request)
+            call = await self._shell_call(session, request) if TOOL_NAMES.get(
+                str(request.get("action") or "").lower()) == "Bash" else None
+            tool_name, tool_input = tool_request(request, call)
+            workdir = tool_input.pop("workdir", None)
+            run_in = os.path.normpath(os.path.join(session.cwd or "", workdir)) if workdir else None
 
             async def gone() -> bool:
                 """Answered in OpenCode (its event), or no longer pending there: an interrupt drops it with no event."""
@@ -460,7 +508,8 @@ class OpenCode(Harness):
                 pending = await self._pending(session)
                 return pending is not None and request_id not in pending
 
-            verdict = await HOST.hold_permission(session, tool_name, tool_input, gone) if HOST.hold_permission else None
+            verdict = (await HOST.hold_permission(session, tool_name, tool_input, gone, run_in=run_in)
+                       if HOST.hold_permission else None)
             if verdict is None:
                 if request_id not in self._replied:  # it waits at OpenCode's own prompt: the screens say so
                     self._let_go.setdefault(session.id, set()).add(request_id)
@@ -468,7 +517,8 @@ class OpenCode(Harness):
                         session.blocked_on, session.blocked_since = "permission prompt", time.time()
                 return
             if request_id in self._replied:
-                return  # OpenCode's own prompt answered it first
+                logger.info(f"OpenCode permission {request_id} for {session.name}: answered at its prompt first; the tap was not sent")
+                return
             await self.service.call("POST", f"/api/session/{session.id}/permission/{request_id}/reply",
                                     {"decision": "once" if verdict == "allow" else "reject",
                                      **({"message": "The user denied this."} if verdict == "deny" else {})})

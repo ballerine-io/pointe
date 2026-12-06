@@ -228,3 +228,17 @@ def _log_sinks_end_with_their_test():
         if sink_id not in before and "sink=<stderr>" not in repr(handler):
             logger.remove(sink_id)
     core.patcher = patcher
+
+
+@pytest.fixture(autouse=True)
+def _harness_host_ends_with_its_test():
+    """The harness host (harnesses.base.HOST) is wired once per process by the daemon; a Node a test starts rewires it
+    to itself (Node.start) and nothing puts it back, so a later test in the same worker handed its requests to that
+    dead node. Each test puts back what was wired before it; what was still unwired stays as the test left it, since
+    the daemon wires it once, when a test first imports it."""
+    from harnesses.base import HOST
+
+    before = {name: value for name, value in vars(HOST).items() if value is not None}
+    yield
+    for name, value in before.items():
+        setattr(HOST, name, value)

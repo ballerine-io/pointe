@@ -388,8 +388,9 @@ def test_opencode_with_no_call_keeps_its_own_prompt_even_with_a_screen_live(h, t
         task = asyncio.create_task(oc.watch(s, lambda *a: asyncio.sleep(0))[0])
         try:
             await asyncio.sleep(0.4)
-            await fake.events.put({"type": "permission.asked", "data": {
-                "id": "per_1", "sessionID": "ses_live", "action": "bash", "resources": ["rm -rf build"]}})
+            request = {"id": "per_1", "sessionID": "ses_live", "action": "read", "resources": ["/etc/hosts"]}
+            fake.permissions.append(request)  # pending at OpenCode's prompt, so the poll sees it too
+            await fake.events.put({"type": "permission.asked", "data": request})
             await asyncio.sleep(1.0)
             assert not s.permission_id
             async with client(h, cli=True) as cli:
