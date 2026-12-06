@@ -1329,13 +1329,14 @@ _DIFF_HEADER = re.compile(r"(?m)^(?:diff --git |@@ -\d|(?:---|\+\+\+) (?:a/|b/|/
 _CODE_EXT = r"(?:py|ts|tsx|js|jsx|mjs|go|rb|rs|java|kt|swift|json|ya?ml|toml|sql|sh|md|html|css|txt|lock|cfg|ini|ipynb)"
 _PATH = re.compile(rf"(?<![\w@/])(?:~|\.{{1,2}})?/?[\w.-]+(?:/[\w.-]+)+/?|(?<![\w/.@-])[\w-]+\.{_CODE_EXT}\b")
 _CODE_MARK = "\x00code\x00"  # where a block or a diff was, in without_code
+_SECRET_NAME = re.compile(r"key|token|secret|passw(?:or)?d|pwd|credential|auth", re.I)
 
 
 def _diff_line(line: str) -> bool:
     """"+    timeout = 60" or "-foo()", not a bullet ("- the tests pass"), a change in a list ("+3% on checkout") or a
     sum inside a line."""
-    if not re.match(r"[+-](?![+-])", line) or re.match(r"[+-]\d[\d.,]*%", line):
-        return False
+    if not re.match(r"[+-](?![+-])", line) or re.match(r"[+-]\d[\d.,]*%?\s+\D", line):
+        return False  # "+3% on checkout", "+1 on the retry fix": a change or a vote said in words
     rest = line[1:]
     return rest[:1] not in (" ", "") or rest.startswith("  ") or bool(re.search(r"[=(){};<>\[\]]", rest))
 
@@ -1374,6 +1375,8 @@ def _change(old: str, new: str) -> str | None:
     while q < min(len(a), len(b)) - p and a[-1 - q] == b[-1 - q]:
         q += 1
     x, y = a[p:len(a) - q], b[p:len(b) - q]
+    if readout.mask(old) != old or readout.mask(new) != new or _SECRET_NAME.search(old + new):
+        return None  # a credential's value is never said: "It changes N lines" instead
     if not all(1 <= len(t) <= 2 and all(re.fullmatch(r"[\w.%-]+", w) for w in t) for t in (x, y)):
         return None
     name = next((w for w in reversed(a[:p]) if re.fullmatch(r"[A-Za-z_]\w*", w)), "")
@@ -1418,11 +1421,11 @@ def without_code(text: str, hebrew: bool = False) -> str:
                 if not _paths(sentence):
                     parts.append(sentence)
                 elif not done:
-                    parts.append(f"That names {n} files; the list is in the session.")
+                    parts.append(CODE_LEFT_OUT_HE if hebrew else f"That names {n} files; the list is in the session.")
                     done = True
             kept.append(" ".join(parts))
         lines = [line for line in kept if line.strip()]
-    said, out = False, []
+    said, out = CODE_LEFT_OUT_HE in lines, []  # a path list said so already: once is enough
     for line in lines:
         if line.startswith(_CODE_MARK):
             what = line[len(_CODE_MARK):]

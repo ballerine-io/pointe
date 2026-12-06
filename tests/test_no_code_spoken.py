@@ -44,6 +44,7 @@ def test_these_hold_code(said, what):
     "Conversion moved:\n+3% on the checkout page\n-2% on the cart page",  # a list of changes, not a diff
     "It runs on Next.js, Node.js and Vue.js.",  # products, not files
     "It shipped 12/01/2026, the fix 12/03/2026 and the docs 12/05/2026.",  # dates, not paths
+    "Votes so far:\n+1 on the retry fix\n-1 on the rename",  # votes, not a diff
 ])
 def test_these_do_not(said):
     assert guards.code_in_speech(said) is None
@@ -125,3 +126,21 @@ def test_hebrew_code_twice_says_in_hebrew_that_it_is_code(monkeypatch):
 def test_in_hebrew_the_code_is_said_to_be_code_once_and_the_prose_stays():
     reply = "הנה התיקון:\n```\nretries: 3\n```\nזה מוסיף ניסיון אחד.\n-timeout = 30\n+timeout = 60"
     assert guards.without_code(reply, hebrew=True) == f"{guards.CODE_LEFT_OUT_HE}\nזה מוסיף ניסיון אחד."
+
+
+
+@pytest.mark.parametrize("diff", [
+    "-API_KEY = 'oldvalue12'\n+API_KEY = 'newvalue34'",  # named like a credential
+    "-db_password: hunter2old\n+db_password: hunter2new",
+    "-client.set_key('oldvalue12')\n+client.set_key('newvalue34')",  # named so, in a form the mask does not know
+    "-value = sk-proj-abcdefghijklmnopqrstuvwx\n+value = sk-proj-zyxwvutsrqponmlkjihgfedc",  # looks like one (readout.mask)
+])
+def test_a_diff_that_changes_a_credential_is_never_said_by_value(diff):
+    said = guards.without_code(diff)
+    assert said == "It changes 2 lines; the diff is in the session.", said
+
+
+def test_in_hebrew_a_path_list_is_said_in_hebrew():
+    reply = "נגעתי ב-billing/retry.py, billing/tests/test_retry.py ו-docs/billing.md. הכול עובר."
+    said = guards.without_code(reply, hebrew=True)
+    assert "files" not in said and "billing/" not in said and said.endswith("הכול עובר.")
