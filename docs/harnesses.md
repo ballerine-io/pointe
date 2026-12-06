@@ -155,13 +155,19 @@ Any agent that speaks MCP (Model Context Protocol) can ask you something through
 `pointe mcp` is an MCP server on stdin and stdout with two tools.
 
 - `ask_human(question, options?, timeout_seconds?)` opens the question in Pointe and waits for your answer. With a
-  call up, Pointe says it at once ("Codex in billing asks, in its own words: ..."); with none, it waits on your screens
-  (the page, a sink such as ntfy). Answer by voice ("tell Codex eu-west") or on a screen: type words, pick one of its
-  choices, or Skip. The agent gets your words back, tagged as relayed by Pointe (a spoken answer keeps the voice's own
+  call up, Pointe says it ("Codex in billing asks, in its own words: ..."), but never while a permission waits for
+  your yes: it waits until that is answered. With no call, it waits on your screens. Answer by voice ("tell Codex
+  eu-west") or on the page, on the Mac or in a paired phone's browser: type words, pick one of its choices, or Skip.
+  The Mac and iPhone apps and a sink (ntfy, Telegram, a webhook) show only "Codex in billing asks you something"; the
+  iPhone app opens the page to answer. The agent gets your words back, tagged as relayed by Pointe (a spoken answer keeps the voice's own
   tag, `[Voice request from the user, relayed by their voice assistant`). Nobody answering in time (600 seconds by
   default, at most 3,600) or Skip returns a line that starts "No answer"; with Pointe not running, the call says so as
   an error, and nobody was asked.
-- `notify_human(text)` tells you something. It is shown and, with a call up, said; nothing waits.
+- `notify_human(text)` tells you something. It is shown for 2 minutes and, with a call up, said; nothing waits.
+
+An agent in a loop cannot bury you: each agent has at most one question and three messages waiting (a fourth message
+replaces its oldest), all agents together at most 20, and past that the agent is told to wait and ask again. The same
+words from the same agent within a minute are the same question, so a retried call opens no second card.
 
 Add it to an agent once. If `pointe` is not on the agent's PATH, use the full path `~/.claude-voice/bin/pointe`
 (spelled out: `/Users/<you>/.claude-voice/bin/pointe`), which Pointe writes at each start and which survives updates:
@@ -170,7 +176,13 @@ Add it to an agent once. If `pointe` is not on the agent's PATH, use the full pa
 |---|---|
 | Claude Code | `claude mcp add --scope user pointe -- pointe mcp` |
 | Codex | `codex mcp add pointe -- pointe mcp`, then in `~/.codex/config.toml` under `[mcp_servers.pointe]`: `tool_timeout_sec = 900` and `default_tools_approval_mode = "approve"` |
-| OpenCode | in `opencode.json`: `"mcp": {"servers": {"pointe": {"type": "local", "command": ["pointe", "mcp"]}}}` |
+| OpenCode | in `opencode.json`: `"mcp": {"servers": {"pointe": {"type": "local", "command": ["pointe", "mcp"]}}}`. An OpenCode that reads the older shape takes the server under `mcp` itself: `"mcp": {"pointe": {"type": "local", "command": ["pointe", "mcp"], "enabled": true}}` |
+| Cursor | in `~/.cursor/mcp.json` (every project) or `.cursor/mcp.json` (one project): the snippet below |
+| Any other MCP client | many read this `mcpServers` shape (Claude Desktop, Cursor); see the client's own docs for where |
+
+```json
+{"mcpServers": {"pointe": {"command": "pointe", "args": ["mcp"]}}}
+```
 
 Why the Codex lines: Codex stops waiting for a tool after 60 seconds by default, sooner than a person answers; and in
 `codex exec` it refuses an MCP tool call that needs its approval. Asking you a question changes nothing in the
@@ -180,22 +192,28 @@ project, so it needs none (the tools are marked read-only). Claude Code waits ab
 What keeps it safe:
 
 - **Questions, never approvals.** Each question is a `reported` item in the attention store
-  ([design/attention-items.md](design/attention-items.md)): it takes words or Skip, never Approve. A question or a
-  choice with the word "approve" is refused, so the agent asks it another way; a permission to run something stays the
-  agent's own prompt, which Pointe holds for you as before. The card says the answer gives no permission.
+  ([design/attention-items.md](design/attention-items.md)): it takes words or Skip, never Approve. A question, a
+  choice or an agent name with the held card's words (approve, allow, deny, permit), also spelled with look-alike
+  letters, spaces or hidden characters, is refused, so the agent asks it another way; a permission to run something
+  stays the agent's own prompt, which Pointe holds for you as before. The card says your answer goes back as words and
+  Pointe does not check what the agent does next.
 - **The agent's words are data.** A question is at most 500 characters and up to 6 choices of 80. The voice model
-  gets it as a JSON string marked as the agent's words, never as instructions, and the daemon says it word for word
-  around fixed words. A spoken answer is your own latest words, as heard, spoken after the question opened: the model
-  cannot word an answer for you, and one sentence answers one question. A question with a credential-like value or
+  gets it only as a JSON string marked as the agent's words, never as instructions or as your words, and the daemon
+  says it word for word around fixed words. Control characters and text-direction overrides are removed when it
+  arrives. A spoken answer is your own latest words, as heard, spoken after the question opened and not already used
+  to answer a permission: the model cannot word an answer for you, and one sentence answers one question. A choice is
+  sent as picked only when your answer is that choice, word for word. A question with a credential-like value or
   hidden characters is not read aloud. The question's words stay in memory; `attention.jsonl` keeps fixed words, and
   your answer masked (`readout.mask`).
-- **Only this machine asks.** Opening a question and reading its answer take the CLI token on loopback; a phone, a
-  page or a paired device can answer, never ask. Like every local route, any program running as you can read that
-  token.
+- **Only this machine asks.** Opening a question and reading its answer take the CLI token on loopback, never
+  through an HTTP proxy; a phone, a page or a paired device can answer, never ask. Like every local route, any program
+  running as you can read that token.
 - **Who asks.** The card names the agent from its MCP client name and the folder it runs in ("Codex in billing").
   That name is the agent's own claim.
 
-When the agent stops (it ends, or cancels the call), its question stops waiting. Code: `pointe/mcp_server.py` (the
+When the agent stops (it ends, or cancels the call), its question stops waiting; questions left from before Pointe
+restarted are closed when it starts. On a Mac without the Command Line Tools, `python3` is Apple's placeholder:
+`pointe mcp` says to run `xcode-select --install`. Code: `pointe/mcp_server.py` (the
 protocol: standard library only, the 2026-07-28 revision and the `initialize` revisions back to 2024-11-05) and
 `pointe/asks.py` (the daemon side). Tests: `tests/test_mcp_server.py`, `tests/test_asks.py`, `tests/test_mcp_live.py`.
 
