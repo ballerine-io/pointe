@@ -46,7 +46,7 @@ def test_an_unnamed_request_is_auto_routed_to_the_opencode_session_it_is_about(d
     billing, docs, shop = _three(d)
     seen = {}
 
-    async def classify(message, sessions, tie=False):
+    async def classify(message, sessions, tie=False, **_):
         seen["sessions"] = [s.harness for s in sessions]
         return shop
 
@@ -65,14 +65,14 @@ def test_ask_claude_code_never_goes_to_another_harness_in_the_thread(d, monkeypa
     d.REGISTRY.add(harbor), d.REGISTRY.add(orchard)
     d.REGISTRY.active_id, d.state.thread = harbor.id, (harbor.id, time.time())
 
-    async def unclear(message, sessions):
+    async def unclear(message, sessions, **_):
         return None
 
     monkeypatch.setattr(d, "_classify_target", unclear)
     said = "Ask Claude Code to check the release codename in the FACT file again."
     assert asyncio.run(d._route("Check the release codename again.", said)) == ([lighthouse], "harness")
 
-    async def lighthouse_it_is(message, sessions):  # the next run: the classifier saw it, and the thread made it "which?"
+    async def lighthouse_it_is(message, sessions, **_):  # the next run: the classifier saw it, and the thread made it "which?"
         return lighthouse
 
     monkeypatch.setattr(d, "_classify_target", lighthouse_it_is)

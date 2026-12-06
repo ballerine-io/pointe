@@ -169,7 +169,7 @@ class Rig:
         self.model: list[list[str]] = []  # the sessions each classifier call was shown
         self.answer = None  # what the classifier says; None is "unclear"
 
-        async def classify(message, sessions, tie=False):
+        async def classify(message, sessions, tie=False, **_):
             self.model.append([s.name for s in sessions])
             return self.answer
         monkeypatch.setattr(d, "_classify_target", classify)

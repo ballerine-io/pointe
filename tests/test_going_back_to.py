@@ -28,10 +28,10 @@ def _two(d, monkeypatch, asked_earlier: bool):  # noqa: F811
     d.state.thread = (billing.id, time.time())
     lantern.last_delegation_at = time.time() - 60 if asked_earlier else 0.0
 
-    async def classify(message, sessions, tie=False):
+    async def classify(message, sessions, tie=False, **_):
         return lantern
     monkeypatch.setattr(d, "_classify_target", classify)
-    monkeypatch.setattr(d, "_just_mentioned", lambda s: False)
+    monkeypatch.setattr(d, "_just_mentioned", lambda s, *_: False)
     return billing, lantern
 
 

@@ -72,7 +72,7 @@ def test_a_tie_is_broken_from_the_users_words_not_from_the_brains_message(d, mon
     d.state.last_utterance = "In the orchid one, bump the version."
     seen = []
 
-    async def classify(message, sessions, tie=False):
+    async def classify(message, sessions, tie=False, **_):
         seen.append((message, tie))
         return None
     monkeypatch.setattr(d, "_classify_target", classify)

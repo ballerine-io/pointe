@@ -268,7 +268,7 @@ def test_after_leaving_her_a_request_that_names_no_session_is_asked_about_not_se
     c = talk
     billing = add(c.d, "b1", "billing")
 
-    async def classify(message, sessions, tie=False):
+    async def classify(message, sessions, tie=False, **_):
         return None  # "Stop." alone fits any session
     monkeypatch.setattr(c.d, "_classify_target", classify)
 

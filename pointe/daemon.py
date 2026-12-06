@@ -3464,13 +3464,13 @@ def _auth(authorization: str | None) -> None:
         raise HTTPException(status_code=403)
 
 
-def _record(message: str, to: list[str], how: str, room: bool = False) -> None:
+def _record(message: str, to: list[str], how: str, room: bool = False, asked: "Asked | None" = None) -> None:
     """One line in the voice tab's routing panel: what was said, what went where, or why not. `room`: the words are a
-    meeting's, sent after it ended: the call record keeps only where they went."""
-    state.dispatches.append({"at": time.strftime("%H:%M:%S"), "said": state.last_utterance, "message": message,
-                             "to": to, "how": how})
+    meeting's, sent after it ended: the call record keeps only where they went. `asked`: the words a send answers."""
+    state.dispatches.append({"at": time.strftime("%H:%M:%S"), "said": asked.text if asked else state.last_utterance,
+                             "message": message, "to": to, "how": how})
     del state.dispatches[:-20]
-    CALL_RECORD.sent(message, to, how, state.user_turn, meeting=room or state.meeting is not None,
+    CALL_RECORD.sent(message, to, how, asked.turn if asked else state.user_turn, meeting=room or state.meeting is not None,
                      shown=[_target(n) for n in to])
 
 
@@ -7898,10 +7898,10 @@ def _tied_in(said: str) -> list[Session]:
     return [s for g in _fleet_twins(said, name_groups(said, sessions), sessions) if len(g) > 1 for s in g]
 
 
-def _fleet_which(how: str, said: str) -> str | None:
+def _fleet_which(how: str, said: str, words: str) -> str | None:
     """"Which session?", said by the daemon and answerable at any fleet size: three options at most, grouped by machine
     when they span machines; with more, the machine first. None: the question is asked as before."""
-    if re.search(r"[֐-׿]", state.last_utterance):
+    if re.search(r"[֐-׿]", words):
         return None
     if how == "unmatched":
         route = state.fleet_route or {}
@@ -8136,9 +8136,28 @@ async def _await_fresh_speech(since: float) -> bool:
 
 # ---------- tools ----------
 
-def _clauses() -> list[str]:
-    """The parts of the latest words that address different sessions: "tell X to A and tell Y to B"."""
-    parts = clauses(state.last_utterance)
+@dataclass(frozen=True)
+class Asked:
+    """The user's words a send answers, fixed when it passes the one-request gate. Everything that checks or aims the
+    send reads these: the next thing the user says replaces state.last_utterance while the checks run (seconds), and a
+    meeting, a challenge or a hold rewrites it without counting it as speech. Read live, "run the unit tests" for shop
+    went to docs, named in words said meanwhile. Only _abandoned reads newer words, to drop a send, never to aim one."""
+    text: str
+    at: float  # its last_user_speech_at
+    talk: tuple  # state.conversation as it was, ending with these words
+    turn: int  # its state.user_turn
+    recent: tuple  # state.recent_said as it was
+
+
+def _asked_now() -> Asked:
+    """The latest words, as a send that passes its gate now answers them; outside a send, what a helper reads."""
+    return Asked(state.last_utterance, state.last_user_speech_at, tuple(state.conversation), state.user_turn,
+                 tuple(state.recent_said))
+
+
+def _clauses(said: str) -> list[str]:
+    """The parts of the words a send answers that address different sessions: "tell X to A and tell Y to B"."""
+    parts = clauses(said)
     sessions = list(REGISTRY.sessions.values())
     named = [tuple(s.id for s in named_sessions(p, sessions)) for p in parts]
     if len(parts) < 2 or not all(named) or len(set(named)) < 2:
@@ -8146,9 +8165,9 @@ def _clauses() -> list[str]:
     return parts
 
 
-def _clause_for(message: str) -> int | None:
-    """Which clause of the latest words a message carries: the one sharing most words; None if it shares none."""
-    parts = _clauses()
+def _clause_for(message: str, said: str) -> int | None:
+    """Which clause of `said` a message carries: the one sharing most words; None if it shares none."""
+    parts = _clauses(said)
     if not parts:
         return None
     overlap = [len(content_words(message) & content_words(p)) for p in parts]
@@ -8170,12 +8189,13 @@ def _clause_for(message: str) -> int | None:
     return tied[0]
 
 
-def _unnamed_part(message: str) -> str | None:
+def _unnamed_part(message: str, said: str | None = None) -> str | None:
     """The sentence or clause of the latest words that carries this message, when it names no session and another part
     does. "Billing adds a marker file. Dox checks the versions.": a send of the versions check belongs to the second
     sentence, and billing, named only in the first, is no target for it (QA round 2: it went to billing)."""
     sessions = list(REGISTRY.sessions.values())
-    parts = [c for sentence in re.split(r"(?<=[.!?])\s+", state.last_utterance) for c in clauses(sentence) if c.strip()]
+    said = state.last_utterance if said is None else said
+    parts = [c for sentence in re.split(r"(?<=[.!?])\s+", said) for c in clauses(sentence) if c.strip()]
     if len(parts) < 2:
         return None
     named = [bool(named_sessions(p, sessions)) for p in parts]
@@ -8214,23 +8234,25 @@ _POINTS_BACK = re.compile(r"\b(?:it|its|it's|there|that repo|that project|in it|
                           re.I)
 
 
-def _used_clauses() -> set[int]:
-    if state.clauses_at != state.last_user_speech_at:
-        state.clauses_at, state.clauses_used = state.last_user_speech_at, set()
+def _used_clauses(at: float) -> set[int]:
+    """The clauses already sent of the words said at `at`."""
+    if state.clauses_at != at:
+        state.clauses_at, state.clauses_used = at, set()
     return state.clauses_used
 
 
-def _said_for(message: str) -> str:
-    """The user's words that carry this message: its clause, or the whole utterance."""
-    clause = _clause_for(message)
-    return _clauses()[clause] if clause is not None else state.last_utterance
+def _said_for(message: str, said: str) -> str:
+    """The words of `said` that carry this message: its clause, or all of them."""
+    clause = _clause_for(message, said)
+    return _clauses(said)[clause] if clause is not None else said
 
 
-def _routing_mode() -> str:
+def _routing_mode(said: str | None = None) -> str:
     """The mode a send is routed by: REGISTRY.mode, except for a brain dump the user sent to the orchestrator in
     session mode, which may go to any session. The grant is that one turn: the next thing the user says replaces
-    last_utterance, and routing is pinned again. Session mode itself never changes."""
-    if REGISTRY.mode == "session" and state.orchestrated_turn and state.last_utterance == state.orchestrated_turn:
+    last_utterance, and routing is pinned again. Session mode itself never changes. `said`: a send's own words."""
+    if REGISTRY.mode == "session" and state.orchestrated_turn \
+            and (state.last_utterance if said is None else said) == state.orchestrated_turn:
         return "orchestrator"
     return REGISTRY.mode
 
@@ -8241,7 +8263,7 @@ _RETURNS_TO = re.compile(r"\b(?:going back to|go(?:ing)? back to|back to|returni
                          r"(?<![֐-׿])(?:חוזר ל|חזרה ל|בחזרה ל|לגבי ה\S+ שוב)", re.I)
 
 
-async def _route(message: str, said: str | None = None) -> tuple[list[Session], str]:
+async def _route(message: str, said: str | None = None, asked: Asked | None = None) -> tuple[list[Session], str]:
     """Where a request goes, decided in code.
 
     Session mode: the active session, or the one other session the user's words send it to. Orchestrator mode: every session for "tell everyone"; the
@@ -8251,8 +8273,9 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
     words point at that one by what it works on (_points_to); else the one
     the classifier picks, else the active one (not an agent whose direct conversation the user just left: asked).
     """
-    said = said or _said_for(message)
-    if _routing_mode() == "session":
+    asked = asked or _asked_now()
+    said = said or _said_for(message, asked.text)
+    if _routing_mode(asked.text) == "session":
         if elsewhere := _named_elsewhere(said):
             return [elsewhere], "named"
         return ([REGISTRY.active] if REGISTRY.active else []), "session mode"
@@ -8273,7 +8296,7 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
                 if _fleet_same_name(group):
                     return [], "ambiguous"  # one name on several machines and no machine said: asked, never guessed
                 group = _fleet_tie(said, message, group)  # at most eight of them for the classifier; none: ask
-                picked = await _classify_target(said, group, tie=True) if group else None
+                picked = await _classify_target(said, group, tie=True, asked=asked) if group else None
                 if picked is None or picked is UNROUTABLE:
                     return [], "ambiguous"
                 group, how = [picked], "auto"
@@ -8298,7 +8321,7 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
             # Nothing in the words says which session, and no conversation to go on: ask. "Tell nimbus to ..." with no
             # nimbus is asked whatever the conversation: words for somebody else never go to the session talked with.
             return [], "unmatched"
-    picked = await _classify_target(message, pool)
+    picked = await _classify_target(message, pool, asked=asked)
     if picked is UNROUTABLE:
         return [], "ambiguous"  # ask which session rather than guess
     thread = _thread()
@@ -8309,7 +8332,7 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
     if picked is not None and who and scale.singled_out(who, _fleet_docs(sessions), picked.id):
         return [picked], "auto"  # "whoever has ledger.py": only it has that, so the words point at it (off thread too)
     if thread is not None and picked is not None and picked is not thread and not (picked.open_questions or picked.needs) \
-            and not _just_mentioned(picked) and not (_RETURNS_TO.search(said) and picked.last_delegation_at > state.connected_at) \
+            and not _just_mentioned(picked, asked.talk) and not (_RETURNS_TO.search(said) and picked.last_delegation_at > state.connected_at) \
             and not _points_to(said, picked, [s for s in sessions if s is not picked]):
         state.off_thread = (thread.name, picked.name)
         return [], "off-thread"
@@ -8322,9 +8345,9 @@ async def _route(message: str, said: str | None = None) -> tuple[list[Session], 
     return [REGISTRY.active] if REGISTRY.active else [], "active"
 
 
-def _just_mentioned(session: Session) -> bool:
+def _just_mentioned(session: Session, talk: tuple) -> bool:
     """The assistant just talked about this session, so a follow-up about it is not off the topic."""
-    asked = next((text for who, text in reversed(state.conversation[:-1]) if who == "assistant"), "")
+    asked = next((text for who, text in reversed(talk[:-1]) if who == "assistant"), "")
     return bool(named_sessions(asked[-400:], [session]))
 
 
@@ -8406,10 +8429,11 @@ def _unrouted_note(how: str) -> str:
     return f"blocked: {UNROUTED_NOTES.get(how, how)}"
 
 
-def _which_question(how: str, said: str) -> str | None:
+def _which_question(how: str, said: str, words: str | None = None) -> str | None:
     """The whole reply to a request that fit several sessions: the options, as a question the daemon says at once
     (_quick_ack). The request waits in state.pending_route, and a name in the answer sends it."""
-    if scale.enabled() and (asked := _fleet_which(how, said)) is not None:
+    words = state.last_utterance if words is None else words
+    if scale.enabled() and (asked := _fleet_which(how, said, words)) is not None:
         return asked
     if how != "ambiguous":
         return None
@@ -8417,7 +8441,7 @@ def _which_question(how: str, said: str) -> str | None:
     if len(tied) < 2 or len(tied) > 3:
         return None
     names = [_spoken_names(s.name).replace("-", " ").replace("_", " ") for s in tied]
-    joiner = " או " if re.search(r"[\u0590-\u05ff]", state.last_utterance) else " or "
+    joiner = " או " if re.search(r"[\u0590-\u05ff]", words) else " or "
     return f"{', '.join(names[:-1])}{joiner}{names[-1]}?"
 
 
@@ -8487,10 +8511,10 @@ def _aimed_elsewhere(targets: list[Session], how: str) -> Session | None:
     return aimed if aimed is not None and aimed not in targets and not aimed.on_hold else None
 
 
-def _pin_follows(targets: list[Session]) -> Session | None:
+def _pin_follows(targets: list[Session], said: str) -> Session | None:
     """In session mode, a request sent to another session (the user named it, or answered a question about it) moves
     the pin there, as a tap on it would: what is said next goes where the last request went. The session left."""
-    if _routing_mode() != "session" or len(targets) != 1 or REGISTRY.active is None or targets[0] is REGISTRY.active:
+    if _routing_mode(said) != "session" or len(targets) != 1 or REGISTRY.active is None or targets[0] is REGISTRY.active:
         return None  # a brain dump's one orchestrated turn (_routing_mode) leaves the pin where it is
     return REGISTRY.active
 
@@ -8568,7 +8592,7 @@ def _in_a_tie(said: str, chosen: Session) -> bool:
     return any(len(g) > 1 and chosen in g for g in _fleet_twins(said, name_groups(said, sessions), sessions))
 
 
-async def _classify_target(message: str, sessions: list[Session], tie: bool = False) -> Session | None:
+async def _classify_target(message: str, sessions: list[Session], tie: bool = False, asked: Asked | None = None) -> Session | None:
     """A fast model picks the session a request belongs to; None when it is not clear."""
     lines = []
     several = _multi_machine()
@@ -8580,9 +8604,10 @@ async def _classify_target(message: str, sessions: list[Session], tie: bool = Fa
         about += f"files: {files}; " if files else ""
         lines.append(f"- {s.name} ({harnesses.of(s).agent} session, folder {s.cwd}{f', on {_machine_of(s)}' if several else ''})"
                      f"{' [active]' if s is REGISTRY.active else ''}: {about}latest: {latest}")
-    asked = next((text for who, text in reversed(state.conversation) if who == "assistant"), "")
-    prompt = (f"Coding-agent sessions:\n" + "\n".join(lines) + f"\n\nThe assistant last said: {asked[-400:]!r}\n"
-              f"The user replied: {state.last_utterance!r}\n"
+    asked = asked or _asked_now()
+    bot = next((text for who, text in reversed(asked.talk) if who == "assistant"), "")
+    prompt = (f"Coding-agent sessions:\n" + "\n".join(lines) + f"\n\nThe assistant last said: {bot[-400:]!r}\n"
+              f"The user replied: {asked.text!r}\n"
               f"Request: {message!r}\n\nWhich session is this request about? Answer with the exact session name, "
               "or 'unclear' if it could be any of them or none. A request that fits more than one session (such "
               "as running the tests when several have tests) is unclear: never pick one because it seems to need "
@@ -8628,11 +8653,12 @@ def _names() -> str:
 
 async def send_to_claude_code(params: FunctionCallParams):
     message = params.arguments["message"]
-    state.brain_target = params.arguments.get("session")
     if not REGISTRY.sessions:
         await params.result_callback({"error": "No session is registered. Run /pointe:voice in Claude Code, or `pointe join opencode` for OpenCode."})
         return
     async with state.sending:
+        # Set under the lock: a call the brain makes while another send is checked waits here, and must not aim that one
+        state.brain_target = params.arguments.get("session")
         result = await _send(message)
         if "error" in result:
             same = state.refusals[0] == state.last_user_speech_at
@@ -8783,49 +8809,49 @@ async def _send_now(message: str) -> dict:
         return {"error": "Not sent, because the user has not asked for anything new. Do not mention this; answer what they said."}
     # The utterance this send answers, and the one it spends: words said while it is checked or waits for Claude Code's
     # receipt stay fresh for a send of their own.
-    asked_at = state.last_user_speech_at
-    if state.target_asked is not None and state.target_asked == state.last_user_speech_at:
+    asked = _asked_now()
+    if state.target_asked is not None and state.target_asked == asked.at:
         # The voice asked which session this is for and the user has not answered: no guess goes, in this turn or a
         # later one the user did not speak in (W4's fleet dialogue: a queued update's turn sent it to its own pick).
-        _record(message, [], "blocked: the user was asked which session, and has not answered")
+        _record(message, [], "blocked: the user was asked which session, and has not answered", asked=asked)
         return {"error": "Not sent: you asked the user which session this is for, and they have not answered. Wait "
                          "for them to name or confirm one; say nothing about this."}
     if state.holding:
-        _record(message, [], "blocked: the user said to hold")
+        _record(message, [], "blocked: the user said to hold", asked=asked)
         return {"error": "Not sent: the user said not yet. Say nothing was sent, and wait until they say to send it."}
-    if withdrawn(state.last_utterance):
-        _record(message, [], "blocked: the user took it back")
+    if withdrawn(asked.text):
+        _record(message, [], "blocked: the user took it back", asked=asked)
         return {"error": "Not sent: the user took the request back at the end of the sentence. Say in a few words that "
                          "nothing was sent."}
-    if cut_off(state.last_utterance):
-        _record(message, [], "blocked: the user was cut off")
+    if cut_off(asked.text):
+        _record(message, [], "blocked: the user was cut off", asked=asked)
         return {"error": "Not sent: the user stopped in the middle of a thought. Ask them to finish it."}
-    last_bot = state.conversation[-2][1] if len(state.conversation) > 1 else ""
-    if ack_only(state.last_utterance) and "?" not in last_bot[-200:]:
-        _record(message, [], "blocked: only an acknowledgment")
+    last_bot = asked.talk[-2][1] if len(asked.talk) > 1 else ""
+    if ack_only(asked.text) and "?" not in last_bot[-200:]:
+        _record(message, [], "blocked: only an acknowledgment", asked=asked)
         return {"error": "Not sent: the user only acknowledged. Do not mention it."}
     live_pending = state.pending_route and time.time() - state.pending_route[0] < PENDING_ROUTE_SECS
     # A bare yes, for the same request: "okay, Dana" answers something else.
-    confirmed = (REGISTRY.sessions.get(state.pending_route[1]) if live_pending and consent(state.last_utterance) == "allow"
-                 and len(state.last_utterance.split()) <= 2 and content_words(message) & content_words(state.pending_route[2]) else None)
+    confirmed = (REGISTRY.sessions.get(state.pending_route[1]) if live_pending and consent(asked.text) == "allow"
+                 and len(asked.text.split()) <= 2 and content_words(message) & content_words(state.pending_route[2]) else None)
     # Naming a session answers "which one?" for the request that was waiting, and only for that request.
     same_request = bool(live_pending and _mostly_same(message, state.pending_route[2])
-                        and not _brings_new_words(message, state.pending_route[2]))
+                        and not _brings_new_words(message, state.pending_route[2], asked))
     # "Pointe." to "which is it for, the Pointe one or the vendor review?": the words alone never carry the request, so
     # the relevance check would refuse the answer; they pick one of the two it asked about.
-    answered = None if confirmed or not same_request else _which_answer(state.last_utterance)
-    answering = confirmed or answered or (same_request and name_groups(state.last_utterance, list(REGISTRY.sessions.values())))
-    if _routing_mode() == "session" and (pinned := _pinned_refusal(state.last_utterance)):
-        _record(message, [], "blocked: session mode, another session named")
-        return {"error": pinned, "ask": _pinned_ask(state.last_utterance)}  # before the relevance check: the true reason
+    answered = None if confirmed or not same_request else _which_answer(asked.text)
+    answering = confirmed or answered or (same_request and name_groups(asked.text, list(REGISTRY.sessions.values())))
+    if _routing_mode(asked.text) == "session" and (pinned := _pinned_refusal(asked.text)):
+        _record(message, [], "blocked: session mode, another session named", asked=asked)
+        return {"error": pinned, "ask": _pinned_ask(asked.text)}  # before the relevance check: the true reason
     if _needs_warning(message):
-        state.warned = state.last_user_speech_at
+        state.warned = asked.at
         return {"error": "Not sent yet. This touches production credentials: say the risk in one sentence and ask if they "
                          "still want it sent. Do not mention this check."}
     # Gemini Live re-issues earlier tool calls, often paraphrased, alongside new ones.
-    parts, clause = _clauses(), _clause_for(message)
-    earlier, talk = state.sent[-5:] + [f"(refused, not sent) {m}" for m in state.blocked if m != message], state.conversation[:-1]
-    if answering or _corrects_last_send(message):  # these only re-aim words the user already approved, so those go, exactly
+    parts, clause = _clauses(asked.text), _clause_for(message, asked.text)
+    earlier, talk = state.sent[-5:] + [f"(refused, not sent) {m}" for m in state.blocked if m != message], asked.talk[:-1]
+    if answering or _corrects_last_send(message, asked):  # these only re-aim words the user already approved, so those go, exactly
         draft = state.pending_route[2] if answering else state.last_message
         # A first draft that named the session the user did not pick ("in the tariff-api project", answered "the web
         # one") is not sent: the model's call, checked above to bring nothing new, names the one they picked.
@@ -8839,11 +8865,11 @@ async def _send_now(message: str) -> dict:
         checks = await asyncio.gather(*(_is_current_request(message, p, earlier, talk) for p in parts))
         fits = [i for i, ok in enumerate(checks) if ok]
         relevant = None if None in checks else bool(fits)
-        clause = next((i for i in fits if i in _used_clauses()), fits[0] if fits else None)
+        clause = next((i for i in fits if i in _used_clauses(asked.at)), fits[0] if fits else None)
     else:
-        relevant = await _is_current_request(message, state.last_utterance, earlier, talk,
+        relevant = await _is_current_request(message, asked.text, earlier, talk,
                                              parts[clause] if clause is not None else None)
-    asked_part = parts[clause] if parts and clause is not None else state.last_utterance
+    asked_part = parts[clause] if parts and clause is not None else asked.text
     if relevant is not True:
         # No verdict at all (the fast model wrote "to answer this, let's analyze the user's…" in place of a yes or a
         # no) used to end the turn in "the check failed, say it again": it gets the same second reading as a refusal.
@@ -8863,34 +8889,34 @@ async def _send_now(message: str) -> dict:
         except Exception as e:
             logger.warning(f"second reading failed: {type(e).__name__}")
     if relevant is None:
-        _record(message, [], "blocked: relevance check unavailable")
+        _record(message, [], "blocked: relevance check unavailable", asked=asked)
         return {"error": "Not sent: the check that this is what the user asked is unavailable right now. Ask the "
                          "user to say it again."}
     if not relevant:
         logger.warning(f"send_to_claude_code refused, not what the user just asked: {message!r} "
-                       f"(user said {state.last_utterance!r})")
-        _record(message, [], "blocked: not what the user just asked")
+                       f"(user said {asked.text!r})")
+        _record(message, [], "blocked: not what the user just asked", asked=asked)
         return {"error": "Not sent: it does not match what the user just said. If they asked you to send something, ask them to "
                          "say what. If they did not, do not mention it."}
-    if clause is not None and clause in _used_clauses():
-        _record(message, [], "blocked: that part was already sent")
+    if clause is not None and clause in _used_clauses(asked.at):
+        _record(message, [], "blocked: that part was already sent", asked=asked)
         return {"error": "Not sent: that part of what the user said was already sent."}
-    said = parts[clause] if clause is not None else state.last_utterance
+    said = parts[clause] if clause is not None else asked.text
     if clause is None and state.brain_target and _second_part_asks(said, state.brain_target):
         said = _SECOND_PART.split(said, maxsplit=1)[1]  # "..., and also how many failed in billing?": billing's words
-    refusal = _pinned_refusal(said) if _routing_mode() == "session" else None
+    refusal = _pinned_refusal(said) if _routing_mode(asked.text) == "session" else None
     if refusal:
-        _record(message, [], "blocked: session mode, another session named")
+        _record(message, [], "blocked: session mode, another session named", asked=asked)
         return {"error": refusal, "ask": _pinned_ask(said)}
-    unnamed = _unnamed_part(message) if clause is None and _routing_mode() != "session" else None
+    unnamed = _unnamed_part(message, asked.text) if clause is None and _routing_mode(asked.text) != "session" else None
     said = unnamed or said
-    named = _brain_named(said, alone=bool(unnamed))
-    if named and named.on_hold and not named_sessions(state.last_utterance, [named]):
-        _record(message, [], "blocked: that session is on hold")
+    named = _brain_named(said, alone=bool(unnamed), asked=asked)
+    if named and named.on_hold and not named_sessions(asked.text, [named]):
+        _record(message, [], "blocked: that session is on hold", asked=asked)
         return {"error": f"Not sent: the user said to hold {named.name}. Say so, and ask if they want to lift that."}
     targets, how = ([confirmed], "confirmed") if confirmed else ([answered], "answered") if answered \
-        else ([named], "brain") if named else await _route(message, said)
-    if unnamed and how != "brain" and any(named_sessions(state.last_utterance, [t]) for t in targets):
+        else ([named], "brain") if named else await _route(message, said, asked=asked)
+    if unnamed and how != "brain" and any(named_sessions(asked.text, [t]) for t in targets):
         targets, how = [], "unnamed"  # the session another sentence names is the one place this part surely is not for
     if (aimed := _aimed_elsewhere(targets, how)) is not None:
         targets, how = [], "aimed"
@@ -8898,18 +8924,18 @@ async def _send_now(message: str) -> dict:
         picked = next((s.id for s in REGISTRY.sessions.values() if state.off_thread and s.name == state.off_thread[1]), None)
         picked = aimed.id if aimed is not None else picked if how == "off-thread" else None
         state.pending_route = (time.time(), picked, message)
-        state.target_asked = state.last_user_speech_at
-        _record(message, [], _unrouted_note(how))
-        question = _aimed_ask(aimed) if aimed is not None else _which_question(how, said)
+        state.target_asked = asked.at
+        _record(message, [], _unrouted_note(how), asked=asked)
+        question = _aimed_ask(aimed) if aimed is not None else _which_question(how, said, asked.text)
         return {"error": _unrouted(how, said, aimed), **({"ask": question} if question else {})}
     offline = [t for t in targets if not online(t)]
     if offline and len(offline) == len(targets):
-        _record(message, [], "blocked: its machine is offline")
+        _record(message, [], "blocked: its machine is offline", asked=asked)
         return {"error": f"Not sent: {'; '.join(_offline_line(t) for t in offline)}. Tell the user in one line."}
     targets = [t for t in targets if online(t)]
     invented = _invented_paths(message, said, targets)
     if invented:
-        _record(message, [], "blocked: a path the user did not say")
+        _record(message, [], "blocked: a path the user did not say", asked=asked)
         return {"error": f"Not sent: it names {', '.join(invented)}, a path the user did not say and outside the "
                          f"session's folder. Send their words as they said them (\"the tmp folder\"): the session "
                          f"finds the place in its own project."}
@@ -8926,7 +8952,10 @@ async def _send_now(message: str) -> dict:
     message = relay.as_heard(relay.keep_lines(message, said), said, known)
     if await _abandoned(message):  # again, at the last moment: the checks above take a second or two, time to cut in
         return dict(ABANDONED)
-    wrong = _sent_by_mistake(message, targets)
+    if not current_mode().sends:  # a meeting began while it was checked: nothing goes to a session during one
+        _record(message, [], "blocked: a meeting is on", asked=asked)
+        return {"error": "Not sent: a meeting is on. End the meeting first; nothing goes to a session during one."}
+    wrong = _sent_by_mistake(message, targets, asked)
     taken_back, since = state.last_message, wrong.last_delegation_at if wrong else 0.0
     sent_to, failed, set_aside, turned_down = [], [], [], []
     for target in targets:
@@ -8941,42 +8970,42 @@ async def _send_now(message: str) -> dict:
     if not sent_to and turned_down:
         # The machine refused it (the user may only watch, the session works for another person, ...): the daemon's
         # own sentence, said word for word in place of the model's reply (BrainFront._speak).
-        _record(message, [], "refused by the session's machine")
+        _record(message, [], "refused by the session's machine", asked=asked)
         state.readback = " ".join(turned_down)
         return {"error": f"Not sent. The user is told why in exactly these words, so add nothing: {state.readback}"}
     if not sent_to:
-        _record(message, [], "failed: " + ("held or refused by Claude Code" if set_aside else "delivery error"))
+        _record(message, [], "failed: " + ("held or refused by Claude Code" if set_aside else "delivery error"), asked=asked)
         if set_aside:
             return {"error": f"Not delivered. {' '.join(set_aside)}"}
         return {"error": f"Not delivered to {', '.join(failed)}. Tell the user it did not reach the session."}
     now = time.time()
     state.pending_route, state.blocked, state.fleet_ask = None, [], None
-    state.last_sent = (asked_at, targets[0].name)
+    state.last_sent = (asked.at, targets[0].name)
     state.last_aimed = state.brain_target or targets[0].name
     if clause is not None:
-        _used_clauses().add(clause)
-    if clause is None or len(_used_clauses()) == len(_clauses()):
-        state.last_delegation_at = max(state.last_delegation_at, asked_at)  # spent once every part of it was sent
+        _used_clauses(asked.at).add(clause)
+    if clause is None or len(_used_clauses(asked.at)) == len(_clauses(asked.text)):
+        state.last_delegation_at = max(state.last_delegation_at, asked.at)  # spent once every part of it was sent
     for target in targets:
         target.last_delegation_at = now
     if len(targets) == 1:
         state.thread = (targets[0].id, now)
-    moved = _pin_follows(targets)
+    moved = _pin_follows(targets, asked.text)
     state.sent.append(f"{', '.join(sent_to)}: {message}")
     state.last_message = message
-    _record(message, sent_to, how if not failed else f"{how}; failed: {', '.join(failed)}")
+    _record(message, sent_to, how if not failed else f"{how}; failed: {', '.join(failed)}", asked=asked)
     result = {"sent_to": sent_to, "routing": how}
     if moved is not None:
         result["pin_moved"] = {"from": moved.name, "to": targets[0].name}
         await activate(targets[0])
     for target in targets:
-        state.owner_words.setdefault(target.id, []).append(state.last_utterance)
+        state.owner_words.setdefault(target.id, []).append(asked.text)
         del state.owner_words[target.id][:-12]
-        _night_user_said(target, state.last_utterance)  # an open question on the night's ledger is answered
+        _night_user_said(target, asked.text)  # an open question on the night's ledger is answered
         state.unconfirmed.setdefault(target.id, []).append(message)
         asyncio.create_task(_refresh_brief_soon(target))
         if target.open_questions:
-            asyncio.create_task(_settle_questions(target, message))
+            asyncio.create_task(_settle_questions(target, message, asked.text))
     result["note"] = "Sent is not done: say you asked Claude, not that it happened."
     if wrong is not None:
         await _withdraw(wrong, taken_back, since)
@@ -9018,14 +9047,14 @@ def _needs_warning(message: str) -> bool:
     return bool(re.search(r"\b(?:prod|production)\b.{0,40}\b(?:token|credential|secret|key)s?\b", message, re.I)) and not state.warned
 
 
-def _sent_by_mistake(message: str, targets: list[Session]) -> Session | None:
+def _sent_by_mistake(message: str, targets: list[Session], asked: Asked) -> Session | None:
     """"No, sorry, I meant quarry, not billing": the session the last request went to by mistake, when these words
     re-aim that request at another one. Not "the same to quarry too", which adds a session."""
-    if not state.last_sent[1] or state.last_sent[0] >= state.last_user_speech_at or not _corrects_last_send(message):
+    if not state.last_sent[1] or state.last_sent[0] >= asked.at or not _corrects_last_send(message, asked):
         return None
-    if sum(at > state.last_sent[0] + 0.05 for at, _ in state.recent_said) > 1:
+    if sum(at > state.last_sent[0] + 0.05 for at, _ in asked.recent) > 1:
         return None  # the user said other things since that send: the same task for another session is a new request
-    if re.search(r"\b(?:also|too|as well|both)\b|(?<![\u0590-\u05ff])גם(?![\u0590-\u05ff])", state.last_utterance, re.I):
+    if re.search(r"\b(?:also|too|as well|both)\b|(?<![\u0590-\u05ff])גם(?![\u0590-\u05ff])", asked.text, re.I):
         return None
     wrong = next((s for s in REGISTRY.sessions.values() if s.name == state.last_sent[1]), None)
     if wrong is not None and wrong.idle_since is not None and wrong.idle_since > state.last_sent[0]:
@@ -9066,17 +9095,17 @@ async def _withdraw(session: Session, message: str, since: float) -> None:
     _record(line, [session.name], "taken back: the user re-aimed it")
 
 
-def _corrects_last_send(message: str) -> bool:
+def _corrects_last_send(message: str, asked: Asked) -> bool:
     """"No, the misc session": the same work, for another place. It repeats what was sent, and that is the point."""
-    if not state.sent or len(state.last_utterance.split()) > 10:
+    if not state.sent or len(asked.text.split()) > 10:
         return False
     # A task in the words that the last send did not carry is a new request, however much of the model's wording the
     # two share ("Ask lighthouse to run touch denied.txt" re-sent the earlier commands instead).
-    task = content_words(state.last_utterance) - content_words(strip_tasks(state.last_utterance))
+    task = content_words(asked.text) - content_words(strip_tasks(asked.text))
     if task - content_words(state.last_message):
         return False
-    named = name_groups(state.last_utterance, list(REGISTRY.sessions.values()))
-    return bool(named) and _mostly_same(message, state.last_message) and not _brings_new_words(message, state.last_message)
+    named = name_groups(asked.text, list(REGISTRY.sessions.values()))
+    return bool(named) and _mostly_same(message, state.last_message) and not _brings_new_words(message, state.last_message, asked)
 
 
 def _update_holds(text: str) -> None:
@@ -9094,11 +9123,11 @@ def _update_holds(text: str) -> None:
     state.holding = hold_intent(text) or (state.holding and not SEND_WORDS.search(lowered))
 
 
-def _brings_new_words(message: str, earlier: str) -> bool:
+def _brings_new_words(message: str, earlier: str, asked: Asked) -> bool:
     """The message carries a word the user said lately that `earlier` lacks, so it is a new request, not `earlier` aimed
     again. Requests in one sentence frame ("add a line with the word X to the notes file") share most of their words,
     and "Tariff, please." after "which session?" re-sent the previous request instead of the one asked about."""
-    said = " ".join([text for who, text in state.conversation[-6:] if who == "user"] + [state.last_utterance])
+    said = " ".join([text for who, text in asked.talk[-6:] if who == "user"] + [asked.text])
     names = set().union(*(content_words(s.name.replace("-", " ").replace("/", " ")) for s in REGISTRY.sessions.values()))
     return bool((content_words(message) - content_words(earlier) - names) & content_words(said))
 
@@ -9135,14 +9164,15 @@ def _asked_of_several(said: str) -> bool:
 _THE_OTHER_ONE = re.compile(r"\bthe other (?:one|session|project|repo|agent)\b|(?<![֐-׿])(?:השני|האחר|השנייה|האחרת)(?![֐-׿])", re.I)
 
 
-def _brain_named(said: str, alone: bool = False) -> Session | None:
+def _brain_named(said: str, alone: bool = False, asked: Asked | None = None) -> Session | None:
     """The session the brain chose, by exact name. It read the whole sentence and the call; "tell Claude" or a word in
     another session's name does not fool it the way name matching can, in either mode: session mode never sends the
     brain's choice of another session to the pinned one (_send_now). "All" stays a broadcast.
 
-    alone: `said` is the one part of the latest words that carries the message, it names no session, and other parts
+    alone: `said` is the one part of the words the send answers that carries the message, it names no session, and other parts
     name others ("Dox checks the versions" beside "Billing adds a file"). The brain's choice holds there, unless it is
     a session those other parts name: the ears misheard a name the brain still recognised."""
+    asked = asked or _asked_now()
     wanted = (state.brain_target or "").strip().lower()
     if not wanted or broadcast_intent(said):
         return None
@@ -9164,17 +9194,17 @@ def _brain_named(said: str, alone: bool = False) -> Session | None:
     if named_sessions(said, [chosen]):
         return chosen
     if alone:
-        return None if named_sessions(state.last_utterance, [chosen]) else chosen
+        return None if named_sessions(asked.text, [chosen]) else chosen
     # Or the answer to the bot's clarifying question about a request that named it: "Ask orchard to run two commands." /
     # "Which two?" / "Touch x, then echo y." The name is in the sentence before, and only that one.
-    talk = state.conversation
+    talk = asked.talk
     if len(talk) >= 3 and talk[-1][0] == "user" and talk[-2][0] == "assistant" and talk[-3][0] == "user" \
             and talk[-2][1].rstrip().endswith("?"):
         earlier = [x for group in name_groups(talk[-3][1], list(REGISTRY.sessions.values())) for x in group]
         if earlier == [chosen]:
             return chosen
     # Or a yes to the question that named it: bare if it named no other, "both" if it did. See README, "Targeting".
-    last_bot = next((text for who, text in reversed(state.conversation) if who == "assistant"), "")
+    last_bot = next((text for who, text in reversed(asked.talk) if who == "assistant"), "")
     offered = [s for group in name_groups(last_bot, list(REGISTRY.sessions.values())) for s in group]
     if chosen not in offered:
         return None
@@ -9197,10 +9227,10 @@ def _brain_named(said: str, alone: bool = False) -> Session | None:
     return chosen if consent(said) == "allow" and re.search(r"\b(?:both|each|all)\b|שניהם|שתיהן|כולם", said.lower()) else None
 
 
-async def _settle_questions(session: Session, message: str) -> None:
+async def _settle_questions(session: Session, message: str, said: str | None = None) -> None:
     """What was just sent answered some open questions; the rest stay on the list until a report settles them."""
-    asked = list(session.open_questions)
-    prompt = (f"Open questions: {json.dumps(asked, ensure_ascii=False)}\nThe owner said: {state.last_utterance!r}\nSent on their "
+    asked, said = list(session.open_questions), state.last_utterance if said is None else said
+    prompt = (f"Open questions: {json.dumps(asked, ensure_ascii=False)}\nThe owner said: {said!r}\nSent on their "
               f"behalf: {message!r}\nReply with JSON: {{\"settled\": [the questions, copied exactly, that these plainly answer]}}.")
     try:
         reply = await asyncio.wait_for(vendors.text(setup().checker, prompt, json_reply=True), CHECK_TIMEOUT_SECS)
@@ -10797,7 +10827,7 @@ async def relay_reply(params: FunctionCallParams):
     first; sent on the user's next spoken yes (a permission prompt's rules), refused otherwise. Every hop asks."""
     pending = _relay_pending()
     fresh = await _await_fresh_speech(pending[0] if pending else state.last_relay_at)
-    said = state.last_utterance
+    said, said_at = state.last_utterance, state.last_user_speech_at  # the yes it answers; later words stay fresh
     if pending and not fresh:
         await params.result_callback({"error": f"Nothing sent yet: you asked \"{pending[1]['line']}\". Wait for the "
                                       "answer; do not ask again."})
@@ -10833,7 +10863,8 @@ async def relay_reply(params: FunctionCallParams):
         RELAYS.passed(target.id, what["depth"] + 1, before[0] if before else None)
         LINES.add(voice_lines.RELAY, voice_lines.relay_done(what["source_name"], target.name, what["cut"]))
         _record(f"relay of {what['source_name']}'s reply", [target.name], "relay: the user said yes to the read-back")
-        target.last_delegation_at = state.last_delegation_at = time.time()
+        target.last_delegation_at = time.time()
+        state.last_delegation_at = max(state.last_delegation_at, said_at)
         state.unconfirmed.setdefault(target.id, []).append(f"{what['source_name']}'s reply, relayed")
         await params.result_callback({"sent_to": [target.name], "note": f"Say in a few words that {what['source_name']}'s "
                                       f"reply went to {target.name}" + (", cut to its first part" if what["cut"] else "") + "."})

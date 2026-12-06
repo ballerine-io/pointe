@@ -216,7 +216,7 @@ def record_channel(d, monkeypatch, ok: bool = True) -> list[tuple[str, str, dict
 def no_classifier(d, monkeypatch, answer=None) -> list[list[str]]:
     seen: list[list[str]] = []
 
-    async def classify(message, sessions, tie=False):
+    async def classify(message, sessions, tie=False, **_):
         seen.append([s.name for s in sessions])
         return answer
 
@@ -707,7 +707,7 @@ def test_o20_the_classifier_picks_among_the_named_only(d, monkeypatch):
     _, pricing, _ = _bluebells_and_lantern(d)
     seen = []
 
-    async def classify(message, sessions, tie=False):
+    async def classify(message, sessions, tie=False, **_):
         seen.append(sorted(s.name for s in sessions))
         return pricing
 
@@ -826,7 +826,7 @@ def _concurrent_setup(d, monkeypatch, relevant):
         await asyncio.sleep(0.2)
         return relevant(message)
 
-    async def route(_message, _said=None):
+    async def route(_message, _said=None, **_):
         return [alpha], "active"
 
     monkeypatch.setattr(d, "_is_current_request", slow_check)
