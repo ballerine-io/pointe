@@ -181,3 +181,24 @@ def test_the_page_and_the_apps_say_the_same_words():
     swift = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "Connect.swift").read_text()
     assert "addVoice: 'Add a voice'" in page and 'static let addVoice = "Add a voice"' in swift
     assert vendors.ADD_A_VOICE == "Add a voice"
+
+
+def test_an_agents_question_shows_above_add_a_voice_on_the_first_screen():
+    """pointe mcp's question while there is no voice: Needs you lists it first; the Add a voice card stays below."""
+    from test_asks_page import entry
+
+    async def script(stub, page):
+        stub.status["attention"] = [entry("Which database: postgres or sqlite?")]
+        await stub.polled(2)
+        for _ in range(50):
+            got = await page.eval("""(() => { const c = document.querySelector('#inbox .ib-card[data-ask]');
+              return c && c.getBoundingClientRect().height > 0 && [c.querySelector('blockquote').textContent, c.getBoundingClientRect().top,
+                           document.getElementById('connectempty').getBoundingClientRect().top,
+                           document.getElementById('connectbtn-label').textContent]; })()""")
+            if got:
+                return got
+            await asyncio.sleep(0.1)
+        return None, 0, 0, "not shown"
+    quote, ask_top, stage_top, button = _run(script)
+    assert quote == "Which database: postgres or sqlite?" and button == "Add a voice"
+    assert ask_top < stage_top, "what waits comes first"

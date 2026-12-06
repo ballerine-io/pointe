@@ -296,3 +296,30 @@ def test_a_report_with_no_voice_is_logged_once_a_session_at_info(nokey, monkeypa
     assert not [m for level, m in said if level in ("ERROR", "WARNING")], said
     assert [m for _, m in said if "api" in m] and len([m for _, m in said if "api" in m]) == 1, said
     assert len([m for _, m in said if "web" in m]) == 1, said
+
+
+# ---------- an agent's question (pointe mcp) with no voice: it waits where the user looks, and is answered ----------
+
+def test_an_agents_question_waits_and_is_answered_with_no_voice(nokey, monkeypatch, tmp_path):
+    import attention
+    import inbox
+    from test_asks import AUTH, open_ask
+
+    store = attention.Store(tmp_path / "asks")
+    monkeypatch.setattr(nokey, "ATTENTION", store)
+    nokey.ASKS.asks.clear()
+    try:
+        c = client_for(nokey)
+        assert nokey.no_voice()["vendor"] == "gemini"
+        ask_id = open_ask(c)
+        rows = inbox.needs(nokey._attention(), [], working=lambda s: False, online=lambda s: True,
+                           asked_first=lambda s: None)["needs_you"]
+        assert [r["item"] for r in rows] == [ask_id], "listed under Needs you though no call can start"
+        ask = nokey.ASKS.get(ask_id)
+        got = c.post("/voice/ask/answer", headers=AUTH, json={"id": ask_id, "action_digest": ask.digest, "text": "postgres"})
+        assert got.status_code == 200 and got.json()["state"] == "answered", got.text
+        assert c.get(f"/voice/ask/{ask_id}", headers=AUTH).json()["text"] == "postgres"
+        assert nokey.no_voice()["vendor"] == "gemini", "answering it asks nothing of the missing voice"
+    finally:
+        store.close()
+        nokey.ASKS.asks.clear()
