@@ -559,6 +559,23 @@ def test_a_meeting_never_hears_an_agents_question(d, q, monkeypatch):
     assert spoken == [] and d.state.conn.injector.fed == [] and ask.waiting
 
 
+@pytest.mark.parametrize("mode", ["orchestrator", "session"])
+def test_an_open_question_makes_the_next_call_greet_not_open_quietly(d, q, monkeypatch, mode):
+    """E's quiet open (quiet_open.py): a call opens silent only when nothing waits. An agent's question waits."""
+    import quiet_open
+
+    client, _ = q
+    monkeypatch.setattr(d, "first_call", lambda: False)
+    monkeypatch.setattr(d.REGISTRY, "mode", mode)
+    session = add(d, "s1", "billing")
+    d.REGISTRY.active_id = session.id
+    assert d.opening_note() == quiet_open.QUIET
+    ask_id = open_ask(client)
+    assert d.opening_note() is None
+    d.ASKS.cancel(ask_id)
+    assert d.opening_note() == quiet_open.QUIET
+
+
 def test_in_the_inbox_an_agents_question_is_reported_and_never_approvable(d, q):
     """B2's `pointe inbox` lists it as a reported row: the agent's words quoted, how to answer it, and `pointe approve
     <n>` refuses a reported row."""
