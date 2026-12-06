@@ -1,12 +1,12 @@
 """Labs (Settings, Labs): meeting mode, people on a shared machine, and challenge. Each is a saved setting the daemon
 enforces, so a screen that hides it and a voice or a script that asks for it agree.
 
-A new install starts with all three off; one that already had a call keeps all three on, so an existing user never
+A new install starts with all three off; one where this Pointe has run before keeps all three on, so an existing user never
 loses a button they saw. `seed` decides once per state folder, at the daemon's start, and writes all three, so a later
 first call changes nothing and the owner's own choice is never overwritten. A Prefs with no word on them (an older
 prefs.json the seed has not seen yet, a test's own) leaves them on, as before Labs existed.
 
-    had a call   first-hello (Pointe answered someone here), or journal.jsonl (the calls' record, older than first-hello)
+    ran before   first-hello (Pointe answered someone here), or journal.jsonl (its record, which any start writes)
 
 They change from the computer's own page, the owner's apps, or `pointe labs on|off <name>`.
 """
@@ -32,12 +32,12 @@ USAGE = "pointe labs on|off meeting|people|challenge; pointe labs alone lists th
 
 
 def seed(prefs, state_dir: Path) -> None:
-    """Once per state folder: all three on where the install had a call, else off. A folder where any of them was
+    """Once per state folder: all three on where this Pointe has run before, else off. A folder where any of them was
     written already is left as it is."""
     if any(key in prefs.values for key in KEYS):
         return
-    had_call = (state_dir / "first-hello").exists() or (state_dir / "journal.jsonl").exists()
-    prefs.update(dict.fromkeys(KEYS, had_call), by="pointe")
+    ran_before = (state_dir / "first-hello").exists() or (state_dir / "journal.jsonl").exists()
+    prefs.update(dict.fromkeys(KEYS, ran_before), by="pointe")
 
 
 def on(prefs, name: str) -> bool:

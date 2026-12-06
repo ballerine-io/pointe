@@ -91,11 +91,12 @@ opened from elsewhere (over the private network) shows them without the switch.
 
 - **A new install** has all three off. Their buttons, menu items and settings are hidden, and asking by voice, by a
   script or from an older app gets one sentence that says where to turn it on.
-- **An install that already had a call** (Pointe answered someone there, or it has a call record) has all three on, so
-  nobody loses a button they had.
+- **An install where this Pointe has run before** (it answered someone there, or it has its record, `journal.jsonl`,
+  which any start writes) has all three on, so nobody loses a button they had.
 - **Turning one off** ends nothing that runs: a meeting or a challenge still ends from its own button, and people
   already invited stay listed, can still talk and approve, and can be removed. Turning people off also ends an invite
-  code that is out, so it cannot add anybody later.
+  code that is out, so it cannot add anybody later. Your own linked machines stay listed under People whatever the
+  switch says; with no person invited, only the warning about people and their settings go.
 - Linking another machine of your own (`pointe people invite <name> --mine`) and adding a second machine for a person
   already invited (`--another-voice`) are never refused.
 

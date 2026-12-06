@@ -159,9 +159,9 @@ isolate people from each other on one account. Invite only people you would give
 trust model: [SECURITY.md](../SECURITY.md#people-on-a-machine).
 
 Inviting a person is in Settings → Labs (**People on this machine**), or `pointe labs on people`: off on a new install,
-on for one that already had a call ([Labs](features/README.md#labs)). While it is off, Invite a person is hidden,
+on where this Pointe has run before ([Labs](features/README.md#labs)). While it is off, Invite a person is hidden,
 `pointe people invite` says where to turn it on, and a code already out stops working; people already invited stay
-listed, talk and approve as before, until removed.
+listed, talk and approve as before, until removed. Your own linked machines stay listed under People either way.
 
 The examples use Avi, who owns the machine `avi-box`, and Dana, whom he invites.
 
