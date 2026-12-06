@@ -4,7 +4,10 @@ isolated daemon, a screen that reports itself, and each request answered three w
 For an agent Pointe holds for screens (presence.AGENTS: Claude Code):
   1. held: with a live screen the request waits in Pointe (status, `pointe inbox`), and its own prompt still shows;
   2. terminal: answered at the agent's own prompt, the request runs and leaves the status, the inbox and the store;
-  3. cli: `pointe approve 1` answers the next one through the daemon (via=cli), and it runs;
+  3. cli: `pointe approve 1` typed in a terminal answers the next one through the daemon (via=cli), and it runs; from
+     a pipe (an agent's shell tool) it is refused;
+  3b, 3c. "No" and Esc in its own dialog: it does not run, and it leaves the status, the inbox and the store;
+  6. a subagent's request (the Agent tool, in the background) is not held: its dialog is not in the main view;
 For the others (Codex, OpenCode: with no call nothing follows them):
   1. kept: with a live screen the request is not held; its own prompt shows and answers it; the inbox stays empty;
 For each:
@@ -110,6 +113,12 @@ def pointe(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([str(ROOT / "bin" / "pointe"), *args], env=ENV, capture_output=True, text=True, timeout=60)
 
 
+def typed(*args: str) -> subprocess.CompletedProcess:
+    """`pointe approve` as a person types it: in a terminal (`script` gives the command one)."""
+    return subprocess.run(["script", "-q", "/dev/null", str(ROOT / "bin" / "pointe"), *args], env=ENV, stdin=subprocess.DEVNULL,
+                          capture_output=True, text=True, timeout=60)
+
+
 async def until(condition, timeout: float, every: float = 0.5):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -148,6 +157,20 @@ class ClaudeCode(Agent):
 
     async def answer_own_prompt(self) -> None:
         os.write(self.s.fd, b"\r")  # "1. Yes", the highlighted choice
+
+    async def refuse_at_its_prompt(self, how: str) -> None:
+        if how == "esc":
+            os.write(self.s.fd, b"\x1b")
+            return
+        no = re.findall(r"(\d)\.\s*No", self.s.screen[self.mark:])  # "3. No, and tell Claude what to do differently"
+        os.write(self.s.fd, (no[-1] if no else "3").encode())
+        await asyncio.sleep(0.5)
+        os.write(self.s.fd, b"\r")
+
+    async def ask_subagent(self, filename: str) -> None:
+        self.mark = len(self.s.screen)
+        self.s.type(f"Use the Agent tool to start one general-purpose subagent. Its only job: use the Bash tool to run "
+                    f"exactly this command: touch {filename}. Do not run the command yourself.")
 
     async def stop(self) -> None:
         self.s.stop()
@@ -273,15 +296,53 @@ async def one(agent: Agent) -> None:
     got = await until(lambda: held(h), 120)
     rid = (got or {}).get("request_id")
     listed = pointe("inbox")
-    approved = pointe("approve", "1")
+    piped = pointe("approve", "1")  # an agent's shell tool has no terminal: refused
+    approved = typed("approve", "1")
     ran = await until(lambda: (agent.repo / "cli.txt").exists(), 60)
     item = item_of(rid) if rid else None
-    mark("3 pointe approve 1 runs it, via cli", h,
-         bool(got) and approved.returncode == 0 and bool(ran) and (item or {}).get("answer", {}).get("via") == "cli",
-         approve=(approved.stdout + approved.stderr)[:200], item=item, listed=listed.stdout[:200])
+    mark("3 pointe approve 1 runs it, via cli (typed in a terminal; refused from a pipe)", h,
+         bool(got) and piped.returncode == 1 and approved.returncode == 0 and bool(ran)
+         and (item or {}).get("answer", {}).get("via") == "cli",
+         piped=piped.stderr[:120], approve=(approved.stdout + approved.stderr)[:200], item=item, listed=listed.stdout[:200])
+    await asyncio.sleep(8)
+
+    # 3b, 3c: "No" and Esc in its own dialog: it does not run, and it leaves the status, the inbox and the store
+    for how, name in (("no", "refused.txt"), ("esc", "escaped.txt")):
+        await agent.ask(name)
+        got = await until(lambda: held(h), 120)
+        rid = (got or {}).get("request_id")
+        await until(agent.prompt_shown, 20)
+        await asyncio.sleep(1)
+        await agent.refuse_at_its_prompt(how)
+        cleared = await until(lambda: not held(h), 15, 0.2)
+        await asyncio.sleep(3)
+        item = item_of(rid) if rid else None
+        inbox = pointe("inbox")
+        mark(f"3{'b' if how == 'no' else 'c'} {'No' if how == 'no' else 'Esc'} in its own dialog: not run, cleared everywhere", h,
+             bool(got) and bool(cleared) and not (agent.repo / name).exists() and (item or {}).get("state") == "handed_back"
+             and "Nothing needs you." in inbox.stdout, item=(item or {}).get("state"), inbox=inbox.stdout[:120])
+        await asyncio.sleep(8)
+
     await asyncio.sleep(8)
 
     await rest(agent)
+    await subagent(agent)
+
+
+async def subagent(agent: Agent) -> None:
+    h = agent.h
+    # 6: a subagent's request is not held with no call: its dialog is not in the main view
+    await agent.ask_subagent("sub.txt")
+    started = await until(lambda: "backgroundagent" in re.sub(r"\s+", "", agent.s.screen[agent.mark:]).lower(), 120)
+    never = True
+    for _ in range(20):
+        never = never and not held(h)
+        await asyncio.sleep(1)
+    mark("6 a subagent's request with no call: not held", h, bool(started) and never)
+    os.write(agent.s.fd, b"\x1b")
+    await asyncio.sleep(1)
+    os.write(agent.s.fd, b"\x1b")
+    await asyncio.sleep(8)
 
 
 async def rest(agent: Agent) -> None:

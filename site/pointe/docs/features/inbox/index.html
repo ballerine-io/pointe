@@ -346,7 +346,9 @@ Done since 09:40
 </li>
 <li><strong>Done since</strong>: each session that finished a turn since the time. Without <code>--since</code>, the last 8 hours.</li>
 </ul>
-<p><code>pointe approve &lt;n&gt;</code> and <code>pointe deny &lt;n&gt;</code> answer item <code>n</code> of the list <code>pointe inbox</code> printed last. They take the same
+<p><code>pointe approve &lt;n&gt;</code> and <code>pointe deny &lt;n&gt;</code> answer item <code>n</code> of the list <code>pointe inbox</code> printed last. <code>pointe approve</code>
+answers only when you type it in a terminal (its input is one): an agent's shell tool has none, so an agent cannot
+approve its own request with it. <code>pointe deny</code> and <code>pointe inbox</code> need none. They take the same
 path and the same checks as a tap on the page, and the approvals record says the answer came from the command line
 (<code>via: cli</code>). The list names each request by its id and its action digest: if the request changed or was answered
 meanwhile, Pointe refuses ("that request changed" or "no longer pending") and nothing reaches the session. Run
@@ -367,10 +369,24 @@ and still answers it; an answer there clears it from Pointe within about a secon
 <li>the session is a Codex or OpenCode session (below), runs on another machine, or is an agent built on an agent
   framework.</li>
 </ul>
-<p>A held request keeps the same deadline as on a call (280 seconds), then goes back to its terminal. When your last
-screen stops reporting (you closed the page, the phone went to the background) it goes back to its terminal within
-about a second after the 30 seconds. A call that ends leaves a request held while a
-screen is live. During a call nothing changes.</p>
+<p>Whether a screen is live decides only when the request comes. Once held, it keeps the same deadline as on a call (280
+seconds) even if your screens go (a reload, an app switch, the phone locked): its own dialog is drawn all along, and
+handing it back would only take Pointe away from you. A call that ends leaves a request held while a screen is live.
+During a call nothing changes.</p>
+<p>Only you are offered it: the people you invited to this machine see a request with no call of yours only as before
+(when one of them can answer it on a call of theirs).</p>
+<p>What counts as live:</p>
+<ul>
+<li>
+<p>The Mac app reports every 0.7 seconds while it runs, in the menu bar too, so with the Mac app running a request is
+  always held: it says "Pointe is running", not "you are looking". "Hold for my phone" matters only without it.</p>
+</li>
+<li>
+<p>The page reports while its tab is open, in view or not.</p>
+</li>
+<li>The iPhone app reports while it is in front, including while Face ID, the passcode, Notification Center or a banner
+  covers it for a moment; it stops when it goes to the background.</li>
+</ul>
 <div class="dx-table"><table>
 <thead>
 <tr>
@@ -382,7 +398,7 @@ screen is live. During a call nothing changes.</p>
 <tbody>
 <tr>
 <td><code>approvals.hold</code></td>
-<td><code>present</code>: held while a screen is live. <code>call</code>: held only on a call, as before</td>
+<td><code>present</code>: held when a screen is live as the request comes. <code>call</code>: held only on a call, as before</td>
 <td><code>present</code></td>
 </tr>
 <tr>
@@ -421,8 +437,22 @@ screen is live. During a call nothing changes.</p>
 </tr>
 </tbody>
 </table></div>
-<p>With Claude Code, a step of the same turn that finishes while the request waits also moves the transcript: the request
-then leaves Pointe early and is answered in its terminal.</p>
+<p>Pointe watches the file the hook names (Claude Code moves a session to a new file on <code>/clear</code> and <code>/resume</code>). A tap
+that comes after an answer in the dialog, before Pointe looked again, is refused ("it was answered in its terminal")
+and nothing is delivered.</p>
+<p>A subagent's request (the Task or Agent tool) is not held with no call: the subagent runs in the background, and its
+dialog is not drawn in the main view (it is under "↓ to manage"), so it stays with its terminal, as before.</p>
+<p>Limits:</p>
+<ul>
+<li>
+<p>A step of the same turn, or a subagent's result, written while the request waits also moves the file: the request
+  then leaves Pointe early and is answered in its terminal.</p>
+</li>
+<li>
+<p>Several requests at once (tools run in parallel): the second waits its turn behind the first, and once the first is
+  answered the file has moved, so the second goes back to its terminal at once rather than to Pointe.</p>
+</li>
+</ul>
 <h2 id="for-screens-and-scripts">For screens and scripts</h2>
 <div class="dx-table"><table>
 <thead>

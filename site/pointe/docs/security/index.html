@@ -308,8 +308,8 @@ one is read word for word.</p>
 <p>Text-to-speech is not a proof. It can mispronounce a command, and you may not catch a dangerous flag by ear, so the page shows
 the exact request. If you want no voice approvals, set <code>approvals: terminal</code>.</p>
 <h3 id="approvals-with-no-call">Approvals with no call</h3>
-<p>With no call up, a permission request of a Claude Code session on this machine waits in Pointe while one of your
-screens is live (an open Pointe page, the Mac app, the iPhone app in the foreground), or when you turned on Hold
+<p>With no call up, a permission request of a Claude Code session on this machine waits in Pointe when one of your
+screens is live as it comes (an open Pointe page, the Mac app, the iPhone app in front), or when you turned on Hold
 for my phone (<a href="../features/inbox/#hold-without-a-call">Inbox</a>; <code>pointe/presence.py</code>, tests in
 <code>tests/test_hold_without_call.py</code>). Otherwise it is in its terminal at once, as before. What holds:</p>
 <ul>
@@ -321,18 +321,27 @@ for my phone (<a href="../features/inbox/#hold-without-a-call">Inbox</a>; <code>
 </li>
 <li>
 <p><strong>Its own prompt still answers it.</strong> The agent's terminal shows it all along; an answer there ends the hold and
-  clears it from every screen. The same deadline as on a call (280 seconds), then the terminal. Codex and OpenCode
-  requests stay in their own prompt with no call.</p>
+  clears it from every screen, and a tap that comes after it is refused. The same deadline as on a call (280
+  seconds), then the terminal. Codex and OpenCode requests stay in their own prompt with no call.</p>
 </li>
 <li>
-<p><strong>Never for nobody.</strong> When the last screen stops reporting, the request goes back to its terminal; with no screen it
-  never waits in Pointe. <code>approvals.hold: call</code> keeps the behaviour of a Pointe that holds only on a call, and
-  <code>approvals: terminal</code> still keeps every prompt in the terminal.</p>
+<p><strong>Never for nobody.</strong> With no screen live as the request comes, it never waits in Pointe. <code>approvals.hold: call</code>
+  keeps the behaviour of a Pointe that holds only on a call, and <code>approvals: terminal</code> still keeps every prompt in the
+  terminal.</p>
 </li>
 <li>
-<p><strong>The limit.</strong> A screen proves only that something holding a Pointe key reported in the last 30 seconds. Code
-  running as you can report a screen, as it can approve (Known limits): at worst a request waits in Pointe until its
-  deadline instead of the terminal, and its own prompt still answers it.</p>
+<p><strong>Only the owner.</strong> A request held only because the owner's screens are live is not offered to the people invited to
+  this machine; they see requests as before, only while one of them can answer it on their call.</p>
+</li>
+<li>
+<p><strong>The command line.</strong> <code>pointe approve</code> answers only when typed in a terminal (its input is a terminal), so an agent's
+  shell tool cannot approve its own request with that one command. This is a speed bump, not a wall: code running as
+  you can still approve through the token (Known limits).</p>
+</li>
+<li>
+<p><strong>The limit.</strong> A screen proves only that something holding a Pointe key reported in the last 30 seconds; the Mac app
+  reports whenever it runs. Code running as you can report a screen, as it can approve (Known limits): at worst a
+  request waits in Pointe until its deadline instead of only in the terminal, and its own prompt still answers it.</p>
 </li>
 </ul>
 <h3 id="a-spoken-request-to-an-agent-is-the-speakers-own">A spoken request to an agent is the speaker's own</h3>

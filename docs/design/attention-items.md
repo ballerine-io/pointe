@@ -143,7 +143,9 @@ How each consumer uses it:
   showed before delivery, releases the claim however the delivery ends, and commits it after the verdict arrived. B2's
   inbox shows the words the same way G2 does: from the live status entry joined on `item`, never from the file.
 - **B1, hold without a call** (`pointe/presence.py`, `pointe/inbox.py`; [Inbox](../features/inbox.md)): with no
-  call, a Claude Code request is held while a screen of the user's is live, so `held` items now open with no call.
+  call, a Claude Code request (not a subagent's: its hook carries `agent_id`) is held when a screen of the user's is
+  live as it comes, so `held` items now open with no call. Once held it is kept to its deadline even when the screens
+  go. Such an item is the owner's only: `PEOPLE.offer` is not called for it.
   - `POST /voice/presence {surface: "page" | "mac" | "phone", foreground: bool, id: str}`, authenticated as the other
     local routes and allowed on the phone listener: each screen reports itself every 10 s, and is live for 30 s after
     its last report; `foreground: false` ends it at once. Returns `{live, hold, hold_for_phone}`. 400 for another
@@ -158,9 +160,12 @@ How each consumer uses it:
     `done_since`), and `presence`.
   - `pointe approve <n>` / `pointe deny <n>` post `/voice/approve` with the `request_id` and `action_digest` the list
     showed, as a tap does. The answer's `via` is `cli`: the token and an `X-Pointe-Client: cli/…` header
-    (`attention.tap_via`).
+    (`attention.tap_via`). `pointe approve` refuses when its input is not a terminal.
   - A held request answered at its own prompt is `closed handed_back`, as on a call. For Claude Code, whose hook
-    Claude Code does not end, the daemon sees it from the session's transcript moving (`presence.answered_at_its_prompt`).
+    Claude Code does not end, the daemon sees it from the file the hook names (`transcript_path`) moving
+    (`presence.answered_at_its_prompt`), only for a hold that exists because of the screens. `POST /voice/approve`
+    asks the same check first: an answer at its own prompt that the hold has not seen yet gets 409 "it was answered in
+    its terminal", and nothing is delivered.
 
 ## Who writes what (B0)
 

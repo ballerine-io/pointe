@@ -140,7 +140,9 @@ Done since 09:40
 - **Working**: sessions running a turn that wait for nothing.
 - **Done since**: each session that finished a turn since the time. Without `--since`, the last 8 hours.
 
-`pointe approve <n>` and `pointe deny <n>` answer item `n` of the list `pointe inbox` printed last. They take the same
+`pointe approve <n>` and `pointe deny <n>` answer item `n` of the list `pointe inbox` printed last. `pointe approve`
+answers only when you type it in a terminal (its input is one): an agent's shell tool has none, so an agent cannot
+approve its own request with it. `pointe deny` and `pointe inbox` need none. They take the same
 path and the same checks as a tap on the page, and the approvals record says the answer came from the command line
 (`via: cli`). The list names each request by its id and its action digest: if the request changed or was answered
 meanwhile, Pointe refuses ("that request changed" or "no longer pending") and nothing reaches the session. Run
@@ -165,14 +167,25 @@ Otherwise it goes to its terminal at once, as before:
 - the session is a Codex or OpenCode session (below), runs on another machine, or is an agent built on an agent
   framework.
 
-A held request keeps the same deadline as on a call (280 seconds), then goes back to its terminal. When your last
-screen stops reporting (you closed the page, the phone went to the background) it goes back to its terminal within
-about a second after the 30 seconds. A call that ends leaves a request held while a
-screen is live. During a call nothing changes.
+Whether a screen is live decides only when the request comes. Once held, it keeps the same deadline as on a call (280
+seconds) even if your screens go (a reload, an app switch, the phone locked): its own dialog is drawn all along, and
+handing it back would only take Pointe away from you. A call that ends leaves a request held while a screen is live.
+During a call nothing changes.
+
+Only you are offered it: the people you invited to this machine see a request with no call of yours only as before
+(when one of them can answer it on a call of theirs).
+
+What counts as live:
+
+- The Mac app reports every 0.7 seconds while it runs, in the menu bar too, so with the Mac app running a request is
+  always held: it says "Pointe is running", not "you are looking". "Hold for my phone" matters only without it.
+- The page reports while its tab is open, in view or not.
+- The iPhone app reports while it is in front, including while Face ID, the passcode, Notification Center or a banner
+  covers it for a moment; it stops when it goes to the background.
 
 | Setting (`prefs.json`) | Values | Default |
 |---|---|---|
-| `approvals.hold` | `present`: held while a screen is live. `call`: held only on a call, as before | `present` |
+| `approvals.hold` | `present`: held when a screen is live as the request comes. `call`: held only on a call, as before | `present` |
 | `approvals.hold_for_phone` | Hold for my phone: with no live screen a request still waits for you, until its deadline | off |
 
 Set them on the page or in the apps once those show them, or with `POST /voice/prefs`.
@@ -187,8 +200,19 @@ Checked with each agent on 2026-12-06 (`tests/e2e/hold_no_call.py`), with no cal
 | Codex | no: its TUI | A request reaches Pointe only through a follower of the session, and with no call nothing follows one. Its TUI answers it, as before |
 | OpenCode | no: its prompt | The same as Codex |
 
-With Claude Code, a step of the same turn that finishes while the request waits also moves the transcript: the request
-then leaves Pointe early and is answered in its terminal.
+Pointe watches the file the hook names (Claude Code moves a session to a new file on `/clear` and `/resume`). A tap
+that comes after an answer in the dialog, before Pointe looked again, is refused ("it was answered in its terminal")
+and nothing is delivered.
+
+A subagent's request (the Task or Agent tool) is not held with no call: the subagent runs in the background, and its
+dialog is not drawn in the main view (it is under "↓ to manage"), so it stays with its terminal, as before.
+
+Limits:
+
+- A step of the same turn, or a subagent's result, written while the request waits also moves the file: the request
+  then leaves Pointe early and is answered in its terminal.
+- Several requests at once (tools run in parallel): the second waits its turn behind the first, and once the first is
+  answered the file has moved, so the second goes back to its terminal at once rather than to Pointe.
 
 ## For screens and scripts
 
