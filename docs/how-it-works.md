@@ -29,13 +29,14 @@ Built on [Pipecat](https://github.com/pipecat-ai/pipecat).
   [Echo](#echo). It needs Soniox as ears. Other ears have no such guard: use headphones.
 - **Who may connect:** localhost, with a secret on every route, and `Origin` checked against `Host`. After you pair, a
   separate TLS listener on 7443 also takes phones, your other machines and invited people.
-- **A quiet start:** a call says nothing when it opens unless something waits on you. A held permission opens the call
-  with its read-out. A session waiting on your answer, an item open in your inbox (an agent's reply you have not heard,
+- **A quiet start:** a call says nothing when it opens unless something waits on you. A permission the active session
+  holds opens the call with its read-out, read again in each new call, and anything else that waits is said after it in
+  one line. Otherwise a session waiting on your answer, an item open in your inbox (an agent's reply you have not heard,
   a conflict, a briefing), or an answer you are waiting for is said as the greeting. The first call on a Mac asks you to
   say hello, to check that it hears you (`pointe/quiet_open.py`).
 - **No code read aloud:** a reply that holds a code block, a diff or a list of three or more paths is sent back to the
-  model once with the reason; if the next one has code too, it is said without it, or as "That part is code, so I left
-  it out" (`guards.code_in_speech`). A first sentence is not said ahead of the rest while the reply so far holds code.
+  model once with the reason; if the next one has code too, it is said without it: "The change: timeout 30 to 60",
+  "That names 4 files; the list is in the session", or "That part is code, so I left it out" (`guards.code_in_speech`). A first sentence is not said ahead of the rest while the reply so far holds code.
 - **Permissions before news:** when a permission and finished reports wait for the same gap, the read-out goes first.
   One or two finished sessions are then each said in a short line; three or more at once are one line of names
   ("Three finished: docs, search and atlas."), and their results wait for you to ask.
@@ -170,10 +171,12 @@ it: `bin/voice-log --call` (the latest call, with everything the model was given
 `/pointe:voice-review` in a session investigates a call from there.
 `daemon.log` keeps the full library-level detail.
 
-Each call also writes its own text record, `~/.claude-voice/calls/<start time>.jsonl` (0600, the newest 100 calls, up
-to 2 MB each): every utterance, yours and Pointe's, each send with the sessions it went to (or why it did not go), and
-each answer to a permission, one JSON line each, written as it happens (`pointe/callrecord.py`). Secret-looking values
-are masked; in a meeting it notes that something was said or sent, never what. The conversation on the page shows
+Each call also writes its own text record, `~/.claude-voice/calls/<start time, UTC>.jsonl` (0600, the newest 100 calls,
+up to 2 MB each): every utterance, yours and Pointe's, each send with the sessions it went to (or why it did not go), and
+each answer to a permission, with the person's name when an invited person gave it and whether it reached the session,
+one JSON line each, written as it happens (`pointe/callrecord.py`). Secret-looking values are masked and the keys
+Pointe holds are written as `[key]`; a meeting's words, and its action items sent after it, are noted as said or sent,
+never what. The conversation on the page shows
 under your words where they were sent: "➜ shop (Codex)".
 
 ## Tests
