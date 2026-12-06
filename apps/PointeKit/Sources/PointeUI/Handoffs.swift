@@ -1,7 +1,7 @@
 import SwiftUI
 
 // "Tell me when it's done" (docs/features/handoffs.md, pointe/api/handoffs.py): the watches armed on this Mac, each with
-// Cancel. What a watch told arrives as an inbox item, as every agent reply does. The Mac answers GET /voice/handoffs and
+// Stop watching. What a watch told arrives as an inbox item, as every agent reply does. The Mac answers GET /voice/handoffs and
 // a screen's cancel on its own loopback listener only, never on the phone's TLS listener: the phone has no list.
 
 extension API {
@@ -26,17 +26,18 @@ extension API {
 
         private enum Keys: String, CodingKey { case armed }
 
-        /// A screen's cancel names the watch by its id: two sessions can go by one name.
+        /// Stop watching names the watch by its id: two sessions can go by one name.
         static func cancelBody(_ watch: Armed) -> [String: String] { ["id": watch.id] }
     }
 }
 
-/// The words of the Armed block: the page's ("Armed"), and Pointe's own name for each session, never a title.
+/// The words of the Armed block: the page's ("Armed", "Stop watching"), and Pointe's own name for each session, never a
+/// title.
 enum HandoffsCopy {
     static let armed = "Armed"
-    static let cancel = "Cancel"
+    static let stop = "Stop watching"
     static let watchingUnnamed = "Watching a session"
-    static let notCanceled = "Not canceled. Try again, or stop it on the page."
+    static let notStopped = "Still watching. Try again, or stop it on the page."
 
     static func watching(_ watch: API.Handoffs.Armed) -> String {
         guard let said = watch.said?.trimmingCharacters(in: .whitespacesAndNewlines), !said.isEmpty else { return watchingUnnamed }
@@ -59,15 +60,15 @@ extension MacSession {
         watchesCanceled = watchesCanceled.intersection(handoffs.armed.map(\.id))  // gone from the Mac: nothing left to hide
     }
 
-    /// Cancel, a screen's: the Mac stops the watch at once. A refusal says so on the menu's problem line.
-    func cancel(_ watch: API.Handoffs.Armed) async {
+    /// Stop watching, a screen's: the Mac stops the watch at once. A refusal says so on the menu's problem line.
+    func stopWatching(_ watch: API.Handoffs.Armed) async {
         if isDemo { watchesCanceled.insert(watch.id); return }
         do {
             try await call.api.cancelHandoff(watch)
             watchesCanceled.insert(watch.id)
             inboxProblem = nil
         } catch {
-            inboxProblem = InboxProblem(text: HandoffsCopy.notCanceled, item: nil)
+            inboxProblem = InboxProblem(text: HandoffsCopy.notStopped, item: nil)
         }
         await handoffsTick()
     }
