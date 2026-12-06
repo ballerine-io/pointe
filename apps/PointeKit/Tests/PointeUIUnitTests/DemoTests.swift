@@ -39,6 +39,26 @@ final class DemoTests: XCTestCase {
         }
     }
 
+    /// A held request comes with the permission entry a Mac sends: its answer names that digest, and ⌘↩ in the Mac's
+    /// menu approves the first one, as in real use. A demo's answer still never leaves the device (CallView.answer,
+    /// MacSession.answer).
+    func testEveryDemoRequestHasItsPermissionEntry() throws {
+        for screen in Demo.Screen.allCases {
+            let status = try XCTUnwrap(Demo.make(screen)?.status, "\(screen)")
+            for s in status.sessions where s.waiting && s.request_id != nil {
+                let digest = status.digest(for: s)
+                XCTAssertFalse((digest ?? "").isEmpty, "\(screen): \(s.name)'s request has no entry")
+                XCTAssertEqual(status.attention?.filter { $0.request_id == s.request_id }.count, 1, "\(screen): one entry each")
+            }
+        }
+        let request = try XCTUnwrap(Demo.make(.request)?.status)
+        XCTAssertNotNil(InboxModel.make(request, forMenu: true).keyed, "⌘↩ approves the demo's request")
+        let offline = try XCTUnwrap(Demo.make(.machinesOffline)?.status.attention?.first { $0.request_id == "r-lap-1" })
+        XCTAssertEqual(offline.approvable, false, "its machine is offline: answered in its terminal")
+        let devbox = try XCTUnwrap(Demo.make(.machines)?.status.attention?.first { $0.request_id == "r-dev-1" })
+        XCTAssertEqual(devbox.title, "shop · devbox needs approval")
+    }
+
     func testTheMachinesDemoCountsTheRequestAndTheQuestion() throws {
         let status = try XCTUnwrap(Demo.make(.machines)?.status)
         let machines = MachineView(status)
