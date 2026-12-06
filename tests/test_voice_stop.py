@@ -151,6 +151,40 @@ def test_a_turn_that_ends_on_its_own_drops_its_stop(d, monkeypatch, tmp_path):
     assert not (tmp_path / "stop" / "c0ffee-1234").exists() and s.stop_asked_at is None
 
 
+def test_a_stop_appears_whole_or_not_at_all(d, monkeypatch, tmp_path):
+    """The hook drops a stop it cannot read as "<time> <pid>": one caught half written would be dropped, and the user's
+    stop lost. So it is written beside the folder the hook reads and moved in by a rename."""
+    monkeypatch.setattr(harnesses.HOST, "state_dir", tmp_path)
+    s = _working(d, tmp=tmp_path)
+    moved, real = [], os.replace
+
+    def replace(src, dst):
+        moved.append((Path(src), Path(dst), Path(src).read_text()))
+        if len(moved) == 1:
+            raise OSError("a crash between the write and the rename")
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", replace)
+    with pytest.raises(OSError):
+        asyncio.run(ClaudeCode().interrupt(s))
+    assert not list((tmp_path / "stop").glob("*")), "nothing half made where the hook looks"
+    assert asyncio.run(ClaudeCode().interrupt(s))
+    src, dst, text = moved[-1]
+    assert dst == tmp_path / "stop" / "c0ffee-1234" and src.parent != dst.parent
+    assert text == dst.read_text() and text.split()[1] == str(os.getpid())
+
+
+def test_only_the_daemon_leaves_stops_so_the_hook_honours_only_its_pid():
+    """bin/voice-stop-hook keeps a stop only while the process that left it is pointe/daemon.py. A node (pointe/node.py)
+    leaves none: a session on another machine is driven through RemoteHarness, which takes no stop. Give it one, and the
+    hook's rule must name the node too, or every stop on a node is dropped as stale."""
+    from harnesses.base import Harness
+    from harnesses.remote import RemoteHarness
+
+    assert RemoteHarness.interrupts == "" and RemoteHarness.interrupt is Harness.interrupt
+    assert "pointe/daemon\\.py" in HOOK.read_text()
+
+
 @pytest.fixture
 def daemon_pid():
     """A process that looks like a running daemon to the hook (its command names pointe/daemon.py)."""
@@ -247,11 +281,11 @@ def test_a_stop_left_by_a_pointe_that_ended_never_ends_a_later_turn(tmp_path, le
 def test_the_daemon_clears_stops_at_its_start_and_its_end(tmp_path):
     from harnesses.claude_code import clear_stops
 
-    for folder in ("stop", "stop-taken"):
+    for folder in ("stop", "stop-taken", "stop-new"):  # stop-new: a write cut short
         (tmp_path / folder).mkdir()
         (tmp_path / folder / "c0ffee-1234").write_text("1 2\n")
     clear_stops(tmp_path)
-    assert not list((tmp_path / "stop").iterdir()) and not list((tmp_path / "stop-taken").iterdir())
+    assert not [p for p in tmp_path.rglob("*") if p.is_file()]
     text = (ROOT / "pointe" / "daemon.py").read_text()
     main = text[text.index("def main(record_hosts"):]
     main = main[:main.index("\n\n\n")]
@@ -260,13 +294,13 @@ def test_the_daemon_clears_stops_at_its_start_and_its_end(tmp_path):
 
 
 def test_pointe_stop_clears_them_too(tmp_path):
-    for folder in ("stop", "stop-taken"):
+    for folder in ("stop", "stop-taken", "stop-new"):
         (tmp_path / folder).mkdir()
         (tmp_path / folder / "c0ffee-1234").write_text("1 2\n")
     env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "CLAUDE_VOICE_STATE": str(tmp_path), "CLAUDE_VOICE_DAEMON_PORT": "7986"}
     got = subprocess.run([str(ROOT / "bin" / "voice-daemon"), "stop"], env=env, capture_output=True, text=True, timeout=30)
     assert got.returncode == 0, got.stderr
-    assert not list((tmp_path / "stop").iterdir()) and not list((tmp_path / "stop-taken").iterdir())
+    assert not [p for f in ("stop", "stop-taken", "stop-new") for p in (tmp_path / f).iterdir()]
 
 
 def test_every_harness_declares_how_it_stops():

@@ -10,7 +10,7 @@ set -- "$STATE"/stop/*
 [ -e "$1" ] || exit 0
 # A stop holds "<time> <pid>" of the daemon that left it, and counts only while that daemon runs: one left by a Pointe
 # that ended (killed, the Mac restarted) is dropped here, so it never ends a turn of a session resumed later, and the
-# check above goes back to ending in the shell.
+# check above goes back to ending in the shell. Only the daemon leaves stops: a node takes none (harnesses/remote.py).
 live() {
   local at="" pid=""
   read -r at pid _ <"$1" 2>/dev/null  # no final newline: read fails, and the words are still set
