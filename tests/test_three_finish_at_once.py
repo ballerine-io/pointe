@@ -131,3 +131,34 @@ def test_three_sessions_finish_within_two_seconds_one_line_at_a_time_and_the_per
     assert kinds[0] == "answer" and kinds[1] == "permission", f"the permission was not said first: {kinds}"
     reported = " ".join(text for _, _, kind, text in lines if kind == "update")
     assert all(name in reported for name in FINISHED), f"a finished session was never said: {reported!r}"
+    # Three or more at once are one line of names (scale.plan_speech), not a sentence of results each: the results wait
+    # for "what did they say?". NEXT.md L10's "one sentence each" holds for one or two (the test below), not for three.
+    assert [text for _, _, kind, text in lines if kind == "update"] == ["Three finished: docs, search and atlas."]
+
+
+def test_two_finish_while_one_waits_on_a_yes_the_yes_first_then_the_result_asked_as_one_line(d, monkeypatch):  # noqa: F811
+    """The launch film's shot (NEXT.md, 0:26): one session needs an answer and another finished."""
+    mouth = _setup(d, monkeypatch)
+    billing = add(d, "s1", "billing")
+    d.REGISTRY.active_id = "s1"
+    docs = add(d, "s2", "docs")
+
+    async def run():
+        talking = asyncio.create_task(mouth.say("answer", "The deploy went out at noon and the error rate is flat.", 1.2))
+        await asyncio.sleep(0.05)
+        billing.permission_id, billing.permission_since = "p1", time.time()
+        reading = asyncio.create_task(d._read_out_when_quiet(billing, "p1"))
+        await d.feed(docs, f"[docs: {CC_FINISHED} Its final message:\n{FINISHED['docs']}", True)
+        await asyncio.gather(talking)
+        await asyncio.wait_for(reading, 5.0)
+        for _ in range(300):
+            if any(kind == "update" for *_, kind, _ in mouth.lines):
+                break
+            await asyncio.sleep(0.02)
+
+    asyncio.run(run())
+    lines = sorted(mouth.lines)
+    assert mouth.most == 1, f"two lines played at once: {lines}"
+    assert [kind for _, _, kind, _ in lines] == ["answer", "permission", "update"], lines
+    asked = lines[2][3]  # what the brain is asked to say: the reader's one line, under "one short line"
+    assert asked.startswith("[docs finished") and "Say one short line" in asked and FINISHED["docs"] in asked, asked
