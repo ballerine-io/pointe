@@ -24,6 +24,11 @@ final class MacNoVoiceUITests: XCTestCase {
         app.launch()
     }
 
+    /// A Mac text's words are its value; a button's, its label.
+    @MainActor private func words(_ element: XCUIElement) -> String {
+        [element.label, (element.value as? String) ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     @MainActor private func shot(_ name: String, _ element: XCUIElement? = nil) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("macos-app-shots")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -36,9 +41,9 @@ final class MacNoVoiceUITests: XCTestCase {
         let window = app.windows.firstMatch
         let button = window.descendants(matching: .any)["connectButton"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "the stage's one button")
-        XCTAssertEqual(window.descendants(matching: .any)["connectTitle"].label, "Add a voice")
-        XCTAssertEqual(window.descendants(matching: .any)["connectWhy"].label, Self.line)
-        XCTAssertTrue(window.staticTexts["Add a voice"].exists || button.label.contains("Add a voice"), "the button says it: \(button.label)")
+        XCTAssertEqual(words(window.descendants(matching: .any)["connectTitle"]), "Add a voice")
+        XCTAssertEqual(words(window.descendants(matching: .any)["connectWhy"]), Self.line)
+        XCTAssertTrue(words(button).contains("Add a voice") || window.staticTexts["Add a voice"].exists, "the button says it: \(words(button))")
         XCTAssertFalse(window.staticTexts["Connect"].exists, "no Connect while there is no voice")
         shot("nokey-mac-window-light", window)
         let item = app.descendants(matching: .statusItem).firstMatch
