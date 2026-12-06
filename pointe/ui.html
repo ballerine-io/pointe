@@ -5371,7 +5371,8 @@
   async function phoneCode() {
     if (!phonePick) return;
     $('ph-show').disabled = true;
-    const made = await phoneFetch('/voice/phone/invite', {kind: phonePick.kind, host: phonePick.host});
+    const made = await phoneFetch('/voice/phone/invite', {kind: phonePick.kind, host: phonePick.host,
+                                                          ...(typeof phoneBesideAsk === 'function' ? phoneBesideAsk() : {})});
     $('ph-show').disabled = false;
     if (!made || !made.code) return;
     phoneQR = {...made, until: Date.now() + made.expires_in * 1000};
@@ -5382,6 +5383,7 @@
     $('ph-fp').textContent = fp ? `Your iPhone should show certificate ${fp[1]}…` : '';
     $('ph-copy').textContent = "Can't scan? Copy the link";
     showRouteCheck(made.check);
+    if (typeof phoneBesideSaid === 'function') phoneBesideSaid(made.beside);  // ui_phone_link.html
     phoneTick();
   }
   // The Mac's own check of the route, made before the code (phone_check.py). A route that does not reach this Mac is
@@ -5389,8 +5391,9 @@
   const PHONE_HELP = {howToFix: 'How to fix'};
   function showRouteCheck(c) {
     const box = $('ph-route-check');
-    box.hidden = !c || c.ok === true;
+    box.hidden = !c;
     if (box.hidden) { box.replaceChildren(); return; }
+    if (c.ok === true) { box.className = 'note'; box.replaceChildren(el('div', 'state', c.state_label || 'Connected'), el('div', '', c.said)); return; }
     box.className = c.ok === false ? 'err' : 'note';
     const how = el('a', '', PHONE_HELP.howToFix);
     how.href = c.help; how.target = '_blank'; how.rel = 'noopener';

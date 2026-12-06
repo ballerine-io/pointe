@@ -47,7 +47,7 @@ def _choose(routes: list[dict], answer: str) -> str:
     return f"""(() => {{
         showRoutes({{current: null, routes: {json.dumps(routes)}, advice: null}});
         document.querySelector('#ph-where [data-where="{answer}"]').click();
-        return {{pick: phonePick && phonePick.kind, how: document.getElementById('ph-where-how').textContent,
+        return {{pick: phonePick && phonePick.kind, beside: phoneBesideAsk(), how: document.getElementById('ph-where-how').textContent,
                  asked: document.getElementById('ph-where').textContent,
                  pressed: [...document.querySelectorAll('#ph-where [data-where]')].map(b => b.getAttribute('aria-pressed'))}};
     }})()"""
@@ -58,8 +58,13 @@ def test_the_question_comes_before_the_code_and_each_answer_picks_its_route_and_
     home = asyncio.run(_run(_choose([TS, WIFI], "wifi")))
     assert "Where will you use your phone?" in home["asked"] and home["pick"] == "wifi", home
     assert home["pressed"] == ["true", "false", "false"]
+    assert home["beside"] == {}, "the answer is the consent: on this Wi-Fi only, no Tailscale listener"
+    assert "no relay" in home["asked"], "the page says why the answer matters"
     anywhere = asyncio.run(_run(_choose([TS, WIFI], "anywhere")))
-    assert anywhere["pick"] == "tailscale" and "Tailscale app on your iPhone" in anywhere["how"], anywhere
+    assert anywhere["pick"] == "wifi" and anywhere["beside"] == {"beside": "tailscale"}, anywhere
+    assert "Tailscale app on your iPhone" in anywhere["how"], anywhere
+    no_wifi = asyncio.run(_run(_choose([TS, {**WIFI, "usable": False}], "anywhere")))
+    assert no_wifi["pick"] == "tailscale" and no_wifi["beside"] == {}, no_wifi
     no_ts = asyncio.run(_run(_choose([NO_TS, WIFI], "anywhere")))
     assert no_ts["pick"] is None or no_ts["pick"] != "tailscale", no_ts
     assert "no relay" in no_ts["how"] and "tailscale.com/download" in no_ts["how"], no_ts
@@ -79,6 +84,19 @@ def test_the_macs_check_of_a_route_leads_with_the_links_state():
 
 
 @needs_chrome
+@needs_chrome
+def test_the_page_says_when_tailscale_was_not_added_and_why():
+    got = asyncio.run(_run("""(() => {
+        phoneBesideSaid({added: null, note: 'Tailscale is not added: the certificate does not name it.'});
+        const a = document.getElementById('ph-beside').textContent;
+        phoneBesideSaid({added: 'mac.tail1234.ts.net', note: null});
+        const b = document.getElementById('ph-beside').textContent;
+        phoneBesideSaid(null);
+        return [a, b, document.getElementById('ph-beside').hidden];
+    })()"""))
+    assert got[0].startswith("Tailscale is not added") and "mac.tail1234.ts.net" in got[1] and got[2] is True, got
+
+
 def test_a_page_on_the_phone_that_loses_its_mac_says_why_and_what_to_do():
     assert asyncio.run(_run("phoneLinkWhy()")) == ("Your Mac may be asleep (a closed lid sleeps it), or this phone is on another "
                                                    "network. Wake the Mac; away from its Wi-Fi, Tailscale must be on.")
@@ -95,3 +113,13 @@ def test_the_page_includes_the_partial_where_the_daemon_and_the_rig_do():
 
 def test_the_page_says_no_relay_as_the_wifi_hint_does():
     assert "no relay" in PARTIAL and "no relay" in phone_check.HINTS["wifi"]
+
+
+def test_the_mac_app_says_the_pages_no_relay_line():
+    """The Mac app's Phone sheet has no "Where will you use your phone?" step: it says the same line the page shows."""
+    import re
+    sheet = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "PhoneSheet.swift").read_text()
+    mac = re.search(r'static let whereLine = "([^"]*)"', sheet).group(1)
+    page = re.search(r"noRelay: '([^']*)'", PARTIAL).group(1)
+    assert mac == page and "no relay" in mac and "Tailscale" in mac
+    assert "PhoneCopy.whereLine" in sheet, "and shows it"

@@ -358,7 +358,7 @@ def test_connect_your_phone_names_the_browser_way_until_the_app_ships():
 @needs_chrome
 def test_the_code_shows_the_macs_check_of_the_route_with_its_fix():
     """A route that does not reach this Mac is said beside the code, with the fix and a link to the guide; the code
-    still shows, since the Mac cannot see everything the phone can. A route that works says nothing."""
+    still shows, since the Mac cannot see everything the phone can. A route that works says "Connected"."""
     got = asyncio.run(_render("""(async () => {
         const box = document.getElementById('ph-route-check');
         const read = () => ({hidden: box.hidden, cls: box.className, text: box.textContent,
@@ -375,7 +375,8 @@ def test_the_code_shows_the_macs_check_of_the_route_with_its_fix():
     assert got["bad"]["text"].startswith("pointe.example.internal does not reach this Mac.Is your VPN app on"), got["bad"]  # no state sent: none shown
     assert got["bad"]["label"] == "How to fix" and got["bad"]["link"].endswith("docs/phone.md#pairing"), got["bad"]
     assert not got["unknown"]["hidden"] and got["unknown"]["cls"] == "note", got["unknown"]
-    assert got["fine"]["hidden"] and got["fine"]["text"] == "" and got["none"]["hidden"], got
+    assert not got["fine"]["hidden"] and got["fine"]["text"].startswith("Connected"), "a route that works says so"
+    assert got["fine"]["cls"] == "note" and got["none"]["hidden"], got
 
 
 def test_the_code_is_shown_with_the_check_the_invite_brought():

@@ -46,11 +46,29 @@ final class PhonePairingTests: XCTestCase {
         XCTAssertNotNil(p.warning, "this Mac could not tell: said, as a note")
         XCTAssertNil(p.warning?.ok)
         p.made(try invite(failed.replacingOccurrences(of: #""ok": false"#, with: #""ok": true"#)), now: t0)
-        XCTAssertNil(p.warning, "a route that works says nothing")
+        XCTAssertNil(p.warning, "a route that works has no warning")
         p.made(try invite(""), now: t0)
         XCTAssertNil(p.warning, "a Mac from before the check")
         p.finish()
         XCTAssertNil(p.warning, "the warning goes with the code")
+    }
+
+    /// The link's state leads the Mac's check, in the words the page, the phone and doctor use; a route that works says
+    /// "Connected".
+    func testTheCheckLeadsWithTheLinksState() throws {
+        func invite(_ ok: String, _ state: String) throws -> API.PhoneInvite {
+            try JSONDecoder().decode(API.PhoneInvite.self, from: Data("""
+            {"code": "K7PQ-2MXD", "link": "pointe://pair?v=2", "expires_in": 300, "check": {"ok": \(ok), "said": "s", "fix": null, "help": null, "state": "x", "state_label": \(state)}}
+            """.utf8))
+        }
+        var p = PhonePairing()
+        p.made(try invite("false", #""Wrong network""#), now: t0)
+        XCTAssertEqual(p.routeState, "Wrong network")
+        p.made(try invite("true", #""Connected""#), now: t0)
+        XCTAssertEqual(p.routeState, "Connected")
+        XCTAssertNil(p.warning)
+        p.made(try invite("null", "null"), now: t0)
+        XCTAssertNil(p.routeState, "unknown is not a state")
     }
 
     func testTheCodeCountsDownAndEndsWhenThePhonePairsOrItExpires() {
