@@ -883,3 +883,8 @@ def test_ten_server_errors_in_a_row_stop_a_sink_until_its_settings_change_or_a_t
         rig.sinks.configure({"readout": True})
         assert rig.sinks.view()["ntfy"]["stopped"] == "", "a settings change starts it again"
     run(go())
+
+
+def test_an_in_process_caller_of_the_prefs_route_is_the_owner():
+    """The daemon calls its own routes with a stand-in request (no ASGI scope): that caller is the daemon itself."""
+    assert sinks.owner(SimpleNamespace()) is True

@@ -780,7 +780,10 @@ def owner(request) -> bool:
     private network (the TLS listener), which another paired browser can be."""
     from remote import Remote
 
-    return not Remote.on_tls_listener(request.scope) or bool(request.scope.get("state", {}).get("pointe_phone"))
+    scope = getattr(request, "scope", None)
+    if scope is None:  # no ASGI scope: the daemon calling its own route in-process, never a network client
+        return True
+    return not Remote.on_tls_listener(scope) or bool(scope.get("state", {}).get("pointe_phone"))
 
 
 def private(prefs: dict) -> dict:
