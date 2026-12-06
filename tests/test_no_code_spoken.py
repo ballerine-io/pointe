@@ -41,16 +41,24 @@ def test_these_hold_code(said, what):
     "It changed retry.py and its test.",  # one or two files: said as words (brain.spoken_code)
     "The timeout went from 30 to 60 seconds, a 2-3 minute wait at most.",
     "Cost is -5% this month, +3% last month.",
+    "Conversion moved:\n+3% on the checkout page\n-2% on the cart page",  # a list of changes, not a diff
+    "It runs on Next.js, Node.js and Vue.js.",  # products, not files
+    "It shipped 12/01/2026, the fix 12/03/2026 and the docs 12/05/2026.",  # dates, not paths
 ])
 def test_these_do_not(said):
     assert guards.code_in_speech(said) is None
 
 
-def test_what_is_left_without_the_code_is_the_prose():
-    assert guards.without_code(FENCED) == "Here is the fix:\nIt adds one retry."
-    assert guards.without_code(DIFF) == "The change:\nThat doubles the wait."
-    assert guards.without_code(PATHS) == ""
-    assert guards.without_code("Done. " + PATHS + " All green.") == "Done. All green."
+def test_what_is_left_without_the_code_keeps_its_substance_and_no_dangling_lead_in():
+    assert guards.without_code(FENCED) == "The code is in the session.\nIt adds one retry."
+    assert guards.without_code(DIFF) == "The change: timeout 30 to 60.\nThat doubles the wait."
+    assert guards.without_code("-retries = 2\n+retries = 3\n-backoff(1.5)\n+backoff(2.0)") == \
+        "The change: retries 2 to 3; backoff 1.5 to 2.0."
+    assert guards.without_code("Here:\n-x = compute(a, b)\n+x = await compute_all(a, b, c)") == \
+        "It changes 2 lines; the diff is in the session."
+    assert guards.without_code(PATHS) == "That names 4 files; the list is in the session."
+    assert guards.without_code("Done. " + PATHS + " All green.") == \
+        "Done. That names 4 files; the list is in the session. All green."
 
 
 def _brain(monkeypatch, replies: list):
@@ -104,3 +112,16 @@ def test_a_first_sentence_that_is_a_path_list_is_not_said_ahead_of_the_check(mon
     asyncio.run(b.turn("What did billing change?"))
     assert not [e for e in events if e[0] in ("first", "rest")]  # nothing of the list was heard as words either
     assert events[-1] == ("speak", "The retry fix is in and all checks pass.") and len(steps) == 2
+
+
+
+def test_hebrew_code_twice_says_in_hebrew_that_it_is_code(monkeypatch):
+    only = "הנה הקוד:\n```\nretries: 3\n```"
+    b, spoken, _ = _brain(monkeypatch, [only, only])
+    asyncio.run(b.turn("תקריא לי את הקונפיג"))
+    assert spoken == [guards.CODE_LEFT_OUT_HE]
+
+
+def test_in_hebrew_the_code_is_said_to_be_code_once_and_the_prose_stays():
+    reply = "הנה התיקון:\n```\nretries: 3\n```\nזה מוסיף ניסיון אחד.\n-timeout = 30\n+timeout = 60"
+    assert guards.without_code(reply, hebrew=True) == f"{guards.CODE_LEFT_OUT_HE}\nזה מוסיף ניסיון אחד."

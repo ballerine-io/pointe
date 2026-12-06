@@ -1320,24 +1320,31 @@ def claims_consent(message: str, names=(), pending: str = "") -> bool:
 CODE_LEFT_OUT = "That part is code, so I left it out. The session has it."
 CODE_LEFT_OUT_HE = "החלק הזה הוא קוד, אז לא הקראתי אותו. הוא נמצא בסשן."
 LONG_PATH_LIST = 3  # this many paths in one reply is a list to read on a screen; one or two are said as words
+# Names that end like a file and are products (brain.spoken_code says them as they are).
+PRODUCTS = {"node.js", "next.js", "vue.js", "nuxt.js", "three.js", "d3.js", "express.js", "nest.js", "deno.js"}
 _FENCE = re.compile(r"(?m)```|^[ \t]*~~~")
 _FENCED_BLOCK = re.compile(r"(?ms)^[ \t]*(```|~~~)[^\n]*\n.*?(?:^[ \t]*\1[ \t]*(?:\n|\Z)|\Z)")
 _INLINE_FENCE = re.compile(r"(?s)```.*?(?:```|\Z)")
 _DIFF_HEADER = re.compile(r"(?m)^(?:diff --git |@@ -\d|(?:---|\+\+\+) (?:a/|b/|/dev/null))")
 _CODE_EXT = r"(?:py|ts|tsx|js|jsx|mjs|go|rb|rs|java|kt|swift|json|ya?ml|toml|sql|sh|md|html|css|txt|lock|cfg|ini|ipynb)"
 _PATH = re.compile(rf"(?<![\w@/])(?:~|\.{{1,2}})?/?[\w.-]+(?:/[\w.-]+)+/?|(?<![\w/.@-])[\w-]+\.{_CODE_EXT}\b")
+_CODE_MARK = "\x00code\x00"  # where a block or a diff was, in without_code
 
 
 def _diff_line(line: str) -> bool:
-    """"+    timeout = 60" or "-foo()", not a bullet ("- the tests pass") or a sum ("+3% last month" inside a line)."""
-    if not re.match(r"[+-](?![+-])", line):
+    """"+    timeout = 60" or "-foo()", not a bullet ("- the tests pass"), a change in a list ("+3% on checkout") or a
+    sum inside a line."""
+    if not re.match(r"[+-](?![+-])", line) or re.match(r"[+-]\d[\d.,]*%", line):
         return False
     rest = line[1:]
     return rest[:1] not in (" ", "") or rest.startswith("  ") or bool(re.search(r"[=(){};<>\[\]]", rest))
 
 
 def _is_path(token: str) -> bool:
-    """A file or a folder, not a session's name ("atlas/main" has one slash and no extension)."""
+    """A file or a folder, not a session's name ("atlas/main" has one slash and no extension), a product ("Next.js")
+    or a date ("12/01/2026")."""
+    if token.lower() in PRODUCTS or re.fullmatch(r"[\d/.-]+", token):
+        return False
     return bool(re.search(rf"\.{_CODE_EXT}/?$", token) or token.count("/") >= 2 or token.startswith(("/", "./", "../", "~/")))
 
 
@@ -1356,12 +1363,77 @@ def code_in_speech(text: str) -> str | None:
     return f"a list of {len(paths)} paths" if len(paths) >= LONG_PATH_LIST else None
 
 
-def without_code(text: str) -> str:
-    """The reply with its code taken out: the blocks, the diff's lines, and each sentence of a long path list."""
-    text = _INLINE_FENCE.sub("", _FENCED_BLOCK.sub("", text))
-    diff = code_in_speech(text) == "a diff"
-    lines = [line for line in text.splitlines()
-             if not (diff and (_diff_line(line) or _DIFF_HEADER.match(line) or line.startswith(" ")))]
+def _change(old: str, new: str) -> str | None:
+    """"timeout 30 to 60" from "-timeout = 30" / "+timeout = 60": what differs, when it is a word or a number or two."""
+    token = r"\w[\w.%]*|\S"
+    a, b = re.findall(token, old), re.findall(token, new)
+    p = 0
+    while p < min(len(a), len(b)) and a[p] == b[p]:
+        p += 1
+    q = 0
+    while q < min(len(a), len(b)) - p and a[-1 - q] == b[-1 - q]:
+        q += 1
+    x, y = a[p:len(a) - q], b[p:len(b) - q]
+    if not all(1 <= len(t) <= 2 and all(re.fullmatch(r"[\w.%-]+", w) for w in t) for t in (x, y)):
+        return None
+    name = next((w for w in reversed(a[:p]) if re.fullmatch(r"[A-Za-z_]\w*", w)), "")
+    return f"{name.replace('_', ' ')} {' '.join(x)} to {' '.join(y)}".strip()
+
+
+def _diff_said(run: list[str]) -> str:
+    """One sentence for a diff: its changes when each is a value, else how many lines it changes."""
+    changed = [line for line in run if _diff_line(line)]
+    olds, news = [line[1:] for line in changed if line[0] == "-"], [line[1:] for line in changed if line[0] == "+"]
+    changes = [_change(o, n) for o, n in zip(olds, news)] if len(olds) == len(news) else [None]
+    if changes and all(changes) and len(changes) <= 3:
+        return f"The change: {'; '.join(changes)}."
+    return f"It changes {len(changed)} lines; the diff is in the session."
+
+
+def without_code(text: str, hebrew: bool = False) -> str:
+    """The reply with its code said as what it is: a code block is "in the session", a diff its values ("The change:
+    timeout 30 to 60") or its size, a long path list its count. A lead-in that only introduced the code ("Here is the
+    fix:") goes with it. In Hebrew each is CODE_LEFT_OUT_HE, once."""
+    text = _INLINE_FENCE.sub(f"\n{_CODE_MARK}block\n", _FENCED_BLOCK.sub(f"{_CODE_MARK}block\n", text))
+    diff = code_in_speech(text.replace(f"{_CODE_MARK}block", "")) == "a diff"
+    lines: list[str] = []
+    run: list[str] = []
+    for line in [*text.splitlines(), ""]:
+        if diff and (_diff_line(line) or _DIFF_HEADER.match(line) or (run and line.startswith(" "))):
+            run.append(line)
+            continue
+        if run:
+            lines.append(f"{_CODE_MARK}{_diff_said(run)}")
+            run = []
+        lines.append(line)
+    lines = [line.strip() for line in lines if line.strip()]
+    lines = [line for i, line in enumerate(lines)  # "Here is the fix:" before the code it introduced
+             if not (line.endswith(":") and i + 1 < len(lines) and lines[i + 1].startswith(_CODE_MARK))]
     if len(_paths("\n".join(lines))) >= LONG_PATH_LIST:
-        lines = [" ".join(s for s in re.split(r"(?<=[.!?])\s+", line) if not _paths(s)) for line in lines]
-    return "\n".join(line.strip() for line in lines if line.strip())
+        n, done = len(_paths("\n".join(lines))), False
+        kept = []
+        for line in lines:
+            parts = []
+            for sentence in re.split(r"(?<=[.!?])\s+", line):
+                if not _paths(sentence):
+                    parts.append(sentence)
+                elif not done:
+                    parts.append(f"That names {n} files; the list is in the session.")
+                    done = True
+            kept.append(" ".join(parts))
+        lines = [line for line in kept if line.strip()]
+    said, out = False, []
+    for line in lines:
+        if line.startswith(_CODE_MARK):
+            what = line[len(_CODE_MARK):]
+            if hebrew:
+                if not said:
+                    out.append(CODE_LEFT_OUT_HE)
+                said = True
+                continue
+            out.append("The code is in the session." if what == "block" else what)
+        else:
+            out.append(line)
+    if all(line == f"{_CODE_MARK}block" for line in lines):
+        return ""  # code and nothing else: the caller says CODE_LEFT_OUT
+    return "\n".join(out)

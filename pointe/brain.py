@@ -15,6 +15,7 @@ import conversation
 import vendors
 from brief import unsupported_in
 from guards import CODE_LEFT_OUT, CODE_LEFT_OUT_HE, code_in_speech, status_intent, without_code
+from guards import PRODUCTS as _PRODUCTS
 
 SPEAK = {"name": "speak",
          "description": "Say this to the user. It is the only way to reach them, and it ends your turn. Only what they "
@@ -134,7 +135,6 @@ def plain(said: str) -> str:
 
 
 _FILE_EXT = r"(?:py|ts|tsx|js|jsx|go|rb|rs|json|ya?ml|sql|sh|md|html|css|txt|toml|ipynb|cfg|ini|lock)"
-_PRODUCTS = {"node.js", "next.js", "vue.js", "nuxt.js", "three.js", "d3.js", "express.js", "nest.js", "deno.js"}
 _CODE_SPAN = re.compile(r"`([^`\n]{1,80})`")
 _FILE_PATH = re.compile(rf"(?<![\w/.@])(?:[\w.-]+/)*[\w-]+\.{_FILE_EXT}\b")  # with an extension: "atlas/main" is a session
 
@@ -816,7 +816,8 @@ class Brain:
                 code = code_in_speech(text)  # on the reply as written: plain() makes a diff's "-" lines into prose
                 if code and code_asked:
                     logger.info(f"code left out of the reply, sent back once already: {code}")
-                    text = without_code(text) or (CODE_LEFT_OUT_HE if re.search(r"[\u0590-\u05ff]", text) else CODE_LEFT_OUT)
+                    hebrew = bool(re.search(r"[\u0590-\u05ff]", text))
+                    text = without_code(text, hebrew) or (CODE_LEFT_OUT_HE if hebrew else CODE_LEFT_OUT)
                     code = None
                 code_asked = code_asked or bool(code)
                 said = spoken_code(plain(text))
