@@ -241,8 +241,16 @@ struct MenuContent: View {
 
     var body: some View {
         let session = model.session
+        let inbox = model.ready && session.reachable
+        let call = session.phase != .off
         Text(session.menuTitle)
         if let note = model.versionNote { Text(note.line) }
+        // The inbox (docs/features/inbox.md): with no call up it comes first, with Deny and Approve; during a call the
+        // window's card owns the answer, and the inbox comes after the call's controls, without them.
+        if inbox, !call {
+            Divider()
+            InboxMenu(session: session) { model.windows.showMain() }
+        }
         Divider()
         Button(MacMenu.title(session.phase == .off ? MacCopy.connect : MacCopy.hangUp)) { Task { await model.toggleCall() } }
             .disabled(model.daemon == .node || model.daemon == .noPlugin || model.daemon == .squatter || session.isDemo)
@@ -255,10 +263,9 @@ struct MenuContent: View {
                 Button(MacMenu.talkTo(name)) { model.talk(to: name) }.disabled(session.talkingTo == name)
             }
         }
-        // The inbox (docs/features/inbox.md): what needs you, with Deny and Approve; what works; what finished since.
-        if model.ready, session.reachable {
+        if inbox, call {
             Divider()
-            InboxMenu(session: session) { model.windows.showMain() }
+            InboxMenu(session: session, answers: false) { model.windows.showMain() }
         }
         Divider()
         Button("Open Pointe") { model.windows.showMain() }.keyboardShortcut("o")

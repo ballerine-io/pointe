@@ -590,10 +590,12 @@ struct MachineView: Equatable {
     let names: [String]             // this Mac first, then the paired machines, then any a session names
     let machines: [API.Machine]
     let sessions: [API.Session]
+    let attention: [API.Attention]
 
     init(_ status: API.Status?) {
         machines = status?.machines ?? []
         sessions = status?.sessions ?? []
+        attention = status?.attention ?? []
         let here = machines.first(where: \.isHere)?.name ?? ""
         self.here = here
         var names: [String] = []
@@ -618,10 +620,15 @@ struct MachineView: Equatable {
     }
     /// The filter as a machine's name: nil for All and for Mine, which is not a machine.
     func machine(_ filter: String?) -> String? { valid(filter).flatMap { $0 == Self.mineFilter ? nil : $0 } }
-    /// The sessions that wait for you (a request, or a question): the call screen's "· 2 need you", the widget's count.
-    /// A session this person may only watch never waits for them.
+    /// What waits for you, by item as the inbox lists it (a request, a question, a prompt in its terminal, a reply): the
+    /// call screen's "· 3 need you", the menu bar's, the widget's count. A session this person may only watch never
+    /// waits for them; an older Mac without items counts a session's request and its question.
     func needingYou(_ filter: String? = nil) -> Int {
-        shown(filter).filter { ($0.waiting || $0.needs != nil) && !$0.isOffline && !watchOnly($0) && waitsFor($0) == nil }.count
+        shown(filter).filter { !$0.isOffline && !watchOnly($0) && waitsFor($0) == nil }.reduce(0) { n, s in
+            let held = s.waiting && s.canApprove ? 1 : 0
+            let reported = attention.filter { $0.session == s.name && InboxModel.reportedState[$0.kind ?? ""] != nil }.count
+            return n + held + (reported > 0 ? reported : (s.needs != nil || (s.waiting && !s.canApprove) ? 1 : 0))
+        }
     }
     func shown(_ filter: String?) -> [API.Session] {
         guard let f = valid(filter) else { return sessions }

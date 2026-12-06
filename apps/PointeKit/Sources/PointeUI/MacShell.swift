@@ -47,10 +47,13 @@ public final class MacSession: CallShell {
     // The inbox in the menu (InboxMenu.swift): what finished since the menu last closed, why the last answer from it
     // did not land, and what was answered from it and is not yet gone from the status.
     var inboxDone: [InboxDone] = []
-    var inboxProblem: String?
+    var inboxProblem: InboxProblem?
     var inboxHidden: Set<String> = []
     var inboxSince: Double = InboxLook.stored()
+    var inboxFirstLook = InboxLook.isFirst()
     @ObservationIgnored var inboxFetched = Date.distantPast
+    @ObservationIgnored var inboxOpen = false
+    @ObservationIgnored var inboxArming = InboxArming()
 
     /// `daemon`: where the app verified Pointe to be on this Mac. A demo given at launch (`-demo call`) needs none.
     public init(daemon: LocalDaemon) {
@@ -154,7 +157,7 @@ public final class MacSession: CallShell {
     // MARK: what the shell shows
 
     public var phase: Phase {
-        if demo != nil { return .live }
+        if let demo { return demo.noCall ? .off : .live }
         switch call.state {
         case .off: return .off
         case .connecting: return .connecting

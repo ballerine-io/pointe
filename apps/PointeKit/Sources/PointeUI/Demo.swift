@@ -20,6 +20,8 @@ struct Demo {
     var notes: [API.Note] = []
     /// Entered from "Try a demo": the header says Demo and offers the way out.
     var tried = false
+    /// `-demoNoCall`: the Mac shell shows no call up (the menu bar's inbox as it is between calls).
+    var noCall = false
 
     static func fromLaunch() -> Demo? {
         #if DEBUG
@@ -33,6 +35,7 @@ struct Demo {
         }
         if let status = given("-demoStatus", API.Status.self) { demo = Demo(screen: demo.screen, status: status, notes: demo.notes) }
         if let notes = given("-demoNotes", [API.Note].self) { demo.notes = notes }
+        demo.noCall = args.contains("-demoNoCall")
         return demo
         #else
         return nil

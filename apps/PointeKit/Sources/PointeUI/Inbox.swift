@@ -12,6 +12,7 @@ public enum InboxCopy {
     static let needsYou = "Needs you"
     static let working = "Working"
     static let doneSince = "Done since"
+    static let doneRecent = "Done in the last 12 hours"
     static let nothingNeeds = "Nothing needs you."
     static let nothingWorking = "No session is working."
     static let nothingDone = "Nothing has finished since then."
@@ -35,6 +36,8 @@ public enum InboxCopy {
     static let finishedAt = "Finished at"
     static let turnsLast = "turns, last at"
     static let clear = "Clear"
+    static let openToAnswer = "Open Pointe to answer it"
+    static let moreBelow = "More below: scroll the box to read all of it before you approve."
     static let keys = "⌘↩ approves the first request, ⌘⌫ denies it"
 }
 
@@ -52,7 +55,10 @@ public struct InboxItem: Identifiable, Equatable, Sendable {
     public let label: String
     /// Its state in words: "Needs approval", "Asks you", "Waiting at its terminal", "Replied".
     public let state: String
-    /// A held request: the exact request, what Approve lets run. A reported item: what it said, or Pointe's fixed words.
+    /// A held request: the agent's line for it ("Bash: Run the tests again"), shown above what runs.
+    public var what: String? = nil
+    /// A held request: exactly what runs (a shell command alone, RequestText). A reported item: what it said, or
+    /// Pointe's fixed words.
     public let detail: String
     /// A line under it: cut short, offline, too long for the menu, or that Pointe holds nothing.
     public let note: String?
@@ -61,6 +67,21 @@ public struct InboxItem: Identifiable, Equatable, Sendable {
     let attentionId: String?
     /// The action digest the card shows, sent with the answer: the Mac refuses an answer for another action.
     let digest: String?
+    /// When it began to wait (epoch seconds; 0: not known, an older Mac).
+    var at: Double = 0
+    /// It waits for this person now: its machine is up, and nobody else is asked first. What every count counts.
+    var waitsForYou = true
+
+    /// A request by its action: the same id with another action is another request, armed and checked again.
+    var armKey: String { "\(id)|\(digest ?? "")|\(what ?? "")|\(detail)" }
+
+    /// A button's title in a menu, where a line of an agent's could read like one: Approve and Deny name the request.
+    public func button(_ action: Action) -> String {
+        switch action {
+        case .approve, .deny: "\(Self.label(action)) \(label)'s request"
+        default: Self.label(action)
+        }
+    }
 
     /// The words on a button.
     public static func label(_ action: Action) -> String {
@@ -112,19 +133,30 @@ public struct InboxModel: Equatable, Sendable {
     static let menuLines = 8
     static let menuLineChars = 120
 
-    /// What a menu shows of an item, one menu item per line: a held request whole (an empty line kept as a space, so a
-    /// menu draws it); one too long for the menu, and what an agent said, as one cut line.
+    /// What a menu shows of an item, one disabled menu item per line: a held request whole; one too long for the menu,
+    /// and what an agent said, as one cut line. Every line that is an agent's starts with `quote`, so none can pass for
+    /// Pointe's words or for a button ("Approve", "billing: Needs approval"); a terminal prompt's line is Pointe's own.
     static func menuLines(_ item: InboxItem) -> [String] {
-        if item.trust == .held && item.actions.contains(.approve) { return item.lines.map { $0.isEmpty ? " " : $0 } }
+        let theirs = item.kind != "terminal"
+        let mark: (String) -> String = { theirs ? quote + $0 : $0 }
+        if item.trust == .held && item.actions.contains(.approve) { return item.lines.map(mark) }
         let first = item.lines.first ?? ""
         let cut = first.count > menuLineChars || item.lines.count > 1
-        return first.isEmpty ? [] : [cut ? String(first.prefix(menuLineChars)) + "…" : first]
+        return first.isEmpty ? [] : [mark(cut ? String(first.prefix(menuLineChars)) + "…" : first)]
     }
 
     public static let empty = InboxModel(needsYou: [], working: [], idle: [], offline: [])
 
-    /// The first held request that can be approved here: what ⌘↩ approves and ⌘⌫ denies.
+    /// The first held request that can be answered here.
     public var topHeld: InboxItem? { needsYou.first { $0.trust == .held && $0.actions.contains(.deny) } }
+    /// What ⌘↩ approves and ⌘⌫ denies: the first held request, when its card names a digest (an older Mac sends none;
+    /// its request is answered with a click).
+    public var keyed: InboxItem? { topHeld.flatMap { ($0.digest ?? "").isEmpty ? nil : $0 } }
+    /// How many wait for this person now: the number the menu bar, the menu and the window's line say.
+    public var waitingForYou: Int { needsYou.filter(\.waitsForYou).count }
+
+    /// An agent's words in a menu start with this, so no line of theirs reads as Pointe's or as a button.
+    static let quote = "│ "
 
     static func clock(_ t: Double) -> String {
         let f = DateFormatter()
@@ -142,13 +174,13 @@ public struct InboxModel: Equatable, Sendable {
         let held: [(InboxItem, Bool, Double)] = status.sessions.compactMap { s in
             guard s.waiting, let id = s.request_id, s.canApprove, !machines.watchOnly(s) else { return nil }
             let a = attention.first { $0.kind == "permission" && $0.session == s.name && $0.request_id == id }
-            return (heldItem(s, a, machines, forMenu: forMenu), s.isOffline, a?.at ?? 0)
+            return (heldItem(s, a, machines, forMenu: forMenu), s.isOffline, a?.at ?? .infinity)
         }
-        .sorted { ($0.1 ? 1 : 0, $0.2) < ($1.1 ? 1 : 0, $1.2) }
+        .sorted { ($0.1 ? 1 : 0, $0.2) < ($1.1 ? 1 : 0, $1.2) }  // an item with no time (an older Mac) waits last
         let reported: [(InboxItem, Double)] = attention.compactMap { a in
             guard let kind = a.kind, let state = reportedState[kind], let name = a.session, let s = rows[name], !machines.watchOnly(s)
             else { return nil }
-            return (reportedItem(a, s, state, machines), a.at ?? 0)
+            return (reportedItem(a, s, state, machines), a.at ?? .infinity)
         }
         .sorted { $0.1 < $1.1 }
         let needs = (held.map(\.0) + reported.map(\.0)).filter { !hidden.contains($0.id) }
@@ -164,7 +196,8 @@ public struct InboxModel: Equatable, Sendable {
     static let reportedState = ["question": InboxCopy.asks, "terminal": InboxCopy.atTerminal, "agent_reply": InboxCopy.replied]
 
     private static func heldItem(_ s: API.Session, _ a: API.Attention?, _ machines: MachineView, forMenu: Bool) -> InboxItem {
-        let request = s.request ?? ""
+        let shown = RequestText.parse(s.request ?? "")
+        let request = shown.exact
         let cut = s.request_truncated == true
         let lines = request.split(separator: "\n", omittingEmptySubsequences: false)
         let tooLong = forMenu && (lines.count > menuLines || lines.contains { $0.count > menuLineChars })
@@ -176,8 +209,9 @@ public struct InboxModel: Equatable, Sendable {
             actions = cut || tooLong ? [.deny] : [.deny, .approve]
         }
         return InboxItem(id: "p:\(s.request_id ?? "")", trust: .held, kind: "permission", session: s.name, label: machines.label(s),
-                         state: InboxCopy.needsApproval, detail: request, note: note, actions: actions, requestId: s.request_id,
-                         attentionId: a?.id, digest: a?.action_digest)
+                         state: InboxCopy.needsApproval, what: shown.what, detail: request, note: note, actions: actions,
+                         requestId: s.request_id, attentionId: a?.id, digest: a?.action_digest, at: a?.at ?? 0,
+                         waitsForYou: !s.isOffline && machines.waitsFor(s) == nil)
     }
 
     private static func reportedItem(_ a: API.Attention, _ s: API.Session, _ state: String, _ machines: MachineView) -> InboxItem {
@@ -186,7 +220,51 @@ public struct InboxModel: Equatable, Sendable {
         // Its own words may ask for approval: Pointe holds nothing here, and says so.
         let note = said.range(of: "approv", options: .caseInsensitive) != nil ? InboxCopy.notHeld : nil
         return InboxItem(id: a.id, trust: .reported, kind: a.kind ?? "", session: s.name, label: machines.label(s), state: state,
-                         detail: said, note: note, actions: talk + [.dismiss], requestId: nil, attentionId: a.id, digest: a.action_digest)
+                         detail: said, note: note, actions: talk + [.dismiss], requestId: nil, attentionId: a.id, digest: a.action_digest,
+                         at: a.at ?? 0, waitsForYou: !s.isOffline)
+    }
+}
+
+/// The daemon sends "Tool: description" and then the tool's input as JSON. A shell command is shown alone, exactly; a
+/// file's path alone; any other input whole. The window's card and the inbox, and the page's inboxParsed (ui_inbox.html).
+enum RequestText {
+    static func parse(_ raw: String) -> (what: String?, exact: String) {
+        let lines = raw.split(separator: "\n", maxSplits: 1).map(String.init)
+        guard lines.count == 2, let data = lines[1].data(using: .utf8),
+              let input = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return (nil, raw) }
+        if let command = input["command"] as? String { return (lines[0], command) }
+        if let path = input["file_path"] as? String { return (lines[0], path) }
+        return (lines[0], lines[1])
+    }
+}
+
+extension API.Status {
+    /// The action digest of a waiting request's item: what an answer names, taken from the status its card was drawn
+    /// from. Nil from an older Mac, which binds its own.
+    func digest(for s: API.Session) -> String? {
+        attention?.first { $0.kind == "permission" && $0.session == s.name && $0.request_id == s.request_id }?.action_digest
+    }
+}
+
+/// When an Approve may land, as on the page: a moment after the request (by its action) was first seen, and after it
+/// became the first one. A click or a key meant for the item before it must not approve one nobody read.
+struct InboxArming {
+    static let wait: TimeInterval = 0.7
+    private var seen: [String: Date] = [:]
+    private var top: (key: String, at: Date)?
+
+    mutating func saw(_ inbox: InboxModel, now: Date) {
+        let held = inbox.needsYou.filter { $0.trust == .held }
+        let keys = Set(held.map(\.armKey))
+        seen = seen.filter { keys.contains($0.key) }
+        for item in held where seen[item.armKey] == nil { seen[item.armKey] = now }
+        if let first = inbox.topHeld?.armKey, top?.key != first { top = (first, now) }
+    }
+
+    func ready(_ item: InboxItem, now: Date) -> Bool {
+        guard let at = seen[item.armKey] else { return false }
+        let since = top?.key == item.armKey ? max(at, top!.at) : at
+        return now.timeIntervalSince(since) >= Self.wait
     }
 }
 
@@ -194,9 +272,27 @@ public struct InboxModel: Equatable, Sendable {
 enum InboxAnswer {
     /// The request it answers, by session and id, and the action digest the card showed.
     static func body(_ item: InboxItem, allow: Bool) -> [String: Any] {
-        var body: [String: Any] = ["session": item.session, "request_id": item.requestId ?? "", "decision": allow ? "allow" : "deny"]
-        if let digest = item.digest, !digest.isEmpty { body["action_digest"] = digest }
+        body(session: item.session, requestId: item.requestId ?? "", digest: item.digest, allow: allow)
+    }
+
+    static func body(session: String, requestId: String, digest: String?, allow: Bool) -> [String: Any] {
+        var body: [String: Any] = ["session": session, "request_id": requestId, "decision": allow ? "allow" : "deny"]
+        if let digest, !digest.isEmpty { body["action_digest"] = digest }
         return body
+    }
+
+    /// After Touch ID: the request is still the one the menu showed, by its action, and Approve is still offered.
+    static func stillShown(_ item: InboxItem, in inbox: InboxModel) -> Bool {
+        inbox.needsYou.contains { $0.armKey == item.armKey && $0.actions.contains(.approve) }
+    }
+
+    /// Why Dismiss did not take an item out of view.
+    static func notDismissed(_ error: Error) -> String {
+        if case API.Failure.status(_, let detail) = error, !detail.isEmpty {
+            let said = detail.prefix(1).uppercased() + detail.dropFirst()
+            return said.hasSuffix(".") ? "Not dismissed: \(said)" : "Not dismissed: \(said)."
+        }
+        return AlertCopy.unreachable
     }
 
     /// Nil when it reached the session. A 409 "that request changed" means the request was replaced since it was

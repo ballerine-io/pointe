@@ -83,7 +83,8 @@ public enum MacCopy {
     public static let thisMac = "This Mac"
     /// The bubble's skip button, with the key that does the same from any app: "Skip this message (⌃⌥S)".
     public static func skip(shortcut: String?) -> String { "Skip this message" + (shortcut.map { " (\($0))" } ?? "") }
-    public static func needYou(_ n: Int) -> String { n == 1 ? "1 session needs you" : "\(n) sessions need you" }
+    /// What waits, counted by item as the inbox lists it: "3 need you".
+    public static func needYou(_ n: Int) -> String { n == 1 ? "1 needs you" : "\(n) need you" }
     public static func unreachable(_ place: String) -> String { "Pointe on this Mac is not answering at \(place)." }
     public static func versions(daemon: String, app: String) -> String { "Pointe on this Mac is \(daemon); this app is \(app)." }
     public static let updatePlugin = "Update Pointe: pointe update in a terminal (for the Claude Code plugin: claude plugin marketplace update pointe, then claude plugin update pointe@pointe), then Restart."

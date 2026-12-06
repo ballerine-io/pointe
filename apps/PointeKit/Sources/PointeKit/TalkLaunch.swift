@@ -135,7 +135,7 @@ public struct TalkActivityState: Codable, Hashable, Sendable {
 }
 
 /// The words, in the app's terms: "Talking · tap to send" is the call screen's line for an open press in Tap to talk
-/// (TalkStyle in PointeUI), "need you" its count of sessions waiting, "Hang up" its button. Keep each string on one line.
+/// (TalkStyle in PointeUI), "need you" its count of what waits (by item, as the inbox counts), "Hang up" its button. Keep each string on one line.
 public enum TalkLaunchCopy {
     public static let name = "Talk to Pointe"
     public static let controlAbout = "Opens Pointe talking to the orchestrator. Press again, or tap the mic, to send."

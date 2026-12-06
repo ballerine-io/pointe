@@ -645,9 +645,10 @@ struct API {
         try JSONDecoder().decode(Status.self, from: try await checked(request("voice/status")))
     }
 
-    func answer(_ s: Session, allow: Bool) async throws {
+    /// The window's card: bound to the request and the action digest the card was drawn with (nil from an older Mac).
+    func answer(_ s: Session, digest: String?, allow: Bool) async throws {
         guard let id = s.request_id else { return }
-        try await post("voice/approve", ["session": s.name, "request_id": id, "decision": allow ? "allow" : "deny"])
+        try await post("voice/approve", InboxAnswer.body(session: s.name, requestId: id, digest: digest, allow: allow))
     }
 
     /// An answer from the inbox (Inbox.swift): bound to the request and the action digest its card showed.

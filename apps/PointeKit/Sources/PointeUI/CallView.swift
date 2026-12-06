@@ -742,7 +742,7 @@ struct CallView: View {
         case .nightShift: showNightShift = true
         case .approve, .deny:  // the shown card's buttons, from the Call menu: Approve asks for the owner as its button does
             guard let request = shownRequest, machines.mayAnswer(request), !driving else { return }
-            Task { if let why = await answer(request, command == .approve) { problem = why } }
+            Task { if let why = await answer(request, status?.digest(for: request), command == .approve) { problem = why } }
         }
     }
 
@@ -819,8 +819,8 @@ struct CallView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if let request = shownRequest {
                 RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines,
-                            asks: directAsks(request), answer: answer)
-                    .id(request.request_id)  // a new request gets a new card: never the last one's busy buttons or refusal
+                            asks: directAsks(request), digest: status?.digest(for: request), answer: answer)
+                    .id("\(request.request_id ?? "")|\(status?.digest(for: request) ?? "")")  // another action under the same id: a new card  // a new request gets a new card: never the last one's busy buttons or refusal
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 if voiceUnsure { unsureNote }
                 if waiting.count > 1 {
@@ -1099,8 +1099,9 @@ struct CallView: View {
                 }
                 conflictCard(inMeeting: true)
                 if let request = waiting.first {
-                    RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines, answer: answer)
-                        .id(request.request_id)
+                    RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines,
+                                digest: status?.digest(for: request), answer: answer)
+                        .id("\(request.request_id ?? "")|\(status?.digest(for: request) ?? "")")
                     if voiceUnsure { unsureNote }
                 }
             } bar: {
@@ -2167,7 +2168,7 @@ struct CallView: View {
 
     /// Approving needs Face ID (or the passcode): the phone may be unlocked in someone else's hand. Denying never does.
     /// Nil when it went to the Mac or the person cancelled the check; otherwise why nothing happened.
-    private func answer(_ s: API.Session, _ allow: Bool) async -> String? {
+    private func answer(_ s: API.Session, _ digest: String?, _ allow: Bool) async -> String? {
         if allow {
             let context = LAContext()
             do {
@@ -2178,7 +2179,7 @@ struct CallView: View {
             }
         }
         if demo != nil { demoAnswered.insert(s.request_id ?? ""); return nil }
-        _ = await act { try await call.api.answer(s, allow: allow) }  // a refusal from the Mac is the screen's problem line
+        _ = await act { try await call.api.answer(s, digest: digest, allow: allow) }  // a refusal from the Mac is the screen's problem line
         return nil
     }
 }
@@ -2333,8 +2334,11 @@ struct RequestCard: View {
         let scoped: Bool
     }
     var asks: Asks? = nil
+    /// The action digest of the request this card shows, from the status it was drawn from: the answer names it, and the
+    /// Mac refuses it for another action under the same id (docs/design/attention-items.md).
+    var digest: String? = nil
     /// Nil when it was sent (or the owner check was cancelled); otherwise why not, shown under the buttons.
-    let answer: (API.Session, Bool) async -> String?
+    let answer: (API.Session, String?, Bool) async -> String?
     @State private var busy = false
     @State private var refusal: String?
     @State private var answered = 0
@@ -2443,23 +2447,14 @@ struct RequestCard: View {
         return min(150, max(56, room - chrome))
     }
 
-    /// The daemon sends "Tool: description" and then the tool's input as JSON. A shell command is shown alone, exactly; any
-    /// other input is shown whole.
-    private var parsed: (what: String?, exact: String) {
-        let raw = session.request ?? ""
-        let lines = raw.split(separator: "\n", maxSplits: 1).map(String.init)
-        guard lines.count == 2, let data = lines[1].data(using: .utf8),
-              let input = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return (nil, raw) }
-        if let command = input["command"] as? String { return (lines[0], command) }
-        if let path = input["file_path"] as? String { return (lines[0], path) }
-        return (lines[0], lines[1])
-    }
+    /// What the agent says it is, and exactly what runs (RequestText, the inbox's rule too).
+    private var parsed: (what: String?, exact: String) { RequestText.parse(session.request ?? "") }
 
     private func act(_ allow: Bool) {
         busy = true
         refusal = nil
         Task {
-            refusal = await answer(session, allow)
+            refusal = await answer(session, digest, allow)
             busy = false
             if refusal == nil { answered += 1 }
         }

@@ -8,12 +8,20 @@ import SwiftUI
 // menu, as every Mac menu does, and never answers. Approve asks for Touch ID or the password, as the window's does.
 // A request too long to read whole in a menu offers Deny only: Approve is in the window, where all of it shows.
 
+/// Why the last answer from the menu did not land, and the item it was for: it goes when the menu closes or the item
+/// leaves the inbox.
+public struct InboxProblem: Equatable, Sendable {
+    let text: String
+    let item: String?
+}
+
 extension MacSession {
     /// The inbox as the menu draws it.
     public var inbox: InboxModel { InboxModel.make(status, forMenu: true, hidden: inboxHidden) }
 
-    /// "Done since 09:40", the time the menu last closed.
+    /// "Done since 09:40", the time the menu last closed; a first look, "Done in the last 12 hours".
     public var inboxDoneTitle: String {
+        if inboxFirstLook { return InboxCopy.doneRecent }
         let at = Date(timeIntervalSince1970: inboxSince)
         let f = DateFormatter()
         f.dateFormat = Calendar.current.isDateInToday(at) ? "HH:mm" : "EEE HH:mm"
@@ -21,44 +29,56 @@ extension MacSession {
     }
 
     public var inboxDoneLines: [String] { inboxDone.map { $0.line() } }
-    public var inboxProblemLine: String? { inboxProblem }
+    public var inboxProblemLine: String? { inboxProblem?.text }
 
-    /// What finished since the menu last closed: every few seconds, and at once when the menu opens.
+    /// Each status check: what is new is armed, an answered item that left is no longer hidden, a refusal for an item
+    /// that left is dropped. "Done since" is read only while the menu is open, every few seconds.
     func inboxTick() async {
-        guard !isDemo, Date().timeIntervalSince(inboxFetched) > 5 else { return }
+        let now = InboxModel.make(status, forMenu: true)
+        inboxArming.saw(InboxModel.make(status, forMenu: true, hidden: inboxHidden), now: Date())
+        let waiting = Set(now.needsYou.map(\.id))
+        inboxHidden = inboxHidden.intersection(waiting)  // gone from the status: nothing left to hide
+        if let item = inboxProblem?.item, !waiting.contains(item) { inboxProblem = nil }
+        guard inboxOpen, !isDemo, Date().timeIntervalSince(inboxFetched) > 5 else { return }
         inboxFetched = Date()
         if let list = try? await call.api.inboxDone(since: inboxSince) { inboxDone = list.done }
-        let waiting = Set(InboxModel.make(status).needsYou.map(\.id))
-        inboxHidden = inboxHidden.intersection(waiting)  // gone from the status: nothing left to hide
     }
 
-    /// The menu opened: "Done since" is read again now.
+    /// The menu opened: "Done since" is read now, and while it stays open.
     public func inboxOpened() {
+        inboxOpen = true
         inboxFetched = .distantPast
         Task { await inboxTick() }
     }
 
-    /// The menu closed: what finished before now has been seen.
+    /// The menu closed: what finished before now has been seen, and a refusal it said is done with.
     public func inboxLooked() {
+        inboxOpen = false
         inboxSince = Date().timeIntervalSince1970
+        inboxFirstLook = false
         InboxLook.store(inboxSince)
         inboxDone = []
+        inboxProblem = nil
         inboxFetched = .distantPast
     }
 
-    /// Deny, or Approve after Touch ID or the password. The answer names the action digest the menu showed; a request
-    /// replaced since is refused by the Mac, and the menu says so and reads the status again.
+    /// Deny, or Approve after Touch ID or the password. Approve waits a moment after the request appeared or became
+    /// the first one, and after the check it must still be the request the menu showed. The answer names the action
+    /// digest the menu showed; a request replaced since is refused by the Mac, and the menu says so.
     public func answer(_ item: InboxItem, allow: Bool) async {
         guard item.trust == .held, item.actions.contains(allow ? .approve : .deny) else { return }
         if allow {
+            guard inboxArming.ready(item, now: Date()) else { return }
+            let first = item.lines.first.map { $0.count > 60 ? String($0.prefix(60)) + "…" : $0 } ?? ""
             do {
                 guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
-                                                           localizedReason: "approve what \(item.session) wants to run")
-                else { inboxProblem = OwnerCopy.notChecked; return }
+                                                           localizedReason: "approve what \(item.session) wants to run: \(first)")
+                else { inboxProblem = InboxProblem(text: OwnerCopy.notChecked, item: item.id); return }
             } catch {
-                inboxProblem = OwnerCopy.refusal((error as? LAError)?.code)
+                inboxProblem = OwnerCopy.refusal((error as? LAError)?.code).map { InboxProblem(text: $0, item: item.id) }  // nil: cancelled
                 return
             }
+            guard InboxAnswer.stillShown(item, in: inbox) else { inboxProblem = InboxProblem(text: InboxCopy.changed, item: nil); return }
         }
         if isDemo { inboxHidden.insert(item.id); return }
         do {
@@ -66,20 +86,25 @@ extension MacSession {
             inboxProblem = nil
             inboxHidden.insert(item.id)
         } catch {
-            inboxProblem = InboxAnswer.problem(error)
+            inboxProblem = InboxAnswer.problem(error).map { InboxProblem(text: $0, item: item.id) }
         }
         await refresh()
     }
 
-    public func approveTop() async { if let top = inbox.topHeld, top.actions.contains(.approve) { await answer(top, allow: true) } }
-    public func denyTop() async { if let top = inbox.topHeld { await answer(top, allow: false) } }
+    public func approveTop() async { if let top = inbox.keyed, top.actions.contains(.approve) { await answer(top, allow: true) } }
+    public func denyTop() async { if let top = inbox.keyed { await answer(top, allow: false) } }
 
-    /// Out of view on every screen (POST /voice/attention). A reported item only.
+    /// Out of view on every screen (POST /voice/attention), once the Mac took it. A reported item only.
     public func dismiss(_ item: InboxItem) async {
         guard item.trust == .reported, let id = item.attentionId else { return }
-        inboxHidden.insert(item.id)
-        if isDemo { return }
-        try? await call.api.dismissAttention(id)
+        if isDemo { inboxHidden.insert(item.id); return }
+        do {
+            try await call.api.dismissAttention(id)
+            inboxHidden.insert(item.id)
+            inboxProblem = nil
+        } catch {
+            inboxProblem = InboxProblem(text: InboxAnswer.notDismissed(error), item: item.id)
+        }
         await refresh()
     }
 
@@ -103,13 +128,16 @@ public enum InboxLook {
     }
 
     static func store(_ t: Double, _ defaults: UserDefaults = .standard) { defaults.set(t, forKey: key) }
+    static func isFirst(_ defaults: UserDefaults = .standard) -> Bool { defaults.double(forKey: key) <= 0 }
 
-    /// Calls `opened` and `closed` as the menu bar item's menu opens and closes. SwiftUI's menu bar scene gives no such hook: its
-    /// menu is told apart from the app's own menus by `marker`, the title of an item only it has.
+    /// Calls `opened` and `closed` as the menu bar item's menu opens and closes. SwiftUI's menu bar scene gives no such
+    /// hook, and its menu items take no identifier from SwiftUI: the menu is told apart by `marker`, the title of an item
+    /// only it has (one constant, MenuContent.bubble), and by being no part of the app's main menu.
     @MainActor public static func watch(marker: String, opened: @escaping @MainActor @Sendable () -> Void,
                                         closed: @escaping @MainActor @Sendable () -> Void) -> [NSObjectProtocol] {
         let ours: (Notification) -> Bool = { note in
-            (note.object as? NSMenu)?.items.contains { $0.title == marker } == true
+            guard let menu = note.object as? NSMenu, menu.supermenu == nil, menu !== NSApp.mainMenu else { return false }
+            return menu.items.contains { $0.title == marker }
         }
         let center = NotificationCenter.default
         return [
@@ -123,28 +151,32 @@ public enum InboxLook {
     }
 }
 
-/// The inbox's part of the menu bar item's menu. `open` brings the window forward.
+/// The inbox's part of the menu bar item's menu. `open` brings the window forward. `answers`: Deny and Approve are
+/// offered; during a call the window's card owns the answer, and the menu lists what waits without them.
 public struct InboxMenu: View {
     private let session: MacSession
+    private let answers: Bool
     private let open: () -> Void
 
-    public init(session: MacSession, open: @escaping () -> Void) {
+    public init(session: MacSession, answers: Bool = true, open: @escaping () -> Void) {
         self.session = session
+        self.answers = answers
         self.open = open
     }
 
     public var body: some View {
         let inbox = session.inbox
         let top = inbox.topHeld?.id
+        let keyed = inbox.keyed?.id
         if let problem = session.inboxProblemLine { Text(problem) }
         Section(InboxCopy.needsYou) {
             if inbox.needsYou.isEmpty { Text(InboxCopy.nothingNeeds) }
             ForEach(inbox.needsYou) { item in
-                if item.id == top {
+                if item.id == top && answers {
                     Button(item.headline, action: open)
-                    contents(item, first: true)
+                    contents(item, keys: item.id == keyed)
                 } else {
-                    Menu(item.headline) { contents(item, first: false) }
+                    Menu(item.headline) { contents(item, keys: false) }
                 }
             }
         }
@@ -161,16 +193,17 @@ public struct InboxMenu: View {
         }
     }
 
-    /// The exact request (or what the agent said), a line under it when there is one, and its answers. The lines are
-    /// items that open Pointe: a menu greys a plain line, and the request is what must read clearly.
-    @ViewBuilder private func contents(_ item: InboxItem, first: Bool) -> some View {
-        let lines = InboxModel.menuLines(item)
-        ForEach(Array(lines.enumerated()), id: \.offset) { Button($0.element, action: open) }
+    /// The agent's words, quoted and disabled (InboxModel.menuLines), a line of Pointe's under them when there is one,
+    /// and the answers, each named for its request.
+    @ViewBuilder private func contents(_ item: InboxItem, keys: Bool) -> some View {
+        if let what = item.what { Text(InboxModel.quote + what) }
+        ForEach(Array(InboxModel.menuLines(item).enumerated()), id: \.offset) { Text($0.element) }
         if let note = item.note { Text(note) }
-        ForEach(item.actions, id: \.self) { action in
-            Button(InboxItem.label(action)) { act(item, action) }
-                .keyboardShortcut(first ? Self.key(action) : nil)
+        ForEach(item.actions.filter { answers || ($0 != .approve && $0 != .deny) }, id: \.self) { action in
+            Button(item.button(action)) { act(item, action) }
+                .keyboardShortcut(keys ? Self.key(action) : nil)
         }
+        if !answers && item.trust == .held { Button(InboxCopy.openToAnswer, action: open) }
     }
 
     static func key(_ action: InboxItem.Action) -> KeyboardShortcut? {
