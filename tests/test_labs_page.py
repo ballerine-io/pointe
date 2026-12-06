@@ -17,7 +17,8 @@ from aiohttp import web
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = Path(__file__).resolve().parents[1]
-from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
+from page_rig import CHROME, Browser, StubMac, fixture, page_html, until  # noqa: E402
+from guards import page_csp  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 
@@ -138,13 +139,42 @@ def test_people_off_with_nobody_at_all_shows_no_people_card():
     assert not seen["people"] and not seen["invite"] and not seen["trust"]
 
 
+REMOTE = "const remotePage = location.protocol === 'https:';"
+
+
+class RemoteLabsMac(LabsMac):
+    """The page as a phone's browser gets it over the TLS listener: the rig serves plain http, so the page's one test
+    for that (ui.html's remotePage) is made to answer yes."""
+
+    async def _page(self, request):
+        html = page_html()
+        assert REMOTE in html, "ui.html no longer decides remotePage by the protocol: follow it here"
+        html = html.replace(REMOTE, "const remotePage = true;")
+        return web.Response(text=html, content_type="text/html", headers={"Content-Security-Policy": page_csp(html)})
+
+
 def test_a_page_over_the_private_network_shows_labs_and_cannot_change_them():
     """The daemon takes a Labs change only from the computer's own page, the apps and pointe labs (daemon.prefs_set):
     over the TLS listener the switches show, disabled, with where to change them."""
-    page = (ROOT / "pointe" / "ui_labs.html").read_text()
-    assert "$('labs-elsewhere').hidden = !remotePage;" in page and "tick.disabled = remotePage;" in page
-    assert "if ($('g-labs').hidden === !!labs) $('g-labs').hidden = !labs;" in page
-    assert "pointe labs on <name>" in page
+    async def look():
+        stub = RemoteLabsMac()
+        stub.status = _status(NEW)
+        await stub.start()
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await until(page, "!!window.labsFollow && !!document.getElementById('lab-meeting')")
+                await page.eval("openSettings().then(() => true)")
+                await stub.polled(2)
+                return await page.eval("""(() => ({labs: !document.getElementById('g-labs').hidden,
+                    disabled: ['meeting', 'people', 'challenge'].map(n => document.getElementById('lab-' + n).disabled),
+                    elsewhere: !document.getElementById('labs-elsewhere').hidden,
+                    words: document.getElementById('labs-elsewhere').textContent}))()""")
+        finally:
+            await stub.stop()
+    seen = asyncio.run(look())
+    assert seen["labs"] and seen["disabled"] == [True, True, True], seen
+    assert seen["elsewhere"] and "pointe labs on <name>" in seen["words"], seen
 
 
 def test_a_labs_switch_posts_the_setting_and_the_button_comes_back():
