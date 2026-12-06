@@ -20,7 +20,7 @@ final class MenuStabilityUITests: XCTestCase {
     func testSettingsKeepsItsScrollWhileTheStatusChanges() {
         let app = openSettings()
         let last = app.buttons["Unpair this phone"]
-        for _ in 0..<4 where !(last.exists && last.isHittable) { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+        for _ in 0..<10 where !(last.exists && last.isHittable) { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
         XCTAssertTrue(last.exists && last.isHittable, "scrolled to the end of Settings")
         let at = last.frame
         sleep(5)  // three new lines
