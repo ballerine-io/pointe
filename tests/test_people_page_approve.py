@@ -66,6 +66,16 @@ class ThereMac(PeopleMac):
         self.there_refusal: tuple[int, str] | None = None
         self.settings_refused = False
         self.asked: list[str] = []  # the query of each GET /voice/new-session
+        self.made = time.time()  # on_page makes the stub as the test built its status
+
+    async def _status(self, request):
+        """The asked-first clock starts when the page first reads the status, as on a Mac whose request the page has just
+        opened on: Chrome's launch, seconds on a busy runner, does not use up asking()'s 14 s before the card is read."""
+        if not self.status_hits:
+            for row in self.status["sessions"]:
+                if (row.get("asked") or {}).get("until"):
+                    row["asked"]["until"] += time.time() - self.made
+        return await super()._status(request)
 
     def start_machines(self) -> list[dict]:  # daemon._start_machines
         return [{"name": "studio", "here": True, "available": True, "why": None},
