@@ -151,8 +151,8 @@ the exact request. If you want no voice approvals, set `approvals: terminal`.
 With no call up, a permission request of a session on this machine waits in Pointe when one of your screens is live as
 it comes (an open Pointe page, the Mac app, the iPhone app in front), or when you turned on Hold for my phone: a Claude
 Code session running in a terminal (2.1.69 or later, not a subagent's), a Codex session (0.131.0 or later; a plain
-command, not a file change, network grant or input to a running command) or an OpenCode session (v2.0.4 or later; not
-an edit) ([Inbox](docs/features/inbox.md#hold-without-a-call); `pointe/presence.py` and each adapter's
+command, not a file change or a command that grants more than it runs) or an OpenCode session (v2.0.4 or later; not an
+edit or a shell command) ([Inbox](docs/features/inbox.md#hold-without-a-call); `pointe/presence.py` and each adapter's
 `held_without_call`, tests in `tests/test_hold_without_call.py` and `tests/test_hold_agents.py`). Otherwise it is at its
 own prompt at once, as before. What holds:
 
@@ -165,8 +165,14 @@ own prompt at once, as before. What holds:
   deadline as on a call (280 seconds for Claude Code, 600 for Codex and OpenCode), then its own prompt alone. Codex
   and OpenCode send the request to every client, the TUI too, and tell every client when one answered (read in Codex
   0.160.0's and OpenCode v2.3.2's source; not yet checked live).
-- **Only what the card shows.** A request whose card cannot show what a yes grants (a Codex file change, network grant
-  or input to a running command; an OpenCode edit, whose change is only in its own prompt) is never held with no call.
+- **Only what the card shows.** A request whose card cannot show what a yes grants is never held with no call: a
+  Codex file change; a Codex command that also grants the network, folders outside its sandbox, another environment,
+  input to a running command, or a field Pointe does not know; an OpenCode edit, whose change is only in its own
+  prompt; an OpenCode shell command, whose request names only parts of it and not its folder. On a call each of these
+  is on the card and in its action digest, and takes a tap, never a spoken or session-wide yes; an OpenCode shell
+  command is read whole from the tool call that asked, or shown as its parts.
+- **An answer goes back to the request it was for.** Codex numbers its requests anew each time its daemon restarts:
+  Pointe answers only on the connection a request came on, and a card from before a restart closes and refuses a tap.
 - **Nothing reads the session.** With no call, Pointe follows a joined Codex or OpenCode session only for its
   permission requests: no record is kept, no model reads it, nothing is paid for.
 - **Never for nobody.** With no screen live as the request comes, it never waits in Pointe. `approvals.hold: call`

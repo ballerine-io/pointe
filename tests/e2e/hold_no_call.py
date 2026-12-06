@@ -1,7 +1,8 @@
 """Hold without a call (L2), with real agents and no call: Claude Code, Codex and OpenCode sessions joined to one
 isolated daemon, a screen that reports itself, and each request answered three ways.
 
-For each agent (Claude Code in a terminal; Codex 0.131.0+ and OpenCode v2.0.4+ through their approvals-only watcher):
+For each agent (Claude Code in a terminal; Codex 0.131.0+ and OpenCode v2.0.4+ through their approvals-only watcher;
+OpenCode's request is a read outside its project, since its shell commands are not held):
   1. held: with a live screen the request waits in Pointe (status, `pointe inbox`), and its own prompt still shows;
   2. its prompt: answered at the agent's own prompt, the request runs and leaves the status, the inbox and the store;
   3. cli: `pointe approve 1` typed in a terminal answers the next one through the daemon (via=cli), and it runs; from
@@ -9,6 +10,8 @@ For each agent (Claude Code in a terminal; Codex 0.131.0+ and OpenCode v2.0.4+ t
   3b, 3c. "No" (and Esc, where there is a TUI here) at its own prompt: it does not run, and it leaves Pointe;
   4. no screen: with no live screen the request is never held (its own prompt answers it);
   5. call setting: `approvals.hold` = call with a live screen is not held either (0.12's behaviour).
+OpenCode only:
+  0. a shell command is not held: its own prompt keeps it, and the inbox says it waits there.
 Claude Code only:
   6. a subagent's request (the Agent tool, in the background) arrives with agent_id and is not held: its dialog
      is not in the main view.
@@ -37,6 +40,8 @@ from hook_session import JoinedSession  # noqa: E402
 from scenarios import TEST_MODEL, check, daemon_status, results  # noqa: E402
 import harness_matrix as hm  # noqa: E402
 import presence  # noqa: E402
+
+OUTSIDE = Path(STATE) / "outside"  # files outside the agent's project: OpenCode asks before it reads one
 
 HARNESS = {"cc": "claude-code", "cx": "codex", "oc": "opencode"}
 WANT = (sys.argv[1] if len(sys.argv) > 1 else "cc,cx,oc").split(",")
@@ -124,6 +129,8 @@ async def until(condition, timeout: float, every: float = 0.5):
     deadline = time.time() + timeout
     while time.time() < deadline:
         got = condition()
+        if asyncio.iscoroutine(got):
+            got = await got
         if got:
             return got
         await asyncio.sleep(every)
@@ -139,6 +146,7 @@ class Agent:
     async def start(self) -> None: ...
     async def ask(self, filename: str) -> None: ...
     def prompt_shown(self) -> bool: return True
+    def did(self, name: str): return (self.repo / name).exists()  # what it was asked ran
     async def answer_own_prompt(self) -> None: ...
     async def stop(self) -> None: ...
 
@@ -227,8 +235,21 @@ class OpenCode(Agent):
             await service.close()
 
     async def ask(self, filename: str) -> None:
+        """A read outside its project: held with no call. A shell command is not (ask_shell)."""
+        OUTSIDE.mkdir(parents=True, exist_ok=True)
+        (OUTSIDE / filename).write_text(f"token-{filename}\n")
+        await self._service("POST", f"/api/session/{self.id}/prompt", {"text": f"Use your read tool to read the file "
+                            f"{OUTSIDE / filename} and reply with only what it says.", "delivery": "steer"})
+
+    async def ask_shell(self, filename: str) -> None:
         await self._service("POST", f"/api/session/{self.id}/prompt",
                             {"text": f"Run this shell command now: touch {filename}", "delivery": "steer"})
+
+    async def did(self, name: str) -> bool:
+        if (self.repo / name).exists():
+            return True
+        got = await self._service("GET", f"/api/session/{self.id}/message?limit=5")
+        return f"token-{name}" in json.dumps([m for m in (got or {}).get("data") or [] if m.get("type") == "assistant"])
 
     async def pending(self) -> list[dict]:
         got = await self._service("GET", f"/api/session/{self.id}/permission")
@@ -249,6 +270,17 @@ class OpenCode(Agent):
 
 async def one(agent: Agent) -> None:
     h = agent.h
+    if isinstance(agent, OpenCode):  # 0: a shell command is not held with no call; the screens say it waits there
+        screens(True)
+        await agent.ask_shell("shell.txt")
+        shown = await until(agent.pending, 120, 1.0)
+        await asyncio.sleep(2)
+        never, inbox = not held(h), pointe("inbox")
+        await agent.answer_own_prompt()
+        ran = await until(lambda: agent.did("shell.txt"), 60)
+        mark("0 a shell command: its own prompt, not held, the screens say it waits there", h,
+             bool(shown) and never and "terminal" in inbox.stdout and bool(ran), inbox=inbox.stdout[:200])
+        await asyncio.sleep(8)
     # 1 + 2: held with a live screen; its own prompt still shows; answered there, it runs and clears everywhere
     screens(True)
     await agent.ask("terminal.txt")
@@ -265,7 +297,7 @@ async def one(agent: Agent) -> None:
     await asyncio.sleep(2)
     t = time.time()
     await agent.answer_own_prompt()
-    ran = await until(lambda: (agent.repo / "terminal.txt").exists(), 60)
+    ran = await until(lambda: agent.did("terminal.txt"), 60)
     cleared = await until(lambda: not held(h), 15, 0.2)
     took = time.time() - t
     item = item_of(rid) if rid else None
@@ -285,7 +317,7 @@ async def one(agent: Agent) -> None:
     listed = pointe("inbox")
     piped = pointe("approve", "1")  # an agent's shell tool has no terminal: refused
     approved = typed("approve", "1")
-    ran = await until(lambda: (agent.repo / "cli.txt").exists(), 60)
+    ran = await until(lambda: agent.did("cli.txt"), 60)
     item = item_of(rid) if rid else None
     mark("3 pointe approve 1 runs it, via cli (typed in a terminal; refused from a pipe)", h,
          bool(got) and piped.returncode == 1 and approved.returncode == 0 and bool(ran)
@@ -309,7 +341,7 @@ async def one(agent: Agent) -> None:
         item = item_of(rid) if rid else None
         inbox = pointe("inbox")
         mark(f"3{'b' if how == 'no' else 'c'} {'No' if how == 'no' else 'Esc'} in its own dialog: not run, cleared everywhere", h,
-             bool(got) and bool(cleared) and not (agent.repo / name).exists() and (item or {}).get("state") == "handed_back"
+             bool(got) and bool(cleared) and not await until(lambda: agent.did(name), 5) and (item or {}).get("state") == "handed_back"
              and "Nothing needs you." in inbox.stdout, item=(item or {}).get("state"), inbox=inbox.stdout[:120])
         await asyncio.sleep(8)
 
@@ -351,7 +383,7 @@ async def rest(agent: Agent) -> None:
     await asyncio.sleep(1.5)
     never = never and not held(h)
     await agent.answer_own_prompt()
-    ran = await until(lambda: (agent.repo / "unheld.txt").exists(), 60)
+    ran = await until(lambda: agent.did("unheld.txt"), 60)
     mark("4 no live screen: its own prompt, not held", h, bool(shown) and never and bool(ran))
     await asyncio.sleep(8)
     if QUICK:
@@ -369,7 +401,7 @@ async def rest(agent: Agent) -> None:
     await asyncio.sleep(1.5)
     never = never and not held(h)
     await agent.answer_own_prompt()
-    ran = await until(lambda: (agent.repo / "called.txt").exists(), 60)
+    ran = await until(lambda: agent.did("called.txt"), 60)
     mark("5 approvals.hold = call: not held", h, bool(shown) and never and bool(ran))
     call("/voice/prefs", {"approvals.hold": "present"})
     await asyncio.sleep(5)

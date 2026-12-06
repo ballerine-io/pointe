@@ -140,9 +140,10 @@
 </li>
 <li>
 <p><strong>Outside a call, some requests wait only at their own prompt.</strong> With no call up, a request of Claude Code in a
-  terminal, a Codex command, or an OpenCode request that is not an edit waits in the inbox while one of your screens is
-  live. A Claude Code in an IDE or the desktop app, a Codex file change or network grant, an OpenCode edit, an older
-  Codex or OpenCode, and a session on another machine wait at their own prompt until you call
+  terminal, a plain Codex command, or an OpenCode request that is not an edit or a shell command waits in the inbox
+  while one of your screens is live. A Claude Code in an IDE or the desktop app, a Codex file change or a Codex command
+  that grants more than it runs (the network, extra folders, input to a running command), an OpenCode edit or shell
+  command, an older Codex or OpenCode, and a session on another machine wait at their own prompt until you call
   (<a href="../features/inbox/#hold-without-a-call">Hold without a call</a>). Codex and OpenCode holds were read in their source,
   not yet checked live.</p>
 </li>

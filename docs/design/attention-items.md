@@ -147,7 +147,7 @@ How each consumer uses it:
   join; 2.1.69 or later, read from its transcript; not a subagent's, whose hook carries `agent_id`) is held when a
   screen of the user's is live as it comes, so `held` items now open with no call. Once held it is kept to its deadline even when the screens
   go. Such an item is the owner's only: `PEOPLE.offer` is not called for it. Track K adds Codex (0.131.0+, a plain
-  command) and OpenCode (v2.0.4+, not an edit) through an approvals-only watcher (`watch_approvals`); the rule is the
+  command) and OpenCode (v2.0.4+, not an edit or a shell command) through an approvals-only watcher (`watch_approvals`); the rule is the
   adapter's `held_without_call` and `shows_everything`. A Codex or OpenCode request Pointe sees and does not hold sets
   the session's `blocked_on` ("permission prompt") until answered there, so it opens a `reported` terminal item.
   - `POST /voice/presence {surface: "page" | "mac" | "phone", foreground: bool, id: str}`, authenticated as the other

@@ -9,9 +9,10 @@ What does not work yet, and what was not measured. Each feature page lists its o
   your own VPN). A sleeping computer is out of reach too: a Mac with its lid closed sleeps
   ([Lid closed, and a Mac at home](lid-and-home.md)).
 - **Outside a call, some requests wait only at their own prompt.** With no call up, a request of Claude Code in a
-  terminal, a Codex command, or an OpenCode request that is not an edit waits in the inbox while one of your screens is
-  live. A Claude Code in an IDE or the desktop app, a Codex file change or network grant, an OpenCode edit, an older
-  Codex or OpenCode, and a session on another machine wait at their own prompt until you call
+  terminal, a plain Codex command, or an OpenCode request that is not an edit or a shell command waits in the inbox
+  while one of your screens is live. A Claude Code in an IDE or the desktop app, a Codex file change or a Codex command
+  that grants more than it runs (the network, extra folders, input to a running command), an OpenCode edit or shell
+  command, an older Codex or OpenCode, and a session on another machine wait at their own prompt until you call
   ([Hold without a call](features/inbox.md#hold-without-a-call)). Codex and OpenCode holds were read in their source,
   not yet checked live.
 - **You bring the model keys.** A Claude subscription cannot run Pointe's own models, so it needs an API key billed per

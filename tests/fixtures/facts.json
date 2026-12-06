@@ -149,6 +149,6 @@
  },
  "F84": {
   "source": "docs/features/inbox.md",
-  "says": "the card could not show what a yes grants: a Codex file change, a Codex network grant or input to a running command, or an OpenCode edit"
+  "says": "the card could not show what a yes grants: a Codex file change, a Codex command whose request grants more than it runs, an OpenCode edit, or an OpenCode shell command"
  }
 }
