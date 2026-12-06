@@ -147,8 +147,8 @@ the exact request. If you want no voice approvals, set `approvals: terminal`.
 
 ### Approvals with no call
 
-With no call up, a permission request of a Claude Code session on this machine waits in Pointe when one of your
-screens is live as it comes (an open Pointe page, the Mac app, the iPhone app in front), or when you turned on Hold
+With no call up, a permission request of a Claude Code session running in a terminal on this machine (2.1.69 or
+later, not a subagent's) waits in Pointe when one of your screens is live as it comes (an open Pointe page, the Mac app, the iPhone app in front), or when you turned on Hold
 for my phone ([Inbox](docs/features/inbox.md#hold-without-a-call); `pointe/presence.py`, tests in
 `tests/test_hold_without_call.py`). Otherwise it is in its terminal at once, as before. What holds:
 
@@ -157,16 +157,16 @@ for my phone ([Inbox](docs/features/inbox.md#hold-without-a-call); `pointe/prese
   the screen showed (its action digest; another one is refused and nothing is delivered), never one that came cut
   short.
 - **Its own prompt still answers it.** The agent's terminal shows it all along; an answer there ends the hold and
-  clears it from every screen, and a tap that comes after it is refused. The same deadline as on a call (280
+  clears it from every screen, and a tap that comes after it, or after the hook dropped, is refused (409). The same deadline as on a call (280
   seconds), then the terminal. Codex and OpenCode requests stay in their own prompt with no call.
 - **Never for nobody.** With no screen live as the request comes, it never waits in Pointe. `approvals.hold: call`
   keeps the behaviour of a Pointe that holds only on a call, and `approvals: terminal` still keeps every prompt in the
   terminal.
 - **Only the owner.** A request held only because the owner's screens are live is not offered to the people invited to
-  this machine; they see requests as before, only while one of them can answer it on their call.
-- **The command line.** `pointe approve` answers only when typed in a terminal (its input is a terminal), so an agent's
-  shell tool cannot approve its own request with that one command. This is a speed bump, not a wall: code running as
-  you can still approve through the token (Known limits).
+  this machine; they see requests as before, only while one of them can answer it on their call. A request held for
+  a person who can no longer answer goes to its terminal, as in 0.12.
+- **The command line.** `pointe approve` is refused when its input is not a terminal: a speed bump against an agent's
+  shell tool, not proof that you typed it. Code running as you can still approve through the token (Known limits).
 - **The limit.** A screen proves only that something holding a Pointe key reported in the last 30 seconds; the Mac app
   reports whenever it runs. Code running as you can report a screen, as it can approve (Known limits): at worst a
   request waits in Pointe until its deadline instead of only in the terminal, and its own prompt still answers it.

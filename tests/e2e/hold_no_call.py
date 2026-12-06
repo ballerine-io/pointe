@@ -7,7 +7,8 @@ For an agent Pointe holds for screens (presence.AGENTS: Claude Code):
   3. cli: `pointe approve 1` typed in a terminal answers the next one through the daemon (via=cli), and it runs; from
      a pipe (an agent's shell tool) it is refused;
   3b, 3c. "No" and Esc in its own dialog: it does not run, and it leaves the status, the inbox and the store;
-  6. a subagent's request (the Agent tool, in the background) is not held: its dialog is not in the main view;
+  6. a subagent's request (the Agent tool, in the background) arrives with agent_id and is not held: its dialog
+     is not in the main view;
 For the others (Codex, OpenCode: with no call nothing follows them):
   1. kept: with a live screen the request is not held; its own prompt shows and answers it; the inbox stays empty;
 For each:
@@ -32,7 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
-from rig import DAEMON, ROOT, STATE, fresh_state, stop_daemon  # noqa: E402
+from rig import DAEMON, ROOT, STATE, fresh_state, log_lines, stop_daemon  # noqa: E402
 from hook_session import JoinedSession  # noqa: E402
 from scenarios import TEST_MODEL, check, daemon_status, results  # noqa: E402
 import harness_matrix as hm  # noqa: E402
@@ -338,7 +339,9 @@ async def subagent(agent: Agent) -> None:
     for _ in range(20):
         never = never and not held(h)
         await asyncio.sleep(1)
-    mark("6 a subagent's request with no call: not held", h, bool(started) and never)
+    named = await until(lambda: log_lines(r"a subagent's request \(agent_id"), 30)  # its hook said agent_id
+    mark("6 a subagent's request with no call: its hook names it (agent_id), not held", h,
+         bool(started) and never and bool(named), named=(named or [""])[-1][-140:])
     os.write(agent.s.fd, b"\x1b")
     await asyncio.sleep(1)
     os.write(agent.s.fd, b"\x1b")

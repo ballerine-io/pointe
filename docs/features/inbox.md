@@ -140,9 +140,9 @@ Done since 09:40
 - **Working**: sessions running a turn that wait for nothing.
 - **Done since**: each session that finished a turn since the time. Without `--since`, the last 8 hours.
 
-`pointe approve <n>` and `pointe deny <n>` answer item `n` of the list `pointe inbox` printed last. `pointe approve`
-answers only when you type it in a terminal (its input is one): an agent's shell tool has none, so an agent cannot
-approve its own request with it. `pointe deny` and `pointe inbox` need none. They take the same
+`pointe approve <n>` and `pointe deny <n>` answer item `n` of the list `pointe inbox` printed last. `pointe approve` is
+refused when its input is not a terminal: a speed bump against an agent's shell tool, not proof that you typed it.
+`pointe deny` and `pointe inbox` need none. They take the same
 path and the same checks as a tap on the page, and the approvals record says the answer came from the command line
 (`via: cli`). The list names each request by its id and its action digest: if the request changed or was answered
 meanwhile, Pointe refuses ("that request changed" or "no longer pending") and nothing reaches the session. Run
@@ -153,8 +153,8 @@ Both need a running Pointe. The list is kept in `inbox-shown.json` in Pointe's f
 
 ## Hold without a call
 
-With no call up, a permission request of a Claude Code session on this machine waits in Pointe when one of your
-screens is live: an open Pointe page, the Mac app, or the iPhone app in the foreground. Each reports itself every
+With no call up, a permission request of a Claude Code session running in a terminal on this machine waits in Pointe
+when one of your screens is live: an open Pointe page, the Mac app, or the iPhone app in the foreground. Each reports itself every
 10 seconds (`POST /voice/presence`) and counts for 30 seconds after its last report. The request then shows on the page,
 in the Mac menu and in `pointe inbox`, and any of them answers it. Its own prompt in the agent's terminal still shows it
 and still answers it; an answer there clears it from Pointe within about a second.
@@ -164,8 +164,12 @@ Otherwise it goes to its terminal at once, as before:
 - no screen is live (and "hold for my phone" is off);
 - `approvals.hold` is `call`;
 - `approvals: terminal` is set;
-- the session is a Codex or OpenCode session (below), runs on another machine, or is an agent built on an agent
-  framework.
+- the session is a Codex or OpenCode session (below), a Claude Code in an IDE (VS Code, JetBrains) or the desktop
+  app, or of a kind it did not say (it is recorded at join, from `CLAUDE_CODE_ENTRYPOINT`; only `cli` is a terminal),
+  runs on another machine, or is an agent built on an agent framework. IDE sessions may follow after a check of their
+  own dialog;
+- its Claude Code is older than 2.1.69 (read from its transcript): before that its hook does not say which requests
+  are a subagent's (below).
 
 Whether a screen is live decides only when the request comes. Once held, it keeps the same deadline as on a call (280
 seconds) even if your screens go (a reload, an app switch, the phone locked): its own dialog is drawn all along, and
@@ -173,12 +177,14 @@ handing it back would only take Pointe away from you. A call that ends leaves a 
 During a call nothing changes.
 
 Only you are offered it: the people you invited to this machine see a request with no call of yours only as before
-(when one of them can answer it on a call of theirs).
+(when one of them can answer it on a call of theirs). A request held for a person who then can no longer answer goes
+to its terminal, as in 0.12, even with a screen of yours live.
 
 What counts as live:
 
-- The Mac app reports every 0.7 seconds while it runs, in the menu bar too, so with the Mac app running a request is
-  always held: it says "Pointe is running", not "you are looking". "Hold for my phone" matters only without it.
+- The Mac app reports at most every 10 seconds (it checks every 0.7) while it runs, in the menu bar too, so with the
+  Mac app running a request is always held: it says "Pointe is running", not "you are looking". "Hold for my phone"
+  matters only without it.
 - The page reports while its tab is open, in view or not.
 - The iPhone app reports while it is in front, including while Face ID, the passcode, Notification Center or a banner
   covers it for a moment; it stops when it goes to the background.
@@ -202,10 +208,12 @@ Checked with each agent on 2026-12-06 (`tests/e2e/hold_no_call.py`), with no cal
 
 Pointe watches the file the hook names (Claude Code moves a session to a new file on `/clear` and `/resume`). A tap
 that comes after an answer in the dialog, before Pointe looked again, is refused ("it was answered in its terminal")
-and nothing is delivered.
+and nothing is delivered. The same holds for a tap after the hook's connection dropped, on a call too: 0.12 tried to
+deliver it, now it gets 409.
 
 A subagent's request (the Task or Agent tool) is not held with no call: the subagent runs in the background, and its
-dialog is not drawn in the main view (it is under "↓ to manage"), so it stays with its terminal, as before.
+dialog is not drawn in the main view (it is under "↓ to manage"), so it stays with its terminal, as before. Claude
+Code names such a request in its hook (`agent_id`) from 2.1.69; an older Claude Code is not held at all.
 
 Limits:
 

@@ -143,8 +143,9 @@ How each consumer uses it:
   showed before delivery, releases the claim however the delivery ends, and commits it after the verdict arrived. B2's
   inbox shows the words the same way G2 does: from the live status entry joined on `item`, never from the file.
 - **B1, hold without a call** (`pointe/presence.py`, `pointe/inbox.py`; [Inbox](../features/inbox.md)): with no
-  call, a Claude Code request (not a subagent's: its hook carries `agent_id`) is held when a screen of the user's is
-  live as it comes, so `held` items now open with no call. Once held it is kept to its deadline even when the screens
+  call, a request of a Claude Code in a terminal (`harness_data.entrypoint` = `cli`, from `CLAUDE_CODE_ENTRYPOINT` at
+  join; 2.1.69 or later, read from its transcript; not a subagent's, whose hook carries `agent_id`) is held when a
+  screen of the user's is live as it comes, so `held` items now open with no call. Once held it is kept to its deadline even when the screens
   go. Such an item is the owner's only: `PEOPLE.offer` is not called for it.
   - `POST /voice/presence {surface: "page" | "mac" | "phone", foreground: bool, id: str}`, authenticated as the other
     local routes and allowed on the phone listener: each screen reports itself every 10 s, and is live for 30 s after
@@ -164,8 +165,9 @@ How each consumer uses it:
   - A held request answered at its own prompt is `closed handed_back`, as on a call. For Claude Code, whose hook
     Claude Code does not end, the daemon sees it from the file the hook names (`transcript_path`) moving
     (`presence.answered_at_its_prompt`), only for a hold that exists because of the screens. `POST /voice/approve`
-    asks the same check first: an answer at its own prompt that the hold has not seen yet gets 409 "it was answered in
-    its terminal", and nothing is delivered.
+    asks the same check first: an answer at its own prompt that the hold has not seen yet, or a hook that dropped
+    (on a call too, a change from 0.12), gets 409 "it was answered in its terminal", and nothing is delivered. The
+    route answers only the request the client named: one that arrived during the check gets 409.
 
 ## Who writes what (B0)
 
