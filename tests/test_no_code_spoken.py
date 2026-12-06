@@ -1,0 +1,106 @@
+"""A spoken reply never holds a code block, a diff or a long list of paths (NEXT.md L10, guards.code_in_speech).
+
+Reading code aloud is a top complaint about voice modes (research/voice-complaints, #9). Such a reply is refused and the
+model asked again with the reason; a second one with code is said without it, in code, so no third model step stands
+between the user and an answer and the code is still never read. Markdown bullets, a session's name ("atlas/main") and
+one or two file names are not code. Synthetic replies throughout.
+
+uv run pytest -q tests/test_no_code_spoken.py
+"""
+
+import asyncio
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+
+import guards  # noqa: E402
+
+FENCED = "Here is the fix:\n```python\ndef retry(n):\n    return n + 1\n```\nIt adds one retry."
+TILDES = "The config is now:\n~~~\nretries: 3\n~~~"
+DIFF = "The change:\n-    timeout = 30\n+    timeout = 60\nThat doubles the wait."
+GIT_DIFF = "diff --git a/billing/retry.py b/billing/retry.py\n@@ -1,3 +1,3 @@\n context"
+PATHS = "It touched billing/retry.py, billing/tests/test_retry.py, docs/billing.md and ops/deploy.yaml."
+DEEP_PATHS = "It changed src/api/routes, src/api/handlers and src/web/views/pages."
+
+
+@pytest.mark.parametrize("said, what", [(FENCED, "a code block"), (TILDES, "a code block"), (DIFF, "a diff"),
+                                        (GIT_DIFF, "a diff"), (PATHS, "a list of 4 paths"),
+                                        (DEEP_PATHS, "a list of 3 paths")])
+def test_these_hold_code(said, what):
+    assert guards.code_in_speech(said) == what
+
+
+@pytest.mark.parametrize("said", [
+    "Billing is done. The retry fix is in and all checks pass.",
+    "Three things:\n- the tests pass\n- the docs are updated\n- the deploy waits on you",  # markdown bullets
+    "atlas/main finished, and billing/dev is still running the suite.",  # sessions, by name
+    "It changed retry.py and its test.",  # one or two files: said as words (brain.spoken_code)
+    "The timeout went from 30 to 60 seconds, a 2-3 minute wait at most.",
+    "Cost is -5% this month, +3% last month.",
+])
+def test_these_do_not(said):
+    assert guards.code_in_speech(said) is None
+
+
+def test_what_is_left_without_the_code_is_the_prose():
+    assert guards.without_code(FENCED) == "Here is the fix:\nIt adds one retry."
+    assert guards.without_code(DIFF) == "The change:\nThat doubles the wait."
+    assert guards.without_code(PATHS) == ""
+    assert guards.without_code("Done. " + PATHS + " All green.") == "Done. All green."
+
+
+def _brain(monkeypatch, replies: list):
+    import brain as brain_module
+
+    spoken, steps = [], []
+
+    async def speak(text, request_id=None):
+        spoken.append(text)
+
+    async def step(choice, instructions, messages, decls):
+        steps.append(messages[-1].get("results") or messages[-1].get("content"))
+        return SimpleNamespace(calls=[{"id": f"c{len(steps)}", "name": "speak", "args": {"text": replies.pop(0)}}],
+                               said="", raw=None, vendor="fake", usage={})
+
+    monkeypatch.setattr(brain_module.vendors, "step", step)
+    b = brain_module.Brain("fake:model", "instructions", [], lambda: "[right now] billing: the retry fix adds one retry, "
+                           "the change doubles the wait from 30 to 60", speak, None)
+    b.may_stay_silent = lambda: False
+    return b, spoken, steps
+
+
+def test_a_reply_with_a_code_block_is_refused_and_asked_again(monkeypatch):
+    b, spoken, steps = _brain(monkeypatch, [FENCED, "The fix adds one retry."])
+    asyncio.run(b.turn("What did billing change?"))
+    assert spoken == ["The fix adds one retry."] and len(steps) == 2
+    refusal = steps[1][0]["result"]["error"]
+    assert "a code block" in refusal and "plain words" in refusal
+
+
+def test_a_second_reply_with_code_is_said_without_it_and_no_third_step_runs(monkeypatch):
+    b, spoken, steps = _brain(monkeypatch, [DIFF, DIFF])
+    asyncio.run(b.turn("What did billing change?"))
+    assert len(steps) == 2 and len(spoken) == 1
+    assert "timeout = " not in spoken[0] and "doubles the wait" in spoken[0]
+
+
+def test_code_and_nothing_else_twice_says_that_it_is_code(monkeypatch):
+    only = "```\nretries: 3\n```"
+    b, spoken, _ = _brain(monkeypatch, [only, only])
+    asyncio.run(b.turn("Show me the config"))
+    assert spoken == [guards.CODE_LEFT_OUT] and "retries" not in spoken[0]
+
+
+def test_a_first_sentence_that_is_a_path_list_is_not_said_ahead_of_the_check(monkeypatch):
+    from test_latency import _streaming_brain
+
+    reply = "It touched billing/retry.py, billing/tests/test_retry.py and docs/billing.md. All checks pass."
+    b, events, steps = _streaming_brain(monkeypatch, [reply, "The retry fix is in and all checks pass."],
+                                        known="The retry fix is in and all checks pass.")
+    asyncio.run(b.turn("What did billing change?"))
+    assert not [e for e in events if e[0] in ("first", "rest")]  # nothing of the list was heard as words either
+    assert events[-1] == ("speak", "The retry fix is in and all checks pass.") and len(steps) == 2

@@ -1313,3 +1313,55 @@ def claims_consent(message: str, names=(), pending: str = "") -> bool:
         return True
     who = "|".join(re.escape(_lower(n)) for n in names if n and n.strip())
     return bool(who and re.search(rf"(?<!\w)(?:{who})\s+(?:has |have |already |just )*{_SAID_YES}(?!\w)", text))
+
+
+# ---------- no code read aloud (NEXT.md L10): brain.py refuses a speak call that holds one, and asks once more ----------
+
+CODE_LEFT_OUT = "That part is code, so I left it out. The session has it."
+CODE_LEFT_OUT_HE = "החלק הזה הוא קוד, אז לא הקראתי אותו. הוא נמצא בסשן."
+LONG_PATH_LIST = 3  # this many paths in one reply is a list to read on a screen; one or two are said as words
+_FENCE = re.compile(r"(?m)```|^[ \t]*~~~")
+_FENCED_BLOCK = re.compile(r"(?ms)^[ \t]*(```|~~~)[^\n]*\n.*?(?:^[ \t]*\1[ \t]*(?:\n|\Z)|\Z)")
+_INLINE_FENCE = re.compile(r"(?s)```.*?(?:```|\Z)")
+_DIFF_HEADER = re.compile(r"(?m)^(?:diff --git |@@ -\d|(?:---|\+\+\+) (?:a/|b/|/dev/null))")
+_CODE_EXT = r"(?:py|ts|tsx|js|jsx|mjs|go|rb|rs|java|kt|swift|json|ya?ml|toml|sql|sh|md|html|css|txt|lock|cfg|ini|ipynb)"
+_PATH = re.compile(rf"(?<![\w@/])(?:~|\.{{1,2}})?/?[\w.-]+(?:/[\w.-]+)+/?|(?<![\w/.@-])[\w-]+\.{_CODE_EXT}\b")
+
+
+def _diff_line(line: str) -> bool:
+    """"+    timeout = 60" or "-foo()", not a bullet ("- the tests pass") or a sum ("+3% last month" inside a line)."""
+    if not re.match(r"[+-](?![+-])", line):
+        return False
+    rest = line[1:]
+    return rest[:1] not in (" ", "") or rest.startswith("  ") or bool(re.search(r"[=(){};<>\[\]]", rest))
+
+
+def _is_path(token: str) -> bool:
+    """A file or a folder, not a session's name ("atlas/main" has one slash and no extension)."""
+    return bool(re.search(rf"\.{_CODE_EXT}/?$", token) or token.count("/") >= 2 or token.startswith(("/", "./", "../", "~/")))
+
+
+def _paths(text: str) -> list[str]:
+    return [t for t in (m.rstrip(".") for m in _PATH.findall(text)) if _is_path(t)]  # a sentence's full stop is not the name's
+
+
+def code_in_speech(text: str) -> str | None:
+    """What in a reply must never be read aloud: "a code block", "a diff", "a list of N paths". None when it has none."""
+    if _FENCE.search(text):
+        return "a code block"
+    diff = [line for line in text.splitlines() if _diff_line(line)]
+    if _DIFF_HEADER.search(text) or (len(diff) >= 2 and any(line.startswith("+") for line in diff)):
+        return "a diff"
+    paths = _paths(text)
+    return f"a list of {len(paths)} paths" if len(paths) >= LONG_PATH_LIST else None
+
+
+def without_code(text: str) -> str:
+    """The reply with its code taken out: the blocks, the diff's lines, and each sentence of a long path list."""
+    text = _INLINE_FENCE.sub("", _FENCED_BLOCK.sub("", text))
+    diff = code_in_speech(text) == "a diff"
+    lines = [line for line in text.splitlines()
+             if not (diff and (_diff_line(line) or _DIFF_HEADER.match(line) or line.startswith(" ")))]
+    if len(_paths("\n".join(lines))) >= LONG_PATH_LIST:
+        lines = [" ".join(s for s in re.split(r"(?<=[.!?])\s+", line) if not _paths(s)) for line in lines]
+    return "\n".join(line.strip() for line in lines if line.strip())
