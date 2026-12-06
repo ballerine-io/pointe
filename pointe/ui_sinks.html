@@ -1,0 +1,112 @@
+<!-- Sinks (sinks.py, docs/features/alerts.md, "ntfy, Telegram and webhooks"): Settings, Alerts. One message per thing
+     that needs you, sent while you are away from this Mac, through ntfy, your own Telegram bot or a webhook. Secrets go
+     to the Keychain through POST /voice/sinks and are never shown again. Nothing sent here can answer anything. Served
+     inside ui.html at {{SINKS}}, in the Alerts group. -->
+<style>
+  #sinks .sink { display: grid; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
+  #sinks .sink:first-of-type { border-top: 0; }
+  #sinks .sink[data-off] { display: none; }
+  #sinks input[type=text], #sinks input[type=password], #sinks input[type=url] { width: 100%; font: 13px var(--mono); }
+  #sinks .sink-sub { font: 12px/1.5 var(--mono); overflow-wrap: anywhere; user-select: all; }
+</style>
+<div class="card" id="sinks">
+  <label class="tick"><span>ntfy</span><input type="checkbox" id="sink-ntfy-on"></label>
+  <div class="sink" id="sink-ntfy">
+    <label class="field">Server<input type="url" id="sink-ntfy-server" dir="ltr" autocomplete="off" spellcheck="false"></label>
+    <div class="note">Subscribe to this in the ntfy app (server, then topic):</div>
+    <div class="sink-sub" id="sink-ntfy-sub"></div>
+    <div class="row" style="justify-content:flex-start"><button type="button" id="sink-ntfy-new">New topic</button></div>
+    <label class="field">Access token (optional)<input type="password" id="sink-ntfy-token" dir="ltr" autocomplete="off"></label>
+  </div>
+  <label class="tick"><span>Telegram</span><input type="checkbox" id="sink-telegram-on"></label>
+  <div class="sink" id="sink-telegram">
+    <label class="field">Bot token<input type="password" id="sink-telegram-token" dir="ltr" autocomplete="off"></label>
+    <label class="field">Chat id<input type="text" id="sink-telegram-chat" dir="ltr" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <label class="tick"><span>Webhook</span><input type="checkbox" id="sink-webhook-on"></label>
+  <div class="sink" id="sink-webhook">
+    <label class="field">URL (kept in the Keychain)<input type="password" id="sink-webhook-url" dir="ltr" autocomplete="off"></label>
+    <label class="field">Signing secret (optional)<input type="password" id="sink-webhook-secret" dir="ltr" autocomplete="off"></label>
+  </div>
+  <label class="tick"><span>Add what Pointe would read out</span><input type="checkbox" id="sink-readout"></label>
+  <label class="field">A tap opens<input type="text" id="sink-link" dir="ltr" autocomplete="off" spellcheck="false"></label>
+  <div class="row" style="justify-content:flex-start">
+    <button type="button" id="sink-save">Save</button>
+    <button type="button" id="sink-test">Send a test</button>
+  </div>
+  <div class="note" id="sink-status" role="status"></div>
+</div>
+<div class="note foot" id="sink-note"></div>
+<script>
+  // The words of the sinks card (sinks.py). Tested in tests/test_sinks.py.
+  const SINKS_COPY = {
+    note: 'Messages on your phone while you are away from this Mac: one per thing that needs you, never while you used this Mac in the last minute. They say who needs you in fixed words, and never a key or a password. No server of ours is involved: they go to ntfy, your own Telegram bot or your webhook. You cannot answer from a message: a tap opens Pointe.',
+    saved: 'Saved. Secrets are in your Keychain.',
+    secretSaved: 'Saved: paste to replace, or leave empty',
+    elsewhere: "Set this up on the Mac's own page.",
+    failed: 'Not saved: the Mac did not answer.',
+    testing: 'Sending a test…',
+    hosts: hosts => hosts.length ? `Contacts now: ${hosts.join(', ')}.` : 'Contacts no host now: every sink is off.',
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    const c = SINKS_COPY, names = ['ntfy', 'telegram', 'webhook'];
+    let topicNew = false;
+    $('sink-note').textContent = c.note;
+    const say = text => { $('sink-status').textContent = text; };
+    function toggle() { for (const n of names) $('sink-' + n).toggleAttribute('data-off', !$(`sink-${n}-on`).checked); }
+    function fill(v) {
+      for (const n of names) $(`sink-${n}-on`).checked = !!v[n].on;
+      $('sink-ntfy-server').value = v.ntfy.server || '';
+      $('sink-ntfy-sub').textContent = v.ntfy.subscribe || 'A topic is made when you turn ntfy on.';
+      $('sink-telegram-chat').value = v.telegram.chat || '';
+      $('sink-readout').checked = !!v.readout;
+      $('sink-link').value = v.link || '';
+      for (const [id, has] of [['sink-ntfy-token', v.ntfy.token], ['sink-telegram-token', v.telegram.token],
+                               ['sink-webhook-url', !!v.webhook.host], ['sink-webhook-secret', v.webhook.secret]]) {
+        $(id).value = ''; $(id).placeholder = has ? c.secretSaved : '';
+      }
+      if (v.webhook.host) $('sink-webhook-url').placeholder = `${c.secretSaved} (${v.webhook.host})`;
+      say(c.hosts(v.hosts || []));
+      toggle();
+    }
+    async function load() {
+      let r = null;
+      try { r = await fetch('/voice/sinks'); } catch (e) {}
+      if (r && r.status === 403) { $('sinks').querySelectorAll('input,button').forEach(x => { x.disabled = true; }); return say(c.elsewhere); }
+      if (r && r.ok) fill(await r.json());
+    }
+    function secret(id) { const v = $(id).value.trim(); return v ? v : undefined; }
+    async function save() {
+      const body = {
+        readout: $('sink-readout').checked, link: $('sink-link').value.trim(),
+        ntfy: {on: $('sink-ntfy-on').checked, server: $('sink-ntfy-server').value.trim(), token: secret('sink-ntfy-token'), new_topic: topicNew},
+        telegram: {on: $('sink-telegram-on').checked, chat: $('sink-telegram-chat').value.trim(), token: secret('sink-telegram-token')},
+        webhook: {on: $('sink-webhook-on').checked, url: secret('sink-webhook-url'), secret: secret('sink-webhook-secret')},
+      };
+      let r = null;
+      try { r = await fetch('/voice/sinks', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}); } catch (e) {}
+      if (!r) return say(c.failed);
+      if (!r.ok) return say(await r.text());
+      topicNew = false; fill(await r.json()); say(`${c.saved} ${$('sink-status').textContent}`);
+    }
+    async function test() {
+      say(c.testing);
+      let r = null;
+      try { r = await fetch('/voice/sinks/test', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'}); } catch (e) {}
+      if (!r) return say(c.failed);
+      if (!r.ok) return say(await r.text());
+      say(Object.entries((await r.json()).results).map(([n, res]) => `${n}: ${res}`).join(' · '));
+    }
+    for (const n of names) $(`sink-${n}-on`).addEventListener('change', toggle);
+    $('sink-ntfy-new').addEventListener('click', () => { topicNew = true; $('sink-ntfy-sub').textContent = 'A new topic is made when you save.'; });
+    $('sink-save').addEventListener('click', save);
+    $('sink-test').addEventListener('click', test);
+    // Loaded each time Settings opens, as the approvals record is: another screen may have changed it.
+    let open = false;
+    new MutationObserver(() => {
+      const now = $('settingssheet').classList.contains('open');
+      if (now && !open) load();
+      open = now;
+    }).observe($('settingssheet'), {attributes: true, attributeFilter: ['class']});
+  });
+</script>
