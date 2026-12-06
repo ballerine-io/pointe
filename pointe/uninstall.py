@@ -27,7 +27,8 @@ from footprint import (KEY_VENDORS, LINK_MARK, MAC_APP_ID, RC_MARK, SINK_ITEMS, 
                        pointe_home, state, system_apps)
 
 
-STORE = "Keychain" if sys.platform == "darwin" else "login keyring"
+def _store() -> str:
+    return "Keychain" if sys.platform == "darwin" else "login keyring"
 
 
 def _without_alias(text: str) -> str:
@@ -114,7 +115,7 @@ def main(argv: list[str]) -> int:
         print("usage: pointe uninstall [--dry-run] [--yes] [--delete-keys]")
         return 2
     groups = plan()
-    titles = {"own": "Pointe's own files, the plugin and the standalone install", "keys": f"Pointe's keys and credentials in the {STORE}",
+    titles = {"own": "Pointe's own files, the plugin and the standalone install", "keys": f"Pointe's keys and credentials in the {_store()}",
               "shared": "Things another tool may share (asked separately; kept unless you say yes)",
               "by_hand": "Nothing here can remove these: how to do it yourself"}
     print("Pointe added these to this Mac:\n")
@@ -135,7 +136,7 @@ def main(argv: list[str]) -> int:
         print("Nothing removed: run pointe uninstall in a terminal to answer, or pass --yes.")
         return 1
     own = bool(groups["own"]) and ("--yes" in argv or _ask("Remove Pointe's own files, the plugin and the standalone install?"))
-    keys = bool(groups["keys"]) and ("--delete-keys" in argv or (interactive and _ask(f"Delete Pointe's keys and credentials from the {STORE}?")))
+    keys = bool(groups["keys"]) and ("--delete-keys" in argv or (interactive and _ask(f"Delete Pointe's keys and credentials from the {_store()}?")))
     shared = bool(groups["shared"]) and interactive and _ask("Also remove the shared items listed above?")
     # Pointe stopped first; then the keys, while the state folder still names its agents; then the rest
     chosen = (groups["own"][:1] if own else []) + (groups["keys"] if keys else []) + (groups["own"][1:] if own else [])

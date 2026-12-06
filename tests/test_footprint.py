@@ -495,6 +495,15 @@ def test_a_released_app_that_does_not_know_the_flag_is_never_started(box, capsys
     assert launchd.read_text().strip() == f"gui/{os.getuid()}/{footprint.LAUNCH_AGENT}"
 
 
+def test_a_debug_build_whose_code_is_in_a_dylib_beside_the_executable_counts(box):
+    """Xcode's Debug builds put the app's code in Contents/MacOS/<name>.debug.dylib and leave a stub executable."""
+    _mac_app(box, box.home / "Applications", knows=False)
+    macos = box.home / "Applications" / "Pointe.app" / "Contents" / "MacOS"
+    assert not footprint.supports_unregister(macos.parent.parent)
+    (macos / "Pointe.debug.dylib").write_bytes(b"\0" + footprint.UNREGISTER_FLAG.encode() + b"\0")
+    assert footprint.supports_unregister(macos.parent.parent)
+
+
 def test_an_app_that_hangs_on_the_flag_is_cut_off_in_seconds(box):
     import uninstall
 

@@ -271,12 +271,14 @@ def launch_agent_loaded() -> bool:
 
 
 def supports_unregister(app: Path) -> bool:
-    """The app handles UNREGISTER_FLAG: its executable holds the flag's text (PointeMacKit is linked into it;
-    .github/workflows/apps.yml checks a fresh build). Released apps, 0.12.6 and before, do not: started with it they open
-    their window, and may register Keep Pointe running again, which would start Pointe after its folder is deleted."""
-    path = _executable(app)
+    """The app handles UNREGISTER_FLAG: its code holds the flag's text. PointeMacKit is linked into the executable, or,
+    in an Xcode Debug build, into <name>.debug.dylib beside it, so every file in Contents/MacOS is read
+    (.github/workflows/apps.yml checks a fresh build). Released apps, 0.12.6 and before, do not: started with it they
+    open their window, and may register Keep Pointe running again, which would start Pointe after its folder is deleted."""
+    if _executable(app) is None:
+        return False
     try:
-        return path is not None and UNREGISTER_FLAG.encode() in path.read_bytes()
+        return any(UNREGISTER_FLAG.encode() in f.read_bytes() for f in (app / "Contents" / "MacOS").iterdir() if f.is_file())
     except OSError:
         return False
 
