@@ -57,15 +57,26 @@ def _listeners(port: int) -> list[str]:
     return subprocess.run(["lsof", "-nP", f"-tiTCP:{port}", "-sTCP:LISTEN"], capture_output=True, text=True).stdout.split()
 
 
+def _said(starts, results, port: int, state: Path) -> str:
+    """Everything a failure needs, whole: CI once saw all three starts fail in 1.7 s with a traceback in daemon.log,
+    and pytest's cut of the assertion and the tmp folder gone left no way to tell which start launched what."""
+    log, pid = state / "daemon.log", state / "daemon.pid"
+    lines = [f"start {i}: rc {p.returncode}, pid {p.pid}\nstdout: {out}\nstderr: {err}" for i, (p, (out, err)) in enumerate(zip(starts, results))]
+    lines += [f"daemon.pid: {pid.read_text().strip() if pid.exists() else '(none)'}", f"listening on {port}: {_listeners(port)}",
+              f"daemon.log:\n{log.read_text() if log.exists() else '(none)'}"]
+    return "\n".join(lines)
+
+
 @pytest.mark.slow
 def test_two_starts_at_once_leave_one_daemon_that_status_and_stop_see(plugin):
     script, env, port, state = plugin
     starts = [subprocess.Popen([str(script), "ensure"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
               for _ in range(3)]
     results = [p.communicate(timeout=120) for p in starts]
-    assert [p.returncode for p in starts] == [0, 0, 0], results
-    assert all(out.strip() == f"http://127.0.0.1:{port}" for out, _ in results)
-    assert _listeners(port) == [(state / "daemon.pid").read_text().strip()]
+    said = _said(starts, results, port, state)
+    assert [p.returncode for p in starts] == [0, 0, 0], said
+    assert all(out.strip() == f"http://127.0.0.1:{port}" for out, _ in results), said
+    assert _listeners(port) == [(state / "daemon.pid").read_text().strip()], said
     assert subprocess.run([str(script), "status"], env=env, capture_output=True, text=True).stdout.startswith("running")
     subprocess.run([str(script), "stop"], env=env, capture_output=True, text=True, timeout=60)
     assert not _listeners(port) and not (state / "start.lock").exists()
