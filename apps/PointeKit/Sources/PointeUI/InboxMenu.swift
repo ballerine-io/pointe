@@ -104,7 +104,7 @@ public enum InboxLook {
 
     static func store(_ t: Double, _ defaults: UserDefaults = .standard) { defaults.set(t, forKey: key) }
 
-    /// Calls `opened` and `closed` as the menu bar item's menu opens and closes. MenuBarExtra gives no such hook: its
+    /// Calls `opened` and `closed` as the menu bar item's menu opens and closes. SwiftUI's menu bar scene gives no such hook: its
     /// menu is told apart from the app's own menus by `marker`, the title of an item only it has.
     @MainActor public static func watch(marker: String, opened: @escaping @MainActor @Sendable () -> Void,
                                         closed: @escaping @MainActor @Sendable () -> Void) -> [NSObjectProtocol] {

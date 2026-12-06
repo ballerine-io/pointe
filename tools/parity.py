@@ -590,6 +590,9 @@ GROUPS: list[tuple[str, list[Feature]]] = [
     ("The Mac shell", [
         F("mac.menubar", "A menu bar item with the state and who needs you",
           mac=[r"MenuBarExtra"], web=MAC_SHELL, ios=MAC_SHELL),
+        F("inbox", "The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the Mac: its menu bar item)",
+          web=[r"function showInbox\(", r"/voice/inbox\?since="], mac=[r"struct InboxMenu\b", r"InboxMenu\(session:"],
+          ios="not yet: the iPhone answers from its alerts and the call screen's card (docs/features/inbox.md)"),
         F("mac.bubble", "A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, ×",
           mac=[r"struct BubbleView\b", r"func acceptsFirstMouse\b", r"\"bubble\.close\"", r"func resetBubblePosition\("],
           web=MAC_SHELL, ios=MAC_SHELL),
