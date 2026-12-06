@@ -2942,6 +2942,9 @@
     cannotHear: 'Cannot hear you', cannotAnswer: 'Cannot answer you', fixKey: 'Fix the key',
     keyWindow: 'A window opened on the Mac: paste the new key there. Pointe checks it and restarts.',
     fixOnMac: vendor => `Fix it on the Mac: Settings → Model keys there, or pointe key ${vendor}.`,
+    // no key yet (status no_voice): Pointe runs, and a call waits for one. The apps' ConnectCopy holds the same.
+    addVoice: 'Add a voice',
+    addVoiceOnMac: vendor => `Add a voice on the Mac: Add a voice on its page or in the Pointe app, or pointe key ${vendor}.`,
     does: device => `Starts the call on this ${device}'s microphone`,
     connecting: where => `Connecting to ${where}…`,
     reconnecting: n => `Reconnecting… attempt ${n}`,
@@ -2977,6 +2980,7 @@
   let wantCall = false, retries = 0, retry = null, callNote = '';
   async function startCall(again) {
     if (call.state !== 'off') return;
+    if (noVoice()) { showState(); return; }  // no key yet: a dial would be refused; the stage says Add a voice
     const dial = ++call.dial;
     call.state = 'connecting'; callNote = ''; micStartError = ''; showState();
     try {
@@ -3229,7 +3233,16 @@
   function connectTap() {
     if (call.state === 'live') endCall();
     else if (call.state === 'connecting' || wantCall) endCall();  // Cancel: stop dialling, or stop the redials
+    else if (noVoice()) addVoice();
     else startCall();
+  }
+  // No key yet (status no_voice), and no call of this page's own to end: Connect is Add a voice.
+  const noVoice = () => !!(status && status.no_voice && status.no_voice.vendor) && call.state === 'off' && !wantCall;
+  async function addVoice() {  // on this Mac, the key window (pointe key, as Settings → Model keys); elsewhere, where
+    const vendor = status.no_voice.vendor;
+    if (remotePage) { sayProblem(CONNECT_COPY.addVoiceOnMac(vendor)); return; }
+    const r = await postSafe('/voice/key', {vendor});
+    sayProblem(r.ok ? CONNECT_COPY.keyWindow : r.status ? r.detail || 'The key window did not open.' : NOT_REACHED);
   }
   const topConnect = connectTap;
   function nudgeConnect() {  // the mic was pressed with no call: point at the control that starts one
@@ -3249,13 +3262,16 @@
     const s = status, live = call.state === 'live', redial = wantCall && !live, dialling = call.state === 'connecting' || redial;
     const issue = connectIssue(), elsewhere = !live && !dialling && !!(s && s.connected);
     text('connect-title', $('state').textContent);
-    text('connect-why', issue ? issue : live ? '' : redial ? CONNECT_COPY.redialling
-      : elsewhere ? CONNECT_COPY.elsewhereWhy : CONNECT_COPY.does(remotePage ? 'device' : 'Mac'));
+    const voiceless = noVoice() && !issue && !elsewhere;  // a step, not a problem: the words are never red
+    text('connect-why', issue ? issue : live ? '' : redial ? CONNECT_COPY.redialling : elsewhere ? CONNECT_COPY.elsewhereWhy
+      : voiceless ? (remotePage ? CONNECT_COPY.addVoiceOnMac(s.no_voice.vendor) : s.no_voice.line)
+      : CONNECT_COPY.does(remotePage ? 'device' : 'Mac'));
     $('connect-why').classList.toggle('bad', !!issue);
-    const b = $('connectbtn'), none = live || denied;  // not paired: a dial would be refused the same way
+    // not paired: a dial would be refused the same way; no voice, away from the Mac: the key is added there
+    const b = $('connectbtn'), none = live || denied || (voiceless && remotePage);
     if (b.hidden !== none) b.hidden = none;
     b.classList.toggle('busy', dialling); b.classList.toggle('quiet', dialling);
-    text('connectbtn-label', dialling ? CONNECT_COPY.cancel : issue ? CONNECT_COPY.tryAgain : CONNECT_COPY.connect);
+    text('connectbtn-label', dialling ? CONNECT_COPY.cancel : issue ? CONNECT_COPY.tryAgain : voiceless ? CONNECT_COPY.addVoice : CONNECT_COPY.connect);
     const folded = !$('compose').offsetHeight;
     text('connect-hint', denied ? '' : live ? (folded ? CONNECT_COPY.typeTooTap : CONNECT_COPY.typeToo) : folded ? CONNECT_COPY.typeLaterTap : CONNECT_COPY.typeLater);
     // (c): a Mac without the phone's listener (older Macs send nothing), said only once a phone is paired: a newcomer's
@@ -3331,6 +3347,7 @@
     else if (fails >= 3) [st, title] = ['reconnecting', remotePage ? 'Mac not reachable' : 'Pointe is not answering'];
     else if (wantCall && !mine) [st, title] = ['reconnecting', 'Reconnecting…'];
     else if (call.state === 'connecting') [st, title] = ['connecting', CONNECT_COPY.connecting(macName())];
+    else if (noVoice() && !s.connected) [st, title] = ['off', CONNECT_COPY.addVoice];
     else if (!s || !s.connected || !mine) [st, title] = ['off', s && s.connected ? CONNECT_COPY.elsewhere : CONNECT_COPY.notConnected];
     else if (micError) [st, title] = ['off', 'Cannot hear you'];
     else if (s.key_refused || s.vendor_fault) [st, title] = ['broken', (s.key_refused || s.vendor_fault).ears ? CONNECT_COPY.cannotHear : CONNECT_COPY.cannotAnswer];
@@ -3362,7 +3379,8 @@
     const quiet = mine && call.heard ? (Date.now() - call.heard) / 1000 : 0;
     const health = !mine ? '' : quiet > 3 ? ` · no answer for ${Math.round(quiet)} s` : remotePage && call.rtt != null ? ` · round trip ${call.rtt} ms` : '';
     // not paired: the last status this page could read is stale, and Connect cannot help
-    const sub = denied ? [] : st === 'off' && !(s && s.connected) ? (where.length ? [...where, ' · press Connect to talk'] : ['Press Connect to start talking'])
+    const sub = denied ? [] : title === CONNECT_COPY.addVoice ? where
+      : st === 'off' && !(s && s.connected) ? (where.length ? [...where, ' · press Connect to talk'] : ['Press Connect to start talking'])
       : title === TURNS_COPY.holding ? [TURNS_COPY.holdingHow] : [...where, health];
     const subKey = JSON.stringify(sub);
     if (subKey !== subShown) {
@@ -3393,10 +3411,12 @@
     // The top bar's pill: Hang up on a call, Cancel while dialling, Connect (or Try again) with none; hidden while the
     // empty stage shows the same control, so there is one Connect on screen.
     const dialling = call.state === 'connecting' || (wantCall && !mine);
-    const pill = $('topconnect'), pillLabel = mine ? CONNECT_COPY.hangUp : dialling ? CONNECT_COPY.cancel : issue ? CONNECT_COPY.tryAgain : CONNECT_COPY.connect;
+    const voiceless = !issue && title === CONNECT_COPY.addVoice;
+    const pill = $('topconnect'), pillLabel = mine ? CONNECT_COPY.hangUp : dialling ? CONNECT_COPY.cancel : issue ? CONNECT_COPY.tryAgain
+      : voiceless ? CONNECT_COPY.addVoice : CONNECT_COPY.connect;
     text('topconnect', pillLabel);
     pill.classList.toggle('hang', mine); pill.classList.toggle('quiet', !mine && dialling);
-    pill.hidden = ((panel || denied) && !mine) || live;  // on a live call Hang up is the dock's, beside the mic, as in the apps
+    pill.hidden = ((panel || denied || (voiceless && remotePage)) && !mine) || live;  // on a live call Hang up is the dock's, beside the mic, as in the apps
     showConnect();
     const micMode = pttMode() ? 'ptt' : (status && status.ptt && status.ptt.mode === 'addressed') ? 'addressed' : 'always';  // the dock's switch follows the daemon, as Settings → Microphone does
     for (const m of ['always', 'addressed', 'ptt']) { $('micmode-' + m).classList.toggle('on', micMode === m); $('micmode-' + m).setAttribute('aria-checked', micMode === m); }
