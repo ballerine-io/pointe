@@ -8,7 +8,7 @@
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
 PIDFILE="$STATE/daemon.pid"
 PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"

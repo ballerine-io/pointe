@@ -4,7 +4,7 @@
 # Input reaches the session through its inbox socket; output is read from its transcript; no restart.
 set -euo pipefail
 
-BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
 

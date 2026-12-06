@@ -6,7 +6,7 @@ PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
 [ -r "$STATE/token" ] || exit 0
 # The reply can approve a tool call, so it must come from our daemon (or node), not from whatever holds the port now.
 # No lsof (a Linux box): ss, then /proc; with none of them, nothing is forwarded.
-BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 "$BIN/voice-ours" </dev/null || exit 0
 # A daemon that is stopped (SIGSTOP) or hung still accepts the connection, and the wait below would hold the prompt for
 # hours: one that does not answer its health check in a few seconds leaves the prompt to the terminal.

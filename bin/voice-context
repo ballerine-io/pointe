@@ -7,9 +7,9 @@
 set -euo pipefail
 PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/voice-ours" || {  # the token goes only to the daemon itself
+"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/voice-ours" || {  # the token goes only to the daemon itself
   echo "voice-context: Pointe is not running on port $PORT" >&2; exit 1; }
-BODY="$("$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/voice-ask" cli /voice/context)" || exit 1  # its one sentence is on stderr
+BODY="$("$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/voice-ask" cli /voice/context)" || exit 1  # its one sentence is on stderr
 # The context goes on stdin: on a command line any local user could read it with ps, and a long one does not fit.
 SHOW="$(cat <<'PY'
 import json, sys

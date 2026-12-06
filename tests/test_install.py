@@ -173,6 +173,24 @@ def test_a_folder_a_claude_code_marketplace_still_reads_is_kept(mac, releases, t
     assert old.is_dir() and "Claude Code's marketplace" in got.stdout and "pointe-claude-plugin add" in got.stdout, got.stdout
 
 
+def test_an_older_install_over_a_removed_newer_one_brings_claude_code_back_to_it(mac, releases):
+    """The newer folder went (removed by hand): Claude Code still has its 9.9.2 copy, which has no Python. The install
+    moves Claude Code back to 9.9.1, and a start never hands over to that copy."""
+    log = fake_claude(mac)
+    assert install(mac, releases["9.9.2"], "9.9.2", "--sha256", sha_of(releases["9.9.2"])).returncode == 0
+    cache = mac.home / ".claude" / "plugins" / "cache" / "pointe" / "pointe" / "9.9.2"
+    shutil.copytree(mac.pointe_home / "9.9.2", cache, symlinks=True, ignore=shutil.ignore_patterns(".venv"))
+    shutil.rmtree(mac.pointe_home / "9.9.2")
+    log.unlink()
+    got = install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]), "--no-claude-plugin")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert log.read_text().splitlines()[-1] == "plugin update pointe@pointe"
+    assert "updated from 9.9.2 to 9.9.1" in got.stdout
+    newest = mac.sh(mac.pointe_home / "9.9.1" / "bin" / "pointe-installs", "newest").stdout.strip()
+    assert newest == str((mac.pointe_home / "9.9.1").resolve())
+    assert sorted(p.name for p in (mac.pointe_home / ".venvs").iterdir()) == ["9.9.1"], "the removed version's Python goes"
+
+
 def test_the_installer_asks_first_and_changes_nothing_on_no(mac, releases):
     got = mac.sh("bash", INSTALL, "--hub", "--version", "9.9.1", "--url", releases["9.9.1"].as_uri(), input="n\n")  # --hub: Linux's question
     assert got.returncode == 1 and "Go ahead?" in got.stdout and "Nothing changed." in got.stdout

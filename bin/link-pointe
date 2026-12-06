@@ -9,7 +9,7 @@
 # the command only when the one there runs nothing: a start from another checkout once left every `pointe`, uninstall
 # included, failing once that checkout was deleted.
 set -euo pipefail
-BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DIR="${POINTE_LINK_DIR:-$HOME/.local/bin}"
 LINK="$DIR/pointe"
 OURS="# Written by Pointe (bin/link-pointe)"  # how a link Pointe wrote is told (uninstall.py LINK_MARK); older ones say "plugin"

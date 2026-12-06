@@ -113,6 +113,15 @@ def test_add_takes_the_plugin_through_a_path_that_never_moves(mac):
     assert "/pointe:voice" in got.stdout and "New Claude Code sessions join the voice" in got.stdout and "hook" in got.stdout
 
 
+def test_the_marketplace_is_registered_by_the_home_folders_own_path(mac, tmp_path):
+    """$POINTE_HOME/.claude-marketplace as the person's home names it, not the physical path a link resolves to."""
+    os.symlink(mac.home, tmp_path / "home-link")
+    mac.env["HOME"] = str(tmp_path / "home-link")
+    mac.claude(mac.fake / "claude", listing())
+    assert mac.run("add").returncode == 0
+    assert mac.asked()[1] == f"plugin marketplace add {tmp_path / 'home-link' / '.pointe' / '.claude-marketplace'}"
+
+
 def test_a_link_left_dangling_is_pointed_at_this_install(mac):
     os.symlink("9.8.0", stable(mac))
     mac.claude(mac.fake / "claude", listing())
@@ -161,6 +170,29 @@ def test_a_claude_code_that_cannot_list_its_marketplaces_is_not_guessed_at(mac):
     got = mac.run("add")
     assert got.returncode == 1 and "update Claude Code" in got.stdout, got
     assert mac.asked() == ["plugin marketplace list --json"], "no marketplace a person added is moved on a guess"
+
+
+def compact(*markets: dict) -> str:
+    return f"""case "$*" in "plugin marketplace list --json") echo '{json.dumps(list(markets), separators=(",", ":"))}';; esac"""
+
+
+def test_a_listing_on_one_line_is_never_read_as_no_marketplace(mac):
+    """Without Python to read it, JSON on one line (another Claude Code) that names pointe fails closed: a GitHub
+    marketplace is never moved because a parse found nothing."""
+    mac.claude(mac.fake / "claude", compact({"name": "pointe", "source": "github", "repo": "ballerine-io/pointe"}))
+    got = mac.run("add")
+    assert got.returncode == 1 and "update Claude Code" in got.stdout, got
+    assert mac.asked() == ["plugin marketplace list --json"]
+
+
+def test_the_installs_own_python_reads_the_listing_however_it_is_laid_out(mac):
+    import sys
+    (mac.root / ".venv" / "bin").mkdir(parents=True)
+    os.symlink(sys.executable, mac.root / ".venv" / "bin" / "python")
+    mac.claude(mac.fake / "claude", compact({"name": "pointe", "source": "github", "repo": "ballerine-io/pointe"}))
+    got = mac.run("add")
+    assert got.returncode == 0 and mac.asked()[1:] == ["plugin install pointe@pointe"], got
+    assert "ballerine-io/pointe" in got.stdout
 
 
 def test_an_older_plugin_is_stale_and_update_brings_it_to_this_version(mac):
@@ -228,7 +260,9 @@ def test_a_mac_without_the_developer_tools_still_gets_the_plugin(mac):
 def test_the_script_runs_with_bash_and_the_standard_tools_only():
     text = SCRIPT.read_text()
     assert text.startswith("#!/usr/bin/env bash\n") and os.access(SCRIPT, os.X_OK)
-    assert "uv " not in text and "python" not in text, "it runs before Pointe's Python exists"
+    assert "uv " not in text, "it runs before Pointe's Python exists"
+    assert 'py="$HERE/.venv/bin/python"' in text and '[ -x "$py" ]' in text
+    assert "python" not in text.replace('py="$HERE/.venv/bin/python"', ""), "only the install's own Python, when it is there"
 
 
 def test_the_mac_app_and_the_installer_say_what_the_plugin_adds():
@@ -242,3 +276,46 @@ def test_the_mac_app_and_the_installer_say_what_the_plugin_adds():
     assert "MacCopy.claudeCodeJoins" in panels
     missing = re.search(r'static let claudeCodeMissing = "([^"]*)"', copy).group(1)
     assert "README" not in missing, "a person who installed the app from a DMG has no README"
+
+
+def test_a_script_started_through_the_link_stays_on_its_version_folder(mac, tmp_path):
+    """install.sh moves ~/.pointe/.claude-marketplace to the next version: a daemon started through it must keep
+    importing its own version's code, and KEEP protects the folder it really runs from."""
+    os.symlink("9.9.1", stable(mac))
+    tool(mac.root / "bin", "voice-node", 'echo "$0"')
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "role").write_text("node\n")
+    got = subprocess.run([str(stable(mac) / "bin" / "voice-daemon"), "status"], env={**mac.env, "CLAUDE_VOICE_STATE": str(state)},
+                         capture_output=True, text=True, timeout=30)
+    assert got.stdout.strip() == str(mac.root.resolve() / "bin" / "voice-node"), got
+
+
+def test_every_script_finds_its_folder_without_links():
+    """`pwd -P`: a script run through a link (the marketplace link, ~/.local/bin/pointe) works in its real folder."""
+    import re
+    for script in sorted((ROOT / "bin").iterdir()):
+        text = script.read_text(errors="replace")
+        assert "&& pwd)" not in text, f"{script.name}: pwd without -P"
+
+
+def test_a_newer_plugin_from_this_installs_marketplace_is_brought_back_to_this_version(mac):
+    """A downgrade (an older install over a removed newer one): Claude Code follows the marketplace down, so its copy
+    matches the install again (claude plugin update goes to the marketplace's version, older too)."""
+    mac.claude(mac.fake / "claude", listing({"name": "pointe", "source": "directory", "path": str(stable(mac))}))
+    plugin_installed(mac, "9.9.5")
+    got = mac.run("update")
+    assert got.returncode == 0 and "from 9.9.5 to 9.9.1" in got.stdout, got
+    assert mac.asked()[-1] == "plugin update pointe@pointe"
+
+
+def test_a_plugin_copy_without_its_python_is_never_handed_over_to_beside_an_install(mac):
+    """voice-daemon hands over to the newest copy: a cache copy of this install's plugin has no Python (it lives in
+    ~/.pointe/.venvs), and starting there would download 180 MB into Claude Code's cache."""
+    plugin_installed(mac, "9.9.5")
+    newest = lambda: subprocess.run([str(mac.root / "bin" / "pointe-installs"), "newest"], env=mac.env,
+                                    capture_output=True, text=True).stdout.strip()
+    assert newest() == str(mac.root.resolve())
+    cache = mac.home / ".claude" / "plugins" / "cache" / "pointe" / "pointe" / "9.9.5"
+    (cache / ".venv").mkdir()
+    assert newest() == str(cache.resolve()), "a copy that has its Python (a GitHub plugin after its first start) still wins"

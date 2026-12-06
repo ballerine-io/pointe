@@ -5,7 +5,7 @@
 # Never starts Pointe, never prints (a SessionStart hook's output becomes the session's context), never blocks Claude
 # Code's start: with Pointe down it exits at once, and the one request gives up after 1 s.
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
-BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 [ -r "$STATE/token" ] && [ -r "$STATE/daemon.pid" ] || exit 0  # not set up, or not running
 kill -0 "$(cat "$STATE/daemon.pid" 2>/dev/null)" 2>/dev/null || exit 0  # a pid file left by a Pointe that stopped
 [ -n "${CLAUDE_CODE_MESSAGING_SOCKET:-}" ] || exit 0  # no inbox (claude -p, Claude Code before 2.1.224): nothing to type into

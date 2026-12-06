@@ -11,10 +11,10 @@ ACTION="${1:-toggle}"
 case "$ACTION" in on|off|toggle) ;; *) echo "voice-talk: on, off or toggle" >&2; exit 2 ;; esac
 [ -r "$STATE/token" ] || { echo "Pointe is not running on this Mac."; exit 1; }
 # Only to the daemon itself: with it down, another program on the port would get the token.
-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/voice-ours" || { echo "Pointe is not running on this Mac."; exit 1; }
+"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/voice-ours" || { echo "Pointe is not running on this Mac."; exit 1; }
 # The token goes through a curl config on a pipe, never an argument, so it shows in no process list.
 # voice-ask: the body on a 200, else one sentence (the daemon's own reason, or what another version of Pointe means).
-if BODY="$("$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/voice-ask" cli /voice/talk -m 5 -X POST -H 'content-type: application/json' \
+if BODY="$("$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/voice-ask" cli /voice/talk -m 5 -X POST -H 'content-type: application/json' \
     --data "{\"action\": \"$ACTION\"}" 2>&1)"; then
   case "$BODY" in *'"open": true'*|*'"open":true'*) echo "Talking." ;; *) echo "Not talking." ;; esac
   exit 0

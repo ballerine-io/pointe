@@ -13,12 +13,17 @@
 #   add      adds the plugin when it is missing, updates it when stale (exit 0), and says what changed in one line.
 #            Exit 3: no Claude Code here; 1: Claude Code refused (its own reason is said), an older Pointe plugin from
 #            another marketplace is in the way, or the person's own marketplace is to update (how is said).
-#   update   brings a stale plugin to this folder's version; nothing when there is none, or it is as new.
+#   update   brings a stale plugin to this folder's version, and a newer pointe@pointe back to it (a downgrade);
+#            nothing when there is none, or it is this version.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 SYSTEM="${POINTE_SYSTEM_ROOT:-}"  # tests put the system folders under their own root
 
-STABLE="$(dirname "$HERE")/.claude-marketplace"  # install.sh's link to the installed version; never moves
+# install.sh's link to the installed version, which never moves: by $POINTE_HOME as the person names it (Claude Code
+# keeps the path it is given), else beside this folder.
+PHOME="${POINTE_HOME:-$HOME/.pointe}"
+if [ "$(cd "$PHOME" 2>/dev/null && pwd -P)" = "$(dirname "$HERE")" ]; then STABLE="$PHOME/.claude-marketplace"
+else STABLE="$(dirname "$HERE")/.claude-marketplace"; PHOME="$(dirname "$HERE")"; fi
 
 find_claude() {  # the PATH first; a Mac app's PATH is short, so also where Claude Code's installers and npm put it
   local p
@@ -75,18 +80,33 @@ link_here() {  # the stable path, made when it is missing or names a folder that
 }
 
 marketplace() {  # Claude Code's marketplace "pointe": "<source><TAB><path, repo or url>", nothing when there is none
-  "$1" plugin marketplace list --json 2>/dev/null | awk -F '"' '
-    /^[ \t]*[{]/ { n = ""; s = ""; w = "" }
-    $2 == "name" { n = $4 }
-    $2 == "source" { s = $4 }
-    $2 == "path" || $2 == "repo" || $2 == "url" { w = $4 }
-    /^[ \t]*[}]/ { if (n == "pointe") print s "\t" w }'
+  local raw found py="$HERE/.venv/bin/python"
+  raw="$("$1" plugin marketplace list --json 2>/dev/null)" || return 1
+  # The install's own Python reads JSON however it is laid out, when it is there; never the system's (on a Mac without
+  # the developer tools it opens their install dialog).
+  if [ -x "$py" ]; then
+    found="$(printf '%s' "$raw" | "$py" -I -c '
+import json, sys
+for m in json.load(sys.stdin):
+    if m.get("name") == "pointe":
+        print(m.get("source", ""), m.get("path") or m.get("repo") or m.get("url") or "", sep="\t")')" || return 1
+  else
+    found="$(printf '%s\n' "$raw" | awk -F '"' '
+      /^[ \t]*[{]/ { n = ""; s = ""; w = "" }
+      $2 == "name" { n = $4 }
+      $2 == "source" { s = $4 }
+      $2 == "path" || $2 == "repo" || $2 == "url" { w = $4 }
+      /^[ \t]*[}]/ { if (n == "pointe") print s "\t" w }')"
+  fi
+  # A listing that names pointe and was read as none would move a marketplace the person chose: fail closed.
+  if [ -z "$found" ] && printf '%s' "$raw" | grep -q '"pointe"'; then return 1; fi
+  printf '%s' "$found"
 }
 
 ours() {  # the marketplace this script manages: none yet, or a folder under Pointe's install root
   local source where
   IFS=$'\t' read -r source where <<<"$1"
-  [ -z "$source" ] || { [ "$source" = directory ] && case "$where" in "$(dirname "$HERE")"/*) true ;; *) false ;; esac; }
+  [ -z "$source" ] || { [ "$source" = directory ] && case "$where" in "$PHOME"/* | "$(dirname "$HERE")"/*) true ;; *) false ;; esac; }
 }
 
 use_stable() {  # point "pointe" at the stable path, or read it again there; never a marketplace the person chose
@@ -124,6 +144,9 @@ add() {
 update() {
   local state version market claude out found
   IFS=$'\t' read -r state version market <<<"$(status)"
+  # A newer pointe@pointe than this folder: an older install over a removed newer one. Claude Code follows the
+  # marketplace down, so its copy matches the install again.
+  if [ "$state" = installed ] && [ "$market" = pointe ] && [ "$version" != "$(mine)" ]; then state=stale; fi
   [ "$state" = stale ] || { echo "Nothing to update: $([ "$state" = installed ] && echo "Pointe $version is in Claude Code" || echo "Pointe is not in Claude Code")."; return 0; }
   if [ "$market" != pointe ]; then
     echo "An older Pointe plugin ($version) from the marketplace \"$market\" is in Claude Code. Remove it: claude plugin uninstall pointe@$market, then run this again."

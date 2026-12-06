@@ -188,6 +188,9 @@ say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes i
 ask "Go ahead?" || { say "Nothing changed."; exit 1; }
 
 mkdir -p "$POINTE_HOME"
+for venv in "$POINTE_HOME"/.venvs/*/; do  # a version's Python whose folder is gone (removed by hand, or an old run)
+  if [ -d "$venv" ] && [ ! -d "$POINTE_HOME/$(basename "$venv")" ]; then rm -rf "$venv"; fi
+done
 WORK="$(mktemp -d "$POINTE_HOME/.download.XXXXXX")"; trap 'rm -rf "$WORK"' EXIT
 say "Downloading Pointe $VERSION..."
 fetch "$URL" "$WORK/pointe.tar.gz" || die "could not download $URL"
@@ -219,9 +222,14 @@ fi
 ln -sfn "$VERSION" "$POINTE_HOME/.claude-marketplace"
 
 # Claude Code reads the plugin's folder marketplace where it is: point it at the new folder before the old one goes.
-if [ "$MODE" = update ] && [ -x "$DEST/bin/pointe-claude-plugin" ] \
-   && [ "$("$DEST/bin/pointe-claude-plugin" status | cut -f1)" = stale ]; then
-  if UPDATED="$("$DEST/bin/pointe-claude-plugin" update)"; then say "ok       $UPDATED"; else say "note     $UPDATED"; fi
+# Its plugin to this version: an older one on update, and on any run a newer pointe@pointe left by a removed newer
+# install (Claude Code's copy of it has no Python; claude plugin update follows the marketplace down too).
+if [ -x "$DEST/bin/pointe-claude-plugin" ]; then
+  IFS=$'\t' read -r PSTATE PVERSION PMARKET <<<"$("$DEST/bin/pointe-claude-plugin" status)"
+  if { [ "$MODE" = update ] && [ "$PSTATE" = stale ]; } \
+     || { [ "$PSTATE" = installed ] && [ "$PMARKET" = pointe ] && [ "$PVERSION" != "$VERSION" ]; }; then
+    if UPDATED="$("$DEST/bin/pointe-claude-plugin" update)"; then say "ok       $UPDATED"; else say "note     $UPDATED"; fi
+  fi
 fi
 
 KEEP=""  # a refused restart leaves Pointe running from its old folder: that one stays

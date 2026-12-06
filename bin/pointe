@@ -2,7 +2,7 @@
 # One command for everything. Usage: pointe start|attach|open|talk|doctor|status|log|context|pair|hub|people|share|node|machine|agent|notify|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
-BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
 PATH="$PATH:$HOME/.local/bin"  # where uv's installer puts uv: a session started before it ran does not have it on PATH
 cmd="${1:-help}"; [ $# -gt 0 ] && shift
 # `pointe <command> --help` says what the command does and does nothing else: before this, `local --help` started the
@@ -114,7 +114,7 @@ case "$cmd" in
              echo "The Claude Code plugin updates through Claude Code: claude plugin marketplace update pointe, then claude plugin update pointe@pointe, then pointe restart."
            fi
            [ -n "$STANDALONE" ] && exec "$STANDALONE/install.sh" --update "$@"
-           [ -n "$INSTALLED" ] || echo "This Pointe is not installed but run from a folder ($(cd "$BIN/.." && pwd)): update it with git pull."
+           [ -n "$INSTALLED" ] || echo "This Pointe is not installed but run from a folder ($(cd "$BIN/.." && pwd -P)): update it with git pull."
            exit 0 ;;
   version|--version|-V) echo "Pointe $(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$BIN/../.claude-plugin/plugin.json")" ;;
   help|-h|--help) cat <<'HELP'
