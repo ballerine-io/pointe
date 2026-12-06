@@ -31,6 +31,9 @@ def h(d, monkeypatch, tmp_path):
     monkeypatch.setattr(d, "PRESENCE", presence.Presence(Clock()))
     monkeypatch.setattr(d, "_APPROVAL_WATCH", {})
     monkeypatch.setattr(d.harnesses.HOST, "state_dir", tmp_path)
+    # A test that starts a Node (test_machines, test_mixed_harnesses, ...) rewires HOST.hold_permission to its own and
+    # leaves it so: in a shared worker the adapters would hand this daemon's requests to that dead node.
+    monkeypatch.setattr(d.harnesses.HOST, "hold_permission", d._harness_permission)
     monkeypatch.setattr("sessions.TERMINAL_NEWS_AFTER_SECS", 0.0)  # a wait at its own prompt is listed at once here
     d.harnesses.names()  # the registry loaded, so a test can put its own adapter in
     return d
