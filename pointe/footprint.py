@@ -33,7 +33,6 @@ sys.path.insert(0, str(ROOT / "pointe"))  # run with python -I
 import shell_alias  # noqa: E402  (standard library only too)
 
 LINK_MARK = "# Written by Pointe (bin/link-pointe)"
-PATH_MARK = "# Written by Pointe (bin/install-uv): ~/.local/bin"  # the two lines install-uv adds when it installs uv
 RC_MARK = "# Pointe: codex runs on Codex's shared app-server"  # terminal_setup.RC_MARK starts so (tests/test_install.py)
 KEY_VENDORS = ("gemini", "openai", "anthropic", "soniox", "elevenlabs", "cartesia", "deepgram")  # vendors.KEYS (tests/test_uninstall.py)
 SINK_ITEMS = ("pointe.sink.ntfy-token", "pointe.sink.telegram-token", "pointe.sink.webhook-url",
@@ -290,8 +289,7 @@ def _rc_files() -> list[tuple[Path, list[str]]]:
         except OSError:
             continue
         what = (["the codex alias (pointe setup codex)"] if RC_MARK in text else []) + \
-               ([f"the {name} shortcut (pointe alias)"] if (name := shell_alias.installed(text)) else []) + \
-               (["the line that puts ~/.local/bin on the PATH (bin/install-uv, when it installed uv)"] if PATH_MARK in text else [])
+               ([f"the {name} shortcut (pointe alias)"] if (name := shell_alias.installed(text)) else [])
         if what and rc.resolve() not in seen:
             seen.add(rc.resolve())
             found.append((rc, what))
@@ -512,9 +510,15 @@ def profiles() -> list[Item]:
     return items
 
 
+UV_LINES = ('. "$HOME/.local/bin/env"', 'source "$HOME/.local/bin/env.fish"')  # what uv's installer adds to a startup file
+
+
 def kept() -> list[Item]:
     """uv, which Pointe installs when it is missing (bin/install-uv) and every other uv project shares: listed, never
-    removed. Its installer also adds a line to the shell's startup files that puts ~/.local/bin on the PATH."""
+    removed. Its installer also puts ~/.local/bin on the PATH: ~/.local/bin/env (and env.fish), sourced from a line in
+    each shell startup file it found or made (uv 0.12.21's install.sh: .profile, .bashrc, .bash_profile, .bash_login,
+    .zshrc or .zshenv under $ZDOTDIR, and fish's conf.d/uv.env.fish). Those lines serve whatever lives in ~/.local/bin,
+    claude among others, so they stay too."""
     items = []
     for name in ("uv", "uvx"):
         path = home() / ".local" / "bin" / name
@@ -523,9 +527,14 @@ def kept() -> list[Item]:
     for env in (home() / ".local" / "bin" / "env", home() / ".local" / "bin" / "env.fish"):
         if ".local/bin" in _read(env):
             items.append(Item(f"{env} (uv's installer wrote it: it puts ~/.local/bin on the PATH)", path=env))
-    for rc in (home() / ".zshrc", home() / ".bashrc", home() / ".profile", home() / ".bash_profile", home() / ".zshenv"):
-        if '.local/bin/env"' in _read(rc):
-            items.append(Item(f'The line . "$HOME/.local/bin/env" in {rc} (uv\'s installer)', rc=rc))
+    zdot = Path(os.environ.get("ZDOTDIR") or home())
+    startup = [home() / name for name in (".profile", ".bashrc", ".bash_profile", ".bash_login")]
+    startup += [zdot / ".zshrc", zdot / ".zshenv", home() / ".config" / "fish" / "conf.d" / "uv.env.fish"]
+    for rc in dict.fromkeys(startup):
+        line = next((line for line in UV_LINES if line in _read(rc)), None)
+        if line:
+            items.append(Item(f"The line {line} in {rc} (uv's installer: it puts ~/.local/bin, where uv, pointe and "
+                              f"other tools are, on the PATH)", rc=rc))
     for path, what in ((home() / ".local" / "share" / "uv", "the Pythons uv installed"),
                        (Path(os.environ.get("UV_CACHE_DIR") or home() / ".cache" / "uv"), "uv's download cache, Pointe's packages among others")):
         if path.exists():

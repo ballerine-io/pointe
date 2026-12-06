@@ -168,8 +168,7 @@ only for its keys; [Try it for free or cheap](#try-it-for-free-or-cheap) has the
 
 - **Installs** the plugin into Claude Code's plugin folder, or, with `install.sh` or the Mac app, a checked release into
   `~/.pointe/<version>`; [uv](https://docs.astral.sh/uv/) into `~/.local/bin` if it
-  is missing (one pinned version, its installer checked against a SHA-256 first, and two lines in your shell's startup
-  file when `~/.local/bin` is not on your PATH); about 180 MB of Python packages on
+  is missing (one pinned version, its installer checked against a SHA-256 first); about 180 MB of Python packages on
   the first run (about 530 MB on disk); and `~/.local/bin/pointe`, so `pointe` is a command in your terminal.
 - **Adds four Claude Code hooks** (the plugin only), active in every session: `PermissionRequest` (while Pointe runs, it holds the
   permission prompts of the sessions you joined so you can answer them by voice; with Pointe stopped it exits at once),

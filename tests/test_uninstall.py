@@ -77,7 +77,7 @@ def test_link_pointe_writes_a_script_that_runs_this_copy_and_says_so(tmp_path):
     got = subprocess.run([str(LINK)], env={"HOME": str(home), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
     link = home / ".local" / "bin" / "pointe"
     assert got.returncode == 0 and f"pointe is a command now: {link}" in got.stdout
-    assert "is not on this terminal's PATH: open a new terminal if setup just added it" in got.stdout
+    assert "not on this terminal's PATH yet" in got.stdout
     assert not link.is_symlink() and f"exec {ROOT / 'bin' / 'pointe'}" in link.read_text()
     out = subprocess.run([str(link), "help"], env={"HOME": str(home), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
     assert out.returncode == 0 and "pointe key <vendor>" in out.stdout and "uninstall" in out.stdout

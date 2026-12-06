@@ -72,8 +72,10 @@ def _covered(path: Path, groups: dict) -> bool:
 
 
 def _install_uv(box, path: str | None = None) -> subprocess.CompletedProcess:
-    """bin/install-uv as on a Mac without uv: curl and shasum are fakes (the installer they hand over passes the pinned
-    SHA-256, records its arguments and puts a uv in ~/.local/bin), so nothing is downloaded."""
+    """bin/install-uv as on a Mac without uv: curl and shasum are fakes, so nothing is downloaded. The installer they
+    hand over passes the pinned SHA-256, records its arguments, puts a uv in ~/.local/bin and edits the PATH as uv's
+    0.12.21 installer does: ~/.local/bin/env and env.fish, `. "$HOME/.local/bin/env"` in ~/.profile and in ~/.zshrc
+    (under $ZDOTDIR when set), and fish's conf.d/uv.env.fish."""
     pinned = re.search(r'INSTALLER_SHA256="([0-9a-f]{64})"', (ROOT / "bin" / "install-uv").read_text()).group(1)
     args = box.home.parent / "uv-installer-args"
     (box.fake / "curl").write_text(f"""#!/bin/sh
@@ -81,6 +83,10 @@ while [ "$1" != -o ]; do shift; done
 cat > "$2" <<'EOF2'
 echo "$*" > "{args}"
 mkdir -p "$HOME/.local/bin" && printf '#!/bin/sh\\necho "uv 0.12.21"\\n' > "$HOME/.local/bin/uv" && chmod 755 "$HOME/.local/bin/uv"
+case " $* " in *" --no-modify-path "*) exit 0 ;; esac
+echo 'export PATH="$HOME/.local/bin:$PATH"' > "$HOME/.local/bin/env"; echo 'fish_add_path "$HOME/.local/bin"' > "$HOME/.local/bin/env.fish"
+for rc in "$HOME/.profile" "${{ZDOTDIR:-$HOME}}/.zshrc"; do printf '\\n. "$HOME/.local/bin/env"\\n' >> "$rc"; done
+mkdir -p "$HOME/.config/fish/conf.d" && echo 'source "$HOME/.local/bin/env.fish"' > "$HOME/.config/fish/conf.d/uv.env.fish"
 EOF2
 """)
     (box.fake / "shasum").write_text(f'#!/bin/sh\necho "{pinned}  $3"\n')
@@ -158,8 +164,7 @@ def test_every_file_pointe_writes_outside_its_folder_is_listed(box):
     for path in planted + [box.home / ".local" / "bin" / "pointe"]:
         top = next(i.path for items in groups.values() for i in items if i.path and (i.path == path or i.path in path.parents))
         assert footprint._tilde(str(top)) in shown, top
-    assert ("The codex alias (pointe setup codex), the cc shortcut (pointe alias) and the line that puts ~/.local/bin "
-            "on the PATH (bin/install-uv, when it installed uv) in ~/.zshrc") in shown
+    assert "The codex alias (pointe setup codex) and the cc shortcut (pointe alias) in ~/.zshrc" in shown
 
 
 def test_uninstall_leaves_none_of_the_listed_files(box, capsys):
@@ -177,8 +182,8 @@ def test_uninstall_leaves_none_of_the_listed_files(box, capsys):
                  box.home / ".claude/plugins/cache/pointe", box.home / ".pointe", box.state):
         assert not path.exists(), path
     rc = (box.home / ".zshrc").read_text()
-    assert shell_alias.installed(rc) is None and footprint.RC_MARK not in rc and footprint.PATH_MARK not in rc, rc
-    assert ".local/bin" not in rc, rc
+    assert shell_alias.installed(rc) is None and footprint.RC_MARK not in rc, rc
+    assert '. "$HOME/.local/bin/env"' in rc, "uv's line is kept: claude and other tools live in ~/.local/bin too"
     for shared in (".cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo", ".cache/pipecat/kokoro-onnx",
                    ".cache/huggingface/xet", ".cache/huggingface/hub/models--someone--chosen-4bit"):
         assert (box.home / shared).exists(), f"shared: only on its own yes: {shared}"
@@ -258,36 +263,44 @@ def test_a_pointe_command_or_a_plugin_folder_that_is_not_pointes_is_not_listed(b
 
 # ---------- uv's installer ----------
 
-def test_uvs_installer_never_edits_a_startup_file_and_pointe_adds_its_own_two_lines_once(box):
+def test_uvs_own_path_lines_are_listed_as_kept_and_uninstall_leaves_them(box, capsys):
+    """uv's installer puts ~/.local/bin on the PATH its own way (Pointe passes it no --no-modify-path: it covers fish,
+    a Mac-app install and every shell). Those lines serve uv, claude and whatever else lives in ~/.local/bin, so they
+    are listed as kept, with uv, and never edited by pointe uninstall."""
+    import uninstall
+
+    zdot = box.home / "zdot"
+    zdot.mkdir()
+    box.env["ZDOTDIR"] = str(zdot)
+    box.monkeypatch.setenv("ZDOTDIR", str(zdot))
     got = _install_uv(box)
     assert got.returncode == 0, got.stdout + got.stderr
-    assert "--no-modify-path" in (box.home.parent / "uv-installer-args").read_text().split()
-    rc = (box.home / ".zshrc").read_text()
-    assert rc.count(footprint.PATH_MARK) == 1 and 'export PATH="$HOME/.local/bin:$PATH"' in rc
-    assert not (box.home / ".local" / "bin" / "env").exists()
-    (box.home / ".local" / "bin" / "uv").unlink()
-    assert _install_uv(box).returncode == 0 and (box.home / ".zshrc").read_text().count(footprint.PATH_MARK) == 1
+    assert "--no-modify-path" not in (box.home.parent / "uv-installer-args").read_text().split()
+    written = {p: p.read_text() for p in (box.home / ".profile", zdot / ".zshrc", box.home / ".config/fish/conf.d/uv.env.fish",
+                                           box.home / ".local/bin/env", box.home / ".local/bin/env.fish")}
+    kept = "\n".join(i.what for i in footprint.plan()["kept"])
+    for path in written:
+        assert str(path) in kept, (path, kept)
+    assert not [i for i in footprint.plan()["own"] if "local/bin/env" in i.what]
+    assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
+    assert {p: p.read_text() for p in written} == written
 
 
-def test_with_local_bin_on_the_path_already_no_line_is_added(box):
-    assert _install_uv(box, path=f"{box.fake}:{box.home}/.local/bin:/usr/bin:/bin").returncode == 0
-    assert not (box.home / ".zshrc").exists()
+def test_uninstall_replaces_a_startup_file_whole_or_leaves_it(box):
+    """A shell startup file cut short would break every new terminal: the edited text is written beside it and renamed
+    over it (shell_alias._write), so a failure leaves the file as it was."""
+    import uninstall
 
+    assert shell_alias.install("cc", env=box.env, compiler=False) == 0
+    rc = box.home / ".zshrc"
+    before = rc.read_text()
+    item = next(i for i in footprint.plan()["own"] if i.rc == rc)
 
-@pytest.mark.parametrize("shell,profile", [("/bin/zsh", None), ("/bin/bash", None), ("/bin/bash", "export X=1\n"),
-                                           ("/bin/bash", ". ~/.bashrc\n"), ("/usr/bin/fish", None)])
-def test_install_uv_picks_the_startup_file_shell_alias_does(box, shell, profile):
-    if profile is not None:
-        (box.home / ".bash_profile").write_text(profile)
-    box.env["SHELL"] = shell
-    _install_uv(box)
-    written = sorted(p.name for p in box.home.iterdir() if p.is_file() and footprint.PATH_MARK in p.read_text())
-    expected = shell_alias.rc_file({"SHELL": shell, "HOME": str(box.home)})
-    assert written == ([expected.name] if expected else []), (written, expected)
+    def fail(*args):
+        raise OSError("disk full")
 
-
-def test_the_mark_is_install_uvs():
-    assert footprint.PATH_MARK in (ROOT / "bin" / "install-uv").read_text()
+    box.monkeypatch.setattr(os, "replace", fail)
+    assert uninstall.remove(item).startswith("failed") and rc.read_text() == before
 
 
 # ---------- keys ----------
