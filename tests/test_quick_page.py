@@ -133,12 +133,14 @@ def test_a_toggle_chip_flips_on_one_click():
 @chrome
 def test_a_change_by_voice_makes_its_chip_glow():
     async def glow(page, stub):
+        # The glow lasts 1.6 s: an observer sees it whenever the poll that brings the change lands, and __fresh() is that
+        # poll at the latest, so no wait here is a guess at how late a busy runner draws.
+        await page.eval("window.__glowed = false; new MutationObserver(() => { if (document.getElementById('qs-length')"
+                        ".classList.contains('glow')) window.__glowed = true; }).observe(document.getElementById('qs-length'), "
+                        "{attributes: true, attributeFilter: ['class']}); true")
         stub.status["quick"] = {**stub.status["quick"], "length": "brief", "by_voice": {"key": "replies.length", "at": time.time()}}
-        for _ in range(20):
-            await asyncio.sleep(0.1)
-            if await page.eval("document.getElementById('qs-length').classList.contains('glow')"):
-                return True
-        return False
+        await page.eval("__fresh().then(() => true)")
+        return await page.eval("window.__glowed")
     assert asyncio.run(_run(glow)) is True
 
 
