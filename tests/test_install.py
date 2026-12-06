@@ -258,13 +258,14 @@ def test_pointe_update_installs_the_newer_release_checked_and_removes_the_older(
     assert got.returncode == 0, got.stdout + got.stderr
     assert "This updates Pointe 9.9.1 to 9.9.2" in got.stdout and "Pointe is updated to 9.9.2." in got.stdout
     assert mac.sh(mac.link, "version").stdout == "Pointe 9.9.2\n"
-    assert sorted(p.name for p in mac.pointe_home.iterdir()) == ["9.9.2"]
+    assert sorted(p.name for p in mac.pointe_home.iterdir() if not p.name.startswith(".")) == ["9.9.2"]
+    assert sorted(p.name for p in (mac.pointe_home / ".venvs").iterdir()) == ["9.9.2"], "its Python went with it"
 
     again = mac.sh(mac.link, "update", "--yes", "--version", "9.9.2")
     assert again.returncode == 0 and "Pointe 9.9.2 is up to date" in again.stdout
     older = install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]))  # an old install.sh, run again
     assert older.returncode == 0 and "Pointe 9.9.2 is installed already, newer than 9.9.1" in older.stdout
-    assert sorted(p.name for p in mac.pointe_home.iterdir()) == ["9.9.2"]
+    assert sorted(p.name for p in mac.pointe_home.iterdir() if not p.name.startswith(".")) == ["9.9.2"]
 
 
 def test_pointe_update_finds_the_newest_release_by_githubs_redirect(mac, releases):

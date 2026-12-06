@@ -77,10 +77,6 @@ if [ "$MODE" = activate ]; then
   ROOT="$(cd "$ROOT" && pwd)"
   [ -f "$ROOT/$MARKER" ] || die "$ROOT was not unpacked by install.sh"
   "$ROOT/$INSTALL_UV"  # uv if missing, checked against its pinned SHA-256; then ~/.local/bin/pointe (bin/link-pointe)
-  # The Python beside the version, linked: Claude Code copies a plugin's folder into its cache and leaves out links that
-  # point outside it, so its copy holds the code, not 530 MB of packages.
-  VENV="$(dirname "$ROOT")/.venvs/$(basename "$ROOT")"
-  if [ ! -e "$ROOT/.venv" ]; then mkdir -p "$VENV" && ln -s "$VENV" "$ROOT/.venv"; fi
   if [ "$ROLE" = node ]; then  # a node has no voice: pointe node join syncs its own small environment (no Pipecat)
     say "ok       no voice packages: a node needs none (pointe node join sets up what it runs)"
     mkdir -p "$STATE" && chmod 700 "$STATE"
@@ -93,6 +89,10 @@ if [ "$MODE" = activate ]; then
     fi
   else
     rm -f "$STATE/role"
+    # The Python beside the version, linked: Claude Code copies a plugin's folder into its cache and leaves out links
+    # that point outside it, so its copy holds the code, not 530 MB of packages.
+    VENV="$(dirname "$ROOT")/.venvs/$(basename "$ROOT")"
+    if [ ! -e "$ROOT/.venv" ]; then mkdir -p "$VENV" && ln -s "$VENV" "$ROOT/.venv"; fi
     say "Installing Pointe's Python packages (about 180 MB the first time)..."
     "$ROOT/$UV_SYNC" --quiet --project "$ROOT"
   fi
