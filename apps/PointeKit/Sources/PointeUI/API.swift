@@ -387,6 +387,12 @@ struct API {
         var origin: String? = nil
         /// The paired machine this phone answers it through, set when several are merged (AlertMerge). Never sent.
         var via: String? = nil
+        /// When it began to wait (epoch seconds); and its item in the attention store (docs/design/attention-items.md):
+        /// `held` or `reported`, and the action digest an answer names. An older Mac sends none.
+        var at: Double? = nil
+        var item: String? = nil
+        var trust: String? = nil
+        var action_digest: String? = nil
     }
 
     struct Note: Decodable, Equatable, Identifiable {
@@ -510,6 +516,8 @@ struct API {
         let working: Bool
         let waiting: Bool
         let request: String?       // the exact request: what a tap approves
+        /// The request came cut short: a tap may only deny it (the inbox, Inbox.swift). An older Mac sends none.
+        var request_truncated: Bool? = nil
         var tone: SessionTone? = nil  // its sound before a report, once it has one (Tones.swift)
         let request_id: String?
         let voice_can_approve: Bool?
@@ -640,6 +648,16 @@ struct API {
     func answer(_ s: Session, allow: Bool) async throws {
         guard let id = s.request_id else { return }
         try await post("voice/approve", ["session": s.name, "request_id": id, "decision": allow ? "allow" : "deny"])
+    }
+
+    /// An answer from the inbox (Inbox.swift): bound to the request and the action digest its card showed.
+    func answer(_ item: InboxItem, allow: Bool) async throws {
+        try await post("voice/approve", InboxAnswer.body(item, allow: allow))
+    }
+
+    /// What finished since `since` (epoch seconds): the inbox's "Done since".
+    func inboxDone(since: Double) async throws -> InboxDoneList {
+        try JSONDecoder().decode(InboxDoneList.self, from: try await checked(request("voice/inbox", query: [URLQueryItem(name: "since", value: String(since))])))
     }
 
     /// An action on a notification, bound to the request it was posted for. The Mac refuses an Approve (403) unless the
