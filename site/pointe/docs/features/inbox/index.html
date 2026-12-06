@@ -207,11 +207,14 @@ coding agents" shows only on an empty home.</p>
 </table></div>
 <ul>
 <li>
-<p>A held card shows everything Approve allows: the command, or else the file's path, first and alone, then every
-  other field of the tool's input as "name: value", sorted (<code>content</code> of a Write, <code>old_string</code> and <code>new_string</code> of an
-  Edit, <code>dangerouslyDisableSandbox</code>, any field of an MCP tool). A known-harmless field (<code>timeout</code>) comes last and
-  smaller, never hidden. Under it, "Tool: Bash" (with " in <folder>" when it runs elsewhere), Pointe's own line, then
-  the agent's description as "Agent's note (not what runs)". The window's card and the Mac menu follow the same rule.
+<p>A held card first says the tool and where it runs, in normal weight: "Tool: Bash", or "Tool: Bash in
+  /other/folder" when it runs outside the session's folder (a line break in either is written as <code>\n</code>, so it stays one
+  line). Then everything Approve allows: the command, or else the file's path, first, then every other field of the
+  tool's input as "name: value", sorted (<code>content</code> of a Write, <code>old_string</code> and <code>new_string</code> of an Edit,
+  <code>dangerouslyDisableSandbox</code>, any field of an MCP tool). A known-harmless field (<code>timeout</code>) comes last and smaller,
+  never hidden. Each further line of a value starts with "↳ ", so a line inside a value never passes for a field of its
+  own. Then the agent's description as "Agent's note (not what runs)". The window's card and the Mac menu follow the
+  same rule.
   A long request scrolls in its box with "More below: scroll the box to read all of it before you approve.", and
   Approve waits until the box was read to its end; a redraw keeps where the box was scrolled and that it was read. A
   request that came cut short offers Deny only; approve it in its terminal.</p>
@@ -279,8 +282,8 @@ first one, so a hand meant for the card before it does not approve a request nob
   menu says it changed. Deny never asks.</p>
 </li>
 <li>
-<p>The first held request is shown inline: its session, then what runs, line by line, then "Tool: Bash", then
-  "Approve api's request" (⌘↩) and "Deny api's request" (⌘⌫). Every other item is a submenu with the same parts.</p>
+<p>The first held request is shown inline: its session, then "Tool: Bash" (and its folder), then what runs, line by
+  line, then "Approve api's request" (⌘↩) and "Deny api's request" (⌘⌫). Every other item is a submenu with the same parts.</p>
 </li>
 <li>
 <p>Every line an agent wrote, a request's input included, starts with "│ ", so none reads as Pointe's words or as a

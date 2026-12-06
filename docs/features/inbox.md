@@ -40,11 +40,14 @@ coding agents" shows only on an empty home.
 | Held | A permission request Pointe holds: its answer is the gate | Needs approval | **Deny** and **Approve** |
 | Reported | Something an agent told us: a question, a prompt waiting in its own terminal, a reply | Asks you · Waiting at its terminal · Replied | **Reply** (a question) or **Hear it** (a reply), and **Dismiss** |
 
-- A held card shows everything Approve allows: the command, or else the file's path, first and alone, then every
-  other field of the tool's input as "name: value", sorted (`content` of a Write, `old_string` and `new_string` of an
-  Edit, `dangerouslyDisableSandbox`, any field of an MCP tool). A known-harmless field (`timeout`) comes last and
-  smaller, never hidden. Under it, "Tool: Bash" (with " in <folder>" when it runs elsewhere), Pointe's own line, then
-  the agent's description as "Agent's note (not what runs)". The window's card and the Mac menu follow the same rule.
+- A held card first says the tool and where it runs, in normal weight: "Tool: Bash", or "Tool: Bash in
+  /other/folder" when it runs outside the session's folder (a line break in either is written as `\n`, so it stays one
+  line). Then everything Approve allows: the command, or else the file's path, first, then every other field of the
+  tool's input as "name: value", sorted (`content` of a Write, `old_string` and `new_string` of an Edit,
+  `dangerouslyDisableSandbox`, any field of an MCP tool). A known-harmless field (`timeout`) comes last and smaller,
+  never hidden. Each further line of a value starts with "↳ ", so a line inside a value never passes for a field of its
+  own. Then the agent's description as "Agent's note (not what runs)". The window's card and the Mac menu follow the
+  same rule.
   A long request scrolls in its box with "More below: scroll the box to read all of it before you approve.", and
   Approve waits until the box was read to its end; a redraw keeps where the box was scrolled and that it was read. A
   request that came cut short offers Deny only; approve it in its terminal.
@@ -84,8 +87,8 @@ first one, so a hand meant for the card before it does not approve a request nob
 - Approve asks for Touch ID or your password, as the window's Approve does, and the prompt names the session and the
   first line of what runs. After the check the request must still be the one the menu showed, by its action, or the
   menu says it changed. Deny never asks.
-- The first held request is shown inline: its session, then what runs, line by line, then "Tool: Bash", then
-  "Approve api's request" (⌘↩) and "Deny api's request" (⌘⌫). Every other item is a submenu with the same parts.
+- The first held request is shown inline: its session, then "Tool: Bash" (and its folder), then what runs, line by
+  line, then "Approve api's request" (⌘↩) and "Deny api's request" (⌘⌫). Every other item is a submenu with the same parts.
 - Every line an agent wrote, a request's input included, starts with "│ ", so none reads as Pointe's words or as a
   button, even one that says "Approve". A held request's lines are at full contrast and open Pointe on it; what an
   agent reported is greyed. Text is broken at every line break a screen breaks at (U+2028 and U+2029 too), and the Mac
