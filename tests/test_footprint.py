@@ -9,6 +9,7 @@ import json
 import os
 import re
 import socket
+import shutil
 import subprocess
 import sys
 import time
@@ -54,6 +55,8 @@ def box(tmp_path, monkeypatch):
     monkeypatch.setattr(footprint, "keychain_entries", lambda: [])
     yield type("Box", (), {"home": home, "state": state, "env": env, "fake": fake, "monkeypatch": monkeypatch})
     assert not marker.exists(), f"the Keychain was asked: {marker.read_text()}"
+    if REAL_UV:  # the real uv runs in these tests: nothing may write through to it
+        assert (lambda s: (s.st_size, s.st_mtime_ns))(os.stat(REAL_UV)) == REAL_UV_STAT, f"{REAL_UV} was changed"
 
 
 def _files(home: Path) -> set[Path]:
@@ -72,29 +75,48 @@ def _covered(path: Path, groups: dict) -> bool:
     return False
 
 
-def _install_uv(box, path: str | None = None) -> subprocess.CompletedProcess:
-    """bin/install-uv as on a Mac without uv: curl and shasum are fakes, so nothing is downloaded. The installer they
-    hand over passes the pinned SHA-256, records its arguments, puts a uv in ~/.local/bin and edits the PATH as uv's
-    0.12.21 installer does: ~/.local/bin/env and env.fish, `. "$HOME/.local/bin/env"` in ~/.profile and in ~/.zshrc
-    (under $ZDOTDIR when set), and fish's conf.d/uv.env.fish."""
-    pinned = re.search(r'INSTALLER_SHA256="([0-9a-f]{64})"', (ROOT / "bin" / "install-uv").read_text()).group(1)
-    args = box.home.parent / "uv-installer-args"
-    (box.fake / "curl").write_text(f"""#!/bin/sh
-while [ "$1" != -o ]; do shift; done
-cat > "$2" <<'EOF2'
-echo "$*" > "{args}"
-mkdir -p "$HOME/.local/bin" && printf '#!/bin/sh\\necho "uv 0.12.21"\\n' > "$HOME/.local/bin/uv" && chmod 755 "$HOME/.local/bin/uv"
+REAL_UV = shutil.which("uv")  # read before any test narrows PATH: `uv tool update-shell` runs for real in a fake HOME
+REAL_UV_STAT = (lambda s: (s.st_size, s.st_mtime_ns))(os.stat(REAL_UV)) if REAL_UV else None
+SHELLS = [s for s in ("/bin/zsh", "/bin/bash", shutil.which("fish")) if s and os.access(s, os.X_OK)]
+
+
+def _uv_installer(box) -> Path:
+    """uv 0.12.21's installer, as far as it touches HOME: it records its arguments, puts uv in ~/.local/bin (the real
+    uv, run by a script: never a link, which a test writing there would follow into the real one), and edits the PATH only when ~/.local/bin is not on the PATH it runs with: ~/.local/bin/env and
+    env.fish, `. "$HOME/.local/bin/env"` in ~/.profile and in ~/.zshrc (under $ZDOTDIR when set), and fish's
+    conf.d/uv.env.fish."""
+    args, script = box.home.parent / "uv-installer-args", box.home.parent / "uv-installer.sh"
+    script.write_text(f"""echo "$*" > "{args}"
+mkdir -p "$HOME/.local/bin" && printf '#!/bin/sh\\nexec "%s" "$@"\\n' "{REAL_UV}" > "$HOME/.local/bin/uv" && chmod 755 "$HOME/.local/bin/uv"
+case ":$PATH:" in *":$HOME/.local/bin:"*) exit 0 ;; esac
 case " $* " in *" --no-modify-path "*) exit 0 ;; esac
 echo 'export PATH="$HOME/.local/bin:$PATH"' > "$HOME/.local/bin/env"; echo 'fish_add_path "$HOME/.local/bin"' > "$HOME/.local/bin/env.fish"
 for rc in "$HOME/.profile" "${{ZDOTDIR:-$HOME}}/.zshrc"; do printf '\\n. "$HOME/.local/bin/env"\\n' >> "$rc"; done
 mkdir -p "$HOME/.config/fish/conf.d" && echo 'source "$HOME/.local/bin/env.fish"' > "$HOME/.config/fish/conf.d/uv.env.fish"
-EOF2
 """)
+    return script
+
+
+def _install_uv(box, path: str | None = None) -> subprocess.CompletedProcess:
+    """bin/install-uv as on a computer without uv: curl and shasum are fakes, so nothing is downloaded; curl hands over
+    _uv_installer, which passes the pinned SHA-256."""
+    if not REAL_UV:
+        pytest.skip("no uv on the PATH")
+    pinned = re.search(r'INSTALLER_SHA256="([0-9a-f]{64})"', (ROOT / "bin" / "install-uv").read_text()).group(1)
+    (box.fake / "curl").write_text(f'#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\ncp "{_uv_installer(box)}" "$2"\n')
     (box.fake / "shasum").write_text(f'#!/bin/sh\necho "{pinned}  $3"\n')
     for name in ("curl", "shasum"):
         (box.fake / name).chmod(0o755)
     env = {**box.env, "PATH": path or box.env["PATH"]}
-    return subprocess.run([str(ROOT / "bin" / "install-uv")], env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run([str(ROOT / "bin" / "install-uv")], env=env, capture_output=True, text=True, timeout=120)
+
+
+def _new_terminal(box, shell: str, command: str) -> str:
+    """What a new terminal's shell does: a login, interactive shell that inherits nothing of this process's PATH."""
+    env = {"HOME": str(box.home), "TERM": "dumb", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+           **({"ZDOTDIR": box.env["ZDOTDIR"]} if "ZDOTDIR" in box.env else {})}
+    return subprocess.run([shell, "-l", "-i", "-c", command], env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                          text=True, timeout=60).stdout
 
 
 def _run_the_writers(box) -> None:
@@ -184,7 +206,8 @@ def test_uninstall_leaves_none_of_the_listed_files(box, capsys):
         assert not path.exists(), path
     rc = (box.home / ".zshrc").read_text()
     assert shell_alias.installed(rc) is None and footprint.RC_MARK not in rc, rc
-    assert '. "$HOME/.local/bin/env"' in rc, "uv's line is kept: claude and other tools live in ~/.local/bin too"
+    assert f'export PATH="{box.home}/.local/bin:$PATH"' in (box.home / ".zshenv").read_text(), \
+        "uv's line (uv tool update-shell, run by install-uv) is kept: claude and other tools live in ~/.local/bin too"
     for shared in (".cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo", ".cache/pipecat/kokoro-onnx",
                    ".cache/huggingface/xet", ".cache/huggingface/hub/models--someone--chosen-4bit"):
         assert (box.home / shared).exists(), f"shared: only on its own yes: {shared}"
@@ -265,18 +288,17 @@ def test_a_pointe_command_or_a_plugin_folder_that_is_not_pointes_is_not_listed(b
 # ---------- uv's installer ----------
 
 def test_uvs_own_path_lines_are_listed_as_kept_and_uninstall_leaves_them(box, capsys):
-    """uv's installer puts ~/.local/bin on the PATH its own way (Pointe passes it no --no-modify-path: it covers fish,
-    a Mac-app install and every shell). Those lines serve uv, claude and whatever else lives in ~/.local/bin, so they
-    are listed as kept, with uv, and never edited by pointe uninstall."""
+    """uv installed by the person, whose installer put ~/.local/bin on the PATH its own way. Those lines serve uv,
+    claude and whatever else lives in ~/.local/bin, so they are listed as kept, with uv, and never edited by pointe
+    uninstall."""
     import uninstall
 
     zdot = box.home / "zdot"
     zdot.mkdir()
     box.env["ZDOTDIR"] = str(zdot)
     box.monkeypatch.setenv("ZDOTDIR", str(zdot))
-    got = _install_uv(box)
+    got = subprocess.run(["sh", str(_uv_installer(box))], env=box.env, capture_output=True, text=True, timeout=60)
     assert got.returncode == 0, got.stdout + got.stderr
-    assert "--no-modify-path" not in (box.home.parent / "uv-installer-args").read_text().split()
     written = {p: p.read_text() for p in (box.home / ".profile", zdot / ".zshrc", box.home / ".config/fish/conf.d/uv.env.fish",
                                            box.home / ".local/bin/env", box.home / ".local/bin/env.fish")}
     kept = "\n".join(i.what for i in footprint.plan()["kept"])
@@ -285,6 +307,44 @@ def test_uvs_own_path_lines_are_listed_as_kept_and_uninstall_leaves_them(box, ca
     assert not [i for i in footprint.plan()["own"] if "local/bin/env" in i.what]
     assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
     assert {p: p.read_text() for p in written} == written
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_new_terminal_finds_pointe_and_uv_after_install_uv(box, shell, capsys):
+    """install-uv, install.sh and the Mac app all run with ~/.local/bin on their PATH, and uv's installer then edits no
+    startup file. So install-uv asks the login shell, started without that PATH, and when a new terminal would lack
+    ~/.local/bin it runs `uv tool update-shell`: uv's own lines, listed as kept, never edited by pointe uninstall."""
+    import uninstall
+
+    box.env["SHELL"] = shell
+    got = _install_uv(box)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "uv tool update-shell" in got.stdout, got.stdout
+    found = _new_terminal(box, shell, "command -v pointe; command -v uv")
+    assert f"{box.home}/.local/bin/pointe" in found and f"{box.home}/.local/bin/uv" in found, found
+    rcs = [i.rc for i in footprint.plan()["kept"] if i.rc]
+    written = {rc: rc.read_text() for rc in rcs}
+    assert written and all(str(box.home / ".local" / "bin") in text for text in written.values()), written
+    again = _install_uv(box)
+    assert again.returncode == 0 and "update-shell" not in again.stdout, again.stdout
+    assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
+    assert {rc: rc.read_text() for rc in rcs} == written
+
+
+def test_install_uv_edits_no_startup_file_when_a_new_terminal_has_local_bin(box):
+    zprofile = box.home / ".zprofile"
+    zprofile.write_text('export PATH="$HOME/.local/bin:$PATH"\n')
+    got = _install_uv(box)
+    assert got.returncode == 0 and "update-shell" not in got.stdout, got.stdout
+    assert sorted(p.name for p in box.home.iterdir() if p.name.startswith(".z")) == [".zprofile"]
+
+
+def test_install_uv_says_what_to_run_when_it_cannot_read_the_login_shells_path(box):
+    box.env["SHELL"] = str(box.home / "no-such-shell")
+    got = _install_uv(box)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "uv tool update-shell" in got.stdout and "could not" in got.stdout, got.stdout
+    assert not [p for p in box.home.iterdir() if p.name.startswith((".z", ".bash", ".profile"))]
 
 
 @pytest.mark.keychain  # calls code that would run the keychain tool (tests/test_keychain_guard.py)

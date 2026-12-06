@@ -125,7 +125,10 @@ nothing is piped into a shell. It runs as you, with no `sudo`, shows what it wil
    SHA-256 written in the installer (or, for another version with `--version`, the SHA-256 published with that release).
    On any difference it stops before anything is unpacked.
 2. Unpacks it into `~/.pointe/<version>`.
-3. Installs uv into `~/.local/bin` if it is missing, the same checked way the plugin does (`bin/install-uv`).
+3. Installs uv into `~/.local/bin` if it is missing, the same checked way the plugin does (`bin/install-uv`). When a new
+   terminal would not have `~/.local/bin` on its PATH (asked of your login shell), it runs `uv tool update-shell`,
+   uv's own command, which adds uv's own line to `.zshenv` (zsh), `.bashrc` and `.bash_profile` (bash) or fish's
+   `config.fish`. `pointe uninstall` keeps that line: uv, `claude` and other tools live in `~/.local/bin` too.
 4. Installs Pointe's Python packages into `~/.pointe/.venvs/<version>` (linked as `~/.pointe/<version>/.venv`, so
    Claude Code's copy of the plugin leaves them out), from `uv.lock` (about 180 MB to download).
 5. Makes `pointe` a command: `~/.local/bin/pointe`.
@@ -273,7 +276,9 @@ name no free credit.
 - The Pointe plugin, into Claude Code's own plugin folder. Or, with `install.sh`, one release in
   `~/.pointe/<version>` (about 7 MB before its Python packages); `pointe update` replaces it with the next.
 - [uv](https://docs.astral.sh/uv/), which runs Pointe's Python, into `~/.local/bin`, if it is missing: one pinned
-  version, whose installer is checked against a SHA-256 before it runs (`bin/install-uv`).
+  version, whose installer is checked against a SHA-256 before it runs (`bin/install-uv`). When a new terminal would
+  not have `~/.local/bin` on its PATH, `uv tool update-shell` adds uv's own line to your shell's startup file
+  (`.zshenv`; `.bashrc` and `.bash_profile`; fish's `config.fish`), so `pointe` and `uv` work in a new terminal.
 - The first time setup checks your Mac, about 180 MB of Python packages and a private copy of Python (about 530 MB on
   disk), in the plugin's folder (or `~/.pointe/<version>`) and `~/.local/share/uv`, with uv's download cache in `~/.cache/uv`. On a fast
   connection this takes under a minute.

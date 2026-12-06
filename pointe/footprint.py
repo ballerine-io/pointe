@@ -585,12 +585,20 @@ def profiles() -> list[Item]:
 UV_LINES = ('. "$HOME/.local/bin/env"', 'source "$HOME/.local/bin/env.fish"')  # what uv's installer adds to a startup file
 
 
+def uv_lines() -> tuple[str, ...]:
+    """What uv adds to a startup file to put ~/.local/bin on the PATH: its installer's lines, and `uv tool
+    update-shell`'s, which name the folder in full (bin/install-uv runs it when a new terminal lacks the folder)."""
+    folder = home() / ".local" / "bin"
+    return (*UV_LINES, f'export PATH="{folder}:$PATH"', f'fish_add_path "{folder}"')
+
+
 def kept() -> list[Item]:
     """uv, which Pointe installs when it is missing (bin/install-uv) and every other uv project shares: listed, never
-    removed. Its installer also puts ~/.local/bin on the PATH: ~/.local/bin/env (and env.fish), sourced from a line in
-    each shell startup file it found or made (uv 0.12.21's install.sh: .profile, .bashrc, .bash_profile, .bash_login,
-    .zshrc or .zshenv under $ZDOTDIR, and fish's conf.d/uv.env.fish). Those lines serve whatever lives in ~/.local/bin,
-    claude among others, so they stay too."""
+    removed. uv also puts ~/.local/bin on the PATH: its installer with ~/.local/bin/env (and env.fish), sourced from a
+    line in each shell startup file it found or made (uv 0.12.21's install.sh: .profile, .bashrc, .bash_profile,
+    .bash_login, .zshrc or .zshenv under $ZDOTDIR, and fish's conf.d/uv.env.fish), and `uv tool update-shell`, which
+    bin/install-uv runs when a new terminal lacks the folder (.zshenv; .bashrc and .bash_profile; fish's config.fish).
+    Those lines serve whatever lives in ~/.local/bin, claude among others, so they stay too."""
     items = []
     for name in ("uv", "uvx"):
         path = home() / ".local" / "bin" / name
@@ -601,12 +609,13 @@ def kept() -> list[Item]:
             items.append(Item(f"{env} (uv's installer wrote it: it puts ~/.local/bin on the PATH)", path=env))
     zdot = Path(os.environ.get("ZDOTDIR") or home())
     startup = [home() / name for name in (".profile", ".bashrc", ".bash_profile", ".bash_login")]
-    startup += [zdot / ".zshrc", zdot / ".zshenv", home() / ".config" / "fish" / "conf.d" / "uv.env.fish"]
+    startup += [zdot / ".zshrc", zdot / ".zshenv", home() / ".config" / "fish" / "conf.d" / "uv.env.fish",
+                home() / ".config" / "fish" / "config.fish"]
     for rc in dict.fromkeys(startup):
-        line = next((line for line in UV_LINES if line in _read(rc)), None)
+        line = next((line for line in uv_lines() if line in _read(rc)), None)
         if line:
-            items.append(Item(f"The line {line} in {rc} (uv's installer: it puts ~/.local/bin, where uv, pointe and "
-                              f"other tools are, on the PATH)", rc=rc))
+            items.append(Item(f"The line {line} in {rc} (uv's: it puts ~/.local/bin, where uv, pointe and other "
+                              f"tools are, on the PATH)", rc=rc))
     for path, what in ((home() / ".local" / "share" / "uv", "the Pythons uv installed"),
                        (Path(os.environ.get("UV_CACHE_DIR") or home() / ".cache" / "uv"), "uv's download cache, Pointe's packages among others")):
         if path.exists():
@@ -908,7 +917,7 @@ def report(keys: bool = True) -> list[str]:
         out += [f"  {_shown(i)}" for i in groups["keys"]] or ["  none"]
     out += ["", "Shared with other tools (pointe uninstall asks separately, and keeps them unless you say yes):"]
     out += [f"  {_shown(i)}" for i in groups["shared"] if keys or not i.keychain] or ["  none"]
-    out += ["", "Kept by pointe uninstall: uv, and the lines its installer added to put ~/.local/bin on the PATH; other tools use them:"]
+    out += ["", "Kept by pointe uninstall: uv, and the lines uv added to put ~/.local/bin on the PATH (its installer, or uv tool update-shell); other tools use them:"]
     out += [f"  {_shown(i)}" for i in groups["kept"]] or ["  none"]
     hooks = hooks_file()
     out += ["", f"Claude Code hooks{f' ({hook_count(hooks)}, from {_tilde(str(hooks))})' if hooks else ''}:"] + hook_lines(hooks)
