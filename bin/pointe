@@ -79,7 +79,13 @@ case "$cmd" in
   machines) if [ "${1:-}" = "link" ]; then shift; exec "$0" people invite "$@" --mine; fi; exec "$0" machine list ;;
   agent)   cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/agents.py "$@" ;;  # agent frameworks: add, list, remove
   agents)  exec "$0" agent list ;;
-  mcp)     exec python3 -I "$BIN/../pointe/mcp_server.py" "$@" ;;  # standard library only: an agent starts it, fast
+  mcp)     # standard library only: an agent starts it, fast. Apple's /usr/bin/python3 without the Command Line Tools is a
+           # placeholder that opens an install dialog instead of running: say so on stderr, where the agent logs it
+           if [ "$(uname)" = Darwin ] && [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
+             echo "pointe mcp: python3 here is Apple's placeholder until the Command Line Tools are installed. Run: xcode-select --install" >&2
+             exit 1
+           fi
+           exec python3 -I "$BIN/../pointe/mcp_server.py" "$@" ;;
   people|share) cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/guests.py "$cmd" "$@" ;;  # people on this machine: invite, grant, remove; share a session or keep it private
   notify)  cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/sinks.py "$@" ;;  # a test message through each sink that is on
   labs)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/labs.py "$@" ;;  # Settings, Labs: meeting mode, people, challenge

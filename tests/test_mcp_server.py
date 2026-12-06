@@ -29,11 +29,14 @@ MODERN_META = {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"
 
 
 class FakeDaemon:
-    """Answers the routes asks.py serves, from a script: `reads` are the successive answers to GET /voice/ask/<id>."""
+    """Answers the routes asks.py serves, from a script: `reads` are the successive answers to GET /voice/ask/<id>.
+    With none left, a read waits as the real one does (up to its `wait`) and returns only when the question is
+    withdrawn: so only a cancel POST ends a call that waits."""
 
     def __init__(self, running=True, opened=(200, {"id": "abc123def456", "state": "open"}), reads=()):
         self.running, self.opened, self.reads = running, opened, list(reads)
         self.calls: list[tuple[str, str, dict | None]] = []
+        self.withdrawn = threading.Event()
 
     def ours(self):
         return self.running
@@ -44,9 +47,11 @@ class FakeDaemon:
             return self.opened
         if method == "GET":
             if not self.reads:
-                time.sleep(0.02)
+                if self.withdrawn.wait(m.POLL_SECS):
+                    return 200, {"state": "cancelled"}
                 return 200, {"state": "open"}
             return self.reads.pop(0)
+        self.withdrawn.set()
         return 200, {"state": "cancelled"}
 
 
@@ -261,12 +266,70 @@ def test_notify_human_returns_at_once():
 
 
 def test_bad_arguments_and_an_unknown_tool():
-    wire = Wire()
+    daemon = FakeDaemon()
+    wire = Wire(daemon)
     wire.legacy()
     wire.call(1, "ask_human", {"question": 3})
     wire.call(2, "nope", {})
     assert wire.reply(1)["result"]["isError"] is True
     assert wire.reply(2)["error"]["code"] == -32602
+    for rid, secs in enumerate(("600", True, None), start=3):
+        wire.call(rid, "ask_human", {"question": "Which?", "timeout_seconds": secs})
+    wire.server.line('{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"ask_human",'
+                     '"arguments":{"question":"Which?","timeout_seconds":NaN}}}')  # Python's JSON reads NaN
+    for rid in (3, 4, 7):
+        assert "timeout_seconds is a number" in wire.reply(rid)["result"]["content"][0]["text"]
+    assert [c for c in daemon.calls if c[0] == "POST"] == [("POST", "/voice/ask", {"question": "Which?", "options": [],
+                                                           "asker": "Claude Code in billing"})]  # only the None one
+    wire.server.close()
+
+
+def test_the_token_never_goes_through_a_proxy(tmp_path, monkeypatch):
+    """HTTP_PROXY set in the agent's environment must not receive the CLI token meant for 127.0.0.1."""
+    import http.server
+
+    seen = {"proxy": [], "pointe": []}
+
+    def server(name):
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen[name].append(self.headers.get("authorization"))
+                body = b'{"state": "open"}'
+                self.send_response(200)
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        httpd = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        return httpd
+
+    proxy, pointe = server("proxy"), server("pointe")
+    for name in ("http_proxy", "HTTP_PROXY"):
+        monkeypatch.setenv(name, f"http://127.0.0.1:{proxy.server_port}")
+    for name in ("no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "token").write_text("secret")
+    status, _ = m.Daemon(tmp_path, pointe.server_port).call("GET", "/voice/ask/x")
+    proxy.shutdown(), pointe.shutdown()
+    assert status == 200 and seen == {"proxy": [], "pointe": ["Bearer secret"]}
+
+
+def test_python3_as_apples_placeholder_is_named_not_run(tmp_path):
+    """Without the Command Line Tools, /usr/bin/python3 opens an install dialog: `pointe mcp` says so instead."""
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    for name, body in (("uname", "echo Darwin"), ("xcode-select", "exit 2")):
+        (fake / name).write_text(f"#!/bin/sh\n{body}\n")
+        (fake / name).chmod(0o755)
+    if not Path("/usr/bin/python3").exists():
+        pytest.skip("no /usr/bin/python3 here")
+    got = subprocess.run([str(ROOT / "bin" / "pointe"), "mcp"], capture_output=True, text=True, timeout=30,
+                         env={"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path)}, stdin=subprocess.DEVNULL)
+    assert got.returncode == 1 and got.stdout == "" and "xcode-select --install" in got.stderr
 
 
 def test_the_asker_is_the_agent_and_its_folder():

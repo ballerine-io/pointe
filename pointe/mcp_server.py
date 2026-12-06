@@ -24,6 +24,7 @@ agent's MCP start-up is fast and cannot be broken by Pointe's environment.
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -129,8 +130,8 @@ class Daemon:
         request = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, method=method, headers={
             "Authorization": f"Bearer {token}", "Content-Type": "application/json",
             skew.HEADER: skew.header("mcp", skew.version())})
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+        try:  # no proxy, whatever HTTP_PROXY says: the token goes to 127.0.0.1 and nowhere else
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=timeout) as response:
                 return response.status, _json(response.read())
         except urllib.error.HTTPError as e:
             raw = e.read()
@@ -335,6 +336,9 @@ class Server:
         if name == "ask_human":
             if not isinstance(args.get("question"), str):
                 return text_result("ask_human needs a question: a string.", error=True)
+            secs = args.get("timeout_seconds")
+            if secs is not None and (isinstance(secs, bool) or not isinstance(secs, (int, float)) or not math.isfinite(secs)):
+                return text_result("timeout_seconds is a number of seconds, 1 to 3600.", error=True)
             return self.ask(rid, args)
         if name == "notify_human":
             if not isinstance(args.get("text"), str):
