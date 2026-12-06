@@ -15,7 +15,10 @@ SOURCES = [ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI", ROOT / "apps" /
 # (phone_pairing.install, the_page).
 # Add a voice (API.addVoice) opens the Mac's key window, and its look again (API.recheckVoice) runs when the Mac app comes
 # to the front: only the Mac app calls them; the phone's stage only says where to add the key.
-MAC_ONLY = {"/voice/phone/invite", "/voice/phone/routes", "/voice/phone/unpair", "/voice/key", "/voice/recheck"}
+# "Tell me when it's done" (Handoffs.swift): the menu's list of watches and its Stop watching are a screen's, and the phone
+# is not a screen for them (api/handoffs.py answers only on loopback); the phone shows /voice/status `armed`, a count.
+MAC_ONLY = {"/voice/phone/invite", "/voice/phone/routes", "/voice/phone/unpair", "/voice/key", "/voice/recheck",
+            "/voice/handoffs", "/voice/handoffs/cancel"}
 
 
 def app_paths() -> set[str]:
