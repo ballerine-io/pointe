@@ -42,6 +42,7 @@ import approvals
 import attention
 import inbox
 import artifacts
+import asks
 import briefing
 import braindump
 import callrecord
@@ -8040,6 +8041,7 @@ def _needs_now() -> str:
                      + (f" Sent to it by other people, never by the user: {'; '.join(others)}." if others else "")
                      + (f" The user said they would: {promised}." if promised else "")
                      + (f" Harness messages left out of what you hear: {s.noise}." if s.noise else ""))
+    lines.extend(ASKS.needs_lines())  # agents' questions, their words quoted as data (asks.py)
     if state.blocked:
         lines.append(f"- NOT SENT, and the user may think it was; raise this first: {'; '.join(state.blocked[-3:])}")
     mode = ("all-sessions mode: you speak for every session" if REGISTRY.mode == "orchestrator"
@@ -10911,6 +10913,35 @@ RELAY_TOOL = FunctionSchema(
     properties={}, required=[], handler=_traced(relay_reply))
 
 
+async def answer_agent(params: FunctionCallParams):
+    """The user's own latest words go back to the agent that asked (asks.py); the model never words the answer."""
+    await params.result_callback(ASKS.answer_by_voice(state.last_utterance, state.last_user_speech_at,
+                                                      str(params.arguments.get("asker") or "")))
+
+
+ANSWER_TOOL = FunctionSchema(
+    name="answer_agent",
+    description="Give the user's answer to a question an agent asked them through Pointe (listed under \"Agents ask "
+    "the user\"). Only right after the user answered that question in their own words. The daemon sends the user's "
+    "own words as they said them; you never answer for the user. It approves nothing.",
+    properties={"asker": {"type": "string", "description": "The asking agent's name as listed, only when more than one "
+                          "question waits."}},
+    required=[], handler=_traced(answer_agent))
+
+
+def _ask_said(ask) -> None:
+    """A question opened: from now on the brain has its answer tool (kept until the daemon restarts, so a history
+    that called it stays valid), and with a call up the daemon says it, word for word."""
+    if ANSWER_TOOL not in TOOLS.standard_tools:
+        TOOLS.standard_tools.append(ANSWER_TOOL)
+    if state.conn is None or current_mode().speech != "free":
+        return
+    if FRONT == "brain" and state.front is not None:  # the daemon's own mouth says it; the model only reads a note
+        asyncio.get_running_loop().create_task(_say_exactly(ASKS.spoken(ask), "an agent's question"))
+    else:  # a model that speaks for itself never gets the words as a line to say: they come quoted, as data
+        asyncio.get_running_loop().create_task(say(asks.read_out_prompt(ask)))
+
+
 def _agents_in_use() -> bool:
     """Agents are on and at least one is configured: only then does the brain get the agent rules and the relay tool.
     On with none costs no brain input, so turning the setting on by default changes nothing for who has none."""
@@ -11150,6 +11181,8 @@ SINKS = sinks.install(app, SimpleNamespace(reader=ATTENTION.reader(), prefs=PREF
                                            hub_node=lambda m: getattr(sessions_module.MACHINES.get(m), "dialed", True) is False))
 # The inbox as data and the screens' heartbeat (inbox.py, presence.py): `pointe inbox` and any screen read it.
 presence.install(app, lambda: PRESENCE, lambda: PREFS)
+# Questions an agent asks through `pointe mcp` (asks.py): reported items, answered by words on a screen or by voice.
+ASKS = asks.install(app, SimpleNamespace(store=lambda: ATTENTION, token=lambda: TOKEN, said=lambda a: _ask_said(a)))
 
 
 def _voice_mouth() -> str:
@@ -13212,6 +13245,7 @@ def _attention(quiet: bool = False) -> list[dict]:
     if alert := _briefing_alert():
         items.append(alert)
     attention.sync(ATTENTION, items, REGISTRY.sessions.values())  # each entry gains its item: id, trust, action digest
+    items.extend(ASKS.entries())  # agents' questions (asks.py): opened as items already, never through sync
     hushed = {s.name for s in REGISTRY.sessions.values() if _night_quiet(s)}  # a night shift's blockers wait for morning
     return [{"quiet": quiet, **i, **({"quiet": True} if i.get("session") in hushed else {})}
             for i in items if i["id"] not in state.attention_dismissed]
@@ -13656,7 +13690,8 @@ async def page():
             .replace("{{DIRECT}}", (here / "ui_direct.html").read_text())
             .replace("{{SINKS}}", (here / "ui_sinks.html").read_text())
             .replace("{{INBOX}}", (here / "ui_inbox.html").read_text())
-            .replace("{{LABS}}", (here / "ui_labs.html").read_text()))
+            .replace("{{LABS}}", (here / "ui_labs.html").read_text())
+            .replace("{{ASKS}}", (here / "ui_asks.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
 
 

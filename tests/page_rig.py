@@ -50,6 +50,7 @@ def page_html() -> str:
         .replace("{{SINKS}}", (ROOT / "pointe" / "ui_sinks.html").read_text())
         .replace("{{INBOX}}", (ROOT / "pointe" / "ui_inbox.html").read_text())
         .replace("{{LABS}}", (ROOT / "pointe" / "ui_labs.html").read_text())
+        .replace("{{ASKS}}", (ROOT / "pointe" / "ui_asks.html").read_text())
     )
 
 
