@@ -439,15 +439,19 @@ FRESH = "window.__fresh = async () => { while (inflight) await new Promise(r => 
 
 
 async def until(page, expression: str, timeout: float = 10.0):
-    """`expression`'s value as soon as it is truthy; its last value when the time is up, for the test to assert on. A
-    busy runner draws late, never wrong: the time is how long a test may wait, not how long the page should take."""
+    """`expression`'s value as soon as it is truthy; a failure naming what it waited for when the time is up, so a page
+    that never draws it fails the test whatever the test does with the value. A busy runner draws late, never wrong: the
+    time is how long a test may wait, not how long the page should take."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         value = await page.eval(expression)
         if value:
             return value
         await asyncio.sleep(0.1)
-    return await page.eval(expression)
+    value = await page.eval(expression)
+    if value:
+        return value
+    raise AssertionError(f"waited {timeout:g} s for {expression!r}; it is still {value!r}")
 
 
 class Browser:
