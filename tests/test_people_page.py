@@ -628,6 +628,10 @@ def test_a_session_i_own_goes_private_and_back_on_a_machine_that_has_people():
         await page.eval("closeSheet('rowsheet')")
         await page.eval(f"{row % 's1-api'}.querySelector('.tools .lockedit').click()")
         assert await until(page, f"{row % 's1-api'}.querySelector('.marks .lock')")
+        for _ in range(100):  # the lock is drawn at once, before its post reaches the Mac: wait for the post, not the lock
+            if len(posts(stub, "/voice/share")) >= 3:
+                break
+            await asyncio.sleep(0.05)
         return out, posts(stub, "/voice/share"), posts(stub, "/voice/switch")
     got, sent, switched = asyncio.run(on_page(status, steps))
     assert got["keys"] == ["F2 Delete P", "F2 Delete"] and got["marks"] == [3, 2]
