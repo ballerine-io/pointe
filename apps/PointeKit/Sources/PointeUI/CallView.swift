@@ -150,7 +150,8 @@ struct CallView: View {
     private var showing: API.Showing? { showsHere ? status?.showing : nil }
 
     /// What the screen shows: the demo fixture is always live.
-    private var phase: Call.State { demo == nil ? call.state : .live }
+    /// A demo is a call, except a no-call demo of a Mac with no key (the Mac UI test): its stage says Add a voice.
+    private var phase: Call.State { demo == nil ? call.state : demo?.noCall == true && status?.no_voice != nil ? .off : .live }
     private var live: Bool { phase == .live || phase == .reconnecting }
     private var muted: Bool { demo == nil ? call.muted : demo?.screen == .muted }
     private var speaking: Bool {
