@@ -82,6 +82,13 @@ its own timeout (300 seconds).
 
 Neither surface carries approvals: the agent's own rules decide, and Pointe says so instead of asking you.
 
+## Let any agent ask you: `pointe mcp`
+
+An agent that is not on the voice can still ask you a question and wait for your answer, by voice or on a screen,
+through Pointe's MCP server: `claude mcp add --scope user pointe -- pointe mcp` for Claude Code, and the same server in
+Codex, OpenCode or any MCP client. It asks; it never approves anything. Setup and rules:
+[harnesses.md, "Any agent: pointe mcp"](harnesses.md#any-agent-pointe-mcp).
+
 ## Approvals: a safe default
 
 An agent acts with your accounts, so let it ask before it runs a command. Pointe reads each request to you like a
