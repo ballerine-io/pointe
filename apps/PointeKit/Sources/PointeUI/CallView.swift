@@ -19,6 +19,7 @@ struct CallView: View {
     @State private var trouble: ConnectionProblem?
     @State private var helping: ConnectionProblem?  // "How to fix" open on this problem
     @State private var problem: String?
+    @State private var voiceNote: String?  // what the last Add a voice did: the key window opened, or why not
     @State private var showSessions = false
     @State private var editing: API.Turn?
     @State private var typing = false
@@ -974,13 +975,14 @@ struct CallView: View {
     /// What Connect shows: the reason the last attempt failed, or what a tap does.
     private var face: ConnectFace {
         ConnectFace.make(phase: phase, reach: reach, host: call.place, problem: call.problem, macOnACall: status?.connected == true,
-                         trouble: trouble)
+                         trouble: trouble, noVoice: status?.no_voice, note: voiceNote)
     }
 
     /// The empty stage: no call up here and nothing said yet. Its Connect is the only one on screen; the header's pill
     /// takes over once the conversation covers it.
     /// A connection problem takes the stage over an old conversation too: nothing can be said until it is fixed.
-    private var panelShown: Bool { phase != .live && ((status?.talk ?? []).isEmpty || trouble != nil) && demo == nil }
+    /// A demo of a Mac with no key (`-demoStatus` with no_voice: the Mac UI test) shows it too.
+    private var panelShown: Bool { phase != .live && ((status?.talk ?? []).isEmpty || trouble != nil) && (demo == nil || status?.no_voice != nil) }
 
     /// The problem card's buttons: Try again dials (and asks for the status at once), Pair again opens the scanner.
     private func troubleAct(_ action: ConnectionProblem.Action) {
@@ -993,7 +995,14 @@ struct CallView: View {
 
     /// Connect, Try again, Cancel or Hang up: the one button, by state.
     private func connectTap() {
-        if phase == .off { Task { await call.start() } } else { call.hangUp() }
+        if face.addsVoice, let missing = status?.no_voice {  // no key on the Mac yet: its key window, never a dial
+            let api = call.api
+            Task {
+                do { try await api.addVoice(vendor: missing.vendor); voiceNote = ConnectCopy.keyWindow }
+                catch API.Failure.status(_, let detail) { voiceNote = Self.sentence(detail) }
+                catch { voiceNote = "The Mac did not answer." }
+            }
+        } else if phase == .off { Task { await call.start() } } else { call.hangUp() }
     }
 
     private var subtitle: String {

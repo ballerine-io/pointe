@@ -56,6 +56,7 @@ env:
     MacInboxUITests/testNoReportedItemInTheMenuSaysApproveAndAnAgentsWordsNeverPassForAButton
     MacInboxUITests/testAHeldRequestShowsItsCommandWithNamedAnswersFirstAndDenyTakesItOut
     MacInboxUITests/testDuringACallTheMenuListsTheRequestWithoutAnswers
+    MacNoVoiceUITests/testTheWindowAndTheMenusSayAddAVoiceInsteadOfConnect
 jobs:
   # Every test in PointeUITests (the fast tier: FAST_IOS) on the app's demo fixtures (-demo): invented sessions, no Mac,
   # no network. The tests that need a test daemon or a stand-in Mac skip themselves here (each says which driver in

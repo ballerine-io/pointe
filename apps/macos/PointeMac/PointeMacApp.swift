@@ -55,7 +55,7 @@ struct PointeCommands: Commands {
                 .disabled(!open)
         }
         CommandMenu("Call") {
-            Button(MacMenu.title(model.session.phase == .off ? MacCopy.connect : MacCopy.hangUp)) { Task { await model.toggleCall() } }
+            Button(MacMenu.title(MacSession.connectLabel(phase: model.session.phase, needsVoice: model.session.needsVoice))) { Task { await model.toggleCall() } }
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(model.session.isDemo)
             Button(model.session.muted ? MacMenu.unmute : MacMenu.mute) { model.session.toggleMute() }
@@ -262,7 +262,7 @@ struct MenuContent: View {
             InboxMenu(session: session) { model.windows.showMain() }
         }
         Divider()
-        Button(MacMenu.title(session.phase == .off ? MacCopy.connect : MacCopy.hangUp)) { Task { await model.toggleCall() } }
+        Button(MacMenu.title(MacSession.connectLabel(phase: session.phase, needsVoice: session.needsVoice))) { Task { await model.toggleCall() } }
             .disabled(model.daemon == .node || model.daemon == .noPlugin || model.daemon == .squatter || session.isDemo)
         if session.live {
             Button(MacMenu.title(session.dumpLabel)) { model.ask(.brainDump) }

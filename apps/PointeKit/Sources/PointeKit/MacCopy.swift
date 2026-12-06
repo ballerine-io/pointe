@@ -18,6 +18,7 @@ public enum MacCopy {
     public static let typeLater = "Or type below once connected"
     public static let pressConnect = "Press Connect to start talking"
     public static let typeToo = "Or type below · Press Space to turn the mic off"
+    public static let addVoice = "Add a voice"
     public static func connecting(_ place: String) -> String { "Connecting to \(place)…" }
     public static func micFailed(_ why: String) -> String { "The microphone could not start: \(why)" }
     public static func failed(_ why: String) -> String { "The call did not connect\(why.isEmpty ? "" : ": " + why)." }

@@ -33,6 +33,12 @@ struct API {
         let ears: Bool
     }
 
+    /// No model key on the Mac yet: Pointe runs, and a call waits for `vendor`'s key (Add a voice).
+    struct NoVoice: Decodable, Equatable, Sendable {
+        let vendor: String
+        let line: String
+    }
+
     struct Status: Decodable, Equatable {
         let version: String?   // the Mac's Pointe; the brand line shows it when it differs from this app
         /// The call protocol the Mac speaks, and the oldest app protocol it still serves: either side can be too old
@@ -75,6 +81,7 @@ struct API {
         var problem: String?        // the Mac's last error (a refused key, a vendor down), for a while; nil when none
         var key_refused: KeyRefused?  // a refused key while its problem shows: the title says so, never Listening
         var vendor_fault: KeyRefused?  // a vendor out of quota, failing, or gone for the call: the same, Cannot hear you
+        @Tolerant var no_voice: NoVoice? = nil  // no key yet: Connect is Add a voice; nil with a voice, or from an older Mac
         var keep_awake: KeepAwake?  // the Mac holds off idle sleep under this call (mac.py); nil from an older Mac
         var machines: [Machine]?    // every machine with sessions on this voice, this Mac included; nil from a Mac without them
         /// Every way to reach this machine, for a client that holds several (an older machine sends none).
@@ -654,6 +661,10 @@ struct API {
     func status() async throws -> Status {
         try JSONDecoder().decode(Status.self, from: try await checked(request("voice/status")))
     }
+
+    /// Add a voice, on the Mac: `pointe key <vendor>` opens the vendor's key page and the Mac's key window, checks the
+    /// key and restarts Pointe on it. The key never passes through this app. The Mac refuses it from elsewhere (403).
+    func addVoice(vendor: String) async throws { try await post("voice/key", ["vendor": vendor]) }
 
     /// Hold without a call: this screen can answer a held request now, or no longer (PresenceBeat).
     func presence(_ body: [String: any Sendable]) async throws { try await post("voice/presence", body) }

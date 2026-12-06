@@ -518,7 +518,8 @@ final class AppModel {
     /// From the bubble, the menu or ⌘↩. A call that does not start never fails silently: the window opens on Connect's
     /// reason and fix (`settleDial`).
     func toggleCall() async {
-        dialing = session.phase == .off
+        if session.needsVoice { windows.showMain() }  // Add a voice: the window says what happens next
+        dialing = session.phase == .off && !session.needsVoice
         if !session.live, daemon == .stopped { await startDaemon() }
         await session.toggleCall()
         settleDial()
