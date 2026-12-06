@@ -1,11 +1,13 @@
 """Decisions made in code, never by the voice model: consent, and who may talk to the daemon."""
 
 import base64
+import contextvars
 import errno
 import functools
 import hashlib
 import hmac
 import json
+import logging
 import re
 import socket
 import sys
@@ -18,6 +20,7 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlparse
 
 from fastapi import Request
+from loguru import logger
 from fastapi.responses import JSONResponse, PlainTextResponse
 from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection
@@ -1021,6 +1024,74 @@ NO_KEY = {"error": "This call does not carry the key of the Pointe running on th
           "how": "pointe doctor"}
 
 
+def _where(scope) -> str:
+    return f"{scope.get('method', 'WebSocket')} {scope.get('path', '')}"
+
+
+def _from(e: BaseException, cause: BaseException) -> bool:
+    """`e` is `cause`, or carries it: as its cause or context, or in a group (an anyio task group wraps what a
+    middleware's task raised)."""
+    seen, todo = set(), [e]
+    while todo:
+        x = todo.pop()
+        if x is cause:
+            return True
+        if x is None or id(x) in seen:
+            continue
+        seen.add(id(x))
+        todo += [x.__cause__, x.__context__, *getattr(x, "exceptions", ())]
+    return False
+
+
+_DROPPED = contextvars.ContextVar("pointe_answer_dropped", default=False)  # set in the request's own task
+_INCOMPLETE = "ASGI callable returned without completing response."
+
+
+class _DroppedAnswer(logging.Filter):
+    """uvicorn's "returned without completing response" for an answer ClientErrors dropped: its line already says so."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not (_DROPPED.get() and record.getMessage() == _INCOMPLETE)
+
+
+class ClientErrors:
+    """Outermost on the daemon's app: an answer the client made impossible is one line in the log (status, path,
+    reason), not uvicorn's ~30-line "Exception in ASGI application". h11 answers a malformed body 400 and closes the
+    connection; the app's own answer to that request (most often LocalAuth's 403) then raises LocalProtocolError in
+    send. The listener fuzzer saw 162 such tracebacks in ten minutes, unauthenticated. Anything else the app raises is
+    the daemon's own fault and goes on to uvicorn, traceback and all."""
+
+    def __init__(self, app):
+        self.app = app
+        error_log = logging.getLogger("uvicorn.error")
+        if not any(isinstance(f, _DroppedAnswer) for f in error_log.filters):
+            error_log.addFilter(_DroppedAnswer())
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        status, broken = None, None
+
+        async def watched(message):
+            nonlocal status, broken
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            try:
+                await send(message)
+            except Exception as e:
+                if type(e).__name__ == "LocalProtocolError":  # h11's: the connection takes no answer now
+                    broken = e
+                raise
+
+        try:
+            await self.app(scope, receive, watched)
+        except Exception as e:
+            if broken is None or not _from(e, broken):
+                raise
+            _DROPPED.set(True)
+            logger.info(f"{status} {_where(scope)}: not sent, the client broke the connection ({broken})")
+
+
 class ClientSkew:
     """A caller from another version of Pointe (skew.py) is told so in one sentence, with the command that fixes it.
     Outside LocalAuth, so before the token is looked at: a refused token is what two versions side by side look
@@ -1074,6 +1145,7 @@ class LocalAuth:
         await self.app(scope, receive, send)
 
     async def _not_utf8(self, scope, receive, send) -> None:
+        logger.info(f"400 {_where(scope)}: the client's query string is not UTF-8")
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
         else:
