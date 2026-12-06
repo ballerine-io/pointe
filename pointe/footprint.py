@@ -482,10 +482,11 @@ def mcp_entries() -> list[Item]:
         for name in dict.fromkeys(n for t in tables for n in _servers(t)):
             items.append(Item(f"The MCP server {name} in {path} (OpenCode runs pointe mcp from it)",
                               by_hand=f"delete the {name} entry under \"mcp\" in {path}"))
-    cursor = home() / ".cursor" / "mcp.json"
-    for name in _servers(_json_file(cursor).get("mcpServers")):
-        items.append(Item(f"The MCP server {name} in {cursor} (Cursor runs pointe mcp from it)",
-                          by_hand=f"delete the {name} entry under \"mcpServers\" in {cursor}"))
+    desktop = home() / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json"
+    for app, path in (("Cursor", home() / ".cursor" / "mcp.json"), ("Claude Desktop", desktop)):
+        for name in _servers(_json_file(path).get("mcpServers")):
+            items.append(Item(f"The MCP server {name} in {path} ({app} runs pointe mcp from it)",
+                              by_hand=f"delete the {name} entry under \"mcpServers\" in {path}"))
     return items
 
 

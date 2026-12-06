@@ -1209,6 +1209,9 @@ def test_pointe_mcp_added_to_an_agent_is_listed_with_how_to_remove_it(box):
         '          "old": {"type": "local", "command": ["pointe", "mcp"], "enabled": true}},\n}\n')
     (home / ".cursor").mkdir()
     (home / ".cursor" / "mcp.json").write_text('{"mcpServers": {"pointe": {"command": "pointe", "args": ["mcp"]}}}')
+    desktop = home / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json"
+    desktop.parent.mkdir(parents=True)
+    desktop.write_text('{"mcpServers": {"pointe": {"command": "/opt/homebrew/bin/pointe", "args": ["mcp"]}}}')
     listed = {i.what.split(" (")[0]: i.by_hand for i in footprint.plan(keys=False)["own"] if "MCP server" in i.what}
     assert listed == {
         f"The MCP server pointe in {home / '.claude.json'}": "claude mcp remove --scope user pointe",
@@ -1219,6 +1222,7 @@ def test_pointe_mcp_added_to_an_agent_is_listed_with_how_to_remove_it(box):
         f"The MCP server old in {home / '.config' / 'opencode' / 'opencode.jsonc'}":
             f"delete the old entry under \"mcp\" in {home / '.config' / 'opencode' / 'opencode.jsonc'}",
         f"The MCP server pointe in {home / '.cursor' / 'mcp.json'}":
-            f"delete the pointe entry under \"mcpServers\" in {home / '.cursor' / 'mcp.json'}"}
+            f"delete the pointe entry under \"mcpServers\" in {home / '.cursor' / 'mcp.json'}",
+        f"The MCP server pointe in {desktop}": f"delete the pointe entry under \"mcpServers\" in {desktop}"}
     import uninstall
-    assert sum("MCP server" in i.what for i in uninstall.plan()["by_hand"]) == 6
+    assert sum("MCP server" in i.what for i in uninstall.plan()["by_hand"]) == 7
