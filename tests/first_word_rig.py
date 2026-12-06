@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 
+import anthropic  # noqa: F401  (the daemon loads it at start, off the loop: vendors.warm. Here a first use would stall it)
 import turns
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +30,8 @@ RECORDED = ROOT / "bench/results/2026-11-25-v0.8.5/dialogues"
 NORMAL = turns.LEVELS["normal"]  # before a fixture shortens it: the settle a call really waits
 PLAYBACK_MS = 2  # first byte to first sound on real calls, median (bench/results rows)
 SPEECH_SECS = 1.0  # the user's words before their last one: VAD start to last word
+MEMORY_TTFB_SECS = 0.005  # a line the mouth keeps as audio plays from memory (phrases.py)
+ACK_AUDIO_SECS = 0.6  # how long "One sec." plays: the reply's first sound waits for it to end
 # What a closed connection added to a request on real calls: the median with one opened anew less the median with one
 # still open. Mouth: the 84 answers below, idle over 15 s 267 ms (n 71) against 2 to 15 s 190 ms (n 12). Brain: every
 # recorded turn timing line (demo rehearsals, setup runs, the release suite), first token after more than 5 s idle
@@ -193,8 +196,9 @@ class FakeAnthropic:
                         call.deltas.append((time.time(), written))
                         yield SimpleNamespace(type="content_block_delta", index=0,
                                               delta=SimpleNamespace(type="input_json_delta", partial_json=piece))
-                except asyncio.CancelledError:
+                except asyncio.CancelledError:  # a step dropped (Brain.forget): the one asked instead takes as long
                     call.cancelled = True
+                    rig.scripts.insert(0, call.script)
                     raise
 
             async def get_final_message(self):
@@ -205,7 +209,12 @@ class FakeAnthropic:
 
     async def _create(self, **_request):
         call = self._next()
-        await asyncio.sleep(self._ttft(call) + call.script.writing)
+        try:
+            await asyncio.sleep(self._ttft(call) + call.script.writing)
+        except asyncio.CancelledError:
+            call.cancelled = True
+            self.scripts.insert(0, call.script)
+            raise
         call.first_event = call.done = time.time()
         return self._final(call)
 
@@ -273,7 +282,7 @@ class Rig:
             if isinstance(frame, TTSSpeakFrame):
                 self.pushed.append((time.time(), frame.text))
                 if len(self.pushed) == 1:
-                    asyncio.ensure_future(self._mouth())
+                    asyncio.ensure_future(self._mouth(frame.text))
 
         self.front.push_frame = push
         self.ears = _ears(d, monkeypatch)
@@ -283,11 +292,19 @@ class Rig:
 
         monkeypatch.setattr(self.ears, "push_frame", to_front)
 
-    async def _mouth(self) -> None:
-        """The first line of the turn reaches the mouth: its request, its first byte after the recorded time, its sound."""
+    def _acked(self) -> bool:
+        return bool(self.pushed) and self.pushed[0][1] in (getattr(self.d, "EARLY_ACK", None), getattr(self.d, "EARLY_ACK_HE", None))
+
+    def kept(self, text: str) -> bool:
+        """A line the call warmed into the mouth's memory (daemon._ack_lines): it plays without a request."""
+        return text in self.d._ack_lines()
+
+    async def _mouth(self, text: str) -> None:
+        """The first line of the turn reaches the mouth: its request, its first byte after the recorded time (from memory
+        for a kept line), its sound."""
         self.d._stage("tts_request")
         self.mouth_saved = self.mouth_pool.saved(time.time(), self.mouth_cold_ms, MOUTH_KEEPALIVE_SECS)
-        await asyncio.sleep(self.ttfb - self.mouth_saved)
+        await asyncio.sleep(MEMORY_TTFB_SECS if self.kept(text) else self.ttfb - self.mouth_saved)
         self.d._stage("tts_first_byte")
         await asyncio.sleep(PLAYBACK_MS / 1000)
         self.d._stage("first_sound")
@@ -347,7 +364,15 @@ class Rig:
                 ready = max(before[-1] if before else used.first_event, at.get("settled", 0))
                 out["sentence_to_stamp_ms"] = (at["first_sentence"] - ready) * 1000
         if "checked" in at and self.pushed:
-            out["checked_to_mouth_ms"] = (self.pushed[0][0] - at["checked"]) * 1000
+            handed = next((t for t, _ in self.pushed if t >= at["checked"] - 1e-6), None)
+            out["checked_to_mouth_ms"] = (handed - at["checked"]) * 1000 if handed is not None else None
+        if self._acked() and "first_sound" in at:
+            # The reply's own first sound: its first byte after its request, once the acknowledgement has played.
+            out["ack_ms"] = (at["first_sound"] - at["settled"]) * 1000
+            pushed = next((t for t, x in self.pushed[1:] if not self.kept(x)), None)
+            if pushed is not None:
+                heard = max(pushed + self.ttfb - self.mouth_saved, at["first_sound"] + ACK_AUDIO_SECS) + PLAYBACK_MS / 1000
+                out["answer_ms"] = (heard - at["last_word"]) * 1000
         if "settled" in at:
             out["settle_over_ms"] = (at["settled"] - at["last_word"]) * 1000 - NORMAL.complete * 1000  # counted from the last word
         if "settled" in at and "brain_sent" in at and not out.get("foreseen"):
@@ -387,6 +412,8 @@ def breakdown(results: list[dict]) -> list[tuple[str, float, float, str]]:
             ("playback: first byte to first sound", gap("tts_first_byte", "first_sound"), "recorded constant"),
             ("turn taken to first sound", gap("settled", "first_sound"), "total"),
             ("LAST WORD TO FIRST SOUND", gap("last_word", "first_sound"), "total"),
+            ("with the acknowledgement: turn taken to it", [r.get("ack_ms") for r in results], "code"),
+            ("with the acknowledgement: last word to the answer's first sound", [r.get("answer_ms") for r in results], "total"),
             ("the same turns on the real calls", [r.get("recorded_ms") for r in results], "recorded"),
             ("new connection spared, brain (of the recorded cold ones)", [r.get("brain_warmed_ms") for r in results
                                                                           if r.get("brain_cold_ms")], "modeled"),
@@ -404,3 +431,9 @@ def table(rows) -> str:
 
 def spread(xs: list[float]) -> str:
     return f"median {statistics.median(xs):.0f} ms, p90 {pct(xs, 0.9):.0f} ms, n {len(xs)}"
+
+
+if __name__ == "__main__":  # the parts of one breakdown, as one table
+    import sys
+
+    print(table(breakdown([r for path in sys.argv[1:] for r in json.load(open(path))])))
