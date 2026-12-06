@@ -14,7 +14,7 @@ struct Demo {
                        newSession, startPending, longTalk,
                        nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working, addressed,
                        direct, directRTL, directWorking,
-                       scopedYes, attachPending, attachChoose }
+                       scopedYes, attachPending, attachChoose, memoryPaused }
     let screen: Screen
     let status: API.Status
     var notes: [API.Note] = []
@@ -63,8 +63,10 @@ struct Demo {
         status.attention = withAttention(status)
         if status.reading == nil { status.reading = API.ReadingStatus(on: false) }  // every screen: a Mac with the mute button
         if status.quick == nil { status.quick = .demo }  // and with quick settings
+        if screen == .memoryPaused { status.memory_paused = "call" }  // the chip under the call's state (Memory.swift)
         let notes = (try? JSONDecoder().decode([API.Note].self, from: Data(notesJSON.utf8))) ?? []
-        return Demo(screen: screen, status: status, notes: [.meeting, .meetingHand, .meetingEnd].contains(screen) ? notes : [])
+        var demo = Demo(screen: screen, status: status, notes: [.meeting, .meetingHand, .meetingEnd].contains(screen) ? notes : [])
+        return demo
     }
 
     /// The attention entries a Mac sends with the screen's sessions (daemon._attention_of), so the demo answers, counts

@@ -658,6 +658,9 @@ struct CallView: View {
                             .accessibilityIdentifier("keepAwake")
                     }
                     #endif
+                    if let paused = MemoryCopy.chip(status) {  // the page's chip: the remembered lines are not used now
+                        MemoryPausedChip(line: paused).padding(.leading, 18)
+                    }
                     if let n = status?.voice_lock?.ignored?.count, n > 0 {  // its own line: beside the state it wrapped the line above
                         Button { showIgnored = true } label: {
                             Text(VoiceLockCopy.ignored(n)).font(.brand(.caption)).foregroundStyle(Brand.muted).underline(color: Brand.lineStrong)

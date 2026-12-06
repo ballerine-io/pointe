@@ -39,6 +39,7 @@ final class MacInboxUITests: XCTestCase {
         app.launch()
     }
 
+
     /// The menu bar item's menu, open, and the titles of its items in order.
     @MainActor private func openMenu() -> (XCUIElement, [String]) {
         let item = app.descendants(matching: .statusItem).firstMatch
@@ -107,6 +108,21 @@ final class MacInboxUITests: XCTestCase {
         let (_, after) = openMenu()
         XCTAssertFalse(after.contains("api: Needs approval"), "answered: out of the menu: \(after)")
         app.typeKey(.escape, modifierFlags: [])
+    }
+
+    /// The window's call screen: "Memory paused" under the call's state, as on the page and the phone.
+    @MainActor func testMemoryPausedShowsUnderTheCallsStateInTheWindow() {
+        app?.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "memoryPaused", "-demoEnglish", "-PointeOpenWindow", "YES", "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let window = app.windows.firstMatch
+        let chip = window.buttons["memoryPaused"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 10))
+        XCTAssertEqual(chip.label, "Memory paused for this call")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("macos-app-shots")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? window.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("memory-paused-window-light.png"))
     }
 
     @MainActor func testDuringACallTheMenuListsTheRequestWithoutAnswers() {
