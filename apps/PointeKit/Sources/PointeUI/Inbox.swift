@@ -137,18 +137,18 @@ public struct InboxModel: Equatable, Sendable {
     static let menuLines = 8
     static let menuLineChars = 120
 
-    /// What a menu shows of an item, one menu item per line: a held request whole, then its tool's name; one too long
-    /// for the menu, and what an agent said, as one cut line. Every line an agent wrote (a request's input too) starts
-    /// with `quote`, so none can pass for Pointe's words or for a button ("Approve", "billing: Needs approval"); the
-    /// tool's name and a terminal prompt's line are Pointe's own.
+    /// What a menu shows of an item, one menu item per line: a held request's tool and where it runs, then all of what
+    /// runs; one too long for the menu, and what an agent said, as one cut line. Every line an agent wrote (a request's
+    /// input too) starts with `quote`, so none can pass for Pointe's words or for a button ("Approve", "billing: Needs
+    /// approval"); the tool's line and a terminal prompt's line are Pointe's own.
     static func menuLines(_ item: InboxItem) -> [String] {
         let theirs = item.kind != "terminal"
         let mark: (String) -> String = { theirs ? quote + $0 : $0 }
         let tool = item.trust == .held ? item.tool.map { ["\(InboxCopy.tool): \($0)"] } ?? [] : []
-        if item.trust == .held && item.actions.contains(.approve) { return item.lines.map(mark) + tool }
+        if item.trust == .held && item.actions.contains(.approve) { return tool + item.lines.map(mark) }
         let first = item.lines.first ?? ""
         let cut = first.count > menuLineChars || item.lines.count > 1
-        return (first.isEmpty ? [] : [mark(cut ? String(first.prefix(menuLineChars)) + "…" : first)]) + tool
+        return tool + (first.isEmpty ? [] : [mark(cut ? String(first.prefix(menuLineChars)) + "…" : first)])
     }
 
     public static let empty = InboxModel(needsYou: [], working: [], idle: [], offline: [])
@@ -240,8 +240,9 @@ public struct InboxModel: Equatable, Sendable {
 /// The daemon sends the tool's name (and " in <folder>" when it runs elsewhere), Pointe's own line, then the tool's
 /// input as JSON without the agent's description (that comes apart, as request_note). Approve allows all of the input,
 /// so all of it is shown: the command, or else the file's path, first and alone, then every other field as "name:
-/// value", sorted, a known-harmless one last (and smaller where a screen can), none left out. The window's card, the
-/// inbox and the page's inboxParsed (ui_inbox.html) follow this one rule.
+/// value", sorted, a known-harmless one last (and smaller where a screen can), none left out. A value's further lines
+/// start with `continued`, so none can pass for a field of its own. The window's card, the inbox and the page's
+/// inboxParsed (ui_inbox.html) follow this one rule.
 enum RequestText {
     struct Field: Equatable { let name: String; let value: String; let minor: Bool }
     struct Shown: Equatable {
@@ -253,6 +254,7 @@ enum RequestText {
     }
 
     static let minor: Set<String> = ["timeout"]
+    static let continued = "↳ "
 
     static func parse(_ raw: String) -> Shown {
         let lines = raw.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
@@ -264,8 +266,14 @@ enum RequestText {
             .sorted { (minor.contains($0) ? 1 : 0, $0) < (minor.contains($1) ? 1 : 0, $1) }
             .map { Field(name: $0, value: text(input[$0]!), minor: minor.contains($0)) }
         let lead = leadKey.flatMap { input[$0] as? String }
-        let all = (lead.map { [$0] } ?? []) + fields.map { "\($0.name): \($0.value)" }
+        let all = (lead.map { [continuing($0)] } ?? []) + fields.map { continuing("\($0.name): \($0.value)") }
         return Shown(tool: lines[0], lead: lead, fields: fields, exact: all.isEmpty ? lines[1] : all.joined(separator: "\n"))
+    }
+
+    /// Each line after a value's first starts with `continued`.
+    private static func continuing(_ value: String) -> String {
+        value.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated()
+            .map { $0.offset == 0 ? String($0.element) : continued + $0.element }.joined(separator: "\n")
     }
 
     /// A string as it is; anything else as compact JSON ("true", "600000", ["--force"]).

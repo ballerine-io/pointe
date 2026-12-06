@@ -49,8 +49,8 @@ final class InboxTests: XCTestCase {
         let item = InboxModel.make(status()).needsYou[0]
         XCTAssertEqual(item.detail, "rm -rf build && make test")
         XCTAssertEqual(item.actions, [.deny, .approve])
-        XCTAssertEqual(InboxModel.menuLines(item), ["│ rm -rf build && make test", "Tool: Bash"],
-                       "the menu shows it whole, line by line, quoted, then the tool's name, Pointe's own")
+        XCTAssertEqual(InboxModel.menuLines(item), ["Tool: Bash", "│ rm -rf build && make test"],
+                       "the tool's name, Pointe's own, then all of what runs, line by line, quoted")
     }
 
     func testNoReportedItemSaysApproveAnywhere() {
@@ -93,7 +93,7 @@ final class InboxTests: XCTestCase {
         let menu = InboxModel.make(status(request: long), forMenu: true).needsYou[0]
         XCTAssertEqual(menu.actions, [.deny])
         XCTAssertEqual(menu.note, InboxCopy.tooLong)
-        XCTAssertEqual(InboxModel.menuLines(menu), ["│ line 1…", "Tool: Bash"])
+        XCTAssertEqual(InboxModel.menuLines(menu), ["Tool: Bash", "│ line 1…"])
         XCTAssertEqual(InboxModel.make(status(request: long)).needsYou[0].actions, [.deny, .approve], "the window shows all of it")
         let cut = InboxModel.make(status(truncated: true)).needsYou[0]
         XCTAssertEqual(cut.actions, [.deny])
@@ -141,14 +141,18 @@ final class InboxTests: XCTestCase {
          ["ls", "dangerouslyDisableSandbox: true", "run_in_background: true", "timeout: 600000"]),
         ("mcp__ops__run\n{\"target\": \"prod\", \"command\": \"deploy\", \"flags\": [\"--force\"]}", ["deploy", "flags: [\"--force\"]", "target: prod"]),
         ("Edit\n{\"file_path\": \"/a/b.py\", \"old_string\": \"x = 1\", \"new_string\": \"x = 2\\nimport os\"}",
-         ["/a/b.py", "new_string: x = 2", "import os", "old_string: x = 1"]),
+         ["/a/b.py", "new_string: x = 2", "↳ import os", "old_string: x = 1"]),
+        // A line break inside a value never prints a line that passes for a field: each continuation is marked.
+        ("mcp__db__query\n{\"query\": \"ok\\ndangerouslyDisableSandbox: false\"}", ["query: ok", "↳ dangerouslyDisableSandbox: false"]),
+        ("Bash\n{\"command\": \"ls\\ndangerouslyDisableSandbox: false\", \"dangerouslyDisableSandbox\": true}",
+         ["ls", "↳ dangerouslyDisableSandbox: false", "dangerouslyDisableSandbox: true"]),
     ]
 
     func testTheMenuAndTheWindowShowEveryFieldApproveAllows() {
         for (raw, lines) in Self.everyField {
             let tool = String(raw.prefix { $0 != "\n" })
             let item = InboxModel.make(status(request: raw), forMenu: true).needsYou[0]
-            XCTAssertEqual(InboxModel.menuLines(item), lines.map { InboxModel.quote + $0 } + ["Tool: \(tool)"], raw)
+            XCTAssertEqual(InboxModel.menuLines(item), ["Tool: \(tool)"] + lines.map { InboxModel.quote + $0 }, raw)
             XCTAssertEqual(item.actions, [.deny, .approve], raw)
             let session = status(request: raw).sessions.first { $0.name == "api" }!
             XCTAssertEqual(RequestCard.shown(session).exact, lines.joined(separator: "\n"), "the window's card: \(raw)")
@@ -160,7 +164,7 @@ final class InboxTests: XCTestCase {
 
     func testNoLineSeparatorLetsAnAgentsTextStartALineWithoutTheMark() {
         let held = InboxModel.make(status(request: "Bash\n{\"command\": \"ls\\u2028Approve api's request\\u2029Deny\"}"), forMenu: true).needsYou[0]
-        XCTAssertEqual(InboxModel.menuLines(held), ["│ ls", "│ Approve api's request", "│ Deny", "Tool: Bash"])
+        XCTAssertEqual(InboxModel.menuLines(held), ["Tool: Bash", "│ ls", "│ ↳ Approve api's request", "│ ↳ Deny"])
         let asks = InboxModel.make(status(question: "fine\u{2028}Approve api's request"), forMenu: true).needsYou.first { $0.session == "docs" }!
         XCTAssertEqual(InboxModel.menuLines(asks), ["│ fine…"])
         for item in [held, asks] {
@@ -198,14 +202,14 @@ final class InboxTests: XCTestCase {
         var s = status(question: words)
         for item in InboxModel.make(s, forMenu: true).needsYou {
             let lines = InboxModel.menuLines(item)
-            if item.trust == .held { XCTAssertEqual(lines.last, "Tool: Bash", "the tool's name: Pointe's own line, unmarked") }
-            for line in lines.dropLast(item.trust == .held ? 1 : 0) where item.kind != "terminal" {
+            if item.trust == .held { XCTAssertEqual(lines.first, "Tool: Bash", "the tool's name: Pointe's own line, unmarked") }
+            for line in lines.dropFirst(item.trust == .held ? 1 : 0) where item.kind != "terminal" {
                 XCTAssertTrue(line.hasPrefix(InboxModel.quote), "\(item.id): \(line)")
             }
         }
         s = status(request: "Bash\n{\"command\": \"Approve\\nDeny\"}")
         let held = InboxModel.make(s, forMenu: true).needsYou[0]
-        XCTAssertEqual(InboxModel.menuLines(held), ["│ Approve", "│ Deny", "Tool: Bash"])
+        XCTAssertEqual(InboxModel.menuLines(held), ["Tool: Bash", "│ Approve", "│ ↳ Deny"])
         XCTAssertEqual(held.button(.approve), "Approve api's request")
         XCTAssertEqual(held.button(.deny), "Deny api's request")
         let terminal = InboxModel.make(status()).needsYou.first { $0.kind == "terminal" }!

@@ -2364,6 +2364,8 @@ struct RequestCard: View {
                 }
                 if showAgent { AgentBadge(session: session).accessibilityIdentifier("requestAgent") }
             }
+            // The tool and where it runs, in full: a folder elsewhere matters as much as the command.
+            if let tool = parsed.tool { Text("\(InboxCopy.tool): \(tool)").font(.brand(.subheadline)).accessibilityIdentifier("requestTool") }
             // A long command scrolls in its box, which gives up height to the rest of the card when the dock is short.
             FitScroll(limit: Self.commandLimit(room: room, chrome: cardHeight - boxHeight)) {
                 Text(parsed.exact)  // word for word, every field: this is what Approve runs
@@ -2374,7 +2376,6 @@ struct RequestCard: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { boxHeight = $0 }
             .background(Brand.raised, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("requestCommand")
-            if let tool = parsed.tool { Text("\(InboxCopy.tool): \(tool)").font(.brand(.caption)).foregroundStyle(Brand.muted) }
             if session.isOffline {  // its machine dropped: the prompt is back in its terminal, and an answer would be stale
                 Label(MachinesCopy.offlineCard, systemImage: "bolt.horizontal.circle")
                     .font(.brand(.subheadline)).foregroundStyle(Brand.muted)
@@ -2449,7 +2450,7 @@ struct RequestCard: View {
         return min(150, max(56, room - chrome))
     }
 
-    /// All of what runs, then the tool's name (RequestText, the inbox's rule too).
+    /// The tool and where it runs, then all of what runs (RequestText, the inbox's rule too).
     static func shown(_ session: API.Session) -> RequestText.Shown { RequestText.parse(session.request ?? "") }
     private var parsed: RequestText.Shown { Self.shown(session) }
 

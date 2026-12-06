@@ -16,7 +16,7 @@ final class MacInboxUITests: XCTestCase {
 
     private static func status(held: Bool) -> String {
         // As the daemon sends it: the tool's name, then the whole input (the agent's description comes apart).
-        let request = #"Bash\n{\"command\": \"git push --force-with-lease origin retry-fix\", \"run_in_background\": true}"#
+        let request = #"Bash in /Users/me/other-repo\n{\"command\": \"git push --force-with-lease origin retry-fix\", \"run_in_background\": true}"#
         let sessions = [
             #"{"name": "billing/main", "working": true, "waiting": false}"#,
             #"{"name": "docs", "working": false, "waiting": false, "needs": "\#(tricky)"}"#,
@@ -97,7 +97,7 @@ final class MacInboxUITests: XCTestCase {
         XCTAssertTrue(titles.contains("api: Needs approval"), "\(titles)")
         XCTAssertTrue(titles.contains("│ git push --force-with-lease origin retry-fix"), "the command, quoted: \(titles)")
         XCTAssertTrue(titles.contains("│ run_in_background: true"), "every other field Approve allows: \(titles)")
-        XCTAssertTrue(titles.contains("Tool: Bash"), "the tool's name, Pointe's own line: \(titles)")
+        XCTAssertTrue(titles.contains("Tool: Bash in /Users/me/other-repo"), "the tool and where it runs, Pointe's own line: \(titles)")
         XCTAssertTrue(titles.contains("Approve api's request") && titles.contains("Deny api's request"), "\(titles)")
         assertNoAgentLinePassesForPointe(titles)
         let first = titles.firstIndex(of: "api: Needs approval") ?? .max, connect = titles.firstIndex { $0.hasPrefix("Connect") } ?? -1
@@ -118,5 +118,10 @@ final class MacInboxUITests: XCTestCase {
         XCTAssertTrue(offered.contains("Open Pointe to answer it"), "\(offered)")
         shot("inbox-menu-call-light")
         app.typeKey(.escape, modifierFlags: [])
+        // The window's card during the call: the tool and its folder above everything Approve allows.
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.descendants(matching: .any)["requestTool"].waitForExistence(timeout: 5))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("macos-app-shots")
+        try? window.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("inbox-window-card-light.png"))
     }
 }
