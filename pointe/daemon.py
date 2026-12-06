@@ -24,6 +24,7 @@ import secrets
 import shlex
 import socket
 import subprocess
+import tempfile
 import sys
 import threading
 import textwrap
@@ -255,7 +256,21 @@ except ValueError:  # replaced already
 else:
     logger.add(sys.stderr, diagnose=False, backtrace=False)
 
-STATE_DIR = Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
+def _state_dir(env, as_program: bool) -> Path:
+    """CLAUDE_VOICE_STATE, else ~/.claude-voice, that only when this file runs as the daemon (bin/voice-daemon names the
+    folder anyway). Imported with neither (a tool, an agent checking a route), a throwaway folder with its own token: an
+    import never reads or writes the owner's state (token, page_key, sessions.json). tests/test_daemon_import_state.py"""
+    if "CLAUDE_VOICE_STATE" in env:
+        return Path(env["CLAUDE_VOICE_STATE"])
+    if as_program:
+        return Path.home() / ".claude-voice"
+    folder = Path(tempfile.mkdtemp(prefix="pointe-imported-"))
+    (folder / "token").write_text(secrets.token_urlsafe(32))
+    env["CLAUDE_VOICE_STATE"] = str(folder)  # every module imported from here on reads the same folder
+    return folder
+
+
+STATE_DIR = _state_dir(os.environ, as_program=__name__ == "__main__")
 
 
 REPO = Path(__file__).resolve().parents[1]  # the checkout: bin/, assets/ and .claude-plugin/ are there, the modules in pointe/
