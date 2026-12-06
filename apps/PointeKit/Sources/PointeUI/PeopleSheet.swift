@@ -179,10 +179,12 @@ struct PeopleSheet: View {
                         Text(done).foregroundStyle(Brand.muted).accessibilityIdentifier("peopleDone")
                     }
                 } footer: {
-                    Group { Text(PeopleCopy.trust(account: status?.account)).accessibilityIdentifier("peopleTrust") }.brandFootnote()
+                    if LabsRule.persons(status) {
+                        Group { Text(PeopleCopy.trust(account: status?.account)).accessibilityIdentifier("peopleTrust") }.brandFootnote()
+                    }
                 }
                 if LabsRule.invite(status) { Section { inviteSection } }  // Settings, Labs: off, those invited stay listed
-                if let settings = model.settings { canDo(settings) }
+                if let settings = model.settings, LabsRule.persons(status) { canDo(settings) }
             }
             .scrollContentBackground(.hidden)
             .sheetTitle(PeopleCopy.people)

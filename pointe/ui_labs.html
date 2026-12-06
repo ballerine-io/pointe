@@ -1,13 +1,15 @@
 <!-- Labs (labs.py, Settings, Labs): meeting mode, people on a shared machine and challenge, each off until turned on.
      While one is off its way in is hidden: the Meeting and Challenge buttons, "Challenge it" in a brain dump, the
      Meetings settings, and Invite a person. What is already on screen stays: a meeting or a challenge that runs ends
-     from its own button, and people already invited are listed until removed. A Mac that sends no `labs` shows
+     from its own button, people already invited are listed until removed, and a machine of one's own (grant "mine",
+     the owner's powers) is always listed; with no person, the people warning and their settings go. A Mac that sends no `labs` shows
      everything, as before. The first screen offers "Connect an agent" while none is connected.
      Served inside ui.html at {{LABS}}; the apps say the same words (LabsCopy in Labs.swift; tests/test_labs.py). -->
 <style>
   body.nolab-meeting #meetbtn, body.nolab-challenge #chlbtn, body.nolab-challenge #dump-challenge,
   body.nolab-people #people-row, body.nolab-people #people-form, body.nolab-people #people-invite,
-  body.nolab-nopeople #people, body.nolab-nopeople #people-h, body.nolab-nopeople #people-trust { display: none !important; }
+  body.nolab-nopeople #people-trust, body.nolab-nopeople #people-can-h, body.nolab-nopeople #people-can,
+  body.nolab-nopeople #people-can-help, body.nolab-nobody #people, body.nolab-nobody #people-h { display: none !important; }
   #connect-agent { margin-top: 4px; }
   #connect-agent[hidden] { display: none; }
 </style>
@@ -56,12 +58,14 @@
     const labs = s && s.labs, off = name => !!labs && labs[name] === false;
     const meeting = !!(s && s.meeting && s.meeting.on), challenge = !!(s && s.challenge && s.challenge.on);
     const invite = !!(s && s.people_invite);  // a code out: it stays on screen with its Cancel
-    const invited = !!(s && Array.isArray(s.people) && s.people.some(p => p && p.grant !== 'mine'));  // a machine of one's own is not a person
+    const listed = s && Array.isArray(s.people) ? s.people : [];
+    const invited = listed.some(p => p && p.grant !== 'mine');  // a machine of one's own is not a person
     const body = document.body.classList;
     body.toggle('nolab-meeting', off('meeting') && !meeting);  // a meeting that runs ends from its own button
     body.toggle('nolab-challenge', off('challenge') && !challenge);
     body.toggle('nolab-people', off('people') && !invite);
     body.toggle('nolab-nopeople', off('people') && !invited && !invite);  // invited before: listed, and removable, until removed
+    body.toggle('nolab-nobody', off('people') && !listed.length && !invite);  // one's own machine: listed, to see and remove
     const meetings = off('meeting') && !meeting;  // a meeting that runs keeps its settings, as in the apps
     if ($('g-meetings').hidden !== meetings) $('g-meetings').hidden = meetings;
     if ($('g-labs').hidden === !!labs) $('g-labs').hidden = !labs;

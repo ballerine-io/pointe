@@ -47,6 +47,9 @@ SHOWN = """(() => { const shown = id => { const e = document.getElementById(id);
           meetingsNav: !document.querySelector('#set-nav [data-section=g-meetings]').hidden,
           people: getComputedStyle(document.getElementById('people')).display !== 'none' && !document.getElementById('people').hidden,
           invite: getComputedStyle(document.getElementById('people-row')).display !== 'none',
+          trust: getComputedStyle(document.getElementById('people-trust')).display !== 'none' && !document.getElementById('people-trust').hidden,
+          peopleCan: getComputedStyle(document.getElementById('people-can')).display !== 'none' && !document.getElementById('people-can').hidden,
+          listed: [...document.querySelectorAll('#people-list li .mn')].map(e => e.textContent),
           agent: shown('connect-agent'), agentWords: (document.getElementById('connect-agent') || {}).textContent,
           ticks: ['meeting', 'people', 'challenge'].map(n => document.getElementById('lab-' + n).checked)}; })()"""
 
@@ -118,10 +121,21 @@ def test_an_invite_out_when_people_goes_off_keeps_its_code_and_cancel():
     assert seen["invite"] and seen["people"], "the code and its Cancel stay on screen until it ends"
 
 
-def test_a_machine_of_ones_own_is_not_a_person_to_list():
-    mine = {"name": "studio", "grant": "mine", "online": True, "since": None, "vendors": []}
-    seen = asyncio.run(_look(_status(NEW, people=[mine], account="avi")))
-    assert not seen["people"] and not seen["invite"]
+MINE = {"name": "studio", "grant": "mine", "online": True, "since": None, "vendors": []}
+SETTINGS = {"approve": "anyone", "start": "off", "sessions_ask": "default"}
+
+
+def test_ones_own_machine_stays_listed_with_people_off_and_is_not_a_person():
+    """A machine of one's own (pointe machines link, --mine) has the owner's powers and is listed only here: People off
+    keeps it on screen to see and remove, and hides only what is about people (the warning, the invite, their settings)."""
+    seen = asyncio.run(_look(_status(NEW, people=[MINE], account="avi", people_settings=SETTINGS)))
+    assert seen["people"] and seen["listed"] == ["studio"], "the owner's own machine is listed, and removable"
+    assert not seen["invite"] and not seen["trust"] and not seen["peopleCan"], seen
+
+
+def test_people_off_with_nobody_at_all_shows_no_people_card():
+    seen = asyncio.run(_look(_status(NEW, account="avi")))
+    assert not seen["people"] and not seen["invite"] and not seen["trust"]
 
 
 def test_a_page_over_the_private_network_shows_labs_and_cannot_change_them():

@@ -56,9 +56,13 @@ enum LabsRule {
     /// Invite a person: while people is on in Labs, or a code is out (shown with its Cancel until it ends).
     static func invite(_ status: API.Status?) -> Bool { status?.labs?.people != false || status?.people_invite != nil }
 
-    /// People in Machines: while one may be invited, or a person already is (listed, and removable). A machine of the
-    /// owner's own (grant "mine") is not a person.
-    static func people(_ status: API.Status?) -> Bool {
+    /// People in Machines: while one may be invited, or anyone is listed. A machine of the owner's own (grant "mine")
+    /// has the owner's powers and is listed only there, so it stays, to see and remove, whatever Labs says.
+    static func people(_ status: API.Status?) -> Bool { invite(status) || !(status?.people ?? []).isEmpty }
+
+    /// What is about people, not one's own machines: the warning and what people can do. While one may be invited, or
+    /// a person is (they still talk and approve while People is off).
+    static func persons(_ status: API.Status?) -> Bool {
         invite(status) || (status?.people ?? []).contains { $0.grant != "mine" }
     }
 }

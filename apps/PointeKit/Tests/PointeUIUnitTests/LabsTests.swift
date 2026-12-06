@@ -58,9 +58,16 @@ final class LabsTests: XCTestCase {
         XCTAssertTrue(LabsRule.invite(s) && LabsRule.people(s), "the code stays on screen with its Cancel until it ends")
     }
 
-    func testAMachineOfOnesOwnIsNotAPersonToList() {
+    /// A machine of one's own (pointe machines link, --mine) has the owner's powers and is listed only in People: with
+    /// People off it stays listed, to see and remove; the warning about people and their settings go.
+    func testOnesOwnMachineStaysListedWithPeopleOffAndIsNotAPerson() {
         let s = status(new, extra: #", "people": [{"name": "studio", "grant": "mine"}]"#)
-        XCTAssertFalse(LabsRule.people(s))
+        XCTAssertTrue(LabsRule.people(s), "the owner's own machine is listed")
+        XCTAssertFalse(LabsRule.persons(s), "no warning about people, no settings for them")
+        XCTAssertFalse(LabsRule.invite(s))
+        let dana = status(new, extra: #", "people": [{"name": "dana", "grant": "watch"}]"#)
+        XCTAssertTrue(LabsRule.persons(dana), "a person still invited keeps the warning and the settings")
+        XCTAssertTrue(LabsRule.persons(status(old)) && LabsRule.persons(status(nil)), "people on, or an older Mac")
     }
 
     func testASwitchMovesOnlyItsOwnFeature() {
