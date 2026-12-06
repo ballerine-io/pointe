@@ -49,7 +49,7 @@ def box(tmp_path, monkeypatch):
     for name, value in env.items():
         monkeypatch.setenv(name, value)
     for name in ("POINTE_LINK_DIR", "POINTE_SYSTEM_APPLICATIONS", "CLAUDE_CONFIG_DIR", "ZDOTDIR", "HF_HOME", "HF_HUB_CACHE",
-                 "UV_CACHE_DIR", "POINTE_HOME"):
+                 "UV_CACHE_DIR", "POINTE_HOME", "XDG_CONFIG_HOME", "CODEX_HOME"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(footprint, "_in_keychain", lambda name: False)
     monkeypatch.setattr(footprint, "keychain_entries", lambda: [])
