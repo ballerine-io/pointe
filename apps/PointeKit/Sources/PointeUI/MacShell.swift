@@ -56,7 +56,7 @@ public final class MacSession: CallShell {
     @ObservationIgnored var inboxOpen = false
     @ObservationIgnored var inboxArming = InboxArming()
     // "Tell me when it's done" (Handoffs.swift): the watches this Mac has armed, read while the menu is open, and those
-    // canceled from here that the Mac has not dropped from its list yet.
+    // stopped from here that the Mac has not dropped from its list yet.
     var handoffs = API.Handoffs()
     var watchesCanceled: Set<String> = []
 

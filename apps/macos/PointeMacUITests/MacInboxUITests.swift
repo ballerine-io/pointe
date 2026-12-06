@@ -114,19 +114,19 @@ final class MacInboxUITests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
     }
 
-    /// "Tell me when it's done": Armed lists each watch by Pointe's own name, never a title, and Cancel takes it out.
+    /// "Tell me when it's done": Armed lists each watch by Pointe's own name, never a title, and Stop watching takes it out.
     /// A Mac with nothing armed shows no Armed block.
-    @MainActor func testArmedWatchesAreListedByPointesOwnNameWithCancel() {
+    @MainActor func testArmedWatchesAreListedByPointesOwnNameWithStopWatching() {
         launch(held: false, handoffs: Self.handoffs)
         let (menu, titles) = openMenu()
         XCTAssertTrue(titles.contains("Armed"), "\(titles)")
         XCTAssertTrue(titles.contains(#"Watching "shop""#) && titles.contains(#"Watching "billing" (started 14:02)"#), "\(titles)")
         XCTAssertFalse(titles.contains { $0.contains("Fix the checkout flow") }, "never the session's title: \(titles)")
-        XCTAssertEqual(submenu(#"Watching "shop""#), ["Cancel"])
+        XCTAssertEqual(submenu(#"Watching "shop""#), ["Stop watching"])
         shot("inbox-menu-armed-light")
-        menu.menuItems["Cancel"].firstMatch.click()
+        menu.menuItems["Stop watching"].firstMatch.click()
         let (_, after) = openMenu()
-        XCTAssertFalse(after.contains(#"Watching "shop""#), "canceled: out of the menu: \(after)")
+        XCTAssertFalse(after.contains(#"Watching "shop""#), "stopped: out of the menu: \(after)")
         XCTAssertTrue(after.contains(#"Watching "billing" (started 14:02)"#), "\(after)")
         app.typeKey(.escape, modifierFlags: [])
         launch(held: false)

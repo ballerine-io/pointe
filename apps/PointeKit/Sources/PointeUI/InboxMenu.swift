@@ -192,7 +192,7 @@ public struct InboxMenu: View {
             Section(HandoffsCopy.armed) {
                 ForEach(armed) { watch in
                     Menu(HandoffsCopy.watching(watch)) {
-                        Button(HandoffsCopy.cancel) { Task { await session.cancel(watch) } }
+                        Button(HandoffsCopy.stop) { Task { await session.stopWatching(watch) } }
                     }
                 }
             }
