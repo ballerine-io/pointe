@@ -229,8 +229,8 @@ class Page:
         return re.findall(r'<button id="mic"[^>]*aria-label="([^"]+)"', self.html)
 
     def side(self) -> list[str]:
-        side = _between(self.html, '<aside id="side">', "</aside>")
-        return list(dict.fromkeys(re.findall(r'<h3 class="label">([^<]+)</h3>', side)
+        side = _between(self.html, '<aside id="side"', "</aside>")
+        return list(dict.fromkeys(re.findall(r'<h3 class="label"[^>]*>([^<]+)</h3>', side)
                                   + re.findall(r"<button id=\"(?:m-\w+|settingsbtn)\"[^>]*>([^<]+)</button>", side)))
 
     def top(self) -> list[str]:
