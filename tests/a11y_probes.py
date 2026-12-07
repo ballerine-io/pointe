@@ -151,8 +151,10 @@ async def tab_walk(page, limit: int = 160) -> dict:
 
 # Live regions: what each says over a few seconds. A timer or a list that re-announces itself every tick is noise.
 LIVE_WATCH = r"""(() => { window.__said = [];
-  const live = e => e.matches('[aria-live]:not([aria-live=off]), [role=status], [role=alert], [role=log]');
-  const owner = n => { for (let x = n.nodeType === 1 ? n : n.parentElement; x; x = x.parentElement) if (live(x)) return x; return null; };
+  // the nearest element that says how its changes are told: aria-live="off" inside a live region silences that part
+  const owner = n => { for (let x = n.nodeType === 1 ? n : n.parentElement; x; x = x.parentElement) {
+    if (x.hasAttribute('aria-live')) return x.getAttribute('aria-live') === 'off' ? null : x;
+    if (x.matches('[role=status], [role=alert], [role=log]')) return x; } return null; };
   new MutationObserver(ms => { const hit = new Set(); for (const m of ms) { const o = owner(m.target); if (o) hit.add(o); }
     for (const o of hit) window.__said.push([(o.id || o.className || o.tagName), (o.textContent || '').trim().slice(0, 40), performance.now()]); })
     .observe(document.body, {subtree: true, childList: true, characterData: true});
