@@ -209,6 +209,21 @@ def test_news_moves_content_only_as_an_announced_message(width, action):
 
 # ---------- the sweep: every screen and state, as a person sees it on a second visit ----------
 
+def _agent_replies() -> dict:
+    """The owner's page of 2026-12-07 (r1-landing-5, 1266 px): four sessions, two of them OpenClaw agents each with a
+    reply not heard yet (attention agent_reply, "Open Pointe to read it."), One session mode on mika, and no call."""
+    now = time.time()
+    rows = []
+    for row, (name, harness) in zip(fixture(sessions=4)["sessions"],
+                                    [("mika", "openclaw"), ("openclaw", "openclaw"), ("hermes", "hermes"), ("luke", "claude-code")]):
+        rows.append({**row, "name": name, "harness": harness, "working": False, "waiting": False, "request": None, "request_id": None,
+                     "voice_can_approve": False, "needs": "a reply you have not heard yet" if harness == "openclaw" else None})
+    replies = [{"id": f"agent_reply:{n}:1", "kind": "agent_reply", "session": n, "title": f"{n} replied", "body": "Open Pointe to read it.",
+                "text": "Open Pointe to read it.", "approvable": False, "at": now - 60 * (i + 1), "quiet": False}
+               for i, n in enumerate(["mika", "openclaw"])]
+    return {"sessions": rows, "active": "mika", "mode": "session", "attention": replies, "talk": []}  # a new page: no conversation yet
+
+
 SCREENS = {
     "home": (None, {}), "call": (LIVE, {"connected": True}), "inbox": (None, {"approval": True}),
     "no-voice": (None, {"no_voice": {"vendor": "gemini", "line": "Add a voice: pointe key gemini"}}),
@@ -217,6 +232,7 @@ SCREENS = {
     "briefing": ("openBriefing(); true", {}), "dictionary": ("openDictionary(); true", {}),
     "meeting": ("openMeeting(); true", {}), "context": ("openCtx(); true", {}),
     "row": ("openRowSheet(status.sessions[0].name); true", {}), "more": ("document.getElementById('morebtn').click(); true", {}),
+    "agent-replies": (None, _agent_replies()),
 }
 SECTIONS = ("g-voices", "g-keys", "g-alerts", "g-approvals", "g-briefings", "g-labs", "g-mic", "machines", "phone", "voicelock", "agents")
 CASES = ([(name, width, slow) for name in SCREENS for width in (1440, 390) for slow in (False, True)]
@@ -364,3 +380,39 @@ def test_with_no_javascript_the_page_is_shown():
     html = page_rig.page_html()
     head = html[:html.index("</head>")]
     assert "<noscript>" in head and "opacity: 1" in head.split("<noscript>", 1)[1]
+
+
+CONNECT_SEEN = """(() => [...document.querySelectorAll('#topconnect, #connectbtn')].filter(b => { const r = b.getBoundingClientRect();
+  if (!(r.width > 0 && getComputedStyle(b).visibility === 'visible' && !b.closest('[hidden]'))) return false;
+  const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);  // on top: not under the dock, not scrolled away
+  return !!at && b.contains(at); })
+  .map(b => b.id + ': ' + b.textContent.trim()))()"""
+CARDS_WIDE = "[...document.querySelectorAll('#inbox .ib-card')].map(c => Math.round(c.getBoundingClientRect().width))"
+
+
+@pytest.mark.parametrize("width", [1266, 390])
+def test_with_agent_replies_in_the_inbox_and_no_call_connect_is_on_screen_and_the_cards_keep_their_width(width):
+    """The owner's page (_agent_replies): the top bar's Connect pill was kept off screen because the Connect panel was
+    in the page, but on the inbox home that panel is under Needs you, Working and Done, below the fold: no Connect
+    anywhere in view, though the line under the state said "press Connect to talk"."""
+    from test_inbox_page import InboxMac
+
+    now = time.time()
+    async def run():
+        stub = await InboxMac().start()
+        stub.status = _status(**_agent_replies())
+        stub.done = [{"session": n, "machine": "", "source": "session", "turns": 2, "first_at": now - 900 - i, "last_at": now - 120 - i}
+                     for i, n in enumerate(["hermes", "luke", "mika", "openclaw"])]  # a day's work: Done since fills the inbox
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 800 if width > 500 else 844,
+                                                                       "deviceScaleFactor": 2, "mobile": False})
+                await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark"}]})
+                await asyncio.sleep(1.5)
+                return await page.eval(CONNECT_SEEN), await page.eval(CARDS_WIDE), await page.eval("document.getElementById('sub').textContent")
+        finally:
+            await stub.stop()
+    seen, cards, sub = asyncio.run(run())
+    assert "press Connect" in sub and seen, (sub, seen)
+    assert len(cards) == 2 and min(cards) >= 280, cards
