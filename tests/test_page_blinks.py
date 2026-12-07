@@ -160,3 +160,44 @@ def test_on_a_call_the_pills_slot_shows_how_long_the_call_has_run(width):
     assert [f["text"] for f in fits.values()] == ["On call · 59:59", "On call · 1:00:00"]
     assert all(f["width"] <= 104 and f["slot"] == 104 and not f["overflow"] for f in fits.values()), {k: (f["width"], f["slot"], f["overflow"]) for k, f in fits.items()}
     assert fits[3600]["label"] == "On call, 1 hour"
+
+
+SIZE = "Math.round(document.getElementById('updated').getBoundingClientRect().height)"
+
+
+@pytest.mark.parametrize("reduced", [False, True], ids=["motion", "reduced-motion"])
+def test_an_announced_message_slides_in_and_appears_at_once_for_reduced_motion(reduced):
+    """News moves content only as it slides in (150 ms); with reduced motion it is simply there."""
+    async def run():
+        stub = await StubMac().start()
+        stub.status = _status()
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+                await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce" if reduced else "no-preference"}]})
+                await asyncio.sleep(0.5)
+                stub.status["version"] = "0.13.1"
+                sizes = []
+                for _ in range(400):  # the next poll brings the new version: then each frame of its arrival
+                    sizes.append(await page.eval(SIZE))
+                    if sizes[-1] and len([x for x in sizes if x]) > 6:
+                        break
+                    await asyncio.sleep(0.01)
+                return sizes, await page.eval("document.getElementById('updated').dataset.announce !== undefined")
+        finally:
+            await stub.stop()
+    sizes, marked = asyncio.run(run())
+    shown = [x for x in sizes if x]
+    assert marked and shown, sizes
+    if reduced:
+        assert shown[0] == max(shown), sizes  # there at once, full height
+    else:
+        assert shown[0] < max(shown), sizes  # grows into its room
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+@pytest.mark.parametrize("action", ["UPDATE", "OFFLINE"])
+def test_news_moves_content_only_as_an_announced_message(width, action):
+    got = watch(action, width=width, after=3.0)
+    assert not got["jumps"], got
