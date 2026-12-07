@@ -85,3 +85,31 @@ def test_the_voices_filters_have_their_words_before_the_voices_list_arrives():
     2 s late)."""
     got = watch("openSettings().then(() => settingsJump('g-voices')); true", slow=True)
     assert not [k for k in got["blanks"] if k.startswith("#voices-")], got
+
+
+def test_a_second_load_reserves_the_sessions_as_this_browser_last_drew_them():
+    """One session: the first visit reserves the common case (three on two machines); the next load reserves what this
+    browser drew last time, so there is no empty gap and nothing jumps when the status lands."""
+    async def run():
+        stub = await StubMac().start()
+        stub.status = _status()
+        stub.status["sessions"] = stub.status["sessions"][:1]
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+                await asyncio.sleep(1.5)  # a real render: its sizes are remembered
+                drawn = await page.eval("Math.round(document.getElementById('list').closest('section').getBoundingClientRect().height)")
+                await page.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": BLINK})
+                stub.first_status_delay, stub.status_hits = 1.5, 0
+                await page.cdp("Page.navigate", {"url": stub.url})
+                await asyncio.sleep(0.8)
+                waiting = await page.eval("[document.body.classList.contains('waiting'), "
+                                          "Math.round(document.getElementById('list').closest('section').getBoundingClientRect().height)]")
+                await asyncio.sleep(2.0)
+                return drawn, waiting, await blinks(page)
+        finally:
+            await stub.stop()
+    drawn, (was_waiting, reserved), got = asyncio.run(run())
+    assert was_waiting and abs(reserved - drawn) <= 8, (drawn, reserved)
+    assert not [k for k in got["jumps"] if "#side" in k or k in ("#list", "#m-new", "#m-add", "#m-night")], got["jumps"]

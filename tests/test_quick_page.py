@@ -87,7 +87,7 @@ def test_the_row_shows_each_value_in_the_top_bar():
                    "label": "Reply length, Detailed"}  # the page's own speed, not the iPhone's
 
 
-DRAWN = "!document.getElementById('quickrow').hidden"
+DRAWN = "!document.getElementById('quickrow').classList.contains('unfilled')"
 
 
 async def _drawn(page, timeout: float = 10.0):
@@ -109,7 +109,7 @@ def test_a_voice_with_no_speed_number_has_no_speed_chip(delay):
 # Every frame the page draws while it loads: the row shown with a blank value is what the user saw blink.
 BLANKS = """window.__blanks = 0; (function look() {
   const row = document.getElementById('quickrow'), qv = document.querySelector('#qs-length .qv');
-  if (row && qv && !row.hidden && row.getClientRects().length && qv.textContent === '') window.__blanks++;
+  if (row && qv && getComputedStyle(row).visibility === 'visible' && row.getClientRects().length && qv.textContent === '') window.__blanks++;
   requestAnimationFrame(look); })();"""
 
 

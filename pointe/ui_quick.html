@@ -6,6 +6,7 @@
      (QuickCopy in QuickSettings.swift). -->
 <style>
   #quickrow { display: flex; align-items: center; gap: 6px; flex: none; }
+  #quickrow.unfilled { visibility: hidden; }
   #quickrow .qhead { display: none; }
   .qchip { height: 28px; border-radius: 14px; padding: 0 10px 0 9px; display: inline-flex; align-items: center; gap: 6px;
            font: 500 12.5px var(--font); color: var(--text); background: var(--raised); border: 1px solid var(--line);
@@ -98,11 +99,12 @@
   const qsSpeedLabel = v => `${Number(v.toFixed(1))}×`;
   const qs = {key: '', glowSeen: null, open: null, view: null};
 
-  // The row: built once, then only its values change (a chip rebuilt under the pointer swallows the click). Not shown
-  // until a status fills it: built empty, it showed a blank length and an empty speed chip until the next poll.
+  // The row: built once, then only its values change (a chip rebuilt under the pointer swallows the click). Invisible in
+  // its own space until a status fills it: built empty, it showed a blank length and an empty speed chip until the
+  // next poll, and showing it later moved the top bar.
   (function buildQuickRow() {
     const row = $('quickrow');
-    row.hidden = true;
+    row.classList.add('unfilled');
     const head = el('div', 'qhead', QUICK_COPY.title);
     const chip = (id, icon, label) => {
       const b = el('button', 'qchip'); b.type = 'button'; b.id = id; b.title = label;
@@ -174,7 +176,7 @@
         $(id).classList.toggle('on', on); $(id).setAttribute('aria-checked', String(on));
       }
       if (qs.open === 'speed' && !v.speedShown) qsClose();
-      $('quickrow').hidden = false;
+      $('quickrow').classList.remove('unfilled');
     }
     // A change by voice: its chip glows for a moment, on every screen that sees it.
     const at = v.byVoice && v.byVoice.at;

@@ -173,7 +173,6 @@
   @media (hover: none) { .keyonly { display: none; } }  /* a key hint means nothing on a touch screen */
   .brand .serif { font-size: 12.5px; color: var(--dim); white-space: nowrap; margin-top: 2px; }
   .brand .ver { font: 500 10.5px var(--font); font-style: normal; color: var(--dim); letter-spacing: .02em; }
-  .brand .ver:empty { display: none; }
   .label { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
            margin: 0 0 8px 4px; display: flex; align-items: center; gap: 8px; }
   .modehelp { color: var(--muted); font-size: 12.5px; margin: 8px 4px 0; line-height: 1.45; }
@@ -1204,9 +1203,31 @@
   @media (prefers-reduced-motion: reduce) {  /* the breathing dots, the wave and the slides stop for a person who asked for less motion */
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   }
+  /* Space reserved for what the first status fills: nothing moves when it lands (tests/test_page_blinks.py). The
+     sessions and the quick row as this browser last drew them (--sess-h, --quick-w, from localStorage: reserveFrom), the
+     common case on a first visit: three sessions on two machines. Always: the version line, two lines of mode help,
+     the state and the line under it, the Connect pill, kept while hidden as the page waits. */
+  .brand { min-height: 43px; }
+  .brand .ver:empty::before { content: '\200b'; }  /* its line, before the version fills it */
+  #ctx { min-width: 177px; }  /* "Context 48.2k tokens": the count comes with the status */
+  .modehelp { min-height: 36px; }
+  body.waiting #sesssec { min-height: var(--sess-h, 369px) !important; }
+  body.waiting #list { min-height: var(--list-h, 186px); }
+  body.waiting.chips #mchips { display: flex !important; min-height: var(--chips-h); }  /* :empty and [hidden] hide it */
+  body.waiting #quickrow { min-width: var(--quick-w, 0px); }
+  .top .sub { min-height: 19px; }
+  .top .stateline #state { min-width: 200px; }
+  #topconnect { min-width: 104px; }
+  body.waiting #topconnect[hidden] { display: inline-block !important; visibility: hidden; }
+  @media (max-width: 760px) {
+    body.waiting #sesssec { min-height: 0 !important; }  /* the sessions are a drawer here: not on screen as it loads */
+    .top .stateline { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; }
+    .top .stateline #state { min-width: 0; min-height: 48px; }
+    .top .sub { min-height: 38px; }
+  }
 </style>
 </head>
-<body data-state="off">
+<body data-state="off" class="waiting">
 <aside id="side">
   <div class="brand">{{LOGO}}<div><h1 class="name">Pointe</h1><div class="serif"><span class="ver" id="ver"></span></div></div>
     <button type="button" id="sideclose" onclick="toggleSessions()" aria-label="Close sessions">×</button></div>
@@ -1220,7 +1241,7 @@
     <div class="modehelp" id="modehelp"></div>
   </section>
 
-  <section style="display:flex;flex-direction:column;min-height:0">
+  <section id="sesssec" style="display:flex;flex-direction:column;min-height:0">
     <h3 class="label">Sessions</h3>
     <div id="mchips" role="group" aria-label="Show sessions on"></div>
     <div id="list"></div>
@@ -1241,6 +1262,16 @@
     <button id="ctx" onclick="openCtx()" title="What the voice model holds">Context</button>
   </footer>
 </aside>
+<script>
+  // reserveFrom: the sessions and the quick row as this browser last drew them, kept for them while the page waits.
+  try {
+    const r = JSON.parse(localStorage.getItem('pointe.layout') || '{}'), root = document.documentElement.style;
+    if (r.sessions > 0) root.setProperty('--sess-h', r.sessions + 'px');
+    if (r.list > 0) root.setProperty('--list-h', r.list + 'px');
+    if (r.chips > 0) { root.setProperty('--chips-h', r.chips + 'px'); document.body.classList.add('chips'); }
+    if (r.quick > 0) root.setProperty('--quick-w', r.quick + 'px');
+  } catch (e) {}
+</script>
 <div id="ctxscrim" onclick="closeCtx()"></div>
 <div id="ctxpanel" role="dialog" aria-modal="true" aria-label="What the voice holds">
   <h2>What the voice holds <button onclick="closeCtx()" aria-label="Close">×</button></h2>
@@ -1822,11 +1853,11 @@
   <div class="top">
     <span class="dot"></span>
     <div class="grow">
-      <div class="stateline"><div class="state" id="state">Not connected</div><button type="button" id="mutebtn" onclick="muteToggle()" aria-pressed="false" aria-label="Mute Pointe" title="Mute Pointe">
+      <div class="stateline"><div class="state" id="state" data-slot></div><button type="button" id="mutebtn" onclick="muteToggle()" aria-pressed="false" aria-label="Mute Pointe" title="Mute Pointe">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/><g class="waves"><path d="M15 9.2a4 4 0 0 1 0 5.6"/><path d="M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/></g><path class="slash" d="M3.5 3.5l17 17"/></svg></button><button type="button" id="skipbtn" onclick="skipNow()" aria-label="Skip this message" title="Skip this message">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5l9 6.5-9 6.5z"/><path d="M18.5 5.5v13"/></svg></button></div>
       <div class="sr" id="statesay" role="status"></div>
-      <div class="sub" id="sub">Press the mic to start talking</div>
+      <div class="sub" id="sub" data-slot></div>
       <div id="heldnews" role="status"></div>
       <ul id="voicelines" role="status" aria-label="What Pointe did with your spoken words"></ul>
       <div id="problem" role="alert" dir="auto"></div>
@@ -2020,6 +2051,25 @@
   };
 
   let status = null, fails = 0, denied = false, inflight = false, again = false;
+  // Before the Mac's first answer the page says nothing it does not know; past 300 ms, one quiet line in the state's
+  // slot. The first poll that ends, answered or not, ends the wait.
+  const waitSlow = setTimeout(() => { if (document.body.classList.contains('waiting')) text('state', 'Connecting to Pointe…'); }, 300);
+  function waited() {
+    if (!document.body.classList.contains('waiting')) return;
+    clearTimeout(waitSlow);
+    document.body.classList.remove('waiting');
+  }
+  // After a render from the Mac's own data: the sizes the next load reserves (reserveFrom), written when they change.
+  function rememberLayout() {
+    if (!status || document.body.classList.contains('waiting')) return;
+    const row = $('quickrow'), wide = matchMedia('(min-width: 761px)').matches;
+    const h = id => Math.round($(id).getBoundingClientRect().height);
+    let was = {}; try { was = JSON.parse(localStorage.getItem('pointe.layout') || '{}'); } catch (e) {}
+    const next = wide ? {sessions: h('sesssec'), list: h('list'), chips: $('mchips').hidden ? 0 : h('mchips')}
+                      : {sessions: was.sessions || 0, list: was.list || 0, chips: was.chips || 0};
+    next.quick = row.classList.contains('unfilled') || row.parentElement === $('more-list') ? was.quick || 0 : Math.round(row.getBoundingClientRect().width);
+    if (['sessions', 'list', 'chips', 'quick'].some(k => next[k] !== was[k])) try { localStorage.setItem('pointe.layout', JSON.stringify(next)); } catch (e) {}
+  }
   // A meeting's error or notice: shown with the page's other problems, for a while, so the next poll does not wipe it.
   let pageProblem = '', pageProblemUntil = 0, pageProblemNote = false;
   // A request that never reached the Mac throws the browser's own words ("Failed to fetch", "Load failed"): said plainly.
@@ -2071,7 +2121,9 @@
       fails++;
     }
     settle(started);
+    waited();
     render();
+    rememberLayout();
   }
   // What the user just asked for shows at once and stays on top of each poll until a status fetched after the Mac answered
   // the request arrives; the Mac's answer is the truth, the override only bridges the round trip (a stalled Mac must not

@@ -574,7 +574,8 @@ PROBES = """
 
 # Runs from the page's first moment (Page.addScriptToEvaluateOnNewDocument), on every frame it draws:
 # - blank: an element on screen with no text that later shows text without being hidden in between (shown before its
-#   data), or text that is a program's placeholder (undefined, null, NaN, [object Object]);
+#   data), or text that is a program's placeholder (undefined, null, NaN, [object Object]); a slot the page keeps for
+#   its data (data-slot) may be empty or say "Connecting to Pointe…" meanwhile;
 # - jump: the browser's own layout-shift record, an element moved more than 8 px after it was drawn;
 # - early: a button on screen and enabled before the first status arrived that was disabled once it came, or whose
 #   words changed to other words (not only gained a value).
@@ -601,7 +602,8 @@ BLINK = r"""(() => {
       if (e.closest('#__none') || !shown(e)) { B.empty.delete(e); continue; }
       const t = (e.innerText || '').trim();
       if (/\b(undefined|NaN)\b|\[object Object\]|^null$/.test(t)) B.junk[name(e)] = t.slice(0, 40);
-      if (!t) {
+      if (!t || (t === 'Connecting to Pointe…' && e.closest('[data-slot]'))) {
+        if (e.closest('[data-slot]')) continue;  // a slot kept for what the status fills: empty, or the one waiting line
         if (!B.empty.has(e)) B.empty.set(e, B.frames);
       } else if (t && B.empty.has(e)) {
         const k = name(e); B.blanks[k] = (B.blanks[k] || 0) + (B.frames - B.empty.get(e)); B.empty.delete(e);
