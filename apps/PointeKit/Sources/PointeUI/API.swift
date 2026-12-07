@@ -109,6 +109,8 @@ struct API {
         @Tolerant var agent_disclosure: AgentDisclosure?  // once after an agent is added: which services hear it, until OK
         @Tolerant var direct: Direct?         // a direct conversation with an agent (Direct.swift); nil outside one
         @Tolerant var voice_lines: [VoiceLine]?  // what a voice-only control just did, and why (voice_lines.py)
+        /// The running version's line from CHANGELOG.md (UpdateLine.swift); nil from an older Mac or a checkout.
+        @Tolerant var changelog: ChangelogLine? = nil
         var night_shift: NightShift.Summary?    // the running or the last night shift; nil when there was none, or from an older Mac
         var shift_pending: NightShift.Pending?  // a night shift's read-back that waits for a yes or a tap; nil when none
         #if os(macOS)

@@ -658,6 +658,14 @@ struct CallView: View {
                             .accessibilityIdentifier("keepAwake")
                     }
                     #endif
+                    UpdateLine(status: status).padding(.leading, 18)  // once after Pointe on the Mac changed version
+                    #if os(iOS)  // the Mac app says it in its window's version line (VersionCheck)
+                    if let older = UpdateNotice.appOlder(app: AppVersion.short, status: status) {
+                        Text(older).font(.brand(.caption)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, 18)
+                            .accessibilityIdentifier("appOlder")
+                    }
+                    #endif
                     if let n = status?.voice_lock?.ignored?.count, n > 0 {  // its own line: beside the state it wrapped the line above
                         Button { showIgnored = true } label: {
                             Text(VoiceLockCopy.ignored(n)).font(.brand(.caption)).foregroundStyle(Brand.muted).underline(color: Brand.lineStrong)

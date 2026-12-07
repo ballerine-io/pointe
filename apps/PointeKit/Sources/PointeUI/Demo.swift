@@ -14,7 +14,7 @@ struct Demo {
                        newSession, startPending, longTalk,
                        nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working, addressed,
                        direct, directRTL, directWorking,
-                       scopedYes, attachPending, attachChoose }
+                       scopedYes, attachPending, attachChoose, updated, appOlder }
     let screen: Screen
     let status: API.Status
     var notes: [API.Note] = []
@@ -36,6 +36,12 @@ struct Demo {
         if let status = given("-demoStatus", API.Status.self) { demo = Demo(screen: demo.screen, status: status, notes: demo.notes) }
         if let notes = given("-demoNotes", [API.Note].self) { demo.notes = notes }
         demo.noCall = args.contains("-demoNoCall")
+        // The version this app last said "Pointe was updated" for, set once at launch (UpdateLine.swift): a plain
+        // -pointe.updated.seen would hold for the whole run, and Dismiss could not change it. "" is a first look.
+        if let at = args.firstIndex(of: "-demoUpdateSeen"), args.indices.contains(at + 1) {
+            if args[at + 1].isEmpty { UserDefaults.standard.removeObject(forKey: UpdateNotice.key) }
+            else { UserDefaults.standard.set(args[at + 1], forKey: UpdateNotice.key) }
+        }
         return demo
         #else
         return nil
@@ -138,8 +144,16 @@ struct Demo {
         case .nightShiftStart, .nightShift, .nightShiftLedger, .nightShiftPending: nightShiftJSON(screen)  // NightShift.swift
         case .scopedYes: scopedYesJSON  // ScopedYes.swift
         case .attachPending, .attachChoose: attachJSON(choose: screen == .attachChoose)  // NewSession.swift
+        case .updated: withVersion("0.13.0", line: true)  // UpdateLine.swift
+        case .appOlder: withVersion("0.99.0", line: false)
         default: callJSON
         }
+    }
+
+    /// The call, from a Mac that runs `version`, with its CHANGELOG.md line when `line`.
+    private static func withVersion(_ version: String, line: Bool) -> String {
+        let changelog = line ? #"{"version": "\#(version)", "subject": "The inbox on the iPhone, and a line when Pointe was updated", "anchor": "013-beta"}"# : "null"
+        return #"{"version": "\#(version)", "changelog": \#(changelog), "# + String(callJSON.drop { $0 != "{" }.dropFirst())
     }
 
     static let pairing = Pairing(host: "demo.invalid", port: 7443, fingerprint: String(repeating: "0", count: 64),

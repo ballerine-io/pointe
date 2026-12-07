@@ -26,6 +26,22 @@ final class MacParityUITests: XCTestCase {
 
     @MainActor private func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// The window says it as the page and the iPhone do, once after Pointe on this Mac changed version.
+    @MainActor func testAfterAnUpdateTheWindowSaysSoOnceAndDismissKeepsItAway() {
+        launch("updated", ["-demoUpdateSeen", "0.12.6"])
+        let line = any("updateLineText")
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        XCTAssertTrue(said(line).contains("Pointe was updated to 0.13.0: The inbox on the iPhone"), said(line))
+        XCTAssertTrue(any("updateWhatsNew").exists, "What's new")
+        shot("update-line-light")
+        any("updateDismiss").click()
+        XCTAssertTrue(any("updateLine").waitForNonExistence(timeout: 5), "dismissed")
+        app.terminate()
+        launch("updated")
+        sleep(1)
+        XCTAssertFalse(any("updateLine").exists, "remembered: not said again")
+    }
+
     /// Words on screen, under `root`: macOS gives a text its words as its value, and some elements as their label.
     @MainActor private func text(_ words: String, in root: XCUIElement? = nil) -> XCUIElement {
         (root ?? app).descendants(matching: .any).matching(NSPredicate(format: "value == %@ OR label == %@", words, words)).firstMatch
