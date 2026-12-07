@@ -3,13 +3,13 @@ install"; README, Install): CI's nightly clean-install job runs it on fresh macO
 vendor call. The workflow runs install.sh itself, exactly as a user would; this checks everything after it:
 
 1. `pointe version` says the version installed.
-2. `pointe open` starts Pointe and opens the page. The system's opener (`open` on a Mac, `xdg-open` on Linux) and, on
-   a Mac, `osascript` are stand-ins that write down what they were asked, so no window opens and no key page is
-   visited; the page goes to the browsers below instead.
+2. `pointe open` starts Pointe and opens the page. The system's opener (`open` on a Mac, `xdg-open` on Linux) is a
+   stand-in that writes down the address, so no window opens; the page goes to the browsers below instead.
 3. The page, in headless Chrome (and Firefox through geckodriver on Linux, where it is often the default browser): the
    address `pointe open` gave reaches the page (the page key's cookie), it shows the first-run screen ("Add a voice"),
-   and its first action works: on a Mac it opens the key window (asked of `pointe key`, which the stand-ins record);
-   elsewhere it says the command to type.
+   and its first action works: elsewhere than a Mac it says the command to type; on a Mac it asks this Mac for the key
+   window, and that request is answered here (the window is a system dialog nobody on a runner answers, and it would
+   open the vendor's key page): the page says the window opened.
 4. `pointe doctor` is clean but for the missing key, and says nothing of a Mac on Linux.
 5. `pointe uninstall --yes` leaves nothing: no folder, command, unit, login item, process or listening port of Pointe.
    The login Keychain is compared before and after by the workflow itself (as the keychain-macos job does).
@@ -54,13 +54,12 @@ def run(args: list[str], env: dict | None = None, timeout: int = 300) -> subproc
 
 
 def stand_ins(where: Path) -> tuple[dict, Path]:
-    """`open`, `xdg-open` and `osascript` that write their arguments to a log and do nothing else."""
+    """`open` and `xdg-open` that write their arguments to a log and do nothing else."""
     where.mkdir(parents=True, exist_ok=True)
     log = where / "asked.log"
-    for name in ("open", "xdg-open", "osascript"):
+    for name in ("open", "xdg-open"):
         script = where / name
-        script.write_text(f'#!/bin/sh\nprintf "%s %s\\n" "{name}" "$*" >> "{log}"\n'
-                          + ('exit 1\n' if name == "osascript" else 'exit 0\n'))  # the key window: closed, nothing typed
+        script.write_text(f'#!/bin/sh\nprintf "%s %s\\n" "{name}" "$*" >> "{log}"\nexit 0\n')
         script.chmod(0o755)
     env = os.environ.copy()
     env["PATH"] = f"{where}:{env['PATH']}"
@@ -78,9 +77,14 @@ def page_address(log: Path) -> str:
 # ---------- the page ----------
 
 FIRST_RUN = """(() => { const t = document.getElementById('connect-title'), b = document.getElementById('connectbtn');
+  const chain = []; for (let x = b; x; x = x.parentElement) { const cs = getComputedStyle(x);
+    if (cs.visibility !== 'visible' || cs.display === 'none' || cs.opacity === '0') chain.push([x.id || x.tagName, cs.visibility, cs.display, cs.opacity]); }
+  const r = b ? b.getBoundingClientRect() : {};
   return {title: t ? t.textContent : null, button: b ? b.textContent.trim() : null,
           shown: !!b && b.getClientRects().length > 0 && getComputedStyle(b).visibility === 'visible',
-          needsKey: document.body.textContent.includes('Open this page with bin/voice-open')}; })()"""
+          needsKey: document.body.textContent.includes('Open this page with bin/voice-open'),
+          why: chain, rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)], body: document.body.className,
+          size: [innerWidth, innerHeight]}; })()"""
 PROBLEM = "(document.getElementById('problem') || {}).textContent || ''"
 EXPECT = ("A window opened on the Mac: paste the key there." if MAC
           else "In a terminal on this machine: pointe key gemini")
@@ -100,8 +104,26 @@ async def chrome(address: str, out: Path) -> dict:
         page = Chrome(browser.ws)
         await page.cdp("Page.enable")
         await page.cdp("Runtime.enable")
+        if MAC:  # the key window is a system dialog nobody on a runner answers, and its page is the vendor's: answered here
+            await page.cdp("Fetch.enable", {"patterns": [{"urlPattern": "*/voice/key"}]})
+            asked = []
+
+            def on_paused(msg):
+                if msg.get("method") != "Fetch.requestPaused":
+                    return
+                params = msg["params"]
+                asked.append(params["request"].get("postData", ""))
+                asyncio.ensure_future(page.cdp("Fetch.fulfillRequest", {"requestId": params["requestId"], "responseCode": 200,
+                                                                       "responseHeaders": [{"name": "content-type", "value": "application/json"}],
+                                                                       "body": "eyJvayI6IHRydWV9"}))  # {"ok": true}
+            page.on(on_paused)
         await page.cdp("Page.navigate", {"url": address})
-        return await _first_run(lambda js: page.eval(js), lambda: page.eval("document.getElementById('connectbtn').click(); true"))
+        got = await _first_run(lambda js: page.eval(js), lambda: page.eval("document.getElementById('connectbtn').click(); true"))
+        shot = (await page.cdp("Page.captureScreenshot", {"format": "png"}))["data"]
+        (out / "chrome-first-run.png").write_bytes(__import__("base64").b64decode(shot))
+        if MAC:
+            got["asked"] = asked
+        return got
 
 
 async def _first_run(ev, click) -> dict:
@@ -206,8 +228,8 @@ def leftovers() -> list[str]:
         if s.connect_ex(("127.0.0.1", 7860)) == 0:
             left.append("port 7860 still listens")
     skip = [CHECKOUT, HOME / ".cache" / "uv", Path(os.environ.get("RUNNER_TEMP", "/nonexistent")), Path(tempfile.gettempdir())]
-    if os.environ.get("GITHUB_ACTIONS"):  # the runner's own work area: the checkout, named after the repository, and its map
-        skip.append(HOME / "work")
+    if os.environ.get("GITHUB_ACTIONS"):  # the runner's own: the checkout (named after the repository), its map, its tools
+        skip += [HOME / "work", HOME / "actions-runner"]
     for root, dirs, files in os.walk(HOME):
         here = Path(root)
         if any(here == s or s in here.parents for s in skip):
@@ -216,7 +238,7 @@ def leftovers() -> list[str]:
         if here.name in ("Library",) and here.parent == HOME:  # the Mac's Library: only the places Pointe uses, above
             dirs[:] = [d for d in dirs if d in ("Application Support", "Preferences", "Logs", "Caches")]
         for name in dirs + files:
-            if re.search(r"^(pointe|claude-voice)|pointe\.(plist|log)$", name, re.I):
+            if re.search(r"^(pointe|claude-voice)([._-]|$)|pointe\.(plist|log)$", name, re.I):  # not "pointer-policies.h"
                 left.append(str(here / name))
     return left
 
@@ -254,9 +276,10 @@ def main() -> int:
             check(first.get("title") == ADD_A_VOICE and first.get("shown"), f"{name}: the address reaches the page's first run, {ADD_A_VOICE!r}",
                   json.dumps(first))
             check(EXPECT in got["after"], f"{name}: its first action, {ADD_A_VOICE!r}, does what it says", got["after"][:200])
-        if MAC:
-            log = asked.read_text() if asked.exists() else ""
-            check("aistudio.google.com" in log and "osascript" in log, "the key page and the key window were asked for (stand-ins)", log[-300:])
+            if MAC and name == "chrome":
+                check(got.get("asked") == ['{"vendor":"gemini"}'], "chrome: Add a voice asks this Mac for the Gemini key window",
+                      json.dumps(got.get("asked")))
+
 
     doctor = run([str(POINTE), "doctor"], timeout=180)
     said = doctor.stdout + doctor.stderr
