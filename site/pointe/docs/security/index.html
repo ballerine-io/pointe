@@ -1488,7 +1488,8 @@ uses.</p>
   voice showed: the last ten reports' files, inside each session's
   folder only. Either way the daemon never takes a path from the caller, shows only tools that ran (never a tool still
   waiting for approval), refuses files outside the session's folder after resolving symlinks, hidden files and
-  secret-looking names (<code>.env*</code>, <code>*.pem</code>, <code>*secret*</code>, <code>*key*</code>, <code>id_*</code>, <code>*credential*</code>, ...), binary files and files over
+  secret-looking names (<code>.env*</code>, <code>*.pem</code>, <code>*secret*</code>, <code>*key*</code>, <code>id_*</code>, <code>*credential*</code>, <code>*token*</code>, <code>auth.json</code>,
+  <code>htpasswd</code>, <code>*.tfstate</code>, ...), binary files and files over
   512 kB, and masks secret-looking values (known token shapes, private keys, <code>name = "..."</code> and unquoted <code>name: value</code> for secret-like names, URL
   passwords, and the values of this machine's own key variables) in file lines, diffs, test output and commands.
   Diffs read <code>HEAD</code> with <code>git cat-file</code>, never <code>git diff</code>, so a repository's filters and diff drivers do not run.

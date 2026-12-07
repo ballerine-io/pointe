@@ -180,8 +180,10 @@ Once on, a leaked phone key can read what the voice showed: the last ten sets' f
 </li>
 <li>
 <p>Files outside the session's folder after resolving symlinks; hidden files; secret-looking names (<code>.env*</code>, <code>*.pem</code>,
-  <code>*secret*</code>, <code>*key*</code>, <code>id_*</code>, <code>*credential*</code>, <code>*password*</code>, <code>*.p12</code>, <code>*.pfx</code>, keystores, <code>.netrc</code>, <code>.npmrc</code>,
-  <code>.pgpass</code>, in any folder or the file name). <code>*key*</code> is literal, so <code>keyboard.ts</code> is refused too.</p>
+  <code>*secret*</code>, <code>*key*</code>, <code>id_*</code>, <code>*credential*</code>, <code>*password*</code>, <code>*token*</code>, <code>*.p12</code>, <code>*.pfx</code>, keystores, <code>.netrc</code>, <code>.npmrc</code>,
+  <code>.pgpass</code>, <code>htpasswd</code>, Terraform state and variables (<code>*.tfstate</code>, <code>*.tfvars</code>), and a data file named for auth
+  (<code>auth.json</code>, <code>*auth*.yml</code>, <code>.toml</code>, <code>.ini</code>, <code>.conf</code>, <code>.txt</code>), in any folder or the file name). <code>*key*</code> and <code>*token*</code>
+  are literal, so <code>keyboard.ts</code> and <code>tokenizer.py</code> are refused too; <code>auth.py</code> is code, and is shown.</p>
 </li>
 <li>
 <p>Binary files and files over 512 kB.</p>

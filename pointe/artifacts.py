@@ -47,8 +47,11 @@ _FAIL_LINE = re.compile(r"AssertionError|^E\s{2,}|\bFAILED\b|--- FAIL|\bFAIL\b|\
 _PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-][\w.-]*\.(?:py|ts|tsx|js|jsx|mjs|cjs|go|rb|rs|java|kt|swift|c|h|cc|cpp|"
                    r"cs|php|json|yaml|yml|toml|sql|sh|md|html|css|scss|vue|svelte))\b")
 # Secret-looking names (any folder or the file): the plan's list plus the usual credential stores.
+# `*auth*` only as a data file: auth.py and oauth/flow.go are code about signing in, and are shown.
 _SECRET_NAMES = (".env*", "*.pem", "*secret*", "*key*", "id_*", "*credential*", "*password*", "*.p12", "*.pfx",
-                 "*.keystore", "*.jks", "*.kdbx", "*.ovpn", ".netrc", ".npmrc", ".pgpass", "*.gpg", "*.asc")
+                 "*.keystore", "*.jks", "*.kdbx", "*.ovpn", ".netrc", ".npmrc", ".pgpass", "*.gpg", "*.asc",
+                 "*token*", "*auth*.json", "*auth*.y*ml", "*auth*.toml", "*auth*.ini", "*auth*.conf", "*auth*.txt",
+                 "*htpasswd*", "*.tfstate", "*.tfstate.*", "*.tfvars")
 
 
 # ---------- collecting a turn ----------

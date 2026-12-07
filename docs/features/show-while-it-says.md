@@ -46,8 +46,10 @@ Once on, a leaked phone key can read what the voice showed: the last ten sets' f
 - The daemon never takes a path from the caller: it renders only what a report put on screen, from its own record of
   the last ten sets.
 - Files outside the session's folder after resolving symlinks; hidden files; secret-looking names (`.env*`, `*.pem`,
-  `*secret*`, `*key*`, `id_*`, `*credential*`, `*password*`, `*.p12`, `*.pfx`, keystores, `.netrc`, `.npmrc`,
-  `.pgpass`, in any folder or the file name). `*key*` is literal, so `keyboard.ts` is refused too.
+  `*secret*`, `*key*`, `id_*`, `*credential*`, `*password*`, `*token*`, `*.p12`, `*.pfx`, keystores, `.netrc`, `.npmrc`,
+  `.pgpass`, `htpasswd`, Terraform state and variables (`*.tfstate`, `*.tfvars`), and a data file named for auth
+  (`auth.json`, `*auth*.yml`, `.toml`, `.ini`, `.conf`, `.txt`), in any folder or the file name). `*key*` and `*token*`
+  are literal, so `keyboard.ts` and `tokenizer.py` are refused too; `auth.py` is code, and is shown.
 - Binary files and files over 512 kB.
 - Secret-looking values are masked in file lines, diffs, test output and commands: known token shapes, private-key
   blocks, URL passwords, quoted or env-style values of secret-like names, and the values of this machine's own key

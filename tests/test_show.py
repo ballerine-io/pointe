@@ -242,6 +242,21 @@ def test_hidden_and_secret_looking_paths_are_refused(tmp_path, name):
     assert artifacts.refused(str(root / name), str(root))
 
 
+@pytest.mark.parametrize("name", ["tokens.txt", "github_token", "auth.json", "auth.yaml", "oauth.toml", "htpasswd",
+                                  "prod.tfstate", "terraform.tfstate.backup", "prod.tfvars", "config/gh/auth.yml"])
+def test_token_auth_and_infrastructure_state_files_are_refused(tmp_path, name):
+    """A bare 40-hex token in tokens.txt, auth.json, htpasswd and a Terraform state file
+    were shown whole and unmasked, on the page and, with show.on_phone, on the phone."""
+    root = repo(tmp_path)
+    assert artifacts.refused(str(root / name), str(root)), name
+
+
+@pytest.mark.parametrize("name", ["auth.py", "auth_service.ts", "author.md", "oauth/flow.go"])
+def test_code_about_authentication_is_still_shown(tmp_path, name):
+    root = repo(tmp_path)
+    assert artifacts.refused(str(root / name), str(root)) is None, name
+
+
 def test_outside_the_project_a_dotdot_and_a_symlink_out_are_refused(tmp_path):
     root = repo(tmp_path)
     outside = tmp_path / "elsewhere.py"
