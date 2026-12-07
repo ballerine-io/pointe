@@ -1,0 +1,73 @@
+"""What a person sees while the page loads and its data arrives (page_rig.BLINK, from the page's first frame): nothing
+shown empty and then filled, no program placeholder, no element jumping more than 8 px after it was drawn, no button
+enabled before the data that decides it. With the Mac's first status 1 s late, and with every answer 2 s late.
+
+uv run pytest -q --runslow tests/test_page_blinks.py
+"""
+
+import asyncio
+import os
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from page_rig import BLINK, CHROME, Browser, StubMac, blinks, fixture  # noqa: E402
+
+pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
+
+LIVE = "call.state = 'live'; call.rtt = 23; render(); true"
+
+
+def _status(**extra) -> dict:
+    s = fixture(sessions=3, machines=2, talk=3, approval=bool(extra.pop("approval", False)),
+                connected=bool(extra.pop("connected", False)))
+    s.update(extra)
+    s["version"] = "0.13.0"
+    return s
+
+
+def watch(action: str | None = None, status: dict | None = None, width: int = 1440, slow: bool = False,
+          dark: bool = False, after: float = 2.5) -> dict:
+    """Loads the page with BLINK running from its first frame (the first status 1 s late, or every answer 2 s late
+    when `slow`), does `action` (JavaScript, or UPDATE / OFFLINE) once the first status came, and returns what BLINK saw."""
+    async def run():
+        stub = await StubMac().start()
+        stub.status = status or _status()
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 900,
+                                                                       "deviceScaleFactor": 1, "mobile": False})
+                await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark" if dark else "light"}]})
+                await page.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": BLINK})
+                if slow:
+                    stub.delay = 2.0
+                else:
+                    stub.first_status_delay, stub.status_hits = 1.0, 0
+                await page.cdp("Page.navigate", {"url": stub.url})
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline and not await page.eval("!!(window.__blink && window.__blink.statusFrame)"):
+                    await asyncio.sleep(0.1)
+                await asyncio.sleep(0.8)
+                if action == "UPDATE":
+                    stub.status["version"] = "0.13.1"
+                elif action == "OFFLINE":
+                    await page.eval("window.fetch = () => Promise.reject(new TypeError('Failed to fetch')); true")
+                elif action:
+                    await page.eval(action)
+                await asyncio.sleep(after + (2.0 if slow else 0.0))
+                return await blinks(page)
+        finally:
+            await stub.stop()
+    return asyncio.run(run())
+
+
+# ---------- each blink found by the sweep, fixed ----------
+
+@pytest.mark.parametrize("slow", [False, True], ids=["first-late", "slow"])
+def test_the_context_button_is_never_shown_empty_before_the_first_status(slow):
+    got = watch(slow=slow)
+    assert "#ctx" not in got["blanks"] and "#ctx" not in got["early"], got
