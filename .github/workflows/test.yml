@@ -28,6 +28,28 @@ jobs:
         with:
           name: timing-offline
           path: timing/
+  # This repository is public (tools/public_hygiene.py): no planning notes, decision records or local paths in a tracked
+  # file, or in the commit messages this push or pull request adds. Seconds, no dependencies.
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: No planning notes, decision records or local paths in tracked files or new commit messages
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        # A push names the commits it added (BEFORE..HEAD); a new branch has no BEFORE, so its commits not on main.
+        run: |
+          if [ "$EVENT" = pull_request ]; then span="$BASE..$HEAD"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then span="$BEFORE..$HEAD"
+          else span="origin/main..$HEAD"; fi
+          python3 -I tools/public_hygiene.py --messages "$span"
   # The page (pointe/ui.html) in the runner's headless Chrome (tests/page_rig.py), beside offline: each test starts a
   # browser, and together they take longer than the rest of the suite.
   page:

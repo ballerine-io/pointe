@@ -1,7 +1,6 @@
 # Attention items: the schema and the event stream
 
-**Frozen 2026-12-06, third version** (Track B0, launch release item L1; the first version of the same day was revised
-after an independent review: claim before delivery, `session_id`, `epoch`, fixed words in the file, one writer. The
+**Frozen 2026-12-06, third version** (the first version of the same day was revised after a review: claim before delivery, `session_id`, `epoch`, fixed words in the file, one writer. The
 third, after a second review: a claim is given up however a delivery ends, a commit names the claim's decision, a
 permission replaced by another action is handed back, a digest with no item is refused, fixed words whoever opens a
 reported item, a key kept whole, and the lock checked at each write). The sinks, `pointe mcp`, the first screen,

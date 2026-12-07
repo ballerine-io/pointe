@@ -22,6 +22,9 @@ file adds what an agent editing the repository must do.
 - Commits: `git commit -s` (DCO; `dco.yml` fails a pull request without it). Subjects in plain prose, like the log.
 - `tests/`, `bench/`, `evals/` and docs hold synthetic data only: invented names, companies, paths, transcripts, keys.
   Nothing from a real session, no personal data, nothing Ballerine-internal.
+- This repository is public, and so is every branch and commit message: they describe the product, never plans, who
+  decided what, or a path on your machine. `python3 -I tools/public_hygiene.py --messages origin/main..HEAD` before a
+  push; CI's `hygiene` job runs the same.
 - A rule the bot must follow lives in code with a test (`pointe/guards.py`, `pointe/daemon.py`), never only in a prompt. A bug fix
   starts with the failing test.
 - Secrets reach only the one process that needs them, from the Keychain or its environment: never a file, a commit, a
