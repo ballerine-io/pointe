@@ -1442,8 +1442,8 @@ class HostSide:
             proc = None
             try:
                 proc = await asyncio.create_subprocess_exec(
-                    "git", "-C", session.cwd, "ls-files", stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.DEVNULL, env=childenv.child_env())
+                    *childenv.git_argv("-C", session.cwd, "ls-files"), stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.DEVNULL, env=childenv.git_env())
                 out, _ = await asyncio.wait_for(proc.communicate(), 5)
             except (OSError, asyncio.TimeoutError):
                 return

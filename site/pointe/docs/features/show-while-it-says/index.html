@@ -193,7 +193,10 @@ Once on, a leaked phone key can read what the voice showed: the last ten sets' f
 </li>
 <li>
 <p>Diffs are made from <code>HEAD</code> with <code>git cat-file</code> and Python's <code>difflib</code>, never <code>git diff</code>, so a repository's filters and
-  diff drivers (which are code) never run. Outside a repository there is no diff view, only the file.</p>
+  diff drivers (which are code) never run. Nor does any other command a repository's config names (a file-system
+  monitor, hooks, a promisor remote's fetch): git runs with each turned off and no protocol allowed
+  (<code>childenv.git_argv</code>, <code>childenv.git_env</code>), so a <code>.git</code> an agent wrote by hand runs nothing. Outside a repository
+  there is no diff view, only the file.</p>
 </li>
 </ul>
 <h2 id="tests">Tests</h2>

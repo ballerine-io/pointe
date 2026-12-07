@@ -53,7 +53,10 @@ Once on, a leaked phone key can read what the voice showed: the last ten sets' f
   blocks, URL passwords, quoted or env-style values of secret-like names, and the values of this machine's own key
   variables.
 - Diffs are made from `HEAD` with `git cat-file` and Python's `difflib`, never `git diff`, so a repository's filters and
-  diff drivers (which are code) never run. Outside a repository there is no diff view, only the file.
+  diff drivers (which are code) never run. Nor does any other command a repository's config names (a file-system
+  monitor, hooks, a promisor remote's fetch): git runs with each turned off and no protocol allowed
+  (`childenv.git_argv`, `childenv.git_env`), so a `.git` an agent wrote by hand runs nothing. Outside a repository
+  there is no diff view, only the file.
 
 ## Tests
 

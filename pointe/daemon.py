@@ -8553,10 +8553,9 @@ _NAME_NOISE = re.compile(r"^(?:session|answer)\s*:\s*|\s*\[[^\]]*\]\s*$|[*`'\"]"
 
 
 def _git_files(cwd: str, timeout: float) -> str:
-    """A repo's own config can run code (core.fsmonitor), and any directory may register: that code gets no keys."""
-    env = childenv.child_env()
-    return subprocess.run(["git", "-c", "core.fsmonitor=false", "ls-files", "-z"], cwd=cwd, env=env, capture_output=True, text=True,
-                          timeout=timeout).stdout
+    """Any directory may register, and an agent can write its repository's config: none of its commands run."""
+    return subprocess.run(childenv.git_argv("ls-files", "-z"), cwd=cwd, env=childenv.git_env(), capture_output=True,
+                          text=True, timeout=timeout).stdout
 
 
 REMOTE_FILE_CHARS, REMOTE_FILES_CHARS = 80, 2000

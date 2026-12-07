@@ -246,10 +246,8 @@ def safe_command(command: str) -> str:
 # ---------- rendering ----------
 
 def _git(cwd: str, *args: str) -> subprocess.CompletedProcess:
-    """A repo's own config can run code (core.fsmonitor), and any folder may register: that code gets no keys."""
-    env = {k: v for k, v in childenv.child_env().items() if not k.startswith("GIT_")}
-    return subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", *args], cwd=cwd, env=env,
-                          capture_output=True, timeout=GIT_TIMEOUT)
+    """An agent can write the repository's config: none of its commands run (childenv.git_argv)."""
+    return subprocess.run(childenv.git_argv("-c", "core.quotepath=false", *args), cwd=cwd, env=childenv.git_env(), capture_output=True, timeout=GIT_TIMEOUT)
 
 
 def _diff(path: str, cwd: str, now_text: str) -> str | None:

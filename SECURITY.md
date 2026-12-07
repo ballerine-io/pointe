@@ -1024,6 +1024,12 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
   512 kB, and masks secret-looking values (known token shapes, private keys, `name = "..."` and unquoted `name: value` for secret-like names, URL
   passwords, and the values of this machine's own key variables) in file lines, diffs, test output and commands.
   Diffs read `HEAD` with `git cat-file`, never `git diff`, so a repository's filters and diff drivers do not run.
+  An agent that may only write files can make a `.git` of its own, whose config names a command (a file-system
+  monitor, a hooks path, a promisor remote that fetches through `remote.<name>.uploadpack`). Every git Pointe runs on a
+  session's folder (this diff, the branch name, the file list for routing) runs none of them: the command line turns
+  each off, no protocol is allowed (`GIT_ALLOW_PROTOCOL` empty, which a repository's `protocol.<name>.allow` cannot
+  undo), lazy fetch is off (`GIT_NO_LAZY_FETCH`), and no system or global config is read (`childenv.git_argv`,
+  `childenv.git_env`; `tests/test_git_runs_nothing.py`).
 - **Approve needs Face ID** or the passcode in the app; deny never does. One opt-in exception: with "Approve from notifications"
   on (`alerts.watch_approve`, off by default; the app asks for Face ID to turn it on), a notification's Approve needs an
   unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead. The daemon accepts it (`via: "notification"`) only for a request it can

@@ -1484,7 +1484,13 @@ uses.</p>
   secret-looking names (<code>.env*</code>, <code>*.pem</code>, <code>*secret*</code>, <code>*key*</code>, <code>id_*</code>, <code>*credential*</code>, ...), binary files and files over
   512 kB, and masks secret-looking values (known token shapes, private keys, <code>name = "..."</code> and unquoted <code>name: value</code> for secret-like names, URL
   passwords, and the values of this machine's own key variables) in file lines, diffs, test output and commands.
-  Diffs read <code>HEAD</code> with <code>git cat-file</code>, never <code>git diff</code>, so a repository's filters and diff drivers do not run.</p>
+  Diffs read <code>HEAD</code> with <code>git cat-file</code>, never <code>git diff</code>, so a repository's filters and diff drivers do not run.
+  An agent that may only write files can make a <code>.git</code> of its own, whose config names a command (a file-system
+  monitor, a hooks path, a promisor remote that fetches through <code>remote.&lt;name&gt;.uploadpack</code>). Every git Pointe runs on a
+  session's folder (this diff, the branch name, the file list for routing) runs none of them: the command line turns
+  each off, no protocol is allowed (<code>GIT_ALLOW_PROTOCOL</code> empty, which a repository's <code>protocol.&lt;name&gt;.allow</code> cannot
+  undo), lazy fetch is off (<code>GIT_NO_LAZY_FETCH</code>), and no system or global config is read (<code>childenv.git_argv</code>,
+  <code>childenv.git_env</code>; <code>tests/test_git_runs_nothing.py</code>).</p>
 </li>
 <li>
 <p><strong>Approve needs Face ID</strong> or the passcode in the app; deny never does. One opt-in exception: with "Approve from notifications"
