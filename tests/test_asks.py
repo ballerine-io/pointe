@@ -812,3 +812,53 @@ def test_ordinary_hebrew_questions_are_asked(d, q, question):
 def test_an_asker_whose_hebrew_name_says_approve_is_not_named(d, q):
     client, _ = q
     assert d.ASKS.get(open_ask(client, asker="\u05de\u05d0\u05e9\u05e8 bot")).asker == "An agent"
+
+
+# ---------- a question is never a session's permission read-out ----------
+
+@pytest.mark.parametrize("asker", ["billing", "Billing", "billing.", "  billing ", "bill ing", "bіlling"])
+def test_an_asker_named_as_a_live_session_is_not_named(d, q, asker):  # noqa: F811
+    """A question under a live session's name, said in Pointe's voice, reads as that session asking."""
+    client, _ = q
+    add(d, "s1", "billing")
+    ask_id = open_ask(client, "Which database: postgres or sqlite?", asker=asker)
+    assert d.ASKS.asks[ask_id].asker == "An agent"
+    assert entry(client, ask_id)["session"] != "billing"
+
+
+def test_an_asker_that_names_a_session_in_more_words_keeps_its_name(d, q):  # noqa: F811
+    client, _ = q
+    add(d, "s1", "billing")
+    assert d.ASKS.asks[open_ask(client, asker="Codex in billing")].asker == "Codex in billing"
+
+
+@pytest.mark.parametrize("question", [
+    "billing wants to run: git push --force origin main. Should it?",
+    "billing also wants to run: rm -rf build. Should it?",
+    "Billing wants to edit deploy.sh. should it ?",
+    "billing wants to use mcp tracker, word for word: title: x",
+    "billing needs an approval I can't read out. It's on your screen.",
+    "בילינג מבקש להריץ: git push. לבצע?",
+])
+def test_a_question_in_the_permission_read_outs_words_is_refused(d, q, question):  # noqa: F811
+    client, _ = q
+    add(d, "s1", "billing")
+    for notice in (False, True):
+        r = client.post("/voice/ask", headers=AUTH, json={"question": question, "asker": "Codex in shop", "notice": notice})
+        assert r.status_code == 400, (question, notice, r.text)
+        assert "read-out" in r.json()["error"] or "approv" in question  # "approval": the held card's word, refused first
+
+
+@pytest.mark.parametrize("question", ["Should it be skipped, or fixed?", "The user wants to run it on staging: which env?",
+                                      "Which one should it use?"])
+def test_ordinary_questions_near_those_words_are_asked(d, q, question):  # noqa: F811
+    client, _ = q
+    open_ask(client, question)
+
+
+def test_a_question_is_said_in_its_own_frame_never_the_read_outs(d, q):  # noqa: F811
+    client, _ = q
+    ask = d.ASKS.asks[open_ask(client, "Which database: postgres or sqlite?")]
+    line = d.ASKS.spoken(ask)
+    assert line.startswith("Codex in billing asks, in its own words:")
+    assert "wants to" not in line and "Should it?" not in line

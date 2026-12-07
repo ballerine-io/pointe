@@ -11456,7 +11456,8 @@ SINKS = sinks.install(app, SimpleNamespace(reader=ATTENTION.reader(), prefs=PREF
 # The inbox as data and the screens' heartbeat (inbox.py, presence.py): `pointe inbox` and any screen read it.
 presence.install(app, lambda: PRESENCE, lambda: PREFS)
 # Questions an agent asks through `pointe mcp` (asks.py): reported items, answered by words on a screen or by voice.
-ASKS = asks.install(app, SimpleNamespace(store=lambda: ATTENTION, token=lambda: TOKEN, said=lambda a: _ask_said(a)))
+ASKS = asks.install(app, SimpleNamespace(store=lambda: ATTENTION, token=lambda: TOKEN, said=lambda a: _ask_said(a),
+                                         sessions=lambda: [s.name for s in REGISTRY.sessions.values()]))
 
 
 def _voice_mouth() -> str:

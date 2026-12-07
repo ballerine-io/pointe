@@ -218,7 +218,10 @@ What keeps it safe:
   folder named "allowlist" keeps its name), and so is a name that starts as "Pointe". The same holds in Hebrew: "to
   approve", "will you approve", "to allow" and their kin are refused in a question; the words for "possible",
   "confirmation", "which" and "postpone" are not, as ordinary questions use them, but any form is refused in a choice
-  or a name. A permission to run something
+  or a name. A question (or a message) is never a session's permission read-out: one in that read-out's own words
+  ("Should it?", "word for word", "wants to run:", the Hebrew "לבצע?", or a session's name on the voice followed by
+  "wants to") is refused, and an agent named only as a session on the voice is shown as "An agent", so Pointe never
+  says "billing wants to run … Should it?" for a question. A permission to run something
   stays the agent's own prompt, which Pointe holds for you as before. The card says your answer goes back as words and
   Pointe does not check what the agent does next.
 - **The agent's words are data.** A question is at most 500 characters and up to 6 choices of 80. The voice model
