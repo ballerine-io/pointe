@@ -41,7 +41,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | A new line in a typed message: Enter sends; Shift+Enter, Option+Enter, or New line on the iPhone <br>`call.newline` | yes `ui.html:3748` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:295` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:271` | yes (the page) |
 | A typed line shows at once, Sending then Sent; one the Mac did not take can be sent again <br>`call.type-sending` | yes `ui.html:3707` | yes `apps/PointeKit/Sources/PointeUI/Outbox.swift:71` | yes `apps/PointeKit/Sources/PointeUI/Outbox.swift:71` | yes (the page) |
 | Fix what was heard in a line of yours <br>`call.correct` | yes `ui.html:3698` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:217` | yes `apps/PointeKit/Sources/PointeUI/Conversation.swift:217` | yes (the page) |
-| Clean up my words <br>`call.polish` | yes `ui_quick.html:121` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:210` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:210` | yes (the page) |
+| Clean up my words <br>`call.polish` | yes `ui_quick.html:123` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:210` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:210` | yes (the page) |
 | The daemon's last problem (a refused key, a vendor down) on screen <br>`call.problem` | yes `ui.html:1832` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:168` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:168` | yes (the page) |
 | Hebrew lines read right to left <br>`call.rtl` | yes `ui.html:1269` | yes `apps/PointeKit/Sources/PointeUI/TextDirection.swift:6` | yes `apps/PointeKit/Sources/PointeUI/TextDirection.swift:6` | yes (the page) |
 | How full the voice model's context is <br>`call.context` | yes `ui.html:1241` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:513` | yes `apps/PointeKit/Sources/PointeUI/Sessions.swift:513` | yes (the page) |
@@ -67,10 +67,10 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 
 | Feature | Page | iPhone | Mac | Linux hub |
 |---|---|---|---|---|
-| Reply length: Brief, Concise, Detailed or Thorough, a tap away, with a line on what each does <br>`quick.length` | yes `ui_quick.html:110` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:243` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:386` | yes (the page) |
-| Speaking speed, 0.8× to 1.5×, this device's own, on every voice: Pointe makes it itself, with the pitch kept <br>`quick.speed` | yes `ui_quick.html:113` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:254` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:406` | yes (the page) |
-| Clean up my words and Whisper as switches in the row, their state never colour alone <br>`quick.toggles` | yes `ui_quick.html:121` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:264` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:410` | yes (the page) |
-| A change by voice glows on its chip <br>`quick.glow` | yes `ui_quick.html:179` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:345` | yes (the page) |
+| Reply length: Brief, Concise, Detailed or Thorough, a tap away, with a line on what each does <br>`quick.length` | yes `ui_quick.html:112` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:243` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:386` | yes (the page) |
+| Speaking speed, 0.8× to 1.5×, this device's own, on every voice: Pointe makes it itself, with the pitch kept <br>`quick.speed` | yes `ui_quick.html:115` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:254` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:406` | yes (the page) |
+| Clean up my words and Whisper as switches in the row, their state never colour alone <br>`quick.toggles` | yes `ui_quick.html:123` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:264` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:410` | yes (the page) |
+| A change by voice glows on its chip <br>`quick.glow` | yes `ui_quick.html:185` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:345` | yes (the page) |
 | On a narrow screen the row keeps its values: the page moves it to More, the Mac drops the words <br>`quick.narrow` | yes `ui.html:5814` | n/a | yes `apps/macos/PointeMac/Bubble.swift:187` | yes (the page) |
 | A Quick button in the iPhone's header, with a dot while a quick setting is off its default <br>`quick.button` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:217` | n/a | n/a |
 | The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘8 speed, ⇧⌘K clean up my words <br>`quick.keys` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:95` | n/a |

@@ -44,14 +44,17 @@ def test_the_page_and_both_apps_say_the_same_words_as_the_daemon():
     assert _app_copy() == quick.COPY
 
 
-async def _run(script, status=None, width=1280, shot=None):
+async def _run(script, status=None, width=1280, shot=None, delay=0.0, watch=None):
     stub = await StubMac().start()
+    stub.delay = delay  # a slow Mac: the page is drawn before its first status
     stub.status = fixture(sessions=2, talk=2, connected=True)
     stub.status.update(status or {})
     try:
         async with Browser() as browser:
             page = await browser.open(stub.url)
             await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 860, "deviceScaleFactor": 1, "mobile": False})
+            if watch:  # runs in the page from its first moment, on the load below
+                await page.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": watch})
             await page.cdp("Page.navigate", {"url": stub.url})
             await asyncio.sleep(0.6)
             await page.wait_for_page()
@@ -84,12 +87,40 @@ def test_the_row_shows_each_value_in_the_top_bar():
                    "label": "Reply length, Detailed"}  # the page's own speed, not the iPhone's
 
 
+DRAWN = "!document.getElementById('quickrow').hidden"
+
+
+async def _drawn(page, timeout: float = 10.0):
+    deadline = time.monotonic() + timeout
+    while not await page.eval(DRAWN) and time.monotonic() < deadline:
+        await asyncio.sleep(0.05)
+
+
 @chrome
-def test_a_voice_with_no_speed_number_has_no_speed_chip():
+@pytest.mark.parametrize("delay", [0.0, 1.0], ids=["mac", "slow-mac"])
+def test_a_voice_with_no_speed_number_has_no_speed_chip(delay):
     async def row(page, stub):
+        await _drawn(page)
         return await page.eval(ROW)
-    got = asyncio.run(_run(row, {"quick": {"length": "concise", "speeds": {}, "speed_shown": False, "by_voice": None}}))
+    got = asyncio.run(_run(row, {"quick": {"length": "concise", "speeds": {}, "speed_shown": False, "by_voice": None}}, delay=delay))
     assert got["speed"] is None and got["length"] == "Concise"
+
+
+# Every frame the page draws while it loads: the row shown with a blank value is what the user saw blink.
+BLANKS = """window.__blanks = 0; (function look() {
+  const row = document.getElementById('quickrow'), qv = document.querySelector('#qs-length .qv');
+  if (row && qv && !row.hidden && row.getClientRects().length && qv.textContent === '') window.__blanks++;
+  requestAnimationFrame(look); })();"""
+
+
+@chrome
+def test_while_the_first_status_is_on_its_way_the_row_never_shows_blank_chips():
+    """The row is built empty: it showed a blank length and an empty speed chip until a status filled it (until the
+    next poll when the first status was drawn before this part loaded)."""
+    async def blanks(page, stub):
+        await _drawn(page)
+        return await page.eval("window.__blanks")
+    assert asyncio.run(_run(blanks, delay=1.0, watch=BLANKS)) == 0
 
 
 @chrome
