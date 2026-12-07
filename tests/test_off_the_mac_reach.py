@@ -1,6 +1,6 @@
 """What a caller on the phone listener (TLS: the phone's key, or a browser paired over the private network) cannot do to
-the Mac: hold its push to talk, or open its microphone on its own call. Offline: the
-daemon's HTTP app, no listener bound."""
+the Mac: hold its push to talk, open its microphone on its own call, or learn the version without a secret.
+Offline: the daemon's HTTP app, no listener bound."""
 
 import json
 import sys
@@ -12,6 +12,7 @@ import pytest
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 
 HOST = "studio.example.internal"
+SKEW = {"x-pointe-client": "cli/99.0 api=99"}
 
 
 @pytest.fixture
@@ -105,3 +106,22 @@ def test_on_the_mac_the_microphone_is_set_as_before(w, monkeypatch):
     _mac_call(w, monkeypatch)
     assert w.mac.post("/voice/prefs", json={"microphone": "always"}, headers=w.mac_auth).status_code == 200
     assert w.d.PREFS.get("microphone") == "always"
+
+
+# ---------- S6: the version ----------
+
+@pytest.mark.parametrize("host", [HOST, "localhost", "127.0.0.1"])
+def test_the_tls_listener_tells_a_caller_without_a_secret_no_version(w, host):
+    """ClientSkew looked at the Host header, not the listener: `Host: localhost` on 7443 got the 426 and the version."""
+    r = w.client(f"https://{host}:{w.TLS_PORT}").get("/voice/status", headers=SKEW)
+    assert r.status_code != 426 and w.d.VERSION not in r.text, (host, r.status_code, r.text[:200])
+
+
+def test_a_paired_phone_is_answered_as_before(w):
+    """The phone app learns the Mac's version from the status it is allowed to read, never from this sentence."""
+    assert w.phone.get("/voice/status", headers={**SKEW, **w.phone_auth}).status_code == 200
+
+
+def test_a_caller_on_this_mac_still_hears_it(w):
+    r = w.mac.get("/voice/status", headers=SKEW)
+    assert r.status_code == 426 and w.d.VERSION in r.json()["error"]

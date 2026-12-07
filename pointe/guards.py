@@ -1107,17 +1107,19 @@ class ClientErrors:
 class ClientSkew:
     """A caller from another version of Pointe (skew.py) is told so in one sentence, with the command that fixes it.
     Outside LocalAuth, so before the token is looked at: a refused token is what two versions side by side look
-    like, and the sentence is what the person needs. Only for a request addressed to this machine: a page cannot set
-    the header, and nothing off the machine learns the version."""
+    like, and the sentence is what the person needs. Only for a request addressed to this machine and taken by its own
+    listener: a page cannot set the header, and nothing off the machine learns the version. `elsewhere(scope)`: the
+    connection came in on a listener for other machines (the phone's, by the port that took it), whatever its Host
+    header says: a caller there without a secret hears nothing."""
 
-    def __init__(self, app, version: str):
-        self.app, self.version = app, version
+    def __init__(self, app, version: str, elsewhere=lambda scope: False):
+        self.app, self.version, self.elsewhere = app, version, elsewhere
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
             headers = Headers(scope=scope)
             offered = headers.get(skew.HEADER)
-            if offered is not None and _local_headers(headers):
+            if offered is not None and _local_headers(headers) and not self.elsewhere(scope):
                 refused = skew.refusal(offered, self.version)
                 if refused is not None:
                     return await JSONResponse(refused, status_code=skew.STATUS)(scope, receive, send)

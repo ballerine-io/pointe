@@ -812,7 +812,7 @@ it connects, and a pair with nothing in common fails in one sentence that names 
 <tr>
 <td>A script, hook or command and the Pointe on the same machine</td>
 <td><code>X-Pointe-Client: &lt;part&gt;/&lt;version&gt; api=&lt;n&gt;</code> on every request</td>
-<td>The answer is <code>426</code> with <code>{"error", "need", "have", "how"}</code>. The script prints the sentence in <code>error</code>; <code>how</code> is the command. A permission hook that is refused leaves the prompt in the terminal: it never blocks Claude Code</td>
+<td>The answer is <code>426</code> with <code>{"error", "need", "have", "how"}</code>, only on this machine's own listener: the phone's listener never answers it, so a caller there without a secret learns no version. The script prints the sentence in <code>error</code>; <code>how</code> is the command. A permission hook that is refused leaves the prompt in the terminal: it never blocks Claude Code</td>
 </tr>
 <tr>
 <td>The iPhone app and the Mac</td>
