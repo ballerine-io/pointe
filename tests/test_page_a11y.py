@@ -195,3 +195,40 @@ def test_a_long_sidebar_has_a_skip_link_first():
     first, landed = asyncio.run(run())
     assert first and "skip" in first["name"].lower() and first["shown"] and first["ring"] >= 3, first
     assert landed
+
+
+@pytest.mark.parametrize("where", ["home-1440", "machines-1440", "drawer-390"])
+def test_a_machine_someone_invited_this_voice_to_keeps_pointes_lines_left_to_right(where):
+    """Avi's machine and Dana using one of its sessions, named in Hebrew: "<name> is using it" and the owner's line
+    stay left to right with each name isolated (main read ".is using it דנה")."""
+    import test_people_page as people
+    from page_rig import StubMac
+
+    s = people.with_avi()
+    for m in s["machines"]:
+        if m.get("owner") == "Avi":
+            m["owner"], m["name"], m["id"] = "אבי", "המחשב-של-אבי", "המחשב-של-אבי"
+    for x in s["sessions"]:
+        if x.get("owner") == "Avi":
+            x["owner"], x["machine"] = "אבי", "המחשב-של-אבי"
+        if x.get("by"):
+            x["by"]["name"] = "דנה"
+    width, act = {"home-1440": (1440, ""), "machines-1440": (1440, "openSettings().then(() => settingsJump('machines'))"),
+                  "drawer-390": (390, "toggleSessions(true)")}[where]
+
+    async def run():
+        stub = await StubMac().start()
+        stub.status = s
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+                if act:
+                    await page.eval(act + "; true")
+                await asyncio.sleep(1.2)
+                shown = await page.eval("document.body.textContent.includes('דנה')")
+                return shown, {k: v for k, v in {"rtl": await page.eval(P.RTL), "mixed": await page.eval(P.MIXED)}.items() if v}
+        finally:
+            await stub.stop()
+    shown, found = asyncio.run(run())
+    assert shown and not found, json.dumps(found, ensure_ascii=False)

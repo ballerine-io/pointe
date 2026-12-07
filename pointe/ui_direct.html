@@ -252,7 +252,7 @@
   function profBuild() {
     const v = prof.view, name = prof.name, box = profBox();
     prof.ctl = {};
-    const title = el('h4'), words = el('span', '', DIRECT_COPY.profileTitle(name)), close = el('button', '', DIRECT_COPY.done);
+    const title = el('h4'), words = phrase('span', '', DIRECT_COPY.profileTitle(name), name), close = el('button', '', DIRECT_COPY.done);
     words.id = 'prof-title'; close.type = 'button'; close.id = 'prof-close'; close.addEventListener('click', () => profToggle(name));
     title.append(words, close);
     const rows = Object.keys(v.fields).map(field => {
@@ -266,7 +266,7 @@
       }
       const row = el('div', 'prow'), nameBox = el('div', 'pname'), ctl = el('div', 'pctl'), lab = el('label', '', label);
       row.dataset.field = field; nameBox.append(lab);
-      if (v.sent.includes(field)) nameBox.append(el('span', 'psent', DIRECT_COPY.sent(name)));
+      if (v.sent.includes(field)) nameBox.append(phrase('span', 'psent', DIRECT_COPY.sent(name), name));
       row.append(nameBox, ctl);
       if (PROF_BOTH.includes(field)) {
         const made = [['en', DIRECT_COPY.english], ['he', DIRECT_COPY.hebrew]].map(([lang, langName]) => {
@@ -318,7 +318,7 @@
       catch (e) { $('prof-err').textContent = 'Not copied: the browser did not allow it.'; }
     });
     btns.append(copy);
-    box.replaceChildren(title, ...rows, err, el('div', 'pfoot', DIRECT_COPY.sentFoot(name)), el('h5', '', DIRECT_COPY.receives(name)), brief, how, adherence, btns);
+    box.replaceChildren(title, ...rows, err, phrase('div', 'pfoot', DIRECT_COPY.sentFoot(name), name), phrase('h5', '', DIRECT_COPY.receives(name), name), brief, how, adherence, btns);
   }
 
   // The Mac's values into the controls (never under the cursor), and the brief as it is now.

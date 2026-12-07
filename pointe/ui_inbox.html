@@ -258,7 +258,7 @@
   function inboxHead(item, s, state, badges) {
     const head = el('div', 'ib-head');
     head.id = inboxId(item, 'head');
-    head.append(el('span', 'nm', whoLabel(item.x, machineView(s))));
+    head.append(who('span', 'nm', item.x, machineView(s)));
     if (badges) head.append(el('span', 'hmark', inboxAgent(item.x)));
     head.append(el('span', 'state', state));
     const when = inboxAgo(item.at);
@@ -472,15 +472,15 @@
     const list = el('ul', 'ib-rows');
     list.append(...working.map(x => {
       const li = el('li', 'working');
-      li.append(el('span', 'nm', whoLabel(x, mv)));
+      li.append(who('span', 'nm', x, mv));
       if (badges) li.append(el('span', 'hmark', inboxAgent(x)));
       li.append(el('span', 'what', INBOX_COPY.working));
       return li;
     }));
     const quiet = idle.map(x => whoLabel(x, mv)).join(', ');
     const work = working.length ? [list] : [el('div', 'ib-none', INBOX_COPY.nothingWorking)];
-    if (quiet) work.push(el('div', 'ib-idle', `${INBOX_COPY.idle}: ${quiet}`));
-    if (away.length) work.push(el('div', 'ib-idle', `${INBOX_COPY.offline}: ${away.map(x => whoLabel(x, mv)).join(', ')}`));
+    if (quiet) work.push(phrase('div', 'ib-idle', `${INBOX_COPY.idle}: ${quiet}`, ...idle.flatMap(x => whoNames(x, mv))));
+    if (away.length) work.push(phrase('div', 'ib-idle', `${INBOX_COPY.offline}: ${away.map(x => whoLabel(x, mv)).join(', ')}`, ...away.flatMap(x => whoNames(x, mv))));
     parts.push(inboxSection(INBOX_COPY.working, working.length, work));
 
     const done = (inboxDone && inboxDone.done) || [];

@@ -2357,7 +2357,7 @@
       h.setAttribute('aria-expanded', !folded);
       const live = el('span', 'ml' + (away ? '' : ' on')); live.setAttribute('role', 'img'); live.setAttribute('aria-label', away ? 'offline' : 'online');
       h.append(live, el('span', 'mn', m.name));
-      if (m.owner) h.append(el('span', 'own', PEOPLE_COPY.whose(m.owner)));
+      if (m.owner) h.append(phrase('span', 'own', PEOPLE_COPY.whose(m.owner), m.owner));
       h.append(el('span', '', m.here ? 'this Mac' : OS[m.os] || m.os || ''));
       if (m.grant === 'watch') h.append(el('span', '', PEOPLE_COPY.watchOnly));
       if (away) h.append(el('span', '', `offline since ${sinceText(m.since)}`));
@@ -3001,7 +3001,8 @@
     what.append(el('span', '', 'needs approval'));
     // In a direct conversation the request is Pointe's to ask, never the agent's (ui_direct.html DIRECT_COPY).
     const asks = s.direct && window.DIRECT_ASKS ? DIRECT_ASKS : null;
-    if (asks) { what.replaceChildren(asks.asks(x.name === s.direct.agent ? s.direct.name : whoLabel(x, machineView(s)))); what.classList.add('asks'); }
+    if (asks) { const n = x.name === s.direct.agent ? [s.direct.name] : whoNames(x, machineView(s));
+                what.replaceChildren(...phrase('span', '', asks.asks(n.join(' · ')), ...n).childNodes); what.classList.add('asks'); }
     // What runs, first and whole, as the inbox card shows it (inboxParsed): the tool, then the command or path, then
     // every field. This is what a tap approves.
     const shown = inboxParsed(x.request || ''), exact = el('div', 'need exact', shown.exact);
@@ -4267,7 +4268,7 @@
     const sessions = (status && status.sessions) || [];
     $('meetsessions').replaceChildren(...(sessions.length ? sessions.map(x => {
       const label = el('label'); const box = el('input'); box.type = 'checkbox'; box.value = x.name; box.checked = true;
-      label.append(box, short(x.name)); return label;
+      label.append(box, el('bdi', '', short(x.name))); return label;
     }) : [el('span', '', 'No sessions joined: it takes notes, with nothing to look things up in.')]));
     $('meeterr1').textContent = ''; $('meeterr2').textContent = '';
     $('meetstep1').style.display = 'flex'; $('meetstep2').style.display = 'none';
@@ -4447,14 +4448,15 @@
     const x = el('div', 'x', n.kind === 'speaker' && n.state === 'done' && n.meta && n.meta.name ? `Named ${n.meta.name}` : n.text);
     x.dir = 'auto'; li.append(k, x);
     const acts = el('div', 'acts');
-    const add = (label, fn, go) => { const b = el('button', go ? 'go' : '', label); b.onclick = fn; acts.append(b); };
+    const add = (label, fn, go, ...names) => { const b = names.length ? phrase('button', go ? 'go' : '', label, ...names) : el('button', go ? 'go' : '', label);
+                                               b.onclick = fn; acts.append(b); };
     if (n.state === 'open') {
       if (n.kind === 'question' && n.meta && n.meta.lookup && m && m.on) {
         const where = short(n.meta.lookup.session);
-        if (lookingUp.has(n.id)) acts.append(el('span', 'busy', `Looking it up in ${where}…`));
+        if (lookingUp.has(n.id)) acts.append(phrase('span', 'busy', `Looking it up in ${where}…`, where));
         else add(`Look it up in ${where}`, async () => {
           lookingUp.add(n.id); renderNotes();
-          try { await meetPost({action: 'lookup', note_id: n.id}); } catch (e) { lookingUp.delete(n.id); sayProblem(plain(e)); renderNotes(); } }, true);
+          try { await meetPost({action: 'lookup', note_id: n.id}); } catch (e) { lookingUp.delete(n.id); sayProblem(plain(e)); renderNotes(); } }, true, where);
       }
       if (n.kind === 'speaker' && m && m.on) { add('Use this name', () => noteState(n.id, {accept: true}), true); add('Ignore', () => noteState(n.id, {state: 'dismissed'})); }
       else if (n.kind === 'action') add('Done', () => noteState(n.id, {state: 'done'}));
@@ -5020,7 +5022,7 @@
       ok.type = 'button'; ok.id = 'agent-disclosure-ok';
       ok.onclick = () => { agentSeen.add(d.agent); $('agent-disclosure').replaceChildren(); postSafe('/voice/agents/seen', {name: d.agent}).then(refresh); };
       answer.append(ok);
-      card.append(el('div', 'what', `${d.agent} is in your voice.`), el('div', 'need', d.line || ''), answer);
+      card.append(phrase('div', 'what', `${d.agent} is in your voice.`, d.agent), el('div', 'need', d.line || ''), answer);
       $('agent-disclosure').replaceChildren(card);
     }
     $('agent-addbtn').disabled = agentAdding;
@@ -5267,7 +5269,7 @@
   // One line per request a scoped yes approves again: the exact request, how often, and one tap to stop it.
   function scopedLine(x, v, s) {
     const c = SCOPED_COPY, b = el('div', 'ask done scoped'); b.dataset.scope = v.id;
-    b.append(el('div', 'what', whoLabel(x, machineView(s))), el('div', 'need', `${c.card} · ${v.uses ? c.uses.replace('{n}', v.uses) : c.unused}`),
+    b.append(who('div', 'what', x, machineView(s)), el('div', 'need', `${c.card} · ${v.uses ? c.uses.replace('{n}', v.uses) : c.unused}`),
              el('div', 'need exact', v.request));
     const err = el('div', 'need err', ''); err.setAttribute('role', 'alert'); err.hidden = true;
     const stop = el('button', 'deny', c.stop);
@@ -5285,7 +5287,7 @@
   }
   function answeredLine(x, s) {
     const b = el('div', 'ask done'); b.setAttribute('role', 'status');
-    b.append(el('div', 'what', whoLabel(x, machineView(s))), el('div', 'need', PEOPLE_COPY.resolved(x.resolved_by.name, x.resolved_by.verdict)));
+    b.append(who('div', 'what', x, machineView(s)), phrase('div', 'need', PEOPLE_COPY.resolved(x.resolved_by.name, x.resolved_by.verdict), x.resolved_by.name));
     return b;
   }
   // A session's marks after its name: the agent, then whose it is and a lock, each only when it applies.
@@ -5311,7 +5313,7 @@
     return !x.owner && !!x.started_by && mv.info(mv.of(x)).grant === 'send';
   }
   function byLine(x) {
-    const by = el('span', 'by', PEOPLE_COPY.using(x.by.name));
+    const by = phrase('span', 'by', PEOPLE_COPY.using(x.by.name), x.by.name);
     if (x.by.since) by.title = `since ${sinceText(x.by.since)}`;
     return by;
   }
@@ -5393,7 +5395,7 @@
     disclosureShown = key;
     for (const id of ['disclosure', 'mach-disclosure']) {
       if (!d) { $(id).replaceChildren(); continue; }
-      const card = el('div', 'ask'), what = el('div', 'what', PEOPLE_COPY.added(d.machine, owner));
+      const card = el('div', 'ask'), what = phrase('div', 'what', PEOPLE_COPY.added(d.machine, owner), d.machine, owner);
       what.id = id + '-what'; card.setAttribute('role', 'group'); card.setAttribute('aria-labelledby', what.id);
       const answer = el('div', 'answer one'), ok = el('button', 'allow', PEOPLE_COPY.ok); ok.type = 'button';
       ok.onclick = () => {
@@ -5401,7 +5403,7 @@
         postSafe('/voice/machines/add', {seen: d.machine}).then(refresh);
       };
       answer.append(ok);
-      card.append(what, el('div', 'need', PEOPLE_COPY.disclosure(d.machine, vendorNames(d.vendors), owner)), answer);
+      card.append(what, phrase('div', 'need', PEOPLE_COPY.disclosure(d.machine, vendorNames(d.vendors), owner), d.machine, owner), answer);
       $(id).replaceChildren(card);
     }
   }
