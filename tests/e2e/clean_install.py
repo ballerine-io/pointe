@@ -133,8 +133,8 @@ async def _first_run(ev, click) -> dict:
             got = await ev(FIRST_RUN)
         except Exception:  # noqa: BLE001  the page between two loads (the key hop)
             got = {}
-        if got and (got.get("title") == ADD_A_VOICE or got.get("needsKey")):
-            break
+        if got and ((got.get("title") == ADD_A_VOICE and got.get("shown")) or got.get("needsKey")):
+            break  # its words, and the page shown (it is drawn once its fonts are in, at most 1.5 s)
         await asyncio.sleep(0.1)
     if not got or got.get("title") != ADD_A_VOICE:
         return {"first": got, "after": ""}
