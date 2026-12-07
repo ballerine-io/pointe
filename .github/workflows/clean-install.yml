@@ -4,8 +4,10 @@ name: clean-install
 # release. No key, no vendor call. Then Pointe starts, its page loads in headless Chrome (and Firefox on Linux) and its
 # first-run screen and first action work, `pointe doctor` is clean but for the missing key, and `pointe uninstall` leaves
 # nothing (tests/e2e/clean_install.py). On the Mac the login Keychain is compared before and after, as the keychain-macos
-# job compares it. Nightly on main, and by hand.
+# job compares it. Nightly on main, by hand, and on a push that changes the install path or this check.
 on:
+  push:  # a change to the install path or to this check runs it at once, on any branch
+    paths: ["install.sh", "bin/pointe", "bin/install-uv", "pointe/uninstall.py", "tests/e2e/clean_install.py", ".github/workflows/clean-install.yml"]
   schedule:
     - cron: "15 2 * * *"  # every night, on main
   workflow_dispatch:
