@@ -62,6 +62,18 @@ LOGIN_ITEMS_NOTE = ("If Pointe is still listed in System Settings, General, Logi
                     "does not document whether macOS drops the login items of an app that is deleted.")
 
 
+def key_window_item() -> Item | None:
+    """A `pointe key` window still waiting for a key (the page's Add a voice opens one on a Mac): closed first, or its
+    dialog and process outlive the install it ran from."""
+    try:
+        pid = int((footprint.state() / footprint.KEY_WINDOW).read_text().strip())
+        os.kill(pid, 0)
+    except (OSError, ValueError):
+        return None
+    return Item("Close the key window that is still open (pointe key)",
+                command=(sys.executable, "-I", "-c", "import os, signal, sys; os.kill(int(sys.argv[1]), signal.SIGTERM)", str(pid)))
+
+
 def plan() -> dict[str, list[Item]]:
     """footprint.plan(), with Pointe stopped first. What only a person can remove (the plugin, with no claude command)
     is said once, in PLUGIN_BY_HAND; uv is listed as kept, never removed."""
@@ -71,7 +83,8 @@ def plan() -> dict[str, list[Item]]:
     own = [i for i in groups["own"] if (i.path or i.command or i.rc) and not i.by_hand]
     by_hand = [i for i in groups["own"] + groups["shared"] if i.by_hand and i.by_hand != footprint.PLUGIN_STEP]  # the plugin's: PLUGIN_BY_HAND
     shared = [i for i in groups["shared"] if not i.by_hand]
-    return {"own": [stop] + own, "keys": groups["keys"], "shared": shared, "by_hand": by_hand}
+    window = key_window_item()
+    return {"own": ([window] if window else []) + [stop] + own, "keys": groups["keys"], "shared": shared, "by_hand": by_hand}
 
 
 def _ask(question: str) -> bool:

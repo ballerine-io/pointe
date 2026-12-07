@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a scrip
 import childenv  # noqa: E402
 import vendors  # noqa: E402
 from vendors import KEYS  # noqa: E402
+from footprint import KEY_WINDOW as WINDOW, state  # noqa: E402
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin")
 WHERE = {
@@ -88,8 +89,19 @@ def ask(vendor: str, refused: bool = False) -> str | None:
     script = (f'display dialog "{prompt(vendor, refused)}" default answer "" with hidden answer '
               f'with title "Pointe: {LABEL[vendor]} key" buttons {{"Cancel", "Save"}} default button "Save"\n'
               f'text returned of result')
-    got = subprocess.run(["/usr/bin/osascript", "-e", script], capture_output=True, text=True, env=childenv.child_env())
-    return got.stdout.strip() if got.returncode == 0 and got.stdout.strip() else None
+    dialog = subprocess.Popen(["/usr/bin/osascript", "-e", script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                              env=childenv.child_env())
+    mark = state() / WINDOW  # while it waits: `pointe uninstall` closes it (uninstall.key_window_item)
+    try:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(str(dialog.pid))
+    except OSError:
+        pass
+    try:
+        out, _ = dialog.communicate()
+    finally:
+        mark.unlink(missing_ok=True)
+    return out.strip() if dialog.returncode == 0 and out.strip() else None
 
 
 def open_page(vendor: str) -> None:

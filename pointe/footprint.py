@@ -79,6 +79,9 @@ def state() -> Path:
     return Path(os.environ.get("CLAUDE_VOICE_STATE") or home() / ".claude-voice")
 
 
+KEY_WINDOW = "key-window.pid"  # in state(): the `pointe key` window waiting for a key, by its process; uninstall closes it
+
+
 def pointe_home() -> Path:
     return Path(os.environ.get("POINTE_HOME") or home() / ".pointe")
 
