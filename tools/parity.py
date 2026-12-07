@@ -708,6 +708,12 @@ LINUX_BRANCHES: dict[str, Branch] = {
     "local.py:supported_voice": B("limit", "Voice stays local needs an Apple-silicon Mac (MLX); on Linux ears and mouth are "
                                   "set to local by hand", "local-mode"),
     "vendors.py:_local_ears": B("path", "local ears are faster-whisper instead of MLX Whisper", "local-mode"),
+    "local.py:status_lines": B("limit", "pointe doctor says the one-step local mode needs an Apple-silicon Mac, and offers no "
+                               "`pointe local`", "local-mode"),
+    "doctor.py:key_how": B("path", "doctor's Fix lines say `pointe key` asks in the terminal with hidden typing and keeps the "
+                           "key in the login keyring, not a Mac window and the Keychain", "keys.status"),
+    "doctor.py:no_key": B("path", "with no key, `pointe open` and doctor say the terminal and the login keyring, not a Mac "
+                          "window and the Keychain", "keys.status"),
     "pair.py:_wifi": B("path", "Same network listens on the private address of the default route (wired or Wi-Fi)",
                        "pair.show"),
     "pair.py:_open_picture": B("path", "the pairing QR is printed in the terminal; no picture opens", "pair.show"),
