@@ -4084,9 +4084,14 @@
     if (m.role === 'user' && text.startsWith('[')) return 'Session update';
     return KIND[m.role] || m.role;
   }
+  const CTX_MAC_ONLY = 'Shown on the Mac only: open Pointe there to see what the voice holds.';
   async function loadCtx() {
     let c;
-    try { c = await (await fetch('/voice/context')).json(); } catch (e) { return; }
+    try {
+      const r = await fetch('/voice/context');
+      if (r.status === 403) { $('ctx-total').replaceChildren(CTX_MAC_ONLY); $('ctx-rows').replaceChildren(); return; }
+      c = await r.json();
+    } catch (e) { return; }
     const t = c.tokens;
     const note = document.createElement('small');
     note.textContent = t ? `as of ${t.at}` : c.connected ? 'Gemini reports after its first reply' : 'no call connected';

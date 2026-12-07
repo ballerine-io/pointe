@@ -90,7 +90,8 @@ Without the app, the page works in the phone's browser ([Connect your phone](pho
 
 The app does what the page does, with one deliberate exception: the voice model's full context is shown only on the
 Mac. The page's "What the voice holds" lists the messages of the call's context; the app shows only the token count
-(Sessions sheet), and the phone's key is refused `/voice/context`.
+(Sessions sheet), and the phone's key, like a page opened over the private network, is refused `/voice/context`
+(that page says the context is shown on the Mac only).
 
 ## Machines and people
 

@@ -125,3 +125,43 @@ def test_a_paired_phone_is_answered_as_before(w):
 def test_a_caller_on_this_mac_still_hears_it(w):
     r = w.mac.get("/voice/status", headers=SKEW)
     assert r.status_code == 426 and w.d.VERSION in r.json()["error"]
+
+
+# ---------- the voice model's context stays on the Mac (iphone-app.md, "What stays on the Mac") ----------
+
+def test_the_voice_models_context_is_read_on_the_mac_only(w):
+    assert w.browser.get("/voice/context", headers=w.own).status_code == 403
+    assert w.phone.get("/voice/context", headers=w.phone_auth).status_code == 403
+    assert w.mac.get("/voice/context", headers=w.mac_auth).status_code == 200
+
+
+def test_the_page_over_the_private_network_says_the_context_is_on_the_mac_only():
+    """The page's "What the voice holds" gets 403 off the Mac: it says where to look, and is not left half drawn."""
+    import asyncio
+    import os
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from aiohttp import web
+    from page_rig import CHROME, Browser, StubMac, fixture
+
+    if not os.path.exists(CHROME):
+        pytest.skip("headless Chrome is not installed here")
+
+    async def refused(request):
+        return web.json_response({"detail": "What the voice holds is shown on the Mac only."}, status=403)
+
+    async def run():
+        stub = StubMac()
+        stub._context = refused
+        await stub.start()
+        stub.status = fixture(sessions=1, connected=True)
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                return await page.eval("(async () => { await __fresh(); await loadCtx(); return "
+                                       "[$('ctx-total').textContent, $('ctx-rows').children.length]; })()")
+        finally:
+            await stub.stop()
+
+    total, rows = asyncio.run(run())
+    assert total.startswith("Shown on the Mac only") and rows == 0

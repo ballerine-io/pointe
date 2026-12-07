@@ -13944,9 +13944,12 @@ async def meeting_action(request: Request):
 
 
 @app.get("/voice/context")
-async def voice_context():
+async def voice_context(request: Request):
     """What the voice model holds. Gemini keeps the live context server-side and drops the oldest turns once it
-    compresses; this is the call's local copy, so it can hold more than the model still sees."""
+    compresses; this is the call's local copy, so it can hold more than the model still sees. On the Mac only
+    (docs/iphone-app.md): the phone's key and a page over the private network get 403."""
+    if _off_the_mac(request):
+        raise HTTPException(status_code=403, detail="What the voice holds is shown on the Mac only.")
     ctx = state.context
     messages = [m if isinstance(m, dict) else repr(m) for m in (ctx.get_messages(truncate_large_values=True) if ctx else [])]
     return {"connected": state.conn is not None, "tokens": state.tokens, "breakdown": context_breakdown(messages),
