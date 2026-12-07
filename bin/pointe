@@ -133,7 +133,17 @@ case "$cmd" in
              echo "The Claude Code plugin updates through Claude Code: claude plugin marketplace update pointe, then claude plugin update pointe@pointe, then pointe restart."
            fi
            [ -n "$STANDALONE" ] && exec "$STANDALONE/install.sh" --update "$@"
-           [ -n "$INSTALLED" ] || echo "This Pointe is not installed but run from a folder ($(cd "$BIN/.." && pwd -P)): update it with git pull."
+           if [ -z "$INSTALLED" ]; then
+             FOLDER="$(cd "$BIN/.." && pwd -P)"
+             # A clone made before the repository's history was rewritten shares no commit with origin's main: git pull
+             # stops on divergent branches there. Said, never done: the clone and its changes are the person's.
+             if GIT_TERMINAL_PROMPT=0 git -C "$FOLDER" fetch -q origin main 2>/dev/null \
+                && ! git -C "$FOLDER" merge-base HEAD FETCH_HEAD >/dev/null 2>&1; then
+               echo "This Pointe runs from a git clone ($FOLDER) whose history shares no commit with its origin's main, so git pull cannot update it. Run: git -C \"$FOLDER\" fetch origin && git -C \"$FOLDER\" reset --keep origin/main (it refuses rather than overwrite a file you changed: commit or stash those first), or clone it again."
+             else
+               echo "This Pointe is not installed but run from a folder ($FOLDER): update it with git pull."
+             fi
+           fi
            exit 0 ;;
   version|--version|-V) echo "Pointe $(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$BIN/../.claude-plugin/plugin.json")" ;;
   help|-h|--help) cat <<'HELP'
