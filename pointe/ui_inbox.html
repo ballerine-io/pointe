@@ -418,7 +418,7 @@
   }
 
   function inboxSection(title, count, body, extra) {
-    const sec = el('section'), h = el('h3', '', title);
+    const sec = el('section'), h = el('h3', '', title); h.setAttribute('aria-level', '2');  // under the page's h1, as the sidebar's
     if (count) h.append(el('span', 'n', String(count)));
     if (extra) h.append(extra);
     sec.append(h, ...body);

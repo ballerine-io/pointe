@@ -1264,12 +1264,12 @@
 <noscript><style>html:not(.ready) body { opacity: 1; animation: none; }</style></noscript>
 </head>
 <body data-state="off" class="waiting">
-<aside id="side">
+<aside id="side" aria-label="Sessions">
   <div class="brand">{{LOGO}}<div><h1 class="name">Pointe</h1><div class="serif"><span class="ver" id="ver"></span></div></div>
     <button type="button" id="sideclose" onclick="toggleSessions()" aria-label="Close sessions">×</button></div>
 
   <section id="modesec">
-    <h3 class="label">Mode</h3>
+    <h3 class="label" aria-level="2">Mode</h3>
     <div class="seg" role="group" aria-label="Mode">
       <button id="m-orchestrator" type="button" aria-pressed="true" onclick="setMode('orchestrator')">All sessions</button>
       <button id="m-session" type="button" aria-pressed="false" onclick="setMode('session')">One session</button>
@@ -1278,7 +1278,7 @@
   </section>
 
   <section id="sesssec" style="display:flex;flex-direction:column;min-height:0">
-    <h3 class="label">Sessions</h3>
+    <h3 class="label" aria-level="2">Sessions</h3>
     <div id="mchips" role="group" aria-label="Show sessions on"></div>
     <div id="list"></div>
     <button type="button" id="list-hot" hidden onclick="showHotRow()"></button>
@@ -1289,7 +1289,7 @@
   </section>
 
   <section class="routing">
-    <h3 class="label">Recent requests</h3>
+    <h3 class="label" aria-level="2">Recent requests</h3>
     <ul id="recent"></ul>
   </section>
 
