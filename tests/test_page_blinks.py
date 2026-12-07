@@ -131,7 +131,8 @@ PILL = """(() => { const p = document.getElementById('callpill'), b = document.g
   const r = p.getBoundingClientRect(), slot = document.getElementById('pillslot').getBoundingClientRect();
   return {shown: getComputedStyle(p).visibility === 'visible', text: p.textContent, label: p.getAttribute('aria-label'),
           role: p.getAttribute('role'), focusable: p.tabIndex >= 0, connect: getComputedStyle(b).visibility,
-          width: Math.round(r.width), slot: Math.round(slot.width), overflow: p.scrollWidth > p.clientWidth}; })()"""
+          width: Math.round(r.width), slot: Math.round(slot.width), overflow: p.scrollWidth > p.clientWidth,
+          ran: Math.floor((Date.now() - call.since) / 1000)}; })()"""
 
 
 @pytest.mark.parametrize("width", [1440, 390])
@@ -157,7 +158,8 @@ def test_on_a_call_the_pills_slot_shows_how_long_the_call_has_run(width):
         finally:
             await stub.stop()
     live, fits = asyncio.run(run())
-    assert live["shown"] and live["connect"] == "hidden" and live["text"] == "On call · 2:13", live
+    # it ticks each second: the time it read, or a second before when the tick is still to come (CI read 2:14)
+    assert live["shown"] and live["connect"] == "hidden" and live["text"] in {f"On call · {t // 60}:{t % 60:02}" for t in (live["ran"], live["ran"] - 1)}, live
     assert live["role"] == "timer" and live["label"] == "On call, 2 minutes" and not live["focusable"], live
     assert [f["text"] for f in fits.values()] == ["On call · 59:59", "On call · 1:00:00"]
     assert all(f["width"] <= 104 and f["slot"] == 104 and not f["overflow"] for f in fits.values()), {k: (f["width"], f["slot"], f["overflow"]) for k, f in fits.items()}
