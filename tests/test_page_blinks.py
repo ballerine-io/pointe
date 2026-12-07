@@ -31,7 +31,7 @@ def _status(**extra) -> dict:
 
 
 def watch(action: str | None = None, status: dict | None = None, width: int = 1440, slow: bool = False,
-          dark: bool = False, after: float = 2.5) -> dict:
+          dark: bool = False, after: float = 2.5, fonts_late: bool = False) -> dict:
     """Loads the page with BLINK running from its first frame (the first status 1 s late, or every answer 2 s late
     when `slow`), does `action` (JavaScript, or UPDATE / OFFLINE) once the first status came, and returns what BLINK saw."""
     async def run():
@@ -44,6 +44,7 @@ def watch(action: str | None = None, status: dict | None = None, width: int = 14
                                                                        "deviceScaleFactor": 1, "mobile": False})
                 await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark" if dark else "light"}]})
                 await page.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": BLINK})
+                stub.font_delay = 0.4 if fonts_late else 0.0
                 if slow:
                     stub.delay = 2.0
                 else:
@@ -278,9 +279,19 @@ def test_a_first_visit_in_the_common_case_does_not_jump(width):
     assert not (got["blanks"] or got["jumps"] or got["early"]), got
 
 
+@pytest.mark.parametrize("width", [1440, 390])
+def test_a_font_that_comes_late_moves_nothing(width):
+    """The page was drawn in the system's font, and each brand face swapped in as it came (font-display: swap): text
+    widened or narrowed under people's eyes, the mic mode's three choices by 44 px at 390. A face first used after the
+    status (the dock's labels, in the Linux runner) came later still."""
+    got = watch(width=width, fonts_late=True)
+    assert not got["fout"], got["fout"]
+    assert not got["jumps"], got["where"]
+
+
 # ---------- the page waits to be read whole, and never stays hidden ----------
 
-REVEAL = "<script>document.documentElement.classList.add('ready')</script>"
+REVEAL = "<script>document.body.offsetWidth; document.fonts.ready.then(() => document.documentElement.classList.add('ready'))</script>"
 VISIBLE = "getComputedStyle(document.body).opacity === '1' ? 'visible' : 'hidden'"
 
 

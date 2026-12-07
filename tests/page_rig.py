@@ -121,6 +121,7 @@ class StubMac:
         self.status = fixture()
         self.delay = 0.0
         self.first_status_delay = 0.0  # the Mac's first status only, this many seconds late (BLINK)
+        self.font_delay = 0.0  # each font file this many seconds late (BLINK)
         self.posts: list[tuple[str, dict, float]] = []  # path, body, when it was answered
         self.status_hits = 0
         self.calls: list[str] = []  # the query string of each call the page dialled
@@ -145,6 +146,7 @@ class StubMac:
         app.router.add_get("/voice/night-shift", self._night_shift)
         app.router.add_get("/voice/add-sessions", self._add_sessions)
         app.router.add_get("/voice/approvals", self._approvals)
+        app.router.add_get("/voice/font/{name}", self._font)
         self.routes(app)
         app.router.add_route("POST", "/{tail:.*}", self._post)
         app.router.add_route("DELETE", "/{tail:.*}", self._ok)
@@ -273,6 +275,15 @@ class StubMac:
     async def _night_shift(self, request):
         await self._stall()
         return web.json_response(self.night)
+
+    async def _font(self, request):
+        """The brand's fonts, as daemon.font serves them: without them the page drew in each OS's fallback, so a width
+        measured on a Mac (SF) and on the Linux runner (DejaVu Sans) differed, and neither was the one people see."""
+        await asyncio.sleep(self.font_delay)
+        path = ROOT / "assets" / "fonts" / request.match_info["name"]
+        if path.parent != ROOT / "assets" / "fonts" or not path.is_file():
+            return web.json_response({"detail": "no such font"}, status=404)
+        return web.Response(body=path.read_bytes(), content_type="font/ttf")
 
     async def _gone(self, request):
         return web.json_response({"detail": "gone"}, status=404)
@@ -594,8 +605,14 @@ BLINK = r"""(() => {
   const realFetch = window.fetch;
   window.fetch = async (...a) => { const r = await realFetch(...a);
     if (B.statusFrame === null && String(a[0]).includes('/voice/status')) B.statusFrame = B.frames + 1; return r; };
+  // The page is drawn from .ready on <html> (its last line), or 1.5 s in (its CSS fallback). A shift before then was not
+  // seen, and Chrome can hand it to this observer frames later, after the page is shown.
+  B.shownAt = null;
+  new MutationObserver(() => { if (B.shownAt === null && document.documentElement.classList.contains('ready')) B.shownAt = performance.now(); })
+    .observe(document, {attributes: true, attributeFilter: ['class'], subtree: true});
   new PerformanceObserver(list => { for (const entry of list.getEntries()) for (const s of entry.sources || []) {
-      if (!s.node || s.node.nodeType !== 1 || getComputedStyle(document.body).opacity === '0') continue;  // not yet shown
+      const shownAt = B.shownAt ?? 1500;
+      if (!s.node || s.node.nodeType !== 1 || entry.startTime < shownAt) continue;
       const p = s.previousRect, c = s.currentRect, d = Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y));
       if (!(p.width > 0 && p.height > 0 && d > 8)) continue;
       const k = name(s.node), answered = B.actFrame !== null && B.frames - B.actFrame <= 20 && s.node.closest('[data-responds]');
@@ -606,6 +623,8 @@ BLINK = r"""(() => {
   const LEAVES = 'button, [role=switch], [role=button], h1, h2, h3, h4, label, li, td, th, .chip, .pill, .sub, #state, #sub, b, strong, span, p, a';
   (function look() {
     B.frames++;
+    if (B.fout === undefined && document.body && getComputedStyle(document.body).opacity === '1')  // its first frame shown
+      B.fout = [...document.fonts].filter(f => f.status === 'loading').map(f => `${f.family} ${f.weight}`);  // drawn in a stand-in
     for (const a of document.querySelectorAll('[data-announce]')) {  // news appearing: what moves to make its room is announced
       const on = shown(a) && (a.innerText || '').trim() !== '';
       if (on && !B.news.has(a)) B.newsFrame = B.frames;
@@ -637,6 +656,8 @@ BLINK = r"""(() => {
 
 
 async def blinks(page) -> dict:
-    """What BLINK saw: {blanks: {element: frames shown empty}, junk, jumps: {element: px}, early: {button: 'before -> after'}}."""
+    """What BLINK saw: {blanks: {element: frames shown empty}, junk, jumps: {element: px}, early: {button: 'before -> after'},
+    fout: [font faces still loading when the page was first shown]}."""
     return await page.eval("(() => { const B = window.__blink; return B ? {frames: B.frames, status_frame: B.statusFrame, "
-                           "blanks: B.blanks, junk: B.junk, jumps: B.jumps, where: B.where, responses: B.responses, announced: B.announced, early: B.early} : null; })()")
+                           "blanks: B.blanks, junk: B.junk, jumps: B.jumps, where: B.where, responses: B.responses, announced: B.announced, early: B.early, "
+                           "fout: B.fout || []} : null; })()")
