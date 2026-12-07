@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, urlparse
 
 from fastapi import Request
 from loguru import logger
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection
 from starlette.responses import RedirectResponse
@@ -1207,7 +1207,10 @@ class LocalAuth:
                 port = connection.url.port or 80
                 moved = RedirectResponse(f"http://{home}:{port}/voice?key={offered}", status_code=303)
                 return await moved(scope, receive, send)
-            response = RedirectResponse("/voice", status_code=303)  # the key leaves the address bar
+            # The key leaves the address bar by this page's own navigation, not a redirect: at the end of a redirect chain
+            # that began on plain localhost, Firefox and WebKit send no SameSite=Strict cookie (tests/test_security.py).
+            response = HTMLResponse('<!doctype html><meta http-equiv="refresh" content="0; url=/voice">',
+                                    headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
             response.set_cookie(LOCAL_COOKIE, self.page_key, max_age=365 * 86400, httponly=True, samesite="strict")
             return await response(scope, receive, send)
         if (proof := connection.headers.get(local_proof.HEADER)) is not None:
