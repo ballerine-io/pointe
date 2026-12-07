@@ -118,7 +118,6 @@ TARGETS = """(() => { const small = [];
   return small; })()"""
 
 
-@pytest.mark.skipif(sys.platform == "linux", reason="measured with macOS's fonts: Ubuntu's give other widths")
 def test_every_control_on_a_phone_is_44_px_to_the_finger():
     status = fixture(sessions=6, machines=3, talk=8, approval=True, connected=True)
     status["phones"] = {"paired": [{"id": "p1", "name": "Dana's iPhone", "online": True, "paired_at": 1.0, "last_seen": 2.0}]}
