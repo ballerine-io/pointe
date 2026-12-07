@@ -74,10 +74,9 @@ struct UpdateLine: View {
         let decision = UpdateNotice.decide(status, seen: seen.isEmpty ? nil : seen)
         Group {
             if let line = decision.line, let version = status?.version {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { content(line, version) }
-                    VStack(alignment: .leading, spacing: 4) { content(line, version) }
-                }
+                // One layout, the line then its two actions: a ViewThatFits here, in the call's header whose height the
+                // screen measures, never settled on the iPhone and hung the app (the UI tests timed out on a query).
+                VStack(alignment: .leading, spacing: 4) { content(line, version) }
                 .font(.brand(.caption)).foregroundStyle(Brand.muted)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("updateLine")

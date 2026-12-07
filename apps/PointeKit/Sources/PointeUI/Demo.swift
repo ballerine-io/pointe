@@ -36,17 +36,25 @@ struct Demo {
         if let status = given("-demoStatus", API.Status.self) { demo = Demo(screen: demo.screen, status: status, notes: demo.notes) }
         if let notes = given("-demoNotes", [API.Note].self) { demo.notes = notes }
         demo.noCall = args.contains("-demoNoCall")
-        // The version this app last said "Pointe was updated" for, set once at launch (UpdateLine.swift): a plain
-        // -pointe.updated.seen would hold for the whole run, and Dismiss could not change it. "" is a first look.
-        if let at = args.firstIndex(of: "-demoUpdateSeen"), args.indices.contains(at + 1) {
-            if args[at + 1].isEmpty { UserDefaults.standard.removeObject(forKey: UpdateNotice.key) }
-            else { UserDefaults.standard.set(args[at + 1], forKey: UpdateNotice.key) }
-        }
+        _ = updateSeenFromLaunch
         return demo
         #else
         return nil
         #endif
     }
+
+    /// `-demoUpdateSeen <version>`: the version this app last said "Pointe was updated" for (UpdateLine.swift), set once
+    /// per launch ("" is a first look). A plain -pointe.updated.seen would hold for the whole run, so Dismiss could not
+    /// change it; and set on each fromLaunch (every redraw of the root) it woke the line's own setting, which redrew the
+    /// root, which set it again: the app hung.
+    static let updateSeenFromLaunch: Void = {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        guard let at = args.firstIndex(of: "-demoUpdateSeen"), args.indices.contains(at + 1) else { return }
+        if args[at + 1].isEmpty { UserDefaults.standard.removeObject(forKey: UpdateNotice.key) }
+        else { UserDefaults.standard.set(args[at + 1], forKey: UpdateNotice.key) }
+        #endif
+    }()
 
     /// "Try a demo": a call with a request waiting, so the approval card, the conversation and the sessions all show.
     static var tryIt: Demo? {
