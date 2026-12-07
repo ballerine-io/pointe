@@ -1,0 +1,190 @@
+"""The accessibility sweep: every screen, sheet and Settings section at 390 and 1440 px, light and dark, read the way a
+keyboard, a screen reader and a low-vision reader meet it (tests/a11y_probes.py). Kept as a test: a finding here is a
+person who cannot use the page.
+
+- keyboard: Tab reaches every control, each stop can be seen with a ring of 3:1, nothing traps it, no tabindex above 0;
+  Enter on a sheet's button opens it with the focus inside, Tab stays there, Escape closes it and gives focus back;
+  a long sidebar has a skip link first.
+- screen reader: every control has a name; one main landmark; headings do not skip a level; the conversation log does
+  not repeat the state line each turn.
+- right to left: Hebrew and Arabic names, questions and replies run right to left, none cut.
+- contrast: text 4.5:1 (3:1 large) over what it sits on, in both themes."""
+
+import asyncio
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import a11y_probes as P  # noqa: E402
+from page_rig import CHROME, Browser  # noqa: E402
+from test_inbox_page import InboxMac, status as inbox_status  # noqa: E402
+from test_page_blinks import LIVE, SCREENS, SECTIONS  # noqa: E402
+
+pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
+
+NAMES = ["בדיקות-התשלום", "خدمة-الدفع", "s2-mobile", "תשתית (prod)", "s4-docs"]
+QUESTION = "לאיזה ענף לכוון? main או dev"
+
+
+def _rtl(s: dict) -> dict:
+    """The inbox's five sessions with Hebrew and Arabic names, a Hebrew question, and replies in both."""
+    for row, name in zip(s["sessions"], NAMES):
+        old, row["name"] = row["name"], name
+        for a in s["attention"]:
+            if a.get("session") == old:
+                a["session"], a["title"] = name, a["title"].replace(old, name)
+    s["active"] = s["sessions"][0]["name"]
+    s["sessions"][4]["needs"] = s["attention"][1]["body"] = s["attention"][1]["text"] = QUESTION
+    s["talk"] = [{"id": 1, "who": "user", "text": "מה המצב של הבנייה?", "typed": False, "corrected": False},
+                 {"id": 2, "who": "bot", "text": "הבנייה עברה (3 בדיקות נכשלו: api, web).", "typed": False, "corrected": False},
+                 {"id": 3, "who": "bot", "text": "تم النشر إلى الإنتاج، 2 من 3.", "typed": False, "corrected": False}]
+    return s
+
+
+async def _open(width: int, dark: bool, s: dict):
+    stub = await InboxMac().start()
+    stub.status = s
+    browser = await Browser().__aenter__()
+    page = await browser.open(stub.url)
+    await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 900,
+                                                           "deviceScaleFactor": 1, "mobile": False})
+    await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark" if dark else "light"}]})
+    await asyncio.sleep(0.8)
+    return stub, browser, page
+
+
+async def _close(stub, browser):
+    await browser.__aexit__(None, None, None)
+    await stub.stop()
+
+
+async def _show(page, stub, name: str) -> None:
+    action, extra = SCREENS.get(name, (f"openSettings().then(() => settingsJump('{name.split(':', 1)[-1]}')); true", {}))
+    if action == "UPDATE":
+        stub.status["version"] = "9.9.9"
+        await asyncio.sleep(2.5)
+    elif action == "OFFLINE":
+        await page.eval("window.fetch = () => Promise.reject(new TypeError('Failed to fetch')); true")
+        await asyncio.sleep(4)
+    elif action:
+        await page.eval(action)
+        await asyncio.sleep(1.2)
+    if extra.get("connected"):
+        await page.eval(LIVE)
+    await asyncio.sleep(0.5)
+
+
+def sweep(name: str, width: int, dark: bool) -> dict:
+    async def run():
+        extra = SCREENS.get(name, (None, {}))[1]
+        stub, browser, page = await _open(width, dark, inbox_status(connected=bool(extra.get("connected"))))
+        try:
+            await _show(page, stub, name)
+            contrast = await page.eval(P.CONTRAST)
+            tree = await P.ax(page)
+            tree["unnamed"] = await P.describe(page, tree["unnamed"])
+            walk = await P.tab_walk(page)
+        finally:
+            await _close(stub, browser)
+        return {"contrast": contrast["low"], "unknown": contrast["unknown"],
+                "unnamed": tree["unnamed"], "mains": tree["mains"], "skips": tree["skips"],
+                "trap": walk["trap"], "unseen": [x["name"] for x in walk["stops"] if not x["shown"]],
+                "ring": [f'{x["name"]} {x["ring"]}' for x in walk["stops"] if x["shown"] and x["ring"] < 3],
+                "positive_tabindex": [x["name"] for x in walk["stops"] if x["tabindex"] > 0]}
+    return asyncio.run(run())
+
+
+CASES = [(n, w, d) for n in [*SCREENS, *(f"settings:{g}" for g in SECTIONS)] for w in (1440, 390) for d in (False, True)]
+
+
+@pytest.mark.parametrize("name,width,dark", CASES, ids=[f"{n}-{w}-{'dark' if d else 'light'}" for n, w, d in CASES])
+def test_every_screen_reads_by_keyboard_screen_reader_and_eye(name, width, dark):
+    got = sweep(name, width, dark)
+    found = {k: v for k, v in got.items() if v and k not in ("mains", "unknown")}
+    assert got["mains"] == 1 and not found, json.dumps(found, ensure_ascii=False)
+    assert got["unknown"] == 0, "text over a picture: its contrast cannot be read"
+
+
+@pytest.mark.parametrize("name,width", [("home", 1440), ("call", 1440), ("home", 390), ("call", 390)])
+def test_a_sheet_opened_from_the_keyboard_takes_the_focus_keeps_it_and_gives_it_back(name, width):
+    """Enter on each button that opens a sheet or panel: the focus goes inside, Tab stays inside, Escape closes it and
+    the focus is back on the button."""
+    async def run():
+        extra = SCREENS[name][1]
+        stub, browser, page = await _open(width, False, inbox_status(connected=bool(extra.get("connected"))))
+        try:
+            await _show(page, stub, name)
+            return await P.sheets(page)
+        finally:
+            await _close(stub, browser)
+    got = asyncio.run(run())
+    assert got, "no sheet opened from the keyboard"
+    bad = [x for x in got if not (x["focus_in"] and not x["escaped"] and x["closed"] and x["focus_back"])]
+    assert not bad, bad
+
+
+@pytest.mark.parametrize("name,width", [(n, w) for n in ("home", "call", "inbox", "row") for w in (1440, 390)])
+def test_hebrew_and_arabic_run_right_to_left_and_are_whole(name, width):
+    async def run():
+        extra = SCREENS[name][1]
+        stub, browser, page = await _open(width, False, _rtl(inbox_status(connected=bool(extra.get("connected")))))
+        try:
+            await _show(page, stub, name)
+            if width < 500 and name in ("home", "call"):
+                await page.eval("toggleSessions(true); true")  # the names are in the drawer here
+                await asyncio.sleep(0.6)
+            return await page.eval(P.RTL), await page.eval(P.RTL.replace("if (!ok || cut) out.push", "out.push"))
+        finally:
+            await _close(stub, browser)
+    bad, every = asyncio.run(run())
+    assert every, "no right-to-left text on screen: the case shows nothing to check"
+    assert not bad, bad
+
+
+def test_the_conversation_does_not_say_the_state_line_again_each_turn():
+    """The state line says a call's changes (role=status, only when the call itself changes: tests/test_accessibility.py).
+    The empty conversation's panel sat inside the conversation's polite live region and said "Hearing you",
+    "Listening", "Speaking…" again on every turn."""
+    async def run():
+        stub, browser, page = await _open(1440, False, inbox_status(connected=True))
+        try:
+            await page.eval("call.state = 'live'; call.since = Date.now() - 5000; render(); true")
+            await asyncio.sleep(1)
+            await page.eval(P.LIVE_WATCH)
+            for speaking in ("user", None, "bot", None):
+                stub.status["speaking"] = speaking
+                await asyncio.sleep(1.5)
+            stub.status["talk"] = [{"id": 99, "who": "bot", "text": "Done: the tests pass.", "typed": False, "corrected": False}]
+            await asyncio.sleep(2)
+            return await page.eval("window.__said")
+        finally:
+            await _close(stub, browser)
+    said = asyncio.run(run())
+    talk = [text for where, text, _ in said if where == "talk"]
+    assert talk == ["Pointe: Done: the tests pass."], said  # the new line, once; no state words
+
+
+def test_a_long_sidebar_has_a_skip_link_first():
+    """Twenty sessions put 25 stops before the conversation: the first Tab offers to skip them, and it lands in main."""
+    async def run():
+        s = inbox_status()
+        from page_rig import fixture
+        s["sessions"] = fixture(sessions=20)["sessions"]
+        stub, browser, page = await _open(1440, False, s)
+        try:
+            await page.eval("document.activeElement && document.activeElement.blur(); true")
+            await P.key(page, "Tab")
+            first = await page.eval(P.RING)
+            await P.key(page, "Enter")
+            await asyncio.sleep(0.3)
+            landed = await page.eval("!!document.activeElement.closest('main')")
+            return first, landed
+        finally:
+            await _close(stub, browser)
+    first, landed = asyncio.run(run())
+    assert first and "skip" in first["name"].lower() and first["shown"] and first["ring"] >= 3, first
+    assert landed
