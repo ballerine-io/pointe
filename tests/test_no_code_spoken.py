@@ -150,7 +150,8 @@ def test_a_name_that_only_starts_like_auth_is_said(diff, said):
     assert guards.without_code(diff) == said
 
 
-@pytest.mark.parametrize("name", ["auth", "AUTH_HEADER", "oauth", "authToken", "authorization", "Authorisation"])
+@pytest.mark.parametrize("name", ["auth", "AUTH_HEADER", "oauth", "authToken", "authorization", "Authorisation",
+                                  "authorized_pin", "authorize_code", "authorizer_pass", "AUTHORISED_KEYS"])
 def test_a_name_that_is_auth_is_never_said_by_value(name):
     assert guards.without_code(f"-{name} = old12\n+{name} = new34") == "It changes 2 lines; the diff is in the session."
 
