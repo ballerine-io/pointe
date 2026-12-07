@@ -36,8 +36,10 @@ struct InboxHome: View {
     private var inbox: InboxModel { InboxModel.make(status, hidden: hidden) }
 
     var body: some View {
+        ScrollViewReader { scroller in
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                Color.clear.frame(height: 0).id("inboxTop")
                 if let problem {
                     Label(problem.text, systemImage: "exclamationmark.triangle.fill")
                         .font(.brand(.footnote)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
@@ -51,9 +53,11 @@ struct InboxHome: View {
             .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        // From its top: laid over the conversation, it took the conversation's start at the bottom and opened with Needs you
-        // scrolled out of view.
-        .defaultScrollAnchor(.top)
+        // From its top, for the same role the conversation under it sets to its bottom (CallView): a plain .top lost to that
+        // one, and the inbox opened with Needs you scrolled out of view.
+        .defaultScrollAnchor(.top, for: .initialOffset)
+        .defaultScrollAnchor(.top, for: .sizeChanges)
+        .onAppear { scroller.scrollTo("inboxTop", anchor: .top) }
         .background(Brand.bg)
         .accessibilityIdentifier("inboxHome")
         .onChange(of: status, initial: true) { _, _ in
@@ -61,6 +65,7 @@ struct InboxHome: View {
             let waiting = Set(InboxModel.make(status).needsYou.map(\.id))
             hidden = hidden.intersection(waiting)  // gone from the status: nothing left to hide
             if let item = problem?.item, !waiting.contains(item) { problem = nil }
+        }
         }
     }
 
