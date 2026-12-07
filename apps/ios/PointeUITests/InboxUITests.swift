@@ -65,6 +65,7 @@ final class InboxUITests: XCTestCase {
     func testVoiceOverReadsTheSectionsInOrderAsHeadingsAndEveryControlHasAName() {
         launch("inbox")
         XCTAssertTrue(any("inboxItem.api").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Nothing said yet"].exists, "the empty conversation under the inbox is not read")
         let needs = any("inboxNeedsYou")
         XCTAssertEqual(needs.label.lowercased(), "needs you")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'inboxNeedsYou'")).firstMatch.exists)

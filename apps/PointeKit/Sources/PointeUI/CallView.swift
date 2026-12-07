@@ -528,7 +528,7 @@ struct CallView: View {
                     ConversationView(turns: status?.talk ?? [], polish: status?.polish ?? false, hearing: hearing,
                                      draft: TalkDraft.line(draft: status?.ptt?.draft, open: call.talk.isOpen || status?.ptt?.open == true),
                                      large: status?.whisper?.on == true && status?.whisper?.held == nil,
-                                     placeholder: !panelShown,
+                                     placeholder: !panelShown && !inboxHome,
                                      outgoing: outbox.lines, retry: resend) { editing = $0 }
                     if !panelShown, let problem = Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem) {
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
@@ -539,6 +539,8 @@ struct CallView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
+                // Under the inbox (InboxHome) the conversation is not on the screen: VoiceOver and taps go to the inbox.
+                .accessibilityHidden(inboxHome)
             }
             .accessibilityIdentifier("conversation")  // before the overlay: after it, it covered the stage's own identifiers
             .overlay {  // the empty stage: Connect in the middle, where the conversation will be
