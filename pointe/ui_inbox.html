@@ -5,7 +5,9 @@
      approve: Reply, Hear it or Dismiss. Served inside ui.html at {{INBOX}}; drawn by showInbox from render(). The apps'
      menu has the same words (InboxCopy in Inbox.swift; tests/test_inbox.py). -->
 <style>
-  #inbox { display: none; width: 100%; max-width: 760px; margin: 0 auto; padding: 22px var(--gutter) 8px; }
+  /* Its own side padding, never main's wide-screen gutter ((100% - 1100px) / 2): at 2532 px that was 556 px a side of a
+     760 px column, and the cards were 34 px wide. */
+  #inbox { display: none; width: 100%; max-width: 760px; margin: 0 auto; padding: 22px min(var(--gutter), 24px) 8px; }
   body.inboxhome #inbox { display: block; }
   /* While the inbox is home, the stage scrolls as one: the inbox first, then a small Connect strip under it. */
   body.inboxhome .stage { overflow-y: auto; }
