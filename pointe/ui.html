@@ -3818,7 +3818,7 @@
   }
   function turnItem(t, polish) {
     if (t.who !== 'user') {
-      const b = el('li', 'bot'); b.append(el('span', 'sr', 'Pointe: '), t.text);
+      const b = el('li', 'bot'); b.dir = 'auto'; b.append(el('span', 'sr', 'Pointe: '), t.text);  // as the user's line: its own direction
       return b;
     }
     const li = el('li', 'you fixable'); li.dir = 'auto';
