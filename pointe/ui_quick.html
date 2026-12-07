@@ -18,7 +18,7 @@
   .qchip.on { background: var(--tint); border-color: var(--orange-line); color: var(--accent); }
   .qchip.on svg.i { color: var(--accent); }
   .qchip[aria-expanded=true] { background: var(--line-strong); }
-  .qchip:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(255,90,1,.35); }
+  .qchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }  /* a 35% orange glow was no ring to see */
   .qchip.glow { box-shadow: 0 0 0 3px rgba(255,90,1,.30), 0 0 0 1px var(--orange-line); }
   .qmini { width: 22px; height: 13px; border-radius: 7px; background: var(--line-strong); position: relative; flex: none; margin-left: 2px; }
   .qmini::after { content: ""; position: absolute; top: 2px; left: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--text); }
