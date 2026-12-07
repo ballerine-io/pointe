@@ -61,7 +61,7 @@ newer, or OpenCode v2; Google Chrome; headphones; one model key (a free Google k
 
 ## Why you can trust a spoken yes
 
-- **Every closed way we know to trick it is a test.** [35 ways to trick a spoken yes](docs/security/bypasses.md), among them
+- **Every closed way we know to trick it is a test.** [37 ways to trick a spoken yes](docs/security/bypasses.md), among them
   4,910 adversarial trials with no false approval. <!-- fact: F55 F66 -->
 - **What needs you waits in one place.** With no call up, the inbox on the page, in the Mac menu bar and in
   `pointe inbox` lists it. A request of Claude Code in a terminal, a plain Codex command, or an OpenCode request that is

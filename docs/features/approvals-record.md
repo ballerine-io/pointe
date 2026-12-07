@@ -50,8 +50,9 @@ hold either way:
 - **Exact only.** A later request counts only when its tool, its folder and its whole input are the same, character for
   character: what the card shows, unmasked, hidden characters included. Never a pattern, never a similar command, and
   never the short form a read-out says: a write to the same file with other content is asked. A request whose read-out
-  was word for word is matched on its full text, as every request is. The agent's note (its description) is not part
-  of the request, so a new note does not make it another request.
+  was word for word is matched on its full text, as every request is. A shell command's note (its description) is not
+  part of the request, so a new note does not make it another request; any other tool's `description` argument is
+  input, and is.
 - **One session, one call.** It ends when the session leaves the voice or registers again (a restart under the same
   id), when the call ends (the next call may be anyone's), and when the voice lock's level changes. Another session's
   identical request is asked.

@@ -1029,10 +1029,8 @@ class HostSide:
         if session.machine or not self.people.people or (
                 self.settings["approve"] == "off" and not any(self.mine(p) for p in self.people.people.values())):
             return False  # with people's approvals off, only the owner's own other voices are offered it
-        readable = spoken = None
-        if isinstance(tool_input, dict):
-            readable = guards.readable_request(tool_name, tool_input, session.cwd, run_in)
-            spoken = readable or guards.verbatim_request(tool_name, tool_input)
+        readable, spoken = guards.read_outs(tool_name, tool_input, session.cwd, run_in, isinstance(tool_input, dict) and
+                                            harnesses.of(session).shows_everything(tool_name, tool_input))
         now = self._clock()
         shown = precise_mask(preview or json.dumps(tool_input if isinstance(tool_input, dict) else {}, ensure_ascii=False))
         frame = {"t": "permission.request", "id": session.id, "request_id": request_id, "tool": tool_name,

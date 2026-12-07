@@ -19,7 +19,8 @@ start_id)`; by default the same as joining). Design: [design/attach-by-voice.md]
 
 To let a request wait for the user's screens with no call while its own prompt still answers it
 ([Hold without a call](features/inbox.md#hold-without-a-call)), an adapter says so (`held_without_call(session)`),
-says which requests a card can show in full (`shows_everything(tool, input)`), and, when its requests reach Pointe only
+says which requests a card can show in full (`shows_everything(tool, input)`: one that cannot is never held with no
+call, and on a call it is never read out, so only a tap approves it), and, when its requests reach Pointe only
 through a follower, gives one for its permission requests alone (`watch_approvals(session)`).
 
 Each adapter also declares what it can do, and `/voice/status` shows it per session (`capabilities`), so the brain and
@@ -259,7 +260,8 @@ protocol: standard library only, the 2026-07-28 revision and the `initialize` re
    the harness has no approvals, leave `approvals = False`: do not make Pointe its permission policy. To hold its
    requests with no call, return True from `held_without_call` only once its own prompt is shown to stay drawn and
    answerable while Pointe holds one, and `gone()` to end the hold when it is answered there; return False from
-   `shows_everything` for a request whose card cannot show what a yes grants; and, if its requests reach Pointe only
+   `shows_everything` for a request whose card cannot show what a yes grants (it is then never read out, on a call
+   or not: a tap answers it); and, if its requests reach Pointe only
    through a follower, give `watch_approvals` (permission requests only: no record, no feed). Never through a hook or
    plugin that runs before the agent draws its prompt: one that waits hides that prompt.
 6. `side_question` if it can fork; otherwise the transcript reader answers.

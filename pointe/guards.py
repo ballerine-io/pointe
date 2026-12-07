@@ -217,6 +217,18 @@ def spoken_request(tool: str, tool_input: dict, cwd: str | None = None, run_in: 
     return readable_request(tool, tool_input, cwd, run_in) or verbatim_request(tool, tool_input)
 
 
+def read_outs(tool: str, tool_input, cwd: str | None = None, run_in: str | None = None,
+              shows_everything: bool = True) -> tuple[str | None, str | None]:
+    """(the short form, what a spoken yes approves) for a request, as every place that puts one to a voice computes them.
+    Both None when its adapter says the card cannot show everything a yes grants (`Harness.shows_everything`: a Codex
+    file change, an OpenCode edit or shell command): read out, the voice would say less than what is approved, so it
+    takes a tap, never a spoken or session-wide yes."""
+    if not shows_everything or not isinstance(tool_input, dict):
+        return None, None
+    readable = readable_request(tool, tool_input, cwd, run_in)
+    return readable, readable or verbatim_request(tool, tool_input)
+
+
 def remote_readable(readable) -> str | None:
     """A node's read-out of its own request, after the cheap checks readable_request ends with: the node built it from
     the unmasked input the hub never sees, so the hub does not rebuild it from the masked preview. Anything that fails is

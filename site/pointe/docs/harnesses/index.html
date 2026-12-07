@@ -119,7 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="../security/">Security</a></li>
-<li><a href="../security/bypasses/">35 ways to trick a spoken yes</a></li>
+<li><a href="../security/bypasses/">37 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -175,7 +175,8 @@ the register body a session would send itself (<code>attach_body(found)</code>),
 start_id)</code>; by default the same as joining). Design: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/attach-by-voice.md">design/attach-by-voice.md</a>.</p>
 <p>To let a request wait for the user's screens with no call while its own prompt still answers it
 (<a href="../features/inbox/#hold-without-a-call">Hold without a call</a>), an adapter says so (<code>held_without_call(session)</code>),
-says which requests a card can show in full (<code>shows_everything(tool, input)</code>), and, when its requests reach Pointe only
+says which requests a card can show in full (<code>shows_everything(tool, input)</code>: one that cannot is never held with no
+call, and on a call it is never read out, so only a tap approves it), and, when its requests reach Pointe only
 through a follower, gives one for its permission requests alone (<code>watch_approvals(session)</code>).</p>
 <p>Each adapter also declares what it can do, and <code>/voice/status</code> shows it per session (<code>capabilities</code>), so the brain and
 the screens never promise a missing feature: <code>approvals</code>, <code>side_questions</code>, <code>attach</code> (joins a session the user already
@@ -556,7 +557,8 @@ protocol: standard library only, the 2026-07-28 revision and the <code>initializ
    the harness has no approvals, leave <code>approvals = False</code>: do not make Pointe its permission policy. To hold its
    requests with no call, return True from <code>held_without_call</code> only once its own prompt is shown to stay drawn and
    answerable while Pointe holds one, and <code>gone()</code> to end the hold when it is answered there; return False from
-   <code>shows_everything</code> for a request whose card cannot show what a yes grants; and, if its requests reach Pointe only
+   <code>shows_everything</code> for a request whose card cannot show what a yes grants (it is then never read out, on a call
+   or not: a tap answers it); and, if its requests reach Pointe only
    through a follower, give <code>watch_approvals</code> (permission requests only: no record, no feed). Never through a hook or
    plugin that runs before the agent draws its prompt: one that waits hides that prompt.</p>
 </li>

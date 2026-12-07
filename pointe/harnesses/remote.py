@@ -27,6 +27,9 @@ class RemoteHarness(Harness):
         # No fork on the node (the reader answers), and no stop: the link carries no interrupt yet.
         return {**self.inner.capabilities(), "side_questions": False, "interrupt": None}
 
+    def shows_everything(self, tool_name: str, tool_input: dict) -> bool:
+        return self.inner.shows_everything(tool_name, tool_input)
+
     def alive(self, session: Session) -> bool:
         return self.hub.alive(session)
 

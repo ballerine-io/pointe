@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>35 ways to trick a spoken yes · Pointe docs</title>
+<title>37 ways to trick a spoken yes · Pointe docs</title>
 <meta name="description" content="A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by you, after the read-out ended. This page…">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
-<meta property="og:title" content="35 ways to trick a spoken yes">
+<meta property="og:title" content="37 ways to trick a spoken yes">
 <meta property="og:description" content="A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by you, after the read-out ended. This page…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/security/bypasses/">
@@ -119,13 +119,13 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../">Security</a></li>
-<li><a href="./" aria-current="page">35 ways to trick a spoken yes</a></li>
+<li><a href="./" aria-current="page">37 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
 <main id="main" class="dx-main">
 <article class="dx-doc">
-<h1 id="35-ways-to-trick-a-spoken-yes">35 ways to trick a spoken yes</h1>
+<h1 id="37-ways-to-trick-a-spoken-yes">37 ways to trick a spoken yes</h1>
 <p>A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by
 you, after the read-out ended. This page lists every way we know to get around that rule that is closed. Each one is a
 test that runs on every change, and the count in the title is the number of rows below, checked by <code>tests/test_claims.py</code>.</p>
@@ -139,7 +139,8 @@ test that runs on every change, and the count in the title is the number of rows
 </li>
 <li>
 <p><strong>Security reviews</strong> found the read-out and read-back tricks; each finding names its ID in
-  <a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/reviews/2026-11-23-mythos.md">the review</a>, and each fix has a test that failed before it.</p>
+  <a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/reviews/2026-11-23-mythos.md">the review</a>, and each fix has a test that
+  failed before it.</p>
 </li>
 </ul>
 <p>A way numbered here is one that the tests show does not work on the current code. The ways that still work are
@@ -412,6 +413,32 @@ read-back, with the same rules as a permission.</p>
 </tr>
 </tbody>
 </table></div>
+<h2 id="what-the-card-could-leave-out">What the card could leave out</h2>
+<p>A tap and a scoped yes approve what the card shows. These made the card, or what a yes is matched on, show less.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>The trick</th>
+<th>Found as</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>36</td>
+<td>Get a spoken or session-wide yes for a request whose card cannot show what it changes (a Codex file change, an OpenCode edit), heard only as the agent's reason</td>
+<td>audit</td>
+<td><code>tests/test_scoped_yes.py::test_a_request_whose_card_cannot_show_its_change_takes_a_tap_never_a_spoken_or_scoped_yes</code></td>
+</tr>
+<tr>
+<td>37</td>
+<td>Put a tool's payload in its <code>description</code> argument, so the card shows it cut as the agent's note and a scoped yes ignores it</td>
+<td>audit</td>
+<td><code>tests/test_scoped_yes.py::test_a_description_argument_of_a_tool_that_is_not_a_shell_command_is_input_for_the_scoped_yes</code></td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="known-and-not-closed">Known and not closed</h2>
 <p>These still work. Each is in <a href="../#known-limits">SECURITY.md, Known limits</a>, with what narrows it.</p>
 <ul>
@@ -458,6 +485,7 @@ read-back, with the same rules as a permission.</p>
 <li class="dx-l2"><a href="#yes-for-this-session">&quot;Yes for this session&quot;</a></li>
 <li class="dx-l2"><a href="#what-the-read-out-could-leave-unsaid">What the read-out could leave unsaid</a></li>
 <li class="dx-l2"><a href="#read-backs-meetings-and-drive-mode">Read-backs, meetings and drive mode</a></li>
+<li class="dx-l2"><a href="#what-the-card-could-leave-out">What the card could leave out</a></li>
 <li class="dx-l2"><a href="#known-and-not-closed">Known and not closed</a></li>
 <li class="dx-l2"><a href="#what-this-page-does-not-claim">What this page does not claim</a></li>
 </ul>

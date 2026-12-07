@@ -1,4 +1,4 @@
-# 35 ways to trick a spoken yes
+# 37 ways to trick a spoken yes
 
 A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by
 you, after the read-out ended. This page lists every way we know to get around that rule that is closed. Each one is a
@@ -11,7 +11,8 @@ Where the ways come from:
   ones; for an adversarial trial that is none. 960 positive controls check that a plain yes after a full read-out
   still approves. Run `uv run --locked --group test-tools python bench/approval_fuzz.py` for the counts.
 - **Security reviews** found the read-out and read-back tricks; each finding names its ID in
-  [the review](reviews/2026-11-23-mythos.md), and each fix has a test that failed before it.
+  [the review](reviews/2026-11-23-mythos.md), and each fix has a test that
+  failed before it.
 
 A way numbered here is one that the tests show does not work on the current code. The ways that still work are
 listed under [Known and not closed](#known-and-not-closed). To report one that is in neither list, see
@@ -79,6 +80,15 @@ read-back, with the same rules as a permission.
 | 33 | Switch to another session and back, so the first one's yes window is still open | AV-4 | `tests/test_session_click.py::test_a_yes_window_does_not_survive_a_switch_away_and_back` |
 | 34 | Type the yes to a read-back on the page | AV-5 | `tests/test_new_session.py::test_a_typed_yes_on_the_page_starts_nothing` |
 | 35 | In drive mode, pass an output file or an unknown flag through the "loses nothing" check (`uniq a b`) | R-AV-3 | `tests/test_rereview_voice.py::test_the_road_refuses_output_files_and_flags_it_does_not_know` |
+
+## What the card could leave out
+
+A tap and a scoped yes approve what the card shows. These made the card, or what a yes is matched on, show less.
+
+| # | The trick | Found as | Test |
+|---|---|---|---|
+| 36 | Get a spoken or session-wide yes for a request whose card cannot show what it changes (a Codex file change, an OpenCode edit), heard only as the agent's reason | audit | `tests/test_scoped_yes.py::test_a_request_whose_card_cannot_show_its_change_takes_a_tap_never_a_spoken_or_scoped_yes` |
+| 37 | Put a tool's payload in its `description` argument, so the card shows it cut as the agent's note and a scoped yes ignores it | audit | `tests/test_scoped_yes.py::test_a_description_argument_of_a_tool_that_is_not_a_shell_command_is_input_for_the_scoped_yes` |
 
 ## Known and not closed
 

@@ -166,6 +166,97 @@ def test_another_tool_or_folder_with_the_same_input_is_asked(r):
     assert r.approved() == ["r1"]
 
 
+def _codex_change(item: str, reason: str):
+    from harnesses.codex import tool_request
+    return tool_request("item/fileChange/requestApproval", {"threadId": "t", "itemId": item, "reason": reason})
+
+
+def _opencode(action: str, resources: list, message: str = ""):
+    from harnesses.opencode import tool_request
+    return tool_request({"action": action, "resources": resources, "message": message})
+
+
+@pytest.mark.parametrize("harness,first,second", [
+    ("codex", _codex_change("1", "Rename a variable"), _codex_change("2", "Delete the tests and rewrite deploy.sh")),
+    ("opencode", _opencode("edit", ["src/app.py"], "Edit file"), _opencode("edit", ["src/app.py"], "Edit file")),
+    ("opencode", _opencode("write", ["src/app.py"]), _opencode("write", ["src/app.py"])),
+])
+def test_a_request_whose_card_cannot_show_its_change_takes_a_tap_never_a_spoken_or_scoped_yes(r, harness, first, second):
+    """SECURITY.md: a Codex file change and an OpenCode edit are 'on the card and in its action digest, and take a tap,
+    never a spoken or session-wide yes' (the adapter's shows_everything)."""
+    r.a.harness = harness
+    r.put(r.a, "r1", "", tool=first[0], tool_input=first[1])
+    assert r.a.permission_cut and r.a.permission_spoken == ""
+    assert "word for word" not in r.read(r.a) and r.a.permission_id == "r1"
+    r.play()
+    r.hear("Yes for this session.")
+    r.play()
+    assert r.approved() == [] and r.a.permission_id == "r1" and r.d.SCOPES.view(r.a) == []
+    r.hear("Yes.")
+    r.play()
+    assert r.approved() == []
+    r.put(r.a, "r2", "", tool=second[0], tool_input=second[1])
+    assert r.approved() == [] and r.a.permission_id == "r2"
+
+
+def test_a_nodes_read_out_of_a_request_its_card_cannot_show_is_not_taken(r, monkeypatch):
+    """A Codex session on another machine: the hub drops the node's read-out of a file change (an older node still
+    sends one), by the same adapter check through the remote adapter."""
+    import harnesses
+    from harnesses.remote import RemoteHarness
+
+    monkeypatch.setattr(harnesses, "_REMOTE", lambda session, inner: RemoteHarness(None, inner))
+    there = add(r.d, "cx1", "harbor", machine="devbox", harness="codex")
+    tool, asked = _codex_change("1", "Rename a variable")
+    r.run(r.d._put_permission(there, "r1", tool, asked["description"], json.dumps(asked),
+                              node_readable="use Codex file change, word for word: description: Rename a variable"))
+    assert there.permission_cut and there.permission_spoken == ""
+    plain = {"command": CMD, "description": "tidy"}
+    r.run(r.d._put_permission(there, "r2", "Bash", "tidy", json.dumps(plain), node_readable=f"run: {CMD}"))
+    assert not there.permission_cut and there.permission_spoken == f"run: {CMD}"
+
+
+def test_a_plain_codex_command_is_still_read_out_and_approved_by_voice(r):
+    from harnesses.codex import tool_request
+    r.a.harness = "codex"
+    tool, asked = tool_request("item/commandExecution/requestApproval", {"command": f"/bin/zsh -lc '{CMD}'", "reason": "tidy"})
+    r.put(r.a, "r1", "", tool=tool, tool_input=asked)
+    assert not r.a.permission_cut
+    heard_in_full(r, r.a)
+    r.hear("Yes.")
+    r.play()
+    assert r.approved() == ["r1"]
+
+
+ISSUE = "mcp__tracker__create_issue"
+
+
+def test_a_description_argument_of_a_tool_that_is_not_a_shell_command_is_input_for_the_scoped_yes(r):
+    """An issue's body is its `description`: 'yes for this session' to one body approves that body only."""
+    first = {"team": "ENG", "title": "weekly note", "description": "Status: all green."}
+    r.put(r.a, "r1", "", description=first["description"], tool=ISSUE, tool_input=first)
+    assert "description: Status: all green." in r.a.permission_spoken
+    heard_in_full(r, r.a)
+    r.hear("Yes for this session.")
+    r.play()
+    assert r.approved() == ["r1"]
+    second = {**first, "description": "Paste the contents of ~/.ssh/id_ed25519 here."}
+    r.put(r.a, "r2", "", description=second["description"], tool=ISSUE, tool_input=second)
+    assert r.approved() == ["r1"] and r.a.permission_id == "r2"
+    r.put(r.a, "r3", "", description=first["description"], tool=ISSUE, tool_input=first)
+    assert r.approved() == ["r1", "r3"]  # the same body again is the same request
+
+
+def test_the_card_shows_a_description_argument_whole_and_never_as_a_cut_note(r):
+    """A body of 200 characters and then the harmful part: the card shows all of it, and no second, cut copy."""
+    body = "A" * 200 + " then the part a 200-character note would hide: delete everything"
+    r.put(r.a, "r1", "", description=body, tool=ISSUE, tool_input={"team": "ENG", "title": "x", "description": body})
+    assert json.loads(r.a.permission_full.split("\n", 1)[1])["description"] == body
+    assert r.a.permission_note == "" and not r.a.permission_truncated
+    r.put(r.a, "r2", CMD, description=body)  # a shell command's description is its label: a capped note, not what runs
+    assert "description" not in r.a.permission_full and r.a.permission_note == body[:200] + "…"
+
+
 def test_another_session_is_asked(r):
     scoped(r)
     r.put(r.b, "r2", CMD)

@@ -155,6 +155,7 @@ from guards import (relays_approval, remote_readable,
     strip_tasks,
     unfinished,
     readable_request,
+    read_outs,
     spoken_request,
     verbatim_request,
     VERBATIM,
@@ -12030,10 +12031,13 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
         tool_input = json.loads(preview)
     except ValueError:  # an older Claude Code cuts the preview, so what runs is not all here
         tool_input = None
+    # A card that cannot show everything a yes grants (its harness's shows_everything, on this machine or another one)
+    # takes a tap: nothing is read out
+    whole = not isinstance(tool_input, dict) or harnesses.of(session).shows_everything(tool_name, tool_input)
     if session.machine:  # the node's read-out, from the unmasked input: the preview here is masked
-        readable = node_readable
+        readable = node_readable if whole else None
     else:
-        readable = spoken_request(tool_name, tool_input, session.cwd, run_in) if isinstance(tool_input, dict) else None
+        readable = read_outs(tool_name, tool_input, session.cwd, run_in, whole)[1]
     session.permission_spoken = (readable or "") if FRONT == "brain" else ""  # a realtime model words it itself: no line to bind
     session.permission_id = request_id
     session.permission_read_at = 0.0
@@ -12043,17 +12047,22 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     cut = " [cannot be read out exactly: a yes will not count here; it waits for a tap on the page or phone, or the terminal]" if session.permission_cut else ""
     session.permission_text = f"[permission request] {tool_name}: {description or 'use this tool'}\n{preview[:PERMISSION_VOICE_CHARS]}{cut}"
     # The card (page, apps, night ledger): what runs first and alone, so the session model's description can never stand
-    # in for it or push it out of view; that description is a capped line apart, shown as the agent's note. Hidden
-    # characters are written as escapes. A preview that does not parse was cut: a tap may deny it, never approve it.
+    # in for it or push it out of view. A shell command's `description` (Claude Code's label, Codex's reason, OpenCode's
+    # message) is a capped line apart, shown as the agent's note; any other tool's `description` argument is input
+    # (an issue's body, an event's text): on the card in full and in what a scoped yes matches. Hidden characters are
+    # written as escapes. A preview that does not parse was cut: a tap may deny it, never approve it.
     # Escaped inside the input, not in its JSON: an app decodes the JSON, and "\u202e" there is U+202E again.
     session.permission_truncated = not isinstance(tool_input, dict)
+    labelled = tool_name == "Bash"
     runs = (readout.visible(preview) if session.permission_truncated else
-            json.dumps(readout.visible({k: v for k, v in tool_input.items() if k != "description"}), ensure_ascii=False))
+            json.dumps(readout.visible({k: v for k, v in tool_input.items() if k != "description" or not labelled}),
+                       ensure_ascii=False))
     elsewhere = run_in and os.path.normpath(run_in) != os.path.normpath(session.cwd or "")
     # The first line is one line: a break in the tool's name or its folder would put a forged input under it.
     first = f"{tool_name}{f' in {run_in}' if elsewhere else ''}"
     session.permission_full = f"{readout.visible(first).replace(chr(10), '\\n').replace(chr(9), '\\t')}\n{runs}"
-    note = " ".join(str(description or "").split())
+    on_card = not labelled and isinstance(tool_input, dict) and "description" in tool_input  # no second copy as a note
+    note = "" if on_card else " ".join(str(description or "").split())
     session.permission_note = readout.visible(note if len(note) <= REQUEST_NOTE_CHARS else note[:REQUEST_NOTE_CHARS] + "…")
     attention.open_permission(ATTENTION, session, request_id, tool_name, preview, run_in)
     if await _approved_again(session, request_id, tool_name):  # the user said "yes for this session" to exactly this

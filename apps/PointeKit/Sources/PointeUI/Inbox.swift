@@ -252,7 +252,7 @@ public struct InboxModel: Equatable, Sendable {
 }
 
 /// The daemon sends the tool's name (and " in <folder>" when it runs elsewhere), Pointe's own line, then the tool's
-/// input as JSON without the agent's description (that comes apart, as request_note). Approve allows all of the input,
+/// input as JSON, without a shell command's description (the agent's note: apart, as request_note). Approve allows all of the input,
 /// so all of it is shown: the command, or else the file's path, first and alone, then every other field as "name:
 /// value", sorted, a known-harmless one last (and smaller where a screen can), none left out. A value's further lines
 /// start with `continued`, so none can pass for a field of its own. The window's card, the inbox and the page's

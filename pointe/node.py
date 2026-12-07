@@ -999,8 +999,8 @@ class Node:
         if (gone is not None and await gone()) or not self._forwarding():
             return None
         loop = asyncio.get_running_loop()
-        readable = guards.readable_request(tool_name, tool_input, session.cwd, run_in)  # from the unmasked input
-        spoken = readable or guards.verbatim_request(tool_name, tool_input)
+        readable, spoken = guards.read_outs(tool_name, tool_input, session.cwd, run_in,  # from the unmasked input
+                                            harnesses.of(session).shows_everything(tool_name, tool_input))
         request_id = nodelink.new_id()
         frame = {"t": "permission.request", "id": session.id, "request_id": request_id, "tool": tool_name,
                  "description": precise_mask(str(tool_input.get("description") or "use this tool")),

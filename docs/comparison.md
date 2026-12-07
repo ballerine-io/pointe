@@ -33,7 +33,7 @@ a row.
   run: in short when every part of it is on an allowlist, word for word otherwise. It takes a plain yes only right
   after that read-out, on that session; a request that holds a credential-like value is never read out and waits for
   a tap ([SECURITY.md](../SECURITY.md#what-a-spoken-word-can-do)). Each closed way we know around this is a test:
-  [35 ways to trick a spoken yes](security/bypasses.md). OpenCode mobile and Antigravity also approve by voice. In
+  [37 ways to trick a spoken yes](security/bypasses.md). OpenCode mobile and Antigravity also approve by voice. In
   OpenCode mobile's docs a separate delegator model answers through `reply_permission`, only for a request the user
   spoke to; Antigravity's docs say a click is needed for
   destructive actions. We read the docs, not the code.

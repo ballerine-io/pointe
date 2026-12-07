@@ -67,11 +67,14 @@ With the default brain, a permission prompt is approved only when all of these h
   (unknown programs or flags, `$`, backticks, globs, braces, subshells, heredocs, several lines, wrappers such as `sudo`
   or `env`, `VAR=` other than a few harmless ones, more than 25 words, or a credential-like value such as a key, a
   token or `password=`: `readout.redact`) has no short form. Each way around this found so far is a test, listed in
-  [35 ways to trick a spoken yes](docs/security/bypasses.md). File tools are read as their path. The line ends in "Should it?",
+  [37 ways to trick a spoken yes](docs/security/bypasses.md). File tools are read as their path. The line ends in "Should it?",
   with no consent word, so it cannot come back through the speakers as a yes.
-- Everything can be approved by voice, and nothing that was not said in full (the owner's rule since 0.8.4). One
-  exception: a session on another machine whose read-out is over 1000 characters is approved by a tap only
-  (`hub_nodes.MAX_READABLE_CHARS`). A request
+- Everything can be approved by voice, and nothing that was not said in full (the owner's rule since 0.8.4). Two
+  exceptions take a tap only: a session on another machine whose read-out is over 1000 characters
+  (`hub_nodes.MAX_READABLE_CHARS`), and a request whose card cannot show everything a yes grants, as its agent's
+  adapter says (`shows_everything`: a Codex file change, an OpenCode edit or shell command; see [Approvals with no
+  call](#approvals-with-no-call)). These have no read-out on a call either, on this Mac, on another machine or for a
+  person on this machine, so no spoken or session-wide yes approves them. A request
   with no short form is read word for word (`guards.verbatim_request`): "run, word for word:" and the exact command, or
   each argument of another tool, with format and control characters named ("hidden character 202E"), in parts of 18
   words with a pause between. A yes after it approves exactly those words, under every rule below. A long one (over 40
@@ -100,8 +103,11 @@ With the default brain, a permission prompt is approved only when all of these h
   the session to pass the secret by reference (an environment variable or a file), which can then be read out; if the
   session does not, the request waits for a tap. A question to the user (Claude Code's AskUserQuestion, ExitPlanMode)
   takes an answer, not a yes.
-- The page, and the phone app, show the exact request with Approve and Deny. The card leads with what runs (the tool and its input); the description the session's
-  model wrote is a separate line, at most 200 characters, marked as the agent's note on the page. Format and control
+- The page, and the phone app, show the exact request with Approve and Deny. The card leads with what runs (the tool and its input),
+  every field whole: a long one scrolls in its box, with a cue to scroll, and nothing is cut. A shell command's
+  description (Claude Code's label, Codex's reason, OpenCode's message) is not what runs: it is a separate line, at most
+  200 characters, marked as the agent's note on the page. Any other tool's `description` argument is input (an issue's
+  body, an event's text): it is on the card in full, with no note, and part of what a scoped yes matches. Format and control
   characters (bidi overrides, zero-width spaces) are shown as `\uXXXX`. A request that reached Pointe cut short (a
   preview that does not parse) is marked so, and a tap can only deny it: approve it in its terminal. A tap counts only
   for the request still pending. The terminal can answer it too.
@@ -118,7 +124,8 @@ for the whole session turns it off). "Yes for this session" is a yes under every
 again, without asking, a later request of the same session that is exactly the same. What bounds it:
 
 - Exact only: the tool, the folder it runs in and the whole input, character for character, unmasked, hidden characters
-  escaped (the card's text). Never a pattern, never a similar command, never the short form the read-out says (a write
+  escaped (the card's text). A tool's `description` argument is input, and part of it; only a shell command's
+  description, the agent's note, is not. Never a pattern, never a similar command, never the short form the read-out says (a write
   to the same file with other content is asked). A word-for-word read-out is matched on the full text too.
 - One session on one call: it belongs to the session object it was given in, so it ends when the session leaves or
   registers again under the same id, when the call ends, and when the voice lock's level changes. It lives in memory
