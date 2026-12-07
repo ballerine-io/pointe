@@ -162,6 +162,14 @@ Get the iPhone app on the [App Store](https://apps.apple.com/app/id6838678047), 
 `pointe apps ios`. The steps, the free Apple Account and what to do when a build fails:
 [The iPhone app](iphone-app.md#getting-the-app).
 
+## Alerts with the app closed: ntfy
+
+The iPhone app's own alerts come while the app is alive. For a message on the phone with the app closed, or with only
+the phone's browser, turn on **ntfy** on the computer: Settings → Alerts on the page or in the Mac app. Pointe makes a
+long random topic on ntfy.sh (or uses your own ntfy server); subscribe to it in the free ntfy app, and run
+`pointe notify test` to check. Anyone who knows an ntfy.sh topic can read it, and the messages name your sessions:
+for a private one use your own server, Telegram or a webhook ([ntfy, Telegram and webhooks](features/alerts.md#ntfy-telegram-and-webhooks)).
+
 ## On a weak network
 
 The call is one WebSocket over TCP, so a weak cellular or VPN path shows up as delay, stalls and cut connections, not

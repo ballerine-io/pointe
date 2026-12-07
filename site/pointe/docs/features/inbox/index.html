@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inbox · Pointe docs</title>
-<meta name="description" content="When no call is up, Pointe&#x27;s home is the inbox: what needs you, what is working, and what finished since you last looked. It is the same list on the page…">
+<meta name="description" content="When no call is up, Pointe&#x27;s home is the inbox: what needs you, what is working, and what finished since you last looked. It is the same list on the page,…">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Inbox">
-<meta property="og:description" content="When no call is up, Pointe&#x27;s home is the inbox: what needs you, what is working, and what finished since you last looked. It is the same list on the page…">
+<meta property="og:description" content="When no call is up, Pointe&#x27;s home is the inbox: what needs you, what is working, and what finished since you last looked. It is the same list on the page,…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/inbox/">
 <meta name="twitter:card" content="summary_large_image">
@@ -127,7 +127,7 @@
 <article class="dx-doc">
 <h1 id="inbox">Inbox</h1>
 <p>When no call is up, Pointe's home is the inbox: what needs you, what is working, and what finished since you last
-looked. It is the same list on the page and in the Mac menu bar, with the same words.</p>
+looked. It is the same list on the page, in the Mac menu bar and on the iPhone, with the same words.</p>
 <p>The words live in <code>pointe/inbox.py</code> (<code>COPY</code>); the page draws the inbox in <code>pointe/ui_inbox.html</code>, the Mac menu in
 <code>apps/PointeKit/Sources/PointeUI/InboxMenu.swift</code>, both from <code>Inbox.swift</code>'s rules on the Mac side. "Needs you" and
 "Working" come from <code>GET /voice/status</code>; "Done since" from <code>GET /voice/inbox?since=&lt;epoch seconds&gt;</code>, read from the
@@ -151,6 +151,10 @@ call, a Claude Code, Codex or OpenCode request waits in the inbox while one of y
 <tr>
 <td>Mac</td>
 <td>Click the Pointe item in the menu bar</td>
+</tr>
+<tr>
+<td>iPhone</td>
+<td>The app's home, whenever no call is up (<a href="../../iphone-app/#the-home-the-inbox">The iPhone app</a>). Approve asks for Face ID</td>
 </tr>
 <tr>
 <td>Command line</td>
