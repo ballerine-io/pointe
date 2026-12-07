@@ -71,3 +71,10 @@ def watch(action: str | None = None, status: dict | None = None, width: int = 14
 def test_the_context_button_is_never_shown_empty_before_the_first_status(slow):
     got = watch(slow=slow)
     assert "#ctx" not in got["blanks"] and "#ctx" not in got["early"], got
+
+
+@pytest.mark.parametrize("slow", [False, True], ids=["first-late", "slow"])
+def test_the_meeting_button_is_not_offered_before_the_status_says_a_meeting_can_start(slow):
+    """It started enabled and turned disabled when the status said no call was up: a tap meanwhile did nothing."""
+    got = watch(slow=slow)
+    assert "#meetbtn" not in got["early"], got
