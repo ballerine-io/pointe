@@ -82,3 +82,29 @@ def test_the_page_and_the_apps_say_the_same_words():
         assert f'static let {key} = "{said}"' in swift, key
     assert "reading: 'Reading the reply\\u2026'" in copy and 'static let reading = "Reading the reply…"' in swift
     assert "title: name => `${name} replied`" in copy and '"\\(name) replied"' in swift
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
+@pytest.mark.parametrize("name", ["hermes", "מיקה"])
+def test_on_the_page_a_reply_card_says_how_to_hear_or_read_it(name):
+    """The Mac's body for an agent's reply is fixed words for a notification and the disk ("Open Pointe to read it.",
+    never the agent's words). The inbox card quoted it as the agent's own words, to someone already in Pointe. On the
+    page it is Pointe's own line, the name isolated in it; the notification keeps the Mac's body (above)."""
+    async def run():
+        stub = await StubMac().start()
+        s = fixture(sessions=2)
+        s["sessions"][0]["name"] = name
+        s["attention"] = [{**ITEM, "id": f"agent_reply:{name}:0", "session": name, "title": f"{name} replied"}]
+        stub.status = s
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await asyncio.sleep(1.2)
+                return await page.eval(f"""(c => c && {{line: (c.querySelector('.ib-line') || {{}}).textContent || '',
+                  quoted: !!c.querySelector('blockquote'), name: (c.querySelector('.ib-line bdi') || {{}}).textContent || '',
+                  dir: (c.querySelector('.ib-line') || {{}}).dir}})(document.querySelector('#inbox .ib-card[data-session="{name}"]'))""")
+        finally:
+            await stub.stop()
+    got = asyncio.run(run())
+    assert got == {"line": f"A reply is waiting: Hear it, or focus {name} to read it.", "quoted": False, "name": name, "dir": "ltr"}, got
