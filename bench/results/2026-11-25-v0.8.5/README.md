@@ -22,6 +22,11 @@ Rules written before the rows were read (also in `bench/release_report.py`):
   (HLK) or speakers (end of turn), 2,000 times with a fixed seed; Wilson for counts.
 - A turn that got no spoken reply counts as the slowest first word.
 
+Synthetic names: in one row (`rec-03-noisy-name`, run `dlg-20261125-174807-rel085-suite2`, arm `pointe`) the
+daemon listed sessions that were open on the machine that ran the bench. Their names and counts are replaced with
+synthetic ones (`sample-a` to `sample-c`, "3 open, 3 recent"). The row's scores, timings and spend are unchanged, and
+`summary.json` recomputes to the same bytes.
+
 Recompute: `.venv/bin/python -I bench/release_report.py bench/results/2026-11-25-v0.8.5`, then
 `.venv/bin/python -I bench/publish.py bench/results/2026-11-25-v0.8.5`.
 
