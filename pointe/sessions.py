@@ -108,6 +108,7 @@ class Session:
     permission_spoken: str = ""  # the exact words a yes approves; empty: only the terminal can approve
     permission_answer: object = None  # a future, while Claude Code's PermissionRequest hook waits on the voice
     permission_full: str = ""  # what a tap approves: the tool, then its input, never the model's description
+    permission_exact: str = ""  # the same before hidden characters are written as escapes: what a scoped yes matches
     permission_note: str = ""  # the session model's description: one line, capped, shown apart as its note
     permission_truncated: bool = False  # the preview came cut short: a tap may deny it, never approve it
     permission_since: float | None = None  # when it arrived: a background session can wait on it for long

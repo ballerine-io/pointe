@@ -119,7 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="./" aria-current="page">Security</a></li>
-<li><a href="bypasses/">37 ways to trick a spoken yes</a></li>
+<li><a href="bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -207,7 +207,7 @@ reopen, and new sessions under Ask before actions.</p>
   (unknown programs or flags, <code>$</code>, backticks, globs, braces, subshells, heredocs, several lines, wrappers such as <code>sudo</code>
   or <code>env</code>, <code>VAR=</code> other than a few harmless ones, more than 25 words, or a credential-like value such as a key, a
   token or <code>password=</code>: <code>readout.redact</code>) has no short form. Each way around this found so far is a test, listed in
-  <a href="bypasses/">37 ways to trick a spoken yes</a>. File tools are read as their path. The line ends in "Should it?",
+  <a href="bypasses/">38 ways to trick a spoken yes</a>. File tools are read as their path. The line ends in "Should it?",
   with no consent word, so it cannot come back through the speakers as a yes.</p>
 </li>
 <li>
@@ -282,7 +282,8 @@ again, without asking, a later request of the same session that is exactly the s
 <ul>
 <li>
 <p>Exact only: the tool, the folder it runs in and the whole input, character for character, unmasked, hidden characters
-  escaped (the card's text). A tool's <code>description</code> argument is input, and part of it; only a shell command's
+  as they are: the card writes one as <code>\uXXXX</code>, and the six plain characters <code>\u202e</code> are another request than the
+  real U+202E. A tool's <code>description</code> argument is input, and part of it; only a shell command's
   description, the agent's note, is not. Never a pattern, never a similar command, never the short form the read-out says (a write
   to the same file with other content is asked). A word-for-word read-out is matched on the full text too.</p>
 </li>
@@ -1551,7 +1552,7 @@ uses.</p>
 </ul>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/SECURITY.md">SECURITY.md</a> in the repository.</p>
-<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../releasing/"><span class="pg-small">Previous</span>Releasing</a><a class="dx-next" href="bypasses/"><span class="pg-small">Next</span>37 ways to trick a spoken yes</a></nav>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../releasing/"><span class="pg-small">Previous</span>Releasing</a><a class="dx-next" href="bypasses/"><span class="pg-small">Next</span>38 ways to trick a spoken yes</a></nav>
 </main>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>

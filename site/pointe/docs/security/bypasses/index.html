@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>37 ways to trick a spoken yes · Pointe docs</title>
+<title>38 ways to trick a spoken yes · Pointe docs</title>
 <meta name="description" content="A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by you, after the read-out ended. This page…">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
-<meta property="og:title" content="37 ways to trick a spoken yes">
+<meta property="og:title" content="38 ways to trick a spoken yes">
 <meta property="og:description" content="A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by you, after the read-out ended. This page…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/security/bypasses/">
@@ -119,13 +119,13 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../">Security</a></li>
-<li><a href="./" aria-current="page">37 ways to trick a spoken yes</a></li>
+<li><a href="./" aria-current="page">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
 <main id="main" class="dx-main">
 <article class="dx-doc">
-<h1 id="37-ways-to-trick-a-spoken-yes">37 ways to trick a spoken yes</h1>
+<h1 id="38-ways-to-trick-a-spoken-yes">38 ways to trick a spoken yes</h1>
 <p>A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by
 you, after the read-out ended. This page lists every way we know to get around that rule that is closed. Each one is a
 test that runs on every change, and the count in the title is the number of rows below, checked by <code>tests/test_claims.py</code>.</p>
@@ -436,6 +436,12 @@ read-back, with the same rules as a permission.</p>
 <td>Put a tool's payload in its <code>description</code> argument, so the card shows it cut as the agent's note and a scoped yes ignores it</td>
 <td>audit</td>
 <td><code>tests/test_scoped_yes.py::test_a_description_argument_of_a_tool_that_is_not_a_shell_command_is_input_for_the_scoped_yes</code></td>
+</tr>
+<tr>
+<td>38</td>
+<td>Say "yes for this session" to the six plain characters <code>\u202e</code>, then send the real hidden character, which the card writes the same way</td>
+<td>audit</td>
+<td><code>tests/test_scoped_yes.py::test_a_real_hidden_character_and_its_written_escape_are_two_requests</code></td>
 </tr>
 </tbody>
 </table></div>

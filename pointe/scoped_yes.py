@@ -3,7 +3,8 @@ read out, and approves again a later request of the same session that is exactly
 
 Decided here and in daemon.py, never by the voice model. The bounds:
 - Exact only: the later request's tool, folder and input must equal the first one's, character for character
-  (sessions.Session.permission_full, the card's text, unmasked, hidden characters escaped). Never a pattern, never the
+  (sessions.Session.permission_exact: the card's tool, folder and input, unmasked, hidden characters as they are, not
+  the escapes the card writes for them, which a literal "\\u202e" also gives). Never a pattern, never the
   short form a read-out says: the full text is matched for every request, word-for-word read-outs included.
 - One session: a scope belongs to the Session object it was given in. It ends when the session leaves the voice (or
   joins again as a new object), when the call ends (the next call may be anyone's), when the voice lock's level is not
@@ -109,7 +110,8 @@ class Scope:
     id: str
     session_id: str
     session: weakref.ref  # the Session it was given in: a session that joins again is a new object, with no scope
-    request: str  # the exact request (Session.permission_full)
+    request: str  # the request as its card showed it (Session.permission_full)
+    exact: str  # what is matched (Session.permission_exact): a real hidden character and its written escape differ
     first: str  # the request id the yes answered
     lock: str  # the voice lock's level when it was given
     since: float = field(default_factory=time.time)
@@ -121,22 +123,24 @@ class Scopes:
     def __init__(self) -> None:
         self.items: list[Scope] = []
 
-    def grant(self, session, request: str, request_id: str, lock: str) -> Scope:
-        """A scope for this exact request in this session. The same request again replaces the older scope."""
-        self.items = [s for s in self.items if not (s.session_id == session.id and s.request == request)]
-        scope = Scope(secrets.token_hex(4), session.id, weakref.ref(session), request, request_id, lock)
+    def grant(self, session, request: str, request_id: str, lock: str, exact: str = "") -> Scope:
+        """A scope for this exact request in this session. The same request again replaces the older scope. `exact`:
+        what later requests are matched on (the request itself when not given)."""
+        exact = exact or request
+        self.items = [s for s in self.items if not (s.session_id == session.id and s.exact == exact)]
+        scope = Scope(secrets.token_hex(4), session.id, weakref.ref(session), request, exact, request_id, lock)
         self.items.append(scope)
         mine = [s for s in self.items if s.session_id == session.id]
         for old in mine[:-MAX_PER_SESSION]:
             self.items.remove(old)
         return scope
 
-    def match(self, session, request: str, lock: str) -> Scope | None:
+    def match(self, session, exact: str, lock: str) -> Scope | None:
         """The scope that approves this request now, or None. Exact text, the same Session object, the same lock."""
-        if not request:
+        if not exact:
             return None
         for scope in self.items:
-            if scope.session_id == session.id and scope.session() is session and scope.request == request \
+            if scope.session_id == session.id and scope.session() is session and scope.exact == exact \
                     and scope.lock == lock:
                 return scope
         return None

@@ -119,7 +119,7 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../../security/">Security</a></li>
-<li><a href="../../security/bypasses/">37 ways to trick a spoken yes</a></li>
+<li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -227,7 +227,8 @@ hold either way:</p>
 <ul>
 <li>
 <p><strong>Exact only.</strong> A later request counts only when its tool, its folder and its whole input are the same, character for
-  character: what the card shows, unmasked, hidden characters included. Never a pattern, never a similar command, and
+  character: what the card shows, unmasked, hidden characters included, as themselves and never as the <code>\uXXXX</code> the
+  card writes for them (the six plain characters <code>\u202e</code> are another request than the real U+202E). Never a pattern, never a similar command, and
   never the short form a read-out says: a write to the same file with other content is asked. A request whose read-out
   was word for word is matched on its full text, as every request is. A shell command's note (its description) is not
   part of the request, so a new note does not make it another request; any other tool's <code>description</code> argument is

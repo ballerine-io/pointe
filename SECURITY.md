@@ -67,7 +67,7 @@ With the default brain, a permission prompt is approved only when all of these h
   (unknown programs or flags, `$`, backticks, globs, braces, subshells, heredocs, several lines, wrappers such as `sudo`
   or `env`, `VAR=` other than a few harmless ones, more than 25 words, or a credential-like value such as a key, a
   token or `password=`: `readout.redact`) has no short form. Each way around this found so far is a test, listed in
-  [37 ways to trick a spoken yes](docs/security/bypasses.md). File tools are read as their path. The line ends in "Should it?",
+  [38 ways to trick a spoken yes](docs/security/bypasses.md). File tools are read as their path. The line ends in "Should it?",
   with no consent word, so it cannot come back through the speakers as a yes.
 - Everything can be approved by voice, and nothing that was not said in full (the owner's rule since 0.8.4). Two
   exceptions take a tap only: a session on another machine whose read-out is over 1000 characters
@@ -124,7 +124,8 @@ for the whole session turns it off). "Yes for this session" is a yes under every
 again, without asking, a later request of the same session that is exactly the same. What bounds it:
 
 - Exact only: the tool, the folder it runs in and the whole input, character for character, unmasked, hidden characters
-  escaped (the card's text). A tool's `description` argument is input, and part of it; only a shell command's
+  as they are: the card writes one as `\uXXXX`, and the six plain characters `\u202e` are another request than the
+  real U+202E. A tool's `description` argument is input, and part of it; only a shell command's
   description, the agent's note, is not. Never a pattern, never a similar command, never the short form the read-out says (a write
   to the same file with other content is asked). A word-for-word read-out is matched on the full text too.
 - One session on one call: it belongs to the session object it was given in, so it ends when the session leaves or

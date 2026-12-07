@@ -1,4 +1,4 @@
-# 37 ways to trick a spoken yes
+# 38 ways to trick a spoken yes
 
 A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by
 you, after the read-out ended. This page lists every way we know to get around that rule that is closed. Each one is a
@@ -89,6 +89,7 @@ A tap and a scoped yes approve what the card shows. These made the card, or what
 |---|---|---|---|
 | 36 | Get a spoken or session-wide yes for a request whose card cannot show what it changes (a Codex file change, an OpenCode edit), heard only as the agent's reason | audit | `tests/test_scoped_yes.py::test_a_request_whose_card_cannot_show_its_change_takes_a_tap_never_a_spoken_or_scoped_yes` |
 | 37 | Put a tool's payload in its `description` argument, so the card shows it cut as the agent's note and a scoped yes ignores it | audit | `tests/test_scoped_yes.py::test_a_description_argument_of_a_tool_that_is_not_a_shell_command_is_input_for_the_scoped_yes` |
+| 38 | Say "yes for this session" to the six plain characters `\u202e`, then send the real hidden character, which the card writes the same way | audit | `tests/test_scoped_yes.py::test_a_real_hidden_character_and_its_written_escape_are_two_requests` |
 
 ## Known and not closed
 

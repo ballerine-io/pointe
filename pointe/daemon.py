@@ -7316,9 +7316,10 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
         await _apply_answer(session, session.permission_id, verdict, f"user said: {text!r}")
         return
     request_id, request, why = session.permission_id, session.permission_full, _no_scope_why(session)
+    exact = session.permission_exact
     if await _apply_answer(session, request_id, verdict, f"user said: {text!r}", quiet=True):
-        if why is None:
-            SCOPES.grant(session, request, request_id, lock_level())
+        if why is None and exact:
+            SCOPES.grant(session, request, request_id, lock_level(), exact)
             logger.info(f"scoped yes: {session.name}/{request_id} is approved again for this session if asked again")
         await _say_scoped(*((scoped_yes.GRANTED, scoped_yes.GRANTED_HE) if why is None else _scope_why_words(session, why)))
 
@@ -7360,7 +7361,7 @@ async def _approved_again(session: Session, request_id: str, tool_name: str) -> 
             or PREFS.get(scoped_yes.PREF) or _night_parks(session) or vendors.config().get("approvals") == "terminal" \
             or PEOPLE.starter(session) is not None:
         return False
-    scope = SCOPES.match(session, session.permission_full, lock_level())
+    scope = SCOPES.match(session, session.permission_exact, lock_level())
     if scope is None:
         return False
     if not await _apply_answer(session, request_id, "allow", f"{approvals.SCOPED}{scope.first}", quiet=True):
@@ -12054,13 +12055,15 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     # Escaped inside the input, not in its JSON: an app decodes the JSON, and "\u202e" there is U+202E again.
     session.permission_truncated = not isinstance(tool_input, dict)
     labelled = tool_name == "Bash"
-    runs = (readout.visible(preview) if session.permission_truncated else
-            json.dumps(readout.visible({k: v for k, v in tool_input.items() if k != "description" or not labelled}),
-                       ensure_ascii=False))
+    shown = {} if session.permission_truncated else {k: v for k, v in tool_input.items() if k != "description" or not labelled}
+    runs = readout.visible(preview) if session.permission_truncated else json.dumps(readout.visible(shown), ensure_ascii=False)
     elsewhere = run_in and os.path.normpath(run_in) != os.path.normpath(session.cwd or "")
     # The first line is one line: a break in the tool's name or its folder would put a forged input under it.
     first = f"{tool_name}{f' in {run_in}' if elsewhere else ''}"
     session.permission_full = f"{readout.visible(first).replace(chr(10), '\\n').replace(chr(9), '\\t')}\n{runs}"
+    # What a scoped yes matches: the same tool, folder and input before visible() writes hidden characters as escapes,
+    # since it writes U+202E and the six characters "\u202e" alike. JSON keeps every character apart.
+    session.permission_exact = "" if session.permission_truncated else json.dumps([first, shown], ensure_ascii=True)
     on_card = not labelled and isinstance(tool_input, dict) and "description" in tool_input  # no second copy as a note
     note = "" if on_card else " ".join(str(description or "").split())
     session.permission_note = readout.visible(note if len(note) <= REQUEST_NOTE_CHARS else note[:REQUEST_NOTE_CHARS] + "…")

@@ -48,7 +48,8 @@ It is on by default: the owner's rule is the lowest friction by default, with a 
 hold either way:
 
 - **Exact only.** A later request counts only when its tool, its folder and its whole input are the same, character for
-  character: what the card shows, unmasked, hidden characters included. Never a pattern, never a similar command, and
+  character: what the card shows, unmasked, hidden characters included, as themselves and never as the `\uXXXX` the
+  card writes for them (the six plain characters `\u202e` are another request than the real U+202E). Never a pattern, never a similar command, and
   never the short form a read-out says: a write to the same file with other content is asked. A request whose read-out
   was word for word is matched on its full text, as every request is. A shell command's note (its description) is not
   part of the request, so a new note does not make it another request; any other tool's `description` argument is

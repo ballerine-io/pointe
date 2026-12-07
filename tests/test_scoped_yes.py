@@ -463,3 +463,22 @@ def test_nothing_is_approved_again_with_approvals_in_the_terminal(r, monkeypatch
     monkeypatch.setattr(r.d.vendors, "config", lambda: {"approvals": "terminal"})
     r.put(r.a, "r2", CMD)
     assert r.approved() == ["r1"]
+
+
+@pytest.mark.parametrize("first,second", [
+    ("cat notes\\u202etxt", "cat notes‮txt"),  # six plain characters, then the real right-to-left override
+    ("cat notes‮txt", "cat notes\\u202etxt"),
+    ("echo a\\u200bb", "echo a​b"),
+])
+def test_a_real_hidden_character_and_its_written_escape_are_two_requests(r, first, second):
+    """The card writes U+202E as the six characters \\u202e, the same text a literal backslash-u-202e gives: a scoped yes
+    matched on the card took one for the other. It matches the input itself."""
+    r.put(r.a, "r1", first)
+    heard_in_full(r, r.a)
+    r.hear("Yes for this session.")
+    r.play()
+    assert r.approved() == ["r1"]
+    r.put(r.a, "r2", second)
+    assert r.approved() == ["r1"] and r.a.permission_id == "r2"
+    r.put(r.a, "r3", first)
+    assert r.approved() == ["r1", "r3"]
