@@ -210,7 +210,7 @@ def test_news_moves_content_only_as_an_announced_message(width, action):
 # ---------- the sweep: every screen and state, as a person sees it on a second visit ----------
 
 def _agent_replies() -> dict:
-    """The owner's page of 2026-12-07 (r1-landing-5, 1266 px): four sessions, two of them OpenClaw agents each with a
+    """Agent replies in the inbox: four sessions, two of them OpenClaw agents each with a
     reply not heard yet (attention agent_reply, "Open Pointe to read it."), One session mode on mika, and no call."""
     now = time.time()
     rows = []
@@ -392,9 +392,9 @@ CARDS_WIDE = "[...document.querySelectorAll('#inbox .ib-card')].map(c => Math.ro
 
 @pytest.mark.parametrize("width,scale", [(1266, 2), (390, 2), (2532, 1)])
 def test_with_agent_replies_in_the_inbox_and_no_call_connect_is_on_screen_and_the_cards_keep_their_width(width, scale):
-    """The owner's page (_agent_replies): the top bar's Connect pill was kept off screen because the Connect panel was
+    """Agent replies in the inbox (_agent_replies): the top bar's Connect pill was kept off screen because the Connect panel was
     in the page, but on the inbox home that panel is under Needs you, Working and Done, below the fold: no Connect
-    anywhere in view, though the line under the state said "press Connect to talk". And the owner's window was 2532 px
+    anywhere in view, though the line under the state said "press Connect to talk". And on a wide screen, 2532 px
     wide: there main's wide-screen gutter ((100% - 1100px) / 2, 556 px a side) padded the 760 px inbox down to nothing,
     and each card was 34 px wide, one letter a line."""
     from test_inbox_page import InboxMac

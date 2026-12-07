@@ -3535,7 +3535,7 @@
     // The empty stage carries the reason there is no call, next to the button that fixes it; with a conversation on
     // screen the top bar says it.
     // On the inbox home the panel sits under Needs you, Working and Done, often below the fold: the top bar's pill
-    // stays, so a Connect is always in view (the owner's page of 2026-12-07 had none, under "press Connect to talk").
+    // stays, so a Connect is always in view (a long inbox left none, under "press Connect to talk").
     const issue = connectIssue(), panel = connectLi.isConnected && !document.body.matches('.meeting, .meetend, .inboxhome');
     const ownLine = !(panel ? '' : issue) && Date.now() < pageProblemUntil ? pageProblem : '';
     text('problem', (panel ? '' : issue) || ownLine || (s && s.problem ? s.problem : '')
