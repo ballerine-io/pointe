@@ -27,6 +27,15 @@ login_path() {  # the PATH a new terminal's shell ends up with, from its own sta
   command -v perl >/dev/null 2>&1 && run=(perl -e 'alarm shift; exec @ARGV' 20 "${run[@]}")  # a startup file that waits
   "${run[@]}" "$sh" -l -i -c "$show" </dev/null 2>/dev/null | sed -n 's/^POINTE_PATH=//p' | tail -1
 }
+path_line() {  # the one line that puts ~/.local/bin on the PATH of a new terminal of this login shell
+  case "$(basename "${1:-}")" in
+    fish) echo 'fish_add_path ~/.local/bin' ;;
+    zsh)  echo "echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.zshrc" ;;
+    bash) if [ "$(uname -s)" = Darwin ]; then echo "echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.bash_profile"  # a Mac's terminal: a login shell
+          else echo "echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.bashrc"; fi ;;
+    *)    echo "export PATH=\"\$HOME/.local/bin:\$PATH\"   (in your shell's startup file)" ;;
+  esac
+}
 path_for_new_terminals() {
   local sh have bare out files
   sh="$(login_shell)"
@@ -43,7 +52,9 @@ path_for_new_terminals() {
      && [ -n "$files" ]; then
     echo "ok       ~/.local/bin is on the PATH of a new terminal now: uv tool update-shell added it to $files"
   else
-    echo "note     ~/.local/bin is not on the PATH of a new terminal, and uv tool update-shell did not add it ($(tail -1 <<<"$out")): add it yourself"
+    echo "note     ~/.local/bin is not on the PATH of a new terminal, and uv tool update-shell did not add it ($(tail -1 <<<"$out"))."
+    echo "         Add it with this line, then open a new terminal:"
+    echo "           $(path_line "$sh")"
   fi
 }
 
