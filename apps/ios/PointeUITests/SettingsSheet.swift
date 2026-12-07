@@ -4,12 +4,31 @@ import XCTest
 extension XCUIApplication {
     var settingsOpen: Bool { navigationBars["Settings"].exists }
 
+    /// Opens Settings from the ••• button. On a loaded CI simulator one tap in a few hundred is dropped (the nightly full
+    /// tier failed on it now and then, each test passing alone): the button is waited for until it takes a tap, the
+    /// sheet is waited for by its title, and a tap that opened nothing is made once more.
     func openSettings() {
         guard !settingsOpen else { return }
-        let button = buttons["Settings"].firstMatch
+        let button = buttons["settingsButton"].exists ? buttons["settingsButton"] : buttons["Settings"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15), "the ••• button")
-        button.tap()
-        XCTAssertTrue(navigationBars["Settings"].waitForExistence(timeout: 5), "Settings opens")
+        for attempt in 0..<2 {
+            XCTAssertTrue(waitUntil(button, \.isHittable, timeout: 5), "the ••• button takes a tap")
+            button.tap()
+            if navigationBars["Settings"].waitForExistence(timeout: attempt == 0 ? 5 : 10) { return }
+            // Slow, not dropped: the sheet may still be on its way. Tap again only when nothing came.
+            if navigationBars["Settings"].waitForExistence(timeout: 2) { return }
+        }
+        XCTFail("Settings opens")
+    }
+
+    /// Waits until `element` has `property`, or `timeout` seconds pass.
+    func waitUntil(_ element: XCUIElement, _ property: KeyPath<XCUIElement, Bool>, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if element.exists && element[keyPath: property] { return true }
+            usleep(200_000)
+        }
+        return element.exists && element[keyPath: property]
     }
 
     /// An item of Settings by its identifier or its words, opened and scrolled to.
@@ -42,9 +61,14 @@ extension XCUIApplication {
         }
     }
 
+    /// Done, with the same care as opening: one tap more if the sheet stayed.
     func closeSettings() {
         guard settingsOpen else { return }
-        navigationBars["Settings"].buttons["Done"].tap()
-        XCTAssertTrue(navigationBars["Settings"].waitForNonExistence(timeout: 5), "Settings closes")
+        let done = navigationBars["Settings"].buttons["Done"]
+        for _ in 0..<2 {
+            if waitUntil(done, \.isHittable, timeout: 5) { done.tap() }
+            if navigationBars["Settings"].waitForNonExistence(timeout: 5) { return }
+        }
+        XCTFail("Settings closes")
     }
 }
