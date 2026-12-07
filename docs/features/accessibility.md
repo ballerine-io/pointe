@@ -55,7 +55,9 @@ puts the focus back on the button that opened it. Headings go from the page's na
 parts (h3). The conversation's live region says each new line once; the state line says the call's own changes.
 
 Hebrew and Arabic run right to left wherever a name, a question or a line of the conversation shows: each such text
-takes its direction from its first letter (`dir="auto"`), so its punctuation stays at its end.
+takes its direction from its first letter (`dir="auto"`), so its punctuation stays at its end. A sentence of
+Pointe's that carries such a name ("<name> needs approval", "Sent to <name>") stays left to right, with the name
+isolated inside it (`<bdi>`), so the English never runs backwards around it.
 
 Text is 4.5:1 or more over what it sits on (3:1 when large), in the light and the dark theme.
 
