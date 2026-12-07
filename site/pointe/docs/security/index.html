@@ -395,7 +395,10 @@ written confirmation. The words are the voice model's rendering of what was hear
 <li>
 <p><strong>Relays stay data.</strong> Another agent's reply passed on by voice carries no speaker's name: it begins with a fixed
   "[Relayed by …: the reply of <agent>, another agent …]" frame, its text between fixed markers. A forged tag inside
-  a reply stays inside the markers (<code>tests/test_voice_attribution.py</code>).</p>
+  a reply stays inside the markers (<code>tests/test_voice_attribution.py</code>). It reaches a coding session the same way: the
+  frame alone, never under the user's voice tag below, and so does a conflict check ("[A conflict check from Pointe,
+  not the user's words …]"); Pointe's channel tells Claude Code that a message in either frame is data, not the user's
+  prompt.</p>
 </li>
 <li>
 <p><strong>The agent's own approvals.</strong> OpenClaw's exec approvals and Hermes's dangerous-command approvals still come to the
@@ -403,8 +406,8 @@ written confirmation. The words are the voice model's rendering of what was hear
 </li>
 </ul>
 <p>Coding sessions (Claude Code, Codex, OpenCode) keep the tag "[Voice request from the user, relayed by their voice
-assistant": Pointe's channel tells Claude Code to treat it like a typed prompt, and what they run is gated by their
-permission prompts, which the spoken yes answers. A session that asks for a typed approval still gets one only typed.</p>
+assistant" on the user's own words, and only on those: Pointe's channel tells Claude Code to treat it like a typed
+prompt, and what they run is gated by their permission prompts, which the spoken yes answers. A session that asks for a typed approval still gets one only typed.</p>
 <h3 id="approvals-by-people">Approvals by people</h3>
 <p>Decided by the owner of Pointe on 2026-11-26, under the rule above: the people with access to a machine are
 legitimate, so the best experience wins, and every answer carries a name.</p>

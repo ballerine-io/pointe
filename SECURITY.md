@@ -212,13 +212,16 @@ What protects that yes is what decides who is heard, not the wording:
   them. It never carries the owner's name.
 - **Relays stay data.** Another agent's reply passed on by voice carries no speaker's name: it begins with a fixed
   "[Relayed by …: the reply of <agent>, another agent …]" frame, its text between fixed markers. A forged tag inside
-  a reply stays inside the markers (`tests/test_voice_attribution.py`).
+  a reply stays inside the markers (`tests/test_voice_attribution.py`). It reaches a coding session the same way: the
+  frame alone, never under the user's voice tag below, and so does a conflict check ("[A conflict check from Pointe,
+  not the user's words …]"); Pointe's channel tells Claude Code that a message in either frame is data, not the user's
+  prompt.
 - **The agent's own approvals.** OpenClaw's exec approvals and Hermes's dangerous-command approvals still come to the
   owner as prompts, under the rules above.
 
 Coding sessions (Claude Code, Codex, OpenCode) keep the tag "[Voice request from the user, relayed by their voice
-assistant": Pointe's channel tells Claude Code to treat it like a typed prompt, and what they run is gated by their
-permission prompts, which the spoken yes answers. A session that asks for a typed approval still gets one only typed.
+assistant" on the user's own words, and only on those: Pointe's channel tells Claude Code to treat it like a typed
+prompt, and what they run is gated by their permission prompts, which the spoken yes answers. A session that asks for a typed approval still gets one only typed.
 
 ### Approvals by people
 

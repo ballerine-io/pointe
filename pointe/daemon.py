@@ -13649,9 +13649,7 @@ async def conflict_action(request: Request):
     # The question is a reading model's, written over two sessions' reports: it is sent as the card shows it, framed as
     # a check, and never becomes the user's words (state.last_utterance), which the send check and the start, close and
     # add parsers read as speech. Sent to the live session, not asked of a read-only copy: only it knows what it did.
-    text = (f"A conflict check, sent by the user from Pointe's conflict card (your report and another session's seem to "
-            f"disagree; the question was written by Pointe, not typed by the user; answer it, and change nothing on its "
-            f"account alone):\n{question or f'Is this still true: {claim}?'}")
+    text = sessions_module.conflict_check(question or f"Is this still true: {claim}?")
     ok = await _dispatch(target, text)
     logger.info(f"-> {target.name}: a conflict check ({len(text)} chars, by tap)" if ok
                 else f"the conflict check did not reach {target.name}")

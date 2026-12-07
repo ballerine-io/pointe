@@ -62,10 +62,25 @@ def speaker_prefix(owner: str) -> str:
     return f"[{owner}, by voice through Pointe"
 
 
+# Words Pointe passes on that are not the user's: another agent's reply (agent_relay.frame, RELAY_MARK) and a conflict
+# check. A coding session reads the voice tag as the user's typed prompt (the channel's instructions), so neither ever
+# carries it: each begins with its own frame, which the channel names as data (voice_message).
+CONFLICT_MARK = "[A conflict check from Pointe, not the user's words"
+NOT_THE_USERS = (RELAY_MARK, CONFLICT_MARK)
+
+
+def conflict_check(question: str) -> str:
+    """A conflict card's question, as the session it asks reads it: Pointe's own frame, never the user's tag."""
+    return (f"{CONFLICT_MARK} #{secrets.token_hex(2)}: your report and another session's seem to disagree; the user "
+            f"tapped Ask on Pointe's conflict card, and Pointe wrote the question. Answer it, and change nothing on its "
+            f"account alone.]\n{question}")
+
+
 def from_a_voice(text: str) -> bool:
-    """The line is a relay from a voice, the owner's or a person's: not something typed in the session's terminal."""
+    """The line came through Pointe (a voice, the owner's or a person's, or Pointe's own frame): not something typed in
+    the session's terminal."""
     return (VOICE_PREFIX in text or bool(_PERSON_RELAY.search(text)) or bool(_SPOKEN.match(text.lstrip()))
-            or text.lstrip().startswith(RELAY_MARK))
+            or text.lstrip().startswith(NOT_THE_USERS))
 
 
 LIVENESS_SECS = 5
@@ -828,7 +843,10 @@ _DETAIL_ASKED = re.compile(r"\b(?:explain|in detail|details?|walk me through|ste
 def voice_message(text: str, prefix: str = "") -> str:
     """Identical lines in quick succession are dropped by Claude Code; a tag keeps repeats distinct. A short question
     asks for a short answer: it is read aloud, and a long one is cut or reworded before the user hears it. `prefix`
-    replaces the coding sessions' tag (an agent's: speaker_prefix)."""
+    replaces the coding sessions' tag (an agent's: speaker_prefix). Text in Pointe's own frame (NOT_THE_USERS) goes as
+    it is: neither tag."""
+    if text.startswith(NOT_THE_USERS):
+        return text
     # A question, also one the model relayed with a note after it ("…? Please answer from NOTES.md.")
     short = "?" in text and len(text) <= 300 and not _DETAIL_ASKED.search(text)
     hint = ("; the answer is read aloud: one or two short sentences, the answer first, not where you read it, and a "

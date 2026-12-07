@@ -12,8 +12,9 @@ report and delivers what it accepts.
 - The voice says it, and a card shows the two claims with Ask (either side) and Dismiss. One card at a time, the
   newest, with "N more disagreements" under it. The app plays a warning haptic when a card appears.
 - **Ask** sends the card's question, as the card shows it, straight to that session, under a header saying it is a
-  conflict check written by Pointe, not typed by you. It never becomes your words: it starts no brain turn, passes no
-  send check as if you had said it, and approves nothing.
+  conflict check written by Pointe, not typed by you ("[A conflict check from Pointe, not the user's words …]", and
+  never the voice tag a coding session reads as your typed prompt). It never becomes your words: it starts no brain
+  turn, passes no send check as if you had said it, and approves nothing.
 - **Dismiss** (a tap, or "I know" / "later" within 5 minutes of the spoken alarm) keeps that pair quiet for the rest of
   the call.
 - Settings: `conflicts.on` (default on; off means no check at all) and `conflicts.spoken` (default on; off is "Card
