@@ -206,6 +206,8 @@ def leftovers() -> list[str]:
         if s.connect_ex(("127.0.0.1", 7860)) == 0:
             left.append("port 7860 still listens")
     skip = [CHECKOUT, HOME / ".cache" / "uv", Path(os.environ.get("RUNNER_TEMP", "/nonexistent")), Path(tempfile.gettempdir())]
+    if os.environ.get("GITHUB_ACTIONS"):  # the runner's own work area: the checkout, named after the repository, and its map
+        skip.append(HOME / "work")
     for root, dirs, files in os.walk(HOME):
         here = Path(root)
         if any(here == s or s in here.parents for s in skip):
