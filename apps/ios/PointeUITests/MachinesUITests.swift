@@ -42,8 +42,8 @@ final class MachinesUITests: XCTestCase {
         XCTAssertTrue(any(app, "machineRow-studio.invalid").waitForExistence(timeout: 10))
         XCTAssertTrue(any(app, "machineRow-kite.invalid").exists, "both machines are on the phone")
         let kite = any(app, "machineState-kite.invalid")
-        // Waited for by hand, so a wait that runs out says what the list and the checks did (the nightly of 2026-12-05
-        // saw "Checking…" a minute in, the list gone, and nothing more): the bar carries the checks' trace in Debug.
+        // Waited for by hand, so a wait that runs out says what the list and the checks did (a full UI run once saw
+        // "Checking…" a minute in, the list gone, and nothing more): the bar carries the checks' trace in Debug.
         let deadline = Date().addingTimeInterval(30)
         while !(kite.exists && kite.label.contains("Not reachable")) && Date() < deadline { usleep(500_000) }
         XCTAssertTrue(kite.exists && kite.label.contains("Not reachable"),

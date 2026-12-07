@@ -8,7 +8,7 @@ final class MachinesWatch {
     static let every: Duration = .seconds(15)
     private(set) var reach: [String: MachineReach] = [:]
     /// Checks begun and ended, and the last one's results kept and cut (a list closed under it). Read by UI tests from the
-    /// machine bar in Debug builds: the nightly of 2026-12-05 saw "Checking…" after a minute and could not tell why.
+    /// machine bar in Debug builds: a full UI run once saw "Checking…" a minute in and could not tell why.
     private(set) var trace = (begun: 0, ended: 0, kept: 0, cut: 0)
     private var downSince: [String: Date] = [:]
 

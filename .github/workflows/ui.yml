@@ -145,7 +145,7 @@ jobs:
           status=$?
           # A test the runner crashed or was killed under ("Test crashed with signal term": the simulator's test service
           # dropped it before the app started) failed no assertion, so no line above names it; only xcodebuild's own
-          # "Failing tests:" does (the nightly of 2026-12-04). Those run once more, together; an assertion that failed
+          # "Failing tests:" does, and a run with no failed test ended red. Those run once more, together; an assertion that failed
           # is never run again, and keeps the job red.
           CRASHED=$(python3 -I ../../tools/xcode_crashed.py "$OUT/xcodebuild.log" PointeUITests)
           if [ "$status" -ne 0 ] && [ -n "$CRASHED" ]; then

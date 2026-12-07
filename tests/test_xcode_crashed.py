@@ -1,7 +1,7 @@
 """tools/xcode_crashed.py: the UI tests xcodebuild lists as failing that never failed an assertion, because the test
-runner crashed or was killed under them ("Test crashed with signal term", "Restarting after unexpected exit"). The
-nightly full tier of 2026-12-04 (run 47246577319) failed on one: 156 tests ran with no failure, the summary said
-nothing, and only xcodebuild's own "Failing tests:" named DirectUITests.testAChangeIsSavedAndTheBriefFollowsIt.
+runner crashed or was killed under them ("Test crashed with signal term", "Restarting after unexpected exit"). A full
+UI run ended red on one: 156 tests ran with no failure, the summary said nothing, and only xcodebuild's own "Failing
+tests:" named DirectUITests.testAChangeIsSavedAndTheBriefFollowsIt.
 
     uv run pytest -q tests/test_xcode_crashed.py
 """
