@@ -165,3 +165,14 @@ def test_the_page_over_the_private_network_says_the_context_is_on_the_mac_only()
 
     total, rows = asyncio.run(run())
     assert total.startswith("Shown on the Mac only") and rows == 0
+
+
+# ---------- the log never carries the phone listener's secrets ----------
+
+def test_the_log_masks_the_pairing_secret_and_the_home_screen_key(w):
+    """daemon._mask_keys covered the vendor keys, the page key and the token, not the TLS listener's pairing secret
+    (its cookie) or the Home Screen app's key derived from it, which the 303 to /voice?k= carries."""
+    for secret in (w.d.REMOTE.token, w.d.REMOTE.app_key, w.d.PAGE_KEY, w.d.TOKEN):
+        record = {"message": f"GET /voice?k={secret} 303 cookie={secret}"}
+        w.d._mask_keys(record)
+        assert secret not in record["message"] and "[key]" in record["message"], secret

@@ -539,11 +539,14 @@ def _meeting_redact(record) -> None:
 
 
 def _mask_keys(record) -> None:
-    """No key this process holds, nor the page key or the token, reaches a sink: a vendor's error or a library's debug
-    line can carry one, and /pointe:voice shows daemon.log's last lines in a session's transcript on a failure."""
+    """No key this process holds, nor the page key, the token, the phone listener's pairing secret or the Home Screen
+    app's key, reaches a sink: a vendor's error or a library's debug line can carry one, and /pointe:voice shows
+    daemon.log's last lines in a session's transcript on a failure. A phone's own key is kept only as its hash."""
     message = record["message"]
-    for value in (*vendors.known_keys(), PAGE_KEY, TOKEN):
-        if value in message:
+    paired = globals().get("REMOTE")  # None while the daemon starts: nothing paired is held yet
+    paired = (paired.token, paired.app_key) if paired is not None and paired.token else ()
+    for value in (*vendors.known_keys(), PAGE_KEY, TOKEN, *paired):
+        if value and value in message:
             message = message.replace(value, "[key]")
     record["message"] = message
 
