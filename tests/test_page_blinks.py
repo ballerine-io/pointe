@@ -78,3 +78,10 @@ def test_the_meeting_button_is_not_offered_before_the_status_says_a_meeting_can_
     """It started enabled and turned disabled when the status said no call was up: a tap meanwhile did nothing."""
     got = watch(slow=slow)
     assert "#meetbtn" not in got["early"], got
+
+
+def test_the_voices_filters_have_their_words_before_the_voices_list_arrives():
+    """Settings > Voices: its buttons are fixed words, set only once the voices came (121 empty frames, every answer
+    2 s late)."""
+    got = watch("openSettings().then(() => settingsJump('g-voices')); true", slow=True)
+    assert not [k for k in got["blanks"] if k.startswith("#voices-")], got
