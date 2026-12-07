@@ -2092,6 +2092,9 @@
       rest = rest.slice(at + hit.length);
     }
     return e; };
+  // phrase() into an element already on the page (the state line, a header), written only when its words change
+  const phraseIn = (id, words, ...names) => { const e = $(id); if (e.textContent === words) return;
+    e.dir = 'ltr'; e.replaceChildren(...phrase('span', '', words, ...names).childNodes); };
   // Writes only on change: setting the same text again still lays the page out, and the status is drawn every 700 ms.
   const text = (id, value) => { const e = $(id); if (e.textContent !== value) e.textContent = value; };
 
@@ -3449,7 +3452,7 @@
     if (!connectLi.isConnected) return;
     const s = status, live = call.state === 'live', redial = wantCall && !live, dialling = call.state === 'connecting' || redial;
     const issue = connectIssue(), elsewhere = !live && !dialling && !!(s && s.connected);
-    text('connect-title', $('state').textContent);
+    phraseIn('connect-title', $('state').textContent, ((typeof phaseNow === 'function' && phaseNow(status)) || {}).session, macName());
     const voiceless = noVoice() && !issue && !elsewhere;  // a step, not a problem: the words are never red
     text('connect-why', issue ? issue : live ? '' : redial ? CONNECT_COPY.redialling : elsewhere ? CONNECT_COPY.elsewhereWhy
       : voiceless ? (remotePage && !keyLocked() ? CONNECT_COPY.addVoiceOnMac(s.no_voice.vendor) : s.no_voice.line)
@@ -3561,7 +3564,7 @@
     // "Only when I say Pointe" (ui_addressed.html): the line says how to talk
     else [st, title] = ['live', 'Listening'];
     if (st === 'live' && title === 'Listening' && typeof addressedLine === 'function' && addressedLine(s)) title = addressedLine(s);
-    document.body.dataset.state = st; text('state', title);
+    document.body.dataset.state = st; phraseIn('state', title, ((typeof phaseNow === 'function' && phaseNow(s)) || {}).session, macName());  // "<session> is working…", "Connecting to <Mac>…"
     // Read out when the call itself changes (connected, dropped, muted, refused), not each turn's Speaking and Listening:
     // those would talk over the voice.
     const callIs = ['live', 'bot', 'writing', 'thinking', 'working', 'user', 'ptt', 'talking'].includes(st) ? 'on' : st;
@@ -5058,7 +5061,7 @@
     if (!r || !r.ok) { $('agents-err').textContent = said === 'forbidden' ? "Only the Mac's own page or the app can do this." : said || 'Not added.'; showAgents(status); return; }
     $('agent-secret').value = '';
     const made = await r.json().catch(() => ({}));
-    $('agents-done').textContent = `${made.name} is in your voice.` + (made.needs ? ` Before it takes a message: ${made.needs}` : '');
+    phraseIn('agents-done', `${made.name} is in your voice.` + (made.needs ? ` Before it takes a message: ${made.needs}` : ''), made.name);
     agentsStale = true; agentsShown = '';
     refresh();
   }
