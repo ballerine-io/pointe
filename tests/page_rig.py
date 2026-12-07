@@ -595,7 +595,7 @@ BLINK = r"""(() => {
   window.fetch = async (...a) => { const r = await realFetch(...a);
     if (B.statusFrame === null && String(a[0]).includes('/voice/status')) B.statusFrame = B.frames + 1; return r; };
   new PerformanceObserver(list => { for (const entry of list.getEntries()) for (const s of entry.sources || []) {
-      if (!s.node || s.node.nodeType !== 1) continue;
+      if (!s.node || s.node.nodeType !== 1 || getComputedStyle(document.body).opacity === '0') continue;  // not yet shown
       const p = s.previousRect, c = s.currentRect, d = Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y));
       if (!(p.width > 0 && p.height > 0 && d > 8)) continue;
       const k = name(s.node), answered = B.actFrame !== null && B.frames - B.actFrame <= 20 && s.node.closest('[data-responds]');

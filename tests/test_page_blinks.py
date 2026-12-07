@@ -281,7 +281,7 @@ def test_a_first_visit_in_the_common_case_does_not_jump(width):
 # ---------- the page waits to be read whole, and never stays hidden ----------
 
 REVEAL = "<script>document.documentElement.classList.add('ready')</script>"
-VISIBLE = "getComputedStyle(document.body).visibility"
+VISIBLE = "getComputedStyle(document.body).opacity === '1' ? 'visible' : 'hidden'"
 
 
 def _served(html: str, monkeypatch) -> list:
@@ -350,4 +350,4 @@ def test_with_no_javascript_the_page_is_shown():
 
     html = page_rig.page_html()
     head = html[:html.index("</head>")]
-    assert "<noscript>" in head and "visibility: visible" in head.split("<noscript>", 1)[1]
+    assert "<noscript>" in head and "opacity: 1" in head.split("<noscript>", 1)[1]

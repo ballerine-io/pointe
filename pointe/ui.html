@@ -1246,11 +1246,11 @@
   }
   /* Not drawn until the whole page (and every part's styles further down) has been read: a first frame drawn earlier showed
      the top bar without its later styles, and it moved when they came. The last line of the page sets .ready. */
-  html:not(.ready) body { visibility: hidden; animation: shown 0s 1.5s forwards; }  /* never for longer: a page cut short, or that line never run */
-  @keyframes shown { to { visibility: visible; } }
+  html:not(.ready) body { opacity: 0; animation: shown 0s 1.5s forwards; }  /* never for longer: a page cut short, or that line never run */
+  @keyframes shown { to { opacity: 1; } }
   .roomwait > :not(h2, .lede) { visibility: hidden; }  /* a sheet's room while its data loads (loadingRoom) */
 </style>
-<noscript><style>html:not(.ready) body { visibility: visible; animation: none; }</style></noscript>
+<noscript><style>html:not(.ready) body { opacity: 1; animation: none; }</style></noscript>
 </head>
 <body data-state="off" class="waiting">
 <aside id="side">
