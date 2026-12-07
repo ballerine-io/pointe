@@ -7,6 +7,9 @@ import SwiftUI
 final class MachinesWatch {
     static let every: Duration = .seconds(15)
     private(set) var reach: [String: MachineReach] = [:]
+    /// Checks begun and ended, and the last one's results kept and cut (a list closed under it). Read by UI tests from the
+    /// machine bar in Debug builds: the nightly of 2026-12-05 saw "Checking…" after a minute and could not tell why.
+    private(set) var trace = (begun: 0, ended: 0, kept: 0, cut: 0)
     private var downSince: [String: Date] = [:]
 
     func state(_ p: Pairing) -> MachineReach { reach[p.storeKey] ?? .unknown }
@@ -37,6 +40,8 @@ final class MachinesWatch {
     }
 
     func check(_ flow: PairingFlow) async {
+        trace.begun += 1
+        defer { trace.ended += 1 }
         let current = flow.pairing?.storeKey
         // Another route is tried inside the machine's own task: in the result loop it held every other row back.
         await withTaskGroup(of: (Pairing, Result<API.Status, Error>, (route: Pairing.Route?, tailscale: ConnectionProblem?)).self) { group in
@@ -55,13 +60,14 @@ final class MachinesWatch {
                     downSince[p.storeKey] = nil
                     let here = status.machines?.first(where: \.isHere)
                     reach[p.storeKey] = .answering(sessions: status.sessions.count, need: here?.need ?? 0)
+                    trace.kept += 1
                     flow.learned(p, id: here?.machine_id, name: here?.name)
                     if let routes = status.routes, !routes.isEmpty { flow.learned(p, routes: routes) }
                     if p.storeKey != current {  // the current machine's alerts come from the call's own poll
                         await AlertCenter.shared.sync(status.attention, api: nil, machines: MachineView(status), from: p)
                     }
                 case .failure(let error):
-                    if Task.isCancelled { continue }  // the list closed: a check cut short says nothing about the machine
+                    if Task.isCancelled { trace.cut += 1; continue }  // the list closed: a check cut short says nothing about the machine
                     if let route = other.route, flow.reroute(p, to: route) {  // another of its routes answers: use it from now on
                         downSince[p.storeKey] = nil
                         reach[p.storeKey] = .unknown
@@ -74,6 +80,7 @@ final class MachinesWatch {
                     downSince[p.storeKey] = since
                     let first = problem ?? ConnectionProblem(cause: .other("no answer"), host: p.host, port: p.port)
                     reach[p.storeKey] = .down(ConnectionProblem.choose(first, tailscale: other.tailscale), since: since)
+                    trace.kept += 1
                 }
             }
         }
@@ -101,6 +108,9 @@ struct MachineBar: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("machineBar")
             .accessibilityLabel("\(p.label), \(MachineCopy.state(watch.state(p))). Machines")
+            #if DEBUG  // what a UI test that waits on a machine's state says when the wait runs out (MachinesUITests)
+            .accessibilityValue("checks \(watch.trace.begun) begun, \(watch.trace.ended) ended; \(watch.trace.kept) kept, \(watch.trace.cut) cut")
+            #endif
         }
     }
 }
