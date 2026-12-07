@@ -265,7 +265,7 @@ class Rig:
         monkeypatch.setattr(d.vendors, "PRECONNECT", True, raising=False)
         monkeypatch.setattr(d.vendors, "_preconnected", {}, raising=False)
         monkeypatch.setattr(d.vendors, "_anthropic_http", lambda: self.fake.pool, raising=False)
-        for i, name in enumerate(["billing", "quarry", "tariff-api", "docs", "shop"][:sessions]):
+        for i, name in enumerate(["billing", "lantern", "harbor", "ledger", "mosaic"][:sessions]):
             add(d, f"s{i}", name)
         d.state.conn = fake_conn()
         d.state.conn.injector.queued_reports = lambda: {}
