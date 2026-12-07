@@ -106,3 +106,26 @@ def test_a_node_not_yet_paired_says_how_to_pair_not_which_key_it_lacks(state, mo
     assert doctor.main() == 1
     out = capsys.readouterr().out
     assert out.startswith("This machine is a node, not paired with a hub yet") and "pointe node join" in out
+
+
+@pytest.mark.parametrize("ours", [True, False])
+def test_the_port_says_whose_it_is(state, monkeypatch, capsys, ours):
+    """The clean install's doctor said "Port 7860: in use (Pointe, or another program: pointe status tells which)" while
+    it named the running Pointe a few lines below: our own daemon answering is said as such."""
+    import socket
+
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    port = listener.getsockname()[1]
+    monkeypatch.setenv("CLAUDE_VOICE_DAEMON_PORT", str(port))
+    monkeypatch.setattr(vendors, "key", lambda v: None)
+    monkeypatch.setattr(doctor, "running_status", lambda: {"version": "9.9.9", "no_voice": {"vendor": "gemini"}} if ours else None)
+    monkeypatch.setattr(sys, "argv", ["doctor.py"])
+    try:
+        doctor.main()
+    finally:
+        listener.close()
+    line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith(f"Port {port}:"))
+    assert line == (f"Port {port}: used by Pointe (running)" if ours
+                    else f"Port {port}: in use by another program (pointe status tells which)"), line
