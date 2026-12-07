@@ -2077,6 +2077,21 @@
   // right (a full stop at the left end), English from the left. dir="auto" is that rule, done by the browser.
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
                                     if (text !== undefined) { e.textContent = text; e.dir = 'auto'; } return e; };
+  // Pointe's own sentence with names in it (a session, a machine, a person, an agent): left to right, each name its own
+  // isolate. dir="auto" on the whole line took rtl from a Hebrew or Arabic name at its start, and the English ran right
+  // to left (".needs approval <name>"). Each name found in `text` is put in a <bdi>; a longer name is matched first.
+  const phrase = (tag, cls, text, ...names) => {
+    const e = el(tag, cls), want = [...new Set(names.filter(Boolean).map(String))].sort((a, b) => b.length - a.length);
+    e.dir = 'ltr';
+    for (let rest = String(text); rest;) {
+      let at = -1, hit = '';
+      for (const n of want) { const i = rest.indexOf(n); if (i >= 0 && (at < 0 || i < at)) { at = i; hit = n; } }
+      if (at < 0) { e.append(rest); break; }
+      if (at) e.append(rest.slice(0, at));
+      e.append(el('bdi', '', hit));
+      rest = rest.slice(at + hit.length);
+    }
+    return e; };
   // Writes only on change: setting the same text again still lays the page out, and the status is drawn every 700 ms.
   const text = (id, value) => { const e = $(id); if (e.textContent !== value) e.textContent = value; };
 
@@ -2501,12 +2516,15 @@
             shown: sessions.filter(x => on(of(x)) && keep(x))};
   }
   // "shop · devbox": a name suffixed with its machine ("shop devbox", the second shop to join) loses the suffix here.
-  function whoLabel(x, mv) {
+  function whoNames(x, mv) {  // [the session's name as shown, its machine when the label says it]
     const m = mv.of(x), remote = m !== mv.here;
-    if (!mv.mixed && !remote) return short(x.name);
+    if (!mv.mixed && !remote) return [short(x.name)];
     const base = remote && x.name.endsWith(' ' + m) ? x.name.slice(0, -m.length - 1) : x.name;
-    return `${short(base)} · ${m}`;
+    return [short(base), m];
   }
+  function whoLabel(x, mv) { return whoNames(x, mv).join(' · '); }
+  // whoLabel as an element: "name · machine", each an isolate in a left-to-right line (phrase)
+  const who = (tag, cls, x, mv, after = '') => phrase(tag, cls, whoLabel(x, mv) + after, ...whoNames(x, mv));
   const sinceText = t => {
     if (!t) return 'a while';
     const d = new Date(t * 1000);
@@ -2977,7 +2995,7 @@
 
   function approvalCard(x, s, more) {
     if (s.drive && s.drive.on && window.driveCard) return driveCard(x, s, more);  // no buttons while driving
-    const b = el('div', 'ask'), what = el('div', 'what', whoLabel(x, machineView(s)) + ' ');
+    const b = el('div', 'ask'), what = who('div', 'what', x, machineView(s), ' ');
     what.id = 'ask-what'; b.setAttribute('role', 'group'); b.setAttribute('aria-labelledby', 'ask-what');
     if (agentBadges) what.append(el('span', 'agent', agentOf(x)), ' ');
     what.append(el('span', '', 'needs approval'));
