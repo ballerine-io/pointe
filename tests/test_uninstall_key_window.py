@@ -1,9 +1,13 @@
 """`pointe uninstall` closes a `pointe key` window still open. The page's Add a voice opens one on a Mac; the clean-install
-job saw its process outlive the uninstall of the install it ran from. Not marked keychain: nothing here reads one."""
+job saw its process outlive the uninstall of the install it ran from."""
 
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.keychain  # uninstall.py and keys.py can run the keychain tool; these tests never reach it
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
