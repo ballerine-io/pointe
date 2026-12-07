@@ -579,8 +579,12 @@ PROBES = """
 # - jump: the browser's own layout-shift record, an element moved more than 8 px after it was drawn;
 # - early: a button on screen and enabled before the first status arrived that was disabled once it came, or whose
 #   words changed to other words (not only gained a value).
+# A test that acts calls __blink.acted() first: for 20 frames, a move inside what the action changes (data-responds)
+# is a response, not a jump; everything else that moves is still a jump.
 BLINK = r"""(() => {
-  const B = window.__blink = {frames: 0, statusFrame: null, blanks: {}, junk: {}, jumps: {}, early: {}, empty: new Map(), before: new Map()};
+  const B = window.__blink = {frames: 0, statusFrame: null, blanks: {}, junk: {}, jumps: {}, responses: {}, early: {}, empty: new Map(),
+                              before: new Map(), actFrame: null};
+  B.acted = () => { B.actFrame = B.frames; return true; };  // a test's action now: what it changes (data-responds) may move
   const name = e => { const own = e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.classList.length ? '.' + [...e.classList].join('.') : '');
     const home = e.parentElement && e.parentElement.closest('[id]'); return home && !e.id ? `${own} in #${home.id}` : own; };
   const shown = e => { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;
@@ -592,7 +596,9 @@ BLINK = r"""(() => {
   new PerformanceObserver(list => { for (const entry of list.getEntries()) for (const s of entry.sources || []) {
       if (!s.node || s.node.nodeType !== 1) continue;
       const p = s.previousRect, c = s.currentRect, d = Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y));
-      if (p.width > 0 && p.height > 0 && d > 8) { const k = name(s.node); B.jumps[k] = Math.max(B.jumps[k] || 0, Math.round(d)); } } })
+      if (!(p.width > 0 && p.height > 0 && d > 8)) continue;
+      const k = name(s.node), answered = B.actFrame !== null && B.frames - B.actFrame <= 20 && s.node.closest('[data-responds]');
+      const into = answered ? B.responses : B.jumps; into[k] = Math.max(into[k] || 0, Math.round(d)); } })
     .observe({type: 'layout-shift', buffered: true});
   const LEAVES = 'button, [role=switch], [role=button], h1, h2, h3, h4, label, li, td, th, .chip, .pill, .sub, #state, #sub, b, strong, span, p, a';
   (function look() {
@@ -625,4 +631,4 @@ BLINK = r"""(() => {
 async def blinks(page) -> dict:
     """What BLINK saw: {blanks: {element: frames shown empty}, junk, jumps: {element: px}, early: {button: 'before -> after'}}."""
     return await page.eval("(() => { const B = window.__blink; return B ? {frames: B.frames, status_frame: B.statusFrame, "
-                           "blanks: B.blanks, junk: B.junk, jumps: B.jumps, early: B.early} : null; })()")
+                           "blanks: B.blanks, junk: B.junk, jumps: B.jumps, responses: B.responses, early: B.early} : null; })()")

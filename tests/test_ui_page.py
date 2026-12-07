@@ -246,7 +246,7 @@ CONNECT_STATES = """(async () => {
     const snap = () => ({state: document.body.dataset.state, title: t('state'), panelTitle: t('connect-title'),
                          why: t('connect-why'), bad: !!q('connect-why')?.classList.contains('bad'),
                          button: q('connectbtn')?.hidden === false ? t('connectbtn-label') : null, busy: !!q('connectbtn')?.classList.contains('busy'),
-                         pill: q('topconnect').hidden ? null : t('topconnect'), problem: t('problem'),
+                         pill: q('topconnect').classList.contains('vacant') ? null : t('topconnect'), problem: t('problem'),
                          mic: [q('mic').getAttribute('aria-label'), q('mic').title, q('mic').getAttribute('aria-disabled'), t('keyhint')],
                          hint: t('connect-hint'), phone: q('connect-phone')?.hidden === false, sub: t('sub')});
     const out = {};

@@ -1179,7 +1179,7 @@
     #keyhint { display: none; }
     .dock-side { grid-row: 2; align-self: center; gap: 2px; }
     .dock .btn, #hangup { min-width: 44px; padding: 4px 0; } .dock .btn .ic { width: 44px; height: 44px; }
-    #topconnect.hang { display: none; }  /* Hang up is the red button beside the mic, under the thumb: the bar keeps its room for the state */
+    #topconnect.hang { visibility: hidden; }  /* Hang up is the red button beside the mic, under the thumb: its slot stays, so nothing moves */
     #dictsheet ul li { flex-wrap: wrap; } #dictsheet ul li .term { flex: 1 1 100%; } #dictsheet ul li .src { margin-right: auto; }  /* the name has its own line */
     #talk li.empty .hint { max-width: 300px; }
   }
@@ -1207,10 +1207,12 @@
      sessions and the quick row as this browser last drew them (--sess-h, --quick-w, from localStorage: reserveFrom), the
      common case on a first visit: three sessions on two machines. Always: the version line, two lines of mode help,
      the state and the line under it, the Connect pill, kept while hidden as the page waits. */
-  .brand { min-height: 43px; }
-  .brand .ver:empty::before { content: '\200b'; }  /* its line, before the version fills it */
+  @media (min-width: 761px) {  /* narrower, the sessions are a drawer, closed as the page loads */
+    .brand { min-height: 43px; }
+    .brand .ver:empty::before { content: '\200b'; }  /* its line, before the version fills it */
+    .modehelp { min-height: 36px; }
+  }
   #ctx { min-width: 177px; }  /* "Context 48.2k tokens": the count comes with the status */
-  .modehelp { min-height: 36px; }
   body.waiting #sesssec { min-height: var(--sess-h, 369px) !important; }
   body.waiting #list { min-height: var(--list-h, 186px); }
   body.waiting.chips #mchips { display: flex !important; min-height: var(--chips-h); }  /* :empty and [hidden] hide it */
@@ -1218,7 +1220,16 @@
   .top .sub { min-height: 19px; }
   .top .stateline #state { min-width: 200px; }
   #topconnect { min-width: 104px; }
-  body.waiting #topconnect[hidden] { display: inline-block !important; visibility: hidden; }
+  #topconnect.vacant { visibility: hidden; }
+  /* One slot, two pills: Connect (or Cancel) with no call, how long the call has run on one (Hang up is the dock's) */
+  #pillslot { display: inline-grid; flex: none; min-width: 104px; }
+  #pillslot > * { grid-area: 1 / 1; }
+  #callpill { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 4px; border-radius: 999px;
+              border: 1px solid var(--line); color: var(--muted); font: 600 11px var(--font); font-variant-numeric: tabular-nums;
+              white-space: nowrap; }  /* "On call · 1:00:00" fits the slot's 104 px (tests/test_page_blinks.py) */
+  #callpill.vacant { visibility: hidden; }
+  @media (max-width: 760px) { #callpill { height: 40px; } }
+  @media (max-width: 389px) { #pillslot.call { display: none; } }  /* a small phone: the state's words need the room */
   @media (max-width: 760px) {
     body.waiting #sesssec { min-height: 0 !important; }  /* the sessions are a drawer here: not on screen as it loads */
     .top .stateline { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; }
@@ -1867,7 +1878,7 @@
       <button id="vlignored" onclick="openIgnored()"></button>
     </div>
     <div id="quickrow" role="group" aria-label="Quick settings"></div>
-    <button type="button" id="topconnect" onclick="topConnect()" hidden>Connect</button>
+    <span id="pillslot"><button type="button" id="topconnect" class="vacant" onclick="topConnect()">Connect</button><span id="callpill" class="vacant" role="timer" aria-label="On call"></span></span>
     <button type="button" id="morebtn" onclick="openSheet('moresheet')" title="More" aria-label="More" hidden>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
   </div>
@@ -1990,7 +2001,7 @@
           <span class="lb">Hang up</span></button>
       </div>
       <span id="miclabel" aria-hidden="true">Microphone</span>
-      <span id="keyhint">Connect first</span>
+      <span id="keyhint" data-responds>Connect first</span>
     </div>
     <div class="dock-side right">
       <button class="btn" id="chlbtn" onclick="challengeButton()" disabled title="The voice argues against your plan, one objection at a time">
@@ -3510,13 +3521,33 @@
       : voiceless ? CONNECT_COPY.addVoice : CONNECT_COPY.connect;
     text('topconnect', pillLabel);
     pill.classList.toggle('hang', mine); pill.classList.toggle('quiet', !mine && dialling);
-    pill.hidden = ((panel || denied || (voiceless && remotePage)) && !mine) || live;  // on a live call Hang up is the dock's, beside the mic, as in the apps
+    // Not on screen, its slot kept (nothing beside it moves): on a live call Hang up is the dock's, beside the mic, as in the apps
+    pill.classList.toggle('vacant', ((panel || denied || (voiceless && remotePage)) && !mine) || live);
+    showCallPill();
     showConnect();
     const micMode = pttMode() ? 'ptt' : (status && status.ptt && status.ptt.mode === 'addressed') ? 'addressed' : 'always';  // the dock's switch follows the daemon, as Settings → Microphone does
     for (const m of ['always', 'addressed', 'ptt']) { $('micmode-' + m).classList.toggle('on', micMode === m); $('micmode-' + m).setAttribute('aria-checked', micMode === m); }
     text('micmode-ptt', pttStyleLabel());
     if (live && silence.paused) claimMediaKeys();
   }
+  // How long the call has run, in the Connect pill's slot: the time each second, the words VoiceOver reads by the minute.
+  const callTime = ms => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = String(t % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`; };
+  const callWords = ms => { const all = Math.floor(ms / 60000), h = Math.floor(all / 60), m = all % 60;
+    const part = (n, one) => n ? `${n} ${one}${n === 1 ? '' : 's'}` : '';
+    return all < 1 ? 'On call, under a minute' : `On call, ${[part(h, 'hour'), part(m, 'minute')].filter(Boolean).join(' ')}`; };
+  function showCallPill() {
+    const live = call.state === 'live', pill = $('callpill');
+    if (live) call.since = call.since || Date.now(); else if (!wantCall) call.since = 0;  // a redial is the same call
+    pill.classList.toggle('vacant', !live);
+    $('pillslot').classList.toggle('call', live);
+    if (!live) return;
+    const ms = Date.now() - call.since;
+    text('callpill', `On call · ${callTime(ms)}`);
+    const words = callWords(ms);
+    if (pill.getAttribute('aria-label') !== words) pill.setAttribute('aria-label', words);
+  }
+  setInterval(() => { if (call.state === 'live') showCallPill(); }, 1000);
   let subShown = null;
   async function fixKey() {  // the refused key: on this Mac, its own key window; elsewhere, where to fix it
     const vendor = status && status.key_refused && status.key_refused.vendor;
@@ -5864,7 +5895,7 @@
     for (const [id, side] of DOCK_PHONE) place(id, narrow ? document.querySelector(side) : null);
     const row = $('quickrow');  // narrow: the chips go to More as one Quick settings group, with their words
     if (narrow ? row.parentElement !== $('more-list') : row.parentElement === $('more-list'))
-      narrow ? $('more-list').append(row) : document.querySelector('.top').insertBefore(row, $('topconnect'));
+      narrow ? $('more-list').append(row) : document.querySelector('.top').insertBefore(row, $('pillslot'));
     $('morebtn').hidden = !narrow;
     if (!narrow && $('moresheet').classList.contains('open')) closeSheet('moresheet');
   }
