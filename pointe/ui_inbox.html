@@ -137,6 +137,9 @@
     keys: '⌘↩ approves the first request, ⌘⌫ denies it',
   };
   // A reported item's state, by kind: what the agent told us, never a request Pointe holds.
+  // An agent's reply, on the page: the Mac's body is fixed words for a notification and the disk ("Open Pointe to read
+  // it.", attention.BODIES), never the agent's own; here, inside Pointe, the card says how to hear or read it instead.
+  const INBOX_REPLY_WAITING = name => `A reply is waiting: Hear it, or focus ${name} to read it.`;
   const INBOX_REPORTED = {question: INBOX_COPY.asks, terminal: INBOX_COPY.atTerminal, agent_reply: INBOX_COPY.replied};
   const INBOX_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const INBOX_SEEN = 'pointe.inbox.seen';
@@ -363,6 +366,7 @@
     card.append(head);
     const said = a.body || a.text || '';
     if (a.kind === 'terminal') card.append(el('div', 'ib-line', said));  // Pointe's own fixed words, never the session's
+    else if (a.kind === 'agent_reply') card.append(phrase('div', 'ib-line', INBOX_REPLY_WAITING(x.name), x.name));
     else if (said) {
       const q = el('blockquote', 'ib-words', said); q.setAttribute('aria-label', `${INBOX_COPY.itsWords}: ${said}`);
       card.append(q);
