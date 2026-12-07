@@ -182,7 +182,7 @@ struct SetupPanel: View {
                         Button("Open Microphone settings…") { model.openMicrophoneSettings() }
                     }
                 }
-                step(done: nil, title: "A session", detail: MacCopy.noSessionsHow) { EmptyView() }
+                claudeCodeStep
                 Divider()
                 HStack(spacing: 10) {
                     Button("Try a demo") { model.session.tryDemo() }.accessibilityIdentifier("tryDemo")
@@ -194,6 +194,7 @@ struct SetupPanel: View {
             .frame(maxWidth: .infinity)
         }
         .onAppear { model.refreshKeys() }
+        .task(id: model.plugin?.root) { await model.refreshClaudeCode() }
         .accessibilityIdentifier("setup")
     }
 
@@ -221,6 +222,14 @@ struct SetupPanel: View {
                 Button(model.installProblem == nil ? "Install Pointe" : "Try Again") { Task { await model.installPointe() } }
                     .buttonStyle(.borderedProminent).tint(PointeLook.primary).keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("install")
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle(MacCopy.alsoClaudeCode, isOn: Binding(get: { model.installClaudePlugin }, set: { model.installClaudePlugin = $0 }))
+                        .toggleStyle(.checkbox).font(PointeLook.font(.footnote))
+                        .accessibilityIdentifier("install.claudeCode")
+                    Text(MacCopy.claudeCodeJoins).font(PointeLook.font(.caption)).foregroundStyle(.secondary)
+                    Text("It also adds \(MacCopy.pathLine).").font(PointeLook.font(.caption)).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("install.path")
+                }
             }
         } else {
             step(done: false, title: "The Pointe plugin", detail: "\(MacCopy.noPlugin) Install it in a terminal, then come back:") {
@@ -232,6 +241,31 @@ struct SetupPanel: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Claude Code: its sessions join and are approved by voice only through Pointe's plugin. Added by the install
+    /// (ticked by default), here in one click, or, from a copy too old to say, by the command to copy.
+    @ViewBuilder private var claudeCodeStep: some View {
+        switch model.claudeCode {
+        case .added:
+            step(done: true, title: "Claude Code", detail: MacCopy.claudeCodeAdded) { EmptyView() }
+        case .missing:
+            step(done: false, title: "Claude Code", detail: model.claudeCodeNote ?? MacCopy.claudeCodeMissing) {
+                Button("Add to Claude Code") { Task { await model.addClaudeCode() } }
+                    .buttonStyle(.borderedProminent).tint(PointeLook.primary).disabled(model.claudeCodeBusy)
+                    .accessibilityIdentifier("setup.claudeCode")
+            }
+        case .stale(let version):
+            step(done: false, title: "Claude Code", detail: model.claudeCodeNote ?? MacCopy.claudeCodeStale(version)) {
+                Button("Update in Claude Code") { Task { await model.addClaudeCode() } }
+                    .buttonStyle(.borderedProminent).tint(PointeLook.primary).disabled(model.claudeCodeBusy)
+                    .accessibilityIdentifier("setup.claudeCode")
+            }
+        case .absent:
+            step(done: nil, title: "A session", detail: MacCopy.noClaudeCode) { EmptyView() }
+        case .unknown:
+            step(done: nil, title: "A session", detail: MacCopy.noSessionsHow) { EmptyView() }
         }
     }
 

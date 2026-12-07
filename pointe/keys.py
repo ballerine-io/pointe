@@ -176,7 +176,7 @@ def save_linux(item: str, secret: str) -> str | None:
         return NO_SECRET_TOOL
     try:
         got = subprocess.run([tool, "store", f"--label=Pointe: {item}", "service", item,
-                              "account", os.environ.get("USER", "pointe")],
+                              "account", os.environ.get("USER", "pointe"), "application", "pointe"],
                              input=secret.encode(), capture_output=True, timeout=60, env=childenv.child_env())
         if got.returncode != 0:
             return NO_SECRET_SERVICE
@@ -310,6 +310,11 @@ def main(argv: list[str]) -> int:
                   f"Pointe for one start only, from your own secret store: {env}=\"$(<your command that prints it>)\" "
                   f"pointe restart. Never put it in a file or your shell's startup file (docs/linux.md).")
         return 1
+    state = os.environ.get("CLAUDE_VOICE_STATE") or os.path.join(os.path.expanduser("~"), ".claude-voice")
+    try:
+        os.remove(os.path.join(state, "no-voice"))  # `pointe open` no longer says Add a voice: a key is saved
+    except FileNotFoundError:
+        pass
     works = f"The {LABEL[vendor]} key works" if ok else f"Saved the {LABEL[vendor]} key, but it could not be checked ({said})"
     where = store_name()
     if "--no-restart" in flags or not running():

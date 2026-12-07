@@ -72,8 +72,8 @@ enum BrainDumpCopy {
     static let sendSure = "Tap again to send"
     static let sendTo = "Send to"
     static let sent = "Sent to"
-    static let orchestrator = "Orchestrator"
-    static let gone = "is gone, so this goes to the orchestrator."
+    static let orchestrator = "All sessions"
+    static let gone = "is gone, so this goes to all sessions."
     static let readBack = "Read it back"
     static let fallback = "Pointe could not structure it; this is what you said."
     static let resumed = "Still here from earlier."
@@ -213,7 +213,7 @@ struct BrainDumpReview: View {
     let send: (DumpTarget) async -> Bool
     let more: () async -> Void
     let read: () async -> Void
-    let challenge: () async -> Void
+    let challenge: (() async -> Void)?  // nil: challenge is off in Settings, Labs
     let discard: () async -> Void
     let close: () -> Void
     @State private var text = ""
@@ -301,7 +301,7 @@ struct BrainDumpReview: View {
                     HStack(spacing: 8) {
                         quiet(BrainDumpCopy.addMore, id: "dump.more") { await more() }
                         quiet(BrainDumpCopy.readBack, id: "dump.read") { await read() }
-                        quiet(ChallengeCopy.fromDump, id: "dump.challenge") { await challenge() }
+                        if let challenge { quiet(ChallengeCopy.fromDump, id: "dump.challenge") { await challenge() } }
                     }
                     Button(role: .destructive) {
                         if discardSure { discardSure = false; Task { await discard() } } else {

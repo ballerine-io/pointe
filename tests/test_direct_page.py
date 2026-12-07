@@ -290,9 +290,9 @@ OPEN = "document.getElementById('agent-profile-mika').click(); true"
 
 async def _profile(page, stub):
     await page.eval("openSettings().then(() => settingsJump('agents')); true")
-    await until(page, "document.getElementById('agent-profile-mika')")
+    await until(page, "!!document.getElementById('agent-profile-mika')")
     await page.eval(OPEN)
-    await until(page, "document.getElementById('prof-length')")
+    await until(page, "!!document.getElementById('prof-length')")
 
 
 def _set(field: str, value: str) -> str:
@@ -303,7 +303,7 @@ def _set(field: str, value: str) -> str:
 def test_the_profile_opens_with_every_field_her_brief_and_what_is_sent():
     async def look(page, stub):  # from the conversation's Profile: Settings opens on it
         await page.eval("document.getElementById('direct-profile').click(); true")
-        await until(page, "document.getElementById('prof-length')")
+        await until(page, "!!document.getElementById('prof-length')")
         return await page.eval("""({
           shown: document.getElementById('settingssheet').classList.contains('open') && !document.getElementById('agent-profile-box').hidden,
           title: document.getElementById('prof-title').textContent,

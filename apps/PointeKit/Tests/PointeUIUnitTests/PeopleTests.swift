@@ -405,7 +405,8 @@ final class PeopleTests: XCTestCase {
     }
 
     func testPeopleShowsOnlyWhereTheMacWouldShowAnInvite() throws {
-        XCTAssertTrue(try Repo.source("Settings.swift").contains("if people != nil, status?.can_invite == true {"))
+        XCTAssertTrue(try Repo.source("Settings.swift").contains("if people != nil, status?.can_invite == true, LabsRule.people(status) {"),
+                      "and only while people is on in Settings, Labs, or somebody is already invited (LabsTests)")
     }
 
     func testRemovedIsReadFromTheFlagAndFromTheNoticeOnlyWithoutIt() {

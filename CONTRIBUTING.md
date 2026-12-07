@@ -5,6 +5,13 @@ licensed and community-supported. Pull requests, bug reports, test reports from 
 all welcome. What may come next, sorted by votes: [ROADMAP.md](ROADMAP.md). Teams that use Pointe in real work can join
 the [Voice Coding Working Group](#the-voice-coding-working-group).
 
+## How Pointe is built
+
+Most of Pointe is written with Claude Code. Each commit co-written with Claude Code carries a
+`Co-Authored-By: Claude` trailer, so `git log --grep "Co-Authored-By: Claude" --oneline | wc -l` counts them. The
+[security reviews](docs/security/reviews/README.md) run in Claude Code too. Pull requests written
+with any tool, or none, are welcome under the same rules.
+
 ## Your first pull request in 15 minutes
 
 You need git and a Mac or a Linux machine. No keys and no cost, until step 4.
@@ -77,7 +84,7 @@ update it here.
 | `pointe/brain.py` | Decides what to say. Speech is a tool call, so code checks a reply before anyone hears it |
 | `pointe/guards.py`, `pointe/readout.py` | Rules in code: what can be read out, what counts as a plain yes, which routes the phone key may call |
 | `pointe/brief.py` | The reader: session notes and reports |
-| `pointe/harnesses/` | One adapter per coding agent (Claude Code, OpenCode, Codex), `remote.py` for sessions on other machines, and the agent-framework adapters (OpenClaw, Hermes, A2A, OpenAI-compatible chat), used only while agents are on (Settings, Labs, Agents). The contract: [docs/harnesses.md](docs/harnesses.md) |
+| `pointe/harnesses/` | One adapter per coding agent (Claude Code, OpenCode, Codex), `remote.py` for sessions on other machines, and the agent-framework adapters (OpenClaw, Hermes, A2A, OpenAI-compatible chat), used only while agents are on (Settings, Agents). The contract: [docs/harnesses.md](docs/harnesses.md) |
 | `pointe/sessions.py` | The registry of joined sessions, their transcripts, and sends |
 | `pointe/vendors.py`, `pointe/setups.py`, `pointe/keys.py` | Each vendor, its key, the order roles pick them in; the six setups; `pointe key` |
 | `pointe/pair.py`, `pointe/phone_pairing.py`, `pointe/remote.py`, `pointe/phone.py`, `pointe/calllink.py` | The phone listener, pairing, the phone's call and its wire format, and the link that keeps a call through a dropped connection |
@@ -145,6 +152,7 @@ Only `ui` has two tiers; `test` (about 8 minutes) and `apps` (about 13) run all 
 | Talk directly with an agent | `DirectUITests/testBackLeavesAndATapOnAnAgentOpensItsConversation`; Mac: `testADirectConversationShowsHerWordsAndBackLeaves`, `testTheCallMenuTalksToAnAgent`; `tests/test_direct_conversation.py` |
 | Skip and mute while Pointe speaks | `SkipUITests/testSkipSitsBesideMuteWhilePointeSpeaksAndEndsTheLine` |
 | The Mac app starts on the call screen | `PointeMacUITests/testTheCallScreenIsTheSharedOneWithTheSessionsColumn`; `apps` `macos` |
+| A first run with no model key starts and says Add a voice | Mac: `MacNoVoiceUITests/testTheWindowAndTheMenusSayAddAVoiceInsteadOfConnect`; `tests/test_no_voice.py`, `tests/test_no_voice_page.py`; `test` `linux-hub` (its no-key step) |
 | A Linux hub installs, starts and answers `pointe doctor` | `test` `linux-hub` |
 | A call from the page | `test` `page`; `linux-hub-e2e` |
 | A node joins a hub | `linux-hub-e2e`; `tests/test_integration_join.py` |

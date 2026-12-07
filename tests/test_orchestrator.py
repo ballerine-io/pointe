@@ -149,6 +149,8 @@ def d(tmp_path, monkeypatch):
     monkeypatch.setattr(daemon, "PREFS", daemon.Prefs(tmp_path / "prefs.json"))
     monkeypatch.setattr(daemon, "DICTIONARY", daemon.vocabulary.Dictionary(tmp_path / "dictionary.json"))
     monkeypatch.setattr(daemon, "RECENT_FOLDERS", daemon.newsession.Recent(tmp_path / "folders.json"))
+    monkeypatch.setattr(daemon, "CALL_RECORD", daemon.callrecord.CallRecord(tmp_path / "calls",  # turn ids restart per test
+                                                                             secrets=daemon.CALL_RECORD.secrets))
     # Past its first call: the state folder is fixed at the daemon's first import, so whether an earlier test left the
     # marker there decided the greeting (test_o125 failed alone). tests/test_first_hello.py points it elsewhere.
     (tmp_path / "past-first-call").mkdir()
@@ -214,7 +216,7 @@ def record_channel(d, monkeypatch, ok: bool = True) -> list[tuple[str, str, dict
 def no_classifier(d, monkeypatch, answer=None) -> list[list[str]]:
     seen: list[list[str]] = []
 
-    async def classify(message, sessions, tie=False):
+    async def classify(message, sessions, tie=False, **_):
         seen.append([s.name for s in sessions])
         return answer
 
@@ -634,7 +636,7 @@ def test_o19d_switch_to_a_session_by_voice_focuses_on_it_as_a_tap_does(d):
     status = client_for(d).get("/voice/status").json()
     assert status["mode"] == "session" and status["active"] == "billing/main"
     back = asyncio.run(_set_mode(d, "Go back to orchestrator mode."))
-    assert back == {"mode": "orchestrator"} and client_for(d).get("/voice/status").json()["mode"] == "orchestrator"
+    assert back == {"mode": "orchestrator", "shown_as": "All sessions"} and client_for(d).get("/voice/status").json()["mode"] == "orchestrator"
 
 
 def test_o19e_switch_to_the_active_session_right_after_a_rename_still_focuses_on_it(d):
@@ -705,7 +707,7 @@ def test_o20_the_classifier_picks_among_the_named_only(d, monkeypatch):
     _, pricing, _ = _bluebells_and_lantern(d)
     seen = []
 
-    async def classify(message, sessions, tie=False):
+    async def classify(message, sessions, tie=False, **_):
         seen.append(sorted(s.name for s in sessions))
         return pricing
 
@@ -824,7 +826,7 @@ def _concurrent_setup(d, monkeypatch, relevant):
         await asyncio.sleep(0.2)
         return relevant(message)
 
-    async def route(_message, _said=None):
+    async def route(_message, _said=None, **_):
         return [alpha], "active"
 
     monkeypatch.setattr(d, "_is_current_request", slow_check)
@@ -1226,6 +1228,9 @@ def test_o38_no_nudge_right_after_connect(d, monkeypatch):
 
 # ---------- O36: the transcript clears stale state ----------
 
+TURN_DURATION_ENTRY = {"type": "system", "subtype": "turn_duration", "durationMs": 1}  # Claude Code's end of a turn
+
+
 def _entry(kind: str, content, stop_reason=None) -> str:
     message = {"content": content}
     if stop_reason:
@@ -1259,7 +1264,8 @@ def test_o36_a_permission_answered_in_the_terminal_is_dropped(d, monkeypatch, tm
     with_permission(s, "p1", delivered_at=1.0)
     posts = record_channel(d, monkeypatch)
     lines = [_entry("assistant", [{"type": "tool_use", "name": "Bash", "input": {"command": "rm -rf build"}}]),
-             _entry("assistant", [{"type": "text", "text": "Deleted the build folder."}], "end_turn")]
+             _entry("assistant", [{"type": "text", "text": "Deleted the build folder."}], "end_turn"),
+             json.dumps(TURN_DURATION_ENTRY) + "\n"]
 
     async def scenario():
         await _follow(s, lines, lambda: s.permission_id is None, path)
@@ -1471,7 +1477,7 @@ def test_o43_focus_on_an_ambiguous_name_pins_nothing(d):
 def test_o43_focus_on_a_clear_name_or_none_pins_it(d, said):
     lantern = _focus_setup(d)
     result = asyncio.run(_set_mode(d, said))
-    assert result == {"mode": "session", "pinned_to": "river-lantern/main"}
+    assert result == {"mode": "session", "pinned_to": "river-lantern/main", "shown_as": "One session"}
     assert d.REGISTRY.mode == "session" and d.REGISTRY.active is lantern
 
 
@@ -1719,7 +1725,7 @@ def test_r05_control_session_mode_still_refuses_everyone(d, monkeypatch):
     sent = record_dispatch(d, monkeypatch)
     open_gates(d, monkeypatch, "tell everyone to pull dev")
     result = asyncio.run(send(d, "Pull dev"))
-    assert sent == [] and result["error"].startswith("Not sent") and "orchestrator" in result["error"], result
+    assert sent == [] and result["error"].startswith("Not sent") and "all sessions" in result["error"], result
 
 
 def test_r06_a_paraphrased_replay_is_not_sent_to_the_other_clause(d, monkeypatch):
@@ -2464,7 +2470,8 @@ def test_o79_the_follower_hands_over_the_whole_final_message_and_no_harness_text
         task = asyncio.create_task(follow_transcript(s, feed, lambda: None))
         await asyncio.sleep(0.1)
         lines = [{"type": "user", "message": {"content": "<system-reminder>x</system-reminder>"}},
-                 {"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": LONG_FINAL}]}}]
+                 {"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": LONG_FINAL}]}},
+                 TURN_DURATION_ENTRY]
         with t.open("a") as f:
             f.write("".join(json.dumps(x) + "\n" for x in lines))
         await asyncio.sleep(0.5)
@@ -2772,7 +2779,7 @@ def test_o99_the_session_the_brain_names_beats_a_word_in_another_name(d):
     assert d._resolve_target("harbor/dedupe") == (harbor, None)
 
 
-def test_o100_a_yes_that_answered_a_permission_gets_one_reply(d):
+def test_o100_a_yes_that_answered_a_permission_gets_one_reply(d, monkeypatch):
     a = add(d, "a", "alpha")
     d.REGISTRY.active_id = a.id
     d.state.conn = fake_conn(bot_started_at=time.time() + 1)
@@ -2781,7 +2788,7 @@ def test_o100_a_yes_that_answered_a_permission_gets_one_reply(d):
     async def posted(*_a):
         return True
 
-    d.post_channel = posted
+    monkeypatch.setattr(d, "post_channel", posted)  # assigned plainly, it stayed for every later test (tests/test_test_order.py)
     asyncio.run(d.on_user_utterance("yes"))
     assert d.state.utterance_spent is True
     asyncio.run(d.on_user_utterance("and the docs?"))

@@ -16,7 +16,7 @@ def test_bench_context_is_the_daemons_and_carries_every_case_fact():
         block, needs = brain_bench.daemon_context(case)
         assert block == daemon._brain_context(), case.name
         assert block.endswith(needs), case.name
-        assert f"Routing mode: {case.mode}." in block, case.name
+        assert f"Routing mode: {'all sessions' if case.mode == 'orchestrator' else case.mode}." in block, case.name
         for i, s in enumerate(case.sessions):
             facts = [s.name, *s.waits, *s.clocks, *s.sent] + ([s.typed] if s.typed else [])
             if case.mode == "session" and i != case.active:  # session mode: the brain hears of the session in focus only

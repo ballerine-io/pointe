@@ -61,9 +61,11 @@ import Testing
             "Pointe 1.0.0, a conversational layer for your coding agents.", "Downloading Pointe 1.0.0...",
             "ok       SHA-256 matches (\(String(repeating: "c", count: 64)))", "ok       uv 0.12.21 installed in /Users/x/.local/bin",
             "Installing Pointe's Python packages (about 180 MB the first time)...", "ok       Pointe 1.0.0 is installed in ~/.pointe/1.0.0",
+            "Adding Pointe to Claude Code...", "ok       Pointe 0.12.6 is added to Claude Code. New Claude Code sessions join the voice by themselves.",
         ]
         let steps = lines.compactMap { Installer.progress(after: $0, version: "1.0.0") }
-        #expect(steps.count == 4)
+        #expect(steps.count == 6)
+        #expect(steps.last?.line == "Pointe is added to Claude Code.")
         #expect(steps.map(\.fraction) == steps.map(\.fraction).sorted())
         #expect(steps[1].line.contains("SHA-256 built into this app"))
         #expect(steps[2].slow)
@@ -83,6 +85,18 @@ import Testing
         #expect(bash.path == "/bin/bash")
         #expect(arguments.dropFirst() == ["--yes", "--version", pinned.version])
         #expect(!arguments[0].hasPrefix(Self.repoScript.deletingLastPathComponent().path), "it runs a private copy of what it checked")
+    }
+
+    /// The stricter choice: the person unticked "Also add Pointe to Claude Code".
+    @Test func withoutTheClaudeCodeTickInstallShLeavesClaudeCodeAlone() async throws {
+        let data = try Data(contentsOf: Self.repoScript)
+        let pinned = Installer.pin(in: String(decoding: data, as: UTF8.self))
+        guard pinned.sha256.count == 64 else { return }
+        let runner = FakeRunner()
+        try await Installer(script: Self.repoScript, runner: runner).install(appVersion: pinned.version, environment: [:], claudePlugin: false) { _ in }
+        let (_, arguments, _) = try #require(runner.ran.first)
+        #expect(arguments.dropFirst() == ["--yes", "--version", pinned.version, "--no-claude-plugin"])
+        #expect(String(decoding: data, as: UTF8.self).contains("--no-claude-plugin) CLAUDE_PLUGIN=no"), "install.sh reads the flag")
     }
 }
 

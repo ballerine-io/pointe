@@ -1,11 +1,13 @@
 """Decisions made in code, never by the voice model: consent, and who may talk to the daemon."""
 
 import base64
+import contextvars
 import errno
 import functools
 import hashlib
 import hmac
 import json
+import logging
 import re
 import socket
 import sys
@@ -18,7 +20,8 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlparse
 
 from fastapi import Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from loguru import logger
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection
 from starlette.responses import RedirectResponse
@@ -127,6 +130,14 @@ def unfinished(text: str) -> bool:
 _ASKS_THE_USER = {"AskUserQuestion", "ExitPlanMode"}  # an answer, not an approval: "allow" would send none
 _LISTS = re.compile(r"(?:^|[\s;&|(])(?:find|git\s+ls-files)(?=\s|$)")
 _FILE_VERBS = {"Edit": "edit", "MultiEdit": "edit", "NotebookEdit": "edit", "Write": "write", "Read": "read"}
+# A command's input that a spoken yes may approve: what runs, the agent's note, and how long or where it waits. Any
+# other field that says something (a network grant, input to a running command, a sandbox grant, another environment,
+# the sandbox off) is approved by more than "run: …" says: the card shows it and a tap answers it.
+_COMMAND_ONLY = {"command", "description", "timeout", "run_in_background"}
+
+
+def _more_than_its_command(tool_input: dict) -> bool:
+    return any(v not in (None, "", False, [], {}) for k, v in tool_input.items() if k not in _COMMAND_ONLY)
 
 
 def readable_request(tool: str, tool_input: dict, cwd: str | None = None, run_in: str | None = None) -> str | None:
@@ -140,6 +151,8 @@ def readable_request(tool: str, tool_input: dict, cwd: str | None = None, run_in
         return None
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
     if tool == "Bash":
+        if _more_than_its_command(tool_input):
+            return None
         raw = str(tool_input.get("command") or "")
         look = readout.looking(raw, cwd, run_in)
         # No short form of what it runs: it may still only look (readout.looking), which is said as that. A command that
@@ -184,8 +197,12 @@ def verbatim_request(tool: str, tool_input: dict) -> str | None:
     if tool in _ASKS_THE_USER:
         return None
     if tool == "Bash":
+        if _more_than_its_command(tool_input):
+            return None
         body = str(tool_input.get("command") or "")
     else:
+        if any(isinstance(v, (list, dict)) and v for v in tool_input.values()):
+            return None  # a list or an object is not said: a yes after the rest would approve it unheard
         body = "; ".join(f"{k}: {v}" for k, v in tool_input.items() if isinstance(v, (str, int, float, bool)))
     if not body.strip() or readout.redact(body) is None:
         return None
@@ -198,6 +215,18 @@ def spoken_request(tool: str, tool_input: dict, cwd: str | None = None, run_in: 
     (readable_request) when there is one, else the request word for word (verbatim_request). Everything can be approved
     by voice, and nothing that was not said in full."""
     return readable_request(tool, tool_input, cwd, run_in) or verbatim_request(tool, tool_input)
+
+
+def read_outs(tool: str, tool_input, cwd: str | None = None, run_in: str | None = None,
+              shows_everything: bool = True) -> tuple[str | None, str | None]:
+    """(the short form, what a spoken yes approves) for a request, as every place that puts one to a voice computes them.
+    Both None when its adapter says the card cannot show everything a yes grants (`Harness.shows_everything`: a Codex
+    file change, an OpenCode edit or shell command): read out, the voice would say less than what is approved, so it
+    takes a tap, never a spoken or session-wide yes."""
+    if not shows_everything or not isinstance(tool_input, dict):
+        return None, None
+    readable = readable_request(tool, tool_input, cwd, run_in)
+    return readable, readable or verbatim_request(tool, tool_input)
 
 
 def remote_readable(readable) -> str | None:
@@ -697,9 +726,11 @@ def back_intent(text: str) -> bool:
                           _lower(text)))
 
 
-_ORCHESTRATOR = ("orchestrator", "orchestration", "route automatically", "אורקסטרטור", "אורקסטרייטור", "אורקסטרציה",
-                 "מתזמר")
-_SESSION = ("session mode", "direct mode", "focus mode", "מצב סשן")
+# The screens say "All sessions" and "One session"; the older words still work.
+_ORCHESTRATOR = ("orchestrator", "orchestration", "route automatically", "all sessions mode", "all-sessions mode",
+                 "back to all sessions", "switch to all sessions", "go to all sessions", "אורקסטרטור", "אורקסטרייטור",
+                 "אורקסטרציה", "מתזמר")
+_SESSION = ("session mode", "direct mode", "focus mode", "one-session mode", "מצב סשן")
 _FOCUS = ("focus on", "only talk to", "talk only to", "pin to", "רק עם", "תתמקד ב")
 
 
@@ -984,8 +1015,8 @@ def loopback_sockets(port: int) -> list[socket.socket]:
 LOCAL_COOKIE = "pointe_local"
 _OPEN_PATHS = {"/voice/health"}
 _PHONE_PATHS = {"/voice/phone", "/voice/approve", "/voice/status", "/voice/listen", "/voice/switch", "/voice/skip", "/voice/hung-up", "/voice/disconnect", "/voice/rename", "/voice/new-session", "/voice/add-sessions", "/voice/night-shift", "/voice/mode", "/voice/say", "/voice/correct", "/voice/polish", "/voice/meeting", "/voice/meeting/transcript", "/voice/notes", "/voice/prefs", "/voice/attention", "/voice/voiceprint", "/voice/artifact", "/voice/briefings", "/voice/briefings/latest", "/voice/briefings/schedule", "/voice/conflicts", "/voice/dictionary", "/voice/challenge", "/voice/drive", "/voice/held", "/voice/reading", "/voice/read", "/voice/dump", "/voice/hub/invite", "/voice/hub/nodes", "/voice/hub/revoke", "/voice/machines/add", "/voice/people", "/voice/people/invite", "/voice/people/grant", "/voice/people/remove", "/voice/share",
-                "/voice/approvals", "/voice/scoped-yes/revoke", "/voice/agents", "/voice/agents/seen", "/voice/people/settings",
-                "/voice/voices", "/voice/voices/all", "/voice/voices/preview", "/voice/direct"}  # all the phone app needs; nothing else takes its key
+                "/voice/approvals", "/voice/inbox", "/voice/scoped-yes/revoke", "/voice/agents", "/voice/agents/seen", "/voice/people/settings",
+                "/voice/voices", "/voice/voices/all", "/voice/voices/preview", "/voice/direct", "/voice/presence"}  # all the phone app needs; nothing else takes its key
 # Routes with a name in them, one segment: an agent's replies, and taking one out (agent_routes.py).
 _PHONE_PATTERNS = (re.compile(r"/voice/agents/[^/]+(?:/replies|/profile)?"),)
 
@@ -1005,20 +1036,90 @@ NO_KEY = {"error": "This call does not carry the key of the Pointe running on th
           "how": "pointe doctor"}
 
 
+def _where(scope) -> str:
+    return f"{scope.get('method', 'WebSocket')} {scope.get('path', '')}"
+
+
+def _from(e: BaseException, cause: BaseException) -> bool:
+    """`e` is `cause`, or carries it: as its cause or context, or in a group (an anyio task group wraps what a
+    middleware's task raised)."""
+    seen, todo = set(), [e]
+    while todo:
+        x = todo.pop()
+        if x is cause:
+            return True
+        if x is None or id(x) in seen:
+            continue
+        seen.add(id(x))
+        todo += [x.__cause__, x.__context__, *getattr(x, "exceptions", ())]
+    return False
+
+
+_DROPPED = contextvars.ContextVar("pointe_answer_dropped", default=False)  # set in the request's own task
+_INCOMPLETE = "ASGI callable returned without completing response."
+
+
+class _DroppedAnswer(logging.Filter):
+    """uvicorn's "returned without completing response" for an answer ClientErrors dropped: its line already says so."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not (_DROPPED.get() and record.getMessage() == _INCOMPLETE)
+
+
+class ClientErrors:
+    """Outermost on the daemon's app: an answer the client made impossible is one line in the log (status, path,
+    reason), not uvicorn's ~30-line "Exception in ASGI application". h11 answers a malformed body 400 and closes the
+    connection; the app's own answer to that request (most often LocalAuth's 403) then raises LocalProtocolError in
+    send. The listener fuzzer saw 162 such tracebacks in ten minutes, unauthenticated. Anything else the app raises is
+    the daemon's own fault and goes on to uvicorn, traceback and all."""
+
+    def __init__(self, app):
+        self.app = app
+        error_log = logging.getLogger("uvicorn.error")
+        if not any(isinstance(f, _DroppedAnswer) for f in error_log.filters):
+            error_log.addFilter(_DroppedAnswer())
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        status, broken = None, None
+
+        async def watched(message):
+            nonlocal status, broken
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            try:
+                await send(message)
+            except Exception as e:
+                if type(e).__name__ == "LocalProtocolError":  # h11's: the connection takes no answer now
+                    broken = e
+                raise
+
+        try:
+            await self.app(scope, receive, watched)
+        except Exception as e:
+            if broken is None or not _from(e, broken):
+                raise
+            _DROPPED.set(True)
+            logger.info(f"{status} {_where(scope)}: not sent, the client broke the connection ({broken})")
+
+
 class ClientSkew:
     """A caller from another version of Pointe (skew.py) is told so in one sentence, with the command that fixes it.
     Outside LocalAuth, so before the token is looked at: a refused token is what two versions side by side look
-    like, and the sentence is what the person needs. Only for a request addressed to this machine: a page cannot set
-    the header, and nothing off the machine learns the version."""
+    like, and the sentence is what the person needs. Only for a request addressed to this machine and taken by its own
+    listener: a page cannot set the header, and nothing off the machine learns the version. `elsewhere(scope)`: the
+    connection came in on a listener for other machines (the phone's, by the port that took it), whatever its Host
+    header says: a caller there without a secret hears nothing."""
 
-    def __init__(self, app, version: str):
-        self.app, self.version = app, version
+    def __init__(self, app, version: str, elsewhere=lambda scope: False):
+        self.app, self.version, self.elsewhere = app, version, elsewhere
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
             headers = Headers(scope=scope)
             offered = headers.get(skew.HEADER)
-            if offered is not None and _local_headers(headers):
+            if offered is not None and _local_headers(headers) and not self.elsewhere(scope):
                 refused = skew.refusal(offered, self.version)
                 if refused is not None:
                     return await JSONResponse(refused, status_code=skew.STATUS)(scope, receive, send)
@@ -1057,6 +1158,13 @@ class LocalAuth:
         scope.setdefault("state", {})["pointe_page"] = True  # phone_pairing's owner-only routes honour it
         await self.app(scope, receive, send)
 
+    async def _not_utf8(self, scope, receive, send) -> None:
+        logger.info(f"400 {_where(scope)}: the client's query string is not UTF-8")
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+        else:
+            await PlainTextResponse("bad request: the query string is not UTF-8", status_code=400)(scope, receive, send)
+
     async def _refuse(self, scope, receive, send, text: str = "forbidden") -> None:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
@@ -1066,6 +1174,10 @@ class LocalAuth:
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
+        try:  # parse_qs below reads it as UTF-8; on a socket, uvicorn's h11 parser already answers such a request 400
+            scope.get("query_string", b"").decode()
+        except UnicodeDecodeError:
+            return await self._not_utf8(scope, receive, send)
         connection = HTTPConnection(scope)
 
         async def framed(message):
@@ -1109,7 +1221,10 @@ class LocalAuth:
                 port = connection.url.port or 80
                 moved = RedirectResponse(f"http://{home}:{port}/voice?key={offered}", status_code=303)
                 return await moved(scope, receive, send)
-            response = RedirectResponse("/voice", status_code=303)  # the key leaves the address bar
+            # The key leaves the address bar by this page's own navigation, not a redirect: at the end of a redirect chain
+            # that began on plain localhost, Firefox and WebKit send no SameSite=Strict cookie (tests/test_security.py).
+            response = HTMLResponse('<!doctype html><meta http-equiv="refresh" content="0; url=/voice">',
+                                    headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
             response.set_cookie(LOCAL_COOKIE, self.page_key, max_age=365 * 86400, httponly=True, samesite="strict")
             return await response(scope, receive, send)
         if (proof := connection.headers.get(local_proof.HEADER)) is not None:
@@ -1313,3 +1428,132 @@ def claims_consent(message: str, names=(), pending: str = "") -> bool:
         return True
     who = "|".join(re.escape(_lower(n)) for n in names if n and n.strip())
     return bool(who and re.search(rf"(?<!\w)(?:{who})\s+(?:has |have |already |just )*{_SAID_YES}(?!\w)", text))
+
+
+# ---------- no code read aloud: brain.py refuses a speak call that holds one, and asks once more ----------
+
+CODE_LEFT_OUT = "That part is code, so I left it out. The session has it."
+CODE_LEFT_OUT_HE = "החלק הזה הוא קוד, אז לא הקראתי אותו. הוא נמצא בסשן."
+LONG_PATH_LIST = 3  # this many paths in one reply is a list to read on a screen; one or two are said as words
+# Names that end like a file and are products (brain.spoken_code says them as they are).
+PRODUCTS = {"node.js", "next.js", "vue.js", "nuxt.js", "three.js", "d3.js", "express.js", "nest.js", "deno.js"}
+_FENCE = re.compile(r"(?m)```|^[ \t]*~~~")
+_FENCED_BLOCK = re.compile(r"(?ms)^[ \t]*(```|~~~)[^\n]*\n.*?(?:^[ \t]*\1[ \t]*(?:\n|\Z)|\Z)")
+_INLINE_FENCE = re.compile(r"(?s)```.*?(?:```|\Z)")
+_DIFF_HEADER = re.compile(r"(?m)^(?:diff --git |@@ -\d|(?:---|\+\+\+) (?:a/|b/|/dev/null))")
+_CODE_EXT = r"(?:py|ts|tsx|js|jsx|mjs|go|rb|rs|java|kt|swift|json|ya?ml|toml|sql|sh|md|html|css|txt|lock|cfg|ini|ipynb)"
+_PATH = re.compile(rf"(?<![\w@/])(?:~|\.{{1,2}})?/?[\w.-]+(?:/[\w.-]+)+/?|(?<![\w/.@-])[\w-]+\.{_CODE_EXT}\b")
+_CODE_MARK = "\x00code\x00"  # where a block or a diff was, in without_code
+# "auth" in a name is a credential (auth_token, oauth, AUTH, authorization, authorized_pin, authorize_code), "author",
+# "authored_by" and "authority" are not.
+_SECRET_NAME = re.compile(r"key|token|secret|passw(?:or)?d|pwd|credential|auth(?!or(?!i[sz]))", re.I)
+
+
+def _diff_line(line: str) -> bool:
+    """"+    timeout = 60" or "-foo()", not a bullet ("- the tests pass"), a change in a list ("+3% on checkout") or a
+    sum inside a line."""
+    if not re.match(r"[+-](?![+-])", line) or re.match(r"[+-]\d[\d.,]*%?\s+\D", line):
+        return False  # "+3% on checkout", "+1 on the retry fix": a change or a vote said in words
+    rest = line[1:]
+    return rest[:1] not in (" ", "") or rest.startswith("  ") or bool(re.search(r"[=(){};<>\[\]]", rest))
+
+
+def _is_path(token: str) -> bool:
+    """A file or a folder, not a session's name ("atlas/main" has one slash and no extension), a product ("Next.js")
+    or a date ("12/01/2026")."""
+    if token.lower() in PRODUCTS or re.fullmatch(r"[\d/.-]+", token):
+        return False
+    return bool(re.search(rf"\.{_CODE_EXT}/?$", token) or token.count("/") >= 2 or token.startswith(("/", "./", "../", "~/")))
+
+
+def _paths(text: str) -> list[str]:
+    return [t for t in (m.rstrip(".") for m in _PATH.findall(text)) if _is_path(t)]  # a sentence's full stop is not the name's
+
+
+def code_in_speech(text: str) -> str | None:
+    """What in a reply must never be read aloud: "a code block", "a diff", "a list of N paths". None when it has none."""
+    if _FENCE.search(text):
+        return "a code block"
+    diff = [line for line in text.splitlines() if _diff_line(line)]
+    if _DIFF_HEADER.search(text) or (len(diff) >= 2 and any(line.startswith("+") for line in diff)):
+        return "a diff"
+    paths = _paths(text)
+    return f"a list of {len(paths)} paths" if len(paths) >= LONG_PATH_LIST else None
+
+
+def _change(old: str, new: str) -> str | None:
+    """"timeout 30 to 60" from "-timeout = 30" / "+timeout = 60": what differs, when it is a word or a number or two."""
+    token = r"\w[\w.%]*|\S"
+    a, b = re.findall(token, old), re.findall(token, new)
+    p = 0
+    while p < min(len(a), len(b)) and a[p] == b[p]:
+        p += 1
+    q = 0
+    while q < min(len(a), len(b)) - p and a[-1 - q] == b[-1 - q]:
+        q += 1
+    x, y = a[p:len(a) - q], b[p:len(b) - q]
+    if readout.mask(old) != old or readout.mask(new) != new or _SECRET_NAME.search(old + new):
+        return None  # a credential's value is never said: "It changes N lines" instead
+    if not all(1 <= len(t) <= 2 and all(re.fullmatch(r"[\w.%-]+", w) for w in t) for t in (x, y)):
+        return None
+    name = next((w for w in reversed(a[:p]) if re.fullmatch(r"[A-Za-z_]\w*", w)), "")
+    return f"{name.replace('_', ' ')} {' '.join(x)} to {' '.join(y)}".strip()
+
+
+def _diff_said(run: list[str]) -> str:
+    """One sentence for a diff: its changes when each is a value, else how many lines it changes."""
+    changed = [line for line in run if _diff_line(line)]
+    olds, news = [line[1:] for line in changed if line[0] == "-"], [line[1:] for line in changed if line[0] == "+"]
+    changes = [_change(o, n) for o, n in zip(olds, news)] if len(olds) == len(news) else [None]
+    if changes and all(changes) and len(changes) <= 3:
+        return f"The change: {'; '.join(changes)}."
+    return f"It changes {len(changed)} lines; the diff is in the session."
+
+
+def without_code(text: str, hebrew: bool = False) -> str:
+    """The reply with its code said as what it is: a code block is "in the session", a diff its values ("The change:
+    timeout 30 to 60") or its size, a long path list its count. A lead-in that only introduced the code ("Here is the
+    fix:") goes with it. In Hebrew each is CODE_LEFT_OUT_HE, once."""
+    text = _INLINE_FENCE.sub(f"\n{_CODE_MARK}block\n", _FENCED_BLOCK.sub(f"{_CODE_MARK}block\n", text))
+    diff = code_in_speech(text.replace(f"{_CODE_MARK}block", "")) == "a diff"
+    lines: list[str] = []
+    run: list[str] = []
+    for line in [*text.splitlines(), ""]:
+        if diff and (_diff_line(line) or _DIFF_HEADER.match(line) or (run and line.startswith(" "))):
+            run.append(line)
+            continue
+        if run:
+            lines.append(f"{_CODE_MARK}{_diff_said(run)}")
+            run = []
+        lines.append(line)
+    lines = [line.strip() for line in lines if line.strip()]
+    lines = [line for i, line in enumerate(lines)  # "Here is the fix:" before the code it introduced
+             if not (line.endswith(":") and i + 1 < len(lines) and lines[i + 1].startswith(_CODE_MARK))]
+    if len(_paths("\n".join(lines))) >= LONG_PATH_LIST:
+        n, done = len(_paths("\n".join(lines))), False
+        kept = []
+        for line in lines:
+            parts = []
+            for sentence in re.split(r"(?<=[.!?])\s+", line):
+                if not _paths(sentence):
+                    parts.append(sentence)
+                elif not done:
+                    parts.append(CODE_LEFT_OUT_HE if hebrew else f"That names {n} files; the list is in the session.")
+                    done = True
+            kept.append(" ".join(parts))
+        lines = [line for line in kept if line.strip()]
+    said, out = CODE_LEFT_OUT_HE in lines, []  # a path list said so already: once is enough
+    for line in lines:
+        if line.startswith(_CODE_MARK):
+            what = line[len(_CODE_MARK):]
+            if hebrew:
+                if not said:
+                    out.append(CODE_LEFT_OUT_HE)
+                said = True
+                continue
+            out.append("The code is in the session." if what == "block" else what)
+        else:
+            out.append(line)
+    if all(line == f"{_CODE_MARK}block" for line in lines):
+        return ""  # code and nothing else: the caller says CODE_LEFT_OUT
+    return "\n".join(out)

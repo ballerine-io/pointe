@@ -64,7 +64,7 @@ without them.
   or "offline since 14:02", and how many sessions need you. On the page a click folds a group; in the app the Sessions
   sheet has a section per machine.
 - **Filter chips** at the top: `All · studio · devbox · laptop`. One tap shows only that machine's sessions and narrows
-  the "Orchestrating N sessions" line. A chip is a view only: it sends nothing and changes no mode.
+  the "N sessions" line. A chip is a view only: it sends nothing and changes no mode.
 - Each session carries a **machine tag** while more than one machine has sessions.
 - An approval card, and its notification, say **"shop · devbox needs approval"**.
 - In the app, hold a session chip and choose "Sessions on devbox" to open the Sessions sheet on that machine.
@@ -86,7 +86,9 @@ in "everywhere" answers. It does not repeat it in every report.
 
 ### When a machine goes offline
 
-A machine that sleeps, or whose network drops, is marked offline within about 12 seconds:
+A machine that sleeps, or whose network drops, is marked offline within about 12 seconds. A laptop with its lid closed
+sleeps; for a voice that stays up, run it on an always-on machine and make the laptop one of its machines
+([Lid closed, and a Mac at home](lid-and-home.md)).
 
 - Its sessions stay listed, dimmed, with "offline since 14:02". A send to one is refused ("devbox is offline").
 - A prompt it held goes back to its own terminal. Its card says "offline: answer it in its terminal", with no Approve or
@@ -106,7 +108,7 @@ machine checks again before it answers a prompt:
 - A **notification's Approve** counts only for a request that machine can read out.
 - A **tap** on the page or in the app is trusted from your voice, as a tap on its own sessions is. What the card
   shows is the request with credentials masked; the exact request is in the session's own terminal.
-- A **no** from anywhere denies.
+- A **no** from any of your screens, or by voice, denies.
 
 To answer unreadable prompts only in that machine's terminal, set `"remote_taps": "readable_only"` in its
 `~/.claude-voice/config.json`. Then a tap can approve only what could have been read out. `/pointe:doctor` on that
@@ -155,6 +157,11 @@ call.
 a session Pointe starts skips permission prompts by default ([New session](features/new-session.md)). Pointe does not
 isolate people from each other on one account. Invite only people you would give a shell on that account. The whole
 trust model: [SECURITY.md](../SECURITY.md#people-on-a-machine).
+
+Inviting a person is in Settings → Labs (**People on this machine**), or `pointe labs on people`: off on a new install,
+on where this Pointe has run before ([Labs](features/README.md#labs)). While it is off, Invite a person is hidden,
+`pointe people invite` says where to turn it on, and a code already out stops working; people already invited stay
+listed, talk and approve as before, until removed. Your own linked machines stay listed under People either way.
 
 The examples use Avi, who owns the machine `avi-box`, and Dana, whom he invites.
 
@@ -418,7 +425,7 @@ it connects, and a pair with nothing in common fails in one sentence that names 
 | Pair | What each side says | No common version |
 |---|---|---|
 | A node and its hub | The hub's challenge and the node's hello each carry the oldest and newest link protocol they speak. The node's hello and the hub's welcome list the features. The link uses the newest protocol both speak and the features both list | The link closes with code 4426. `pointe node status` on the node says which side is old: "studio runs an older Pointe (0.9.0) than this machine: update it there with pointe update", or "studio needs a newer Pointe on this machine". On the hub the machine stays in Settings → Machines, offline, with "devbox runs an older Pointe (0.9.0). Update it there to see its sessions: pointe update". Nobody's key is deleted, and the node reconnects by itself after the update |
-| A script, hook or command and the Pointe on the same machine | `X-Pointe-Client: <part>/<version> api=<n>` on every request | The answer is `426` with `{"error", "need", "have", "how"}`. The script prints the sentence in `error`; `how` is the command. A permission hook that is refused leaves the prompt in the terminal: it never blocks Claude Code |
+| A script, hook or command and the Pointe on the same machine | `X-Pointe-Client: <part>/<version> api=<n>` on every request | The answer is `426` with `{"error", "need", "have", "how"}`, only on this machine's own listener: the phone's listener never answers it, so a caller there without a secret learns no version. The script prints the sentence in `error`; `how` is the command. A permission hook that is refused leaves the prompt in the terminal: it never blocks Claude Code |
 | The iPhone app and the Mac | The call protocol and the oldest one served, in the status ([phone.md](phone.md)) | The app says which of the two to update |
 
 Every script prints one sentence for any answer that is not what it expects: a refusal, a Pointe that does not know

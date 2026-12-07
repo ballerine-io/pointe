@@ -28,6 +28,28 @@ jobs:
         with:
           name: timing-offline
           path: timing/
+  # This repository is public (tools/public_hygiene.py): no planning notes, decision records or local paths in a tracked
+  # file, or in the commit messages this push or pull request adds. Seconds, no dependencies.
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: No planning notes, decision records or local paths in tracked files or new commit messages
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        # A push names the commits it added (BEFORE..HEAD); a new branch has no BEFORE, so its commits not on main.
+        run: |
+          if [ "$EVENT" = pull_request ]; then span="$BASE..$HEAD"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then span="$BEFORE..$HEAD"
+          else span="origin/main..$HEAD"; fi
+          python3 -I tools/public_hygiene.py --messages "$span"
   # The page (pointe/ui.html) in the runner's headless Chrome (tests/page_rig.py), beside offline: each test starts a
   # browser, and together they take longer than the rest of the suite.
   page:
@@ -40,7 +62,11 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
         with:
           version: "0.12.21"
-      - run: uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -n auto --dist worksteal -m chrome --durations=20 --junitxml=timing/page.xml
+      - run: uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -n auto --dist worksteal -m "chrome and not serial" --durations=20 --junitxml=timing/page.xml
+      # The page tests that time the page itself (a long task is 50 ms of wall time), alone: beside three other Chromes on
+      # four cores the runner's scheduler made a 15 ms poll a 53 to 68 ms task, once in a 10 s window.
+      - run: uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -m "chrome and serial" --junitxml=timing/page-serial.xml
+        if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -85,6 +111,44 @@ jobs:
           cat "$RUNNER_TEMP/doctor.txt"
           [ "$status" -le 1 ] && grep -q "^Pointe is" "$RUNNER_TEMP/doctor.txt" && grep -q "^Installed:" "$RUNNER_TEMP/doctor.txt" \
             && ! grep -q Traceback "$RUNNER_TEMP/doctor.txt"
+      # docs/getting-started.md, "No key yet": the same hub with no key anywhere (no keyring on this runner yet) starts
+      # without a voice, says Add a voice at the start, in its status and to `pointe open`, answers its inbox, and refuses
+      # only a call, with the same words as its close reason.
+      - name: With no key, the hub starts without a voice and refuses only a call
+        env:
+          CLAUDE_VOICE_DAEMON_PORT: "7872"
+        run: |
+          CLAUDE_VOICE_DAEMON_PORT=7871 ~/.pointe/9.9.9/bin/voice-daemon stop || true
+          ~/.pointe/9.9.9/bin/voice-daemon ensure 2> "$RUNNER_TEMP/nokey.txt"
+          cat "$RUNNER_TEMP/nokey.txt"
+          grep -q "Add a voice: pointe key gemini" "$RUNNER_TEMP/nokey.txt" && ! grep -qi error "$RUNNER_TEMP/nokey.txt"
+          get() { curl -s -w '\n%{http_code}' --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.claude-voice/token)") "http://127.0.0.1:7872$1"; }
+          get /voice/status | tee "$RUNNER_TEMP/status.txt" | tail -1 | grep -qx 200
+          head -1 "$RUNNER_TEMP/status.txt" | python3 -c 'import json, sys; s = json.load(sys.stdin); assert s["no_voice"]["vendor"] == "gemini", s["no_voice"]'
+          get /voice/inbox | tail -1 | grep -qx 200
+          grep -qx "Add a voice: pointe key gemini" ~/.claude-voice/no-voice
+          ~/.pointe/9.9.9/.venv/bin/python -I -c '
+          import asyncio, pathlib, sys
+          from websockets.asyncio.client import connect
+          async def main():
+              key = (pathlib.Path.home() / ".claude-voice" / "page_key").read_text().strip()
+              async with connect("ws://localhost:7872/voice/call", additional_headers={"Cookie": f"pointe_local={key}"}) as ws:
+                  try:
+                      await asyncio.wait_for(ws.recv(), 10)
+                  except Exception:
+                      pass
+              print(ws.close_code, ws.close_reason)
+              assert ws.close_code == 4500 and ws.close_reason.startswith("Add a voice: "), (ws.close_code, ws.close_reason)
+          asyncio.run(main())'
+          ~/.local/bin/pointe status | grep -q '^running'
+          set +e; timeout 120 ~/.local/bin/pointe doctor > "$RUNNER_TEMP/nokey-doctor.txt" 2>&1; set -e
+          echo "::group::pointe doctor with no key"; cat "$RUNNER_TEMP/nokey-doctor.txt"; echo "::endgroup::"
+          grep -q "^Pointe is not ready to talk. Add a voice: a Gemini key." "$RUNNER_TEMP/nokey-doctor.txt"
+          ! grep -q Traceback "$RUNNER_TEMP/nokey-doctor.txt"
+          BROWSER=true ~/.local/bin/pointe open > "$RUNNER_TEMP/nokey-open.txt" 2>&1 || true
+          echo "::group::pointe open with no key"; cat "$RUNNER_TEMP/nokey-open.txt"; echo "::endgroup::"
+          grep -q "Pointe has no voice yet. Add a voice: pointe key gemini" "$RUNNER_TEMP/nokey-open.txt"
+          ~/.pointe/9.9.9/bin/voice-daemon stop
       # docs/linux.md, "Keys": a made-up key saved by keys.save in a real login keyring (gnome-keyring, unlocked with a
       # throwaway password in this job's own D-Bus session), and the hub started with no key in its environment.
       - name: A key in a real login keyring, read back by the hub with no key in its environment
@@ -162,6 +226,10 @@ jobs:
             security dump-keychain login.keychain | awk '/^keychain:/ {n++} END {print n+0, "items"}'; } | tee "$RUNNER_TEMP/login-after"
           diff "$RUNNER_TEMP/login-before" "$RUNNER_TEMP/login-after"
           if ls -d /tmp/pointe-keychain-* 2>/dev/null; then echo "a throwaway keychain was left behind"; exit 1; fi
+      # docs/security/footprint.md, "What the hooks cost": the same numbers on a Mac with nothing else running.
+      - name: What the Claude Code hooks cost
+        if: ${{ !cancelled() }}
+        run: python3 tools/hook_cost.py --runs 300 | tee -a "$GITHUB_STEP_SUMMARY"
   # docs/security/supply-chain.md. Fails on an unpinned action, a lockfile that drifted from pyproject.toml, a package
   # missing from docs/security/dependencies-allowlist.txt, a URL to a host missing from docs/security/egress-allowlist.txt,
   # an install path that resolves unpinned, a download without a hash, or a known vulnerability in any locked version.

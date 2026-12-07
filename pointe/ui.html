@@ -116,10 +116,16 @@
          color: var(--text); background: var(--bg); overflow: hidden; -webkit-font-smoothing: antialiased; }
   body.nosessions { grid-template-columns: 0 1fr; }
   button { font-family: inherit; }
-  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role=button]:focus-visible {
-    outline: 2px solid var(--orange); outline-offset: 2px; }
+  /* Anything with the focus, a list that scrolls too (Chrome gives a scroller the focus when it has none to give: Recent
+     requests on Linux, where its scrollbar takes room); a rule with outline: none for a part of its own wins over this. */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }  /* the brand's orange was 2.8:1 on a light grey (a segment, a nav row); --accent is 4:1 or more on every surface */
   /* a text field's own rule clears the outline for its quiet look: a keyboard user still sees where they are */
-  :is(input, textarea, select):focus-visible { outline: 2px solid var(--orange) !important; outline-offset: 1px; }
+  :is(input, textarea, select):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 1px; }
+  /* The first Tab: past the sessions (twenty are 25 stops) to the call and the inbox. Seen only while it has the focus. */
+  #skip { position: fixed; left: 12px; top: 12px; z-index: 100; padding: 10px 16px; border-radius: 999px; background: var(--card);
+          color: var(--text); font: 600 13px var(--font); box-shadow: 0 0 0 1px var(--line-strong); transform: translateY(-200%); }
+  #skip:focus-visible { transform: none; outline: 2px solid var(--accent); outline-offset: 2px; }
+  main:focus { outline: none; }  /* the skip link's landing: the next Tab goes on from there */
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* ---- controls: the iOS set. A setting is a switch, a choice is a select or a segmented control, days are chips. ---- */
@@ -173,7 +179,6 @@
   @media (hover: none) { .keyonly { display: none; } }  /* a key hint means nothing on a touch screen */
   .brand .serif { font-size: 12.5px; color: var(--dim); white-space: nowrap; margin-top: 2px; }
   .brand .ver { font: 500 10.5px var(--font); font-style: normal; color: var(--dim); letter-spacing: .02em; }
-  .brand .ver:empty { display: none; }
   .label { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
            margin: 0 0 8px 4px; display: flex; align-items: center; gap: 8px; }
   .modehelp { color: var(--muted); font-size: 12.5px; margin: 8px 4px 0; line-height: 1.45; }
@@ -191,7 +196,7 @@
   .s:hover { background: var(--raised); }
   .s:focus-visible, .mh:focus-visible { outline-offset: -2px; }  /* inside the row: the list clips a ring drawn outside it */
   .s .nm:focus-visible { outline: none; }  /* the ring goes round the whole row */
-  .s:has(> .nm:focus-visible) { outline: 2px solid var(--orange); outline-offset: -2px; }
+  .s:has(> .nm:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
   .s.on { background: var(--tint); box-shadow: inset 2px 0 0 var(--orange); }
   .s.dim .nm { color: var(--muted); }  /* not the focused one: quieter, still readable (an opacity fails AA) */
   .s .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }
@@ -422,6 +427,14 @@
     .s .edit:not(.sure) { display: none; }
     .s:hover .tag, .s:focus-within .tag { display: inline; }
   }
+  /* A touch screen with a trackpad or mouse beside it: ⋯ lies over the row's right edge and takes none of a name's room
+     (each row lost 44 px at 1440 and names were cut). Seen under the pointer, with the keyboard's focus in the row, or
+     after a tap on the row (.touched); still in the tab order. Touch alone keeps it shown. */
+  @media (hover: none) and (any-pointer: fine), (max-width: 900px) and (any-pointer: fine) {
+    .s { position: relative; }
+    .s .more { position: absolute; right: 2px; top: 50%; margin: -22px 0 0; background: var(--raised); opacity: 0; pointer-events: none; }
+    .s:hover .more, .s:focus-within .more, .s.touched .more { opacity: 1; pointer-events: auto; }
+  }
   #row-acts { display: flex; flex-direction: column; gap: 8px; }
   #row-acts button { min-height: 48px; border: 0; border-radius: 12px; padding: 0 16px; font: 600 15px var(--font); text-align: left; cursor: pointer;
                      background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
@@ -485,6 +498,8 @@
             cursor: pointer; user-select: none; white-space: nowrap; }
   #problem { color: var(--accent); font-size: 13px; overflow-wrap: anywhere; }
   #problem:empty { display: none; }
+  #problem.note { color: var(--muted); }
+  #updated { font-size: 13px; color: var(--muted); } #updated button { margin-left: 6px; }
 
   .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   /* A wide screen: the call keeps a column of about 1,100 px in the middle (a 750 px Approve, a 2,000 px text box read
@@ -672,7 +687,10 @@
   #mic svg { width: 28px; height: 28px; }
   #mic .off { display: none; }
   #miclabel { font: 600 12px var(--font); color: var(--text); line-height: 1; }
-  #keyhint { font: 11px var(--font); color: var(--dim); line-height: 1; white-space: nowrap; }
+  /* new words, the same box: none of its width, so a longer hint neither moves it nor widens the mic's column; the
+     words are centred under the mic, past both of its edges */
+  #keyhint { font: 11px var(--font); color: var(--dim); line-height: 1; white-space: nowrap;
+             width: 0; height: 11px; display: flex; justify-content: center; overflow: visible; }
   #hangup { position: absolute; left: calc(50% + 34px + 12px); top: 50%; transform: translateY(-50%); min-width: 0; padding: 0; color: var(--danger-text); }
   /* as the apps' bar (BottomBar.swift): a quiet disc with a red glyph, one of the bar's controls, not a second solid button */
   #hangup .ic { width: 48px; height: 48px; background: var(--raised); color: var(--danger-text); }
@@ -1145,7 +1163,7 @@
     #dictsheet li button.small, #show button { min-height: 44px; }
     footer button { height: 44px; }
     #topconnect { height: 40px; } .settings .shead .done { height: 40px; }
-    .seg button { min-height: 36px; }
+    .seg button { min-height: 36px; min-width: 44px; }  /* "Off" beside "Everything" was 42 px in the brand's font */
     #brf-days { gap: 0; justify-content: space-between; } #brf-days button { width: 44px; height: 44px; }
     #notes .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-top: 10px; padding-bottom: 6px; }
     #notes .filters button { flex: none; min-height: 32px; }
@@ -1178,7 +1196,7 @@
     #keyhint { display: none; }
     .dock-side { grid-row: 2; align-self: center; gap: 2px; }
     .dock .btn, #hangup { min-width: 44px; padding: 4px 0; } .dock .btn .ic { width: 44px; height: 44px; }
-    #topconnect.hang { display: none; }  /* Hang up is the red button beside the mic, under the thumb: the bar keeps its room for the state */
+    #topconnect.hang { visibility: hidden; }  /* Hang up is the red button beside the mic, under the thumb: its slot stays, so nothing moves */
     #dictsheet ul li { flex-wrap: wrap; } #dictsheet ul li .term { flex: 1 1 100%; } #dictsheet ul li .src { margin-right: auto; }  /* the name has its own line */
     #talk li.empty .hint { max-width: 300px; }
   }
@@ -1202,24 +1220,72 @@
   @media (prefers-reduced-motion: reduce) {  /* the breathing dots, the wave and the slides stop for a person who asked for less motion */
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   }
+  /* Space reserved for what the first status fills: nothing moves when it lands (tests/test_page_blinks.py). The
+     sessions and the quick row as this browser last drew them (--sess-h, --quick-w, from localStorage: reserveFrom), the
+     common case on a first visit: three sessions on two machines. Always: the version line, two lines of mode help,
+     the state and the line under it, the Connect pill, kept while hidden as the page waits. */
+  @media (min-width: 761px) {  /* narrower, the sessions are a drawer, closed as the page loads */
+    .brand { min-height: 43px; }
+    .brand .ver:empty::before { content: '\200b'; }  /* its line, before the version fills it */
+    .modehelp { min-height: 36px; }
+  }
+  #ctx { min-width: 177px; }  /* "Context 48.2k tokens": the count comes with the status */
+  body.waiting #sesssec { min-height: var(--sess-h, 369px) !important; }
+  body.waiting #list { min-height: var(--list-h, 186px); }
+  body.waiting.chips #mchips { display: flex !important; min-height: var(--chips-h); }  /* :empty and [hidden] hide it */
+  body.waiting #quickrow { min-width: var(--quick-w, 0px); }
+  /* the Connect panel says nothing it does not know yet, in the room it had last time (vertically centred: no move) */
+  body.waiting #connectempty { height: var(--panel-h, 100px); overflow: hidden; }
+  body.waiting #connectempty > * { visibility: hidden; }
+  body.waiting.nopanel #connectempty { display: none; }
+  @media (max-width: 760px) { body.waiting #connectempty { height: var(--panel-h, 126px); } }
+  .top .sub { min-height: 19px; }
+  .top .stateline #state { min-width: 226px; }  /* "Connecting to Pointe…" and "Pointe is not answering": the mute button stays */
+  #topconnect { min-width: 104px; }
+  #topconnect.vacant { visibility: hidden; }
+  .sheetbox, .settings .snav, .settings .spanel { scrollbar-gutter: stable; }  /* a scrollbar that comes with the data moves nothing */
+  /* One slot, two pills: Connect (or Cancel) with no call, how long the call has run on one (Hang up is the dock's) */
+  #pillslot { display: inline-grid; flex: none; min-width: 104px; }
+  #pillslot > * { grid-area: 1 / 1; }
+  #callpill { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 4px; border-radius: 999px;
+              border: 1px solid var(--line); color: var(--muted); font: 600 11px var(--font); font-variant-numeric: tabular-nums;
+              white-space: nowrap; }  /* "On call · 1:00:00" fits the slot's 104 px (tests/test_page_blinks.py) */
+  #callpill.vacant { visibility: hidden; }
+  @media (max-width: 760px) { #callpill { height: 40px; } }
+  @media (max-width: 389px) { #pillslot.call { display: none; } }  /* a small phone: the state's words need the room */
+  @media (max-width: 760px) {
+    body.waiting #sesssec { min-height: 0 !important; }  /* the sessions are a drawer here: not on screen as it loads */
+    .top .stateline { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; }
+    .top .stateline #state { min-width: 0; min-height: 48px; overflow-wrap: anywhere; }  /* a session's name wider than the phone breaks */
+    .top .sub { min-height: 38px; }
+  }
+  /* Not drawn until the whole page (and every part's styles further down) has been read: a first frame drawn earlier showed
+     the top bar without its later styles, and it moved when they came; one drawn before the brand's fonts had come showed
+     the system's font, and the text changed width when they did. The last line of the page lays it out (which asks for
+     the fonts it uses) and sets .ready once they are in. */
+  html:not(.ready) body { opacity: 0; animation: shown 0s 1.5s forwards; }  /* never for longer: a page cut short, or that line never run */
+  @keyframes shown { to { opacity: 1; } }
+  .roomwait > :not(h2, .lede) { visibility: hidden; }  /* a sheet's room while its data loads (loadingRoom) */
 </style>
+<noscript><style>html:not(.ready) body { opacity: 1; animation: none; }</style></noscript>
 </head>
-<body data-state="off">
-<aside id="side">
+<body data-state="off" class="waiting">
+<a id="skip" href="#" onclick="event.preventDefault(); document.querySelector('main').focus()">Skip to main content</a>
+<aside id="side" aria-label="Sessions">
   <div class="brand">{{LOGO}}<div><h1 class="name">Pointe</h1><div class="serif"><span class="ver" id="ver"></span></div></div>
     <button type="button" id="sideclose" onclick="toggleSessions()" aria-label="Close sessions">×</button></div>
 
   <section id="modesec">
-    <h3 class="label">Mode</h3>
+    <h3 class="label" aria-level="2">Mode</h3>
     <div class="seg" role="group" aria-label="Mode">
-      <button id="m-orchestrator" type="button" aria-pressed="true" onclick="setMode('orchestrator')">Orchestrator</button>
-      <button id="m-session" type="button" aria-pressed="false" onclick="setMode('session')">Session</button>
+      <button id="m-orchestrator" type="button" aria-pressed="true" onclick="setMode('orchestrator')">All sessions</button>
+      <button id="m-session" type="button" aria-pressed="false" onclick="setMode('session')">One session</button>
     </div>
     <div class="modehelp" id="modehelp"></div>
   </section>
 
-  <section style="display:flex;flex-direction:column;min-height:0">
-    <h3 class="label">Sessions</h3>
+  <section id="sesssec" style="display:flex;flex-direction:column;min-height:0">
+    <h3 class="label" aria-level="2">Sessions</h3>
     <div id="mchips" role="group" aria-label="Show sessions on"></div>
     <div id="list"></div>
     <button type="button" id="list-hot" hidden onclick="showHotRow()"></button>
@@ -1230,15 +1296,29 @@
   </section>
 
   <section class="routing">
-    <h3 class="label">Recent requests</h3>
+    <h3 class="label" aria-level="2">Recent requests</h3>
     <ul id="recent"></ul>
   </section>
 
   <footer>
-    <button id="settingsbtn" onclick="openSettings()" title="Voice lock and meeting defaults">Settings</button>
-    <button id="ctx" onclick="openCtx()" title="What the voice model holds"></button>
+    <button id="settingsbtn" onclick="openSettings()" title="Settings">Settings</button>
+    <button id="ctx" onclick="openCtx()" title="What the voice model holds">Context</button>
   </footer>
 </aside>
+<script>
+  // reserveFrom: the sessions and the quick row as this browser last drew them, kept for them while the page waits.
+  try {
+    const r = JSON.parse(localStorage.getItem('pointe.layout') || '{}'), root = document.documentElement.style;
+    if (r.sessions > 0) root.setProperty('--sess-h', r.sessions + 'px');
+    if (r.list > 0) root.setProperty('--list-h', r.list + 'px');
+    const first = !('sessions' in r);  // a first visit: the common case, two machines with their chips
+    if (r.chips > 0 || first) { root.setProperty('--chips-h', (r.chips || 27) + 'px'); document.body.classList.add('chips'); }
+    const panel = matchMedia('(min-width: 761px)').matches ? r.panelWide : r.panelNarrow;
+    if (panel > 0) root.setProperty('--panel-h', panel + 'px');
+    else if (panel === 0) document.body.classList.add('nopanel');  // last time a conversation, not the Connect panel
+    if (r.quick > 0) root.setProperty('--quick-w', r.quick + 'px');
+  } catch (e) {}
+</script>
 <div id="ctxscrim" onclick="closeCtx()"></div>
 <div id="ctxpanel" role="dialog" aria-modal="true" aria-label="What the voice holds">
   <h2>What the voice holds <button onclick="closeCtx()" aria-label="Close">×</button></h2>
@@ -1345,6 +1425,7 @@
         <button type="button" data-section="g-permissions" onclick="settingsJump('g-permissions')">Permissions</button>
         <button type="button" data-section="g-approvals" onclick="settingsJump('g-approvals')">Approvals record</button>
         <button type="button" data-section="g-appearance" onclick="settingsJump('g-appearance')">Appearance</button>
+        <button type="button" data-section="g-labs" onclick="settingsJump('g-labs')">Labs</button>
         <button type="button" data-section="g-about" onclick="settingsJump('g-about')">About</button>
       </nav>
       <div class="spanel" id="set-panel">
@@ -1456,7 +1537,7 @@
         <section id="agents" class="group" aria-labelledby="agents-h" hidden>
           <h3 id="agents-h">Agents</h3>
           <div class="card">
-            <label class="tick"><input type="checkbox" id="agents-on" onchange="setAgentsOn(this.checked)"> Agents (Labs): OpenClaw, Hermes and other agents in your call</label>
+            <label class="tick"><input type="checkbox" id="agents-on" onchange="setAgentsOn(this.checked)"> Agents: OpenClaw, Hermes and other agents in your call</label>
             <div class="note" id="agents-forced" hidden></div>
             <div id="agents-body">
             <ul class="mlist" id="agents-list"></ul>
@@ -1557,7 +1638,7 @@
             <label class="tick"><input type="checkbox" id="brf-sched" onchange="$('brf-time').disabled = !this.checked"> Scheduled briefing</label>
             <div class="field">Time<input type="time" id="brf-time" aria-label="Briefing time"></div>
             <div class="field r col">Days<div class="seg" id="brf-days" role="group" aria-label="Days"></div></div>
-            <div class="field">Length<select id="brf-deflen"><option value="short">Short</option><option value="normal">Normal</option><option value="full">Full</option></select></div>
+            <label class="field">Length<select id="brf-deflen"><option value="short">Short</option><option value="normal">Normal</option><option value="full">Full</option></select></label>
             <label class="tick"><input type="checkbox" id="brf-connect"> Speak when I connect</label>
             <label class="tick"><input type="checkbox" id="brf-skipempty"> Skip empty briefings</label>
           </div>
@@ -1566,9 +1647,9 @@
         <section class="group" id="g-meetings">
           <h3>Meetings</h3>
           <div class="card">
-            <div class="field">Start in<select id="pref-mode"><option value="listening">Listening</option><option value="participating">Participating</option></select></div>
+            <label class="field">Start in<select id="pref-mode"><option value="listening">Listening</option><option value="participating">Participating</option></select></label>
             <label class="tick"><input type="checkbox" id="pref-lookups"> Auto lookups by default</label>
-            <div class="field">Notes language<select id="pref-lang"><option value="auto">Same as I speak</option><option value="en">English</option><option value="he">Hebrew</option></select></div>
+            <label class="field">Notes language<select id="pref-lang"><option value="auto">Same as I speak</option><option value="en">English</option><option value="he">Hebrew</option></select></label>
             <div id="pref-consent" hidden><div class="note">Consent step: accepted on this Mac. A voice start (“meeting mode, listening”) needs it accepted once.</div>
               <div class="row" style="justify-content:flex-start"><button type="button" id="pref-consent-again" onclick="consentAgain()">Ask again before the next meeting</button></div></div>
           </div>
@@ -1595,9 +1676,9 @@
         <section class="group" id="g-mic">
           <h3>Microphone</h3>
           <div class="card">
-            <div class="field">Microphone<select id="pref-mic" onchange="$('pref-mic-hint').hidden = this.value !== 'addressed'"><option value="always">Always on</option><option value="addressed">Only when I say Pointe</option><option value="ptt">Push to talk</option></select></div>
+            <label class="field">Microphone<select id="pref-mic" onchange="$('pref-mic-hint').hidden = this.value !== 'addressed'"><option value="always">Always on</option><option value="addressed">Only when I say Pointe</option><option value="ptt">Push to talk</option></select></label>
             <div class="note" id="pref-mic-hint" hidden></div>
-            <div class="field">Talk button<select id="pref-style"><option value="hold">Hold to talk</option><option value="tap">Tap to talk</option></select></div>
+            <label class="field">Talk button<select id="pref-style"><option value="hold">Hold to talk</option><option value="tap">Tap to talk</option></select></label>
             <div class="field">Talk key<button type="button" id="pref-key" onclick="captureKey()"></button></div>
           </div>
           <div class="note foot">In push to talk, nothing you say leaves this Mac unless you press the key or the mic button (hold it, or tap to start and
@@ -1618,7 +1699,7 @@
         <section class="group" id="g-turns">
           <h3>Turn taking</h3>
           <div class="card">
-            <div class="field">Wait before answering<select id="pref-patience"><option value="quick">Quick</option><option value="normal">Normal</option><option value="patient">Patient</option></select></div>
+            <label class="field">Wait before answering<select id="pref-patience"><option value="quick">Quick</option><option value="normal">Normal</option><option value="patient">Patient</option></select></label>
           </div>
           <div class="note foot">How long a pause ends your sentence. Normal waits about a second after a whole sentence and three after
             a half one; Patient waits longer; Quick answers as soon as you stop. Say “don't interrupt me” or “hold on” and it stays
@@ -1646,7 +1727,7 @@
             <div class="hint" id="pref-auto-join-hint"></div>
           </div>
           <div class="card" id="pref-permissions-card">
-            <div class="field">Permissions for new sessions<select id="pref-permissions"><option value="skip">Skip permission prompts</option><option value="ask">Ask before actions</option></select></div>
+            <label class="field">Permissions for new sessions<select id="pref-permissions"><option value="skip">Skip permission prompts</option><option value="ask">Ask before actions</option></select></label>
             <div class="note" id="pref-permissions-hint"></div>
           </div>
           <div class="card">
@@ -1658,7 +1739,7 @@
           <h3>Conflict alarm</h3>
           <div class="card">
             <label class="tick"><input type="checkbox" id="pref-conflicts"> Check sessions against each other</label>
-            <div class="field">Alarm<select id="pref-conflicts-spoken"><option value="spoken">Spoken</option><option value="card">Card only</option></select></div>
+            <label class="field">Alarm<select id="pref-conflicts-spoken"><option value="spoken">Spoken</option><option value="card">Card only</option></select></label>
           </div>
           <div class="note foot">When two sessions disagree about the same work, Pointe shows both claims and asks whether to put the
             question to one of them. It never asks a session on its own. In a meeting it is a card only.</div>
@@ -1671,8 +1752,9 @@
             <label class="tick"><input type="checkbox" id="pref-watch"> Approve from notifications (iPhone and Apple Watch)</label>
           </div>
           <div class="note foot">A notification shows what Pointe would read out, never the hidden full text. Its Approve needs an
-            unlocked iPhone or a watch on your wrist instead of Face ID, and only for a request Pointe can read out; anything
+            unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead of Face ID, and only for a request Pointe can read out; anything
             else opens the app. Phone alerts need the call to be up or the app open.</div>
+{{SINKS}}
         </section>
         <section class="group" id="g-permissions">
           <h3>Permissions</h3>
@@ -1700,6 +1782,7 @@
           </div>
           <div class="note foot">System follows this device's light or dark setting. The choice is kept in this browser.</div>
         </section>
+        <section class="group" id="g-labs" aria-labelledby="labs-h" hidden></section>  <!-- filled by ui_labs.html -->
         <section class="group" id="g-about">
           <h3>About</h3>
           <div class="card">
@@ -1719,8 +1802,8 @@
     <h2 id="brf-h">Briefing<button class="x" onclick="closeSheet('briefsheet')" aria-label="Close">×</button></h2>
     <div class="lede">What each session did, failed and waits on, most urgent first. It reads; it never sends or approves.</div>
     <div class="brf-pick">
-      <div class="field">Since<select id="brf-since"><option value="the night">The night</option><option value="today">Today</option><option value="yesterday">Yesterday</option></select></div>
-      <div class="field">Length<select id="brf-length"><option value="short">Short</option><option value="normal">Normal</option><option value="full">Full</option></select></div>
+      <label class="field">Since<select id="brf-since"><option value="the night">The night</option><option value="today">Today</option><option value="yesterday">Yesterday</option></select></label>
+      <label class="field">Length<select id="brf-length"><option value="short">Short</option><option value="normal">Normal</option><option value="full">Full</option></select></label>
     </div>
     <div class="note" id="brf-why"></div>
     <div class="row" style="justify-content:flex-start">
@@ -1813,24 +1896,25 @@
     <div id="more-list"></div>
   </div>
 </div>
-<main>
+<main tabindex="-1">
   <div class="top">
     <span class="dot"></span>
     <div class="grow">
-      <div class="stateline"><div class="state" id="state">Not connected</div><button type="button" id="mutebtn" onclick="muteToggle()" aria-pressed="false" aria-label="Mute Pointe" title="Mute Pointe">
+      <div class="stateline"><div class="state" id="state" data-slot></div><button type="button" id="mutebtn" onclick="muteToggle()" aria-pressed="false" aria-label="Mute Pointe" title="Mute Pointe">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/><g class="waves"><path d="M15 9.2a4 4 0 0 1 0 5.6"/><path d="M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/></g><path class="slash" d="M3.5 3.5l17 17"/></svg></button><button type="button" id="skipbtn" onclick="skipNow()" aria-label="Skip this message" title="Skip this message">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5l9 6.5-9 6.5z"/><path d="M18.5 5.5v13"/></svg></button></div>
       <div class="sr" id="statesay" role="status"></div>
-      <div class="sub" id="sub">Press the mic to start talking</div>
+      <div class="sub" id="sub" data-slot></div>
       <div id="heldnews" role="status"></div>
       <ul id="voicelines" role="status" aria-label="What Pointe did with your spoken words"></ul>
-      <div id="problem" role="alert" dir="auto"></div>
+      <div id="problem" role="alert" dir="auto" data-announce></div>
+      <div id="updated" role="status" data-announce hidden><span id="updated-line"></span><button type="button" class="pill" id="updated-reload" onclick="location.reload()">Reload</button></div>
       <button class="pill" id="fixkey" hidden onclick="fixKey()">Fix the key</button>
       <div id="vlproblem" role="alert"></div>
       <button id="vlignored" onclick="openIgnored()"></button>
     </div>
     <div id="quickrow" role="group" aria-label="Quick settings"></div>
-    <button type="button" id="topconnect" onclick="topConnect()" hidden>Connect</button>
+    <span id="pillslot" data-slot><button type="button" id="topconnect" class="vacant" onclick="topConnect()">Connect</button><span id="callpill" class="vacant" role="timer" aria-label="On call"></span></span>
     <button type="button" id="morebtn" onclick="openSheet('moresheet')" title="More" aria-label="More" hidden>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
   </div>
@@ -1848,7 +1932,7 @@
   </div>
   <div class="stage">
     <ul id="talk" aria-live="polite">
-      <li class="empty" id="connectempty">
+      <li class="empty" id="connectempty" data-slot aria-live="off">  <!-- the state line says these: the conversation's live region would again each turn -->
         <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8z"/></svg></div>
         <div class="ct" id="connect-title"></div>
         <div class="cw" id="connect-why" dir="auto"></div>
@@ -1858,6 +1942,7 @@
             <span class="spin"></span><span id="connectbtn-label"></span></button>
         </div>
         <div class="hint"><span id="connect-hint"></span> <button type="button" id="connect-phone" onclick="openSettings(); settingsJump('phone')" hidden></button></div>
+        <button type="button" class="pill" id="connect-agent" onclick="openSettings(); settingsJump('agents')" hidden></button>
       </li>
     </ul>
     <button id="newpill" hidden onclick="toBottom(true)">New ↓</button>
@@ -1929,7 +2014,7 @@
       <button class="btn" id="listen" onclick="dumpButton()" disabled title="Dump your thoughts; Pointe stays quiet, then structures them for you to send">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.4 1 2.3V16h6v-.2c0-.9.4-1.7 1-2.3A6 6 0 0 0 12 3z"/></svg></span>
         <span class="lb" id="listen-label">Brain dump</span></button>
-      <button class="btn" id="meetbtn" onclick="meetingButton()" title="A meeting: the voice listens and takes notes">
+      <button class="btn" id="meetbtn" onclick="meetingButton()" title="A meeting: the voice listens and takes notes" disabled>
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.8 0 4 2.2 4 5"/></svg></span>
         <span class="lb" id="meet-label">Meeting</span></button>
       <button class="btn" id="briefbtn" onclick="openBriefing()" title="What each session did, failed and waits on">
@@ -1952,7 +2037,7 @@
           <span class="lb">Hang up</span></button>
       </div>
       <span id="miclabel" aria-hidden="true">Microphone</span>
-      <span id="keyhint">Connect first</span>
+      <span id="keyhint" data-responds>Connect first</span>
     </div>
     <div class="dock-side right">
       <button class="btn" id="chlbtn" onclick="challengeButton()" disabled title="The voice argues against your plan, one objection at a time">
@@ -1992,6 +2077,24 @@
   // right (a full stop at the left end), English from the left. dir="auto" is that rule, done by the browser.
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
                                     if (text !== undefined) { e.textContent = text; e.dir = 'auto'; } return e; };
+  // Pointe's own sentence with names in it (a session, a machine, a person, an agent): left to right, each name its own
+  // isolate. dir="auto" on the whole line took rtl from a Hebrew or Arabic name at its start, and the English ran right
+  // to left (".needs approval <name>"). Each name found in `text` is put in a <bdi>; a longer name is matched first.
+  const phrase = (tag, cls, text, ...names) => {
+    const e = el(tag, cls), want = [...new Set(names.filter(Boolean).map(String))].sort((a, b) => b.length - a.length);
+    e.dir = 'ltr';
+    for (let rest = String(text); rest;) {
+      let at = -1, hit = '';
+      for (const n of want) { const i = rest.indexOf(n); if (i >= 0 && (at < 0 || i < at)) { at = i; hit = n; } }
+      if (at < 0) { e.append(rest); break; }
+      if (at) e.append(rest.slice(0, at));
+      e.append(el('bdi', '', hit));
+      rest = rest.slice(at + hit.length);
+    }
+    return e; };
+  // phrase() into an element already on the page (the state line, a header), written only when its words change
+  const phraseIn = (id, words, ...names) => { const e = $(id); if (e.textContent === words) return;
+    e.dir = 'ltr'; e.replaceChildren(...phrase('span', '', words, ...names).childNodes); };
   // Writes only on change: setting the same text again still lays the page out, and the status is drawn every 700 ms.
   const text = (id, value) => { const e = $(id); if (e.textContent !== value) e.textContent = value; };
 
@@ -2013,14 +2116,39 @@
   };
 
   let status = null, fails = 0, denied = false, inflight = false, again = false;
+  // Before the Mac's first answer the page says nothing it does not know; past 300 ms, one quiet line in the state's
+  // slot. The first poll that ends, answered or not, ends the wait.
+  const waitSlow = setTimeout(() => { if (document.body.classList.contains('waiting')) text('state', 'Connecting to Pointe…'); }, 300);
+  function waited() {
+    if (!document.body.classList.contains('waiting')) return;
+    clearTimeout(waitSlow);
+    document.body.classList.remove('waiting');
+  }
+  // After a render from the Mac's own data: the sizes the next load reserves (reserveFrom), written when they change.
+  function rememberLayout() {
+    if (!status || document.body.classList.contains('waiting')) return;
+    const row = $('quickrow'), wide = matchMedia('(min-width: 761px)').matches;
+    const h = id => Math.round($(id).getBoundingClientRect().height);
+    let was = {}; try { was = JSON.parse(localStorage.getItem('pointe.layout') || '{}'); } catch (e) {}
+    const next = wide ? {sessions: h('sesssec'), list: h('list'), chips: $('mchips').hidden ? 0 : h('mchips')}
+                      : {sessions: was.sessions || 0, list: was.list || 0, chips: was.chips || 0};
+    next.quick = row.classList.contains('unfilled') || row.parentElement === $('more-list') ? was.quick || 0 : Math.round(row.getBoundingClientRect().width);
+    const panel = $('connectempty'), panelH = panel && getComputedStyle(panel).display !== 'none' ? h('connectempty') : 0;  // 0: a conversation
+    next.panelWide = wide ? panelH : was.panelWide;
+    next.panelNarrow = wide ? was.panelNarrow : panelH;
+    if (['sessions', 'list', 'chips', 'quick', 'panelWide', 'panelNarrow'].some(k => next[k] !== was[k])) try { localStorage.setItem('pointe.layout', JSON.stringify(next)); } catch (e) {}
+  }
   // A meeting's error or notice: shown with the page's other problems, for a while, so the next poll does not wipe it.
-  let pageProblem = '', pageProblemUntil = 0;
+  let pageProblem = '', pageProblemUntil = 0, pageProblemNote = false;
   // A request that never reached the Mac throws the browser's own words ("Failed to fetch", "Load failed"): said plainly.
   const NOT_REACHED = 'The Mac did not answer, so nothing changed. Check that Pointe is running there, then try again.';
   const plain = e => /^(Failed to fetch|NetworkError|Load failed)/.test((e && e.message) || '') ? NOT_REACHED : (e && e.message) || String(e);
   // A refusal, an error or a notice of the page's own: held on the problem line for a while, so the refresh that follows
   // a click does not wipe it before anyone has read it.
-  function sayProblem(text, secs = 12) { pageProblem = text; pageProblemUntil = Date.now() + secs * 1000; $('problem').textContent = text; }
+  function sayProblem(text, secs = 12, note = false) {  // note: a step that went well (Add a voice's window), not in the accent
+    pageProblem = text; pageProblemNote = note; pageProblemUntil = Date.now() + secs * 1000; $('problem').textContent = text;
+    $('problem').classList.toggle('note', note);
+  }
   // A POST that never throws: a Mac that did not answer comes back as a refusal with no status, so a button it disabled
   // is given back and the click is never silently lost.
   async function postSafe(path, body) {
@@ -2039,19 +2167,31 @@
     try { await poll(); } finally { inflight = false; }
     if (again) { again = false; refresh(); }
   }
+  // The version of the Pointe that served this page, from its first status: a later one from another version means
+  // Pointe was updated under an open tab. Said with a Reload button, never reloaded by itself: a call, typed words and
+  // an open sheet stay until the user chooses.
+  let servedBy = '';
+  function noteVersion(ver) {
+    if (!ver) return;
+    servedBy = servedBy || ver;
+    $('updated').hidden = ver === servedBy;
+    if (ver !== servedBy) text('updated-line', `Pointe was updated. Reload this page to use the new version.${call.state === 'off' ? '' : ' Reloading ends the call.'}`);
+  }
   async function poll() {
     const started = Date.now();
     try {
       const r = await fetch('/voice/status');
       // 401 or 403 is the Mac refusing this page's key: not the same as the Mac being away, and said differently
       denied = r.status === 401 || r.status === 403;
-      if (!denied) { status = await r.json(); const ver = status.version ? status.version + (status.beta ? ' beta' : '') : ''; text('ver', ver); text('about-ver', ver); }
+      if (!denied) { status = await r.json(); const ver = status.version ? status.version + (status.beta ? ' beta' : '') : ''; text('ver', ver); text('about-ver', ver); noteVersion(ver); }
       fails = 0;
     } catch (e) {
       fails++;
     }
     settle(started);
+    waited();
     render();
+    rememberLayout();
   }
   // What the user just asked for shows at once and stays on top of each poll until a status fetched after the Mac answered
   // the request arrives; the Mac's answer is the truth, the override only bridges the round trip (a stalled Mac must not
@@ -2093,9 +2233,12 @@
     if (window.quickFollow) quickFollow(status);
     if (window.muteFollow) muteFollow(status);
     if (window.skipFollow) skipFollow(status);
+    if (window.asksFollow) asksFollow(status);
     if (window.directFollow) directFollow(status);
+    if (window.labsFollow) labsFollow(status);  // ui_labs.html
     showHeld(status);
     showVoiceLines(status);
+    if (window.showInbox) showInbox(status);  // the home while no call is up (ui_inbox.html)
     if (!status || renaming) return;  // never redraw the list under an open rename box
     const s = status;
     text('ctx', s.tokens ? `Context ${(s.tokens.context / 1000).toFixed(1)}k tokens` : 'Context');
@@ -2112,17 +2255,19 @@
     const again = s.sessions.flatMap(x => (x.approving_again || []).map(v => [x, v]));  // what a scoped yes approves again
     const key = (first ? first.request_id + waiting.length + ((s.voice_lock || {}).unsure_streak >= 3) + !!(s.drive && s.drive.on)
                          + (first.online === false) + machineView(s).mixed + (first.can_answer === false) + ((first.asked || {}).name || '')
-                         + ((s.direct || {}).agent || '') + !!first.scope_allowed : '')  // in a conversation the card is worded Pointe's way
+                         + ((s.direct || {}).agent || '') + !!first.scope_allowed  // in a conversation the card is worded Pointe's way
+                         + '|' + (first.request || '') + '|' + (actionDigest(first).action_digest || '') : '')  // a changed action redraws it
                 + answered.map(x => `|${x.name}|${x.resolved_by.name}|${x.resolved_by.verdict}|${x.resolved_by.at}`).join('')
                 + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('');
-    if (armed.id === undefined) armed = {id: first ? first.request_id : null, until: 0};
+    if (armed.id === undefined) armed = {id: first ? cardArm(first) : null, until: 0};
     if (key !== attentionShown) {
       attentionShown = key;
       $('attention').replaceChildren(...(first ? [approvalCard(first, s, waiting.length - 1)] : []), ...answered.map(x => answeredLine(x, s)),
                                      ...again.map(([x, v]) => scopedLine(x, v, s)));
     }
     const blocked = s.sessions.filter(needsYou);
-    if (!meetOn) document.title = (blocked.length ? `(${blocked.length}) ` : '') + 'Pointe';
+    const counted = window.inboxCount ? inboxCount(s) : blocked.length;  // items, as the inbox counts them (ui_inbox.html)
+    if (!meetOn) document.title = (counted ? `(${counted}) ` : '') + 'Pointe';
 
     const focused = s.mode === 'session';
     const mv = machineView(s);
@@ -2145,7 +2290,14 @@
     const row = x => {
       const pinned = focused && x.name === s.active, away = x.online === false;
       const watch = grantOf(s, x) === 'watch';  // a machine I may only watch: nothing on its rows sends
-      const b = el('div', 's' + (pinned ? ' on' : '') + (focused && !pinned ? ' dim' : '') + (away ? ' away' : '') + (watch ? ' watch' : ''));
+      const b = el('div', 's' + (pinned ? ' on' : '') + (focused && !pinned ? ' dim' : '') + (away ? ' away' : '') + (watch ? ' watch' : '')
+                         + (touchedRow === x.name ? ' touched' : ''));
+      b.addEventListener('pointerdown', ev => {  // a tap shows this row's ⋯ where a pointer has hover to do it
+        if (ev.pointerType !== 'touch') return;
+        touchedRow = x.name;
+        for (const o of document.querySelectorAll('#list .s.touched')) o.classList.remove('touched');
+        b.classList.add('touched');
+      });
       const hot = needsYou(x) && !away && !watch;
       const tools = el('span', 'tools');
       tools.append(el('span', 'tag' + (hot ? ' hot' : ''), away ? 'offline' : x.waiting ? 'approve' : x.needs ? 'needs you' : x.working ? 'working' : 'idle'));
@@ -2168,7 +2320,8 @@
       if (!watch) tools.append(pen, cut, more);
       // The name is the row's button for a keyboard and a screen reader, named in words; the row takes the pointer's click.
       const state = away ? 'offline' : x.waiting ? 'needs approval' : x.needs ? 'needs you' : x.working ? 'working' : 'idle';
-      const reason = hot ? (x.waiting ? (x.request || '').split('\n')[0] : x.needs) : '';
+      const asks = () => window.inboxOneLine ? inboxOneLine(x.request) : (x.request || '').split('\n')[0];  // ui_inbox.html
+      const reason = hot ? (x.waiting ? asks() : x.needs) : '';
       const nm = el('span', 'nm', short(x.name));
       const facts = [x.owner ? PEOPLE_COPY.whose(x.owner) : '', x.private ? PEOPLE_COPY.privateMark : '', watch ? PEOPLE_COPY.watchOnly : '',
                      x.by && x.by.name ? PEOPLE_COPY.using(x.by.name) : ''].filter(Boolean).map(f => ', ' + f).join('');
@@ -2194,7 +2347,7 @@
       };
       b.append(el('span', 'st' + (hot ? ' wait' : x.working && !away ? ' working' : '')), nm, harnessMark(x), tools);
       ownerMarks(b, x, mv.of(x) === mv.here);
-      if (hot) b.append(el('span', 'why', x.waiting ? (x.request || 'an approval').split('\n').slice(0, 2).join(' ') : x.needs));
+      if (hot) b.append(el('span', 'why', x.waiting ? (x.request ? asks() : 'an approval') : x.needs));
       if (x.by && x.by.name) b.append(byLine(x));
       b.title = x.name + (away ? `: offline since ${sinceText(mv.info(mv.of(x)).since)}; sends are refused`
                           : focused ? (pinned ? ' (focused)' : ' — click to focus on it') : ' — click to talk to it next');
@@ -2207,7 +2360,7 @@
       h.setAttribute('aria-expanded', !folded);
       const live = el('span', 'ml' + (away ? '' : ' on')); live.setAttribute('role', 'img'); live.setAttribute('aria-label', away ? 'offline' : 'online');
       h.append(live, el('span', 'mn', m.name));
-      if (m.owner) h.append(el('span', 'own', PEOPLE_COPY.whose(m.owner)));
+      if (m.owner) h.append(phrase('span', 'own', PEOPLE_COPY.whose(m.owner), m.owner));
       h.append(el('span', '', m.here ? 'this Mac' : OS[m.os] || m.os || ''));
       if (m.grant === 'watch') h.append(el('span', '', PEOPLE_COPY.watchOnly));
       if (away) h.append(el('span', '', `offline since ${sinceText(m.since)}`));
@@ -2366,12 +2519,15 @@
             shown: sessions.filter(x => on(of(x)) && keep(x))};
   }
   // "shop · devbox": a name suffixed with its machine ("shop devbox", the second shop to join) loses the suffix here.
-  function whoLabel(x, mv) {
+  function whoNames(x, mv) {  // [the session's name as shown, its machine when the label says it]
     const m = mv.of(x), remote = m !== mv.here;
-    if (!mv.mixed && !remote) return short(x.name);
+    if (!mv.mixed && !remote) return [short(x.name)];
     const base = remote && x.name.endsWith(' ' + m) ? x.name.slice(0, -m.length - 1) : x.name;
-    return `${short(base)} · ${m}`;
+    return [short(base), m];
   }
+  function whoLabel(x, mv) { return whoNames(x, mv).join(' · '); }
+  // whoLabel as an element: "name · machine", each an isolate in a left-to-right line (phrase)
+  const who = (tag, cls, x, mv, after = '') => phrase(tag, cls, whoLabel(x, mv) + after, ...whoNames(x, mv));
   const sinceText = t => {
     if (!t) return 'a while';
     const d = new Date(t * 1000);
@@ -2452,11 +2608,14 @@
     $('new-name').placeholder = c.namePlaceholder; $('new-prompt').placeholder = c.promptPlaceholder;
     $('new-name').value = ''; $('new-prompt').value = ''; $('new-err').textContent = ''; $('new-note').textContent = '';
     $('new-start').disabled = true; $('new-there').textContent = '';
+    const room = loadingRoom($('newsheet').querySelector('.sheetbox'), 'newsheet');
+    try { $('new-machine-f').hidden = !JSON.parse(localStorage.getItem('pointe.rooms') || '{}').newMachines; } catch (e) {}  // as last time
     openSheet('newsheet', 'new-agent');
     newOptions = await fetch('/voice/new-session').then(r => r.ok ? r.json() : null).catch(() => null);
     newSessionFill(true);
     if (!newOptions) $('new-err').textContent = 'Pointe on this Mac does not offer this yet: update it.';
     newSessionSync();
+    room();
   }
   function newSessionFill(machines) {
     const o = newOptions || {harnesses: [], machines: [], folders: []};
@@ -2466,6 +2625,8 @@
     if (machines) fill('new-machine', o.machines, m => option(m.name, m.name + (m.here ? ' (this Mac)' : m.owner ? ` · ${PEOPLE_COPY.whose(m.owner)}` : ''), !m.available, m.why));
     fill('new-folder', o.folders, f => option(f.path, f.name));
     $('new-machine-f').hidden = o.machines.length < 2;
+    if (newOptions) try { const rooms = JSON.parse(localStorage.getItem('pointe.rooms') || '{}'); rooms.newMachines = o.machines.length >= 2;
+      localStorage.setItem('pointe.rooms', JSON.stringify(rooms)); } catch (e) {}
     const firstOk = o.harnesses.find(h => h.available); if (firstOk) $('new-agent').value = firstOk.name;
   }
   // Another machine picked: its own folders and agents, whose it is, and how its new sessions start (its owner's setting).
@@ -2526,16 +2687,34 @@
   };
   let addList = null;
   const addChecked = new Set();
+  // What a sheet fetches as it opens keeps the height it had there last time while it loads (localStorage), so the sheet
+  // does not jump when it lands; the returned call lets go and keeps the new height for the next time. A first visit
+  // has none: its sheet grows once.
+  function loadingRoom(e, key) {
+    let rooms = {}; try { rooms = JSON.parse(localStorage.getItem('pointe.rooms') || '{}'); } catch (x) {}
+    // exactly that height, its content out of sight until it is all there (a title and its lede stay)
+    if (rooms[key]) { e.style.height = rooms[key] + 'px'; e.style.overflow = 'hidden'; e.classList.add('roomwait'); }
+    return () => {
+      e.style.height = ''; e.style.overflow = ''; e.classList.remove('roomwait');
+      const h = Math.round(e.getBoundingClientRect().height);
+      try {  // read again: another room may have been kept since
+        const now = JSON.parse(localStorage.getItem('pointe.rooms') || '{}');
+        if (h && now[key] !== h) { now[key] = h; localStorage.setItem('pointe.rooms', JSON.stringify(now)); }
+      } catch (x) {}
+    };
+  }
   async function openAddSessions() {
     const c = ADD_SESSIONS_COPY;
     for (const [id, words] of [['add-title', c.title], ['add-lede', c.lede], ['add-cancel', c.cancel], ['add-join', c.join]]) text(id, words);
     $('add-search').placeholder = c.searchPlaceholder; $('add-search').value = ''; $('add-err').textContent = '';
     addChecked.clear(); addList = null;
-    $('addlist').replaceChildren(el('div', 'note', c.loading));
+    const room = loadingRoom($('addsheet').querySelector('.sheetbox'), 'addsheet');
+    $('addlist').replaceChildren(el('div', 'note', c.loading)); $('add-note').textContent = '';
     openSheet('addsheet', 'add-search');
     addList = await fetch('/voice/add-sessions').then(r => r.ok ? r.json() : null).catch(() => null);
     if (!addList) $('add-err').textContent = 'Pointe on this Mac does not offer this yet: update it.';
     addSessionsDraw();
+    room();
   }
   function addMatches(x, q) {
     if (!q) return true;
@@ -2819,15 +2998,20 @@
 
   function approvalCard(x, s, more) {
     if (s.drive && s.drive.on && window.driveCard) return driveCard(x, s, more);  // no buttons while driving
-    const b = el('div', 'ask'), what = el('div', 'what', whoLabel(x, machineView(s)) + ' ');
+    const b = el('div', 'ask'), what = who('div', 'what', x, machineView(s), ' ');
     what.id = 'ask-what'; b.setAttribute('role', 'group'); b.setAttribute('aria-labelledby', 'ask-what');
     if (agentBadges) what.append(el('span', 'agent', agentOf(x)), ' ');
     what.append(el('span', '', 'needs approval'));
     // In a direct conversation the request is Pointe's to ask, never the agent's (ui_direct.html DIRECT_COPY).
     const asks = s.direct && window.DIRECT_ASKS ? DIRECT_ASKS : null;
-    if (asks) { what.replaceChildren(asks.asks(x.name === s.direct.agent ? s.direct.name : whoLabel(x, machineView(s)))); what.classList.add('asks'); }
-    const exact = el('div', 'need exact', x.request || '');  // what runs, first and whole: this is what a tap approves
-    b.append(what, exact);
+    if (asks) { const n = x.name === s.direct.agent ? [s.direct.name] : whoNames(x, machineView(s));
+                what.replaceChildren(...phrase('span', '', asks.asks(n.join(' · ')), ...n).childNodes); what.classList.add('asks'); }
+    // What runs, first and whole, as the inbox card shows it (inboxParsed): the tool, then the command or path, then
+    // every field. This is what a tap approves.
+    const shown = inboxParsed(x.request || ''), exact = el('div', 'need exact', shown.exact);
+    b.append(what);
+    if (shown.tool) b.append(el('div', 'need tool', `${INBOX_COPY.tool}: ${shown.tool}`));
+    b.append(exact);
     // A long request scrolls inside its box: say so, so nothing a tap approves sits out of view without a cue.
     requestAnimationFrame(() => { if (exact.isConnected && exact.scrollHeight > exact.clientHeight + 1)
       exact.after(el('div', 'more scrollcue', 'More below: scroll the box to read all of it before you approve.')); });
@@ -2858,13 +3042,13 @@
     const err = el('div', 'need err', answerProblems.get(x.request_id) || '');
     err.setAttribute('role', 'alert'); err.hidden = !answerProblems.has(x.request_id);
     b.append(err);
-    const row = el('div', 'answer');
+    const row = el('div', 'answer'), drawn = actionDigest(x);  // the digest of what this card shows: a click sends it, never a newer one
     for (const [label, decision] of [['Deny', 'deny'], ['Approve', 'allow']]) {
       if (decision === 'allow' && x.request_truncated) continue;  // cut short: approved only in its terminal
       const button = el('button', decision, asks ? (decision === 'allow' ? asks.yesOnce : asks.no) : label);
-      button.onclick = e => { e.stopPropagation(); answer(x, decision, button); };
+      button.onclick = e => { e.stopPropagation(); answer(x, decision, button, drawn); };
       if (decision === 'allow') {
-        if (armed.id !== x.request_id) armed = {id: x.request_id, until: Date.now() + ARM_MS};
+        if (armed.id !== cardArm(x)) armed = {id: cardArm(x), until: Date.now() + ARM_MS};
         const wait = armed.until - Date.now();
         if (wait > 0) {
           button.disabled = true;
@@ -2927,7 +3111,14 @@
     // a refused key: never Listening (the apps' ConnectCopy holds the same three)
     cannotHear: 'Cannot hear you', cannotAnswer: 'Cannot answer you', fixKey: 'Fix the key',
     keyWindow: 'A window opened on the Mac: paste the new key there. Pointe checks it and restarts.',
+    voiceWindow: 'A window opened on the Mac: paste the key there. Pointe checks it and restarts.',
+    voiceFirst: 'Add a voice first', typeNoVoice: 'Once Pointe has a voice, tap the keyboard to type',
     fixOnMac: vendor => `Fix it on the Mac: Settings → Model keys there, or pointe key ${vendor}.`,
+    // no key yet (status no_voice): Pointe runs, and a call waits for one. The apps' ConnectCopy holds the same.
+    addVoice: 'Add a voice',
+    addVoiceOnMac: vendor => `Add a voice on the Mac's Pointe page or in its Pointe app, or run pointe key ${vendor} there.`,
+    // the key is saved, but the Keychain would not give it (status no_voice.keychain): Try again, never the key window
+    cantRead: "Pointe can't read its key", stillCantRead: 'Pointe still could not read the key.',
     does: device => `Starts the call on this ${device}'s microphone`,
     connecting: where => `Connecting to ${where}…`,
     reconnecting: n => `Reconnecting… attempt ${n}`,
@@ -2963,6 +3154,7 @@
   let wantCall = false, retries = 0, retry = null, callNote = '';
   async function startCall(again) {
     if (call.state !== 'off') return;
+    if (noVoice()) { showState(); return; }  // no key yet: a dial would be refused; the stage says Add a voice
     const dial = ++call.dial;
     call.state = 'connecting'; callNote = ''; micStartError = ''; showState();
     try {
@@ -3073,8 +3265,8 @@
     sendSure: 'Tap again to send',
     sendTo: 'Send to',
     sent: 'Sent to',
-    orchestrator: 'Orchestrator',
-    gone: 'is gone, so this goes to the orchestrator.',
+    orchestrator: 'All sessions',
+    gone: 'is gone, so this goes to all sessions.',
     readBack: 'Read it back',
     fallback: 'Pointe could not structure it; this is what you said.',
     resumed: 'Still here from earlier.',
@@ -3215,8 +3407,34 @@
   function connectTap() {
     if (call.state === 'live') endCall();
     else if (call.state === 'connecting' || wantCall) endCall();  // Cancel: stop dialling, or stop the redials
+    else if (noVoice()) keyLocked() ? readKeyAgain() : addVoice();
     else startCall();
   }
+  // No key yet (status no_voice), and no call of this page's own to end: Connect is Add a voice.
+  const noVoice = () => !!(status && status.no_voice && status.no_voice.vendor) && call.state === 'off' && !wantCall;
+  const keyLocked = () => noVoice() && !!status.no_voice.keychain;
+  const voicelessTitle = title => title === CONNECT_COPY.addVoice || title === CONNECT_COPY.cantRead;
+  async function readKeyAgain() {  // unlocked, or Always Allow chosen: the Mac reads the key again, off its loop
+    const r = await postSafe('/voice/recheck', {});
+    if (!r.ok) { sayProblem(r.status ? r.detail || CONNECT_COPY.stillCantRead : NOT_REACHED); return; }
+    await refresh();
+    if (keyLocked()) sayProblem(CONNECT_COPY.stillCantRead, 8, true);
+  }
+  async function addVoice() {  // on this Mac, the key window (pointe key, as Settings → Model keys); elsewhere, where
+    const vendor = status.no_voice.vendor;
+    if (remotePage) { sayProblem(CONNECT_COPY.addVoiceOnMac(vendor)); return; }
+    const r = await postSafe('/voice/key', {vendor});
+    sayProblem(r.ok ? CONNECT_COPY.voiceWindow : r.status ? r.detail || 'The key window did not open.' : NOT_REACHED, 60, r.ok);
+  }
+  async function recheckVoice() {  // back in front: the key window has closed, so its note goes; a key saved meanwhile is found
+    if (remotePage || !noVoice()) return;
+    if (pageProblemNote) { pageProblem = ''; pageProblemUntil = 0; pageProblemNote = false; $('problem').textContent = ''; }
+    await postSafe('/voice/recheck', {});
+  }
+  window.addEventListener('focus', recheckVoice);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) recheckVoice(); });
+  const CONNECT_ICON = {call: 'M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8z',
+    voice: 'M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z'};
   const topConnect = connectTap;
   function nudgeConnect() {  // the mic was pressed with no call: point at the control that starts one
     const b = $('connectbtn') || $('topconnect');
@@ -3234,16 +3452,22 @@
     if (!connectLi.isConnected) return;
     const s = status, live = call.state === 'live', redial = wantCall && !live, dialling = call.state === 'connecting' || redial;
     const issue = connectIssue(), elsewhere = !live && !dialling && !!(s && s.connected);
-    text('connect-title', $('state').textContent);
-    text('connect-why', issue ? issue : live ? '' : redial ? CONNECT_COPY.redialling
-      : elsewhere ? CONNECT_COPY.elsewhereWhy : CONNECT_COPY.does(remotePage ? 'device' : 'Mac'));
+    phraseIn('connect-title', $('state').textContent, ((typeof phaseNow === 'function' && phaseNow(status)) || {}).session, macName());
+    const voiceless = noVoice() && !issue && !elsewhere;  // a step, not a problem: the words are never red
+    text('connect-why', issue ? issue : live ? '' : redial ? CONNECT_COPY.redialling : elsewhere ? CONNECT_COPY.elsewhereWhy
+      : voiceless ? (remotePage && !keyLocked() ? CONNECT_COPY.addVoiceOnMac(s.no_voice.vendor) : s.no_voice.line)
+      : CONNECT_COPY.does(remotePage ? 'device' : 'Mac'));
     $('connect-why').classList.toggle('bad', !!issue);
-    const b = $('connectbtn'), none = live || denied;  // not paired: a dial would be refused the same way
+    // not paired: a dial would be refused the same way; no voice, away from the Mac: the key is added there
+    const b = $('connectbtn'), none = live || denied || (voiceless && remotePage);
     if (b.hidden !== none) b.hidden = none;
     b.classList.toggle('busy', dialling); b.classList.toggle('quiet', dialling);
-    text('connectbtn-label', dialling ? CONNECT_COPY.cancel : issue ? CONNECT_COPY.tryAgain : CONNECT_COPY.connect);
+    text('connectbtn-label', dialling ? CONNECT_COPY.cancel : issue || keyLocked() ? CONNECT_COPY.tryAgain : voiceless ? CONNECT_COPY.addVoice : CONNECT_COPY.connect);
+    const icon = voiceless && !dialling ? CONNECT_ICON.voice : CONNECT_ICON.call, path = b.querySelector('svg path');
+    if (path.getAttribute('d') !== icon) path.setAttribute('d', icon);
     const folded = !$('compose').offsetHeight;
-    text('connect-hint', denied ? '' : live ? (folded ? CONNECT_COPY.typeTooTap : CONNECT_COPY.typeToo) : folded ? CONNECT_COPY.typeLaterTap : CONNECT_COPY.typeLater);
+    text('connect-hint', denied ? '' : live ? (folded ? CONNECT_COPY.typeTooTap : CONNECT_COPY.typeToo) : noVoice() ? CONNECT_COPY.typeNoVoice
+      : folded ? CONNECT_COPY.typeLaterTap : CONNECT_COPY.typeLater);
     // (c): a Mac without the phone's listener (older Macs send nothing), said only once a phone is paired: a newcomer's
     // first view is about this Mac's call, not a phone they never set up. Never while dialling, or while the Mac is not
     // answering: the last status it sent is stale, and this page's own call is the problem in view.
@@ -3299,23 +3523,29 @@
   function showState() {
     const mine = call.state === 'live';  // this page's own call, not the daemon's: the call may be on the phone
     let st, title;
-    const s = status, mv = machineView(s), sessions = mv.shown, need = sessions.filter(x => needsYou(x) && x.online !== false).length;
+    const s = status, mv = machineView(s), sessions = mv.shown, need = window.inboxCount ? inboxCount(s, sessions) : sessions.filter(x => needsYou(x) && x.online !== false).length;
     // The line under the state, as parts: a string is text, {b} is bold. Built as nodes, never parsed as HTML: it carries
     // session and machine names.
     const on = machineFilter === MINE ? ' of yours' : machineFilter ? ` on ${machineFilter}` : '';  // the machine filter narrows this line too
     // a Mac not answering: the last count it sent is stale, so none is shown
     const where = !s || fails >= 3 ? [] : !(s.sessions || []).length ? ['No sessions yet: /pointe:voice in Claude Code, or pointe join opencode']
       : s.mode === 'session' ? ['Focused on ', {b: short(s.active || '')}]
-      : [`Orchestrating ${sessions.length} session${sessions.length === 1 ? '' : 's'}${on}`,
+      : [`${sessions.length} session${sessions.length === 1 ? '' : 's'}${on}`,
          ...(need ? [' · ', {b: `${need} need${need === 1 ? 's' : ''} you`}] : [])];
     // The empty stage carries the reason there is no call, next to the button that fixes it; with a conversation on
     // screen the top bar says it.
-    const issue = connectIssue(), panel = connectLi.isConnected && !document.body.matches('.meeting, .meetend');
-    text('problem', (panel ? '' : issue) || (Date.now() < pageProblemUntil ? pageProblem : '') || (s && s.problem ? s.problem : ''));
+    // On the inbox home the panel sits under Needs you, Working and Done, often below the fold: the top bar's pill
+    // stays, so a Connect is always in view (a long inbox left none, under "press Connect to talk").
+    const issue = connectIssue(), panel = connectLi.isConnected && !document.body.matches('.meeting, .meetend, .inboxhome');
+    const ownLine = !(panel ? '' : issue) && Date.now() < pageProblemUntil ? pageProblem : '';
+    text('problem', (panel ? '' : issue) || ownLine || (s && s.problem ? s.problem : '')
+      || (remotePage && fails >= 3 && typeof phoneLinkWhy === 'function' ? phoneLinkWhy() : ''));  // ui_phone_link.html
+    $('problem').classList.toggle('note', !!ownLine && pageProblemNote);
     if (denied) [st, title] = ['off', CONNECT_COPY.notPairedTitle];
     else if (fails >= 3) [st, title] = ['reconnecting', remotePage ? 'Mac not reachable' : 'Pointe is not answering'];
     else if (wantCall && !mine) [st, title] = ['reconnecting', 'Reconnecting…'];
     else if (call.state === 'connecting') [st, title] = ['connecting', CONNECT_COPY.connecting(macName())];
+    else if (noVoice() && !s.connected) [st, title] = ['off', keyLocked() ? CONNECT_COPY.cantRead : CONNECT_COPY.addVoice];
     else if (!s || !s.connected || !mine) [st, title] = ['off', s && s.connected ? CONNECT_COPY.elsewhere : CONNECT_COPY.notConnected];
     else if (micError) [st, title] = ['off', 'Cannot hear you'];
     else if (s.key_refused || s.vendor_fault) [st, title] = ['broken', (s.key_refused || s.vendor_fault).ears ? CONNECT_COPY.cannotHear : CONNECT_COPY.cannotAnswer];
@@ -3336,7 +3566,7 @@
     // "Only when I say Pointe" (ui_addressed.html): the line says how to talk
     else [st, title] = ['live', 'Listening'];
     if (st === 'live' && title === 'Listening' && typeof addressedLine === 'function' && addressedLine(s)) title = addressedLine(s);
-    document.body.dataset.state = st; text('state', title);
+    document.body.dataset.state = st; phraseIn('state', title, ((typeof phaseNow === 'function' && phaseNow(s)) || {}).session, macName());  // "<session> is working…", "Connecting to <Mac>…"
     // Read out when the call itself changes (connected, dropped, muted, refused), not each turn's Speaking and Listening:
     // those would talk over the voice.
     const callIs = ['live', 'bot', 'writing', 'thinking', 'working', 'user', 'ptt', 'talking'].includes(st) ? 'on' : st;
@@ -3347,7 +3577,8 @@
     const quiet = mine && call.heard ? (Date.now() - call.heard) / 1000 : 0;
     const health = !mine ? '' : quiet > 3 ? ` · no answer for ${Math.round(quiet)} s` : remotePage && call.rtt != null ? ` · round trip ${call.rtt} ms` : '';
     // not paired: the last status this page could read is stale, and Connect cannot help
-    const sub = denied ? [] : st === 'off' && !(s && s.connected) ? (where.length ? [...where, ' · press Connect to talk'] : ['Press Connect to start talking'])
+    const sub = denied ? [] : voicelessTitle(title) ? where
+      : st === 'off' && !(s && s.connected) ? (where.length ? [...where, ' · press Connect to talk'] : ['Press Connect to start talking'])
       : title === TURNS_COPY.holding ? [TURNS_COPY.holdingHow] : [...where, health];
     const subKey = JSON.stringify(sub);
     if (subKey !== subShown) {
@@ -3362,7 +3593,7 @@
     showDump(s);
     // The mic is a mic: it reads as off until the call is live, and its tooltip points at Connect.
     const micOff = !mine;
-    const micTitle = micOff ? CONNECT_COPY.connectFirst : pttMode() ? (pttOpen() ? 'Talking' : pttStyleLabel()) : muted ? 'Turn mic on' : 'Turn mic off';
+    const micTitle = micOff ? (noVoice() ? (keyLocked() ? CONNECT_COPY.cantRead : CONNECT_COPY.voiceFirst) : CONNECT_COPY.connectFirst) : pttMode() ? (pttOpen() ? 'Talking' : pttStyleLabel()) : muted ? 'Turn mic on' : 'Turn mic off';
     const micLabel = micOff ? 'Microphone' : micTitle;
     if ($('mic').title !== micTitle) $('mic').title = micTitle;
     if ($('mic').ariaLabel !== micLabel) $('mic').ariaLabel = micLabel;
@@ -3372,22 +3603,60 @@
     if ($('mic').getAttribute('aria-pressed') !== pressed) pressed === null ? $('mic').removeAttribute('aria-pressed') : $('mic').setAttribute('aria-pressed', pressed);
     if (pressed !== null && $('mic').ariaLabel !== 'Mic off') $('mic').ariaLabel = 'Mic off';
     text('miclabel', micLabel);
-    text('keyhint', micOff ? (st === 'connecting' || st === 'reconnecting' ? title : CONNECT_COPY.connectFirst)
+    text('keyhint', micOff ? (st === 'connecting' || st === 'reconnecting' ? title : noVoice() ? (keyLocked() ? CONNECT_COPY.cantRead : CONNECT_COPY.voiceFirst) : CONNECT_COPY.connectFirst)
       : pttMode() ? (pttTap() ? `Tap ${keyName(ptt.key)} to talk, again to send · Caps Lock toggles` : `Hold ${keyName(ptt.key)} to talk · Caps Lock toggles`)
       : 'Space or AirPods turn the mic off');
     // The top bar's pill: Hang up on a call, Cancel while dialling, Connect (or Try again) with none; hidden while the
     // empty stage shows the same control, so there is one Connect on screen.
     const dialling = call.state === 'connecting' || (wantCall && !mine);
-    const pill = $('topconnect'), pillLabel = mine ? CONNECT_COPY.hangUp : dialling ? CONNECT_COPY.cancel : issue ? CONNECT_COPY.tryAgain : CONNECT_COPY.connect;
+    const voiceless = !issue && voicelessTitle(title);
+    const pill = $('topconnect'), pillLabel = mine ? CONNECT_COPY.hangUp : dialling ? CONNECT_COPY.cancel : issue || keyLocked() ? CONNECT_COPY.tryAgain
+      : voiceless ? CONNECT_COPY.addVoice : CONNECT_COPY.connect;
     text('topconnect', pillLabel);
     pill.classList.toggle('hang', mine); pill.classList.toggle('quiet', !mine && dialling);
-    pill.hidden = ((panel || denied) && !mine) || live;  // on a live call Hang up is the dock's, beside the mic, as in the apps
+    // Not on screen, its slot kept (nothing beside it moves): on a live call Hang up is the dock's, beside the mic, as in the apps
+    pill.classList.toggle('vacant', ((panel || denied || (voiceless && remotePage)) && !mine) || live);
+    showCallPill();
     showConnect();
     const micMode = pttMode() ? 'ptt' : (status && status.ptt && status.ptt.mode === 'addressed') ? 'addressed' : 'always';  // the dock's switch follows the daemon, as Settings → Microphone does
     for (const m of ['always', 'addressed', 'ptt']) { $('micmode-' + m).classList.toggle('on', micMode === m); $('micmode-' + m).setAttribute('aria-checked', micMode === m); }
     text('micmode-ptt', pttStyleLabel());
     if (live && silence.paused) claimMediaKeys();
   }
+  // News (data-announce: the Mac not answering, Pointe updated) slides into its room over 150 ms instead of pushing the
+  // page at once; with reduced motion it is simply there.
+  function slideIn(e) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !e.animate) return;
+    const h = e.getBoundingClientRect().height;
+    if (h) e.animate([{height: '0px', opacity: 0, overflow: 'hidden'}, {height: h + 'px', opacity: 1, overflow: 'hidden'}],
+                     {duration: 150, easing: 'linear'});
+  }
+  for (const e of document.querySelectorAll('[data-announce]')) {
+    let shown = false;
+    new MutationObserver(() => {
+      const now = !e.hidden && e.textContent.trim() !== '';
+      if (now && !shown) slideIn(e);
+      shown = now;
+    }).observe(e, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden']});
+  }
+  // How long the call has run, in the Connect pill's slot: the time each second, the words VoiceOver reads by the minute.
+  const callTime = ms => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = String(t % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`; };
+  const callWords = ms => { const all = Math.floor(ms / 60000), h = Math.floor(all / 60), m = all % 60;
+    const part = (n, one) => n ? `${n} ${one}${n === 1 ? '' : 's'}` : '';
+    return all < 1 ? 'On call, under a minute' : `On call, ${[part(h, 'hour'), part(m, 'minute')].filter(Boolean).join(' ')}`; };
+  function showCallPill() {
+    const live = call.state === 'live', pill = $('callpill');
+    if (live) call.since = call.since || Date.now(); else if (!wantCall) call.since = 0;  // a redial is the same call
+    pill.classList.toggle('vacant', !live);
+    $('pillslot').classList.toggle('call', live);
+    if (!live) return;
+    const ms = Date.now() - call.since;
+    text('callpill', `On call · ${callTime(ms)}`);
+    const words = callWords(ms);
+    if (pill.getAttribute('aria-label') !== words) pill.setAttribute('aria-label', words);
+  }
+  setInterval(() => { if (call.state === 'live') showCallPill(); }, 1000);
   let subShown = null;
   async function fixKey() {  // the refused key: on this Mac, its own key window; elsewhere, where to fix it
     const vendor = status && status.key_refused && status.key_refused.vendor;
@@ -3408,14 +3677,16 @@
   // Why the last tap on a card was not answered, by request: the card is rebuilt only when the request changes, and a
   // rebuilt one must still say it.
   const answerProblems = new Map();
-  async function answer(x, decision, button) {
+  // A card is armed again when its request changes, by id or by action under the same id.
+  const cardArm = x => `${x.request_id}|${actionDigest(x).action_digest || ''}|${x.request || ''}`;
+  async function answer(x, decision, button, drawn) {
     const card = button.closest('.ask'), buttons = card ? [...card.querySelectorAll('.answer button')] : [button];
     for (const b of buttons) b.disabled = true;
     if (button.parentNode) button.parentNode.dataset.answering = '1';  // an arming timer must not give a button back
     let why = null;
     try {
       const r = await fetch('/voice/approve', {method: 'POST', headers: {'content-type': 'application/json'},
-                                               body: JSON.stringify({session: x.name, request_id: x.request_id, decision})});
+                                               body: JSON.stringify({session: x.name, request_id: x.request_id, decision, ...(drawn || {})})});
       if (!r.ok) why = ('Not answered: ' + ((await r.json().catch(() => ({}))).detail || `the Mac said ${r.status}`)).replace(/[.!?]?$/, m => m || '.');  // the Mac's sentence, with its own full stop
     } catch (e) { why = 'Not sent: the Mac did not answer. Check the connection, then tap again.'; }
     if (button.parentNode) delete button.parentNode.dataset.answering;
@@ -3578,7 +3849,7 @@
   }
   function turnItem(t, polish) {
     if (t.who !== 'user') {
-      const b = el('li', 'bot'); b.append(el('span', 'sr', 'Pointe: '), t.text);
+      const b = el('li', 'bot'); b.dir = 'auto'; b.append(el('span', 'sr', 'Pointe: '), t.text);  // as the user's line: its own direction
       return b;
     }
     const li = el('li', 'you fixable'); li.dir = 'auto';
@@ -3587,8 +3858,9 @@
     li.title = 'Click to fix what it heard';
     if (polish && t.understood && t.understood !== t.text) li.append(el('span', 'raw', t.text), el('span', 'meant', t.understood));
     else li.append(el('span', 'meant', t.text));
-    if (t.typed || t.corrected) {
+    if (t.typed || t.corrected || t.sent_to) {
       const badges = el('span', 'badges');
+      if (t.sent_to) badges.append(el('span', 'badge sent', '\u279c ' + t.sent_to.join(', ')));
       if (t.typed) badges.append(el('span', 'badge', 'typed'));
       if (t.corrected) badges.append(el('span', 'badge', 'edited'));
       li.append(badges);
@@ -3726,6 +3998,7 @@
     else if ($('side').contains(document.activeElement) && $('sessbtn').offsetParent) $('sessbtn').focus();
   }
   // Two clicks, no dialog: the first asks, the second does it. Kept outside the list, whose rows are redrawn as it changes.
+  let touchedRow = '';  // the row a tap last landed on: its ⋯ stays shown across redraws (a touch screen with a trackpad)
   let confirming = null;
   async function disconnect(name) {
     if (!(confirming && confirming.name === name && Date.now() < confirming.until)) {
@@ -3811,9 +4084,14 @@
     if (m.role === 'user' && text.startsWith('[')) return 'Session update';
     return KIND[m.role] || m.role;
   }
+  const CTX_MAC_ONLY = 'Shown on the Mac only: open Pointe there to see what the voice holds.';
   async function loadCtx() {
     let c;
-    try { c = await (await fetch('/voice/context')).json(); } catch (e) { return; }
+    try {
+      const r = await fetch('/voice/context');
+      if (r.status === 403) { $('ctx-total').replaceChildren(CTX_MAC_ONLY); $('ctx-rows').replaceChildren(); return; }
+      c = await r.json();
+    } catch (e) { return; }
     const t = c.tokens;
     const note = document.createElement('small');
     note.textContent = t ? `as of ${t.at}` : c.connected ? 'Gemini reports after its first reply' : 'no call connected';
@@ -3826,6 +4104,7 @@
                el('span', 'n', `${r.count} · ~${r.est_tokens.toLocaleString()}`), bar);
       return d;
     }));
+    if (ctxRoom) { ctxRoom.forEach(done => done()); ctxRoom = null; }
     if (t) {
       const known = rows.reduce((n, r) => n + r.est_tokens, 0), rest = t.context - known;
       if (rest > 0) {
@@ -3857,7 +4136,8 @@
   function openMsg(kind, text) { $('cm-kind').textContent = kind; $('cm-text').textContent = text; ctxOpen('ctxmodal'); }
   function closeMsg() { ctxClose('ctxmodal'); }
   function ctxFilter(f) { ctxShow = f; ctxShown = ''; $('cf-talk').className = f === 'talk' ? 'on' : ''; $('cf-all').className = f === 'all' ? 'on' : ''; loadCtx(); }
-  function openCtx() { ctxShown = ''; ctxOpen('ctxpanel'); document.body.classList.add('ctxopen'); loadCtx(); clearInterval(ctxTimer); ctxTimer = setInterval(loadCtx, 2000); }
+  let ctxRoom = null;
+  function openCtx() { ctxShown = ''; ctxRoom = [loadingRoom($('ctx-total'), 'ctxtotal'), loadingRoom($('ctx-rows'), 'ctxrows')]; ctxOpen('ctxpanel'); document.body.classList.add('ctxopen'); loadCtx(); clearInterval(ctxTimer); ctxTimer = setInterval(loadCtx, 2000); }
   function closeCtx() { ctxClose('ctxpanel'); document.body.classList.remove('ctxopen'); clearInterval(ctxTimer); }
 
   // ---------- conflict alarm ----------
@@ -3964,7 +4244,12 @@
     // one on a programmatic focus). A keyboard's Tab goes on from there.
     const box = $(id).querySelector('.sheetbox') || $(id);
     if (matchMedia('(hover: none)').matches && !first) box.tabIndex = -1;
-    requestAnimationFrame(() => { const f = first ? $(first) : box.tabIndex === -1 ? box : focusables($(id))[0]; if (f) f.focus(); });
+    // the attribute, not .tabIndex: every div reads -1 there, so a sheet opened by a keyboard kept the focus behind it
+    // and a `first` that cannot take it (Briefing's "Brief me", disabled with no call) hands it to the sheet's first control
+    requestAnimationFrame(() => {
+      const want = first && $(first), can = want && !want.disabled && want.offsetParent !== null;  // a title with tabindex -1 can
+      const f = can ? want : box.getAttribute('tabindex') === '-1' ? box : focusables($(id))[0];
+      if (f) f.focus(); });
   }
   function closeSheet(id) {
     $(id).classList.remove('open');
@@ -3993,7 +4278,7 @@
     const sessions = (status && status.sessions) || [];
     $('meetsessions').replaceChildren(...(sessions.length ? sessions.map(x => {
       const label = el('label'); const box = el('input'); box.type = 'checkbox'; box.value = x.name; box.checked = true;
-      label.append(box, short(x.name)); return label;
+      label.append(box, el('bdi', '', short(x.name))); return label;
     }) : [el('span', '', 'No sessions joined: it takes notes, with nothing to look things up in.')]));
     $('meeterr1').textContent = ''; $('meeterr2').textContent = '';
     $('meetstep1').style.display = 'flex'; $('meetstep2').style.display = 'none';
@@ -4173,14 +4458,15 @@
     const x = el('div', 'x', n.kind === 'speaker' && n.state === 'done' && n.meta && n.meta.name ? `Named ${n.meta.name}` : n.text);
     x.dir = 'auto'; li.append(k, x);
     const acts = el('div', 'acts');
-    const add = (label, fn, go) => { const b = el('button', go ? 'go' : '', label); b.onclick = fn; acts.append(b); };
+    const add = (label, fn, go, ...names) => { const b = names.length ? phrase('button', go ? 'go' : '', label, ...names) : el('button', go ? 'go' : '', label);
+                                               b.onclick = fn; acts.append(b); };
     if (n.state === 'open') {
       if (n.kind === 'question' && n.meta && n.meta.lookup && m && m.on) {
         const where = short(n.meta.lookup.session);
-        if (lookingUp.has(n.id)) acts.append(el('span', 'busy', `Looking it up in ${where}…`));
+        if (lookingUp.has(n.id)) acts.append(phrase('span', 'busy', `Looking it up in ${where}…`, where));
         else add(`Look it up in ${where}`, async () => {
           lookingUp.add(n.id); renderNotes();
-          try { await meetPost({action: 'lookup', note_id: n.id}); } catch (e) { lookingUp.delete(n.id); sayProblem(plain(e)); renderNotes(); } }, true);
+          try { await meetPost({action: 'lookup', note_id: n.id}); } catch (e) { lookingUp.delete(n.id); sayProblem(plain(e)); renderNotes(); } }, true, where);
       }
       if (n.kind === 'speaker' && m && m.on) { add('Use this name', () => noteState(n.id, {accept: true}), true); add('Ignore', () => noteState(n.id, {state: 'dismissed'})); }
       else if (n.kind === 'action') add('Done', () => noteState(n.id, {state: 'done'}));
@@ -4693,7 +4979,9 @@
   });
   // Settings → Agents (docs/design/agents.md): the Labs switch, then agents built on agent frameworks while the Mac runs
   // them. Connect sends the credential once; the Mac checks it and keeps it in its Keychain.
-  let agentsPage = null, agentsShown = '', agentRemoving = null, agentAdding = false, agentSeen = new Set();
+  // agentsStale: a change was made, the list is fetched again; the one shown stays until the new one comes (never a blank
+  // list in between, which says the agent is gone after a refused Remove).
+  let agentsPage = null, agentsStale = false, agentsShown = '', agentRemoving = null, agentAdding = false, agentSeen = new Set();
   async function loadAgents() {
     try { const r = await fetch('/voice/agents'); agentsPage = r.ok ? await r.json() : null; } catch (e) { agentsPage = null; }
   }
@@ -4715,7 +5003,7 @@
     $('agents-body').hidden = !s.agents;
     if (!s.agents) return;
     const count = s.agents.count || 0;
-    if (!agentsPage || (agentsPage.agents || []).length !== count) { if (!showAgents.loading) { showAgents.loading = true; loadAgents().then(() => { showAgents.loading = false; agentsShown = ''; showAgents(status); }); } }
+    if (!agentsPage || agentsStale || (agentsPage.agents || []).length !== count) { if (!showAgents.loading) { showAgents.loading = true; agentsStale = false; loadAgents().then(() => { showAgents.loading = false; agentsShown = ''; showAgents(status); }); } }
     const page = agentsPage || {agents: [], kinds: []};
     if (!$('agent-kind').options.length && page.kinds.length) {
       for (const k of page.kinds) $('agent-kind').append(new Option(k.title, k.kind));
@@ -4744,7 +5032,7 @@
       ok.type = 'button'; ok.id = 'agent-disclosure-ok';
       ok.onclick = () => { agentSeen.add(d.agent); $('agent-disclosure').replaceChildren(); postSafe('/voice/agents/seen', {name: d.agent}).then(refresh); };
       answer.append(ok);
-      card.append(el('div', 'what', `${d.agent} is in your voice.`), el('div', 'need', d.line || ''), answer);
+      card.append(phrase('div', 'what', `${d.agent} is in your voice.`, d.agent), el('div', 'need', d.line || ''), answer);
       $('agent-disclosure').replaceChildren(card);
     }
     $('agent-addbtn').disabled = agentAdding;
@@ -4755,7 +5043,7 @@
     const r = await postSafe('/voice/prefs', {'agents.on': on});
     setAgentsOn.busy = false;
     if (!r.ok) { $('agents-on').checked = !on; $('agents-err').textContent = r.detail || 'Not changed: the Mac did not answer.'; }
-    agentsPage = null; agentsShown = '';
+    agentsStale = true; agentsShown = '';
     refresh();
   }
   function agentKindPicked() {
@@ -4780,8 +5068,8 @@
     if (!r || !r.ok) { $('agents-err').textContent = said === 'forbidden' ? "Only the Mac's own page or the app can do this." : said || 'Not added.'; showAgents(status); return; }
     $('agent-secret').value = '';
     const made = await r.json().catch(() => ({}));
-    $('agents-done').textContent = `${made.name} is in your voice.` + (made.needs ? ` Before it takes a message: ${made.needs}` : '');
-    agentsPage = null; agentsShown = '';
+    phraseIn('agents-done', `${made.name} is in your voice.` + (made.needs ? ` Before it takes a message: ${made.needs}` : ''), made.name);
+    agentsStale = true; agentsShown = '';
     refresh();
   }
   async function removeAgent(name) {
@@ -4793,7 +5081,7 @@
     try { r = await fetch('/voice/agents/' + encodeURIComponent(name), {method: 'DELETE'}); } catch (e) { r = null; }
     if (!r || !r.ok) $('agents-err').textContent = r ? await refusal(r) : 'The Mac did not answer.';
     else $('agents-done').textContent = `${name} is no longer in your voice.`;
-    agentsPage = null; agentsShown = '';
+    agentsStale = true; agentsShown = '';
     refresh();
   }
 
@@ -4991,7 +5279,7 @@
   // One line per request a scoped yes approves again: the exact request, how often, and one tap to stop it.
   function scopedLine(x, v, s) {
     const c = SCOPED_COPY, b = el('div', 'ask done scoped'); b.dataset.scope = v.id;
-    b.append(el('div', 'what', whoLabel(x, machineView(s))), el('div', 'need', `${c.card} · ${v.uses ? c.uses.replace('{n}', v.uses) : c.unused}`),
+    b.append(who('div', 'what', x, machineView(s)), el('div', 'need', `${c.card} · ${v.uses ? c.uses.replace('{n}', v.uses) : c.unused}`),
              el('div', 'need exact', v.request));
     const err = el('div', 'need err', ''); err.setAttribute('role', 'alert'); err.hidden = true;
     const stop = el('button', 'deny', c.stop);
@@ -5009,7 +5297,7 @@
   }
   function answeredLine(x, s) {
     const b = el('div', 'ask done'); b.setAttribute('role', 'status');
-    b.append(el('div', 'what', whoLabel(x, machineView(s))), el('div', 'need', PEOPLE_COPY.resolved(x.resolved_by.name, x.resolved_by.verdict)));
+    b.append(who('div', 'what', x, machineView(s)), phrase('div', 'need', PEOPLE_COPY.resolved(x.resolved_by.name, x.resolved_by.verdict), x.resolved_by.name));
     return b;
   }
   // A session's marks after its name: the agent, then whose it is and a lock, each only when it applies.
@@ -5035,7 +5323,7 @@
     return !x.owner && !!x.started_by && mv.info(mv.of(x)).grant === 'send';
   }
   function byLine(x) {
-    const by = el('span', 'by', PEOPLE_COPY.using(x.by.name));
+    const by = phrase('span', 'by', PEOPLE_COPY.using(x.by.name), x.by.name);
     if (x.by.since) by.title = `since ${sinceText(x.by.since)}`;
     return by;
   }
@@ -5117,7 +5405,7 @@
     disclosureShown = key;
     for (const id of ['disclosure', 'mach-disclosure']) {
       if (!d) { $(id).replaceChildren(); continue; }
-      const card = el('div', 'ask'), what = el('div', 'what', PEOPLE_COPY.added(d.machine, owner));
+      const card = el('div', 'ask'), what = phrase('div', 'what', PEOPLE_COPY.added(d.machine, owner), d.machine, owner);
       what.id = id + '-what'; card.setAttribute('role', 'group'); card.setAttribute('aria-labelledby', what.id);
       const answer = el('div', 'answer one'), ok = el('button', 'allow', PEOPLE_COPY.ok); ok.type = 'button';
       ok.onclick = () => {
@@ -5125,7 +5413,7 @@
         postSafe('/voice/machines/add', {seen: d.machine}).then(refresh);
       };
       answer.append(ok);
-      card.append(what, el('div', 'need', PEOPLE_COPY.disclosure(d.machine, vendorNames(d.vendors), owner)), answer);
+      card.append(what, phrase('div', 'need', PEOPLE_COPY.disclosure(d.machine, vendorNames(d.vendors), owner), d.machine, owner), answer);
       $(id).replaceChildren(card);
     }
   }
@@ -5347,6 +5635,7 @@
   async function phoneConnect() {
     $('ph-done').textContent = ''; phonePick = null;
     $('ph-pick').hidden = false; $('ph-actions').hidden = true;
+    if (typeof phoneWhereReset === 'function') phoneWhereReset();  // ui_phone_link.html
     $('ph-routes').replaceChildren(el('div', 'note', 'Looking for ways your phone can reach this Mac…'));
     await phoneRoutes('');
   }
@@ -5368,7 +5657,8 @@
   async function phoneCode() {
     if (!phonePick) return;
     $('ph-show').disabled = true;
-    const made = await phoneFetch('/voice/phone/invite', {kind: phonePick.kind, host: phonePick.host});
+    const made = await phoneFetch('/voice/phone/invite', {kind: phonePick.kind, host: phonePick.host,
+                                                          ...(typeof phoneBesideAsk === 'function' ? phoneBesideAsk() : {})});
     $('ph-show').disabled = false;
     if (!made || !made.code) return;
     phoneQR = {...made, until: Date.now() + made.expires_in * 1000};
@@ -5379,6 +5669,7 @@
     $('ph-fp').textContent = fp ? `Your iPhone should show certificate ${fp[1]}…` : '';
     $('ph-copy').textContent = "Can't scan? Copy the link";
     showRouteCheck(made.check);
+    if (typeof phoneBesideSaid === 'function') phoneBesideSaid(made.beside);  // ui_phone_link.html
     phoneTick();
   }
   // The Mac's own check of the route, made before the code (phone_check.py). A route that does not reach this Mac is
@@ -5386,12 +5677,15 @@
   const PHONE_HELP = {howToFix: 'How to fix'};
   function showRouteCheck(c) {
     const box = $('ph-route-check');
-    box.hidden = !c || c.ok === true;
+    box.hidden = !c;
     if (box.hidden) { box.replaceChildren(); return; }
+    if (c.ok === true) { box.className = 'note'; box.replaceChildren(el('div', 'state', c.state_label || 'Connected'), el('div', '', c.said)); return; }
     box.className = c.ok === false ? 'err' : 'note';
     const how = el('a', '', PHONE_HELP.howToFix);
     how.href = c.help; how.target = '_blank'; how.rel = 'noopener';
-    box.replaceChildren(el('div', '', c.said), ...(c.fix ? [el('div', '', c.fix)] : []), how);
+    // the link's state first, in the words every surface uses (phone_check.STATES)
+    box.replaceChildren(...(c.state_label ? [el('div', 'state', c.state_label)] : []), el('div', '', c.said),
+                        ...(c.fix ? [el('div', '', c.fix)] : []), how);
   }
   async function phoneCopyLink() {  // the link stays off the screen (64 hex of fingerprint); the clipboard carries it
     try { await navigator.clipboard.writeText($('ph-link').textContent); $('ph-copy').textContent = 'Copied'; }
@@ -5724,7 +6018,7 @@
     for (const [id, side] of DOCK_PHONE) place(id, narrow ? document.querySelector(side) : null);
     const row = $('quickrow');  // narrow: the chips go to More as one Quick settings group, with their words
     if (narrow ? row.parentElement !== $('more-list') : row.parentElement === $('more-list'))
-      narrow ? $('more-list').append(row) : document.querySelector('.top').insertBefore(row, $('topconnect'));
+      narrow ? $('more-list').append(row) : document.querySelector('.top').insertBefore(row, $('pillslot'));
     $('morebtn').hidden = !narrow;
     if (!narrow && $('moresheet').classList.contains('open')) closeSheet('moresheet');
   }
@@ -5907,6 +6201,18 @@
     const box = $('challenge'); box.scrollTop = box.scrollHeight;
   }
 </script>
+<script>
+  // Presence (hook point for hold without a call, presence.py): while this page is open it tells Pointe a screen that can
+  // answer a held request is here, every 10 s; closing it says so at once. With no screen live, a request goes to its terminal.
+  (() => {
+    const id = Math.random().toString(36).slice(2);
+    const say = on => fetch('/voice/presence', {method: 'POST', keepalive: true, headers: {'content-type': 'application/json'},
+                                                body: JSON.stringify({surface: 'page', foreground: on, id})}).catch(() => {});
+    say(true); setInterval(() => say(true), 10000);
+    addEventListener('pagehide', () => say(false));
+    addEventListener('pageshow', e => { if (e.persisted) say(true); });
+  })();
+</script>
 {{DICTIONARY}}
 {{WHISPER}}
 {{MUTE}}
@@ -5916,7 +6222,12 @@
 {{ADDRESSED}}
 {{TONES}}
 {{VOICES}}
+{{PHONE_LINK}}
 {{QUICK}}
 {{DIRECT}}
+{{INBOX}}
+{{LABS}}
+{{ASKS}}
+<script>document.body.offsetWidth; document.fonts.ready.then(() => document.documentElement.classList.add('ready'))</script>
 </body>
 </html>

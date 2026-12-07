@@ -124,7 +124,7 @@ def test_the_status_answers_while_an_agents_disclosure_is_shown_with_no_setup(wo
     there: on CI's keyless runner an agent an earlier test added left its line up, and test_http's status calls answered
     500 (the test of main at 8964c39a)."""
     def no_setup(front):
-        raise SystemExit("CLAUDE_VOICE_READER: no key found")
+        raise world.d.vendors.MissingKey("CLAUDE_VOICE_READER: no key found")
     monkeypatch.setattr(world.d.vendors, "resolve", no_setup)
     monkeypatch.setattr(world.d, "_setup", None)
     world.d.AGENTS.disclose.add("mika")
@@ -221,7 +221,8 @@ def test_a_relay_is_read_back_and_sent_marked_only_after_a_spoken_yes(world):
     async def scenario():
         world.d.LINES.clear()
         first = await _relay(world.d, "give hermes's answer to openclaw")
-        assert first["confirm_first"].startswith("Send hermes's last reply to openclaw? It begins: The deploy window")
+        assert first["confirm_first"] == ("Send hermes's last reply to openclaw? It says: The deploy window is Thursday at "
+                                          "nine, after the freeze lifts."), "a short reply is read back whole"
         assert world.kinds["openclaw"].got == [], "nothing goes before the yes"
         (asked,) = world.d.LINES.view()  # the read-back is on the screens while a yes still sends it
         assert asked["kind"] == "relay" and asked["line"] == f"Read back, not sent yet: {first['confirm_first']} Say yes to send it."
@@ -234,7 +235,7 @@ def test_a_relay_is_read_back_and_sent_marked_only_after_a_spoken_yes(world):
     (name, message), = world.kinds["openclaw"].got
     assert name == "openclaw" and message.startswith(agent_relay.RELAY_MARK) and "another agent" in message
     assert "by voice through Pointe" not in message, "another agent's output never goes under the owner's name"
-    assert "<<<BEGIN hermes REPLY>>>\nThe deploy window is Thursday at nine, after the freeze lifts.\n<<<END hermes REPLY>>>" in message
+    assert message.split("\n")[2] == 'hermes\'s reply: "The deploy window is Thursday at nine, after the freeze lifts."'
     assert json.loads(base.AgentHarness.mirror_path(openclaw.id).read_text().splitlines()[0])["pointeRelay"] == 1
 
 

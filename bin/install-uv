@@ -8,11 +8,50 @@ UV_VERSION="0.12.21"  # the same version as .github/workflows/test.yml and tests
 INSTALLER_SHA256="0722d6c438395e39e1c27a86a79054d3b2820dd9399c7f8b0f6f84cd27ce36c3"  # of https://astral.sh/uv/0.12.21/install.sh
 INSTALLER_URL="https://astral.sh/uv/$UV_VERSION/install.sh"
 PATH="$PATH:$HOME/.local/bin"
+LOCAL_BIN="$HOME/.local/bin"
+
+# A new terminal finds pointe and uv only with ~/.local/bin on its PATH. uv's installer adds it only when that folder
+# is not on the PATH it runs with, and this script, install.sh and the Mac app all run with it there. So ask the login
+# shell, started without this PATH; when it lacks the folder, `uv tool update-shell` adds uv's own lines to uv's own
+# files (zsh: .zshenv; bash: .bashrc and .bash_profile; fish: config.fish). pointe uninstall keeps them.
+login_shell() {
+  [ -n "${SHELL:-}" ] && { echo "$SHELL"; return; }
+  if [ "$(uname -s)" = Darwin ]; then dscl . -read "/Users/$(id -un)" UserShell 2>/dev/null | awk '{print $2}'
+  else getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7; fi
+}
+login_path() {  # the PATH a new terminal's shell ends up with, from its own startup files; empty when it cannot tell
+  local sh="$1" show='printf "\nPOINTE_PATH=%s\n" "$PATH"' run
+  [ "$(basename "$sh")" = fish ] && show='printf "\nPOINTE_PATH=%s\n" (string join : $PATH)'
+  run=(env -i HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" TERM=dumb PATH=/usr/bin:/bin:/usr/sbin:/sbin)
+  [ -n "${ZDOTDIR:-}" ] && run+=(ZDOTDIR="$ZDOTDIR")
+  command -v perl >/dev/null 2>&1 && run=(perl -e 'alarm shift; exec @ARGV' 20 "${run[@]}")  # a startup file that waits
+  "${run[@]}" "$sh" -l -i -c "$show" </dev/null 2>/dev/null | sed -n 's/^POINTE_PATH=//p' | tail -1
+}
+path_for_new_terminals() {
+  local sh have bare out files
+  sh="$(login_shell)"
+  have="$( [ -x "$sh" ] && login_path "$sh" || true)"
+  if [ -z "$have" ]; then
+    echo "note     could not read the PATH a new terminal gets (${sh:-no login shell}): if it does not find pointe, run: uv tool update-shell"
+    return 0
+  fi
+  case ":$have:" in *":$LOCAL_BIN:"*) return 0 ;; esac
+  bare=":$PATH:"; while [[ "$bare" == *":$LOCAL_BIN:"* ]]; do bare="${bare//":$LOCAL_BIN:"/:}"; done
+  bare="${bare#:}"; bare="${bare%:}"  # uv tool update-shell edits nothing while the folder is on its own PATH
+  if out="$(PATH="$bare" UV_TOOL_BIN_DIR="$LOCAL_BIN" "$(command -v uv)" tool update-shell 2>&1)" \
+     && files="$(grep 'configuration file: ' <<<"$out" | sed "s|.*configuration file: ||; s|^$HOME/|~/|" | paste -sd, - | sed 's/,/, /g')" \
+     && [ -n "$files" ]; then
+    echo "ok       ~/.local/bin is on the PATH of a new terminal now: uv tool update-shell added it to $files"
+  else
+    echo "note     ~/.local/bin is not on the PATH of a new terminal, and uv tool update-shell did not add it ($(tail -1 <<<"$out")): add it yourself"
+  fi
+}
 
 if command -v uv >/dev/null 2>&1; then
   HAVE="$(uv --version | cut -d' ' -f2)"
   if [ "$HAVE" = "$UV_VERSION" ]; then echo "ok       uv $HAVE is already installed"
   else echo "note     uv $HAVE is already installed and is used as it is: Pointe pins $UV_VERSION only when it installs uv itself"; fi
+  path_for_new_terminals
   exec "$(dirname "${BASH_SOURCE[0]}")/link-pointe"
 fi
 
@@ -26,4 +65,5 @@ if [ "$GOT" != "$INSTALLER_SHA256" ]; then
 fi
 sh "$WORK/install.sh" --quiet
 echo "ok       uv $UV_VERSION installed in $HOME/.local/bin (the installer and the binary were both checked against pinned SHA-256s)"
+path_for_new_terminals
 exec "$(dirname "${BASH_SOURCE[0]}")/link-pointe"

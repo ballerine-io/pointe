@@ -2,15 +2,29 @@
 # Claude Code's PreToolUse and PostToolUse hook: a "stop" the user said to the voice ends this session's turn here.
 # The daemon leaves a file named by the session id in $STATE/stop; Claude Code has no supported way to cut a running
 # turn from outside, and "continue": false is the documented way for a hook to end it (code.claude.com/docs/en/hooks).
-# With no stop waiting, it reads nothing and prints nothing: one glob per tool call.
+# hooks/hooks.json makes the first check below in the `sh -c` Claude Code starts and execs this only when a stop
+# waits: on every tool call no script starts (docs/security/footprint.md has the measured cost). This copy of the check
+# is for a run by hand.
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+set -- "$STATE"/stop/*
+[ -e "$1" ] || exit 0
+# A stop holds "<time> <pid>" of the daemon that left it, and counts only while that daemon runs: one left by a Pointe
+# that ended (killed, the Mac restarted) is dropped here, so it never ends a turn of a session resumed later, and the
+# check above goes back to ending in the shell. Only the daemon leaves stops: a node takes none (harnesses/remote.py).
+live() {
+  local at="" pid=""
+  read -r at pid _ <"$1" 2>/dev/null  # no final newline: read fails, and the words are still set
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  kill -0 "$pid" 2>/dev/null && ps -o command= -p "$pid" 2>/dev/null | grep -q 'pointe/daemon\.py'
+}
+for STOP in "$STATE"/stop/*; do live "$STOP" || rm -f "$STOP"; done
 set -- "$STATE"/stop/*
 [ -e "$1" ] || exit 0
 INPUT="$(cat)"
 ID="$(printf '%s' "$INPUT" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9_-]*\)".*/\1/p' | head -n 1)"
 [ -n "$ID" ] && [ -f "$STATE/stop/$ID" ] || exit 0
-# Taken: the daemon sees the file go and tells the user the turn ended. Only one hook takes it.
-mv -f "$STATE/stop/$ID" "$STATE/stop/$ID.taken" 2>/dev/null || exit 0
+# Taken: the daemon sees it arrive in stop-taken and tells the user the turn ended. Only one hook takes it.
+mkdir -p "$STATE/stop-taken" && mv -f "$STATE/stop/$ID" "$STATE/stop-taken/$ID" 2>/dev/null || exit 0
 REASON="Stopped: the user said stop to the voice."
 case "$INPUT" in
   *'"hook_event_name"'*'"PreToolUse"'*)

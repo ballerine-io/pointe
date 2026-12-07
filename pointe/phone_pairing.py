@@ -231,9 +231,10 @@ def _svg(link: str) -> str:
 
 
 def install(app, link: PhoneLink, page_key: str, listener,
-            on_unpair: Callable[[set[str] | None], Awaitable[None]] | None = None) -> None:
+            on_unpair: Callable[[set[str] | None], Awaitable[None]] | None = None,
+            call_live: Callable[[], bool] = lambda: False) -> None:
     """The routes. `listener` is remote.Remote (its restart serves a newly chosen route now); `on_unpair(ids)` ends the
-    call of a phone just unpaired (None: every phone)."""
+    call of a phone just unpaired (None: every phone); `call_live()`: a call from another device is up now."""
     from fastapi import Request
     from fastapi.responses import JSONResponse, PlainTextResponse
 
@@ -304,16 +305,30 @@ def install(app, link: PhoneLink, page_key: str, listener,
         if not route["current"]:
             await asyncio.to_thread(pair.setup, route["host"], route["listen"], await asyncio.to_thread(_also, route),
                                     route["kind"], keep_added=True)
+        beside = await _beside(body, route) if body.get("beside") == "tailscale" else None
+        if not route["current"] or beside and beside["added"]:
             problem = await listener.restart()
             if problem:
                 return PlainTextResponse(problem, status_code=409)
-            logger.info(f"phone route set from the page: {route['kind']} {route['host']}")
+            logger.info(f"phone route set from the page: {route['kind']} {route['host']}"
+                        + (f", Tailscale {beside['added']} beside it" if beside and beside["added"] else ""))
         # Before the code shows: does the route reach this Mac's listener? Its words go beside the code (phone_check.py).
         check = await asyncio.to_thread(phone_check.check, link.state_dir, TLS_PORT, route["host"])
         code = link.invites.make()
         line = pair.invite_pairing_link(code)
         return {"code": code, "link": line, "svg": _svg(line), "expires_in": PHONE_INVITE_SECS,
-                "host": route["host"], "kind": route["kind"], "check": check}
+                "host": route["host"], "kind": route["kind"], "check": check, "beside": beside}
+
+    async def _beside(body: dict, route: dict) -> dict:
+        """"Anywhere" on the page: Tailscale beside the route chosen (pair.add_tailnet). Not under a call from the phone,
+        whose connection the listener's restart would drop."""
+        if route["kind"] == "tailscale":
+            return {"added": None, "note": None}
+        if call_live():
+            return {"added": None, "note": "A call from another device is on, and adding Tailscale restarts the phone "
+                                           "listener: choose Anywhere again after the call."}
+        added, note = await asyncio.to_thread(pair.add_tailnet)
+        return {"added": added, "note": note}
 
     @app.get("/voice/phone/invite")
     async def phone_invite_status(request: Request):

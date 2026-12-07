@@ -149,7 +149,8 @@ struct CallView: View {
     private var showing: API.Showing? { showsHere ? status?.showing : nil }
 
     /// What the screen shows: the demo fixture is always live.
-    private var phase: Call.State { demo == nil ? call.state : .live }
+    /// A demo is a call, except a no-call demo of a Mac with no key (the Mac UI test): its stage says Add a voice.
+    private var phase: Call.State { demo == nil ? call.state : demo?.noCall == true && status?.no_voice != nil ? .off : .live }
     private var live: Bool { phase == .live || phase == .reconnecting }
     private var muted: Bool { demo == nil ? call.muted : demo?.screen == .muted }
     private var speaking: Bool {
@@ -348,6 +349,12 @@ struct CallView: View {
             .task { if demo == nil { sensors.start() } }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active, demo == nil { Task { await call.resume() } }  // back from the background: redial if it dropped
+                if phase == .active, demo == nil, Surface.isMac, status?.no_voice != nil { Task { await call.recheckVoice() } }
+                #if os(iOS)
+                if phase == .background, demo == nil, let body = beat.due(Date(), foreground: false) {  // held requests: not here now
+                    Task { try? await call.api.presence(body) }
+                }
+                #endif
                 if phase == .background, demo == nil {  // leaving the screen: what waits now goes to the lock screen and the watch
                     Task { await AlertCenter.shared.sync(status?.attention, api: call.api, machines: machines); AlertCenter.schedule() }
                 }
@@ -370,7 +377,7 @@ struct CallView: View {
                                     },
                                     more: { showDumpReview = false; await dumpAction("more") },
                                     read: { await dumpAction("read") },
-                                    challenge: { showDumpReview = false; await challenge("start") },
+                                    challenge: LabsRule.challenge(status) ? { showDumpReview = false; await challenge("start") } : nil,
                                     discard: { showDumpReview = false; await dumpAction("discard") },
                                     close: { dumpReviewClosed = dump.id; showDumpReview = false })
                         .presentationDetents([.large])
@@ -612,14 +619,16 @@ struct CallView: View {
                 #if os(iOS)  // first, as in the design; the Mac shows them as chips in its title strip
                 QuickButton(offDefault: QuickRule.offDefault(quickModel)) { showQuick = true }
                 #endif
-                Button { openMeetingStart() } label: {
-                    Image(systemName: "person.3.fill").font(.brand(.subheadline, .semibold))
-                        .frame(width: 36, height: 36).background(Brand.raised, in: Circle())
-                        .touchTarget(width: 36, height: 36)
+                if LabsRule.meeting(status) {  // Settings, Labs (Labs.swift)
+                    Button { openMeetingStart() } label: {
+                        Image(systemName: "person.3.fill").font(.brand(.subheadline, .semibold))
+                            .frame(width: 36, height: 36).background(Brand.raised, in: Circle())
+                            .touchTarget(width: 36, height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Start a meeting")
+                    .accessibilityIdentifier("startMeeting")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Start a meeting")
-                .accessibilityIdentifier("startMeeting")
                 menu
             }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)  // chrome, like a navigation bar: the words below it take the room
@@ -719,7 +728,7 @@ struct CallView: View {
                                 if demo == nil { PhoneTalk.shared.outside = on }
                                 #endif
                             },
-                            setAgents: setAgents,
+                            setAgents: setAgents, setLab: setLab,
                             open: { settingsNext = $0; showCallSettings = false },
                             challenge: { Task { await challenge(challengeOn ? "end" : "start") } },
                             unpair: { if demo != nil { call.hangUp() }; unpair() }, unpairs: link.pairing?.label, addMachine: pairAgain)
@@ -742,7 +751,7 @@ struct CallView: View {
         case .nightShift: showNightShift = true
         case .approve, .deny:  // the shown card's buttons, from the Call menu: Approve asks for the owner as its button does
             guard let request = shownRequest, machines.mayAnswer(request), !driving else { return }
-            Task { if let why = await answer(request, command == .approve) { problem = why } }
+            Task { if let why = await answer(request, status?.digest(for: request), command == .approve) { problem = why } }
         }
     }
 
@@ -819,8 +828,10 @@ struct CallView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if let request = shownRequest {
                 RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines,
-                            asks: directAsks(request), answer: answer)
-                    .id(request.request_id)  // a new request gets a new card: never the last one's busy buttons or refusal
+                            asks: directAsks(request), digest: status?.digest(for: request), answer: answer)
+                    // A new request gets a new card: never the last one's busy buttons or refusal.
+                    // Another action under the same id is a new request too.
+                    .id("\(request.request_id ?? "")|\(status?.digest(for: request) ?? "")")
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 if voiceUnsure { unsureNote }
                 if waiting.count > 1 {
@@ -942,6 +953,8 @@ struct CallView: View {
     private var machines: MachineView { MachineView(status) }
 
     @Environment(\.scenePhase) private var scenePhase
+    /// Hold without a call: in the foreground this phone can answer a held request (PresenceBeat).
+    @State private var beat = PresenceBeat(surface: "phone")
 
     /// The link to the Mac, from the call's own heartbeat: shown so "connected" is never a guess.
     private var health: String {
@@ -963,13 +976,14 @@ struct CallView: View {
     /// What Connect shows: the reason the last attempt failed, or what a tap does.
     private var face: ConnectFace {
         ConnectFace.make(phase: phase, reach: reach, host: call.place, problem: call.problem, macOnACall: status?.connected == true,
-                         trouble: trouble)
+                         trouble: trouble, noVoice: status?.no_voice, note: call.voiceNote)
     }
 
     /// The empty stage: no call up here and nothing said yet. Its Connect is the only one on screen; the header's pill
     /// takes over once the conversation covers it.
     /// A connection problem takes the stage over an old conversation too: nothing can be said until it is fixed.
-    private var panelShown: Bool { phase != .live && ((status?.talk ?? []).isEmpty || trouble != nil) && demo == nil }
+    /// A demo of a Mac with no key (`-demoStatus` with no_voice: the Mac UI test) shows it too.
+    private var panelShown: Bool { phase != .live && ((status?.talk ?? []).isEmpty || trouble != nil) && (demo == nil || status?.no_voice != nil) }
 
     /// The problem card's buttons: Try again dials (and asks for the status at once), Pair again opens the scanner.
     private func troubleAct(_ action: ConnectionProblem.Action) {
@@ -982,7 +996,11 @@ struct CallView: View {
 
     /// Connect, Try again, Cancel or Hang up: the one button, by state.
     private func connectTap() {
-        if phase == .off { Task { await call.start() } } else { call.hangUp() }
+        if face.readsKey {
+            Task { await call.readKeyAgain() }
+        } else if face.addsVoice, let missing = status?.no_voice {  // no key on the Mac yet: its key window, never a dial
+            Task { await call.addVoice(vendor: missing.vendor) }
+        } else if phase == .off { Task { await call.start() } } else { call.hangUp() }
     }
 
     private var subtitle: String {
@@ -998,7 +1016,7 @@ struct CallView: View {
         let needs = machines.needingYou(machineFilter)
         let count = shown.count
         let on = machines.machine(machineFilter).map { " on \($0)" } ?? (machines.valid(machineFilter) == nil ? "" : " of yours")
-        return "Orchestrating \(count) session\(count == 1 ? "" : "s")\(on)" + (needs > 0 ? " · \(needs) need\(needs == 1 ? "s" : "") you" : "") + health
+        return "\(count) session\(count == 1 ? "" : "s")\(on)" + (needs > 0 ? " · \(needs) need\(needs == 1 ? "s" : "") you" : "") + health
     }
 
     /// Why the device asks who is there. iOS shows the reason as its own sentence; macOS puts it after "Pointe is trying
@@ -1099,8 +1117,9 @@ struct CallView: View {
                 }
                 conflictCard(inMeeting: true)
                 if let request = waiting.first {
-                    RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines, answer: answer)
-                        .id(request.request_id)
+                    RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines,
+                                digest: status?.digest(for: request), answer: answer)
+                        .id("\(request.request_id ?? "")|\(status?.digest(for: request) ?? "")")
                     if voiceUnsure { unsureNote }
                 }
             } bar: {
@@ -1477,11 +1496,19 @@ struct CallView: View {
         }
     }
 
-    private func setAgents(_ on: Bool) {
-        Task {
-            if demo != nil { return }
-            if !(await savePrefs(["agents.on": on])) { problem = AgentsCopy.switchFailed }
-        }
+    private func setAgents(_ on: Bool) async -> Bool {
+        if demo != nil { return true }
+        if await savePrefs(["agents.on": on]) { return true }
+        problem = AgentsCopy.switchFailed
+        return false
+    }
+
+    /// Settings → Labs. A demo plays along on its own status, so its buttons come and go as on a Mac.
+    private func setLab(_ name: String, _ on: Bool) async -> Bool {
+        if demo != nil { status?.labs?.set(name, on); return true }
+        if await savePrefs(["labs.\(name)": on]) { return true }
+        problem = LabsCopy.failed
+        return false
     }
 
     private func setProgress(_ on: Bool) {
@@ -2149,6 +2176,9 @@ struct CallView: View {
                 if !outbox.lines.isEmpty { outbox.settle(fresh.talk ?? []) }
                 call.follow(fresh.ptt)
                 await AlertCenter.shared.sync(fresh.attention, api: call.api, machines: MachineView(fresh), from: link.pairing)
+                #if os(iOS)
+                if let body = beat.due(Date(), foreground: PresenceBeat.inFront(scenePhase)) { try? await call.api.presence(body) }
+                #endif
                 reach = .ok
                 trouble = link.problem(version: fresh)
             } catch API.Failure.status(let code, _) where code == 401 || code == 403 {
@@ -2167,7 +2197,7 @@ struct CallView: View {
 
     /// Approving needs Face ID (or the passcode): the phone may be unlocked in someone else's hand. Denying never does.
     /// Nil when it went to the Mac or the person cancelled the check; otherwise why nothing happened.
-    private func answer(_ s: API.Session, _ allow: Bool) async -> String? {
+    private func answer(_ s: API.Session, _ digest: String?, _ allow: Bool) async -> String? {
         if allow {
             let context = LAContext()
             do {
@@ -2178,7 +2208,7 @@ struct CallView: View {
             }
         }
         if demo != nil { demoAnswered.insert(s.request_id ?? ""); return nil }
-        _ = await act { try await call.api.answer(s, allow: allow) }  // a refusal from the Mac is the screen's problem line
+        _ = await act { try await call.api.answer(s, digest: digest, allow: allow) }  // a refusal from the Mac is the screen's problem line
         return nil
     }
 }
@@ -2333,8 +2363,11 @@ struct RequestCard: View {
         let scoped: Bool
     }
     var asks: Asks? = nil
+    /// The action digest of the request this card shows, from the status it was drawn from: the answer names it, and the
+    /// Mac refuses it for another action under the same id (docs/design/attention-items.md).
+    var digest: String? = nil
     /// Nil when it was sent (or the owner check was cancelled); otherwise why not, shown under the buttons.
-    let answer: (API.Session, Bool) async -> String?
+    let answer: (API.Session, String?, Bool) async -> String?
     @State private var busy = false
     @State private var refusal: String?
     @State private var answered = 0
@@ -2358,10 +2391,11 @@ struct RequestCard: View {
                 }
                 if showAgent { AgentBadge(session: session).accessibilityIdentifier("requestAgent") }
             }
-            if let what = parsed.what { Text(what).font(.brand(.subheadline)).foregroundStyle(Brand.muted) }
+            // The tool and where it runs, in full: a folder elsewhere matters as much as the command.
+            if let tool = parsed.tool { Text("\(InboxCopy.tool): \(tool)").font(.brand(.subheadline)).accessibilityIdentifier("requestTool") }
             // A long command scrolls in its box, which gives up height to the rest of the card when the dock is short.
             FitScroll(limit: Self.commandLimit(room: room, chrome: cardHeight - boxHeight)) {
-                Text(parsed.exact)  // word for word: this is what Approve runs
+                Text(parsed.exact)  // word for word, every field: this is what Approve runs
                     .font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
@@ -2443,23 +2477,15 @@ struct RequestCard: View {
         return min(150, max(56, room - chrome))
     }
 
-    /// The daemon sends "Tool: description" and then the tool's input as JSON. A shell command is shown alone, exactly; any
-    /// other input is shown whole.
-    private var parsed: (what: String?, exact: String) {
-        let raw = session.request ?? ""
-        let lines = raw.split(separator: "\n", maxSplits: 1).map(String.init)
-        guard lines.count == 2, let data = lines[1].data(using: .utf8),
-              let input = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return (nil, raw) }
-        if let command = input["command"] as? String { return (lines[0], command) }
-        if let path = input["file_path"] as? String { return (lines[0], path) }
-        return (lines[0], lines[1])
-    }
+    /// The tool and where it runs, then all of what runs (RequestText, the inbox's rule too).
+    static func shown(_ session: API.Session) -> RequestText.Shown { RequestText.parse(session.request ?? "") }
+    private var parsed: RequestText.Shown { Self.shown(session) }
 
     private func act(_ allow: Bool) {
         busy = true
         refusal = nil
         Task {
-            refusal = await answer(session, allow)
+            refusal = await answer(session, digest, allow)
             busy = false
             if refusal == nil { answered += 1 }
         }

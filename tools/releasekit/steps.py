@@ -86,7 +86,7 @@ def ci_main(ctx: Ctx) -> str:
     end = time.monotonic() + 45 * 60
     while True:
         try:
-            return preflight.ci_main()
+            return preflight.ci_main(ctx.tree, ctx.state.fact("previous"))
         except Stop as e:
             if ctx.dry_run or getattr(ctx.args, "no_wait", False) or time.monotonic() > end:
                 raise
@@ -726,7 +726,7 @@ def site(ctx: Ctx) -> str:
     need(creds.wrangler())
     held = getattr(ctx.args, "hold_site", False)
     approved = getattr(ctx.args, "site_approved", False) or ctx.state.fact("site_approved")
-    # The owner's yes is for the preview he saw. Production deploys main as it is now, so pages that changed since the
+    # The yes is for the preview that was seen. Production deploys main as it is now, so pages that changed since the
     # preview get a new preview and a new look first.
     moved = site_changes(ctx, ctx.state.fact("preview_from")) if approved and ctx.state.fact("preview") else []
     if moved:

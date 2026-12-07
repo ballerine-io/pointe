@@ -118,7 +118,7 @@ def test_off_tells_the_brain_what_it_was_told_before_and_on_changes_nothing_for_
     monkeypatch.setenv("POINTE_FLEET", "off")
     off = d._needs_now()
     assert off == (
-        "[orchestrator mode: you speak for every session. What each session needs right now, most urgent first; this is "
+        "[all-sessions mode: you speak for every session. What each session needs right now, most urgent first; this is "
         "the truth, also over your own memory: answer from it, most urgent first, and include every clock. What you sent "
         "is listed here word for word. An item sent may have answered a question listed; anything else listed is still "
         "open]\n"

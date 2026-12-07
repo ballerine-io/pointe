@@ -169,7 +169,7 @@ class Rig:
         self.model: list[list[str]] = []  # the sessions each classifier call was shown
         self.answer = None  # what the classifier says; None is "unclear"
 
-        async def classify(message, sessions, tie=False):
+        async def classify(message, sessions, tie=False, **_):
             self.model.append([s.name for s in sessions])
             return self.answer
         monkeypatch.setattr(d, "_classify_target", classify)
@@ -631,7 +631,7 @@ def test_the_same_task_for_another_session_some_turns_later_is_not_a_correction(
     first, second = [s for s in rig.by_id.values() if not s.machine and s.name != "shop"][:2]
     withdrawn: list[str] = []
 
-    async def withdraw(session, message, since):
+    async def withdraw(session, message, since, *_):
         withdrawn.append(session.name)
     monkeypatch.setattr(d, "_withdraw", withdraw)
 

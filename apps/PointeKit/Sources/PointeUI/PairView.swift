@@ -42,7 +42,7 @@ struct PairView: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: 16) {
             BrandHeader().dynamicTypeSize(...DynamicTypeSize.accessibility2)  // the call screen's header stops there too
-            Text("On your Mac, open Pointe (the app or its page): Settings, then Phone, then Connect your phone. Scan the code it shows here. On a Linux machine, run pointe pair.")
+            Text(PairCopy.lead)
                 .font(.brand(.callout)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
             if let failed = flow.problem, flow.pairing == nil {
                 // Where the camera was, until Try again, Pair again or a new pasted code: a line that showed and went

@@ -74,6 +74,23 @@ class Harness:
     async def probe(self, session: Session) -> None:
         """Refresh what alive() and title() rely on, with no call up (the daemon's liveness loop, every few seconds)."""
 
+    def held_without_call(self, session: Session) -> bool:
+        """With no call up, its permission requests may wait for the user's screens (docs/features/inbox.md, hold
+        without a call): its own prompt is drawn and answers the request all along while Pointe holds it, and an answer
+        there ends the hold. False keeps every request at its own prompt with no call."""
+        return False
+
+    def shows_everything(self, tool_name: str, tool_input: dict) -> bool:
+        """The card can show everything a yes to this request lets run. One that cannot (a file change named only by
+        its file or folder) is never held with no call: it waits at the agent's own prompt, which shows the change."""
+        return True
+
+    def watch_approvals(self, session: Session) -> list[Coroutine[Any, Any, None]]:
+        """With no call up, for a harness whose requests reach Pointe only through a follower: coroutines that bring
+        only the session's permission requests to HOST.hold_permission and notice an answer at its own prompt. No
+        record, no feed, nothing a model reads. [] when its requests come another way (Claude Code's hook)."""
+        return []
+
     def watch(self, session: Session, feed: Feed) -> list[Coroutine[Any, Any, None]]:
         """Coroutines that follow the session and call feed(session, text, respond) with its activity, the same
         bracketed lines Claude Code's transcript follower produces, so reports, notes and nudges work unchanged."""

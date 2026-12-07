@@ -10,6 +10,8 @@ Keychain item named here, and reach this process only when a role in use needs t
 """
 
 import no_telemetry  # noqa: F401  (first: before anything loads onnxruntime)
+import contextlib
+import contextvars
 import copy
 import dataclasses
 import json
@@ -115,6 +117,19 @@ def saved(vendor: str) -> bool:
     return _stored(vendor, keep=False) is not None
 
 
+KEY_READ_SECS = 60  # a read off the loop (a recheck, a save) can wait on the Keychain's Always Allow, or its unlock
+READ_SECS = contextvars.ContextVar("READ_SECS", default=5)  # on the daemon's loop a minute would freeze approvals and holds
+
+
+class KeyUnreadable(OSError):
+    """The secret store answered, but neither with the key nor "not found": locked, access denied, or no answer in
+    time. Not a missing key: the key may be there, and the next ask may get it. `vendor`: set by the key it was for."""
+
+    def __init__(self, item: str, why: str):
+        super().__init__(f"{item}: {why}")
+        self.item, self.vendor = item, ""
+
+
 def _stored(vendor: str, keep: bool = True) -> str | None:
     env, item = KEYS[vendor]
     value = os.environ.get(env) or os.environ.get(ENV_ALIASES.get(vendor, ""))
@@ -127,9 +142,13 @@ def _stored(vendor: str, keep: bool = True) -> str | None:
         return _found[vendor][1]
     for name in names:
         try:
-            value = from_store(name)
-        except (OSError, subprocess.TimeoutExpired):
-            return None
+            value = from_store(name, timeout=READ_SECS.get())
+        except (OSError, subprocess.TimeoutExpired) as e:
+            if not _STRICT.get():  # see strict_reads
+                return None
+            unreadable = e if isinstance(e, KeyUnreadable) else KeyUnreadable(name, "no answer")
+            unreadable.vendor = vendor
+            raise unreadable from e
         if value:
             if not keep:
                 return value
@@ -141,9 +160,16 @@ def _stored(vendor: str, keep: bool = True) -> str | None:
 def from_keychain(name: str, keychain: str | None = None, timeout: float = 5) -> str | None:
     """The Keychain item `name` as Pointe reads a key, or None. `pointe key` reads a key back through this after saving
     it. `keychain`: a keychain file instead of the default search list (tests)."""
-    got = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", name, "-w", *([keychain] if keychain else [])],
-                         capture_output=True, text=True, timeout=timeout, env=childenv.child_env())
-    return (got.stdout.strip() or None) if got.returncode == 0 else None
+    try:
+        got = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", name, "-w", *([keychain] if keychain else [])],
+                             capture_output=True, text=True, timeout=timeout, env=childenv.child_env())
+    except subprocess.TimeoutExpired as e:  # an Allow or unlock prompt nobody answered
+        raise KeyUnreadable(name, "no answer in time") from e
+    if got.returncode == 44:  # errSecItemNotFound: the one answer that means no key
+        return None
+    if got.returncode:
+        raise KeyUnreadable(name, f"the Keychain answered {got.returncode}")
+    return got.stdout.strip() or None
 
 
 def from_secret_service(name: str, timeout: float = 5) -> str | None:
@@ -246,6 +272,20 @@ def _local():
                                                   api_key=os.environ.get("CLAUDE_VOICE_LOCAL_KEY", "none")))
 
 
+_STRICT = contextvars.ContextVar("_STRICT", default=False)
+
+
+@contextlib.contextmanager
+def strict_reads():
+    """While the setup is chosen: a store that would not say raises KeyUnreadable from has(), never passes for no key.
+    Elsewhere (a screen asking whether a key is there) it answers no."""
+    token = _STRICT.set(True)
+    try:
+        yield
+    finally:
+        _STRICT.reset(token)
+
+
 def has(vendor: str) -> bool:
     return vendor == LOCAL or key(vendor) is not None
 
@@ -271,6 +311,11 @@ def config() -> dict:
     return copy.deepcopy(_CONFIG[1])
 
 
+class MissingKey(SystemExit):
+    """The one exit a first run without a key gives: Pointe can start without a voice (Add a voice). Every other exit of
+    resolve is a setting that cannot run, and stops the start in its own words."""
+
+
 def pick(env: str, order: list[str]) -> str:
     """The environment wins, then config.json, then the first vendor in the order that has a key."""
     wanted = os.environ.get(env) or config().get(env.removeprefix("CLAUDE_VOICE_").lower())
@@ -291,7 +336,7 @@ def pick(env: str, order: list[str]) -> str:
             raise SystemExit(f"{env}={wanted}: fully local mode is on, so only local models run. "
                              "Turn it off with: pointe local off")
         if not has(wanted.split(":")[0]):
-            raise SystemExit(f"{env}={wanted} needs a key: {missing_key_help(wanted.split(':')[0])}")
+            raise MissingKey(f"{env}={wanted} needs a key: {missing_key_help(wanted.split(':')[0])}")
         return wanted
     chosen = setups.chosen(config())
     if chosen is not None and chosen.local != "all":
@@ -301,12 +346,12 @@ def pick(env: str, order: list[str]) -> str:
             if has(choice.split(":")[0]):
                 return choice
         need = next(c.split(":")[0] for c in order if c.split(":")[0] in chosen.keys)
-        raise SystemExit(f"{env}: the setup {chosen.name} needs its {NAMES[need]} key: {missing_key_help(need)}. "
+        raise MissingKey(f"{env}: the setup {chosen.name} needs its {NAMES[need]} key: {missing_key_help(need)}. "
                          "Another setup: pointe setup")
     for choice in order:
         if has(choice.split(":")[0]):
             return choice
-    raise SystemExit(f"{env}: no key found for any of {order}. {missing_key_help(order[0].split(':')[0])}")
+    raise MissingKey(f"{env}: no key found for any of {order}. {missing_key_help(order[0].split(':')[0])}")
 
 
 def missing_key_help(vendor: str) -> str:
@@ -329,11 +374,22 @@ def resolve(front: str = "brain") -> Setup:
     if front != "brain" and voice_local():
         raise SystemExit(f"CLAUDE_VOICE_FRONT={front}: a realtime model hears the audio itself, and {VOICE_LOCAL} is on. "
                          "Unset CLAUDE_VOICE_FRONT, or turn the setup off with: pointe local off")
-    s = Setup(reader=pick("CLAUDE_VOICE_READER", READER_ORDER), checker=pick("CLAUDE_VOICE_CHECKER", CHECKER_ORDER))
-    if front == "brain":
-        s.brain = pick("CLAUDE_VOICE_BRAIN", BRAIN_ORDER)
-        s.mouth = pick("CLAUDE_VOICE_MOUTH", MOUTH_ORDER)
-    s.ears = pick("CLAUDE_VOICE_EARS", EARS_ORDER)
+    missing: list[MissingKey] = []
+
+    def role(env: str, order: list[str]) -> str:  # every role is looked at: a typo in the last is said before a missing key
+        try:
+            return pick(env, order)
+        except MissingKey as e:
+            missing.append(e)
+            return ""
+    with strict_reads():
+        s = Setup(reader=role("CLAUDE_VOICE_READER", READER_ORDER), checker=role("CLAUDE_VOICE_CHECKER", CHECKER_ORDER))
+        if front == "brain":
+            s.brain = role("CLAUDE_VOICE_BRAIN", BRAIN_ORDER)
+            s.mouth = role("CLAUDE_VOICE_MOUTH", MOUTH_ORDER)
+        s.ears = role("CLAUDE_VOICE_EARS", EARS_ORDER)
+    if missing:
+        raise missing[0]
     if s.ears != "soniox":
         s.notes.append("Use headphones: on speakers Pointe can hear itself.")  # no Soniox, so no echo guard (docs/benchmarks.md)
     if voice_local() and not local_only():
@@ -410,6 +466,58 @@ def key_status(present: set[str], voice_on_mac: bool = False, setup: "setups.Set
         line = f"Pointe cannot {_words([ROLE_WORDS[r] for r in empty])} yet: add {_a(NAMES[needed[0]])} key."
     return {"roles": roles, "empty": empty, "fix": needed[0] if needed else None, "needed": needed, "keys": keys,
             "uses": uses, "line": line}
+
+
+ADD_A_VOICE = "Add a voice"  # the title, and the button, wherever a call cannot start for lack of a key (page, apps, CLI)
+
+
+WITHOUT_A_VOICE = "Approvals, holds and sessions waiting at a terminal work without it."  # alerts' questions need the reader
+
+
+def no_voice_line(vendor: str) -> str:
+    """What every screen says under Add a voice: the daemon runs, only a call (and what reads with a model) needs the key."""
+    return f"No voice yet: Pointe needs {_a(NAMES[vendor])} key to talk. {WITHOUT_A_VOICE}"
+
+
+def store_name() -> str:
+    return "Keychain" if sys.platform == "darwin" else "login keyring"
+
+
+def unreadable_voice(e: KeyUnreadable) -> dict:
+    """What every screen says while the store will not give the key: not Add a voice, which would save it again."""
+    return {"vendor": e.vendor, "keychain": True,
+            "line": f"Pointe could not read its {NAMES.get(e.vendor, e.vendor)} key from the {store_name()}: unlock the "
+                    f"{store_name()}, or choose Always Allow when it asks, then try again."}
+
+
+def add_voice_command(vendor: str) -> str:
+    return f"{ADD_A_VOICE}: pointe key {vendor}"
+
+
+class NoVoice(Exception):
+    """No setup can run, so no call can start: raised by the daemon's setup() in place of resolve's SystemExit, which
+    would end the server from any task it reached. `missing`: missing_voice(), or None when the cause is not a key."""
+
+    def __init__(self, why: str, missing: dict | None):
+        super().__init__(why, missing)
+        self.missing = missing
+
+    def __str__(self) -> str:
+        return self.args[0]
+
+
+def missing_voice() -> dict | None:
+    """The one key a call lacks, when a missing key is what stops it: {"vendor", "line"}. None in fully local mode and
+    when no key is missing; a refused key or a setting that cannot run is said in its own words. Reads only whether each
+    key is there."""
+    if local_only():
+        return None
+    try:
+        with strict_reads():
+            status = key_status({v for v in KEYS if has(v)}, voice_local(), setups.chosen(config()))
+    except KeyUnreadable as e:
+        return unreadable_voice(e)
+    return {"vendor": status["fix"], "line": no_voice_line(status["fix"])} if status["fix"] else None
 
 
 # ---------- text models: one call shape for the gates and the reader ----------

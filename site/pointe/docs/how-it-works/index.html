@@ -63,6 +63,7 @@
 <li><a href="../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../iphone-app/">The iPhone app</a></li>
+<li><a href="../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../features/briefings/">Audio briefings</a></li>
 <li><a href="../features/brain-dump/">Brain dump</a></li>
 <li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../features/mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../features/session-tones/">Session tones</a></li>
+<li><a href="../features/inbox/">Inbox</a></li>
 <li><a href="../features/approvals-record/">Approvals record</a></li>
 <li><a href="../features/accessibility/">Accessibility</a></li>
 <li><a href="../features/conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -158,6 +161,24 @@
 <p><strong>Who may connect:</strong> localhost, with a secret on every route, and <code>Origin</code> checked against <code>Host</code>. After you pair, a
   separate TLS listener on 7443 also takes phones, your other machines and invited people.</p>
 </li>
+<li>
+<p><strong>A quiet start:</strong> a call says nothing when it opens unless something waits on you. A permission the active session
+  holds opens the call with its read-out, read again in each new call, and anything else that waits is said in one
+  line when the voice next speaks. Otherwise a session waiting on your answer, an item open in your inbox (an agent's reply you have not heard,
+  a conflict, a briefing), or an answer you are waiting for is said as the greeting. The first call on a Mac asks you to
+  say hello, to check that it hears you (<code>pointe/quiet_open.py</code>). An agent's question or message that waits is named
+  there in its own words, quoted: "Codex in billing asks: ..."; with several, how many and the first.</p>
+</li>
+<li>
+<p><strong>No code read aloud:</strong> a reply that holds a code block, a diff or a list of three or more paths is sent back to the
+  model once with the reason; if the next one has code too, it is said without it: "The change: timeout 30 to 60",
+  "That names 4 files; the list is in the session", or "That part is code, so I left it out" (<code>guards.code_in_speech</code>). A first sentence is not said ahead of the rest while the reply so far holds code.</p>
+</li>
+<li>
+<p><strong>Permissions before news:</strong> when a permission and finished reports wait for the same gap, the read-out goes first.
+  One or two finished sessions are then each said in a short line; three or more at once are one line of names
+  ("Three finished: docs, search and atlas."), and their results wait for you to ask.</p>
+</li>
 </ul>
 <p>Background sessions stay quiet except for a one-line "finished" or "needs approval". A report you talk over comes back once
 your question is answered.</p>
@@ -167,8 +188,8 @@ goes on; anything else cuts it. Short lines it says often ("Sent to billing.", "
 as audio and played from memory, so a turn the daemon answers itself does not wait on the voice vendor
 (<code>pointe/phrases.py</code>).</p>
 <h2 id="session-mode-speaks-about-one-session">Session mode speaks about one session</h2>
-<p>Orchestrator mode speaks for every session. Session mode ("let's focus on billing", "switch to billing", or a tap on a
-session) speaks only about the one in focus, in code (<code>pointe/scope.py</code>, <code>daemon._out_of_focus</code>), on every path that could
+<p>All sessions mode speaks for every session. Session mode (One session on the screens; "let's focus on billing",
+"switch to billing", or a tap on a session) speaks only about the one in focus, in code (<code>pointe/scope.py</code>, <code>daemon._out_of_focus</code>), on every path that could
 bring up another session:</p>
 <div class="dx-table"><table>
 <thead>
@@ -210,8 +231,8 @@ Pointe says so ("Sent to quarry. You're on quarry now, not atlas."). When the vo
 session and nothing you said picks it, Pointe asks which one; it never sends it to the session in focus instead. A tap on
 Session says which session it focuses on, and a session you start, reopen or add while in session mode takes the focus.</p>
 <p>Held news shows on the page, in the iPhone app and in the Mac app as one quiet line, "2 updates from other sessions";
-a tap lists them, and Tell me has them said. They are said, waits first, when you go back to orchestrator mode by any
-path (the mode switch, "orchestrator mode", or the session in focus leaving), or when you ask: "anything from the
+a tap lists them, and Tell me has them said. They are said, waits first, when you go back to all sessions by any
+path (the mode switch, "all sessions", or the session in focus leaving), or when you ask: "anything from the
 others?", "what about the other sessions?", "what did I miss", "<span lang="he" dir="rtl">מה עם האחרים</span>". Focusing on a session drops its own held
 news: the switch says where it stands. An approval answered meanwhile is no longer listed.</p>
 <p><strong>Why a chime for an approval.</strong> A request blocks its agent, and goes back to its terminal when its harness's time runs
@@ -315,6 +336,13 @@ it: <code>bin/voice-log --call</code> (the latest call, with everything the mode
 <code>bin/voice-log --since 14:20</code>, <code>bin/voice-log --grep 'refused|blocked'</code>. <code>bin/voice-context notes</code> shows the notes, and
 <code>/pointe:voice-review</code> in a session investigates a call from there.
 <code>daemon.log</code> keeps the full library-level detail.</p>
+<p>Each call also writes its own text record, <code>~/.claude-voice/calls/&lt;start time, UTC&gt;.jsonl</code> (0600, the newest 100 calls,
+up to 2 MB each): every utterance, yours and Pointe's, each send with the sessions it went to (or why it did not go), and
+each answer to a permission, with the person's name when an invited person gave it and whether it reached the session,
+one JSON line each, written as it happens (<code>pointe/callrecord.py</code>). Secret-looking values are masked and the keys
+Pointe holds are written as <code>[key]</code>; a meeting's words, and its action items read back and sent after it, are noted
+as said or sent with their length, never what. A call that says nothing leaves no file. The conversation on the page shows
+under your words where they were sent: "➜ shop (Codex)".</p>
 <h2 id="tests">Tests</h2>
 <p>The offline suite, the end-to-end suites that drive real Claude Code sessions through a fake browser speaking
 synthesized utterances (<code>tests/e2e/rig.py</code>), and the voice evals: <a href="../contributing/#running-the-tests">Running the tests</a>.</p>

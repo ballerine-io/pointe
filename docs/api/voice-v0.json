@@ -1,0 +1,1644 @@
+{
+ "version": "v0",
+ "status": {
+  "active": "null",
+  "addressed": "null",
+  "agents": "object",
+  "agents_setting": "object",
+  "attach_pending": "null",
+  "attention": "list",
+  "beta": "bool",
+  "brain_dump": "null",
+  "briefing": "object",
+  "call": "object",
+  "can_invite": "bool",
+  "challenge": "null",
+  "conflicts": "list",
+  "connected": "bool",
+  "dictionary": "object",
+  "direct": "null",
+  "drive": "object",
+  "first_call": "bool",
+  "hearing": "string",
+  "held": "object",
+  "hold": "null",
+  "idle_hangup": "bool",
+  "invite": "null",
+  "invite_ended": "null",
+  "jobs": "object",
+  "keep_awake": "object",
+  "key_refused": "null",
+  "keys": "object",
+  "labs": "object",
+  "local": "object",
+  "mac_idle_secs": "null",
+  "machines": "list",
+  "meeting": "null",
+  "mode": "string",
+  "mode_state": "object",
+  "monologue": "null",
+  "night_shift": "null",
+  "no_voice": "null",
+  "notes": "object",
+  "oldest_phone_protocol": "number",
+  "phase": "null",
+  "phone_listener": "bool",
+  "phone_protocol": "number",
+  "phones": "object",
+  "polish": "bool",
+  "presence": "object",
+  "problem": "null",
+  "ptt": "object",
+  "quick": "object",
+  "reading": "object",
+  "recent": "list",
+  "router": "string",
+  "routes": "list",
+  "sessions": "list",
+  "shift_pending": "null",
+  "show_on_phone": "bool",
+  "showing": "null",
+  "shown_earlier": "list",
+  "speaking": "null",
+  "start_pending": "null",
+  "starting": "list",
+  "talk": "list",
+  "talk_command": "string",
+  "tokens": "null",
+  "vendor_fault": "null",
+  "version": "string",
+  "voice_lines": "list",
+  "voice_lock": "object",
+  "whisper": "object"
+ },
+ "messages": {
+  "call": [
+   "codec",
+   "grace",
+   "resume",
+   "resumed"
+  ],
+  "duck": [
+   "gain"
+  ],
+  "handoff": [
+   "machine"
+  ],
+  "interrupt": [],
+  "phase": [
+   "name",
+   "session"
+  ],
+  "ping": [
+   "heard_ms",
+   "id",
+   "rtt_ms"
+  ],
+  "ptt": [
+   "by",
+   "open"
+  ],
+  "reading": [
+   "on"
+  ]
+ },
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/voice",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/add-sessions",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/add-sessions",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "cancel": {
+     "required": false
+    },
+    "confirm": {
+     "required": false
+    },
+    "join": {
+     "required": false
+    },
+    "pick": {
+     "required": false
+    },
+    "reopen": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/agents",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/agents",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "agent": {
+     "required": false
+    },
+    "kind": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "secret": {
+     "required": false
+    },
+    "url": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/agents/seen",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "name": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "DELETE",
+   "path": "/voice/agents/{name}",
+   "path_params": [
+    "name"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/agents/{name}/profile",
+   "path_params": [
+    "name"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/agents/{name}/profile",
+   "path_params": [
+    "name"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/agents/{name}/replies",
+   "path_params": [
+    "name"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/approvals",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/approve",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action_digest": {
+     "required": false
+    },
+    "decision": {
+     "required": false
+    },
+    "request_id": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    },
+    "via": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/artifact",
+   "path_params": [],
+   "query": {
+    "id": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/ask",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "asker": {
+     "required": false
+    },
+    "notice": {
+     "required": false
+    },
+    "options": {
+     "required": false
+    },
+    "question": {
+     "required": false
+    },
+    "timeout_seconds": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/ask/answer",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action_digest": {
+     "required": false
+    },
+    "dismiss": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    },
+    "option": {
+     "required": false
+    },
+    "text": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/ask/{ask_id}",
+   "path_params": [
+    "ask_id"
+   ],
+   "query": {
+    "wait": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/ask/{ask_id}/cancel",
+   "path_params": [
+    "ask_id"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/attention",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "id": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/briefings",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/briefings",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "length": {
+     "required": false
+    },
+    "scope": {
+     "required": false
+    },
+    "since": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/briefings/latest",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/briefings/schedule",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "WEBSOCKET",
+   "path": "/voice/call",
+   "path_params": [],
+   "query": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/challenge",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/conflicts",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    },
+    "side": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/context",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/correct",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "text": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "DELETE",
+   "path": "/voice/dictionary",
+   "path_params": [],
+   "query": {
+    "term": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/dictionary",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/dictionary",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "lang": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    },
+    "term": {
+     "required": false
+    },
+    "to": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/direct",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "do": {
+     "required": false
+    },
+    "text": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/disconnect",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "id": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/drive",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "on": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/dump",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    },
+    "text": {
+     "required": false
+    },
+    "to": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/font/{name}",
+   "path_params": [
+    "name"
+   ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/health",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/held",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "WEBSOCKET",
+   "path": "/voice/host",
+   "path_params": [],
+   "query": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/host/pair",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "code": {
+     "required": false
+    },
+    "vendors": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/hub/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/hub/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "cancel": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/hub/nodes",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/hub/revoke",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "name": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/hung-up",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "resume": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/inbox",
+   "path_params": [],
+   "query": {
+    "since": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/key",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "vendor": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/listen",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "on": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/machines/add",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "line": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "seen": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/meeting",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "auto_lookups": {
+     "required": false
+    },
+    "brief": {
+     "required": false
+    },
+    "consent": {
+     "required": false
+    },
+    "decision": {
+     "required": false
+    },
+    "label": {
+     "required": false
+    },
+    "mode": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    },
+    "sessions": {
+     "required": false
+    },
+    "text": {
+     "required": false
+    },
+    "transcript": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/meeting/transcript",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/mode",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "mode": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/new-session",
+   "path_params": [],
+   "query": {
+    "machine": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/new-session",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "cancel": {
+     "required": false
+    },
+    "confirm": {
+     "required": false
+    },
+    "folder": {
+     "required": false
+    },
+    "harness": {
+     "required": false
+    },
+    "machine": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "permissions": {
+     "required": false
+    },
+    "prompt": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/night-shift",
+   "path_params": [],
+   "query": {
+    "id": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/night-shift",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "hours": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    },
+    "items": {
+     "required": false
+    },
+    "messages": {
+     "required": false
+    },
+    "notify": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "WEBSOCKET",
+   "path": "/voice/node",
+   "path_params": [],
+   "query": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/node/pair",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "code": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "os": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/notes",
+   "path_params": [],
+   "query": {
+    "since": {
+     "required": false
+    },
+    "kinds": {
+     "required": false
+    },
+    "changed_since": {
+     "required": false
+    },
+    "meeting": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/notes",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "accept": {
+     "required": false
+    },
+    "state": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/page-event",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "event": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/people",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/people/grant",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "grant": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/people/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/people/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "another_voice": {
+     "required": false
+    },
+    "cancel": {
+     "required": false
+    },
+    "grant": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/people/remove",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "name": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/people/settings",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/people/settings",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/permission",
+   "path_params": [],
+   "query": {},
+   "headers": {
+    "authorization": {
+     "required": false
+    }
+   },
+   "body": {},
+   "body_keys": {
+    "channel_url": {
+     "required": false
+    },
+    "description": {
+     "required": true
+    },
+    "input_preview": {
+     "required": true
+    },
+    "request_id": {
+     "required": true
+    },
+    "tool_name": {
+     "required": true
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/permission-hook",
+   "path_params": [],
+   "query": {},
+   "headers": {
+    "authorization": {
+     "required": false
+    }
+   },
+   "body": {},
+   "body_keys": {
+    "agent_id": {
+     "required": false
+    },
+    "agent_type": {
+     "required": false
+    },
+    "cwd": {
+     "required": false
+    },
+    "session_id": {
+     "required": false
+    },
+    "tool_input": {
+     "required": false
+    },
+    "tool_name": {
+     "required": false
+    },
+    "transcript_path": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "WEBSOCKET",
+   "path": "/voice/phone",
+   "path_params": [],
+   "query": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/phone/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/phone/invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "beside": {
+     "required": false
+    },
+    "cancel": {
+     "required": false
+    },
+    "host": {
+     "required": false
+    },
+    "kind": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/phone/pair",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "code": {
+     "required": false
+    },
+    "device": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/phone/routes",
+   "path_params": [],
+   "query": {
+    "host": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/phone/unpair",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "all": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/polish",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "on": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/prefs",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/prefs",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "labs.people": {
+     "required": false
+    },
+    "microphone": {
+     "required": false
+    },
+    "sessions.folders": {
+     "required": false
+    },
+    "voice.speed": {
+     "required": false
+    },
+    "voice_lock": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/presence",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "foreground": {
+     "required": false
+    },
+    "id": {
+     "required": false
+    },
+    "surface": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/read",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "through": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/reading",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "on": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/recheck",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/register",
+   "path_params": [],
+   "query": {},
+   "headers": {
+    "authorization": {
+     "required": false
+    }
+   },
+   "body": {},
+   "body_keys": {
+    "approvals": {
+     "required": false
+    },
+    "attached": {
+     "required": false
+    },
+    "auto": {
+     "required": false
+    },
+    "channel_url": {
+     "required": false
+    },
+    "config_dir": {
+     "required": false
+    },
+    "cwd": {
+     "required": true
+    },
+    "entrypoint": {
+     "required": false
+    },
+    "harness": {
+     "required": false
+    },
+    "harness_data": {
+     "required": false
+    },
+    "id": {
+     "required": true
+    },
+    "inbox_socket": {
+     "required": false
+    },
+    "inbox_token": {
+     "required": false
+    },
+    "name": {
+     "required": false
+    },
+    "name_given": {
+     "required": false
+    },
+    "pid": {
+     "required": false
+    },
+    "start": {
+     "required": false
+    },
+    "transcript": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/rename",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "name": {
+     "required": false
+    },
+    "new_name": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/say",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "client_id": {
+     "required": false
+    },
+    "text": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/scoped-yes/revoke",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "id": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/setup",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "id": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/share",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "private": {
+     "required": false
+    },
+    "session": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/sinks",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/sinks",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/sinks/test",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/skip",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/status",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/switch",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "name": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/talk",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/voiceprint",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "device": {
+     "required": false
+    },
+    "level": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/voices",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/voices",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "favourite": {
+     "required": false
+    },
+    "language": {
+     "required": false
+    },
+    "mouth": {
+     "required": false
+    },
+    "on": {
+     "required": false
+    },
+    "pick_for": {
+     "required": false
+    },
+    "sample": {
+     "required": false
+    },
+    "voice": {
+     "required": false
+    },
+    "who": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/voices/all",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/voices/preview",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "language": {
+     "required": false
+    },
+    "speed": {
+     "required": false
+    },
+    "voice": {
+     "required": false
+    },
+    "who": {
+     "required": false
+    }
+   }
+  }
+ ]
+}

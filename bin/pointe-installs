@@ -6,14 +6,16 @@
 #   clone       anything else: a git checkout, a worktree, a test's copy. Never chosen over the copy that runs it.
 # When the plugin and the standalone install are both here, the newer version wins (the standalone one on a tie):
 # ~/.local/bin/pointe runs it (bin/link-pointe) and a start from the other one hands over to it (bin/voice-daemon).
-# Usage: pointe-installs list | newest | kind [ROOT] | version [ROOT] | stale | advise
+# Usage: pointe-installs list | newest | kind [ROOT] | version [ROOT] | plugins | stale | advise
 #   list      one line per installed copy, newest first: kind, version, root (tab-separated)
-#   newest    the root of the copy that wins; exit 1 when nothing is installed
+#   newest    the root of the copy that wins (beside a standalone install, never a plugin copy without its Python);
+#             exit 1 when nothing is installed
+#   plugins   each Pointe Claude Code plugin Claude Code recorded or cached, any marketplace: marketplace, root
 #   stale     each Pointe Claude Code plugin, from any marketplace, older than the newest copy: marketplace, version,
 #             root. Its /pointe:voice and hooks still run in every Claude Code session and cannot talk to the newer daemon.
 #   advise    the same, in words that say how to update or remove each one (install.sh and pointe doctor print them)
 set -euo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 POINTE_HOME="${POINTE_HOME:-$HOME/.pointe}"
 MARKER=".pointe-install"  # install.sh writes it after the release's SHA-256 matched; tests/test_install.py
 
@@ -92,6 +94,19 @@ stale() {
   return 0
 }
 
+newest() {  # the copy a start hands over to. Beside a standalone install, a plugin copy without its Python is not one:
+  # the standalone's plugin keeps its Python in ~/.pointe/.venvs, and a start there would download it into Claude
+  # Code's cache. A plugin alone still is, and so is one that has its Python (a GitHub plugin after its first start).
+  local listed kind version root
+  listed="$(list)"
+  [ -n "$listed" ] || return 1
+  while IFS=$'\t' read -r kind version root; do
+    if [ "$kind" = plugin ] && [ ! -e "$root/.venv" ] && grep -q '^standalone' <<<"$listed"; then continue; fi
+    echo "$root"; return 0
+  done <<<"$listed"
+  return 1
+}
+
 advise() {
   local newest market version root
   newest="$(list | awk -F '\t' 'NR == 1 { print $2 }')"
@@ -112,10 +127,11 @@ advise() {
 
 case "${1:-list}" in
   list)    list ;;
-  newest)  root="$(list | awk -F '\t' 'NR == 1 { print $3 }')"; [ -n "$root" ] && echo "$root" ;;
+  newest)  newest ;;
   kind)    kind_of "${2:-$HERE}" ;;
   version) version_of "${2:-$HERE}" ;;
+  plugins) plugins ;;
   stale)   stale ;;
   advise)  advise ;;
-  *)       echo "usage: pointe-installs list | newest | kind [ROOT] | version [ROOT] | stale | advise" >&2; exit 2 ;;
+  *)       echo "usage: pointe-installs list | newest | kind [ROOT] | version [ROOT] | plugins | stale | advise" >&2; exit 2 ;;
 esac

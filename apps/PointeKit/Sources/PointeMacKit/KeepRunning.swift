@@ -8,6 +8,9 @@ public enum KeepRunning {
     /// The launch agent's label and file (apps/macos/LaunchAgents), and the job `voice-daemon ensure` starts through.
     public static let label = "io.ballerine.pointe.daemon"
     public static let plistName = "\(label).plist"
+    /// `pointe uninstall` starts the app's executable with this before it deletes the app (pointe/footprint.py): Open at
+    /// login and Keep Pointe running are unregistered, so System Settings no longer lists them, and the app exits at once.
+    public static let unregisterFlag = "--unregister-login-items"
     /// The line in bin/voice-daemon of a copy that has `serve`. An older copy would answer launchd with a usage error,
     /// a non-zero exit, and launchd would start it again every ThrottleInterval.
     public static let capability = "# capability: serve"

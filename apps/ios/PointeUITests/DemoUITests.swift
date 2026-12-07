@@ -46,7 +46,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(NSPredicate(format: "label CONTAINS %@", "Focused on docs").wait(for: line, timeout: 5), "a chip focuses: \(line.label)")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "All sessions")).firstMatch.tap()
         XCTAssertTrue(NSPredicate(format: "NOT (label CONTAINS %@)", "Focused on").wait(for: line, timeout: 5), "All goes back: \(line.label)")
-        XCTAssertTrue(app.buttons["All sessions, orchestrator mode, on"].exists)
+        XCTAssertTrue(app.buttons["All sessions mode, on"].exists)
 
         app.buttons["Type"].tap()
         let field = app.descendants(matching: .any)["typeField"].firstMatch

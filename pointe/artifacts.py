@@ -47,8 +47,11 @@ _FAIL_LINE = re.compile(r"AssertionError|^E\s{2,}|\bFAILED\b|--- FAIL|\bFAIL\b|\
 _PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-][\w.-]*\.(?:py|ts|tsx|js|jsx|mjs|cjs|go|rb|rs|java|kt|swift|c|h|cc|cpp|"
                    r"cs|php|json|yaml|yml|toml|sql|sh|md|html|css|scss|vue|svelte))\b")
 # Secret-looking names (any folder or the file): the plan's list plus the usual credential stores.
+# `*auth*` only as a data file: auth.py and oauth/flow.go are code about signing in, and are shown.
 _SECRET_NAMES = (".env*", "*.pem", "*secret*", "*key*", "id_*", "*credential*", "*password*", "*.p12", "*.pfx",
-                 "*.keystore", "*.jks", "*.kdbx", "*.ovpn", ".netrc", ".npmrc", ".pgpass", "*.gpg", "*.asc")
+                 "*.keystore", "*.jks", "*.kdbx", "*.ovpn", ".netrc", ".npmrc", ".pgpass", "*.gpg", "*.asc",
+                 "*token*", "*auth*.json", "*auth*.y*ml", "*auth*.toml", "*auth*.ini", "*auth*.conf", "*auth*.txt",
+                 "*htpasswd*", "*.tfstate", "*.tfstate.*", "*.tfvars")
 
 
 # ---------- collecting a turn ----------
@@ -246,10 +249,8 @@ def safe_command(command: str) -> str:
 # ---------- rendering ----------
 
 def _git(cwd: str, *args: str) -> subprocess.CompletedProcess:
-    """A repo's own config can run code (core.fsmonitor), and any folder may register: that code gets no keys."""
-    env = {k: v for k, v in childenv.child_env().items() if not k.startswith("GIT_")}
-    return subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", *args], cwd=cwd, env=env,
-                          capture_output=True, timeout=GIT_TIMEOUT)
+    """An agent can write the repository's config: none of its commands run (childenv.git_argv)."""
+    return subprocess.run(childenv.git_argv("-c", "core.quotepath=false", *args), cwd=cwd, env=childenv.git_env(), capture_output=True, timeout=GIT_TIMEOUT)
 
 
 def _diff(path: str, cwd: str, now_text: str) -> str | None:

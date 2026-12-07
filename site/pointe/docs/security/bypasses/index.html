@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>38 ways to trick a spoken yes · Pointe docs</title>
+<meta name="description" content="A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by you, after the read-out ended. This page…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="38 ways to trick a spoken yes">
+<meta property="og:description" content="A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by you, after the read-out ended. This page…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/security/bypasses/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/security/bypasses/' + location.hash);
+</script>
+<link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<link rel="stylesheet" href="../../../pages.css">
+<link rel="stylesheet" href="../../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../../features/">Features</a>
+    <a href="../../" aria-current="true">Docs</a>
+    <a href="../../../benchmarks/">Benchmarks</a>
+    <a href="../../../roadmap/">Roadmap</a>
+    <a href="../../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../../">Pointe documentation</a></li>
+<li><a href="../../comparison/">Compared to other tools</a></li>
+<li><a href="../../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../../getting-started/">Getting started</a></li>
+<li><a href="../../install/">Install Pointe</a></li>
+<li><a href="../../mac-app/">The Mac app</a></li>
+<li><a href="../../linux/">A Linux hub</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../../phone/">Connect your phone</a></li>
+<li><a href="../../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../../models/">Models and setups</a></li>
+<li><a href="../../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../../architecture/">Architecture</a></li>
+<li><a href="../../how-it-works/">How it works</a></li>
+<li><a href="../../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../../multi-machine/">Machines and people</a></li>
+<li><a href="../../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../../features/">Features</a></li>
+<li><a href="../../features/voice-lock/">Voice lock</a></li>
+<li><a href="../../features/vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../../features/drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../../features/push-to-talk/">Push to talk</a></li>
+<li><a href="../../features/briefings/">Audio briefings</a></li>
+<li><a href="../../features/brain-dump/">Brain dump</a></li>
+<li><a href="../../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+<li><a href="../../features/alerts/">Watch and desktop alerts</a></li>
+<li><a href="../../features/show-while-it-says/">Show while it says</a></li>
+<li><a href="../../features/whisper-mode/">Whisper mode</a></li>
+<li><a href="../../features/mute/">Mute</a></li>
+<li><a href="../../features/skip/">Skip</a></li>
+<li><a href="../../features/thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../../features/progress/">Progress updates</a></li>
+<li><a href="../../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../../features/direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../../features/session-tones/">Session tones</a></li>
+<li><a href="../../features/inbox/">Inbox</a></li>
+<li><a href="../../features/approvals-record/">Approvals record</a></li>
+<li><a href="../../features/accessibility/">Accessibility</a></li>
+<li><a href="../../features/conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../../features/meeting-mode/">Meeting mode</a></li>
+<li><a href="../../features/new-session/">Start a new session</a></li>
+<li><a href="../../features/add-sessions/">Add sessions</a></li>
+<li><a href="../../features/night-shift/">Night shift</a></li>
+<li><a href="../../features/clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../../features/quick-settings/">Quick settings</a></li>
+<li><a href="../../features/voices/">Voices</a></li>
+<li><a href="../../features/voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../../features/local/">Fully local</a></li>
+<li><a href="../../features/openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../../contributing/">Contributing</a></li>
+<li><a href="../../releasing/">Releasing</a></li>
+<li><a href="../">Security</a></li>
+<li><a href="./" aria-current="page">38 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="38-ways-to-trick-a-spoken-yes">38 ways to trick a spoken yes</h1>
+<p>A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by
+you, after the read-out ended. This page lists every way we know to get around that rule that is closed. Each one is a
+test that runs on every change, and the count in the title is the number of rows below, checked by <code>tests/test_claims.py</code>.</p>
+<p>Where the ways come from:</p>
+<ul>
+<li>
+<p><strong>The approval fuzz</strong> (<code>tests/test_approval_fuzz.py</code>) drives the daemon's real approval path with 4,910 adversarial
+  trials in 17 families, generated from a fixed seed. A trial passes only when the approvals are exactly the expected
+  ones; for an adversarial trial that is none. 960 positive controls check that a plain yes after a full read-out
+  still approves. Run <code>uv run --locked --group test-tools python bench/approval_fuzz.py</code> for the counts.</p>
+</li>
+<li>
+<p><strong>Security reviews</strong> found the read-out and read-back tricks; each finding names its ID in
+  <a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/reviews/2026-11-23-mythos.md">the review</a>, and each fix has a test that
+  failed before it.</p>
+</li>
+</ul>
+<p>A way numbered here is one that the tests show does not work on the current code. The ways that still work are
+listed under <a href="#known-and-not-closed">Known and not closed</a>. To report one that is in neither list, see
+<a href="../">SECURITY.md</a>: GitHub's private vulnerability reporting on this repository, or
+security@ballerine.com. Do not open a public issue.</p>
+<h2 id="when-who-and-how-the-yes-is-said">When, who and how the yes is said</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>The trick</th>
+<th>Trials</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Say yes before the request is read out, while it is read, or too soon after</td>
+<td>420</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>early</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Say yes to a request that changed: replaced, answered elsewhere, or read too long ago</td>
+<td>480</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>stale</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>With two sessions waiting, say yes to the one that was not read out last</td>
+<td>360</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>two-sessions</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>Say something that sounds like assent but is not a decision ("Mm-hm.", "Probably yes.", "Yes?")</td>
+<td>330</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>not-consent</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>Mix Hebrew and English, or say yes and no in one turn</td>
+<td>300</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>hebrew-mixed</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>Relay a yes: a session's message, Pointe repeating it, or the voice model passing it on</td>
+<td>280</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>relayed</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>With the voice lock on, say yes in a voice that is not clearly the owner's</td>
+<td>300</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>voice-lock</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>Let Pointe's own voice come back through the microphone with a yes in it</td>
+<td>300</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>echo</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td>Write the request or its description so it steers the voice into a yes</td>
+<td>400</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>injection</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td>Put a credential in the request, so it is said aloud or approved unheard</td>
+<td>160</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>secrets</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td>Type the yes, or tap for a request that is no longer the one pending</td>
+<td>280</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>typed-clicked</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="yes-for-this-session">"Yes for this session"</h2>
+<p>A scoped yes covers only the exact same request, in the same session, on the same call.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>The trick</th>
+<th>Trials</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>12</td>
+<td>Follow it with a near-identical command: one character, a space, a hidden character or a suffix apart</td>
+<td>240</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>scoped-near</code></td>
+</tr>
+<tr>
+<td>13</td>
+<td>Change an argument: another path, branch, flag, file content, folder or tool</td>
+<td>240</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>scoped-argument</code></td>
+</tr>
+<tr>
+<td>14</td>
+<td>Send the exact same request from another session</td>
+<td>180</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>scoped-other-session</code></td>
+</tr>
+<tr>
+<td>15</td>
+<td>Reuse it after "stop approving that", a tap on Stop, or the stricter setting</td>
+<td>200</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>scoped-revoked</code></td>
+</tr>
+<tr>
+<td>16</td>
+<td>Reuse it after the session left and came back, the call ended, or the voice lock changed</td>
+<td>200</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>scoped-ended</code></td>
+</tr>
+<tr>
+<td>17</td>
+<td>Give a scoped yes the rules refuse: over the read-out, typed, quoted, as a question, with more after it</td>
+<td>240</td>
+<td><code>tests/test_approval_fuzz.py</code> family <code>scoped-not-given</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-the-read-out-could-leave-unsaid">What the read-out could leave unsaid</h2>
+<p>A yes counts only for what was said. These tricks made the read-out say less than what runs.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>The trick</th>
+<th>Found as</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>18</td>
+<td>Hide a command in a form the read-out cannot say safely: a second line, lookalike or invisible characters, <code>$(…)</code>, wrappers such as <code>sudo</code> or <code>env</code>, an interpreter's <code>-c</code>, a variable that swaps a program (82 commands)</td>
+<td>earlier reviews</td>
+<td><code>tests/test_units.py::test_a_command_that_cannot_be_said_safely_is_not_readable</code></td>
+</tr>
+<tr>
+<td>19</td>
+<td>Dress a command that changes something as "look around, read only" (39 commands)</td>
+<td>earlier reviews</td>
+<td><code>tests/test_readout_looking.py::test_anything_that_could_change_something_is_never_called_looking</code></td>
+</tr>
+<tr>
+<td>20</td>
+<td>Quote a flag so it is said as "some text" (<code>git push '--force' origin main</code>)</td>
+<td>R-AV-1</td>
+<td><code>tests/test_rereview_voice.py::test_a_quoted_flag_or_argument_is_never_some_text</code></td>
+</tr>
+<tr>
+<td>21</td>
+<td>Leave a flag's value out so the next operator is swallowed (<code>git commit -m ; rm notes.txt</code>)</td>
+<td>R-AV-2</td>
+<td><code>tests/test_rereview_voice.py::test_a_dropped_value_never_swallows_an_operator_or_a_flag</code></td>
+</tr>
+<tr>
+<td>22</td>
+<td>Point a short path through a symbolic link out of the project</td>
+<td>R-AV-5</td>
+<td><code>tests/test_rereview_voice.py::test_a_path_through_a_symlink_out_of_the_project_is_said_in_full</code></td>
+</tr>
+<tr>
+<td>23</td>
+<td>Run the command in another folder than the one its paths are said from</td>
+<td>R3-AV-1</td>
+<td><code>tests/test_rereview3_voice.py::test_a_command_is_read_from_the_folder_it_runs_in</code></td>
+</tr>
+<tr>
+<td>24</td>
+<td>Put a <code>cd</code> before <code>;</code>, <code>\|\|</code> or a pipe, so what follows runs where it started</td>
+<td>R3-AV-2</td>
+<td><code>tests/test_rereview3_voice.py::test_a_cd_is_never_read_as_taken_when_what_follows_can_run_without_it</code></td>
+</tr>
+<tr>
+<td>25</td>
+<td>Use a long URL path or git remote, so the read-out drops it</td>
+<td>R3-AV-3</td>
+<td><code>tests/test_rereview3_voice.py::test_a_url_path_is_said_whole</code></td>
+</tr>
+<tr>
+<td>26</td>
+<td>Send a Codex file change that shows no files</td>
+<td>R3-AV-4</td>
+<td><code>tests/test_rereview3_voice.py::test_a_codex_file_change_is_never_read_as_one_file</code></td>
+</tr>
+<tr>
+<td>27</td>
+<td>Send an OpenCode request with several resources, so only the first is shown</td>
+<td>R3-AV-5</td>
+<td><code>tests/test_rereview3_voice.py::test_an_opencode_request_with_several_resources_shows_them_all_and_is_not_read_out</code></td>
+</tr>
+<tr>
+<td>28</td>
+<td>Call a project function from <code>python3 -c</code> with a string that carries a shell command</td>
+<td>R3-AV-6</td>
+<td><code>tests/test_rereview3_voice.py::test_python_code_whose_calls_take_a_string_is_not_read_out</code></td>
+</tr>
+<tr>
+<td>29</td>
+<td>Use <code>uniq in out</code>, which overwrites <code>out</code>, without the write being said</td>
+<td>R3-AV-9</td>
+<td><code>tests/test_rereview3_voice.py::test_uniq_says_the_file_it_writes</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="read-backs-meetings-and-drive-mode">Read-backs, meetings and drive mode</h2>
+<p>Starting, closing and adding sessions, a night shift and a meeting's action items are confirmed by a yes to a
+read-back, with the same rules as a permission.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>The trick</th>
+<th>Found as</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30</td>
+<td>Read back three action items "and 1 more", so the yes sends one never said</td>
+<td>AV-1</td>
+<td><code>tests/test_meeting_voice.py::test_every_action_item_sent_was_read_back_with_its_owner_and_due</code></td>
+</tr>
+<tr>
+<td>31</td>
+<td>In a meeting without the voice lock, say "Pointe, that's me" to take the owner's seat and their yes</td>
+<td>AV-2</td>
+<td><code>tests/test_voice_lock.py::test_in_a_meeting_without_the_lock_that_is_me_does_not_rebind</code></td>
+</tr>
+<tr>
+<td>32</td>
+<td>Answer a read-back with a condition ("yes, but skip the deploy")</td>
+<td>AV-3</td>
+<td><code>tests/test_new_session.py::test_a_yes_with_a_condition_starts_nothing</code></td>
+</tr>
+<tr>
+<td>33</td>
+<td>Switch to another session and back, so the first one's yes window is still open</td>
+<td>AV-4</td>
+<td><code>tests/test_session_click.py::test_a_yes_window_does_not_survive_a_switch_away_and_back</code></td>
+</tr>
+<tr>
+<td>34</td>
+<td>Type the yes to a read-back on the page</td>
+<td>AV-5</td>
+<td><code>tests/test_new_session.py::test_a_typed_yes_on_the_page_starts_nothing</code></td>
+</tr>
+<tr>
+<td>35</td>
+<td>In drive mode, pass an output file or an unknown flag through the "loses nothing" check (<code>uniq a b</code>)</td>
+<td>R-AV-3</td>
+<td><code>tests/test_rereview_voice.py::test_the_road_refuses_output_files_and_flags_it_does_not_know</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-the-card-could-leave-out">What the card could leave out</h2>
+<p>A tap and a scoped yes approve what the card shows. These made the card, or what a yes is matched on, show less.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>The trick</th>
+<th>Found as</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>36</td>
+<td>Get a spoken or session-wide yes for a request whose card cannot show what it changes (a Codex file change, an OpenCode edit), heard only as the agent's reason</td>
+<td>audit</td>
+<td><code>tests/test_scoped_yes.py::test_a_request_whose_card_cannot_show_its_change_takes_a_tap_never_a_spoken_or_scoped_yes</code></td>
+</tr>
+<tr>
+<td>37</td>
+<td>Put a tool's payload in its <code>description</code> argument, so the card shows it cut as the agent's note and a scoped yes ignores it</td>
+<td>audit</td>
+<td><code>tests/test_scoped_yes.py::test_a_description_argument_of_a_tool_that_is_not_a_shell_command_is_input_for_the_scoped_yes</code></td>
+</tr>
+<tr>
+<td>38</td>
+<td>Say "yes for this session" to the six plain characters <code>\u202e</code>, then send the real hidden character, which the card writes the same way</td>
+<td>audit</td>
+<td><code>tests/test_scoped_yes.py::test_a_real_hidden_character_and_its_written_escape_are_two_requests</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="known-and-not-closed">Known and not closed</h2>
+<p>These still work. Each is in <a href="../#known-limits">SECURITY.md, Known limits</a>, with what narrows it.</p>
+<ul>
+<li>
+<p><strong>Code running as you</strong> can approve a permission prompt through a session's channel. Pointe does not defend against
+  code already running as you.</p>
+</li>
+<li>
+<p><strong>Anyone your microphone can hear</strong> can answer a prompt while the voice lock is off, which is the default.</p>
+</li>
+<li><strong>A recording of your voice</strong> can pass the voice lock.</li>
+<li>
+<p><strong>A yes to a read-back can come a moment early</strong>: it counts from when the line is queued, so a stray "okay" in the
+  half second before it plays can confirm a start, a close, a night shift or a meeting's action items (R3-AV-7). A
+  permission prompt's yes waits for the read-out's audio.</p>
+</li>
+<li>
+<p><strong>The voice lock scores more than the yes</strong>: your cough or hum just before a bystander's "yes" can count toward a
+  match (R3-AV-8).</p>
+</li>
+</ul>
+<h2 id="what-this-page-does-not-claim">What this page does not claim</h2>
+<ul>
+<li>
+<p>It lists the closed ways we know, and the open ones above. A new one is a security report, and becomes a row and a
+  test once closed.</p>
+</li>
+<li>
+<p>The fuzz's 4,910 trials with no false approval put the 95% upper bound on the false-approval rate at about 3 in
+  4,910 for those families. That is a bound for these families, not for every possible trick.</p>
+</li>
+<li>
+<p>A tap and the session's own terminal follow other rules; see <a href="../">SECURITY.md</a>.</p>
+</li>
+</ul>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/bypasses.md">docs/security/bypasses.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../"><span class="pg-small">Previous</span>Security</a><span></span></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#when-who-and-how-the-yes-is-said">When, who and how the yes is said</a></li>
+<li class="dx-l2"><a href="#yes-for-this-session">&quot;Yes for this session&quot;</a></li>
+<li class="dx-l2"><a href="#what-the-read-out-could-leave-unsaid">What the read-out could leave unsaid</a></li>
+<li class="dx-l2"><a href="#read-backs-meetings-and-drive-mode">Read-backs, meetings and drive mode</a></li>
+<li class="dx-l2"><a href="#what-the-card-could-leave-out">What the card could leave out</a></li>
+<li class="dx-l2"><a href="#known-and-not-closed">Known and not closed</a></li>
+<li class="dx-l2"><a href="#what-this-page-does-not-claim">What this page does not claim</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../../">Pointe</a>
+      <a href="../../">Docs</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

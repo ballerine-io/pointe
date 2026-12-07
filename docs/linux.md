@@ -6,7 +6,8 @@ that hub's voice ([Machines](multi-machine.md)).
 
 **What is tested on Linux.** On every push, CI installs the release as a hub on Ubuntu 24.04 (`.github/workflows/test.yml`).
 `linux-hub` checks that its health, status and page answer, and that a key saved in a real login keyring (gnome-keyring)
-is read back by a hub started with no key in its environment; with no key there, the same hub does not start.
+is read back by a hub started with no key in its environment; with no key anywhere, the same hub starts without a voice,
+says Add a voice, answers its status and inbox, and refuses only a call.
 `linux-hub-e2e` (`tests/e2e/linux_hub/driver.py`) runs the hub with stand-ins for the speech, model and voice vendors
 and drives it through its page in headless Chrome: a call from the page, a Linux node paired with `pointe node join`
 and the invite the page shows, two Claude Code sessions that join (one through the node), typed sends to both, a
@@ -53,6 +54,10 @@ the keyring each time it starts. `pointe uninstall` removes it.
 
 The login keyring is open while you are logged in to the desktop (GNOME, KDE and others run a Secret Service). Over SSH
 it works while you are also logged in at the desktop. A locked keyring cannot be read, and Pointe does not wait for it.
+`secret-tool` answers a locked keyring and a missing key the same way (no key, exit 1), so on Linux a locked keyring
+usually shows as no key: Pointe says **Add a voice**, not "can't read its key" as on a Mac. Only an unlock prompt left
+unanswered past the read's time limit shows as "can't read its key". Unlock the keyring and start a call (or
+`pointe restart`) before you save the key again.
 
 **With no keyring** (a server with no desktop, CI), give the key in the environment of the one command that starts
 Pointe, from your own secret store:
@@ -206,7 +211,9 @@ screens, what each person hears and the limits: [Machines and people](multi-mach
   by hand ([Local](features/local.md)); not measured.
 - **The page and the CLI say "Mac"** in many places. On a Linux hub they mean this machine.
 - **No Mac app, and the iPhone app is built on a Mac.** The phone's browser needs nothing built.
-- **Idle and power checks** (sleep, battery) are macOS only; on Linux they are off.
+- **Idle time** (whether you are at the keyboard) is read on macOS only. Power works on Linux: during a call from
+  another device, on AC power, the hub holds off sleep with `systemd-inhibit` where it is installed
+  ([Lid closed, and a Mac at home](lid-and-home.md#what-pointe-keeps-awake)).
 - **Nothing starts at login.** `pointe open` or `/pointe:voice` starts the hub when needed.
 - **No reopening a recent session.** Add sessions on a Linux hub joins sessions that are open; it does not offer to
   reopen one from this week, as a Mac does. Run `claude --resume` in the session's folder yourself:

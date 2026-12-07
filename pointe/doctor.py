@@ -96,18 +96,35 @@ NO_KEY_ELSEWHERE = """On Linux, pointe key <vendor> asks in the terminal with hi
 store: GOOGLE_API_KEY="$(<command that prints it>)" pointe restart (or OPENAI_API_KEY, ANTHROPIC_API_KEY,
 SONIOX_API_KEY, ELEVENLABS_API_KEY); never in a file (docs/linux.md). Or no key at all: `pointe local` runs every model
 on an Apple-silicon Mac, and nothing leaves it (docs/features/local.md)."""
-NO_KEY = f"""No model key yet. {NO_KEY_ABOUT}
+
+
+def key_how(vendor: str) -> str:
+    """What `pointe key <vendor>` does on this machine: a Mac window and the Keychain, or the terminal and the login
+    keyring (keys.save_linux). A clean install on Linux was told of "a Mac window" and "your Keychain"."""
+    if sys.platform == "darwin":
+        return f"opens {vendor}'s key page and a Mac window, checks the new key and restarts Pointe"
+    return f"asks for the {vendor} key in the terminal with hidden typing, checks it, keeps it in your login keyring and restarts Pointe"
+
+
+def no_key() -> str:
+    how = ("opens Google's key page and a Mac window; the key goes straight to your Keychain, never into a file\n"
+           "                  or this chat." if sys.platform == "darwin" else
+           "asks for the key in the terminal with hidden typing and keeps it in your login keyring, never in a\n"
+           "                  file or this chat.")
+    return f"""No model key yet. {NO_KEY_ABOUT}
 
   In Claude Code: /pointe:setup compares the vendors and saves each key for you.
   Or yourself:    {POINTE} key gemini
-                  opens Google's key page and a Mac window; the key goes straight to your Keychain, never into a file
-                  or this chat. Get one at https://aistudio.google.com/apikey
+                  {how} Get one at https://aistudio.google.com/apikey
 
 {NO_KEY_ELSEWHERE}"""
 
 
-def preflight() -> int:
-    """Run before the daemon starts: a missing key is reported here, in words, not as a daemon that died."""
+def preflight(restart: bool = False) -> int:
+    """Run before the daemon starts. A missing key is a step, said here in words: Pointe starts without a voice, and the
+    page, the inbox, holds and alerts work; only a call waits for the key. `restart`: a running Pointe is to be replaced
+    (`pointe restart`), and a setup that cannot talk would replace a working voice with none, so a missing key fails.
+    A refused key, or a setting that cannot run, fails either way."""
     if vendors.local_only() and not local.answering():
         print(f"Fully local mode is on, but the local text model does not answer at "
               f"{vendors.config().get('local_url') or local.url()}. Start it: pointe local start (or run pointe local).")
@@ -120,20 +137,36 @@ def preflight() -> int:
         for note in resolved.notes:
             print(note)
         return check_keys(resolved)
-    except SystemExit as e:
-        present = {v for v in vendors.KEYS if vendors.has(v)}
-        chosen = setups.chosen(vendors.config())
-        status = vendors.key_status(present, vendors.voice_local(), chosen)
-        if not present and chosen is None:
-            print(NO_KEY)
-        elif status["needed"]:
-            print(f"{status['line']}\n  Fix it: pointe key {status['fix']} (opens the key page and a Mac window, and checks the "
-                  f"key), or /pointe:setup in Claude Code. The full path: {POINTE}\n\nWhat do I need? "
-                  f"{textwrap.fill(vendors.WHAT_YOU_NEED, 100)}\n{textwrap.fill(vendors.WHY_KEYS, 118)}\n"
-                  "pointe doctor shows each role.")
-        else:
-            print(f"{e}\n\npointe doctor shows each role.")
+    except vendors.MissingKey as e:
+        missing = e  # a first run: a step, below
+    except vendors.KeyUnreadable as e:
+        print(vendors.unreadable_voice(e)["line"])
+        return 1 if restart else 0
+    except SystemExit as e:  # a setting that cannot run: never passes for a missing key
+        print(f"{e}\n\npointe doctor shows each role.")
         return 1
+    try:
+        with vendors.strict_reads():
+            present = {v for v in vendors.KEYS if vendors.has(v)}
+    except vendors.KeyUnreadable as e:
+        print(vendors.unreadable_voice(e)["line"])
+        return 1 if restart else 0
+    chosen = setups.chosen(vendors.config())
+    status = vendors.key_status(present, vendors.voice_local(), chosen)
+    if not status["fix"]:  # a role chosen by hand whose key is not there: the setting says which
+        print(f"{missing}\n\npointe doctor shows each role.")
+        return 1
+    print(("The new setup has no voice. " if restart else "Pointe starts without a voice. ")
+          + f"{vendors.add_voice_command(status['fix'])} ({vendors._a(setups.NAMES[status['fix']])} key to talk)."
+          + ("" if restart else f" {vendors.WITHOUT_A_VOICE.replace('without it', 'meanwhile')}") + "\n")
+    if not present and chosen is None:
+        print(no_key())
+    else:
+        print(f"{status['line']}\n  Fix it: pointe key {status['fix']} ({key_how(status['fix'])}"
+              f"), or /pointe:setup in Claude Code. The full path: {POINTE}\n\nWhat do I need? "
+              f"{textwrap.fill(vendors.WHAT_YOU_NEED, 100)}\n{textwrap.fill(vendors.WHY_KEYS, 118)}\n"
+              "pointe doctor shows each role.")
+    return 1 if restart else 0
 
 
 def check_keys(resolved) -> int:
@@ -153,8 +186,7 @@ def check_keys(resolved) -> int:
         results = dict(zip(used, pool.map(keys.check, used)))
     refused = [v for v, (ok, _) in results.items() if ok is False]
     for vendor in refused:
-        print(f"{results[vendor][1]}\n  Fix it: pointe key {vendor} (opens {vendor}'s key page and a Mac window, checks the "
-              "new key and restarts Pointe), or /pointe:setup in Claude Code.")
+        print(f"{results[vendor][1]}\n  Fix it: pointe key {vendor} ({key_how(vendor)}), or /pointe:setup in Claude Code.")
     return 1 if refused else 0
 
 
@@ -216,6 +248,16 @@ def install_lines() -> list[str]:
     return lines
 
 
+def footprint_lines() -> list[str]:
+    """What Pointe placed outside its folder: the list `pointe footprint` shows and `pointe uninstall` removes."""
+    import footprint
+
+    try:
+        return footprint.summary()
+    except (OSError, ValueError, KeyError) as e:
+        return [f"  not read ({type(e).__name__}): pointe footprint says more"]
+
+
 def state_dir() -> Path:
     return Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
 
@@ -235,6 +277,11 @@ def running_status() -> dict | None:
     except (OSError, ValueError):
         return None
     return got if isinstance(got, dict) else None
+
+
+def running_line(running: dict) -> str:
+    said = running.get("problem") or ("no voice yet" if running.get("no_voice") else "no problem reported")
+    return f"Running Pointe {running.get('version') or ''}".rstrip() + f": {said}"
 
 
 def phone_port() -> int:
@@ -332,7 +379,7 @@ def verdict(problems: int, status: dict, setup, refused: list[str], faults: list
     if refused:
         vendor = refused[0]
         return [f"Pointe is not ready: the {NAMES.get(vendor, vendor)} key was refused.",
-                f"Fix: pointe key {vendor}   (opens {vendor}'s key page and a Mac window, checks the new key)"]
+                f"Fix: pointe key {vendor}   ({key_how(vendor)})"]
     if faults:
         kind, vendor = faults[0]
         if kind == "lost":
@@ -342,8 +389,7 @@ def verdict(problems: int, status: dict, setup, refused: list[str], faults: list
     if status["fix"]:
         vendor = status["fix"]
         where = f" (get one: {keys_where(vendor)})" if keys_where(vendor) else ""
-        return [f"Pointe is not ready: it needs {'an' if vendor in ('anthropic', 'openai', 'elevenlabs') else 'a'} "
-                f"{setups.NAMES[vendor]} key.", f"Fix: pointe key {vendor}{where}",
+        return [f"Pointe is not ready to talk. Add a voice: {vendors._a(setups.NAMES[vendor])} key.", f"Fix: pointe key {vendor}{where}",
                 "In Claude Code, /pointe:setup does this for you. Other setups: pointe setup"]
     return ["Pointe is not ready: see the roles below.", "Fix: pointe setup, or /pointe:setup in Claude Code."]
 
@@ -356,7 +402,7 @@ def keys_where(vendor: str) -> str:
 
 def main() -> int:
     if "--preflight" in sys.argv:
-        return preflight()
+        return preflight(restart="--restart" in sys.argv)
     if (node := node_lines()) is not None:
         print("\n".join(node))
         return 0 if node[0].startswith("Pointe is ready") else 1
@@ -372,6 +418,8 @@ def _details() -> tuple:
     live, problems, refused, faults = "--live" in sys.argv, 0, [], []
     print("\nInstalled:")
     print("\n".join(install_lines()))
+    print("\nFootprint:")
+    print("\n".join(footprint_lines()))
     print("\nCoding agents:")
     print("\n".join(harnesses_here()))
     present = {v for v in vendors.KEYS if vendors.has(v)}
@@ -440,8 +488,7 @@ def _details() -> tuple:
             refused.append(seen["vendor"])
         elif (seen := running.get("vendor_fault")) and seen.get("kind") in ("quota", "rate", "down", "lost"):
             faults.append((seen["kind"], seen.get("vendor") or ""))
-        print(f"Running Pointe {running.get('version') or ''}".rstrip() + ": "
-              + (running.get("problem") or "no problem reported"))
+        print(running_line(running))
     elif not live and not vendors.local_only() and chosen:
         # Not running: the start's own check, one tiny call per key, so a refused key is not "ready" while the start
         # refuses it. Offline or a vendor not answering stays unknown, as at the start.

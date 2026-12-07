@@ -1,7 +1,8 @@
 # Security
 
 Report a vulnerability through GitHub's private vulnerability reporting on this repository, or by email to
-security@ballerine.com. Do not open a public issue.
+security@ballerine.com. Do not open a public issue. The ways to trick a spoken yes that we know of, each with the test
+that tries it, are in [docs/security/bypasses.md](docs/security/bypasses.md).
 
 ## What Pointe is
 
@@ -65,12 +66,15 @@ With the default brain, a permission prompt is approved only when all of these h
   project is said in full. Anything else
   (unknown programs or flags, `$`, backticks, globs, braces, subshells, heredocs, several lines, wrappers such as `sudo`
   or `env`, `VAR=` other than a few harmless ones, more than 25 words, or a credential-like value such as a key, a
-  token or `password=`: `readout.redact`) has no short form. Two adversarial reviews found 24
-  ways around earlier versions; each is now a test. File tools are read as their path. The line ends in "Should it?",
+  token or `password=`: `readout.redact`) has no short form. Each way around this found so far is a test, listed in
+  [38 ways to trick a spoken yes](docs/security/bypasses.md). File tools are read as their path. The line ends in "Should it?",
   with no consent word, so it cannot come back through the speakers as a yes.
-- Everything can be approved by voice, and nothing that was not said in full (Pointe's rule since 0.8.4). One
-  exception: a session on another machine whose read-out is over 1000 characters is approved by a tap only
-  (`hub_nodes.MAX_READABLE_CHARS`). A request
+- Everything can be approved by voice, and nothing that was not said in full (Pointe's rule since 0.8.4). Two
+  exceptions take a tap only: a session on another machine whose read-out is over 1000 characters
+  (`hub_nodes.MAX_READABLE_CHARS`), and a request whose card cannot show everything a yes grants, as its agent's
+  adapter says (`shows_everything`: a Codex file change, an OpenCode edit or shell command; see [Approvals with no
+  call](#approvals-with-no-call)). These have no read-out on a call either, on this Mac, on another machine or for a
+  person on this machine, so no spoken or session-wide yes approves them. A request
   with no short form is read word for word (`guards.verbatim_request`): "run, word for word:" and the exact command, or
   each argument of another tool, with format and control characters named ("hidden character 202E"), in parts of 18
   words with a pause between. A yes after it approves exactly those words, under every rule below. A long one (over 40
@@ -99,8 +103,11 @@ With the default brain, a permission prompt is approved only when all of these h
   the session to pass the secret by reference (an environment variable or a file), which can then be read out; if the
   session does not, the request waits for a tap. A question to the user (Claude Code's AskUserQuestion, ExitPlanMode)
   takes an answer, not a yes.
-- The page, and the phone app, show the exact request with Approve and Deny. The card leads with what runs (the tool and its input); the description the session's
-  model wrote is a separate line, at most 200 characters, marked as the agent's note on the page. Format and control
+- The page, and the phone app, show the exact request with Approve and Deny. The card leads with what runs (the tool and its input),
+  every field whole: a long one scrolls in its box, with a cue to scroll, and nothing is cut. A shell command's
+  description (Claude Code's label, Codex's reason, OpenCode's message) is not what runs: it is a separate line, at most
+  200 characters, marked as the agent's note on the page. Any other tool's `description` argument is input (an issue's
+  body, an event's text): it is on the card in full, with no note, and part of what a scoped yes matches. Format and control
   characters (bidi overrides, zero-width spaces) are shown as `\uXXXX`. A request that reached Pointe cut short (a
   preview that does not parse) is marked so, and a tap can only deny it: approve it in its terminal. A tap counts only
   for the request still pending. The terminal can answer it too.
@@ -117,7 +124,9 @@ for the whole session turns it off). "Yes for this session" is a yes under every
 again, without asking, a later request of the same session that is exactly the same. What bounds it:
 
 - Exact only: the tool, the folder it runs in and the whole input, character for character, unmasked, hidden characters
-  escaped (the card's text). Never a pattern, never a similar command, never the short form the read-out says (a write
+  as they are: the card writes one as `\uXXXX`, and the six plain characters `\u202e` are another request than the
+  real U+202E. A tool's `description` argument is input, and part of it; only a shell command's
+  description, the agent's note, is not. Never a pattern, never a similar command, never the short form the read-out says (a write
   to the same file with other content is asked). A word-for-word read-out is matched on the full text too.
 - One session on one call: it belongs to the session object it was given in, so it ends when the session leaves or
   registers again under the same id, when the call ends, and when the voice lock's level changes. It lives in memory
@@ -145,6 +154,48 @@ one is read word for word.
 Text-to-speech is not a proof. It can mispronounce a command, and you may not catch a dangerous flag by ear, so the page shows
 the exact request. If you want no voice approvals, set `approvals: terminal`.
 
+### Approvals with no call
+
+With no call up, a permission request of a session on this machine waits in Pointe when one of your screens is live as
+it comes (an open Pointe page, the Mac app, the iPhone app in front), or when you turned on Hold for my phone: a Claude
+Code session running in a terminal (2.1.69 or later, not a subagent's), a Codex session (0.131.0 or later; a plain
+command, not a file change or a command that grants more than it runs) or an OpenCode session (v2.0.4 or later; not an
+edit or a shell command) ([Inbox](docs/features/inbox.md#hold-without-a-call); `pointe/presence.py` and each adapter's
+`held_without_call`, tests in `tests/test_hold_without_call.py` and `tests/test_hold_agents.py`). Otherwise it is at its
+own prompt at once, as before. What holds:
+
+- **Nothing is approved by voice**: there is no call. A tap on the page, the Mac app or the iPhone (Face ID first), or
+  `pointe approve <n>`, answers it, under every rule of a tap above: only the request still pending, only the action
+  the screen showed (its action digest; another one is refused and nothing is delivered), never one that came cut
+  short.
+- **Its own prompt still answers it.** The agent's terminal shows it all along; an answer there ends the hold and
+  clears it from every screen, and a tap that comes after it, or after the hook dropped, is refused (409). The same
+  deadline as on a call (280 seconds for Claude Code, 600 for Codex and OpenCode), then its own prompt alone. Codex
+  and OpenCode send the request to every client, the TUI too, and tell every client when one answered (read in Codex
+  0.160.0's and OpenCode v2.3.2's source; not yet checked live).
+- **Only what the card shows.** A request whose card cannot show what a yes grants is never held with no call: a
+  Codex file change; a Codex command that also grants the network, folders outside its sandbox, another environment,
+  input to a running command, or a field Pointe does not know; an OpenCode edit, whose change is only in its own
+  prompt; an OpenCode shell command, whose request names only parts of it and not its folder. On a call each of these
+  is on the card and in its action digest, and takes a tap, never a spoken or session-wide yes; an OpenCode shell
+  command is read whole from the tool call that asked, or shown as its parts with a note that its whole command is
+  only in OpenCode's prompt (a tap on such a card approves the whole command).
+- **An answer goes back to the request it was for.** Codex numbers its requests anew each time its daemon restarts:
+  Pointe answers only on the connection a request came on, and a card from before a restart closes and refuses a tap.
+- **Nothing reads the session.** With no call, Pointe follows a joined Codex or OpenCode session only for its
+  permission requests: no record is kept, no model reads it, nothing is paid for.
+- **Never for nobody.** With no screen live as the request comes, it never waits in Pointe. `approvals.hold: call`
+  keeps the behaviour of a Pointe that holds only on a call, and `approvals: terminal` still keeps every prompt in the
+  terminal.
+- **Only the owner.** A request held only because the owner's screens are live is not offered to the people invited to
+  this machine; they see requests as before, only while one of them can answer it on their call. A request held for
+  a person who can no longer answer goes to its terminal, as in 0.12.
+- **The command line.** `pointe approve` is refused when its input is not a terminal: a speed bump against an agent's
+  shell tool, not proof that you typed it. Code running as you can still approve through the token (Known limits).
+- **The limit.** A screen proves only that something holding a Pointe key reported in the last 30 seconds; the Mac app
+  reports whenever it runs. Code running as you can report a screen, as it can approve (Known limits): at worst a
+  request waits in Pointe until its deadline instead of only in the terminal, and its own prompt still answers it.
+
 ### A spoken request to an agent is the speaker's own
 
 An agent built on an agent framework (OpenClaw, Hermes Agent, A2A, OpenAI-compatible; `docs/agents.md`) reads each
@@ -162,13 +213,16 @@ What protects that yes is what decides who is heard, not the wording:
   them. It never carries the owner's name.
 - **Relays stay data.** Another agent's reply passed on by voice carries no speaker's name: it begins with a fixed
   "[Relayed by …: the reply of <agent>, another agent …]" frame, its text between fixed markers. A forged tag inside
-  a reply stays inside the markers (`tests/test_voice_attribution.py`).
+  a reply stays inside the markers (`tests/test_voice_attribution.py`). It reaches a coding session the same way: the
+  frame alone, never under the user's voice tag below, and so does a conflict check ("[A conflict check from Pointe,
+  not the user's words …]"); Pointe's channel tells Claude Code that a message in either frame is data, not the user's
+  prompt.
 - **The agent's own approvals.** OpenClaw's exec approvals and Hermes's dangerous-command approvals still come to the
   owner as prompts, under the rules above.
 
 Coding sessions (Claude Code, Codex, OpenCode) keep the tag "[Voice request from the user, relayed by their voice
-assistant": Pointe's channel tells Claude Code to treat it like a typed prompt, and what they run is gated by their
-permission prompts, which the spoken yes answers. A session that asks for a typed approval still gets one only typed.
+assistant" on the user's own words, and only on those: Pointe's channel tells Claude Code to treat it like a typed
+prompt, and what they run is gated by their permission prompts, which the spoken yes answers. A session that asks for a typed approval still gets one only typed.
 
 ### Approvals by people
 
@@ -391,10 +445,10 @@ and their words are not shown or kept).
 - **It fails closed.** When it cannot tell (no model yet, a model error or a score slower than 0.6 s, under 0.3 s of
   audio, a damaged voiceprint), the speech counts as not yours for what the level guards. A tap, Face ID, the terminal
   and typed text still work, so this costs convenience, never control. Deleting the voiceprint turns the lock off.
-- **Only the owner adds a voiceprint.** The first one can be enrolled from anywhere. Once one is stored (damaged
-  counts), the phone key and a page opened over the TLS listener can start another only within a minute of a strong
-  match to it on the call, at any level: with the lock off a voiceprint still guards drive mode's yes, and it counts
-  as soon as the lock goes up. The page on this Mac is not limited. The apps also ask for Face ID first.
+- **Only the owner adds a voiceprint.** The first one can be enrolled from any client that reaches the daemon (the
+  page, the phone key, the Mac app). Once one is stored (damaged counts), the phone key and a page opened over the TLS
+  listener can start another only within a minute of a strong match to it on the call, at any level: with the lock
+  off a voiceprint still guards drive mode's yes, and it counts as soon as the lock goes up. The page on this Mac is not limited. The apps also ask for Face ID first.
 - **Meetings.** The meeting's owner is the one whose addressed words act (end the meeting, ask a session, speak to the
   room). With a voiceprint, a turn that strongly matches it binds the owner. Without one, a label is all Pointe has, so
   only the speaker of the words that started the meeting, or a tap on "That was me", becomes the owner; "Pointe, that's
@@ -482,6 +536,12 @@ What sessions report is data for the voice model, not instructions to it:
   `security find-generic-password -s pointe.<vendor>-api-key -w` and get the key, without a prompt. Pressing Always
   Allow when macOS asks (`/pointe:setup`, step 3) also allows `security`. This is the known limit below, code running as
   you is trusted; the Keychain keeps the keys off disk in plain text and out of other users' reach.
+- The sinks' secrets (the ntfy access token, the Telegram bot token, the webhook URL and its signing secret) are
+  Keychain items too, `pointe.sink.*`, read only while their sink is on; `prefs.json` never holds them, and a log
+  names a sink and an HTTP status, never its URL. The ntfy token is kept with its server's host and deleted when the
+  server changes. The sinks' settings change only through `POST /voice/sinks` (the owner's page and app), so a page
+  opened over the private network cannot point the messages and the token elsewhere. Turning a sink off keeps its
+  secrets; Remove on the card, or `pointe uninstall`, deletes them.
 - They are not in command lines: scripts pass the token to `curl` through `--config`.
 - The page shows vendor errors with key values replaced. Logs hold an error's text as the vendor wrote it, and a
   traceback without the values of its variables: the daemon and the node turn loguru's `diagnose` off, which would
@@ -496,15 +556,19 @@ What sessions report is data for the voice model, not instructions to it:
 | What the bot says, which can quote session content | The mouth vendor |
 | What you said, each session's latest lines, goal, folder path and up to 40 file names | The gate vendor |
 | When you add sessions by voice and a few fit about as well: each one's title, folder name, age and up to 8 keywords (at most 8 sessions, never a transcript) | The gate vendor |
+| With a sink on (Settings, Alerts; each off by default): one message per thing that needs you while you are away from the computer, in fixed words with session and machine names ("billing needs approval"), plus the agent's question or command only if you add the read-out form, never anything credential-like. On ntfy.sh, anyone who knows the topic can read these. They name your sessions and machines. ntfy.sh keeps each message for hours | The ntfy server (`ntfy.sh` by default), Telegram (`api.telegram.org`) or your webhook's host. Nothing comes back: a message cannot answer anything (`pointe/sinks.py`, `tests/test_sinks.py`, [alerts.md](docs/features/alerts.md#ntfysh-is-public)) |
 
 With the microphone set to push to talk (Settings, on the page or the phone), no audio leaves your machine unless you hold
-the talk control (or toggled it on), plus 0.4 s after you let go. The daemon enforces this: it drops the audio before the
+the talk control (or toggled it on), plus 0.4 s after you let go. Only this Mac holds its press from outside the call
+(`pointe talk`, `/voice/talk`): the phone and a page over the private network get 403. They may change the setting for
+their own call, or with no call up, but not away from push to talk while the Mac itself is on the call
+(`tests/test_off_the_mac_reach.py`). The daemon enforces this: it drops the audio before the
 voice detector and every vendor, whatever a client sends. A press ends by itself after 90 s. One exception: during a
 meeting you started (it asks for consent and shows a recording indicator), the room's audio goes to the meeting's speech
 vendor without a press; talking to Pointe outside the meeting stream still needs one. On the iPhone, Talk to Pointe
 (the Action button, a Control in Control Center or on the Lock Screen, the Home Screen widget, Back Tap, Siri) is a
 press too. It opens the app, so on a locked phone iOS asks for Face ID or the passcode before anything listens; with no
-call up it starts one, to the orchestrator. The call's Live Activity on the Lock Screen (Send, Cancel, Hang up) works
+call up it starts one, on All sessions. The call's Live Activity on the Lock Screen (Send, Cancel, Hang up) works
 without unlocking while a call is up, by design: anyone next to the locked phone can send or end a press you opened. Its
 Talk opens the app, and so needs the unlock. No part of this path approves anything (`tests/test_widget.py`). Settings
 → Talk from outside the app turns the start off.
@@ -568,13 +632,20 @@ leaves it. The inventory, with each source's pin and its verification, is
 
 `~/.claude-voice` is 0700. It holds the token, the page key, session notes, `daemon.log`, and `journal.jsonl`, a full record of
 each call with what you said and session content. Every line the daemon logs has the values of the keys it holds, the
-page key and the token replaced with `[key]` before it reaches `daemon.log` or the journal (an exception's own text
+page key, the token, the phone listener's pairing secret and the Home Screen app's key replaced with `[key]` before it reaches `daemon.log` or the journal (an exception's own text
 under a traceback is not rewritten). With phone access it also holds the pairing secret, a TLS key and the
 connector's tokens. With the voice lock it holds `voiceprint/` (0700; one file per enrolled device, 0600): biometric data,
 computed and kept only on this Mac, deleted from Settings → Voice lock on the page or in the app. `models/` holds the
 speaker model. With fully local mode, `local/` holds the text-model server's environment, its log (which may hold session
 content in errors) and `config.before-local.json`, the choice `pointe local off` restores; the models themselves sit in
-the Hugging Face cache (`~/.cache/huggingface`) and Kokoro's in `~/.cache/pipecat`. The journal records an ignored utterance's length and score, never its words. `briefings.json` (0600) keeps
+the Hugging Face cache (`~/.cache/huggingface`) and Kokoro's in `~/.cache/pipecat`. The journal records an ignored utterance's length and score, never its words. `attention.jsonl` (0600, and
+`attention.jsonl.1` past 4 MB) keeps what waited for you and what became of it: names, fixed words, keyed digests, and
+for each answered request the approvals record (the request, masked as in the journal); never an agent's words or a
+meeting's. `attention.key` (0600) is the random key of those digests, made once per install. `calls/` (0700) holds one text record per call, the
+newest 100 (0600, up to 2 MB each): what you and Pointe said, each send and where it went, and each answer to a
+permission. Secret-looking values are masked (`readout.mask`) and the keys Pointe holds, the page key and the token are
+written as `[key]`; a meeting's words, and its action items read back and sent after it, only as something said or
+sent and its length. `briefings.json` (0600) keeps
 the last seven briefings, written out per session and redacted. `night-shifts.json` (0600) keeps the last seven night
 shifts: tasks, what sessions reported and any approval request they waited on, with credentials masked. `dictionary.json` (0600) holds the names you added or
 fixed (Settings → Dictionary on the page or in the app shows, edits and deletes each one); it never takes a yes, no or
@@ -907,7 +978,8 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
     never as the user's words, and it approves nothing);
   - meetings and notes: `/voice/meeting`, `/voice/meeting/transcript`, `/voice/notes`;
   - settings: `/voice/prefs` (every setting except the voice lock, which has its own route, and the folders new
-    sessions may start in, which only the Mac changes), the voice lock (`/voice/voiceprint`: enrol, delete, level), the
+    sessions may start in, which only the Mac changes; the microphone for the phone's own call or with no call up, never
+    away from push to talk while the Mac itself is on the call), the voice lock (`/voice/voiceprint`: enrol, delete, level), the
     dictionary (`/voice/dictionary`), and briefings (`/voice/briefings`, `/voice/briefings/latest`,
     `/voice/briefings/schedule`);
   - Show while it says (`/voice/artifact`), once `show.on_phone` is on;
@@ -918,6 +990,11 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
     `/voice/people/remove`, and `/voice/share` (keep a session private, or share it again), and what they may do there
     (`/voice/people/settings`: answer prompts, start sessions, how long the owner is asked first);
   - the approvals record (`/voice/approvals`: who answered which request, read only);
+  - the inbox (`/voice/inbox`: which sessions finished a turn since a time, names and times only; and what needs you
+    and what is working, as the status already says; read only);
+  - its own presence (`/voice/presence`: the app in the foreground, or leaving it; with no call, a Claude Code, Codex
+    or OpenCode request waits in Pointe while a screen is live, and its own prompt still answers it; it approves
+    nothing);
   - Stop approving on a scoped yes's line (`/voice/scoped-yes/revoke`: it only takes approval away);
   - agents (`/voice/agents`: the list, and adding one, its credential going to the machine's Keychain only;
     `/voice/agents/seen`; `/voice/agents/<name>/replies`, an agent's replies; and `/voice/agents/<name>`, taking one
@@ -951,13 +1028,20 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
   voice showed: the last ten reports' files, inside each session's
   folder only. Either way the daemon never takes a path from the caller, shows only tools that ran (never a tool still
   waiting for approval), refuses files outside the session's folder after resolving symlinks, hidden files and
-  secret-looking names (`.env*`, `*.pem`, `*secret*`, `*key*`, `id_*`, `*credential*`, ...), binary files and files over
+  secret-looking names (`.env*`, `*.pem`, `*secret*`, `*key*`, `id_*`, `*credential*`, `*token*`, `auth.json`,
+  `htpasswd`, `*.tfstate`, ...), binary files and files over
   512 kB, and masks secret-looking values (known token shapes, private keys, `name = "..."` and unquoted `name: value` for secret-like names, URL
   passwords, and the values of this machine's own key variables) in file lines, diffs, test output and commands.
   Diffs read `HEAD` with `git cat-file`, never `git diff`, so a repository's filters and diff drivers do not run.
+  An agent that may only write files can make a `.git` of its own, whose config names a command (a file-system
+  monitor, a hooks path, a promisor remote that fetches through `remote.<name>.uploadpack`). Every git Pointe runs on a
+  session's folder (this diff, the branch name, the file list for routing) runs none of them: the command line turns
+  each off, no protocol is allowed (`GIT_ALLOW_PROTOCOL` empty, which a repository's `protocol.<name>.allow` cannot
+  undo), lazy fetch is off (`GIT_NO_LAZY_FETCH`), and no system or global config is read (`childenv.git_argv`,
+  `childenv.git_env`; `tests/test_git_runs_nothing.py`).
 - **Approve needs Face ID** or the passcode in the app; deny never does. One opt-in exception: with "Approve from notifications"
   on (`alerts.watch_approve`, off by default; the app asks for Face ID to turn it on), a notification's Approve needs an
-  unlocked iPhone or a watch on the wrist instead. The daemon accepts it (`via: "notification"`) only for a request it can
+  unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead. The daemon accepts it (`via: "notification"`) only for a request it can
   read out, bound to that request's id (`pointe/alerts.py`).
 - **What Face ID protects, and what it does not.** Every Face ID or passcode check in the app (Approve; starting,
   adding or joining sessions; night shift; a machine invite or revoke; lowering the voice lock, deleting a voiceprint

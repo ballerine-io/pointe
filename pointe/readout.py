@@ -169,9 +169,10 @@ def _hidden(text: str) -> bool:
 
 def visible(value):
     """Text, or a tool input's strings, with every format and control character but a line break and a tab written as
-    \\uXXXX: a bidi override or a zero-width space on an approval card shows what runs reordered or as a look-alike."""
+    \\uXXXX: a bidi override or a zero-width space on an approval card shows what runs reordered or as a look-alike. A
+    line or paragraph separator (U+2028, U+2029) too: a screen breaks a line there, unmarked."""
     if isinstance(value, str):
-        return "".join(c if c in "\n\t" or not unicodedata.category(c).startswith("C") else f"\\u{ord(c):04x}"
+        return "".join(c if c in "\n\t" or not unicodedata.category(c).startswith(("C", "Zl", "Zp")) else f"\\u{ord(c):04x}"
                        for c in value)
     if isinstance(value, dict):
         return {visible(k): visible(v) for k, v in value.items()}

@@ -5,9 +5,12 @@
 # tell who listens: exit 1, and nothing is sent.
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
 PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
-BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 [ -r "$STATE/daemon.pid" ] || exit 1
 PID="$(cat "$STATE/daemon.pid")"
+# A Pointe that stopped without removing its pid file: no process, so nothing of ours listens. Said here before lsof,
+# which costs 100 to 200 ms on each permission prompt (docs/security/footprint.md).
+kill -0 "$PID" 2>/dev/null || exit 1
 OURS="$({ echo "$PID"; pgrep -P "$PID" 2>/dev/null || tr ' ' '\n' 2>/dev/null </proc/"$PID"/task/"$PID"/children; } |
   grep -x '[0-9][0-9]*')" || exit 1
 "$BIN/voice-listeners" pids "$PORT" 2>/dev/null | grep -qxF "$OURS"

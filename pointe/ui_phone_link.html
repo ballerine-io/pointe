@@ -1,0 +1,75 @@
+<!-- The truth about the link (docs/phone.md, docs/lid-and-home.md): before the pairing code, Settings → Phone asks where
+     the phone will be used and picks the route and the steps for that answer; a page opened on the phone that loses its
+     Mac says why. Pointe runs no relay, so away from the Mac's Wi-Fi the phone needs Tailscale or the owner's own VPN.
+     Served inside ui.html at {{PHONE_LINK}}. The link's state words come from the Mac with each check
+     (phone_check.STATES), so the page, the apps and pointe doctor say the same thing. -->
+<style>
+  #ph-where { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+  #ph-where .row { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+  #ph-where button[aria-pressed=true] { border-color: var(--orange); color: var(--text); }
+  #ph-where-how:empty { display: none; }
+  #ph-route-check .state { font-weight: 600; }
+  #ph-beside:empty { display: none; }
+</style>
+<script>
+  const PHONE_LINK_COPY = {
+    ask: 'Where will you use your phone?',
+    wifi: 'At home, on this Wi-Fi',
+    anywhere: 'Anywhere',
+    vpn: 'My phone has a work VPN',
+    noRelay: 'Pointe runs no relay: on the same Wi-Fi your phone reaches this Mac at home; to use it anywhere, both need Tailscale.',
+    howWifi: 'Scan the code with the phone on this Wi-Fi. It works while both stay on it.',
+    howAnywhere: 'Install the Tailscale app on your iPhone, sign in with the same account as this Mac, turn it on, then scan. At home the phone uses this Wi-Fi; away, Tailscale.',
+    howNoTailscale: 'Pointe runs no relay: away from this Wi-Fi your phone needs Tailscale or your own VPN. Install Tailscale on this Mac and on your iPhone (tailscale.com/download), sign in to both with the same account, then press Check.',
+    howVpn: 'Tailscale cannot run beside another VPN on an iPhone. If your company runs Twingate, type the name you gave this Mac below and press Check. Otherwise, use this Mac\'s Wi-Fi.',
+    unreachable: 'Your Mac may be asleep (a closed lid sleeps it), or this phone is on another network. Wake the Mac; away from its Wi-Fi, Tailscale must be on.',
+  };
+  // A page opened on the phone whose Mac stopped answering (ui.html showState): the two likely reasons and the fixes.
+  const phoneLinkWhy = () => PHONE_LINK_COPY.unreachable;
+  // The answer is the consent (phone_pairing.py `beside`): only "Anywhere" adds a Tailscale listener beside the route.
+  let phoneWhere = null;
+  const phoneBesideAsk = () => phoneWhere === 'anywhere' && phonePick && phonePick.kind !== 'tailscale' ? {beside: 'tailscale'} : {};
+  // After the code: Tailscale added beside the route, or why not (the certificate, a call on, Tailscale off here).
+  function phoneBesideSaid(b) {
+    const box = $('ph-beside');
+    const added = b && b.added ? `Tailscale (${b.added}) is added beside it: away from this Wi-Fi the phone uses it.` : '';
+    box.textContent = !b ? '' : [added, b.note || ''].filter(Boolean).join(' ');
+    box.hidden = !box.textContent;
+  }
+  (() => {
+    const box = el('div'), ask = el('div', 'help', PHONE_LINK_COPY.ask), row = el('div', 'row'), how = el('div', 'note');
+    const why = el('div', 'note', PHONE_LINK_COPY.noRelay), said = el('div', 'note');
+    box.id = 'ph-where'; how.id = 'ph-where-how'; said.id = 'ph-beside'; said.hidden = true; said.setAttribute('role', 'status');
+    const usable = kind => ((phoneRoutesSeen || {}).routes || []).find(r => r.kind === kind && r.usable) || null;
+    const steps = {
+      wifi: () => { phonePick = usable('wifi') || phonePick; return PHONE_LINK_COPY.howWifi; },
+      anywhere: () => {  // the Wi-Fi first (fast at home), Tailscale beside it; Tailscale alone with no Wi-Fi here
+        const ts = usable('tailscale');
+        if (ts) phonePick = usable('wifi') || ts;
+        return ts ? PHONE_LINK_COPY.howAnywhere : PHONE_LINK_COPY.howNoTailscale;
+      },
+      vpn: () => { phonePick = usable('host') || phonePick; $('ph-host').focus(); return PHONE_LINK_COPY.howVpn; },
+    };
+    for (const answer of Object.keys(steps)) {
+      const b = el('button', '', PHONE_LINK_COPY[answer]);
+      b.type = 'button'; b.dataset.where = answer; b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', () => {
+        phoneWhere = answer;
+        row.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+        how.textContent = steps[answer]();
+        if (phoneRoutesSeen) showRoutes(phoneRoutesSeen);
+      });
+      row.append(b);
+    }
+    box.append(ask, why, row, how);
+    $('ph-routes').before(box);
+    $('ph-route-check').after(said);
+  })();
+  // Connect your phone again: the question starts unanswered.
+  function phoneWhereReset() {
+    phoneWhere = null;
+    phoneBesideSaid(null);
+    document.querySelectorAll('#ph-where [data-where]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    $('ph-where-how').textContent = '';
+  }
+</script>

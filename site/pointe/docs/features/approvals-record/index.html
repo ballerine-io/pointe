@@ -63,6 +63,7 @@
 <li><a href="../../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../briefings/">Audio briefings</a></li>
 <li><a href="../brain-dump/">Brain dump</a></li>
 <li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
 <li><a href="../show-while-it-says/">Show while it says</a></li>
 <li><a href="../whisper-mode/">Whisper mode</a></li>
 <li><a href="../mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../inbox/">Inbox</a></li>
 <li><a href="./" aria-current="page">Approvals record</a></li>
 <li><a href="../accessibility/">Accessibility</a></li>
 <li><a href="../conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -224,10 +227,12 @@ hold either way:</p>
 <ul>
 <li>
 <p><strong>Exact only.</strong> A later request counts only when its tool, its folder and its whole input are the same, character for
-  character: what the card shows, unmasked, hidden characters included. Never a pattern, never a similar command, and
+  character: what the card shows, unmasked, hidden characters included, as themselves and never as the <code>\uXXXX</code> the
+  card writes for them (the six plain characters <code>\u202e</code> are another request than the real U+202E). Never a pattern, never a similar command, and
   never the short form a read-out says: a write to the same file with other content is asked. A request whose read-out
-  was word for word is matched on its full text, as every request is. The agent's note (its description) is not part
-  of the request, so a new note does not make it another request.</p>
+  was word for word is matched on its full text, as every request is. A shell command's note (its description) is not
+  part of the request, so a new note does not make it another request; any other tool's <code>description</code> argument is
+  input, and is.</p>
 </li>
 <li>
 <p><strong>One session, one call.</strong> It ends when the session leaves the voice or registers again (a restart under the same
@@ -262,10 +267,11 @@ hold either way:</p>
 <p>Not an answer given in the session's own terminal: that never went through Pointe.</p>
 </li>
 <li>
-<p>The record is the daemon's journal (<code>~/.claude-voice/journal.jsonl</code> and the one older file it rotates to at 20 MB),
-  read back each time you open it. Nothing else is stored. It is as old as the journal is long, it shows the newest
-  200, and deleting the journal empties it. The journal never leaves the Mac; the iPhone reads the record over the
-  paired link.</p>
+<p>Each answer is kept on its request's item in <code>~/.claude-voice/attention.jsonl</code> (and the one older file it moves to
+  at 4 MB; <code>docs/design/attention-items.md</code>), and still written to the daemon's journal for one more release. The
+  record is read back from both each time you open it, each answer once, the newest 200. Deleting the journal no
+  longer empties it; deleting <code>attention.jsonl</code> and the journal does. Neither file leaves the Mac; the iPhone reads
+  the record over the paired link.</p>
 </li>
 <li>
 <p>A request answered before this version has no row: the journal then held only the session's name and the answer.</p>
@@ -293,6 +299,10 @@ hold either way:</p>
 <td><code>tests/test_approvals_page.py</code></td>
 </tr>
 <tr>
+<td>A tap answers the request's item, and the record still lists it after the journal is deleted</td>
+<td><code>tests/test_attention.py</code></td>
+</tr>
+<tr>
 <td>The apps decode what the daemon sends for the same journal; a row's words</td>
 <td><code>apps/PointeKit/Tests/PointeUIUnitTests/ApprovalsTests.swift</code></td>
 </tr>
@@ -308,7 +318,7 @@ hold either way:</p>
 </table></div>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/approvals-record.md">docs/features/approvals-record.md</a> in the repository.</p>
-<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../session-tones/"><span class="pg-small">Previous</span>Session tones</a><a class="dx-next" href="../accessibility/"><span class="pg-small">Next</span>Accessibility</a></nav>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../inbox/"><span class="pg-small">Previous</span>Inbox</a><a class="dx-next" href="../accessibility/"><span class="pg-small">Next</span>Accessibility</a></nav>
 </main>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>

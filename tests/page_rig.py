@@ -44,8 +44,13 @@ def page_html() -> str:
         .replace("{{ADDRESSED}}", (ROOT / "pointe" / "ui_addressed.html").read_text())
         .replace("{{TONES}}", (ROOT / "pointe" / "ui_tones.html").read_text())
         .replace("{{VOICES}}", (ROOT / "pointe" / "ui_voices.html").read_text())
+        .replace("{{PHONE_LINK}}", (ROOT / "pointe" / "ui_phone_link.html").read_text())
         .replace("{{QUICK}}", (ROOT / "pointe" / "ui_quick.html").read_text())
         .replace("{{DIRECT}}", (ROOT / "pointe" / "ui_direct.html").read_text())
+        .replace("{{SINKS}}", (ROOT / "pointe" / "ui_sinks.html").read_text())
+        .replace("{{INBOX}}", (ROOT / "pointe" / "ui_inbox.html").read_text())
+        .replace("{{LABS}}", (ROOT / "pointe" / "ui_labs.html").read_text())
+        .replace("{{ASKS}}", (ROOT / "pointe" / "ui_asks.html").read_text())
     )
 
 
@@ -115,6 +120,8 @@ class StubMac:
         self.port = port  # 0: the system picks one at start, and it is read back (tests/ports.py)
         self.status = fixture()
         self.delay = 0.0
+        self.first_status_delay = 0.0  # the Mac's first status only, this many seconds late (BLINK)
+        self.font_delay = 0.0  # each font file this many seconds late (BLINK)
         self.posts: list[tuple[str, dict, float]] = []  # path, body, when it was answered
         self.status_hits = 0
         self.calls: list[str] = []  # the query string of each call the page dialled
@@ -139,6 +146,7 @@ class StubMac:
         app.router.add_get("/voice/night-shift", self._night_shift)
         app.router.add_get("/voice/add-sessions", self._add_sessions)
         app.router.add_get("/voice/approvals", self._approvals)
+        app.router.add_get("/voice/font/{name}", self._font)
         self.routes(app)
         app.router.add_route("POST", "/{tail:.*}", self._post)
         app.router.add_route("DELETE", "/{tail:.*}", self._ok)
@@ -190,6 +198,8 @@ class StubMac:
 
     async def _status(self, request):
         self.status_hits += 1
+        if self.status_hits == 1 and self.first_status_delay:
+            await asyncio.sleep(self.first_status_delay)
         await self._stall()
         return web.json_response(self.status)
 
@@ -265,6 +275,15 @@ class StubMac:
     async def _night_shift(self, request):
         await self._stall()
         return web.json_response(self.night)
+
+    async def _font(self, request):
+        """The brand's fonts, as daemon.font serves them: without them the page drew in each OS's fallback, so a width
+        measured on a Mac (SF) and on the Linux runner (DejaVu Sans) differed, and neither was the one people see."""
+        await asyncio.sleep(self.font_delay)
+        path = ROOT / "assets" / "fonts" / request.match_info["name"]
+        if path.parent != ROOT / "assets" / "fonts" or not path.is_file():
+            return web.json_response({"detail": "no such font"}, status=404)
+        return web.Response(body=path.read_bytes(), content_type="font/ttf")
 
     async def _gone(self, request):
         return web.json_response({"detail": "gone"}, status=404)
@@ -354,6 +373,7 @@ class StubMac:
 # ---------- the browser ----------
 
 CDP_WAIT_SECS = 60  # one DevTools command; the slowest, a screenshot on a busy runner, takes a few seconds
+LISTEN_SECS = 30.0  # one Chrome launch, until it opens its debugging port; a launch that does not is tried once more
 
 
 async def devtools_port(profile: Path, proc: subprocess.Popen, timeout: float = 30.0) -> int:
@@ -434,50 +454,85 @@ FRESH = "window.__fresh = async () => { while (inflight) await new Promise(r => 
 
 
 async def until(page, expression: str, timeout: float = 10.0):
-    """`expression`'s value as soon as it is truthy; its last value when the time is up, for the test to assert on. A
-    busy runner draws late, never wrong: the time is how long a test may wait, not how long the page should take."""
+    """`expression`'s value as soon as it is truthy; a failure naming what it waited for when the time is up, so a page
+    that never draws it fails the test whatever the test does with the value. A busy runner draws late, never wrong: the
+    time is how long a test may wait, not how long the page should take."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         value = await page.eval(expression)
         if value:
             return value
         await asyncio.sleep(0.1)
-    return await page.eval(expression)
+    value = await page.eval(expression)
+    if value:
+        return value
+    raise AssertionError(f"waited {timeout:g} s for {expression!r}; it is still {value!r}")
 
 
 class Browser:
     """Launches Chrome on about:blank; `open(url)` navigates and hands back the page's Chrome."""
 
-    def __init__(self):
+    MOUSE = "primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"
+    HYBRID = "primaryHoverType=1,availableHoverTypes=3,primaryPointerType=2,availablePointerTypes=6"  # a touch screen with a trackpad
+
+    def __init__(self, pointers: str = MOUSE):
+        self.pointers = pointers  # blink's hover and pointer types: CDP's touch emulation offers touch alone, never both
         self.port = None  # Chrome's DevTools port, read from the profile once it listens (devtools_port)
-        self.profile = Path(tempfile.mkdtemp(prefix="pointe-page-perf-"))
+        self.profile = None
         self.proc = None
         self.ws = None
 
     async def __aenter__(self) -> "Browser":
+        self._launch()
+        return self
+
+    def _launch(self) -> None:
+        """Chrome on a fresh profile folder; --remote-debugging-port=0 lets it pick a port of its own each time."""
+        self.profile = Path(tempfile.mkdtemp(prefix="pointe-page-perf-"))
         self.proc = subprocess.Popen(
             [CHROME, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.profile / 'profile'}",
              "--no-first-run", "--use-mock-keychain", "--password-store=basic", "--window-size=1440,900", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
-             "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "about:blank"],
+             "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling",
+             # A desk with a mouse, as on a Mac: headless Chrome on Linux sees no pointer and answers (hover: none), so
+             # each session row grew a touch screen's 44 px ⋯ and its name lost the room. Touch emulation still overrides it.
+             f"--blink-settings={self.pointers}", "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return self
 
-    async def __aexit__(self, *exc):
-        if self.ws:
-            await self.ws.close()
+    def _stop(self) -> None:
         if self.proc:
             self.proc.terminate()
             try:
                 self.proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-        shutil.rmtree(self.profile, ignore_errors=True)
+                self.proc.wait()
+        if self.profile:
+            shutil.rmtree(self.profile, ignore_errors=True)
+
+    async def listening(self) -> int:
+        """The port Chrome listens on. A busy runner has seen a launch that never opened its port (three page tests
+        failed before any step): that Chrome is stopped and launched once more, and the retry is said."""
+        try:
+            return await devtools_port(self.profile / "profile", self.proc, LISTEN_SECS)
+        except RuntimeError as e:
+            if "did not listen" not in str(e):
+                raise
+        print(f"page_rig: Chrome did not listen within {LISTEN_SECS:.0f} s; launching it once more with a fresh profile",
+              file=sys.stderr)
+        self._stop()
+        self._launch()
+        return await devtools_port(self.profile / "profile", self.proc, LISTEN_SECS)
+
+    async def __aexit__(self, *exc):
+        if self.ws:
+            await self.ws.close()
+        self._stop()
 
     async def open(self, url: str) -> Chrome:
         from websockets.asyncio.client import connect
 
         target = None
-        self.port = self.port or await devtools_port(self.profile / "profile", self.proc)
+        self.port = self.port or await self.listening()
         for _ in range(80):
             try:
                 tabs = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json", timeout=1).read())
@@ -531,3 +586,85 @@ PROBES = """
   return true;
 })()
 """
+
+
+# ---------- what a person sees while the page loads ----------
+
+# Runs from the page's first moment (Page.addScriptToEvaluateOnNewDocument), on every frame it draws:
+# - blank: an element on screen with no text that later shows text without being hidden in between (shown before its
+#   data), or text that is a program's placeholder (undefined, null, NaN, [object Object]); a slot the page keeps for
+#   its data (data-slot) may be empty or say "Connecting to Pointe…" meanwhile;
+# - jump: the browser's own layout-shift record, an element moved more than 8 px after it was drawn;
+# - early: a button on screen and enabled before the first status arrived that was disabled once it came, or whose
+#   words changed to other words (not only gained a value).
+# A test that acts calls __blink.acted() first: for 20 frames, a move inside what the action changes (data-responds)
+# is a response, not a jump; everything else that moves is still a jump. A message appearing (data-announce: it slides
+# in) makes its room: what moves in the 20 frames after it is announced, not a jump.
+BLINK = r"""(() => {
+  const B = window.__blink = {frames: 0, statusFrame: null, blanks: {}, junk: {}, jumps: {}, responses: {}, announced: {}, early: {},
+                              empty: new Map(), before: new Map(), actFrame: null, newsFrame: null, news: new Set(), where: {}};
+  B.acted = () => { B.actFrame = B.frames; return true; };  // a test's action now: what it changes (data-responds) may move
+  const name = e => { const own = e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.classList.length ? '.' + [...e.classList].join('.') : '');
+    const home = e.parentElement && e.parentElement.closest('[id]'); return home && !e.id ? `${own} in #${home.id}` : own; };
+  const shown = e => { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;
+    for (let x = e; x; x = x.parentElement) { if (x.hidden) return false; const cs = getComputedStyle(x);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false; } return true; };
+  const realFetch = window.fetch;
+  window.fetch = async (...a) => { const r = await realFetch(...a);
+    if (B.statusFrame === null && String(a[0]).includes('/voice/status')) B.statusFrame = B.frames + 1; return r; };
+  // The page is drawn from .ready on <html> (its last line), or 1.5 s in (its CSS fallback). A shift before then was not
+  // seen, and Chrome can hand it to this observer frames later, after the page is shown.
+  B.shownAt = null;
+  new MutationObserver(() => { if (B.shownAt === null && document.documentElement.classList.contains('ready')) B.shownAt = performance.now(); })
+    .observe(document, {attributes: true, attributeFilter: ['class'], subtree: true});
+  new PerformanceObserver(list => { for (const entry of list.getEntries()) for (const s of entry.sources || []) {
+      const shownAt = B.shownAt ?? 1500;
+      if (!s.node || s.node.nodeType !== 1 || entry.startTime < shownAt) continue;
+      const p = s.previousRect, c = s.currentRect, d = Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y));
+      if (!(p.width > 0 && p.height > 0 && d > 8)) continue;
+      const k = name(s.node), answered = B.actFrame !== null && B.frames - B.actFrame <= 20 && s.node.closest('[data-responds]');
+      const news = B.newsFrame !== null && B.frames - B.newsFrame <= 20;  // room made for a message as it slid in
+      const into = answered ? B.responses : news ? B.announced : B.jumps; into[k] = Math.max(into[k] || 0, Math.round(d));
+      if (into === B.jumps) B.where[k] = `${B.frames - (B.statusFrame || 0)} frames after the status: ${[p.x, p.y, p.width, p.height].map(Math.round)} -> ${[c.x, c.y, c.width, c.height].map(Math.round)}`; } })
+    .observe({type: 'layout-shift', buffered: true});
+  const LEAVES = 'button, [role=switch], [role=button], h1, h2, h3, h4, label, li, td, th, .chip, .pill, .sub, #state, #sub, b, strong, span, p, a';
+  (function look() {
+    B.frames++;
+    if (B.fout === undefined && document.body && getComputedStyle(document.body).opacity === '1')  // its first frame shown
+      B.fout = [...document.fonts].filter(f => f.status === 'loading').map(f => `${f.family} ${f.weight}`);  // drawn in a stand-in
+    for (const a of document.querySelectorAll('[data-announce]')) {  // news appearing: what moves to make its room is announced
+      const on = shown(a) && (a.innerText || '').trim() !== '';
+      if (on && !B.news.has(a)) B.newsFrame = B.frames;
+      on ? B.news.add(a) : B.news.delete(a);
+    }
+    const early = B.statusFrame === null;
+    for (const e of document.querySelectorAll(LEAVES)) {
+      if (e.closest('#__none') || !shown(e)) { B.empty.delete(e); continue; }
+      const t = (e.innerText || '').trim();
+      if (/\b(undefined|NaN)\b|\[object Object\]|^null$/.test(t)) B.junk[name(e)] = t.slice(0, 40);
+      if (!t || (t === 'Connecting to Pointe…' && e.closest('[data-slot]'))) {
+        if (e.closest('[data-slot]')) continue;  // a slot kept for what the status fills: empty, or the one waiting line
+        if (!B.empty.has(e)) B.empty.set(e, B.frames);
+      } else if (t && B.empty.has(e)) {
+        const k = name(e); B.blanks[k] = (B.blanks[k] || 0) + (B.frames - B.empty.get(e)); B.empty.delete(e);
+      }
+      if (e.tagName === 'BUTTON') {
+        const now = `${t}|${e.disabled}`;
+        if (early && !e.disabled) B.before.set(e, now);
+        else if (!early && B.before.has(e)) {  // a label that only gains a value ("Context" -> "Context 48k tokens") is the same button
+          const was = B.before.get(e).split('|')[0];
+          if (e.disabled || !t.startsWith(was)) B.early[name(e)] = `${was} -> ${e.disabled ? 'disabled' : t}`;
+          B.before.delete(e); }
+      }
+    }
+    requestAnimationFrame(look);
+  })();
+})();"""
+
+
+async def blinks(page) -> dict:
+    """What BLINK saw: {blanks: {element: frames shown empty}, junk, jumps: {element: px}, early: {button: 'before -> after'},
+    fout: [font faces still loading when the page was first shown]}."""
+    return await page.eval("(() => { const B = window.__blink; return B ? {frames: B.frames, status_frame: B.statusFrame, "
+                           "blanks: B.blanks, junk: B.junk, jumps: B.jumps, where: B.where, responses: B.responses, announced: B.announced, early: B.early, "
+                           "fout: B.fout || []} : null; })()")

@@ -10,14 +10,17 @@
 #   bash install.sh --hub | --node            on Linux: this machine holds the voice (hub), or only its sessions join
 #                                             a hub on another machine (node); asked when not given
 #   bash install.sh --version X.Y.Z           another release, checked against the SHA-256 published with it
+#   bash install.sh --no-claude-plugin        leave Claude Code as it is (by default its Pointe plugin is added when
+#                                             Claude Code is here: /pointe:voice, sessions join by themselves, and
+#                                             their permission prompts reach Pointe through a hook)
 #   pointe update [--yes]                     (runs install.sh --update) the newest release, checked the same way
 #   pointe uninstall                          removes it again
 #
 # --url and --sha256 name another tarball and its hash (tests use a file:// one). Nothing is ever installed unchecked.
 set -euo pipefail
 
-POINTE_VERSION="0.12.5"  # the release a new install gets; tools/release_tarball.py pin writes these two lines
-POINTE_SHA256="ebc709f1bbaf0b215759138b829bba7c1c3841cc5024500c30b671476e8e5204"         # of pointe-$POINTE_VERSION.tar.gz as attached to its GitHub Release; empty: read the release's
+POINTE_VERSION="0.12.6"  # the release a new install gets; tools/release_tarball.py pin writes these two lines
+POINTE_SHA256="256e343636cc9cde4352ec5401a8145d15ceed6327c6fcd6d0faf38fbad0d0ac"         # of pointe-$POINTE_VERSION.tar.gz as attached to its GitHub Release; empty: read the release's
 REPO="https://github.com/ballerine-io/pointe"
 POINTE_HOME="${POINTE_HOME:-$HOME/.pointe}"
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
@@ -42,7 +45,7 @@ standalone() {  # the folders an earlier run of this installer finished, newest 
   return 0
 }
 
-YES=""; VERSION=""; URL=""; SHA=""; MODE=install; ROOT=""; ROLE="${POINTE_ROLE:-}"
+YES=""; VERSION=""; URL=""; SHA=""; MODE=install; ROOT=""; ROLE="${POINTE_ROLE:-}"; CLAUDE_PLUGIN=add
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes)   YES=1 ;;
@@ -52,8 +55,9 @@ while [ $# -gt 0 ]; do
     --update)   MODE=update ;;
     --hub)      ROLE=hub ;;
     --node)     ROLE=node ;;
+    --no-claude-plugin) CLAUDE_PLUGIN=no ;;
     --activate) MODE=activate; ROOT="${2:?--activate needs a folder}"; shift ;;
-    -h|--help)  sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)  sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *)          die "no option $1 (bash install.sh --help lists them)" ;;
   esac
   shift
@@ -85,6 +89,10 @@ if [ "$MODE" = activate ]; then
     fi
   else
     rm -f "$STATE/role"
+    # The Python beside the version, linked: Claude Code copies a plugin's folder into its cache and leaves out links
+    # that point outside it, so its copy holds the code, not 530 MB of packages.
+    VENV="$(dirname "$ROOT")/.venvs/$(basename "$ROOT")"
+    if [ ! -e "$ROOT/.venv" ]; then mkdir -p "$VENV" && ln -s "$VENV" "$ROOT/.venv"; fi
     say "Installing Pointe's Python packages (about 180 MB the first time)..."
     "$ROOT/$UV_SYNC" --quiet --project "$ROOT"
   fi
@@ -124,7 +132,14 @@ if [ "$MODE" = update ]; then
     VERSION="${LATEST##*/tag/v}"
     case "$VERSION" in [0-9]*.[0-9]*.[0-9]*) ;; *) die "github.com did not name a release ($LATEST)" ;; esac
   fi
-  if ! newer "$VERSION" "$HAVE"; then say "Pointe $HAVE is up to date: $VERSION is not newer."; exit 0; fi
+  if ! newer "$VERSION" "$HAVE"; then
+    say "Pointe $HAVE is up to date: $VERSION is not newer."
+    HERE_NOW="$(standalone | awk -F '\t' 'NR == 1 { print $2 }')"  # its Claude Code plugin may still be older
+    if [ -x "$HERE_NOW/bin/pointe-claude-plugin" ] && [ "$("$HERE_NOW/bin/pointe-claude-plugin" status | cut -f1)" = stale ]; then
+      if UPDATED="$("$HERE_NOW/bin/pointe-claude-plugin" update)"; then say "ok       $UPDATED"; else say "note     $UPDATED"; fi
+    fi
+    exit 0
+  fi
 fi
 
 VERSION="${VERSION:-$POINTE_VERSION}"
@@ -161,15 +176,22 @@ say "  - install   uv into ~/.local/bin if it is missing (one pinned version, it
 if [ "$ROLE" = node ]; then
   say "  - skip      the voice packages: a node needs none"
 else
-  say "  - install   Pointe's Python packages into $(pretty "$DEST")/.venv (about 180 MB to download, 530 MB on disk)"
+  say "  - install   Pointe's Python packages into $(pretty "$POINTE_HOME")/.venvs/$VERSION (about 180 MB to download, 530 MB on disk)"
 fi
 say "  - link      ~/.local/bin/pointe, so pointe is a command"
+say "  - add       ~/.local/bin to a new terminal's PATH (uv tool update-shell: one line in your shell's startup file), if it lacks it"
+[ "$MODE" = update ] || [ "$CLAUDE_PLUGIN" = no ] \
+  || { say "  - add       Pointe to Claude Code, if it is here and lacks it (claude plugin install pointe@pointe, from this folder;"
+       say "              --no-claude-plugin: not). New Claude Code sessions join the voice, and their permission prompts reach Pointe through a hook."; }
 [ -z "$RESTART" ] || say "  - restart   Pointe on $VERSION (a call in progress ends)"
 while IFS= read -r dir; do [ -z "$dir" ] || say "  - remove    $(pretty "$dir") (Pointe $(version_in "$dir"))"; done <<<"$OLD"
-say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all."
+say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all but uv and its PATH line, which other tools use."
 ask "Go ahead?" || { say "Nothing changed."; exit 1; }
 
 mkdir -p "$POINTE_HOME"
+for venv in "$POINTE_HOME"/.venvs/*/; do  # a version's Python whose folder is gone (removed by hand, or an old run)
+  if [ -d "$venv" ] && [ ! -d "$POINTE_HOME/$(basename "$venv")" ]; then rm -rf "$venv"; fi
+done
 WORK="$(mktemp -d "$POINTE_HOME/.download.XXXXXX")"; trap 'rm -rf "$WORK"' EXIT
 say "Downloading Pointe $VERSION..."
 fetch "$URL" "$WORK/pointe.tar.gz" || die "could not download $URL"
@@ -196,20 +218,53 @@ else
 fi
 
 "$DEST/install.sh" --activate "$DEST"
+# Claude Code's marketplace for this install reads ~/.pointe/.claude-marketplace (bin/pointe-claude-plugin): moved to
+# this version before any old one goes, plugin box ticked or not, so no Claude Code is left reading a removed folder.
+ln -sfn "$VERSION" "$POINTE_HOME/.claude-marketplace"
+
+# Claude Code reads the plugin's folder marketplace where it is: point it at the new folder before the old one goes.
+# Its plugin to this version: an older one on update, and on any run a newer pointe@pointe left by a removed newer
+# install (Claude Code's copy of it has no Python; claude plugin update follows the marketplace down too).
+if [ -x "$DEST/bin/pointe-claude-plugin" ]; then
+  IFS=$'\t' read -r PSTATE PVERSION PMARKET <<<"$("$DEST/bin/pointe-claude-plugin" status)"
+  if { [ "$MODE" = update ] && [ "$PSTATE" = stale ]; } \
+     || { [ "$PSTATE" = installed ] && [ "$PMARKET" = pointe ] && [ "$PVERSION" != "$VERSION" ]; }; then
+    if UPDATED="$("$DEST/bin/pointe-claude-plugin" update)"; then say "ok       $UPDATED"; else say "note     $UPDATED"; fi
+  fi
+fi
 
 KEEP=""  # a refused restart leaves Pointe running from its old folder: that one stays
 if [ -n "$RESTART" ]; then
   if "$DEST/$ENTRY" restart >/dev/null; then say "ok       Pointe restarted on $VERSION"
   else say "note     Pointe did not restart on $VERSION: pointe doctor says why, then pointe restart"; KEEP="$RAN"; fi
 fi
+read_by_claude() {  # a Claude Code config folder's marketplace still names this folder (an older Pointe pointed it there)
+  local real cfg
+  real="$(cd "$1" && pwd -P)"
+  for cfg in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR"} "$HOME/.claude"; do
+    grep -qsF -e "\"$1\"" -e "\"$real\"" "$cfg/plugins/known_marketplaces.json" && return 0
+  done
+  return 1
+}
 while IFS= read -r dir; do
   [ -n "$dir" ] || continue
   if [ -n "$KEEP" ] && [ "$(cd "$dir" && pwd -P)" = "$KEEP" ]; then
     say "note     kept $(pretty "$dir"): Pointe still runs from it. After pointe restart, remove it: rm -rf $(pretty "$dir")"
-  else rm -rf "$dir" && say "ok       removed $(pretty "$dir")"; fi
+  elif read_by_claude "$dir"; then
+    say "note     kept $(pretty "$dir"): Claude Code's marketplace reads Pointe from it. Run $(pretty "$DEST")/bin/pointe-claude-plugin add"
+    say "         with that Claude Code (its CLAUDE_CONFIG_DIR), then remove it: rm -rf $(pretty "$dir")"
+  else rm -rf "$dir" "$POINTE_HOME/.venvs/$(basename "$dir")" && say "ok       removed $(pretty "$dir")"; fi
 done <<<"$OLD"
 "$DEST/$INSTALLS" advise 2>/dev/null | sed 's/^/note     /' || true  # an older Pointe plugin would break /pointe:voice
 if [ "$MODE" = update ]; then say "Pointe is updated to $VERSION."; exit 0; fi
+# Claude Code's sessions join and are approved by voice only through the plugin's command and hooks (bin/pointe-claude-plugin).
+if [ "$CLAUDE_PLUGIN" = add ] && [ -x "$DEST/bin/pointe-claude-plugin" ]; then
+  case "$("$DEST/bin/pointe-claude-plugin" status | cut -f1)" in missing|stale)
+    say "Adding Pointe to Claude Code..."
+    if ADDED="$("$DEST/bin/pointe-claude-plugin" add)"; then say "ok       $ADDED"
+    else say "note     $ADDED"; say "         Later: $(pretty "$DEST")/bin/pointe-claude-plugin add"; fi ;;
+  esac
+fi
 
 say ""
 case "$ON_PATH" in *":$HOME/.local/bin:"*) CMD="pointe" ;; *) CMD="~/.local/bin/pointe" ;; esac
@@ -226,4 +281,4 @@ else
   say "  file), and your first call. Without a keyring: docs/linux.md, \"Keys\"."
 fi
 say "  It then sets up Codex (pointe join codex) and OpenCode (/voice), if you have them."
-say "  With Claude Code, the plugin is the other way in. Both can be installed: the newer one runs."
+say "  In Claude Code, sessions join through Pointe's plugin (added above when Claude Code was found): /pointe:voice."

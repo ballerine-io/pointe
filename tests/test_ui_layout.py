@@ -26,8 +26,9 @@ LONG = ("Bash(cd /srv/shop && uv run pytest -q tests/integration/test_checkout_f
         "curl -sS https://deploy.example.test/hooks/" + "a" * 120 + ")")
 
 
-def _run(steps, status=None):
-    """`steps` is a list of (width, js-before, expression); returns the expression's value for each, from one page."""
+def _run(steps, status=None, touch=False):
+    """`steps` is a list of (width, js-before, expression); returns the expression's value for each, from one page.
+    `touch`: a phone's touch screen alone, no mouse."""
     async def run():
         stub = await StubMac().start()
         stub.status = status or fixture(sessions=4, talk=8, connected=True)
@@ -35,6 +36,8 @@ def _run(steps, status=None):
         try:
             async with Browser() as browser:
                 page = await browser.open(stub.url)
+                if touch:
+                    await page.cdp("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
                 for width, before, expr in steps:
                     await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 800,
                                                                            "deviceScaleFactor": 1, "mobile": False})
@@ -64,7 +67,6 @@ ROWS = """[...document.querySelectorAll('#list .s')].map(r => { const n = r.quer
           overlap: !!r.querySelector('.why') && n.getBoundingClientRect().bottom > r.querySelector('.why').getBoundingClientRect().top + 1}; })"""
 
 
-@pytest.mark.skipif(sys.platform == "linux", reason="measured with macOS's fonts: Ubuntu's give other widths")
 def test_a_session_name_is_whole_and_its_state_is_one_line_at_every_width():
     """Names win: a name up to 28 characters (what short() lets through) shows whole in the sessions column, on two lines
     at most, and "needs you" never breaks into two."""
@@ -119,7 +121,6 @@ TARGETS = """(() => { const small = [];
   return small; })()"""
 
 
-@pytest.mark.skipif(sys.platform == "linux", reason="measured with macOS's fonts: Ubuntu's give other widths")
 def test_every_control_on_a_phone_is_44_px_to_the_finger():
     status = fixture(sessions=6, machines=3, talk=8, approval=True, connected=True)
     status["phones"] = {"paired": [{"id": "p1", "name": "Dana's iPhone", "online": True, "paired_at": 1.0, "last_seen": 2.0}]}
@@ -130,7 +131,7 @@ def test_every_control_on_a_phone_is_44_px_to_the_finger():
         (390, "closeSheet('settingssheet'); openSheet('moresheet');", TARGETS),  # More
         (390, "closeSheet('moresheet'); openBriefing();", TARGETS),
         (390, "closeSheet('briefsheet'); toggleSessions(true); openRowSheet('s0-shop');", TARGETS),  # a session's Rename and Disconnect
-    ], status)
+    ], status, touch=True)  # a phone: with a mouse beside it, a row's ⋯ lies over the row and comes under the pointer
     for small in got:
         # a session row's rename and disconnect marks are a pointer's (they show on hover), not a finger's
         assert not [s for s in small if not s.startswith("edit")], small
@@ -203,7 +204,6 @@ MORE = """(() => [...document.querySelectorAll('#list .s')].map(r => { const b =
           label: b.getAttribute('aria-label')}; }))()"""
 
 
-@pytest.mark.skipif(sys.platform == "linux", reason="measured with macOS's fonts: Ubuntu's give other widths")
 def test_a_sessions_rename_and_disconnect_are_behind_a_44_px_button_on_touch():
     """On a phone, or a touch screen of any width, a row has no hover to show its Rename and Disconnect marks: a ⋯
     button does, 44 px square. With a mouse on a wide screen the row keeps its hover marks and no ⋯."""
@@ -214,8 +214,9 @@ def test_a_sessions_rename_and_disconnect_are_behind_a_44_px_button_on_touch():
         try:
             async with Browser() as browser:
                 page = await browser.open(stub.url)
-                for name, width, touch in (("desk", 1440, False), ("phone", 390, False), ("touchDesk", 1440, True)):
-                    await page.cdp("Emulation.setTouchEmulationEnabled", {"enabled": touch, "maxTouchPoints": 5 if touch else 1})
+                for name, width, touch in (("desk", 1440, False), ("phone", 390, True), ("touchDesk", 1440, True)):
+                    if touch:  # turned off, touch emulation hands back the machine's own: on a Linux runner, no mouse (hover: none)
+                        await page.cdp("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
                     await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 900,
                                                                            "deviceScaleFactor": 1, "mobile": False})
                     await page.eval(f"(async () => {{ {LIVE} toggleSessions({'true' if width < 500 else 'false'}); await __fresh(); return true; }})()")
@@ -229,6 +230,59 @@ def test_a_sessions_rename_and_disconnect_are_behind_a_44_px_button_on_touch():
     for rows in (got["phone"], got["touchDesk"]):
         assert len(rows) == 4 and all(r["shown"] and r["w"] >= 44 and r["h"] >= 44 for r in rows), rows
     assert sorted(r["label"] for r in got["phone"]) == [f"Rename or disconnect {n}" for n in ("s0-shop", "s1-api", "s2-mobile", "s3-infra")]
+
+
+HYBRID_ROW = """(n => { const r = document.querySelectorAll('#list .s')[n], m = r.querySelector('.more'), cs = getComputedStyle(m);
+  return {seen: cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity === '1', focused: document.activeElement === m}; })"""
+CUT = """[...document.querySelectorAll('#list .s .nm')].filter(n => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1).map(n => n.textContent)"""
+NAME_ROOM = "[...document.querySelectorAll('#list .s .nm')].map(n => Math.round(n.getBoundingClientRect().width))"
+
+
+def test_on_a_touch_screen_with_a_trackpad_a_rows_more_button_takes_no_room_and_comes_on_hover_focus_or_a_tap():
+    """A laptop with a touch screen and a trackpad answers (hover: none) and showed every row's 44 px ⋯ at 1440, so
+    names lost their room and were cut at two lines. With any fine pointer, ⋯ lies over the row's right edge, seen
+    under the pointer, with the keyboard's focus in the row, or after a tap on the row; touch alone keeps it shown."""
+    async def run():
+        out = {}
+        for kind in ("desk", "hybrid"):
+            stub = await StubMac().start()
+            stub.status = _named(NAMES)
+            try:
+                async with Browser(Browser.HYBRID if kind == "hybrid" else Browser.MOUSE) as browser:
+                    page = await browser.open(stub.url)
+                    await page.cdp("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+                    await page.eval(f"(async () => {{ {LIVE} await __fresh(); return true; }})()")
+                    await asyncio.sleep(0.6)
+                    out[kind] = {"room": await page.eval(NAME_ROOM), "cut": await page.eval(CUT)}
+                    if kind == "desk":
+                        continue
+                    out["media"] = await page.eval("[matchMedia('(hover: none)').matches, matchMedia('(any-pointer: fine)').matches]")
+                    out["rest"] = await page.eval(f"[0, 1, 2, 3, 4, 5].map(n => ({HYBRID_ROW})(n).seen)")
+                    x, y = await page.eval("(r => [r.left + 60, r.top + r.height / 2])(document.querySelectorAll('#list .s')[3].getBoundingClientRect())")
+                    await page.cdp("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+                    await asyncio.sleep(0.3)
+                    out["hover"] = await page.eval(f"({HYBRID_ROW})(3)")
+                    await page.cdp("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 1200, "y": 880})
+                    await asyncio.sleep(0.3)
+                    out["left"] = await page.eval(f"({HYBRID_ROW})(3)")
+                    await page.eval("document.querySelectorAll('#list .s')[4].querySelector('.more').focus(); true")
+                    out["keyboard"] = await page.eval(f"({HYBRID_ROW})(4)")
+                    await page.eval("document.activeElement.blur(); true")
+                    x, y = await page.eval("(r => [r.left + 60, r.top + r.height / 2])(document.querySelectorAll('#list .s')[5].getBoundingClientRect())")
+                    await page.cdp("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+                    await page.cdp("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+                    await asyncio.sleep(0.4)
+                    out["tap"] = await page.eval(f"({HYBRID_ROW})(5)")
+            finally:
+                await stub.stop()
+        return out
+    got = asyncio.run(run())
+    assert got["media"] == [True, True], got  # the device this is about: no hover as its first pointer, a fine one beside it
+    assert got["hybrid"]["room"] == got["desk"]["room"] and not got["hybrid"]["cut"], got  # ⋯ takes none of a name's room
+    assert got["rest"] == [False] * 6, got
+    assert got["hover"]["seen"] and not got["left"]["seen"], got
+    assert got["keyboard"] == {"seen": True, "focused": True}, got
+    assert got["tap"]["seen"], got
 
 
 SHEET = """(() => ({open: document.getElementById('rowsheet').classList.contains('open'), name: document.getElementById('row-name').textContent,
@@ -281,7 +335,6 @@ DOCK = """(() => { const r = e => e.getBoundingClientRect();
             labels: btns.map(b => { const l = b.querySelector('.lb'); return r(l).width > 2 && r(l).height < 20 ? l.textContent : null; })}; }); })()"""
 
 
-@pytest.mark.skipif(sys.platform == "linux", reason="measured with macOS's fonts: Ubuntu's give other widths")
 def test_the_dock_keeps_its_labels_where_they_fit():
     """Measured, not guessed: at 1024 px beside the sessions column (and from 1000 px, and from 761 px with no column)
     every dock button keeps its label on one row, the longest ones too; at 999 px they are tooltips."""
@@ -307,7 +360,6 @@ OVERLAPS = """(() => { const btns = [...document.querySelectorAll('.dock button'
   return out; })()"""
 
 
-@pytest.mark.skipif(sys.platform == "linux", reason="measured with macOS's fonts: Ubuntu's give other widths")
 def test_no_dock_button_covers_another_on_the_first_call_or_after():
     """The first call hides the mode switch and most of the dock; Hang up still has its own room beside the mic, so Type
     never slides under it (QA round 1: 16 px of overlap from 901 to 1440 px)."""
@@ -780,11 +832,14 @@ def test_a_row_that_scrolls_sideways_fades_where_more_is_hidden():
 
 
 def test_a_mac_that_stopped_answering_leaves_no_stale_sessions_line_and_an_empty_briefing_list_no_heading():
-    """QA round 5: 'Orchestrating 4 sessions · 1 needs you' stayed under 'Pointe is not answering', and the Briefing
+    """QA round 5: '4 sessions · 1 needs you' stayed under 'Pointe is not answering', and the Briefing
     sheet said 'Last 7 briefings' over 'No briefings yet.'"""
     status = fixture(sessions=4, talk=2, approval=True, connected=True)
-    down = ("window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));"
-            " for (let i = 0; i < 4; i++) await poll();")
+    # A poll already on its way with the real fetch would answer after the outage and undo it ("On a call elsewhere"
+    # under -n auto): the outage starts once none is, and lasts until the page has counted it.
+    down = ("while (inflight) await new Promise(r => setTimeout(r, 10));"
+            " window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));"
+            " for (let i = 0; i < 20 && (fails < 3 || inflight); i++) { await poll(); await new Promise(r => setTimeout(r, 10)); }")
     got = _run([(1280, "showBriefings([]);", "document.getElementById('brf-list-h').hidden"),
                 (1280, down, "[document.getElementById('state').textContent, document.getElementById('sub').textContent]")], status)
     assert got[0] is True, got

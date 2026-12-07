@@ -20,6 +20,8 @@ struct Demo {
     var notes: [API.Note] = []
     /// Entered from "Try a demo": the header says Demo and offers the way out.
     var tried = false
+    /// `-demoNoCall`: the Mac shell shows no call up (the menu bar's inbox as it is between calls).
+    var noCall = false
 
     static func fromLaunch() -> Demo? {
         #if DEBUG
@@ -33,6 +35,7 @@ struct Demo {
         }
         if let status = given("-demoStatus", API.Status.self) { demo = Demo(screen: demo.screen, status: status, notes: demo.notes) }
         if let notes = given("-demoNotes", [API.Note].self) { demo.notes = notes }
+        demo.noCall = args.contains("-demoNoCall")
         return demo
         #else
         return nil
@@ -57,10 +60,39 @@ struct Demo {
     static func make(_ screen: Screen, english: Bool = false) -> Demo? {
         let json = english ? inEnglish(source(screen)) : source(screen)
         guard var status = try? JSONDecoder().decode(API.Status.self, from: Data(json.utf8)) else { return nil }
+        status.attention = withAttention(status)
         if status.reading == nil { status.reading = API.ReadingStatus(on: false) }  // every screen: a Mac with the mute button
         if status.quick == nil { status.quick = .demo }  // and with quick settings
         let notes = (try? JSONDecoder().decode([API.Note].self, from: Data(notesJSON.utf8))) ?? []
         return Demo(screen: screen, status: status, notes: [.meeting, .meetingHand, .meetingEnd].contains(screen) ? notes : [])
+    }
+
+    /// The attention entries a Mac sends with the screen's sessions (daemon._attention_of), so the demo answers, counts
+    /// and lists as real use does: a held request has a permission entry (alerts.permission_alert) whose action digest
+    /// an answer names, and ⌘↩ in the Mac's menu needs; a session done with its turn that waits on the user's words
+    /// (`needs`, no request) has a question entry (alerts.question_alert), the item the inbox lists and every count
+    /// counts. A fixture names only the session; this adds what it lacks, beside a screen's own entries.
+    static func withAttention(_ status: API.Status) -> [API.Attention]? {
+        let entries = status.attention ?? []
+        let machines = MachineView(status)
+        let since = (Date().timeIntervalSince1970 - 300).rounded()
+        let held = Set(entries.filter { $0.kind == "permission" }.compactMap(\.request_id))
+        let permissions = status.sessions.filter { $0.waiting && $0.request_id != nil && !held.contains($0.request_id!) }.map { s in
+            let shown = RequestText.parse(s.request ?? "")
+            let body = shown.lead ?? shown.exact
+            return API.Attention(id: "permission:\(s.request_id!)", kind: "permission", text: body, session: s.name,
+                                 request_id: s.request_id, title: "\(machines.label(s)) needs approval", body: body,
+                                 approvable: !s.isOffline, at: since, item: "demo-\(s.request_id!)", trust: "held",
+                                 action_digest: "demo-digest-\(s.request_id!)")
+        }
+        let listed = Set(entries.compactMap(\.session))
+        let questions = status.sessions.filter { !$0.working && !$0.waiting && !($0.needs ?? "").isEmpty && !listed.contains($0.name) }.map { s in
+            API.Attention(id: "question:\(s.name):\(Int(since))", kind: "question", text: s.needs, session: s.name,
+                          title: "\(s.name) needs you", body: s.needs, approvable: false, at: since,
+                          item: "demo-\(s.name)", trust: "reported", action_digest: "demo-digest-\(s.name)")
+        }
+        let added = permissions + questions
+        return added.isEmpty ? status.attention : entries + added
     }
 
     /// The status a screen shows, as the Mac would send it.

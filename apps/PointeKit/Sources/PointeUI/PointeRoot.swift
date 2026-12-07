@@ -112,6 +112,7 @@ public struct PointeRoot: View {
         // (pointe://machine?…) changes no pairing: on a paired phone it opens Add a machine with the line in it, and
         // nothing is sent until the owner chooses Add and passes Face ID (AddMachineModel).
         .onOpenURL { url in
+            if OpenLink.matches(url) { return }  // a sink's message (pointe/sinks.py): opening the app was the whole ask
             // pointe://talk/<agent> only asks ("Talk to mika?"): any app or page can open a link, and entering changes
             // who hears the next words. On a phone with no Mac it does nothing.
             if let agent = DirectLink.agent(url) {

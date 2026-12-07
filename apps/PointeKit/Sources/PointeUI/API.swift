@@ -33,6 +33,15 @@ struct API {
         let ears: Bool
     }
 
+    /// No model key on the Mac yet: Pointe runs, and a call waits for `vendor`'s key (Add a voice).
+    struct NoVoice: Decodable, Equatable, Sendable {
+        let vendor: String
+        let line: String
+        /// The key is saved but the Keychain would not give it (locked, denied): Try again, not Add a voice.
+        var keychain: Bool? = nil
+        var locked: Bool { keychain == true }
+    }
+
     struct Status: Decodable, Equatable {
         let version: String?   // the Mac's Pointe; the brand line shows it when it differs from this app
         /// The call protocol the Mac speaks, and the oldest app protocol it still serves: either side can be too old
@@ -52,7 +61,7 @@ struct API {
         var quick: QuickStatus? // quick settings (QuickSettings.swift); nil from a Mac before them
         let meeting: Meeting?   // on, or ended and not yet discarded; nil otherwise
         let notes: NotesVersion?
-        let attention: [Attention]?
+        var attention: [Attention]?
         let ptt: PTTStatus?     // push to talk; nil from a Mac without it
         var voice_lock: VoiceLock?  // the owner-voice lock; nil from a Mac without it, and the app hides the feature
         var conflicts: [Conflict]?  // two sessions that disagree (Conflicts.swift); nil from a Mac without the alarm
@@ -75,6 +84,7 @@ struct API {
         var problem: String?        // the Mac's last error (a refused key, a vendor down), for a while; nil when none
         var key_refused: KeyRefused?  // a refused key while its problem shows: the title says so, never Listening
         var vendor_fault: KeyRefused?  // a vendor out of quota, failing, or gone for the call: the same, Cannot hear you
+        @Tolerant var no_voice: NoVoice? = nil  // no key yet: Connect is Add a voice; nil with a voice, or from an older Mac
         var keep_awake: KeepAwake?  // the Mac holds off idle sleep under this call (mac.py); nil from an older Mac
         var machines: [Machine]?    // every machine with sessions on this voice, this Mac included; nil from a Mac without them
         /// Every way to reach this machine, for a client that holds several (an older machine sends none).
@@ -94,7 +104,8 @@ struct API {
         @Tolerant var people_settings: PeopleSettings?
         @Tolerant var disclosure: Disclosure? // once after a machine is added: where your voice sends its transcripts, until dismissed
         @Tolerant var agents: AgentsFlag?     // the Mac runs agents (Agents.swift); nil from a Mac without them or with them off
-        @Tolerant var agents_setting: AgentsSetting?  // Settings, Labs, Agents: the owner's switch; nil from an older Mac
+        @Tolerant var agents_setting: AgentsSetting?  // Settings, Agents: the owner's switch; nil from an older Mac
+        @Tolerant var labs: Labs?             // Settings, Labs: meeting mode, people, challenge (Labs.swift); nil from an older Mac
         @Tolerant var agent_disclosure: AgentDisclosure?  // once after an agent is added: which services hear it, until OK
         @Tolerant var direct: Direct?         // a direct conversation with an agent (Direct.swift); nil outside one
         @Tolerant var voice_lines: [VoiceLine]?  // what a voice-only control just did, and why (voice_lines.py)
@@ -387,6 +398,21 @@ struct API {
         var origin: String? = nil
         /// The paired machine this phone answers it through, set when several are merged (AlertMerge). Never sent.
         var via: String? = nil
+        /// When it began to wait (epoch seconds); and its item in the attention store (docs/design/attention-items.md):
+        /// `held` or `reported`, and the action digest an answer names. An older Mac sends none.
+        var at: Double? = nil
+        var item: String? = nil
+        var trust: String? = nil
+        var action_digest: String? = nil
+        /// An agent's question or message through `pointe mcp` (asks.py): its words, quoted where shown. Never held.
+        var ask: AgentAsk? = nil
+    }
+
+    struct AgentAsk: Decodable, Equatable {
+        let id: String
+        let asker: String
+        let question: String
+        var notice: Bool? = nil
     }
 
     struct Note: Decodable, Equatable, Identifiable {
@@ -510,6 +536,8 @@ struct API {
         let working: Bool
         let waiting: Bool
         let request: String?       // the exact request: what a tap approves
+        /// The request came cut short: a tap may only deny it (the inbox, Inbox.swift). An older Mac sends none.
+        var request_truncated: Bool? = nil
         var tone: SessionTone? = nil  // its sound before a report, once it has one (Tones.swift)
         let request_id: String?
         let voice_can_approve: Bool?
@@ -637,9 +665,36 @@ struct API {
         try JSONDecoder().decode(Status.self, from: try await checked(request("voice/status")))
     }
 
-    func answer(_ s: Session, allow: Bool) async throws {
+    /// Add a voice, on the Mac: `pointe key <vendor>` opens the vendor's key page and the Mac's key window, checks the
+    /// key and restarts Pointe on it. The key never passes through this app. The Mac refuses it from elsewhere (403).
+    func addVoice(vendor: String) async throws { try await post("voice/key", ["vendor": vendor]) }
+
+    /// Back in front while the Mac has no voice: Pointe looks for a key saved meanwhile, by any route.
+    /// The answer is what is still missing (nil: Pointe has a voice now).
+    @discardableResult
+    func recheckVoice() async throws -> NoVoice? {
+        struct Answer: Decodable { let no_voice: NoVoice? }
+        let data = try await checked(request("voice/recheck", method: "POST", body: [:]))
+        return (try? JSONDecoder().decode(Answer.self, from: data))?.no_voice
+    }
+
+    /// Hold without a call: this screen can answer a held request now, or no longer (PresenceBeat).
+    func presence(_ body: [String: any Sendable]) async throws { try await post("voice/presence", body) }
+
+    /// The window's card: bound to the request and the action digest the card was drawn with (nil from an older Mac).
+    func answer(_ s: Session, digest: String?, allow: Bool) async throws {
         guard let id = s.request_id else { return }
-        try await post("voice/approve", ["session": s.name, "request_id": id, "decision": allow ? "allow" : "deny"])
+        try await post("voice/approve", InboxAnswer.body(session: s.name, requestId: id, digest: digest, allow: allow))
+    }
+
+    /// An answer from the inbox (Inbox.swift): bound to the request and the action digest its card showed.
+    func answer(_ item: InboxItem, allow: Bool) async throws {
+        try await post("voice/approve", InboxAnswer.body(item, allow: allow))
+    }
+
+    /// What finished since `since` (epoch seconds): the inbox's "Done since".
+    func inboxDone(since: Double) async throws -> InboxDoneList {
+        try JSONDecoder().decode(InboxDoneList.self, from: try await checked(request("voice/inbox", query: [URLQueryItem(name: "since", value: String(since))])))
     }
 
     /// An action on a notification, bound to the request it was posted for. The Mac refuses an Approve (403) unless the

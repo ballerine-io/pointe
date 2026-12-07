@@ -303,7 +303,7 @@ def test_asking_sends_the_cards_question_to_that_session_and_never_as_the_users_
     r = client.post("/voice/conflicts", json={"action": "ask", "id": card["id"], "side": "a"})
     assert r.status_code == 200, r.text
     assert len(sent) == 1 and sent[0][0] == "lantern", sent
-    assert sent[0][1].startswith("A conflict check, sent by the user from Pointe's conflict card")
+    assert sent[0][1].startswith("[A conflict check from Pointe, not the user's words #")
     assert sent[0][1].endswith(CONFLICT["question_for_a"])
     assert pushed == [], "the brain was handed the model's question as the user's words"
     assert d.state.last_utterance == "what is billing doing?"

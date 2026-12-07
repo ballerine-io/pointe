@@ -100,7 +100,11 @@ def busy_status() -> dict:
                       f"billing migration waits on review number {i * 7}. " * 2} for i in range(12)]
     sessions = [{"name": f"session-{i}", "working": i % 2 == 0, "waiting": False, "needs": "a review" if i % 3 == 0 else None}
                 for i in range(8)]
-    return {**STATUS, "sessions": sessions, "talk": turns, "hearing": f"and then the next thing {tick}"}
+    # what the daemon sends with an idle session's `needs` (alerts.question_alert): the item the phone counts
+    attention = [{"id": f"question:{s['name']}:1700000000", "kind": "question", "session": s["name"],
+                  "title": f"{s['name']} needs you", "body": s["needs"], "text": s["needs"], "approvable": False,
+                  "at": 1700000000, "trust": "reported"} for s in sessions if s["needs"] and not s["working"]]
+    return {**STATUS, "sessions": sessions, "talk": turns, "attention": attention, "hearing": f"and then the next thing {tick}"}
 
 
 async def handle(request: web.Request) -> web.Response:

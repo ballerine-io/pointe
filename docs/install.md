@@ -17,6 +17,11 @@ The app sets up the rest, in one window with a progress bar, in about five minut
    version, checks it against the SHA-256 pinned in it, installs uv the checked way and Pointe's Python (about 180 MB),
    and makes `pointe` a command. No Terminal and no password. It installs nothing when Pointe is here already: an
    existing plugin or standalone install is found and used, and the newer of the two runs, as below.
+   With Claude Code on the Mac, it also adds Pointe to Claude Code (the box "Also add Pointe to Claude Code", ticked by
+   default), from the installed folder: `claude plugin marketplace add ~/.pointe/.claude-marketplace`, then
+   `claude plugin install pointe@pointe`. That gives each Claude Code session `/pointe:voice`, the join at session start
+   and voice approvals. Untick the box to leave Claude Code alone; the setup window then offers **Add to Claude Code**
+   later. No git and no network: the plugin is the version installed.
 2. **Your setup.** One question: Start with Free start, or choose another setup from the menu.
 3. **Your key.** Add… opens the vendor's key page in your browser and a small Mac window for the key, which goes
    straight to your Keychain; Pointe tries it with one tiny call.
@@ -31,13 +36,16 @@ a warning.
 of its window: it installs the app's version beside the old one, checked, restarts Pointe on it (a call in progress
 ends), and removes the old one. `pointe update` in a terminal does the same. A Claude Code plugin install updates
 through Claude Code, as below: the app never installs a second copy beside it. The app itself: download the new
-`Pointe.dmg` and drag it to Applications again.
+`Pointe.dmg` and drag it to Applications again. A page already open in your browser says "Pointe was updated" with a Reload button once
+Pointe runs a new version; it does not reload by itself, so a call or words you were typing stay until you choose.
 
 **Uninstall.** In the app, Pointe → Uninstall Pointe… lists what Pointe added to this Mac, asks once (your keys only if
 you tick their box), removes it, the app included, and quits. `pointe uninstall` in a terminal does the same.
 
 Codex and OpenCode sessions join from a terminal, `pointe join codex` or `pointe join opencode` (below); a Claude Code
-session joins with `/pointe:voice` once the plugin is installed too.
+session joins by itself, or with `/pointe:voice`, once the plugin is added (step 1).
+
+**Browser.** Pointe's page is tested in Google Chrome, and setup asks for it. Safari and Firefox are not checked. The page opens in your default browser when that is Chrome or another Chromium browser (Brave, Edge, Arc, Vivaldi, Opera); otherwise Pointe opens it in Chrome and says so. With no Chrome, it opens in your default browser with a line that it is not checked.
 
 ## Other ways
 
@@ -118,14 +126,25 @@ nothing is piped into a shell. It runs as you, with no `sudo`, shows what it wil
    SHA-256 written in the installer (or, for another version with `--version`, the SHA-256 published with that release).
    On any difference it stops before anything is unpacked.
 2. Unpacks it into `~/.pointe/<version>`.
-3. Installs uv into `~/.local/bin` if it is missing, the same checked way the plugin does (`bin/install-uv`).
-4. Installs Pointe's Python packages into `~/.pointe/<version>/.venv`, from `uv.lock` (about 180 MB to download).
+3. Installs uv into `~/.local/bin` if it is missing, the same checked way the plugin does (`bin/install-uv`). Then it
+   starts your login shell once, as a new terminal would (its startup files run; stopped after 20 seconds), to read
+   its PATH. When that lacks `~/.local/bin`, it runs `uv tool update-shell`, uv's own command, which adds uv's own line
+   to `.zshenv` (zsh), `.bashrc` and `.bash_profile` (bash) or fish's `config.fish`. `pointe uninstall` keeps that
+   line: uv, `claude` and other tools live in `~/.local/bin` too.
+4. Installs Pointe's Python packages into `~/.pointe/.venvs/<version>` (linked as `~/.pointe/<version>/.venv`, so
+   Claude Code's copy of the plugin leaves them out), from `uv.lock` (about 180 MB to download).
 5. Makes `pointe` a command: `~/.local/bin/pointe`.
+6. With Claude Code on this computer and Pointe not in it yet, adds Pointe to it from the installed folder
+   (`bin/pointe-claude-plugin`): the marketplace is `~/.pointe/.claude-marketplace`, a link to the installed version.
+   `--no-claude-plugin` leaves Claude Code alone; an update never adds it. A `pointe` marketplace you added yourself
+   (GitHub, a clone) is left as it is.
 
 **Updates.** `pointe update` finds the newest release, checks it against the SHA-256 published with it, installs it
 beside the old one, restarts Pointe on it if Pointe ran from the old one (a call in progress ends), and then removes the
-old one. It asks first; `--yes` for a script. The plugin updates through Claude Code: `claude plugin marketplace update
-pointe`, then `claude plugin update pointe@pointe`, then `pointe restart`.
+old one. It asks first; `--yes` for a script. It moves `~/.pointe/.claude-marketplace` to the new version before the old
+one goes, and updates the Claude Code plugin added from it. A plugin from your own marketplace (GitHub, a clone)
+updates through Claude Code: `claude plugin marketplace update pointe`, then `claude plugin update pointe@pointe`, then
+`pointe restart`.
 
 **Both on one Mac.** The plugin and the standalone install can both be here. There is still one daemon and one
 `~/.local/bin/pointe`: both go to the newer version (the standalone install on a tie), and a start from the other one
@@ -165,12 +184,13 @@ only for its keys; [Try it for free or cheap](#try-it-for-free-or-cheap) has the
 - **Runs** one daemon on `127.0.0.1:7860`, started by `/pointe:voice` or `pointe open`, until `/pointe:stop` or a restart of the Mac.
   Nothing starts at login unless you turn that on in the Mac app. During a call from your phone, on mains power, it
   runs `caffeinate -i` so the Mac does not sleep under the call. After you pair a phone it also listens on port 7443.
-- **Stores** your keys in the macOS Keychain only, as `pointe.<vendor>-api-key`; settings, logs and a journal of each
+- **Stores** your keys in the macOS Keychain only, as `pointe.<vendor>-api-key` (an agent's as `pointe.agent.<name>`; the Mac app's pairings with other machines as `io.ballerine.pointe.pairing`, each opening a microphone into that machine's sessions); settings, logs and a journal of each
   call in `~/.claude-voice` (the journal rotates at 20 MB).
 - **Sends** your speech and your sessions' text to the vendors of the setup you choose, with your keys; and sends
   nothing to Ballerine.
 - **Removes all of it** with `pointe uninstall`: it lists each item, asks, and deletes Keychain items only on their own
-  yes. [What it installs](#what-it-installs) has the sizes and folders.
+  yes. `pointe footprint` shows the same list on your Mac, with each hook and every host Pointe reached since it
+  started ([how it knows](security/footprint.md)). [What it installs](#what-it-installs) has the sizes and folders.
 
 If macOS asks to install the command line developer tools, press Install, wait for it to finish, and run the command
 again: Claude Code needs `git` to fetch the plugin. The standalone install needs no `git`.
@@ -182,7 +202,7 @@ also installs from a folder.
 ## Or let Claude do the install too
 
 Open Claude Code (the desktop app's Code tab, or the terminal) in any folder, paste the block below, and send it.
-Claude Code does the rest and asks before each step. You need a Mac, Chrome, and headphones.
+Claude Code does the rest and asks before each step. You need a Mac, Chrome (setup asks for it; Safari is not checked), and headphones.
 
 ```
 Install Pointe, an open-source voice tool for Claude Code, on this Mac. I am not a developer: explain each step in
@@ -258,7 +278,9 @@ name no free credit.
 - The Pointe plugin, into Claude Code's own plugin folder. Or, with `install.sh`, one release in
   `~/.pointe/<version>` (about 7 MB before its Python packages); `pointe update` replaces it with the next.
 - [uv](https://docs.astral.sh/uv/), which runs Pointe's Python, into `~/.local/bin`, if it is missing: one pinned
-  version, whose installer is checked against a SHA-256 before it runs (`bin/install-uv`).
+  version, whose installer is checked against a SHA-256 before it runs (`bin/install-uv`). When a new terminal would
+  not have `~/.local/bin` on its PATH, `uv tool update-shell` adds uv's own line to your shell's startup file
+  (`.zshenv`; `.bashrc` and `.bash_profile`; fish's `config.fish`), so `pointe` and `uv` work in a new terminal.
 - The first time setup checks your Mac, about 180 MB of Python packages and a private copy of Python (about 530 MB on
   disk), in the plugin's folder (or `~/.pointe/<version>`) and `~/.local/share/uv`, with uv's download cache in `~/.cache/uv`. On a fast
   connection this takes under a minute.

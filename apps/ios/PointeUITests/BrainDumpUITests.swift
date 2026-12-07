@@ -54,9 +54,9 @@ final class BrainDumpUITests: XCTestCase {
         XCTAssertTrue(editor.exists)
         XCTAssertTrue((editor.value as? String ?? "").hasPrefix("Goal\nSo the checkout keeps timing out"), editor.value as? String ?? "")
         XCTAssertFalse((editor.value as? String ?? "").contains("nothing added"), "the framing is added at send time, not here")
-        XCTAssertEqual(any("dump.session").label, "To: Orchestrator", "started in orchestrator mode: the orchestrator, in a To field")
+        XCTAssertEqual(any("dump.session").label, "To: All sessions", "started in All sessions mode: All sessions, in a To field")
         let send = any("dump.send")
-        XCTAssertEqual(send.label, "Send to Orchestrator")
+        XCTAssertEqual(send.label, "Send to All sessions")
         shot("dump-2-review")
         send.tap()
         XCTAssertEqual(send.label, "Tap again to send", "the first tap arms it")
@@ -89,25 +89,25 @@ final class BrainDumpUITests: XCTestCase {
         XCTAssertEqual(any("dump.send").label, "Send to docs")
         XCTAssertFalse(any("dump.gone").exists)
         any("dump.session").tap()
-        let orchestrator = app.buttons["Orchestrator"]
+        let orchestrator = app.buttons["All sessions"]
         XCTAssertTrue(orchestrator.waitForExistence(timeout: 5), "the orchestrator is offered")
         let names = app.buttons.allElementsBoundByIndex.map(\.label)
-        if let o = names.firstIndex(of: "Orchestrator"), let b = names.firstIndex(of: "billing/main") {
+        if let o = names.firstIndex(of: "All sessions"), let b = names.firstIndex(of: "billing/main") {
             XCTAssertLessThan(o, b, "listed first: \(names)")
         }
         shot("dump-4-menu")
         orchestrator.tap()
         XCTAssertTrue(any("dump.send").waitForExistence(timeout: 5))
-        XCTAssertEqual(any("dump.session").label, "To: Orchestrator", "the pick overrides the default")
-        XCTAssertEqual(any("dump.send").label, "Send to Orchestrator")
+        XCTAssertEqual(any("dump.session").label, "To: All sessions", "the pick overrides the default")
+        XCTAssertEqual(any("dump.send").label, "Send to All sessions")
     }
 
     func testAPinnedSessionThatIsGoneFallsBackToTheOrchestratorAndTheSheetSaysSo() {
         launch("brainDumpGone")
         XCTAssertTrue(any("dump.review").waitForExistence(timeout: 15))
-        XCTAssertEqual(any("dump.session").label, "To: Orchestrator")
+        XCTAssertEqual(any("dump.session").label, "To: All sessions")
         XCTAssertTrue(any("dump.gone").exists)
-        XCTAssertTrue(text("old-lantern is gone, so this goes to the orchestrator.").exists)
+        XCTAssertTrue(text("old-lantern is gone, so this goes to all sessions.").exists)
         shot("dump-5-gone")
     }
 

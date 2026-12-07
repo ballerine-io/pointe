@@ -9,7 +9,9 @@ import os
 import time
 from pathlib import Path
 
+import presence
 import quick
+import sinks
 import voices
 from briefing import valid_days, valid_time
 from newsession import valid_folders
@@ -65,13 +67,36 @@ SCHEMA: dict[str, tuple] = {
     "voices.agents": ({}, voices.valid_agents),  # {agent name: {vendor: voice id}}: the voice that says an agent's own words
     "voices.favourites": ({}, voices.valid_favourites),  # {vendor: [voice id]}
     "voices.sample": ({}, voices.valid_sample),  # {"en" | "he": the line a preview says}
-    # Labs: agents built on agent frameworks join the voice as sessions (docs/agents.md). On by default: with no agent
+    # Labs (labs.py): meeting mode, people on a shared machine, challenge. Absent means on, as before Labs existed;
+    # labs.seed writes all three once per state folder, off for a new one. Set only from the owner's page and app.
+    "labs.meeting": (True, bool),
+    "labs.people": (True, bool),
+    "labs.challenge": (True, bool),
+    # Agents built on agent frameworks join the voice as sessions (docs/agents.md). On by default: with no agent
     # configured it registers nothing and adds nothing to the brain (daemon._agents_in_use). POINTE_AGENTS=on|off at the
     # daemon's start overrides it (agents.forced). Set only from the owner's page and app: daemon.prefs_set.
     "agents.on": (True, bool),
     # The stricter choice for a scoped yes (scoped_yes.py): on, "yes for this session" approves the one request only.
     # Off by default: Pointe's rule, the lowest friction by default and a stricter choice always available.
     "approvals.never_for_session": (False, bool),
+    # Sinks (sinks.py, docs/features/alerts.md): a message on the phone through ntfy, Telegram or a webhook while the
+    # user is away from this computer. Each off by default; their secrets live in the Keychain, never here. Changed only
+    # through POST /voice/sinks (daemon.prefs_set refuses them).
+    "sinks.ntfy": (False, bool),
+    "sinks.ntfy_server": (sinks.NTFY_SERVER, sinks.valid_server),
+    "sinks.ntfy_topic": ("", sinks.valid_topic),  # made by Pointe when ntfy is turned on: long and random
+    "sinks.telegram": (False, bool),
+    "sinks.telegram_chat": ("", sinks.valid_chat),
+    "sinks.webhook": (False, bool),
+    "sinks.readout": (False, bool),  # the read-out form in a message, not only the fixed words
+    # What a tap on a message opens: nothing by default (an iPhone app before sinks.APP_WITH_LINK shows its pairing sheet
+    # for pointe://open), the app, or an https page.
+    "sinks.link": ("", sinks.valid_link),
+    # Hold without a call (presence.py): "present" holds a permission request for the user's screens while one is live
+    # (an open page, the Mac app, the iPhone app in the foreground); "call" holds it only on a call, as 0.12 did.
+    "approvals.hold": ("present", presence.SETTINGS),
+    # Hold for my phone: with no call and no live screen, a request still waits for the user (until its deadline).
+    "approvals.hold_for_phone": (False, bool),
 }
 CHANGES_MAX_BYTES = 256_000  # the change log keeps its newer half past this
 
@@ -96,11 +121,15 @@ class Prefs:
     def all(self) -> dict:
         return {k: self.get(k) for k in SCHEMA}
 
-    def update(self, changes: dict, by: str = "app") -> dict:
-        """`by`: where the change came from ("app", "voice", "pointe"), for the change log."""
+    def check(self, changes: dict) -> None:
+        """ValueError naming every key that is not a setting or has a wrong value."""
         bad = [k for k, v in changes.items() if k not in SCHEMA or not _ok(k, v)]
         if bad:
             raise ValueError(f"not a setting, or a wrong value: {', '.join(sorted(bad))}")
+
+    def update(self, changes: dict, by: str = "app") -> dict:
+        """`by`: where the change came from ("app", "voice", "pointe"), for the change log."""
+        self.check(changes)
         changed = _changed_keys(self.all(), changes)
         self.values.update(changes)
         self.path.parent.mkdir(parents=True, exist_ok=True)

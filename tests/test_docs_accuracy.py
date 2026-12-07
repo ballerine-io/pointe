@@ -58,7 +58,7 @@ def _flat(path: str) -> str:
 
 def test_the_docs_say_invited_people_may_answer_prompts_after_the_owner_first_time():
     """Since 0.10.2 a person who may send can answer a shared session's prompt (guests.Host.offer); docs said they
-    could not. The owner-first time the README states is the code's default."""
+    could not. The owner-first time the limits page states is the code's default."""
     import guests
 
     assert guests.DEFAULTS["approve"] != "off"
@@ -66,7 +66,7 @@ def test_the_docs_say_invited_people_may_answer_prompts_after_the_owner_first_ti
     for path in ("README.md", "docs/architecture.md", "docs/multi-machine.md", "SECURITY.md"):
         text = _flat(path)
         assert "cannot approve its prompts" not in text and "owner's voice and terminal only" not in text, path
-    assert secs in _flat("README.md") and secs in _flat("docs/architecture.md")
+    assert secs in _flat("docs/limits.md") and secs in _flat("docs/architecture.md")
 
 
 def test_the_docs_say_a_request_with_no_short_form_is_read_word_for_word():
@@ -201,3 +201,72 @@ def test_the_site_says_what_a_tap_is_needed_for_and_where_the_iphone_app_is():
     assert "cannot read out whole" not in page and "iPhone beta on TestFlight" not in page
     assert "91.9% for Sonnet" not in page  # withdrawn: no report or raw rows behind it (docs/benchmarks.md)
     assert "A TestFlight beta, or from source" not in _flat("site/pointe/features/index.html")
+
+
+def test_the_lid_page_says_what_keep_awake_does_and_does_not_do():
+    """mac.KeepAwake: caffeinate -i (idle sleep only) during a call from another device, on AC power, never on battery.
+    phone_check.ASLEEP sends doctor's reader to this page."""
+    import mac
+    import phone_check
+
+    text = " ".join((ROOT / "docs" / "lid-and-home.md").read_text().split())
+    assert '"-i"' in Path(mac.__file__).read_text() and "caffeinate -i" in text
+    for fact in ("closed lid sleeps", "never on battery", "Pointe runs no relay", "always-on", "linux.md", "multi-machine.md"):
+        assert fact in text, fact
+    assert "docs/lid-and-home.md" in phone_check.ASLEEP
+    for name in phone_check.STATES.values():
+        assert f"**{name}**" in text, f"the page explains the state {name!r} the surfaces show"
+
+
+def test_the_docs_say_the_truth_about_safari():
+    """Chrome is the browser the page is tested in, and setup asks for it (terminal_setup.chrome). Nothing in this
+    repository checks Safari, so no doc may say it was checked."""
+    for doc in ("getting-started.md", "install.md"):
+        text = " ".join((ROOT / "docs" / doc).read_text().split())
+        assert "Safari is not checked" in text, doc
+        assert "headless check" not in text and "loads and connects in current Safari" not in text, doc
+
+
+def test_the_phone_docs_lead_with_wifi_and_tailscale_and_say_there_is_no_relay():
+    phone = " ".join((ROOT / "docs" / "phone.md").read_text().split())
+    pick = phone[phone.index("## Which should I pick?"):]
+    assert pick.index("Wi-Fi") < pick.index("Tailscale") < pick.index("Twingate")
+    assert "no relay" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500]
+    wifi = " ".join((ROOT / "docs" / "phone" / "wifi.md").read_text().split())
+    assert "pointe pair tailscale --add" in wifi, "pair.add_tailnet, said where the Wi-Fi reader looks"
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert "no relay, so away from home you need Tailscale (or your own VPN)" in readme
+
+
+def test_the_linux_page_says_a_hub_is_kept_awake_during_a_call():
+    """mac.py: Linux reads its power from /sys and holds off sleep with systemd-inhibit; only the idle time is Mac-only."""
+    text = " ".join((ROOT / "docs" / "linux.md").read_text().split())
+    assert "on Linux they are off" not in text and "systemd-inhibit" in text
+
+
+def test_one_pairing_for_home_and_away_is_said_only_with_its_condition():
+    """The answer to "Where will you use your phone?" is the consent to a Tailscale listener (phone_pairing._beside).
+    The app trusts the pinned certificate on any route (Pairing.trusts); builds up to 0.12.6 also check the name, and
+    try a second route from 0.11 on."""
+    for doc in ("phone.md", "phone/wifi.md"):
+        text = " ".join((ROOT / "docs" / doc).read_text().split())
+        assert "Anywhere" in text and "App builds 0.12.6 and earlier" in text and "0.11 or newer" in text, doc
+        assert "The App Store app also checks" not in text and "The App Store app checks" not in text, doc
+        assert "one pairing does both" not in text and "so one pairing works at home and away" not in text, doc
+    wifi = " ".join((ROOT / "docs" / "phone" / "wifi.md").read_text().split())
+    assert "adds its Tailscale route beside the Wi-Fi" not in wifi, "pair wifi adds no Tailscale listener by itself"
+
+
+def test_mac_asleep_is_said_only_for_a_timeout_on_a_route_that_works_from_there():
+    text = " ".join((ROOT / "docs" / "lid-and-home.md").read_text().split())
+    assert "Your Mac is not answering" in text and "timed out" in text
+    assert "so the app says \"Mac asleep\" when it cannot tell" not in text
+
+
+def test_install_says_where_the_plugin_and_the_python_of_a_standalone_install_live():
+    """bin/pointe-claude-plugin: the marketplace is ~/.pointe/.claude-marketplace, a link install.sh moves to each
+    version, with no git; install.sh --activate: the Python is in ~/.pointe/.venvs/<version>."""
+    text = " ".join((ROOT / "docs" / "install.md").read_text().split())
+    assert "~/.pointe/.claude-marketplace" in text and "~/.pointe/.venvs/<version>" in text
+    assert "Claude Code needs git for it" not in text
+    assert "The plugin updates through Claude Code: `claude plugin marketplace update pointe`" not in text

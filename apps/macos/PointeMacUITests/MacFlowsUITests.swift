@@ -77,19 +77,79 @@ final class MacFlowsUITests: XCTestCase {
         shot("21-agents-connect")
     }
 
-    @MainActor func testTheLabsSwitchForAgentsIsInSettings() {
+    @MainActor func testTheAgentsSwitchIsInSettingsAgentsNotLabs() {
         // A Mac that sends the agents setting (the demo's call does not): its status given whole.
         let status = #"{"active": "billing/main", "connected": true, "mode": "orchestrator", "polish": false, "hearing": "", "sessions": [{"name": "billing/main", "working": true, "waiting": false, "needs": null}], "talk": [], "agents_setting": {"on": false, "forced": false}}"#
         launch("call", ["-demoStatus", status])
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(any("microphoneSetting").waitForExistence(timeout: 5))
-        let labs = reveal(any("agentsSetting"))
-        XCTAssertTrue(labs.exists, "Settings → Labs has Agents")
-        XCTAssertTrue(any("labsFooter").exists)
-        XCTAssertEqual(value(labs), "0", "off, as the Mac sent it")
+        let agents = reveal(any("agentsSetting"))
+        XCTAssertTrue(agents.exists, "Settings → Agents has the switch")
+        XCTAssertTrue(any("agentsFooter").exists)
+        XCTAssertFalse(any("labsFooter").exists, "no Labs section on a Mac that sends no labs: agents left it")
+        XCTAssertEqual(value(agents), "0", "off, as the Mac sent it")
         // Not flipped here: a click from XCUITest does not move a Settings switch (MacParityUITests says why); the Mac
         // smoke presses Settings' switches through the Accessibility API, on a demo whose status has no agents setting.
-        shot("22-labs-agents")
+        shot("22-agents-setting")
+    }
+
+    // MARK: labs
+
+    /// A Mac with one session, agents on with none connected, and Labs as given (pointe/labs.py).
+    private static func labsStatus(_ on: Bool) -> String {
+        #"{"active": "billing/main", "connected": true, "mode": "orchestrator", "polish": false, "hearing": "", "talk": [], "#
+            + #""sessions": [{"name": "billing/main", "working": true, "waiting": false, "needs": null}], "#
+            + #""machines": [{"id": "hub", "name": "studio", "here": true, "os": "macos", "online": true, "sessions": 1}], "#
+            + #""can_invite": true, "agents": {"count": 0}, "agents_setting": {"on": true, "forced": false}, "#
+            + #""labs": {"meeting": \#(on), "people": \#(on), "challenge": \#(on)}}"#
+    }
+
+    /// Whether the open Settings has the element anywhere: looked for at every step from the top to the bottom.
+    @MainActor private func inSettings(_ element: XCUIElement) -> Bool {
+        let list = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.windows["pointe.main"]
+        for _ in 0..<10 { list.scroll(byDeltaX: 0, deltaY: 400) }
+        for _ in 0..<16 {
+            if element.exists { return true }
+            list.scroll(byDeltaX: 0, deltaY: -250)
+        }
+        return element.exists
+    }
+
+    /// Whether the Call menu has the item, read with the menu open (Briefing first: the menu is open), then closed.
+    @MainActor private func callMenuHas(_ title: String) -> Bool {
+        let call = app.menuBars.menuBarItems["Call"]
+        call.click()
+        defer { app.typeKey(.escape, modifierFlags: []) }
+        XCTAssertTrue(call.menuItems["Briefing"].waitForExistence(timeout: 5), "the Call menu is open")
+        return call.menuItems[title].exists
+    }
+
+    @MainActor func testANewMacShowsNoneOfTheThreeOutsideLabs() {
+        launch("call", ["-demoStatus", Self.labsStatus(false)])
+        XCTAssertFalse(any("startMeeting").exists, "no meeting button in the title strip")
+        XCTAssertFalse(callMenuHas("Start a Meeting"), "nor in the Call menu")
+        app.typeKey(",", modifierFlags: .command)
+        XCTAssertTrue(any("microphoneSetting").waitForExistence(timeout: 5))
+        XCTAssertFalse(inSettings(any("menu.challenge")), "no Challenge in Settings")
+        XCTAssertFalse(inSettings(app.buttons["Meeting settings"].firstMatch), "no Meeting settings")
+        for name in ["meeting", "people", "challenge"] {
+            let lab = reveal(any("lab.\(name)"))
+            XCTAssertTrue(lab.exists, "Settings → Labs has \(name)")
+            XCTAssertEqual(value(lab), "0", "\(name) is off")
+        }
+        XCTAssertTrue(any("labsFooter").exists)
+        XCTAssertTrue(reveal(any("agentsItem")).exists, "Settings → Agents: Connect an agent")
+        shot("26-labs-new-mac")
+    }
+
+    @MainActor func testAMacThatUsesThemShowsThemAsBefore() {
+        launch("call", ["-demoStatus", Self.labsStatus(true)])
+        XCTAssertTrue(any("startMeeting").waitForExistence(timeout: 5), "the meeting button in the title strip")
+        XCTAssertTrue(callMenuHas("Start a Meeting"), "and in the Call menu")
+        app.typeKey(",", modifierFlags: .command)
+        XCTAssertTrue(any("microphoneSetting").waitForExistence(timeout: 5))
+        XCTAssertTrue(inSettings(any("menu.challenge")), "Challenge in Settings")
+        XCTAssertEqual(value(reveal(any("lab.meeting"))), "1")
     }
 
     // MARK: briefing

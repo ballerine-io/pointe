@@ -61,5 +61,7 @@ async def stand_in_call(transport) -> None:
 
 
 daemon.run_call = stand_in_call
+# A Mac that uses the Labs features (pointe/labs.py), so the tests can invite a person: a new state folder has them off.
+daemon.PREFS.update(dict.fromkeys(daemon.labs.KEYS, True), by="pointe")
 sys.argv = ["daemon.py", "--port", sys.argv[1]]
 daemon.main()

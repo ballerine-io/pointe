@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import harnesses.claude_code as cc_module  # noqa: E402
 import nodelink  # noqa: E402
 import sessions  # noqa: E402
-from harnesses.claude_code import ClaudeCode, may_hold, permission_mode  # noqa: E402
+from harnesses.claude_code import UNKNOWN_MODE, ClaudeCode, may_hold, permission_mode  # noqa: E402
 from sessions import Session, post_inbox  # noqa: E402
 from test_orchestrator import add, client_for, d, open_gates  # noqa: E402,F401
 
@@ -197,21 +197,64 @@ def _write(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value))
 
 
-def _transcript(tmp: Path, mode: str) -> str:
-    path = tmp / "t.jsonl"
-    path.write_text("\n".join(json.dumps(e) for e in [
-        {"type": "permission-mode", "permissionMode": "auto", "sessionId": "s"},
-        {"type": "user", "permissionMode": mode, "message": {"role": "user", "content": "hi"}},
-        {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "hi"}]}},
-    ]) + "\n")
+SID = "00000000-0000-4000-8000-00000000c0de"
+
+
+def _turn(mode: str, *, origin: str = "human") -> dict:
+    """A user entry that starts a turn, keys in Claude Code 2.1.337's order: typed ("human"), or a message from another
+    session ("peer"), which Claude Code marks isMeta. Synthetic values."""
+    peer = origin == "peer"
+    entry = {"parentUuid": None, "isSidechain": False, "promptId": "p-1", "type": "user",
+             "message": {"role": "user", "content": "add a test for the parser"}}
+    if peer:
+        entry["isMeta"] = True
+    entry.update({"uuid": "u-1", "timestamp": "2026-12-01T10:00:00.000Z", "permissionMode": mode,
+                  "origin": {"kind": "peer", "from": "unknown"} if peer else {"kind": "human"},
+                  "promptSource": "system" if peer else "typed", "turnOrigin": origin,
+                  "turnPosition": {"promptIndex": 0, "turnIndex": 0}, "userType": "external", "entrypoint": "cli",
+                  "cwd": "/tmp/repo", "sessionId": SID, "version": "2.1.337", "gitBranch": "main"})
+    return entry
+
+
+def _saved(mode: str) -> list[dict]:
+    """The block Claude Code 2.1.337 re-appends for resuming. Its `permission-mode` entry is the saved mode, not the live
+    one: `auto` is saved as `bypassPermissions`."""
+    return [{"type": "last-prompt", "lastPrompt": "add a test for the parser", "leafUuid": "a-1", "sessionId": SID},
+            {"type": "custom-title", "customTitle": "parser", "sessionId": SID},
+            {"type": "agent-name", "agentName": "parser", "sessionId": SID},
+            {"type": "mode", "mode": "normal", "sessionId": SID},
+            {"type": "permission-mode", "permissionMode": mode, "sessionId": SID}]
+
+
+def _tool_round(size: int = 200) -> list[dict]:
+    """An assistant tool call and its result: a user entry with no permissionMode."""
+    return [{"parentUuid": "u-1", "isSidechain": False, "message": {"role": "assistant", "content": [
+                {"type": "tool_use", "id": "t-1", "name": "Read", "input": {"file_path": "/tmp/repo/a.py"}}]},
+             "type": "assistant", "uuid": "a-1", "timestamp": "2026-12-01T10:00:01.000Z", "sessionId": SID},
+            {"parentUuid": "a-1", "isSidechain": False, "promptId": "p-1", "type": "user", "message": {"role": "user",
+                "content": [{"type": "tool_result", "tool_use_id": "t-1", "content": "x" * size}]},
+             "uuid": "r-1", "timestamp": "2026-12-01T10:00:02.000Z", "toolUseResult": {"type": "text"},
+             "sourceToolAssistantUUID": "a-1", "sessionId": SID}]
+
+
+def _record(tmp: Path, *entries: dict, name: str = "t.jsonl") -> str:
+    path = tmp / name
+    path.write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in entries))
     return str(path)
+
+
+def _transcript(tmp: Path, mode: str) -> str:
+    """A turn in `mode`, then its tool calls and the saved block, as 2.1.337 writes them."""
+    return _record(tmp, *_saved("default"), _turn(mode), *_tool_round(),
+                   *_saved("bypassPermissions" if mode == "auto" else mode))
 
 
 @pytest.mark.parametrize("user,repo,mode,expected", [
     (None, None, "bypassPermissions", True),  # the default holds: the voice asserts no permission mode
     (None, None, "plan", True),
-    (None, None, "auto", False),
-    (None, None, "", False),  # unknown: no reply address
+    (None, None, "auto", False),  # auto prompts, so Claude Code does not hold; it is saved as bypassPermissions
+    (None, None, "", True),  # no record of the mode: ask, as Claude Code holds when it cannot tell
+    ("accept", None, "", False),  # a setting decides before the mode is read
     ("accept", None, "bypassPermissions", False),  # the fix
     ("hold", None, "auto", True),
     ("refuse", None, "auto", True),
@@ -240,9 +283,38 @@ def test_managed_settings_win_over_the_users(tmp_path, monkeypatch):
     assert may_hold(Session(id="x", name="x", cwd=str(tmp_path), home=str(home))) is False
 
 
-def test_the_permission_mode_is_the_transcripts_last(tmp_path):
-    assert permission_mode(_transcript(tmp_path, "bypassPermissions")) == "bypassPermissions"
-    assert permission_mode(str(tmp_path / "none.jsonl")) == ""
+@pytest.mark.parametrize("live,saved", [
+    ("auto", "bypassPermissions"),  # every auto session: Claude Code saves auto as bypassPermissions
+    ("default", "bypassPermissions"),
+    ("bypassPermissions", "default"),
+    ("acceptEdits", "acceptEdits"),
+])
+def test_the_mode_is_the_last_turns_not_the_one_saved_for_resuming(tmp_path, live, saved):
+    path = _record(tmp_path, *_saved("default"), _turn(live), *_tool_round(), *_saved(saved), *_saved(saved))
+    assert permission_mode(path) == live
+
+
+def test_a_message_from_the_voice_is_a_turn_and_its_mode_is_the_latest(tmp_path):
+    path = _record(tmp_path, _turn("default"), *_tool_round(), *_saved("default"), _turn("auto", origin="peer"),
+                   *_saved("bypassPermissions"))
+    assert permission_mode(path) == "auto"
+
+
+def test_a_turn_far_behind_a_long_run_of_tool_output_is_still_found(tmp_path):
+    path = _record(tmp_path, _turn("auto"), *(_tool_round(64 << 10) * 8), *_saved("bypassPermissions"))
+    assert Path(path).stat().st_size > 2 * cc_module.MODE_TAIL_BYTES
+    assert permission_mode(path) == "auto"
+
+
+def test_no_turn_in_the_record_is_unknown_not_the_saved_mode(tmp_path, monkeypatch):
+    assert permission_mode(_record(tmp_path, *_saved("bypassPermissions"))) == UNKNOWN_MODE  # a session yet to start
+    assert permission_mode(_record(tmp_path, name="empty.jsonl")) == UNKNOWN_MODE
+    assert permission_mode(str(tmp_path / "none.jsonl")) == UNKNOWN_MODE
+    assert permission_mode("") == UNKNOWN_MODE
+    monkeypatch.setattr(cc_module, "MODE_SCAN_BYTES", 256 << 10)
+    far = _record(tmp_path, _turn("bypassPermissions"), *(_tool_round(64 << 10) * 4), *_saved("bypassPermissions"),
+                  name="far.jsonl")
+    assert permission_mode(far) == UNKNOWN_MODE  # past how far back it reads
 
 
 def test_the_adapter_asks_for_a_receipt_only_from_a_session_that_could_hold(sockdir, tmp_path):
@@ -255,8 +327,9 @@ def test_the_adapter_asks_for_a_receipt_only_from_a_session_that_could_hold(sock
 
     ok, line = asyncio.run(go("bypassPermissions"))
     assert ok is False and "from" in line
-    ok, line = asyncio.run(go("default"))
-    assert ok is True and "from" not in line
+    for mode in ("default", "auto"):
+        ok, line = asyncio.run(go(mode))
+        assert ok is True and "from" not in line
 
 
 # ---------- what the user is told ----------

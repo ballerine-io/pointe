@@ -18,6 +18,7 @@ public enum MacCopy {
     public static let typeLater = "Or type below once connected"
     public static let pressConnect = "Press Connect to start talking"
     public static let typeToo = "Or type below · Press Space to turn the mic off"
+    public static let addVoice = "Add a voice"
     public static func connecting(_ place: String) -> String { "Connecting to \(place)…" }
     public static func micFailed(_ why: String) -> String { "The microphone could not start: \(why)" }
     public static func failed(_ why: String) -> String { "The call did not connect\(why.isEmpty ? "" : ": " + why)." }
@@ -67,13 +68,26 @@ public enum MacCopy {
     public static let offlineCard = "offline: answer it in its terminal"
     public static let noSessions = "No sessions yet"
     public static let noSessionsHow = "Run /pointe:voice in a Claude Code session to join it to the voice."
+    /// The install step's tick (install.sh --no-claude-plugin when it is off).
+    public static let alsoClaudeCode = "Also add Pointe to Claude Code"
+    /// Under the box, and in install.sh's plan: what the plugin changes in Claude Code.
+    /// install.sh's plan line for install-uv's PATH step (tests/test_claude_plugin.py): the app shows it on its install screen.
+    public static let pathLine = "~/.local/bin to a new terminal's PATH (uv tool update-shell: one line in your shell's startup file), if it lacks it"
+    public static let claudeCodeJoins = "New Claude Code sessions join the voice, and their permission prompts reach Pointe through a hook."
+    public static let claudeCodeAdded = "Pointe is in Claude Code: each new session joins the voice by itself, and /pointe:voice joins one by hand. Restart sessions that were open before."
+    public static let claudeCodeMissing = "Claude Code is on this Mac without Pointe's plugin, so its sessions can't join the voice or be approved by voice yet. Add it: one click adds it from this install."
+    public static func claudeCodeStale(_ version: String) -> String {
+        "Claude Code has Pointe \(version), older than this install: /pointe:voice and its hooks may not match. One click updates it."
+    }
+    public static let noClaudeCode = "No Claude Code on this Mac. With Codex: pointe join codex. With OpenCode: /voice in a session."
     public static let nothingSaid = "Nothing said yet"
     public static let typeHere = "Type to Pointe"
     public static let openPage = "Open the page"
     public static let thisMac = "This Mac"
     /// The bubble's skip button, with the key that does the same from any app: "Skip this message (⌃⌥S)".
     public static func skip(shortcut: String?) -> String { "Skip this message" + (shortcut.map { " (\($0))" } ?? "") }
-    public static func needYou(_ n: Int) -> String { n == 1 ? "1 session needs you" : "\(n) sessions need you" }
+    /// What waits, counted by item as the inbox lists it: "3 need you".
+    public static func needYou(_ n: Int) -> String { n == 1 ? "1 needs you" : "\(n) need you" }
     public static func unreachable(_ place: String) -> String { "Pointe on this Mac is not answering at \(place)." }
     public static func versions(daemon: String, app: String) -> String { "Pointe on this Mac is \(daemon); this app is \(app)." }
     public static let updatePlugin = "Update Pointe: pointe update in a terminal (for the Claude Code plugin: claude plugin marketplace update pointe, then claude plugin update pointe@pointe), then Restart."

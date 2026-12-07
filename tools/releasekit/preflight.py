@@ -20,12 +20,23 @@ WIP_SUBJECT = re.compile(r"^(WIP\b|wip:|fixup!|squash!|amend!|DO NOT RELEASE)|\[
 WIP_MARK = "DO-NOT-" + "RELEASE"  # written split so this file does not hold the marker it looks for
 
 
-def ci_main() -> str:
+def ci_main(tree: Path | None = None, since: str | None = None) -> str:
     """main green on test and apps; a red main stops the line: the fix goes in before any release (CLAUDE.md). `ui` on main
     is reported, not gated: newer pushes cancel it, so it rarely finishes there, and the tag's own ui run gates the
-    promotion (docs/releasing.md, step 2)."""
+    promotion (docs/releasing.md, step 2). With the release worktree, a failed full-tier ui run since `since` (the last
+    release) stops it too (full_ui_gate)."""
     got = github.main_state()
     head = got.pop("head")[0]
+    if tree is not None:
+        def anc(older: str, newer: str) -> bool:
+            return sh(["git", "merge-base", "--is-ancestor", older, newer], cwd=tree, check=False).returncode == 0
+        released = sh(["git", "rev-parse", f"{since}^{{commit}}"], cwd=tree, check=False).stdout.strip() if since else ""
+
+        def ours(sha: str) -> bool:
+            return anc(sha, head) and (not released or (sha != released and anc(released, sha)))
+        problem = full_ui_gate(github.ui_runs_with_jobs(ours), ours, lambda sha, of: anc(of, sha))
+        if problem:
+            raise Fail(problem)
     ui_state, ui_run = got.pop("ui")
     red = {w: r for w, (s, r) in got.items() if s == "failure"}
     if red:
@@ -38,6 +49,31 @@ def ci_main() -> str:
     ui = f"ui's newest finished main run: {ui_state}" + (f" at {ui_run['headSha'][:8]} ({ui_run['url']})" if ui_run else "")
     return (f"main {head[:10]}: " + ", ".join(f"{w} green ({r['headSha'][:8]})" for w, (_, r) in got.items())
             + f"; {ui} (the tag's ui run gates the promotion)")
+
+
+def is_full(run: dict) -> bool:
+    """A ui run of the full tier: its mac-smoke job ran. The push tier (the critical flows) and a dispatch for some
+    iPhone tests skip mac-smoke (.github/workflows/ui.yml)."""
+    return any(j["name"] == "mac-smoke" and j["conclusion"] not in (None, "", "skipped") for j in run.get("jobs") or [])
+
+
+def full_ui_gate(found: list[dict], ours, descends) -> str | None:
+    """Why main may not be cut, from the full-tier ui runs (the nightly, a tag's, a full dispatch): the newest failed one
+    on main's head or an ancestor since the last release, unless a full run created after it, on its commit or a
+    descendant, is green. `ours(sha)`: the commit is main's head or an ancestor, and after the last release.
+    `descends(sha, of)`: sha is `of` or a descendant of it. None when nothing stops the cut. 0.12.5 was cut over a red
+    nightly: the push tier, the only ui run on main, skips mac-smoke."""
+    full = sorted((r for r in found if r.get("status") == "completed" and r.get("conclusion") not in ("cancelled", "skipped")
+                   and is_full(r) and ours(r["headSha"])), key=lambda r: r["createdAt"], reverse=True)
+    for failed in (r for r in full if r["conclusion"] != "success"):
+        if any(r["conclusion"] == "success" and r["createdAt"] > failed["createdAt"] and descends(r["headSha"], failed["headSha"])
+               for r in full):
+            return None
+        jobs = ", ".join(j["name"] for j in failed["jobs"] if j["conclusion"] not in ("success", "skipped")) or "a job"
+        return (f"a full ui run since the last release failed: {jobs} at {failed['headSha'][:8]} ({failed['url']}), and no full run "
+                "after it is green on that commit or a newer one. Fix it, then a full ui run (gh workflow run ui.yml --ref "
+                "<branch at main> -f tier=full) green on main's head, then tools/release resume")
+    return None
 
 
 def wip(tree: Path, base: str) -> str:

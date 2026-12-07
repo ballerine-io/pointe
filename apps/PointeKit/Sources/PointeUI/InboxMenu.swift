@@ -1,0 +1,230 @@
+#if os(macOS)
+import AppKit
+import LocalAuthentication
+import SwiftUI
+
+// The inbox in the Mac menu bar (docs/features/inbox.md): "Needs you", "Working" and "Done since", with Deny and
+// Approve on a held request. ⌘↩ approves the first held request and ⌘⌫ denies it, while the menu is open; Esc closes the
+// menu, as every Mac menu does, and never answers. Approve asks for Touch ID or the password, as the window's does.
+// A request too long to read whole in a menu offers Deny only: Approve is in the window, where all of it shows.
+
+/// Why the last answer from the menu did not land, and the item it was for: it goes when the menu closes or the item
+/// leaves the inbox.
+public struct InboxProblem: Equatable, Sendable {
+    let text: String
+    let item: String?
+}
+
+extension MacSession {
+    /// The inbox as the menu draws it.
+    public var inbox: InboxModel { InboxModel.make(status, forMenu: true, hidden: inboxHidden) }
+
+    /// "Done since 09:40", the time the menu last closed; a first look, "Done in the last 12 hours".
+    public var inboxDoneTitle: String {
+        if inboxFirstLook { return InboxCopy.doneRecent }
+        let at = Date(timeIntervalSince1970: inboxSince)
+        let f = DateFormatter()
+        f.dateFormat = Calendar.current.isDateInToday(at) ? "HH:mm" : "EEE HH:mm"
+        return "\(InboxCopy.doneSince) \(f.string(from: at))"
+    }
+
+    public var inboxDoneLines: [String] { inboxDone.map { $0.line() } }
+    public var inboxProblemLine: String? { inboxProblem?.text }
+
+    /// Each status check: what is new is armed, an answered item that left is no longer hidden, a refusal for an item
+    /// that left is dropped. "Done since" is read only while the menu is open, every few seconds.
+    func inboxTick() async {
+        let now = InboxModel.make(status, forMenu: true)
+        inboxArming.saw(InboxModel.make(status, forMenu: true, hidden: inboxHidden), now: Date())
+        let waiting = Set(now.needsYou.map(\.id))
+        inboxHidden = inboxHidden.intersection(waiting)  // gone from the status: nothing left to hide
+        if let item = inboxProblem?.item, !waiting.contains(item) { inboxProblem = nil }
+        guard inboxOpen, !isDemo, Date().timeIntervalSince(inboxFetched) > 5 else { return }
+        inboxFetched = Date()
+        if let list = try? await call.api.inboxDone(since: inboxSince) { inboxDone = list.done }
+    }
+
+    /// The menu opened: "Done since" is read now, and while it stays open.
+    public func inboxOpened() {
+        inboxOpen = true
+        inboxFetched = .distantPast
+        Task { await inboxTick() }
+    }
+
+    /// The menu closed: what finished before now has been seen, and a refusal it said is done with.
+    public func inboxLooked() {
+        inboxOpen = false
+        inboxSince = Date().timeIntervalSince1970
+        inboxFirstLook = false
+        InboxLook.store(inboxSince)
+        inboxDone = []
+        inboxProblem = nil
+        inboxFetched = .distantPast
+    }
+
+    /// Deny, or Approve after Touch ID or the password. Approve waits a moment after the request appeared or became
+    /// the first one, and after the check it must still be the request the menu showed. The answer names the action
+    /// digest the menu showed; a request replaced since is refused by the Mac, and the menu says so.
+    public func answer(_ item: InboxItem, allow: Bool) async {
+        guard item.trust == .held, item.actions.contains(allow ? .approve : .deny) else { return }
+        if allow {
+            if let wait = inboxArming.refusal(item, now: Date()) { inboxProblem = InboxProblem(text: wait, item: item.id); return }
+            let first = item.lines.first.map { $0.count > 60 ? String($0.prefix(60)) + "…" : $0 } ?? ""
+            do {
+                guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
+                                                           localizedReason: "approve what \(item.session) wants to run: \(first)")
+                else { inboxProblem = InboxProblem(text: OwnerCopy.notChecked, item: item.id); return }
+            } catch {
+                inboxProblem = OwnerCopy.refusal((error as? LAError)?.code).map { InboxProblem(text: $0, item: item.id) }  // nil: cancelled
+                return
+            }
+            guard InboxAnswer.stillShown(item, in: inbox) else { inboxProblem = InboxProblem(text: InboxCopy.changed, item: nil); return }
+        }
+        if isDemo { inboxHidden.insert(item.id); return }
+        do {
+            try await call.api.answer(item, allow: allow)
+            inboxProblem = nil
+            inboxHidden.insert(item.id)
+        } catch {
+            inboxProblem = InboxAnswer.problem(error).map { InboxProblem(text: $0, item: item.id) }
+        }
+        await refresh()
+    }
+
+    public func approveTop() async { if let top = inbox.keyed, top.actions.contains(.approve) { await answer(top, allow: true) } }
+    public func denyTop() async { if let top = inbox.keyed { await answer(top, allow: false) } }
+
+    /// Out of view on every screen (POST /voice/attention), once the Mac took it. A reported item only.
+    public func dismiss(_ item: InboxItem) async {
+        guard item.trust == .reported, let id = item.attentionId else { return }
+        if isDemo { inboxHidden.insert(item.id); return }
+        do {
+            try await call.api.dismissAttention(id)
+            inboxHidden.insert(item.id)
+            inboxProblem = nil
+        } catch {
+            inboxProblem = InboxProblem(text: InboxAnswer.notDismissed(error), item: item.id)
+        }
+        await refresh()
+    }
+
+    /// Reply or Hear it: the session in focus, and the call. The caller brings the window forward.
+    public func talk(about item: InboxItem) async {
+        guard item.trust == .reported, !isDemo else { return }
+        if !item.session.isEmpty { try? await call.api.switchTo(item.session) }  // an agent's question has none
+        await connect()
+    }
+}
+
+/// Where the menu's "last looked" is kept, and how the app hears that the menu bar item's menu opened and closed.
+public enum InboxLook {
+    static let key = "pointe.inbox.seen"
+    /// A first look shows the last twelve hours.
+    static let firstLook: Double = 12 * 3600
+
+    static func stored(_ defaults: UserDefaults = .standard) -> Double {
+        let t = defaults.double(forKey: key)
+        return t > 0 ? t : Date().timeIntervalSince1970 - firstLook
+    }
+
+    static func store(_ t: Double, _ defaults: UserDefaults = .standard) { defaults.set(t, forKey: key) }
+    static func isFirst(_ defaults: UserDefaults = .standard) -> Bool { defaults.double(forKey: key) <= 0 }
+
+    /// Calls `opened` and `closed` as the menu bar item's menu opens and closes. SwiftUI's menu bar scene gives no such
+    /// hook, and its menu items take no identifier from SwiftUI: the menu is told apart by `marker`, the title of an item
+    /// only it has (one constant, MenuContent.bubble), and by being no part of the app's main menu.
+    @MainActor public static func watch(marker: String, opened: @escaping @MainActor @Sendable () -> Void,
+                                        closed: @escaping @MainActor @Sendable () -> Void) -> [NSObjectProtocol] {
+        let ours: (Notification) -> Bool = { note in
+            guard let menu = note.object as? NSMenu, menu.supermenu == nil, menu !== NSApp.mainMenu else { return false }
+            return menu.items.contains { $0.title == marker }
+        }
+        let center = NotificationCenter.default
+        return [
+            center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { note in
+                if ours(note) { MainActor.assumeIsolated { opened() } }
+            },
+            center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { note in
+                if ours(note) { MainActor.assumeIsolated { closed() } }
+            },
+        ]
+    }
+}
+
+/// The inbox's part of the menu bar item's menu. `open` brings the window forward. `answers`: Deny and Approve are
+/// offered; during a call the window's card owns the answer, and the menu lists what waits without them.
+public struct InboxMenu: View {
+    private let session: MacSession
+    private let answers: Bool
+    private let open: () -> Void
+
+    public init(session: MacSession, answers: Bool = true, open: @escaping () -> Void) {
+        self.session = session
+        self.answers = answers
+        self.open = open
+    }
+
+    public var body: some View {
+        let inbox = session.inbox
+        let top = inbox.topHeld?.id
+        let keyed = inbox.keyed?.id
+        if let problem = session.inboxProblemLine { Text(problem) }
+        Section(InboxCopy.needsYou) {
+            if inbox.needsYou.isEmpty { Text(InboxCopy.nothingNeeds) }
+            ForEach(inbox.needsYou) { item in
+                if item.id == top && answers {
+                    Button(item.headline, action: open)
+                    contents(item, keys: item.id == keyed)
+                } else {
+                    Menu(item.headline) { contents(item, keys: false) }
+                }
+            }
+        }
+        Section(InboxCopy.working) {
+            if inbox.working.isEmpty { Text(InboxCopy.nothingWorking) }
+            ForEach(inbox.working, id: \.self) { Text("\($0): \(InboxCopy.working)") }
+            if !inbox.idle.isEmpty { Text("\(InboxCopy.idle): \(inbox.idle.joined(separator: ", "))") }
+            if !inbox.offline.isEmpty { Text("\(InboxCopy.offline): \(inbox.offline.joined(separator: ", "))") }
+        }
+        Section(session.inboxDoneTitle) {
+            let done = session.inboxDoneLines
+            if done.isEmpty { Text(InboxCopy.nothingDone) }
+            ForEach(done, id: \.self) { Text($0) }
+        }
+    }
+
+    /// The item's lines (InboxModel.menuLines: the agent's quoted), a line of Pointe's under them when there is one, and
+    /// the answers, each named for its request. A held request's lines are items that open Pointe on it: a menu greys a
+    /// disabled item, and what Approve runs must read at full contrast. Other lines are disabled.
+    @ViewBuilder private func contents(_ item: InboxItem, keys: Bool) -> some View {
+        ForEach(Array(InboxModel.menuLines(item).enumerated()), id: \.offset) { line in
+            if item.trust == .held { Button(line.element, action: open) } else { Text(line.element) }
+        }
+        if let note = item.note { Text(note) }
+        ForEach(item.actions.filter { answers || ($0 != .approve && $0 != .deny) }, id: \.self) { action in
+            Button(item.button(action)) { act(item, action) }
+                .keyboardShortcut(keys ? Self.key(action) : nil)
+        }
+        if !answers && item.trust == .held { Button(InboxCopy.openToAnswer, action: open) }
+    }
+
+    static func key(_ action: InboxItem.Action) -> KeyboardShortcut? {
+        switch action {
+        case .approve: KeyboardShortcut(.return, modifiers: .command)
+        case .deny: KeyboardShortcut(.delete, modifiers: .command)
+        default: nil
+        }
+    }
+
+    private func act(_ item: InboxItem, _ action: InboxItem.Action) {
+        switch action {
+        case .approve: Task { await session.answer(item, allow: true) }
+        case .deny: Task { await session.answer(item, allow: false) }
+        case .dismiss: Task { await session.dismiss(item) }
+        case .reply, .hearIt:
+            open()
+            Task { await session.talk(about: item) }
+        }
+    }
+}
+#endif

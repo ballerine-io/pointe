@@ -8,7 +8,7 @@ import Foundation
 /// pinned in it, uv installed the checked way, `~/.local/bin/pointe` linked. No Terminal, no sudo.
 public struct Installer: Sendable {
     /// install.sh's SHA-256. `tools/release_tarball.py pin` and `app` write it; tests/test_install.py holds it to the file.
-    public static let scriptSHA256 = "6ab7d69973d202cabc6dc93e2a01e42ae0e6e9d4f9320c07c5058bb7d339d667"
+    public static let scriptSHA256 = "03c6ef3e6f0987603e6ec301ed93049f5596b5fef3fa04455784539258252abd"
 
     public enum Problem: Error, Equatable, Sendable {
         /// The app was built without install.sh.
@@ -74,8 +74,10 @@ public struct Installer: Sendable {
     public func canInstall(appVersion: String) -> Bool { (try? checked(appVersion: appVersion)) != nil }
 
     /// Runs the checked script from a private copy (what was checked is what runs): `install.sh --yes --version <app>`.
-    /// It installs the app's version, or changes nothing when a newer standalone install is there already.
-    public func install(appVersion: String, environment: [String: String],
+    /// It installs the app's version, or changes nothing when a newer standalone install is there already. With
+    /// `claudePlugin` it also adds Pointe to Claude Code when Claude Code is here (bin/pointe-claude-plugin); without it,
+    /// `--no-claude-plugin` leaves Claude Code alone.
+    public func install(appVersion: String, environment: [String: String], claudePlugin: Bool = true,
                         progress: @escaping @Sendable (Progress) -> Void) async throws {
         let data = try checked(appVersion: appVersion)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pointe-install-\(UUID().uuidString)")
@@ -84,7 +86,7 @@ public struct Installer: Sendable {
         let copy = folder.appendingPathComponent("install.sh")
         try data.write(to: copy)
         progress(Progress(0.02, "Starting…"))
-        let result = try await runner.run(URL(fileURLWithPath: "/bin/bash"), [copy.path, "--yes", "--version", appVersion],
+        let result = try await runner.run(URL(fileURLWithPath: "/bin/bash"), [copy.path, "--yes", "--version", appVersion] + (claudePlugin ? [] : ["--no-claude-plugin"]),
                                           environment: environment, timeout: 1800) { line in
             if let step = Self.progress(after: line, version: appVersion) { progress(step) }
         }
@@ -107,6 +109,8 @@ public struct Installer: Sendable {
         }
         if text.hasPrefix("ok") && text.contains("is installed in") { return Progress(0.97, "Pointe \(version) is installed.") }
         if text.contains("is installed already, newer than") { return Progress(0.97, "A newer Pointe is installed already.") }
+        if text.hasPrefix("Adding Pointe to Claude Code") { return Progress(0.98, "Adding Pointe to Claude Code…") }
+        if text.hasPrefix("ok") && text.contains(" is added to Claude Code") { return Progress(0.99, "Pointe is added to Claude Code.") }
         return nil
     }
 }

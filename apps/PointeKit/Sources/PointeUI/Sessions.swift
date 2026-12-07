@@ -89,7 +89,7 @@ struct SessionChips: View {
                 .contextMenu {
                     Button("Sessions and mode", systemImage: "rectangle.stack", action: showAll)
                 }
-                .accessibilityLabel("All sessions, orchestrator mode\(orchestrating ? ", on" : "")")
+                .accessibilityLabel("All sessions mode\(orchestrating ? ", on" : "")")
                 ForEach(starting) { row in
                     HStack(spacing: 7) {
                         Circle().stroke(Brand.dim).frame(width: 7, height: 7)  // a ring: not a session yet
@@ -322,10 +322,10 @@ struct SessionsSheet: View {
                     }
                     #endif
                     Segments(selection: Binding(get: { status?.mode ?? "orchestrator" }, set: setMode),
-                             options: [("orchestrator", "Orchestrator"), ("session", "Session")]) {
+                             options: [("orchestrator", "All sessions"), ("session", "One session")]) {
                     Picker("Mode", selection: Binding(get: { status?.mode ?? "orchestrator" }, set: setMode)) {
-                        Text("Orchestrator").tag("orchestrator")
-                        Text("Session").tag("session")
+                        Text("All sessions").tag("orchestrator")
+                        Text("One session").tag("session")
                     }
                     .pickerStyle(.segmented)
                     }
@@ -334,8 +334,8 @@ struct SessionsSheet: View {
                 } footer: {
                     Group {
                         Text(status?.mode == "session"
-                             ? "Session: focused on \(status?.active ?? "one session"). Everything you say goes there."
-                             : "Orchestrator: the voice keeps track of every session, gives you each one's status, and sends each request to the session it is about.")
+                             ? "One session: focused on \(status?.active ?? "one session"). Everything you say goes there."
+                             : "All sessions: the voice keeps track of every session, gives you each one's status, and sends each request to the session it is about.")
                     }.brandFootnote()
                 }
                 if machines.multi {
@@ -590,10 +590,12 @@ struct MachineView: Equatable {
     let names: [String]             // this Mac first, then the paired machines, then any a session names
     let machines: [API.Machine]
     let sessions: [API.Session]
+    let attention: [API.Attention]
 
     init(_ status: API.Status?) {
         machines = status?.machines ?? []
         sessions = status?.sessions ?? []
+        attention = status?.attention ?? []
         let here = machines.first(where: \.isHere)?.name ?? ""
         self.here = here
         var names: [String] = []
@@ -618,10 +620,10 @@ struct MachineView: Equatable {
     }
     /// The filter as a machine's name: nil for All and for Mine, which is not a machine.
     func machine(_ filter: String?) -> String? { valid(filter).flatMap { $0 == Self.mineFilter ? nil : $0 } }
-    /// The sessions that wait for you (a request, or a question): the call screen's "· 2 need you", the widget's count.
-    /// A session this person may only watch never waits for them.
+    /// What waits for you: the items the inbox lists (InboxModel.items) that wait for this person now, its machine up
+    /// and nobody else asked first. The call screen's "· 3 need you", the menu bar's, the widget's and the inbox's count.
     func needingYou(_ filter: String? = nil) -> Int {
-        shown(filter).filter { ($0.waiting || $0.needs != nil) && !$0.isOffline && !watchOnly($0) && waitsFor($0) == nil }.count
+        InboxModel.items(shown(filter), self).filter(\.waitsForYou).count
     }
     func shown(_ filter: String?) -> [API.Session] {
         guard let f = valid(filter) else { return sessions }

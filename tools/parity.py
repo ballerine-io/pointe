@@ -148,6 +148,10 @@ GROUPS: list[tuple[str, list[Feature]]] = [
     ("The call", [
         F("call.connect", "Connect, Try again, Cancel and Hang up, with the reason a call did not start",
           web=['id="connectbtn"', 'id="hangup"', "CONNECT_COPY"], swift=[ident("connectButton"), r"ConnectCopy\.|MacCopy\.tryAgain"]),
+        F("call.add-voice", "With no model key, Add a voice in place of Connect: the key window on the Mac, looked for again in front",
+          web=[r"addVoice: 'Add a voice'", r"postSafe\('/voice/key', \{vendor\}\)", r"postSafe\('/voice/recheck'"],
+          ios="the key is added on the Mac; the stage says where",
+          mac=[r'(?<!public )static let addVoice = "Add a voice"', r"connectLabel\(phase:", r"call\.recheckVoice\(\)"]),
         F("call.redial", "A dropped call is redialled; a refused or idle-ended one is not, and says why",
           web=["e.code === 4409", "idleHangup"], swift=[r"func refusal\(|static func refusal", "idleHangup"]),
         F("call.resume", "A dropped link comes back on the same call: its token in the hello, the copy while it does",
@@ -243,7 +247,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           web=['id="side"', "harnessMark"], swift=[r"struct (?:SessionsSheet|SessionSidebar)\b", r"struct MachineView\b"]),
         F("sessions.switch", "Focus on a session",
           web=["/voice/switch"], swift=[r'"voice/switch"']),
-        F("sessions.mode", "Orchestrator or Session mode",
+        F("sessions.mode", "All sessions or One session mode",
           web=['id="m-orchestrator"', "/voice/mode"], swift=[r'"voice/mode"', r"SessionsCopy\.|setMode\("]),
         F("sessions.held", "Session mode holds the other sessions' news: a quiet count, the list, Tell me",
           web=['id="heldnews"', "/voice/held"], swift=[ident("heldBadge"), ident("heldTell"), r'"voice/held"']),
@@ -290,9 +294,14 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           swift=[ident("agentRemoveConfirm"), r"func removeAgent\("]),
         F("agents.disclosure", "Once after an agent is added: which services hear what it says, until OK",
           web=['id="agent-disclosure"', "/voice/agents/seen"], swift=[ident("agentDisclosureOK"), r'"voice/agents/seen"']),
-        F("agents.setting", "Labs: agents on or off, saved on the Mac; says so when POINTE_AGENTS decides instead",
+        F("agents.setting", "Settings, Agents: agents on or off, saved on the Mac; says so when POINTE_AGENTS decides instead",
           web=['id="agents-on"', r"'agents\.on'", 'id="agents-forced"'],
           swift=[ident("agentsSetting"), r'"agents\.on"', r"AgentsCopy\.forced\("]),
+        F("agents.connect", "Connect an agent, offered while none is connected: the page's first screen, the apps' Settings",
+          web=['id="connect-agent"', r"AGENTS_FIRST"], swift=[ident("agentsItem"), r"AgentsCopy\.add\b"]),
+        F("labs.settings", "Settings, Labs: meeting mode, people on this machine and challenge, each switched on your computer; off, its way in is hidden",
+          web=['id="g-labs"', r"function setLab\(", r"function labsFollow\("],
+          swift=[r"LabsCopy\.meeting\b", r"LabsCopy\.people\b", r"LabsCopy\.challenge\b", r'"labs\.\\\(name\)"', r"LabsRule\.meeting\("]),
         # A direct conversation with an agent (docs/features/direct-conversation.md). Entering and the local commands are
         # voice; these are what each screen shows and offers.
         F("direct.screen", "A direct conversation with an agent: her name as the header and what she is doing (speaking, working with the time and the tool, listening)",
@@ -308,7 +317,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           web=[r"\['continue', 'again', 'stop', 'back'\]"], swift=[ident("directAgain")]),
         F("direct.continue", "Continue a reply that was cut, from the first sentence not heard",
           web=[r"'direct-continue', !d\.can_continue"], swift=[ident("directContinue"), r"DirectRule\.showsContinue\("]),
-        F("direct.back", "Back: leave the conversation for the orchestrator",
+        F("direct.back", "Back: leave the conversation for all sessions",
           web=[r"\['continue', 'again', 'stop', 'back'\]"], swift=[ident("directBack")]),
         F("direct.back-key", "Back to Pointe from the keyboard: ⌘[",
           mac=[r'keyboardShortcut\("\[", modifiers: \.command\)'],
@@ -403,6 +412,9 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           swift=[r"UNNotificationAction\("], web="a web notification has no authenticated action; the click opens the page"),
         F("alerts.agent-reply", "An agent replied with no call up: one notification, and a tap opens its replies",
           web=[r"openAgentReply\(a\.session\)", 'id="replysheet"'], swift=[r"AlertOpen\.agentReply\(", r"struct AgentReplySheet\b"]),
+        F("alerts.sinks", "ntfy, Telegram and webhook messages while you are away from the computer",
+          web=['id="sinks"', r"data-remove="],
+          swift="set on the computer's page: the messages arrive in ntfy, Telegram or the webhook, with the app closed"),
         F("alerts.background", "Alerts keep arriving while the app is in the background",
           ios=[r"BGAppRefreshTask|backgroundTask\(\.appRefresh"], mac=[r"MenuBarExtra"],
           web="a background tab keeps its timer; there is nothing to schedule"),
@@ -587,6 +599,9 @@ GROUPS: list[tuple[str, list[Feature]]] = [
     ("The Mac shell", [
         F("mac.menubar", "A menu bar item with the state and who needs you",
           mac=[r"MenuBarExtra"], web=MAC_SHELL, ios=MAC_SHELL),
+        F("inbox", "The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the Mac: its menu bar item)",
+          web=[r"function showInbox\(", r"/voice/inbox\?since="], mac=[r"struct InboxMenu\b", r"InboxMenu\(session:"],
+          ios="not yet: the iPhone answers from its alerts and the call screen's card (docs/features/inbox.md)"),
         F("mac.bubble", "A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, ×",
           mac=[r"struct BubbleView\b", r"func acceptsFirstMouse\b", r"\"bubble\.close\"", r"func resetBubblePosition\("],
           web=MAC_SHELL, ios=MAC_SHELL),
@@ -599,7 +614,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
         F("mac.login", "Open at login",
           mac=[r"SMAppService"], web=MAC_SHELL, ios=MAC_SHELL),
         F("mac.keep", "Keep Pointe running: launchd starts it at login and again if it dies, on by default, with a switch and macOS's approval",
-          mac=[r"SMAppService\.agent\(", ident("settings.keepRunning"), ident("keepRunningNotice")], web=MAC_SHELL, ios=MAC_SHELL,
+          mac=[r"service: SMAppService \{ SMAppService\.agent\(", ident("settings.keepRunning"), ident("keepRunningNotice")], web=MAC_SHELL, ios=MAC_SHELL,
           linux="not yet on a Linux hub: a systemd --user unit running `pointe serve` is the counterpart (docs/design/mac-login-item.md)"),
         F("mac.daemon", "Find, start and restart Pointe on this Mac; say when versions differ",
           mac=[r"func startDaemon\(", r"func restartDaemon\("], web=NO_DAEMON_NO_PAGE, ios="the phone reaches a Mac that already runs Pointe"),
@@ -612,7 +627,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
     ("The phone alone", [
         F("ios.nowplaying", "Drive mode on the lock screen",
           ios=[r"nowPlayingInfo = driving"], web=PHONE_ONLY_HARDWARE, mac=PHONE_ONLY_HARDWARE),
-        F("ios.control", "Talk to Pointe from Control Center, the Lock Screen or the Action button: one press opens Pointe talking to the orchestrator, the next sends",
+        F("ios.control", "Talk to Pointe from Control Center, the Lock Screen or the Action button: one press opens Pointe on All sessions, talking, the next sends",
           ios=[r"struct TalkControl: ControlWidget", r"openAppWhenRun = true", r"TalkLaunch\.press\("],
           web=IPHONE_SYSTEM + "; the page's from-any-app is a system-wide shortcut running `pointe talk`",
           mac=IPHONE_SYSTEM + "; the Mac app's is its talk shortcut (talk.key)"),
@@ -657,10 +672,18 @@ LINUX_BRANCHES: dict[str, Branch] = {
                                "not in a Mac dialog", "agents.add"),
     "agents.py:delete_secret": B("path", "removing an agent deletes its credential from the Secret Service (secret-tool), not the "
                                  "Keychain", "agents.remove"),
+    "sinks.py:Sinks.view": B("limit", "a Linux hub cannot read its idle time, so it sends even while you are at it, and "
+                             "the card says so; secrets are in the login keyring", "alerts.sinks"),
+    "sinks.py:_lookup": B("path", "a sink's secret is read with secret-tool; a failure with nothing on stderr is \"not there\", any "
+                          "other failure is tried again"),
+    "sinks.py:Keychain.forget": B("path", "a sink's secret taken off is deleted from the Secret Service (secret-tool), not the "
+                                  "Keychain"),
     "agents.py:_absent": B("path", "an OpenClaw agent's device key is made when the Secret Service has none (secret-tool "
                            "cannot tell a missing item from a locked keyring; saving fails while it is locked)", "agents.add"),
     "harnesses/openclaw.py:<module>": B("path", "the words for approving an OpenClaw device say \"this computer\", not "
                                         "\"this Mac\"", "agents.list"),
+    "vendors.py:store_name": B("path", "a key the login keyring will not give is said as the login keyring's, not the "
+                               "Keychain's", "keys.status"),
     "vendors.py:from_store": B("path", "keys are read from the Secret Service (secret-tool), not the Keychain", "keys.status"),
     "vendors.py:_stored": B("path", "only Pointe's own key names are read: the pre-release names are a Mac Keychain history",
                             "keys.status"),
@@ -685,6 +708,12 @@ LINUX_BRANCHES: dict[str, Branch] = {
     "local.py:supported_voice": B("limit", "Voice stays local needs an Apple-silicon Mac (MLX); on Linux ears and mouth are "
                                   "set to local by hand", "local-mode"),
     "vendors.py:_local_ears": B("path", "local ears are faster-whisper instead of MLX Whisper", "local-mode"),
+    "local.py:status_lines": B("limit", "pointe doctor says the one-step local mode needs an Apple-silicon Mac, and offers no "
+                               "`pointe local`", "local-mode"),
+    "doctor.py:key_how": B("path", "doctor's Fix lines say `pointe key` asks in the terminal with hidden typing and keeps the "
+                           "key in the login keyring, not a Mac window and the Keychain", "keys.status"),
+    "doctor.py:no_key": B("path", "with no key, `pointe open` and doctor say the terminal and the login keyring, not a Mac "
+                          "window and the Keychain", "keys.status"),
     "pair.py:_wifi": B("path", "Same network listens on the private address of the default route (wired or Wi-Fi)",
                        "pair.show"),
     "pair.py:_open_picture": B("path", "the pairing QR is printed in the terminal; no picture opens", "pair.show"),
@@ -697,9 +726,16 @@ LINUX_BRANCHES: dict[str, Branch] = {
     "terminal_setup.py:chrome": B("path", SETUP_ONLY + "; Chrome or Chromium is looked up on the PATH"),
     "terminal_setup.py:desktop": B("path", SETUP_ONLY + "; a screen exists only in a desktop session (DISPLAY, WAYLAND_DISPLAY)"),
     "terminal_setup.py:first_setup": B("path", SETUP_ONLY + "; it says \"this machine\" and does not require Chrome first"),
-    "uninstall.py:_in_keychain": B("path", SETUP_ONLY + "; keys are looked up in the login keyring"),
-    "uninstall.py:plan": B("path", SETUP_ONLY + "; keyring items are listed, and no pre-release Keychain names"),
+    "footprint.py:_in_keychain": B("path", SETUP_ONLY + "; keys are looked up in the login keyring"),
+    "footprint.py:plan": B("path", SETUP_ONLY + "; keyring items are listed, and no pre-release Keychain names"),
     "uninstall.py:remove": B("path", SETUP_ONLY + "; keyring items are removed with secret-tool"),
+    "footprint.py:keychain_entries": B("path", SETUP_ONLY + "; the login keyring is searched for application=pointe "
+                                       "(secret-tool hands over the values too; only the names are kept)"),
+    "footprint.py:report": B("path", SETUP_ONLY + "; the keys' heading says secret-tool hands over each value"),
+    "uninstall.py:_store": B("path", SETUP_ONLY + "; the keys are in the login keyring, and the words say so"),
+    "footprint.py:key_items": B("path", SETUP_ONLY + "; they are called keyring items"),
+    "footprint.py:launch_agent_loaded": B("path", SETUP_ONLY + "; there is no launchd agent to list (mac.keep)"),
+    "uninstall.py:main": B("path", SETUP_ONLY + "; no Mac app, so no login items to unregister and no System Settings step"),
 }
 
 

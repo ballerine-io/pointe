@@ -10,9 +10,9 @@ final class PeopleUITests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    private func launch(_ screen: String, sheet: String? = nil, line: String? = nil) {
+    private func launch(_ screen: String, sheet: String? = nil, line: String? = nil, more: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = ["-demo", screen] + (sheet.map { ["-sheet", $0] } ?? []) + (line.map { ["-machineLine", $0] } ?? [])
+        app.launchArguments = ["-demo", screen] + (sheet.map { ["-sheet", $0] } ?? []) + (line.map { ["-machineLine", $0] } ?? []) + more
         app.launch()
     }
 
@@ -213,11 +213,14 @@ final class PeopleUITests: XCTestCase {
     // MARK: phase 3: who answers a prompt, a session on somebody's machine, what people can do
 
     func testWhileAviIsAskedFirstTheCardCountsDownAndOffersNoAnswer() throws {
-        launch("peopleAsked")
+        // The window starts when the app makes the demo: on a loaded CI runner 14 s ran out before the test looked (it read
+        // "Avi is asked first" with no seconds left). Two minutes outlasts the waits below; the count still runs.
+        launch("peopleAsked", more: ["-demoAskedSecs", "120"])
         XCTAssertTrue(label("tide on avi-box needs approval").waitForExistence(timeout: 15))
         let asked = any("requestAskedFirst")
         XCTAssertTrue(asked.waitForExistence(timeout: 5))
-        XCTAssertTrue(asked.label.range(of: #"^Avi is asked first( · \d+ s)?$"#, options: .regularExpression) != nil, asked.label)
+        XCTAssertTrue(asked.label.range(of: #"^Avi is asked first · \d+ s$"#, options: .regularExpression) != nil,
+                      "seconds left to count down: \(asked.label)")
         XCTAssertFalse(app.buttons["Approve"].exists, "no answer before it opens")
         XCTAssertFalse(app.buttons["Deny"].exists)
         shot("people-asked-first")

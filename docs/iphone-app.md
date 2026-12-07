@@ -90,7 +90,8 @@ Without the app, the page works in the phone's browser ([Connect your phone](pho
 
 The app does what the page does, with one deliberate exception: the voice model's full context is shown only on the
 Mac. The page's "What the voice holds" lists the messages of the call's context; the app shows only the token count
-(Sessions sheet), and the phone's key is refused `/voice/context`.
+(Sessions sheet), and the phone's key, like a page opened over the private network, is refused `/voice/context`
+(that page says the context is shown on the Mac only).
 
 ## Machines and people
 
@@ -147,11 +148,11 @@ of them directly, each on its own keys
 ## Alerts and the Apple Watch
 
 Settings (•••) → Alerts. "Alerts on this iPhone" posts a notification when a session needs you and the app is not on screen; iOS
-mirrors it to an Apple Watch on your wrist while the iPhone is locked. There is no push server, so this works while the
+mirrors it to an Apple Watch while the iPhone is locked. There is no push server, so this works while the
 app is alive: open, or in the background with the call up. With the call down and the app in the background, iOS checks
 only when it grants a Background App Refresh (rarely, never in Low Power Mode, never after you swipe the app away).
 "Approve from notifications" (shared with the page's Settings, off by default) adds Approve to a notification for a
-request Pointe can read out; it needs an unlocked iPhone or a watch on the wrist instead of Face ID.
+request Pointe can read out; it needs an unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead of Face ID.
 
 To check by hand on a real iPhone and watch (the simulator has no watch; not yet done on real devices):
 1. Alerts on, call up, lock the iPhone, wear the watch. A request arrives: the watch taps, and shows the session and the

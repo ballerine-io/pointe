@@ -38,6 +38,8 @@ import prefs  # noqa: E402
 import readout  # noqa: E402
 import shipping  # noqa: E402
 from harnesses.base import HOST  # noqa: E402
+
+HOST_FIELDS = ("hold_permission", "post_channel", "state_dir", "known_homes")  # what a node wires in the harness host
 from sessions import Registry, Session, wait_state  # noqa: E402
 from shipping import Tail, size as _size  # noqa: E402
 
@@ -282,6 +284,7 @@ class Node:
     # ---- lifecycle ----
 
     async def start(self) -> None:
+        self._host_before = {name: getattr(HOST, name) for name in HOST_FIELDS}  # put back by stop()
         HOST.hold_permission = self.hold
         HOST.post_channel = self._no_channel
         HOST.state_dir = self.state
@@ -304,6 +307,13 @@ class Node:
         self.tasks.clear()
         if self.ws is not None and not self.ws.closed:
             await self.ws.close()
+        self.put_host_back()
+
+    def put_host_back(self) -> None:
+        """The harness host as start() found it: a daemon in the same process (a test's) gets its own wiring back."""
+        if HOST.hold_permission == self.hold:
+            for name, value in getattr(self, "_host_before", {}).items():
+                setattr(HOST, name, value)
 
     @staticmethod
     async def _no_channel(session, path, body) -> bool:
@@ -501,7 +511,8 @@ class Node:
         async def leave():
             return {"left": True, "told_hub": await self.leave()}
 
-        return guards.ClientSkew(_LocalOnly(api, lambda: self.token), _version())  # a script of another version hears why
+        # A script of another version hears why (ClientSkew); a request the client broke is one log line (ClientErrors)
+        return guards.ClientErrors(guards.ClientSkew(_LocalOnly(api, lambda: self.token), _version()))
 
     # ---- the link ----
 
@@ -897,8 +908,8 @@ class Node:
         proc = None
         try:
             proc = await asyncio.create_subprocess_exec(
-                "git", "-C", session.cwd, "ls-files", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-                env=childenv.child_env())
+                *childenv.git_argv("-C", session.cwd, "ls-files"), stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL, env=childenv.git_env())
             out, _ = await asyncio.wait_for(proc.communicate(), 5)
         except (OSError, asyncio.TimeoutError):
             return
@@ -988,8 +999,8 @@ class Node:
         if (gone is not None and await gone()) or not self._forwarding():
             return None
         loop = asyncio.get_running_loop()
-        readable = guards.readable_request(tool_name, tool_input, session.cwd, run_in)  # from the unmasked input
-        spoken = readable or guards.verbatim_request(tool_name, tool_input)
+        readable, spoken = guards.read_outs(tool_name, tool_input, session.cwd, run_in,  # from the unmasked input
+                                            harnesses.of(session).shows_everything(tool_name, tool_input))
         request_id = nodelink.new_id()
         frame = {"t": "permission.request", "id": session.id, "request_id": request_id, "tool": tool_name,
                  "description": precise_mask(str(tool_input.get("description") or "use this tool")),
@@ -1147,7 +1158,8 @@ def _daemon_here(port: int) -> bool:
     return bool(health) and not health.get("node")
 
 
-def serve(port: int = PORT, state: Path = STATE) -> None:
+def serve(port: int = PORT, state: Path = STATE, record_hosts: bool = False) -> None:
+    """record_hosts: as the daemon's main (footprint.record_hosts), once the port is bound; the node's own run only."""
     import uvicorn
 
     if _daemon_here(port):
@@ -1159,6 +1171,9 @@ def serve(port: int = PORT, state: Path = STATE) -> None:
         sockets = guards.loopback_sockets(port)  # both families, as the daemon does
     except OSError as e:
         raise SystemExit(f"voice-node: cannot listen on 127.0.0.1:{port} and [::1]:{port} ({e.strerror})")
+    if record_hosts:
+        import footprint
+        footprint.record_hosts(state, who="node")
     server = uvicorn.Server(uvicorn.Config(node.app(), port=port, log_level="warning", proxy_headers=False,
                                            access_log=False))
 
@@ -1178,7 +1193,7 @@ def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(prog="node.py", description="Run this machine's node (bin/voice-node starts it)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("serve").add_argument("--port", type=int, default=PORT)
-    serve(parser.parse_args(argv).port)
+    serve(parser.parse_args(argv).port, record_hosts=True)
 
 
 if __name__ == "__main__":

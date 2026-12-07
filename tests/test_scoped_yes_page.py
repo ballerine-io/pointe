@@ -145,7 +145,7 @@ def test_a_request_of_the_same_session_still_gets_its_own_card_beside_the_lines(
         order = await page.eval("[...document.getElementById('attention').children].map(b => b.dataset.scope || 'card')")
         return card, order, await page.eval(LINES)
     card, order, lines = asyncio.run(_run(look, scoped_status(waiting=True)))
-    assert card["what"] == "s0-shop needs approval" and card["request"].endswith('test_refunds.py"}')
+    assert card["what"] == "s0-shop needs approval" and card["request"].endswith('test_refunds.py')
     assert card["buttons"] == ["Deny", "Approve"]
     assert order == ["card", "a1c0ffee", "b2c0ffee"], "the request first, then what is approved again"
     assert [x["line"] for x in lines] == ["Approved again for this session · Approved again 3 times",

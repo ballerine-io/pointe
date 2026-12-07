@@ -37,6 +37,8 @@ class AgentsMac(StubMac):
         self.agents = [dict(LUKE)]
         self.deleted: list[str] = []
         self.refuse_delete = ""
+        self.lists = 0  # GET /voice/agents served
+        self.lists_at_delete = 0
 
     def routes(self, app) -> None:
         app.router.add_get("/voice/agents", self._list)
@@ -47,6 +49,7 @@ class AgentsMac(StubMac):
         self.status["agents"] = {"count": len(self.agents)}
 
     async def _list(self, request):
+        self.lists += 1
         return web.json_response({"enabled": True, "agents": self.agents, "kinds": KINDS})
 
     async def _add(self, request):  # Agents.add, with the check against the agent itself passing
@@ -69,6 +72,7 @@ class AgentsMac(StubMac):
     async def _remove(self, request):
         name = request.match_info["name"]
         self.deleted.append(name)
+        self.lists_at_delete = self.lists
         if self.refuse_delete:
             return web.Response(status=404, text=self.refuse_delete)
         self.agents = [a for a in self.agents if a["name"] != name]
@@ -182,10 +186,18 @@ def test_remove_asks_once_more_then_deletes_and_the_agent_leaves_the_list():
 
 def test_a_remove_the_mac_refuses_says_why_and_the_agent_stays():
     async def remove(page, stub):
+        # Every redraw is seen, not only the list at the end: while the list is fetched again it once went blank.
+        await page.eval("window.__blank = false; new MutationObserver(() => { if (!document.querySelector('#agents-list li')) "
+                        "window.__blank = true; }).observe(document.getElementById('agents-list'), {childList: true}); true")
         for _ in range(2):
             await page.eval("document.getElementById('agent-remove-luke').click(); true")
         await until(page, "document.getElementById('agents-err').textContent")
-        return stub.deleted, await page.eval(FORM), await page.eval(LIST)
-    deleted, form, listed = asyncio.run(_run(remove, prepare=lambda stub: setattr(stub, "refuse_delete", "No agent is called luke.")))
+        for _ in range(100):  # the page fetches the list again after the refusal; then one more poll, drawn
+            if stub.lists > stub.lists_at_delete:
+                break
+            await asyncio.sleep(0.1)
+        await page.eval("__fresh().then(() => true)")
+        return stub.deleted, await page.eval(FORM), await page.eval(LIST), await page.eval("window.__blank")
+    deleted, form, listed, blank = asyncio.run(_run(remove, prepare=lambda stub: setattr(stub, "refuse_delete", "No agent is called luke.")))
     assert deleted == ["luke"] and form["err"] == "No agent is called luke." and form["done"] == ""
-    assert [n for n, _ in listed] == ["luke"]
+    assert [n for n, _ in listed] == ["luke"] and not blank, "the agent stays on the list, even while it is fetched again"

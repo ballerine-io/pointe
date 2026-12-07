@@ -43,7 +43,18 @@ public final class MacSession: CallShell {
     private var unconfirmed: [(id: Int, change: QuickChange)] = []
     private var changes = 0
     private var poller: Task<Void, Never>?
+    @ObservationIgnored private var beat = PresenceBeat(surface: "mac")
     @ObservationIgnored let presses = CallPresses(center: MacRemoteCommands())
+    // The inbox in the menu (InboxMenu.swift): what finished since the menu last closed, why the last answer from it
+    // did not land, and what was answered from it and is not yet gone from the status.
+    var inboxDone: [InboxDone] = []
+    var inboxProblem: InboxProblem?
+    var inboxHidden: Set<String> = []
+    var inboxSince: Double = InboxLook.stored()
+    var inboxFirstLook = InboxLook.isFirst()
+    @ObservationIgnored var inboxFetched = Date.distantPast
+    @ObservationIgnored var inboxOpen = false
+    @ObservationIgnored var inboxArming = InboxArming()
 
     /// `daemon`: where the app verified Pointe to be on this Mac. A demo given at launch (`-demo call`) needs none.
     public init(daemon: LocalDaemon) {
@@ -147,7 +158,7 @@ public final class MacSession: CallShell {
     // MARK: what the shell shows
 
     public var phase: Phase {
-        if demo != nil { return .live }
+        if let demo { return demo.noCall ? .off : .live }
         switch call.state {
         case .off: return .off
         case .connecting: return .connecting
@@ -186,7 +197,7 @@ public final class MacSession: CallShell {
 
     /// The call screen's own state line.
     public var stateTitle: String {
-        CallTitle.line(phase: demo == nil ? call.state : .live, reach: reach, status: status, call: call, macName: macName,
+        CallTitle.line(phase: demo.map { $0.noCall ? .off : .live } ?? call.state, reach: reach, status: status, call: call, macName: macName,
                        dumping: status?.dumping ?? false, talking: talking, speaking: speaking, muted: muted)
     }
 
@@ -219,6 +230,9 @@ public final class MacSession: CallShell {
         return needCount > 0 ? MacCopy.needYou(needCount) : stateTitle
     }
 
+    /// Start a Meeting in the Call menu: while meeting mode is on in Settings, Labs (Labs.swift).
+    public var meetingShown: Bool { LabsRule.meeting(status) }
+
     /// The agents of this Mac, for the menus' "Talk to <agent>" (Direct.swift).
     public var agents: [String] { DirectRule.agents(status) }
     /// The agent the call is in a direct conversation with; nil outside one.
@@ -239,6 +253,8 @@ public final class MacSession: CallShell {
         poller = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.check()
+                await self?.inboxTick()
+                await self?.report()
                 try? await Task.sleep(for: .milliseconds(700))
             }
         }
@@ -258,6 +274,12 @@ public final class MacSession: CallShell {
         } catch {
             if reach != .unreachable { reach = .unreachable }
         }
+    }
+
+    /// Hold without a call: while this app runs, a held request waits for it instead of going to its terminal.
+    private func report() async {
+        guard demo == nil, let body = beat.due(Date(), foreground: true) else { return }
+        try? await call.api.presence(body)
     }
 
     /// Right now, after something changed that the next check should not wait for (the daemon just started).
@@ -304,7 +326,27 @@ public final class MacSession: CallShell {
     }
 
     public func toggleCall() async {
+        if call.state == .off, let missing = noVoice {
+            if missing.locked { if demo == nil { await call.readKeyAgain() } } else { await addVoice(missing) }
+            return
+        }
         if call.state == .off { await connect() } else { hangUp() }
+    }
+
+    /// No model key on the machine the call goes to (status `no_voice`): Connect is Add a voice, in the menus and the window.
+    var noVoice: API.NoVoice? { call.state == .off && reach == .ok && status?.connected != true ? status?.no_voice : nil }
+    public var needsVoice: Bool { noVoice != nil }
+    public var keyLocked: Bool { noVoice?.locked == true }
+
+    /// The Connect item's words, in the menu bar item's menu and the Call menu.
+    public static func connectLabel(phase: Phase, needsVoice: Bool, keyLocked: Bool = false) -> String {
+        phase != .off ? MacCopy.hangUp : needsVoice ? (keyLocked ? MacCopy.tryAgain : MacCopy.addVoice) : MacCopy.connect
+    }
+
+    /// The key window on the Mac (`pointe key`, through the daemon, as the window's Add a voice does).
+    func addVoice(_ missing: API.NoVoice) async {
+        guard demo == nil else { return }
+        await call.addVoice(vendor: missing.vendor)  // the window, which the app brings forward, says what happened
     }
 
     public func toggleMute() { if live, !call.talk.ptt { call.toggleMute() } }

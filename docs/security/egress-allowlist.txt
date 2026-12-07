@@ -26,6 +26,12 @@ api.cartesia.ai            Cartesia mouth, its list of voices, and pointe key ch
 api.deepgram.com           Deepgram mouth, and pointe key check deepgram: one GET of the key's projects (pipecat; keys.py)
 api.soniox.com             pointe key check soniox: one GET of the models list, to tell a working key from a refused one; a redirect is not followed, so the key goes nowhere else (keys.py)
 
+# sinks (pointe/sinks.py, docs/features/alerts.md): a message on the user's phone while they are away from the Mac. Each
+# host is contacted only while the user has turned its sink on (Settings, Alerts); every sink is off by default. A
+# self-hosted ntfy server and a webhook's URL are the user's to choose, as openai_url is, so they are not listed.
+ntfy.sh                    the ntfy sink's default server: one POST per item that needs the user, only while the ntfy sink is on (sinks.py)
+api.telegram.org           the Telegram sink: sendMessage to the user's own bot, only while the Telegram sink is on (sinks.py)
+
 # models, at the commits and hashes pinned in assets.py. Hugging Face and GitHub pick the hosts a download is redirected
 # to; tests/e2e/egress_redirects.py fetches through a recording proxy and fails on a host that is not here.
 huggingface.co             model repositories (huggingface_hub, mlx-whisper, mlx-audio, faster-whisper; bench)
@@ -79,12 +85,16 @@ link developers.openai.com where OpenAI's models are documented (bench)
 link code.claude.com       where to get Claude Code (doctor.py, site)
 link tailscale.com         where to get Tailscale (pair.py)
 link ballerine.com         the makers' site, linked from About (ui.html, apps/PointeKit/Sources/PointeUI/About.swift, site)
-link happy.engineering     a compared tool's voice docs (site)
 link pointe.ballerine.com  the site's old address: a visitor there is sent to eng.ballerine.com/pointe/ (site)
 link arxiv.org             a cited study, speech against typing (site)
 link doi.org               cited studies: typing speed, interrupted work (site)
 link learn.chatgpt.com     a compared tool's voice docs (site)
 link getmoshi.app          a compared tool's site (docs/comparison.md, site)
+link herdr.dev             a compared tool's site (docs/comparison.md, site)
+link orca.dev              a compared tool's docs (docs/comparison.md, site)
+link opencode.ai           a compared tool's page (docs/comparison.md, site)
+link antigravity.google    a compared tool's docs (docs/comparison.md, site)
+link support.claude.com    a compared tool's help article (docs/comparison.md, site)
 link scripts.sil.org       the font licences' own address (site/fonts)
 link www.w3.org            XML namespace of inline SVG icons (ui.html, site)
 link www.apple.com         the property-list DTD named in a plist's header, never fetched (apps/ios/release.sh, Info.plist)
@@ -98,3 +108,4 @@ link *.openai.azure.com    the placeholder Azure OpenAI address in an example (s
 link developers.cloudflare.com  Cloudflare Tunnel and Access docs, linked from the phone guide (site/pointe/docs, docs/phone/cloudflare.md)
 link www.twingate.com      Twingate's site and docs, linked from the phone guide (site/pointe/docs, docs/phone/twingate.md)
 link *.example.com         placeholder addresses in the docs' examples (site/pointe/docs)
+link modelcontextprotocol.io  the MCP specification pointe mcp follows, named in a comment (mcp_server.py); never contacted

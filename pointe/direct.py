@@ -23,7 +23,7 @@ COMMAND_WORDS = 6  # a catch is a whole short utterance: anything longer is word
 _LEAD = r"^\W*(?:(?:ok(?:ay)?|so|and|please|now|אוקיי|אוקי|טוב|בבקשה)\W+)*"
 _TAIL = r"(?:\W+(?:please|now|בבקשה|עכשיו))*\W*$"
 _COMMANDS = {
-    "back": r"back|go back|orchestrator mode|back to (?:pointe|the orchestrator|orchestrator mode)|"
+    "back": r"back|go back|orchestrator mode|all sessions(?: mode)?|back to (?:pointe|the orchestrator|orchestrator mode|all sessions(?: mode)?)|"
             r"ת?חזו?רי?|ת?חזו?רי? (?:לפוינט|אחורה|למצב מתזמר|למתזמר)|מצב מתזמר",
     "stop": r"stop|stop it|stop that|quiet|be quiet|enough|hush|"
             r"ת?עצרי|ת?עצור|די|שקט|מספיק|תפסיקי?",

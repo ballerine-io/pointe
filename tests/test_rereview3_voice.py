@@ -1,6 +1,7 @@
 """Findings of the third approvals-and-voice review: where a command runs, what a cd really changes, whole remotes."""
 
 import asyncio
+import json
 import os
 import shlex
 import sys
@@ -147,14 +148,21 @@ def test_the_hook_reads_a_request_from_the_folder_claude_code_reports(d):
 
 # ---------- an adapter never shows less than what is approved ----------
 
-def test_a_codex_file_change_is_never_read_as_one_file():
+def test_a_codex_file_change_is_never_read_as_one_file(d):  # noqa: F811
     """Codex's file-change approval names no file: read as "edit ." a yes approved a patch nobody heard. Tap only, and
-    the card says what it is, not a file it is not."""
-    from harnesses.codex import tool_request
+    the card says what it is, not a file it is not. Checked where the daemon reads a request out (_put_permission), not
+    on readable_request alone: verbatim_request read it word for word."""
+    from harnesses.codex import Codex, tool_request
+    from sessions import Session
+    s = Session(id="cx", name="harbor", cwd=CWD, pid=0, transcript="/tmp/none.jsonl", harness="codex")
+    d.REGISTRY.add(s)
     for params in ({"reason": "Change files"}, {"grantRoot": "/Users/u", "reason": "Change files"}):
         tool, tool_input = tool_request("item/fileChange/requestApproval", params)
-        assert guards.readable_request(tool, tool_input, CWD) is None, params
         assert "file_path" not in tool_input
+        assert guards.read_outs(tool, tool_input, CWD, None, Codex().shows_everything(tool, tool_input)) == (None, None)
+        asyncio.run(d._put_permission(s, "r1", tool, tool_input["description"], json.dumps(tool_input)))
+        assert s.permission_cut and s.permission_spoken == "", params
+        assert json.loads(s.permission_full.split("\n", 1)[1])["description"] == params["reason"]  # on the card whole
     assert tool_request("item/fileChange/requestApproval", {"grantRoot": "/Users/u"})[1]["grant_root"] == "/Users/u"
 
 

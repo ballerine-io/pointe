@@ -11,6 +11,12 @@ Claude Code's JSONL shape so reports, notes and the record work unchanged. Send:
 item/fileChange/requestApproval go through the daemon's permission flow, answered with a decision Codex offered;
 serverRequest/resolved means the TUI answered first. Side questions: an ephemeral, read-only fork answers.
 The daemon updates itself and restarts when idle: the connection comes back and the thread is resumed again.
+
+With no call up, `watch_approvals` subscribes to the thread for its approval requests only, so they can wait for the
+user's screens (docs/features/inbox.md, hold without a call). Checked against Codex 0.160.0's source (openai/codex at
+rust-v0.160.0): an approval request goes to every subscribed client with one id, so the TUI draws its own prompt while Pointe has it; the first answer wins and every subscriber gets
+serverRequest/resolved (an interrupt resolves it too); a pending request has no timeout; thread/resume sends the
+requests still pending to the client that resumes.
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ import re
 import shutil
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 from loguru import logger
 
@@ -31,7 +38,26 @@ from .base import HOST, Harness, StartError, refuse_bypass
 CODEX_HOME = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
 GONE_AFTER_SECS = 60.0  # the daemon unreachable this long, or the thread closed: it is off the voice
 START_HINT = 'start Codex with `codex --remote unix:// -C "$PWD"` (alias codex to it), then join again'
+# Held with no call from this version: the control socket and `codex --remote unix://` (0.131.0) on top of approvals
+# sent to every subscriber and serverRequest/resolved (0.107.0).
+HOLDS_FROM = (0, 131, 0)
+LOCAL_ENVIRONMENT = "local"  # Codex's id for the environment of the machine its daemon runs on
+LOCKED_RETRY_SECS = 60.0  # a thread inside a plain `codex` is tried again this often (it may be restarted with --remote)
 _SHELL = re.compile(r"^/bin/(?:z|ba)?sh -l?c '(.*)'$", re.S)
+# What an approval request may carry and still be what its card says: ids, times, the command and its folder, the
+# reason, Codex's own display hints, and offers Pointe never takes (an amendment, a session-wide yes). Anything else a
+# yes might grant is shown on the card, and the request then takes a tap (guards.readable_request).
+_COMMAND_FIELDS = {"threadId", "turnId", "itemId", "approvalId", "startedAtMs", "command", "commandActions", "cwd",
+                   "reason", "availableDecisions", "proposedExecpolicyAmendment", "proposedNetworkPolicyAmendments"}
+_FILE_FIELDS = {"threadId", "turnId", "itemId", "startedAtMs", "grantRoot", "reason"}
+
+
+class Ask(NamedTuple):
+    """A request from the daemon, named by the connection it came on: Codex numbers its requests from 0 in each
+    process, so after the daemon restarts the same number is another request."""
+
+    epoch: int
+    id: object
 
 
 def control_socket() -> Path:
@@ -56,6 +82,8 @@ class Connection:
         self.listeners: list = []  # async callables (method, params, request_id | None)
         self.reconnected: list = []  # async callables run after each new connection
         self.down_since: float | None = None
+        self.version: tuple[int, ...] | None = None  # the daemon's, from `initialize`: None until connected once
+        self.epoch = 0  # one more for each new connection: an Ask from an older one is gone
         self._closing = False
 
     @property
@@ -70,9 +98,11 @@ class Connection:
 
             path = str(self.path or control_socket())
             self._socket = await unix_connect(path, uri="ws://localhost/", max_size=None, open_timeout=5)
-            self._reader = asyncio.create_task(self._read(self._socket))
-            await self.request("initialize", {"clientInfo": {"name": "pointe", "version": "1.0.0"},
-                                              "capabilities": {"experimentalApi": True}})
+            self.epoch += 1
+            self._reader = asyncio.create_task(self._read(self._socket, self.epoch))
+            hello = await self.request("initialize", {"clientInfo": {"name": "pointe", "version": "1.0.0"},
+                                                      "capabilities": {"experimentalApi": True}})
+            self.version = version_of(hello.get("userAgent"))
             await self._send({"jsonrpc": "2.0", "method": "initialized"})
             self.down_since = None
         for again in list(self.reconnected):
@@ -93,10 +123,13 @@ class Connection:
         finally:
             self._waiting.pop(request_id, None)
 
-    async def reply(self, request_id, result: dict) -> None:
-        await self._send({"jsonrpc": "2.0", "id": request_id, "result": result})
+    async def reply(self, asked: Ask, result: dict) -> None:
+        """The answer to a request, on the connection it came on only: on a newer one its number is another request."""
+        if not isinstance(asked, Ask) or asked.epoch != self.epoch:
+            raise ConnectionError("that request is gone: the Codex daemon it came from is not this one")
+        await self._send({"jsonrpc": "2.0", "id": asked.id, "result": result})
 
-    async def _read(self, socket) -> None:
+    async def _read(self, socket, epoch: int) -> None:
         try:
             async for raw in socket:
                 try:
@@ -104,8 +137,12 @@ class Connection:
                 except ValueError:
                     continue
                 if "method" in message:  # a notification, or a request from the server (it has an id)
+                    params = message.get("params") or {}
+                    asked = Ask(epoch, message["id"]) if message.get("id") is not None else None
+                    if message["method"] == "serverRequest/resolved" and isinstance(params, dict):
+                        params = {**params, "requestId": Ask(epoch, params.get("requestId"))}
                     for listener in list(self.listeners):
-                        asyncio.create_task(listener(message["method"], message.get("params") or {}, message.get("id")))
+                        asyncio.create_task(listener(message["method"], params, asked))
                 elif message.get("id") in self._waiting:
                     future = self._waiting[message["id"]]
                     if not future.done():
@@ -137,14 +174,41 @@ def command_text(command: str) -> str:
 
 
 def tool_request(method: str, params: dict) -> tuple[str, dict] | None:
-    """A Codex approval request as the daemon's (tool name, tool input), so the read-out allowlist applies. None for
-    kinds the voice does not answer (permission grants): the TUI asks for those."""
+    """A Codex approval request as the daemon's (tool name, tool input): the card and the action digest show it, and
+    the read-out allowlist applies. Everything a yes grants beyond the command is in it (the network, input to a
+    running command, a sandbox grant, another environment, and any field this adapter does not know, by its own name).
+    None for kinds the voice does not answer (permission grants): the TUI asks for those."""
     if method == "item/commandExecution/requestApproval":
-        return "Bash", {"command": command_text(str(params.get("command") or "")), "description": str(params.get("reason") or "")}
+        asked = {"command": command_text(str(params.get("command") or "")), "description": str(params.get("reason") or "")}
+        network = params.get("networkApprovalContext")
+        if isinstance(network, dict) and network.get("host"):
+            asked["network"] = f"{network.get('protocol') or 'network'}://{network['host']}"
+        if params.get("kind") not in (None, "command"):
+            asked["kind"] = str(params["kind"])  # "writeStdin": input typed into a command that already runs
+        if params.get("additionalPermissions"):  # a sandbox grant for this command: folders it may write, the network
+            asked["permissions"] = params["additionalPermissions"]
+        # Codex names the environment on every command approval, "local" for this Mac's own (0.160.0:
+        # core/src/tools/approvals.rs, exec-server/src/environment.rs): only another one is shown, and takes a tap.
+        if params.get("environmentId") not in (None, "", LOCAL_ENVIRONMENT):
+            asked["environment"] = str(params["environmentId"])
+        known = _COMMAND_FIELDS | {"networkApprovalContext", "kind", "additionalPermissions", "environmentId"}
+        return "Bash", {**asked, **_unknown(params, known)}
     if method == "item/fileChange/requestApproval":  # names no file: never read out as one, so a tap answers it
         return "Codex file change", {"grant_root": str(params.get("grantRoot") or ""),
-                                     "description": str(params.get("reason") or "Change files")}
+                                     "description": str(params.get("reason") or "Change files"),
+                                     **_unknown(params, _FILE_FIELDS)}
     return None
+
+
+def _unknown(params: dict, known: set) -> dict:
+    """Fields of a newer Codex this adapter does not know, by their own names, when they say anything: shown, never
+    dropped, since a yes may grant what they say."""
+    return {k: v for k, v in params.items() if k not in known and v not in (None, "", [], {}, False)}
+
+
+def retry_after(attempt: int) -> float:
+    """How long to wait before trying again after `attempt` failures in a row: 3 s, doubling, at most a minute."""
+    return min(3.0 * 2 ** attempt, 60.0)
 
 
 def decision(verdict: str, offered: list) -> str | None:
@@ -209,6 +273,10 @@ class Codex(Harness):
         self._resolved: set = set()
         self._closed: set[str] = set()
         self._changed: dict[str, asyncio.Event] = {}
+        self._approving: dict[str, object] = {}  # thread id -> session, followed for its approvals only (no call)
+        self._asking: set = set()  # approval requests being put to the user now (a resume sends pending ones again)
+        self._let_go: dict[str, set] = {}  # thread id -> requests the voice let go: left to the TUI
+        self._epoch = 0  # the link's connection these sets are about
 
     @staticmethod
     def mirror_path(thread_id: str) -> Path:
@@ -223,6 +291,16 @@ class Codex(Harness):
 
     def title(self, session) -> str | None:
         return (session.harness_data or {}).get("title") or None
+
+    def held_without_call(self, session) -> bool:
+        """With no call its requests may wait for the user's screens: the TUI draws its own prompt all along and
+        answers it, and its answer ends the hold (serverRequest/resolved). Only a daemon that sends both (0.131.0+)."""
+        return self.link.version is not None and self.link.version >= HOLDS_FROM
+
+    def shows_everything(self, tool_name: str, tool_input: dict) -> bool:
+        """Only a plain command: a file change's request names its folder, not the change (the diff is only in the
+        TUI), and a grant beyond the command (tool_request) means more than its `command` says."""
+        return tool_name == "Bash" and set(tool_input) <= {"command", "description"}
 
     async def probe(self, session) -> None:
         try:
@@ -354,10 +432,12 @@ class Codex(Harness):
         from sessions import follow_transcript
 
         async def run():
+            self._let_go.pop(session.id, None)  # a call (or a night shift) is asked again what waits in the TUI now
             self._sessions[session.id] = session
             self._changed.setdefault(session.id, asyncio.Event())
             follower = None
             try:
+                failed = 0
                 while session.id not in self._closed:
                     try:
                         await self.link.ensure()
@@ -369,9 +449,10 @@ class Codex(Harness):
                                                 f"`codex`, which locks it. Tell the user to {START_HINT}.", False)
                             self._closed.add(session.id)
                             return
-                        await asyncio.sleep(3)  # "no rollout found": nothing to resume before the first turn
                     except (ConnectionError, OSError, asyncio.TimeoutError):
-                        await asyncio.sleep(3)
+                        pass
+                    await asyncio.sleep(retry_after(failed))  # "no rollout found": nothing to resume before the first turn
+                    failed += 1
                 await self.sync(session, history=True)  # what came before goes into the record, not the feed
                 follower = asyncio.create_task(follow_transcript(session, feed, lambda: None))
                 while session.id not in self._closed:
@@ -393,6 +474,35 @@ class Codex(Harness):
 
         return [run()]
 
+    def watch_approvals(self, session):
+        """With no call up: subscribe to the thread for its approval requests only. No mirror, no feed, nothing read
+        by a model; the requests still pending come with the subscription."""
+
+        async def run():
+            self._approving[session.id] = session
+            try:
+                failed = 0
+                while session.id not in self._closed:
+                    try:
+                        await self.link.ensure()
+                        await self._resume(session)
+                        break
+                    except RpcError as e:
+                        if "active writer" in str(e):  # a plain `codex` keeps its requests to itself: none reach Pointe
+                            await asyncio.sleep(LOCKED_RETRY_SECS)  # until it is restarted with --remote
+                            continue
+                    except (ConnectionError, OSError, asyncio.TimeoutError):
+                        pass
+                    await asyncio.sleep(retry_after(failed))
+                    failed += 1
+                # Not unsubscribed when it stops: the connection is shared, and a call's watcher that takes the
+                # thread over is subscribed on the same one.
+                await asyncio.Event().wait()  # requests arrive through the link's listener; a reconnect resumes again
+            finally:
+                self._approving.pop(session.id, None)
+
+        return [run()]
+
     async def _resume(self, session) -> None:
         got = await self.link.request("thread/resume", {"threadId": session.id, "excludeTurns": True})
         status = ((got.get("thread") or {}).get("status") or {}).get("type")
@@ -400,10 +510,11 @@ class Codex(Harness):
             self._active_turn[session.id] = None
 
     async def _resume_all(self) -> None:
-        for session in list(self._sessions.values()):
+        for session in [*self._sessions.values(), *(s for t, s in self._approving.items() if t not in self._sessions)]:
             try:
                 await self._resume(session)
-                self._changed[session.id].set()  # read what happened while the link was down
+                if session.id in self._changed:
+                    self._changed[session.id].set()  # read what happened while the link was down
             except Exception as e:
                 logger.info(f"Codex thread {session.id[:12]} not resumed after a reconnect: {type(e).__name__}")
 
@@ -443,10 +554,15 @@ class Codex(Harness):
     async def _on_message(self, method: str, params: dict, request_id) -> None:
         thread = params.get("threadId") or (params.get("thread") or {}).get("id")
         session = self._sessions.get(thread)
+        self._new_connection()
         if method == "serverRequest/resolved":
             self._resolved.add(params.get("requestId"))
+            self._answered_there(thread, params.get("requestId"))
             return
         if session is None:
+            approving = self._approving.get(thread)  # followed for its approvals only: nothing else is read
+            if approving is not None and request_id is not None and method.endswith("requestApproval"):
+                await self._permission(approving, method, params, request_id)
             return
         if method == "turn/started":
             self._active_turn[thread] = (params.get("turn") or {}).get("id")
@@ -462,25 +578,70 @@ class Codex(Harness):
         elif request_id is not None and method.endswith("requestApproval"):
             await self._permission(session, method, params, request_id)
 
+    def _new_connection(self) -> None:
+        """On a new connection the requests of the old one are gone (or come again, numbered anew, with the resume):
+        forget them, and what the screens said waits in the TUI is said again only for what comes."""
+        if self.link.epoch == self._epoch:
+            return
+        self._epoch = self.link.epoch
+        self._resolved = {a for a in self._resolved if a.epoch == self._epoch}
+        self._let_go.clear()
+        for session in [*self._sessions.values(), *self._approving.values()]:
+            if session.blocked_on == "permission prompt":
+                session.blocked_on, session.blocked_since = "", None
+
+    def _answered_there(self, thread, request_id) -> None:
+        """A request the voice let go was answered (or ended by an interrupt): it no longer waits in the TUI."""
+        let_go = self._let_go.get(thread)
+        if let_go and request_id in let_go:
+            let_go.discard(request_id)
+            session = self._sessions.get(thread) or self._approving.get(thread)
+            if not let_go and session is not None and session.blocked_on == "permission prompt":
+                session.blocked_on, session.blocked_since = "", None
+
+    def _left_to_tui(self, session, request_id) -> None:
+        """The voice let it go: it waits in the TUI, and the screens say so until it is answered there."""
+        self._let_go.setdefault(session.id, set()).add(request_id)
+        if not session.blocked_on:
+            session.blocked_on, session.blocked_since = "permission prompt", time.time()
+
     async def _permission(self, session, method: str, params: dict, request_id) -> None:
         asked = tool_request(method, params)
         if asked is None or not HOST.hold_permission:
             return  # the TUI asks for it
+        if request_id in self._asking or request_id in self._resolved or request_id in self._let_go.get(session.id, ()):
+            return  # sent again by a resume: put to the user once, and one the voice let go stays with the TUI
+        if decision("allow", params.get("availableDecisions") or []) is None:
+            logger.info(f"Codex approval for {session.name}: no plain accept offered, so it is the TUI's")
+            self._left_to_tui(session, request_id)  # Approve could send nothing Codex takes
+            return
         tool_name, tool_input = asked
+        self._asking.add(request_id)
 
-        async def gone() -> bool:
-            return request_id in self._resolved
+        async def gone() -> bool | str:
+            if request_id in self._resolved:
+                return True
+            if request_id.epoch != self.link.epoch:  # the daemon it came from is gone (it restarts to update itself)
+                return "that request is gone: Codex restarted"
+            return False
 
         try:
             run_in = params.get("cwd") if tool_name == "Bash" and isinstance(params.get("cwd"), str) else None
             verdict = await HOST.hold_permission(session, tool_name, tool_input, gone, run_in=run_in)  # its own folder
-            if verdict is None or request_id in self._resolved:
-                return  # answered in the TUI, or the voice let go
+            if verdict is None:
+                if request_id not in self._resolved and request_id.epoch == self.link.epoch:
+                    self._left_to_tui(session, request_id)
+                return
+            if request_id in self._resolved:
+                logger.info(f"Codex approval for {session.name}: answered in its TUI first; the tap was not sent")
+                return
             chosen = decision(verdict, params.get("availableDecisions") or [])
             if chosen:
                 await self.link.reply(request_id, {"decision": chosen})
         except Exception as e:
             logger.warning(f"Codex approval for {session.name}: {type(e).__name__}")
+        finally:
+            self._asking.discard(request_id)
 
     async def send(self, session, text: str) -> bool:
         from sessions import voice_message
@@ -537,6 +698,13 @@ class Codex(Harness):
             return texts[-1].strip() if texts and texts[-1].strip() else None
         finally:
             self.link.listeners.remove(finished)
+
+
+def version_of(user_agent) -> tuple[int, ...] | None:
+    """The daemon's version from its `initialize` userAgent, "codex_cli_rs/0.160.0 (Mac OS 26.2.0; arm64) ...";
+    None for anything else."""
+    found = re.match(r"[^/\s]+/(\d+)\.(\d+)\.(\d+)", str(user_agent or ""))
+    return tuple(int(x) for x in found.groups()) if found else None
 
 
 def bypasses(started: dict) -> bool:

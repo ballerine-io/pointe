@@ -1,0 +1,88 @@
+<!-- An agent's question (asks.py, docs/harnesses.md "Any agent: pointe mcp"): an agent asked the user through
+     `pointe mcp`, and waits for words. One card per question, under the approval card. Its look and words are not an
+     approval's: the agent's words are quoted as written (textContent, never markup), the answer goes back as words, and
+     nothing here says "approve" (attention.py, rule 1). Served inside ui.html at {{ASKS}}. -->
+<style>
+  #agentasks { display: flex; flex-direction: column; gap: 8px; padding: 0 var(--gutter); }
+  #agentasks:empty { display: none; }
+  .agentask { border: 1px dashed var(--line); background: var(--raised); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .agentask .who { font-weight: 600; }
+  .agentask blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .agentask .note { font-size: 13px; opacity: 0.75; }
+  .agentask .choices, .agentask .reply { display: flex; flex-wrap: wrap; gap: 6px; }
+  .agentask input { flex: 1 1 200px; min-width: 0; }
+</style>
+<script>
+  // The words, word for word asks.COPY (tests/test_asks.py).
+  const ASKS_COPY = {
+    title: '{asker} asks you',
+    notice_title: '{asker} tells you',
+    notice_note: 'A message from an agent, in its own words. It waits for no answer.',
+    dismiss: 'Dismiss',
+    note: 'A question from an agent, in its own words. Your answer goes back to it as words. Pointe does not check what it does next.',
+    placeholder: 'Your answer',
+    send: 'Send answer',
+    skip: 'Skip',
+    sent: 'Sent to {asker}.',
+    failed: 'The answer did not reach Pointe. Try again.',
+    gone: 'That question is no longer waiting.',
+  };
+  let asksShown = '';
+  function asksBox() {
+    let box = $('agentasks');
+    if (!box) { box = document.createElement('div'); box.id = 'agentasks'; box.setAttribute('role', 'region');
+                box.setAttribute('aria-label', 'Agents ask you'); $('attention').after(box); }
+    return box;
+  }
+  async function asksAnswer(a, body) {
+    try {
+      const r = await fetch('/voice/ask/answer', {method: 'POST', headers: {'content-type': 'application/json'},
+                                                  body: JSON.stringify({id: a.ask.id, action_digest: a.action_digest, ...body})});
+      if (r.status === 409) { sayProblem(ASKS_COPY.gone); asksShown = ''; return refresh(); }
+      if (!r.ok) throw new Error(String(r.status));
+      if (!body.dismiss) sayProblem(ASKS_COPY.sent.replace('{asker}', a.ask.asker), 4);
+    } catch (e) { sayProblem(ASKS_COPY.failed); }
+    asksShown = ''; refresh();
+  }
+  function asksCard(a) {
+    const card = document.createElement('div'), q = a.ask;
+    card.className = 'agentask'; card.setAttribute('role', 'group'); card.dataset.ask = q.id;
+    const who = document.createElement('div'); who.className = 'who';
+    who.textContent = ASKS_COPY[q.notice ? 'notice_title' : 'title'].replace('{asker}', q.asker);
+    const words = document.createElement('blockquote'); words.dir = 'auto'; words.textContent = q.question;
+    const note = document.createElement('div'); note.className = 'note'; note.textContent = ASKS_COPY[q.notice ? 'notice_note' : 'note'];
+    card.append(who, words, note);
+    if (q.notice) {
+      const row = document.createElement('div'); row.className = 'reply';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = ASKS_COPY.dismiss;
+      b.addEventListener('click', () => asksAnswer(a, {dismiss: true})); row.append(b); card.append(row);
+      return card;
+    }
+    if (q.options && q.options.length) {
+      const row = document.createElement('div'); row.className = 'choices';
+      for (const o of q.options) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = o;
+        b.addEventListener('click', () => asksAnswer(a, {option: o})); row.append(b);
+      }
+      card.append(row);
+    }
+    const reply = document.createElement('form'); reply.className = 'reply';
+    const input = document.createElement('input'); input.type = 'text'; input.placeholder = ASKS_COPY.placeholder;
+    input.setAttribute('aria-label', ASKS_COPY.placeholder); input.maxLength = 2000;
+    const send = document.createElement('button'); send.type = 'submit'; send.textContent = ASKS_COPY.send;
+    const skip = document.createElement('button'); skip.type = 'button'; skip.textContent = ASKS_COPY.skip;
+    reply.addEventListener('submit', e => { e.preventDefault(); if (input.value.trim()) asksAnswer(a, {text: input.value}); });
+    skip.addEventListener('click', () => asksAnswer(a, {dismiss: true}));
+    reply.append(input, send, skip); card.append(reply);
+    return card;
+  }
+  // Called from ui.html's render with each status. Redrawn only when the questions change, so typing is never lost.
+  function asksFollow(s) {
+    if (!s) return;
+    const items = (s.attention || []).filter(a => a.ask && a.trust === 'reported');
+    const key = items.map(a => a.ask.id).join('|');
+    if (key === asksShown) return;
+    asksShown = key;
+    asksBox().replaceChildren(...items.map(asksCard));
+  }
+</script>

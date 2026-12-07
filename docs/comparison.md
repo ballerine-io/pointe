@@ -1,41 +1,56 @@
 # Compared to other tools
 
-Other tools cover parts of this, and several do more than Pointe in their own area. Each line was read at the
-project's own docs or source on 2026-11-19; these products change, so follow the link before you rely on it.
+Other tools cover parts of this, and several do more than Pointe in their own area. Each row was read at the
+project's own docs, store page or source on 2026-12-06, and links to what was read. A cell marked **not verified**
+is one we could not confirm from a primary source. These products change often: follow the link before you rely on
+a row.
+
+## Tools that reach your agents from the phone
+
+| | What it is | How the phone reaches it | Voice | Approving by voice |
+|---|---|---|---|---|
+| [T3 Code](https://github.com/pingdotgg/t3code) (MIT) | A desktop and web app for coding agents, with iOS and Android apps | Your network or Tailscale, or T3 Connect, a relay that needs an account ([remote access](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md)) | Dictation, transcribed on the phone ([voice input](https://github.com/pingdotgg/t3code/blob/main/docs/user/voice-input.md)) | No |
+| [Herdr](https://herdr.dev/) (Apache-2.0; the mobile app's source is not public) | A terminal workspace for agents, with free iOS and Android apps | SSH or Tailscale; no relay and no account ([mobile](https://herdr.dev/mobile/)) | Dictation on the phone | No |
+| [Orca](https://github.com/stablyai/orca) (MIT) | A desktop app that runs agents in worktrees, with phone apps in beta | Your network, Tailscale, or Orca Relay, which needs a sign-in ([mobile](https://orca.dev/docs/mobile)) | Dictation | Not described |
+| [Paseo](https://github.com/getpaseo/paseo) (Apache-2.0) | A daemon on your computer with desktop, iOS, Android, web and CLI clients for many agents | Directly, Tailscale, or an optional end-to-end encrypted relay | Dictation, and a voice mode that talks back (off by default); local speech runs on the daemon's computer ([voice](https://github.com/getpaseo/paseo/blob/main/public-docs/voice.md)) | Not described in its voice docs |
+| [OpenCode mobile](https://opencode.ai/mobile) (the [repository](https://github.com/anomalyco/opencode-mobile) has no license) | An iPhone app for OpenCode (iOS 26); an Android app is **not verified** | `opencode pair` or `--remote`, through an end-to-end encrypted tunnel, no account | Voice calls on cloud models, brokered by the OpenCode server ([voice](https://github.com/anomalyco/opencode-mobile/blob/dev/ios/docs/voice.md)) | Yes: a separate delegator model answers through `reply_permission`, only for a request the user spoke to ([voice with GPT Live](https://github.com/anomalyco/opencode-mobile/blob/dev/ios/docs/voice-gpt-live.md)); we read the docs, not the code |
+| [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control) | A session on your computer, continued from claude.ai/code or the Claude app on iOS and Android | Through Anthropic's service, signed in | None described | No |
+| [Moshi](https://getmoshi.app/) | A phone terminal over SSH or Mosh, with hooks that bring agents' approvals to the phone | SSH or Mosh to your computer | Dictation into the terminal, and replies read aloud ([voice](https://getmoshi.app/docs/voice)) | Only in CarPlay, on the Pro plan ([CarPlay](https://getmoshi.app/docs/carplay)); a tap otherwise |
+
+## Voice built into an agent
 
 | | What it is | Voice | Approving by voice |
 |---|---|---|---|
-| [Happy](https://github.com/slopus/happy) (MIT) | Phone, web and desktop clients for Claude Code, Codex and other agents, started through its `happy` command, over an end-to-end encrypted relay you can host yourself | A voice assistant across your sessions, on ElevenLabs | Yes: "It reads permission requests out loud. It allows or denies one only when you say so, unless you tell it to accept the ones that follow." ([docs](https://happy.engineering/docs/features/voice-coding-with-claude-code)) |
-| [Paseo](https://github.com/getpaseo/paseo) (open source) | A local daemon with desktop, iOS, Android, web and CLI clients for many agents, direct or over an optional encrypted relay | Dictation, and a voice mode; speech runs on the device by default ([docs](https://github.com/getpaseo/paseo/blob/main/public-docs/voice.md)) | Not described in its voice docs |
-| [Claude Code `/voice`](https://code.claude.com/docs/en/voice-dictation) | Dictation built into Claude Code | Your speech becomes text in the prompt; the docs describe no spoken reply | No |
-| [Codex voice](https://learn.chatgpt.com/docs/features/voice) | Voice built into the Codex CLI (`/voice`, on by default since [0.156.0](https://github.com/openai/codex/releases/tag/rust-v0.156.0)) and the ChatGPT desktop app | A spoken conversation that can start tasks, check them and switch between them | The docs say voice "follows the same permissions as the tasks it directs" and describe no spoken approval |
-| [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control) | A session on your machine, continued from claude.ai/code or the Claude phone app | None described | No |
-| [Moshi](https://getmoshi.app/) | A phone terminal over SSH or Mosh, with hooks that bring agents' approvals to the lock screen and the watch | On-device dictation into the terminal | No: a tap |
+| [Codex voice](https://learn.chatgpt.com/docs/features/voice) | Voice in the Codex CLI (`/voice`, since [0.156.0](https://github.com/openai/codex/releases/tag/rust-v0.156.0)) and the ChatGPT desktop app (paid plans); on iOS through Codex remote, with a ChatGPT account, over OpenAI's service ([mobile](https://learn.chatgpt.com/docs/mobile.md)) | A spoken conversation that starts, checks and switches tasks. Where the speech is processed is **not verified** | The docs say voice "follows the same permissions as the tasks it directs" and describe no spoken approval |
+| [Antigravity voice mode](https://antigravity.google/docs/voice-mode) | Voice in Google's agent IDE, on Gemini Live; the audio goes to Google | A spoken conversation with the agent ([blog](https://antigravity.google/blog/antigravity-voice-mode)) | Yes, but destructive actions need a click. Voice is not available in its [Remote Control](https://antigravity.google/docs/remote-control) web app. Who decides what is destructive is **not verified** |
+| [Claude Code `/voice`](https://code.claude.com/docs/en/voice-dictation) | Dictation built into Claude Code, signed in to Claude.ai | Your speech becomes text in the prompt; no spoken reply is described | No |
+| [Claude Duet](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet) | A cloud agent on its own computer, with a waitlist; it does not connect to a computer of yours | Voice messages in. Whether it speaks back is **not verified** | Not described |
 | [Omnara](https://github.com/omnara-ai/omnara) (Apache-2.0) | A platform that runs agents on managed or self-hosted machines | None named in its README | No |
 
-**Happy is the closest, and it is ahead in several ways.** It has apps in the App Store and on Google Play, it runs on
-Android, Windows and Linux, it supports more agents, and it is widely used (about 24,700 GitHub stars). Its voice is free for 20 minutes every
-30 days, then a subscription, or your own ElevenLabs agent.
-
-Where Pointe differs from Happy:
+## Where Pointe differs
 
 - **Code decides what a spoken yes approves.** Pointe's daemon reads a request out itself, from the command that will
-  run: in short when every part of it is on an allowlist, word for word otherwise. It takes a plain yes only right after
-  that read-out; a request that holds a credential-like value is never read out and waits for a tap ([SECURITY.md](../SECURITY.md#what-a-spoken-word-can-do)). In Happy's Android source the voice model allows or denies through a
-  tool call, under a prompt rule to wait for the user
-  ([`VoiceTools.kt`](https://github.com/slopus/happy/blob/main/packages/happy-android/app/src/main/kotlin/com/slopus/happy/voice/VoiceTools.kt),
-  [`VoicePrompts.kt`](https://github.com/slopus/happy/blob/main/packages/happy-android/app/src/main/kotlin/com/slopus/happy/voice/VoicePrompts.kt));
-  we did not read its other clients.
-- **No relay and no account.** The call is between your browser or phone and a daemon on your Mac. Happy's relay
-  carries encrypted messages between your devices, and its voice sends audio, the session list, recent messages and
-  permission requests to ElevenLabs.
-- **You choose each model, or run them on the Mac.** Three or four vendors for each role, two local modes, and no metered voice minutes.
-- **It joins sessions that are already running**, with `/pointe:voice` or by voice from outside ("connect to the session about the pentest"), and they keep their context. It can also start a new one, or reopen a closed one, on your yes.
+  run: in short when every part of it is on an allowlist, word for word otherwise. It takes a plain yes only right
+  after that read-out, on that session; a request that holds a credential-like value is never read out and waits for
+  a tap ([SECURITY.md](../SECURITY.md#what-a-spoken-word-can-do)). Each closed way we know around this is a test:
+  [38 ways to trick a spoken yes](security/bypasses.md). OpenCode mobile and Antigravity also approve by voice. In
+  OpenCode mobile's docs a separate delegator model answers through `reply_permission`, only for a request the user
+  spoke to; Antigravity's docs say a click is needed for
+  destructive actions. We read the docs, not the code.
+- **Several agents in one place.** On a call, one voice speaks for all of them. With no call, requests of Claude Code
+  in a terminal, plain Codex commands and OpenCode requests other than edits and shell commands wait in the inbox; the
+  rest wait at their own
+  prompt ([harnesses](harnesses.md), [inbox](features/inbox.md#hold-without-a-call)).
+- **No relay and no account.** The call is between your browser or phone and a daemon on your computer. The phone
+  reaches it only over a network you set up: the same Wi-Fi, Tailscale, Twingate or a Cloudflare tunnel
+  ([phone](phone.md)). T3 Code, Orca and Paseo also work without their relay; OpenCode mobile's tunnel needs no
+  account.
+- **You choose each model, or run them on your computer.** Three or four vendors for each role, two local modes, and
+  no metered voice minutes ([models](models.md)).
+- **It joins sessions that are already running**, with `/pointe:voice` or by voice ("connect to the session about the
+  pentest"), and they keep their context. It can also start a new one, or reopen a closed one, on your yes.
 
-**The built-in voices** need nothing installed and work on Linux and Windows too. Claude Code's `/voice` is for
-dictating a prompt and needs a Claude.ai sign-in. Codex voice is a full spoken conversation over Codex tasks; in the
-desktop app it needs a paid ChatGPT plan. Pointe is one conversation over Claude Code, OpenCode and Codex sessions together, on your own
-keys. Dictation and Pointe work side by side.
-
-**The phone remotes** (Remote Control, Moshi, Paseo, Happy) reach your sessions from anywhere with store apps. Pointe's
-iPhone app is on the App Store, and reaches the Mac only over a network you set up.
+**Where the others are ahead.** T3 Code, Herdr, Orca and Paseo have Android apps, and T3 Code, Orca and Paseo offer a
+relay, so the phone needs no VPN. Pointe's iPhone app is on the App Store; there is no Android app, and the phone needs a
+network you set up. The built-in voices need nothing installed and work on Linux and Windows too. Dictation and Pointe
+work side by side.

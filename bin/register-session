@@ -55,11 +55,12 @@ print(json.dumps({
     "config_dir": os.environ["CONFIG_DIR"],
     **({"start": os.environ["START"]} if os.environ.get("START") else {}),
     **({"auto": True} if os.environ.get("AUTO") else {}),
+    **({"entrypoint": os.environ["CLAUDE_CODE_ENTRYPOINT"]} if os.environ.get("CLAUDE_CODE_ENTRYPOINT") else {}),
 }))')"
 
 # The token and the body (it holds the inbox token) go by file descriptor, never on a command line, and only to the
 # daemon itself: with it down, another program on the port would get them.
-BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 "$BIN/voice-ours" || {
   [ -n "$QUIET" ] || echo "register-session: daemon not reachable on port $PORT" >&2; exit 1; }
 # voice-ask says who calls (X-Pointe-Client) and turns a refusal from another version of Pointe into one sentence.

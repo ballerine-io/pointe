@@ -112,9 +112,15 @@ def test_an_empty_secret_opens_nothing(app):
 
 
 def test_page_link_sets_a_cookie_and_hides_the_key(app):
+    """The link's last step is a page of the private name moving itself on to /voice, not a redirect: at the end of a
+    redirect chain that began on plain localhost (bin/voice-open's address), Firefox 153 and WebKit 26.5 send no
+    SameSite=Strict cookie, so the page they landed on asked for the key it had just been given. A navigation the
+    private name's own page starts is same-site, and the cookie goes with it."""
     client = page(app)
     r = client.get("/voice?key=page-key")
-    assert r.status_code == 303 and r.headers["location"] == "/voice" and "page-key" not in r.headers["location"]
+    assert r.status_code == 200 and "page-key" not in r.text
+    assert '<meta http-equiv="refresh" content="0; url=/voice">' in r.text
+    assert r.headers["referrer-policy"] == "no-referrer" and r.headers["cache-control"] == "no-store"
     assert "httponly" in r.headers["set-cookie"].lower() and "samesite=strict" in r.headers["set-cookie"].lower()
     assert client.get("/voice/status").status_code == 200
     assert client.post("/api/offer").status_code == 200
@@ -526,7 +532,12 @@ def test_the_phone_key_gained_the_three_machines_routes_and_nothing_else():
                                      # the app's conversation with an agent (docs/features/direct-conversation.md):
                                      # Stop, Again, Continue, Back, and Send for the words Pointe caught, which are
                                      # the Mac's own copy (a caller's text is refused). It answers no request
-                                     "/voice/direct"}
+                                     "/voice/direct",
+                                     # the inbox's "Done since" (docs/features/inbox.md): session names and times, read only
+                                     "/voice/inbox",
+                                     # the app's presence (docs/features/inbox.md, hold without a call): a request
+                                     # waits for a live screen instead of the terminal; it approves nothing
+                                     "/voice/presence"}
     assert before <= _PHONE_PATHS
 
 

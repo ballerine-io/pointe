@@ -320,6 +320,12 @@ final class AppModel {
     /// While install.sh runs: how far, and its last step in words.
     private(set) var installRun: InstallRun?
     private(set) var installProblem: String?
+    /// "Also add Pointe to Claude Code", ticked by default: install.sh adds the plugin when Claude Code is here.
+    var installClaudePlugin = true
+    /// Claude Code and Pointe's plugin on this Mac; `.unknown` until the installed copy is asked.
+    private(set) var claudeCode: ClaudeCodeState = .unknown
+    private(set) var claudeCodeNote: String?
+    private(set) var claudeCodeBusy = false
 
     /// A released app installs its own version, checked; a build between releases has no release to install.
     var canInstall: Bool { Self.preview != nil || (!session.isDemo && installer.canInstall(appVersion: appVersion)) }
@@ -378,7 +384,8 @@ final class AppModel {
         }
         defer { creep.cancel() }
         do {
-            try await installer.install(appVersion: appVersion, environment: locator.scriptEnvironment()) { step in
+            try await installer.install(appVersion: appVersion, environment: locator.scriptEnvironment(),
+                                        claudePlugin: installClaudePlugin) { step in
                 Task { @MainActor [weak self] in
                     guard let self, let run = self.installRun else { return }
                     self.installRun = InstallRun(fraction: max(run.fraction, step.fraction), line: step.line, slow: step.slow)
@@ -391,6 +398,30 @@ final class AppModel {
         }
         installRun = nil
         await locate()
+        await refreshClaudeCode()
+    }
+
+    // MARK: Claude Code (bin/pointe-claude-plugin)
+
+    /// Asks the installed copy whether Claude Code has Pointe's plugin. Its sessions join and are approved by voice
+    /// only through the plugin's command and hooks.
+    func refreshClaudeCode() async {
+        guard Self.preview == nil, !session.isDemo, let plugin else { return }
+        let now = await locator.claudeCode(plugin)
+        claudeCodeNote = now.keeps(claudeCodeNote, from: claudeCode)
+        claudeCode = now
+    }
+
+    /// One click: the installed copy's script adds the plugin, or updates an older one.
+    func addClaudeCode() async {
+        guard let plugin, !claudeCodeBusy else { return }
+        claudeCodeBusy = true
+        claudeCodeNote = "Adding Pointe to Claude Code…"
+        let added = await locator.addToClaudeCode(plugin)
+        claudeCodeNote = added.line
+        claudeCodeBusy = false
+        await locate()
+        await refreshClaudeCode()
     }
 
     // MARK: uninstalling (pointe uninstall)
@@ -487,7 +518,8 @@ final class AppModel {
     /// From the bubble, the menu or ⌘↩. A call that does not start never fails silently: the window opens on Connect's
     /// reason and fix (`settleDial`).
     func toggleCall() async {
-        dialing = session.phase == .off
+        if session.needsVoice { windows.showMain() }  // Add a voice: the window says what happens next
+        dialing = session.phase == .off && !session.needsVoice
         if !session.live, daemon == .stopped { await startDaemon() }
         await session.toggleCall()
         settleDial()

@@ -42,9 +42,12 @@ final class MachinesUITests: XCTestCase {
         XCTAssertTrue(any(app, "machineRow-studio.invalid").waitForExistence(timeout: 10))
         XCTAssertTrue(any(app, "machineRow-kite.invalid").exists, "both machines are on the phone")
         let kite = any(app, "machineState-kite.invalid")
-        let down = NSPredicate(format: "label CONTAINS %@", "Not reachable")
-        expectation(for: down, evaluatedWith: kite)
-        waitForExpectations(timeout: 30)
+        // Waited for by hand, so a wait that runs out says what the list and the checks did (a full UI run once saw
+        // "Checking…" a minute in, the list gone, and nothing more): the bar carries the checks' trace in Debug.
+        let deadline = Date().addingTimeInterval(30)
+        while !(kite.exists && kite.label.contains("Not reachable")) && Date() < deadline { usleep(500_000) }
+        XCTAssertTrue(kite.exists && kite.label.contains("Not reachable"),
+                      "kite: \(kite.exists ? kite.label : "the list is gone"); bar: \(bar.label); \(bar.value as? String ?? "no trace")")
         XCTAssertTrue(kite.label.contains("Twingate or VPN"), "how the phone reaches it: \(kite.label)")
         XCTAssertTrue(any(app, "machineState-studio.invalid").label.contains("Tailscale"))
         shot(app, "machines-list")

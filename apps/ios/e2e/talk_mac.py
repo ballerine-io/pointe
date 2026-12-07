@@ -35,6 +35,10 @@ def status() -> dict:
                 {"name": "shop", "working": False, "waiting": False, "needs": "a decision on the rollout"}]
     return {"connected": PHONE["up"], "mode": MODE[0], "active": "billing", "polish": False, "hearing": "", "talk": [],
             "sessions": sessions, "voice_lock": {"level": "off"},
+            # what the daemon sends with shop's `needs` (alerts.question_alert): the item the phone counts
+            "attention": [{"id": "question:shop:1700000000", "kind": "question", "session": "shop", "title": "shop needs you",
+                           "body": "a decision on the rollout", "text": "a decision on the rollout", "approvable": False,
+                           "at": 1700000000, "trust": "reported"}],
             "machines": [{"id": "hub", "name": "studio", "here": True, "os": "macos", "online": True, "sessions": 3, "need": 2}],
             "ptt": {"mode": "ptt", "open": PRESS["open"], "closed_why": "released"}}
 

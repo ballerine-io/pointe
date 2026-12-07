@@ -11,7 +11,9 @@ from pipecat.processors.frame_processor import FrameDirection
 
 from test_orchestrator import add, d  # noqa: F401  (d is the daemon fixture)
 
-BRIEF = {"goal": "Ship the billing retry fix", "state": "Waiting on the user to approve the deploy", "open": []}
+# Something waits on the user, so the call greets (a call with nothing waiting opens quietly: tests/test_quiet_open.py).
+BRIEF = {"goal": "Ship the billing retry fix", "state": "Waiting on the user to approve the deploy", "open": [],
+         "waiting_on_user": "approve the deploy"}
 
 
 def _front(d, monkeypatch, wants_to_send: bool):

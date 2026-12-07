@@ -7,13 +7,25 @@ extension Demo {
     /// `people`: studio with two people, and Avi's machine with a send grant. `peopleWatch`: the same with a watch grant
     /// and a prompt on Avi's session, which is his to answer. `peopleRemoved`: Avi removed this voice. `peopleAdded`:
     /// the one-time line after avi-box was added.
-    static func peopleJSON(_ screen: Screen, now: Double = Date().timeIntervalSince1970) -> String {
+    /// How long Avi is asked first in `peopleAsked`: 14 s, as a person watches it. A UI test gives a longer window
+    /// (`-demoAskedSecs 120`): the window starts when the app makes the demo, and on a loaded runner the test's own waits
+    /// used all 14 s before it looked.
+    static func askedSecs(_ arguments: [String]) -> Double {
+        #if DEBUG
+        if let i = arguments.firstIndex(of: "-demoAskedSecs"), arguments.indices.contains(i + 1),
+           let secs = Double(arguments[i + 1]), secs > 0 { return secs }
+        #endif
+        return 14
+    }
+
+    static func peopleJSON(_ screen: Screen, now: Double = Date().timeIntervalSince1970,
+                           askedFor: Double = askedSecs(ProcessInfo.processInfo.arguments)) -> String {
         let watch = screen == .peopleWatch, removed = screen == .peopleRemoved
         // A prompt on Avi's tide: Avi is asked first (`peopleAsked`), it opened to this voice (`peopleOpen`), or Dana
         // answered it (`peopleResolved`). `peopleStart`: the New session sheet on avi-box.
         let asked = screen == .peopleAsked, open = screen == .peopleOpen, resolved = screen == .peopleResolved
         let prompt = watch || asked || open
-        let turn = asked ? #", "asked": {"name": "avi", "until": \#(now + 14)}, "can_answer": false"#
+        let turn = asked ? #", "asked": {"name": "avi", "until": \#(now + askedFor)}, "can_answer": false"#
             : open ? #", "can_answer": true, "voice_can_approve": true"#
             : resolved ? #", "resolved_by": {"name": "dana", "verdict": "allow", "at": \#(now - 3)}"# : ""
         let caps = #"{"approvals": true, "side_questions": false}"#

@@ -63,6 +63,7 @@
 <li><a href="../twingate/">Connect over Twingate</a></li>
 <li><a href="../cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../../features/briefings/">Audio briefings</a></li>
 <li><a href="../../features/brain-dump/">Brain dump</a></li>
 <li><a href="../../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../../features/mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../../features/addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../../features/session-tones/">Session tones</a></li>
+<li><a href="../../features/inbox/">Inbox</a></li>
 <li><a href="../../features/approvals-record/">Approvals record</a></li>
 <li><a href="../../features/accessibility/">Accessibility</a></li>
 <li><a href="../../features/conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -181,13 +184,17 @@ October 2022; otherwise turn it on in the admin console's <strong>DNS</strong> p
   connected, then run <code>pointe pair tailscale</code> again.</p>
 </li>
 <li>
+<p><strong>The app says "Tailscale is off on this phone"</strong> → the phone has no Tailscale address now. Open the Tailscale app on
+  the iPhone and connect, then Try again.</p>
+</li>
+<li>
 <p><strong>Safari says the server can't be found, or the app says "Can't find your Mac"</strong> → Tailscale on the phone is off,
   signed in to another account, or MagicDNS is off. Open Tailscale on the iPhone, turn it on, check the account. Check
   MagicDNS (<a href="#name-or-address">above</a>).</p>
 </li>
 <li>
-<p><strong>"Your Mac did not answer" or "Pointe is not answering", with Tailscale on both</strong> → the computer sleeps, or Pointe
-  does not run. Wake it; run <code>/pointe:voice</code> in a Claude Code session, or <code>pointe restart</code>. <code>pointe doctor</code> checks the
+<p><strong>"Your Mac did not answer" or "Pointe is not answering", with Tailscale on both</strong> → the computer sleeps (a closed
+  lid sleeps a Mac: <a href="../../lid-and-home/">Lid closed, and a Mac at home</a>), or Pointe does not run. Wake it; run <code>/pointe:voice</code> in a Claude Code session, or <code>pointe restart</code>. <code>pointe doctor</code> checks the
   route under "Phone".</p>
 </li>
 <li>

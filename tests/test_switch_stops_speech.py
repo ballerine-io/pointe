@@ -186,7 +186,7 @@ def test_orchestrator_mode_by_voice_empties_the_queue(call, monkeypatch):
         await queue_three(call, queued=1)
         params = Params()
         await call.d.set_mode(params)
-        assert params.results == [{"mode": "orchestrator"}]
+        assert params.results == [{"mode": "orchestrator", "shown_as": "All sessions"}]
         assert call.inj.queued_reports() == {}
     asyncio.run(run())
     assert call.front.brain.interrupts == 0 and LINES["alpha"] in written(call)

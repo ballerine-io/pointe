@@ -125,7 +125,9 @@
     const a = voicesGot.agents.find(x => x.name === voicesWho);
     return a ? a.voice : null;
   }
-  async function voicesShow(path) {
+  // The section's fixed words, set once when this part loads: set in voicesShow, they waited for Settings' data, and
+  // the filter buttons showed empty until it came.
+  (function voicesWords() {
     const c = VOICES_COPY;
     $('voices-lede').textContent = c.lede; $('voices-choosing').textContent = c.choosing;
     $('voices-features-h').textContent = c.features; $('voices-vendors-h').textContent = c.vendors;
@@ -133,6 +135,10 @@
     $('voices-f-he').textContent = c.speaksHebrew; $('voices-f-fav').textContent = '★ ' + c.favourites; $('voices-f-free').textContent = c.notInUse;
     $('voices-all').textContent = c.allVoices; $('voices-edit').textContent = c.editLine; $('voices-search').placeholder = c.search;
     $('voices-search').setAttribute('aria-label', c.search);
+  })();
+
+  async function voicesShow(path) {
+    const c = VOICES_COPY;
     let got = null, said = '';
     try {
       const r = await fetch(path || '/voice/voices');

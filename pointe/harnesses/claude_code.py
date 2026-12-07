@@ -53,6 +53,13 @@ class ClaudeCode(Harness):
     # turn after the hook runs, so the stop lands at the next tool step; a command already running finishes first.
     interrupts = "next_step"
 
+    def held_without_call(self, session) -> bool:
+        """Only Claude Code in a terminal (CLAUDE_CODE_ENTRYPOINT "cli", recorded at join): its dialog is drawn while
+        the PermissionRequest hook waits on Pointe and answers it (checked 2026-12-06 on 2.1.337), and an answer there
+        moves its transcript (presence.answered_at_its_prompt). An IDE (VS Code, JetBrains), the desktop app or an
+        unknown kind was not checked. Its version (2.1.69, subagents named) is read from the transcript by the hook."""
+        return session.harness_data.get("entrypoint") == "cli"
+
     def __init__(self) -> None:
         self._gone: dict[int, bool] = {}  # pid -> the last probe found it a zombie (or unknown to ps)
         self._roster: dict[str, tuple[float, dict[int, str]]] = {}  # config dir -> when it was read, and pid -> its wait
@@ -234,13 +241,15 @@ class ClaudeCode(Harness):
         path = stop_flag(session, self.transcript_path(session))
         if path is None:
             return False
-        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        path.write_text(f"{time.time()}\n")
+        new = path.parent.parent / STOP_NEW_DIR / path.name
+        for folder in (path.parent, new.parent):
+            folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        new.write_text(f"{time.time()} {os.getpid()}\n")  # the hook honours it only while this process runs
+        os.replace(new, path)  # whole: the hook drops a stop it cannot read
         return True
 
     def stop_landed(self, session) -> bool:
-        path = stop_flag(session, self.transcript_path(session))
-        taken = path.with_name(path.name + ".taken") if path else None
+        taken = _taken(stop_flag(session, self.transcript_path(session)))
         if taken is None or not taken.exists():
             return False
         taken.unlink(missing_ok=True)
@@ -248,7 +257,7 @@ class ClaudeCode(Harness):
 
     def drop_stop(self, session) -> None:
         path = stop_flag(session, self.transcript_path(session))
-        for p in (path, path.with_name(path.name + ".taken")) if path else ():
+        for p in (path, _taken(path)) if path else ():
             p.unlink(missing_ok=True)
 
     def transcript_path(self, session) -> str:
@@ -315,6 +324,21 @@ PORT_ENV = "CLAUDE_VOICE_DAEMON_PORT"
 
 
 STOP_DIR = "stop"  # under the state folder; bin/voice-stop-hook reads the same name
+# Where the hook moves a stop it took: outside STOP_DIR, whose files alone make hooks/hooks.json start the script.
+STOP_TAKEN_DIR = "stop-taken"
+STOP_NEW_DIR = "stop-new"  # where a stop is written before it is moved into STOP_DIR whole
+
+
+def _taken(path: Path | None) -> Path | None:
+    return path.parent.parent / STOP_TAKEN_DIR / path.name if path else None
+
+
+def clear_stops(state_dir) -> None:
+    """Every stop left by a Pointe that ended: at the daemon's start and stop. A stop names the process that left it
+    (bin/voice-stop-hook drops one whose process is gone), so none may end a turn of a session resumed later."""
+    for folder in (STOP_DIR, STOP_TAKEN_DIR, STOP_NEW_DIR):
+        for path in (Path(state_dir) / folder).glob("*"):
+            path.unlink(missing_ok=True)
 
 
 def stop_flag(session, transcript: str) -> Path | None:
@@ -509,13 +533,17 @@ MANAGED_SETTINGS = Path("/Library/Application Support/ClaudeCode/managed-setting
 INBOUND_ORDER = {"accept": 0, "hold": 1, "refuse": 2}
 BYPASS_MODES = ("bypassPermissions", "plan")  # plan counts as bypassing when bypass is available: assume it can be
 MODE_TAIL_BYTES = 256 << 10
+UNKNOWN_MODE = "unknown"
+MODE_SCAN_BYTES = 16 << 20  # a session busy for hours has its last turn up to about 12 MB back (Claude Code 2.1.337)
 
 
 def may_hold(session) -> bool:
     """Whether Claude Code could hold or refuse a message from the voice, so the send should ask for its receipt.
     Claude Code's rule: a `crossSessionInbound` value decides (managed, else user settings; the repository's own
     settings may only tighten it); with none, a session that bypasses permission prompts holds a message from a sender
-    that asserts no mode, which the voice never does. Unknown counts as no: a reply address costs every answer."""
+    that asserts no mode, which the voice never does. An unknown mode counts as yes, as Claude Code itself holds when it
+    cannot tell its own: else a held message is called delivered. The receipt costs up to RECEIPT_SECS, and a reply
+    address the session may answer through, until the session's first turn records its mode."""
     value = None
     for path in (MANAGED_SETTINGS, home_of(session) / "settings.json"):
         value = _inbound(path)
@@ -528,7 +556,8 @@ def may_hold(session) -> bool:
             value = repo
     if value is not None:
         return value != "accept"
-    return permission_mode(session.transcript) in BYPASS_MODES
+    mode = permission_mode(session.transcript)
+    return mode == UNKNOWN_MODE or mode in BYPASS_MODES
 
 
 def _inbound(path: Path) -> str | None:
@@ -540,23 +569,33 @@ def _inbound(path: Path) -> str | None:
 
 
 def permission_mode(transcript: str) -> str:
-    """The session's permission mode as its transcript last recorded it (Claude Code writes it at every turn), or ""."""
+    """The session's permission mode when its last turn started, from that turn's user entry (typed, or a message from
+    the voice, another session or a task), or UNKNOWN_MODE when the last MODE_SCAN_BYTES hold none. Never the
+    `permission-mode` entries: Claude Code re-appends them for resuming, saves `auto` there as `bypassPermissions`, and
+    can save `default` for a session that bypasses. A Shift+Tab change during a turn shows from the next turn."""
     try:
         with open(transcript, "rb") as f:
-            f.seek(0, os.SEEK_END)
-            f.seek(max(0, f.tell() - MODE_TAIL_BYTES))
-            tail = f.read().decode(errors="replace")
+            size = f.seek(0, os.SEEK_END)
+            span = MODE_TAIL_BYTES
+            while True:
+                start = max(0, size - span)
+                f.seek(start)
+                lines = f.read(size - start).decode(errors="replace").splitlines()
+                for line in reversed(lines[1:] if start else lines):  # the first line is cut unless the file starts there
+                    if '"permissionMode"' not in line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict) and entry.get("type") == "user" \
+                            and isinstance(entry.get("permissionMode"), str) and entry["permissionMode"]:
+                        return entry["permissionMode"]
+                if not start or span >= MODE_SCAN_BYTES:
+                    return UNKNOWN_MODE
+                span *= 4
     except (OSError, TypeError):
-        return ""
-    for line in reversed(tail.splitlines()):
-        if '"permissionMode"' in line:
-            try:
-                mode = json.loads(line).get("permissionMode")
-            except (ValueError, AttributeError):
-                continue
-            if isinstance(mode, str):
-                return mode
-    return ""
+        return UNKNOWN_MODE
 
 
 def turn_open(transcript: str) -> bool | None:

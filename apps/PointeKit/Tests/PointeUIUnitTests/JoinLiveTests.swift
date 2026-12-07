@@ -31,7 +31,7 @@ final class JoinLiveTests: XCTestCase {
         XCTAssertEqual(session.machine, machine)
         XCTAssertEqual(session.request_id, requestId)
         XCTAssertTrue(session.waiting && session.canApprove)
-        try await api.answer(session, allow: true)
+        try await api.answer(session, digest: status.digest(for: session), allow: true)  // as the window's card answers
         print("join-e2e: approved \(name) on \(machine) through \(mac)")
     }
 }

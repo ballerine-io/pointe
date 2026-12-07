@@ -63,6 +63,7 @@
 <li><a href="../../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../briefings/">Audio briefings</a></li>
 <li><a href="../brain-dump/">Brain dump</a></li>
 <li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
 <li><a href="../show-while-it-says/">Show while it says</a></li>
 <li><a href="../whisper-mode/">Whisper mode</a></li>
 <li><a href="../mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../inbox/">Inbox</a></li>
 <li><a href="../approvals-record/">Approvals record</a></li>
 <li><a href="../accessibility/">Accessibility</a></li>
 <li><a href="../conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -230,7 +233,7 @@ Settings", "No call is up: press Connect on the page or in the app first", "Poin
 <p>Either way the gate on the Mac is pressed, so the rules below hold, and the client that holds the call is told to send
 its audio (it sends only while a press holds, its own or the shortcut's).</p>
 <h2 id="on-the-iphone-from-outside-the-app">On the iPhone, from outside the app</h2>
-<p>One press of <strong>Talk to Pointe</strong> opens Pointe talking to the orchestrator: from the Action button, Control Center, the
+<p>One press of <strong>Talk to Pointe</strong> opens Pointe on All sessions, talking: from the Action button, Control Center, the
 Lock Screen or the Home Screen. With no call up it calls your Mac first. Press again, or tap the mic, to send.</p>
 <p><strong>Add it</strong> (once):</p>
 <ol>
@@ -265,7 +268,7 @@ it too.</p>
 <tr>
 <td>none</td>
 <td></td>
-<td>opens Pointe, dials, opens a press as soon as the call is up ("Talking · tap to send"), and puts the Mac in Orchestrator mode if it was in Session mode</td>
+<td>opens Pointe, dials, opens a press as soon as the call is up ("Talking · tap to send"), and puts the Mac in All sessions mode if it was in One session mode</td>
 </tr>
 <tr>
 <td>dialling</td>
@@ -275,7 +278,7 @@ it too.</p>
 <tr>
 <td>up, no press</td>
 <td>Push to talk</td>
-<td>opens Pointe in Orchestrator mode, with a press open</td>
+<td>opens Pointe in All sessions mode, with a press open</td>
 </tr>
 <tr>
 <td>up, a press open</td>
@@ -327,12 +330,12 @@ Activity act on the same call.</p>
 <p><strong>Tested.</strong> <code>apps/PointeKit/Tests/PointeKitTests/TalkLaunchTests.swift</code> holds the rules. <code>apps/ios/e2e/talk_outside_ui.py</code>
 runs against a stand-in Mac (<code>talk_mac.py</code>) in the simulator: the real Control Center control and the real Home Screen
 widget with the app not running (Pointe opens talking, the mic sends, Hang up ends the call), and the Lock Screen's Send
-and Hang up; the Mac must see the press open, Orchestrator mode before the send, the press closed, the hang-up, and no
+and Hang up; the Mac must see the press open, All sessions mode before the send, the press closed, the hang-up, and no
 approval. The simulator has no Action button, no real microphone and no Face ID lock, so these are tried on a phone:</p>
 <ol>
 <li>
 <p>Add Talk to Pointe to the Action button. Unlocked, no call: press it. Pointe opens, "Talking · tap to send"; say a
-   sentence; press again (or tap the mic). It is sent as one turn and answered; the Mac is in Orchestrator mode.</p>
+   sentence; press again (or tap the mic). It is sent as one turn and answered; the Mac is in All sessions mode.</p>
 </li>
 <li>
 <p>Lock the iPhone, press the Action button: it asks for Face ID, then step 1 happens.</p>
@@ -392,14 +395,19 @@ chunk left 83 to 94 ms after the touch (it was 108 to 191 ms), and a press's aud
 (it started 0 to 84 ms after it, so that much of the first word was lost).</p>
 <h2 id="api">API</h2>
 <ul>
-<li>Setting: <code>"microphone": "always" | "addressed" | "ptt"</code> in <code>GET/POST /voice/prefs</code> (default <code>always</code>).</li>
+<li>
+<p>Setting: <code>"microphone": "always" | "addressed" | "ptt"</code> in <code>GET/POST /voice/prefs</code> (default <code>always</code>). From the
+  phone, or a page over the private network, it is set for that screen's own call or with no call up: while the Mac
+  itself is on the call, a change away from <code>ptt</code> from there is 403 (it would send the room's audio with no press);
+  a change to <code>ptt</code> always counts.</p>
+</li>
 <li>
 <p>Control, client text on the call socket: <code>{"type": "ptt", "open": true|false, "at": &lt;client ms&gt;}</code>. Ignored unless the
   setting is <code>ptt</code>.</p>
 </li>
 <li>
 <p>From outside the call: <code>POST /voice/talk</code> <code>{"action": "on" | "off" | "toggle"}</code> (default <code>toggle</code>), with the page's
-  key or the CLI token (<code>$STATE/token</code>), never a phone key. 409 with a plain-words <code>detail</code> when the microphone is not
+  key or the CLI token (<code>$STATE/token</code>) on this Mac, never a phone key or a page over the private network (403). 409 with a plain-words <code>detail</code> when the microphone is not
   Push to talk (the text names Always on in either other setting) or no call is up; otherwise the gate is pressed as a client's message would press it, the client gets
   <code>{"type": "ptt", "open": bool, "by": "shortcut"}</code> on the call socket and sends accordingly, and the reply is
   <code>{"open": bool, "mode": "ptt"}</code>. <code>GET /voice/status</code> carries <code>talk_command</code> (the command to bind) on this Mac only.</p>

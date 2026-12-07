@@ -4,8 +4,9 @@ Pointe can talk to agents built on agent frameworks, in the same call as your co
 the agent, not a replacement for it: the agent keeps its own memory, tools, schedules and approval rules. Design:
 [design/agents.md](design/agents.md).
 
-It is on by default and does nothing until you connect an agent. Turn it off or on in Settings, Labs, Agents, on
-the page, the iPhone or the Mac; the setting is saved on the Mac.
+It is on by default and does nothing until you connect an agent. Turn it off or on in Settings, Agents, on the page,
+the iPhone or the Mac; the setting is saved on the Mac. While none is connected, the page's first screen and the apps'
+Settings, Agents offer **Connect an agent**.
 `POINTE_AGENTS=on` or `off` in Pointe's environment decides instead, until Pointe restarts without it, and the switch
 says so.
 
@@ -17,7 +18,8 @@ says so.
   shows "openclaw replied", once until you hear or read it; a tap opens the reply.
 - "What did hermes say?"
 - "Give hermes's answer to openclaw": Pointe reads back what it will pass on and sends it only after your spoken yes.
-  Every hop asks. The receiving agent sees it marked as another agent's output.
+  Every hop asks. The receiving agent sees it marked as another agent's output. The same works between two coding
+  sessions: "send billing's reply to shop".
 
 ## How agents see your voice
 
@@ -80,6 +82,13 @@ its own timeout (300 seconds).
   Framework's): `pointe agent add openai <its /v1 address> --name <name> [--agent <model name>]`.
 
 Neither surface carries approvals: the agent's own rules decide, and Pointe says so instead of asking you.
+
+## Let any agent ask you: `pointe mcp`
+
+An agent that is not on the voice can still ask you a question and wait for your answer, by voice or on a screen,
+through Pointe's MCP server: `claude mcp add --scope user pointe -- pointe mcp` for Claude Code, and the same server in
+Codex, OpenCode or any MCP client. It asks; it never approves anything. Setup and rules:
+[harnesses.md, "Any agent: pointe mcp"](harnesses.md#any-agent-pointe-mcp).
 
 ## Approvals: a safe default
 

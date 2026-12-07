@@ -10,12 +10,13 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
 - [Install](install.md): what Pointe installs, the free and cheap ways in, and how to remove it.
 - [The Mac app](mac-app.md): the call in the menu bar and a native window.
 - [Linux](linux.md): a Linux machine as the hub, keys in the login keyring, reaching it, and who can connect.
-- [Compared to other tools](comparison.md): Happy, Paseo, the built-in voices and the phone remotes, and where Pointe differs.
+- [Compared to other tools](comparison.md): the tools that reach your agents from the phone, the voices built into an agent, and where Pointe differs.
 - [Limits](limits.md): what does not work yet, and what was not measured.
 
 ## Connect your phone
 
 - [Connect your phone](phone.md): which route to use, pairing, the phone's browser, and troubleshooting.
+- [Lid closed, and a Mac at home](lid-and-home.md): what sleep does to the phone's call, and a voice that stays up.
 - Step by step: [Wi-Fi](phone/wifi.md), [Tailscale](phone/tailscale.md), [Twingate](phone/twingate.md),
   [Cloudflare Tunnel with Access](phone/cloudflare.md).
 - [The iPhone app](iphone-app.md): the App Store, TestFlight or a build from source, alerts and the Apple Watch.
@@ -32,7 +33,7 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
 - [How it works](how-it-works.md): the call pipeline and the rules enforced in code, in detail.
 - [Harnesses](harnesses.md): Claude Code, OpenCode and Codex, and how to add another.
 - [Agents](agents.md): talk to OpenClaw, Hermes Agent and any A2A or OpenAI-compatible agent in the same call (Settings,
-  Labs, Agents).
+  Agents).
 - [Machines and people](multi-machine.md): sessions on your other Macs and Linux machines in the same call, and a
   machine several people share, each from their own voice.
 - [Cloud sessions](cloud-sessions.md): what Pointe can and cannot reach in vendor-hosted sessions.

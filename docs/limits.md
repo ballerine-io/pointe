@@ -4,6 +4,17 @@ What does not work yet, and what was not measured. Each feature page lists its o
 
 - **Beta.** Pointe works and is used every day; expect rough edges, and please
   [report them](https://github.com/ballerine-io/pointe/issues).
+- **The phone reaches your computer only over a network you set up**: the same Wi-Fi, Tailscale, Twingate or a
+  Cloudflare tunnel ([Connect your phone](phone.md)). Pointe runs no relay, so away from home you need Tailscale (or
+  your own VPN). A sleeping computer is out of reach too: a Mac with its lid closed sleeps
+  ([Lid closed, and a Mac at home](lid-and-home.md)).
+- **Outside a call, some requests wait only at their own prompt.** With no call up, a request of Claude Code in a
+  terminal, a plain Codex command, or an OpenCode request that is not an edit or a shell command waits in the inbox
+  while one of your screens is live. A Claude Code in an IDE or the desktop app, a Codex file change or a Codex command
+  that grants more than it runs (the network, extra folders, input to a running command), an OpenCode edit or shell
+  command, an older Codex or OpenCode, and a session on another machine wait at their own prompt until you call
+  ([Hold without a call](features/inbox.md#hold-without-a-call)). Codex and OpenCode holds were read in their source,
+  not yet checked live.
 - **You bring the model keys.** A Claude subscription cannot run Pointe's own models, so it needs an API key billed per
   use, or a 32 GB Mac for fully local mode: [Which keys](install.md#which-keys).
 - **Claude Code cannot be interrupted from outside.** "Stop" ends a Claude Code turn at its next tool step, and a
@@ -31,7 +42,8 @@ What does not work yet, and what was not measured. Each feature page lists its o
   a stand-in Mac, Control Center and the Home Screen widget included; the Action button and a real microphone are still
   to be tried on a phone. With a free Apple Account the widget is a plain button, with no Mac status (no App Groups).
 - **Mostly synthetic evidence.** The benchmarks, the voice lock thresholds and the whisper numbers use synthetic
-  voices. Recorded people are used for two things only: a one-word yes or no after a read-out (Speech Commands) and
+  voices. Against a plain LLM-router baseline Pointe is not ahead on every measure:
+  [the benchmarks](benchmarks/README.md) say where it loses. Recorded people are used for two things only: a one-word yes or no after a read-out (Speech Commands) and
   pauses and ends of turn in meetings (AMI). Use the voice lock at Approvals, and treat whisper recognition as limited.
 - **Real hardware.** Drive mode has not been measured on car hands-free audio. Phone alerts depend on the app being alive
   (there is no push server). Conflict alarms have no live run with real OpenCode or Codex sessions.

@@ -63,6 +63,7 @@
 <li><a href="../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../iphone-app/">The iPhone app</a></li>
+<li><a href="../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../features/briefings/">Audio briefings</a></li>
 <li><a href="../features/brain-dump/">Brain dump</a></li>
 <li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../features/mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../features/session-tones/">Session tones</a></li>
+<li><a href="../features/inbox/">Inbox</a></li>
 <li><a href="../features/approvals-record/">Approvals record</a></li>
 <li><a href="../features/accessibility/">Accessibility</a></li>
 <li><a href="../features/conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -128,7 +131,8 @@ machines connect to it. Or a Linux machine can be a <strong>node</strong> of ano
 that hub's voice (<a href="../multi-machine/">Machines</a>).</p>
 <p><strong>What is tested on Linux.</strong> On every push, CI installs the release as a hub on Ubuntu 24.04 (<code>.github/workflows/test.yml</code>).
 <code>linux-hub</code> checks that its health, status and page answer, and that a key saved in a real login keyring (gnome-keyring)
-is read back by a hub started with no key in its environment; with no key there, the same hub does not start.
+is read back by a hub started with no key in its environment; with no key anywhere, the same hub starts without a voice,
+says Add a voice, answers its status and inbox, and refuses only a call.
 <code>linux-hub-e2e</code> (<code>tests/e2e/linux_hub/driver.py</code>) runs the hub with stand-ins for the speech, model and voice vendors
 and drives it through its page in headless Chrome: a call from the page, a Linux node paired with <code>pointe node join</code>
 and the invite the page shows, two Claude Code sessions that join (one through the node), typed sends to both, a
@@ -157,7 +161,11 @@ Keychain:</p>
 key goes to <code>secret-tool</code> on its standard input, never on a command line, and never into a file. Pointe reads it from
 the keyring each time it starts. <code>pointe uninstall</code> removes it.</p>
 <p>The login keyring is open while you are logged in to the desktop (GNOME, KDE and others run a Secret Service). Over SSH
-it works while you are also logged in at the desktop. A locked keyring cannot be read, and Pointe does not wait for it.</p>
+it works while you are also logged in at the desktop. A locked keyring cannot be read, and Pointe does not wait for it.
+<code>secret-tool</code> answers a locked keyring and a missing key the same way (no key, exit 1), so on Linux a locked keyring
+usually shows as no key: Pointe says <strong>Add a voice</strong>, not "can't read its key" as on a Mac. Only an unlock prompt left
+unanswered past the read's time limit shows as "can't read its key". Unlock the keyring and start a call (or
+<code>pointe restart</code>) before you save the key again.</p>
 <p><strong>With no keyring</strong> (a server with no desktop, CI), give the key in the environment of the one command that starts
 Pointe, from your own secret store:</p>
 <div class="dx-code"><pre><code>GOOGLE_API_KEY=&quot;$(&lt;command that prints it&gt;)&quot; pointe restart</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
@@ -338,8 +346,14 @@ screens, what each person hears and the limits: <a href="../multi-machine/#a-sha
 <p><strong>The page and the CLI say "Mac"</strong> in many places. On a Linux hub they mean this machine.</p>
 </li>
 <li><strong>No Mac app, and the iPhone app is built on a Mac.</strong> The phone's browser needs nothing built.</li>
-<li><strong>Idle and power checks</strong> (sleep, battery) are macOS only; on Linux they are off.</li>
-<li><strong>Nothing starts at login.</strong> <code>pointe open</code> or <code>/pointe:voice</code> starts the hub when needed.</li>
+<li>
+<p><strong>Idle time</strong> (whether you are at the keyboard) is read on macOS only. Power works on Linux: during a call from
+  another device, on AC power, the hub holds off sleep with <code>systemd-inhibit</code> where it is installed
+  (<a href="../lid-and-home/#what-pointe-keeps-awake">Lid closed, and a Mac at home</a>).</p>
+</li>
+<li>
+<p><strong>Nothing starts at login.</strong> <code>pointe open</code> or <code>/pointe:voice</code> starts the hub when needed.</p>
+</li>
 <li><strong>No reopening a recent session.</strong> Add sessions on a Linux hub joins sessions that are open; it does not offer to
   reopen one from this week, as a Mac does. Run <code>claude --resume</code> in the session's folder yourself:
   with Join every Claude Code session on (the default), it joins by itself.</li>

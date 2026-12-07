@@ -8,7 +8,11 @@ enum CallTitle {
     static func line(phase: Call.State, reach: Reach, status: API.Status?, call: Call, macName: String, dumping: Bool, talking: Bool,
                      speaking: Bool, muted: Bool) -> String {
         switch phase {
-        case .off: return ConnectCopy.offTitle(reach: reach, macOnACall: status?.connected == true)
+        case .off:
+            if reach == .ok, status?.connected != true, let missing = status?.no_voice {  // no key yet, or none the Keychain gives
+                return missing.locked ? ConnectCopy.cantRead : ConnectCopy.addVoice
+            }
+            return ConnectCopy.offTitle(reach: reach, macOnACall: status?.connected == true)
         case .connecting: return ConnectCopy.connecting(macName)
         case .reconnecting: return "Reconnecting…"
         case .live:

@@ -8,10 +8,13 @@ from pathlib import Path
 _STATE = Path(tempfile.mkdtemp(prefix="cv-test-state-"))
 (_STATE / "token").write_text("test-token")
 (_STATE / "first-hello").write_text("")  # a Mac set up already: tests of the first call remove it (test_first_hello.py)
+# and one that uses the Labs features (labs.py): tests of a new state folder make their own (test_labs.py)
+(_STATE / "prefs.json").write_text('{"labs.meeting": true, "labs.people": true, "labs.challenge": true}')
 os.environ["CLAUDE_VOICE_STATE"] = str(_STATE)
 os.environ["POINTE_LINK_DIR"] = str(_STATE / "link")  # a daemon a test starts never rewrites ~/.local/bin/pointe
 os.environ["POINTE_SYSTEM_APPLICATIONS"] = str(_STATE / "Applications")  # an uninstall a test runs never reaches /Applications
 os.environ["CLAUDE_VOICE_SKIP_KEY_CHECK"] = "1"  # no test reaches a vendor with its synthetic keys (doctor.check_keys)
+os.environ["POINTE_CERT_NAMES_HERE"] = "0"  # a certificate a test makes never names this machine's real Wi-Fi or Tailscale
 
 import faulthandler  # noqa: E402
 import signal  # noqa: E402
@@ -33,6 +36,10 @@ harnesses.claude_code.MANAGED_SETTINGS = _STATE / "managed-settings.json"
 import mac  # noqa: E402
 
 mac.SYSTEM = False  # nor this Mac's idle time, power or sleep
+
+import sinks  # noqa: E402
+
+sinks.SYSTEM = False  # nor a sink's Keychain items, nor a real post to ntfy, Telegram or a webhook
 
 
 def pytest_runtest_setup(item):
@@ -90,6 +97,18 @@ def keychain_tests_run(env) -> bool:
     default on somebody's Mac: `security` asked to store an item in a keychain it cannot find puts a system dialog on
     their screen, whose default button resets their keychain (2026-11-29)."""
     return str(env.get("CI", "")).lower() in ("1", "true") or env.get(KEYCHAIN_OPT_IN) == "1"
+
+
+NO_KEYCHAIN = Path(__file__).resolve().parent / "no_keychain"
+if not keychain_tests_run(os.environ):
+    # Where keychain tests do not run, nothing else reaches one either: the first /voice/status a worker asks read seven
+    # Keychain items on the owner's Mac (vendors.has per vendor). tests/no_keychain refuses security, secret-tool and
+    # osascript in this process and, through PYTHONPATH, in every Python child a test starts.
+    import importlib.util  # noqa: E402
+
+    _guard = importlib.util.spec_from_file_location("no_keychain_guard", NO_KEYCHAIN / "sitecustomize.py")
+    _guard.loader.exec_module(importlib.util.module_from_spec(_guard))
+    os.environ["PYTHONPATH"] = os.pathsep.join([str(NO_KEYCHAIN), *filter(None, [os.environ.get("PYTHONPATH")])])
 
 
 def pytest_addoption(parser):
@@ -221,3 +240,16 @@ def _log_sinks_end_with_their_test():
         if sink_id not in before and "sink=<stderr>" not in repr(handler):
             logger.remove(sink_id)
     core.patcher = patcher
+
+
+@pytest.fixture(autouse=True)
+def _harness_host_ends_with_its_test():
+    """A Node a test started wires the harness host (harnesses.base.HOST) to itself; Node.stop puts it back. A test
+    that never stopped its node would leave it so, and a later test in the same worker would hand its requests to that
+    dead node: put back here too."""
+    yield
+    from harnesses.base import HOST
+
+    owner = getattr(HOST.hold_permission, "__self__", None)
+    if type(owner).__name__ == "Node":
+        owner.put_host_back()

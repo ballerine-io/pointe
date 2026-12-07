@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wrist approvals and desktop alerts · Pointe docs</title>
-<meta name="description" content="A session needs you: your watch taps, it shows what the session wants to run, and you deny or, if you allow it, approve from the wrist. On the desktop, the…">
+<title>Watch and desktop alerts · Pointe docs</title>
+<meta name="description" content="A session needs you: your iPhone, and the Apple Watch iOS mirrors it to, shows what the session wants to run, and you deny or, if you allow it, approve from…">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
-<meta property="og:title" content="Wrist approvals and desktop alerts">
-<meta property="og:description" content="A session needs you: your watch taps, it shows what the session wants to run, and you deny or, if you allow it, approve from the wrist. On the desktop, the…">
+<meta property="og:title" content="Watch and desktop alerts">
+<meta property="og:description" content="A session needs you: your iPhone, and the Apple Watch iOS mirrors it to, shows what the session wants to run, and you deny or, if you allow it, approve from…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/alerts/">
 <meta name="twitter:card" content="summary_large_image">
@@ -63,6 +63,7 @@
 <li><a href="../../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../briefings/">Audio briefings</a></li>
 <li><a href="../brain-dump/">Brain dump</a></li>
 <li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="./" aria-current="page">Wrist approvals and desktop alerts</a></li>
+<li><a href="./" aria-current="page">Watch and desktop alerts</a></li>
 <li><a href="../show-while-it-says/">Show while it says</a></li>
 <li><a href="../whisper-mode/">Whisper mode</a></li>
 <li><a href="../mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../inbox/">Inbox</a></li>
 <li><a href="../approvals-record/">Approvals record</a></li>
 <li><a href="../accessibility/">Accessibility</a></li>
 <li><a href="../conflict-alarm/">Conflict alarm</a></li>
@@ -117,14 +119,15 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
 <main id="main" class="dx-main">
 <article class="dx-doc">
-<h1 id="wrist-approvals-and-desktop-alerts">Wrist approvals and desktop alerts</h1>
-<p>A session needs you: your watch taps, it shows what the session wants to run, and you deny or, if you allow it, approve
-from the wrist. On the desktop, the same event is a notification that brings the page forward.</p>
+<h1 id="watch-and-desktop-alerts">Watch and desktop alerts</h1>
+<p>A session needs you: your iPhone, and the Apple Watch iOS mirrors it to, shows what the session wants to run, and you
+deny or, if you allow it, approve from the notification. On the desktop, the same event is a notification that brings the page forward.</p>
 <p>This is version 1: iPhone notifications that iOS mirrors to an Apple Watch, and browser notifications on the Mac. There
 is no native watchOS app yet. The rules live in <code>pointe/alerts.py</code>; <code>pointe/daemon.py</code> builds the attention list from them and checks
 an Approve that comes from a notification.</p>
@@ -138,7 +141,7 @@ an Approve that comes from a notification.</p>
 <li>
 <p><strong>iPhone:</strong> Settings (•••) → Alerts → "Alerts on this iPhone" (off until you turn it on). The app posts a local notification
   when a session needs you and the app is not on screen, and withdraws it when the item is answered. iOS mirrors it to
-  a watch on your wrist while the iPhone is locked.</p>
+  the Apple Watch while the iPhone is locked and the app is alive (see "What it cannot do" below).</p>
 </li>
 <li>
 <p><strong>Mac app:</strong> Settings (••• at the top, or ⌘,) → Alerts → "Alerts on this Mac". A notification when a session needs
@@ -159,7 +162,7 @@ an Approve that comes from a notification.</p>
 terminal (a permission prompt, a question, a sandbox request: the ones the voice does not hold, for example with no call
 up), a session that ended its turn waiting on you, a raised hand in a
 <a href="../meeting-mode/">meeting</a>, a <a href="../conflict-alarm/">conflict</a>, a scheduled <a href="../briefings/">briefing</a> that is ready, and
-an <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">agent</a> that replied while no call was up (only with agents on: Settings, Labs, Agents).</p>
+an <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">agent</a> that replied while no call was up (only with agents on: Settings, Agents).</p>
 <h2 id="rules">Rules</h2>
 <ul>
 <li>
@@ -169,7 +172,7 @@ an <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">age
 </li>
 <li>
 <p><strong>Approve from a notification</strong> is offered only when the setting is on and the request is one Pointe can read out:
-  exactly what a spoken yes could approve. It needs an unlocked iPhone, or a watch on the wrist, instead of Face ID. The
+  exactly what a spoken yes could approve. It needs an unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead of Face ID. The
   daemon accepts it (<code>via: "notification"</code>) only for that request's id. Anything else needs the app (Face ID) or the page.</p>
 </li>
 <li>
@@ -178,7 +181,7 @@ an <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">age
 <li>
 <p><strong>A prompt in a session's terminal</strong> has no actions and fixed words ("A permission prompt in its terminal. Answer it
   there."): Pointe does not hold that prompt, so nothing here could answer it. One you answer at the keyboard within 15
-  seconds never alerts, and a dialog you may have opened yourself never does. On a call, in orchestrator mode, the voice
+  seconds never alerts, and a dialog you may have opened yourself never does. On a call, in all-sessions mode, the voice
   says it once the room is quiet, like any session stuck on you.</p>
 </li>
 <li>
@@ -203,10 +206,130 @@ an <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">age
   "Mac not reachable", and the notification is posted again on the next check.</p>
 </li>
 </ul>
+<h2 id="ntfy-telegram-and-webhooks">ntfy, Telegram and webhooks</h2>
+<p>Settings → Alerts, under the alerts above: a message on your phone when something needs you and you are away from this
+computer, with the Pointe app closed. No server of Ballerine's is involved: the daemon posts straight to the service you
+choose. The code is <code>pointe/sinks.py</code>; the tests are <code>tests/test_sinks.py</code>.</p>
+<ul>
+<li>
+<p><strong>ntfy</strong> (first choice): tick it and Pointe makes a long random topic on <code>https://ntfy.sh</code>, or on your own ntfy
+  server. In the ntfy app (iPhone or Android), subscribe to the server and topic the card shows. A server that needs a
+  login takes an access token.</p>
+</li>
+<li>
+<p><strong>Telegram:</strong> make a bot with BotFather, start a chat with it, and paste its token (<code>123456789:AAE…</code>) and the chat id.</p>
+</li>
+<li>
+<p><strong>Webhook:</strong> any https URL, posted JSON <code>{source: "pointe", item, kind, title, body, link, at, text, content,
+  allowed_mentions}</code>: <code>text</code> is what Slack and Mattermost show, <code>content</code> what Discord shows. With a signing secret,
+  <code>X-Pointe-Signature: sha256=&lt;HMAC-SHA-256 of the body, hex&gt;</code>.</p>
+</li>
+<li>
+<p><strong>Send a test</strong> on the card, or <code>pointe notify test</code>, sends one message through each sink that is on, at once, with
+  the saved settings (save first what you just typed).</p>
+</li>
+</ul>
+<h3 id="ntfysh-is-public">ntfy.sh is public</h3>
+<p>On ntfy.sh, anyone who knows the topic can read these. They name your sessions and machines.</p>
+<ul>
+<li>
+<p>ntfy.sh has no accounts on a topic: whoever has its name can subscribe, and ntfy.sh keeps each message for hours, so
+  a late subscriber reads them too. The topic Pointe makes is long and random, and only the owner's page and app are
+  shown it (<code>GET /voice/prefs</code> leaves it out for any other page); <strong>New topic</strong> replaces it.</p>
+</li>
+<li>
+<p>A message names the session and often its project ("billing needs approval") and, from a hub, the machine.</p>
+</li>
+<li>
+<p><strong>Add what Pointe would read out</strong> sends the agent's own question or command, as Pointe would say it, to the service
+  you chose: on ntfy.sh, anyone who knows the topic can read it. Anything credential-like is left out (below), but the
+  rest of the agent's words go.</p>
+</li>
+<li>
+<p>For a private topic, use your own ntfy server, a login with an access token, Telegram, or your own webhook.</p>
+</li>
+</ul>
+<h3 id="your-own-ntfy-server">Your own ntfy server</h3>
+<ul>
+<li>
+<p>The server must be an https:// address. A server on your home network is not reached from the phone away from home:
+  put it on your Tailscale network (<code>tailscale serve</code> gives it an https address on <code>ts.net</code>) and keep Tailscale on in the
+  phone.</p>
+</li>
+<li>
+<p>On an iPhone, a message from your own server arrives at once only if the server sets
+  <code>upstream-base-url: "https://ntfy.sh"</code>: iOS lets only a server with Apple's push keys wake the app, so your server asks
+  ntfy.sh to wake the app (with no message in it), and the app then fetches the message from your server. Without it,
+  the iPhone app shows messages only when iOS lets it check.</p>
+</li>
+<li>
+<p>The access token is kept with the server it was given for (its host and port): change either and the token is deleted,
+  never sent to the new server.</p>
+</li>
+</ul>
+<h3 id="the-rules">The rules</h3>
+<ul>
+<li>
+<p><strong>One message per thing that needs you</strong>: when it opens (the attention store's <code>opened</code> event,
+  <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/attention-items.md">attention-items.md</a>). Seen again, answered, or after a restart: no new message. What was
+  handled is kept in <code>sinks.json</code> in the state folder, by the item's key and action (not its id, which a store taking
+  the file over gives anew), with the store's epoch and last sequence number seen.</p>
+</li>
+<li>
+<p><strong>Fixed words by default</strong>: "billing needs approval", "Bash: open Pointe to see the exact request", "billing needs
+  you". <strong>Add what Pointe would read out</strong> puts the read-out form in place of the second line, never anything
+  credential-like or hidden (the rule above): such a request sends only the fixed words.</p>
+</li>
+<li>
+<p><strong>No link a message did not choose</strong>: an address in a message is broken (<code>https[:]//</code>, <code>www[.]</code>), and in the read-out
+  form a bare name too (<code>evil[.]example</code>), so neither a chat nor a phone makes a link of an agent's words. In a webhook's <code>text</code>, <code>&amp;</code>, <code>&lt;</code> and <code>&gt;</code> are escaped (no Slack
+  <code>&lt;!channel&gt;</code>, no <code>&lt;https://…|label&gt;</code>); its <code>content</code> allows no Discord mention.</p>
+</li>
+<li>
+<p><strong>Quiet while you are at this computer</strong>: nothing while it had input in the last 60 seconds, checked again before
+  each try. The item is held, and posted once you have left if it still waits. Unlike the phone app, an approval about
+  to go back to its terminal is held too: you are at the computer, where its terminal is. A night shift's blocker waits
+  for the morning, as on the phone. A Linux hub cannot read its idle time, so it always sends, even while you are at it.</p>
+</li>
+<li>
+<p><strong>One computer.</strong> Turn this on on one computer: the one your other computers report to. A hub posts what its nodes
+  report; a machine this voice dialed is somebody else's hub, which posts its own. Two computers of yours with sinks on
+  each post their own sessions, so a node's item can arrive twice, and the rule above reads only the computer that
+  posts: you at a node do not hold the hub's message.</p>
+</li>
+<li>
+<p><strong>No way back.</strong> A message is never an answer path. A tap opens nothing by default; <strong>A tap opens</strong> can be the iPhone
+  app (<code>pointe://open</code>, which needs iPhone app 0.12.7 or newer: an older app shows its pairing sheet) or an https
+  address of your page. Pointe reads nothing back from a sink but the status and a <code>Retry-After</code> header: no Telegram
+  updates, no ntfy subscription, not even the body of the reply to its post. A deny from Telegram does not exist either.</p>
+</li>
+<li>
+<p><strong>Secrets in the Keychain</strong> (the login keyring on Linux): the ntfy token, the bot token, the webhook URL (a Slack or
+  Discord webhook URL is itself the credential) and the signing secret. <code>prefs.json</code> holds only the switches, the ntfy
+  server and topic, the chat id and the link, and these change only through <code>POST /voice/sinks</code>, from the owner's page
+  and app. Turning a sink off keeps its secrets; <strong>Remove</strong> beside each deletes it, and turns Telegram or the webhook
+  off when it removes what that sink cannot send without (the card says so). <code>pointe uninstall</code> removes them all. A
+  Keychain that does not answer (locked) is not read as "no secret": what waits is held until it answers.</p>
+</li>
+<li>
+<p><strong>A post not reached</strong> (a network error, a 408, 429 or 5xx) is tried again after 5, 15, 45, 120 and 300 seconds and
+  then every 10 minutes, for as long as the item waits, in its own task: the daemon never waits for a sink. A
+  <code>Retry-After</code> header is honoured up to 10 minutes (the header only: a reply's body, Telegram's <code>retry_after</code> in it
+  included, is never read). Turned off, or moved to another host, a sink is not tried again; a locked Keychain holds
+  every message until it opens. After a long absence, a sink sends at most 5 messages every 5 seconds, oldest first.
+  After 10 server errors (5xx) in a row a sink is stopped, as a refusal is: the card says so, and it sends again once
+  its settings are saved or <strong>Send a test</strong> is pressed. A refusal (another 4xx) is not tried again: the test says what to check
+  (401 or 403, the token; 404, the address); the log names the sink and the status, never the URL or the token.</p>
+</li>
+<li>
+<p><strong>Egress:</strong> <code>ntfy.sh</code> or your ntfy server, <code>api.telegram.org</code>, or your webhook's host, each only while its sink is on
+  (<code>docs/security/egress-allowlist.txt</code>). A proxy set in <code>HTTPS_PROXY</code> is used. Every sink is off by default.</p>
+</li>
+</ul>
 <h2 id="limits">Limits</h2>
 <ul>
 <li>
-<p><strong>No push server.</strong> The phone learns about a request from its own status checks. This works while the app is alive:
+<p><strong>No push server.</strong> Without a sink, the phone learns about a request from its own status checks. This works while the app is alive:
   open, or in the background with a call up. With the call down and the app in the background, iOS checks only when it
   grants a Background App Refresh: rarely, never in Low Power Mode, never after you swipe the app away.</p>
 </li>
@@ -235,9 +358,32 @@ An <code>agent_reply</code> is an agent's unheard reply with no call up, id <cod
   last one when none waits. They count as heard once read.</p>
 </li>
 <li>
-<p><code>POST /voice/attention {id}</code> dismisses one item for this call.</p>
+<p><code>POST /voice/attention {id}</code> dismisses one reported item on every screen until it changes. A held request is refused
+  (409): it is answered with Approve or Deny, or in its terminal.</p>
 </li>
-<li>Pref <code>alerts.watch_approve</code> (default false) in <code>GET/POST /voice/prefs</code>.</li>
+<li>
+<p>Pref <code>alerts.watch_approve</code> (default false) in <code>GET/POST /voice/prefs</code>.</p>
+</li>
+<li>
+<p><code>GET /voice/sinks</code> (owner only): <code>{ntfy: {on, server, topic, subscribe, public, token}, telegram: {on, chat, token},
+  webhook: {on, host, secret}, readout, link, app_with_link, at_computer, keychain, hosts}</code>; each sink also has
+  <code>stopped</code>, why it stopped after server errors, or "". <code>token</code> and <code>secret</code> say
+  whether one is saved (null while that sink is off: its Keychain item is not read); <code>public</code>: the server is ntfy.sh;
+  <code>at_computer</code>: whether this computer can tell you are at it (false on Linux); <code>hosts</code>: what the sinks contact now.</p>
+</li>
+<li>
+<p><code>POST /voice/sinks</code> (owner only) takes the same shape, plus <code>ntfy.new_topic</code>, <code>telegram.token</code>, <code>webhook.url</code> and
+  <code>webhook.secret</code>; an empty secret removes it. Checked whole before anything is saved: 400 or 409 with the reason.</p>
+</li>
+<li>
+<p><code>POST /voice/sinks/test</code> (owner only): <code>{results: {&lt;sink&gt;: "sent" | "refused (&lt;status&gt;: &lt;what to check&gt;)" | "not
+  reached"}}</code> with the saved settings, 409 when no sink is on.</p>
+</li>
+<li>
+<p>Prefs <code>sinks.ntfy</code>, <code>sinks.ntfy_server</code>, <code>sinks.ntfy_topic</code>, <code>sinks.telegram</code>, <code>sinks.telegram_chat</code>, <code>sinks.webhook</code>,
+  <code>sinks.readout</code>, <code>sinks.link</code> (default empty). <code>POST /voice/prefs</code> refuses them (400); <code>GET /voice/prefs</code> leaves out
+  <code>sinks.ntfy_topic</code> for any page but the owner's.</p>
+</li>
 </ul>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/alerts.md">docs/features/alerts.md</a> in the repository.</p>
@@ -248,6 +394,10 @@ An <code>agent_reply</code> is an agent's unheard reply with no call up, id <cod
 <ul>
 <li class="dx-l2"><a href="#use-it">Use it</a></li>
 <li class="dx-l2"><a href="#rules">Rules</a></li>
+<li class="dx-l2"><a href="#ntfy-telegram-and-webhooks">ntfy, Telegram and webhooks</a></li>
+<li class="dx-l3"><a href="#ntfysh-is-public">ntfy.sh is public</a></li>
+<li class="dx-l3"><a href="#your-own-ntfy-server">Your own ntfy server</a></li>
+<li class="dx-l3"><a href="#the-rules">The rules</a></li>
 <li class="dx-l2"><a href="#limits">Limits</a></li>
 <li class="dx-l2"><a href="#api">API</a></li>
 </ul>

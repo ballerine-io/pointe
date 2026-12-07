@@ -63,6 +63,7 @@
 <li><a href="../../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../briefings/">Audio briefings</a></li>
 <li><a href="../brain-dump/">Brain dump</a></li>
 <li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
 <li><a href="./" aria-current="page">Show while it says</a></li>
 <li><a href="../whisper-mode/">Whisper mode</a></li>
 <li><a href="../mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../inbox/">Inbox</a></li>
 <li><a href="../approvals-record/">Approvals record</a></li>
 <li><a href="../accessibility/">Accessibility</a></li>
 <li><a href="../conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -177,8 +180,10 @@ Once on, a leaked phone key can read what the voice showed: the last ten sets' f
 </li>
 <li>
 <p>Files outside the session's folder after resolving symlinks; hidden files; secret-looking names (<code>.env*</code>, <code>*.pem</code>,
-  <code>*secret*</code>, <code>*key*</code>, <code>id_*</code>, <code>*credential*</code>, <code>*password*</code>, <code>*.p12</code>, <code>*.pfx</code>, keystores, <code>.netrc</code>, <code>.npmrc</code>,
-  <code>.pgpass</code>, in any folder or the file name). <code>*key*</code> is literal, so <code>keyboard.ts</code> is refused too.</p>
+  <code>*secret*</code>, <code>*key*</code>, <code>id_*</code>, <code>*credential*</code>, <code>*password*</code>, <code>*token*</code>, <code>*.p12</code>, <code>*.pfx</code>, keystores, <code>.netrc</code>, <code>.npmrc</code>,
+  <code>.pgpass</code>, <code>htpasswd</code>, Terraform state and variables (<code>*.tfstate</code>, <code>*.tfvars</code>), and a data file named for auth
+  (<code>auth.json</code>, <code>*auth*.yml</code>, <code>.toml</code>, <code>.ini</code>, <code>.conf</code>, <code>.txt</code>), in any folder or the file name). <code>*key*</code> and <code>*token*</code>
+  are literal, so <code>keyboard.ts</code> and <code>tokenizer.py</code> are refused too; <code>auth.py</code> is code, and is shown.</p>
 </li>
 <li>
 <p>Binary files and files over 512 kB.</p>
@@ -190,7 +195,10 @@ Once on, a leaked phone key can read what the voice showed: the last ten sets' f
 </li>
 <li>
 <p>Diffs are made from <code>HEAD</code> with <code>git cat-file</code> and Python's <code>difflib</code>, never <code>git diff</code>, so a repository's filters and
-  diff drivers (which are code) never run. Outside a repository there is no diff view, only the file.</p>
+  diff drivers (which are code) never run. Nor does any other command a repository's config names (a file-system
+  monitor, hooks, a promisor remote's fetch): git runs with each turned off and no protocol allowed
+  (<code>childenv.git_argv</code>, <code>childenv.git_env</code>), so a <code>.git</code> an agent wrote by hand runs nothing. Outside a repository
+  there is no diff view, only the file.</p>
 </li>
 </ul>
 <h2 id="tests">Tests</h2>
@@ -229,7 +237,7 @@ real reader, brain and mouth. <code>apps/ios/e2e/show_ui.py</code> runs the app 
 </table></div>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/show-while-it-says.md">docs/features/show-while-it-says.md</a> in the repository.</p>
-<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../alerts/"><span class="pg-small">Previous</span>Wrist approvals and desktop alerts</a><a class="dx-next" href="../whisper-mode/"><span class="pg-small">Next</span>Whisper mode</a></nav>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../alerts/"><span class="pg-small">Previous</span>Watch and desktop alerts</a><a class="dx-next" href="../whisper-mode/"><span class="pg-small">Next</span>Whisper mode</a></nav>
 </main>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>

@@ -70,15 +70,16 @@ For work on the app itself, `apps/macos/build.sh --open` makes a Debug build in 
 
 - **The menu bar item** is the Chorus mark, dimmed with no call, with the number of sessions that wait beside it. Its
   menu has Connect, who needs you, Brain dump, Open Pointe, New Session, the call bubble and Settings.
-- **The window** (Open Pointe, ⌘O). Wide, it has the sessions on the left, grouped by machine, with Orchestrator or
-  Session over them and New session and Settings under them; click a session to make it the one the voice talks to,
+- **The window** (Open Pointe, ⌘O). Wide, it has the sessions on the left, grouped by machine, with All sessions or
+  One session over them and New session and Settings under them; click a session to make it the one the voice talks to,
   right-click it to rename it or take it off the voice. Narrow, the sessions are a strip over the conversation, as on
   the phone. The conversation is on the right; click something you said to fix it. A request shows its exact text with
   Deny and Approve. Approve asks for Touch ID or your password; Deny does not.
 - **Opening the app** from Finder, Spotlight or the Dock opens the window, even when the menu bar item is hidden behind
   the notch. Opened at login, it stays in the menu bar.
 - **Connect** (⌘↩): the first time, macOS asks for the microphone. A call that does not start opens the window, where
-  Connect says why and what to do.
+  Connect says why and what to do. With no model key yet it reads **Add a voice**, in the window and both menus: it
+  opens the vendor's key page and the key window, and Pointe restarts on the key.
 - **The talk mode** is named at the top of the window and in the bubble: Always on, or in push to talk the shortcut,
   as in "Hold ⌃⌥Space".
 - **Talking.** The switch over the mic chooses Always on or push to talk. In push to talk, hold the mic, or hold Space

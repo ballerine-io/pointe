@@ -10,6 +10,16 @@ phone needs a private way to reach that port.
 - **[Tailscale](phone/tailscale.md):** the easiest for personal use. Works anywhere both have internet.
 - **[Twingate](phone/twingate.md):** if your company already uses it.
 
+Pointe runs no relay, so away from home you need Tailscale (or your own VPN). The page asks "Where will you use your
+phone?" before it shows the code, and gives the steps for your answer. **At home, on this Wi-Fi** pairs over the Wi-Fi
+only. **Anywhere** pairs over the Wi-Fi and adds your computer's Tailscale route beside it (the computer signed in to
+Tailscale), so the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
+computer's pinned certificate on every route. App builds 0.12.6 and earlier also check that the certificate names the address
+they dial: a Wi-Fi or Tailscale certificate Pointe makes names the computer's Wi-Fi and Tailscale addresses, so they use the
+Tailscale route too; with an older certificate they may need a new pairing to use it away from home, and the page says
+so. The phone also needs your computer awake: a Mac with its lid closed sleeps
+([Lid closed, and a Mac at home](lid-and-home.md)).
+
 Each guide is a few numbered steps for a Mac and for Linux, and ends with a check you run on the phone.
 
 The iPhone app is on the [App Store](https://apps.apple.com/app/id6838678047) (next versions early on [TestFlight](https://testflight.apple.com/join/gkRJccpc)). You can also build it from source
@@ -20,7 +30,7 @@ phone.
 
 | Route | Works when | You install | iPhone app | Phone browser | Guide |
 |---|---|---|---|---|---|
-| **Wi-Fi** | The phone and the Mac are on the same Wi-Fi, or the Mac is on the iPhone's hotspot. Only while both stay on it. | Nothing | Yes | Yes, after a certificate warning | [Wi-Fi](phone/wifi.md) |
+| **Wi-Fi** | The phone and your computer are on the same Wi-Fi, or the computer is on the iPhone's hotspot. Only while both stay on it. | Nothing | Yes | Yes, after a certificate warning | [Wi-Fi](phone/wifi.md) |
 | **Tailscale** | Anywhere both have internet | Tailscale on the computer and the phone, one account | Yes | Yes, after a certificate warning | [Tailscale](phone/tailscale.md) |
 | **Twingate** | Anywhere the phone's Twingate client is on | A Twingate network, a connector in Docker on the computer (Colima on a Mac), the Twingate client on the phone | Yes | Yes, after a certificate warning, or with [a certificate the phone trusts](#a-certificate-the-phone-trusts) | [Twingate](phone/twingate.md) |
 | **Cloudflare Tunnel with Access** | Anywhere, through a public name that only you can open | A Cloudflare account with a domain, `cloudflared` on the Mac | No | Yes | [Cloudflare](phone/cloudflare.md) |
@@ -221,7 +231,9 @@ in `keep_awake: {on, why}`.
 
 Start with the route's own guide, which has the checks for that network. These hold for every route.
 
-When the app can't reach the Mac, it says why, from what the phone saw, with the address and route it tried
+Every surface names the link's state in the same words: **Connected**, **Mac asleep**, **Wrong network**, **Needs
+pairing**, **Pointe stopped** or **Needs an update** (the app's problem card and its machines list, the page's check of
+a route, and `pointe doctor` under "Phone"). When the app can't reach the Mac, it says why, from what the phone saw, with the address and route it tried
 ("Tried pointe.example.internal:7443 · a name you route yourself"). The message stays until you press Try again,
 Pair again or How to fix; How to fix opens the route's guide. On the Mac, the page and the Mac app check the chosen
 route before they show the code, and `pointe doctor` checks the route paired now, under "Phone".
@@ -229,9 +241,10 @@ route before they show the code, and `pointe doctor` checks the route paired now
 | What the app says | Why | Fix |
 |---|---|---|
 | "Can't find your Mac": "This phone can't look up &lt;name&gt;." | The name does not resolve on the phone. With Twingate, its client is off, or the connector on the Mac is down | Is your VPN app on, on both devices? Is the connector on the Mac running? With Docker or Colima it stops after a restart: run `colima start` |
-| "Your Mac did not answer": "Nothing answered at &lt;name&gt;:7443." | No path to the Mac's port 7443, or the Mac sleeps | The route's own check: Tailscale connected on both; the connector running; the same Wi-Fi. Wake the Mac |
+| "Your Mac did not answer": "Nothing answered at &lt;name&gt;:7443." | The Mac sleeps (a closed lid sleeps it), or no path to the Mac's port 7443 | Wake the Mac. If it is awake, the route's own check: Tailscale connected on both; the connector running; the same Wi-Fi |
 | "Pointe is not answering": "&lt;name&gt; answered, but nothing listens on port 7443." | Pointe is not running on the Mac, or its phone listener is off | Start Pointe: `/pointe:voice` in a Claude Code session, then Try again |
-| "Not on your Mac's Wi-Fi" | A Wi-Fi route, and the phone is on another network | Both must be on the same network; it stops working when either one moves |
+| "Not on your Mac's Wi-Fi" | A Wi-Fi route, and the phone is on another network | Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both (`pointe pair tailscale --add` on the Mac) |
+| "Tailscale is off on this phone" | A Tailscale route, and the phone has no Tailscale address now | Open the Tailscale app on the phone and connect, then Try again |
 | "This phone is offline" | No network on the phone | Turn off Airplane Mode or join a network |
 | "Your Mac's certificate changed" | `pointe pair rotate`, or another route was chosen | Pair again: Settings → Phone → Connect your phone |
 | "Not paired": "This phone is no longer paired with your Mac." | The phone was unpaired | Pair again: Settings → Phone → Connect your phone |
@@ -246,5 +259,5 @@ route before they show the code, and `pointe doctor` checks the route paired now
 | The phone's browser shows "forbidden" | The address's name is not the one paired, or the request was not HTTPS | Open the exact address `pointe pair link` prints |
 | The page says "Your phone cannot reach this Mac yet: Settings → Phone → Connect your phone." | No phone listener is set up | Set up a route, then pair |
 | The page lists no route and says what to install | Neither Tailscale nor a Wi-Fi address was found, and no name was set | Install Tailscale on both, or join a Wi-Fi, or type a name you set up and press Check |
-| The call drops when the Mac sleeps | On battery, or the lid closed | Use AC power and keep the lid open ([above](#the-mac-stays-awake-during-a-call)) |
+| The call drops when the Mac sleeps | On battery, or the lid closed | Use AC power and keep the lid open ([above](#the-mac-stays-awake-during-a-call), [Lid closed](lid-and-home.md)) |
 

@@ -34,9 +34,13 @@ with open(sys.argv[1], "w") as f:
 print(name.group(1))
 ' "$ENVF" > "$STATE/twingate-connector.name"
 NAME="$(cat "$STATE/twingate-connector.name")"
+# The context the container is started in, beside its name: pointe footprint and uninstall look for it there, not in
+# whichever context is current by then (a Mac may have several: Docker Desktop, Colima).
+docker context show >"$STATE/twingate-connector.context" 2>/dev/null || rm -f "$STATE/twingate-connector.context"
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d ${NETWORK[@]+"${NETWORK[@]}"} --sysctl net.ipv4.ping_group_range="0 2147483647" --env-file "$ENVF" \
-  --env TWINGATE_LABEL_HOSTNAME="$(hostname)" --name "$NAME" --restart=unless-stopped --pull=always \
+  --env TWINGATE_LABEL_HOSTNAME="$(hostname)" --name "$NAME" --label io.ballerine.pointe=voice-connector \
+  --restart=unless-stopped --pull=always \
   twingate/connector:1 >/dev/null
 echo "connector $NAME started; tokens kept in $ENVF (0600)"
 [ "$(uname -s)" = Darwin ] || echo "In the Twingate console, give Pointe's resource the address 127.0.0.1, port 7443 (this connector shares this machine's network)."

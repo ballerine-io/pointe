@@ -12,8 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
 import local  # noqa: E402
 
-COMMANDS = ["start", "attach", "open", "talk", "doctor", "status", "log", "context", "stop", "restart", "uninstall",
-            "hub", "people", "share", "machine", "machines", "agent", "agents", "key", "setup", "join", "leave", "local", "apps"]
+COMMANDS = ["start", "attach", "open", "talk", "doctor", "footprint", "status", "log", "context", "stop", "restart", "uninstall",
+            "hub", "people", "share", "labs", "machine", "machines", "agent", "agents", "mcp", "key", "setup", "join", "leave", "local", "apps",
+            "inbox", "approve", "deny"]
 
 
 @pytest.fixture
@@ -126,3 +127,14 @@ def test_people_help_offers_every_grant(pointe):
     grants = "|".join(nodelink.GRANTS)
     assert f"people grant NAME {grants} " in got.stdout, got.stdout
     assert f"pointe people grant <name> {grants} " in guests.__doc__
+
+
+def test_a_virtual_env_the_user_has_active_does_not_reach_uv(pointe, tmp_path):
+    """A user with a Python virtual environment active got uv's warning on each command ("`VIRTUAL_ENV=...` does not
+    match the project environment path ... and will be ignored"): Pointe runs in its own environment, so the variable
+    goes before uv runs (the clean-install job saw it on a Mac)."""
+    script, calls, env = pointe
+    (tmp_path / "fake" / "uv").write_text(f'#!/bin/bash\necho "uv VIRTUAL_ENV=${{VIRTUAL_ENV-unset}}" >> {calls}\nexit 0\n')
+    subprocess.run([str(script), "labs"], env={**env, "VIRTUAL_ENV": str(tmp_path / "their-venv")}, capture_output=True, text=True, timeout=30)
+    said = calls.read_text()
+    assert "uv VIRTUAL_ENV=unset" in said and "their-venv" not in said, said

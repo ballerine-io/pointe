@@ -63,6 +63,7 @@
 <li><a href="twingate/">Connect over Twingate</a></li>
 <li><a href="cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../iphone-app/">The iPhone app</a></li>
+<li><a href="../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../features/briefings/">Audio briefings</a></li>
 <li><a href="../features/brain-dump/">Brain dump</a></li>
 <li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../features/mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../features/session-tones/">Session tones</a></li>
+<li><a href="../features/inbox/">Inbox</a></li>
 <li><a href="../features/approvals-record/">Approvals record</a></li>
 <li><a href="../features/accessibility/">Accessibility</a></li>
 <li><a href="../features/conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -132,6 +135,15 @@ phone needs a private way to reach that port.</p>
 <li><strong><a href="tailscale/">Tailscale</a>:</strong> the easiest for personal use. Works anywhere both have internet.</li>
 <li><strong><a href="twingate/">Twingate</a>:</strong> if your company already uses it.</li>
 </ul>
+<p>Pointe runs no relay, so away from home you need Tailscale (or your own VPN). The page asks "Where will you use your
+phone?" before it shows the code, and gives the steps for your answer. <strong>At home, on this Wi-Fi</strong> pairs over the Wi-Fi
+only. <strong>Anywhere</strong> pairs over the Wi-Fi and adds your computer's Tailscale route beside it (the computer signed in to
+Tailscale), so the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
+computer's pinned certificate on every route. App builds 0.12.6 and earlier also check that the certificate names the address
+they dial: a Wi-Fi or Tailscale certificate Pointe makes names the computer's Wi-Fi and Tailscale addresses, so they use the
+Tailscale route too; with an older certificate they may need a new pairing to use it away from home, and the page says
+so. The phone also needs your computer awake: a Mac with its lid closed sleeps
+(<a href="../lid-and-home/">Lid closed, and a Mac at home</a>).</p>
 <p>Each guide is a few numbered steps for a Mac and for Linux, and ends with a check you run on the phone.</p>
 <p>The iPhone app is on the <a href="https://apps.apple.com/app/id6838678047">App Store</a> (next versions early on <a href="https://testflight.apple.com/join/gkRJccpc">TestFlight</a>). You can also build it from source
 (<a href="../iphone-app/#getting-the-app">The iPhone app</a>), or use the page in the phone's browser, which needs nothing on the
@@ -151,7 +163,7 @@ phone.</p>
 <tbody>
 <tr>
 <td><strong>Wi-Fi</strong></td>
-<td>The phone and the Mac are on the same Wi-Fi, or the Mac is on the iPhone's hotspot. Only while both stay on it.</td>
+<td>The phone and your computer are on the same Wi-Fi, or the computer is on the iPhone's hotspot. Only while both stay on it.</td>
 <td>Nothing</td>
 <td>Yes</td>
 <td>Yes, after a certificate warning</td>
@@ -497,7 +509,9 @@ sleep is held off: the display may still sleep, and closing a laptop's lid still
 in <code>keep_awake: {on, why}</code>.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
 <p>Start with the route's own guide, which has the checks for that network. These hold for every route.</p>
-<p>When the app can't reach the Mac, it says why, from what the phone saw, with the address and route it tried
+<p>Every surface names the link's state in the same words: <strong>Connected</strong>, <strong>Mac asleep</strong>, <strong>Wrong network</strong>, <strong>Needs
+pairing</strong>, <strong>Pointe stopped</strong> or <strong>Needs an update</strong> (the app's problem card and its machines list, the page's check of
+a route, and <code>pointe doctor</code> under "Phone"). When the app can't reach the Mac, it says why, from what the phone saw, with the address and route it tried
 ("Tried pointe.example.internal:7443 · a name you route yourself"). The message stays until you press Try again,
 Pair again or How to fix; How to fix opens the route's guide. On the Mac, the page and the Mac app check the chosen
 route before they show the code, and <code>pointe doctor</code> checks the route paired now, under "Phone".</p>
@@ -517,8 +531,8 @@ route before they show the code, and <code>pointe doctor</code> checks the route
 </tr>
 <tr>
 <td>"Your Mac did not answer": "Nothing answered at &lt;name&gt;:7443."</td>
-<td>No path to the Mac's port 7443, or the Mac sleeps</td>
-<td>The route's own check: Tailscale connected on both; the connector running; the same Wi-Fi. Wake the Mac</td>
+<td>The Mac sleeps (a closed lid sleeps it), or no path to the Mac's port 7443</td>
+<td>Wake the Mac. If it is awake, the route's own check: Tailscale connected on both; the connector running; the same Wi-Fi</td>
 </tr>
 <tr>
 <td>"Pointe is not answering": "&lt;name&gt; answered, but nothing listens on port 7443."</td>
@@ -528,7 +542,12 @@ route before they show the code, and <code>pointe doctor</code> checks the route
 <tr>
 <td>"Not on your Mac's Wi-Fi"</td>
 <td>A Wi-Fi route, and the phone is on another network</td>
-<td>Both must be on the same network; it stops working when either one moves</td>
+<td>Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both (<code>pointe pair tailscale --add</code> on the Mac)</td>
+</tr>
+<tr>
+<td>"Tailscale is off on this phone"</td>
+<td>A Tailscale route, and the phone has no Tailscale address now</td>
+<td>Open the Tailscale app on the phone and connect, then Try again</td>
 </tr>
 <tr>
 <td>"This phone is offline"</td>
@@ -603,7 +622,7 @@ route before they show the code, and <code>pointe doctor</code> checks the route
 <tr>
 <td>The call drops when the Mac sleeps</td>
 <td>On battery, or the lid closed</td>
-<td>Use AC power and keep the lid open (<a href="#the-mac-stays-awake-during-a-call">above</a>)</td>
+<td>Use AC power and keep the lid open (<a href="#the-mac-stays-awake-during-a-call">above</a>, <a href="../lid-and-home/">Lid closed</a>)</td>
 </tr>
 </tbody>
 </table></div>

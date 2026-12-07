@@ -26,7 +26,7 @@ SPAWNS = {("subprocess", n) for n in ("run", "Popen", "call", "check_call", "che
 SPAWNS |= {("asyncio", "create_subprocess_exec"), ("asyncio", "create_subprocess_shell")}
 SPAWNS |= {("os", n) for n in ("system", "popen", "execv", "execve", "execvp", "execvpe", "execl", "execle", "execlp",
                                "execlpe", "spawnv", "spawnve", "spawnvp", "spawnvpe", "posix_spawn", "posix_spawnp")}
-BUILDERS = {"child_env", "_env"}  # _env: claude_code's, built on child_env (tested below)
+BUILDERS = {"child_env", "_env", "git_env"}  # _env: claude_code's; git_env: childenv's for git; both built on child_env (tested below)
 # Programs that start the daemon: it reads keys from the environment it is given (Linux, CI, a shell's exports).
 NEEDS_KEYS = {("keys.py", "restart"), ("harnesses/join.py", "main"),
               # `pointe setup` in the person's own terminal: its environment holds no Keychain key (vendors keeps those in memory), and
@@ -38,7 +38,7 @@ NEEDS_KEYS = {("keys.py", "restart"), ("harnesses/join.py", "main"),
               ("harnesses/claude_code.py", "side_question")}
 # Scripts that run on macOS's own python3, standard library only (tests/test_apps.py), and never import vendors: they hold
 # no key from the Keychain, only the environment the person's shell gave them, which their children get as before.
-OWN_ENV = {"apps.py", "uninstall.py"}
+OWN_ENV = {"apps.py", "uninstall.py", "footprint.py"}
 SECRET = "sk-test-keychain-0123456789abcdef"
 
 
@@ -98,7 +98,7 @@ def test_the_check_sees_a_spawn_without_the_helper(tmp_path, monkeypatch):
 def test_every_env_builder_strips_the_keys():
     for path in SHIPPED:
         for fn in ast.walk(ast.parse(path.read_text())):
-            if isinstance(fn, ast.FunctionDef) and fn.name == "_env":
+            if isinstance(fn, ast.FunctionDef) and fn.name in ("_env", "git_env"):
                 assert _built(ast.Module(body=fn.body, type_ignores=[])) or "child_env" in ast.unparse(fn), path
 
 

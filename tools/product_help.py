@@ -113,9 +113,10 @@ class Swift:
             pickers.append((m.start(), m.start() + label.end()))
             for name in self.resolve(label.group(1)):
                 items[name] = self.options(block[m.start():m.start() + label.start()])
-        for m in re.finditer(r"Label\((.+?), systemImage:|Button\(((?:\w+\.\w+)|\"[^\"]+\"), systemImage:|\brow\((.+?), \"", block):
+        for m in re.finditer(r"Label\((.+?), systemImage:|Button\(((?:\w+\.\w+)|\"[^\"]+\"), systemImage:|\brow\((.+?), \"|"
+                             r"\blab\(\"\w+\", (\w+\.\w+),", block):  # lab(...): a switch of Settings, Labs
             if not any(a <= m.start() < b for a, b in pickers):
-                for name in self.resolve(m.group(1) or m.group(2) or m.group(3)):
+                for name in self.resolve(m.group(1) or m.group(2) or m.group(3) or m.group(4)):
                     items.setdefault(name, [])
         return items
 
@@ -165,7 +166,7 @@ class Swift:
         text = self.file("Sessions.swift")
         title = re.search(r'\.sheetTitle\((?:"([^"]+)"|([A-Z]\w+\.\w+))\)', text)
         sheet = title.group(1) or self.resolve(title.group(2))[0]
-        picks = re.findall(r'Text\("(\w+)"\)\.tag\("(?:orchestrator|session)"\)', text)
+        picks = re.findall(r'Text\("([^"]+)"\)\.tag\("(?:orchestrator|session)"\)', text)
         swipe = _braced(text, text.index(".swipeActions"))
         bar = _braced(text, text.index(".toolbar", text.index(".sheetTitle")))  # its own buttons, named by a copy constant
         named = [x for expr in re.findall(r"Button\(([A-Z]\w+\.\w+)\)", bar) for x in self.resolve(expr)]
@@ -228,8 +229,8 @@ class Page:
         return re.findall(r'<button id="mic"[^>]*aria-label="([^"]+)"', self.html)
 
     def side(self) -> list[str]:
-        side = _between(self.html, '<aside id="side">', "</aside>")
-        return list(dict.fromkeys(re.findall(r'<h3 class="label">([^<]+)</h3>', side)
+        side = _between(self.html, '<aside id="side"', "</aside>")
+        return list(dict.fromkeys(re.findall(r'<h3 class="label"[^>]*>([^<]+)</h3>', side)
                                   + re.findall(r"<button id=\"(?:m-\w+|settingsbtn)\"[^>]*>([^<]+)</button>", side)))
 
     def top(self) -> list[str]:
@@ -402,8 +403,8 @@ TOPICS = (
            "live activity", "dynamic island", "from the lock screen", "add a control", "talk to pointe",
            "מסך הנעילה", "מסך נעילה", "מרכז הבקרה", "וידג'ט", "ווידג'ט", "בלי לפתוח את האפליקציה"),
           "Add the Talk to Pointe control to Control Center, the Lock Screen or the Action button (iPhone Settings, "
-          "Action Button, Controls), or its widget to the Home Screen. One press opens Pointe talking to the "
-          "orchestrator, calling your Mac first if no call is up; press again or tap the mic to send. A locked iPhone "
+          "Action Button, Controls), or its widget to the Home Screen. One press opens Pointe on All sessions, "
+          "talking, calling your Mac first if no call is up; press again or tap the mic to send. A locked iPhone "
           "asks you to unlock first. A press never approves.",
           iphone=(("menu", "Talk from outside the app"),), mac=(),
           page_note="The page has no control or widget: on the iPhone, add the Talk to Pointe control or widget.",
@@ -545,7 +546,7 @@ TOPICS = (
     Topic("meeting", "Meeting mode", ("meeting", "meeting mode", "take notes", "start a meeting", "notes of the meeting",
                                       "פגישה", "מצב פגישה", "לרשום הערות"),
           "Meeting mode sits in and takes notes, and stays quiet unless you let it speak. Nothing is sent to a session "
-          "during it.",
+          "during it. Off on a new install: turn it on in Settings, Labs, Meeting mode.",
           iphone=(("header", "Start a meeting"), ("menu", "Meeting settings")),
           page=(("dock", "Meeting"), ("settings", "Meetings")),
           voice=("meeting mode, listening", "Pointe, join in", "Pointe, just listen",
@@ -553,9 +554,19 @@ TOPICS = (
                  "send the action items to billing"), doc="meeting-mode.md"),
     Topic("challenge", "Challenge me", ("challenge", "challenge me", "devil's advocate", "poke holes", "argue against",
                                         "לאתגר", "תאתגר אותי", "תתקוף את זה"),
-          "Challenge argues against your plan one objection at a time and sends nothing; \"verdict\" ends it.",
+          "Challenge argues against your plan one objection at a time and sends nothing; \"verdict\" ends it. Off on a "
+          "new install: turn it on in Settings, Labs, Challenge me.",
           iphone=(("menu", "Challenge|End challenge"),), page=(("dock", "Challenge"),),
           voice=("challenge me", "verdict"), doc="challenge.md"),
+    Topic("labs", "Labs: meeting mode, people on this machine, challenge me",
+          ("labs", "turn on meeting mode", "turn on challenge", "where is meeting mode", "where is challenge",
+           "no start a meeting button", "no invite a person", "enable meeting mode", "מעבדה", "להפעיל מצב פגישה"),
+          "Settings, Labs has three switches, each off on a new install: Meeting mode, People on this machine and "
+          "Challenge me. Turn one on there, on the computer's own Pointe page or in the app, or with pointe labs on and "
+          "its name. Turning one off ends nothing that runs and keeps the people already invited.",
+          iphone=(("menu", "Meeting mode"), ("menu", "People on this machine"), ("menu", "Challenge me")),
+          page=(("settings", "Labs"),), iphone_note="In the Labs section.", mac_note="In the Labs section.",
+          page_note="On the computer's own page; a page opened from elsewhere shows them without the switch."),
     Topic("drive", "Drive mode", ("drive mode", "driving", "walk mode", "in the car", "carplay", "מצב נהיגה", "נוהג",
                                   "ברכב"),
           "Drive mode gives short answers and approves by voice only what is safe from the road.",
@@ -634,15 +645,16 @@ TOPICS = (
           iphone=(("header", "Quick settings"),), page=(("top", "Quick settings"),),
           mac_where="the speed chip at the top of the window, or Voice → Slowest to Fastest (⌥⌘1 to ⌥⌘8)",
           voice=("speak faster", "slow down", "normal speed"), doc="quick-settings.md"),
-    Topic("routing-mode", "Orchestrator or session mode", ("orchestrator mode", "session mode", "routing mode",
-                                                           "orchestrator", "pin a session", "talk to one session",
-                                                           "מצב תזמורת", "מצב סשן", "אורקסטרייטור"),
-          "Orchestrator mode sends each request to the session it is about; session mode sends everything to the "
+    Topic("routing-mode", "All sessions or one session", ("all sessions mode", "one session mode", "orchestrator mode",
+                                                          "session mode", "routing mode", "orchestrator", "pin a session",
+                                                          "talk to one session", "מצב תזמורת", "מצב סשן",
+                                                          "אורקסטרייטור"),
+          "All sessions sends each request to the session it is about; One session sends everything to the "
           "active session, unless you name another (then it goes there, and the focus moves with it), and speaks only "
           "about it: the other sessions' news waits as a count on the screen until you go "
-          "back to orchestrator mode or ask \"anything from the others?\".",
-          iphone=(("sessions", "Orchestrator|Session"), ("menu", "Sessions and mode")), page=(("side", "Orchestrator|Session"),),
-          voice=("orchestrator mode", "session mode"), tool="set_mode"),
+          "back to all sessions or ask \"anything from the others?\".",
+          iphone=(("sessions", "All sessions|One session"), ("menu", "Sessions and mode")), page=(("side", "All sessions|One session"),),
+          voice=("all sessions mode", "one session mode"), tool="set_mode"),
     Topic("switch-session", "Switch session", ("switch session", "change session", "go to session",
                                                "focus on a session", "active session", "לעבור לסשן", "להחליף סשן"),
           "Say \"switch to\" and the session's name, or tap it.",
@@ -732,7 +744,8 @@ TOPICS = (
            "share this machine", "share my machine", "pointe people invite", "להזמין מישהו", "להזמין אדם"),
           "Invite a person, type their name, and choose whether they can talk to the sessions or only watch. Send them "
           "the line it shows: it works once, for ten minutes. Or run pointe people invite with the name. A person you "
-          "invite can make this machine's agents run commands as its account.",
+          "invite can make this machine's agents run commands as its account. Off on a new install: turn it on in "
+          "Settings, Labs, People on this machine.",
           iphone=(("menu", "Machines"),), page=(("settings", "Machines"),),
           iphone_note="Then People, then Invite a person.", mac_note="Then People, then Invite a person.",
           page_note="Invite a person is under the machines list, on the Mac's own page only."),

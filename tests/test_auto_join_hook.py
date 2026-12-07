@@ -7,6 +7,7 @@ Pointe that does not answer is given up on after 1 s.
 
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -82,7 +83,19 @@ def test_pointe_not_running_exits_at_once_and_silently(tmp_path):
     assert (got.returncode, got.stdout, got.stderr) == (0, "", "") and took < 1
 
 
+def _after(args: list[str], flag: str) -> str | None:
+    return args[args.index(flag) + 1] if flag in args and args.index(flag) + 1 < len(args) else None
+
+
 def test_a_pointe_that_does_not_answer_is_given_up_on_after_a_second(tmp_path):
+    """The give-up is curl's own limit, read from its arguments: a loaded runner starts the scripts late (3 to 4.4 s
+    of wall time seen under -n auto) and that says nothing about the hook. Claude Code's own timeout for the hook
+    (hooks.json, 2 s) bounds the start either way."""
+    shim = tmp_path / "shim"
+    shim.mkdir()
+    asked = tmp_path / "curl-args"
+    (shim / "curl").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{asked}"\nexec "{shutil.which("curl")}" "$@"\n')
+    (shim / "curl").chmod(0o755)
     state = tmp_path / "state"
     state.mkdir()
     (state / "token").write_text("synthetic-daemon-token")
@@ -91,15 +104,15 @@ def test_a_pointe_that_does_not_answer_is_given_up_on_after_a_second(tmp_path):
     hung.bind(("127.0.0.1", 0))
     hung.listen(8)  # accepts the connection, never answers: a stopped (SIGSTOP) or stuck daemon
     try:
-        env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "CLAUDE_VOICE_STATE": str(state),
+        env = {"PATH": f"{shim}:{os.environ['PATH']}", "HOME": str(tmp_path), "CLAUDE_VOICE_STATE": str(state),
                "CLAUDE_VOICE_DAEMON_PORT": str(hung.getsockname()[1]), "CLAUDE_CODE_MESSAGING_SOCKET": SOCKET,
                "CLAUDE_PID": "4242", "CLAUDE_CODE_ENTRYPOINT": "cli"}
-        got, took = _run(env)
+        got, _ = _run(env)  # the hung daemon: curl really waits, and _run's 10 s would catch a hook that never gives up
     finally:
         hung.close()
-    # The request gives up after 1 s; the rest is the scripts' own start, slower on a loaded machine. Claude Code's own
-    # timeout for the hook (hooks.json, 2 s) bounds it either way.
-    assert (got.returncode, got.stdout) == (0, "") and took < 2.5, took
+    args = asked.read_text().splitlines()
+    assert (got.returncode, got.stdout) == (0, "")
+    assert (_after(args, "--connect-timeout"), _after(args, "-m")) == ("1", "1"), args
 
 
 @pytest.mark.parametrize("why", ["headless", "no inbox", "started by pointe"])

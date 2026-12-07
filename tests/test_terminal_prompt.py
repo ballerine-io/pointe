@@ -355,7 +355,7 @@ def attention(d) -> list[dict]:
 def test_a_session_stopped_in_its_terminal_is_an_alert_with_fixed_words_and_no_actions(d):
     s = stopped(d, "a", "bluebell")
     (a,) = attention(d)
-    assert a["kind"] == "terminal" and a["session"] == "bluebell" and a["id"] == f"terminal:bluebell:{int(s.blocked_since)}"
+    assert a["kind"] == "terminal" and a["session"] == "bluebell" and a["id"] == f"terminal:{s.id}:{int(s.blocked_since)}"
     assert a["title"] == "bluebell waits in its terminal"
     assert a["body"] == a["text"] == "A permission prompt in its terminal. Answer it there."
     assert a["approvable"] is False and "request_id" not in a, "nothing on a lock screen can answer it"

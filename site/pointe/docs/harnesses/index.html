@@ -63,6 +63,7 @@
 <li><a href="../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../iphone-app/">The iPhone app</a></li>
+<li><a href="../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../features/briefings/">Audio briefings</a></li>
 <li><a href="../features/brain-dump/">Brain dump</a></li>
 <li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../features/mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../features/session-tones/">Session tones</a></li>
+<li><a href="../features/inbox/">Inbox</a></li>
 <li><a href="../features/approvals-record/">Approvals record</a></li>
 <li><a href="../features/accessibility/">Accessibility</a></li>
 <li><a href="../features/conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="../releasing/">Releasing</a></li>
 <li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -170,6 +173,11 @@ six things from the agent, and each harness adapter in <code>pointe/harnesses/</
 an adapter also lists what its harness runs and ran (<code>discover(since, cap)</code>, returning <code>discovery.Found</code> records), builds
 the register body a session would send itself (<code>attach_body(found)</code>), and brings a closed one back (<code>reopen(found,
 start_id)</code>; by default the same as joining). Design: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/attach-by-voice.md">design/attach-by-voice.md</a>.</p>
+<p>To let a request wait for the user's screens with no call while its own prompt still answers it
+(<a href="../features/inbox/#hold-without-a-call">Hold without a call</a>), an adapter says so (<code>held_without_call(session)</code>),
+says which requests a card can show in full (<code>shows_everything(tool, input)</code>: one that cannot is never held with no
+call, and on a call it is never read out, so only a tap approves it), and, when its requests reach Pointe only
+through a follower, gives one for its permission requests alone (<code>watch_approvals(session)</code>).</p>
 <p>Each adapter also declares what it can do, and <code>/voice/status</code> shows it per session (<code>capabilities</code>), so the brain and
 the screens never promise a missing feature: <code>approvals</code>, <code>side_questions</code>, <code>attach</code> (joins a session the user already
 runs), <code>spawn</code> (drives only sessions Pointe starts), <code>interrupt</code> (<code>now</code>: the harness cuts the turn, a running command
@@ -280,7 +288,9 @@ second, and the user's answer in the terminal later (<code>delivered</code>, <co
 answer. A session given a reply address also tries to answer through it, which costs tool calls and adds words to its
 reply, so <code>may_hold</code> offers one only where Claude Code could hold or refuse the message: a <code>crossSessionInbound</code> of
 <code>hold</code> or <code>refuse</code> in the settings Pointe can read (managed, the account's, the repository's), or none and a bypassing
-permission mode in the transcript. A <code>--settings</code> flag cannot be seen from outside. The address is a socket beside the
+permission mode on the transcript's last turn, or no turn yet to tell by (Claude Code also holds when it cannot tell its
+own mode). The transcript's <code>permission-mode</code> entries are not read: Claude Code saves them for resuming and records
+<code>auto</code> there as <code>bypassPermissions</code>. A <code>--settings</code> flag cannot be seen from outside. The address is a socket beside the
 session's own (Claude Code answers no other) that lives for one message, or until a held one is answered (at most 10
 minutes). A held or refused send is not delivered: the voice says so and names the setting, and <code>/voice/status</code> gives
 the session <code>needs</code> with the same words; a held one is also a wait in its terminal, so it alerts like one.</p>
@@ -313,7 +323,11 @@ the same session the user is typing in.</p>
 </tr>
 <tr>
 <td>Approvals</td>
-<td><code>permission.asked</code> (or a pending request listed by <code>/api/session/{id}/permission</code>) goes through <code>hold_permission</code>; the answer is <code>POST …/permission/{id}/reply</code> with <code>once</code> or <code>reject</code>. If the user answers in OpenCode first, the voice lets go.</td>
+<td><code>permission.asked</code> (or a pending request listed by <code>/api/session/{id}/permission</code>) goes through <code>hold_permission</code>; the answer is <code>POST …/permission/{id}/reply</code> with <code>once</code> or <code>reject</code> (a <code>reject</code> also rejects the other requests of the same step that wait, as OpenCode does). A shell request names only the parts OpenCode checks (<code>resources</code>, without <code>export</code>, <code>cd</code> and the like) and not its folder: its whole command and folder are read from the tool call that asked (the request's <code>source</code>), only if that command holds every part; else the card shows the parts as parts and a tap answers. If the user answers in OpenCode first (<code>permission.replied</code>), or the request leaves the pending list (an interrupt drops it with no event), the voice lets go. A request the voice let go is not put to the user again until a call starts.</td>
+</tr>
+<tr>
+<td>With no call</td>
+<td><code>watch_approvals</code>: the event stream and the pending list only, for its permission requests (no mirror, no feed), while holding is on (<a href="../features/inbox/#hold-without-a-call">Hold without a call</a>). Held from v2.0.4 (the reply route's <code>decision</code>), its version read from <code>GET /api/info</code> or <code>/api/status</code>; an edit (its request names the file, not the change) and a shell command (the tool-call read is not yet checked live) are never held so. While the service is down, <code>opencode service status</code> runs at most once per backoff (up to a minute), not once per watcher. OpenCode sends <code>permission.asked</code> to every client and <code>permission.replied</code> to all, so the TUI keeps its own prompt (read in v2.3.2's source).</td>
 </tr>
 <tr>
 <td>Side questions</td>
@@ -373,7 +387,11 @@ command above; <code>pointe setup codex</code> starts the app-server and offers 
 </tr>
 <tr>
 <td>Approvals</td>
-<td>the server's <code>item/commandExecution/requestApproval</code> and <code>item/fileChange/requestApproval</code> go through <code>hold_permission</code>, with the command unwrapped from Codex's <code>/bin/zsh -lc '…'</code> so the read-out applies, and read from the folder Codex runs it in (<code>cwd</code>). A file change names no file: it is read word for word as what Codex sent (its grant root), and a yes or a tap answers it. The answer is a decision Codex offered: <code>accept</code>; <code>decline</code> if offered, else <code>cancel</code>. <code>serverRequest/resolved</code> means the TUI answered first, and the voice lets go. Permission-grant requests (<code>item/permissions/requestApproval</code>) stay with the TUI.</td>
+<td>the server's <code>item/commandExecution/requestApproval</code> and <code>item/fileChange/requestApproval</code> go through <code>hold_permission</code>, with the command unwrapped from Codex's <code>/bin/zsh -lc '…'</code> so the read-out applies, and read from the folder Codex runs it in (<code>cwd</code>). Whatever else a yes grants is on the card and in the action digest, and the request then takes a tap: a network grant (<code>networkApprovalContext</code>: <code>network</code>), input to a running command (<code>kind: writeStdin</code>), a sandbox grant (<code>additionalPermissions</code>: <code>permissions</code>), an environment other than this Mac's (<code>environmentId</code> other than <code>local</code>, which Codex sends on every command), and any field this adapter does not know, by its own name. Pointe asks for Codex's experimental API: without it Codex still asks for such grants but leaves those fields out, so a card would show less than a yes allows. A request that offers no plain <code>accept</code> stays with the TUI. Each request is named by the connection it came on: Codex numbers them anew when its daemon restarts, so an answer goes only on that connection, and a card from before closes. A file change names no file: it is read word for word as what Codex sent (its grant root), and a yes or a tap answers it. The answer is a decision Codex offered: <code>accept</code>; <code>decline</code> if offered, else <code>cancel</code>. <code>serverRequest/resolved</code> means the TUI answered first (or an interrupt ended it), and the voice lets go. A resume sends the requests still pending again: each is put to the user once. Permission-grant requests (<code>item/permissions/requestApproval</code>) stay with the TUI.</td>
+</tr>
+<tr>
+<td>With no call</td>
+<td><code>watch_approvals</code>: <code>thread/resume</code> subscribes for the approval requests only (no mirror, no feed), while holding is on (<a href="../features/inbox/#hold-without-a-call">Hold without a call</a>). Held from 0.131.0, read from <code>initialize</code>'s <code>userAgent</code>; only a plain command is held so (a file change, or a command that grants more than it runs, stays with the TUI). A thread inside a plain <code>codex</code> is tried again each minute; it is not unsubscribed when the watcher stops, since a call's watcher may be subscribed on the same connection. Codex sends an approval request to every subscribed client with one id and <code>serverRequest/resolved</code> to all, so the TUI keeps its own prompt (read in 0.160.0's source).</td>
 </tr>
 <tr>
 <td>Side questions</td>
@@ -398,13 +416,125 @@ command above; <code>pointe setup codex</code> starts the app-server and offers 
 </tbody>
 </table></div>
 <p>The daemon updates itself and restarts when idle: the link reconnects and resumes every joined thread, and turns that
-finished meanwhile are read from <code>thread/turns/list</code>. Resuming a thread from Pointe marks it as touched by another
-client in Codex's own records (its <code>source</code> and <code>originator</code>). Each Codex turn costs Codex about 95k input tokens.</p>
+finished meanwhile are read from <code>thread/turns/list</code>. Resuming a thread from Pointe makes Pointe the thread's client in
+Codex's records: later turns, the TUI's too, carry Pointe's client name to Codex hooks (<code>client</code>) and plugin checks
+(0.160.0's source). With holding on, that happens from the join, not only at a call. Each Codex turn costs Codex about
+95k input tokens.</p>
 <h2 id="agents-built-on-agent-frameworks">Agents built on agent frameworks</h2>
 <p>OpenClaw, Hermes Agent and any A2A or OpenAI-compatible agent join as sessions of four more harnesses (<code>openclaw</code>,
-<code>hermes</code>, <code>a2a</code>, <code>openai</code>, in <code>pointe/harnesses/</code>, sharing <code>agent.py</code>), while Settings, Labs, Agents is on. They are configured
+<code>hermes</code>, <code>a2a</code>, <code>openai</code>, in <code>pointe/harnesses/</code>, sharing <code>agent.py</code>), while Settings, Agents is on. They are configured
 with <code>pointe agent add</code>, not joined from a folder; their record is a mirror Pointe writes as turns finish in the
 background. How-to: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">agents.md</a>. Design: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/agents.md">design/agents.md</a>.</p>
+<h2 id="any-agent-pointe-mcp">Any agent: <code>pointe mcp</code></h2>
+<p>Any agent that speaks MCP (Model Context Protocol) can ask you something through Pointe without joining the voice:
+<code>pointe mcp</code> is an MCP server on stdin and stdout with two tools.</p>
+<ul>
+<li>
+<p><code>ask_human(question, options?, timeout_seconds?)</code> opens the question in Pointe and waits for your answer. With a
+  call up, Pointe says it ("Codex in billing asks, in its own words: ..."), but never while a permission waits for
+  your yes: it waits until that is answered, and while you hold the reports or in a meeting it is not said. With no
+  call, it waits on your screens. Answer on Pointe's page (type words, pick one of its choices, or Skip), or by voice
+  ("tell Codex eu-west"). The iPhone app has no place to answer it: its notification and a sink (ntfy, Telegram, a
+  webhook) show only "Codex in billing asks you something", and a tap opens the app; answer on the page or by voice.
+  The inbox (the page's and the Mac menu's) lists it under Needs you, its words quoted: Reply goes to its card on the
+  page (on the Mac, it starts a call), and Dismiss answers it as dismissed. <code>pointe inbox</code> shows its words and says
+  where to answer. A question that asks for an approval is refused at the door: a permission is the agent's own
+  prompt, which Pointe holds on its own. The agent gets your words back, tagged as relayed by Pointe (a spoken answer keeps the voice's own
+  tag, <code>[Voice request from the user, relayed by their voice assistant</code>). Nobody answering in time (600 seconds by
+  default, at most 3,600) or Skip returns a line that starts "No answer"; with Pointe not running, the call says so as
+  an error, and nobody was asked.</p>
+</li>
+<li>
+<p><code>notify_human(text)</code> tells you something. It is shown for 2 minutes and, with a call up, said; nothing waits.</p>
+</li>
+</ul>
+<p>An agent in a loop cannot bury you: each agent has at most one question and three messages waiting (a fourth message
+replaces its oldest), all agents together at most 20, and past that the agent is told to wait and ask again. The same
+words from the same agent within a minute are the same question, so a retried call opens no second card, until the
+agent has read its answer: then the same words are a new question, so in a loop the first step's answer never answers
+the next. With 20 waiting, a question takes the place of the oldest message.</p>
+<p>Add it to an agent once. If <code>pointe</code> is not on the agent's PATH, use the full path <code>~/.claude-voice/bin/pointe</code>
+(spelled out: <code>/Users/&lt;you&gt;/.claude-voice/bin/pointe</code>), which Pointe writes at each start and which survives updates:</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Agent</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude Code</td>
+<td><code>claude mcp add --scope user pointe -- pointe mcp</code></td>
+</tr>
+<tr>
+<td>Codex</td>
+<td><code>codex mcp add pointe -- pointe mcp</code>, then in <code>~/.codex/config.toml</code> under <code>[mcp_servers.pointe]</code>: <code>tool_timeout_sec = 900</code> and <code>default_tools_approval_mode = "approve"</code></td>
+</tr>
+<tr>
+<td>OpenCode</td>
+<td>in <code>opencode.json</code>: <code>"mcp": {"servers": {"pointe": {"type": "local", "command": ["pointe", "mcp"]}}}</code>. An OpenCode that reads the older shape takes the server under <code>mcp</code> itself: <code>"mcp": {"pointe": {"type": "local", "command": ["pointe", "mcp"], "enabled": true}}</code></td>
+</tr>
+<tr>
+<td>Cursor</td>
+<td>in <code>~/.cursor/mcp.json</code> (every project) or <code>.cursor/mcp.json</code> (one project): the snippet below</td>
+</tr>
+<tr>
+<td>Any other MCP client</td>
+<td>many read this <code>mcpServers</code> shape (Claude Desktop, Cursor); see the client's own docs for where</td>
+</tr>
+</tbody>
+</table></div>
+<div class="dx-code"><pre><code class="language-json">{&quot;mcpServers&quot;: {&quot;pointe&quot;: {&quot;command&quot;: &quot;pointe&quot;, &quot;args&quot;: [&quot;mcp&quot;]}}}</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>Why the Codex lines: Codex stops waiting for a tool after 60 seconds by default, sooner than a person answers; and in
+<code>codex exec</code> it refuses an MCP tool call that needs its approval. Asking you a question changes nothing in the
+project, so it needs none (the tools are marked read-only). Claude Code waits about 28 hours for a tool by default
+(<code>MCP_TOOL_TIMEOUT</code>), OpenCode 12 hours (<code>timeout.execution</code>).</p>
+<p>What keeps it safe:</p>
+<ul>
+<li>
+<p><strong>Questions, never approvals.</strong> Each question is a <code>reported</code> item in the attention store
+  (<a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/attention-items.md">design/attention-items.md</a>): it takes words or Skip, never Approve. A question with
+  the held card's words (approve, approval, allow, deny, permit), also spelled with look-alike letters, single spaced
+  letters or hidden characters, is refused, and the refusal names the word, so the agent asks it another way; "Was it
+  approved?" or "Is that allowed?" is a question and is asked. A choice with any form of those words (approved,
+  allowed, permitted, denied) is refused; an agent or folder name with one as a whole word is shown as "An agent" (a
+  folder named "allowlist" keeps its name), and so is a name that starts as "Pointe". The same holds in Hebrew: "to
+  approve", "will you approve", "to allow" and their kin are refused in a question; the words for "possible",
+  "confirmation", "which" and "postpone" are not, as ordinary questions use them, but any form is refused in a choice
+  or a name. A question (or a message) is never a session's permission read-out: one in that read-out's own words
+  ("Should it?", "word for word", "wants to run:", the Hebrew "<span lang="he" dir="rtl">לבצע</span>?", or a session's name on the voice followed by
+  "wants to") is refused, and an agent named only as a session on the voice is shown as "An agent", so Pointe never
+  says "billing wants to run … Should it?" for a question. A permission to run something
+  stays the agent's own prompt, which Pointe holds for you as before. The card says your answer goes back as words and
+  Pointe does not check what the agent does next.</p>
+</li>
+<li>
+<p><strong>The agent's words are data.</strong> A question is at most 500 characters and up to 6 choices of 80. The voice model
+  gets it, and the agent's name, only as JSON strings marked as the agent's words, never as instructions or as your words, and the daemon
+  says it word for word around fixed words. Control characters and text-direction overrides are removed when it
+  arrives. A spoken answer is your own latest words, as heard, spoken after the question opened and not already used
+  to answer a permission: the model cannot word an answer for you, and one sentence answers one question. A choice is
+  sent as picked only when your answer is that choice, word for word. A question with a credential-like value or
+  hidden characters is not read aloud. The question's words stay in memory; <code>attention.jsonl</code> keeps fixed words, and
+  your answer masked (<code>readout.mask</code>).</p>
+</li>
+<li>
+<p><strong>Only this machine asks.</strong> Opening a question and reading its answer take the CLI token on loopback, never
+  through an HTTP proxy; a phone, a page or a paired device can answer, never ask. Like every local route, any program
+  running as you can read that token.</p>
+</li>
+<li>
+<p><strong>Who asks.</strong> The card names the agent from its MCP client name and the folder it runs in ("Codex in billing").
+  That name is the agent's own claim.</p>
+</li>
+</ul>
+<p>When the agent stops (it ends, or cancels the call), its question stops waiting; questions left from before Pointe
+restarted are closed when it starts. On a Mac without the Command Line Tools, <code>python3</code> is Apple's placeholder:
+<code>pointe mcp</code> says to run <code>xcode-select --install</code>. <code>pointe footprint</code> and <code>pointe uninstall</code> list each agent entry that
+runs <code>pointe mcp</code>, with how to remove it. Code: <code>pointe/mcp_server.py</code> (the
+protocol: standard library only, the 2026-07-28 revision and the <code>initialize</code> revisions back to 2024-11-05) and
+<code>pointe/asks.py</code> (the daemon side). Tests: <code>tests/test_mcp_server.py</code>, <code>tests/test_asks.py</code>, <code>tests/test_mcp_live.py</code>.</p>
 <h2 id="adding-a-harness">Adding a harness</h2>
 <ol>
 <li>Subclass <code>Harness</code> in <code>pointe/harnesses/&lt;name&gt;.py</code>; set <code>name</code>, <code>label</code>, <code>agent</code> and the capability flags truthfully.</li>
@@ -427,7 +557,13 @@ background. How-to: <a href="https://github.com/ballerine-io/pointe/blob/main/do
 </li>
 <li>
 <p>Approvals: call <code>HOST.hold_permission(session, tool_name, tool_input, gone, deadline)</code> and send its answer back. If
-   the harness has no approvals, leave <code>approvals = False</code>: do not make Pointe its permission policy.</p>
+   the harness has no approvals, leave <code>approvals = False</code>: do not make Pointe its permission policy. To hold its
+   requests with no call, return True from <code>held_without_call</code> only once its own prompt is shown to stay drawn and
+   answerable while Pointe holds one, and <code>gone()</code> to end the hold when it is answered there; return False from
+   <code>shows_everything</code> for a request whose card cannot show what a yes grants (it is then never read out, on a call
+   or not: a tap answers it); and, if its requests reach Pointe only
+   through a follower, give <code>watch_approvals</code> (permission requests only: no record, no feed). Never through a hook or
+   plugin that runs before the agent draws its prompt: one that waits hides that prompt.</p>
 </li>
 <li>
 <p><code>side_question</code> if it can fork; otherwise the transcript reader answers.</p>
@@ -472,6 +608,7 @@ every tool call through the voice.</p>
 <li class="dx-l2"><a href="#opencode-v2-pointeharnessesopencodepy">OpenCode v2 (pointe/harnesses/opencode.py)</a></li>
 <li class="dx-l2"><a href="#codex-cli-pointeharnessescodexpy">Codex CLI (pointe/harnesses/codex.py)</a></li>
 <li class="dx-l2"><a href="#agents-built-on-agent-frameworks">Agents built on agent frameworks</a></li>
+<li class="dx-l2"><a href="#any-agent-pointe-mcp">Any agent: pointe mcp</a></li>
 <li class="dx-l2"><a href="#adding-a-harness">Adding a harness</a></li>
 <li class="dx-l2"><a href="#next-pi">Next: Pi</a></li>
 <li class="dx-l2"><a href="#cloud-sessions-hosted-by-the-vendors">Cloud sessions hosted by the vendors</a></li>

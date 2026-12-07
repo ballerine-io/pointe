@@ -10,8 +10,46 @@ if grep -qs '"hub"' "$STATE/node.json"; then  # a node (pointe node join): the p
 fi
 [ -r "$STATE/page_key" ] || { echo "voice-open: Pointe is not running: pointe open starts it (or /pointe:voice in Claude Code)" >&2; exit 1; }
 # The key goes only to the daemon itself: with it down, another program on the port would get it.
-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/voice-ours" || { echo "voice-open: Pointe is not running on port $PORT" >&2; exit 1; }
+"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/voice-ours" || { echo "voice-open: Pointe is not running on port $PORT" >&2; exit 1; }
+# Pointe runs without a voice (no key yet): the page says Add a voice; the terminal says the command (daemon.py, no-voice).
+# First: a hub with no browser to open stops below.
+if [ -s "$STATE/no-voice" ]; then
+  LINE="$(head -1 "$STATE/no-voice")"
+  case "$LINE" in "Add a voice"*) LINE="$LINE (or /pointe:setup in Claude Code)." ;; esac  # else the Keychain's own line
+  echo "Pointe has no voice yet. $LINE Approvals, holds and sessions waiting at a terminal work meanwhile."
+fi
 URL="http://localhost:$PORT/voice?key=$(cat "$STATE/page_key")"
-OPENER=xdg-open; [ "$(uname -s)" = Darwin ] && OPENER=open  # Debian's `open` is openvt (the kbd package)
+SYSTEM="$(uname -s)"
+OPENER=xdg-open; [ "$SYSTEM" = Darwin ] && OPENER=open  # Debian's `open` is openvt (the kbd package)
+# The page is tested in Chrome (setup asks for it). The default browser opens it when it is Chrome or another Chromium
+# browser; else Chrome does, and this says why; with no Chrome, the default browser does, said to be unchecked.
+if [ "$SYSTEM" = Darwin ]; then
+  DEFAULT="$(python3 -I -c 'import os, plistlib
+try:
+    with open(os.path.expanduser("~/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist"), "rb") as f:
+        handlers = plistlib.load(f).get("LSHandlers", [])
+except Exception:
+    handlers = []
+print(next((str(h.get("LSHandlerRoleAll", "")) for h in handlers if h.get("LSHandlerURLScheme") == "https"), "com.apple.safari"))' 2>/dev/null || true)"
+  CHROME="${POINTE_CHROME-/Applications/Google Chrome.app}"; [ -d "$CHROME" ] || CHROME=""
+else
+  DEFAULT="$(xdg-settings get default-web-browser 2>/dev/null || true)"
+  CHROME="${POINTE_CHROME-$(command -v google-chrome || command -v google-chrome-stable || true)}"
+  [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || CHROME=""  # a hub with no desktop: its opener says so below
+fi
+shopt -s nocasematch
+case "$DEFAULT" in
+  *chrome*|*chromium*|*brave*|*edge*|*thebrowser*|*vivaldi*|*opera*) CHROMIUM=1 ;;
+  *) CHROMIUM="" ;;
+esac
+case "$DEFAULT" in *safari*) NAME=Safari ;; *firefox*) NAME=Firefox ;; *) NAME="your default browser" ;; esac
+if [ -z "$CHROMIUM" ] && [ -n "$CHROME" ]; then
+  echo "Opening Pointe in Google Chrome: its page is tested there, and $NAME is not checked."
+  if [ "$SYSTEM" = Darwin ]; then open -a "$CHROME" "$URL"; else nohup "$CHROME" "$URL" >/dev/null 2>&1 & fi
+  exit 0
+fi
+if [ -z "$CHROMIUM" ] && { [ "$SYSTEM" = Darwin ] || [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; }; then
+  echo "Pointe's page is tested in Google Chrome, which is not installed: $NAME is not checked."
+fi
 if command -v "$OPENER" >/dev/null 2>&1; then "$OPENER" "$URL"
 else echo "voice-open: no browser opener found; open http://localhost:$PORT/voice?key= followed by the contents of $STATE/page_key" >&2; exit 1; fi

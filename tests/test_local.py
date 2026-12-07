@@ -89,12 +89,24 @@ def test_off_without_a_saved_choice_drops_only_the_local_settings(state):
 
 
 def test_status_says_what_is_missing_and_the_command_that_fixes_it(state, monkeypatch):
+    monkeypatch.setattr(local.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(local.platform, "machine", lambda: "arm64")
     monkeypatch.setattr(local, "cached_bytes", lambda repo: 0)
     monkeypatch.setattr(local, "kokoro_bytes", lambda: 0)
     lines = local.status_lines()
     text = "\n".join(lines)
     assert "off" in lines[0] and "pointe local" in text
     assert local.TEXT_MODEL in text and "not downloaded" in text
+
+
+@pytest.mark.parametrize("system,machine", [("Linux", "x86_64"), ("Linux", "aarch64"), ("Darwin", "x86_64")])
+def test_status_off_an_apple_silicon_mac_offers_no_local_mode(state, monkeypatch, system, machine):
+    """The one-step local mode is Apple silicon's (local.supported): a clean install on Linux was told "turn it on:
+    pointe local" and shown three models "not downloaded (pointe local)" by pointe doctor."""
+    monkeypatch.setattr(local.platform, "system", lambda: system)
+    monkeypatch.setattr(local.platform, "machine", lambda: machine)
+    lines = local.status_lines()
+    assert lines == ["Fully local mode: needs an Apple-silicon Mac (docs/features/local.md)"], lines
 
 
 def test_status_when_on_reports_the_server(state, monkeypatch):
@@ -110,7 +122,7 @@ def test_preflight_with_no_key_offers_the_local_mode(state, monkeypatch, capsys)
     import doctor
 
     monkeypatch.setattr(vendors, "key", lambda vendor: None)
-    assert doctor.preflight() == 1
+    assert doctor.preflight() == 0  # Pointe starts without a voice (tests/test_no_voice.py)
     assert "pointe local" in capsys.readouterr().out
 
 
@@ -520,7 +532,7 @@ def test_status_answers_when_no_setup_can_be_resolved(tmp_path, monkeypatch):
     import vendors
 
     def no_setup(front):
-        raise SystemExit("CLAUDE_VOICE_READER: no key found")
+        raise vendors.MissingKey("CLAUDE_VOICE_READER: no key found")
     monkeypatch.setattr(vendors, "resolve", no_setup)
     monkeypatch.setattr(vendors, "local_only", lambda: False)
     monkeypatch.setattr(daemon, "_setup", None)

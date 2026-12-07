@@ -29,6 +29,18 @@ Built on [Pipecat](https://github.com/pipecat-ai/pipecat).
   [Echo](#echo). It needs Soniox as ears. Other ears have no such guard: use headphones.
 - **Who may connect:** localhost, with a secret on every route, and `Origin` checked against `Host`. After you pair, a
   separate TLS listener on 7443 also takes phones, your other machines and invited people.
+- **A quiet start:** a call says nothing when it opens unless something waits on you. A permission the active session
+  holds opens the call with its read-out, read again in each new call, and anything else that waits is said in one
+  line when the voice next speaks. Otherwise a session waiting on your answer, an item open in your inbox (an agent's reply you have not heard,
+  a conflict, a briefing), or an answer you are waiting for is said as the greeting. The first call on a Mac asks you to
+  say hello, to check that it hears you (`pointe/quiet_open.py`). An agent's question or message that waits is named
+  there in its own words, quoted: "Codex in billing asks: ..."; with several, how many and the first.
+- **No code read aloud:** a reply that holds a code block, a diff or a list of three or more paths is sent back to the
+  model once with the reason; if the next one has code too, it is said without it: "The change: timeout 30 to 60",
+  "That names 4 files; the list is in the session", or "That part is code, so I left it out" (`guards.code_in_speech`). A first sentence is not said ahead of the rest while the reply so far holds code.
+- **Permissions before news:** when a permission and finished reports wait for the same gap, the read-out goes first.
+  One or two finished sessions are then each said in a short line; three or more at once are one line of names
+  ("Three finished: docs, search and atlas."), and their results wait for you to ask.
 
 Background sessions stay quiet except for a one-line "finished" or "needs approval". A report you talk over comes back once
 your question is answered.
@@ -41,8 +53,8 @@ as audio and played from memory, so a turn the daemon answers itself does not wa
 
 ## Session mode speaks about one session
 
-Orchestrator mode speaks for every session. Session mode ("let's focus on billing", "switch to billing", or a tap on a
-session) speaks only about the one in focus, in code (`pointe/scope.py`, `daemon._out_of_focus`), on every path that could
+All sessions mode speaks for every session. Session mode (One session on the screens; "let's focus on billing",
+"switch to billing", or a tap on a session) speaks only about the one in focus, in code (`pointe/scope.py`, `daemon._out_of_focus`), on every path that could
 bring up another session:
 
 | Path | In session mode |
@@ -61,8 +73,8 @@ session and nothing you said picks it, Pointe asks which one; it never sends it 
 Session says which session it focuses on, and a session you start, reopen or add while in session mode takes the focus.
 
 Held news shows on the page, in the iPhone app and in the Mac app as one quiet line, "2 updates from other sessions";
-a tap lists them, and Tell me has them said. They are said, waits first, when you go back to orchestrator mode by any
-path (the mode switch, "orchestrator mode", or the session in focus leaving), or when you ask: "anything from the
+a tap lists them, and Tell me has them said. They are said, waits first, when you go back to all sessions by any
+path (the mode switch, "all sessions", or the session in focus leaving), or when you ask: "anything from the
 others?", "what about the other sessions?", "what did I miss", "מה עם האחרים". Focusing on a session drops its own held
 news: the switch says where it stands. An approval answered meanwhile is no longer listed.
 
@@ -159,6 +171,14 @@ it: `bin/voice-log --call` (the latest call, with everything the model was given
 `bin/voice-log --since 14:20`, `bin/voice-log --grep 'refused|blocked'`. `bin/voice-context notes` shows the notes, and
 `/pointe:voice-review` in a session investigates a call from there.
 `daemon.log` keeps the full library-level detail.
+
+Each call also writes its own text record, `~/.claude-voice/calls/<start time, UTC>.jsonl` (0600, the newest 100 calls,
+up to 2 MB each): every utterance, yours and Pointe's, each send with the sessions it went to (or why it did not go), and
+each answer to a permission, with the person's name when an invited person gave it and whether it reached the session,
+one JSON line each, written as it happens (`pointe/callrecord.py`). Secret-looking values are masked and the keys
+Pointe holds are written as `[key]`; a meeting's words, and its action items read back and sent after it, are noted
+as said or sent with their length, never what. A call that says nothing leaves no file. The conversation on the page shows
+under your words where they were sent: "➜ shop (Codex)".
 
 ## Tests
 

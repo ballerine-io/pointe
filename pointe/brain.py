@@ -14,7 +14,8 @@ from loguru import logger
 import conversation
 import vendors
 from brief import unsupported_in
-from guards import status_intent
+from guards import CODE_LEFT_OUT, CODE_LEFT_OUT_HE, code_in_speech, status_intent, without_code
+from guards import PRODUCTS as _PRODUCTS
 
 SPEAK = {"name": "speak",
          "description": "Say this to the user. It is the only way to reach them, and it ends your turn. Only what they "
@@ -116,6 +117,8 @@ _ALL_SESSIONS = re.compile(r"\b(?:every|each|all(?: the| of the)?) (?:sessions?|
 _QUESTION_WORDS = re.compile(r"\?\s*$|^\W*(?:who|what|which|when|where|why|how|is|are|did|does|do|has|have|can|was|were)\b|"
                              r"[?？]|^\W*(?:מי|מה|מתי|איפה|למה|איך|כמה|האם)(?![֐-׿])", re.I)
 _UNSPEAKABLE = re.compile(r"`|(?:^|[\s(])[\w.-]*/[\w.-]+\.\w{1,5}\b|\b[\w-]+\.(?:py|ts|tsx|js|jsx|go|rb|rs|json|yaml|yml|sql|sh|md|html|css)\b")
+CODE_REFUSED = ("That holds {}, and code is read on a screen, never aloud. Say in plain words what it does or changes, in "
+                "a sentence or two, with no code, diff or file list.")
 _BACKSTAGE = re.compile(r"\bthe router\b|\bblocked it\b|\bmy notes\b|\bthe notes\b(?! file)|\bthe feed\b|\bthe transcript\b|\bin the history\b|\bsession history\b|\bthe system\b|\bthe gate\b|\bthe checker\b|\btool (?:call|result)\b|\blist_sessions\b|\bask_about_session\b|\bsend_to_claude_code\b")
 # A question that hands the conversation back with nothing in it. The user knows they can talk.
 _EMPTY_CLOSER = re.compile(r"(?:^|(?<=[.!?…]))\s*(?:(?:so,?\s*)?what(?:'s| is| would you like| do you want)(?: to)?(?: do| tackle| work on)?(?: our)?(?: the)?(?: next)?(?: move| step)?(?: next)?|"
@@ -132,7 +135,6 @@ def plain(said: str) -> str:
 
 
 _FILE_EXT = r"(?:py|ts|tsx|js|jsx|go|rb|rs|json|ya?ml|sql|sh|md|html|css|txt|toml|ipynb|cfg|ini|lock)"
-_PRODUCTS = {"node.js", "next.js", "vue.js", "nuxt.js", "three.js", "d3.js", "express.js", "nest.js", "deno.js"}
 _CODE_SPAN = re.compile(r"`([^`\n]{1,80})`")
 _FILE_PATH = re.compile(rf"(?<![\w/.@])(?:[\w.-]+/)*[\w-]+\.{_FILE_EXT}\b")  # with an extension: "atlas/main" is a session
 
@@ -699,6 +701,7 @@ class Brain:
         thinking."""
         decls = [SPEAK] if speech_only else self._decls()
         sent, retries, filled, refused, shortened = False, 0, not user, False, False
+        code_asked = False  # a reply with code was sent back once this turn: the next is said without its code
         sent_to, refused_for = [], []  # the sessions this turn's sends reached, and those a refused send named
         acted = False  # a tool that changes something ran without an error this turn
         self._trigger = trigger or ""
@@ -809,10 +812,18 @@ class Brain:
             asked = self._asked()
             limit = self.limit(trigger, asked)
             for call in speaks[-1:]:
-                said = spoken_code(plain(str(call["args"].get("text", ""))))
+                text = str(call["args"].get("text", ""))
+                code = code_in_speech(text)  # on the reply as written: plain() makes a diff's "-" lines into prose
+                if code and code_asked:
+                    logger.info(f"code left out of the reply, sent back once already: {code}")
+                    hebrew = bool(re.search(r"[\u0590-\u05ff]", text))
+                    text = without_code(text, hebrew) or (CODE_LEFT_OUT_HE if hebrew else CODE_LEFT_OUT)
+                    code = None
+                code_asked = code_asked or bool(code)
+                said = spoken_code(plain(text))
                 if early and not said.startswith(early):  # asked to go on from the sentence already said: checked as one reply
                     said = f"{early} {said}".strip()
-                problem = self.speech_problem(said, sent, refused) if retries < 2 else None
+                problem = CODE_REFUSED.format(code) if code else self.speech_problem(said, sent, refused) if retries < 2 else None
                 if not problem and not ahead_checked and retries < 2:
                     # Sent back once, with the reason: whether the user's words ask for that news is the model's call.
                     problem, ahead_checked = self.news_ahead(said, asked), True
@@ -837,7 +848,7 @@ class Brain:
                             await self.speak_first(first)
                             early = first
                 if problem:
-                    retries += 1
+                    retries += 0 if code else 1  # code has its own one retry, above
                     logger.info(f"speech refused: {said!r}: {problem[:160]}")
                     # With its first sentence said, the step that follows costs the user no wait: that sentence is playing.
                     results[call["id"]] = {"error": f"Not spoken. {problem}" + self._heard_note(early, limit)}
@@ -956,6 +967,8 @@ class Brain:
             await live.grew.wait()
         if not first or live.over or generation != self._generation:
             return ""  # one sentence, or all of it is here already: the whole reply is checked and said as ever
+        if code_in_speech(live.text):
+            return ""  # on the words as written: spoken_code has made a path list into words that pass every check
         read = time.time()
         if not self._may_say_first(first, sent, refused, trigger):
             return ""

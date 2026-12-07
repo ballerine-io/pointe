@@ -186,14 +186,14 @@ def test_the_doctor_names_the_one_key_an_empty_role_needs(keys, capsys, monkeypa
 
 def test_preflight_with_part_of_a_set_says_which_key_and_what_is_enough(keys, capsys):
     keys("anthropic")
-    assert doctor.preflight() == 1
+    assert doctor.preflight() == 0  # a step, not a failure: Pointe starts without a voice (tests/test_no_voice.py)
     out = " ".join(capsys.readouterr().out.split())
     assert "Pointe cannot hear you or speak yet: add a Soniox key." in out and "key soniox" in out
     assert vendors.WHAT_YOU_NEED in out and vendors.WHY_KEYS in out
 
 
 def test_preflight_with_no_key_shows_what_is_enough(keys, capsys):
-    assert doctor.preflight() == 1
+    assert doctor.preflight() == 0  # a step, not a failure: Pointe starts without a voice (tests/test_no_voice.py)
     out = " ".join(capsys.readouterr().out.split())
     assert vendors.WHAT_YOU_NEED in out and vendors.WHY_KEYS in out
 
@@ -333,7 +333,7 @@ def test_the_docs_say_what_is_enough_word_for_word(where):
 
 
 def test_the_doctor_the_page_the_mac_app_and_the_help_say_it_too():
-    assert vendors.WHAT_YOU_NEED in _flat(doctor.NO_KEY) and vendors.WHY_KEYS in _flat(doctor.NO_KEY)
+    assert vendors.WHAT_YOU_NEED in _flat(doctor.no_key()) and vendors.WHY_KEYS in _flat(doctor.no_key())
     assert _page("need") == _swift("whatYouNeed") == vendors.WHAT_YOU_NEED
     assert _page("why") == _swift("whyKeys") == vendors.WHY_KEYS
     assert _page("title") == _swift("whatYouNeedTitle") == "What do I need?"
@@ -374,7 +374,7 @@ def test_no_surface_calls_an_unneeded_key_missing():
     mac = (ROOT / "apps" / "macos" / "PointeMac" / "MacSettings.swift").read_text()
     assert '"Missing"' not in mac and "KeyRow.text(state)" in mac
     assert textwrap.dedent("""\
-        No model key yet. What do I need?""") in doctor.NO_KEY
+        No model key yet. What do I need?""") in doctor.no_key()
 
 
 # ---------- pointe key check: one tiny live call, the key never shown ----------

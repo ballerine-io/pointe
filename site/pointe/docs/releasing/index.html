@@ -63,6 +63,7 @@
 <li><a href="../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../iphone-app/">The iPhone app</a></li>
+<li><a href="../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../features/briefings/">Audio briefings</a></li>
 <li><a href="../features/brain-dump/">Brain dump</a></li>
 <li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../features/alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
 <li><a href="../features/show-while-it-says/">Show while it says</a></li>
 <li><a href="../features/whisper-mode/">Whisper mode</a></li>
 <li><a href="../features/mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../features/session-tones/">Session tones</a></li>
+<li><a href="../features/inbox/">Inbox</a></li>
 <li><a href="../features/approvals-record/">Approvals record</a></li>
 <li><a href="../features/accessibility/">Accessibility</a></li>
 <li><a href="../features/conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../contributing/">Contributing</a></li>
 <li><a href="./" aria-current="page">Releasing</a></li>
 <li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -158,7 +161,9 @@ each does by hand:</p>
 <ol>
 <li>
 <p><strong>Preflight.</strong> A release worktree at the newest <code>main</code>. <code>main</code> green on <code>test</code> and <code>apps</code> (a red <code>main</code> stops the line;
-   <code>ui</code> on <code>main</code> is reported, and the tag's own <code>ui</code> run gates the promotion). Nothing half-done: no <code>WIP</code>/<code>fixup!</code> commit since the last tag, no <code>DO-NOT-RELEASE</code> marker in a tracked
+   <code>ui</code> on <code>main</code> is reported, and the tag's own <code>ui</code> run gates the promotion). A full-tier <code>ui</code> run (the nightly, a
+   tag's, a full dispatch) that failed on <code>main</code>'s head or an ancestor since the last release stops it too, unless a full
+   run made after it is green on that commit or a newer one; the stop names the run and the job. Nothing half-done: no <code>WIP</code>/<code>fixup!</code> commit since the last tag, no <code>DO-NOT-RELEASE</code> marker in a tracked
    file. Everything generated is current: the parity matrix with no unexplained gap on the page, the iPhone, the Mac or
    the Linux hub; the product help; the site's docs pages, version and app cards. The versions agree (step 1's tests),
    and the skew matrix has the cut version's entry (or the version commit copies the newest one). The integration join (<code>tests/test_integration_join.py</code>). The full
@@ -196,7 +201,7 @@ each does by hand:</p>
    step is done; with no record of one, the preview), production directly when only generated content did, unless
    the cut has <code>--hold-site</code> (the preview and the wait whatever changed; kept for resume like <code>--suite-from-ci</code>). If a
    hand-written page changed on main after the approved preview, the resume deploys a new preview and waits
-   again: his yes is for the pages he saw. The site is
+   again: the yes is for the pages that were seen. The site is
    deployed only after the promotion, so its <code>install.sh</code> never pins a prerelease. Then the live checks: the hero line,
    <code>/pointe/install.sh</code> (the repository's bytes, pinning this version, which is Latest), the download.</p>
 </li>
@@ -250,6 +255,10 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 <tr>
 <td>The site is deployed after the promotion; the live check fails when <code>install.sh</code> pins anything but Latest</td>
 <td>the site's <code>install.sh</code> pinned 0.9.0 while it was a prerelease</td>
+</tr>
+<tr>
+<td>A failed full-tier <code>ui</code> run since the last release stops the cut until a newer full run is green</td>
+<td>0.12.5 was cut over a red nightly: the push tier, the only <code>ui</code> run on <code>main</code>, skips mac-smoke, and the tag's own run failed it the same way</td>
 </tr>
 <tr>
 <td>A red <code>main</code> stops the release at the first step</td>

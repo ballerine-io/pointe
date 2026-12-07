@@ -60,11 +60,13 @@ October 2022; otherwise turn it on in the admin console's **DNS** page
   `sudo tailscale up`).
 - **"Tailscale has no name or address for this Mac yet."** → Tailscale is still connecting. Wait until it is
   connected, then run `pointe pair tailscale` again.
+- **The app says "Tailscale is off on this phone"** → the phone has no Tailscale address now. Open the Tailscale app on
+  the iPhone and connect, then Try again.
 - **Safari says the server can't be found, or the app says "Can't find your Mac"** → Tailscale on the phone is off,
   signed in to another account, or MagicDNS is off. Open Tailscale on the iPhone, turn it on, check the account. Check
   MagicDNS ([above](#name-or-address)).
-- **"Your Mac did not answer" or "Pointe is not answering", with Tailscale on both** → the computer sleeps, or Pointe
-  does not run. Wake it; run `/pointe:voice` in a Claude Code session, or `pointe restart`. `pointe doctor` checks the
+- **"Your Mac did not answer" or "Pointe is not answering", with Tailscale on both** → the computer sleeps (a closed
+  lid sleeps a Mac: [Lid closed, and a Mac at home](../lid-and-home.md)), or Pointe does not run. Wake it; run `/pointe:voice` in a Claude Code session, or `pointe restart`. `pointe doctor` checks the
   route under "Phone".
 - **The phone reaches other Tailscale devices, not this computer** → a Tailscale access rule blocks port 7443. Allow
   the phone to reach the computer on TCP 7443 in your tailnet's access controls.

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import PointeKit
 
 /// The daemon on this Mac, for the Mac app (docs/design/macos-app.md, "Authentication"): the endpoint the app verified
@@ -120,9 +121,9 @@ struct DaemonLink: Hashable, Sendable {
     /// at its own Mac and says so in its own words (MacCopy).
     func problem(_ error: Error, pinRefused: Bool) -> ConnectionProblem? {
         guard let p = pairing else { return nil }
-        let route = PhoneRoute(host: p.host)
-        let near = route == .wifi ? LocalNetwork.contains(p.host, in: LocalNetwork.current()) : nil
-        return ConnectionProblem(cause: .of(error, pinRefused: pinRefused, route: route, onMacNetwork: near), host: p.host, port: p.port)
+        Self.log.info("request failed: \(ConnectionCause.trace(error as NSError), privacy: .public)")
+        return ConnectionProblem.diagnose(error, pinRefused: pinRefused, pairing: p, interfaces: LocalNetwork.current(),
+                                          tunnelUp: LocalNetwork.tunnelUp())
     }
 
     func problem(status: Int) -> ConnectionProblem? {
@@ -136,6 +137,9 @@ struct DaemonLink: Hashable, Sendable {
               let cause = ConnectionCause.of(macProtocol: status.phone_protocol, oldestApp: status.oldest_phone_protocol) else { return nil }
         return ConnectionProblem(cause: cause, host: p.host, port: p.port)
     }
+
+    /// Failed requests' codes (ConnectionCause.trace), for the device check of what the phone reads from them.
+    static let log = Logger(subsystem: "io.ballerine.pointe", category: "connection")
 
     /// A request found nobody there (not a refusal: the daemon answered those).
     func unreachable() {

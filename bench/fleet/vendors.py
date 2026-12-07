@@ -135,7 +135,7 @@ class CodexMachine:
         await self._push({"id": rid, "method": "item/commandExecution/requestApproval",
                           "params": {"threadId": tid, "turnId": f"{tid[:8]}-ask", "itemId": f"{tid[:8]}-cmd{rid}",
                                      "command": f"/bin/zsh -lc '{command}'", "reason": reason, "cwd": self.threads[tid]["cwd"],
-                                     "availableDecisions": ["accept", "decline", "cancel"]}})
+                                     "availableDecisions": ["accept", "decline", "cancel"], "environmentId": "local"}})
         return rid
 
 
@@ -245,8 +245,14 @@ class OpenCodeMachine:
 
     async def ask(self, sid: str, command: str, reason: str) -> str:
         rid = f"per_{secrets.token_hex(6)}"
-        request = {"id": rid, "sessionID": sid, "action": "bash", "metadata": {"command": command},
-                   "resources": [command], "message": reason}
+        # As OpenCode v2.3.2: the request names the parts it checks and the tool call it came from; the whole command
+        # is in that call's input.
+        mid, call = f"msg_{rid}", f"call_{rid}"
+        self.sessions[sid]["messages"].append({"id": mid, "type": "assistant", "time": {"created": int(time.time() * 1000)},
+                                               "content": [{"type": "tool", "id": call, "name": "shell", "state": {
+                                                   "status": "running", "input": {"command": command}}}]})
+        request = {"id": rid, "sessionID": sid, "action": "shell", "resources": [command], "message": reason,
+                   "source": {"type": "tool", "messageID": mid, "id": call}}
         self.sessions[sid]["permissions"].append(request)
         await self._push({"type": "permission.asked", "data": request})
         return rid

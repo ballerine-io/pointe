@@ -17,6 +17,16 @@ enum ConnectCopy {
     static let cannotHear = "Cannot hear you"
     static let cannotAnswer = "Cannot answer you"
     static let fixKey = "Fix the key"
+    /// No key yet (status no_voice): the page's CONNECT_COPY.addVoice, addVoiceOnMac, voiceWindow and voiceNoAnswer.
+    static let addVoice = "Add a voice"
+    static let voiceWindow = "A window opened on the Mac: paste the key there. Pointe checks it and restarts."
+    static let voiceNoAnswer = "Pointe on the Mac did not answer: pointe doctor says why."
+    static func addVoiceOnMac(_ vendor: String) -> String {
+        "Add a voice on the Mac's Pointe page or in its Pointe app, or run pointe key \(vendor) there."
+    }
+    /// The key is saved, but the Keychain would not give it (no_voice.keychain): the page's cantRead and stillCantRead.
+    static let cantRead = "Pointe can't read its key"
+    static let stillCantRead = "Pointe still could not read the key."
     static let does = "Starts the call on this iPhone's microphone"
     static let tapConnect = "Tap Connect to start talking"
     static let redialling = "The connection dropped. The call picks up where it was when it is back; Cancel ends it."
@@ -56,6 +66,9 @@ extension ConnectCopy {
     static var micDeniedHere: String { Surface.isMac ? MacCopy.micDenied : micDenied }
     static var elsewhereWhyHere: String { Surface.isMac ? MacCopy.elsewhereWhy : elsewhereWhy }
     static var typeLaterHere: String { Surface.isMac ? MacCopy.typeLater : typeLaterTap }
+    static let typeNoVoice = "Once Pointe has a voice, tap the keyboard to type"
+    /// Under the stage's button: how typing comes in, and with no key yet, that it waits for one too.
+    static func hint(addsVoice: Bool) -> String { addsVoice ? typeNoVoice : typeLaterHere }
     static func unreachableHere(_ host: String) -> String { Surface.isMac ? MacCopy.daemonDown : unreachable(host) }
 }
 
@@ -74,12 +87,28 @@ struct ConnectFace: Equatable {
     /// The phone could not get through, and why: the stage shows it with its fix and actions (ProblemCard) until the
     /// Mac answers or the person acts.
     var trouble: ConnectionProblem? = nil
+    /// No key on the Mac yet: a tap adds one there (the Mac app) instead of dialling. On the phone there is no button:
+    /// `button` and `pill` are empty, and the line says where to add it.
+    var addsVoice = false
+    /// No voice because the Keychain would not give the key: the Mac reads it again (Try again), no key window.
+    var readsKey = false
 
+    /// `noVoice`: the status's no_voice; `note`: what the last Add a voice did (the key window opened), on the Mac.
     static func make(phase: Call.State, reach: Reach, host: String, problem: String?, macOnACall: Bool,
-                     trouble: ConnectionProblem? = nil) -> ConnectFace {
+                     trouble: ConnectionProblem? = nil, noVoice: API.NoVoice? = nil, note: String? = nil) -> ConnectFace {
         let issue: String? = trouble?.detail ?? (reach == .rejected ? ConnectCopy.notPairedHere : reach == .unreachable ? ConnectCopy.unreachableHere(host)
             : (problem?.isEmpty == false ? problem : nil))
         let dialling = phase == .connecting || phase == .reconnecting
+        if let noVoice, issue == nil, phase == .off, !macOnACall, noVoice.locked {
+            let button = Surface.isMac ? ConnectCopy.tryAgain : ""
+            return ConnectFace(why: Surface.isMac ? note ?? noVoice.line : noVoice.line, bad: false, button: button, pill: button,
+                               dialling: false, addsVoice: true, readsKey: true)
+        }
+        if let noVoice, issue == nil, phase == .off, !macOnACall {  // a step, never red
+            let button = Surface.isMac ? ConnectCopy.addVoice : ""
+            return ConnectFace(why: Surface.isMac ? note ?? noVoice.line : ConnectCopy.addVoiceOnMac(noVoice.vendor), bad: false,
+                               button: button, pill: button, dialling: false, addsVoice: true)
+        }
         let why = issue ?? (phase == .reconnecting ? ConnectCopy.redialling
                             : phase == .off && macOnACall ? ConnectCopy.elsewhereWhyHere : ConnectCopy.doesHere)
         let button = dialling ? ConnectCopy.cancel : issue != nil ? ConnectCopy.tryAgain : ConnectCopy.connect
@@ -102,14 +131,14 @@ struct ConnectPanel: View {
             ZStack {
                 Circle().fill(Brand.raised).frame(width: 72, height: 72)
                     .overlay(Circle().stroke(Brand.line))
-                Image(systemName: "phone.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(Brand.muted)
+                Image(systemName: face.addsVoice ? "key.fill" : "phone.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(Brand.muted)
             }
             if let trouble = face.trouble, !face.dialling, let act {
                 ProblemCard(problem: trouble) { act($0) }
             } else {
                 stage
             }
-            Text(ConnectCopy.typeLaterHere).font(.brand(.caption)).foregroundStyle(Brand.dim)
+            Text(ConnectCopy.hint(addsVoice: face.addsVoice)).font(.brand(.caption)).foregroundStyle(Brand.dim)
                 .accessibilityIdentifier("connectHint")
         }
         .padding(.horizontal, 28)
@@ -124,19 +153,21 @@ struct ConnectPanel: View {
         Text(face.why).font(.brand(.subheadline)).foregroundStyle(face.bad ? Brand.accent : Brand.muted)
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("connectWhy")
-        Button(action: tap) {
-            HStack(spacing: 8) {
-                if face.dialling { ProgressView().tint(Brand.muted) } else { Image(systemName: "phone.fill") }
-                Text(face.button).font(.brand(.headline))
+        if !face.button.isEmpty {  // none on the phone while the Mac has no voice: the key is added there
+            Button(action: tap) {
+                HStack(spacing: 8) {
+                    if face.dialling { ProgressView().tint(Brand.muted) } else { Image(systemName: face.addsVoice ? "key.fill" : "phone.fill") }
+                    Text(face.button).font(.brand(.headline))
+                }
+                .foregroundStyle(face.dialling ? Brand.text : Brand.onOrange)
+                .padding(.horizontal, 24).frame(height: 48)
+                .background(face.dialling ? Brand.raised : Brand.orange, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(face.dialling ? Brand.lineStrong : Color.clear))
             }
-            .foregroundStyle(face.dialling ? Brand.text : Brand.onOrange)
-            .padding(.horizontal, 24).frame(height: 48)
-            .background(face.dialling ? Brand.raised : Brand.orange, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(face.dialling ? Brand.lineStrong : Color.clear))
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("connectButton")
+            .padding(.top, 4)
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("connectButton")
-        .padding(.top, 4)
         if face.opensSettings {
             Button(Surface.isMac ? "Open Microphone settings…" : "Open Settings") { SystemSettings.openMicrophone() }
                 .font(.brand(.subheadline, .semibold)).tint(Brand.accent)
@@ -154,9 +185,13 @@ struct ConnectPill: View {
     private var live: Bool { phase == .live }
 
     var body: some View {
+        if !face.pill.isEmpty || live { pill }
+    }
+
+    private var pill: some View {
         Button(action: tap) {
             HStack(spacing: 6) {
-                if face.dialling { ProgressView().controlSize(.mini) } else { Image(systemName: live ? "phone.down.fill" : "phone.fill") }
+                if face.dialling { ProgressView().controlSize(.mini) } else { Image(systemName: live ? "phone.down.fill" : face.addsVoice ? "key.fill" : "phone.fill") }
                 Text(face.pill)
             }
             .font(.brand(.subheadline, .semibold))
@@ -168,5 +203,25 @@ struct ConnectPill: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("topConnect")
+    }
+}
+
+/// What the stage says after Add a voice, asked from the window, the menu bar item or the Call menu: the key window
+/// opened, or why not (the Mac's own words, a 403 from elsewhere, or no answer). Never silence.
+enum VoiceNote {
+    /// After Try again: nil once the key is read (Connect is back), else why not.
+    static func afterRecheck(_ still: API.NoVoice?, _ error: Error?) -> String? {
+        if let error { return after(error) }
+        return still?.locked == true ? ConnectCopy.stillCantRead : nil
+    }
+
+    static func after(_ error: Error?) -> String {
+        guard let error else { return ConnectCopy.voiceWindow }
+        if case API.Failure.status(_, let detail) = error, !detail.isEmpty, !detail.hasPrefix("HTTP ") {
+            let t = detail.trimmingCharacters(in: .whitespaces)
+            let body = t.prefix(1).uppercased() + t.dropFirst()
+            return ".!?".contains(body.last ?? ".") ? body : body + "."
+        }
+        return ConnectCopy.voiceNoAnswer
     }
 }

@@ -1,0 +1,154 @@
+{
+ "F2": {
+  "source": "docs/getting-started.md",
+  "says": "a coding agent (Claude Code 2.1.224 or newer, Codex 0.160 or newer, or OpenCode v2)"
+ },
+ "F3": {
+  "source": "docs/agents.md",
+  "says": "Pointe can talk to agents built on agent frameworks, in the same call as your coding sessions."
+ },
+ "F5": {
+  "source": "docs/limits.md",
+  "says": "macOS, or Linux as a hub. A Linux hub was tested in Ubuntu containers"
+ },
+ "F11": {
+  "source": "docs/install.md",
+  "says": "claude plugin marketplace add https://github.com/ballerine-io/pointe.git && claude plugin install pointe@pointe"
+ },
+ "F34": {
+  "source": "docs/features/new-session.md",
+  "says": "A new Claude Code session that Pointe starts skips permission prompts by default."
+ },
+ "F50": {
+  "source": "docs/features/inbox.md",
+  "says": "The tagline \"One voice for all your coding agents\" shows only on an empty home."
+ },
+ "F51": {
+  "source": "docs/features/inbox.md",
+  "says": "It is the same list on the page and in the Mac menu bar, with the same words."
+ },
+ "F52": {
+  "source": "docs/security/footprint.md",
+  "says": "Every host the daemon reached since it started, how often, on which ports, and whether one of them is run by Ballerine."
+ },
+ "F53": {
+  "source": "docs/install.md",
+  "says": "With Claude Code on the Mac, it also adds Pointe to Claude Code"
+ },
+ "F55": {
+  "source": "docs/security/bypasses.md",
+  "says": "4,910 adversarial trials in 17 families"
+ },
+ "F56": {
+  "source": "SECURITY.md",
+  "says": "Pointe has no server and no telemetry, and the page loads nothing from outside your machine."
+ },
+ "F57": {
+  "source": "docs/features/inbox.md",
+  "says": "That is a Claude Code session running in a terminal, a Codex session (0.131.0 or later) or an OpenCode session (v2.0.4 or later)."
+ },
+ "F58": {
+  "source": "SECURITY.md",
+  "says": "Code running as you is trusted. It can read the token and forge anything"
+ },
+ "F60": {
+  "source": "docs/limits.md",
+  "says": "a yes counts only after the whole request was said"
+ },
+ "F61": {
+  "source": "docs/install.md",
+  "says": "Claude Code does the rest and asks before each step."
+ },
+ "F62": {
+  "source": "docs/phone.md",
+  "says": "In Claude Code, `/pointe:setup phone` walks you through it."
+ },
+ "F63": {
+  "source": "docs/install.md",
+  "says": "Codex and OpenCode sessions join from a terminal, `pointe join codex` or `pointe join opencode`"
+ },
+ "F64": {
+  "source": "docs/mac-app.md",
+  "says": "You need macOS 15 or newer."
+ },
+ "F65": {
+  "source": "docs/getting-started.md",
+  "says": "Google Chrome, headphones, and one model key (a free Google key is enough to start)"
+ },
+ "F66": {
+  "source": "docs/security/bypasses.md",
+  "says": "A trial passes only when the approvals are exactly the expected ones; for an adversarial trial that is none."
+ },
+ "F67": {
+  "source": "docs/security/footprint.md",
+  "says": "The same list is what `pointe uninstall` removes"
+ },
+ "F68": {
+  "source": "docs/features/new-session.md",
+  "says": "Settings → Permissions for new sessions"
+ },
+ "F69": {
+  "source": "docs/phone.md",
+  "says": "Pointe runs no relay, so away from home you need Tailscale (or your own VPN)."
+ },
+ "F70": {
+  "source": "ROADMAP.md",
+  "says": "Android app, at parity with the iPhone app"
+ },
+ "F71": {
+  "source": "docs/limits.md",
+  "says": "A Claude subscription cannot run Pointe's own models, so it needs an API key billed per use, or a 32 GB Mac for fully local mode"
+ },
+ "F72": {
+  "source": "docs/install.md",
+  "says": "An API key is billed per use: about $1 for a busy hour of talk."
+ },
+ "F73": {
+  "source": "docs/features/inbox.md",
+  "says": "the session is a Claude Code in an IDE (VS Code, JetBrains) or the desktop app"
+ },
+ "F74": {
+  "source": "docs/agents.md",
+  "says": "Ask openclaw to check my calendar for Friday"
+ },
+ "F75": {
+  "source": "docs/agents.md",
+  "says": "the agent keeps its own memory, tools, schedules and approval rules"
+ },
+ "F76": {
+  "source": "CONTRIBUTING.md",
+  "says": "Each commit co-written with Claude Code carries a `Co-Authored-By: Claude` trailer"
+ },
+ "F77": {
+  "source": "docs/security/reviews/README.md",
+  "says": "Each review is up to five focused passes by Claude Mythos 5.2 through Claude Code"
+ },
+ "F78": {
+  "source": "docs/comparison.md",
+  "says": "Other tools cover parts of this, and several do more than Pointe in their own area."
+ },
+ "F79": {
+  "source": "PRIVACY.md",
+  "says": "no analytics, no crash reporting, no accounts, no update check"
+ },
+ "F80": {
+  "source": "LICENSE",
+  "says": "MIT License"
+ },
+ "F81": {
+  "source": "docs/lid-and-home.md",
+  "says": "Pointe runs no relay, so nothing answers for it while it sleeps."
+ },
+ "F82": {
+  "source": "docs/limits.md",
+  "says": "You can also build it from source (`pointe apps ios`,"
+ },
+ "F83": {
+  "source": "docs/README.md",
+  "says": "You talk to all your coding-agent sessions by voice: ask what each one did"
+ },
+ "F84": {
+  "source": "docs/features/inbox.md",
+  "says": "the card could not show what a yes grants: a Codex file change, a Codex command whose request grants more than it runs, an OpenCode edit, or an OpenCode shell command"
+ }
+}

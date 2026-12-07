@@ -63,6 +63,7 @@
 <li><a href="../../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../briefings/">Audio briefings</a></li>
 <li><a href="../brain-dump/">Brain dump</a></li>
 <li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
 <li><a href="../show-while-it-says/">Show while it says</a></li>
 <li><a href="../whisper-mode/">Whisper mode</a></li>
 <li><a href="../mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../inbox/">Inbox</a></li>
 <li><a href="../approvals-record/">Approvals record</a></li>
 <li><a href="../accessibility/">Accessibility</a></li>
 <li><a href="../conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -139,6 +142,9 @@ sentence:</p>
 <p>At the end: a summary, decisions, action items and open questions, exported or sent to a session only when you ask.</p>
 <p>The rules live in <code>pointe/meeting.py</code>; the meeting reuses the notes stream (<code>pointe/notes.py</code>) and the job runner (<code>pointe/jobs.py</code>).</p>
 <h2 id="start">Start</h2>
+<p>Off on a new install: turn it on in Settings → Labs, on the page, the iPhone or the Mac, or with
+<code>pointe labs on meeting</code> (<a href="../#labs">Labs</a>). While it is off, its buttons are hidden and the voice says where to
+turn it on.</p>
 <p><strong>Meeting</strong> in the dock (page) or the app opens a sheet: Listening or Participating, the context (paste or type an
 agenda), the sessions it may look things up in, and "Auto lookups" (answer open questions from those sessions without
 asking first). Then a consent step: "The room's audio leaves this Mac while the meeting runs. Nothing is stored unless

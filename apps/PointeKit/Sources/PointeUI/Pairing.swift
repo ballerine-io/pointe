@@ -181,7 +181,9 @@ struct PairingInvite: Hashable {
         catch {
             let route = PhoneRoute(host: host)
             let near = route == .wifi ? LocalNetwork.contains(host, in: LocalNetwork.current()) : nil
-            throw ConnectionProblem(cause: .of(error, pinRefused: pin.refused, route: route, onMacNetwork: near), host: host, port: port)
+            let tunnel = route == .tailscale ? LocalNetwork.tunnelUp() : nil
+            throw ConnectionProblem(cause: .of(error, pinRefused: pin.refused, route: route, host: host, onMacNetwork: near,
+                                               tunnelUp: tunnel), host: host, port: port)
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -360,16 +362,26 @@ final class PinnedDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Se
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
-        // App Transport Security still checks the chain for a real host name: anchor it to this one pinned certificate.
+        guard PinnedDelegate.trusts(trust, pinned: leaf) else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
+            return
+        }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+
+    /// The certificate is the paired one (the caller compared fingerprints): the pin is its identity, so the name the
+    /// phone dialled need not be in it, and every route the machine adds beside the paired one works. The chain is still
+    /// evaluated, anchored to this one certificate, for its dates and its form.
+    static func trusts(_ trust: SecTrust, pinned leaf: SecCertificate) -> Bool {
+        SecTrustSetPolicies(trust, SecPolicyCreateBasicX509())
         SecTrustSetAnchorCertificates(trust, [leaf] as CFArray)
         SecTrustSetAnchorCertificatesOnly(trust, true)
         var error: CFError?
         guard SecTrustEvaluateWithError(trust, &error) else {
             print("pointe: pinned certificate still refused: \(String(describing: error))")
-            completionHandler(.cancelAuthenticationChallenge, nil)
-            return
+            return false
         }
-        completionHandler(.useCredential, URLCredential(trust: trust))
+        return true
     }
 }
 

@@ -4,15 +4,20 @@ shown on the page and in both apps (docs/features/approvals-record.md).
 When an answer reaches its session, the daemon writes one journal line: MARK, then JSON with the session, the request's
 id, the decision, how it was given (by voice, a tap, a notification's action), the exact request as the card showed it
 (the tool, then its input; secret-looking values masked, as everywhere in the journal) and, for a spoken answer, the
-voice lock's level and the score of the voice that said it. Nothing else is stored anywhere: the record is read back
-from the journal (journal.jsonl and the one older file it rotates to), so it is as old as the journal is long, and a
-journal that was deleted is an empty record. An answer given in the session's own terminal never went through Pointe
-and is not here.
+voice lock's level and the score of the voice that said it. The same record goes on the request's item in the attention
+store (attention.py, `answered`), whose file outlives the journal: the record is read from both, each answer once. The
+journal line stays for one release, so a record from before the store still shows. An answer given in the session's
+own terminal never went through Pointe and is not here.
 """
 
+import hmac
 import json
+import time
 from pathlib import Path
 
+from loguru import logger
+
+import attention
 from readout import mask
 
 # The words, on the page (ui_approvals.html) and in both apps (ApprovalsCopy), word for word.
@@ -39,6 +44,7 @@ SCOPED = "scoped yes after "  # how a scoped yes approved a request again, then 
 MAX_REQUEST_CHARS = 4000  # a request longer than this is kept cut, and says so: the card showed the same cut
 LIMIT = 200  # the newest this many are returned
 _BY = {"tapped": "tap", "from a notification": "notification"}
+_VIA = {"tap": "page", "notification": "phone"}  # anything else came by voice; a tap of the owner's names its screen
 _DECISIONS = ("allow", "deny")
 
 
@@ -92,8 +98,80 @@ def parse(line: dict) -> dict | None:
             **({"first": str(r["first"])} if r.get("first") else {})}
 
 
-def read(paths: list[Path], limit: int = LIMIT) -> list[dict]:
-    """Every approval in these journal files (oldest file first), newest first, at most `limit`."""
+def claim(store: attention.Store, session, request_id: str, decision: str, how: str, via: str | None = None,
+          digest: str | None = None, person: str | None = None) -> bool:
+    """Before the verdict is delivered: claims the request's item for this answer. False only when a client named a
+    digest and no waiting item has it (it showed another action, or one this store never held): then nothing may be
+    delivered. Any other trouble with the store is logged and the answer goes on. `via`: the screen of the owner's
+    tap; else it follows from `how`. The caller releases the claim however the delivery ends (a no-op once
+    committed)."""
+    item = store.find(attention.permission_key(session.id, request_id))
+    if item is None or not item.waiting():
+        return digest is None
+    kind = by(how)
+    principal = f"person:{person}" if person else "pointe" if kind in ("other", "scoped") else "owner"
+    try:
+        store.claim(item.id, digest=item.action_digest if digest is None else digest, decision=decision,
+                    principal=principal, via=via or _VIA.get(kind, "voice"))
+    except attention.Refused as e:
+        if digest is not None and not hmac.compare_digest(str(digest).encode(), item.action_digest.encode()):
+            return False
+        logger.warning(f"attention: {session.name}/{request_id} not claimed: {e}")
+    except Exception as e:
+        logger.warning(f"attention: {session.name}/{request_id} not claimed: {type(e).__name__}: {e}")
+    return True
+
+
+def shows_another_action(store: attention.Store, session, request_id: str, digest) -> bool:
+    """A client named a digest (the one its card showed) and this request has no item with it."""
+    item = store.find(attention.permission_key(session.id, request_id))
+    return digest is not None and (item is None or not hmac.compare_digest(str(digest).encode(),
+                                                                           item.action_digest.encode()))
+
+
+def release(store: attention.Store, session, request_id: str) -> None:
+    """The verdict did not arrive (or it did, and was committed: then nothing is claimed): the item waits again."""
+    try:
+        if (item := store.find(attention.permission_key(session.id, request_id))) is not None:
+            store.release(item.id)
+    except Exception as e:
+        logger.warning(f"attention: {session.name}/{request_id} not released: {type(e).__name__}: {e}")
+
+
+def answered(store: attention.Store, session, request_id: str, line: str) -> None:
+    """The verdict arrived: the claimed item is answered, with the record in this journal line. A request that opened
+    no item (one pending from before a restart) gets none: the journal line still records it."""
+    try:
+        record = parse({"at": "", "event": line})
+        item = store.find(attention.permission_key(session.id, request_id))
+        if record is None or item is None or not store.claimed(item.id):
+            return
+        del record["at"]
+        store.commit(item.id, record)
+    except Exception as e:
+        logger.warning(f"attention: {session.name}/{request_id} not recorded: {type(e).__name__}: {e}")
+
+
+def read(paths: list[Path], limit: int = LIMIT, state: Path | None = None) -> list[dict]:
+    """Every approval in these journal files (oldest file first) and, with `state`, in the attention store's files in
+    that folder, newest first, at most `limit`."""
+    found = _journal(paths)
+    if state is not None:
+        stored = [{"at": _at(e["answer"]["at"]), **e["answer"]["record"]} for e in attention.read(state)
+                  if e["type"] == "answered" and isinstance(e.get("answer"), dict)
+                  and isinstance(e["answer"].get("record"), dict) and isinstance(e["answer"].get("at"), (int, float))]
+        kept = {(r.get("session"), r.get("request_id")) for r in stored}
+        found = sorted([r for r in found if (r["session"], r["request_id"]) not in kept] + stored,
+                       key=lambda r: r["at"])
+    return found[::-1][:limit]
+
+
+def _at(when: float) -> str:
+    """The journal's own time format, so records from both sort as one."""
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(when)) + f".{int(when % 1 * 1000):03d}"
+
+
+def _journal(paths: list[Path]) -> list[dict]:
     found: list[dict] = []
     for path in paths:
         try:
@@ -109,4 +187,4 @@ def read(paths: list[Path], limit: int = LIMIT) -> list[dict]:
                         found.append(record)
         except OSError:
             continue
-    return found[::-1][:limit]
+    return found

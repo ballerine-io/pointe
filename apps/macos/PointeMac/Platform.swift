@@ -47,3 +47,20 @@ enum DaemonAgent {
 
     static func openLoginItems() { SMAppService.openSystemSettingsLoginItems() }
 }
+
+/// Both login items at once, for `pointe uninstall` (`KeepRunning.unregisterFlag`): Apple does not document whether
+/// macOS drops a deleted app's login items, so they are unregistered while the app is still there. Returns what failed.
+@MainActor
+enum LoginItems {
+    static func unregisterAll() -> [String] {
+        [SMAppService.mainApp, SMAppService.agent(plistName: KeepRunning.plistName)].compactMap { service in
+            guard service.status == .enabled || service.status == .requiresApproval else { return nil }
+            do {
+                try service.unregister()
+                return nil
+            } catch {
+                return error.localizedDescription
+            }
+        }
+    }
+}

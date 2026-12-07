@@ -2,6 +2,6 @@
   "name": "pointe",
   "owner": { "name": "Ballerine Engineering" },
   "plugins": [
-    { "name": "pointe", "source": "./", "description": "Talk to your Claude Code sessions by voice." }
+    { "name": "pointe", "source": "./", "description": "One voice for all your coding agents." }
   ]
 }

@@ -32,7 +32,7 @@ def mac(tmp_path, monkeypatch):
     (fake / "security").write_text(f"""#!/bin/sh
 case "$1" in
   find-generic-password) [ -f "{keychain}/$3" ] ;;
-  delete-generic-password) rm "{keychain}/$3" ;;
+  delete-generic-password) rm "{keychain}/$3" 2>/dev/null || exit 44 ;;  # errSecItemNotFound
   *) exit 2 ;;
 esac
 """)
@@ -42,7 +42,9 @@ esac
     state = home / ".claude-voice"
     (state / "bin").mkdir(parents=True)
     (state / "journal.jsonl").write_text("{}\n")
-    (home / "Applications" / "Pointe.app").mkdir(parents=True)
+    (home / "Applications" / "Pointe.app" / "Contents").mkdir(parents=True)
+    (home / "Applications" / "Pointe.app" / "Contents" / "Info.plist").write_bytes(
+        __import__("plistlib").dumps({"CFBundleIdentifier": uninstall.MAC_APP_ID}))  # only Pointe's own is removed
     hub = home / ".cache" / "huggingface" / "hub" / "models--mlx-community--whisper-large-v3-turbo"
     hub.mkdir(parents=True)
     for name in ("pointe.gemini-api-key", "soniox-api-key"):
@@ -141,7 +143,7 @@ def test_each_group_has_its_own_question(mac, monkeypatch):
     monkeypatch.setattr(uninstall.sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr(uninstall, "_ask", lambda q: asked.append(q) or next(answers) == "y")
     assert uninstall.main([]) == 0
-    assert asked == ["Remove Pointe's own files, the plugin and the standalone install?", "Delete Pointe's keys from the Keychain?",
+    assert asked == ["Remove Pointe's own files, the plugin and the standalone install?", "Delete Pointe's keys and credentials from the Keychain?",
                      "Also remove the shared items listed above?"]
     assert (mac.keychain / "pointe.gemini-api-key").exists() and not (mac.keychain / "soniox-api-key").exists()
     assert not mac.hub.exists() and not mac.state.exists()

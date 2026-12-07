@@ -3,9 +3,10 @@
 # It listens where the daemon would (127.0.0.1:$CLAUDE_VOICE_DAEMON_PORT) with the same token and daemon.pid files, so
 # /pointe:voice, the permission hook and `pointe join` work here unchanged. bin/voice-daemon hands over to it once
 # `pointe node join` has paired this machine.
+unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
 PIDFILE="$STATE/daemon.pid"
 PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"

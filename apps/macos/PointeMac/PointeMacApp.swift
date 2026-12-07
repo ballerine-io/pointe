@@ -1,5 +1,6 @@
 import AppKit
 import PointeKit
+import PointeMacKit
 import PointeUI
 import SwiftUI
 
@@ -10,7 +11,14 @@ import SwiftUI
 @main
 struct PointeMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    private let model = AppModel.shared
+    private var model: AppModel { AppModel.shared }  // not made at all when the app only unregisters its login items
+
+    init() {
+        guard CommandLine.arguments.contains(KeepRunning.unregisterFlag) else { return }
+        let failed = LoginItems.unregisterAll()
+        failed.forEach { FileHandle.standardError.write(Data(($0 + "\n").utf8)) }
+        exit(failed.isEmpty ? 0 : 1)
+    }
 
     var body: some Scene {
         MenuBarExtra {
@@ -47,7 +55,7 @@ struct PointeCommands: Commands {
                 .disabled(!open)
         }
         CommandMenu("Call") {
-            Button(MacMenu.title(model.session.phase == .off ? MacCopy.connect : MacCopy.hangUp)) { Task { await model.toggleCall() } }
+            Button(MacMenu.title(MacSession.connectLabel(phase: model.session.phase, needsVoice: model.session.needsVoice, keyLocked: model.session.keyLocked))) { Task { await model.toggleCall() } }
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(model.session.isDemo)
             Button(model.session.muted ? MacMenu.unmute : MacMenu.mute) { model.session.toggleMute() }
@@ -71,7 +79,9 @@ struct PointeCommands: Commands {
             Button(MacMenu.deny) { model.ask(.deny) }.keyboardShortcut("d").disabled(!open || model.session.waiting.isEmpty)
             Divider()
             Button(MacMenu.sessions) { model.ask(.sessions) }.keyboardShortcut("s", modifiers: [.command, .shift]).disabled(!open)
-            Button(MacMenu.meeting) { model.ask(.meeting) }.keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!open)
+            if model.session.meetingShown {  // Settings, Labs
+                Button(MacMenu.meeting) { model.ask(.meeting) }.keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!open)
+            }
             Button(MacMenu.briefing) { model.ask(.briefing) }.keyboardShortcut("b", modifiers: [.command, .shift]).disabled(!open)
             Button(MacMenu.nightShift) { model.ask(.nightShift) }.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(!open)
             Button(MacMenu.machines) { model.ask(.machines) }.disabled(!open)
@@ -160,9 +170,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// status is asked. A test builds what it needs.
     static let hostsTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
+    private var menuWatch: [NSObjectProtocol] = []
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !Self.hostsTests else { return }
         AppModel.shared.launch(openWindow: Self.opensWindow(asLoginItem: Self.launchedAsLoginItem))
+        // The inbox's "Done since" counts from the last time the menu closed; it is read again as the menu opens.
+        menuWatch = InboxLook.watch(marker: MenuContent.bubble, opened: { AppModel.shared.session.inboxOpened() },
+                                    closed: { AppModel.shared.session.inboxLooked() })
     }
 
     /// A launch the person made opens the window, so the app is always in reach: the menu bar item can sit behind the
@@ -230,14 +245,24 @@ struct MenuBarLabel: View {
 
 /// The menu: the state, the call, who needs you, and the ways in.
 struct MenuContent: View {
+    /// An item only this menu has: how the app tells it apart from its own menus as it opens and closes (InboxLook).
+    static let bubble = "Show Call Bubble During Calls"
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let session = model.session
+        let inbox = model.ready && session.reachable
+        let call = session.phase != .off
         Text(session.menuTitle)
         if let note = model.versionNote { Text(note.line) }
+        // The inbox (docs/features/inbox.md): with no call up it comes first, with Deny and Approve; during a call the
+        // window's card owns the answer, and the inbox comes after the call's controls, without them.
+        if inbox, !call {
+            Divider()
+            InboxMenu(session: session) { model.windows.showMain() }
+        }
         Divider()
-        Button(MacMenu.title(session.phase == .off ? MacCopy.connect : MacCopy.hangUp)) { Task { await model.toggleCall() } }
+        Button(MacMenu.title(MacSession.connectLabel(phase: session.phase, needsVoice: session.needsVoice, keyLocked: session.keyLocked))) { Task { await model.toggleCall() } }
             .disabled(model.daemon == .node || model.daemon == .noPlugin || model.daemon == .squatter || session.isDemo)
         if session.live {
             Button(MacMenu.title(session.dumpLabel)) { model.ask(.brainDump) }
@@ -248,17 +273,14 @@ struct MenuContent: View {
                 Button(MacMenu.talkTo(name)) { model.talk(to: name) }.disabled(session.talkingTo == name)
             }
         }
-        let waiting = session.waiting
-        if !waiting.isEmpty {
+        if inbox, call {
             Divider()
-            ForEach(waiting) { item in
-                Button("\(item.label): \(MacCopy.tagApprove)…") { model.windows.showMain() }
-            }
+            InboxMenu(session: session, answers: false) { model.windows.showMain() }
         }
         Divider()
         Button("Open Pointe") { model.windows.showMain() }.keyboardShortcut("o")
         Button(MacMenu.newSession) { model.ask(.newSession) }.disabled(!model.ready || model.sheetUp)  // as the app menu's
-        Toggle("Show Call Bubble During Calls", isOn: Binding(get: { model.bubbleOn }, set: { model.bubbleOn = $0 }))
+        Toggle(MenuContent.bubble, isOn: Binding(get: { model.bubbleOn }, set: { model.bubbleOn = $0 }))
         Button("Settings…") { model.ask(.settings) }.keyboardShortcut(",").disabled(model.sheetUp)
         Divider()
         Button("Quit Pointe") { NSApp.terminate(nil) }.keyboardShortcut("q")

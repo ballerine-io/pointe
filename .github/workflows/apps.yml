@@ -14,6 +14,7 @@ on:
       - ".github/workflows/apps.yml"
       - "bin/pointe"
       - "bin/pointe-apps"
+      - "bin/pointe-claude-plugin"
       - "pointe/apps.py"
       - "install.sh"
       - "pointe/agent_profile.py"
@@ -115,3 +116,12 @@ jobs:
         run: |
           xcodebuild test -project PointeMac.xcodeproj -scheme PointeMac -destination 'platform=macOS' \
             -only-testing:PointeMacTests CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= -quiet
+      # pointe uninstall starts the Mac app with --unregister-login-items only when its binary holds that text
+      # (footprint.supports_unregister); a released app without it would open its window instead.
+      - name: The built Mac app is one pointe uninstall may ask to unregister its login items
+        run: |
+          app="$(find ~/Library/Developer/Xcode/DerivedData -type d -name Pointe.app -path '*/Build/Products/*' | head -1)"
+          test -n "$app" && ls -l "$app/Contents/MacOS"
+          python3 -I -c 'import sys; sys.path.insert(0, "pointe"); import footprint; from pathlib import Path
+          app = Path(sys.argv[1]); print("ours", footprint._ours(app), "knows the flag", footprint.supports_unregister(app))
+          assert footprint._ours(app) and footprint.supports_unregister(app), app' "$app"

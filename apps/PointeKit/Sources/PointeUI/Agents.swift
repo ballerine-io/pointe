@@ -5,8 +5,8 @@ import SwiftUI
 // Settings → Agents (docs/design/agents.md): agents built on agent frameworks (OpenClaw, Hermes Agent, any A2A or
 // OpenAI-compatible agent), talked to like sessions. The list with whether each answers, Connect an agent (its credential
 // goes to the Mac's Keychain and is never shown again), Remove after a confirm and Face ID, and the one line, once after
-// an agent is added, about which services hear what it says. Shown only while the Mac runs agents: Settings, Labs,
-// Agents turns them on or off (POINTE_AGENTS=on|off on the Mac decides instead, and the switch says so).
+// an agent is added, about which services hear what it says. Shown only while the Mac runs agents: the switch in
+// Settings, Agents turns them on or off (POINTE_AGENTS=on|off on the Mac decides instead, and the switch says so).
 
 extension API {
     struct AgentKind: Decodable, Equatable, Identifiable, Hashable {
@@ -94,8 +94,8 @@ extension API {
 
 enum AgentsCopy {
     static let title = "Agents"
-    static let labs = "Agents"
-    static let labsHelp = "Talk to OpenClaw, Hermes and other agents in your call. Connect one in Settings, Agents."
+    static let setting = "Agents in your call"
+    static let settingHelp = "Talk to OpenClaw, Hermes and other agents in the same call as your sessions."
     static func forced(_ on: Bool) -> String { "POINTE_AGENTS=\(on ? "on" : "off") decides until Pointe restarts without it." }
     static let switchFailed = "The Mac did not change the agents setting."
     static let add = "Connect an agent"

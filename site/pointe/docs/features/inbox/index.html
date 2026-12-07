@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox · Pointe docs</title>
+<meta name="description" content="When no call is up, Pointe&#x27;s home is the inbox: what needs you, what is working, and what finished since you last looked. It is the same list on the page…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Inbox">
+<meta property="og:description" content="When no call is up, Pointe&#x27;s home is the inbox: what needs you, what is working, and what finished since you last looked. It is the same list on the page…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/inbox/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/features/inbox/' + location.hash);
+</script>
+<link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<link rel="stylesheet" href="../../../pages.css">
+<link rel="stylesheet" href="../../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../../features/">Features</a>
+    <a href="../../" aria-current="true">Docs</a>
+    <a href="../../../benchmarks/">Benchmarks</a>
+    <a href="../../../roadmap/">Roadmap</a>
+    <a href="../../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../../">Pointe documentation</a></li>
+<li><a href="../../comparison/">Compared to other tools</a></li>
+<li><a href="../../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../../getting-started/">Getting started</a></li>
+<li><a href="../../install/">Install Pointe</a></li>
+<li><a href="../../mac-app/">The Mac app</a></li>
+<li><a href="../../linux/">A Linux hub</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../../phone/">Connect your phone</a></li>
+<li><a href="../../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../../models/">Models and setups</a></li>
+<li><a href="../../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../../architecture/">Architecture</a></li>
+<li><a href="../../how-it-works/">How it works</a></li>
+<li><a href="../../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../../multi-machine/">Machines and people</a></li>
+<li><a href="../../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../">Features</a></li>
+<li><a href="../voice-lock/">Voice lock</a></li>
+<li><a href="../vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../push-to-talk/">Push to talk</a></li>
+<li><a href="../briefings/">Audio briefings</a></li>
+<li><a href="../brain-dump/">Brain dump</a></li>
+<li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
+<li><a href="../show-while-it-says/">Show while it says</a></li>
+<li><a href="../whisper-mode/">Whisper mode</a></li>
+<li><a href="../mute/">Mute</a></li>
+<li><a href="../skip/">Skip</a></li>
+<li><a href="../thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../progress/">Progress updates</a></li>
+<li><a href="../addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../session-tones/">Session tones</a></li>
+<li><a href="./" aria-current="page">Inbox</a></li>
+<li><a href="../approvals-record/">Approvals record</a></li>
+<li><a href="../accessibility/">Accessibility</a></li>
+<li><a href="../conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../meeting-mode/">Meeting mode</a></li>
+<li><a href="../new-session/">Start a new session</a></li>
+<li><a href="../add-sessions/">Add sessions</a></li>
+<li><a href="../night-shift/">Night shift</a></li>
+<li><a href="../clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../quick-settings/">Quick settings</a></li>
+<li><a href="../voices/">Voices</a></li>
+<li><a href="../voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../local/">Fully local</a></li>
+<li><a href="../openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../../contributing/">Contributing</a></li>
+<li><a href="../../releasing/">Releasing</a></li>
+<li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="inbox">Inbox</h1>
+<p>When no call is up, Pointe's home is the inbox: what needs you, what is working, and what finished since you last
+looked. It is the same list on the page and in the Mac menu bar, with the same words.</p>
+<p>The words live in <code>pointe/inbox.py</code> (<code>COPY</code>); the page draws the inbox in <code>pointe/ui_inbox.html</code>, the Mac menu in
+<code>apps/PointeKit/Sources/PointeUI/InboxMenu.swift</code>, both from <code>Inbox.swift</code>'s rules on the Mac side. "Needs you" and
+"Working" come from <code>GET /voice/status</code>; "Done since" from <code>GET /voice/inbox?since=&lt;epoch seconds&gt;</code>, read from the
+attention store (<a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/attention-items.md">attention items</a>).</p>
+<p><code>pointe inbox</code> prints the same list on the command line, and <code>pointe approve &lt;n&gt;</code> answers from there (below). With no
+call, a Claude Code, Codex or OpenCode request waits in the inbox while one of your screens is live
+(<a href="#hold-without-a-call">Hold without a call</a>; <code>pointe/presence.py</code>).</p>
+<h2 id="use-it">Use it</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The page</td>
+<td>The home, whenever no call is up. A call takes the screen back; hang up and the inbox returns</td>
+</tr>
+<tr>
+<td>Mac</td>
+<td>Click the Pointe item in the menu bar</td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>pointe inbox</code>, then <code>pointe approve &lt;n&gt;</code> or <code>pointe deny &lt;n&gt;</code> (<a href="#on-the-command-line">below</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-it-shows">What it shows</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What is in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Needs you</td>
+<td>Each thing that waits, oldest first, requests Pointe holds before anything else (one from an older Mac, with no item, last). Each card names its session, its agent when more than one kind runs, how long it has waited, and its state in words</td>
+</tr>
+<tr>
+<td>Working</td>
+<td>Each session at work, as a word ("Working"), never a coloured dot. Idle and offline sessions are listed on one quiet line under it</td>
+</tr>
+<tr>
+<td>Done since</td>
+<td>Each session that finished a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only</td>
+</tr>
+</tbody>
+</table></div>
+<p>"Since you last looked" is per screen: on the page, the time you last left the tab (switched away or closed it), read
+again each time you come back; in the Mac menu, the time the menu last closed. A first look shows "Done in the last 12
+hours". Clear, on the page, counts from now.</p>
+<p>Every count is of items, as Needs you lists them, and the same on every screen: "3 need you" on the page's line under
+the state, in the tab's title, in the Mac's menu bar item and its menu, and on the window's line. A request on a machine
+that is down, or one somebody else is asked first, is listed but not counted. One function counts (inboxCount on the
+page, MachineView.needingYou from InboxModel.items in the apps), so no screen counts what the inbox does not list. The tagline "One voice for all your
+coding agents" shows only on an empty home.</p>
+<h2 id="held-and-reported-never-share-a-card">Held and reported never share a card</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Card</th>
+<th>When</th>
+<th>States</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Held</td>
+<td>A permission request Pointe holds: its answer is the gate</td>
+<td>Needs approval</td>
+<td><strong>Deny</strong> and <strong>Approve</strong></td>
+</tr>
+<tr>
+<td>Reported</td>
+<td>Something an agent told us: a question, a prompt waiting in its own terminal, a reply</td>
+<td>Asks you · Waiting at its terminal · Replied</td>
+<td><strong>Reply</strong> (a question) or <strong>Hear it</strong> (a reply), and <strong>Dismiss</strong></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>
+<p>A held card first says the tool and where it runs, in normal weight: "Tool: Bash", or "Tool: Bash in
+  /other/folder" when it runs outside the session's folder (a line break in either is written as <code>\n</code>, so it stays one
+  line). Then everything Approve allows: the command, or else the file's path, first, then every other field of the
+  tool's input as "name: value", sorted (<code>content</code> of a Write, <code>old_string</code> and <code>new_string</code> of an Edit,
+  <code>dangerouslyDisableSandbox</code>, any field of an MCP tool). A known-harmless field (<code>timeout</code>) comes last and smaller,
+  never hidden. Each further line of a value starts with "↳ ", so a line inside a value never passes for a field of its
+  own. Then the agent's description as "Agent's note (not what runs)". The window's card and the Mac menu follow the
+  same rule.
+  A long request scrolls in its box with "More below: scroll the box to read all of it before you approve.", and
+  Approve waits until the box was read to its end; a redraw keeps where the box was scrolled and that it was read. A
+  request that came cut short offers Deny only; approve it in its terminal.</p>
+</li>
+<li>
+<p>A reported card never says "approve" and never has an Approve button. When the agent's own words ask for approval,
+  the card adds: "Pointe does not hold this request. A reply goes to the agent as words."</p>
+</li>
+<li>
+<p>An agent's question or message through <code>pointe mcp</code> (<a href="../../harnesses/#any-agent-pointe-mcp">harnesses.md</a>) has no
+  session: its card names the agent ("Asks you", or "Tells you" for a message), quotes its words, and is counted.
+  Its Reply goes to the question's own card on the page (on the Mac, it starts a call), and its Dismiss answers it as
+  dismissed, so the agent hears so.</p>
+</li>
+<li>
+<p>Reply and Hear it put the session in focus and start a call, so you answer by voice. Dismiss takes the item out of
+  view on every screen until it changes. Only an item on the screens now can be dismissed: a dismiss for any other id
+  is a no-op, so none can hide a request before it is held. A held card has no Dismiss, and Pointe refuses one that
+  names a held request: it stays on every screen until you approve or deny it here or in its terminal.</p>
+</li>
+<li>
+<p>A prompt waiting in its own terminal has no answer here: answer it there.</p>
+</li>
+</ul>
+<h2 id="the-answer-names-what-it-answers">The answer names what it answers</h2>
+<p>Approve and Deny send the request's action digest, taken when the card was drawn, never when it is clicked. When the
+request changed in the meantime, the Mac refuses the answer and nothing reaches the session; the card says "That request
+changed. Look at it again before you answer." and the screen reads the status again, so the new request is what you see
+next. A card whose request changed under the same id is drawn again and armed again. The same holds for the card shown
+during a call, on the page and in the iPhone and Mac windows.</p>
+<h2 id="keys">Keys</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Page</th>
+<th>Mac menu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>⌘↩ (Ctrl+Enter off a Mac)</td>
+<td>Approves the request whose card has focus; with focus on no card, the first held request</td>
+<td>Approves the first held request, while the menu is open, with no call up</td>
+</tr>
+<tr>
+<td>⌘⌫ (Ctrl+Backspace off a Mac)</td>
+<td>Denies it, the same way</td>
+<td>Denies the first held request, the same way</td>
+</tr>
+<tr>
+<td>Esc</td>
+<td>Closes a sheet. Never answers</td>
+<td>Closes the menu. Never answers</td>
+</tr>
+</tbody>
+</table></div>
+<p>Esc is pressed by reflex to close things, so it never answers a request; ⌘⌫ is the Mac's chord for "delete" and needs
+two keys. With focus in what an agent reported, the keys answer nothing. A key held down (repeating) answers nothing.
+Approve, by click or key, waits 0.7 seconds after its request was first drawn, and again after its card became the
+first one, so a hand meant for the card before it does not approve a request nobody read; ⌘↩ in that moment says
+"Read it first." A request with no digest (an older Mac) is answered with a click only.</p>
+<h2 id="mac-menu-specifics">Mac menu specifics</h2>
+<ul>
+<li>
+<p>With no call up the inbox comes first in the menu, then the call's controls. During a call the window's card owns
+  the answer: the menu lists what waits after the call's controls, without Approve or Deny, and a held request offers
+  "Open Pointe to answer it".</p>
+</li>
+<li>
+<p>Approve asks for Touch ID or your password, as the window's Approve does, and the prompt names the session and the
+  first line of what runs. After the check the request must still be the one the menu showed, by its action, or the
+  menu says it changed. Deny never asks.</p>
+</li>
+<li>
+<p>The first held request is shown inline: its session, then "Tool: Bash" (and its folder), then what runs, line by
+  line, then "Approve api's request" (⌘↩) and "Deny api's request" (⌘⌫). Every other item is a submenu with the same parts.</p>
+</li>
+<li>
+<p>Every line an agent wrote, a request's input included, starts with "│ ", so none reads as Pointe's words or as a
+  button, even one that says "Approve". A held request's lines are at full contrast and open Pointe on it; what an
+  agent reported is greyed. Text is broken at every line break a screen breaks at (U+2028 and U+2029 too), and the Mac
+  writes those two as <code>\u2028</code>, <code>\u2029</code>, so no part of an agent's text starts a line without the mark.</p>
+</li>
+<li>
+<p>⌘↩ in the moment after a request appears or becomes the first says "Read it first." and approves nothing.</p>
+</li>
+<li>
+<p>A menu cannot scroll a long request: past 8 lines, or a line over 120 characters, the menu offers Deny only and says
+  "Too long for the menu. Open Pointe to read all of it before you approve." The window shows all of it.</p>
+</li>
+<li>
+<p>When an answer from the menu is refused, the reason is the first line of the menu until the menu closes or the
+  item leaves. A Dismiss the Mac refused keeps the item, and says why.</p>
+</li>
+<li>
+<p>"Done since" is read when the menu opens, and every few seconds while it is open; never with the menu closed.</p>
+</li>
+</ul>
+<h2 id="on-the-command-line">On the command line</h2>
+<div class="dx-code"><pre><code>pointe inbox [--since HH:MM]
+pointe approve &lt;n&gt;
+pointe deny &lt;n&gt;</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p><code>pointe inbox</code> prints the same three groups, in the same words:</p>
+<div class="dx-code"><pre><code>Needs you
+  1. billing asks to run this:
+     Bash
+     {&quot;command&quot;: &quot;rm -rf build&quot;}
+     Its note: Remove the old build
+     Answer: pointe approve 1, or pointe deny 1
+  2. docs needs you
+     Which branch should I use?
+     Answer it in its session, or on a call.
+
+Working
+  shop
+
+Done since 09:40
+  ledger: 2 turns, last at 10:12
+  atlas on devbox: Finished at 09:52</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<ul>
+<li>
+<p><strong>Needs you</strong>: oldest first. A request Pointe holds shows the exact request, as the card on the page does (hidden and
+  control characters written as escapes), and how to answer it. Anything an agent only told Pointe about (a question,
+  a prompt in its own terminal, a reply) says where it is answered, and never offers approve.</p>
+</li>
+<li>
+<p><strong>Working</strong>: sessions running a turn that wait for nothing.</p>
+</li>
+<li><strong>Done since</strong>: each session that finished a turn since the time. Without <code>--since</code>, the last 8 hours.</li>
+</ul>
+<p><code>pointe approve &lt;n&gt;</code> and <code>pointe deny &lt;n&gt;</code> answer item <code>n</code> of the list <code>pointe inbox</code> printed last. <code>pointe approve</code> is
+refused when its input is not a terminal: a speed bump against an agent's shell tool, not proof that you typed it.
+<code>pointe deny</code> and <code>pointe inbox</code> need none. They take the same
+path and the same checks as a tap on the page, and the approvals record says the answer came from the command line
+(<code>via: cli</code>). The list names each request by its id and its action digest: if the request changed or was answered
+meanwhile, Pointe refuses ("that request changed" or "no longer pending") and nothing reaches the session. Run
+<code>pointe inbox</code> again and answer what it shows. A request that reached Pointe cut short can be denied here, never
+approved: approve it in its terminal.</p>
+<p>Both need a running Pointe. The list is kept in <code>inbox-shown.json</code> in Pointe's folder (0600), with no request text.</p>
+<h2 id="hold-without-a-call">Hold without a call</h2>
+<p>With no call up, a permission request of a session on this machine waits in Pointe when one of your screens is live:
+an open Pointe page, the Mac app, or the iPhone app in the foreground. That is a Claude Code session running in a
+terminal, a Codex session (0.131.0 or later) or an OpenCode session (v2.0.4 or later). Each screen reports itself every
+10 seconds (<code>POST /voice/presence</code>) and counts for 30 seconds after its last report. The request then shows on the page,
+in the Mac menu and in <code>pointe inbox</code>, and any of them answers it. Its own prompt in the agent's terminal still shows it
+and still answers it; an answer there clears it from Pointe within about a second.</p>
+<p>Otherwise it goes to its own prompt at once, as before:</p>
+<ul>
+<li>no screen is live (and "hold for my phone" is off);</li>
+<li><code>approvals.hold</code> is <code>call</code>;</li>
+<li><code>approvals: terminal</code> is set;</li>
+<li>
+<p>the session is a Claude Code in an IDE (VS Code, JetBrains) or the desktop app, or of a kind it did not say (it is
+  recorded at join, from <code>CLAUDE_CODE_ENTRYPOINT</code>; only <code>cli</code> is a terminal), runs on another machine, or is an agent
+  built on an agent framework. IDE sessions may follow after a check of their own dialog;</p>
+</li>
+<li>
+<p>its Claude Code is older than 2.1.69 (read from its transcript): before that its hook does not say which requests
+  are a subagent's (below);</p>
+</li>
+<li>
+<p>its Codex is older than 0.131.0, its OpenCode older than v2.0.4, or Pointe cannot read the version;</p>
+</li>
+<li>the card could not show what a yes grants: a Codex file change, a Codex command whose request grants more than it
+  runs, an OpenCode edit, or an OpenCode shell command (below).</li>
+</ul>
+<p>When Pointe sees a Codex or OpenCode request it does not hold, the screens list it as "Waiting at its terminal" (a
+permission prompt in its terminal; answer it there) until it is answered there. They never offer to approve it.</p>
+<p>Whether a screen is live decides only when the request comes. Once held, it keeps the same deadline as on a call (280
+seconds) even if your screens go (a reload, an app switch, the phone locked): its own dialog is drawn all along, and
+handing it back would only take Pointe away from you. A call that ends leaves a request held while a screen is live.
+During a call nothing changes.</p>
+<p>Only you are offered it: the people you invited to this machine see a request with no call of yours only as before
+(when one of them can answer it on a call of theirs). A request held for a person who then can no longer answer goes
+to its terminal, as in 0.12, even with a screen of yours live.</p>
+<p>What counts as live:</p>
+<ul>
+<li>
+<p>The Mac app reports at most every 10 seconds (it checks every 0.7) while it runs, in the menu bar too, so with the
+  Mac app running a request is always held: it says "Pointe is running", not "you are looking". "Hold for my phone"
+  matters only without it.</p>
+</li>
+<li>
+<p>The page reports while its tab is open, in view or not.</p>
+</li>
+<li>The iPhone app reports while it is in front, including while Face ID, the passcode, Notification Center or a banner
+  covers it for a moment; it stops when it goes to the background.</li>
+</ul>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Setting (<code>prefs.json</code>)</th>
+<th>Values</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>approvals.hold</code></td>
+<td><code>present</code>: held when a screen is live as the request comes. <code>call</code>: held only on a call, as before</td>
+<td><code>present</code></td>
+</tr>
+<tr>
+<td><code>approvals.hold_for_phone</code></td>
+<td>Hold for my phone: with no live screen a request still waits for you, until its deadline</td>
+<td>off</td>
+</tr>
+</tbody>
+</table></div>
+<p>Set them on the page or in the apps once those show them, or with <code>POST /voice/prefs</code>.</p>
+<h3 id="which-agents-and-why">Which agents, and why</h3>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Agent</th>
+<th>Held with no call</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude Code (terminal)</td>
+<td>yes</td>
+<td>Its dialog is drawn while its PermissionRequest hook waits on Pointe, and answers the request. Claude Code does not end the hook when its dialog is answered, so Pointe watches the session's transcript: the answer writes the tool's result, and the request leaves Pointe within about a second. Checked live, 2.1.337 (<code>tests/e2e/hold_no_call.py</code>)</td>
+</tr>
+<tr>
+<td>Codex 0.131.0+</td>
+<td>yes, a plain command</td>
+<td>Codex's daemon sends an approval request to every client of the thread, so its TUI draws its own prompt while Pointe has it; the first answer wins and every client hears <code>serverRequest/resolved</code>, which ends Pointe's hold. A pending request has no timeout. Read in Codex 0.160.0's source, not yet checked live</td>
+</tr>
+<tr>
+<td>Codex: a file change, or a command that grants more than it runs</td>
+<td>no: its TUI</td>
+<td>A file change names a folder, not the change. A command may also grant the network, folders to write outside the sandbox, another environment, or input to a command that already runs (or a field this Pointe does not know): the card shows each, but Approve would allow more than the command, so its TUI keeps it. On a call such a request takes a tap, never a spoken yes</td>
+</tr>
+<tr>
+<td>Codex: no plain accept offered</td>
+<td>no: its TUI</td>
+<td>Approve would send nothing Codex takes</td>
+</tr>
+<tr>
+<td>OpenCode v2.0.4+</td>
+<td>yes: reads, searches, fetches and other tools</td>
+<td>Its service sends <code>permission.asked</code> to every client, so its TUI draws its own prompt; <code>permission.replied</code> ends Pointe's hold, and so does the request leaving its pending list (an interrupt sends no event). A pending request has no timeout. Read in OpenCode v2.3.2's source, not yet checked live</td>
+</tr>
+<tr>
+<td>OpenCode: an edit</td>
+<td>no: its prompt</td>
+<td>The request names the file, not the change. Its prompt shows the change. On a call it takes a tap, never a spoken yes</td>
+</tr>
+<tr>
+<td>OpenCode: a shell command</td>
+<td>no: its prompt</td>
+<td>The request names only the parts OpenCode checks (<code>export</code>, <code>cd</code> and the like are left out), and not its folder. On a call Pointe reads the whole command and folder from the tool call that asked; without it the parts are shown as parts and the card says the whole command is only in OpenCode's prompt. A tap there still approves the whole command, so look at OpenCode's prompt first, or answer there. That read is not yet checked live, so with no call its prompt keeps it, and on a call it takes a tap, never a spoken yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>With no call, nothing else follows a Codex or OpenCode session, so Pointe runs a watcher for each joined one that only
+brings its permission requests (<code>watch_approvals</code> in <code>pointe/harnesses/codex.py</code> and <code>opencode.py</code>): no record, no
+report, nothing a model reads, no paid call. It runs while <code>approvals.hold</code> is <code>present</code> and <code>approvals</code> is not
+<code>terminal</code>, and stops when a call or a night shift follows the session; a request it already brought stays held. A
+request Pointe let go (no screen, or its deadline) is not offered again until a call starts. The deadline is 600
+seconds for both, as on a call. When Codex's daemon restarts (it updates itself), its requests are numbered anew: a
+card from before closes ("that request is gone: Codex restarted"), a tap on it is refused, and an answer only ever goes
+back on the connection its request came on.</p>
+<p>For Codex this keeps Pointe subscribed to the thread while it is joined, as a call did: Codex then names Pointe as the
+thread's client in its own hooks and plugin checks for later turns (<a href="../../harnesses/#codex-cli-pointeharnessescodexpy">harnesses</a>).</p>
+<p>For Claude Code, Pointe watches the file the hook names (Claude Code moves a session to a new file on <code>/clear</code> and
+<code>/resume</code>), with or without a call: an answer in its own dialog lets Pointe go at once. Pointe finds the request's own
+tool call in that file, and only that tool's result counts as the answer. For every agent, a tap that comes after an answer at its own prompt, before Pointe looked again, is refused
+("it was answered in its terminal") and nothing is delivered. The same holds for a tap after Claude Code's hook
+dropped, on a call too: 0.12 tried to deliver it, now it gets 409.</p>
+<p>A subagent's request (the Task or Agent tool) is not held with no call: the subagent runs in the background, and its
+dialog is not drawn in the main view (it is under "↓ to manage"), so it stays with its terminal, as before. Claude
+Code names such a request in its hook (<code>agent_id</code>) from 2.1.69; an older Claude Code is not held at all.</p>
+<p>Limits:</p>
+<ul>
+<li>
+<p>When Pointe cannot find the request's own tool call in the file (an input written differently there), any change
+  counts: a step of the same turn, or a subagent's result, written while the request waits then lets it leave Pointe
+  early, and it is answered in its terminal.</p>
+</li>
+<li>
+<p>Several requests at once (tools run in parallel): the second waits its turn behind the first, and is held and shown
+  once the first is answered; the first tool's result is not its answer. A Codex or OpenCode request that waits its
+  turn stays at its own prompt meanwhile, and an answer there takes it out of the line.</p>
+</li>
+<li>
+<p>An OpenCode TUI in auto-accept (<code>opencode --auto</code>) answers each request itself as it comes: Pointe lets go at once.</p>
+</li>
+<li>A No from Pointe to an OpenCode request also rejects the other requests of the same step that wait at OpenCode's
+  prompt (OpenCode does this itself).</li>
+</ul>
+<h2 id="for-screens-and-scripts">For screens and scripts</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /voice/presence</code></td>
+<td><code>{surface: "page" \| "mac" \| "phone", foreground: true \| false, id}</code>. Returns <code>{live, hold, hold_for_phone}</code></td>
+</tr>
+<tr>
+<td><code>GET /voice/inbox?since=&lt;epoch seconds&gt;</code></td>
+<td><code>since</code>, <code>done</code> (<code>[{session, machine, source, turns, first_at, last_at}]</code>), <code>epoch</code>, <code>seq</code>; and, for <code>pointe inbox</code>, <code>needs_you</code> (each with <code>n</code>, <code>kind</code>, <code>trust</code>, <code>item</code>, <code>action_digest</code>, <code>session</code>, <code>title</code>, <code>at</code>; a held one adds <code>request_id</code>, <code>request</code>, <code>note</code>, <code>can_approve</code>, <code>can_deny</code>, <code>why</code>; a reported one <code>words</code>, and an agent's question through <code>pointe mcp</code> also <code>question</code> and <code>notice</code>), <code>working</code> (<code>[{session}]</code>) and <code>presence</code></td>
+</tr>
+<tr>
+<td><code>GET /voice/status</code></td>
+<td>gains <code>presence</code> <code>{live, hold, hold_for_phone}</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Answer a held item with <code>POST /voice/approve {session, request_id, decision, action_digest}</code>, as a tap does.</p>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/inbox.md">docs/features/inbox.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../session-tones/"><span class="pg-small">Previous</span>Session tones</a><a class="dx-next" href="../approvals-record/"><span class="pg-small">Next</span>Approvals record</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#use-it">Use it</a></li>
+<li class="dx-l2"><a href="#what-it-shows">What it shows</a></li>
+<li class="dx-l2"><a href="#held-and-reported-never-share-a-card">Held and reported never share a card</a></li>
+<li class="dx-l2"><a href="#the-answer-names-what-it-answers">The answer names what it answers</a></li>
+<li class="dx-l2"><a href="#keys">Keys</a></li>
+<li class="dx-l2"><a href="#mac-menu-specifics">Mac menu specifics</a></li>
+<li class="dx-l2"><a href="#on-the-command-line">On the command line</a></li>
+<li class="dx-l2"><a href="#hold-without-a-call">Hold without a call</a></li>
+<li class="dx-l3"><a href="#which-agents-and-why">Which agents, and why</a></li>
+<li class="dx-l2"><a href="#for-screens-and-scripts">For screens and scripts</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../../">Pointe</a>
+      <a href="../../">Docs</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

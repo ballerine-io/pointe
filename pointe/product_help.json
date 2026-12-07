@@ -162,7 +162,7 @@
     "ווידג'ט",
     "בלי לפתוח את האפליקציה"
    ],
-   "how": "Add the Talk to Pointe control to Control Center, the Lock Screen or the Action button (iPhone Settings, Action Button, Controls), or its widget to the Home Screen. One press opens Pointe talking to the orchestrator, calling your Mac first if no call is up; press again or tap the mic to send. A locked iPhone asks you to unlock first. A press never approves.",
+   "how": "Add the Talk to Pointe control to Control Center, the Lock Screen or the Action button (iPhone Settings, Action Button, Controls), or its widget to the Home Screen. One press opens Pointe on All sessions, talking, calling your Mac first if no call is up; press again or tap the mic to send. A locked iPhone asks you to unlock first. A press never approves.",
    "about": "Nothing leaves the Mac unless you hold the key or the button",
    "iphone": [
     "Settings (••• at the top) → Talk from outside the app"
@@ -732,8 +732,8 @@
     "מצב פגישה",
     "לרשום הערות"
    ],
-   "how": "Meeting mode sits in and takes notes, and stays quiet unless you let it speak. Nothing is sent to a session during it.",
-   "about": "Notes, lookups and a raised hand in a meeting, with consent and no sends",
+   "how": "Meeting mode sits in and takes notes, and stays quiet unless you let it speak. Nothing is sent to a session during it. Off on a new install: turn it on in Settings, Labs, Meeting mode.",
+   "about": "Notes, lookups and a raised hand in a meeting, with consent and no sends; in Labs",
    "iphone": [
     "Start a meeting button at the top",
     "Settings (••• at the top) → Meeting settings"
@@ -768,8 +768,8 @@
     "תאתגר אותי",
     "תתקוף את זה"
    ],
-   "how": "Challenge argues against your plan one objection at a time and sends nothing; \"verdict\" ends it.",
-   "about": "The voice argues against your plan, grounded in your sessions, and cannot send",
+   "how": "Challenge argues against your plan one objection at a time and sends nothing; \"verdict\" ends it. Off on a new install: turn it on in Settings, Labs, Challenge me.",
+   "about": "The voice argues against your plan, grounded in your sessions, and cannot send; in Labs",
    "iphone": [
     "Settings (••• at the top) → Challenge / End challenge"
    ],
@@ -783,6 +783,39 @@
     "challenge me",
     "verdict"
    ]
+  },
+  {
+   "id": "labs",
+   "title": "Labs: meeting mode, people on this machine, challenge me",
+   "ask": [
+    "labs",
+    "turn on meeting mode",
+    "turn on challenge",
+    "where is meeting mode",
+    "where is challenge",
+    "no start a meeting button",
+    "no invite a person",
+    "enable meeting mode",
+    "מעבדה",
+    "להפעיל מצב פגישה"
+   ],
+   "how": "Settings, Labs has three switches, each off on a new install: Meeting mode, People on this machine and Challenge me. Turn one on there, on the computer's own Pointe page or in the app, or with pointe labs on and its name. Turning one off ends nothing that runs and keeps the people already invited.",
+   "iphone": [
+    "Settings (••• at the top) → Meeting mode",
+    "Settings (••• at the top) → People on this machine",
+    "Settings (••• at the top) → Challenge me"
+   ],
+   "iphone_note": "In the Labs section.",
+   "page": [
+    "Settings → Labs"
+   ],
+   "page_note": "On the computer's own page; a page opened from elsewhere shows them without the switch.",
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Meeting mode",
+    "Settings (••• at the top, or ⌘,) → People on this machine",
+    "Settings (••• at the top, or ⌘,) → Challenge me"
+   ],
+   "mac_note": "In the Labs section."
   },
   {
    "id": "drive",
@@ -970,7 +1003,7 @@
     "נוטיפיקציות"
    ],
    "how": "Alerts tell you when a session needs you; Approve from notifications adds Approve on the iPhone and Apple Watch.",
-   "about": "A session needs you: the watch taps, the desktop notifies",
+   "about": "A session needs you: the iPhone and its mirrored watch alert, the desktop notifies",
    "iphone": [
     "Settings (••• at the top) → Alerts"
    ],
@@ -1134,8 +1167,10 @@
   },
   {
    "id": "routing-mode",
-   "title": "Orchestrator or session mode",
+   "title": "All sessions or one session",
    "ask": [
+    "all sessions mode",
+    "one session mode",
     "orchestrator mode",
     "session mode",
     "routing mode",
@@ -1146,21 +1181,21 @@
     "מצב סשן",
     "אורקסטרייטור"
    ],
-   "how": "Orchestrator mode sends each request to the session it is about; session mode sends everything to the active session, unless you name another (then it goes there, and the focus moves with it), and speaks only about it: the other sessions' news waits as a count on the screen until you go back to orchestrator mode or ask \"anything from the others?\".",
+   "how": "All sessions sends each request to the session it is about; One session sends everything to the active session, unless you name another (then it goes there, and the focus moves with it), and speaks only about it: the other sessions' news waits as a count on the screen until you go back to all sessions or ask \"anything from the others?\".",
    "iphone": [
-    "Sessions button at the bottom → Orchestrator / Session",
+    "Sessions button at the bottom → All sessions / One session",
     "Settings (••• at the top) → Sessions and mode"
    ],
    "page": [
-    "Orchestrator / Session in the Sessions panel on the left"
+    "All sessions / One session in the Sessions panel on the left"
    ],
    "mac": [
-    "the sessions column on the left (in a narrow window, the Sessions button at the bottom) → Orchestrator / Session",
+    "the sessions column on the left (in a narrow window, the Sessions button at the bottom) → All sessions / One session",
     "Settings (••• at the top, or ⌘,) → Sessions and mode"
    ],
    "voice": [
-    "orchestrator mode",
-    "session mode"
+    "all sessions mode",
+    "one session mode"
    ],
    "tool": "set_mode"
   },
@@ -1503,7 +1538,7 @@
     "להזמין מישהו",
     "להזמין אדם"
    ],
-   "how": "Invite a person, type their name, and choose whether they can talk to the sessions or only watch. Send them the line it shows: it works once, for ten minutes. Or run pointe people invite with the name. A person you invite can make this machine's agents run commands as its account.",
+   "how": "Invite a person, type their name, and choose whether they can talk to the sessions or only watch. Send them the line it shows: it works once, for ten minutes. Or run pointe people invite with the name. A person you invite can make this machine's agents run commands as its account. Off on a new install: turn it on in Settings, Labs, People on this machine.",
    "iphone": [
     "Settings (••• at the top) → Machines"
    ],
@@ -1813,6 +1848,28 @@
    ]
   },
   {
+   "id": "iphone-menu-agents-in-your-call",
+   "title": "Agents in your call",
+   "ask": [
+    "agents in your call"
+   ],
+   "how": "",
+   "iphone": [
+    "Settings (••• at the top) → Agents in your call"
+   ]
+  },
+  {
+   "id": "iphone-menu-connect-an-agent",
+   "title": "Connect an agent",
+   "ask": [
+    "connect an agent"
+   ],
+   "how": "",
+   "iphone": [
+    "Settings (••• at the top) → Connect an agent"
+   ]
+  },
+  {
    "id": "iphone-menu-pair-a-machine",
    "title": "Pair a machine",
    "ask": [
@@ -1879,6 +1936,28 @@
    ]
   },
   {
+   "id": "mac-menu-agents-in-your-call",
+   "title": "Agents in your call",
+   "ask": [
+    "agents in your call"
+   ],
+   "how": "",
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Agents in your call"
+   ]
+  },
+  {
+   "id": "mac-menu-connect-an-agent",
+   "title": "Connect an agent",
+   "ask": [
+    "connect an agent"
+   ],
+   "how": "",
+   "mac": [
+    "Settings (••• at the top, or ⌘,) → Connect an agent"
+   ]
+  },
+  {
    "id": "mac-menu-exit-demo",
    "title": "Exit demo",
    "ask": [
@@ -1926,7 +2005,6 @@
     "Never approve for the whole session": [],
     "Sessions and mode": [],
     "Machines": [],
-    "Agents": [],
     "Phone": [],
     "Start a meeting": [],
     "The meeting that ended": [],
@@ -1934,6 +2012,9 @@
     "Night shift": [],
     "End challenge": [],
     "Challenge": [],
+    "Agents in your call": [],
+    "Connect an agent": [],
+    "Agents": [],
     "Briefing settings": [],
     "Meeting settings": [],
     "Alerts": [],
@@ -1943,6 +2024,9 @@
     "Conflict alarm": [],
     "Show while it says": [],
     "About": [],
+    "Meeting mode": [],
+    "People on this machine": [],
+    "Challenge me": [],
     "Exit demo": []
    },
    "switch": [
@@ -1979,8 +2063,8 @@
    ],
    "sessions": [
     "Sessions",
-    "Orchestrator",
-    "Session",
+    "All sessions",
+    "One session",
     "New session",
     "Add sessions",
     "Disconnect"
@@ -2026,13 +2110,15 @@
     "Never approve for the whole session": [],
     "Sessions and mode": [],
     "Machines": [],
-    "Agents": [],
     "Start a meeting": [],
     "The meeting that ended": [],
     "Briefing": [],
     "Night shift": [],
     "End challenge": [],
     "Challenge": [],
+    "Agents in your call": [],
+    "Connect an agent": [],
+    "Agents": [],
     "Briefing settings": [],
     "Meeting settings": [],
     "Alerts": [],
@@ -2044,6 +2130,9 @@
     "Suggest Drive mode in the car": [],
     "About": [],
     "Pair a machine": [],
+    "Meeting mode": [],
+    "People on this machine": [],
+    "Challenge me": [],
     "Exit demo": [],
     "Unpair this phone": []
    },
@@ -2083,8 +2172,8 @@
    ],
    "sessions": [
     "Sessions",
-    "Orchestrator",
-    "Session",
+    "All sessions",
+    "One session",
     "New session",
     "Add sessions",
     "Disconnect"
@@ -2116,7 +2205,7 @@
      "Cancel the code"
     ],
     "Agents": [
-     "Agents (Labs): OpenClaw, Hermes and other agents in your call",
+     "Agents: OpenClaw, Hermes and other agents in your call",
      "Connect an agent",
      "Name",
      "Address",
@@ -2209,6 +2298,7 @@
      "Light",
      "Dark"
     ],
+    "Labs": [],
     "About": []
    },
    "dock": [
@@ -2233,8 +2323,8 @@
     "Mode",
     "Sessions",
     "Recent requests",
-    "Orchestrator",
-    "Session",
+    "All sessions",
+    "One session",
     "New session",
     "Add sessions",
     "Night shift",

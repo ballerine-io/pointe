@@ -693,6 +693,7 @@ def test_a_remote_turns_final_message_is_not_checked_against_files_on_this_mac(t
         with mirror.open("a") as f:
             f.write(json.dumps({"type": "assistant", "message": {"stop_reason": "end_turn", "content": [
                 {"type": "text", "text": "I checked pricing.py and it is fine."}]}}) + "\n")
+            f.write(json.dumps({"type": "system", "subtype": "turn_duration", "durationMs": 1}) + "\n")  # the turn's end
         for _ in range(30):
             if fed:
                 break

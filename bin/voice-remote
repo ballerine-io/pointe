@@ -51,6 +51,6 @@ CNF
     [ -f "$STATE/remote.json" ] || { echo "run: voice-remote setup <hostname>" >&2; exit 1; }
     HOST="$(sed -n 's/.*"host": "\([^"]*\)".*/\1/p' "$STATE/remote.json")"
     echo "https://$HOST:7443/voice?pair=$(cat "$STATE/remote_token")" ;;
-  off) BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; exec "$BIN/pointe" pair off ;;  # one place revokes
+  off) BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"; exec "$BIN/pointe" pair off ;;  # one place revokes
   *) sed -n '2,5p' "$0" >&2; exit 2 ;;
 esac

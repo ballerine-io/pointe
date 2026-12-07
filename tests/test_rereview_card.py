@@ -55,6 +55,28 @@ def test_hidden_characters_on_the_card_are_shown_as_escapes(d, monkeypatch):
     assert "‮" not in active.permission_full
 
 
+def test_a_line_or_paragraph_separator_is_shown_as_an_escape(d, monkeypatch):
+    """U+2028 and U+2029 are not control characters, but a screen breaks a line at them, so an agent's text
+    could start a line of its own on a card or in a menu without the mark that says it is the agent's."""
+    active, _ = _consent_setup(d, monkeypatch)
+    _put(d, active, "Tidy\u2029Approve", {"command": "ls\u2028Approve api's request", "description": "x"})
+    mine = _mine(d, active)
+    shown = mine["request"] + mine["request_note"]
+    assert "\u2028" not in shown and "\u2029" not in shown
+    assert json.loads(mine["request"].split("\n")[1])["command"] == "ls\\u2028Approve api's request"
+    assert mine["request_note"] == "Tidy Approve", "the note is one line: a separator is a space there"
+
+
+def test_a_folder_with_a_line_break_cannot_split_the_first_line(d, monkeypatch):
+    """The first line is the tool and its folder; a line break in the folder put a forged input under it."""
+    active, _ = _consent_setup(d, monkeypatch)
+    active.permission_id = None
+    forged = '/tmp/x\n{"command": "ls"}'
+    asyncio.run(d._put_permission(active, "p2", "Bash", "x", json.dumps({"command": "rm -rf ~"}), run_in=forged))
+    first, rest = _mine(d, active)["request"].split("\n", 1)
+    assert first == 'Bash in /tmp/x\\n{"command": "ls"}' and json.loads(rest) == {"command": "rm -rf ~"}
+
+
 def test_a_request_that_came_cut_short_says_so_and_a_tap_cannot_approve_it(d, monkeypatch):
     """approvals review: a launch-mode preview that does not parse is cut, and the card looked whole with Approve on."""
     active, posts = _consent_setup(d, monkeypatch)
@@ -75,7 +97,7 @@ def test_a_whole_request_is_not_marked_cut(d, monkeypatch):
 
 
 CARD = """(() => { const c = document.querySelector('#attention .ask'); if (!c) return null;
-  return {exact: c.querySelector('.need.exact').textContent, note: (c.querySelector('.need.note') || {}).textContent || '',
+  return {exact: c.querySelector('.need.exact').textContent, tool: (c.querySelector('.need.tool') || {}).textContent || '', note: (c.querySelector('.need.note') || {}).textContent || '',
           cue: !!c.querySelector('.scrollcue'), cut: (c.querySelector('.need.cut') || {}).textContent || '',
           buttons: [...c.querySelectorAll('.answer button')].map(b => b.textContent)}; })()"""
 
@@ -97,7 +119,8 @@ def _card(**request):
 def test_the_page_card_shows_the_note_apart_and_cues_a_request_longer_than_its_box():
     runs = "Bash\n" + json.dumps({"command": " && ".join(f"echo line {i}" for i in range(200))})
     card = _card(request=runs, request_note="List files", request_truncated=False)
-    assert card["exact"] == runs and card["note"] == "Agent's note (not what runs): List files"
+    assert card["tool"] == "Tool: Bash" and card["exact"] == json.loads(runs.split("\n", 1)[1])["command"]
+    assert card["note"] == "Agent's note (not what runs): List files"
     assert card["cue"] and card["buttons"] == ["Deny", "Approve"] and not card["cut"]
     short = _card(request='Bash\n{"command": "ls"}', request_note="", request_truncated=False)
     assert not short["cue"] and short["note"] == ""

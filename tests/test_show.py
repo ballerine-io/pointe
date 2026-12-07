@@ -19,7 +19,7 @@ import pytest
 
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_orchestrator import _entry, add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
+from test_orchestrator import TURN_DURATION_ENTRY, _entry, add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
 import artifacts  # noqa: E402
 from fake_secrets import fake  # noqa: E402
@@ -165,7 +165,7 @@ def test_the_follower_collects_a_claude_code_turn(d, tmp_path):
 
     lines = [_entry("assistant", [use("t1", "Bash", command="pytest -q")]),
              _entry("user", [result("t1", "1 failed")]),
-             _entry("assistant", [{"type": "text", "text": "One test fails."}], "end_turn")]
+             _entry("assistant", [{"type": "text", "text": "One test fails."}], "end_turn"), json.dumps(TURN_DURATION_ENTRY) + "\n"]
 
     async def scenario():
         from sessions import follow_transcript
@@ -240,6 +240,21 @@ def test_the_opencode_mirror_carries_test_output_and_edited_files(tmp_path):
 def test_hidden_and_secret_looking_paths_are_refused(tmp_path, name):
     root = repo(tmp_path)
     assert artifacts.refused(str(root / name), str(root))
+
+
+@pytest.mark.parametrize("name", ["tokens.txt", "github_token", "auth.json", "auth.yaml", "oauth.toml", "htpasswd",
+                                  "prod.tfstate", "terraform.tfstate.backup", "prod.tfvars", "config/gh/auth.yml"])
+def test_token_auth_and_infrastructure_state_files_are_refused(tmp_path, name):
+    """A bare 40-hex token in tokens.txt, auth.json, htpasswd and a Terraform state file
+    were shown whole and unmasked, on the page and, with show.on_phone, on the phone."""
+    root = repo(tmp_path)
+    assert artifacts.refused(str(root / name), str(root)), name
+
+
+@pytest.mark.parametrize("name", ["auth.py", "auth_service.ts", "author.md", "oauth/flow.go"])
+def test_code_about_authentication_is_still_shown(tmp_path, name):
+    root = repo(tmp_path)
+    assert artifacts.refused(str(root / name), str(root)) is None, name
 
 
 def test_outside_the_project_a_dotdot_and_a_symlink_out_are_refused(tmp_path):

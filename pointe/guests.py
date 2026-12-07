@@ -358,6 +358,8 @@ class HostSide:
         self.people = People(state_dir / "people.json")
         self.invites = Invites(monotonic)
         self.invite_grant, self.invite_of = "send", None
+        # Why a person may not be invited now (Settings, Labs: daemon.py sets it); a machine of one's own always may.
+        self.labs_refusal: Callable[[], str | None] = lambda: None
         self.links = nodelink.Links()
         self.live: dict[str, Link] = {}
         self.offline_since: dict[str, float] = {p: clock() for p in self.people.people}
@@ -567,6 +569,16 @@ class HostSide:
         return {"code": code, "link": self.invites.link, "svg": qr(self.invites.link), "expires_in": INVITE_SECS,
                 "name": name, "grant": grant}
 
+    def person_refusal(self, of: str | None) -> str | None:
+        """Why the invite out may not add a person now (Settings, Labs); a machine of one's own, or another voice of a
+        person already invited, always may."""
+        return None if self.invite_grant == "mine" or of is not None else self.labs_refusal()
+
+    def end_person_invite(self) -> None:
+        """People turned off: a code shown for a person stops working; one for a machine of one's own stays."""
+        if self.invites.outstanding and self.person_refusal(self.invite_of) is not None:
+            self.invites.cancel()
+
     def invite_status(self) -> dict | None:
         status = self.invites.status()
         if not status:
@@ -587,6 +599,9 @@ class HostSide:
             return refused if refused[0] == 429 else (403, NO_SUCH_INVITE)
         name = " ".join(str(invites.name or "").split())
         of = getattr(self, "invite_of", None)
+        if self.person_refusal(of) is not None:  # People turned off in Labs after the code was shown
+            invites.cancel()  # the invitee hears what any dead code says: the owner's Settings are not theirs
+            return 403, NO_SUCH_INVITE
         same = self.people.get(of) if of else None
         problem = None if same is not None and same["name"].lower() == name.lower() else self.name_problem(name)
         if problem:
@@ -1014,10 +1029,8 @@ class HostSide:
         if session.machine or not self.people.people or (
                 self.settings["approve"] == "off" and not any(self.mine(p) for p in self.people.people.values())):
             return False  # with people's approvals off, only the owner's own other voices are offered it
-        readable = spoken = None
-        if isinstance(tool_input, dict):
-            readable = guards.readable_request(tool_name, tool_input, session.cwd, run_in)
-            spoken = readable or guards.verbatim_request(tool_name, tool_input)
+        readable, spoken = guards.read_outs(tool_name, tool_input, session.cwd, run_in, isinstance(tool_input, dict) and
+                                            harnesses.of(session).shows_everything(tool_name, tool_input))
         now = self._clock()
         shown = precise_mask(preview or json.dumps(tool_input if isinstance(tool_input, dict) else {}, ensure_ascii=False))
         frame = {"t": "permission.request", "id": session.id, "request_id": request_id, "tool": tool_name,
@@ -1429,8 +1442,8 @@ class HostSide:
             proc = None
             try:
                 proc = await asyncio.create_subprocess_exec(
-                    "git", "-C", session.cwd, "ls-files", stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.DEVNULL, env=childenv.child_env())
+                    *childenv.git_argv("-C", session.cwd, "ls-files"), stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.DEVNULL, env=childenv.git_env())
                 out, _ = await asyncio.wait_for(proc.communicate(), 5)
             except (OSError, asyncio.TimeoutError):
                 return
@@ -1558,6 +1571,8 @@ def install(app, host: HostSide, link: Callable[[str, str], str] | None = None, 
         grant = body.get("grant", "send")
         if grant not in GRANTS:
             return PlainTextResponse(GRANT_PROBLEM, status_code=409)
+        if grant != "mine" and body.get("another_voice") is not True and (why := host.labs_refusal()):
+            return PlainTextResponse(why, status_code=409)
         same = host.people.by_name(name) if body.get("another_voice") is True else None
         if body.get("another_voice") is True and same is None:
             return PlainTextResponse(f"Nobody called {name} is on this machine yet: invite them first.", status_code=409)

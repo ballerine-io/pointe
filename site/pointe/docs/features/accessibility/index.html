@@ -63,6 +63,7 @@
 <li><a href="../../phone/twingate/">Connect over Twingate</a></li>
 <li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -88,7 +89,7 @@
 <li><a href="../briefings/">Audio briefings</a></li>
 <li><a href="../brain-dump/">Brain dump</a></li>
 <li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
-<li><a href="../alerts/">Wrist approvals and desktop alerts</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
 <li><a href="../show-while-it-says/">Show while it says</a></li>
 <li><a href="../whisper-mode/">Whisper mode</a></li>
 <li><a href="../mute/">Mute</a></li>
@@ -98,6 +99,7 @@
 <li><a href="../addressed-speech/">Only when I say Pointe</a></li>
 <li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
 <li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../inbox/">Inbox</a></li>
 <li><a href="../approvals-record/">Approvals record</a></li>
 <li><a href="./" aria-current="page">Accessibility</a></li>
 <li><a href="../conflict-alarm/">Conflict alarm</a></li>
@@ -117,6 +119,7 @@
 <li><a href="../../contributing/">Contributing</a></li>
 <li><a href="../../releasing/">Releasing</a></li>
 <li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
 </details>
 </nav>
@@ -130,7 +133,7 @@ the Mac, and which test keeps it.</p>
 <p>Every control of the call screen has a name VoiceOver (or a browser's screen reader) can say: the microphone, mute,
 skip, the mode switch above the mic, the bottom bar, the session chips and rows, the request's Approve and Deny, the
 composer and Settings. A button drawn as a symbol or as "×" or "•••" carries a name of words. The state line is one
-element, read as "Thinking…, Orchestrating 3 sessions", and the page says it again when it changes (<code>role="status"</code>).
+element, read as "Thinking…, 3 sessions", and the page says it again when it changes (<code>role="status"</code>).
 A session's agent is read as "runs on Codex".</p>
 <p>VoiceOver speaks through the same speaker as Pointe. Pointe does not lower its voice for VoiceOver and VoiceOver does
 not wait for Pointe: with both on, mute Pointe (the button beside the state line) and read the conversation, which
@@ -205,6 +208,17 @@ on a Pointe screen moves by itself and no change is animated:</p>
 </tbody>
 </table></div>
 <p>A haptic on the iPhone always comes with a change on the screen: it is attached to that change.</p>
+<h2 id="a-keyboard-other-languages-contrast">A keyboard, other languages, contrast</h2>
+<p>On the page every control is reached with Tab, in the order it is drawn, and the one that has the focus wears a
+2-pixel ring of the accent colour (3:1 or more on every surface, in both themes). The first Tab offers "Skip to main
+content", past the sessions. A sheet opened with Enter takes the focus, Tab stays inside it, and Escape closes it and
+puts the focus back on the button that opened it. Headings go from the page's name (h1) to its sections (h2) to their
+parts (h3). The conversation's live region says each new line once; the state line says the call's own changes.</p>
+<p>Hebrew and Arabic run right to left wherever a name, a question or a line of the conversation shows: each such text
+takes its direction from its first letter (<code>dir="auto"</code>), so its punctuation stays at its end. A sentence of
+Pointe's that carries such a name ("<name> needs approval", "Sent to <name>") stays left to right, with the name
+isolated inside it (<code>&lt;bdi&gt;</code>), so the English never runs backwards around it.</p>
+<p>Text is 4.5:1 or more over what it sits on (3:1 when large), in the light and the dark theme.</p>
 <h2 id="large-text">Large text</h2>
 <p>The iPhone app follows Dynamic Type: the state line grows up to the second accessibility size and wraps to as many
 lines as it needs, with the mute button beside it and the microphone still in reach. The page is whole at 320 CSS pixels wide (a
@@ -235,6 +249,10 @@ setting of its own; it follows the window's size.</p>
 <td>The page: names, no running animation with reduced motion, the state line at 320 pixels; every Swift animation goes through Motion.swift; every sound has a row above</td>
 <td><code>tests/test_accessibility.py</code></td>
 </tr>
+<tr>
+<td>The page, every screen, sheet and Settings section at 390 and 1440 pixels in both themes: contrast, names, one main, headings, the Tab order, rings, sheets by keyboard, the skip link, right-to-left text, the live regions</td>
+<td><code>tests/test_page_a11y.py</code> (probes: <code>tests/a11y_probes.py</code>)</td>
+</tr>
 </tbody>
 </table></div>
 <h2 id="not-done">Not done</h2>
@@ -244,7 +262,7 @@ setting of its own; it follows the window's size.</p>
   and read sensibly; they do not check the order of a long session or how it feels beside Pointe's own voice.</p>
 </li>
 <li>
-<p>Sheets other than the call screen (Settings, Sessions, Night shift, Meeting) were not walked control by control.</p>
+<p>The sweep walks every sheet by Tab and checks its names, but not that each one's order matches how it reads.</p>
 </li>
 <li>The Mac app does not scale its text.</li>
 <li>
@@ -265,6 +283,7 @@ setting of its own; it follows the window's size.</p>
 <li class="dx-l2"><a href="#a-screen-reader">A screen reader</a></li>
 <li class="dx-l2"><a href="#reduce-motion">Reduce Motion</a></li>
 <li class="dx-l2"><a href="#every-sound-has-something-to-see">Every sound has something to see</a></li>
+<li class="dx-l2"><a href="#a-keyboard-other-languages-contrast">A keyboard, other languages, contrast</a></li>
 <li class="dx-l2"><a href="#large-text">Large text</a></li>
 <li class="dx-l2"><a href="#the-tests">The tests</a></li>
 <li class="dx-l2"><a href="#not-done">Not done</a></li>

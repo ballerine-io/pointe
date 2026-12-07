@@ -66,6 +66,16 @@ class ThereMac(PeopleMac):
         self.there_refusal: tuple[int, str] | None = None
         self.settings_refused = False
         self.asked: list[str] = []  # the query of each GET /voice/new-session
+        self.made = time.time()  # on_page makes the stub as the test built its status
+
+    async def _status(self, request):
+        """The asked-first clock starts when the page first reads the status, as on a Mac whose request the page has just
+        opened on: Chrome's launch, seconds on a busy runner, does not use up asking()'s 14 s before the card is read."""
+        if not self.status_hits:
+            for row in self.status["sessions"]:
+                if (row.get("asked") or {}).get("until"):
+                    row["asked"]["until"] += time.time() - self.made
+        return await super()._status(request)
 
     def start_machines(self) -> list[dict]:  # daemon._start_machines
         return [{"name": "studio", "here": True, "available": True, "why": None},
@@ -175,7 +185,7 @@ def test_a_prompt_avi_is_asked_first_for_counts_down_and_offers_approve_only_whe
         return out, posts(stub, "/voice/approve")
     got, sent = asyncio.run(on_page(asking(with_avi(), "billing", "Avi", False), steps))
     waits = got["waits"]
-    assert waits["what"] == "billing · avi-box needs approval" and waits["request"] == REQUEST and waits["buttons"] == []
+    assert waits["what"] == "billing · avi-box needs approval" and waits["request"] == "npm test" and waits["buttons"] == []
     seconds = lambda line: int(re.fullmatch(r"Avi is asked first · (\d+) s", line).group(1))  # noqa: E731
     assert 11 <= seconds(waits["asked"]) <= 15 and seconds(got["later"]) < seconds(waits["asked"]) and got["role"] == "status"
     assert got["title"] == "Pointe" and got["hot"] is False

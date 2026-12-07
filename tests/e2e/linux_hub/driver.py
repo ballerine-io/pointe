@@ -210,6 +210,33 @@ async def hub_and_page(run: Run, browser: Browser) -> None:
     run.check(await run.js("document.getElementById('list') !== null"), "the hub's page opens in headless Chrome")
 
 
+async def labs_from_the_terminal(run: Run) -> None:
+    """Settings, Labs from a terminal (pointe/labs.py), for a hub with no screen of its own. This hub had a call before
+    (first-hello), so all three start on; `pointe labs off` and `on` move one, and the page follows."""
+    on = {"meeting": True, "people": True, "challenge": True}
+    run.check(run.status().get("labs") == on, "a hub that had a call keeps meeting mode, people and challenge on",
+              str(run.status().get("labs")))
+    pointe = [str(run.tree / "bin" / "pointe"), "labs"]
+
+    async def cli(*args):
+        return await asyncio.to_thread(subprocess.run, [*pointe, *args], env=run.hub_env(), capture_output=True,
+                                       text=True, timeout=300)
+    listed = await cli()
+    run.check(listed.returncode == 0 and "meeting    on   Meeting mode" in listed.stdout, "`pointe labs` lists them",
+              (listed.stdout + listed.stderr)[-1500:])
+    off = await cli("off", "meeting")
+    run.check(off.returncode == 0 and "Meeting mode is off." in off.stdout, "`pointe labs off meeting` turns it off",
+              (off.stdout + off.stderr)[-1500:])
+    await run.until("the status has meeting mode off", lambda: (run.status().get("labs") or {}).get("meeting") is False)
+    await run.page_has("the page hides meeting mode", "document.body.classList.contains('nolab-meeting')")
+    back = await cli("on", "meeting")
+    run.check(back.returncode == 0 and "Meeting mode is on." in back.stdout, "`pointe labs on meeting` turns it on",
+              (back.stdout + back.stderr)[-1500:])
+    await run.until("the status has meeting mode on", lambda: (run.status().get("labs") or {}).get("meeting") is True)
+    await run.page_has("the page shows meeting mode again", "!document.body.classList.contains('nolab-meeting')")
+    print("PASS Labs: `pointe labs off meeting` and `on meeting` move the setting, and the page follows", flush=True)
+
+
 async def connect(run: Run) -> None:
     await run.click("#connectbtn")
     await run.until("/voice/status says a call is up", lambda: run.status().get("connected"))
@@ -246,7 +273,8 @@ def join_session(run: Run, name: str, state: Path, port: int) -> StandIn:
     config = run.work / f"{name}-claude"
     (config / "projects" / "p").mkdir(parents=True)
     session.transcript = config / "projects" / "p" / f"{session.id}.jsonl"
-    session.transcript.write_text(json.dumps({"type": "user", "message": {"content": "hi"}}) + "\n")
+    # A turn as Claude Code writes it, with its mode: with none, Pointe cannot tell the mode and asks for a receipt
+    session.transcript.write_text(json.dumps({"type": "user", "message": {"content": "hi"}, "permissionMode": "default"}) + "\n")
     joined = subprocess.run([str(run.tree / "bin" / "register-session"), "--name", name], cwd=session.cwd, stdin=subprocess.DEVNULL,
                             env={**run.env(state, port), "CLAUDE_CODE_SESSION_ID": session.id, "CLAUDE_PID": str(sleeper.pid),
                                  "CLAUDE_CONFIG_DIR": str(config), "CLAUDE_CODE_MESSAGING_SOCKET": str(session.socket),
@@ -318,12 +346,13 @@ def decision(done: subprocess.CompletedProcess) -> str:
 
 
 def exact(command: str) -> str:
-    """A Bash request as the card shows it and a scope holds it: the tool, then its input (the description is not what
-    runs, so it is not there)."""
+    """A Bash request as the status sends it and a scope holds it: the tool, then its input (the description is not what
+    runs, so it is not there). The card shows the tool on its own line and the command alone, as the inbox does."""
     return "Bash\n" + json.dumps({"command": command})
 
 
 CARD = "document.querySelector('.ask:not(.done) .need.exact')"
+CARD_TOOL = "document.querySelector('.ask:not(.done) .need.tool')"
 APPROVE = "document.querySelector('.ask:not(.done) .answer button.allow')"
 SCOPED = "document.querySelector('.ask.scoped')"
 
@@ -390,7 +419,8 @@ async def approvals(run: Run, shop: StandIn) -> None:
     command = "npm test -- --runInBand"
     task = hook(run, shop, command)
     card = await run.page_has("the request's card", f"{CARD}?.textContent || ''")
-    run.check(card == exact(command), "the card shows the request word for word", repr(card))
+    tool = await run.page_has("the request's tool", f"{CARD_TOOL}?.textContent || ''")
+    run.check(card == command and tool == "Tool: Bash", "the card shows the request word for word", repr((tool, card)))
     await run.until("the status has shop's request, word for word", lambda: any(
         s["name"] == "shop" and s.get("waiting") and s.get("request") == exact(command) for s in run.status()["sessions"]))
     await run.shot("card")
@@ -404,7 +434,7 @@ async def approvals(run: Run, shop: StandIn) -> None:
 
     command = "pytest -q tests/test_cart.py"
     task = hook(run, shop, command)
-    await run.page_has("the second request's card", f"({CARD}?.textContent || '') === {json.dumps(exact(command))}")
+    await run.page_has("the second request's card", f"({CARD}?.textContent || '') === {json.dumps(command)}")
     await read_out_done(run, "pytest")
     since = len(run.said())
     await run.heard("yes for this session")
@@ -432,7 +462,7 @@ async def approvals(run: Run, shop: StandIn) -> None:
     await run.until("the status has no scope after Stop", lambda: not scoped())
     await run.page_has("the scoped line is gone", f"!{SCOPED}")
     task = hook(run, shop, command)
-    await run.page_has("after Stop the same request is asked again", f"({CARD}?.textContent || '') === {json.dumps(exact(command))}")
+    await run.page_has("after Stop the same request is asked again", f"({CARD}?.textContent || '') === {json.dumps(command)}")
     await run.click(".ask:not(.done) .answer button.deny")
     done = await task
     run.check(decision(done) == "deny", "Deny on the page answers the hook: deny", decision(done))
@@ -519,9 +549,9 @@ async def agent_conversation(run: Run) -> None:
     agent.pieces = list(REPLY)
     runner, url = await serve(agent.app())
     try:
-        if not (run.status().get("agents_setting") or {}).get("on"):  # Labs, Agents: on by default since 0.11.2
+        if not (run.status().get("agents_setting") or {}).get("on"):  # Settings, Agents: on by default since 0.11.2
             await run.click("#agents-on")
-        await run.until("the status says agents are on (Labs)", lambda: (run.status().get("agents_setting") or {}).get("on"))
+        await run.until("the status says agents are on (Settings, Agents)", lambda: (run.status().get("agents_setting") or {}).get("on"))
         await run.page_has("the agents section opens", "!document.getElementById('agents-body').hidden")
         await run.page_has("the Connect an agent form", "!!document.getElementById('agent-add') && "
                            "[...document.getElementById('agent-kind').options].some(o => o.value === 'openai')")
@@ -613,6 +643,7 @@ async def main() -> None:
     try:
         async with Browser() as browser:
             await hub_and_page(run, browser)
+            await labs_from_the_terminal(run)
             await connect(run)
             await pair_node(run)
             sessions = await sessions_join(run)

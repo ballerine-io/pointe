@@ -15,6 +15,8 @@ enum PhoneCopy {
     static let unpairAllSure = "Unpair every phone?"
     static let rule = "Each phone has its own key. Connecting another phone keeps the ones already paired; Unpair signs out only that phone."
     static let how = "How should your phone reach this Mac?"
+    /// The page asks "Where will you use your phone?" (ui_phone_link.html); the sheet says its line.
+    static let whereLine = "Pointe runs no relay: on the same Wi-Fi your phone reaches this Mac at home; to use it anywhere, both need Tailscale."
     static let looking = "Looking for ways your phone can reach this Mac…"
     static let hostHint = "Or a name you set up (Twingate, a VPN)"
     static let check = "Check"
@@ -82,12 +84,14 @@ extension API {
         var check: RouteCheck? = nil
     }
 
-    /// `ok`: the route reaches this Mac's Pointe (true), does not (false), or this Mac cannot tell (nil).
+    /// `ok`: the route reaches this Mac's Pointe (true), does not (false), or this Mac cannot tell (nil). `state_label`:
+    /// the link's state in the words every surface uses (phone_check.STATES); nil from a Mac before it, or unknown.
     struct RouteCheck: Decodable, Equatable {
         let ok: Bool?
         let said: String
         let fix: String?
         let help: String?
+        var state_label: String? = nil
     }
 
     struct PhoneInviteState: Decodable, Equatable {
@@ -190,8 +194,11 @@ struct PhonePairing: Equatable {
         return false
     }
 
-    /// What the Mac's check of the route says beside the code: nothing when the route works.
+    /// What the Mac's check of the route says beside the code: a warning unless the route works.
     var warning: API.RouteCheck? { invite?.check?.ok == true ? nil : invite?.check }
+
+    /// The link's state over the check: "Connected" for a route that works.
+    var routeState: String? { invite?.check?.state_label }
 
     mutating func finish(done: String? = nil, problem: String? = nil) {
         invite = nil
@@ -220,6 +227,7 @@ struct RouteWarning: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if let state = check.state_label { Text(state).font(.brand(.callout, .semibold)).accessibilityIdentifier("phoneRouteState") }
             Label(check.said, systemImage: check.ok == false ? "exclamationmark.triangle.fill" : "questionmark.circle")
                 .foregroundStyle(check.ok == false ? Brand.accent : Brand.muted)
             if let fix = check.fix { Text(fix).foregroundStyle(Brand.muted) }
@@ -335,6 +343,7 @@ struct PhoneSheet: View {
             Text(PhoneCopy.how)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
+                Text(PhoneCopy.whereLine)
                 if let advice = pairing.routes?.advice, !advice.isEmpty { Text(advice) }
                 if pairing.pick?.new_certificate == true { Text(PhoneCopy.newCertificate) }
             }
@@ -353,6 +362,10 @@ struct PhoneSheet: View {
             VStack(spacing: 12) {
                 Text(PhoneCopy.scan).font(.brand(.callout)).foregroundStyle(Brand.muted)
                 if let warning = pairing.warning { RouteWarning(check: warning) }
+                else if let state = pairing.routeState {  // a route that works: its state, as on the page
+                    Label(state, systemImage: "checkmark.circle.fill").font(.brand(.callout, .semibold))
+                        .foregroundStyle(Brand.successText).accessibilityIdentifier("phoneRouteState")
+                }
                 if let link = pairing.invite?.link, let image = Self.qr(link) {
                     Image(nsImage: image).interpolation(.none).resizable().frame(width: 220, height: 220)
                         .padding(12).background(Color.white, in: RoundedRectangle(cornerRadius: 12))  // a code is read on white, in either theme

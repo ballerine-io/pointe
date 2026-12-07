@@ -135,24 +135,24 @@ public struct TalkActivityState: Codable, Hashable, Sendable {
 }
 
 /// The words, in the app's terms: "Talking · tap to send" is the call screen's line for an open press in Tap to talk
-/// (TalkStyle in PointeUI), "need you" its count of sessions waiting, "Hang up" its button. Keep each string on one line.
+/// (TalkStyle in PointeUI), "need you" its count of what waits (by item, as the inbox counts), "Hang up" its button. Keep each string on one line.
 public enum TalkLaunchCopy {
     public static let name = "Talk to Pointe"
-    public static let controlAbout = "Opens Pointe talking to the orchestrator. Press again, or tap the mic, to send."
-    public static let widgetAbout = "One tap opens Pointe talking to the orchestrator."
+    public static let controlAbout = "Opens Pointe on All sessions, talking. Press again, or tap the mic, to send."
+    public static let widgetAbout = "One tap opens Pointe on All sessions, talking."
     public static let setting = "Talk from outside the app"
-    public static let settingFooter = "The Talk to Pointe control and widget, the Action button, Siri and Back Tap open Pointe talking to the orchestrator, calling your Mac first if no call is up. Press again, or tap the mic, to send. Off: they open Pointe and talk only on a call already up."
+    public static let settingFooter = "The Talk to Pointe control and widget, the Action button, Siri and Back Tap open Pointe on All sessions, talking, calling your Mac first if no call is up. Press again, or tap the mic, to send. Off: they open Pointe and talk only on a call already up."
 
     // the Live Activity
     public static let talking = "Talking · tap to send"
-    public static let talkingDetail = "Orchestrator"
+    public static let talkingDetail = "All sessions"
     public static let ready = "On a call"
     public static let readyDetail = "Press again to talk"
     public static let listening = "Listening"
     public static let speaking = "Speaking"
     public static let alwaysOnDetail = "Always on"
     public static let reconnecting = "Reconnecting…"
-    public static let orchestrator = "Orchestrator"
+    public static let orchestrator = "All sessions"
     public static let ended = "Call ended"
     public static let nothingSent = "Nothing was sent"
     public static let send = "Send"
@@ -162,7 +162,7 @@ public enum TalkLaunchCopy {
     public static func calling(_ mac: String) -> String { "Calling \(mac)…" }
 
     // what a press says back (Siri reads it; the Action button shows it)
-    public static let talkingNow = "Talking to the orchestrator. Press again, or tap the mic, to send."
+    public static let talkingNow = "Talking on All sessions. Press again, or tap the mic, to send."
     public static let sent = "Sent."
     public static let listeningNow = "Listening. Microphone is Always on."
     public static let dialling = "Connecting…"

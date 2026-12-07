@@ -4,6 +4,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 
 import doctor  # noqa: E402
@@ -55,3 +57,15 @@ def test_setup_reads_back_the_doctors_verdict_whatever_the_wrapper_prints_first(
     for lines in (doctor.verdict(0, ready, None, []), doctor.verdict(0, ready, None, ["gemini"]),
                   doctor.verdict(0, needs, None, []), doctor.verdict(1, {"needed": True, "fix": None}, None, [])):
         assert lines[0].startswith(prefixes), (lines[0], prefixes)
+
+
+@pytest.mark.parametrize("platform", ["linux", "darwin"])
+def test_the_way_to_add_a_key_is_this_machines(monkeypatch, platform):
+    """A clean install on Linux was told the key goes through "a Mac window" into "your Keychain" (pointe open, pointe
+    doctor): there `pointe key` asks in the terminal and keeps it in the login keyring (keys.save_linux)."""
+    monkeypatch.setattr(doctor.sys, "platform", platform)
+    said = doctor.no_key() + "\n" + doctor.key_how("gemini")
+    if platform == "darwin":
+        assert "a Mac window" in said and "Keychain" in said
+    else:
+        assert "Mac window" not in said and "Keychain" not in said and "hidden typing" in said and "keyring" in said

@@ -109,7 +109,7 @@ final class SettingsUITests: XCTestCase {
         let line = app.descendants(matching: .any)["statusLine"].firstMatch
         XCTAssertTrue(line.label.hasPrefix("Holding"), line.label)
         XCTAssertTrue(line.label.contains("Say “go ahead” when you're done"), line.label)
-        XCTAssertFalse(line.label.contains("Orchestrating"), "the line under the state says how to go on: \(line.label)")
+        XCTAssertNil(line.label.range(of: #"\d+ sessions?"#, options: .regularExpression), "the line under the state says how to go on: \(line.label)")
         app.terminate()
         let plain = launch("call")  // the same line with its usual two lines of text, for the height
         let usual = plain.descendants(matching: .any)["statusLine"].firstMatch.frame.height

@@ -6,7 +6,8 @@ work and keep their context.
 
 This page takes you from nothing to your first call, in about 5 minutes. You need macOS, a coding agent (Claude Code
 2.1.224 or newer, Codex 0.160 or newer, or OpenCode v2), Google Chrome, headphones, and one model key (a free Google key
-is enough to start). Everything Pointe installs, and how to remove it: [Install](install.md).
+is enough to start). Chrome is the browser Pointe is tested in, so setup asks for it; Safari is not checked.
+Everything Pointe installs, and how to remove it: [Install](install.md).
 
 ## 1. Install
 
@@ -51,9 +52,17 @@ The session first says "Pointe is installed. Run /pointe:setup to finish." Setup
 
 Your phone, the Mac app and faster setups come after, as optional extras: `/pointe:setup phone`, `/pointe:setup apps`.
 
+**No key yet.** Pointe starts without one. The page, approvals, holds and sessions waiting at a terminal work; a
+call, and what Pointe reads with a model (question alerts, reports), need a key. The page and the apps say **Add a
+voice** where they would say Connect: on the Mac it opens the vendor's key page and the key window, checks the key and
+restarts Pointe on it. The start and `pointe open` say the same as a command: `pointe key gemini`. A key saved any other
+way is found when a call starts, or when the page or the Mac app comes back to the front. A Keychain that is locked, or
+that waits for Always Allow, is said as that: **Pointe can't read its key**, with **Try again** in place of Add a voice.
+Pointe does not ask the Keychain again by itself; a call start or Try again does.
+
 ## 3. The first call
 
-The call is a page in Chrome, on `127.0.0.1`. In any Claude Code session you want to reach, run:
+The call is a page in Chrome, the tested browser (it opens in your default one), on `127.0.0.1`. In any Claude Code session you want to reach, run:
 
 ```
 /pointe:voice

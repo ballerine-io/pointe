@@ -135,8 +135,8 @@ _ROOTS: dict[str, str] = {}
 
 def _git(cwd: str, *args: str) -> str:
     try:
-        done = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=2,
-                              env=childenv.child_env())
+        done = subprocess.run(childenv.git_argv("-C", cwd, *args), capture_output=True, text=True, timeout=2,
+                              env=childenv.git_env())
     except (OSError, subprocess.SubprocessError):
         return ""
     return done.stdout.strip() if done.returncode == 0 else ""

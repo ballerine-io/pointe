@@ -18,7 +18,7 @@ It is one setting on the Mac. No phrase switches it.
 
 ## What you hear, and when
 
-- Before the report of a session that is not the one you are talking to: in orchestrator mode, any session that
+- Before the report of a session that is not the one you are talking to: in all-sessions mode, any session that
   finishes a turn and has something for you. The session you are focused on, or whose answer you are waiting for,
   gets no tone: its words are the reply.
 - One tone, under a third of a second, at about an eighth of full scale (the waiting sound is a tenth, the chimes a

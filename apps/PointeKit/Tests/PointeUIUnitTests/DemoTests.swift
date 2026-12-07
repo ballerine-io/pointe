@@ -27,6 +27,48 @@ final class DemoTests: XCTestCase {
         XCTAssertTrue(hebrew(Demo.source(.machines)), "the default keeps its Hebrew session: the right-to-left checks read it")
     }
 
+    /// A session that waits on the user's words shows "needs you" on its chip; the Mac sends an attention entry with it,
+    /// so the inbox lists it and every count counts it. Each demo screen does the same: no chip disagrees with a count.
+    func testEveryDemoSessionThatNeedsYouIsAnItem() throws {
+        for screen in Demo.Screen.allCases {
+            let status = try XCTUnwrap(Demo.make(screen)?.status, "\(screen)")
+            let listed = Set(InboxModel.make(status).needsYou.map(\.session))
+            for s in status.sessions where !s.working && !s.waiting && !(s.needs ?? "").isEmpty {
+                XCTAssertTrue(listed.contains(s.name), "\(screen): \(s.name) needs you, and is no item")
+            }
+        }
+    }
+
+    /// A held request comes with the permission entry a Mac sends: its answer names that digest, and ⌘↩ in the Mac's
+    /// menu approves the first one, as in real use. A demo's answer still never leaves the device (CallView.answer,
+    /// MacSession.answer).
+    func testEveryDemoRequestHasItsPermissionEntry() throws {
+        for screen in Demo.Screen.allCases {
+            let status = try XCTUnwrap(Demo.make(screen)?.status, "\(screen)")
+            for s in status.sessions where s.waiting && s.request_id != nil {
+                let digest = status.digest(for: s)
+                XCTAssertFalse((digest ?? "").isEmpty, "\(screen): \(s.name)'s request has no entry")
+                XCTAssertEqual(status.attention?.filter { $0.request_id == s.request_id }.count, 1, "\(screen): one entry each")
+            }
+        }
+        let request = try XCTUnwrap(Demo.make(.request)?.status)
+        XCTAssertNotNil(InboxModel.make(request, forMenu: true).keyed, "⌘↩ approves the demo's request")
+        let offline = try XCTUnwrap(Demo.make(.machinesOffline)?.status.attention?.first { $0.request_id == "r-lap-1" })
+        XCTAssertEqual(offline.approvable, false, "its machine is offline: answered in its terminal")
+        let devbox = try XCTUnwrap(Demo.make(.machines)?.status.attention?.first { $0.request_id == "r-dev-1" })
+        XCTAssertEqual(devbox.title, "shop · devbox needs approval")
+    }
+
+    func testTheMachinesDemoCountsTheRequestAndTheQuestion() throws {
+        let status = try XCTUnwrap(Demo.make(.machines)?.status)
+        let machines = MachineView(status)
+        XCTAssertEqual(machines.needingYou(), 2, "shop devbox's request and api's question")
+        XCTAssertEqual(machines.needingYou("devbox"), 2)
+        XCTAssertEqual(machines.needingYou("studio"), 0)
+        XCTAssertEqual(Demo.make(.call)?.status.attention?.filter { $0.kind == "question" }.map(\.session), ["river-lantern"])
+        XCTAssertEqual(Demo.make(.conflict)?.status.attention?.map(\.kind), ["conflict", "question"], "a screen's own entries stay")
+    }
+
     /// The scoped yes's UI tests: two requests approved again, one used three times and one not yet.
     func testTheScopedYesScreenHasTwoRequestsApprovedAgain() throws {
         let scoped = try XCTUnwrap(Demo.make(.scopedYes)?.status.sessions.first?.approving_again)
