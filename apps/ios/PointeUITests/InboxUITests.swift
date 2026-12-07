@@ -25,9 +25,15 @@ final class InboxUITests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
     }
 
-    /// Scrolls the inbox until `element` is on the screen and can be tapped.
+    /// Scrolls the inbox toward `element`, a third of its height at a time, until it can be tapped: at XXL text the inbox
+    /// is short, and a whole swipe carried a button from below the view to above it.
     private func reach(_ element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { any("inboxHome").swipeUp(velocity: .slow) }
+        let box = any("inboxHome")
+        for _ in 0..<16 where !(element.exists && element.isHittable) {
+            let below = element.frame.minY > box.frame.midY
+            box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: below ? 0.7 : 0.3))
+                .press(forDuration: 0.05, thenDragTo: box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: below ? 0.37 : 0.63)))
+        }
         XCTAssertTrue(element.exists && element.isHittable, "\(element) can be reached")
     }
 

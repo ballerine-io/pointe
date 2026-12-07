@@ -845,7 +845,9 @@ struct CallView: View {
                 AttachCard(pending: pending, answer: answerAttach)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            if driving, let request = waiting.first {
+            if inboxHome {
+                // The inbox lists the request with its answers (InboxHome): a second card here showed it twice.
+            } else if driving, let request = waiting.first {
                 DriveRequestCard(session: request, status: status, more: waiting.count - 1)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if let request = shownRequest {

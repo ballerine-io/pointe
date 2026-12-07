@@ -54,11 +54,10 @@ final class InboxHomeTests: XCTestCase {
         XCTAssertEqual(InboxHome.buttonLabel(.reply, asked), "Reply, \(asked.label)")
     }
 
-    func testThePairingScreenSaysWhereToInstallPointeFirst() throws {
+    func testThePairingScreenSaysWhereToInstallPointeFirst() {
         XCTAssertEqual(PairCopy.install, "Install Pointe on your Mac")
-        XCTAssertEqual(PairCopy.installURL.absoluteString, "https://github.com/ballerine-io/pointe#install", "the README's Install")
-        let readme = try Repo.text("README.md")
-        XCTAssertTrue(readme.contains("\n## Install\n"), "the anchor is the README's own heading")
+        XCTAssertEqual(PairCopy.installURL.absoluteString, "https://github.com/ballerine-io/pointe#install",
+                       "the README's Install (tests/test_app_store.py holds the heading)")
         XCTAssertTrue(PairCopy.installNote.contains("/pointe:setup phone"), PairCopy.installNote)
     }
 

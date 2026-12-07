@@ -39,7 +39,8 @@ final class PairPasteUITests: XCTestCase {
         let header = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Pointe")).firstMatch
         XCTAssertGreaterThanOrEqual((title.exists ? title : header).frame.minY, 44, "the title is under the status bar")
         let note = app.staticTexts["pairSecurityNote"]
-        for _ in 0..<4 where !note.isHittable { app.swipeUp() }
+        let bottom = app.windows.firstMatch.frame.maxY + 0.5
+        for _ in 0..<6 where !(note.isHittable && note.frame.maxY <= bottom) { app.swipeUp() }  // whole, not only touchable
         XCTAssertTrue(note.isHittable, "the security note can be reached")
         XCTAssertLessThanOrEqual(note.frame.maxY, app.windows.firstMatch.frame.maxY + 0.5)
         let demo = app.buttons["tryDemo"]
