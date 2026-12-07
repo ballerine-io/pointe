@@ -232,3 +232,95 @@ def test_a_machine_someone_invited_this_voice_to_keeps_pointes_lines_left_to_rig
             await stub.stop()
     shown, found = asyncio.run(run())
     assert shown and not found, json.dumps(found, ensure_ascii=False)
+
+
+# ---------- names in Hebrew and Arabic where a fixture of their own is needed ----------
+
+def _mixed_on(status: dict, script: str = "", stub_class=None, width: int = 1440, ready: str = "true") -> dict:
+    """The page on `status` (and `script` run once it drew), at `width`: right-to-left text, Pointe's sentences."""
+    from page_rig import StubMac
+
+    async def run():
+        stub = await (stub_class or StubMac)().start()
+        stub.status = status
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+                if script:
+                    await page.eval(script)
+                for _ in range(60):
+                    if await page.eval(ready):
+                        break
+                    await asyncio.sleep(0.1)
+                else:
+                    raise AssertionError(f"never: {ready}")
+                await asyncio.sleep(0.4)
+                return {k: v for k, v in {"rtl": await page.eval(P.RTL), "mixed": await page.eval(P.MIXED)}.items() if v}
+        finally:
+            await stub.stop()
+    return asyncio.run(run())
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+@pytest.mark.parametrize("phase", ["working", "connecting"])
+def test_the_state_line_isolates_the_name_it_carries(phase, width):
+    """'<session> is working…' and 'Connecting to <Mac>…': the line stays left to right, the name in a <bdi>."""
+    from page_rig import fixture
+
+    s = fixture(sessions=2, connected=phase == "working")
+    s["sessions"][0]["name"] = "חיובים"
+    for m in s["machines"]:
+        if m["here"]:
+            m["name"] = m["id"] = "המחשב-של-דנה"
+    if phase == "working":
+        s["phase"] = {"name": "working", "session": "חיובים", "since": 0}
+        script, name = "call.state = 'live'; render(); true", "חיובים"
+    else:
+        script, name = "call.state = 'connecting'; render(); true", "המחשב-של-דנה"
+    found = _mixed_on(s, script, width=width,
+                      ready=f"[...document.querySelectorAll('#state bdi')].some(b => b.textContent === {json.dumps(name)})"
+)
+    assert not found, json.dumps(found, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_the_direct_conversation_and_the_agents_profile_keep_a_hebrew_agents_name_isolated(width):
+    """An agent named in Hebrew: the conversation's header ('<name> is working'), the profile's title, 'Sent to <name>'
+    and its footer stay left to right."""
+    import test_direct_page as d
+
+    he = "מיקה"
+
+    class Mac(d.Mac):
+        def view(self):
+            return {**super().view(), "agent": he}
+
+        async def _agents(self, request):
+            from aiohttp import web
+            return web.json_response({"enabled": True, "kinds": [{"kind": "openclaw", "title": "OpenClaw", "approvals": True}],
+                                      "agents": [{"name": he, "kind": "openclaw", "url": "http://127.0.0.1:28789", "agent": "",
+                                                  "title": "OpenClaw", "session_id": "agent-" + he, "state": "online", "approvals": True}]})
+
+    from page_rig import fixture
+    s = {**fixture(sessions=2, connected=True), "agents": {"count": 1}, "agents_setting": {"on": True, "forced": False},
+         "direct": d.direct(agent=he, name=he, state="working", send_instead=f"Send to {he} instead")}
+    head = _mixed_on(s, stub_class=Mac, width=width, ready="!!document.getElementById('direct-head') && !!document.getElementById('direct-head').textContent")
+    profile = _mixed_on(s, f"openSettings().then(() => settingsJump('agents')); true", stub_class=Mac, width=width,
+                        ready=f"!!document.getElementById('agent-profile-{he}') && (document.getElementById('agent-profile-{he}').click(), !!document.getElementById('prof-length'))")
+    assert not head and not profile, json.dumps({"head": head, "profile": profile}, ensure_ascii=False)
+
+
+def test_the_voice_lock_card_and_a_meeting_lookup_keep_a_hebrew_name_isolated():
+    """'<agent> is in your voice.' on the agents' card, and a meeting note's 'Look it up in <session>'."""
+    from page_rig import fixture
+
+    s = {**fixture(sessions=2, connected=True), "agents": {"count": 0}, "agents_setting": {"on": True, "forced": False},
+         "agent_disclosure": {"agent": "מיקה", "line": "It hears what you say to it, and its replies are said by Pointe."}}
+    card = _mixed_on(s, "openSettings().then(() => settingsJump('agents')); true", ready="!!document.querySelector('#agent-disclosure .what')")
+    s = fixture(sessions=2, connected=True)
+    s["meeting"] = {"on": True, "mode": "listening", "speakers": [], "started": 0, "lookups": True}
+    note = ("(() => { notesById.set(7, {id: 7, kind: 'question', state: 'open', updated: 1, text: 'What did the migration change?',"
+            " meta: {lookup: {session: 'חיובים'}}}); document.body.classList.add('meeting'); renderNotes(); return true; })()")
+    lookup = _mixed_on(s, note, ready="[...document.querySelectorAll('#notelist button')].some(b => b.textContent.includes('Look it up'))")
+    assert not card and not lookup, json.dumps({"card": card, "lookup": lookup}, ensure_ascii=False)

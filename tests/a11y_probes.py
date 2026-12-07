@@ -167,7 +167,7 @@ RTL = r"""(() => { const out = [], R = /[֐-׿؀-ۿ]/;
   const seen = new Set();
   for (let t = walk.nextNode(); t; t = walk.nextNode()) {
     const e = t.parentElement; if (!e || seen.has(e) || !R.test(t.textContent)) continue; seen.add(e);
-    const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).visibility !== 'visible' || e.closest('[hidden]')) continue;
+    const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).visibility !== 'visible' || e.closest('[hidden], .sr')) continue;  // .sr: said, not seen
     let ok = false;
     for (let x = e; x && x !== document.body; x = x.parentElement) {
       const cs = getComputedStyle(x);
@@ -231,7 +231,7 @@ MIXED = r"""(() => { const out = [], R = /[֐-׿؀-ۿ]/g, L = /[A-Za-z]/g;
   for (const e of document.querySelectorAll('body *')) {
     if (['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION'].includes(e.tagName)) continue;
     const all = e.textContent || '', r = (all.match(R) || []).length, l = (all.match(L) || []).length;
-    if (!r || l <= r * 1.2 || !e.getClientRects().length || getComputedStyle(e).visibility !== 'visible') continue;
+    if (!r || l <= r * 1.2 || !e.getClientRects().length || getComputedStyle(e).visibility !== 'visible' || e.closest('.sr')) continue;
     if (!e.matches(':dir(rtl)') || (e.parentElement && e.parentElement.matches(':dir(rtl)') && !e.hasAttribute('dir'))) continue;
     out.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + (typeof e.className === 'string' ? e.className.split(' ')[0] : ''))
              + (!e.id && e.closest('[id]') ? ' in #' + e.closest('[id]').id : '') + ' :: ' + all.trim().slice(0, 60));
