@@ -222,3 +222,18 @@ async def sheets(page) -> list[dict]:
             await page.eval("(() => { const id = openSheetId(); if (id) closeSheet(id); toggleSessions(false); closeCtx && closeCtx(); return true; })()")
             await asyncio.sleep(0.3)
     return out
+
+
+# Pointe's English sentence carrying a Hebrew or Arabic name: dir=auto on the whole line takes rtl from the name, and
+# the English runs right to left, its full stop at the far left (".finished "חיובים""). The sentence stays ltr and the
+# name alone is the isolate (<bdi>). Flags each element laid out rtl whose words are mostly Latin.
+MIXED = r"""(() => { const out = [], R = /[֐-׿؀-ۿ]/g, L = /[A-Za-z]/g;
+  for (const e of document.querySelectorAll('body *')) {
+    if (['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION'].includes(e.tagName)) continue;
+    const all = e.textContent || '', r = (all.match(R) || []).length, l = (all.match(L) || []).length;
+    if (!r || l <= r * 1.2 || !e.getClientRects().length || getComputedStyle(e).visibility !== 'visible') continue;
+    if (!e.matches(':dir(rtl)') || (e.parentElement && e.parentElement.matches(':dir(rtl)') && !e.hasAttribute('dir'))) continue;
+    out.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + (typeof e.className === 'string' ? e.className.split(' ')[0] : ''))
+             + (!e.id && e.closest('[id]') ? ' in #' + e.closest('[id]').id : '') + ' :: ' + all.trim().slice(0, 60));
+  }
+  return out; })()"""

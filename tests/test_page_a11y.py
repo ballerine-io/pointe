@@ -38,6 +38,9 @@ def _rtl(s: dict) -> dict:
             if a.get("session") == old:
                 a["session"], a["title"] = name, a["title"].replace(old, name)
     s["active"] = s["sessions"][0]["name"]
+    s["sessions"][2]["machine"] = "מחשב-הבית"
+    s["machines"] = [*s.get("machines", []), {"id": "מחשב-הבית", "name": "מחשב-הבית", "here": False, "os": "linux", "online": True,
+                                              "since": 0, "sessions": 1, "need": 0, "rtt_ms": 30, "key_fp": "ab1cd"}]
     s["sessions"][4]["needs"] = s["attention"][1]["body"] = s["attention"][1]["text"] = QUESTION
     s["talk"] = [{"id": 1, "who": "user", "text": "מה המצב של הבנייה?", "typed": False, "corrected": False},
                  {"id": 2, "who": "bot", "text": "הבנייה עברה (3 בדיקות נכשלו: api, web).", "typed": False, "corrected": False},
@@ -127,22 +130,26 @@ def test_a_sheet_opened_from_the_keyboard_takes_the_focus_keeps_it_and_gives_it_
     assert not bad, bad
 
 
-@pytest.mark.parametrize("name,width", [(n, w) for n in ("home", "call", "inbox", "row") for w in (1440, 390)])
-def test_hebrew_and_arabic_run_right_to_left_and_are_whole(name, width):
+RTL_CASES = [(n, w) for n in [*SCREENS, *(f"settings:{g}" for g in SECTIONS)] if n not in ("update", "offline") for w in (1440, 390)]
+
+
+@pytest.mark.parametrize("name,width", RTL_CASES, ids=[f"{n}-{w}" for n, w in RTL_CASES])
+def test_hebrew_and_arabic_run_right_to_left_and_pointes_sentences_stay_left_to_right(name, width):
+    """Names in Hebrew and Arabic, on every screen: a name, a question or a reply runs right to left and is whole; a
+    sentence of Pointe's that carries one ("<name> needs approval") stays left to right, the name isolated in it."""
     async def run():
-        extra = SCREENS[name][1]
+        extra = SCREENS.get(name, (None, {}))[1]
         stub, browser, page = await _open(width, False, _rtl(inbox_status(connected=bool(extra.get("connected")))))
         try:
             await _show(page, stub, name)
             if width < 500 and name in ("home", "call"):
                 await page.eval("toggleSessions(true); true")  # the names are in the drawer here
                 await asyncio.sleep(0.6)
-            return await page.eval(P.RTL), await page.eval(P.RTL.replace("if (!ok || cut) out.push", "out.push"))
+            return {k: v for k, v in {"rtl": await page.eval(P.RTL), "mixed": await page.eval(P.MIXED)}.items() if v}
         finally:
             await _close(stub, browser)
-    bad, every = asyncio.run(run())
-    assert every, "no right-to-left text on screen: the case shows nothing to check"
-    assert not bad, bad
+    found = asyncio.run(run())
+    assert not found, json.dumps(found, ensure_ascii=False)
 
 
 def test_the_conversation_does_not_say_the_state_line_again_each_turn():
