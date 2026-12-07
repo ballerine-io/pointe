@@ -1631,7 +1631,7 @@
             <label class="tick"><input type="checkbox" id="brf-sched" onchange="$('brf-time').disabled = !this.checked"> Scheduled briefing</label>
             <div class="field">Time<input type="time" id="brf-time" aria-label="Briefing time"></div>
             <div class="field r col">Days<div class="seg" id="brf-days" role="group" aria-label="Days"></div></div>
-            <div class="field">Length<select id="brf-deflen"><option value="short">Short</option><option value="normal">Normal</option><option value="full">Full</option></select></div>
+            <label class="field">Length<select id="brf-deflen"><option value="short">Short</option><option value="normal">Normal</option><option value="full">Full</option></select></label>
             <label class="tick"><input type="checkbox" id="brf-connect"> Speak when I connect</label>
             <label class="tick"><input type="checkbox" id="brf-skipempty"> Skip empty briefings</label>
           </div>
@@ -1640,9 +1640,9 @@
         <section class="group" id="g-meetings">
           <h3>Meetings</h3>
           <div class="card">
-            <div class="field">Start in<select id="pref-mode"><option value="listening">Listening</option><option value="participating">Participating</option></select></div>
+            <label class="field">Start in<select id="pref-mode"><option value="listening">Listening</option><option value="participating">Participating</option></select></label>
             <label class="tick"><input type="checkbox" id="pref-lookups"> Auto lookups by default</label>
-            <div class="field">Notes language<select id="pref-lang"><option value="auto">Same as I speak</option><option value="en">English</option><option value="he">Hebrew</option></select></div>
+            <label class="field">Notes language<select id="pref-lang"><option value="auto">Same as I speak</option><option value="en">English</option><option value="he">Hebrew</option></select></label>
             <div id="pref-consent" hidden><div class="note">Consent step: accepted on this Mac. A voice start (“meeting mode, listening”) needs it accepted once.</div>
               <div class="row" style="justify-content:flex-start"><button type="button" id="pref-consent-again" onclick="consentAgain()">Ask again before the next meeting</button></div></div>
           </div>
@@ -1669,9 +1669,9 @@
         <section class="group" id="g-mic">
           <h3>Microphone</h3>
           <div class="card">
-            <div class="field">Microphone<select id="pref-mic" onchange="$('pref-mic-hint').hidden = this.value !== 'addressed'"><option value="always">Always on</option><option value="addressed">Only when I say Pointe</option><option value="ptt">Push to talk</option></select></div>
+            <label class="field">Microphone<select id="pref-mic" onchange="$('pref-mic-hint').hidden = this.value !== 'addressed'"><option value="always">Always on</option><option value="addressed">Only when I say Pointe</option><option value="ptt">Push to talk</option></select></label>
             <div class="note" id="pref-mic-hint" hidden></div>
-            <div class="field">Talk button<select id="pref-style"><option value="hold">Hold to talk</option><option value="tap">Tap to talk</option></select></div>
+            <label class="field">Talk button<select id="pref-style"><option value="hold">Hold to talk</option><option value="tap">Tap to talk</option></select></label>
             <div class="field">Talk key<button type="button" id="pref-key" onclick="captureKey()"></button></div>
           </div>
           <div class="note foot">In push to talk, nothing you say leaves this Mac unless you press the key or the mic button (hold it, or tap to start and
@@ -1692,7 +1692,7 @@
         <section class="group" id="g-turns">
           <h3>Turn taking</h3>
           <div class="card">
-            <div class="field">Wait before answering<select id="pref-patience"><option value="quick">Quick</option><option value="normal">Normal</option><option value="patient">Patient</option></select></div>
+            <label class="field">Wait before answering<select id="pref-patience"><option value="quick">Quick</option><option value="normal">Normal</option><option value="patient">Patient</option></select></label>
           </div>
           <div class="note foot">How long a pause ends your sentence. Normal waits about a second after a whole sentence and three after
             a half one; Patient waits longer; Quick answers as soon as you stop. Say “don't interrupt me” or “hold on” and it stays
@@ -1720,7 +1720,7 @@
             <div class="hint" id="pref-auto-join-hint"></div>
           </div>
           <div class="card" id="pref-permissions-card">
-            <div class="field">Permissions for new sessions<select id="pref-permissions"><option value="skip">Skip permission prompts</option><option value="ask">Ask before actions</option></select></div>
+            <label class="field">Permissions for new sessions<select id="pref-permissions"><option value="skip">Skip permission prompts</option><option value="ask">Ask before actions</option></select></label>
             <div class="note" id="pref-permissions-hint"></div>
           </div>
           <div class="card">
@@ -1732,7 +1732,7 @@
           <h3>Conflict alarm</h3>
           <div class="card">
             <label class="tick"><input type="checkbox" id="pref-conflicts"> Check sessions against each other</label>
-            <div class="field">Alarm<select id="pref-conflicts-spoken"><option value="spoken">Spoken</option><option value="card">Card only</option></select></div>
+            <label class="field">Alarm<select id="pref-conflicts-spoken"><option value="spoken">Spoken</option><option value="card">Card only</option></select></label>
           </div>
           <div class="note foot">When two sessions disagree about the same work, Pointe shows both claims and asks whether to put the
             question to one of them. It never asks a session on its own. In a meeting it is a card only.</div>
@@ -1795,8 +1795,8 @@
     <h2 id="brf-h">Briefing<button class="x" onclick="closeSheet('briefsheet')" aria-label="Close">×</button></h2>
     <div class="lede">What each session did, failed and waits on, most urgent first. It reads; it never sends or approves.</div>
     <div class="brf-pick">
-      <div class="field">Since<select id="brf-since"><option value="the night">The night</option><option value="today">Today</option><option value="yesterday">Yesterday</option></select></div>
-      <div class="field">Length<select id="brf-length"><option value="short">Short</option><option value="normal">Normal</option><option value="full">Full</option></select></div>
+      <label class="field">Since<select id="brf-since"><option value="the night">The night</option><option value="today">Today</option><option value="yesterday">Yesterday</option></select></label>
+      <label class="field">Length<select id="brf-length"><option value="short">Short</option><option value="normal">Normal</option><option value="full">Full</option></select></label>
     </div>
     <div class="note" id="brf-why"></div>
     <div class="row" style="justify-content:flex-start">
