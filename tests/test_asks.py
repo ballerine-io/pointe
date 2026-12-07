@@ -376,7 +376,7 @@ def test_the_cli_token_answers_as_cli(d, q):
 
 
 def test_an_answer_through_the_store_from_another_client_reaches_the_agent(d, q):
-    """B2's inbox may answer the item through the store itself: the agent still gets the words."""
+    """The inbox may answer the item through the store itself: the agent still gets the words."""
     client, store = q
     ask_id = open_ask(client)
     store.answer(ask_id, digest=store.get(ask_id).action_digest, decision="reply", principal="owner", via="phone",
@@ -577,7 +577,7 @@ def test_an_open_question_makes_the_next_call_greet_not_open_quietly(d, q, monke
 
 
 def test_in_the_inbox_an_agents_question_is_reported_and_never_approvable(d, q):
-    """B2's `pointe inbox` lists it as a reported row: the agent's words quoted, how to answer it, and `pointe approve
+    """`pointe inbox` lists it as a reported row: the agent's words quoted, how to answer it, and `pointe approve
     <n>` refuses a reported row."""
     import inbox
     import inbox_cli

@@ -1,7 +1,7 @@
 """What the public words may say: no banned word without its condition, every claim on the first screen backed by a
 fact, and every README link landing.
 
-Banned words (docs/launch words, NEXT.md section 2): "orchestrator" (gone from every surface: the modes are "All
+Banned words: "orchestrator" (gone from every surface: the modes are "All
 sessions" and "One session"), "from anywhere" (the phone reaches your computer only over a network you set up), a
 phone "push" (Pointe runs no push server: alerts come from the apps while they run, or from ntfy, Telegram or a
 webhook) and "wrist" (an iPhone notification that iOS mirrors to a watch). Each may appear only in a sentence that
@@ -10,7 +10,7 @@ also states its condition; "orchestrator" has none.
 Claims: the README's first screen (up to `<!-- first screen ends -->`) and the site's hero carry a
 `<!-- fact: F12 F29 -->` marker on each block that claims something. Each id is in tests/fixtures/facts.json with the
 file in this repository that says it and the words it says there; the test fails when those words leave that file, so
-a claim cannot outlive its source. The launch kit's launch/facts.md holds the same ids with their limits.
+a claim cannot outlive its source.
 """
 
 import json

@@ -27,7 +27,7 @@ SECTIONS = ("Now", "Next", "Later", "Done")
 INTRO = {
     "Now": "Being worked on, or ready to pick up now.",
     "Next": "After what is in Now. The approach is clear.",
-    "Later": "Needs a design, an owner decision, or something outside Pointe first.",
+    "Later": "Needs a design, a maintainer decision, or something outside Pointe first.",
     "Done": "Shipped. Closed as completed.",
 }
 TAGS = ("area/", "platform/")

@@ -1,7 +1,7 @@
 """Three sessions finish within two seconds while a permission waits: Pointe says one thing at a time, and the
 permission first.
 
-NEXT.md L10 (Track E): "three things at once" is the moment a voice over many agents gets loud. A session that waits on
+"Three things at once" is the moment a voice over many agents gets loud. A session that waits on
 a yes is blocked until it gets one; reports of finished work are not. Offline: the real feed, the real FeedInjector and
 the real read-out scheduler (_read_out_when_quiet) on small clocks. The reader model (_digest_turn) and the mouth are
 faked at their seams; every line the mouth plays is kept with its start and its end. Names are invented.
@@ -132,12 +132,12 @@ def test_three_sessions_finish_within_two_seconds_one_line_at_a_time_and_the_per
     reported = " ".join(text for _, _, kind, text in lines if kind == "update")
     assert all(name in reported for name in FINISHED), f"a finished session was never said: {reported!r}"
     # Three or more at once are one line of names (scale.plan_speech), not a sentence of results each: the results wait
-    # for "what did they say?". NEXT.md L10's "one sentence each" holds for one or two (the test below), not for three.
+    # for "what did they say?". "One sentence each" holds for one or two (the test below), not for three.
     assert [text for _, _, kind, text in lines if kind == "update"] == ["Three finished: docs, search and atlas."]
 
 
 def test_two_finish_while_one_waits_on_a_yes_the_yes_first_then_the_result_asked_as_one_line(d, monkeypatch):  # noqa: F811
-    """The launch film's shot (NEXT.md, 0:26): one session needs an answer and another finished."""
+    """One session needs an answer and another finished."""
     mouth = _setup(d, monkeypatch)
     billing = add(d, "s1", "billing")
     d.REGISTRY.active_id = "s1"

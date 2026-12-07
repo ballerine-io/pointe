@@ -1,4 +1,4 @@
-"""The call's text record on disk, and where each send went (NEXT.md L10).
+"""The call's text record on disk, and where each send went.
 
 One file per call, `<state folder>/calls/<start time in UTC>.jsonl`, one JSON line per event, appended when it happens
 so a crash loses nothing said before it. No view reads it yet.

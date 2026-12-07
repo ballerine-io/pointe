@@ -25,7 +25,7 @@ runs as (`guests.owner_name`). It is what people's voices show, what the agents 
 
 ## The trust model, plainly
 
-The owner's rule: **the people with access to a machine are legitimate.** A shared machine has one OS account. A
+Pointe's rule: **the people with access to a machine are legitimate.** A shared machine has one OS account. A
 person invited to it can make its agents run commands as that account, and sessions Pointe starts skip permission
 prompts by default. Pointe does not isolate people from each other on one account: the operating system cannot, so
 Pointe cannot. What Pointe does add:
@@ -263,7 +263,7 @@ skipped, report lines spoken and reports held. The journal has a `fleet:` line f
 
 ## Phase 3
 
-People invited to a machine answer its sessions' permission prompts and start sessions there. The owner's rule
+People invited to a machine answer its sessions' permission prompts and start sessions there. Pointe's rule
 decides the shape: the people with access to a machine are legitimate, so the best experience wins, and every
 answer carries a name. The code is `pointe/guests.py` (the machine), `pointe/hub_nodes.py` and `pointe/machines.py`
 (the voice), and the seams in `pointe/daemon.py`. The tests are `tests/test_people_approve.py`.

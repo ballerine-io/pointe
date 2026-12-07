@@ -1,4 +1,4 @@
-"""A spoken reply never holds a code block, a diff or a long list of paths (NEXT.md L10, guards.code_in_speech).
+"""A spoken reply never holds a code block, a diff or a long list of paths (guards.code_in_speech).
 
 Reading code aloud is a top complaint about voice modes (research/voice-complaints, #9). Such a reply is refused and the
 model asked again with the reason; a second one with code is said without it, in code, so no third model step stands

@@ -2,7 +2,7 @@
 hook (bin/voice-auto-join) joins each Claude Code session as it starts, and again after a resume, a /clear or a
 compaction, as the same Pointe session (sessions.Registry.same_session).
 
-The setting PREF is on by default: the owner's rule is the lowest friction by default, with a stricter choice always
+The setting PREF is on by default: Pointe's rule is the lowest friction by default, with a stricter choice always
 there. Off, a session joins only through /pointe:voice, Add sessions or a start. Decided in daemon._join (on a node,
 node.Node.register, from that machine's own setting: the hub's does not reach it), never by the hook: the hook only
 asks. A session the user took off the voice is never put back by the hook (Registry.left).

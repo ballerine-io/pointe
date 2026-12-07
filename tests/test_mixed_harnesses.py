@@ -325,7 +325,7 @@ def test_no_session_picks_its_adapter_by_name_alone():
         assert not re.search(r"harnesses\.get\([^)]*\.harness\)", module.read_text()), module.name
 
 
-# ---------- sessions on other machines: the daemon side (docs/design/multi-machine.md, Track C) ----------
+# ---------- sessions on other machines: the daemon side (docs/design/multi-machine.md) ----------
 
 from test_orchestrator import Params, open_gates, record_dispatch, spoken  # noqa: E402
 

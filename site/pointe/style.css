@@ -102,7 +102,7 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
 
 /* Hero: the copy and the two buttons on the left; on the right a drawing of the idea: your voice on a phone, thin wires
    to five agents on three machines. The drawing animates in CSS on one 12 s cycle (.hv-*): you send work to billing, ask
-   everyone and hear back, approve shop. hero_svg.py in the launch kit wrote its markup. */
+   everyone and hear back, approve shop. */
 .hero { background: var(--hero); border-radius: 16px 16px 0 0; padding: 48px 40px 40px 48px; display: grid;
         grid-template-columns: minmax(0, 5.6fr) minmax(0, 6.4fr); gap: 32px 48px; align-items: center; }
 .hero .h-hero { font-size: clamp(36px, 4.2vw, 58px); }
@@ -187,8 +187,7 @@ code { font-family: var(--font-mono); font-size: 12.5px; }
 .pain-clip .ai { top: auto; bottom: 8px; left: 8px; }
 .pains p { margin-top: 10px; font-size: 18px; line-height: 26px; color: var(--body); }
 
-/* With Pointe: one film, footage and panel and sound rendered from one timeline (the launch kit's film/), behind one
-   button. */
+/* With Pointe: one film, footage and panel and sound rendered from one timeline, behind one button. */
 .film { position: relative; margin-top: 28px; aspect-ratio: 16 / 9; border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; background: #0A0400; }
 .film img, .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .film-play { position: absolute; left: 27.5%; top: 50%; transform: translate(-50%, -50%); z-index: 1; display: inline-flex; align-items: center; gap: 12px;

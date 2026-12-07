@@ -1,6 +1,6 @@
 # Conversation flow: short answers, and the user's turn is the user's
 
-Owner feedback from live use: "The voice agent should be more concise unless asked to elaborate, and keep the turns more
+Feedback from live use: "The voice agent should be more concise unless asked to elaborate, and keep the turns more
 strictly. A lot of the time he asks me a question, I start answering, and then he gets some other update and interferes,
 which breaks the flow of the conversation. The conversation experience is critical: it must be pleasant and human-like
 to talk with."
@@ -317,7 +317,7 @@ Also from that pass: a yes is timed by its own words (Soniox times each word; `s
 detector's last start, which also fires on the bot's echo and does not fire on a whisper; and a call start lists the
 sessions' repositories off the loop.
 
-Then changed, on the owner's decision that latency matters more than the retry (1.13.6): a reply over its limit cost
+Then changed, because latency matters more than the retry (1.13.6): a reply over its limit cost
 one more model step, about a second before the first word. In the logs of this pass 61 replies were sent back for
 length, 39 of them over only on sentences and within the words. Such a reply is now cut in code at once
 (`conversation.retry_problem`; `trim` keeps the closing question); the retry stays for a reply over on words and for a

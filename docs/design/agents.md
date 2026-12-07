@@ -8,12 +8,10 @@ On with no agent configured is inert: nothing is registered, and the brain gets 
 (`daemon._relay_offered`): two Claude Code or Codex sessions pass replies under the same rules. One session alone costs
 nobody brain input.
 
-Decided (2026-11-28): on by default, because an empty agent list does nothing and the setting was lost at every reboot
-when it lived in the environment. Evidence: the live proof on the finished build 2f62a68b (launch kit
-`research/agents-evidence/run-20261128-1410`: every step passed, the setting turned on without a restart, the Hebrew
-switch and back, no brain failure; judges natural from both vendors), the tests in `tests/test_agents_daemon.py` (on and off without a restart, inert with
+On by default, because an empty agent list does nothing and the setting was lost at every reboot when it lived in the
+environment. Evidence: a live run on the finished build 2f62a68b (every step passed, the setting turned on without a
+restart, the Hebrew switch and back, no brain failure; judges natural from both vendors), the tests in `tests/test_agents_daemon.py` (on and off without a restart, inert with
 none). If that is wrong for a user, Settings, Agents turns it off, or `POINTE_AGENTS=off`.
-Research, versions and the live probes: the launch kit's `research/agents-integration.md`.
 
 ## The problem
 

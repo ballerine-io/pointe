@@ -436,7 +436,7 @@ struct AgentProfileSheet: View {
                 HStack(spacing: 8) {
                     Text(p.voice.isEmpty ? AgentProfileCopy.assigned : p.voice).foregroundStyle(Brand.muted).lineLimit(1)
                         .environment(\.layoutDirection, .leftToRight)
-                    if let voices = model.actions.voices {  // track B's sheet: where a voice is heard and chosen
+                    if let voices = model.actions.voices {  // the voices sheet: where a voice is heard and chosen
                         Button(AgentProfileCopy.chooseVoice) { dismiss(); voices() }.buttonStyle(.brandQuiet).controlSize(.small)
                             .accessibilityIdentifier("agentProfileVoices")
                     }

@@ -46,7 +46,7 @@ def folder(version: str, dry: bool) -> Path:
 
 def tree_path(version: str, dry: bool) -> Path:
     clone = core.git_dir(ROOT).parent
-    return clone.parent / "claude-voice-wt" / (f"rel-{version}-dry" if dry else f"rel-{version}")
+    return clone.parent / f"{clone.name}-wt" / (f"rel-{version}-dry" if dry else f"rel-{version}")
 
 
 def context(version: str, dry: bool, args) -> Ctx:

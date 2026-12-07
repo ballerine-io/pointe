@@ -77,7 +77,7 @@ SCHEMA: dict[str, tuple] = {
     # daemon's start overrides it (agents.forced). Set only from the owner's page and app: daemon.prefs_set.
     "agents.on": (True, bool),
     # The stricter choice for a scoped yes (scoped_yes.py): on, "yes for this session" approves the one request only.
-    # Off by default: the owner's rule, the lowest friction by default and a stricter choice always available.
+    # Off by default: Pointe's rule, the lowest friction by default and a stricter choice always available.
     "approvals.never_for_session": (False, bool),
     # Sinks (sinks.py, docs/features/alerts.md): a message on the phone through ntfy, Telegram or a webhook while the
     # user is away from this computer. Each off by default; their secrets live in the Keychain, never here. Changed only

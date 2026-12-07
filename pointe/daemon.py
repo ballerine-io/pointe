@@ -5218,7 +5218,7 @@ async def _challenge_words(text: str) -> bool:
 
 
 async def _no_also_denies(text: str) -> None:
-    """Owner rule: a no from any voice denies, in every mode. Spoken words that end a challenge or steer a briefing and
+    """Pointe's rule: a no from any voice denies, in every mode. Spoken words that end a challenge or steer a briefing and
     are a no ("stop", "עצור": guards._NO) also deny the pending request, under every rule that binds a no, before the
     mode ends (its end would put the request to the user again). Denying is the safe direction; nothing here approves."""
     if permission_answer(text) == "deny":
@@ -6519,7 +6519,7 @@ UNHEARD_REPLY = ("[arrived while the user was speaking: they have NOT heard this
 
 def _waiting_replies_first(said: str) -> None:
     """A reply that arrives while the user is speaking waits in the update queue, where the model cannot see it: asked
-    "what did she say?" a moment later, it answered "no answer yet" from what it knew (the owner's call with an agent).
+    "what did she say?" a moment later, it answered "no answer yet" from what it knew (seen in a live call with an agent).
     So before the user's words are answered, the reports that wait for the session they are with (session mode), the
     sessions their words name or their last topic (orchestrator mode), and any answer they were waiting for, are given
     to the model as not heard yet, and taken out of the queue: one record of a reply, said once. Not for words that
@@ -12778,7 +12778,7 @@ async def add_sessions_action(request: Request):
             raise HTTPException(status_code=409, detail="That is no longer waiting for an answer.")
         picked = None
         if key == "confirm" and pending[1]["choose"]:
-            # A choice read back: the card's button for one of them names it by key (the owner's call: only Cancel showed).
+            # A choice read back: the card's button for one of them names it by key (only Cancel showed before).
             picked = next((f for f in pending[1]["items"] if isinstance(body.get("pick"), str)
                            and hmac.compare_digest(f.key, body["pick"])), None)
             if picked is None:
@@ -13322,7 +13322,7 @@ async def use_setup(request: Request):
 
 
 def _may_show(request: Request) -> bool:
-    """Show while it says: always on the page on this Mac; elsewhere only once enabled (owner decision 5)."""
+    """Show while it says: always on the page on this Mac; elsewhere only once enabled."""
     return not _off_the_mac(request) or PREFS.get("show.on_phone")
 
 

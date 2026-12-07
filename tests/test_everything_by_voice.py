@@ -1,6 +1,6 @@
 """Every permission request can be approved by a spoken yes, and a yes approves only what was just said in full.
 
-The owner's rule (2026-11-24): "everything can be done by voice". Nothing is tap-only because it is unusual: a request
+Pointe's rule: "everything can be done by voice". Nothing is tap-only because it is unusual: a request
 with a faithful short read-out ("run: rm scratch.txt") is said that way; any other is read word for word, the exact
 command, in parts when it is long, and then asked. The guards stay: the yes must come after the read-out ends, it binds
 to that request, the owner's voice lock still applies, a session's own refusal of a relayed request keeps it typed-only,

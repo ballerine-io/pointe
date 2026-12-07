@@ -14,8 +14,7 @@ The daemon updates itself and restarts when idle: the connection comes back and 
 
 With no call up, `watch_approvals` subscribes to the thread for its approval requests only, so they can wait for the
 user's screens (docs/features/inbox.md, hold without a call). Checked against Codex 0.160.0's source (openai/codex at
-rust-v0.160.0; design/memory-collab/k-hold-findings.md in the launch kit): an approval request goes to every subscribed
-client with one id, so the TUI draws its own prompt while Pointe has it; the first answer wins and every subscriber gets
+rust-v0.160.0): an approval request goes to every subscribed client with one id, so the TUI draws its own prompt while Pointe has it; the first answer wins and every subscriber gets
 serverRequest/resolved (an interrupt resolves it too); a pending request has no timeout; thread/resume sends the
 requests still pending to the client that resumes.
 """

@@ -15,7 +15,7 @@ Decided here and in daemon.py, never by the voice model. The bounds:
   approve one request at a time: the machine that runs the request re-checks every answer (node.recheck), and holds
   no scope.
 
-The setting PREF ("Never approve for the whole session") is off by default: the owner's rule is the lowest friction by
+The setting PREF ("Never approve for the whole session") is off by default: Pointe's rule is the lowest friction by
 default, and a stricter choice always available.
 """
 

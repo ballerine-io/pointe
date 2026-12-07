@@ -8,8 +8,8 @@ file adds what an agent editing the repository must do.
 
 ## Working here
 
-- Branch from `main`. One worktree per task, under `../claude-voice-wt/<name>`:
-  `git worktree add ../claude-voice-wt/<name> -b <name> main`. Work and write only inside it.
+- Branch from `main`. One worktree per task, in a sibling folder named after the clone (`tools/release` uses it too):
+  `git worktree add "../$(basename "$PWD")-wt/<name>" -b <name> main`. Work and write only inside it.
 - Tests (CONTRIBUTING.md, "How to test"): after each edit run `tools/test-changed`, the tests the change can break, not
   the full suite. Push without waiting for CI; CI runs every test (`--runslow`, all cores) on each push. If `main` is
   red, stop and fix it before anything else lands. The full gate runs at a release (`docs/releasing.md`).

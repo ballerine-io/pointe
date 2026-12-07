@@ -296,7 +296,7 @@ class Asks:
         return ask
 
     def _heard(self, event: dict) -> None:
-        """The store's own events: an answer to one of these questions from any client (B2's inbox too), or it closed."""
+        """The store's own events: an answer to one of these questions from any client (the inbox too), or it closed."""
         item = event.get("item")
         ask = self.asks.get(item) if isinstance(item, str) else None
         if ask is None or not ask.waiting:

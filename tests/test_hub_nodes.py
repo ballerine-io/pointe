@@ -1,6 +1,6 @@
 """The hub's side of the node link, against a fake node (docs/design/multi-machine.md): pairing, the /voice/node socket,
-the mirror files, and RemoteHarness. The daemon's own use of a remote session (status, routing, read-outs) is Track C's
-and is tested in its files."""
+the mirror files, and RemoteHarness. The daemon's own use of a remote session (status, routing, read-outs) is
+tested in the daemon's files."""
 
 import asyncio
 import json
@@ -32,7 +32,7 @@ class Clock:
 
 
 class Host:
-    """What daemon.py lends the hub on harnesses.HOST (Track C's register_remote and friends), recorded. The real
+    """What daemon.py lends the hub on harnesses.HOST (register_remote and friends), recorded. The real
     daemon path is tested at the end of this file."""
 
     def __init__(self, registry: Registry):
@@ -1119,7 +1119,7 @@ def test_after_a_clear_the_new_files_lines_are_live(world):
     run(go())
 
 
-# ---------- through the real daemon (Track C's register_remote, _reap_dead, status) ----------
+# ---------- through the real daemon (register_remote, _reap_dead, status) ----------
 
 from test_orchestrator import d  # noqa: E402,F401  (a fixture)
 

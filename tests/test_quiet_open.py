@@ -1,4 +1,4 @@
-"""A call opens quietly unless something waits on the user (NEXT.md L10, pointe/quiet_open.py).
+"""A call opens quietly unless something waits on the user (pointe/quiet_open.py).
 
 The first call ever keeps its hello check; a permission held opens the call with its read-out, not a greeting before it;
 a session waiting on the user, or the user waiting on a session, is greeted as before. Anything else: no greeting, no

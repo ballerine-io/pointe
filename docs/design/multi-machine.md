@@ -8,7 +8,7 @@ defaults to `trusted`. The rest is the design as reviewed; line numbers are from
 
 A client now pairs with several machines, each a full voice: [multi-machine-clients.md](multi-machine-clients.md).
 
-Owner decisions taken into this revision: one hub per node in v1; transcripts (credentials masked on the node) may
+Decisions in this revision: one hub per node in v1; transcripts (credentials masked on the node) may
 reach the hub's vendors; the machine is said aloud only when ambiguous, on a switch across machines, and in
 "everywhere" answers; `bin/voice-remote` is deleted in its own small PR; the iPhone app keeps full parity with the page.
 
@@ -341,7 +341,7 @@ sessions to the hub and receive its sends.
 | permission requests: masked preview + the node's read-out form | artifact ids to render (phase 2) | the brain's context; the node key (only an HMAC over a nonce) |
 
 The hub treats a mirror as it treats a local transcript: 0700 state dir, sent to the reader and brain vendors under the
-hub's keys. **A node's session content reaches whatever vendors the hub uses** (owner decision). `pointe node join`
+hub's keys. **A node's session content reaches whatever vendors the hub uses**. `pointe node join`
 prints that sentence with the vendor list; `pointe node status` repeats it. A hub in fully local mode (`pointe local`)
 sends it to no vendor.
 
@@ -463,7 +463,7 @@ WireGuard across sites 20 to 60 ms; Twingate 30 to 100 ms.
   name heard, so "shop on studio" picks the hub's shop out of a tie with "shop devbox"; "go to studio" alone names none.
 - `_spoken_names` (`daemon.py:733-740`) says the machine only when the name was suffixed with it. The machine is said
   on a switch across machines ("Now on shop, on devbox"), in "everywhere" answers, and when asked where something runs.
-  Not in every report (owner decision).
+  Not in every report.
 
 ### What the brain sees
 
@@ -553,7 +553,7 @@ What replaced it: `pair.py` writes the same `remote.json` and `remote_token` (`p
 self-signed certificate the app pins by fingerprint, and the iPhone app replaced the browser page as the phone client
 (`docs/phone.md`, "The browser page (older way)").
 
-Decision: **absorb, then delete in a separate small PR** (owner decision).
+Decision: **absorb, then delete in a separate small PR**.
 
 1. In this work: `pointe pair link` prints the browser pairing URL (what `voice-remote link` did) from `remote_token`,
    and `pointe pair off` removes `tls/`, `remote.json`, `remote_token`. `pointe pair rotate` forces a new certificate
@@ -663,28 +663,28 @@ the node pins the fingerprint, so the name does not matter). Two runs:
 
 ## Build plan
 
-Four tracks that can run in parallel. The contract between them is this document: the frame tables, the status fields,
-and the `Session.machine` field. **Day one** has three small commits, each in files no other track touches, and they
-land before anything else:
+Four parts that can be built in parallel. The contract between them is this document: the frame tables, the status
+fields, and the `Session.machine` field. **First** come three small commits, each in files no other part touches, and
+they land before anything else:
 
-1. Track A: `nodelink.py` (frame schema, HMAC challenge, heartbeat) and the `_NODE_PATHS` lines in `guards.py`.
-2. Track C: move `ClaudeSessionWorker` from `sessions.py` to `daemon.py`; add `harnesses.of(session)` in
+1. The hub side: `nodelink.py` (frame schema, HMAC challenge, heartbeat) and the `_NODE_PATHS` lines in `guards.py`.
+2. The daemon side: move `ClaudeSessionWorker` from `sessions.py` to `daemon.py`; add `harnesses.of(session)` in
    `harnesses/__init__.py` and switch the four `sessions.py` call sites and `daemon.py`'s to it (a mechanical change
    with `tests/test_orchestrator.py` as the check).
-3. Track B: the `node` dependency group in `pyproject.toml` and `uv.lock`.
+3. The node: the `node` dependency group in `pyproject.toml` and `uv.lock`.
 
-After that, no two tracks edit the same file.
+After that, no two parts edit the same file.
 
-| Track | Owns | Delivers |
+| Part | Owns | Delivers |
 |---|---|---|
-| **A. Link, pairing, hub side** | `nodelink.py` (new), `hub_nodes.py` (new: `NodesRegistry` with 0600 keys, invite and pair routes with per-address rate limit, the `/voice/node` WebSocket handler with the nonce challenge and one-connection-per-key, mirror writer with `.offset` files and pruning, skew), `harnesses/remote.py` (new), `pair.py` (`invite`, `link`, `off`, `rotate`), `remote.py` (nothing beyond the 403 text), `guards.py` `_NODE_PATHS` lines only (day one), `bin/pointe` (`hub` subcommands), `tests/test_nodelink.py`, `tests/test_hub_nodes.py`, `tests/test_security.py` node section, `tests/test_pair.py` | a hub that accepts nodes and shows their sessions, with a fake node in tests |
-| **B. Node** | `node.py` (new), `bin/voice-node` (new), `bin/voice-daemon` (node-mode branch, `ours()` fallback), `bin/voice-permission-hook` (`ss` and `/proc` fallbacks), `bin/voice-open` (node message), `pyproject.toml` `node` group (day one), `tests/test_node.py`, `tests/e2e/linux_node/` | a node that ships a transcript with offsets, delivers sends and holds and re-checks prompts, against a fake hub; runs on Linux without `lsof` |
-| **C. Brain, routing, status** | `sessions.py` (`machine`, `PERSISTED`, address-slot machine alias, machine-name refusals, `harnesses.of` at its four sites, `since` skew hook; day one: the worker move), `harnesses/__init__.py` (`of()`, day one), `daemon.py` (`ClaudeSessionWorker` lands here; `register_remote`, `status` fields including `machines` and `invite`, `list_sessions`, `_brain_context`, `_needs_now`, `_classify_target`, `_spoken_names`, `_tracked_files`, `_deliver_verdict` and `_drop` for remote, offline handling, `call {approvals_terminal}`), `guards.py` intent functions (after A's day-one lines), `brain.py` if a prompt line is needed, `tests/test_orchestrator.py`, `tests/test_units.py`, `tests/test_mixed_harnesses.py`, `bench/` cases for the new intents | a daemon that treats a `Session` with `machine` set correctly everywhere, against a fake `RemoteHarness` until A lands |
-| **D. UI and docs** | `ui.html` (groups, filter chips, tags, offline, Settings → Machines with invite and revoke), `apps/ios/Pointe/{API,Sessions,CallView,Alerts,Settings}.swift` (parity list above, Face ID gates), `apps/ios/PointeUITests/ParityUITests.swift`, `tests/e2e/page_parity.py`, `docs/multi-machine.md` (user doc), `README.md` (one feature row, Architecture block), `SECURITY.md` (a "Machines" section with the honest tap sentence), `docs/harnesses.md` (one paragraph: adapters run on the session's machine; remote sessions have no forked side questions), `plugin/commands/` (`/pointe:voice` and `/pointe:doctor` output on a node) | both clients rendering `machines`, `machine` and `invite` from a recorded status fixture, then live |
+| **Link, pairing, hub side** | `nodelink.py` (new), `hub_nodes.py` (new: `NodesRegistry` with 0600 keys, invite and pair routes with per-address rate limit, the `/voice/node` WebSocket handler with the nonce challenge and one-connection-per-key, mirror writer with `.offset` files and pruning, skew), `harnesses/remote.py` (new), `pair.py` (`invite`, `link`, `off`, `rotate`), `remote.py` (nothing beyond the 403 text), `guards.py` `_NODE_PATHS` lines only (day one), `bin/pointe` (`hub` subcommands), `tests/test_nodelink.py`, `tests/test_hub_nodes.py`, `tests/test_security.py` node section, `tests/test_pair.py` | a hub that accepts nodes and shows their sessions, with a fake node in tests |
+| **Node** | `node.py` (new), `bin/voice-node` (new), `bin/voice-daemon` (node-mode branch, `ours()` fallback), `bin/voice-permission-hook` (`ss` and `/proc` fallbacks), `bin/voice-open` (node message), `pyproject.toml` `node` group (day one), `tests/test_node.py`, `tests/e2e/linux_node/` | a node that ships a transcript with offsets, delivers sends and holds and re-checks prompts, against a fake hub; runs on Linux without `lsof` |
+| **Brain, routing, status** | `sessions.py` (`machine`, `PERSISTED`, address-slot machine alias, machine-name refusals, `harnesses.of` at its four sites, `since` skew hook; day one: the worker move), `harnesses/__init__.py` (`of()`, day one), `daemon.py` (`ClaudeSessionWorker` lands here; `register_remote`, `status` fields including `machines` and `invite`, `list_sessions`, `_brain_context`, `_needs_now`, `_classify_target`, `_spoken_names`, `_tracked_files`, `_deliver_verdict` and `_drop` for remote, offline handling, `call {approvals_terminal}`), `guards.py` intent functions (after the hub side's first lines), `brain.py` if a prompt line is needed, `tests/test_orchestrator.py`, `tests/test_units.py`, `tests/test_mixed_harnesses.py`, `bench/` cases for the new intents | a daemon that treats a `Session` with `machine` set correctly everywhere, against a fake `RemoteHarness` until the hub side lands |
+| **UI and docs** | `ui.html` (groups, filter chips, tags, offline, Settings → Machines with invite and revoke), `apps/ios/Pointe/{API,Sessions,CallView,Alerts,Settings}.swift` (parity list above, Face ID gates), `apps/ios/PointeUITests/ParityUITests.swift`, `tests/e2e/page_parity.py`, `docs/multi-machine.md` (user doc), `README.md` (one feature row, Architecture block), `SECURITY.md` (a "Machines" section with the honest tap sentence), `docs/harnesses.md` (one paragraph: adapters run on the session's machine; remote sessions have no forked side questions), `plugin/commands/` (`/pointe:voice` and `/pointe:doctor` output on a node) | both clients rendering `machines`, `machine` and `invite` from a recorded status fixture, then live |
 
-### Track A as built: the seam with Track C
+### The hub side as built: the seam with the daemon
 
-`hub_nodes.py` is the hub side; `harnesses/remote.py` is `RemoteHarness`. It uses the seam Track C defined in
+`hub_nodes.py` is the hub side; `harnesses/remote.py` is `RemoteHarness`. It uses the seam the daemon side defined in
 `harnesses/__init__.py`: it calls `HOST.register_remote(node_id, machine, entry)` for every entry of every snapshot,
 `HOST.remote_permission(...)` (and sends `permission.holding` only when it returns True), `HOST.remote_resolved(...)` and
 `HOST.call_state()`; it sets `HOST.on_call` (sends `call` to every node) and `HOST.invite` (the outstanding code); it keeps
@@ -720,10 +720,10 @@ Deviations from the text above, decided while building:
 - `pointe pair link|off|rotate`; `pointe hub invite|nodes|revoke` (daemon token); `pointe node ...` runs `node.py` in
   `$STATE/node-env` with only the `node` group.
 
-Integration, after the tracks: `tests/e2e/two_machines.py`, the Docker run, the hardware checklist. Then the separate
-small PR that deletes `bin/voice-remote` (needs Track A's `pointe pair link|off`).
+Integration, after the parts: `tests/e2e/two_machines.py`, the Docker run, the hardware checklist. Then the separate
+small PR that deletes `bin/voice-remote` (needs the hub side's `pointe pair link|off`).
 
-Phase 2, not in the tracks above: Show while it says for remote sessions (`artifact.render` frames; the node keeps its
+Phase 2, not in the parts above: Show while it says for remote sessions (`artifact.render` frames; the node keeps its
 own last ten sets so it never takes a path from the hub, matching `docs/features/show-while-it-says.md`, "What it will
 not show"); challenge evidence from remote diffs (`_challenge_diffs`, `daemon.py:2071-2087`, runs `git` in `cwd`: skip
 remote sessions until then, and say so in the challenge's evidence line); forked side questions on the node.

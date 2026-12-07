@@ -15,7 +15,7 @@ The rules, each tested in tests/test_sinks.py:
   `quiet`). A Linux hub cannot read its idle time, so there it always posts.
 - Items from another machine are posted only by the hub they report to: a machine this voice dialed is somebody
   else's hub, which posts its own.
-- No route back, ever (NEXT.md D7). A sink gets an attention.Reader, which cannot answer; it posts and reads nothing
+- No route back, ever. A sink gets an attention.Reader, which cannot answer; it posts and reads nothing
   back but the status and a Retry-After header: not a reply's body, not a Telegram update, not an ntfy subscription.
 - Secrets (the ntfy token, kept with the host it was given for; the Telegram bot token; the webhook's URL and its
   signing secret) live in the Keychain (keys.save), never in prefs.json. Settings change only through POST

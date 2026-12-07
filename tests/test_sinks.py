@@ -448,7 +448,7 @@ def test_the_egress_allowlist_names_each_sink_host_as_on_only_when_its_sink_is_o
         assert host in allow and "only while" in allow[host] and "sinks.py" in allow[host], host
 
 
-# ---------- no route back (NEXT.md D7) ----------
+# ---------- no route back ----------
 
 ANSWERING = {"claim", "commit", "release", "answer", "close_item", "snooze", "_apply_answer", "_person_answered",
              "apply_answer", "approve", "deny"}

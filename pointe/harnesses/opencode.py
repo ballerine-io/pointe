@@ -14,9 +14,8 @@ service's pending list (an interrupt sends no event), the voice lets go. With no
 the requests, so they can wait for the user's screens (docs/features/inbox.md, hold without a call).
 Side questions: a fork of the session answers, and the fork is deleted.
 
-Checked against OpenCode v2.3.2's source (anomalyco/opencode at c0ad18b4, design/memory-collab/k-hold-findings.md in the
-launch kit): permission.asked goes to every client of the event stream, so the TUI draws its own prompt while Pointe has
-the request, and permission.replied closes it in every client; a pending request has no timeout.
+Checked against OpenCode v2.3.2's source (anomalyco/opencode at c0ad18b4): permission.asked goes to every client of the
+event stream, so the TUI draws its own prompt while Pointe has the request, and permission.replied closes it in every client; a pending request has no timeout.
 """
 
 from __future__ import annotations

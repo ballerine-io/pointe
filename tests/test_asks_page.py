@@ -94,7 +94,7 @@ INBOX = """(() => [...document.querySelectorAll('#inbox .ib-card[data-ask]')].ma
 
 
 def test_the_inbox_lists_and_counts_it_reply_goes_to_its_card_and_dismiss_tells_the_agent():
-    """B2's Needs you: the agent's question as a reported card, its words quoted, no Approve. Reply puts the answer box
+    """The inbox's Needs you: the agent's question as a reported card, its words quoted, no Approve. Reply puts the answer box
     of its own card in focus; Dismiss goes to /voice/attention, which answers it as dismissed (asks.dismiss_entry)."""
     async def act(page, stub):
         shown = []

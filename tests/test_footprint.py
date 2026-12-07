@@ -1189,7 +1189,7 @@ def test_doctor_shows_the_same_list(box):
 
 
 def test_the_state_folder_says_it_holds_each_calls_text_record(box):
-    """callrecord.py writes calls/ there: what was said, sent and answered in each call (NEXT.md L10)."""
+    """callrecord.py writes calls/ there: what was said, sent and answered in each call."""
     (box.state / "calls").mkdir()
     (box.state / "calls" / "2026-12-06-090000.jsonl").write_text("{}\n")
     shown = "\n".join(footprint.report())

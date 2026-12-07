@@ -1,5 +1,5 @@
 """Hold without a call for Codex and OpenCode (docs/features/inbox.md, "Which agents, and why"), against fake services
-that speak their protocols as the installed versions do (k-hold findings: Codex 0.160.0, OpenCode v2.3.2): with no
+that speak their protocols as the installed versions do (Codex 0.160.0, OpenCode v2.3.2): with no
 call an approvals-only watcher brings a request to Pointe, it waits for a live screen, the agent's own prompt keeps it
 all along, an answer anywhere clears it everywhere, the deadline hands it back, and nothing approves what the card did
 not show. Each agent: held / answered in Pointe / answered in the agent / deadline / no live screen / old version."""

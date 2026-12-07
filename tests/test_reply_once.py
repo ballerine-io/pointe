@@ -1,4 +1,4 @@
-"""The two faults of the owner's call with an agent, in today's path (the brain speaks):
+"""The two faults seen in a live call with an agent, in today's path (the brain speaks):
 
 - A reply that arrived while he was speaking waited in the update queue, where the model could not see it, and his next
   question was answered "no answer yet".

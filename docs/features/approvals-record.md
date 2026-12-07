@@ -44,7 +44,7 @@ for shop: same command"), the record gets a row "Approved by a scoped yes", and 
 | Stop one | "Stop approving that" ("תפסיק לאשר את זה"): the one used or given last. Or tap **Stop approving** on its line |
 | Turn it off | Settings → Permissions → **Never approve for the whole session**, on the page, the iPhone and the Mac. By voice: "never approve for the whole session" (any voice) or "allow approving for the whole session" (your voice, when the voice lock is on). With it on, "yes for this session" approves the one request and says so |
 
-It is on by default: the owner's rule is the lowest friction by default, with a stricter choice always there. Its bounds
+It is on by default: Pointe's rule is the lowest friction by default, with a stricter choice always there. Its bounds
 hold either way:
 
 - **Exact only.** A later request counts only when its tool, its folder and its whole input are the same, character for

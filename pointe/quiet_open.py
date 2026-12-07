@@ -1,4 +1,4 @@
-"""What a call says when it opens: nothing, unless something waits on the user (NEXT.md L10).
+"""What a call says when it opens: nothing, unless something waits on the user.
 
 A greeting with nothing in it ("Connected to billing, it's idle") is the filler people hate in voice modes: the call is
 up, the screen says so, and the user came to say something. So the call opens quietly when nothing waits at all.

@@ -33,7 +33,7 @@ After what is in Now. The approach is clear.
 
 ## Later
 
-Needs a design, an owner decision, or something outside Pointe first.
+Needs a design, a maintainer decision, or something outside Pointe first.
 
 - 👍 0 · [Android app, at parity with the iPhone app](https://github.com/ballerine-io/pointe/issues/15) (#15) · area/android · help wanted
 - 👍 0 · [Windows: a node first, then a hub](https://github.com/ballerine-io/pointe/issues/16) (#16) · platform/windows · help wanted

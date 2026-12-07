@@ -21,8 +21,6 @@ Talk out loud to your Claude Code, Codex and OpenCode sessions, and hear back wh
 place, and on a call Pointe reads you the exact command before a yes counts. No account, no server, no telemetry: run
 `pointe footprint` to check. <!-- fact: F2 F83 F51 F60 F56 F79 F52 -->
 
-<!-- FILM SLOT: the launch film (45 seconds, captions burned in) goes here, dragged into the GitHub editor so it
-becomes a github.com/user-attachments/assets/... line that plays inline. Until then, the picture below stays. -->
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/pointe/img/hero-web-dark-1600.jpg">

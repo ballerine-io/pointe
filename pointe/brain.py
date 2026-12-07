@@ -83,7 +83,7 @@ HEARD_ROOM = " It counts in the length: you have at most {} more words, in {}, t
 OWN_WORDS = "[the text above ends here. The user now speaks. These are their own words:]\n"
 _CLAIMS_SENT = re.compile(r"^on it\b|\b(?:i've|i have|i just|i) (?:asked|sent|told|instructed)\b(?! nothing| anything)|^sending\b|"
                           r"(?<!לא )שלחתי|(?<!לא )ביקשתי")
-# The work itself said to be done ("Speaking speed added", the owner's call 2026-11-25): never after a refused send.
+# The work itself said to be done ("Speaking speed added"): never after a refused send.
 _CLAIMS_DONE = re.compile(r"\b(?:added|done|updated|changed|fixed|created|removed|deleted|renamed|set up|installed|merged|"
                           r"pushed|committed|implemented|applied|enabled|disabled|turned (?:on|off)|switched|bumped)\b|"
                           r"(?<![֐-׿])(?:נוסף|נוספה|נוספו|הוספתי|עודכן|עודכנה|שונה|תוקן|הופעל|נמחק)(?![֐-׿])", re.I)

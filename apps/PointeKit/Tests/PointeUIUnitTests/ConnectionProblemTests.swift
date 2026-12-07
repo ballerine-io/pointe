@@ -224,7 +224,7 @@ final class ConnectionProblemTests: XCTestCase {
                                                   tunnelUp: false).cause, .wrongNetwork)
     }
 
-    /// What a failed request logs for the device check (qa device-checklist G2): its codes only, never a host or a text.
+    /// What a failed request logs for the device check: its codes only, never a host or a text.
     func testAFailureTraceHoldsCodesOnly() {
         let inner = NSError(domain: NSPOSIXErrorDomain, code: 61)
         let error = NSError(domain: NSURLErrorDomain, code: NSURLErrorCannotConnectToHost, userInfo: [

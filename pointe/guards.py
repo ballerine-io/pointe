@@ -1430,7 +1430,7 @@ def claims_consent(message: str, names=(), pending: str = "") -> bool:
     return bool(who and re.search(rf"(?<!\w)(?:{who})\s+(?:has |have |already |just )*{_SAID_YES}(?!\w)", text))
 
 
-# ---------- no code read aloud (NEXT.md L10): brain.py refuses a speak call that holds one, and asks once more ----------
+# ---------- no code read aloud: brain.py refuses a speak call that holds one, and asks once more ----------
 
 CODE_LEFT_OUT = "That part is code, so I left it out. The session has it."
 CODE_LEFT_OUT_HE = "החלק הזה הוא קוד, אז לא הקראתי אותו. הוא נמצא בסשן."

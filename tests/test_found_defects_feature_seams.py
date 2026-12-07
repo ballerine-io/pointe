@@ -176,7 +176,7 @@ def test_a_briefing_asked_by_voice_is_refused_during_a_challenge(d, c, monkeypat
     assert client_for(d).post("/voice/briefings", json={"action": "start"}).status_code == 409
 
 
-# ---------- 6. owner rule: a no from any voice denies, in every mode ----------
+# ---------- 6. Pointe's rule: a no from any voice denies, in every mode ----------
 
 def test_stop_during_a_briefing_ends_it_and_denies_the_pending_request(d, b, tmp_path, monkeypatch):
     lantern, _, _ = night(d, b, tmp_path)

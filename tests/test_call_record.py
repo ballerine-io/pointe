@@ -1,4 +1,4 @@
-"""The call's text record on disk, and the send's target on the conversation (NEXT.md L10, pointe/callrecord.py).
+"""The call's text record on disk, and the send's target on the conversation (pointe/callrecord.py).
 
 A call writes one file in the state folder: each utterance (the user's and Pointe's), each send with where it went or
 why it did not, and each answer to a permission. A turn whose words were sent shows its target on the page. Synthetic

@@ -279,7 +279,7 @@ owner's keys and exists today (`pointe machine add` on that machine).
 or his page's Settings, Phone) and the owner's phone pairs with it like any machine, with `mine: false`. Under
 today's rule that phone **acts as Avi's owner on that voice** (`docs/linux.md`, "A phone or a browser paired with a
 voice acts as its owner"): it sees every session, private ones included, Avi's notes and settings, and its sends are
-stamped as Avi's. Under the owner's rule that people with access are legitimate this is usable, but it is Avi's
+stamped as Avi's. Under Pointe's rule that people with access are legitimate this is usable, but it is Avi's
 decision, and the client says so when the pairing is added: "You will act as Avi on avi-box."
 
 **Phase 4: a call scoped to a person.** `pointe people invite alon --phone` makes a phone code bound to the person.

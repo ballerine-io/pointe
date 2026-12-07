@@ -6,7 +6,7 @@ left off. Two variants, both an int8 ONNX file: `multilingual` (tag v0.4.1-intl,
 languages, no Hebrew) and `en` (tag v1.2.2-en, deprecated). Each is pinned below by commit and by the SHA-256 of every
 file. Its license (the LiveKit Model License) allows use only together with the LiveKit Agents framework: this bench
 runs it through that framework's own inference runner (livekit-plugins-turn-detector), so the input is formatted
-exactly as LiveKit does it, and nothing of the model may go into Pointe without the owner's decision.
+exactly as LiveKit does it, and nothing of the model may go into Pointe unless that license is cleared first.
 
     .venv/bin/python -I bench/turn_eou.py fetch          # the two models into bench/.eou/ (ignored by git), 0.5 GB
     <ENV below> bench/turn_eou.py score [--threads 1]   # every text the replay can judge -> SCORES, and the latency

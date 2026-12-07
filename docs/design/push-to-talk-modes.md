@@ -43,7 +43,7 @@ unconditionally: `TalkGate.press` is idempotent (a second finger is not a new pr
 
 ## A press is one message
 
-Owner feedback: "Tap to talk should only send the stuff when the button is released, not live like always-on. It should
+Feedback from live use: "Tap to talk should only send the stuff when the button is released, not live like always-on. It should
 be like a WhatsApp message." It applies to both styles and to every input that drives the gate (the ring, the talk key,
 Caps Lock, `pointe talk`, the Talk intent, the AirPods stem): they all reach `PttGate._press` / `_release`.
 

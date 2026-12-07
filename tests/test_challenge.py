@@ -394,7 +394,7 @@ def test_typed_start_and_end_work_and_typed_text_never_approves(d, c, monkeypatc
 
 
 def test_an_end_phrase_that_is_a_no_also_denies_and_others_answer_nothing(d, c, monkeypatch):
-    """Owner rule: a no from any voice denies, in every mode. "Stop" ends the challenge and denies the request read out;
+    """Pointe's rule: a no from any voice denies, in every mode. "Stop" ends the challenge and denies the request read out;
     "you've made your point" is no answer and only ends it."""
     posts = record_channel(d, monkeypatch)
     start(d)

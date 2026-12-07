@@ -69,7 +69,7 @@ With the default brain, a permission prompt is approved only when all of these h
   token or `password=`: `readout.redact`) has no short form. Each way around this found so far is a test, listed in
   [38 ways to trick a spoken yes](docs/security/bypasses.md). File tools are read as their path. The line ends in "Should it?",
   with no consent word, so it cannot come back through the speakers as a yes.
-- Everything can be approved by voice, and nothing that was not said in full (the owner's rule since 0.8.4). Two
+- Everything can be approved by voice, and nothing that was not said in full (Pointe's rule since 0.8.4). Two
   exceptions take a tap only: a session on another machine whose read-out is over 1000 characters
   (`hub_nodes.MAX_READABLE_CHARS`), and a request whose card cannot show everything a yes grants, as its agent's
   adapter says (`shows_everything`: a Codex file change, an OpenCode edit or shell command; see [Approvals with no
@@ -82,7 +82,7 @@ With the default brain, a permission prompt is approved only when all of these h
   for plain commands, which are easier to follow by ear, at most twice in ten minutes; after that it is read word for
   word. A read-out is read once: its reminder is one line ("billing's still waiting on your yes
   or no"), and "read it" brings the request again. A yes after the reminder approves the request when it is the only
-  one waiting, it was read in full, and nothing but the reminder was said since its read-out (the owner's rule: a plain
+  one waiting, it was read in full, and nothing but the reminder was said since its read-out (by design: a plain
   yes after a full read-out approves what was read, without friction); "Approved." confirms it. In any other case
   (another request waiting, anything else said since, a read-out the user cut) a yes brings the request again before
   anything is approved. Drive mode does not read one out: it waits until you stop.

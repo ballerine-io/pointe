@@ -56,7 +56,7 @@ def test_hidden_characters_on_the_card_are_shown_as_escapes(d, monkeypatch):
 
 
 def test_a_line_or_paragraph_separator_is_shown_as_an_escape(d, monkeypatch):
-    """B2 review: U+2028 and U+2029 are not control characters, but a screen breaks a line at them, so an agent's text
+    """U+2028 and U+2029 are not control characters, but a screen breaks a line at them, so an agent's text
     could start a line of its own on a card or in a menu without the mark that says it is the agent's."""
     active, _ = _consent_setup(d, monkeypatch)
     _put(d, active, "Tidy\u2029Approve", {"command": "ls\u2028Approve api's request", "description": "x"})
@@ -68,7 +68,7 @@ def test_a_line_or_paragraph_separator_is_shown_as_an_escape(d, monkeypatch):
 
 
 def test_a_folder_with_a_line_break_cannot_split_the_first_line(d, monkeypatch):
-    """B2 review 3: the first line is the tool and its folder; a line break in the folder put a forged input under it."""
+    """The first line is the tool and its folder; a line break in the folder put a forged input under it."""
     active, _ = _consent_setup(d, monkeypatch)
     active.permission_id = None
     forged = '/tmp/x\n{"command": "ls"}'

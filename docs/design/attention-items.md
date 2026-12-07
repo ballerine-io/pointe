@@ -4,10 +4,9 @@
 after an independent review: claim before delivery, `session_id`, `epoch`, fixed words in the file, one writer. The
 third, after a second review: a claim is given up however a delivery ends, a commit names the claim's decision, a
 permission replaced by another action is handed back, a digest with no item is refused, fixed words whoever opens a
-reported item, a key kept whole, and the lock checked at each write). Tracks
-C (sinks), D (`pointe mcp`), G2 (first screen) and B1/B2 (hold without a call, the inbox on the page, the Mac and the
-CLI) code against this page. A field is added, never renamed or removed; a change to a field's meaning needs the
-owner's yes and a new date here.
+reported item, a key kept whole, and the lock checked at each write). The sinks, `pointe mcp`, the first screen,
+hold without a call and the inbox (on the page, the Mac and the CLI) code against this page. A field is added, never
+renamed or removed; a change to a field's meaning needs a maintainer's yes and a new date here.
 
 One item per thing that waits for the user. Every change to an item is an event appended to `attention.jsonl` in the
 state folder, with a sequence number, at the moment it happens. The items are a view rebuilt from those events at start.
@@ -104,7 +103,7 @@ while another store holds it. Another process never writes the file: it reads it
 `attention.read(state_folder)` (every event in both files, oldest first, read again if the file moved aside meanwhile)
 and opens or answers items through the daemon over HTTP.
 
-In the daemon (C, B1, B2, G2), from `daemon.ATTENTION` (a `Store`); a sink takes `ATTENTION.reader()`:
+In the daemon (sinks, the first screen, hold without a call, the inbox), from `daemon.ATTENTION` (a `Store`); a sink takes `ATTENTION.reader()`:
 
 | Call | Returns |
 |---|---|
@@ -128,26 +127,26 @@ bound when it opened the item.
 
 How each consumer uses it:
 
-- **C, sinks:** `reader.listen`; on `opened`, post one message with the item's fixed `title` and `body`, the
+- **Sinks:** `reader.listen`; on `opened`, post one message with the item's fixed `title` and `body`, the
   read-out form only where the setting allows it and only from the live status entry. Nothing else posts. No route
   back: a sink never imports `daemon` and gets no way to answer.
-- **D, `pointe mcp`:** a stdio subprocess, so it adds a small local route in the daemon (authenticated as the other
+- **`pointe mcp`:** a stdio subprocess, so it adds a small local route in the daemon (authenticated as the other
   local routes are) that opens a `reported` item, kind `question`, source `agent`, with `action_digest =
   ATTENTION.digest(question=..., options=[...])` and a new key per question, keeps the question's words in memory for
   the live status entry only, and waits on `listen` for `answered` or `closed` on that id. A reply returns
   `answer.text`; `dismiss`, `closed` or the timeout returns "no answer". It never opens a `held` item.
-- **G2, first screen:** `open_items()` under "Needs you"; `done_since(t)` under "Done since". The item has only fixed
+- **First screen:** `open_items()` under "Needs you"; `done_since(t)` under "Done since". The item has only fixed
   words: to show what the agent asked, join each item to the live status entry with the same `item` id and take the
   words from there, as a sink does. An item with no live entry shows its fixed words.
-- **B1, B2:** a held item is answered through `daemon._apply_answer`, which claims it with the digest the client
-  showed before delivery, releases the claim however the delivery ends, and commits it after the verdict arrived. B2's
-  inbox shows the words the same way G2 does: from the live status entry joined on `item`, never from the file.
-- **B1, hold without a call** (`pointe/presence.py`, `pointe/inbox.py`; [Inbox](../features/inbox.md)): with no
+- **Hold without a call, the inbox:** a held item is answered through `daemon._apply_answer`, which claims it with the digest the client
+  showed before delivery, releases the claim however the delivery ends, and commits it after the verdict arrived. The
+  inbox shows the words the same way the first screen does: from the live status entry joined on `item`, never from the file.
+- **Hold without a call** (`pointe/presence.py`, `pointe/inbox.py`; [Inbox](../features/inbox.md)): with no
   call, a request of a Claude Code in a terminal (`harness_data.entrypoint` = `cli`, from `CLAUDE_CODE_ENTRYPOINT` at
   join; 2.1.69 or later, read from its transcript; not a subagent's, whose hook carries `agent_id`) is held when a
   screen of the user's is live as it comes, so `held` items now open with no call. Once held it is kept to its deadline even when the screens
-  go. Such an item is the owner's only: `PEOPLE.offer` is not called for it. Track K adds Codex (0.131.0+, a plain
-  command) and OpenCode (v2.0.4+, not an edit or a shell command) through an approvals-only watcher (`watch_approvals`); the rule is the
+  go. Such an item is the owner's only: `PEOPLE.offer` is not called for it. Codex is held too (0.131.0+, a plain
+  command) and so is OpenCode (v2.0.4+, not an edit or a shell command), through an approvals-only watcher (`watch_approvals`); the rule is the
   adapter's `held_without_call` and `shows_everything`. A Codex or OpenCode request Pointe sees and does not hold sets
   the session's `blocked_on` ("permission prompt") until answered there, so it opens a `reported` terminal item.
   - `POST /voice/presence {surface: "page" | "mac" | "phone", foreground: bool, id: str}`, authenticated as the other
