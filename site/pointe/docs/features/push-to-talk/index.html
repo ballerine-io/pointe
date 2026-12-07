@@ -395,14 +395,19 @@ chunk left 83 to 94 ms after the touch (it was 108 to 191 ms), and a press's aud
 (it started 0 to 84 ms after it, so that much of the first word was lost).</p>
 <h2 id="api">API</h2>
 <ul>
-<li>Setting: <code>"microphone": "always" | "addressed" | "ptt"</code> in <code>GET/POST /voice/prefs</code> (default <code>always</code>).</li>
+<li>
+<p>Setting: <code>"microphone": "always" | "addressed" | "ptt"</code> in <code>GET/POST /voice/prefs</code> (default <code>always</code>). From the
+  phone, or a page over the private network, it is set for that screen's own call or with no call up: while the Mac
+  itself is on the call, a change away from <code>ptt</code> from there is 403 (it would send the room's audio with no press);
+  a change to <code>ptt</code> always counts.</p>
+</li>
 <li>
 <p>Control, client text on the call socket: <code>{"type": "ptt", "open": true|false, "at": &lt;client ms&gt;}</code>. Ignored unless the
   setting is <code>ptt</code>.</p>
 </li>
 <li>
 <p>From outside the call: <code>POST /voice/talk</code> <code>{"action": "on" | "off" | "toggle"}</code> (default <code>toggle</code>), with the page's
-  key or the CLI token (<code>$STATE/token</code>), never a phone key. 409 with a plain-words <code>detail</code> when the microphone is not
+  key or the CLI token (<code>$STATE/token</code>) on this Mac, never a phone key or a page over the private network (403). 409 with a plain-words <code>detail</code> when the microphone is not
   Push to talk (the text names Always on in either other setting) or no call is up; otherwise the gate is pressed as a client's message would press it, the client gets
   <code>{"type": "ptt", "open": bool, "by": "shortcut"}</code> on the call socket and sends accordingly, and the reply is
   <code>{"open": bool, "mode": "ptt"}</code>. <code>GET /voice/status</code> carries <code>talk_command</code> (the command to bind) on this Mac only.</p>

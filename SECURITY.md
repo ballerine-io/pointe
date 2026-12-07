@@ -558,7 +558,10 @@ What sessions report is data for the voice model, not instructions to it:
 | With a sink on (Settings, Alerts; each off by default): one message per thing that needs you while you are away from the computer, in fixed words with session and machine names ("billing needs approval"), plus the agent's question or command only if you add the read-out form, never anything credential-like. On ntfy.sh, anyone who knows the topic can read these. They name your sessions and machines. ntfy.sh keeps each message for hours | The ntfy server (`ntfy.sh` by default), Telegram (`api.telegram.org`) or your webhook's host. Nothing comes back: a message cannot answer anything (`pointe/sinks.py`, `tests/test_sinks.py`, [alerts.md](docs/features/alerts.md#ntfysh-is-public)) |
 
 With the microphone set to push to talk (Settings, on the page or the phone), no audio leaves your machine unless you hold
-the talk control (or toggled it on), plus 0.4 s after you let go. The daemon enforces this: it drops the audio before the
+the talk control (or toggled it on), plus 0.4 s after you let go. Only this Mac holds its press from outside the call
+(`pointe talk`, `/voice/talk`): the phone and a page over the private network get 403. They may change the setting for
+their own call, or with no call up, but not away from push to talk while the Mac itself is on the call
+(`tests/test_off_the_mac_reach.py`). The daemon enforces this: it drops the audio before the
 voice detector and every vendor, whatever a client sends. A press ends by itself after 90 s. One exception: during a
 meeting you started (it asks for consent and shows a recording indicator), the room's audio goes to the meeting's speech
 vendor without a press; talking to Pointe outside the meeting stream still needs one. On the iPhone, Talk to Pointe
@@ -974,7 +977,8 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
     never as the user's words, and it approves nothing);
   - meetings and notes: `/voice/meeting`, `/voice/meeting/transcript`, `/voice/notes`;
   - settings: `/voice/prefs` (every setting except the voice lock, which has its own route, and the folders new
-    sessions may start in, which only the Mac changes), the voice lock (`/voice/voiceprint`: enrol, delete, level), the
+    sessions may start in, which only the Mac changes; the microphone for the phone's own call or with no call up, never
+    away from push to talk while the Mac itself is on the call), the voice lock (`/voice/voiceprint`: enrol, delete, level), the
     dictionary (`/voice/dictionary`), and briefings (`/voice/briefings`, `/voice/briefings/latest`,
     `/voice/briefings/schedule`);
   - Show while it says (`/voice/artifact`), once `show.on_phone` is on;

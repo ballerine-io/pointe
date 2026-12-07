@@ -1270,6 +1270,9 @@
     "labs.people": {
      "required": false
     },
+    "microphone": {
+     "required": false
+    },
     "sessions.folders": {
      "required": false
     },

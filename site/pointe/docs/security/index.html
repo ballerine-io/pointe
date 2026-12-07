@@ -850,7 +850,10 @@ by voice, but only the terminal approves.</p>
 </tbody>
 </table></div>
 <p>With the microphone set to push to talk (Settings, on the page or the phone), no audio leaves your machine unless you hold
-the talk control (or toggled it on), plus 0.4 s after you let go. The daemon enforces this: it drops the audio before the
+the talk control (or toggled it on), plus 0.4 s after you let go. Only this Mac holds its press from outside the call
+(<code>pointe talk</code>, <code>/voice/talk</code>): the phone and a page over the private network get 403. They may change the setting for
+their own call, or with no call up, but not away from push to talk while the Mac itself is on the call
+(<code>tests/test_off_the_mac_reach.py</code>). The daemon enforces this: it drops the audio before the
 voice detector and every vendor, whatever a client sends. A press ends by itself after 90 s. One exception: during a
 meeting you started (it asks for consent and shows a recording indicator), the room's audio goes to the meeting's speech
 vendor without a press; talking to Pointe outside the meeting stream still needs one. On the iPhone, Talk to Pointe
@@ -1410,7 +1413,8 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
 </li>
 <li>
 <p>settings: <code>/voice/prefs</code> (every setting except the voice lock, which has its own route, and the folders new
-  sessions may start in, which only the Mac changes), the voice lock (<code>/voice/voiceprint</code>: enrol, delete, level), the
+  sessions may start in, which only the Mac changes; the microphone for the phone's own call or with no call up, never
+  away from push to talk while the Mac itself is on the call), the voice lock (<code>/voice/voiceprint</code>: enrol, delete, level), the
   dictionary (<code>/voice/dictionary</code>), and briefings (<code>/voice/briefings</code>, <code>/voice/briefings/latest</code>,
   <code>/voice/briefings/schedule</code>);</p>
 </li>

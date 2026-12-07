@@ -1,0 +1,107 @@
+"""What a caller on the phone listener (TLS: the phone's key, or a browser paired over the private network) cannot do to
+the Mac: hold its push to talk, or open its microphone on its own call. Offline: the
+daemon's HTTP app, no listener bound."""
+
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+
+HOST = "studio.example.internal"
+
+
+@pytest.fixture
+def w(tmp_path, monkeypatch):
+    import daemon
+    from fastapi.testclient import TestClient
+    from remote import COOKIE, TLS_PORT
+
+    monkeypatch.setattr(daemon, "_run_on_the_mac", lambda *c: None)
+    (tmp_path / "cert.pem").write_text("x"), (tmp_path / "key.pem").write_text("x")
+    for name, value in (("host", HOST), ("token", "pair-secret"), ("cert", tmp_path / "cert.pem"), ("key", tmp_path / "key.pem")):
+        monkeypatch.setattr(daemon.REMOTE, name, value)
+    monkeypatch.setattr(daemon.REMOTE, "_fresh_token", lambda: None)
+    monkeypatch.setattr(daemon, "state", daemon.State())
+    phone_key = daemon.PHONES.mint("test phone", "test-device", "10.0.0.9")
+    tls = f"https://{HOST}:{TLS_PORT}"
+    client = lambda base, **kw: TestClient(daemon.app, base_url=base, follow_redirects=False, **kw)  # noqa: E731
+    ns = SimpleNamespace(
+        d=daemon, tls=tls, TLS_PORT=TLS_PORT, client=client,
+        # The Mac's own page, by its cookie: LocalAuth keeps the token of the worker's first request, which an earlier
+        # test may have set (test_orchestrator sets "secret"), so daemon.TOKEN here is not always the one it takes.
+        mac=client("http://127.0.0.1:7860", cookies={"pointe_local": daemon.PAGE_KEY}), mac_auth={},
+        phone=client(tls), phone_auth={"authorization": f"Bearer {phone_key}"},
+        browser=client(tls, cookies={COOKIE: "pair-secret"}), own={"origin": tls})
+    before = daemon.PREFS.get("microphone")
+    yield ns
+    daemon.PREFS.update({"microphone": before})
+    daemon.PHONES.unpair_all()
+
+
+def _mac_call(w, monkeypatch, from_elsewhere=False):
+    """A call up, the Mac's own (its page or app) unless `from_elsewhere`; the press is recorded."""
+    pressed, told = [], []
+
+    async def remote(want):
+        pressed.append(want)
+        return want
+
+    async def send_text(text):
+        told.append(json.loads(text))
+
+    w.d.state.conn = SimpleNamespace(ptt=SimpleNamespace(remote=remote))
+    w.d.state.call_socket = SimpleNamespace(send_text=send_text)
+    w.d.state.call_from_elsewhere = from_elsewhere
+    return pressed, told
+
+
+# ---------- S5: the Mac's press ----------
+
+def test_a_paired_browser_over_tls_cannot_hold_the_macs_push_to_talk(w, monkeypatch):
+    w.d.PREFS.update({"microphone": "ptt"})
+    pressed, told = _mac_call(w, monkeypatch)
+    r = w.browser.post("/voice/talk", json={"action": "on"}, headers=w.own)
+    assert r.status_code == 403 and pressed == [] and told == []
+    assert w.phone.post("/voice/talk", json={"action": "on"}, headers=w.phone_auth).status_code == 403
+    r = w.mac.post("/voice/talk", json={"action": "on"}, headers=w.mac_auth)  # `pointe talk` on the Mac itself
+    assert r.status_code == 200 and pressed == [True]
+
+
+# ---------- S5: the microphone setting ----------
+
+@pytest.mark.parametrize("who", ["phone", "browser"])
+@pytest.mark.parametrize("mode", ["always", "addressed"])
+def test_off_the_mac_the_microphone_cannot_be_opened_on_the_macs_own_call(w, monkeypatch, who, mode):
+    import addressed
+
+    mode = addressed.MODE if mode == "addressed" else mode
+    w.d.PREFS.update({"microphone": "ptt"})
+    _mac_call(w, monkeypatch)
+    post = (lambda b: w.phone.post("/voice/prefs", json=b, headers=w.phone_auth)) if who == "phone" else \
+        (lambda b: w.browser.post("/voice/prefs", json=b, headers=w.own))
+    r = post({"microphone": mode})
+    assert r.status_code == 403 and w.d.PREFS.get("microphone") == "ptt", r.text
+    assert "on the Mac" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("who", ["phone", "browser"])
+def test_off_the_mac_the_microphone_is_still_set_for_its_own_call_with_no_call_and_toward_push_to_talk(w, monkeypatch, who):
+    post = (lambda b: w.phone.post("/voice/prefs", json=b, headers=w.phone_auth)) if who == "phone" else \
+        (lambda b: w.browser.post("/voice/prefs", json=b, headers=w.own))
+    w.d.PREFS.update({"microphone": "ptt"})
+    assert post({"microphone": "always"}).status_code == 200 and w.d.PREFS.get("microphone") == "always"  # no call up
+    _mac_call(w, monkeypatch)
+    assert post({"microphone": "ptt"}).status_code == 200 and w.d.PREFS.get("microphone") == "ptt"  # closing is fine
+    _mac_call(w, monkeypatch, from_elsewhere=True)  # the call is the phone's (or that page's) own
+    assert post({"microphone": "always"}).status_code == 200 and w.d.PREFS.get("microphone") == "always"
+
+
+def test_on_the_mac_the_microphone_is_set_as_before(w, monkeypatch):
+    w.d.PREFS.update({"microphone": "ptt"})
+    _mac_call(w, monkeypatch)
+    assert w.mac.post("/voice/prefs", json={"microphone": "always"}, headers=w.mac_auth).status_code == 200
+    assert w.d.PREFS.get("microphone") == "always"

@@ -204,11 +204,14 @@ chunk left 83 to 94 ms after the touch (it was 108 to 191 ms), and a press's aud
 
 ## API
 
-- Setting: `"microphone": "always" | "addressed" | "ptt"` in `GET/POST /voice/prefs` (default `always`).
+- Setting: `"microphone": "always" | "addressed" | "ptt"` in `GET/POST /voice/prefs` (default `always`). From the
+  phone, or a page over the private network, it is set for that screen's own call or with no call up: while the Mac
+  itself is on the call, a change away from `ptt` from there is 403 (it would send the room's audio with no press);
+  a change to `ptt` always counts.
 - Control, client text on the call socket: `{"type": "ptt", "open": true|false, "at": <client ms>}`. Ignored unless the
   setting is `ptt`.
 - From outside the call: `POST /voice/talk` `{"action": "on" | "off" | "toggle"}` (default `toggle`), with the page's
-  key or the CLI token (`$STATE/token`), never a phone key. 409 with a plain-words `detail` when the microphone is not
+  key or the CLI token (`$STATE/token`) on this Mac, never a phone key or a page over the private network (403). 409 with a plain-words `detail` when the microphone is not
   Push to talk (the text names Always on in either other setting) or no call is up; otherwise the gate is pressed as a client's message would press it, the client gets
   `{"type": "ptt", "open": bool, "by": "shortcut"}` on the call socket and sends accordingly, and the reply is
   `{"open": bool, "mode": "ptt"}`. `GET /voice/status` carries `talk_command` (the command to bind) on this Mac only.

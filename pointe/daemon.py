@@ -12432,7 +12432,8 @@ def _write_launcher(root: Path = REPO, launcher: Path = LAUNCHER) -> Path:
 @app.post("/voice/talk")
 async def talk(request: Request):
     """`pointe talk [on|off|toggle]`, bound to a system-wide shortcut: press to talk from any app, with the page or the
-    phone app in the background. The page's key or the CLI token only (never a phone key: a phone has the ring in hand).
+    phone app in the background. The page's key or the CLI token, on this Mac only (never a phone key: a phone has the
+    ring in hand; never a page over the private network: the press opens this Mac's microphone).
     The gate's own rules apply, and the client is told to send its audio, as its own press would."""
     raw = await request.body()
     try:
@@ -12442,6 +12443,9 @@ async def talk(request: Request):
     action = body.get("action", "toggle") if isinstance(body, dict) else None
     if action not in TALK_ACTIONS:
         raise HTTPException(status_code=400, detail="action must be on, off or toggle")
+    if _off_the_mac(request):  # a page over the private network: the press opens this Mac's microphone
+        raise HTTPException(status_code=403, detail="Push to talk from outside the call works on the Mac only: hold "
+                                                    "the talk control in your own call instead.")
     if (mic := PREFS.get("microphone")) != "ptt":
         setting = f'"{addressed.COPY["setting"]}"' if mic == addressed.MODE else "Always on"
         raise HTTPException(status_code=409, detail=f"Microphone is {setting}: set it to Push to talk in Settings")
@@ -13234,6 +13238,11 @@ def _off_the_mac(request: Request) -> bool:
     return bool(request.scope.get("state", {}).get("pointe_phone")) or remote.Remote.on_tls_listener(request.scope)
 
 
+def _macs_own_call() -> bool:
+    """A call is up, and its audio is this Mac's (its page or app), not a phone's or a page's over the private network."""
+    return state.conn is not None and not state.call_from_elsewhere
+
+
 def _run_on_the_mac(*commands: list[str]) -> None:
     """Run `bin/pointe` commands one after another, detached from this daemon: they restart it, and `voice-daemon stop`
     ends its children. No key travels in their environment: the restarted daemon reads the Keychain afresh."""
@@ -13740,6 +13749,11 @@ async def prefs_set(request: Request):
         raise HTTPException(status_code=400, detail="set the voice lock with POST /voice/voiceprint {action: level}")
     if sinks.refused_in_prefs(body):
         raise HTTPException(status_code=400, detail="Set ntfy, Telegram and webhooks with POST /voice/sinks.")
+    if body.get("microphone", "ptt") != "ptt" and _off_the_mac(request) and _macs_own_call():
+        # Off the Mac the microphone is set for that screen's own call, or for none: never opened on the call the Mac
+        # itself is on, where it would send the room's audio with no press.
+        raise HTTPException(status_code=403, detail="The Mac is on this call: change its microphone on the Mac, or "
+                                                    "call from here first.")
     if "sessions.folders" in body and _off_the_mac(request):  # where an agent may start is decided at the Mac only
         raise HTTPException(status_code=403, detail=phone_check.at_the_machine(
             "Change the folders new sessions may start in",
