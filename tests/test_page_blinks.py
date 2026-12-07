@@ -390,11 +390,13 @@ CONNECT_SEEN = """(() => [...document.querySelectorAll('#topconnect, #connectbtn
 CARDS_WIDE = "[...document.querySelectorAll('#inbox .ib-card')].map(c => Math.round(c.getBoundingClientRect().width))"
 
 
-@pytest.mark.parametrize("width", [1266, 390])
-def test_with_agent_replies_in_the_inbox_and_no_call_connect_is_on_screen_and_the_cards_keep_their_width(width):
+@pytest.mark.parametrize("width,scale", [(1266, 2), (390, 2), (2532, 1)])
+def test_with_agent_replies_in_the_inbox_and_no_call_connect_is_on_screen_and_the_cards_keep_their_width(width, scale):
     """The owner's page (_agent_replies): the top bar's Connect pill was kept off screen because the Connect panel was
     in the page, but on the inbox home that panel is under Needs you, Working and Done, below the fold: no Connect
-    anywhere in view, though the line under the state said "press Connect to talk"."""
+    anywhere in view, though the line under the state said "press Connect to talk". And the owner's window was 2532 px
+    wide: there main's wide-screen gutter ((100% - 1100px) / 2, 556 px a side) padded the 760 px inbox down to nothing,
+    and each card was 34 px wide, one letter a line."""
     from test_inbox_page import InboxMac
 
     now = time.time()
@@ -407,7 +409,7 @@ def test_with_agent_replies_in_the_inbox_and_no_call_connect_is_on_screen_and_th
             async with Browser() as browser:
                 page = await browser.open(stub.url)
                 await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 800 if width > 500 else 844,
-                                                                       "deviceScaleFactor": 2, "mobile": False})
+                                                                       "deviceScaleFactor": scale, "mobile": False})
                 await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark"}]})
                 await asyncio.sleep(1.5)
                 return await page.eval(CONNECT_SEEN), await page.eval(CARDS_WIDE), await page.eval("document.getElementById('sub').textContent")
