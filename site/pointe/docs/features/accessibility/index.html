@@ -208,6 +208,15 @@ on a Pointe screen moves by itself and no change is animated:</p>
 </tbody>
 </table></div>
 <p>A haptic on the iPhone always comes with a change on the screen: it is attached to that change.</p>
+<h2 id="a-keyboard-other-languages-contrast">A keyboard, other languages, contrast</h2>
+<p>On the page every control is reached with Tab, in the order it is drawn, and the one that has the focus wears a
+2-pixel ring of the accent colour (3:1 or more on every surface, in both themes). The first Tab offers "Skip to main
+content", past the sessions. A sheet opened with Enter takes the focus, Tab stays inside it, and Escape closes it and
+puts the focus back on the button that opened it. Headings go from the page's name (h1) to its sections (h2) to their
+parts (h3). The conversation's live region says each new line once; the state line says the call's own changes.</p>
+<p>Hebrew and Arabic run right to left wherever a name, a question or a line of the conversation shows: each such text
+takes its direction from its first letter (<code>dir="auto"</code>), so its punctuation stays at its end.</p>
+<p>Text is 4.5:1 or more over what it sits on (3:1 when large), in the light and the dark theme.</p>
 <h2 id="large-text">Large text</h2>
 <p>The iPhone app follows Dynamic Type: the state line grows up to the second accessibility size and wraps to as many
 lines as it needs, with the mute button beside it and the microphone still in reach. The page is whole at 320 CSS pixels wide (a
@@ -238,6 +247,10 @@ setting of its own; it follows the window's size.</p>
 <td>The page: names, no running animation with reduced motion, the state line at 320 pixels; every Swift animation goes through Motion.swift; every sound has a row above</td>
 <td><code>tests/test_accessibility.py</code></td>
 </tr>
+<tr>
+<td>The page, every screen, sheet and Settings section at 390 and 1440 pixels in both themes: contrast, names, one main, headings, the Tab order, rings, sheets by keyboard, the skip link, right-to-left text, the live regions</td>
+<td><code>tests/test_page_a11y.py</code> (probes: <code>tests/a11y_probes.py</code>)</td>
+</tr>
 </tbody>
 </table></div>
 <h2 id="not-done">Not done</h2>
@@ -247,7 +260,7 @@ setting of its own; it follows the window's size.</p>
   and read sensibly; they do not check the order of a long session or how it feels beside Pointe's own voice.</p>
 </li>
 <li>
-<p>Sheets other than the call screen (Settings, Sessions, Night shift, Meeting) were not walked control by control.</p>
+<p>The sweep walks every sheet by Tab and checks its names, but not that each one's order matches how it reads.</p>
 </li>
 <li>The Mac app does not scale its text.</li>
 <li>
@@ -268,6 +281,7 @@ setting of its own; it follows the window's size.</p>
 <li class="dx-l2"><a href="#a-screen-reader">A screen reader</a></li>
 <li class="dx-l2"><a href="#reduce-motion">Reduce Motion</a></li>
 <li class="dx-l2"><a href="#every-sound-has-something-to-see">Every sound has something to see</a></li>
+<li class="dx-l2"><a href="#a-keyboard-other-languages-contrast">A keyboard, other languages, contrast</a></li>
 <li class="dx-l2"><a href="#large-text">Large text</a></li>
 <li class="dx-l2"><a href="#the-tests">The tests</a></li>
 <li class="dx-l2"><a href="#not-done">Not done</a></li>
