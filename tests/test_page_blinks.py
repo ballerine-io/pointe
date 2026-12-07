@@ -6,6 +6,7 @@ uv run pytest -q --runslow tests/test_page_blinks.py
 """
 
 import asyncio
+import json
 import os
 import sys
 import time
@@ -201,3 +202,152 @@ def test_an_announced_message_slides_in_and_appears_at_once_for_reduced_motion(r
 def test_news_moves_content_only_as_an_announced_message(width, action):
     got = watch(action, width=width, after=3.0)
     assert not got["jumps"], got
+
+
+# ---------- the sweep: every screen and state, as a person sees it on a second visit ----------
+
+SCREENS = {
+    "home": (None, {}), "call": (LIVE, {"connected": True}), "inbox": (None, {"approval": True}),
+    "no-voice": (None, {"no_voice": {"vendor": "gemini", "line": "Add a voice: pointe key gemini"}}),
+    "update": ("UPDATE", {}), "offline": ("OFFLINE", {}), "settings": ("openSettings(); true", {}),
+    "new-session": ("openNewSession(); true", {}), "add-sessions": ("openAddSessions(); true", {}),
+    "briefing": ("openBriefing(); true", {}), "dictionary": ("openDictionary(); true", {}),
+    "meeting": ("openMeeting(); true", {}), "context": ("openCtx(); true", {}),
+    "row": ("openRowSheet(status.sessions[0].name); true", {}), "more": ("document.getElementById('morebtn').click(); true", {}),
+}
+SECTIONS = ("g-voices", "g-keys", "g-alerts", "g-approvals", "g-briefings", "g-labs", "g-mic", "machines", "phone", "voicelock", "agents")
+CASES = ([(name, width, slow) for name in SCREENS for width in (1440, 390) for slow in (False, True)]
+         + [(f"settings:{g}", width, True) for g in SECTIONS for width in (1440, 390)])
+
+
+def visit_twice(name: str, width: int, slow: bool) -> dict:
+    """A first visit learns this browser's layout (and the sheet's), as a person's earlier visit did; the second visit
+    is watched. First status 1 s late in light, every answer 2 s late in dark."""
+    action, extra = SCREENS.get(name, (f"openSettings().then(() => settingsJump('{name.split(':', 1)[-1]}')); true", {}))
+    status = _status(**extra)
+
+    async def run():
+        stub = await StubMac().start()
+        stub.status = status
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 900,
+                                                                       "deviceScaleFactor": 1, "mobile": False})
+                await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark" if slow else "light"}]})
+                await asyncio.sleep(1.0)
+                if action and action not in ("UPDATE", "OFFLINE"):
+                    await page.eval(action)
+                    await asyncio.sleep(1.0)
+                await page.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": BLINK})
+                stub.status = _status(**extra)
+                if slow:
+                    stub.delay = 2.0
+                else:
+                    stub.first_status_delay, stub.status_hits = 1.0, 0
+                await page.cdp("Page.navigate", {"url": stub.url})
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline and not await page.eval("!!(window.__blink && window.__blink.statusFrame)"):
+                    await asyncio.sleep(0.1)
+                await asyncio.sleep(0.8)
+                if action == "UPDATE":
+                    stub.status["version"] = "0.13.1"
+                elif action == "OFFLINE":
+                    await page.eval("window.fetch = () => Promise.reject(new TypeError('Failed to fetch')); true")
+                elif action:
+                    await page.eval("window.__blink.acted()")
+                    await page.eval(action)
+                await asyncio.sleep(2.5 + (2.0 if slow else 0.0))
+                return await blinks(page)
+        finally:
+            await stub.stop()
+    return asyncio.run(run())
+
+
+@pytest.mark.parametrize("name,width,slow", CASES, ids=[f"{n}-{w}-{'slow-dark' if s else 'late-light'}" for n, w, s in CASES])
+def test_no_screen_blinks_jumps_or_offers_a_control_before_its_data(name, width, slow):
+    got = visit_twice(name, width, slow)
+    found = {k: got[k] for k in ("blanks", "junk", "jumps", "where", "early") if got[k]}
+    assert not (got["blanks"] or got["junk"] or got["jumps"] or got["early"]), json.dumps(found)
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_a_first_visit_in_the_common_case_does_not_jump(width):
+    """Nothing remembered yet: the page reserves three sessions on two machines, the common case."""
+    got = watch(width=width)
+    assert not (got["blanks"] or got["jumps"] or got["early"]), got
+
+
+# ---------- the page waits to be read whole, and never stays hidden ----------
+
+REVEAL = "<script>document.documentElement.classList.add('ready')</script>"
+VISIBLE = "getComputedStyle(document.body).visibility"
+
+
+def _served(html: str, monkeypatch) -> list:
+    """The page served as `html`; what its body's visibility is over the first 2.5 s."""
+    import page_rig
+
+    monkeypatch.setattr(page_rig, "page_html", lambda: html)
+
+    async def run():
+        stub = await StubMac().start()
+        stub.status = _status()
+        try:
+            async with Browser() as browser:
+                return await _watch_visibility(browser, stub)
+        finally:
+            await stub.stop()
+    return asyncio.run(run())
+
+
+async def _watch_visibility(browser, stub) -> list:
+    """Open the page without waiting for its first status (Browser.open does), and sample the body's visibility."""
+    import json as _json
+    import urllib.request
+
+    from websockets.asyncio.client import connect
+
+    from page_rig import Chrome
+
+    browser.port = browser.port or await browser.listening()
+    tabs = _json.loads(urllib.request.urlopen(f"http://127.0.0.1:{browser.port}/json", timeout=5).read())
+    target = next(t for t in tabs if t.get("type") == "page")
+    browser.ws = await connect(target["webSocketDebuggerUrl"], max_size=None)
+    page = Chrome(browser.ws)
+    await page.cdp("Page.enable")
+    await page.cdp("Page.navigate", {"url": stub.url})
+    seen, start = [], time.monotonic()
+    while time.monotonic() - start < 2.5:
+        try:
+            seen.append((round(time.monotonic() - start, 2), await page.eval(VISIBLE)))
+        except Exception:
+            pass
+        await asyncio.sleep(0.1)
+    return seen
+
+
+def test_a_page_cut_short_before_its_last_line_still_appears_within_two_seconds(monkeypatch):
+    import page_rig
+
+    html = page_rig.page_html()
+    assert REVEAL in html
+    seen = _served(html[:html.index(REVEAL)], monkeypatch)
+    assert any(v == "visible" and t <= 2.0 for t, v in seen), seen
+
+
+def test_an_error_in_an_earlier_script_does_not_keep_the_page_hidden(monkeypatch):
+    import page_rig
+
+    html = page_rig.page_html()
+    broken = html.replace("<script>", "<script>throw new Error('an earlier script failed')</script><script>", 1)
+    seen = _served(broken, monkeypatch)
+    assert any(v == "visible" and t <= 1.0 for t, v in seen), seen
+
+
+def test_with_no_javascript_the_page_is_shown():
+    import page_rig
+
+    html = page_rig.page_html()
+    head = html[:html.index("</head>")]
+    assert "<noscript>" in head and "visibility: visible" in head.split("<noscript>", 1)[1]

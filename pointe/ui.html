@@ -673,8 +673,10 @@
   #mic svg { width: 28px; height: 28px; }
   #mic .off { display: none; }
   #miclabel { font: 600 12px var(--font); color: var(--text); line-height: 1; }
+  /* new words, the same box: none of its width, so a longer hint neither moves it nor widens the mic's column; the
+     words are centred under the mic, past both of its edges */
   #keyhint { font: 11px var(--font); color: var(--dim); line-height: 1; white-space: nowrap;
-             width: 360px; max-width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; }  /* new words, the same box */
+             width: 0; height: 11px; display: flex; justify-content: center; overflow: visible; }
   #hangup { position: absolute; left: calc(50% + 34px + 12px); top: 50%; transform: translateY(-50%); min-width: 0; padding: 0; color: var(--danger-text); }
   /* as the apps' bar (BottomBar.swift): a quiet disc with a red glyph, one of the bar's controls, not a second solid button */
   #hangup .ic { width: 48px; height: 48px; background: var(--raised); color: var(--danger-text); }
@@ -1218,6 +1220,11 @@
   body.waiting #list { min-height: var(--list-h, 186px); }
   body.waiting.chips #mchips { display: flex !important; min-height: var(--chips-h); }  /* :empty and [hidden] hide it */
   body.waiting #quickrow { min-width: var(--quick-w, 0px); }
+  /* the Connect panel says nothing it does not know yet, in the room it had last time (vertically centred: no move) */
+  body.waiting #connectempty { height: var(--panel-h, 100px); overflow: hidden; }
+  body.waiting #connectempty > * { visibility: hidden; }
+  body.waiting.nopanel #connectempty { display: none; }
+  @media (max-width: 760px) { body.waiting #connectempty { height: var(--panel-h, 126px); } }
   .top .sub { min-height: 19px; }
   .top .stateline #state { min-width: 200px; }
   #topconnect { min-width: 104px; }
@@ -1237,7 +1244,13 @@
     .top .stateline #state { min-width: 0; min-height: 48px; }
     .top .sub { min-height: 38px; }
   }
+  /* Not drawn until the whole page (and every part's styles further down) has been read: a first frame drawn earlier showed
+     the top bar without its later styles, and it moved when they came. The last line of the page sets .ready. */
+  html:not(.ready) body { visibility: hidden; animation: shown 0s 1.5s forwards; }  /* never for longer: a page cut short, or that line never run */
+  @keyframes shown { to { visibility: visible; } }
+  .roomwait > :not(h2, .lede) { visibility: hidden; }  /* a sheet's room while its data loads (loadingRoom) */
 </style>
+<noscript><style>html:not(.ready) body { visibility: visible; animation: none; }</style></noscript>
 </head>
 <body data-state="off" class="waiting">
 <aside id="side">
@@ -1280,7 +1293,11 @@
     const r = JSON.parse(localStorage.getItem('pointe.layout') || '{}'), root = document.documentElement.style;
     if (r.sessions > 0) root.setProperty('--sess-h', r.sessions + 'px');
     if (r.list > 0) root.setProperty('--list-h', r.list + 'px');
-    if (r.chips > 0) { root.setProperty('--chips-h', r.chips + 'px'); document.body.classList.add('chips'); }
+    const first = !('sessions' in r);  // a first visit: the common case, two machines with their chips
+    if (r.chips > 0 || first) { root.setProperty('--chips-h', (r.chips || 27) + 'px'); document.body.classList.add('chips'); }
+    const panel = matchMedia('(min-width: 761px)').matches ? r.panelWide : r.panelNarrow;
+    if (panel > 0) root.setProperty('--panel-h', panel + 'px');
+    else if (panel === 0) document.body.classList.add('nopanel');  // last time a conversation, not the Connect panel
     if (r.quick > 0) root.setProperty('--quick-w', r.quick + 'px');
   } catch (e) {}
 </script>
@@ -1897,7 +1914,7 @@
   </div>
   <div class="stage">
     <ul id="talk" aria-live="polite">
-      <li class="empty" id="connectempty">
+      <li class="empty" id="connectempty" data-slot>
         <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8z"/></svg></div>
         <div class="ct" id="connect-title"></div>
         <div class="cw" id="connect-why" dir="auto"></div>
@@ -2080,7 +2097,10 @@
     const next = wide ? {sessions: h('sesssec'), list: h('list'), chips: $('mchips').hidden ? 0 : h('mchips')}
                       : {sessions: was.sessions || 0, list: was.list || 0, chips: was.chips || 0};
     next.quick = row.classList.contains('unfilled') || row.parentElement === $('more-list') ? was.quick || 0 : Math.round(row.getBoundingClientRect().width);
-    if (['sessions', 'list', 'chips', 'quick'].some(k => next[k] !== was[k])) try { localStorage.setItem('pointe.layout', JSON.stringify(next)); } catch (e) {}
+    const panel = $('connectempty'), panelH = panel && getComputedStyle(panel).display !== 'none' ? h('connectempty') : 0;  // 0: a conversation
+    next.panelWide = wide ? panelH : was.panelWide;
+    next.panelNarrow = wide ? was.panelNarrow : panelH;
+    if (['sessions', 'list', 'chips', 'quick', 'panelWide', 'panelNarrow'].some(k => next[k] !== was[k])) try { localStorage.setItem('pointe.layout', JSON.stringify(next)); } catch (e) {}
   }
   // A meeting's error or notice: shown with the page's other problems, for a while, so the next poll does not wipe it.
   let pageProblem = '', pageProblemUntil = 0, pageProblemNote = false;
@@ -2542,11 +2562,14 @@
     $('new-name').placeholder = c.namePlaceholder; $('new-prompt').placeholder = c.promptPlaceholder;
     $('new-name').value = ''; $('new-prompt').value = ''; $('new-err').textContent = ''; $('new-note').textContent = '';
     $('new-start').disabled = true; $('new-there').textContent = '';
+    const room = loadingRoom($('newsheet').querySelector('.sheetbox'), 'newsheet');
+    try { $('new-machine-f').hidden = !JSON.parse(localStorage.getItem('pointe.rooms') || '{}').newMachines; } catch (e) {}  // as last time
     openSheet('newsheet', 'new-agent');
     newOptions = await fetch('/voice/new-session').then(r => r.ok ? r.json() : null).catch(() => null);
     newSessionFill(true);
     if (!newOptions) $('new-err').textContent = 'Pointe on this Mac does not offer this yet: update it.';
     newSessionSync();
+    room();
   }
   function newSessionFill(machines) {
     const o = newOptions || {harnesses: [], machines: [], folders: []};
@@ -2556,6 +2579,8 @@
     if (machines) fill('new-machine', o.machines, m => option(m.name, m.name + (m.here ? ' (this Mac)' : m.owner ? ` · ${PEOPLE_COPY.whose(m.owner)}` : ''), !m.available, m.why));
     fill('new-folder', o.folders, f => option(f.path, f.name));
     $('new-machine-f').hidden = o.machines.length < 2;
+    if (newOptions) try { const rooms = JSON.parse(localStorage.getItem('pointe.rooms') || '{}'); rooms.newMachines = o.machines.length >= 2;
+      localStorage.setItem('pointe.rooms', JSON.stringify(rooms)); } catch (e) {}
     const firstOk = o.harnesses.find(h => h.available); if (firstOk) $('new-agent').value = firstOk.name;
   }
   // Another machine picked: its own folders and agents, whose it is, and how its new sessions start (its owner's setting).
@@ -2616,16 +2641,34 @@
   };
   let addList = null;
   const addChecked = new Set();
+  // What a sheet fetches as it opens keeps the height it had there last time while it loads (localStorage), so the sheet
+  // does not jump when it lands; the returned call lets go and keeps the new height for the next time. A first visit
+  // has none: its sheet grows once.
+  function loadingRoom(e, key) {
+    let rooms = {}; try { rooms = JSON.parse(localStorage.getItem('pointe.rooms') || '{}'); } catch (x) {}
+    // exactly that height, its content out of sight until it is all there (a title and its lede stay)
+    if (rooms[key]) { e.style.height = rooms[key] + 'px'; e.style.overflow = 'hidden'; e.classList.add('roomwait'); }
+    return () => {
+      e.style.height = ''; e.style.overflow = ''; e.classList.remove('roomwait');
+      const h = Math.round(e.getBoundingClientRect().height);
+      try {  // read again: another room may have been kept since
+        const now = JSON.parse(localStorage.getItem('pointe.rooms') || '{}');
+        if (h && now[key] !== h) { now[key] = h; localStorage.setItem('pointe.rooms', JSON.stringify(now)); }
+      } catch (x) {}
+    };
+  }
   async function openAddSessions() {
     const c = ADD_SESSIONS_COPY;
     for (const [id, words] of [['add-title', c.title], ['add-lede', c.lede], ['add-cancel', c.cancel], ['add-join', c.join]]) text(id, words);
     $('add-search').placeholder = c.searchPlaceholder; $('add-search').value = ''; $('add-err').textContent = '';
     addChecked.clear(); addList = null;
-    $('addlist').replaceChildren(el('div', 'note', c.loading));
+    const room = loadingRoom($('addsheet').querySelector('.sheetbox'), 'addsheet');
+    $('addlist').replaceChildren(el('div', 'note', c.loading)); $('add-note').textContent = '';
     openSheet('addsheet', 'add-search');
     addList = await fetch('/voice/add-sessions').then(r => r.ok ? r.json() : null).catch(() => null);
     if (!addList) $('add-err').textContent = 'Pointe on this Mac does not offer this yet: update it.';
     addSessionsDraw();
+    room();
   }
   function addMatches(x, q) {
     if (!q) return true;
@@ -4006,6 +4049,7 @@
                el('span', 'n', `${r.count} · ~${r.est_tokens.toLocaleString()}`), bar);
       return d;
     }));
+    if (ctxRoom) { ctxRoom.forEach(done => done()); ctxRoom = null; }
     if (t) {
       const known = rows.reduce((n, r) => n + r.est_tokens, 0), rest = t.context - known;
       if (rest > 0) {
@@ -4037,7 +4081,8 @@
   function openMsg(kind, text) { $('cm-kind').textContent = kind; $('cm-text').textContent = text; ctxOpen('ctxmodal'); }
   function closeMsg() { ctxClose('ctxmodal'); }
   function ctxFilter(f) { ctxShow = f; ctxShown = ''; $('cf-talk').className = f === 'talk' ? 'on' : ''; $('cf-all').className = f === 'all' ? 'on' : ''; loadCtx(); }
-  function openCtx() { ctxShown = ''; ctxOpen('ctxpanel'); document.body.classList.add('ctxopen'); loadCtx(); clearInterval(ctxTimer); ctxTimer = setInterval(loadCtx, 2000); }
+  let ctxRoom = null;
+  function openCtx() { ctxShown = ''; ctxRoom = [loadingRoom($('ctx-total'), 'ctxtotal'), loadingRoom($('ctx-rows'), 'ctxrows')]; ctxOpen('ctxpanel'); document.body.classList.add('ctxopen'); loadCtx(); clearInterval(ctxTimer); ctxTimer = setInterval(loadCtx, 2000); }
   function closeCtx() { ctxClose('ctxpanel'); document.body.classList.remove('ctxopen'); clearInterval(ctxTimer); }
 
   // ---------- conflict alarm ----------
@@ -6122,5 +6167,6 @@
 {{INBOX}}
 {{LABS}}
 {{ASKS}}
+<script>document.documentElement.classList.add('ready')</script>
 </body>
 </html>

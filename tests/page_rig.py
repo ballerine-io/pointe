@@ -584,7 +584,7 @@ PROBES = """
 # in) makes its room: what moves in the 20 frames after it is announced, not a jump.
 BLINK = r"""(() => {
   const B = window.__blink = {frames: 0, statusFrame: null, blanks: {}, junk: {}, jumps: {}, responses: {}, announced: {}, early: {},
-                              empty: new Map(), before: new Map(), actFrame: null, newsFrame: null, news: new Set()};
+                              empty: new Map(), before: new Map(), actFrame: null, newsFrame: null, news: new Set(), where: {}};
   B.acted = () => { B.actFrame = B.frames; return true; };  // a test's action now: what it changes (data-responds) may move
   const name = e => { const own = e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.classList.length ? '.' + [...e.classList].join('.') : '');
     const home = e.parentElement && e.parentElement.closest('[id]'); return home && !e.id ? `${own} in #${home.id}` : own; };
@@ -600,7 +600,8 @@ BLINK = r"""(() => {
       if (!(p.width > 0 && p.height > 0 && d > 8)) continue;
       const k = name(s.node), answered = B.actFrame !== null && B.frames - B.actFrame <= 20 && s.node.closest('[data-responds]');
       const news = B.newsFrame !== null && B.frames - B.newsFrame <= 20;  // room made for a message as it slid in
-      const into = answered ? B.responses : news ? B.announced : B.jumps; into[k] = Math.max(into[k] || 0, Math.round(d)); } })
+      const into = answered ? B.responses : news ? B.announced : B.jumps; into[k] = Math.max(into[k] || 0, Math.round(d));
+      if (into === B.jumps) B.where[k] = `${B.frames - (B.statusFrame || 0)} frames after the status: ${[p.x, p.y, p.width, p.height].map(Math.round)} -> ${[c.x, c.y, c.width, c.height].map(Math.round)}`; } })
     .observe({type: 'layout-shift', buffered: true});
   const LEAVES = 'button, [role=switch], [role=button], h1, h2, h3, h4, label, li, td, th, .chip, .pill, .sub, #state, #sub, b, strong, span, p, a';
   (function look() {
@@ -638,4 +639,4 @@ BLINK = r"""(() => {
 async def blinks(page) -> dict:
     """What BLINK saw: {blanks: {element: frames shown empty}, junk, jumps: {element: px}, early: {button: 'before -> after'}}."""
     return await page.eval("(() => { const B = window.__blink; return B ? {frames: B.frames, status_frame: B.statusFrame, "
-                           "blanks: B.blanks, junk: B.junk, jumps: B.jumps, responses: B.responses, announced: B.announced, early: B.early} : null; })()")
+                           "blanks: B.blanks, junk: B.junk, jumps: B.jumps, where: B.where, responses: B.responses, announced: B.announced, early: B.early} : null; })()")
