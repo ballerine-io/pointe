@@ -120,6 +120,7 @@ class StubMac:
         self.port = port  # 0: the system picks one at start, and it is read back (tests/ports.py)
         self.status = fixture()
         self.delay = 0.0
+        self.first_status_delay = 0.0  # the Mac's first status only, this many seconds late (BLINK)
         self.posts: list[tuple[str, dict, float]] = []  # path, body, when it was answered
         self.status_hits = 0
         self.calls: list[str] = []  # the query string of each call the page dialled
@@ -195,6 +196,8 @@ class StubMac:
 
     async def _status(self, request):
         self.status_hits += 1
+        if self.status_hits == 1 and self.first_status_delay:
+            await asyncio.sleep(self.first_status_delay)
         await self._stall()
         return web.json_response(self.status)
 
@@ -565,3 +568,59 @@ PROBES = """
   return true;
 })()
 """
+
+
+# ---------- what a person sees while the page loads ----------
+
+# Runs from the page's first moment (Page.addScriptToEvaluateOnNewDocument), on every frame it draws:
+# - blank: an element on screen with no text that later shows text without being hidden in between (shown before its
+#   data), or text that is a program's placeholder (undefined, null, NaN, [object Object]);
+# - jump: the browser's own layout-shift record, an element moved more than 8 px after it was drawn;
+# - early: a button on screen and enabled before the first status arrived that was disabled once it came, or whose
+#   words changed to other words (not only gained a value).
+BLINK = r"""(() => {
+  const B = window.__blink = {frames: 0, statusFrame: null, blanks: {}, junk: {}, jumps: {}, early: {}, empty: new Map(), before: new Map()};
+  const name = e => { const own = e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.classList.length ? '.' + [...e.classList].join('.') : '');
+    const home = e.parentElement && e.parentElement.closest('[id]'); return home && !e.id ? `${own} in #${home.id}` : own; };
+  const shown = e => { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;
+    for (let x = e; x; x = x.parentElement) { if (x.hidden) return false; const cs = getComputedStyle(x);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false; } return true; };
+  const realFetch = window.fetch;
+  window.fetch = async (...a) => { const r = await realFetch(...a);
+    if (B.statusFrame === null && String(a[0]).includes('/voice/status')) B.statusFrame = B.frames + 1; return r; };
+  new PerformanceObserver(list => { for (const entry of list.getEntries()) for (const s of entry.sources || []) {
+      if (!s.node || s.node.nodeType !== 1) continue;
+      const p = s.previousRect, c = s.currentRect, d = Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y));
+      if (p.width > 0 && p.height > 0 && d > 8) { const k = name(s.node); B.jumps[k] = Math.max(B.jumps[k] || 0, Math.round(d)); } } })
+    .observe({type: 'layout-shift', buffered: true});
+  const LEAVES = 'button, [role=switch], [role=button], h1, h2, h3, h4, label, li, td, th, .chip, .pill, .sub, #state, #sub, b, strong, span, p, a';
+  (function look() {
+    B.frames++;
+    const early = B.statusFrame === null;
+    for (const e of document.querySelectorAll(LEAVES)) {
+      if (e.closest('#__none') || !shown(e)) { B.empty.delete(e); continue; }
+      const t = (e.innerText || '').trim();
+      if (/\b(undefined|NaN)\b|\[object Object\]|^null$/.test(t)) B.junk[name(e)] = t.slice(0, 40);
+      if (!t) {
+        if (!B.empty.has(e)) B.empty.set(e, B.frames);
+      } else if (t && B.empty.has(e)) {
+        const k = name(e); B.blanks[k] = (B.blanks[k] || 0) + (B.frames - B.empty.get(e)); B.empty.delete(e);
+      }
+      if (e.tagName === 'BUTTON') {
+        const now = `${t}|${e.disabled}`;
+        if (early && !e.disabled) B.before.set(e, now);
+        else if (!early && B.before.has(e)) {  // a label that only gains a value ("Context" -> "Context 48k tokens") is the same button
+          const was = B.before.get(e).split('|')[0];
+          if (e.disabled || !t.startsWith(was)) B.early[name(e)] = `${was} -> ${e.disabled ? 'disabled' : t}`;
+          B.before.delete(e); }
+      }
+    }
+    requestAnimationFrame(look);
+  })();
+})();"""
+
+
+async def blinks(page) -> dict:
+    """What BLINK saw: {blanks: {element: frames shown empty}, junk, jumps: {element: px}, early: {button: 'before -> after'}}."""
+    return await page.eval("(() => { const B = window.__blink; return B ? {frames: B.frames, status_frame: B.statusFrame, "
+                           "blanks: B.blanks, junk: B.junk, jumps: B.jumps, early: B.early} : null; })()")
