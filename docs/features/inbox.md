@@ -63,8 +63,9 @@ coding agents" shows only on an empty home.
   Its Reply goes to the question's own card on the page (on the Mac, it starts a call), and its Dismiss answers it as
   dismissed, so the agent hears so.
 - Reply and Hear it put the session in focus and start a call, so you answer by voice. Dismiss takes the item out of
-  view on every screen until it changes. A held card has no Dismiss, and Pointe refuses one that names a held request:
-  it stays on every screen until you approve or deny it here or in its terminal.
+  view on every screen until it changes. Only an item on the screens now can be dismissed: a dismiss for any other id
+  is a no-op, so none can hide a request before it is held. A held card has no Dismiss, and Pointe refuses one that
+  names a held request: it stays on every screen until you approve or deny it here or in its terminal.
 - A prompt waiting in its own terminal has no answer here: answer it there.
 
 ## The answer names what it answers

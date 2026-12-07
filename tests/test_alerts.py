@@ -330,3 +330,45 @@ def test_a_session_seen_through_a_link_names_the_machine_it_runs_on_and_its_id_t
         assert d._origin(there) == "c0ffee12/s1" and d._origin(node) == "n8/s2"
     finally:
         del MACHINES["avi-box"], MACHINES["devbox"]
+
+
+# ---------- dismiss: only what is on the screens now ----------
+
+@pytest.fixture
+def fresh_store(d, monkeypatch, tmp_path):  # noqa: F811
+    import attention
+
+    store = attention.Store(tmp_path / "state")
+    monkeypatch.setattr(d, "ATTENTION", store)
+    monkeypatch.setattr(d.state, "attention_dismissed", set())
+    yield store
+    store.close()
+
+
+def test_a_permission_dismissed_before_it_is_held_still_shows_once_it_is(d, fresh_store):  # noqa: F811
+    from test_orchestrator import add
+
+    s = add(d, "s1", "billing")
+    client = client_for(d)
+    assert client.post("/voice/attention", json={"id": "permission:abcd1234"}).status_code == 200
+    asyncio.run(d._put_permission(s, "abcd1234", "Bash", "list", json.dumps({"command": "rm -rf build"})))
+    assert "permission:abcd1234" in [a["id"] for a in client.get("/voice/status").json()["attention"]]
+
+
+def test_a_dismiss_of_an_id_nothing_shows_is_not_kept(d, fresh_store):  # noqa: F811
+    client = client_for(d)
+    for i in range(50):
+        assert client.post("/voice/attention", json={"id": f"junk-{i}-" + "x" * 1000}).status_code == 200
+    assert d.state.attention_dismissed == set()
+
+
+def test_a_held_request_cannot_be_dismissed_even_when_its_item_was_not_stored(d, fresh_store, monkeypatch):  # noqa: F811
+    """The refusal read `trust == "held"`, which a permission lacks when the store failed to open its item."""
+    from test_orchestrator import add
+
+    s = add(d, "s1", "billing")
+    monkeypatch.setattr(d.attention, "sync", lambda *a, **k: None)
+    monkeypatch.setattr(d.attention, "open_permission", lambda *a, **k: None)
+    asyncio.run(d._put_permission(s, "abcd1234", "Bash", "list", json.dumps({"command": "rm -rf build"})))
+    assert client_for(d).post("/voice/attention", json={"id": "permission:abcd1234"}).status_code == 409
+    assert "permission:abcd1234" not in d.state.attention_dismissed
