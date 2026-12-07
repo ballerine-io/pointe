@@ -288,6 +288,13 @@ def _version() -> str:
 
 
 VERSION = _version()
+
+
+def _changelog_view() -> dict | None:
+    """{version, subject, anchor}: the running version's line from the shipped CHANGELOG.md; None with no line for it."""
+    import changelog
+
+    return changelog.running(VERSION)
 BETA = VERSION.split(".")[0] == "0"  # major version 0 is the beta: the page and the apps say so next to the version
 TOKEN = (STATE_DIR / "token").read_text().strip()
 if not TOKEN:
@@ -13364,6 +13371,7 @@ async def _status(request: Request) -> dict:
             "voice_lines": LINES.view(),  # what a voice-only control just did, and why (voice_lines.py)
             "direct": _direct_status(),  # a direct conversation with an agent: its replies, sentence by sentence
             "version": VERSION,
+            "changelog": _changelog_view(),  # this version's line from CHANGELOG.md: "Pointe was updated to …" on the screens
             "phone_protocol": phone.PROTOCOL, "oldest_phone_protocol": phone.OLDEST_APP_PROTOCOL,
             "beta": BETA,
             "ptt": state.ptt.status(PREFS.get("microphone"), _room_heard()),

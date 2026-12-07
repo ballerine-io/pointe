@@ -13,6 +13,7 @@
   "call": "object",
   "can_invite": "bool",
   "challenge": "null",
+  "changelog": "object",
   "conflicts": "list",
   "connected": "bool",
   "dictionary": "object",
