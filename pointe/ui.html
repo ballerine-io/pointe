@@ -421,6 +421,14 @@
     .s .edit:not(.sure) { display: none; }
     .s:hover .tag, .s:focus-within .tag { display: inline; }
   }
+  /* A touch screen with a trackpad or mouse beside it: ⋯ lies over the row's right edge and takes none of a name's room
+     (each row lost 44 px at 1440 and names were cut). Seen under the pointer, with the keyboard's focus in the row, or
+     after a tap on the row (.touched); still in the tab order. Touch alone keeps it shown. */
+  @media (hover: none) and (any-pointer: fine), (max-width: 900px) and (any-pointer: fine) {
+    .s { position: relative; }
+    .s .more { position: absolute; right: 2px; top: 50%; margin: -22px 0 0; background: var(--raised); opacity: 0; pointer-events: none; }
+    .s:hover .more, .s:focus-within .more, .s.touched .more { opacity: 1; pointer-events: auto; }
+  }
   #row-acts { display: flex; flex-direction: column; gap: 8px; }
   #row-acts button { min-height: 48px; border: 0; border-radius: 12px; padding: 0 16px; font: 600 15px var(--font); text-align: left; cursor: pointer;
                      background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
@@ -2257,7 +2265,14 @@
     const row = x => {
       const pinned = focused && x.name === s.active, away = x.online === false;
       const watch = grantOf(s, x) === 'watch';  // a machine I may only watch: nothing on its rows sends
-      const b = el('div', 's' + (pinned ? ' on' : '') + (focused && !pinned ? ' dim' : '') + (away ? ' away' : '') + (watch ? ' watch' : ''));
+      const b = el('div', 's' + (pinned ? ' on' : '') + (focused && !pinned ? ' dim' : '') + (away ? ' away' : '') + (watch ? ' watch' : '')
+                         + (touchedRow === x.name ? ' touched' : ''));
+      b.addEventListener('pointerdown', ev => {  // a tap shows this row's ⋯ where a pointer has hover to do it
+        if (ev.pointerType !== 'touch') return;
+        touchedRow = x.name;
+        for (const o of document.querySelectorAll('#list .s.touched')) o.classList.remove('touched');
+        b.classList.add('touched');
+      });
       const hot = needsYou(x) && !away && !watch;
       const tools = el('span', 'tools');
       tools.append(el('span', 'tag' + (hot ? ' hot' : ''), away ? 'offline' : x.waiting ? 'approve' : x.needs ? 'needs you' : x.working ? 'working' : 'idle'));
@@ -3952,6 +3967,7 @@
     else if ($('side').contains(document.activeElement) && $('sessbtn').offsetParent) $('sessbtn').focus();
   }
   // Two clicks, no dialog: the first asks, the second does it. Kept outside the list, whose rows are redrawn as it changes.
+  let touchedRow = '';  // the row a tap last landed on: its ⋯ stays shown across redraws (a touch screen with a trackpad)
   let confirming = null;
   async function disconnect(name) {
     if (!(confirming && confirming.name === name && Date.now() < confirming.until)) {

@@ -472,7 +472,11 @@ async def until(page, expression: str, timeout: float = 10.0):
 class Browser:
     """Launches Chrome on about:blank; `open(url)` navigates and hands back the page's Chrome."""
 
-    def __init__(self):
+    MOUSE = "primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"
+    HYBRID = "primaryHoverType=1,availableHoverTypes=3,primaryPointerType=2,availablePointerTypes=6"  # a touch screen with a trackpad
+
+    def __init__(self, pointers: str = MOUSE):
+        self.pointers = pointers  # blink's hover and pointer types: CDP's touch emulation offers touch alone, never both
         self.port = None  # Chrome's DevTools port, read from the profile once it listens (devtools_port)
         self.profile = None
         self.proc = None
@@ -491,7 +495,7 @@ class Browser:
              "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling",
              # A desk with a mouse, as on a Mac: headless Chrome on Linux sees no pointer and answers (hover: none), so
              # each session row grew a touch screen's 44 px ⋯ and its name lost the room. Touch emulation still overrides it.
-             "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4", "about:blank"],
+             f"--blink-settings={self.pointers}", "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def _stop(self) -> None:
