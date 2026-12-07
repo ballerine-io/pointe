@@ -4218,7 +4218,8 @@
     // the attribute, not .tabIndex: every div reads -1 there, so a sheet opened by a keyboard kept the focus behind it
     // and a `first` that cannot take it (Briefing's "Brief me", disabled with no call) hands it to the sheet's first control
     requestAnimationFrame(() => {
-      const items = focusables($(id)), f = first && items.includes($(first)) ? $(first) : box.getAttribute('tabindex') === '-1' ? box : items[0];
+      const want = first && $(first), can = want && !want.disabled && want.offsetParent !== null;  // a title with tabindex -1 can
+      const f = can ? want : box.getAttribute('tabindex') === '-1' ? box : focusables($(id))[0];
       if (f) f.focus(); });
   }
   function closeSheet(id) {
