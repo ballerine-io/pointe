@@ -12,9 +12,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths: ["apps/**", "tools/ui_guard.py", ".github/workflows/ui.yml"]
+    paths: ["apps/**", "tools/ui_guard.py", "tools/xcode_crashed.py", ".github/workflows/ui.yml"]
   pull_request:
-    paths: ["apps/**", "tools/ui_guard.py", ".github/workflows/ui.yml"]
+    paths: ["apps/**", "tools/ui_guard.py", "tools/xcode_crashed.py", ".github/workflows/ui.yml"]
   schedule:
     - cron: "30 1 * * *"  # every night, on main
   workflow_dispatch:
@@ -143,12 +143,30 @@ jobs:
             -derivedDataPath "$DD" "${TESTS[@]}" -resultBundlePath "$OUT/PointeUITests.xcresult" \
             CODE_SIGNING_ALLOWED=NO > "$OUT/xcodebuild.log" 2>&1
           status=$?
+          # A test the runner crashed or was killed under ("Test crashed with signal term": the simulator's test service
+          # dropped it before the app started) failed no assertion, so no line above names it; only xcodebuild's own
+          # "Failing tests:" does (the nightly of 2026-12-04). Those run once more, together; an assertion that failed
+          # is never run again, and keeps the job red.
+          CRASHED=$(python3 -I ../../tools/xcode_crashed.py "$OUT/xcodebuild.log" PointeUITests)
+          if [ "$status" -ne 0 ] && [ -n "$CRASHED" ]; then
+            AGAIN=()
+            for t in $CRASHED; do AGAIN+=("-only-testing:$t"); done
+            xcodebuild test-without-building -project Pointe.xcodeproj -scheme Pointe -destination "id=$SIM" \
+              -derivedDataPath "$DD" "${AGAIN[@]}" -resultBundlePath "$OUT/PointeUITests-again.xcresult" \
+              CODE_SIGNING_ALLOWED=NO > "$OUT/xcodebuild-again.log" 2>&1
+            again=$?
+            if [ "$again" -eq 0 ] && ! grep -qE "Test Case .* failed" "$OUT/xcodebuild.log"; then status=0; fi
+          fi
           set -e
           grep -E "error:|Test Case .*(passed|failed|skipped)|Executed [0-9]+ tests|\*\* TEST" "$OUT/xcodebuild.log" || tail -40 "$OUT/xcodebuild.log"
           {
             echo "### PointeUITests ($([ "$FULL" = true ] && echo every test || echo 'the fast tier: the critical flows'))"
             grep -E "Executed [0-9]+ tests" "$OUT/xcodebuild.log" | tail -1
             echo; echo "Failed:"; grep -E "Test Case .* failed" "$OUT/xcodebuild.log" | sed 's/^/- /' || echo "- none"
+            if [ -n "$CRASHED" ]; then
+              echo; echo "Crashed under the test runner, run once more ($([ "${again:-1}" -eq 0 ] && echo passed || echo failed again)):"
+              echo "$CRASHED" | sed 's/^PointeUITests\//- /'
+            fi
             echo; echo "Skipped (each needs a test daemon or a stand-in Mac):"; grep -E "Test Case .* skipped" "$OUT/xcodebuild.log" | sed 's/^/- /' || echo "- none"
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
