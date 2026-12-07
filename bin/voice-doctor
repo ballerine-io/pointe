@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # What Pointe will run on this machine, and what is missing. Add --live to make one small paid call per model.
+unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 PATH="$PATH:$HOME/.local/bin"  # where uv's installer puts uv: a session started before it ran does not have it on PATH

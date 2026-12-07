@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|log|context|pair|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
+unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"

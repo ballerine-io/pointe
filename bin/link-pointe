@@ -8,6 +8,7 @@
 # --at-start (bin/voice-daemon): quiet, and a copy that is not installed (a clone, a worktree, a test's checkout) takes
 # the command only when the one there runs nothing: a start from another checkout once left every `pointe`, uninstall
 # included, failing once that checkout was deleted.
+unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 set -euo pipefail
 BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DIR="${POINTE_LINK_DIR:-$HOME/.local/bin}"

@@ -5,6 +5,7 @@
 #   Exit 0 when it was stopped on purpose or cannot start until something changes (a refused setting, a node), so launchd leaves it;
 #   non-zero when it died, so launchd starts it again.
 # capability: serve  (the Mac app registers its launch agent only with a copy that has this line: PluginInstall.canServe)
+unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 

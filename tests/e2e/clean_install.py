@@ -263,6 +263,9 @@ def main() -> int:
     if not MAC:
         check("Mac window" not in told and "Keychain" not in told, "pointe open says nothing of a Mac on Linux",
               next((l for l in told.splitlines() if "Mac window" in l or "Keychain" in l), ""))
+    # this runs under `uv run`, so a VIRTUAL_ENV is set, as for a user who has one active: Pointe's commands ignore it quietly
+    check("VIRTUAL_ENV" not in told, "pointe open: no warning about the user's active virtual environment",
+          next((l for l in told.splitlines() if "VIRTUAL_ENV" in l), ""))
     status = run([str(POINTE), "status"]).stdout
     check(status.startswith("running"), "pointe status: running", status)
 
