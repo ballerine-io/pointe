@@ -92,6 +92,10 @@ struct PairView: View {
                 Text(PairCopy.installNote).font(.brand(.footnote)).foregroundStyle(Brand.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("installPointeNote")
+                // On a line of its own: wrapped in the sentence it broke after its slash
+                Text(PairCopy.setupCommand).font(.system(.footnote, design: .monospaced)).foregroundStyle(Brand.text)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("installPointeCommand")
             }
             if let tryDemo {
                 Button(action: tryDemo) {

@@ -41,6 +41,9 @@ final class InboxUITests: XCTestCase {
         launch("inbox")
         let api = any("inboxItem.api")
         XCTAssertTrue(api.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(any("inboxNeedsYou").frame.minY, any("inboxHome").frame.minY,
+                                    "it opens at its top: Needs you, then the first card, on the screen")
+        XCTAssertGreaterThanOrEqual(api.frame.minY, any("inboxHome").frame.minY)
         XCTAssertTrue(api.label.hasPrefix("api, Needs approval. Tool: Bash in /work/other-repo. What runs: git push --force-with-lease origin retry-fix"),
                       api.label)
         XCTAssertTrue(any("inboxItem.docs").label.hasPrefix("docs, Asks you. Its words: Should the changelog"), any("inboxItem.docs").label)
@@ -139,7 +142,7 @@ final class InboxUITests: XCTestCase {
         for _ in 0..<4 where !(install.exists && install.isHittable) { app.swipeUp() }
         XCTAssertTrue(install.isHittable)
         XCTAssertEqual(install.label, "Install Pointe on your Mac")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "/pointe:setup phone")).firstMatch.exists)
+        XCTAssertEqual(any("installPointeCommand").label, "/pointe:setup phone", "the command whole, on its own line")
         shot("pair-install-light")
     }
 }

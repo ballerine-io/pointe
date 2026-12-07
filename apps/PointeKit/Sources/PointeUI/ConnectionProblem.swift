@@ -62,7 +62,8 @@ enum PairCopy {
     /// section, on the repository the app already links to (About): no host the app did not reach before.
     static let install = "Install Pointe on your Mac"
     static let installURL = URL(string: "\(AboutCopy.repoURL)#install")!
-    static let installNote = "Pointe runs on your computer. Install it there first, then run /pointe:setup phone in Claude Code to show the code to scan here."
+    static let installNote = "Pointe runs on your computer. Install it there first; then this, in Claude Code there, shows the code to scan here:"
+    static let setupCommand = "/pointe:setup phone"
     static let lead = "Your phone reaches your Mac on the same Wi-Fi, or from anywhere with Tailscale on both. On the Mac, open Pointe (the app or its page): Settings, then Phone, then Connect your phone, and scan the code here. On Linux: pointe pair wifi or pointe pair tailscale."
 }
 

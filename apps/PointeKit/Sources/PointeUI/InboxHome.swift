@@ -51,6 +51,9 @@ struct InboxHome: View {
             .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        // From its top: laid over the conversation, it took the conversation's start at the bottom and opened with Needs you
+        // scrolled out of view.
+        .defaultScrollAnchor(.top)
         .background(Brand.bg)
         .accessibilityIdentifier("inboxHome")
         .onChange(of: status, initial: true) { _, _ in

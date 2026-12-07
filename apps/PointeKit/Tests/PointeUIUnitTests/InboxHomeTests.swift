@@ -58,7 +58,8 @@ final class InboxHomeTests: XCTestCase {
         XCTAssertEqual(PairCopy.install, "Install Pointe on your Mac")
         XCTAssertEqual(PairCopy.installURL.absoluteString, "https://github.com/ballerine-io/pointe#install",
                        "the README's Install (tests/test_app_store.py holds the heading)")
-        XCTAssertTrue(PairCopy.installNote.contains("/pointe:setup phone"), PairCopy.installNote)
+        XCTAssertEqual(PairCopy.setupCommand, "/pointe:setup phone")
+        XCTAssertTrue(PairCopy.installNote.hasSuffix(":"), "the command follows on its own line")
     }
 
     func testThePhonesOwnWordsHaveNoEmDash() {
