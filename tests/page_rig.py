@@ -488,7 +488,10 @@ class Browser:
         self.proc = subprocess.Popen(
             [CHROME, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.profile / 'profile'}",
              "--no-first-run", "--use-mock-keychain", "--password-store=basic", "--window-size=1440,900", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
-             "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "about:blank"],
+             "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling",
+             # A desk with a mouse, as on a Mac: headless Chrome on Linux sees no pointer and answers (hover: none), so
+             # each session row grew a touch screen's 44 px ⋯ and its name lost the room. Touch emulation still overrides it.
+             "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4", "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def _stop(self) -> None:
