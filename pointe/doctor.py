@@ -96,12 +96,26 @@ NO_KEY_ELSEWHERE = """On Linux, pointe key <vendor> asks in the terminal with hi
 store: GOOGLE_API_KEY="$(<command that prints it>)" pointe restart (or OPENAI_API_KEY, ANTHROPIC_API_KEY,
 SONIOX_API_KEY, ELEVENLABS_API_KEY); never in a file (docs/linux.md). Or no key at all: `pointe local` runs every model
 on an Apple-silicon Mac, and nothing leaves it (docs/features/local.md)."""
-NO_KEY = f"""No model key yet. {NO_KEY_ABOUT}
+
+
+def key_how(vendor: str) -> str:
+    """What `pointe key <vendor>` does on this machine: a Mac window and the Keychain, or the terminal and the login
+    keyring (keys.save_linux). A clean install on Linux was told of "a Mac window" and "your Keychain"."""
+    if sys.platform == "darwin":
+        return f"opens {vendor}'s key page and a Mac window, checks the new key and restarts Pointe"
+    return f"asks for the {vendor} key in the terminal with hidden typing, checks it, keeps it in your login keyring and restarts Pointe"
+
+
+def no_key() -> str:
+    how = ("opens Google's key page and a Mac window; the key goes straight to your Keychain, never into a file\n"
+           "                  or this chat." if sys.platform == "darwin" else
+           "asks for the key in the terminal with hidden typing and keeps it in your login keyring, never in a\n"
+           "                  file or this chat.")
+    return f"""No model key yet. {NO_KEY_ABOUT}
 
   In Claude Code: /pointe:setup compares the vendors and saves each key for you.
   Or yourself:    {POINTE} key gemini
-                  opens Google's key page and a Mac window; the key goes straight to your Keychain, never into a file
-                  or this chat. Get one at https://aistudio.google.com/apikey
+                  {how} Get one at https://aistudio.google.com/apikey
 
 {NO_KEY_ELSEWHERE}"""
 
@@ -146,10 +160,10 @@ def preflight(restart: bool = False) -> int:
           + f"{vendors.add_voice_command(status['fix'])} ({vendors._a(setups.NAMES[status['fix']])} key to talk)."
           + ("" if restart else f" {vendors.WITHOUT_A_VOICE.replace('without it', 'meanwhile')}") + "\n")
     if not present and chosen is None:
-        print(NO_KEY)
+        print(no_key())
     else:
-        print(f"{status['line']}\n  Fix it: pointe key {status['fix']} (opens the key page and a Mac window, and checks the "
-              f"key), or /pointe:setup in Claude Code. The full path: {POINTE}\n\nWhat do I need? "
+        print(f"{status['line']}\n  Fix it: pointe key {status['fix']} ({key_how(status['fix'])}"
+              f"), or /pointe:setup in Claude Code. The full path: {POINTE}\n\nWhat do I need? "
               f"{textwrap.fill(vendors.WHAT_YOU_NEED, 100)}\n{textwrap.fill(vendors.WHY_KEYS, 118)}\n"
               "pointe doctor shows each role.")
     return 1 if restart else 0
@@ -172,8 +186,7 @@ def check_keys(resolved) -> int:
         results = dict(zip(used, pool.map(keys.check, used)))
     refused = [v for v, (ok, _) in results.items() if ok is False]
     for vendor in refused:
-        print(f"{results[vendor][1]}\n  Fix it: pointe key {vendor} (opens {vendor}'s key page and a Mac window, checks the "
-              "new key and restarts Pointe), or /pointe:setup in Claude Code.")
+        print(f"{results[vendor][1]}\n  Fix it: pointe key {vendor} ({key_how(vendor)}), or /pointe:setup in Claude Code.")
     return 1 if refused else 0
 
 
@@ -366,7 +379,7 @@ def verdict(problems: int, status: dict, setup, refused: list[str], faults: list
     if refused:
         vendor = refused[0]
         return [f"Pointe is not ready: the {NAMES.get(vendor, vendor)} key was refused.",
-                f"Fix: pointe key {vendor}   (opens {vendor}'s key page and a Mac window, checks the new key)"]
+                f"Fix: pointe key {vendor}   ({key_how(vendor)})"]
     if faults:
         kind, vendor = faults[0]
         if kind == "lost":

@@ -333,7 +333,7 @@ def test_the_docs_say_what_is_enough_word_for_word(where):
 
 
 def test_the_doctor_the_page_the_mac_app_and_the_help_say_it_too():
-    assert vendors.WHAT_YOU_NEED in _flat(doctor.NO_KEY) and vendors.WHY_KEYS in _flat(doctor.NO_KEY)
+    assert vendors.WHAT_YOU_NEED in _flat(doctor.no_key()) and vendors.WHY_KEYS in _flat(doctor.no_key())
     assert _page("need") == _swift("whatYouNeed") == vendors.WHAT_YOU_NEED
     assert _page("why") == _swift("whyKeys") == vendors.WHY_KEYS
     assert _page("title") == _swift("whatYouNeedTitle") == "What do I need?"
@@ -374,7 +374,7 @@ def test_no_surface_calls_an_unneeded_key_missing():
     mac = (ROOT / "apps" / "macos" / "PointeMac" / "MacSettings.swift").read_text()
     assert '"Missing"' not in mac and "KeyRow.text(state)" in mac
     assert textwrap.dedent("""\
-        No model key yet. What do I need?""") in doctor.NO_KEY
+        No model key yet. What do I need?""") in doctor.no_key()
 
 
 # ---------- pointe key check: one tiny live call, the key never shown ----------
