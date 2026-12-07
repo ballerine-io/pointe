@@ -46,6 +46,19 @@ Nothing is lost: the state is always in the line's words. In Swift every animati
 
 A haptic on the iPhone always comes with a change on the screen: it is attached to that change.
 
+## A keyboard, other languages, contrast
+
+On the page every control is reached with Tab, in the order it is drawn, and the one that has the focus wears a
+2-pixel ring of the accent colour (3:1 or more on every surface, in both themes). The first Tab offers "Skip to main
+content", past the sessions. A sheet opened with Enter takes the focus, Tab stays inside it, and Escape closes it and
+puts the focus back on the button that opened it. Headings go from the page's name (h1) to its sections (h2) to their
+parts (h3). The conversation's live region says each new line once; the state line says the call's own changes.
+
+Hebrew and Arabic run right to left wherever a name, a question or a line of the conversation shows: each such text
+takes its direction from its first letter (`dir="auto"`), so its punctuation stays at its end.
+
+Text is 4.5:1 or more over what it sits on (3:1 when large), in the light and the dark theme.
+
 ## Large text
 
 The iPhone app follows Dynamic Type: the state line grows up to the second accessibility size and wraps to as many
@@ -61,12 +74,13 @@ setting of its own; it follows the window's size.
 | Every control of the Mac's call window has a name; with Reduce Motion the state's dot is still | `apps/macos/e2e/smoke.py` |
 | Motion.swift's rules | `apps/PointeKit/Tests/PointeUIUnitTests/MotionTests.swift` |
 | The page: names, no running animation with reduced motion, the state line at 320 pixels; every Swift animation goes through Motion.swift; every sound has a row above | `tests/test_accessibility.py` |
+| The page, every screen, sheet and Settings section at 390 and 1440 pixels in both themes: contrast, names, one main, headings, the Tab order, rings, sheets by keyboard, the skip link, right-to-left text, the live regions | `tests/test_page_a11y.py` (probes: `tests/a11y_probes.py`) |
 
 ## Not done
 
 - No pass by a person who uses VoiceOver, Switch Control or a braille display daily. The tests check that names exist
   and read sensibly; they do not check the order of a long session or how it feels beside Pointe's own voice.
-- Sheets other than the call screen (Settings, Sessions, Night shift, Meeting) were not walked control by control.
+- The sweep walks every sheet by Tab and checks its names, but not that each one's order matches how it reads.
 - The Mac app does not scale its text.
 - On the iPhone the bottom bar's labels stay at the default text size; the
   state line and the conversation grow.
