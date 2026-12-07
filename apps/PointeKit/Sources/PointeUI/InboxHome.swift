@@ -1,0 +1,199 @@
+import SwiftUI
+
+// The iPhone's home while no call is up (docs/features/inbox.md): the inbox the page and the Mac menu show, from the same
+// InboxModel, with the same words (InboxCopy). Needs you, then Working, then what finished in the last 12 hours. A held
+// request shows all of what Approve lets run, with Deny and Approve under it: Approve asks for Face ID, names the action
+// digest the card showed, and waits a moment after the request appeared or became the first one (InboxArming). A
+// reported item never says approve. A call takes the screen back.
+
+/// The phone's own words, beside InboxCopy (which is word for word the page's and inbox.COPY).
+enum PhoneInboxCopy {
+    static let empty = "Nothing needs you."
+    static let emptyWhere = "Pointe will tell you here and by notification."
+    static let whatRuns = "What runs"
+}
+
+struct InboxHome: View {
+    let status: API.Status?
+    let done: [InboxDone]
+    /// Deny, or Approve after Face ID: nil when it reached the Mac or the check was cancelled, else why not.
+    let answer: (InboxItem, Bool) async -> String?
+    /// Dismiss: nil when the Mac took it out of view, else why not.
+    let dismiss: (InboxItem) async -> String?
+    /// Reply or Hear it: the session in focus, and the call.
+    let talk: (InboxItem) async -> Void
+
+    @State private var hidden: Set<String> = []
+    @State private var arming = InboxArming()
+    @State private var problem: (text: String, item: String?)?
+
+    /// The home is the inbox only with no call up, nothing wrong with the link, and a status read: a connection problem
+    /// or Add a voice comes first, and a call has the screen.
+    static func shown(phase: Call.State, trouble: Bool, status: API.Status?) -> Bool {
+        phase == .off && !trouble && status != nil && status?.no_voice == nil
+    }
+
+    private var inbox: InboxModel { InboxModel.make(status, hidden: hidden) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if let problem {
+                    Label(problem.text, systemImage: "exclamationmark.triangle.fill")
+                        .font(.brand(.footnote)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("inboxProblem")
+                }
+                needsYou
+                working
+                finished
+            }
+            .padding(.horizontal, 18).padding(.vertical, 16)
+            .frame(maxWidth: 640, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Brand.bg)
+        .accessibilityIdentifier("inboxHome")
+        .onChange(of: status, initial: true) { _, _ in
+            arming.saw(inbox, now: Date())
+            let waiting = Set(InboxModel.make(status).needsYou.map(\.id))
+            hidden = hidden.intersection(waiting)  // gone from the status: nothing left to hide
+            if let item = problem?.item, !waiting.contains(item) { problem = nil }
+        }
+    }
+
+    // MARK: the sections
+
+    @ViewBuilder private var needsYou: some View {
+        section(InboxCopy.needsYou, id: "inboxNeedsYou") {
+            if inbox.needsYou.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Image(systemName: "tray").font(.system(size: 28)).foregroundStyle(Brand.dim).accessibilityHidden(true)
+                    Text(PhoneInboxCopy.empty).font(.brand(.title3, .semibold))
+                    Text(PhoneInboxCopy.emptyWhere).font(.brand(.subheadline)).foregroundStyle(Brand.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 8)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("inboxEmpty")
+            } else {
+                ForEach(inbox.needsYou) { item in card(item) }
+            }
+        }
+    }
+
+    @ViewBuilder private var working: some View {
+        section(InboxCopy.working, id: "inboxWorking") {
+            if inbox.working.isEmpty { quiet(InboxCopy.nothingWorking) }
+            ForEach(inbox.working, id: \.self) { quiet("\($0): \(InboxCopy.working)") }
+            if !inbox.idle.isEmpty { quiet("\(InboxCopy.idle): \(inbox.idle.joined(separator: ", "))") }
+            if !inbox.offline.isEmpty { quiet("\(InboxCopy.offline): \(inbox.offline.joined(separator: ", "))") }
+        }
+    }
+
+    @ViewBuilder private var finished: some View {
+        section(InboxCopy.doneRecent, id: "inboxDone") {
+            if done.isEmpty { quiet(InboxCopy.nothingDone) }
+            ForEach(done) { quiet($0.line()) }
+        }
+    }
+
+    private func section<Content: View>(_ title: String, id: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.brand(.footnote, .semibold)).foregroundStyle(Brand.muted).textCase(.uppercase)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(id)
+            content()
+        }
+    }
+
+    private func quiet(_ line: String) -> some View {
+        Text(line).font(.brand(.subheadline)).foregroundStyle(Brand.text).fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: a card
+
+    private func card(_ item: InboxItem) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(item.label).font(.brand(.headline))
+                    Text(item.state).font(.brand(.subheadline, .semibold))
+                        .foregroundStyle(item.trust == .held ? Brand.accent : Brand.muted)
+                }
+                if let tool = item.tool { Text("\(InboxCopy.tool): \(tool)").font(.brand(.subheadline)) }
+                if !item.detail.isEmpty {
+                    // All of it, wrapped: what Approve lets run, or the agent's words. Nothing is cut, and the answers
+                    // are under it, so they are reached past every line of it.
+                    Text(item.detail)
+                        .font(item.trust == .held ? .system(.footnote, design: .monospaced) : .brand(.subheadline))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(Brand.raised, in: RoundedRectangle(cornerRadius: 10))
+                }
+                if let note = item.note {
+                    Text(note).font(.brand(.footnote)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Self.label(item))
+            .accessibilityIdentifier("inboxItem.\(item.label)")
+            if !item.actions.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { buttons(item) }
+                    VStack(alignment: .leading, spacing: 10) { buttons(item) }
+                }
+            }
+        }
+        .padding(14)
+        .background(Brand.bg, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(item.trust == .held ? Brand.lineStrong : Brand.line))
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private func buttons(_ item: InboxItem) -> some View {
+        ForEach(item.actions, id: \.self) { action in
+            Button { Task { await act(item, action) } } label: {
+                Text(InboxItem.label(action)).font(.brand(.subheadline, .semibold)).frame(minHeight: 44).padding(.horizontal, 16)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(action == .approve ? Brand.onOrange : Brand.text)
+            .background(action == .approve ? Brand.orange : Brand.raised, in: Capsule())
+            .overlay(Capsule().stroke(action == .approve ? Color.clear : Brand.lineStrong))
+            .accessibilityLabel(Self.buttonLabel(action, item))
+            .accessibilityIdentifier("inbox.\(action.rawValue).\(item.label)")
+        }
+    }
+
+    private func act(_ item: InboxItem, _ action: InboxItem.Action) async {
+        switch action {
+        case .approve, .deny:
+            if action == .approve, let wait = arming.refusal(item, now: Date()) { problem = (wait, item.id); return }
+            if action == .approve, !InboxAnswer.stillShown(item, in: inbox) { problem = (InboxCopy.changed, nil); return }
+            if let why = await answer(item, action == .approve) { problem = (why, item.id) } else { hidden.insert(item.id); problem = nil }
+        case .dismiss:
+            if let why = await dismiss(item) { problem = (why, item.id) } else { hidden.insert(item.id); problem = nil }
+        case .reply, .hearIt:
+            await talk(item)
+        }
+    }
+
+    // MARK: what VoiceOver reads
+
+    /// A card, read whole: whose it is, its state, the tool, all of what runs (or the agent's words), and its note.
+    static func label(_ item: InboxItem) -> String {
+        var parts = ["\(item.label), \(item.state)."]
+        if let tool = item.tool { parts.append("\(InboxCopy.tool): \(tool).") }
+        if !item.detail.isEmpty {
+            parts.append("\(item.trust == .held ? PhoneInboxCopy.whatRuns : InboxCopy.itsWords): \(item.detail)")
+        }
+        if let note = item.note { parts.append(note) }
+        return parts.joined(separator: " ")
+    }
+
+    /// Approve and Deny name the request, as the Mac menu does; the others say whose item they act on.
+    static func buttonLabel(_ action: InboxItem.Action, _ item: InboxItem) -> String {
+        action == .approve || action == .deny ? item.button(action) : "\(InboxItem.label(action)), \(item.label)"
+    }
+}

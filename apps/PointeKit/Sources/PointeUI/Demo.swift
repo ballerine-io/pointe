@@ -14,7 +14,7 @@ struct Demo {
                        newSession, startPending, longTalk,
                        nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working, addressed,
                        direct, directRTL, directWorking,
-                       scopedYes, attachPending, attachChoose, memoryPaused, armed }
+                       scopedYes, attachPending, attachChoose, memoryPaused, armed, inbox, inboxEmpty }
     let screen: Screen
     let status: API.Status
     var notes: [API.Note] = []
@@ -24,6 +24,8 @@ struct Demo {
     var noCall = false
     /// "Tell me when it's done": the watches the Mac menu lists (`.armed`, or `-demoHandoffs <json>`); fetched from nowhere.
     var handoffs: API.Handoffs? = nil
+    /// The iPhone's home with no call (`inbox`): what finished in the last 12 hours, as GET /voice/inbox lists it.
+    var inboxDone: [InboxDone] = []
 
     static func fromLaunch() -> Demo? {
         #if DEBUG
@@ -38,7 +40,7 @@ struct Demo {
         if let status = given("-demoStatus", API.Status.self) { demo = Demo(screen: demo.screen, status: status, notes: demo.notes) }
         if let notes = given("-demoNotes", [API.Note].self) { demo.notes = notes }
         if let handoffs = given("-demoHandoffs", API.Handoffs.self) { demo.handoffs = handoffs }
-        demo.noCall = args.contains("-demoNoCall")
+        demo.noCall = demo.noCall || args.contains("-demoNoCall")
         return demo
         #else
         return nil
@@ -72,6 +74,11 @@ struct Demo {
         let notes = (try? JSONDecoder().decode([API.Note].self, from: Data(notesJSON.utf8))) ?? []
         var demo = Demo(screen: screen, status: status, notes: [.meeting, .meetingHand, .meetingEnd].contains(screen) ? notes : [])
         demo.handoffs = watches
+        if screen == .inbox || screen == .inboxEmpty { demo.noCall = true }  // the home with no call up (InboxHome.swift)
+        if screen == .inbox {
+            let now = Date().timeIntervalSince1970
+            demo.inboxDone = [InboxDone(session: "shop", turns: 3, last_at: now - 1500), InboxDone(session: "search", last_at: now - 5400)]
+        }
         return demo
     }
 
@@ -153,9 +160,32 @@ struct Demo {
         case .nightShiftStart, .nightShift, .nightShiftLedger, .nightShiftPending: nightShiftJSON(screen)  // NightShift.swift
         case .scopedYes: scopedYesJSON  // ScopedYes.swift
         case .attachPending, .attachChoose: attachJSON(choose: screen == .attachChoose)  // NewSession.swift
+        case .inbox: inboxJSON()  // InboxHome.swift
+        case .inboxEmpty: inboxEmptyJSON
         default: callJSON
         }
     }
+
+    /// The iPhone's home with no call: a held request, a question, a reply, a session at work, two watches.
+    static func inboxJSON(now: Double = Date().timeIntervalSince1970) -> String {
+        let request = #"Bash in /work/other-repo\n{\"command\": \"git push --force-with-lease origin retry-fix\"}"#
+        return """
+        {"active": null, "connected": false, "mode": "orchestrator", "polish": false, "hearing": "", "talk": [], "armed": 2,
+         "sessions": [
+          {"name": "api", "working": true, "waiting": true, "request": "\(request)", "request_id": "ab12cd34", "voice_can_approve": true},
+          {"name": "docs", "working": false, "waiting": false, "needs": "Should the changelog list the retry fix under Fixes or under Changes?"},
+          {"name": "mobile", "working": false, "waiting": false},
+          {"name": "billing/main", "working": true, "waiting": false}],
+         "attention": [{"id": "agent_reply:mobile:1", "kind": "agent_reply", "session": "mobile", "title": "mobile replied",
+                        "body": "The release build passes on both simulators.", "at": \(now - 60), "trust": "reported", "action_digest": "cccc"}]}
+        """
+    }
+
+    /// The same home with nothing that waits.
+    private static let inboxEmptyJSON = """
+    {"active": null, "connected": false, "mode": "orchestrator", "polish": false, "hearing": "", "talk": [], "attention": [],
+     "sessions": [{"name": "shop", "working": false, "waiting": false}, {"name": "docs", "working": false, "waiting": false}]}
+    """
 
     static let pairing = Pairing(host: "demo.invalid", port: 7443, fingerprint: String(repeating: "0", count: 64),
                                  key: String(repeating: "x", count: 32))
