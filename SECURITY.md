@@ -652,7 +652,9 @@ sent and its length. `briefings.json` (0600) keeps
 the last seven briefings, written out per session and redacted. `night-shifts.json` (0600) keeps the last seven night
 shifts: tasks, what sessions reported and any approval request they waited on, with credentials masked. `dictionary.json` (0600) holds the names you added or
 fixed (Settings → Dictionary on the page or in the app shows, edits and deletes each one); it never takes a yes, no or
-stop word, anything `readout.mask` would hide, or words from a meeting. Delete what you no longer need.
+stop word, anything `readout.mask` would hide, or words from a meeting. `relays.json` (0600) keeps, for each session a reply was
+relayed to, the hop it was passed, and digests of recent relays, never their text, so the limit of three relays in a
+chain holds across a restart. Delete what you no longer need.
 
 ## Machines
 

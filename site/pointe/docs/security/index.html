@@ -943,7 +943,9 @@ sent and its length. <code>briefings.json</code> (0600) keeps
 the last seven briefings, written out per session and redacted. <code>night-shifts.json</code> (0600) keeps the last seven night
 shifts: tasks, what sessions reported and any approval request they waited on, with credentials masked. <code>dictionary.json</code> (0600) holds the names you added or
 fixed (Settings → Dictionary on the page or in the app shows, edits and deletes each one); it never takes a yes, no or
-stop word, anything <code>readout.mask</code> would hide, or words from a meeting. Delete what you no longer need.</p>
+stop word, anything <code>readout.mask</code> would hide, or words from a meeting. <code>relays.json</code> (0600) keeps, for each session a reply was
+relayed to, the hop it was passed, and digests of recent relays, never their text, so the limit of three relays in a
+chain holds across a restart. Delete what you no longer need.</p>
 <h2 id="machines">Machines</h2>
 <p>Sessions on another Mac or a Linux host of yours join your voice through a small Pointe there
 (<a href="../multi-machine/">docs/multi-machine.md</a>). The commands, and the rest of this section, call that machine a node

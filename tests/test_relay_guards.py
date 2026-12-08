@@ -4,11 +4,14 @@
 """
 
 import asyncio
+import json
+import stat
 import sys
 from pathlib import Path
 
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import agent_relay  # noqa: E402
 import voice_lines  # noqa: E402
 from test_orchestrator import add, d  # noqa: E402,F401
 from test_relay_coding_sessions import _final, _record, _relay, _user, coding  # noqa: E402,F401
@@ -89,3 +92,66 @@ def test_a_secret_in_a_relayed_reply_is_masked_in_the_read_back_and_in_what_goes
     (name, body), = coding
     assert KEY not in body and d.readout.MASK in body, body
     assert not any(KEY in x["line"] for x in d.LINES.view())
+
+
+def test_the_hop_each_session_was_passed_outlives_a_restart(tmp_path):
+    """The count a session's record does not keep (agent_relay.Ledger) is on disk: a restarted daemon still refuses a
+    fourth hop, and still refuses the same text to the same target within ten minutes."""
+    path = tmp_path / "relays.json"
+    before = agent_relay.Ledger(path)
+    before.passed("s1", 3, "Its reply before the relay.")
+    before.note("s1", "billing's reply", now=1000.0)
+    after = agent_relay.Ledger(path)
+    assert after.depth("s1", "Its first reply after the relay.") == 3
+    assert after.depth("s1", "Its reply before the relay.") == 0, "the reply from before the relay carries no hop"
+    assert after.repeated("s1", "billing's reply", now=1000.0 + agent_relay.SAME_TEXT_SECS - 1)
+    assert not agent_relay.Ledger(path).repeated("s1", "billing's reply", now=1000.0 + agent_relay.SAME_TEXT_SECS + 1)
+
+
+def test_the_relay_ledger_on_disk_is_private_and_holds_no_reply_text(tmp_path):
+    path = tmp_path / "relays.json"
+    ledger = agent_relay.Ledger(path)
+    ledger.passed("s1", 1, "The invoice export rounds each line to cents.")
+    ledger.note("s1", "Billing's whole reply, word for word.")
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    on_disk = path.read_text()
+    assert "invoice" not in on_disk and "word for word" not in on_disk, on_disk
+    json.loads(on_disk)
+
+
+def test_a_damaged_relay_ledger_is_an_empty_one(tmp_path):
+    path = tmp_path / "relays.json"
+    path.write_text("{not json")
+    assert agent_relay.Ledger(path).depth("s1", "anything") == 0
+
+
+def test_a_relay_loop_stops_at_the_fourth_hop_across_a_daemon_restart(d, coding, tmp_path, monkeypatch):  # noqa: F811
+    """A -> B -> A, the daemon restarts, then B -> A: the records keep only the answers, so only the daemon's own count
+    knows these replies crossed three relays."""
+    monkeypatch.setattr(d, "RELAYS", agent_relay.Ledger(tmp_path / "relays.json"))
+    add(d, "a1", "alpha", transcript=_record(tmp_path / "a.jsonl", _user("start"), _final("Alpha's first answer.")))
+    add(d, "b1", "beta", transcript=_record(tmp_path / "b.jsonl"))
+    d._agent_tools()
+    n = iter(range(100))
+
+    async def deliver(session, text, anyway=False):
+        coding.append((session.name, text))
+        with open(session.transcript, "a") as f:
+            f.write(json.dumps(_final(f"{session.name} answer {next(n)}.")) + "\n")
+        return True
+
+    monkeypatch.setattr(d, "deliver", deliver)
+
+    async def hop(src, dst):
+        first = await _relay(d, f"send {src}'s reply to {dst}")
+        return await _relay(d, "yes") if "confirm_first" in first else first
+
+    async def scenario():
+        for src, dst in (("alpha", "beta"), ("beta", "alpha"), ("alpha", "beta")):
+            assert (await hop(src, dst)).get("sent_to") == [dst]
+        monkeypatch.setattr(d, "RELAYS", agent_relay.Ledger(tmp_path / "relays.json"))  # what a restart loads
+        return await hop("beta", "alpha")
+
+    fourth = asyncio.run(scenario())
+    assert "already been passed between agents 3 times" in fourth.get("error", ""), fourth
+    assert [name for name, _ in coding] == ["beta", "alpha", "beta"]
