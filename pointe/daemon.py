@@ -1871,7 +1871,8 @@ def _stage(stage: str, when: float | None = None) -> None:
 def _log_timing(turn: latency.Turn) -> None:
     """Once the first sound is out and the model step behind it has reported its tokens: with the first sentence said
     ahead, the sound starts while the step still runs."""
-    if not turn.logged and "first_sound" in turn.at and (turn.steps or "brain_sent" not in turn.at):
+    if not turn.logged and "first_sound" in turn.at and (turn.steps or "brain_sent" not in turn.at) \
+            and ("ack" not in turn.at or "checked" in turn.at):  # the acknowledgement's sound came first: the reply's too
         logger.info(turn.line())
 
 
@@ -15086,8 +15087,8 @@ async def _early_ack() -> None:
     (_ack_lines). The turn's timing line marks it ("ack"): the sound stamps after it are its own, not the reply's."""
     _stage("ack")
     logger.info(f"early acknowledgement ({EARLY_ACK_KIND}), {time.time() - state.wait.taken_at:.2f} s after the turn was taken")
+    state.wait.cue_played(time.time())  # the turn's waiting sound: this, never a tone on top of the words as well
     if EARLY_ACK_KIND == "earcon":
-        state.wait.cue_played(time.time())  # the waiting sound, once a turn: this was it
         rate = 24000
         await state.front.push_frame(OutputAudioRawFrame(audio=thinking.cue_pcm(rate), sample_rate=rate, num_channels=1))
         return

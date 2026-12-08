@@ -55,6 +55,7 @@ def test_on_a_slow_model_gets_one_sec_at_its_time_then_the_answer(d, monkeypatch
     assert out["ack_ms"] < 450 and out["record"]["ack"] >= out["record"]["settled"]  # the timing line says which it was
 
 
+
 def test_on_a_reply_already_on_its_way_needs_none(d, monkeypatch):  # noqa: F811
     rig, out = _turn(d, monkeypatch, FAST)
     assert d.EARLY_ACK not in [text for _, text in rig.pushed] and "ack" not in out["record"]
@@ -99,3 +100,26 @@ def test_an_unknown_kind_is_the_words():
 
     assert daemon._early_ack_kind({"POINTE_EARLY_ACK_KIND": "earcon"}) == "earcon"
     assert daemon._early_ack_kind({"POINTE_EARLY_ACK_KIND": "loud"}) == daemon._early_ack_kind({}) == "words"
+
+
+@pytest.mark.parametrize("kind", ["words", "mm"])
+def test_a_spoken_acknowledgement_is_the_waiting_sound_of_its_turn(d, monkeypatch, kind):  # noqa: F811
+    """On a real call the waiting sound's own time (1.8 s from the last word) fell in the same instant as the
+    acknowledgement (0.4 s after a 1.4 s settle), and both played, the tone over the words, on 18 of 18 turns."""
+    monkeypatch.setattr(d, "EARLY_ACK_KIND", kind)
+    monkeypatch.setattr(d.thinking, "CUE_AFTER_LAST_WORD_SECS", 1.7)  # the turn is taken 1.3 s after it: due at 0.4 s
+    get = d.PREFS.get
+    monkeypatch.setattr(d.PREFS, "get", lambda k, *a, **kw: True if k == "thinking.cue" else get(k, *a, **kw))
+    tones = []
+    cue = d.thinking.cue_pcm
+    monkeypatch.setattr(d.thinking, "cue_pcm", lambda rate: tones.append(rate) or cue(rate))
+    rig, out = _turn(d, monkeypatch, SLOW)
+    assert rig.pushed[0][1] in (d.EARLY_ACK, d.EARLY_MM) and tones == []
+
+
+def test_the_timing_line_keeps_the_replys_own_hand_off_after_an_acknowledgement(d, monkeypatch):  # noqa: F811
+    """The acknowledgement's sound came first, so the line waits for the reply's hand-off to the mouth: before, a whole
+    reply's "checked" came after the line was written, and the reply's time was lost on every such turn of a real call."""
+    one = Recorded(**{**SLOW.__dict__, "text": "Billing passed every check and the deploy now waits on staging."})
+    rig, out = _turn(d, monkeypatch, one)
+    assert out["record"]["checked"] > out["record"]["ack"]
