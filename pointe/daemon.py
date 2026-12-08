@@ -12275,6 +12275,9 @@ async def _permission_watchdog(session: Session, request_id: str, text: str) -> 
         await feed(session, f"{text}\n[Claude Code is blocked on this. Ask the user now.]", True)
 
 
+CANT_CONFIRM = "Pointe can't confirm what this approves: answer it in its terminal"
+
+
 @app.post("/voice/approve")
 async def approve(request: Request):
     """A tap on the page or the phone, which show the exact request. Only the request still pending counts: a tap on a
@@ -12298,6 +12301,8 @@ async def approve(request: Request):
         raise HTTPException(status_code=409, detail=f"{first['name']} is asked first. You can answer in a moment.")
     if decision == "allow" and session.permission_truncated:  # what runs is not all on the card: approve where it is
         raise HTTPException(status_code=409, detail="this request came cut short: approve it in its terminal, or deny it here")
+    if decision == "allow" and not approvals.recorded(ATTENTION, session, request_id):
+        raise HTTPException(status_code=409, detail=CANT_CONFIRM)  # what a tap approves is bound to that record
     notified = p.get("via") == "notification"  # an action on a notification: the phone could not ask for Face ID
     if notified and decision == "allow" and not (PREFS.get("alerts.watch_approve") and alerts.approvable(session.id, request_id)):
         raise HTTPException(status_code=403, detail="approve this one in the app or on the page")

@@ -110,7 +110,9 @@ With the default brain, a permission prompt is approved only when all of these h
   body, an event's text): it is on the card in full, with no note, and part of what a scoped yes matches. Format and control
   characters (bidi overrides, zero-width spaces) are shown as `\uXXXX`. A request that reached Pointe cut short (a
   preview that does not parse) is marked so, and a tap can only deny it: approve it in its terminal. A tap counts only
-  for the request still pending. The terminal can answer it too.
+  for the request still pending, and an Approve only while Pointe holds its record of what the request lets run (its
+  action digest, in the attention store): when it could not record one, Approve is refused ("Pointe can't confirm what
+  this approves: answer it in its terminal") and Deny still answers. The terminal can answer it too.
 - It was the last thing the bot said. No model wording can open this window, and any other speech closes it. So can being
   cut off, or a change of the active session (a click, or the active session leaving). The request is then read out
   again.

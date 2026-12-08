@@ -122,6 +122,17 @@ def claim(store: attention.Store, session, request_id: str, decision: str, how: 
     return True
 
 
+def recorded(store: attention.Store, session, request_id: str) -> bool:
+    """The store holds this request's item, waiting, with the action digest of what an allow lets run. False when it
+    could not open one (a disk error): then nothing says what a tap approves, and an Approve is refused."""
+    try:
+        item = store.find(attention.permission_key(session.id, request_id))
+        return item is not None and item.waiting() and bool(item.action_digest)
+    except Exception as e:
+        logger.warning(f"attention: {session.name}/{request_id} not read: {type(e).__name__}: {e}")
+        return False
+
+
 def shows_another_action(store: attention.Store, session, request_id: str, digest) -> bool:
     """A client named a digest (the one its card showed) and this request has no item with it."""
     item = store.find(attention.permission_key(session.id, request_id))
