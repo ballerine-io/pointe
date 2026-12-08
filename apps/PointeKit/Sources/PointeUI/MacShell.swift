@@ -55,6 +55,10 @@ public final class MacSession: CallShell {
     @ObservationIgnored var inboxFetched = Date.distantPast
     @ObservationIgnored var inboxOpen = false
     @ObservationIgnored var inboxArming = InboxArming()
+    // "Tell me when it's done" (Handoffs.swift): the watches this Mac has armed, read while the menu is open, and those
+    // stopped from here that the Mac has not dropped from its list yet.
+    var handoffs = API.Handoffs()
+    var watchesCanceled: Set<String> = []
 
     /// `daemon`: where the app verified Pointe to be on this Mac. A demo given at launch (`-demo call`) needs none.
     public init(daemon: LocalDaemon) {
@@ -533,16 +537,19 @@ public struct PointeMacRoot: View {
     @AppStorage(Theme.key) private var theme = Theme.fallback.rawValue
 
     private let settings: AnyView?
+    private let openMemory: (() -> Void)?
 
     /// `settings`: the sections of Settings that belong to this Mac alone (the shortcut, the bubble, Pointe on this Mac),
-    /// which the app draws: they come after the ones every surface has.
-    public init<Sections: View>(session: MacSession, @ViewBuilder settings: () -> Sections) {
+    /// which the app draws: they come after the ones every surface has. `openMemory`: the page, at its Memory section.
+    public init<Sections: View>(session: MacSession, openMemory: (() -> Void)? = nil, @ViewBuilder settings: () -> Sections) {
         self.session = session
+        self.openMemory = openMemory
         self.settings = AnyView(settings())
     }
 
     public init(session: MacSession) {
         self.session = session
+        openMemory = nil
         settings = nil
     }
 
@@ -554,6 +561,8 @@ public struct PointeMacRoot: View {
                 if SeveralMachines.on { MacMachineMenu(session: session).padding(.top, 4) }
             }
             .environment(\.macSettings, settings)
+            // This Mac's page, for a call on this Mac only: another machine's Memory is on that machine
+            .environment(\.openMemory, session.remote == nil && !session.isDemo ? openMemory : nil)
             .preferredColorScheme(Theme.stored(theme).scheme)
             .tint(Brand.accent)
             .font(.brand(.body))

@@ -14,7 +14,7 @@ struct Demo {
                        newSession, startPending, longTalk,
                        nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working, addressed,
                        direct, directRTL, directWorking,
-                       scopedYes, attachPending, attachChoose }
+                       scopedYes, attachPending, attachChoose, memoryPaused, armed }
     let screen: Screen
     let status: API.Status
     var notes: [API.Note] = []
@@ -22,6 +22,8 @@ struct Demo {
     var tried = false
     /// `-demoNoCall`: the Mac shell shows no call up (the menu bar's inbox as it is between calls).
     var noCall = false
+    /// "Tell me when it's done": the watches the Mac menu lists (`.armed`, or `-demoHandoffs <json>`); fetched from nowhere.
+    var handoffs: API.Handoffs? = nil
 
     static func fromLaunch() -> Demo? {
         #if DEBUG
@@ -35,6 +37,7 @@ struct Demo {
         }
         if let status = given("-demoStatus", API.Status.self) { demo = Demo(screen: demo.screen, status: status, notes: demo.notes) }
         if let notes = given("-demoNotes", [API.Note].self) { demo.notes = notes }
+        if let handoffs = given("-demoHandoffs", API.Handoffs.self) { demo.handoffs = handoffs }
         demo.noCall = args.contains("-demoNoCall")
         return demo
         #else
@@ -63,9 +66,21 @@ struct Demo {
         status.attention = withAttention(status)
         if status.reading == nil { status.reading = API.ReadingStatus(on: false) }  // every screen: a Mac with the mute button
         if status.quick == nil { status.quick = .demo }  // and with quick settings
+        if screen == .memoryPaused { status.memory_paused = "call" }  // the chip under the call's state (Memory.swift)
+        let watches = screen == .armed ? try? JSONDecoder().decode(API.Handoffs.self, from: Data(armedJSON.utf8)) : nil
+        if let watches { status.armed = watches.armed.count }  // what /voice/status says beside them: the phone's count
         let notes = (try? JSONDecoder().decode([API.Note].self, from: Data(notesJSON.utf8))) ?? []
-        return Demo(screen: screen, status: status, notes: [.meeting, .meetingHand, .meetingEnd].contains(screen) ? notes : [])
+        var demo = Demo(screen: screen, status: status, notes: [.meeting, .meetingHand, .meetingEnd].contains(screen) ? notes : [])
+        demo.handoffs = watches
+        return demo
     }
+
+    /// Two watches, named as the Mac names them (Pointe's own name, quoted), never by a title.
+    static let armedJSON = #"""
+    {"armed": [{"id": "demo-h1", "source": "demo-shop", "name": "shop", "harness": "claude_code", "armed_at": 1000, "armed_how": "page", "expires_at": 44200, "said": "\"shop\""},
+               {"id": "demo-h2", "source": "demo-billing", "name": "billing/main", "harness": "codex", "armed_at": 1100, "armed_how": "voice", "expires_at": 44300, "said": "\"billing\""}],
+     "proposals": [], "outcomes": [], "changed_outside": false}
+    """#
 
     /// The attention entries a Mac sends with the screen's sessions (daemon._attention_of), so the demo answers, counts
     /// and lists as real use does: a held request has a permission entry (alerts.permission_alert) whose action digest

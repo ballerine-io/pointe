@@ -35,6 +35,43 @@ final class ParityUITests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 5), "the local mode line is in Settings")
     }
 
+    /// The page's "Memory paused" chip, under the call's state: the phone cannot open the Mac's page, so a tap says where
+    /// Memory is. A call whose memory runs has no chip.
+    func testMemoryPausedShowsUnderTheCallsStateAndATapSaysWhereMemoryIs() throws {
+        launch("memoryPaused")
+        let chip = app.buttons["memoryPaused"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 15))
+        XCTAssertEqual(chip.label, "Memory paused for this call")
+        XCTAssertGreaterThan(chip.frame.minY, any("statusLine").frame.minY, "under the call's state")
+        shot("memory-paused")
+        chip.tap()
+        let alert = app.alerts["Memory paused for this call"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "open Pointe's page there, then Settings, Memory")).firstMatch.exists)
+        shot("memory-paused-tapped")
+        alert.buttons["OK"].tap()
+        app.terminate()
+        launch("call")
+        XCTAssertTrue(any("statusLine").waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["memoryPaused"].exists, "memory runs: no chip")
+    }
+
+    /// "Tell me when it's done": the phone is not a screen for the list of watches, so its home says how many sessions are
+    /// watched, and never which. None armed, no line.
+    func testTheHomeSaysHowManySessionsAreWatchedAndNoName() throws {
+        launch("armed")
+        let line = any("armedCount")
+        XCTAssertTrue(line.waitForExistence(timeout: 15))
+        XCTAssertEqual(line.label, "Watching 2 sessions")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Watching \"")).firstMatch.exists,
+                       "no session's name on the phone")
+        shot("armed-count")
+        app.terminate()
+        launch("call")
+        XCTAssertTrue(any("statusLine").waitForExistence(timeout: 15))
+        XCTAssertFalse(any("armedCount").exists, "nothing armed: no line")
+    }
+
     /// A screenshot for the eye: XCUITest cannot see where a glyph lands. Hebrew and Arabic end at the left edge.
     func testRightToLeftMessagesSnapshot() throws {
         launch("rtl")

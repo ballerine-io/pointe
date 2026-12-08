@@ -658,6 +658,17 @@ struct CallView: View {
                             .accessibilityIdentifier("keepAwake")
                     }
                     #endif
+                    #if os(iOS)  // the Mac's menu lists each watch; the phone, not a screen for that list, has the count
+                    if let watching = HandoffsCopy.watchingCount(status) {
+                        Label(watching, systemImage: "eye").font(.brand(.caption)).foregroundStyle(Brand.dim).lineLimit(1)
+                            .padding(.leading, 18)
+                            .accessibilityElement(children: .ignore).accessibilityLabel(watching)
+                            .accessibilityIdentifier("armedCount")
+                    }
+                    #endif
+                    if let paused = MemoryCopy.chip(status) {  // the page's chip: the remembered lines are not used now
+                        MemoryPausedChip(line: paused).padding(.leading, 18)
+                    }
                     if let n = status?.voice_lock?.ignored?.count, n > 0 {  // its own line: beside the state it wrapped the line above
                         Button { showIgnored = true } label: {
                             Text(VoiceLockCopy.ignored(n)).font(.brand(.caption)).foregroundStyle(Brand.muted).underline(color: Brand.lineStrong)

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Open the voice page in the browser. The address carries the page key once; the page then keeps it as a cookie.
+# Usage: voice-open [anchor]
 set -euo pipefail
 PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
@@ -19,6 +20,9 @@ if [ -s "$STATE/no-voice" ]; then
   echo "Pointe has no voice yet. $LINE Approvals, holds and sessions waiting at a terminal work meanwhile."
 fi
 URL="http://localhost:$PORT/voice?key=$(cat "$STATE/page_key")"
+# `voice-open memory`: the page at a section a screen names (the Mac app's Memory paused). Only a plain anchor; a page
+# without it shows its top.
+[[ "${1:-}" =~ ^[a-z][a-z0-9-]{0,30}$ ]] && URL="$URL#$1"
 SYSTEM="$(uname -s)"
 OPENER=xdg-open; [ "$SYSTEM" = Darwin ] && OPENER=open  # Debian's `open` is openvt (the kbd package)
 # The page is tested in Chrome (setup asks for it). The default browser opens it when it is Chrome or another Chromium

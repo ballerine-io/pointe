@@ -254,9 +254,11 @@ public struct DaemonLocator: Sendable {
         return (result.status == 0, Self.lastLines(result.output.isEmpty ? result.errors : result.output, 1))
     }
 
-    /// The page in the browser, as `bin/voice-open` opens it: the browser then holds its own key.
-    public func openPage(_ plugin: PluginInstall) async throws {
-        _ = try await runner.run(plugin.root.appendingPathComponent("bin/voice-open"), [], environment: scriptEnvironment(), timeout: 30)
+    /// The page in the browser, as `bin/voice-open` opens it: the browser then holds its own key. `anchor`: a section of
+    /// the page ("memory"); an older script or page opens the top.
+    public func openPage(_ plugin: PluginInstall, anchor: String? = nil) async throws {
+        _ = try await runner.run(plugin.root.appendingPathComponent("bin/voice-open"), anchor.map { [$0] } ?? [],
+                                 environment: scriptEnvironment(), timeout: 30)
     }
 
     public func stop(_ plugin: PluginInstall) async throws {

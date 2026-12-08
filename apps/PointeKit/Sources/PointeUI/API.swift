@@ -109,6 +109,10 @@ struct API {
         @Tolerant var agent_disclosure: AgentDisclosure?  // once after an agent is added: which services hear it, until OK
         @Tolerant var direct: Direct?         // a direct conversation with an agent (Direct.swift); nil outside one
         @Tolerant var voice_lines: [VoiceLine]?  // what a voice-only control just did, and why (voice_lines.py)
+        /// Memory paused: "all", or "call" for this call only (Memory.swift); nil while it runs, or from an older Mac.
+        @Tolerant var memory_paused: String? = nil
+        /// How many "tell me when it's done" watches are armed (Handoffs.swift): the phone's count; nil from an older Mac.
+        @Tolerant var armed: Int? = nil
         var night_shift: NightShift.Summary?    // the running or the last night shift; nil when there was none, or from an older Mac
         var shift_pending: NightShift.Pending?  // a night shift's read-back that waits for a yes or a tap; nil when none
         #if os(macOS)
@@ -943,6 +947,16 @@ struct API {
     }
 
     func dismissAttention(_ id: String) async throws { try await post("voice/attention", ["id": id]) }
+
+    // MARK: tell me when it's done (Handoffs.swift)
+
+    func handoffs() async throws -> Handoffs {
+        try JSONDecoder().decode(Handoffs.self, from: try await checked(request("voice/handoffs")))
+    }
+
+    func cancelHandoff(_ watch: Handoffs.Armed) async throws {
+        try await post("voice/handoffs/cancel", Handoffs.cancelBody(watch))
+    }
 
     // MARK: challenge me
 

@@ -230,6 +230,16 @@ struct Sandbox {
         #expect(passed?["ANTHROPIC_API_KEY"] == nil && passed?["HOME"] == box.home.path)
     }
 
+    /// "Memory paused" opens the page at its Memory section: the anchor goes to the script, which keeps the key path.
+    @Test func openingThePageAtASectionNamesItsAnchorToTheScript() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let plugin = try #require(PluginInstall(root: try box.plugin("src/pointe", version: "1.15.0")))
+        let runner = FakeRunner()
+        try await box.locator(runner, environment: ["HOME": box.home.path]).openPage(plugin, anchor: "memory")
+        let (executable, arguments, _) = try #require(runner.ran.last)
+        #expect(executable.path.hasSuffix("src/pointe/bin/voice-open") && arguments == ["memory"])
+    }
+
     @Test func eachVendorsKeychainItemIsTheDaemons() {
         #expect(Vendor.allCases.map(\.service) == ["pointe.gemini-api-key", "pointe.openai-api-key", "pointe.anthropic-api-key", "pointe.soniox-api-key", "pointe.elevenlabs-api-key", "pointe.cartesia-api-key", "pointe.deepgram-api-key"])
         #expect(Vendor.allCases.map(\.legacyService) == ["gemini-api-key", "openai-api-key", "anthropic-api-key", "soniox-api-key", "elevenlabs-api-key", "cartesia-api-key", "deepgram-api-key"])
