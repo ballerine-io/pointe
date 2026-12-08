@@ -28,7 +28,8 @@ class Asset:
 ASSETS = {
     "speaker": Asset(
         "3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx",
-        "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
+        # A commit, not sherpa-onnx's release asset of the same name: that was replaced upstream with another file.
+        "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/0743f301363dec56491a490f6d6cbc9d67f9a3bf/"
         "3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx",
         "1a331345f04805badbb495c775a6ddffcdd1a732567d5ec8b3d5749e3c7a5e4b", 40,
         "Apache-2.0: 3D-Speaker ERes2Net base (modelscope iic/speech_eres2net_base_sv_zh-cn_3dspeaker_16k)"),
