@@ -2375,8 +2375,10 @@ class BrainFront(FrameProcessor):
     async def _filler(self) -> None:
         if current_mode().speech == "never" or state.meeting is not None or _muted():  # never a "one sec" into the room
             return
+        if state.wait.acked:
+            return  # said at the start of this wait already (_early_ack)
         hebrew = re.search(r"[\u0590-\u05ff]", state.last_utterance)
-        text = "רגע." if hebrew else "One sec."
+        text = EARLY_ACK_HE if hebrew else EARLY_ACK
         ECHO.bot_said(text)  # or its echo comes back as the user talking
         await _pointe_says(self.push_frame, text)
 
@@ -7554,10 +7556,11 @@ PHRASES_WARM_SECS = 5.0  # a session that joins a call has its acknowledgements 
 
 def _ack_lines() -> list[str]:
     """The lines a turn the daemon answers itself says most: an approval's answer, and a plain send or question to
-    each session now on the call (_quick_ack)."""
+    each session now on the call (_quick_ack); and the early acknowledgement when it is on (_early_ack)."""
     names = [_spoken_names(s.name).split("/")[0] for s in REGISTRY.sessions.values()]
     return [ANSWERED_LINES[("allow", False)], ANSWERED_LINES[("deny", False)],
-            *(f"{verb} {name}." for name in names for verb in ("Sent to", "Asking"))]
+            *(f"{verb} {name}." for name in names for verb in ("Sent to", "Asking")),
+            *((EARLY_ACK, EARLY_ACK_HE) if EARLY_ACK_SECS else ())]
 
 
 async def _warm_phrases(kept) -> None:
@@ -15033,13 +15036,44 @@ async def _tell_phase() -> None:
             await sock.send_text(json.dumps({"type": "phase", "name": "thinking", "session": None}))
 
 
+def _wait_heard() -> bool:
+    """Something said in the wait for a reply is heard by the owner: Pointe has a voice here (not muted, though drive
+    mode holds mute; not whisper mode; not a meeting's room; not a mode that never speaks), and nobody is making a
+    sound."""
+    return (state.conn is not None and state.front is not None and not _muted() and not _whispering()
+            and state.meeting is None and current_mode().speech != "never" and not ECHO.speaking and not _user_talking())
+
+
 def _cue_allowed() -> bool:
-    """The waiting sound may play: the setting is on, and Pointe has a voice here that the owner hears (not muted,
-    though drive mode holds mute; not whisper mode; not a meeting's room; not a mode that never speaks), and nobody is
-    making a sound."""
-    return (state.conn is not None and state.front is not None and bool(PREFS.get("thinking.cue")) and not _muted()
-            and not _whispering() and state.meeting is None and current_mode().speech != "never"
-            and not ECHO.speaking and not _user_talking())
+    """The waiting sound may play: its setting is on, and the wait is heard."""
+    return bool(PREFS.get("thinking.cue")) and _wait_heard()
+
+
+EARLY_ACK, EARLY_ACK_HE = "One sec.", "רגע."  # also the brain's own filler past brain.FILLER_AFTER_SECS
+
+
+def _early_ack_secs(env) -> float | None:
+    """POINTE_EARLY_ACK_SECS: EARLY_ACK is said this long after the turn is taken while nothing of the reply has reached
+    the mouth. Unset, zero or not a number: off, the default. thinking.py records why a spoken word in the first second
+    was left out, and whether people hear it as natural is not measured yet (bench/results/first-word.md)."""
+    try:
+        secs = float(env.get("POINTE_EARLY_ACK_SECS") or 0)
+    except ValueError:
+        return None
+    return secs if secs > 0 else None
+
+
+EARLY_ACK_SECS = _early_ack_secs(os.environ)
+
+
+async def _early_ack() -> None:
+    """EARLY_ACK while the model works on the owner's words, in their language, once a turn, from the mouth's memory
+    (_ack_lines). The turn's timing line marks it ("ack"): the sound stamps after it are its own, not the reply's."""
+    text = EARLY_ACK_HE if re.search(r"[\u0590-\u05ff]", state.last_utterance) else EARLY_ACK
+    _stage("ack")
+    ECHO.bot_said(text)  # or its echo comes back as the user talking
+    logger.info(f"early acknowledgement, {time.time() - state.wait.taken_at:.2f} s after the turn was taken")
+    await _pointe_says(state.front.push_frame, text)
 
 
 async def _cue_watch(turn: int) -> None:
@@ -15052,12 +15086,16 @@ async def _cue_watch(turn: int) -> None:
         if not wait.thinking(now, busy):
             wait.close()  # answered, or nothing is coming: a line said from now on is news, not this turn's reply
             return
+        if EARLY_ACK_SECS and wait.ack_due(now, busy, EARLY_ACK_SECS) and _wait_heard():
+            wait.acked = True
+            await _early_ack()
         if wait.cue_due(now, busy) and _cue_allowed():
             wait.cue_played(now)
             rate = 24000
             logger.info(f"waiting sound, {now - wait.taken_at:.2f} s after the turn was taken")
             await state.front.push_frame(OutputAudioRawFrame(audio=thinking.cue_pcm(rate), sample_rate=rate, num_channels=1))
-        await asyncio.sleep(thinking.CUE_POLL_SECS)
+        ack_in = wait.taken_at + EARLY_ACK_SECS - time.time() if EARLY_ACK_SECS and not wait.acked else 0.0
+        await asyncio.sleep(min(thinking.CUE_POLL_SECS, ack_in) if ack_in > 0 else thinking.CUE_POLL_SECS)
 
 
 def _progress_words(heard: str) -> bool | None:

@@ -61,6 +61,11 @@ also means a faster end of turn later makes the sound rarer, not earlier.
 and a filler helps only on a wait of several seconds. So the ladder is: the state at once, the sound at 1.8 seconds,
 the spoken "One sec." at 4.5.
 
+**An early "One sec.", to measure only.** `POINTE_EARLY_ACK_SECS=0.4` in the daemon's environment says "One sec." 0.4
+seconds after the turn is taken when nothing of the reply has reached the voice, once a turn; the later one is then not
+said again. It is off by default and has no setting on any screen: whether it sounds natural, and how often it holds an
+answer back, is measured on real calls before it is offered (`bench/results/first-word.md`).
+
 ## Turn it off
 
 - **The page:** Settings → Turn taking → Waiting sound.
