@@ -207,6 +207,11 @@ class Ledger:
         self.hops[target_id] = (hop, None if reply_before is None else _digest(reply_before))
         self._save()
 
+    def fresh(self, target_id: str) -> None:
+        """The user's own message started the session's next turn: a chain starts again with the user."""
+        if self.hops.pop(target_id, None) is not None:
+            self._save()
+
     def depth(self, source_id: str, reply: str) -> int:
         hop, before = self.hops.get(source_id, (0, None))
         return hop if _digest(reply) != before else 0

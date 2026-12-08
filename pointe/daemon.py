@@ -9030,8 +9030,11 @@ async def _send_now(message: str, call: Call | None = None) -> dict:
     for target in targets:
         logger.info(f"-> {target.name}: {message!r} (routing: {how})")
         target.joining = False  # its next finished turn answers this, even if its join turn was never seen ending
-        began = time.time()
-        (sent_to if await _dispatch(target, message) else failed).append(target.name)
+        began, idle = time.time(), not target.busy
+        delivered = await _dispatch(target, message)
+        (sent_to if delivered else failed).append(target.name)
+        if delivered and idle:  # mid-turn, its next reply may still be the relayed turn's: the hop stays
+            RELAYS.fresh(target.id)
         if why := _set_aside(target, began):
             set_aside.append(why)
         if why := _turned_down(target, began, message):

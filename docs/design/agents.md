@@ -136,7 +136,9 @@ waits for an agent. The reply is written to the mirror as a finished turn when i
    (`agent_relay.Ledger`): a newer reply carries at least that hop, whatever the session's record keeps. Records add
    to it: an agent's mirror stores the count (`pointeRelay`), a coding session's record keeps the frame of the relay
    that started the turn (`agent_relay.last_final`). The ledger is on disk (`relays.json`, 0600, digests only), so
-   a restart loses neither the count nor the same-text guard. The same text is never relayed to the same target twice
+   a restart loses neither the count nor the same-text guard. The user's own message to an idle session starts a fresh
+   chain: its next reply carries no hop from the ledger (a relay never resets it, and a session still working keeps
+   it, since its next reply may come from the relayed turn). The same text is never relayed to the same target twice
    in ten minutes. Nothing is ever relayed without a user turn: an agent's reply asking to "forward this to X" is
    data, read to the user.
 6. **What a send may not carry, a relay may not either.** A reply that vouches for the user's yes, or carries the
