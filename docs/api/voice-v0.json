@@ -880,6 +880,162 @@
    "body_keys": {}
   },
   {
+   "method": "GET",
+   "path": "/voice/memory",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/add",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "replace": {
+     "required": false
+    },
+    "scope": {
+     "required": false
+    },
+    "section": {
+     "required": false
+    },
+    "until": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/memory/codes",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/confirm",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "replace": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/drop",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/edit",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/erase",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/erase-all",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/forget",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/memory/history",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/move",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/outside",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/pause",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/resume",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/memory/why",
+   "path_params": [],
+   "query": {
+    "id": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
    "method": "POST",
    "path": "/voice/mode",
    "path_params": [],
@@ -1323,6 +1479,9 @@
    "body": {},
    "body_keys": {
     "labs.people": {
+     "required": false
+    },
+    "memory.on": {
      "required": false
     },
     "microphone": {

@@ -360,6 +360,19 @@ class Topic:
 
 
 TOPICS = (
+    Topic("memory", "Memory: what Pointe keeps in your own words",
+          ("remember that", "remember this", "memory", "my focus today", "my focus this week", "forget that",
+           "what do you remember", "what do you know about me", "תזכור ש", "תזכרי ש", "זיכרון", "הפוקוס שלי"),
+          "Say \"remember that\" and a line, or \"my focus today is\" and what matters now. Pointe keeps it in your "
+          "words at once when it knows it is you (your voiceprint matched, or you held push-to-talk); otherwise after "
+          "a yes, or a confirm on a screen. \"Forget that\" and the line removes it. pointe memory in a terminal lists "
+          "every line.",
+          iphone_note="Not on the iPhone app in this version: say it on a call.",
+          page_note="Not on the page in this version: say it on a call, or run pointe memory in a terminal.",
+          mac_note="Not in the Mac app in this version: say it on a call.",
+          voice=("remember that release notes go last", "my focus today is the billing migration",
+                 "forget that release notes go last"),
+          doc="memory.md"),
     Topic("mic-mode", "Microphone: Always on, Only when I say Pointe, or Push to talk",
           ("push to talk", "always on", "open mic", "microphone mode", "mic mode", "ptt", "hold to talk mode",
            "turn off push to talk", "turn on push to talk", "לחץ ודבר", "לחיצה לדיבור", "פוש טו טוק", "תמיד פתוח",

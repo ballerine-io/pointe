@@ -97,6 +97,11 @@ SCHEMA: dict[str, tuple] = {
     "approvals.hold": ("present", presence.SETTINGS),
     # Hold for my phone: with no call and no live screen, a request still waits for the user (until its deadline).
     "approvals.hold_for_phone": (False, bool),
+    # Memory (memory.py, docs/features/memory.md): the user's own lines reach the brain. On by default (the owner's
+    # decision of 2026-12-06); off, nothing is kept and nothing is used.
+    "memory.on": (True, bool),
+    # The last working day of the week (Monday is 0): "my focus this week" ends with it. Friday unless the owner says.
+    "week.last_day": (4, lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 6),
 }
 CHANGES_MAX_BYTES = 256_000  # the change log keeps its newer half past this
 

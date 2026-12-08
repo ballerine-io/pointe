@@ -1002,6 +1002,9 @@ def report(keys: bool = True) -> list[str]:
     if calls:  # session content, so said by name: callrecord.py
         out.append(f"  calls/: {len(calls)} call record{'s' if len(calls) != 1 else ''} ({_size(state() / 'calls')}): what "
                    f"you and Pointe said in each call, each send and each answer to a permission")
+    if (state() / "memory.json").exists():  # your own words, so said by name: memory.py
+        out.append("  memory.json, memory-history.jsonl: the lines you asked Pointe to remember, in your words, and what "
+                   "changed in the last 30 days (pointe memory shows them)")
     out.append("")
     out.append(f"Outside it, {len(outside)} item{'s' if len(outside) != 1 else ''} (pointe uninstall removes these, after asking):")
     out += [f"  {_shown(i)}" for i in outside] or ["  none"]

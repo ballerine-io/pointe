@@ -6,7 +6,9 @@ import tempfile
 from pathlib import Path
 
 _STATE = Path(tempfile.mkdtemp(prefix="cv-test-state-"))
-(_STATE / "token").write_text("test-token")
+# The token the `d` fixture (test_orchestrator.py) gives tests: the guard keeps the token of whichever state folder the
+# first import read, and a module may import the daemon before that fixture does (test_brain_bench_context.py).
+(_STATE / "token").write_text("secret")
 (_STATE / "first-hello").write_text("")  # a Mac set up already: tests of the first call remove it (test_first_hello.py)
 # and one that uses the Labs features (labs.py): tests of a new state folder make their own (test_labs.py)
 (_STATE / "prefs.json").write_text('{"labs.meeting": true, "labs.people": true, "labs.challenge": true}')
@@ -60,10 +62,15 @@ def pytest_runtest_setup(item):
 
 def pytest_runtest_teardown(item):
     """vendors keeps a key read from the Keychain in memory, not in os.environ, so monkeypatch's restore of the
-    environment does not reach it: one test's fake Keychain key must not answer the next test's lookup."""
+    environment does not reach it: one test's fake Keychain key must not answer the next test's lookup. memory keeps
+    the owner's turns per call in the process, and every test without a call record has the same call id: one test's
+    turns must not be the next one's."""
     vendors = sys.modules.get("vendors")
     if vendors is not None:
         vendors._found.clear()
+    memory = sys.modules.get("memory")
+    if memory is not None:
+        memory._TURNS.clear()
 
 
 @pytest.fixture(autouse=True)

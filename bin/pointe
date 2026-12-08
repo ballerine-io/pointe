@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|when|handoffs|log|context|pair|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
+# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|when|handoffs|memory|log|context|pair|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
 unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
@@ -22,6 +22,7 @@ usage() {
     handoffs)  echo "pointe handoffs [cancel <session>]: what Pointe is watching for you, what waits for a screen, and what it told you." ;;
     approve)   echo "pointe approve <n>: approve request n of the list pointe inbox showed last, if it has not changed since." ;;
     deny)      echo "pointe deny <n>: deny request n of the list pointe inbox showed last, if it has not changed since." ;;
+    memory)    echo "pointe memory [--json] | why <id> | add \"<text>\" [--focus today|week | --goal] | forget <id> | pause | export <file>: the lines Pointe keeps in your own words. add only proposes: confirm it on a Pointe screen. Writes need a terminal." ;;
     log)       echo "pointe log: the last lines of what Pointe heard, said and did." ;;
     context)   echo "pointe context: what Pointe knows about a session." ;;
     stop)      echo "pointe stop: end the call and stop Pointe." ;;
@@ -94,6 +95,7 @@ case "$cmd" in
   people|share) cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/guests.py "$cmd" "$@" ;;  # people on this machine: invite, grant, remove; share a session or keep it private
   notify)  cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/sinks.py "$@" ;;  # a test message through each sink that is on
   labs)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/labs.py "$@" ;;  # Settings, Labs: meeting mode, people, challenge
+  memory)  cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/memory.py "$@" ;;  # your own lines: list, why, propose, forget, pause, export
   key)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/keys.py "$@" ;;
   setup)   case "${1:-}" in  # which vendors Pointe uses (setups.py); the two local setups download their models first
              voice-local) exec "$0" local voice ;;
@@ -157,6 +159,7 @@ Start here   pointe doctor          what is ready, and the one thing to fix
              pointe key <vendor>    save a key in the Keychain, checked first
 Inbox        pointe inbox           what needs you, what is working, what finished
              pointe approve <n>     approve request n from pointe inbox (pointe deny <n> denies it)
+Memory       pointe memory          the lines Pointe keeps in your own words, and what waits for a screen
 Sessions     pointe join <agent>    add an OpenCode or Codex session (Claude Code: /pointe:voice)
              pointe leave <agent>   take it off
              pointe auto-join off   stop Claude Code sessions joining by themselves (on by default)

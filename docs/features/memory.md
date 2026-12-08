@@ -1,0 +1,106 @@
+# Memory
+
+Pointe keeps up to 19 short lines in your own words: what matters now, what you are working toward, and how you want
+to be told things. The brain reads them to choose what to say first, how long, and in which language. No model and no
+agent ever writes a line: each one is a span of something you said or typed.
+
+Memory is on by default. One setting turns it off (`memory.on`); off, nothing is kept and nothing is used.
+
+The rules live in `pointe/memory.py`, the routes in `pointe/api/memory.py`, and the threat model in
+[SECURITY.md](../../SECURITY.md) ("Memory").
+
+## Use it
+
+| Say or do | What happens |
+|---|---|
+| "Remember that release notes go last" | A Standing line |
+| "Remember that my goal is to ship the v2 API by January" | A Goal |
+| "My focus today is the billing migration" | A Focus line, until 04:00 tomorrow |
+| "My focus this week is the v2 API" | A Focus line, until the end of your last working day |
+| "Forget that release notes go last" | Pointe says which line it removed |
+| "Undo", within 15 seconds | The last keep or forget is undone |
+| "Don't use my memory on this call" | Paused until the call ends |
+| "Use my memory again" | Back on, with the same proof a keep needs |
+| `pointe memory` | Every line, and what waits for a screen (`--json` for a script) |
+| `pointe memory why <id>` | Your exact words, when, how Pointe knew it was you, and what the line replaced |
+| `pointe memory add "<text>"` | Proposes a line: it waits for a screen (`--focus today`, `--focus week`, `--goal`) |
+| `pointe memory forget <id>`, `pointe memory pause` | Forget a line; pause memory until a screen turns it back on |
+| `pointe memory export <file>` | A Markdown copy. Nothing reads one back |
+
+The Hebrew openers work the same: "תזכור ש..." or "תזכרי ש...", "הפוקוס שלי היום ...", "הפוקוס שלי השבוע ...".
+Only those openers keep a line, and only at the start of what you say. "From now on", "my goal is" and "note about me"
+alone keep nothing: people say them while thinking aloud.
+
+Writes from the command line need a terminal: an agent's shell tool has none on its input, so `pointe memory add`,
+`forget` and `pause` refuse to run there. That is a speed bump, not proof that you typed it.
+
+## The three sections
+
+| Section | Holds | How long | At most |
+|---|---|---|---|
+| Focus | What matters now | "Today" ends at 04:00 the next morning. "This week" ends with your last working day (`week.last_day`, Friday unless you set another). A date set on a screen, a week at most | 3 |
+| Goals | Longer outcomes | Until you change it | 4 |
+| Standing | How Pointe should brief you, and what it should know about you | Until you change it | 12 |
+
+Each line is at most 140 characters. A Focus line that names a session ("my focus today is billing") is linked to that
+session, so what billing says can be put first.
+
+When a section is full, Pointe asks which line goes and reads the two oldest; say one of them, "the first", "the
+second" or "never mind". A line that says mostly what one already there says is not added: "That is already there:
+... Replace it?"
+
+## When Pointe keeps a line at once
+
+| The turn has | What happens |
+|---|---|
+| Your voiceprint matched, or you held push-to-talk on the phone, the Mac app or the page, or you typed it on a screen | Kept at once. "Kept: ... Say undo to drop it." |
+| None of those, and Soniox ears (they have the echo guard) | Read back: "Keep this: ...? Say yes to keep it." Kept on that yes within a minute |
+| None of those, and other ears | It waits on your screen to confirm. "Or hold push-to-talk and say it again." |
+| A press through `pointe talk` (the system-wide shortcut route) | Never counts as proof: treated as the rows above without a signal |
+| Words heard while Pointe was speaking or a second after | Nothing: no keep, no card, no read-back |
+| A meeting, someone else on the call, or memory paused | Nothing is kept or proposed |
+
+Per setup: the two setups with Soniox ears read a line back and take a spoken yes. Free start, One OpenAI key, Voice
+stays on your Mac and Fully local put it on a card, and keep it at once with push-to-talk. Whether the voice lock works
+with those four setups' ears is not verified yet.
+
+A line typed or confirmed on a screen is said once by voice at your next turn where your voiceprint matched or you held
+push-to-talk: "One line was confirmed on the page at 14:02: failures first, then the rest. Say forget to drop it." A
+screen is a weaker proof than your voice or your hand on the button (SECURITY.md says why), so you hear about it.
+
+Words Pointe heard while it was speaking, or that repeat what it said, are not memory's at all: no keep, no card, no
+read-back. If you hold push-to-talk and cut Pointe off, it answers "Say it again once I've stopped." "Undo" and "yes" to "Replace it?" need the same proof as a keep. With the voice lock set up, a voice it did
+not match gets a card on the screen, never a read-back.
+
+## Lines about approvals
+
+A line with explicit approval wording ("pushes need my approval", "deploys are preapproved", "don't ask me before
+pushing", "merge without asking") is never kept by voice. It waits on your screen, and only a screen keeps it. Pointe
+says: "Pointe never uses memory to approve anything; this line is kept as your preference only." Approvals stay in
+Settings, Approvals. Other phrasings, such as "ask me before any deploy" or "the deploy is on Thursday", keep by voice
+as your preferences. Memory never approves anything, whatever a line says.
+
+## What is never kept
+
+- Links, file paths, shell commands, anything that looks like a password or a key, and hidden characters. A file name
+  such as README.md or Node.js is not a link.
+- Anything a session, an agent, a tool, an MCP question or a meeting said. Only your own turns are read.
+
+These still keep: "update the changelog for the release", "let me know failures first", "never allow more than one
+sentence", "release notes go last".
+
+## Where it is kept
+
+`memory.json` in Pointe's folder (0600), with a check that only this install can make. If another program changes the
+file, memory is not used, and the view says "Memory was changed outside Pointe": keep the change or go back, on a
+screen. `memory-history.jsonl` keeps what changed, when and how, for 30 days after a line leaves; then its words are
+erased. Erase on a History row removes a line's words from both files at once. Your words may also be in that call's
+record and Pointe's log: Erase does not reach those, and says so. "Forget everything" needs the word "forget" typed on
+a screen.
+
+## Not in this version
+
+- The Memory view on the page and in the apps, where a waiting line is confirmed, edited, moved or erased. Until it
+  comes, `pointe memory` lists the lines, and a line that waits for a screen stays waiting.
+- How the lines reach the brain (a separate system block, rebuilt on forget, pause, a guest or a meeting), and the
+  one-time OK for a vendor whose terms let it review what is sent: in a later change.

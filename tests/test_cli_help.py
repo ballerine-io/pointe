@@ -14,7 +14,7 @@ import local  # noqa: E402
 
 COMMANDS = ["start", "attach", "open", "talk", "doctor", "footprint", "status", "log", "context", "stop", "restart", "uninstall",
             "hub", "people", "share", "labs", "machine", "machines", "agent", "agents", "mcp", "key", "setup", "join", "leave", "local", "apps",
-            "inbox", "approve", "deny"]
+            "inbox", "approve", "deny", "memory"]
 
 
 @pytest.fixture

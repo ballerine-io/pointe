@@ -8,6 +8,7 @@ in code: who a request goes to, which session is active, and every permission ve
 """
 
 import asyncio
+import contextvars
 from collections import deque
 import hashlib
 import hmac
@@ -80,6 +81,8 @@ import nodelink
 from harnesses import FINISHED_MARK, claude_code
 import local
 import meeting as meetings
+import memory
+from api import memory as memory_api
 import modes
 import mute
 import phrases
@@ -386,6 +389,7 @@ HELD = scope.Held()  # session mode: what the other sessions said meanwhile, sho
 CALL_RECORD = callrecord.CallRecord(STATE_DIR / "calls", secrets=lambda: (*vendors.known_keys(), PAGE_KEY, TOKEN))
 JOURNAL = STATE_DIR / "journal.jsonl"
 ATTENTION = attention.Store(STATE_DIR)  # what waits for the user, and what became of it (attention.py)
+MEMORY = memory.STORE = memory.Memory(STATE_DIR, prefs=lambda: PREFS)  # the user's own lines (memory.py)
 PRESENCE = presence.Presence()  # the user's screens that can answer a held request now (presence.py)
 JOURNAL_MAX_BYTES = 20_000_000
 HAD_CALLS = JOURNAL.exists()  # before this start writes to it: a Mac used with a pre-release build is not on its first call
@@ -2708,6 +2712,8 @@ class SonioxEars(FrameProcessor):
                     state.ptt.hear(heard, state.last_speaker, state.heard_own_words)
                     logger.info(f"ptt: heard {heard!r}")
                     return
+                # Each part of the open-mic turn being collected: memory takes the weakest, as a press does (_take_timed)
+                state.open_parts = [*state.open_parts[-49:], ("", state.last_speaker, state.heard_own_words)]
                 held = bool(self._held)
                 if held:
                     heard = f"{self._held} {heard}"
@@ -2852,7 +2858,13 @@ class SonioxEars(FrameProcessor):
             state.last_speaker = min(speakers, key=lambda v: (VOICE.confident(v), speaker.strong(v)))
         state.heard_own_words = own_words
         logger.info(f"ptt: sent as one turn ({why}, {len(speakers)} parts)")
-        await self._take(text)
+        press, state.press_by_shortcut = "shortcut" if state.press_by_shortcut else "device", False
+        parts = tuple((press, v, own_words) for v in speakers) or ((press, state.last_speaker, own_words),)
+        via = TURN_VIA.set(("", press, parts))
+        try:
+            await self._take(text)
+        finally:
+            TURN_VIA.reset(via)
 
     async def _release_held(self, held: str, at: float, wait: float) -> None:
         """No more words came: the text is the turn. While the user is talking again, the next final takes it."""
@@ -2880,15 +2892,19 @@ class SonioxEars(FrameProcessor):
         return max(self._ended, state.user_stopped_at - VAD_STOP_SECS, later)
 
     async def _take_timed(self, heard: str) -> None:
-        """A turn from the voice, with the time its words began for the consent rules; a press and typed words have none."""
+        """A turn from the voice, with the time its words began for the consent rules; a press and typed words have none.
+        The open-mic parts collected for it go with it (TURN_VIA), whether or not it reaches memory."""
+        parts, state.open_parts = tuple(state.open_parts), []
         if _addressed_only():  # "Only when I say Pointe": side talk is not a turn
             heard = await _addressed_words(heard)
             if heard is None:
                 return
         state.words_began_at, state.words_ended_at, state.final_at = self._began, self._ended, self._final_at
+        via = TURN_VIA.set(("", "", parts))
         try:
             await self._take(heard)
         finally:
+            TURN_VIA.reset(via)
             state.words_began_at = state.words_ended_at = state.final_at = 0.0
             state.turn_signals = {}
 
@@ -2897,6 +2913,7 @@ class SonioxEars(FrameProcessor):
         await self.broadcast_interruption()
         now = time.time()
         state.hold = turns.Hold(since=now, said=[rest] if (rest := turns.before_hold(heard)) else [], last_at=now)
+        state.hold_parts = list(_turn_parts()) if rest else []
         _remember("user", heard)
         state.last_utterance, state.last_user_speech_at = heard, now  # its language; not fresh speech for a send
         active = REGISTRY.active
@@ -2921,9 +2938,16 @@ class SonioxEars(FrameProcessor):
         if hold is None:
             return
         text = " ".join(hold.said + ([final] if final else [])).strip()
+        # One turn of several presses and open-mic parts: the weakest press and every verdict answer for it, never the
+        # context this task happened to be made in (a silence release runs in a task made during whatever turn began it)
+        parts, state.hold_parts = (*state.hold_parts, *(_turn_parts() if final else ())), []
         logger.info(f"hold released after {len(hold.said)} utterances: {final!r}")
         if text:
-            await on_user_utterance(text)
+            via = TURN_VIA.set(("", _weakest_press(parts), parts))
+            try:
+                await on_user_utterance(text)
+            finally:
+                TURN_VIA.reset(via)
             await self.push_frame(InputTextRawFrame(text=text))
         await _after_quiet()
 
@@ -2933,6 +2957,7 @@ class SonioxEars(FrameProcessor):
                 await self._release_hold(heard)
                 return
             state.hold.said.append(heard)
+            state.hold_parts.extend(_turn_parts())
             state.hold.last_at = state.last_user_speech_at = time.time()
             logger.info(f"hold: {heard!r}")
             return
@@ -3316,6 +3341,9 @@ class State:
     mic_gate: object = None  # the MicGate in the call's pipeline
     heard_as: dict[int, str] = field(default_factory=dict)  # user turn id -> what the ears wrote, before any fix
     ptt: Ptt = field(default_factory=Ptt)  # push to talk: the press that holds the microphone open
+    press_by_shortcut: bool = False  # POST /voice/talk touched the press being collected: it proves nothing (memory.py)
+    open_parts: list = field(default_factory=list)  # (press, verdict, own words) of each part of the open-mic turn being collected
+    hold_parts: list = field(default_factory=list)  # the same, for every part of a hold (presses and open mic)
     typed_ids: dict = field(default_factory=dict)  # an app's id for a typed line -> the answer it got (/voice/say)
     call_link: object = None  # calllink.CallLink while a call is up: a client that comes back takes it over
     call_client: object = None  # the call's serializer: `.client` is what the page or an app said about itself (its hello)
@@ -6498,6 +6526,9 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     state.readback = None  # a read-back not said by now is not said over the user's next words
     _update_holds(text)
     _fleet_heard(text)
+    if await _memory_turn(text, typed):
+        state.utterance_spent = True  # memory answered it: no reply is due, and nothing is sent to a session
+        return
     if state.news_held:
         _release_news()
     _waiting_replies_first(text)
@@ -6530,6 +6561,58 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     await _stop_by_voice(text)
     if state.challenge is not None and not state.utterance_spent:  # a yes or no to a permission is not a rebuttal
         _challenge_note("rebuttal", text)
+
+
+# How the turn being taken reached Pointe, for memory (memory.py): (screen, press, parts). Screen: "page", "mac" or
+# "phone" when typed on one ("" for the daemon's token); press: "device" or "shortcut" for a push-to-talk press; parts:
+# (press, voice-lock verdict, own words) of each part of the turn. Set by the task that takes the turn, so a turn
+# running alongside never reads another's.
+TURN_VIA: contextvars.ContextVar[tuple[str, str, tuple]] = contextvars.ContextVar("turn_via", default=("", "", ()))
+
+
+def _turn_parts() -> tuple:
+    """The parts of the turn being taken; one part from the last verdict when the context has none."""
+    return TURN_VIA.get()[2] or (("", state.last_speaker, state.heard_own_words),)
+
+
+def _weakest_press(parts) -> str:
+    """The press that proves least: a shortcut press proves nothing, an open-mic part proves no hand on a device."""
+    presses = {press for press, _, _ in parts}
+    return "shortcut" if "shortcut" in presses else "" if "" in presses or not presses else "device"
+
+
+async def _memory_turn(text: str, typed: bool) -> bool:
+    """Memory's hook (memory.py): the owner's turn, with how it reached Pointe. Every turn goes on the owner-turn list;
+    a line confirmed on a screen is said at the first turn surely in the owner's voice; True when memory took the words.
+    An open-mic turn of several parts answers with its weakest part, as a press does (_send_press)."""
+    heard, (screen, press, parts) = state.heard, TURN_VIA.get()
+    verdicts = [v for _, v, _ in parts] or [state.last_speaker]
+    own_words = state.heard_own_words or any(own for _, _, own in parts) or ECHO.repeats_bot(text)
+    line = MEMORY.pending_readback()
+    turn = memory.Turn(
+        text=text, typed=typed, screen=typed and bool(screen), where=screen if typed else "",
+        voiceprint=not typed and _has_voiceprint() and all(speaker.strong(v) for v in verdicts),
+        enrolled=not typed and _has_voiceprint(), ptt="" if typed else press,
+        over_mouth=not typed and (heard is None or heard.early or own_words), own_words=not typed and own_words,
+        echo_guard=_soniox_ears(), meeting=state.meeting is not None,
+        yes=_readback_answer(text, line) if line else None)
+    memory.record_turn(CALL_RECORD.path.stem if CALL_RECORD.path else f"call-{state.connected_at:.0f}", turn)
+    if state.meeting is None and (said := MEMORY.announce(turn)) is not None:
+        try:
+            await _say_fixed(said.say)
+        except BaseException:
+            MEMORY.release(said.ids)  # not said: given out again at the next clean turn
+            raise
+        MEMORY.mark_announced(said.ids)
+    reply = MEMORY.on_turn(turn, sessions=list(REGISTRY.sessions.values()))
+    if reply is None:
+        return False
+    logger.info(f"memory took the turn: {'read-back' if reply.readback else 'kept' if reply.kept else 'answered'}")
+    if reply.readback:
+        await _say_exactly(reply.say, "memory read-back", readback=True)
+    else:
+        await _say_fixed(reply.say)
+    return True
 
 
 UNHEARD_REPLY = ("[arrived while the user was speaking: they have NOT heard this yet. If their words that follow ask "
@@ -11608,6 +11691,25 @@ async def _end_phone_call(ids: set[str] | None) -> None:
             pass
 
 
+def _memory_inbox(proposal_id: str, opened: bool) -> None:
+    """One inbox item for a line a command line proposed; closed once a screen keeps or drops it. Fixed words only."""
+    key = f"memory:{proposal_id}"
+    try:
+        if opened:
+            ATTENTION.open(kind="question", trust="reported", source="machine", action_digest=ATTENTION.digest(key=key),
+                           key=key, title="A command line proposed a memory line")
+        elif (item := ATTENTION.find(key)) is not None:
+            ATTENTION.close_item(item.id, "expired")
+    except Exception as e:
+        logger.warning(f"memory: the inbox item was not {'opened' if opened else 'closed'}: {type(e).__name__}")
+
+
+# Memory (docs/features/memory.md): the view, proposals, a screen's confirm, forget, pause and erase.
+memory_api.install(app, memory_api.Host(
+    memory=MEMORY, page_key=PAGE_KEY, inbox_open=lambda pid: _memory_inbox(pid, True),
+    inbox_close=lambda pid: _memory_inbox(pid, False), sessions=lambda: list(REGISTRY.sessions.values())))
+
+
 phone_pairing.install(app, phone_pairing.PhoneLink(STATE_DIR, PHONES, machine_id=lambda: HUB.nodes.hub_id), page_key=PAGE_KEY, listener=REMOTE,
                       on_unpair=_end_phone_call, call_live=lambda: state.call_from_elsewhere)
 
@@ -12570,6 +12672,7 @@ async def talk(request: Request):
     if state.conn is None or state.conn.ptt is None:
         raise HTTPException(status_code=409, detail="No call is up: press Connect on the page or in the app first")
     want = TALK_ACTIONS[action] if TALK_ACTIONS[action] is not None else not state.ptt.open
+    state.press_by_shortcut = True  # a bearer token reaches this route: the press is no proof it was the owner
     open = await state.conn.ptt.remote(want)
     if state.call_socket is not None:  # the clients send only while they hold a press: this one is held for them
         try:
@@ -13131,11 +13234,16 @@ async def say_by_typing(request: Request):
         state.typed_ids[sent_id] = answer
         while len(state.typed_ids) > TYPED_IDS_KEPT:
             state.typed_ids.pop(next(iter(state.typed_ids)))
+    screen = "phone" if request.scope.get("state", {}).get("pointe_phone") else \
+        memory_api.screen_of(request, PAGE_KEY) or ""  # typed on a screen, or through the token (memory.py)
+    via = TURN_VIA.set((screen, "", ()))
     try:
         await _user_text(text)
     except BaseException:
         state.typed_ids.pop(sent_id, None)  # not taken: a resend must try again
         raise
+    finally:
+        TURN_VIA.reset(via)
     if not in_meeting:
         # A fixed reply (mute, a handoff) is said before this returns: the typed turn is the user's, not the last one.
         turn = state.user_turn if state.user_turn != before else state.conversation_base + len(state.conversation) - 1
@@ -13895,6 +14003,8 @@ async def prefs_set(request: Request):
         raise HTTPException(status_code=403, detail="Change Labs on your computer's own Pointe page, in the app, or with pointe labs.")
     if agents.PREF in body and not _shows_invite(request):  # agents act with the owner's accounts: the owner's screens only
         raise HTTPException(status_code=403, detail="Turn agents on or off on the Mac's own page or in the app.")
+    if "memory.on" in body and memory_api.screen_of(request, PAGE_KEY) is None:  # like Resume: a screen on this machine
+        raise HTTPException(status_code=403, detail="Turn memory on or off on the Mac's own page or in the Mac app.")
     if body.get(auto_join.PREF) is True and not _shows_invite(request):  # the owner's screens only; off from any
         raise HTTPException(status_code=403, detail="Turn on Join every Claude Code session on the Mac's own page or in the app.")
     was = agents.enabled()
@@ -14282,6 +14392,7 @@ async def _on_connect(conn: Connection) -> None:
     now = time.time()
     state.conn, state.idle_hangup = conn, False
     CALL_RECORD.start(now)
+    MEMORY.call_started()
     # Before _notify_call: a node re-offers its held prompt as soon as it hears the call is up, and that lands while this
     # runs. Marked held on this link first, it is asked once, below; marked after, it was read out twice back to back.
     for s in REGISTRY.sessions.values():

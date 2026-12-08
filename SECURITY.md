@@ -463,6 +463,87 @@ and their words are not shown or kept).
 - **Model:** 3D-Speaker ERes2Net (Apache-2.0), run locally by `sherpa-onnx`, downloaded once from the sherpa-onnx
   GitHub release with a pinned SHA-256. No vendor sees the audio for this check or the voiceprint.
 
+### Memory
+
+Memory is up to 19 short lines in your own words ([docs/features/memory.md](docs/features/memory.md),
+`pointe/memory.py`). The brain gets them as advice, ranked after your latest words, the daemon's facts and session
+notes. No model ever writes a line.
+
+- **A line is kept only on proof it was you.** A voice turn with a clean owner signal: your voiceprint matched, or you
+  held push-to-talk on a device on the call's own link (the phone's button, the Mac app's key, a key on the page). A
+  press through `POST /voice/talk` (`pointe talk`, which a bearer token reaches) never counts. Words heard while Pointe
+  speaks or within a second after, or that repeat what it said, get nothing at all: no keep, no card, no read-back (in
+  a direct conversation an agent's words are spoken aloud). A device press that cuts Pointe off is answered "Say it
+  again once I've stopped" and keeps nothing. A turn of several parts (an open-mic turn, or a hold that joins presses
+  and open-mic words) answers with its weakest part: every part's voice-lock verdict, and the press that proves least
+  (a shortcut press proves nothing). With no clean signal, Soniox ears (they have the echo guard) read the line back
+  and keep it on a spoken yes bound to that read-back within 60 seconds; other ears, and a voice the enrolled voice lock
+  did not match, put it on a card to confirm on a screen, and such a voice's yes keeps nothing. "Replace it?" and Undo
+  need the same clean signal as a keep, and Undo still holds the caps. In a meeting, with someone else on the call, or
+  while memory is paused, nothing is kept or proposed. Typing on a screen counts as a clean signal. Turning memory on
+  or off (`memory.on`) needs a screen too, as Resume does.
+- **The token only proposes.** `pointe memory add`, or any request that carries only the daemon's token, makes a
+  proposal: not used, listed under "Waiting for you", with one inbox item. At most 10 wait at a time from each source,
+  so a script cannot crowd out a card from your voice. Every `pointe
+  memory` write refuses an input that is not a terminal, as `pointe approve` does: a speed bump against an agent's
+  shell tool, not proof.
+- **The page and Mac confirm are a speed bump against code running as you.** A proposal is kept from the page (its
+  cookie) or the Mac app (its proof, `pointe/local_proof.py`), with a one-time code only a screen is given. The page
+  key and the token are files your account can read, so a script of about 15 lines can confirm its own proposal. So
+  every line kept on a screen is said once by voice at the next turn your voiceprint matched or you held push-to-talk
+  on a device (not a typed turn: the screen is the proof being checked): "One line was confirmed on the page at 14:02:
+  failures first, then the rest. Say forget to drop it." It is marked said only once Pointe has said it. That script
+  cannot stop the announcement without also holding the call. A Focus line moved to Goals or Standing no longer ends by
+  itself, so it is announced the same way.
+- **What the phone's pairing key proves.** That the request came from a holder of a key minted at a pairing, not that
+  it came from your phone. `phones.json` (0600) keeps each phone's key as a SHA-256 and the daemon reads it again when
+  the file changes, so code running as you can add an entry of its own; it can also read a `phone_key` file left from
+  before per-phone keys, or pair a new phone through the page's cookie. Against code running as you it is worth what
+  the page key is worth; against anyone else it is the key every phone route checks
+  (`tests/test_memory_security.py` holds the first two). A line typed in the phone app counts as typed on a screen,
+  with the same announcement.
+- **No memory is a grant.** Memory never approves anything, whatever a line says: approvals never read memory, and the
+  brain gets memory as preferences, never as permission. The rule below catches explicit approval wording only:
+  approve, approval, approved, permission, consent, pre-approved, blessing, authorize, sign off on, sign-off, green
+  light, "ok the" push or merge, "yes to", "on my behalf", "answer" or "decide" for me or in my place, "without
+  asking", "without me", standing permission or ok, "no need to ask", "don't ask", and the Hebrew forms (every form of
+  לאשר, אישור, מאושר, רשות, הסכמה, בלי לשאול, במקומי, לא צריך לשאול, אל תשאל). Letters from other scripts that look
+  Latin (a Cyrillic a in "approve") are read as the Latin letter, after NFKC. A line with such wording is never kept by voice or by a spoken yes: it becomes a card that only a screen
+  keeps, and the card, the keep and its announcement by voice say "Pointe never uses memory to approve anything; this
+  line is kept as your preference only." Other phrasings ("ask me before any deploy", "I trust codex to deploy on its
+  own", "the deploy is on Thursday") are kept by your verified voice as preferences, and like every line are never
+  used to approve anything. `guards`, `readout`, `scoped_yes` and `approvals` import nothing from memory (tested).
+  Refused outright: hidden
+  and blank characters (bidirectional, zero-width, variation selectors, Hangul fillers, the braille blank), links (a
+  scheme, www, a host with a path or a port, a bare domain, an IP address; a file name such as README.md or Node.js is
+  not one), file paths, shell commands and anything `readout.mask` would hide.
+- **Memory adds nothing to a send.** Every send still needs fresh words of yours and passes the checker, and the
+  checker gets no memory at all.
+- **A file changed outside Pointe is not used.** `memory.json` (0600) carries an HMAC keyed by `memory.key` (0600, made
+  once per install, as `attention.key` is, with the state folder if it is new). The history is one chain: each row's
+  MAC covers the row before it, and `memory.json` carries the last one (its head) under its own MAC. A row without a
+  good MAC, or out of the chain, is not history. Memory is not used, and the view says so, when `memory.json` does not
+  hold, when it is malformed (a malformed file, bytes that are not UTF-8 or JSON nested past the parser in either file
+  never stop Pointe from starting), when it is gone but the history says there was something, or when the history was
+  cut, reordered, written twice or had a row removed. A change that touched only the history (no line differs) is
+  said as such, and the only answer is OK, which chains the history again. A screen then keeps
+  the change or restores. Keep runs every rule a keep does: the refusals, the caps (the lines the history knows come
+  first) and a Focus end of at most a week, and a line not exactly as the history has it is said once by voice.
+  Restore goes back to `memory.json` when it is this install's and no later row of the history follows its head, and
+  makes the history agree, so nothing forgotten or erased comes back. When the history goes on past the head
+  `memory.json` carries (an older copy of `memory.json` put back), the history wins: a line forgotten since stays
+  forgotten and a pause holds. When `memory.json` itself does not hold, Restore can only go back
+  to what the chain proves; its last rows may have been cut too, so each line it gives back is said once by voice.
+  Until a screen decides, Erase, Resume, Edit, Move, Forget and Drop wait; Pause still works and never rewrites
+  `memory.json`. This stops a plain overwrite and an edit of either file. It does not stop code that also reads the
+  key, and code running as you can still roll both files back together to an earlier state of its own.
+- **Forget is real.** A forgotten line is no longer used from the next request. `memory-history.jsonl` (0600) keeps what
+  changed, when and how, and a forgotten, replaced or expired line's words for 30 days, for Undo; then they are erased.
+  Erase on a History row, and Undo right after a keep, erase the words from both files at once; a line confirmed from a
+  proposal keeps the proposal's id, so its proposal rows go too. Erase reaches memory's two files only: your words may
+  also be in that call's record (`calls/`) and Pointe's log, and the erase answer says so. Forget everything needs the
+  word "forget" typed on a screen, never a voice.
+
 ### Whisper mode
 
 Whisper mode (`pointe/whisper.py`; "whisper mode", "מצב לחישה", or the Whisper button) changes how the call sounds, never what
@@ -662,7 +743,9 @@ sent and its length. `briefings.json` (0600) keeps
 the last seven briefings, written out per session and redacted. `night-shifts.json` (0600) keeps the last seven night
 shifts: tasks, what sessions reported and any approval request they waited on, with credentials masked. `dictionary.json` (0600) holds the names you added or
 fixed (Settings → Dictionary on the page or in the app shows, edits and deletes each one); it never takes a yes, no or
-stop word, anything `readout.mask` would hide, or words from a meeting. Delete what you no longer need.
+stop word, anything `readout.mask` would hide, or words from a meeting. `memory.json` (0600) holds the memory lines you
+said or typed, with a keyed MAC; `memory.key` (0600) is that key; `memory-history.jsonl` (0600) keeps what changed for
+30 days ([Memory](#memory)). Delete what you no longer need.
 
 ## Machines
 
@@ -837,6 +920,9 @@ review; `--since` limits it to the week's changes.
 - **Code running as you is trusted.** It can read the token and forge anything: register a session, read the journal, inject a
   prompt, or approve a permission prompt through a session's channel. Claude Code's child processes receive the token in launch
   mode. Pointe does not defend against code already running as you; a separate OS user would.
+- **Memory's confirm surfaces are speed bumps.** The page and Mac confirm are a speed bump against code running as you:
+  such code can read the page key and confirm a line it proposed. The announcement at the next call is the check
+  ([Memory](#memory)). Strict mode, later, puts a device signature on a confirm.
 - **People on a shared machine are not isolated.** A person invited to a machine can make its agents run commands as
   the machine's one account, and through that reach everything the account can, Pointe's own files included. Names on
   requests and journal lines are attribution, not a boundary ([People on a machine](#people-on-a-machine)).

@@ -218,6 +218,7 @@ def _voice_checks(daemon):
         "polish": lambda p: (daemon.quick.intent(p) or ("",))[0] == "polish",
         "reply-length": lambda p: (daemon.quick.intent(p) or ("",))[0] == "replies.length",
         "speaking-speed": lambda p: (daemon.quick.intent(p) or ("",))[0] == "voice.speed",
+        "memory": lambda p: daemon.memory.parse_opener(p) is not None or daemon.memory.forget_words(p) is not None,
     }
 
 

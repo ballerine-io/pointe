@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory · Pointe docs</title>
+<meta name="description" content="Pointe keeps up to 19 short lines in your own words: what matters now, what you are working toward, and how you want to be told things. The brain reads them…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Memory">
+<meta property="og:description" content="Pointe keeps up to 19 short lines in your own words: what matters now, what you are working toward, and how you want to be told things. The brain reads them…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/memory/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/features/memory/' + location.hash);
+</script>
+<link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<link rel="stylesheet" href="../../../pages.css">
+<link rel="stylesheet" href="../../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../../features/">Features</a>
+    <a href="../../" aria-current="true">Docs</a>
+    <a href="../../../benchmarks/">Benchmarks</a>
+    <a href="../../../roadmap/">Roadmap</a>
+    <a href="../../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../../">Pointe documentation</a></li>
+<li><a href="../../comparison/">Compared to other tools</a></li>
+<li><a href="../../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../../getting-started/">Getting started</a></li>
+<li><a href="../../install/">Install Pointe</a></li>
+<li><a href="../../mac-app/">The Mac app</a></li>
+<li><a href="../../linux/">A Linux hub</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../../phone/">Connect your phone</a></li>
+<li><a href="../../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../../models/">Models and setups</a></li>
+<li><a href="../../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../../architecture/">Architecture</a></li>
+<li><a href="../../how-it-works/">How it works</a></li>
+<li><a href="../../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../../multi-machine/">Machines and people</a></li>
+<li><a href="../../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../">Features</a></li>
+<li><a href="../voice-lock/">Voice lock</a></li>
+<li><a href="../vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../push-to-talk/">Push to talk</a></li>
+<li><a href="../briefings/">Audio briefings</a></li>
+<li><a href="../brain-dump/">Brain dump</a></li>
+<li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
+<li><a href="../show-while-it-says/">Show while it says</a></li>
+<li><a href="../whisper-mode/">Whisper mode</a></li>
+<li><a href="../mute/">Mute</a></li>
+<li><a href="../skip/">Skip</a></li>
+<li><a href="../thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../progress/">Progress updates</a></li>
+<li><a href="../addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../inbox/">Inbox</a></li>
+<li><a href="./" aria-current="page">Memory</a></li>
+<li><a href="../approvals-record/">Approvals record</a></li>
+<li><a href="../accessibility/">Accessibility</a></li>
+<li><a href="../conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../meeting-mode/">Meeting mode</a></li>
+<li><a href="../new-session/">Start a new session</a></li>
+<li><a href="../add-sessions/">Add sessions</a></li>
+<li><a href="../night-shift/">Night shift</a></li>
+<li><a href="../clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../quick-settings/">Quick settings</a></li>
+<li><a href="../voices/">Voices</a></li>
+<li><a href="../voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../local/">Fully local</a></li>
+<li><a href="../openai-url/">OpenAI models from another host</a></li>
+<li><a href="../handoffs/">Tell me when it is done</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../../contributing/">Contributing</a></li>
+<li><a href="../../releasing/">Releasing</a></li>
+<li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="memory">Memory</h1>
+<p>Pointe keeps up to 19 short lines in your own words: what matters now, what you are working toward, and how you want
+to be told things. The brain reads them to choose what to say first, how long, and in which language. No model and no
+agent ever writes a line: each one is a span of something you said or typed.</p>
+<p>Memory is on by default. One setting turns it off (<code>memory.on</code>); off, nothing is kept and nothing is used.</p>
+<p>The rules live in <code>pointe/memory.py</code>, the routes in <code>pointe/api/memory.py</code>, and the threat model in
+<a href="../../security/">SECURITY.md</a> ("Memory").</p>
+<h2 id="use-it">Use it</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Say or do</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Remember that release notes go last"</td>
+<td>A Standing line</td>
+</tr>
+<tr>
+<td>"Remember that my goal is to ship the v2 API by January"</td>
+<td>A Goal</td>
+</tr>
+<tr>
+<td>"My focus today is the billing migration"</td>
+<td>A Focus line, until 04:00 tomorrow</td>
+</tr>
+<tr>
+<td>"My focus this week is the v2 API"</td>
+<td>A Focus line, until the end of your last working day</td>
+</tr>
+<tr>
+<td>"Forget that release notes go last"</td>
+<td>Pointe says which line it removed</td>
+</tr>
+<tr>
+<td>"Undo", within 15 seconds</td>
+<td>The last keep or forget is undone</td>
+</tr>
+<tr>
+<td>"Don't use my memory on this call"</td>
+<td>Paused until the call ends</td>
+</tr>
+<tr>
+<td>"Use my memory again"</td>
+<td>Back on, with the same proof a keep needs</td>
+</tr>
+<tr>
+<td><code>pointe memory</code></td>
+<td>Every line, and what waits for a screen (<code>--json</code> for a script)</td>
+</tr>
+<tr>
+<td><code>pointe memory why &lt;id&gt;</code></td>
+<td>Your exact words, when, how Pointe knew it was you, and what the line replaced</td>
+</tr>
+<tr>
+<td><code>pointe memory add "&lt;text&gt;"</code></td>
+<td>Proposes a line: it waits for a screen (<code>--focus today</code>, <code>--focus week</code>, <code>--goal</code>)</td>
+</tr>
+<tr>
+<td><code>pointe memory forget &lt;id&gt;</code>, <code>pointe memory pause</code></td>
+<td>Forget a line; pause memory until a screen turns it back on</td>
+</tr>
+<tr>
+<td><code>pointe memory export &lt;file&gt;</code></td>
+<td>A Markdown copy. Nothing reads one back</td>
+</tr>
+</tbody>
+</table></div>
+<p>The Hebrew openers work the same: "<span lang="he" dir="rtl">תזכור ש</span>..." or "<span lang="he" dir="rtl">תזכרי ש</span>...", "<span lang="he" dir="rtl">הפוקוס שלי היום</span> ...", "<span lang="he" dir="rtl">הפוקוס שלי השבוע</span> ...".
+Only those openers keep a line, and only at the start of what you say. "From now on", "my goal is" and "note about me"
+alone keep nothing: people say them while thinking aloud.</p>
+<p>Writes from the command line need a terminal: an agent's shell tool has none on its input, so <code>pointe memory add</code>,
+<code>forget</code> and <code>pause</code> refuse to run there. That is a speed bump, not proof that you typed it.</p>
+<h2 id="the-three-sections">The three sections</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Section</th>
+<th>Holds</th>
+<th>How long</th>
+<th>At most</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Focus</td>
+<td>What matters now</td>
+<td>"Today" ends at 04:00 the next morning. "This week" ends with your last working day (<code>week.last_day</code>, Friday unless you set another). A date set on a screen, a week at most</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Goals</td>
+<td>Longer outcomes</td>
+<td>Until you change it</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Standing</td>
+<td>How Pointe should brief you, and what it should know about you</td>
+<td>Until you change it</td>
+<td>12</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each line is at most 140 characters. A Focus line that names a session ("my focus today is billing") is linked to that
+session, so what billing says can be put first.</p>
+<p>When a section is full, Pointe asks which line goes and reads the two oldest; say one of them, "the first", "the
+second" or "never mind". A line that says mostly what one already there says is not added: "That is already there:
+... Replace it?"</p>
+<h2 id="when-pointe-keeps-a-line-at-once">When Pointe keeps a line at once</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>The turn has</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Your voiceprint matched, or you held push-to-talk on the phone, the Mac app or the page, or you typed it on a screen</td>
+<td>Kept at once. "Kept: ... Say undo to drop it."</td>
+</tr>
+<tr>
+<td>None of those, and Soniox ears (they have the echo guard)</td>
+<td>Read back: "Keep this: ...? Say yes to keep it." Kept on that yes within a minute</td>
+</tr>
+<tr>
+<td>None of those, and other ears</td>
+<td>It waits on your screen to confirm. "Or hold push-to-talk and say it again."</td>
+</tr>
+<tr>
+<td>A press through <code>pointe talk</code> (the system-wide shortcut route)</td>
+<td>Never counts as proof: treated as the rows above without a signal</td>
+</tr>
+<tr>
+<td>Words heard while Pointe was speaking or a second after</td>
+<td>Nothing: no keep, no card, no read-back</td>
+</tr>
+<tr>
+<td>A meeting, someone else on the call, or memory paused</td>
+<td>Nothing is kept or proposed</td>
+</tr>
+</tbody>
+</table></div>
+<p>Per setup: the two setups with Soniox ears read a line back and take a spoken yes. Free start, One OpenAI key, Voice
+stays on your Mac and Fully local put it on a card, and keep it at once with push-to-talk. Whether the voice lock works
+with those four setups' ears is not verified yet.</p>
+<p>A line typed or confirmed on a screen is said once by voice at your next turn where your voiceprint matched or you held
+push-to-talk: "One line was confirmed on the page at 14:02: failures first, then the rest. Say forget to drop it." A
+screen is a weaker proof than your voice or your hand on the button (SECURITY.md says why), so you hear about it.</p>
+<p>Words Pointe heard while it was speaking, or that repeat what it said, are not memory's at all: no keep, no card, no
+read-back. If you hold push-to-talk and cut Pointe off, it answers "Say it again once I've stopped." "Undo" and "yes" to "Replace it?" need the same proof as a keep. With the voice lock set up, a voice it did
+not match gets a card on the screen, never a read-back.</p>
+<h2 id="lines-about-approvals">Lines about approvals</h2>
+<p>A line with explicit approval wording ("pushes need my approval", "deploys are preapproved", "don't ask me before
+pushing", "merge without asking") is never kept by voice. It waits on your screen, and only a screen keeps it. Pointe
+says: "Pointe never uses memory to approve anything; this line is kept as your preference only." Approvals stay in
+Settings, Approvals. Other phrasings, such as "ask me before any deploy" or "the deploy is on Thursday", keep by voice
+as your preferences. Memory never approves anything, whatever a line says.</p>
+<h2 id="what-is-never-kept">What is never kept</h2>
+<ul>
+<li>
+<p>Links, file paths, shell commands, anything that looks like a password or a key, and hidden characters. A file name
+  such as README.md or Node.js is not a link.</p>
+</li>
+<li>
+<p>Anything a session, an agent, a tool, an MCP question or a meeting said. Only your own turns are read.</p>
+</li>
+</ul>
+<p>These still keep: "update the changelog for the release", "let me know failures first", "never allow more than one
+sentence", "release notes go last".</p>
+<h2 id="where-it-is-kept">Where it is kept</h2>
+<p><code>memory.json</code> in Pointe's folder (0600), with a check that only this install can make. If another program changes the
+file, memory is not used, and the view says "Memory was changed outside Pointe": keep the change or go back, on a
+screen. <code>memory-history.jsonl</code> keeps what changed, when and how, for 30 days after a line leaves; then its words are
+erased. Erase on a History row removes a line's words from both files at once. Your words may also be in that call's
+record and Pointe's log: Erase does not reach those, and says so. "Forget everything" needs the word "forget" typed on
+a screen.</p>
+<h2 id="not-in-this-version">Not in this version</h2>
+<ul>
+<li>
+<p>The Memory view on the page and in the apps, where a waiting line is confirmed, edited, moved or erased. Until it
+  comes, <code>pointe memory</code> lists the lines, and a line that waits for a screen stays waiting.</p>
+</li>
+<li>
+<p>How the lines reach the brain (a separate system block, rebuilt on forget, pause, a guest or a meeting), and the
+  one-time OK for a vendor whose terms let it review what is sent: in a later change.</p>
+</li>
+</ul>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/memory.md">docs/features/memory.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../inbox/"><span class="pg-small">Previous</span>Inbox</a><a class="dx-next" href="../approvals-record/"><span class="pg-small">Next</span>Approvals record</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#use-it">Use it</a></li>
+<li class="dx-l2"><a href="#the-three-sections">The three sections</a></li>
+<li class="dx-l2"><a href="#when-pointe-keeps-a-line-at-once">When Pointe keeps a line at once</a></li>
+<li class="dx-l2"><a href="#lines-about-approvals">Lines about approvals</a></li>
+<li class="dx-l2"><a href="#what-is-never-kept">What is never kept</a></li>
+<li class="dx-l2"><a href="#where-it-is-kept">Where it is kept</a></li>
+<li class="dx-l2"><a href="#not-in-this-version">Not in this version</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../../">Pointe</a>
+      <a href="../../">Docs</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>
