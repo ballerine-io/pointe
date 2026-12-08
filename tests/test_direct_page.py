@@ -96,8 +96,8 @@ class Mac(StubMac):
         return web.json_response({**self.view(), "changed": list(body)})
 
 
-async def _run(script, talking=None, width=None, reduce=False):
-    stub = await Mac().start()
+async def _run(script, talking=None, width=None, reduce=False, mac=None):
+    stub = await (mac or Mac)().start()
     stub.status = {**fixture(sessions=2, connected=True), "direct": talking, "agents": {"count": 1},
                    "agents_setting": {"on": True, "forced": False}}
     try:
@@ -179,21 +179,30 @@ def test_the_sentence_being_said_is_marked_by_more_than_colour_and_hebrew_reads_
     assert float(got["dim"][1]) < float(got["dim"][0]) == 1.0, "what waits to be said is dimmed"
 
 
-def test_the_buttons_post_what_they_say():
+class SlowAgain(Mac):
+    """A Mac that answers Again's POST a while after the others: requests sent together can land in any order."""
+    async def _post(self, request):
+        if request.path == "/voice/direct" and (await request.json()).get("do") == "again":
+            await asyncio.sleep(0.4)
+        return await super()._post(request)
+
+
+@pytest.mark.parametrize("mac", [Mac, SlowAgain], ids=["prompt", "again-late"])
+def test_the_buttons_post_what_they_say(mac):
     async def click(page, stub):
         shown = await page.eval(f"['continue', 'again', 'stop', 'back'].map(k => {SHOWN}('direct-' + k))")
         names = await page.eval("['continue', 'again', 'stop', 'back'].map(k => document.getElementById('direct-' + k).textContent.trim())")
         stub.status["direct"] = direct(state="listening", can_continue=True)
         await page.eval("__fresh().then(() => true)")
         cut = await page.eval(f"['continue', 'again', 'stop', 'back'].map(k => {SHOWN}('direct-' + k))")
-        for key in ("continue", "again", "back"):
+        for n, key in enumerate(("continue", "again", "back"), 1):  # each click once the one before it has landed
             await page.eval(f"document.getElementById('direct-{key}').click(); true")
-            await stub.posted("/voice/direct", 1)
+            await stub.posted("/voice/direct", n)
         stub.status["direct"] = direct(state="working", working_for=3.0)
         await page.eval("__fresh().then(() => true)")
         await page.eval("document.getElementById('direct-stop').click(); true")
         return shown, names, cut, await stub.posted("/voice/direct", 4)
-    shown, names, cut, posts = asyncio.run(_run(click, direct()))
+    shown, names, cut, posts = asyncio.run(_run(click, direct(), mac=mac))
     assert shown == [False, True, True, True], "Continue only for a reply that was cut; Stop while she speaks"
     assert names == ["Continue", "Again", "Stop", "Back"]
     assert cut == [True, True, False, True], "nothing to stop while she listens"

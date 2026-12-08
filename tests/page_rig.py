@@ -291,7 +291,7 @@ class StubMac:
     async def _post(self, request):
         if request.content_type != "application/json":  # as the daemon's guards.JsonPosts
             return web.Response(status=415, text="POST a JSON body")
-        body = await request.json() if request.can_read_body else {}
+        body = await request.json() if request.body_exists else {}
         await self._stall()
         path = request.path
         s = self.status
