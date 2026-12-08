@@ -299,7 +299,9 @@ final class ParityUITests: XCTestCase {
         let notes = chip("notes")
         XCTAssertTrue(notes.waitForExistence(timeout: 5))
         notes.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)
-        app.buttons["Sessions on laptop"].firstMatch.tap()
+        let sessionsOn = app.buttons["Sessions on laptop"].firstMatch
+        XCTAssertTrue(sessionsOn.waitForExistence(timeout: 5), "Sessions on laptop in the chip's menu")
+        sessionsOn.pick()
         XCTAssertTrue(any("machineChip.all").waitForExistence(timeout: 5))
         any("machineChip.all").tap()  // every machine again: the one asked for still comes first
         let section = any("machineSection.laptop")

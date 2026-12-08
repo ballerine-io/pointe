@@ -72,3 +72,14 @@ extension XCUIApplication {
         XCTFail("Settings closes")
     }
 }
+
+extension XCUIElement {
+    /// Picks this item of an open menu. A tap while the menu is still opening is dropped and the menu stays up:
+    /// tap until the item is gone, then wait for what it opens by that view's identifier.
+    func pick() {
+        for _ in 0..<3 {
+            tap()
+            if waitForNonExistence(timeout: 3) { return }
+        }
+    }
+}

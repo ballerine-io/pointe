@@ -68,15 +68,7 @@ final class MeetingUITests: XCTestCase {
     private func menu(_ item: String) {
         let button = app.settingsItem(item, .button)
         XCTAssertTrue(button.waitForExistence(timeout: 5), "Settings item \(item)")
-        pick(button)
-    }
-
-    /// A tap on a menu item while the menu is still opening is dropped, and the menu stays up: tap until it closes.
-    private func pick(_ item: XCUIElement) {
-        for _ in 0..<3 {
-            item.tap()
-            if item.waitForNonExistence(timeout: 3) { return }
-        }
+        button.pick()
     }
 
     /// Scrolls the sheet until the element is on screen: a long summary pushes the export far down.
@@ -115,7 +107,7 @@ final class MeetingUITests: XCTestCase {
         line.press(forDuration: 1.2)
         let button = app.buttons[item].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 5), "\(item) in the menu")
-        pick(button)
+        button.pick()
         if button.exists { dump("menu-\(item)") }
         shot("pressed-\(fragment.prefix(12))")
     }
