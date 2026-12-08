@@ -95,6 +95,9 @@ import quick
 import quiet_open
 import scope
 import scoped_yes
+import receipt
+import since
+from api import since as since_api
 import sinks
 import skip
 import thinking
@@ -388,6 +391,13 @@ SHOWS = artifacts.Shows()  # show while it says: what is on screen while the voi
 LINES = voice_lines.Lines()  # what a voice-only control just did, on every screen (voice_lines.py)
 HELD = scope.Held()  # session mode: what the other sessions said meanwhile, shown and not spoken (scope.py)
 CALL_RECORD = callrecord.CallRecord(STATE_DIR / "calls", secrets=lambda: (*vendors.known_keys(), PAGE_KEY, TOKEN))
+SINCE_AWAY = since.Away()  # when the user's screens were last left: fed by each presence report
+SINCE_CLOSED = since.Closed(STATE_DIR / "loops-closed.json")
+SINCE_NAMES = since.Spoken(STATE_DIR / "since-names.json")  # what Pointe called each session, kept when it leaves
+SINCE_ENDS = since.Ends(STATE_DIR / "since-ends.json")  # the follower's failed turn ends, kept across a restart
+# Who feeds continuity's "Armed": each provider returns since.armed_of(...) rows. Tell adds its armed watches where both
+# are in the daemon: SINCE_ARMED.append(lambda: since.armed_of(HANDOFFS.armed()))
+SINCE_ARMED: list = []
 JOURNAL = STATE_DIR / "journal.jsonl"
 ATTENTION = attention.Store(STATE_DIR)  # what waits for the user, and what became of it (attention.py)
 MEMORY = memory.STORE = memory.Memory(STATE_DIR, prefs=lambda: PREFS)  # the user's own lines (memory.py)
@@ -1856,7 +1866,8 @@ def opening_note() -> str | None:
     items = [i for i in ATTENTION.open_items() if (not i.session_id or i.session_id in ids)  # a conflict: no session
              and not (i.kind == "permission" and i.session_id in read)]  # the read-out's own item
     waits = any(_waiting_items(s)[1:] if s.id in read else _waiting_items(s) for s in spoken)  # [0]: its permission
-    others = bool(items or waits or state.carried or state.asked_before_connect or _questions_out(time.time()))
+    others = bool(items or waits or state.carried or state.asked_before_connect or _questions_out(time.time())
+                  or (state.since_block is not None and since.waits(state.since_block)))
     return quiet_open.opening(first_call(), bool(read), others)
 
 
@@ -3294,6 +3305,8 @@ class Connection:
 @dataclass
 class State:
     conn: Connection | None = None
+    since_block: dict | None = None  # since.py's block as the call opened
+    since_said: set = field(default_factory=set)  # open loops already raised at a call's opening
     lost: dict | None = None  # this call's ears or voice gave up reconnecting (_service_lost); a new call clears it
     http: aiohttp.ClientSession | None = None
     last_utterance: str = ""
@@ -3491,12 +3504,28 @@ def _auth(authorization: str | None) -> None:
         raise HTTPException(status_code=403)
 
 
+def since_end(event: dict) -> None:
+    """The follower's listener for continuity's "Failed" (where both are in the daemon: FOLLOW.listen(since_end)): a
+    failed turn end is kept, with who had the session's name then."""
+    if SINCE_ENDS.record(event) and (s := REGISTRY.sessions.get(event["session_id"])) is not None:
+        SINCE_NAMES.saw(s.name, s.id, event["at"], s.cwd)
+
+
+def _since_saw(to: list[str]) -> None:
+    """A send's line in the call record names its targets only: who had each name now (since.Spoken)."""
+    now = time.time()
+    for name in to:
+        if (s := next((x for x in REGISTRY.sessions.values() if x.name == name), None)) is not None:
+            SINCE_NAMES.saw(name, s.id, now, s.cwd)
+
+
 def _record(message: str, to: list[str], how: str, room: bool = False, asked: "Asked | None" = None) -> None:
     """One line in the voice tab's routing panel: what was said, what went where, or why not. `room`: the words are a
     meeting's, sent after it ended: the call record keeps only where they went. `asked`: the words a send answers."""
     state.dispatches.append({"at": time.strftime("%H:%M:%S"), "said": asked.text if asked else state.last_utterance,
                              "message": message, "to": to, "how": how})
     del state.dispatches[:-20]
+    _since_saw(to)
     CALL_RECORD.sent(message, to, how, asked.turn if asked else state.user_turn, meeting=room or state.meeting is not None,
                      shown=[_target(n) for n in to])
 
@@ -3530,6 +3559,7 @@ async def feed(session: Session, text: str, respond: bool) -> None:
         return
     if FINISHED_MARK in text:
         attention.finished(ATTENTION, session)
+        SINCE_NAMES.saw(session.name, session.id, time.time(), session.cwd)  # the done event carries only the name
         mine, session.turn_mine = session.turn_mine, False
         if not mine and _fleet_quiet_turn(session, text):
             _clear_stop(session)
@@ -4248,6 +4278,8 @@ async def build_briefing(since_words: str, scope: str, length: str, scheduled: b
         on_shift = {f.session for f in shift.fronts}
         groups = [g for g in groups if g[-1].name not in on_shift]
     sections = await asyncio.gather(*[_brief_section(g, since, since_label, length, lang) for g in groups])
+    card = receipt.card(await _since_block(at=since), now=now)  # the lead holds no memory line: it goes to the brain
+    lead = [*(lead or []), *filter(None, [receipt.lead(card)])]
     b = briefing.assemble(list(sections), since_label, length, since, now, scheduled=scheduled, slot=slot, lead=lead,
                           night=shift.id if shift is not None else "")
     BRIEFINGS.add(b)
@@ -5520,6 +5552,7 @@ async def _send_dump(name: str = "", orchestrator: bool = False) -> dict:
     state.dispatches.append({"at": time.strftime("%H:%M:%S"), "said": "(brain dump)", "message": text, "to": [target.name],
                              "how": "brain dump: sent by the user"})
     del state.dispatches[:-20]
+    _since_saw([target.name])
     CALL_RECORD.sent(text, [target.name], "brain dump: sent by the user", shown=[_target(target.name)])
     state.unconfirmed.setdefault(target.id, []).append(text)
     asyncio.create_task(_refresh_brief_soon(target))
@@ -11147,6 +11180,10 @@ async def relay_reply(params: FunctionCallParams):
                                   "wait. When the user answers, call relay_reply again."})
 
 
+async def since_tool(params: FunctionCallParams):
+    await params.result_callback({"text": since.tool_text(await _since_block())})
+
+
 TOOLS = ToolsSchema(standard_tools=[
     FunctionSchema(
         name="send_to_claude_code",
@@ -11241,6 +11278,13 @@ TOOLS = ToolsSchema(standard_tools=[
                               "\"since six\", \"today\", \"yesterday\". Empty: since the last call."},
                     "scope": {"type": "string", "description": "A session name, only when the user named one."}},
         required=[], handler=_traced(briefing_tool)),
+    FunctionSchema(
+        name="since",
+        description="What happened since the user last spoke with you, built by Pointe from its records: what they sent "
+        "and approved, what finished, failed or is stuck, their open loops, what is armed. For \"what happened\", \"what "
+        "did I promise\", \"what's armed\". Say it in your own short words; keep \"You said\" only where the text has it, "
+        "and say a \"notes say\" line as what the notes say, never as the user's words. It reads; it never sends.",
+        properties={}, required=[], handler=_traced(since_tool)),
 ])
 
 RELAY_TOOL = FunctionSchema(
@@ -11656,7 +11700,15 @@ SINKS = sinks.install(app, SimpleNamespace(reader=ATTENTION.reader(), prefs=PREF
                                            live=lambda: _attention(),
                                            hub_node=lambda m: getattr(sessions_module.MACHINES.get(m), "dialed", True) is False))
 # The inbox as data and the screens' heartbeat (inbox.py, presence.py): `pointe inbox` and any screen read it.
-presence.install(app, lambda: PRESENCE, lambda: PREFS)
+presence.install(app, lambda: _presence_fed(), lambda: PREFS)
+since_api.install(app, since_api.Deps(block=lambda: _since_block(), closed=lambda: SINCE_CLOSED,
+                                      memory=lambda at: receipt.from_memory(MEMORY, at, time.time()), clock=time.time))
+
+
+def _presence_fed() -> presence.Presence:
+    """The screens, and continuity told whether one is live before each report (since.Away)."""
+    SINCE_AWAY.seen(bool(PRESENCE.live()), time.time())
+    return PRESENCE
 # Questions an agent asks through `pointe mcp` (asks.py): reported items, answered by words on a screen or by voice.
 ASKS = asks.install(app, SimpleNamespace(store=lambda: ATTENTION, token=lambda: TOKEN, said=lambda a: _ask_said(a),
                                          sessions=lambda: [s.name for s in REGISTRY.sessions.values()]))
@@ -11835,6 +11887,7 @@ async def _join(body: dict) -> dict:
     session.joining = not session.channel_url and adapter.joins_mid_turn and not started and not body.get("attached")
     REGISTRY.add(session)
     HANDOFFS.note_joined(session.id, time.time())  # when it joined: tells two of one name apart in Pointe's words
+    SINCE_NAMES.joined_now(session.id, time.time(), session.cwd)
     _agent_tools(grow_only=True)
     if not getattr(adapter, "framework", False):  # an agent's folder is Pointe's own empty one: never offered for a start
         RECENT_FOLDERS.note(session.cwd)
@@ -11961,6 +12014,7 @@ async def register_remote(node_id: str, machine: str, entry: dict) -> Session | 
     session.joining = harnesses.get(harness).joins_mid_turn and entry.get("joining") is True
     REGISTRY.add(session)
     HANDOFFS.note_joined(session.id, time.time())  # when it joined: tells two of one name apart in Pointe's words
+    SINCE_NAMES.joined_now(session.id, time.time(), session.cwd)
     _agent_tools(grow_only=True)
     asyncio.create_task(_refresh_brief(session))
     logger.info(f"registered {session.name} on {machine} (pid {session.pid}, remote, {harness})")
@@ -14313,6 +14367,7 @@ async def page():
             .replace("{{SINKS}}", (here / "ui_sinks.html").read_text())
             .replace("{{INBOX}}", (here / "ui_inbox.html").read_text())
             .replace("{{HANDOFFS}}", (here / "ui_handoffs.html").read_text())
+            .replace("{{SINCE}}", (here / "ui_since.html").read_text())
             .replace("{{LABS}}", (here / "ui_labs.html").read_text())
             .replace("{{ASKS}}", (here / "ui_asks.html").read_text())
             .replace("{{MEMORY}}", (here / "ui_memory.html").read_text()))
@@ -14571,7 +14626,40 @@ def _opening_context() -> list[dict]:
     opening = _sessions_opening(asked=bool(note))
     if note:
         opening[-1] = {"role": "user", "content": f"{opening[-1]['content']}\n{note}"}
+    if state.since_block is not None and (text := since.at_open(state.since_block, opening_note(), state.since_said)):
+        opening.insert(len(opening) - 1, {"role": "user", "content": text})
     return opening
+
+
+def _since_inputs(at: float | None = None) -> dict:
+    """On the event loop: what since.build reads from live objects, as plain values (it reads no live object). The call
+    that is up is not "last time": its file is left out of the sends, and every call's own turns come from the
+    owner-turn list (memory.py), by its record's name."""
+    now = time.time()
+    SINCE_AWAY.seen(bool(PRESENCE.live()), now)
+    folder = STATE_DIR / "calls"
+    sessions = list(REGISTRY.sessions.values())
+    return dict(calls=folder, events=list(ATTENTION.events), now=now,
+                notes={s.name: _brief_of(s) for s in sessions if not s.machine},
+                # TODO: owner_named from tell's owner names (a name set on a screen or by a sure voice).
+                sessions=[since.snapshot(s, joined_at=SINCE_NAMES.joined_at(s.id)) for s in sessions],
+                owner_turns={p.stem: memory.owner_turns(p.stem) for p in folder.glob("*.jsonl")},
+                night=shift.summary() if (shift := NIGHT.since(now - since.DAY_SECS)) else None,
+                ends=SINCE_ENDS.all(), armed=[row for provider in SINCE_ARMED for row in provider()],
+                closed=SINCE_CLOSED.ids(), exclude=CALL_RECORD.path, spoken=SINCE_NAMES, since_at=at, away=SINCE_AWAY.at)
+
+
+def _since_build(inputs: dict) -> dict:
+    """Off the event loop: since.build reads the call files."""
+    args = dict(inputs)
+    at, away = args.pop("since_at"), args.pop("away")
+    args["since_at"] = at if at is not None else since.since_at(args["calls"], away, args["now"], exclude=args["exclude"])
+    return since.build(**args)
+
+
+async def _since_block(at: float | None = None) -> dict:
+    """What happened since the user last spoke with Pointe (since.py), or since `at`."""
+    return await asyncio.to_thread(_since_build, _since_inputs(at))
 
 
 def _sessions_opening(asked: bool = False) -> list[dict]:
@@ -14844,6 +14932,7 @@ async def run_call(transport) -> None:
     if state.progress_loop is None or state.progress_loop.done():
         state.progress_loop = asyncio.create_task(_progress_loop())
 
+    state.since_block = await _since_block()
     opening = _opening_context()
     state.tokens = None
     injector = FeedInjector()

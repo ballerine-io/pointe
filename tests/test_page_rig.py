@@ -14,6 +14,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import page_rig  # noqa: E402
 
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def _fake_chrome(tmp_path: Path, listens_from: int) -> Path:
     """A Chrome that writes its DevToolsActivePort only from launch `listens_from` on (0: never), and records each
@@ -65,3 +67,14 @@ def test_a_chrome_that_listens_at_once_is_launched_once(tmp_path, monkeypatch, c
     port, _ = asyncio.run(_listen(page_rig.Browser()))
     assert port == 4242 and (tmp_path / "count").read_text().strip() == "1"
     assert "once more" not in capfd.readouterr().err
+
+
+def test_the_rig_fills_every_include_the_daemon_fills():
+    """page_rig builds ui.html as the daemon serves it: an include the daemon fills and the rig does not ({{SINCE}} from
+    the continuity hook) leaves its placeholder on every page test's screen and its script out."""
+    import re
+
+    include = re.compile(r'\.replace\("(\{\{[A-Z_]+\}\})"')
+    daemon = set(include.findall((ROOT / "pointe" / "daemon.py").read_text()))
+    rig = set(include.findall((ROOT / "tests" / "page_rig.py").read_text()))
+    assert "{{SINCE}}" in daemon and daemon == rig

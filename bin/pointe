@@ -21,6 +21,7 @@ usage() {
     when)      echo "pointe when <session> --tell-me: ask Pointe to tell you when a session finishes, stops with an error, or gets stuck. From a terminal only, and you confirm it on a Pointe screen." ;;
     handoffs)  echo "pointe handoffs [cancel <session>]: what Pointe is watching for you, what waits for a screen, and what it told you." ;;
     approve)   echo "pointe approve <n>: approve request n of the list pointe inbox showed last, if it has not changed since." ;;
+    since)     echo "pointe since: what happened since you last spoke with Pointe, your open loops and what is armed, built from its records." ;;
     deny)      echo "pointe deny <n>: deny request n of the list pointe inbox showed last, if it has not changed since." ;;
     memory)    echo "pointe memory [--json] | why <id> | add \"<text>\" [--focus today|week | --goal] | forget <id> | pause | export <file>: the lines Pointe keeps in your own words. add only proposes: confirm it on a Pointe screen. Writes need a terminal." ;;
     log)       echo "pointe log: the last lines of what Pointe heard, said and did." ;;
@@ -119,7 +120,7 @@ case "$cmd" in
            "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I "$BIN/../pointe/local.py" "$@" ;;  # fully local: no keys
   apps)    exec "$BIN/pointe-apps" "$@" ;;       # the iPhone and Mac apps, built from source: doctor, mac, ios
   auto-join) exec python3 -I "$BIN/../pointe/auto_join.py" "$@" ;;  # standard library only: a pref, set through a running Pointe
-  inbox|approve|deny) exec python3 -I "$BIN/../pointe/inbox_cli.py" "$cmd" "$@" ;;  # standard library only: through a running Pointe
+  inbox|approve|deny|since) exec python3 -I "$BIN/../pointe/inbox_cli.py" "$cmd" "$@" ;;  # standard library only: through a running Pointe
   when|handoffs) exec python3 -I "$BIN/../pointe/handoffs_cli.py" "$cmd" "$@" ;;  # the same; a proposal until a screen confirms it
   alias)   exec python3 -I "$BIN/../pointe/shell_alias.py" "$@" ;;  # standard library only: one block in the shell's startup file
   join|leave) # another harness: pointe join opencode. A node runs it in its own small environment (no Pipecat).
@@ -158,6 +159,7 @@ Start here   pointe doctor          what is ready, and the one thing to fix
              pointe setup           the guided first setup; later, choose which models Pointe uses
              pointe key <vendor>    save a key in the Keychain, checked first
 Inbox        pointe inbox           what needs you, what is working, what finished
+             pointe since           what happened since you last spoke, and your open loops
              pointe approve <n>     approve request n from pointe inbox (pointe deny <n> denies it)
 Memory       pointe memory          the lines Pointe keeps in your own words, and what waits for a screen
 Sessions     pointe join <agent>    add an OpenCode or Codex session (Claude Code: /pointe:voice)

@@ -580,6 +580,22 @@ notes. No model ever writes a line.
   route without it, which is why a line kept on a screen is announced by voice. On a call, a chip says when memory is
   paused.
 
+### Since you last spoke
+
+Pointe opens a call, the home and the morning receipt with what happened since you last spoke (`since.py`), built in
+code from the call records (`calls/`), the attention store and the session notes. No model writes it.
+
+- **"You said" needs your own turn.** An open loop from a session's notes is said as yours only when one of your turns
+  with a clean owner signal (a matched voiceprint, push-to-talk on a device on the call's own link, typing on a
+  screen) from the last 14 days holds its words, and then your own line is quoted. Otherwise it is shown on a screen as
+  one quoted fragment under the notes' name, and never spoken first. A loop with approval wording is dropped.
+- **Call records are not proof.** Code running as you can write `calls/` and `briefs/` like any file in your account:
+  it can plant a call record line or a notes line. A planted call record can change what "On your last call you sent"
+  quotes; it can never make a loop "You said", which reads only the owner-turn list the daemon keeps in memory.
+- **Names are Pointe's own.** A session is named by a name you gave it, by its folder when that reads as a name, or as
+  "a session started 14:02": never by an agent's own title. `since-names.json` (0600) keeps that name for a session that
+  left.
+
 ### Whisper mode
 
 Whisper mode (`pointe/whisper.py`; "whisper mode", "מצב לחישה", or the Whisper button) changes how the call sounds, never what

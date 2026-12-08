@@ -1,0 +1,11 @@
+{
+ "brief": {
+  "goal": "move billing to the new ledger",
+  "state": "tests pass on staging",
+  "owner_promised": [
+   "pick the cutover time by Thursday",
+   "approve the push to main by Thursday"
+  ]
+ },
+ "size": 1000
+}

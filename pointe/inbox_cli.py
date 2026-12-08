@@ -10,6 +10,7 @@ an agent only told Pointe about is answered in its session or on a call.
     pointe inbox [--since HH:MM]
     pointe approve <n>
     pointe deny <n>
+    pointe since          what happened since you last spoke with Pointe (GET /voice/since, since.py)
 """
 
 from __future__ import annotations  # run by macOS's own python3 (3.9): no `X | None` at run time
@@ -24,7 +25,7 @@ from pathlib import Path
 
 SHOWN = "inbox-shown.json"
 DONE_SECS = 8 * 3600  # "Done since" with no time given: the last eight hours
-USAGE = "usage: pointe inbox [--since HH:MM] | pointe approve <n> | pointe deny <n>"
+USAGE = "usage: pointe inbox [--since HH:MM] | pointe approve <n> | pointe deny <n> | pointe since"
 _CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]")  # never written raw to a terminal: an escape could redraw it
 
 
@@ -195,6 +196,13 @@ def main(argv: list[str]) -> int:
         return show(rest)
     if what in ("approve", "deny"):
         return answer("allow" if what == "approve" else "deny", rest)
+    if what == "since" and not rest:
+        got, why = _ask("/voice/since")
+        if got is None:
+            print(why, file=sys.stderr)
+            return 1
+        print(_clean(got.get("text")))
+        return 0
     print(USAGE, file=sys.stderr)
     return 2
 

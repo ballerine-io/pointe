@@ -1558,6 +1558,15 @@
    }
   },
   {
+   "method": "GET",
+   "path": "/voice/receipt",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
    "method": "POST",
    "path": "/voice/recheck",
    "path_params": [],
@@ -1730,6 +1739,31 @@
      "required": false
     },
     "session": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/since",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/since/loops",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "close": {
+     "required": false
+    },
+    "id": {
      "required": false
     }
    }
