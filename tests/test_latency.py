@@ -699,6 +699,33 @@ def test_the_latency_suite_times_a_filler_turn_by_the_reply_not_the_filler(monke
     assert suite.reply_onset([filler], None) == (104.5, False)
 
 
+def test_a_listening_clip_keeps_the_real_silence_between_the_question_and_the_reply(monkeypatch):
+    """tests/e2e/latency.py POINTE_LATENCY_AUDIO: the question, then the call's audio at its own time after it."""
+    import importlib.util
+    import io
+    import sys
+    import wave
+    from pathlib import Path
+
+    import numpy as np
+
+    e2e = Path(__file__).parent / "e2e"
+    monkeypatch.setattr(sys, "argv", ["latency.py"])
+    monkeypatch.syspath_prepend(str(e2e))
+    spec = importlib.util.spec_from_file_location("e2e_latency", e2e / "latency.py")
+    suite = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(suite)
+    rate = suite.RATE
+    question, reply = np.full(rate // 2, 100, dtype=np.int16), np.full(rate // 10, 7000, dtype=np.int16)
+    sent = 1000.0
+    data = suite.clip(question, [(sent - 1.0, reply), (sent + 1.6, reply)], sent)  # one before the question ended: left out
+    with wave.open(io.BytesIO(data)) as w:
+        pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+        assert w.getframerate() == rate and len(pcm) == len(question) + int(suite.CLIP_SECS * rate)
+    loud = np.flatnonzero(pcm[len(question):] == 7000)
+    assert len(loud) == len(reply) and abs(loud[0] / rate - 1.5) < 0.001  # stamped when it had played: it began at 1.5 s
+
+
 def test_a_step_read_ahead_from_the_live_words_is_kept_when_the_final_differs_only_in_punctuation(monkeypatch):
     """A step started from words is kept when the same words come again with other punctuation ("... branch" then
     "... branch?"), and is the turn's own step."""

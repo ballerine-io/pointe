@@ -7,16 +7,18 @@ seconds: read the numbers with it). Judged: the time from the user's last word t
 Run: CLAUDE_VOICE_STATE=/tmp/cv-state-latency CLAUDE_VOICE_DAEMON_PORT=7951 CLAUDE_VOICE_TLS_PORT=7551 \
      uv run python -u -I tests/e2e/latency.py [rounds]
 Calls paid APIs (the brain, Soniox, the mouth, ElevenLabs for the user's voice). POINTE_LATENCY_OUT=<file> keeps the
-numbers as JSON. POINTE_LATENCY_GAP_SECS sets the quiet before each question (1.5 s). Every question here is made up.
+numbers as JSON. POINTE_LATENCY_GAP_SECS sets the quiet before each question (1.5 s); POINTE_LATENCY_AUDIO=<folder> keeps each turn as a WAV. Every question here is made up.
 """
 
 import asyncio
+import io
 import json
 import os
 import statistics
 import subprocess
 import sys
 import time
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +32,25 @@ MEDIAN_SECS, P90_SECS = 2.0, 3.0  # the goal for a plain answer: last word to fi
 # Quiet before each question. Over 15 s the mouth's and the brain's connections have closed since the last reply (aiohttp
 # 15 s, httpx 5 s): POINTE_LATENCY_GAP_SECS=20 times the turns a real call has, which come that far apart.
 GAP_SECS = float(os.environ.get("POINTE_LATENCY_GAP_SECS") or 1.5)
+# A WAV per turn in this folder: the question as it was sent, then what this client heard from the moment it ended, on
+# the same clock, so the silence before the reply is the real one. For listening to the wait, not for scoring.
+AUDIO = Path(os.environ["POINTE_LATENCY_AUDIO"]) if os.environ.get("POINTE_LATENCY_AUDIO") else None
+CLIP_SECS = 9.0
+
+
+def clip(question: np.ndarray, chunks: list, sent: float) -> bytes:
+    """The question, then CLIP_SECS of the call's audio placed by arrival time from `sent` (16-bit mono WAV)."""
+    after = np.zeros(int(CLIP_SECS * RATE), dtype=np.int16)
+    for at, pcm in chunks:
+        i = int((at - sent) * RATE) - len(pcm)  # stamped once the chunk had played
+        if 0 <= i < len(after):
+            n = min(len(pcm), len(after) - i)
+            after[i:i + n] = pcm[:n]
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(RATE)
+        w.writeframes(np.concatenate([question.astype(np.int16), after]).tobytes())
+    return buf.getvalue()
 QUESTIONS = [
     "Quick one. What's the difference between a mutex and a semaphore?",
     "What's a good name for a pricing microservice?",
@@ -149,6 +170,11 @@ async def main() -> None:
                    "filler": filler,
                    "context": t.get("context"), "cached": t.get("cached"), "early": t.get("early", False),
                    "words": len(spoke[-1].split("speak: ", 1)[1].split()) if spoke else 0}
+            if AUDIO is not None:
+                await asyncio.sleep(max(0.0, end + CLIP_SECS - time.time()))
+                AUDIO.mkdir(parents=True, exist_ok=True)
+                row["clip"] = f"{len(rows):02d}.wav"
+                (AUDIO / row["clip"]).write_bytes(clip(pcm, list(browser.speaker.chunks), end))
             rows.append(row)
             print(f"{row['at']['audible']:5.2f} s  steps={row['steps']} cached={row['cached']}/{row['context']} "
                   f"words={row['words']}  {json.dumps(row['at'])}", flush=True)
