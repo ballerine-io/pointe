@@ -9,7 +9,6 @@ import json
 import sys
 import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -206,7 +205,11 @@ def test_release_finalizes_the_ears_after_the_tail(d, monkeypatch):
     class Ws:
         async def send(self, message):
             sent.append(message)
-    gate, pushed, _ = _gate(d, monkeypatch, stt=SimpleNamespace(_websocket=Ws()))
+    from pipecat.services.soniox.stt import SonioxSTTService
+
+    stt = SonioxSTTService.__new__(SonioxSTTService)  # no key, no connection: only its socket is used
+    stt._websocket = Ws()
+    gate, pushed, _ = _gate(d, monkeypatch, stt=stt)
 
     async def go():
         await _feed(d, gate, phone.PttFrame(open=True))
@@ -216,6 +219,28 @@ def test_release_finalizes_the_ears_after_the_tail(d, monkeypatch):
         await gate.tick(time.time() + 2)
     asyncio.run(go())
     assert sent == ['{"type": "finalize"}']
+
+
+@pytest.mark.parametrize("vendor,env", [("openai", "OPENAI_API_KEY"), ("elevenlabs", "ELEVENLABS_API_KEY")])
+def test_a_release_sends_ears_without_a_finalize_nothing(d, monkeypatch, vendor, env):
+    """Soniox's finalize went to any ears with a socket. OpenAI's realtime API rejects it and pipecat reconnects, losing
+    the press's words; ElevenLabs takes only its own messages. Both end a segment on the voice detector's stop."""
+    sent = []
+
+    class Ws:
+        async def send(self, message):
+            sent.append(message)
+    monkeypatch.setenv(env, "made-up")
+    stt = d.vendors.build_ears(vendor, [])
+    stt._websocket = Ws()
+    gate, _, _ = _gate(d, monkeypatch, stt=stt)
+
+    async def go():
+        await _feed(d, gate, phone.PttFrame(open=True))
+        await _feed(d, gate, phone.PttFrame(open=False))
+        await gate.tick(time.time() + 2)
+    asyncio.run(go())
+    assert sent == []
 
 
 def test_release_asks_gemini_ears_for_the_last_words_after_the_tail(d, monkeypatch):

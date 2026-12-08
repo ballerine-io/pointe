@@ -112,14 +112,22 @@ class Ws:
         self.sent.append(message)
 
 
-def _call(d, monkeypatch, mode="ptt"):
+def _soniox(ws):
+    from pipecat.services.soniox.stt import SonioxSTTService
+
+    stt = SonioxSTTService.__new__(SonioxSTTService)  # no key, no connection: only its socket is used
+    stt._websocket = ws
+    return stt
+
+
+def _call(d, monkeypatch, mode="ptt", stt=None):
     """The gate and the ears, as in the pipeline: what the gate pushes downstream reaches the ears; what the ears push
-    (the user's turn) is recorded."""
+    (the user's turn) is recorded. Soniox's ears unless `stt` says otherwise."""
     from pipecat.frames.frames import InputTextRawFrame
 
     d.PREFS.update({"microphone": mode})
     ws = Ws()
-    gate = d.PttGate(type("Stt", (), {"_websocket": ws})())
+    gate = d.PttGate(stt or _soniox(ws))
     ears = d.SonioxEars()
     turns, said = [], []
     monkeypatch.setattr(d.FrameProcessor, "process_frame", lambda self, f, dirn: asyncio.sleep(0))
@@ -278,7 +286,7 @@ def test_a_call_that_ends_while_a_press_is_open_sends_nothing(d, monkeypatch):
         await _press(d, gate, True)
         await _final(d, ears, "Delete the staging branch.")
         await d.PttGate.process_frame(gate, CancelFrame(), d.FrameDirection.DOWNSTREAM)  # the hang-up
-        nxt = d.PttGate(type("Stt", (), {"_websocket": ws})())  # the next call
+        nxt = d.PttGate(_soniox(ws))  # the next call
         for later in (2.5, 10, 120):
             await nxt.tick(time.time() + later)
         await _finalized(d, ears)
@@ -500,3 +508,83 @@ def test_the_page_shows_a_press_s_words_as_a_draft_until_they_are_sent():
     assert out["sending"]["draft"] and out["sending"]["label"] == "Sending"
     assert out["sent"]["hidden"] is True
     assert out["always"] == {"hidden": False, "draft": False, "label": "", "text": "what time is it"}
+
+
+# ---------- ears with no finalize: OpenAI's realtime transcription ----------
+
+OPENAI_EVENTS = {"session.update", "session.close", "input_audio_buffer.append", "session.input_audio_buffer.append",
+                 "input_audio_buffer.commit", "input_audio_buffer.clear", "conversation.item.create",
+                 "conversation.item.truncate", "conversation.item.delete", "conversation.item.retrieve", "response.create",
+                 "response.cancel"}  # the client events the realtime API takes, as its invalid_value error lists them
+
+
+class OpenAIRealtimeSocket:
+    """The transcription session's socket, as the realtime API behaves: an event it does not take is answered with an
+    error (pipecat raises on it and reconnects, and the words it was transcribing never come), and a commit of appended
+    audio is answered with the words a moment later."""
+
+    def __init__(self, words: str):
+        self.sent, self._words, self._appended = [], words, False
+        self._events: asyncio.Queue = asyncio.Queue()
+
+    async def send(self, message):
+        kind = json.loads(message)["type"]
+        self.sent.append(kind)
+        if kind not in OPENAI_EVENTS:
+            self._events.put_nowait({"type": "error", "error": {"code": "invalid_value", "message": f"Invalid value: '{kind}'."}})
+        elif kind == "input_audio_buffer.append":
+            self._appended = True
+        elif kind == "input_audio_buffer.commit":
+            if not self._appended:
+                self._events.put_nowait({"type": "error", "error": {"code": "input_audio_buffer_commit_empty",
+                                                                    "message": "buffer too small"}})
+                return
+            self._appended = False
+            done = {"type": "conversation.item.input_audio_transcription.completed", "item_id": "i", "transcript": self._words}
+            asyncio.get_running_loop().call_later(0.1, self._events.put_nowait, done)
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        return json.dumps(await self._events.get())
+
+
+def test_a_press_heard_by_openai_realtime_ears_is_sent_with_its_words(d, monkeypatch):
+    """OpenAI's realtime transcription has no `finalize`: sent Soniox's on every release, it answered with an error,
+    pipecat reconnected, and the press's words were lost ("nothing heard in the press"). These ears end a segment on
+    the voice detector's stop (pipecat commits the buffer), which the tail, or the detector's idle timeout once the gate
+    holds the audio back, brings after every release."""
+    from pipecat.frames.frames import TranscriptionFrame, VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame
+
+    monkeypatch.setenv("OPENAI_API_KEY", "made-up")
+    stt = d.vendors.build_ears("openai", [])
+    socket = OpenAIRealtimeSocket("Look at the parser.")
+    stt._websocket = socket
+    gate, ears, _, turns, said = _call(d, monkeypatch, stt=stt)
+
+    async def to_ears(frame, direction=d.FrameDirection.DOWNSTREAM):
+        if isinstance(frame, TranscriptionFrame):
+            d.state.user_stopped_at = time.time()
+            await d.SonioxEars.process_frame(ears, frame, d.FrameDirection.DOWNSTREAM)
+    stt.push_frame = to_ears
+
+    async def run():
+        receiving = asyncio.create_task(stt._receive_messages())
+        await _press(d, gate, True)
+        await stt.process_frame(VADUserStartedSpeakingFrame(), d.FrameDirection.DOWNSTREAM)
+        await stt._ws_send({"type": "input_audio_buffer.append", "audio": ""})  # the press's audio (run_stt)
+        await _press(d, gate, False)
+        await stt.process_frame(VADUserStoppedSpeakingFrame(), d.FrameDirection.DOWNSTREAM)  # in the tail: a commit
+        await _tail(gate)
+        await asyncio.sleep(0.3)
+        await gate.tick(time.time() + ptt.TAIL_SECS + ptt.LINK_SLACK_SECS + ptt.FINAL_WAIT_SECS + 0.1)
+        await asyncio.sleep(0.05)
+        failed = receiving.done() and receiving.exception()
+        receiving.cancel()
+        return failed
+
+    failed = asyncio.run(run())
+    assert set(socket.sent) <= OPENAI_EVENTS, socket.sent
+    assert not failed
+    assert turns == ["Look at the parser."] and said == ["Look at the parser."]

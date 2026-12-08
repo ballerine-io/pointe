@@ -5734,8 +5734,11 @@ class PttGate(FrameProcessor):
                 await self.push_frame(PressEnd(why="timeout"))
 
     async def _finalize(self) -> None:
-        ws = getattr(self._stt, "_websocket", None)  # Soniox; other ears end their segment on silence (ptt.FINAL_WAIT_SECS)
-        if ws is not None:
+        """Ask the ears for the words they hold, in their own protocol. OpenAI, ElevenLabs and local Whisper have no such
+        request: they end a segment on the voice detector's stop (ptt.FINAL_WAIT_SECS), and are sent nothing. OpenAI's
+        realtime API answers an event it does not take with an error, and pipecat's reconnect loses the press's words."""
+        ws = getattr(self._stt, "_websocket", None)
+        if self._soniox and ws is not None:
             try:
                 await ws.send('{"type": "finalize"}')
             except Exception as e:
