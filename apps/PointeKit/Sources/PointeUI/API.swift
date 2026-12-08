@@ -538,6 +538,8 @@ struct API {
         let request: String?       // the exact request: what a tap approves
         /// The request came cut short: a tap may only deny it (the inbox, Inbox.swift). An older Mac sends none.
         var request_truncated: Bool? = nil
+        /// Its card cannot show what a yes lets change (a Codex file change): it takes a tap, and the card says why.
+        var request_unshown: Bool? = nil
         var tone: SessionTone? = nil  // its sound before a report, once it has one (Tones.swift)
         let request_id: String?
         let voice_can_approve: Bool?

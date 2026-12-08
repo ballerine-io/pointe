@@ -327,4 +327,20 @@ final class InboxTests: XCTestCase {
         XCTAssertFalse(InboxAnswer.stillShown(api, in: changed), "after Touch ID the request is checked again")
         XCTAssertTrue(InboxAnswer.stillShown(api, in: one))
     }
+
+    func testACardSaysWhyARequestTakesATap() throws {
+        func session(_ extra: String) throws -> API.Session {
+            try JSONDecoder().decode(API.Session.self, from: Data(("""
+            {"name": "api", "working": true, "waiting": true, "request": "Codex file change\\n{}", "request_id": "r1",
+             "voice_can_approve": false, "needs": null, "harness": "codex", "capabilities": null\(extra)}
+            """).utf8))
+        }
+        let unshown = try session(#", "request_unshown": true"#)
+        XCTAssertEqual(InboxCopy.tapReason(unshown), "Approve by tap: this request can change files Pointe can't show here.")
+        XCTAssertFalse(InboxCopy.tapReason(unshown).contains("secret"), "a Codex file change holds no secret")
+        XCTAssertTrue(InboxCopy.tapReason(try session("")).hasPrefix("Has a secret"), "an older Mac, or a request with a secret")
+        let item = try XCTUnwrap(InboxModel.items([unshown], MachineView(nil)).first)
+        XCTAssertEqual(item.note, InboxCopy.tapOnly)
+        XCTAssertEqual(item.actions, [.deny, .approve], "a tap still answers it")
+    }
 }

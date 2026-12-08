@@ -12038,6 +12038,7 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     # A card that cannot show everything a yes grants (its harness's shows_everything, on this machine or another one)
     # takes a tap: nothing is read out
     whole = not isinstance(tool_input, dict) or harnesses.of(session).shows_everything(tool_name, tool_input)
+    session.permission_unshown = not whole  # the screens say why it takes a tap: not a secret, a change they can't show
     if session.machine:  # the node's read-out, from the unmasked input: the preview here is masked
         readable = node_readable if whole else None
     else:
@@ -13460,6 +13461,7 @@ async def _status(request: Request) -> dict:
                           # its sound before a report, once it has one and while the setting is on (tones.py)
                           "tone": tones.status(s.tone) if PREFS.get("reports.tones") else None,
                           "voice_can_approve": bool(s.permission_id and not s.permission_cut and online(s)),
+                          **({"request_unshown": True} if s.permission_id and s.permission_unshown else {}),
                           # A prompt in its terminal is a need too: both screens show "needs you" and these words.
                           # Claude Code kept the voice's message from Claude: that first, with the setting that fixes it.
                           "needs": inbox_need(s, time.time()) or (s.needs["need"] if s.needs else

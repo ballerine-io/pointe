@@ -2423,7 +2423,7 @@ struct RequestCard: View {
                     }
                 }
                 Text(asks != nil ? (session.voice_can_approve == true ? DirectCopy.asksNote : DirectCopy.asksSecret)
-                     : session.voice_can_approve == true ? "Say yes or no, or \(Surface.tap)." : "Has a secret, never said aloud: check it, then \(Surface.tap).")
+                     : session.voice_can_approve == true ? "Say yes or no, or \(Surface.tap)." : InboxCopy.tapReason(session))
                     .font(.brand(.caption)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
                 if asks?.scoped == true {
                     Text(DirectCopy.yesForSession).font(.brand(.caption)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
