@@ -10,6 +10,7 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.12 (beta)
 
+- **Unreleased** (beta): If you run Pointe from a git clone made before this release, run `git fetch origin && git reset --keep origin/main` once (or clone again).
 - **0.12.6** (2026-12-03, beta): An ordinary word no longer picks a session, a held request says why, the Mac app keeps Pointe running with a switch that works, and OpenCode works end to end
 - **0.12.5** (2026-12-02, beta): An ordinary word no longer picks a session, a held request says why, the Mac app keeps Pointe running, and OpenCode works end to end
 - **0.12.4** (2026-12-01, beta): A session you name always gets the message, even in session mode; corrections and a yes to Pointe's own offer move it; tapping Session says which session you are in
