@@ -11109,7 +11109,7 @@ def _relay_refusal(message: str, target: Session | None) -> dict | None:
         if relay_to is not None and source is not None and source is not relay_to:
             return {"error": note}
     for other in REGISTRY.sessions.values():
-        if other is target or not getattr(harnesses.of(other), "framework", False):
+        if other is target:
             continue
         last = _last_reply(other)
         if last and agent_relay.carries(message, last[0]):
