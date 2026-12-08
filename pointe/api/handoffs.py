@@ -63,6 +63,9 @@ class Host:
     changed: Callable[[], None]  # what is watched changed: the daemon brings the follower in line
     reply: Callable[[str], "tuple[str, int] | None"]  # a session's last finished reply and its hop (agent_relay.last_final)
     relay: Callable[["store.Source", "store.Source", str, int], Awaitable[tuple[bool, str]]]  # the relay's own send
+    # The voice's line for a session on another machine (source() gives None for one), or None: relays stay on one
+    # machine until relays across machines are designed, and say so rather than "No such session."
+    elsewhere: Callable[[str], "str | None"] = lambda ref: None
 
 
 def install(app, host: Host) -> None:
@@ -173,6 +176,8 @@ def install(app, host: Host) -> None:
         if not here(request):
             return refused()
         src = host.source(source) if 0 < len(source) <= MAX_NAME else None
+        if src is None and (line := host.elsewhere(source)):
+            return refused(line, 409)
         last = host.reply(src.id) if src else None
         if last is None:
             return refused(NO_REPLY, 404)
@@ -190,9 +195,11 @@ def install(app, host: Host) -> None:
         if screen(request) is None:
             return refused()
         body = await body_of(request)
-        src, target = host.source(text_of(body, "source")), host.source(text_of(body, "target"))
+        refs = text_of(body, "source"), text_of(body, "target")
+        src, target = (host.source(r) for r in refs)
         if src is None or target is None:
-            return refused("No such session.", 404)
+            line = next((line for r in refs if r and (line := host.elsewhere(r))), None)
+            return refused(line, 409) if line else refused("No such session.", 404)
         if src.id == target.id:
             return refused("A reply is not sent back to its own session.", 409)
         last = host.reply(src.id)

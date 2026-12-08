@@ -108,6 +108,12 @@ reply's digest: a record entry written after the card opened changes it, and the
 changed since it was shown." It goes through the relay's own frame, hop limit (3) and same-text guard. By voice, the
 live-screen rule on `main` (038c82ea) already keeps a long reply from going on a spoken yes.
 
+The rules of a spoken relay hold for the card too. A key, token or password in the reply is masked (`readout.mask`) on
+the card and in what goes. A reply that vouches for your yes, or carries the approval the target accepts only typed in
+its terminal, is refused with the voice's line: "Not sent to docs: billing's reply speaks for your yes, and Pointe never
+passes a yes on." The card never offers a session on another machine, and a send that names one is refused with the
+voice's line too: "Not sent: docs is on devbox, and relays to or from another machine aren't supported yet."
+
 ## Per agent
 
 Following is the follower's (`docs/design/follower.md`). In short:

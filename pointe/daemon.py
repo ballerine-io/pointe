@@ -11809,12 +11809,25 @@ ASKS = asks.install(app, SimpleNamespace(store=lambda: ATTENTION, token=lambda: 
                                          sessions=lambda: [s.name for s in REGISTRY.sessions.values()]))
 
 
-def _tell_source(ref: str) -> handoffs.Source | None:
-    """A session of this machine by its id, or by its registered name, which is unique (Registry.add). Never by the
-    name Pointe says it by: two sessions in one folder can share that."""
-    found = REGISTRY.sessions.get(ref) or next(
+def _tell_session(ref: str) -> Session | None:
+    """A session by its id, or by its registered name, which is unique (Registry.add). Never by the name Pointe says
+    it by: two sessions in one folder can share that."""
+    return REGISTRY.sessions.get(ref) or next(
         (s for s in REGISTRY.sessions.values() if s.name.lower() == ref.strip().lower()), None)
+
+
+def _tell_source(ref: str) -> handoffs.Source | None:
+    """A session of this machine (_tell_session)."""
+    found = _tell_session(ref)
     return handoffs.source_of(found) if found is not None and not found.machine else None
+
+
+def _relay_elsewhere(ref: str) -> str | None:
+    """The voice's line for a relay with a session on another machine, by the sidebar's name; None for any other."""
+    found = _tell_session(ref)
+    if found is None or not found.machine:
+        return None
+    return voice_lines.relay_other_machine(handoffs.source_of(found).shown or found.name, found.machine)
 
 
 def _tell_followable(session_id: str) -> str | None:
@@ -11825,7 +11838,8 @@ def _tell_followable(session_id: str) -> str | None:
 def _card_reply(session_id: str) -> tuple[str, int] | None:
     session = REGISTRY.sessions.get(session_id)
     last = _last_reply(session) if session is not None else None
-    return (last[0], max(last[1], RELAYS.depth(session.id, last[0]))) if last else None
+    # Masked as the voice's read-back (readout.mask): the card shows, and its digest binds, exactly what goes.
+    return (readout.mask(last[0]), max(last[1], RELAYS.depth(session.id, last[0]))) if last else None
 
 
 async def _card_relay(source: handoffs.Source, target: handoffs.Source, text: str, depth: int) -> tuple[bool, str]:
@@ -11837,6 +11851,10 @@ async def _card_relay(source: handoffs.Source, target: handoffs.Source, text: st
     if RELAYS.repeated(to.id, text):
         return False, f"{to.name} got this same reply a few minutes ago."
     shown, shown_to = (handoffs.source_of(s).shown or "a session" for s in (src, to))  # the sidebar's: the page's
+    if typed_approval_refusal(text, to) is not None:  # the rule every send to a session follows, the voice's line
+        line = voice_lines.relay_consent(shown, shown_to)
+        LINES.add(voice_lines.RELAY, line)
+        return False, line
     made, made_to = (_relay_name(s) for s in (src, to))  # Pointe's own: for the other agent
     body, cut = agent_relay.frame(made, text, f"none: the user tapped Send this to {made_to} on a Pointe screen",
                                   depth + 1)
@@ -11856,7 +11874,8 @@ async def _card_relay(source: handoffs.Source, target: handoffs.Source, text: st
 handoffs_api.install(app, handoffs_api.Host(
     handoffs=HANDOFFS, page_key=PAGE_KEY, source=_tell_source, followable=_tell_followable, made=_tell_made,
     sendable=HANDOFFS.sendable,
-    changed=lambda: asyncio.get_running_loop().create_task(_tell_follow()), reply=_card_reply, relay=_card_relay))
+    changed=lambda: asyncio.get_running_loop().create_task(_tell_follow()), reply=_card_reply, relay=_card_relay,
+    elsewhere=_relay_elsewhere))
 
 
 def _voice_mouth() -> str:
