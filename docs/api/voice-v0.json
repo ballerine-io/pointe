@@ -70,6 +70,7 @@
   "tokens": "null",
   "vendor_fault": "null",
   "version": "string",
+  "voice_invite": "null",
   "voice_lines": "list",
   "voice_lock": "object",
   "whisper": "object"
@@ -1835,6 +1836,22 @@
    "headers": {},
    "body": {},
    "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/voice-invite",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "action": {
+     "required": false
+    },
+    "kind": {
+     "required": false
+    }
+   }
   },
   {
    "method": "POST",

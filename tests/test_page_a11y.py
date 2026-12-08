@@ -197,6 +197,174 @@ def test_a_long_sidebar_has_a_skip_link_first():
     assert landed
 
 
+# ---------- more screens: Memory, Tell, Since you were last here, the voice invite, the update line ----------
+
+HE_NAMES = {"billing": "חיובים", "infra": "תשתית", "shop": "متجر", "web": "אתר", "docs": "מסמכים"}
+
+
+def _tell_names(stub):
+    """test_tell_page's home with its sessions named in Hebrew and Arabic, and a Hebrew reply on Send this to."""
+    for row in stub.status["sessions"]:
+        row["name"] = HE_NAMES.get(row["name"], row["name"])
+    for a in stub.status["attention"]:
+        for en, he in HE_NAMES.items():
+            for k in ("session", "title", "body", "text"):
+                if isinstance(a.get(k), str):
+                    a[k] = a[k].replace(en, he)
+            if a.get("tell", {}).get("name") == en:
+                a["tell"]["name"] = he
+    for x in stub.handoffs["armed"] + stub.handoffs["proposals"]:
+        x["name"] = HE_NAMES.get(x["name"], x["name"])
+    stub.relay_card = {**stub.relay_card, "source": HE_NAMES["billing"], "text": "התיקון נכנס והבדיקות עוברות ב-staging."}
+
+
+async def _read(page, scope: str, walk: bool = True) -> dict:
+    tree = await P.ax(page)
+    got = {"contrast": (await page.eval(P.CONTRAST))["low"], "unnamed": await P.describe(page, tree["unnamed"]),
+           "rtl": await page.eval(P.RTL), "mixed": await page.eval(P.MIXED), "repeated": await page.eval(f"({P.REPEATED})('{scope}')")}
+    if walk:
+        w = await P.tab_walk(page, limit=120)
+        got.update(unseen=[x["name"] for x in w["stops"] if not x["shown"]],
+                   ring=[f'{x["name"]} {x["ring"]}' for x in w["stops"] if x["shown"] and x["ring"] < 3])
+    return {k: v for k, v in got.items() if v}
+
+
+async def _look(page, width: int, dark: bool) -> None:
+    await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 900,
+                                                           "deviceScaleFactor": 1, "mobile": False})
+    await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark" if dark else "light"}]})
+    await asyncio.sleep(0.6)
+
+
+LOOKS = [(w, d) for w in (1440, 390) for d in (False, True)]
+LOOK_IDS = [f"{w}-{'dark' if d else 'light'}" for w, d in LOOKS]
+
+
+@pytest.mark.parametrize("width,dark", LOOKS, ids=LOOK_IDS)
+@pytest.mark.parametrize("relay", [False, True], ids=["cards", "send-this-to"])
+def test_tell_cards_read_by_keyboard_screen_reader_and_eye(width, dark, relay):
+    """What a tell told, a proposal, Armed, and Send this to, with sessions named in Hebrew and Arabic."""
+    import test_tell_page as tell
+
+    async def act(page, stub):
+        await _look(page, width, dark)
+        if relay:
+            await page.eval("document.getElementById('ib-t_tell_o1-send').click(); true")
+            await until_js(page, "!!document.querySelector('.ho-relay .ib-exact')")
+        return {"found": await _read(page, "#inbox")}
+    got = asyncio.run(tell._home(size=(width, 844 if width < 500 else 900), look="dark" if dark else "light",
+                                 stub_setup=_tell_names, act=act))
+    assert not got["found"], json.dumps(got["found"], ensure_ascii=False)
+
+
+async def until_js(page, expr: str, seconds: float = 4.0) -> None:
+    for _ in range(int(seconds * 10)):
+        if await page.eval(expr):
+            return
+        await asyncio.sleep(0.1)
+    raise AssertionError(f"never: {expr}")
+
+
+@pytest.mark.parametrize("width,dark", LOOKS, ids=LOOK_IDS)
+def test_since_you_were_last_here_reads_by_keyboard_screen_reader_and_eye(width, dark):
+    """The continuity block above Needs you, with a Hebrew label, loops in Hebrew and Arabic, and who said them."""
+    from aiohttp import web
+
+    from page_rig import StubMac, fixture
+
+    data = {"since_label": "אתמול 18:00", "sent": [{"to": ["billing"], "words": "תבדוק את המיגרציה"}],
+            "approved": [{"allow": "git push", "session": "חנות", "deny": "rm -rf build"}], "finished": ["billing", "חנות"],
+            "failed": ["web"], "stuck": [{"why": "shop waits for your approval (12 min)"}],
+            "loops": [{"id": "l1", "label": "לבדוק את המיגרציה", "session": "billing", "by": "דנה", "said": True},
+                      {"id": "l2", "label": "تحديث الوثائق", "session": "docs", "said": False}],
+            "armed": [{"session": "web"}]}
+
+    class SinceMac(StubMac):
+        def routes(self, app):
+            async def since(request):
+                return web.json_response(data)
+            app.router.add_get("/voice/since", since)
+
+    async def run():
+        stub = await SinceMac().start()
+        stub.status = fixture(sessions=3, approval=True)
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await _look(page, width, dark)
+                await page.eval("sinceFetch(); true")
+                await until_js(page, "document.body.textContent.includes('Since you were last here')")
+                return await _read(page, "#inbox")
+        finally:
+            await stub.stop()
+    found = asyncio.run(run())
+    assert not found, json.dumps(found, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("width,dark", LOOKS, ids=LOOK_IDS)
+def test_the_memory_page_reads_by_keyboard_screen_reader_and_eye(width, dark, tmp_path):
+    """Memory with lines in Hebrew and Arabic, and proposals about approvals (the note beside Keep); Escape closes it."""
+    import test_memory_page as mem
+
+    store = mem.seeded(tmp_path, standing=["הבדיקות רצות לפני כל דוח (גם ב-CI).", "اختبر الترحيل قبل النشر، دائماً.",
+                                           "Run the tests before a report"], focus=["לסיים את מסך הזיכרון השבוע"])
+
+    async def run():
+        stub = mem.MemoryMac(store)
+        for text in ("Deploys need my approval first", "פריסות לייצור צריכות את האישור שלי"):
+            mem.token_client(stub).post("/voice/memory/add", json={"text": text})
+        browser, page = await mem.opened(stub)
+        try:
+            await _look(page, width, dark)
+            found = await _read(page, "#memsheet")
+            await P.key(page, "Escape")
+            await asyncio.sleep(0.4)
+            if await page.eval("document.getElementById('memsheet').classList.contains('open')"):
+                found["escape"] = "Escape left Memory open"
+            return found
+        finally:
+            await mem.close(stub, browser)
+    found = asyncio.run(run())
+    assert not found, json.dumps(found, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("width,dark", LOOKS, ids=LOOK_IDS)
+@pytest.mark.parametrize("kind", ["first", "fallback"])
+def test_the_voice_invite_reads_by_keyboard_screen_reader_and_eye(width, dark, kind):
+    import test_voice_invite_page as invite
+
+    async def run():
+        stub, browser, page = await invite.opened(kind, width)
+        try:
+            await _look(page, width, dark)
+            return await _read(page, "#voiceinvite")
+        finally:
+            await invite.closed(stub, browser)
+    found = asyncio.run(run())
+    assert not found, json.dumps(found, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("width,dark", LOOKS, ids=LOOK_IDS)
+def test_the_update_line_reads_by_keyboard_screen_reader_and_eye(width, dark):
+    from page_rig import StubMac, fixture
+
+    async def run():
+        stub = await StubMac().start()
+        stub.status = {**fixture(sessions=2), "version": "0.13.0"}
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await _look(page, width, dark)
+                stub.status["version"] = "0.14.0"
+                await until_js(page, "(e => !!e && !e.hidden && !!e.textContent)(document.getElementById('updated'))", 6)
+                await asyncio.sleep(0.6)  # it slides in over 150 ms
+                return await _read(page, "#updated")
+        finally:
+            await stub.stop()
+    found = asyncio.run(run())
+    assert not found, json.dumps(found, ensure_ascii=False)
+
+
 @pytest.mark.parametrize("where", ["home-1440", "machines-1440", "drawer-390"])
 def test_a_machine_someone_invited_this_voice_to_keeps_pointes_lines_left_to_right(where):
     """Avi's machine and Dana using one of its sessions, named in Hebrew: "<name> is using it" and the owner's line

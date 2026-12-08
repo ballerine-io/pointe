@@ -33,6 +33,7 @@ on:
       - "pointe/ui_skip.html"
       - "pointe/ui_thinking.html"
       - "pointe/ui_whisper.html"
+      - "pointe/ui_voice_invite.html"
   pull_request:
     paths: *paths
   workflow_dispatch:

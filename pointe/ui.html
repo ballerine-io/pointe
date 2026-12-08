@@ -2017,6 +2017,7 @@
   <div id="nightstrip"></div>
   <div id="briefalert"></div>
   <div id="whispercard"></div>
+  <div id="voiceinvite"></div>
   <div id="disclosure" role="region" aria-label="A machine was added" aria-live="polite"></div>
   <template id="lock-t"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></template>
   <div id="caption" hidden aria-live="polite"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span><span class="cap-body"><span id="caption-draft" hidden></span><span id="caption-text" dir="auto"></span></span></div>
@@ -2244,6 +2245,7 @@
     followKeys(status);
     if (window.dictionaryFollow) dictionaryFollow(status);
     if (window.whisperFollow) whisperFollow(status);
+    if (window.voiceInviteFollow) voiceInviteFollow(status);
     if (window.quickFollow) quickFollow(status);
     if (window.muteFollow) muteFollow(status);
     if (window.skipFollow) skipFollow(status);
@@ -6244,6 +6246,7 @@
 </script>
 {{DICTIONARY}}
 {{WHISPER}}
+{{VOICE_INVITE}}
 {{MUTE}}
 {{SKIP}}
 {{THINKING}}

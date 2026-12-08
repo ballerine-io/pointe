@@ -115,6 +115,7 @@ import vendors
 import voice_routes
 import voices
 import vocabulary
+import voice_invite
 import voice_lines
 import watchdog
 import whisper
@@ -387,6 +388,7 @@ ALARM = conflicts.Alarm()  # two sessions that disagree: their latest reports an
 PREFS = Prefs(STATE_DIR / "prefs.json")
 agents.saved = lambda: bool(PREFS.get(agents.PREF))  # Settings, Agents; POINTE_AGENTS overrides it
 VOICE = speaker.VoiceLock(STATE_DIR / "voiceprint", STATE_DIR / "models")  # who the owner is, by voice: local only
+INVITE = voice_invite.Invite(STATE_DIR / "voice-invite.json")  # the screens' offer to enrol, and what the owner answered
 DICTIONARY = vocabulary.Dictionary(STATE_DIR / "dictionary.json")  # names the user fixed or added: this Mac only
 SHOWS = artifacts.Shows()  # show while it says: what is on screen while the voice reports a turn
 LINES = voice_lines.Lines()  # what a voice-only control just did, on every screen (voice_lines.py)
@@ -6116,6 +6118,7 @@ async def _on_meeting_turn(m, turn, hold: bool = True) -> None:
                 m.bot = None
             logger.info("meeting: \"that's me\" with no voiceprint (ignored: only a tap binds the owner)")
             NOTES.add("thought", OWNER_BY_TAP, dedup=False)
+            voice_fell_back("meeting")
             continue
         if cmd == "me" and turn.speaker == "?":  # every unlabelled turn shares "?": it is nobody in particular
             logger.info("meeting: \"that's me\" from an unlabelled speaker (ignored)")
@@ -6707,6 +6710,9 @@ async def _memory_turn(text: str, typed: bool) -> bool:
             raise
         MEMORY.mark_announced(said.ids)
     reply = MEMORY.on_turn(turn, sessions=list(REGISTRY.sessions.values()))
+    opener = None if typed or turn.enrolled or MEMORY.paused or MEMORY.call_paused else memory.parse_opener(text)
+    if opener and memory.signal(turn) == "card" and not memory.about_approvals(opener.text, [s.name for s in REGISTRY.sessions.values()]):
+        voice_fell_back("memory")  # a voiceprint would have kept it by voice; it waits on the screen (voice_invite.py)
     if reply is None:
         return False
     logger.info(f"memory took the turn: {'read-back' if reply.readback else 'kept' if reply.kept else 'answered'}")
@@ -13747,6 +13753,7 @@ async def _status(request: Request) -> dict:
             "challenge": (state.challenge or state.last_challenge).status() if (state.challenge or state.last_challenge) else None,
             **labs.status(PREFS),  # Settings, Labs: meeting mode, people, challenge, each on or off
             "voice_lock": VOICE.status(lock_level()),
+            "voice_invite": _voice_invite(),
             "jobs": JOBS.stats(),
             "showing": SHOWS.view(time.time(), ECHO.speaking) if show else None,
             "shown_earlier": SHOWS.earlier() if show else [],
@@ -14210,6 +14217,36 @@ async def voiceprint_action(request: Request):
     return {"voice_lock": VOICE.status(lock_level())}
 
 
+def _voice_invite() -> dict | None:
+    """The offer to teach Pointe the owner's voice (voice_invite.py), while enrolment could start now: a call is up past
+    its hello, no meeting, no enrolment running, no voiceprint (a damaged one counts)."""
+    if (state.conn is None or first_call() or state.meeting is not None or VOICE.enrolment is not None
+            or _has_voiceprint()):
+        return None
+    kind = INVITE.offer(state.connected_at)
+    return {"kind": kind} if kind else None
+
+
+def voice_fell_back(feature: str) -> None:
+    """A voice feature that needs the owner's verified voice went to a screen on this call because no voiceprint is
+    stored (`feature` names it in the log): the invite is offered once more, on this call (voice_invite.py)."""
+    if state.conn is not None and not _has_voiceprint():
+        INVITE.fell_back(state.connected_at)
+        logger.info(f"voice invite: {feature} fell back for want of a voiceprint")
+
+
+@app.post("/voice/voice-invite")
+async def voice_invite_action(request: Request):
+    """The owner's answer to the invite: `seen` (a screen showed it), `teach` (enrolment was started), `not_now`, `skip`.
+    Enrolment itself is POST /voice/voiceprint, as from Settings."""
+    body = await _body(request)
+    try:
+        INVITE.answer(str(body.get("kind")), str(body.get("action")), state.connected_at)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"voice_invite": _voice_invite()}
+
+
 @app.get("/voice/meeting/transcript")
 async def meeting_transcript():
     m = state.meeting or state.last_meeting
@@ -14376,6 +14413,7 @@ async def page():
     html = ((here / "ui.html").read_text().replace("{{LOGO}}", (REPO / "assets" / "logo.svg").read_text())
             .replace("{{DICTIONARY}}", (here / "ui_dictionary.html").read_text())
             .replace("{{WHISPER}}", (here / "ui_whisper.html").read_text())
+            .replace("{{VOICE_INVITE}}", (here / "ui_voice_invite.html").read_text())
             .replace("{{MUTE}}", (here / "ui_mute.html").read_text())
             .replace("{{SKIP}}", (here / "ui_skip.html").read_text())
             .replace("{{THINKING}}", (here / "ui_thinking.html").read_text())

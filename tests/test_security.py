@@ -537,7 +537,10 @@ def test_the_phone_key_gained_the_three_machines_routes_and_nothing_else():
                                      "/voice/inbox",
                                      # the app's presence (docs/features/inbox.md, hold without a call): a request
                                      # waits for a live screen instead of the terminal; it approves nothing
-                                     "/voice/presence"}
+                                     "/voice/presence",
+                                     # the app's voice invite (docs/features/voice-lock.md, "The invite"): seen, Not
+                                     # now, Skip or Teach; it only hides the card, and enrolment is /voice/voiceprint's
+                                     "/voice/voice-invite"}
     assert before <= _PHONE_PATHS
 
 
@@ -565,7 +568,7 @@ def _fetch_calls(text: str):
         at = i
 
 
-@pytest.mark.parametrize("page", ["ui.html", "ui_dictionary.html", "ui_whisper.html"])
+@pytest.mark.parametrize("page", ["ui.html", "ui_dictionary.html", "ui_whisper.html", "ui_voice_invite.html"])
 def test_every_post_the_page_makes_says_it_is_json(page):
     text = (Path(__file__).resolve().parents[1] / "pointe" / page).read_text()
     assert "sendBeacon" not in text  # it sends text/plain, which the daemon refuses

@@ -171,6 +171,28 @@ best one wins.</p>
 <p>Deleting the last voiceprint turns the lock off. The iPhone app asks for Face ID, and the Mac app for Touch ID or your
 password, before it lowers the level or deletes a voiceprint.</p>
 <p>The score of each spoken answer to a request is kept in the <a href="../approvals-record/">approvals record</a>.</p>
+<h2 id="the-invite">The invite</h2>
+<p>"You said" and keeping a line by voice need a voice Pointe can verify: your voiceprint, push to talk on a device, or
+typing on a screen. With the default open microphone and no voiceprint they go to a screen instead. So the page (and the
+iPhone and Mac apps, which host enrolment too) offers to learn your voice, at most twice and each time on one call:</p>
+<ul>
+<li>
+<p><strong>First:</strong> on the first call after setup, once Pointe has answered your hello. "Teach Pointe your voice?": Pointe can
+  then quote you back and keep what you ask it to remember, by voice, and a spoken yes counts only in your voice. You
+  read a few short lines aloud, about a minute, and the voiceprint stays on this Mac.</p>
+</li>
+<li>
+<p><strong>Once more:</strong> on the first call where a voice feature fell back to a screen because no voiceprint is stored (today:
+  "that's me" in a meeting; with memory, a line that waits on the screen). One line: "That went to the screen: Pointe
+  does not know your voice yet."</p>
+</li>
+</ul>
+<p>Teach my voice starts enrolment on the call and opens Settings → Voice lock with the line to read. <strong>Skip</strong> ends the
+invite for good; <strong>Not now</strong> leaves only the second offer, so Not now twice ends it too. An offer a screen showed and
+nobody answered is over when its call ends. It never shows with a voiceprint stored (a damaged one counts), in a
+meeting, or without a call. It costs no vendor call: it is a card on the screen, never spoken, and enrolment is the
+same as from Settings. The answers are kept in
+<code>~/.claude-voice/voice-invite.json</code> (0600).</p>
 <h2 id="rules">Rules</h2>
 <ul>
 <li>
@@ -226,8 +248,8 @@ answers ("yes", "go ahead"). A CAM++ model scored about 32% on sentences on the 
 people. A bench on recorded people (several microphones, a cold, real impostors) has not been run, so Approvals is the
 level to use; Commands and Everything are not yet recommended on that evidence.</p>
 <h2 id="not-built">Not built</h2>
-<p>A profile for the bot's own voice as an impostor (the echo guard covers echo), adapting the voiceprint over time, a
-reminder to enrol, and a "you sound different today" prompt.</p>
+<p>A profile for the bot's own voice as an impostor (the echo guard covers echo), adapting the voiceprint over time, and a
+"you sound different today" prompt.</p>
 <h2 id="api">API</h2>
 <p><code>POST /voice/voiceprint</code> (page cookie, bearer token, phone key), returns <code>{voice_lock: &lt;status&gt;}</code>:</p>
 <div class="dx-table"><table>
@@ -261,6 +283,9 @@ reminder to enrol, and a "you sound different today" prompt.</p>
 </tr>
 </tbody>
 </table></div>
+<p><code>POST /voice/voice-invite</code> (page cookie, bearer token, phone key) takes <code>{action, kind}</code>: <code>kind</code> is <code>first</code> or
+<code>fallback</code>, <code>action</code> is <code>seen</code> (a screen showed it), <code>teach</code> (after the enrolment request), <code>not_now</code> or <code>skip</code>; 400
+otherwise. It returns <code>{voice_invite}</code>, as the status does: <code>{kind}</code> while an offer stands, else null.</p>
 <p>The level is the pref <code>voice_lock</code>, readable at <code>GET /voice/prefs</code>. <code>POST /voice/prefs</code> refuses it, so there is one
 write path, where the voiceprint is checked.</p>
 <p>Status <code>voice_lock</code>: <code>{level, enrolled, devices: [{device, seconds, segments, enrolled_at}], enrolling, lines, model:
@@ -274,6 +299,7 @@ missing|downloading|ready|failed, problem, ignored: {count, last_at, recent: [{a
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
 <ul>
 <li class="dx-l2"><a href="#use-it">Use it</a></li>
+<li class="dx-l2"><a href="#the-invite">The invite</a></li>
 <li class="dx-l2"><a href="#rules">Rules</a></li>
 <li class="dx-l2"><a href="#privacy">Privacy</a></li>
 <li class="dx-l2"><a href="#it-is-not-authentication">It is not authentication</a></li>

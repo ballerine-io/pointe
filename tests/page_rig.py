@@ -37,6 +37,7 @@ def page_html() -> str:
         (ROOT / "pointe" / "ui.html").read_text().replace("{{LOGO}}", (ROOT / "assets" / "logo.svg").read_text())
         .replace("{{DICTIONARY}}", (ROOT / "pointe" / "ui_dictionary.html").read_text())
         .replace("{{WHISPER}}", (ROOT / "pointe" / "ui_whisper.html").read_text())
+        .replace("{{VOICE_INVITE}}", (ROOT / "pointe" / "ui_voice_invite.html").read_text())
         .replace("{{MUTE}}", (ROOT / "pointe" / "ui_mute.html").read_text())
         .replace("{{SKIP}}", (ROOT / "pointe" / "ui_skip.html").read_text())
         .replace("{{THINKING}}", (ROOT / "pointe" / "ui_thinking.html").read_text())

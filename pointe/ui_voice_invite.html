@@ -1,0 +1,58 @@
+<!-- The invite to teach Pointe the owner's voice (docs/features/voice-lock.md, "The invite"; voice_invite.py). Served
+     inside ui.html at {{VOICE_INVITE}}; the apps have the same card and words (VoiceInviteCopy in VoiceInvite.swift).
+     The daemon decides when it shows (status `voice_invite`); this card only draws it and sends the answer. -->
+<style>
+  #voiceinvite { padding: 0 var(--gutter); } #voiceinvite:empty { display: none; }
+  #voiceinvite .ask .need { margin-top: 6px; line-height: 1.45; }
+  #voiceinvite .ask .need.later { font-size: 12px; margin-top: 10px; }
+  @media (min-width: 700px) { #voiceinvite .ask .answer button { flex: 0 0 auto; min-width: 112px; } }  /* wide: sized to their words, not stretched */
+</style>
+<script>
+  // Shared with the apps (VoiceInviteCopy in VoiceInvite.swift; tests/test_copy_parity.py).
+  const INVITE_COPY = {
+    title: 'Teach Pointe your voice?',
+    body: 'Pointe can then quote you back and keep what you ask it to remember, by voice. A spoken yes then counts only in your voice.',
+    how: 'You read a few short lines aloud: about a minute. Your voiceprint stays on this Mac.',
+    fallback: 'That went to the screen: Pointe does not know your voice yet. Teach it? About a minute, and it stays on this Mac.',
+    teach: 'Teach my voice',
+    notNow: 'Not now',
+    skip: 'Skip',
+    later: 'After Skip, it is in Settings, Voice lock.',
+  };
+  const vinv = {key: '', told: new Set(), answered: new Set(), err: ''};
+  function voiceInviteAnswer(kind, action) {
+    vinv.answered.add(kind); vinv.err = ''; voiceInviteFollow(status);
+    postSafe('/voice/voice-invite', {action, kind}).then(refresh);
+  }
+  async function voiceInviteTeach(kind) {
+    vinv.err = ''; voiceInviteFollow(status);
+    const got = await voicePrint({action: 'enrol', device: deviceLabel()});
+    if (!got) { vinv.err = $('vl-err').textContent || NOT_REACHED; voiceInviteFollow(status); return; }
+    voiceInviteAnswer(kind, 'teach');
+    await openSettings(); settingsJump('voicelock');  // the line to read is there, as when enrolment starts from Settings
+  }
+  function voiceInviteFollow(s) {
+    const o = s && s.voice_invite, kind = o && o.kind && !vinv.answered.has(o.kind) ? o.kind : '';
+    const key = kind + '|' + vinv.err;
+    if (key === vinv.key) return;
+    vinv.key = key;
+    if (!kind) { $('voiceinvite').replaceChildren(); return; }
+    if (!vinv.told.has(kind)) { vinv.told.add(kind); postSafe('/voice/voice-invite', {action: 'seen', kind}); }
+    const card = el('div', 'ask'), first = kind === 'first';
+    card.setAttribute('role', 'region'); card.setAttribute('aria-label', INVITE_COPY.title);
+    if (first) card.append(el('div', 'what', INVITE_COPY.title), el('div', 'need', INVITE_COPY.body), el('div', 'need', INVITE_COPY.how));
+    else card.append(el('div', 'what', INVITE_COPY.fallback));
+    if (vinv.err) card.append(el('div', 'need err', vinv.err));
+    const row = el('div', 'answer');
+    const teach = el('button', 'allow', INVITE_COPY.teach); teach.type = 'button'; teach.id = 'invite-teach';
+    teach.onclick = () => voiceInviteTeach(kind);
+    const later = el('button', 'deny', INVITE_COPY.notNow); later.type = 'button'; later.id = 'invite-later';
+    later.onclick = () => voiceInviteAnswer(kind, 'not_now');
+    const skip = el('button', 'deny', INVITE_COPY.skip); skip.type = 'button'; skip.id = 'invite-skip';
+    skip.onclick = () => voiceInviteAnswer(kind, 'skip');
+    row.append(teach, later, skip);
+    card.append(row);
+    if (first) card.append(el('div', 'need later', INVITE_COPY.later));
+    $('voiceinvite').replaceChildren(card);
+  }
+</script>

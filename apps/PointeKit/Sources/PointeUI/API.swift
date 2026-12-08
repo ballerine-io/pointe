@@ -64,6 +64,7 @@ struct API {
         var attention: [Attention]?
         let ptt: PTTStatus?     // push to talk; nil from a Mac without it
         var voice_lock: VoiceLock?  // the owner-voice lock; nil from a Mac without it, and the app hides the feature
+        @Tolerant var voice_invite: VoiceInvite? = nil  // the offer to enrol (VoiceInvite.swift); nil when none, or from an older Mac
         var conflicts: [Conflict]?  // two sessions that disagree (Conflicts.swift); nil from a Mac without the alarm
         var briefing: BriefingStatus?  // audio briefings (Briefing.swift); nil from a Mac without them
         var showing: Showing?       // show while it says: what the voice is reporting on; nil when off on this phone
@@ -901,6 +902,11 @@ struct API {
     /// enrol (with a device label), cancel, delete (one device, or all without one), level. 409 carries the Mac's reason.
     func voiceprint(_ body: [String: any Sendable]) async throws {
         try await post("voice/voiceprint", body)
+    }
+
+    /// The voice invite's answer (VoiceInvite.swift): `action` is seen, teach, not_now or skip.
+    func voiceInvite(_ action: String, kind: String) async throws {
+        try await post("voice/voice-invite", ["action": action, "kind": kind])
     }
 
     func setPrefs(_ changes: [String: any Sendable]) async throws { try await post("voice/prefs", changes) }

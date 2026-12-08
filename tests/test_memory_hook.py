@@ -411,3 +411,22 @@ def test_the_daemon_starts_with_bytes_that_are_not_utf8(tmp_path, name):
             "print('outside' if daemon.MEMORY.outside is not None else 'loaded')")
     got = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
     assert got.returncode == 0 and got.stdout.strip().endswith("outside"), got.stderr[-1500:]
+
+
+def test_a_card_for_want_of_a_voiceprint_offers_the_voice_invite_once_more(m, monkeypatch, tmp_path):
+    import voice_invite
+    monkeypatch.setattr(m.d, "INVITE", voice_invite.Invite(tmp_path / "voice-invite.json"))
+    m.d.INVITE.answer("first", "not_now", 1.0)
+    m.d.state.connected_at = 2.0
+    asyncio.run(spoken(m, REMEMBER, [(None, False)]))
+    assert m.d.INVITE.offer(2.0) == "fallback"
+
+
+def test_with_soniox_ears_the_read_back_is_not_a_fallback(m, monkeypatch, tmp_path):
+    import voice_invite
+    monkeypatch.setattr(m.d, "INVITE", voice_invite.Invite(tmp_path / "voice-invite.json"))
+    monkeypatch.setattr(m.d, "_soniox_ears", lambda: True)
+    m.d.INVITE.answer("first", "not_now", 1.0)
+    m.d.state.connected_at = 2.0
+    asyncio.run(spoken(m, REMEMBER, [(None, False)]))
+    assert m.d.INVITE.offer(2.0) is None

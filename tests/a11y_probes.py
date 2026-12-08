@@ -237,3 +237,9 @@ MIXED = r"""(() => { const out = [], R = /[֐-׿؀-ۿ]/g, L = /[A-Za-z]/g;
              + (!e.id && e.closest('[id]') ? ' in #' + e.closest('[id]').id : '') + ' :: ' + all.trim().slice(0, 60));
   }
   return out; })()"""
+
+# Buttons a screen reader lists by name: two that say only "Done" cannot be told apart (the inbox's say whose).
+REPEATED = r"""(scope => { const c = {};
+  for (const b of document.querySelectorAll(scope + ' button')) { if (!b.getClientRects().length) continue;
+    const n = (b.getAttribute('aria-label') || b.textContent).trim(); c[n] = (c[n] || 0) + 1; }
+  return Object.entries(c).filter(([, k]) => k > 1).map(([n, k]) => `${n} x${k}`); })"""

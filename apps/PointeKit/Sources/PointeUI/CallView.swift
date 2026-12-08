@@ -57,6 +57,8 @@ struct CallView: View {
     @State private var toast: [String]?
     @State private var demoDictionary = DemoDictionary()
     @State private var whisperFollow = WhisperFollow()
+    @State private var inviteFollow = VoiceInviteFollow()  // the voice invite answered or seen here (VoiceInvite.swift)
+    @State private var inviteProblem: String?  // why the Mac refused the enrolment Teach my voice asked for
     @AppStorage(MuteChoice.key) private var muteStored = false  // this device's own choice (Mute.swift)
     @State private var demoSkipped = false  // a demo's "Speaking…" line, skipped (Skip.swift)
     @State private var machineFilter: String?   // a view only: sends nothing, changes no mode
@@ -868,6 +870,14 @@ struct CallView: View {
                             back: { Task { await setWhisper(false) } })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            if let invite = inviteFollow.shown(status?.voice_invite), !driving {
+                VoiceInviteCard(invite: invite, problem: inviteProblem, teach: { Task { await teachVoice(invite.kind) } },
+                                notNow: { answerInvite(invite.kind, "not_now") }, skip: { answerInvite(invite.kind, "skip") })
+                    .onAppear {
+                        if inviteFollow.see(invite.kind), demo == nil { Task { try? await call.api.voiceInvite("seen", kind: invite.kind) } }
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         } bar: {
             if typing && !driving {
                 TypeBar(send: say) { withAnimation(.snappy) { typing = false } }
@@ -1349,6 +1359,26 @@ struct CallView: View {
         }
         await refreshStatus()
         return nil
+    }
+
+    // MARK: voice invite
+
+    private func answerInvite(_ kind: String, _ action: String) {
+        inviteProblem = nil
+        withAnimation(.snappy) { inviteFollow.answer(kind) }
+        if demo != nil { return }
+        Task { try? await call.api.voiceInvite(action, kind: kind); await refreshStatus() }
+    }
+
+    /// Enrolment as Settings starts it (the first voiceprint needs no Face ID), then the Voice lock sheet with the line to read.
+    private func teachVoice(_ kind: String) async {
+        inviteProblem = nil
+        if let refused = await voiceprint(["action": "enrol", "device": VoiceLockCopy.thisDevice]) {
+            inviteProblem = refused
+            return
+        }
+        answerInvite(kind, "teach")
+        showVoiceLock = true
     }
 
     /// Face ID or the passcode, as for Approve. Also in the demo: a lowering there must fail the same way.

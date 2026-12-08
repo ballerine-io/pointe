@@ -29,6 +29,26 @@ password, before it lowers the level or deletes a voiceprint.
 
 The score of each spoken answer to a request is kept in the [approvals record](approvals-record.md).
 
+## The invite
+
+"You said" and keeping a line by voice need a voice Pointe can verify: your voiceprint, push to talk on a device, or
+typing on a screen. With the default open microphone and no voiceprint they go to a screen instead. So the page (and the
+iPhone and Mac apps, which host enrolment too) offers to learn your voice, at most twice and each time on one call:
+
+- **First:** on the first call after setup, once Pointe has answered your hello. "Teach Pointe your voice?": Pointe can
+  then quote you back and keep what you ask it to remember, by voice, and a spoken yes counts only in your voice. You
+  read a few short lines aloud, about a minute, and the voiceprint stays on this Mac.
+- **Once more:** on the first call where a voice feature fell back to a screen because no voiceprint is stored (today:
+  "that's me" in a meeting; with memory, a line that waits on the screen). One line: "That went to the screen: Pointe
+  does not know your voice yet."
+
+Teach my voice starts enrolment on the call and opens Settings → Voice lock with the line to read. **Skip** ends the
+invite for good; **Not now** leaves only the second offer, so Not now twice ends it too. An offer a screen showed and
+nobody answered is over when its call ends. It never shows with a voiceprint stored (a damaged one counts), in a
+meeting, or without a call. It costs no vendor call: it is a card on the screen, never spoken, and enrolment is the
+same as from Settings. The answers are kept in
+`~/.claude-voice/voice-invite.json` (0600).
+
 ## Rules
 
 - **It only narrows.** A match is never consent. Every approval rule still has to hold for your yes; the lock adds "and
@@ -77,8 +97,8 @@ level to use; Commands and Everything are not yet recommended on that evidence.
 
 ## Not built
 
-A profile for the bot's own voice as an impostor (the echo guard covers echo), adapting the voiceprint over time, a
-reminder to enrol, and a "you sound different today" prompt.
+A profile for the bot's own voice as an impostor (the echo guard covers echo), adapting the voiceprint over time, and a
+"you sound different today" prompt.
 
 ## API
 
@@ -90,6 +110,10 @@ reminder to enrol, and a "you sound different today" prompt.
 | `{action: "cancel"}` | drops an unfinished enrolment | |
 | `{action: "delete", device?}` | deletes one device's voiceprint, or all | |
 | `{action: "level", level}` | `off`, `approvals`, `commands`, `everything` | 400 bad level; 409 without a voiceprint |
+
+`POST /voice/voice-invite` (page cookie, bearer token, phone key) takes `{action, kind}`: `kind` is `first` or
+`fallback`, `action` is `seen` (a screen showed it), `teach` (after the enrolment request), `not_now` or `skip`; 400
+otherwise. It returns `{voice_invite}`, as the status does: `{kind}` while an offer stands, else null.
 
 The level is the pref `voice_lock`, readable at `GET /voice/prefs`. `POST /voice/prefs` refuses it, so there is one
 write path, where the voiceprint is checked.

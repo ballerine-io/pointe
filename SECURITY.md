@@ -1130,9 +1130,9 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
   - meetings and notes: `/voice/meeting`, `/voice/meeting/transcript`, `/voice/notes`;
   - settings: `/voice/prefs` (every setting except the voice lock, which has its own route, and the folders new
     sessions may start in, which only the Mac changes; the microphone for the phone's own call or with no call up, never
-    away from push to talk while the Mac itself is on the call), the voice lock (`/voice/voiceprint`: enrol, delete, level), the
-    dictionary (`/voice/dictionary`), and briefings (`/voice/briefings`, `/voice/briefings/latest`,
-    `/voice/briefings/schedule`);
+    away from push to talk while the Mac itself is on the call), the voice lock (`/voice/voiceprint`: enrol, delete,
+    level; `/voice/voice-invite`: the invite to enrol, seen or answered, which only hides it), the dictionary
+    (`/voice/dictionary`), and briefings (`/voice/briefings`, `/voice/briefings/latest`, `/voice/briefings/schedule`);
   - Show while it says (`/voice/artifact`), once `show.on_phone` is on;
   - machines: `/voice/hub/invite`, `/voice/hub/nodes`, `/voice/hub/revoke`, and `/voice/machines/add` (adds a machine
     somebody invited this person to, from its owner's one-time line: the daemon then connects out to that machine,
