@@ -220,6 +220,10 @@ also means a faster end of turn later makes the sound rarer, not earlier.</p>
 <p><strong>Why a sound and not a spoken "got it".</strong> Words said in the second after a question delay the answer they announce,
 and a filler helps only on a wait of several seconds. So the ladder is: the state at once, the sound at 1.8 seconds,
 the spoken "One sec." at 4.5.</p>
+<p><strong>An early "One sec.", to measure only.</strong> <code>POINTE_EARLY_ACK_SECS=0.4</code> in the daemon's environment says "One sec." 0.4
+seconds after the turn is taken when nothing of the reply has reached the voice, once a turn; the later one is then not
+said again. It is off by default and has no setting on any screen: whether it sounds natural, and how often it holds an
+answer back, is measured on real calls before it is offered (<code>bench/results/first-word.md</code>).</p>
 <h2 id="turn-it-off">Turn it off</h2>
 <ul>
 <li><strong>The page:</strong> Settings → Turn taking → Waiting sound.</li>

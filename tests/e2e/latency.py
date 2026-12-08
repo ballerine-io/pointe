@@ -7,7 +7,7 @@ seconds: read the numbers with it). Judged: the time from the user's last word t
 Run: CLAUDE_VOICE_STATE=/tmp/cv-state-latency CLAUDE_VOICE_DAEMON_PORT=7951 CLAUDE_VOICE_TLS_PORT=7551 \
      uv run python -u -I tests/e2e/latency.py [rounds]
 Calls paid APIs (the brain, Soniox, the mouth, ElevenLabs for the user's voice). POINTE_LATENCY_OUT=<file> keeps the
-numbers as JSON. Every question here is made up.
+numbers as JSON. POINTE_LATENCY_GAP_SECS sets the quiet before each question (1.5 s). Every question here is made up.
 """
 
 import asyncio
@@ -27,6 +27,9 @@ from scenarios import _daemon, check, results  # noqa: E402
 
 ROUNDS = int(sys.argv[1]) if len(sys.argv) > 1 else 1
 MEDIAN_SECS, P90_SECS = 2.0, 3.0  # the goal for a plain answer: last word to first sound
+# Quiet before each question. Over 15 s the mouth's and the brain's connections have closed since the last reply (aiohttp
+# 15 s, httpx 5 s): POINTE_LATENCY_GAP_SECS=20 times the turns a real call has, which come that far apart.
+GAP_SECS = float(os.environ.get("POINTE_LATENCY_GAP_SECS") or 1.5)
 QUESTIONS = [
     "Quick one. What's the difference between a mutex and a semaphore?",
     "What's a good name for a pricing microservice?",
@@ -119,7 +122,7 @@ async def main() -> None:
             pcm = await synth(question)
             while browser.speaker.speech_spans(since=time.time() - 1.5):  # never over the voice: that is a barge-in
                 await asyncio.sleep(0.3)
-            await asyncio.sleep(1.5)
+            await asyncio.sleep(GAP_SECS)
             n = len(timings())
             _, end = await browser.say(question)
             heard = end - voiced_end(pcm)

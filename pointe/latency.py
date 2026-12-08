@@ -7,6 +7,7 @@ import json
 STAGES = ("last_word",  # the user's last word ended (the ears' own word clock; the voice detector's stop without one)
           "stt_final",  # the final transcript of those words arrived
           "settled",  # the turn was taken: the settle time passed, the echo and the voice lock judged it
+          "ack",  # opt-in (daemon.EARLY_ACK_SECS): "One sec." handed to the mouth; the sound stamps after it are its own
           "agent_submit",  # a direct conversation: the agent's framework took the words as they were said (no model step)
           "brain_sent",  # the first model request left
           "first_token",  # the first piece of the reply came back

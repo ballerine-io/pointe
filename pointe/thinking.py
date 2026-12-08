@@ -22,7 +22,10 @@ it plays), in whisper mode, in a meeting, or over the owner's voice.
 
 The ladder of a slow turn: the state at once; this sound past CUE_AFTER_LAST_WORD_SECS; the spoken "One sec." the brain
 already says past brain.FILLER_AFTER_SECS. A spoken acknowledgement any earlier was considered and left out: words in
-the second after a question delay the answer they announce, and a filler helps only on a wait of seconds.
+the second after a question delay the answer they announce, and a filler helps only on a wait of seconds. It exists
+since as an opt-in to measure (daemon.EARLY_ACK_SECS, POINTE_EARLY_ACK_SECS): "One sec." that long after the turn is
+taken while nothing has reached the mouth, once a turn, and then the brain's own is not said again. Off by default until
+real calls say whether it reads as natural and how often it holds back an answer (bench/results/first-word.md).
 """
 
 import numpy as np
@@ -71,13 +74,14 @@ class Wait:
         self.handed_at = 0.0
         self.sound_at = 0.0
         self.cued = False
+        self.acked = False  # "One sec." was said for this turn (daemon.EARLY_ACK_SECS)
         self.turn = getattr(self, "turn", 0)  # which turn: a sound waiting for an older one is dropped
 
     def taken(self, now: float, last_word: float | None = None) -> None:
         """The owner's words became the turn. `last_word`: when their last word ended; None for typed words or a press."""
         self.open, self.taken_at, self.last_word_at = True, now, last_word
         self.handled_at = self.handed_at = self.sound_at = 0.0
-        self.cued = False
+        self.cued = self.acked = False
         self.turn += 1
 
     def handled(self, now: float) -> None:
@@ -123,6 +127,12 @@ class Wait:
 
     def cue_played(self, now: float) -> None:
         self.cued = True
+
+    def ack_due(self, now: float, busy: bool, after: float) -> bool:
+        """A spoken acknowledgement may be said now (daemon.EARLY_ACK_SECS): `after` seconds since the turn was taken,
+        work still running, nothing of this turn's said or handed to the mouth, none said yet."""
+        return bool(self.open and self.taken_at and not self.acked and busy and not self.handed_at and not self.sound_at
+                    and now >= self.taken_at + after and now - self.taken_at <= MAX_SECS)
 
 
 def status(wait: Wait, now: float, busy: bool, said: bool, working: tuple[str, float] | None) -> dict | None:

@@ -43,6 +43,10 @@ import sinks  # noqa: E402
 
 sinks.SYSTEM = False  # nor a sink's Keychain items, nor a real post to ntfy, Telegram or a webhook
 
+import vendors  # noqa: E402
+
+vendors.PRECONNECT = False  # nor a HEAD to a vendor's host when a test's voice starts or stops (vendors.preconnect)
+
 
 def pytest_runtest_setup(item):
     """A conversational benchmark's tests run with its own harness importable (tests/conv_suite.py).

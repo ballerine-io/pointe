@@ -122,3 +122,78 @@ Nothing measured here brings a model-answered turn to 1.0 s with the speech chec
 What would: a brain whose first checked sentence is ready in 0.3 s (Flash-Lite's 0.77 s would give about 1.5 s, at 8.7
 points fewer right replies), or reading OpenAI's and Gemini's replies as they are written, which this bench does not
 measure and which is code in `vendors.py`, not a setup.
+
+## Under fakes, stage by stage (2026-12-07)
+
+`tests/first_word_rig.py` runs the daemon's own path from a final transcript to the mouth (SonioxEars with the real
+settle and the step started ahead, on_user_utterance, BrainFront, Brain, the Anthropic adapter and its stream reader)
+with a fake Anthropic client and a fake mouth that replay the 84 one-step answers of the v0.8.5 release suite above
+(the ears' delay, the first token, the writing time, the words, the mouth's first byte). The code's own time is the gap
+between a fake's event and the stamp the code makes on it. No vendor is reached. Load average 22 to 60 during the runs.
+
+The rig reproduces the real calls: 2222 ms from the last word to the first sound at the median against 2243 ms on the
+same turns' real calls (p90 2844 against 3289: the real tail had load and settle signals the rig does not replay).
+
+| Stage, milliseconds (median / p90) | Whose | Before | After |
+|---|---|---|---|
+| Last word to final transcript | Soniox, replayed | 735 / 1113 | 735 / 1111 |
+| Final to turn taken (Normal waits 1.3 s from the last word) | policy | 576 / 667 | 566 / 649 |
+| Model request after the final (the step started ahead, used 100%) | code | 1 / 3 | 1 / 4 |
+| Request to first token | model, replayed | 663 / 1149 | 544 / 1020 * |
+| First token to whole reply | model, replayed | 587 / 756 | 595 / 756 |
+| Settle past its time | code | 14 / 30 | 1 / 4 |
+| Whole reply to handed on (the checks) | code | 1 / 2 | 2 / 4 |
+| Handed on to the mouth's frame | code | 0 / 0 | 0 / 1 |
+| Mouth request to first byte | mouth, replayed | 265 / 309 | 192 / 234 * |
+| First byte to first sound | recorded | 2 / 3 | 2 / 4 |
+| Event loop held, worst in a turn | code | 8 / 17 | 15 / 36 |
+| **Turn taken to first sound** | | **911 / 1523** | **724 / 1335** |
+| **Last word to first sound** | | **2222 / 2844** | **2025 / 2705** |
+
+\* Modeled, not measured. A connection idle past its pool's keep-alive (httpx 5 s, aiohttp 15 s) is closed, and the
+next request opens a new one. On recorded calls that cost the brain 130 ms (first token 1013 ms after 5 s idle, n 1218,
+against 883 ms within it, n 85; every recorded turn timing line) and the mouth 77 ms (first byte 267 ms after 15 s idle,
+n 71, against 190 ms within it, n 12; these 84 answers). The rig takes that cost off a replayed turn that was cold on
+its real call only when the code's HEAD (vendors.preconnect, on the voice starting or stopping) reached the fake pool
+before the request; it did on every turn. Whether a real HEAD saves the same is the first paid run below.
+
+**The code's own share was about 20 ms of 2.2 s, and is now under 10.** The one real cost was the settle's 30 ms
+poll (now slept to the moment). Request building, the first-sentence reader, the checks and the hand-off to the mouth
+take 0 to 2 ms; nothing blocks the loop for long. Everything else is a vendor's or the 1.3 s settle.
+
+**Sends wait for the checker model.** On the same suite a send's "Sent to billing." came 0.69 s (p90 1.0 s) after the
+model's whole reply: the relevance check (`_hedged_check`) runs before the line can say it was sent. Not replayed here.
+
+### Speaking within 400 ms: an early "One sec.", opt-in
+
+No model step gives a first word 400 ms after the turn is taken (0.91 s at the median before, 0.72 s after). A fixed
+line from the mouth's memory does. `POINTE_EARLY_ACK_SECS=0.4` says "One sec." 0.4 s after the turn is taken when
+nothing of the reply has reached the mouth. Under fakes it fired on 54 of 84 answers:
+
+| | No acknowledgement | With it (0.4 s) |
+|---|---|---|
+| Turn taken to first sound | 724 / 1335 | 408 / 447 |
+| Last word to first sound | 2025 / 2705 | 1710 / 1851 |
+| Last word to the answer's own first sound | 2025 / 2705 | 2328 / 2911 |
+
+The answer comes about 0.3 s later at the median because it waits for "One sec." to end (taken here as 0.6 s of
+audio, not measured). Computed from the same turns: with a line of 0.3 s the answer is not later at the median or p90;
+at 0.6 s threshold the line fires on 34 of 84 and the answer is not later at the median. Off by default
+(thinking.py): whether it sounds natural, and the length of the real line, are for real calls and the owner's ears.
+
+### What is left is the vendors', and the runs that would measure it
+
+The remaining time on a one-step answer, at the median: the final transcript 0.74 s, the settle to 1.3 s after the last
+word, the model's first token 0.54 to 0.66 s and its writing 0.59 s, the mouth's first byte 0.19 to 0.27 s. Proposed
+paid runs, none run:
+
+1. `tests/e2e/latency.py` on real vendors, before against after, interleaved, with `POINTE_LATENCY_GAP_SECS=20`
+   (connections closed before each question, as on a real call) and once at 1.5 s: 3 rounds of 12 questions per build
+   at 20 s and 1 round at 1.5 s. 96 turns, about 0.05 USD each: about 5 USD, cap 8. Says whether the HEAD saves the
+   brain's 130 ms and the mouth's 77 ms on real hosts.
+2. The conversational suite, Pointe arm, with the early acknowledgement off against on (0.4 s), 45
+   dialogues each, one run: about 16 USD with the two naturalness judges (the 11-28 pair cost 14.52 + 1.53), cap 20.
+   Says first word, time to a useful answer, words over need and naturalness. The owner listens to 10 paired turns.
+3. The relevance check's own time per checker (gemini-3.5-flash-lite, claude-haiku-5-5, gpt-6-luna) on the synthetic
+   conversations of `tests/test_relevance_live.py`: about 300 short calls, under 1 USD. The check is the largest wait
+   on a send.
