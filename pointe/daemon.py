@@ -11675,6 +11675,8 @@ def _tell_asking(session: Session) -> bool:
 
 
 FOLLOW.listen(_tell_end)
+FOLLOW.listen(since_end)  # continuity's "Failed"
+SINCE_ARMED.append(lambda: since.armed_of(HANDOFFS.armed()))  # continuity's "Armed": tell's watches
 
 
 def _held_only_for_screens(session: Session) -> bool:

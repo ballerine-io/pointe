@@ -254,3 +254,18 @@ def test_tells_armed_watches_are_in_the_block_through_the_provider(d, state_dir,
     got = client_for(d).get("/voice/since").json()
     assert got["armed"][0]["session"] == '"billing"' and "Approve" not in got["text"]
 
+
+def test_the_follower_and_tell_feed_failed_and_armed_in_the_running_daemon(d, state_dir, monkeypatch):  # noqa: F811
+    """Wired where both are in the daemon: the follower's listeners include since_end, and SINCE_ARMED reads tell's
+    store. A failed end the follower emits and a watch tell arms both reach the block, with no hand-built feed."""
+    import handoffs
+
+    monkeypatch.setattr(d, "SINCE_ENDS", since.Ends(state_dir / "since-ends.json"))
+    for key, value in vars(handoffs.Handoffs(state_dir / "tell")).items():
+        monkeypatch.setattr(d.HANDOFFS, key, value)
+    s = _billing(d, state_dir, [])
+    d.SINCE_NAMES.joined_now(s.id, time.time() - 600, s.cwd)
+    d.FOLLOW._emit(s, "codex", "t9", "failed")  # what the follower does when a followed turn ends in an error
+    d.HANDOFFS.arm(handoffs.source_of(s), "page")
+    block = asyncio.run(d._since_block(at=time.time() - 3600))
+    assert block["failed"] == ['"billing"'] and [a["session"] for a in block["armed"]] == ['"billing"']
