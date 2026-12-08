@@ -114,12 +114,6 @@ def test_the_environment_cannot_put_ears_back_in_the_cloud(state, every_key, mon
         vendors.resolve("brain")
 
 
-def test_a_realtime_front_that_hears_the_audio_is_refused(state, every_key):
-    voice_local_on(state)
-    with pytest.raises(SystemExit, match="Voice stays on your Mac"):
-        vendors.resolve("gemini")
-
-
 def test_building_a_cloud_ear_or_mouth_directly_is_refused(state, every_key, no_cloud_audio):
     voice_local_on(state)
     for vendor in ("soniox", "gemini", "openai", "elevenlabs"):

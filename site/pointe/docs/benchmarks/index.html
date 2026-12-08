@@ -173,7 +173,7 @@ separately, on a tagged release: <a href="../../benchmarks/">docs/benchmarks/REA
 <td>0.203</td>
 </tr>
 <tr>
-<td>Gemini Live, as a whole</td>
+<td>Gemini Live, as a whole (historical)</td>
 <td>79.6%</td>
 <td>0.240</td>
 </tr>
@@ -208,6 +208,10 @@ separately, on a tagged release: <a href="../../benchmarks/">docs/benchmarks/REA
   OpenAI after a 500 ms server pause, Gemini with a fixed 0.4 s added, and clips that never gave a final were dropped
   from the percentiles. Those numbers do not compare, so they are not published. The time Pointe takes end to end is
   measured on the release benchmarks instead.</p>
+</li>
+<li>
+<p><strong>Gemini Live, as a whole, is historical.</strong> It measured the realtime front, where the model heard the audio itself.
+  Pointe no longer has that front, so the row cannot be re-run on Pointe; it stays as it was measured.</p>
 </li>
 <li>
 <p>Pointe uses <code>stt-rt-v6</code> because Soniox removes v5 on 2026-12-15, not because v6 measured better.</p>

@@ -298,7 +298,8 @@ if not PAGE_KEY_FILE.exists() or not PAGE_KEY_FILE.read_text().strip():  # empty
     PAGE_KEY_FILE.write_text(secrets.token_urlsafe(32))
 PAGE_KEY = PAGE_KEY_FILE.read_text().strip()
 REGISTRY.load(STATE_DIR / "sessions.json")
-FRONT = os.environ.get("CLAUDE_VOICE_FRONT", "brain")  # or a realtime model that also decides: gemini, openai
+FRONT = os.environ.get("CLAUDE_VOICE_FRONT", "brain")
+vendors.refuse_front(FRONT)  # the realtime fronts are gone: one line, no traceback
 _setup: vendors.Setup | vendors.NoVoice | None = None
 _NO_VOICE_REPORTS: set[str] = set()  # the sessions whose reports were said to be excerpts while there is no voice
 
@@ -14222,40 +14223,6 @@ async def _on_connect(conn: Connection) -> None:
 
 # ---------- the voice pipeline ----------
 
-def build_front():
-    _agent_tools()  # a realtime model takes its tools once, here
-    if FRONT == "openai":
-        vendors.refuse_openai_audio("CLAUDE_VOICE_FRONT=openai")
-        from pipecat.services.openai.realtime.events import (
-            AudioConfiguration,
-            AudioInput,
-            InputAudioTranscription,
-            SemanticTurnDetection,
-            SessionProperties,
-        )
-        from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
-
-        settings = OpenAIRealtimeLLMService.Settings(
-            system_instruction=INSTRUCTIONS,
-            session_properties=SessionProperties(audio=AudioConfiguration(input=AudioInput(
-                transcription=InputAudioTranscription(), turn_detection=SemanticTurnDetection()))),
-        )
-        if MODEL:
-            settings.model = MODEL
-        return OpenAIRealtimeLLMService(api_key=vendors.key("openai"), settings=settings, tools=TOOLS)
-
-    from pipecat.services.google.gemini_live.llm import ContextWindowCompressionParams, GeminiLiveLLMService
-
-    # Sliding-window compression lets a session outlive the context window; the feed grows it fast.
-    settings = GeminiLiveLLMService.Settings(
-        system_instruction=INSTRUCTIONS,
-        context_window_compression=ContextWindowCompressionParams(enabled=True),
-    )
-    if MODEL:
-        settings.model = MODEL
-    return GeminiLiveLLMService(api_key=vendors.key("gemini"), settings=settings, tools=TOOLS)
-
-
 async def _listed_repos() -> dict[str, list[str]]:
     """The tracked files of each local session's folder, read off the loop and all together. A call start must not wait on
     git with the loop held: one `git ls-files` per session took over a second with many sessions, and seconds each on a
@@ -14613,15 +14580,6 @@ async def run_call(transport) -> None:
         pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), voices.voice_out(mouth), mouth,
                              timestretch.processor(_call_speed),
                              BotSpeechTap(), *mirror, WhisperOut(), transport.output(), PlayedTap()])
-    else:
-        context = LLMContext(opening, tools=TOOLS)
-        state.context = context
-        user_aggregator, assistant_aggregator = LLMContextAggregatorPair(context)
-        pipeline = Pipeline([
-            transport.input(), *gate, *ears, user_aggregator, UserSpeechTap(FrameDirection.UPSTREAM), injector,
-            build_front(), BotSpeechTap(), *mirror, UserSpeechTap(FrameDirection.DOWNSTREAM), WhisperOut(), transport.output(),
-            PlayedTap(), ContextUserTap(), assistant_aggregator,
-        ])
     # A quiet call is normal (sessions work, the user listens); hang up only a call forgotten for half an hour.
     voice = PipelineWorker(pipeline, name="voice", params=VOICE_PARAMS,
                            idle_timeout_secs=IDLE_HANGUP_SECS)

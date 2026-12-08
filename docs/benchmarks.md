@@ -24,7 +24,7 @@ Raw rows behind this page: `bench/results/raw/` (synthetic, no corpus audio).
 | gemini-3.5-transcribe-live | 92.0% | 0.094 |
 | OpenAI gpt-4o-transcribe | 90.9% | 0.209 |
 | OpenAI gpt-4o-mini-transcribe | 85.5% | 0.203 |
-| Gemini Live, as a whole | 79.6% | 0.240 |
+| Gemini Live, as a whole (historical) | 79.6% | 0.240 |
 | OpenAI gpt-live-transcribe | 81.1% | 0.195 |
 | ElevenLabs scribe_v2_realtime | 68.9% | 0.378 |
 | Whisper large-v3-turbo, local (MLX, M5 Pro, 2026-11-13) | 85.7% | 0.219 |
@@ -39,6 +39,8 @@ Raw rows behind this page: `bench/results/raw/` (synthetic, no corpus audio).
   OpenAI after a 500 ms server pause, Gemini with a fixed 0.4 s added, and clips that never gave a final were dropped
   from the percentiles. Those numbers do not compare, so they are not published. The time Pointe takes end to end is
   measured on the release benchmarks instead.
+- **Gemini Live, as a whole, is historical.** It measured the realtime front, where the model heard the audio itself.
+  Pointe no longer has that front, so the row cannot be re-run on Pointe; it stays as it was measured.
 - Pointe uses `stt-rt-v6` because Soniox removes v5 on 2026-12-15, not because v6 measured better.
 
 ## Brain, 2026-11-25

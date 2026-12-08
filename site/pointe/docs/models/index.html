@@ -167,12 +167,10 @@ vendors that fills every role. You choose a setup, add its keys, and can change 
 </table></div>
 <p>The brain does not speak on its own. Speech is a tool call that code checks before you hear it, and approvals follow
 rules in code, not in the brain's prompt (<a href="../how-it-works/">How it works</a>).</p>
-<p><strong>The realtime front</strong> is an experimental alternative to the brain, ears and mouth: one speech-to-speech model (Gemini
-Live or OpenAI Realtime) that hears, decides and speaks. Set <code>CLAUDE_VOICE_FRONT=gemini</code> or <code>openai</code> in the daemon's
-environment; the default is <code>brain</code>. With a realtime front, Pointe cannot bind your yes to a read-out it wrote itself,
-so no request is approved by voice: every one waits for a tap. Meeting mode and challenge mode need the brain, and
-"Voice stays on your Mac" refuses a realtime front (<code>pointe/daemon.py</code>, <code>vendors.resolve</code>). Gemini Live, measured as a whole
-for hearing, is in <a href="../benchmarks/">Benchmarks</a>.</p>
+<p><strong>There is no realtime front.</strong> The experimental speech-to-speech fronts (Gemini Live, OpenAI Realtime) were removed:
+the brain, ears and mouth are the one voice. A start with <code>CLAUDE_VOICE_FRONT</code> set to anything but <code>brain</code> stops with
+one line that says to unset it (<code>vendors.refuse_front</code>). Gemini Live's old hearing number is kept, marked historical, in
+<a href="../benchmarks/">Benchmarks</a>.</p>
 <h2 id="the-setups">The setups</h2>
 <p>There are six setups. Each one names the vendor for every role, what was measured, what a busy hour costs, and where
 your words go. The table, with the file and row of every number: <a href="../setups/">Setups</a>. In short:</p>

@@ -369,11 +369,20 @@ class Setup:
     notes: list[str] = field(default_factory=list)
 
 
+def front_refused(front: str) -> str:
+    return (f"CLAUDE_VOICE_FRONT={front}: Pointe has no realtime voice front any more (Gemini Live, OpenAI Realtime). "
+            "Unset CLAUDE_VOICE_FRONT and start again.")
+
+
+def refuse_front(front: str) -> None:
+    """The realtime fronts are gone: a start with any other front than the brain stops, in one line, before a key is read."""
+    if front not in ("", "brain"):
+        raise SystemExit(front_refused(front))
+
+
 def resolve(front: str = "brain") -> Setup:
     """What will run, given the keys that exist. Fails at start, with the command to fix it, rather than mid-call."""
-    if front != "brain" and voice_local():
-        raise SystemExit(f"CLAUDE_VOICE_FRONT={front}: a realtime model hears the audio itself, and {VOICE_LOCAL} is on. "
-                         "Unset CLAUDE_VOICE_FRONT, or turn the setup off with: pointe local off")
+    refuse_front(front)
     missing: list[MissingKey] = []
 
     def role(env: str, order: list[str]) -> str:  # every role is looked at: a typo in the last is said before a missing key

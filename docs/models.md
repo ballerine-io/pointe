@@ -16,12 +16,10 @@ vendors that fills every role. You choose a setup, add its keys, and can change 
 The brain does not speak on its own. Speech is a tool call that code checks before you hear it, and approvals follow
 rules in code, not in the brain's prompt ([How it works](how-it-works.md)).
 
-**The realtime front** is an experimental alternative to the brain, ears and mouth: one speech-to-speech model (Gemini
-Live or OpenAI Realtime) that hears, decides and speaks. Set `CLAUDE_VOICE_FRONT=gemini` or `openai` in the daemon's
-environment; the default is `brain`. With a realtime front, Pointe cannot bind your yes to a read-out it wrote itself,
-so no request is approved by voice: every one waits for a tap. Meeting mode and challenge mode need the brain, and
-"Voice stays on your Mac" refuses a realtime front (`pointe/daemon.py`, `vendors.resolve`). Gemini Live, measured as a whole
-for hearing, is in [Benchmarks](benchmarks.md).
+**There is no realtime front.** The experimental speech-to-speech fronts (Gemini Live, OpenAI Realtime) were removed:
+the brain, ears and mouth are the one voice. A start with `CLAUDE_VOICE_FRONT` set to anything but `brain` stops with
+one line that says to unset it (`vendors.refuse_front`). Gemini Live's old hearing number is kept, marked historical, in
+[Benchmarks](benchmarks.md).
 
 ## The setups
 

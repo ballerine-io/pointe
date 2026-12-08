@@ -605,8 +605,8 @@ def test_a_sentence_is_heard_when_the_call_plays_its_words_not_when_the_mouth_ma
     assert heard == ["Friday"]
     source = Path(c.d.__file__).read_text()
     outputs = [m.start() for m in re.finditer(r"WhisperOut\(\), transport\.output\(\)", source)]
-    assert len(outputs) == 2 and all(source[at:at + 80].count("PlayedTap()") == 1 for at in outputs), \
-        "every call pipeline has the heard writer right after its output transport"
+    assert len(outputs) == 1 and all(source[at:at + 80].count("PlayedTap()") == 1 for at in outputs), \
+        "the call pipeline has the heard writer right after its output transport"
 
 
 @pytest.mark.parametrize("speed", [0.8, 1.5])
