@@ -63,6 +63,13 @@ def test_an_old_plugin_only_in_the_cache_is_found_too(tmp_path):
     assert "pointe@ballerine" in run(env, "advise")
 
 
+def test_a_copy_left_in_the_cache_after_an_uninstall_is_not_a_plugin(tmp_path):
+    """Claude Code keeps a record of what is installed: a cached copy it does not name was uninstalled."""
+    env = home_with(tmp_path, {})
+    copy_of(Path(env["HOME"]) / ".claude" / "plugins" / "cache" / "ballerine" / "pointe" / "0.1.6", "0.1.6")
+    assert run(env, "plugins") == "" and run(env, "advise") == ""
+
+
 def test_an_older_plugin_from_pointes_own_marketplace_is_told_to_update(tmp_path):
     env = home_with(tmp_path, {"pointe": "0.8.1"})
     advice = run(env, "advise")
