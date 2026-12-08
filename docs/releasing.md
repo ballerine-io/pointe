@@ -10,7 +10,7 @@ docs, tests or `bench/` alone needs no version.
 
 - **On demand, when a batch is worth it**, at most about one a day. A batch is everything merged since the last
   release; a small change waits for the next batch.
-- **Sooner only for an owner-reported bug.** The fix goes out as a patch as soon as it is on `main` and green.
+- **Sooner only for a maintainer-reported bug.** The fix goes out as a patch as soon as it is on `main` and green.
 - **The version number** follows step 1's rules: patch for a fix, minor for something a user can newly do or a protocol
   change between machines (the skew matrix in `tests/fixtures/skew_requests.json` then has an entry for it), major for a
   change that breaks a setup.
@@ -56,7 +56,7 @@ each does by hand:
    container in the Colima VM `pointe-release` (its own profile: no other container is touched).
 6. **Publish:** the tag's `ui` run green; then, and only with the disk image attached and checked and the notes no
    longer the draft, the prerelease becomes Latest, and `releases/latest/download/Pointe.dmg` must answer 200 with the
-   image's SHA-256. Then `apps.json`, the roadmap's votes, and the site: a preview for the owner first when a page
+   image's SHA-256. Then `apps.json`, the roadmap's votes, and the site: a preview for a maintainer first when a page
    written by hand changed since the site was last deployed to production (the newest release on this clone whose site
    step is done; with no record of one, the preview), production directly when only generated content did, unless
    the cut has `--hold-site` (the preview and the wait whatever changed; kept for resume like `--suite-from-ci`). If a
@@ -65,8 +65,8 @@ each does by hand:
    deployed only after the promotion, so its `install.sh` never pins a prerelease. Then the live checks: the hero line,
    `/pointe/install.sh` (the repository's bytes, pinning this version, which is Latest), the download.
 7. **Distribution:** TestFlight's internal group (automatic once Apple has processed the build); the external group,
-   Beta App Review and the App Store submission, which wait for the owner (below); the release installed on the
-   owner's iPhone when it is reachable (`pointe apps ios --no-launch`: installed, not opened).
+   Beta App Review and the App Store submission, which wait for a maintainer (below); the release installed on the
+   maintainer's iPhone when it is reachable (`pointe apps ios --no-launch`: installed, not opened).
 8. **The report:** each platform's state, the links, the SHA-256s, and what waits for whom
    (`pointe-release/<version>/report.md` in the clone's git folder).
 
@@ -83,7 +83,7 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 
 | Rule | From |
 |---|---|
-| The site's hand-written pages are compared with what production last showed, not with the last tag | 0.12.0's site waited for the owner and was never deployed; 0.12.1 compared with the 0.12.0 tag and put those pages live without his look |
+| The site's hand-written pages are compared with what production last showed, not with the last tag | 0.12.0's site waited for a maintainer and was never deployed; 0.12.1 compared with the 0.12.0 tag and put those pages live without his look |
 | Created as a prerelease; Latest only with `Pointe-X.Y.Z.dmg` and `Pointe.dmg` attached and checked | 0.8.7 published Latest with the tarball only: the site's download was a 404 |
 | The `ui` that gates is the tag's; a `ui` run on `main` cancelled by a newer push is looked past | the cancel-older-runs rule cancelled the `ui` run on 0.9.0's version commit |
 | A step that needs Xcode's account, the keychain, the notary profile or wrangler asks first and stops with the fix; nothing signs another way | Xcode lost its account in the middle of 0.9.0 |
@@ -102,17 +102,17 @@ The tool asks for each before the step that needs it, and stops there; nothing i
 | Step | Needs | Who, and how | Kept |
 |---|---|---|---|
 | Everything on GitHub | `gh` signed in with write access | `gh auth login` | gh's own store |
-| The Mac app and the disk image: signing | The "Developer ID Application" identity of team PP445E78PD, in the login keychain (manual signing: no Xcode account) | The owner, once: Xcode, Settings, Apple Accounts, the team, Manage Certificates, +, Developer ID Application | login keychain |
+| The Mac app and the disk image: signing | The "Developer ID Application" identity of team PP445E78PD, in the login keychain (manual signing: no Xcode account) | A maintainer, once: Xcode, Settings, Apple Accounts, the team, Manage Certificates, +, Developer ID Application | login keychain |
 | Notarizing the app and the image | notarytool profile `pointe-notary` | Once: `xcrun notarytool store-credentials pointe-notary` with the App Store Connect API key (`--key/--key-id/--issuer`) or an Apple Account and an app-specific password; it needs an interactive session (the keychain refuses the write otherwise) | login keychain |
-| The iPhone export | The "Apple Distribution" identity of the team, and the App Store profiles "Pointe App Store" (io.ballerine.pointe) and "Pointe Widget App Store" (io.ballerine.pointe.widget), both with group.io.ballerine.pointe (manual signing: no Xcode account) | The owner, once a year as they expire: developer.apple.com, Certificates and Profiles | login keychain, ~/Library/MobileDevice/Provisioning Profiles |
+| The iPhone export | The "Apple Distribution" identity of the team, and the App Store profiles "Pointe App Store" (io.ballerine.pointe) and "Pointe Widget App Store" (io.ballerine.pointe.widget), both with group.io.ballerine.pointe (manual signing: no Xcode account) | A maintainer, once a year as they expire: developer.apple.com, Certificates and Profiles | login keychain, ~/Library/MobileDevice/Provisioning Profiles |
 | The iPhone upload, on this Mac (in CI the workflow uploads) | The App Store Connect API key, handed to altool as a file | **Needs a maintainer's yes** (`--asc-key-file`): altool reads the key only from a regular file (a pipe and a named pipe are refused), so it goes in a 0600 file in a 0700 folder for the upload and is removed after; the repository's rule is that a secret never goes in a file. Without it the tool stops with the exported `.ipa` and the command | |
-| Every signing step, on this Mac | The login keychain unlocked (a locked one makes codesign and notarytool hang) | The owner unlocks the Mac | |
-| Signing in CI | The `release` environment's secrets ("Signing in CI" below) | The owner, once and at each rotation: `tools/release_secrets.sh`, allowing each private key's export in the Keychain dialog | GitHub's encrypted environment store |
-| The site | wrangler signed in to Ballerine's Cloudflare account | The owner: `npx -y wrangler@4.166.0 login` | wrangler's own store |
-| A site preview | The owner's look, when a hand-written page changed | The owner opens the preview, then `tools/release resume --site-approved` | |
-| TestFlight external group, Beta App Review, the App Store | App Store Connect with an App Manager role or more. The keychain's API key has the Developer role: reads only | The owner, in App Store Connect, each release (the tool prints the build, the group and the What's New text) | |
+| Every signing step, on this Mac | The login keychain unlocked (a locked one makes codesign and notarytool hang) | A maintainer unlocks the Mac | |
+| Signing in CI | The `release` environment's secrets ("Signing in CI" below) | A maintainer, once and at each rotation: `tools/release_secrets.sh`, allowing each private key's export in the Keychain dialog | GitHub's encrypted environment store |
+| The site | wrangler signed in to Ballerine's Cloudflare account | A maintainer: `npx -y wrangler@4.166.0 login` | wrangler's own store |
+| A site preview | A maintainer's look, when a hand-written page changed | A maintainer opens the preview, then `tools/release resume --site-approved` | |
+| TestFlight external group, Beta App Review, the App Store | App Store Connect with an App Manager role or more. The keychain's API key has the Developer role: reads only | A maintainer, in App Store Connect, each release (the tool prints the build, the group and the What's New text) | |
 | The App Store submission | A maintainer's yes, every time | A maintainer | |
-| The owner's iPhone | Unlocked, paired with Xcode, on the network or a cable | The owner | |
+| The maintainer's iPhone | Unlocked, paired with Xcode, on the network or a cable | A maintainer | |
 
 **Why no Xcode account.** On Xcode 27.2 the account worked in Xcode's own window while `xcodebuild -exportArchive`
 answered "No Accounts", from any Terminal (0.10.1). So the exports sign manually with the identities in the keychain
@@ -128,15 +128,15 @@ openssl on a pipe, and never writes or prints it. It has the Developer role: the
 state are read with it; creating the App Store version, the external group, Beta App Review and the submission are
 refused (403), so the tool stops there with the clicks.
 
-**Recommendations.** The identities, the profiles and the notary profile stay on the owner's Mac as the fallback when
-CI cannot sign. Give the API key the App Manager role only if the owner wants TestFlight's external group and Beta App
-Review done without a click (the tool would then need those calls; not built). The App Store submission stays the
-owner's, by choice.
+**Recommendations.** The identities, the profiles and the notary profile stay on the maintainer's Mac as the fallback when
+CI cannot sign. Give the API key the App Manager role only if a maintainer wants TestFlight's external group and Beta App
+Review done without a click (the tool would then need those calls; not built). The App Store submission stays a
+maintainer's, by choice.
 
 ## Signing in CI
 
 `tools/release cut` signs the disk image and the iPhone build in GitHub Actions, so a release needs nothing from the
-owner's Mac but `gh`: not its keychain, not Xcode, not being awake and unlocked. It dispatches
+maintainer's Mac but `gh`: not its keychain, not Xcode, not being awake and unlocked. It dispatches
 `.github/workflows/release.yml` once per version on the tag, waits for each job, and keeps the run in its state, so
 `resume` waits on the same run (a red job is re-run once, as CI's are).
 
@@ -175,9 +175,9 @@ encrypted store. On the runner they reach the job's environment, are masked in i
 in its temp folder for the length of the job: the job keychain and the key file altool and notarytool read (neither
 reads a key from a pipe). `security import` takes the `.p12` passphrase on its command line, on a runner of its own.
 
-**Rotating.** Run `tools/release_secrets.sh` (or one group: `mac`, `ios`, `profiles`, `asc`) on the owner's Mac after the
+**Rotating.** Run `tools/release_secrets.sh` (or one group: `mac`, `ios`, `profiles`, `asc`) on the maintainer's Mac after the
 new certificate, profile or key is in its keychain; each run replaces what it sets and makes a new `.p12` passphrase.
-macOS asks, in a dialog, to allow the export of each private key: the owner enters the login keychain's password and
+macOS asks, in a dialog, to allow the export of each private key: a maintainer enters the login keychain's password and
 allows it. Then revoke the old certificate or key at developer.apple.com or in App Store Connect. The App Store profiles
 expire once a year with the Apple Distribution certificate. `tools/release plan` reports whether the environment holds
 every secret and admits only `v*` tags.
@@ -190,8 +190,8 @@ gh api -X POST repos/ballerine-io/pointe/environments/release/deployment-branch-
 ```
 
 **Still manual.** TestFlight's external group with Beta App Review, and the App Store submission: the API key has the
-Developer role, which Apple refuses for those writes, so the owner does them in App Store Connect (the tool prints the
-build and the What's New text). With an App Manager key they could follow; the App Store submission stays the owner's
+Developer role, which Apple refuses for those writes, so a maintainer does them in App Store Connect (the tool prints the
+build and the What's New text). With an App Manager key they could follow; the App Store submission stays a maintainer's
 by choice. Anyone who can push a `v*` tag can run a job in the environment: tag creation is the control.
 
 ## 1. The version commit
@@ -279,7 +279,7 @@ Then the Mac app, from that commit, so the `install.sh` built into it installs t
 tools/build_dmg.sh --upload     # dist/Pointe-X.Y.Z.dmg and .sha256, signed, notarized, stapled; attached to the release
 ```
 
-**Signing is set up on the owner's Mac, without Xcode's account.** The app is archived and exported with manual signing
+**Signing is set up on the maintainer's Mac, without Xcode's account.** The app is archived and exported with manual signing
 by the "Developer ID Application: Alon Peretz (PP445E78PD)" identity in the login keychain, notarized with the notarytool
 profile `pointe-notary`, and stapled; the disk image is signed with the same identity, notarized and stapled. On another
 Mac, the script names whichever of the two is missing before it archives, and attaches nothing. `--app <notarized
@@ -345,7 +345,7 @@ the tarball, the disk image and the SHA-256 of each; the plugin installs from th
 is the Ballerine Engineering hub at `/`, and `site/pointe/` is Pointe's page at `/pointe/`. If `site/` changed:
 
 1. `site/deploy.sh v2` (any branch name) publishes a preview at `<branch>.pointe-site-9tz.pages.dev`. Look at it.
-2. `site/deploy.sh` publishes production (branch `main`), after the owner has seen the preview.
+2. `site/deploy.sh` publishes production (branch `main`), after a maintainer has seen the preview.
 
 **The roadmap.** `ROADMAP.md` and `site/pointe/roadmap/` are written by `tools/roadmap.py` from the issues labelled
 `roadmap`: their `horizon/now`, `horizon/next` or `horizon/later` label, and their 👍 count at that moment. The page is a

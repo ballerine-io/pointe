@@ -11,7 +11,7 @@
 #
 # Every value goes from memory to `gh secret set` on stdin: never a file, argv, a log or the terminal. Each .p12 gets a
 # passphrase made here and stored beside it. macOS may ask, in a dialog, to allow the export of a private key: the
-# owner's click. Needs gh signed in with admin rights on the repository.
+# maintainer's click. Needs gh signed in with admin rights on the repository.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="ballerine-io/pointe"
