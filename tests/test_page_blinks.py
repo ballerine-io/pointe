@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from page_rig import BLINK, CHROME, Browser, StubMac, blinks, fixture  # noqa: E402
+from page_rig import BLINK, CHROME, Browser, StubMac, blinks, fixture, until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 
@@ -90,9 +90,14 @@ def test_the_voices_filters_have_their_words_before_the_voices_list_arrives():
     assert not [k for k in got["blanks"] if k.startswith("#voices-")], got
 
 
-def test_a_second_load_reserves_the_sessions_as_this_browser_last_drew_them():
+SECTION_H = "Math.round(document.getElementById('list').closest('section').getBoundingClientRect().height)"
+
+
+@pytest.mark.parametrize("pause", [0.0, 0.75], ids=["prompt", "slow-step"])
+def test_a_second_load_reserves_the_sessions_as_this_browser_last_drew_them(pause):
     """One session: the first visit reserves the common case (three on two machines); the next load reserves what this
-    browser drew last time, so there is no empty gap and nothing jumps when the status lands."""
+    browser drew last time, so there is no empty gap and nothing jumps when the status lands. `pause`: a slow step
+    before the reload, as long as the page's poll."""
     async def run():
         stub = await StubMac().start()
         stub.status = _status()
@@ -101,15 +106,19 @@ def test_a_second_load_reserves_the_sessions_as_this_browser_last_drew_them():
             async with Browser() as browser:
                 page = await browser.open(stub.url)
                 await page.cdp("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 900, "deviceScaleFactor": 1, "mobile": False})
-                await asyncio.sleep(1.5)  # a real render: its sizes are remembered
-                drawn = await page.eval("Math.round(document.getElementById('list').closest('section').getBoundingClientRect().height)")
+                await stub.polled(2)  # drawn from the status at this size, and its sizes remembered
+                await until(page, "!document.body.classList.contains('waiting') && !!localStorage.getItem('pointe.layout')")
+                drawn = await page.eval(SECTION_H)
+                # The open page stops polling first: a poll of its own would take the next load's late first answer.
+                await page.cdp("Page.navigate", {"url": "about:blank"})
+                await until(page, "location.href === 'about:blank'")
+                await asyncio.sleep(pause)
                 await page.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": BLINK})
                 stub.first_status_delay, stub.status_hits = 1.5, 0
                 await page.cdp("Page.navigate", {"url": stub.url})
-                await asyncio.sleep(0.8)
-                waiting = await page.eval("[document.body.classList.contains('waiting'), "
-                                          "Math.round(document.getElementById('list').closest('section').getBoundingClientRect().height)]")
-                await asyncio.sleep(2.0)
+                waiting = await until(page, "!!document.body && document.documentElement.classList.contains('ready') && "
+                                            f"[document.body.classList.contains('waiting'), {SECTION_H}]")
+                await until(page, "window.__blink.statusFrame !== null && window.__blink.frames > window.__blink.statusFrame + 60")
                 return drawn, waiting, await blinks(page)
         finally:
             await stub.stop()
