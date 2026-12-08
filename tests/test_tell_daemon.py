@@ -53,7 +53,7 @@ def tell(d, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setattr(d, "_TELL_FOLLOWED", set())
     monkeypatch.setattr(d.follow, "followable", lambda s: None)
     monkeypatch.setattr(d.state, "attention_dismissed", set())
-    monkeypatch.setattr(d, "RELAYS", type(d.RELAYS)())  # what was relayed where: per test
+    monkeypatch.setattr(d, "RELAYS", type(d.RELAYS)(tmp_path / "relays.json"))  # what was relayed where: per test
     for sid, name in (("s1", "billing"), ("s2", "docs")):  # each in a folder of its name: Pointe's own name for it
         (tmp_path / "work" / name).mkdir(parents=True)
         add(d, sid, name, cwd=str(tmp_path / "work" / name))
@@ -594,3 +594,4 @@ def test_send_this_to_fires_only_on_a_certain_end(d, tell, monkeypatch, gate):  
     card = page.get("/voice/relay/card", params={"source": "s1"}).json()
     got = page.post("/voice/relay/send", json={"source": "s1", "target": "s2", "digest": card["digest"]})
     assert (got.status_code, sent) == ((200, ["s2"]) if gate == "send" else (409, []))
+

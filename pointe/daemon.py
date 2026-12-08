@@ -11123,26 +11123,31 @@ def _relay_refusal(message: str, target: Session | None) -> dict | None:
 RELAYS = agent_relay.Ledger(STATE_DIR / "relays.json")
 
 
+def _relay_refused(shown: str, said: str) -> dict:
+    """A relay refused with one line: the screens name sessions as the sidebar does, the voice says Pointe's own names
+    (_relay_name), never one set through the token."""
+    LINES.add(voice_lines.RELAY, shown)
+    return {"error": f"Not sent. Say exactly: {said}"}
+
+
 def _relay_machine_refusal(session: Session) -> dict | None:
     """A relay to or from a session on another machine is refused until relays across machines are designed: its
     reply is read from a node's mirror and it would be sent over the node link, which no relay rule covers yet."""
     if not session.machine:
         return None
-    line = voice_lines.relay_other_machine(session.name, session.machine)
-    LINES.add(voice_lines.RELAY, line)
     logger.info(f"relay not sent: {session.name} is on {session.machine}")
-    return {"error": f"Not sent. Say exactly: {line}"}
+    return _relay_refused(voice_lines.relay_other_machine(session.name, session.machine),
+                          voice_lines.relay_other_machine(_relay_name(session), session.machine))
 
 
-def _relay_consent_refusal(source_name: str, target: Session, text: str) -> dict | None:
+def _relay_consent_refusal(source: tuple[str, str], target: Session, text: str) -> dict | None:
     """The reply vouches for the user's yes, or carries the approval the target takes only typed: refused as any send
-    to a session that does so (typed_approval_refusal), with the line said and shown."""
+    to a session that does so (typed_approval_refusal). `source`: its sidebar name and the name the voice says."""
     if typed_approval_refusal(text, target) is None:
         return None
-    line = voice_lines.relay_consent(source_name, target.name)
-    LINES.add(voice_lines.RELAY, line)
-    logger.info(f"relay to {target.name} not sent: {source_name}'s reply speaks for the user's yes")
-    return {"error": f"Not sent. Say exactly: {line}"}
+    logger.info(f"relay to {target.name} not sent: {source[0]}'s reply speaks for the user's yes")
+    return _relay_refused(voice_lines.relay_consent(source[0], target.name),
+                          voice_lines.relay_consent(source[1], _relay_name(target)))
 
 
 def _relay_pending() -> tuple[float, dict] | None:
@@ -11184,7 +11189,7 @@ async def relay_reply(params: FunctionCallParams):
         if target is None:
             await params.result_callback({"error": "Not sent: that session left the voice meanwhile."})
             return
-        if refusal := _relay_consent_refusal(what["source_name"], target, what["text"]):
+        if refusal := _relay_consent_refusal((what["source_name"], what["source_said"]), target, what["text"]):
             await params.result_callback(refusal)
             return
         adapter = harnesses.of(target)
@@ -11241,7 +11246,7 @@ async def relay_reply(params: FunctionCallParams):
     if RELAYS.repeated(target.id, text):
         await params.result_callback({"error": f"Not sent: {target.name} got this same reply a few minutes ago. Say so."})
         return
-    if refusal := _relay_consent_refusal(source.name, target, text):
+    if refusal := _relay_consent_refusal((source.name, _relay_name(source)), target, text):
         await params.result_callback(refusal)
         return
     if not agent_relay.said_whole(text):  # "all on your screen" must be true: a live screen (presence.py), not driving
@@ -11257,7 +11262,8 @@ async def relay_reply(params: FunctionCallParams):
             return
     body, cut = agent_relay.frame(_relay_name(source), text, said, depth + 1)  # Pointe's names, never a token-set one
     line, shown = agent_relay.read_back(_relay_name(source), _relay_name(target), text)
-    state.pending_relay = (time.time(), {"source": source.id, "source_name": source.name, "target": target.id,
+    state.pending_relay = (time.time(), {"source": source.id, "source_name": source.name,
+                                         "source_said": _relay_name(source), "target": target.id,
                                          "target_name": target.name, "text": text, "body": body, "depth": depth,
                                          "cut": cut, "line": line})
     state.readback = line
