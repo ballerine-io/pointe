@@ -217,6 +217,19 @@ def test_registering_a_session_records_when_it_joined(d, state_dir):  # noqa: F8
     assert d.SINCE_NAMES.joined_at("j1") is not None and d.SINCE_NAMES.joined_at("j1") >= before
 
 
+def test_a_name_the_owner_gave_on_a_screen_is_the_one_continuity_says(d, state_dir, monkeypatch):  # noqa: F811
+    """Tell keeps which names the owner gave (HANDOFFS.owner_named: on a screen, or by a voice the lock was sure of);
+    continuity reads that store, so both say the session by the owner's name and not by its folder."""
+    import handoffs
+
+    monkeypatch.setattr(d.HANDOFFS, "owner_names", {})
+    s = add(d, "s1", "ledger", cwd=str(state_dir / "shop"))
+    d.HANDOFFS.owner_named("s1", "ledger")
+    inputs = d._since_inputs()
+    who = since._Names(inputs["sessions"], None, inputs["now"])
+    assert who.made["s1"] == d._tell_made(handoffs.source_of(s)) == '"ledger"'
+
+
 def test_a_failed_turn_end_from_the_follower_is_in_the_block_and_survives_a_restart(d, state_dir, monkeypatch):  # noqa: F811
     monkeypatch.setattr(d, "SINCE_ENDS", since.Ends(state_dir / "since-ends.json"))
     s = _billing(d, state_dir, [])
@@ -240,3 +253,4 @@ def test_tells_armed_watches_are_in_the_block_through_the_provider(d, state_dir,
     monkeypatch.setattr(d, "SINCE_ARMED", [lambda: since.armed_of([record])])
     got = client_for(d).get("/voice/since").json()
     assert got["armed"][0]["session"] == '"billing"' and "Approve" not in got["text"]
+

@@ -14724,8 +14724,8 @@ def _since_inputs(at: float | None = None) -> dict:
     sessions = list(REGISTRY.sessions.values())
     return dict(calls=folder, events=list(ATTENTION.events), now=now,
                 notes={s.name: _brief_of(s) for s in sessions if not s.machine},
-                # TODO: owner_named from tell's owner names (a name set on a screen or by a sure voice).
-                sessions=[since.snapshot(s, joined_at=SINCE_NAMES.joined_at(s.id)) for s in sessions],
+                sessions=[since.snapshot(s, owner_named=HANDOFFS.owner_names.get(s.id) == s.name,  # tell's store
+                                         joined_at=SINCE_NAMES.joined_at(s.id)) for s in sessions],
                 owner_turns={p.stem: memory.owner_turns(p.stem) for p in folder.glob("*.jsonl")},
                 night=shift.summary() if (shift := NIGHT.since(now - since.DAY_SECS)) else None,
                 ends=SINCE_ENDS.all(), armed=[row for provider in SINCE_ARMED for row in provider()],
