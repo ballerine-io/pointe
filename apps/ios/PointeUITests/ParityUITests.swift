@@ -117,7 +117,12 @@ final class ParityUITests: XCTestCase {
         let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "river-lantern")).firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 15))
         chip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)  // under the header material: not "hittable", still on screen
-        app.buttons["Rename"].firstMatch.tap()
+        // One tap only, once the menu is fully open: the alert has a "Rename" button too, so a second tap would submit it.
+        let rename = app.buttons["Rename"].firstMatch
+        XCTAssertTrue(app.waitUntil(rename, \.isHittable, timeout: 5), "Rename in the chip's menu")
+        var frame = rename.frame
+        for _ in 0..<10 { usleep(200_000); if rename.frame == frame { break }; frame = rename.frame }  // still opening: it moves
+        rename.tap()
         let field = app.alerts.textFields.firstMatch
         let opened = field.waitForExistence(timeout: 5)
         shot("rename")
