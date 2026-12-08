@@ -605,10 +605,6 @@ class Handoffs:
         self._save()
         return True
 
-    def since_armed(self) -> list[dict]:
-        """For continuity (since.build's `armed`)."""
-        return [{"session": h["name"], "since": h["armed_at"]} for h in self.armed()]
-
     def view(self) -> dict:
         self._prune(self.clock())
         shown = [self._shown(o) for o in self.outcomes if not o.get("dismissed")]
