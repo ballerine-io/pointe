@@ -28,7 +28,12 @@ file adds what an agent editing the repository must do.
 - A rule the bot must follow lives in code with a test (`pointe/guards.py`, `pointe/daemon.py`), never only in a prompt. A bug fix
   starts with the failing test.
 - Secrets reach only the one process that needs them, from the Keychain or its environment: never a file, a commit, a
-  log, a fixture, a command line, or this conversation.
+  log, a fixture, a command line, or this conversation. One exception, Linux only, for a machine with no usable keyring
+  (no session bus, or a keyring that is locked or absent: a service nobody logs in to): vendor keys in
+  `~/.config/pointe/keys.env`, a 0600 file in a 0700 folder, read only through `pointe/keyfile.py` and only while
+  those permissions hold, written only by `pointe key <vendor> --file` on a TTY, which refuses where the keyring
+  stores and reads back (`keys.keyring_usable`). Nothing else may hold a key in a file; everywhere else the rule stands
+  (SECURITY.md, Keys).
 
 ## Supply chain
 

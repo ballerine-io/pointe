@@ -30,7 +30,8 @@ curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh
 ```
 
 The installer asks **1. hub** or **2. node**. Choose hub. (`bash install.sh --hub` or `--node` answers it.) Nothing
-needs `sudo` past the packages above, and nothing starts at login. Then:
+needs `sudo` past the packages above, and nothing starts at login until you ask for it (`pointe service install`,
+below). Then:
 
 ```
 pointe setup
@@ -59,16 +60,25 @@ usually shows as no key: Pointe says **Add a voice**, not "can't read its key" a
 unanswered past the read's time limit shows as "can't read its key". Unlock the keyring and start a call (or
 `pointe restart`) before you save the key again.
 
-**With no keyring** (a server with no desktop, CI), give the key in the environment of the one command that starts
-Pointe, from your own secret store:
+**With no keyring** (a server with no desktop, a hub that starts at boot with nobody logged in), keep the key in
+Pointe's key file, readable only by you:
+
+```
+pointe key gemini --file
+```
+
+It asks the same way and saves it in `~/.config/pointe/keys.env` (`0600`); Pointe refuses the file if anybody else can
+read or change it. Where a working keyring is there, `--file` refuses and points to `pointe key <vendor>`. [Keep Pointe running](keep-running.md#keys-on-a-box-nobody-logs-in-to) has its rules. Or give the
+key in the environment of the one command that starts Pointe, from your own secret store:
 
 ```
 GOOGLE_API_KEY="$(<command that prints it>)" pointe restart
 ```
 
-The environment wins over the keyring. Do not put a key in a file, in `~/.bashrc`, or in an `export` that every program
-inherits. The variables are `GOOGLE_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `SONIOX_API_KEY` and
-`ELEVENLABS_API_KEY`. Pointe passes none of them to the programs it starts.
+The environment wins over the key file, and the key file over the keyring. Do not put a key in `~/.bashrc`, in another
+file of your own, or in an `export` that every program inherits. The variables are `GOOGLE_API_KEY`,
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `SONIOX_API_KEY` and `ELEVENLABS_API_KEY`. Pointe passes none of them to the
+programs it starts.
 
 ## Where you talk
 
@@ -214,7 +224,9 @@ screens, what each person hears and the limits: [Machines and people](multi-mach
 - **Idle time** (whether you are at the keyboard) is read on macOS only. Power works on Linux: during a call from
   another device, on AC power, the hub holds off sleep with `systemd-inhibit` where it is installed
   ([Lid closed, and a Mac at home](lid-and-home.md#what-pointe-keeps-awake)).
-- **Nothing starts at login.** `pointe open` or `/pointe:voice` starts the hub when needed.
+- **Keeping it running is a step.** `pointe service install` makes it a systemd user service: started at login (at
+  boot too, with lingering on) and again after a crash ([Keep Pointe running](keep-running.md)). Without it, `pointe
+  open` or `/pointe:voice` starts the hub when needed, and nothing starts it after a reboot.
 - **No reopening a recent session.** Add sessions on a Linux hub joins sessions that are open; it does not offer to
   reopen one from this week, as a Mac does. Run `claude --resume` in the session's folder yourself:
   with Join every Claude Code session on (the default), it joins by itself.

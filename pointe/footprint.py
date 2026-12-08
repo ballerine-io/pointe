@@ -333,6 +333,31 @@ def login_items(apps: list[Path]) -> list[Item]:
     return items
 
 
+def service_items() -> list[Item]:
+    """The systemd user unit `pointe service install` wrote (service.py), with the link systemd made to enable it.
+    Removed by `pointe service uninstall`: it stops Pointe through systemd and deletes both."""
+    import service
+
+    unit, wants = service.unit_path(), service.wants_link()
+    if not service.ours(unit):
+        return []
+    return [Item(f"{unit} (pointe service: systemd keeps Pointe running for this user)", path=unit, inside=(wants,),
+                 command=(sys.executable, "-I", str(ROOT / "pointe" / "service.py"), "uninstall"), timeout=120)]
+
+
+def key_file_items() -> list[Item]:
+    """The key file (keyfile.py, `pointe key <vendor> --file`), named by the variables it holds, never their values;
+    its folder with it when nothing else is there."""
+    import keyfile
+
+    file = keyfile.path()
+    if not (file.exists() or file.is_symlink()):
+        return []
+    held = ", ".join(keyfile.names(file)) or "no key Pointe reads"
+    alone = {p.name for p in file.parent.iterdir()} == {keyfile.NAME}
+    return [Item(f"{file} (Pointe's key file: {held})", path=file.parent if alone else file)]
+
+
 def _mac_app_used() -> bool:
     """The Mac app ran on this account: macOS keeps its settings, or a folder it made, after the app is deleted."""
     library = home() / "Library"
@@ -555,7 +580,7 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
     """What Pointe placed outside its folder, as `pointe uninstall` removes it: Pointe's own (with its folder and the
     plugin), its keys, what another tool may share, and what is kept (uv). keys=False never asks the Keychain."""
     in_keychain = _in_keychain if keys else (lambda name: False)
-    own: list[Item] = []
+    own: list[Item] = service_items()  # first: its stop runs the pointe command below
     link = Path(os.environ.get("POINTE_LINK_DIR") or home() / ".local" / "bin") / "pointe"  # bin/link-pointe's DIR
     if LINK_MARK in _read(link):
         own.append(Item(f"{link} (the pointe command)", path=link))
@@ -602,6 +627,7 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
                         f".venvs/<version>, and .claude-marketplace, the link Claude Code reads the plugin through)",
                         path=pointe_home(), last=True))
     keys, other_keys = key_items(in_keychain) if keys else ([], [])
+    keys += key_file_items()
     shared = [Item(f"Keychain item {v}-api-key (the name pre-release builds of Pointe used; another tool may use the same name)",
                    keychain=f"{v}-api-key") for v in KEY_VENDORS
               if sys.platform == "darwin" and in_keychain(f"{v}-api-key")]  # no pre-release build ran on Linux

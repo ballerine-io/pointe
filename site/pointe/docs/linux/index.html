@@ -54,6 +54,7 @@
 <li><a href="../install/">Install Pointe</a></li>
 <li><a href="../mac-app/">The Mac app</a></li>
 <li><a href="./" aria-current="page">A Linux hub</a></li>
+<li><a href="../keep-running/">Keep Pointe running</a></li>
 </ul>
 <p class="dx-nav-h">Connect your phone</p>
 <ul>
@@ -151,7 +152,8 @@ Twingate, and a real phone. The vendors' code is the same as on a Mac.</p>
 <div class="dx-code"><pre><code>sudo apt install curl tmux libsecret-tools
 curl -fsSLO https://eng.ballerine.com/pointe/install.sh &amp;&amp; bash install.sh</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p>The installer asks <strong>1. hub</strong> or <strong>2. node</strong>. Choose hub. (<code>bash install.sh --hub</code> or <code>--node</code> answers it.) Nothing
-needs <code>sudo</code> past the packages above, and nothing starts at login. Then:</p>
+needs <code>sudo</code> past the packages above, and nothing starts at login until you ask for it (<code>pointe service install</code>,
+below). Then:</p>
 <div class="dx-code"><pre><code>pointe setup</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p>It asks one question, asks for your key, and starts Pointe.</p>
 <h2 id="keys">Keys</h2>
@@ -168,12 +170,17 @@ it works while you are also logged in at the desktop. A locked keyring cannot be
 usually shows as no key: Pointe says <strong>Add a voice</strong>, not "can't read its key" as on a Mac. Only an unlock prompt left
 unanswered past the read's time limit shows as "can't read its key". Unlock the keyring and start a call (or
 <code>pointe restart</code>) before you save the key again.</p>
-<p><strong>With no keyring</strong> (a server with no desktop, CI), give the key in the environment of the one command that starts
-Pointe, from your own secret store:</p>
+<p><strong>With no keyring</strong> (a server with no desktop, a hub that starts at boot with nobody logged in), keep the key in
+Pointe's key file, readable only by you:</p>
+<div class="dx-code"><pre><code>pointe key gemini --file</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It asks the same way and saves it in <code>~/.config/pointe/keys.env</code> (<code>0600</code>); Pointe refuses the file if anybody else can
+read or change it. Where a working keyring is there, <code>--file</code> refuses and points to <code>pointe key &lt;vendor&gt;</code>. <a href="../keep-running/#keys-on-a-box-nobody-logs-in-to">Keep Pointe running</a> has its rules. Or give the
+key in the environment of the one command that starts Pointe, from your own secret store:</p>
 <div class="dx-code"><pre><code>GOOGLE_API_KEY=&quot;$(&lt;command that prints it&gt;)&quot; pointe restart</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
-<p>The environment wins over the keyring. Do not put a key in a file, in <code>~/.bashrc</code>, or in an <code>export</code> that every program
-inherits. The variables are <code>GOOGLE_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>SONIOX_API_KEY</code> and
-<code>ELEVENLABS_API_KEY</code>. Pointe passes none of them to the programs it starts.</p>
+<p>The environment wins over the key file, and the key file over the keyring. Do not put a key in <code>~/.bashrc</code>, in another
+file of your own, or in an <code>export</code> that every program inherits. The variables are <code>GOOGLE_API_KEY</code>,
+<code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>SONIOX_API_KEY</code> and <code>ELEVENLABS_API_KEY</code>. Pointe passes none of them to the
+programs it starts.</p>
 <h2 id="where-you-talk">Where you talk</h2>
 <p>The hub needs no microphone of its own. You talk from one of these:</p>
 <ul>
@@ -354,15 +361,19 @@ screens, what each person hears and the limits: <a href="../multi-machine/#a-sha
   (<a href="../lid-and-home/#what-pointe-keeps-awake">Lid closed, and a Mac at home</a>).</p>
 </li>
 <li>
-<p><strong>Nothing starts at login.</strong> <code>pointe open</code> or <code>/pointe:voice</code> starts the hub when needed.</p>
+<p><strong>Keeping it running is a step.</strong> <code>pointe service install</code> makes it a systemd user service: started at login (at
+  boot too, with lingering on) and again after a crash (<a href="../keep-running/">Keep Pointe running</a>). Without it, <code>pointe
+  open</code> or <code>/pointe:voice</code> starts the hub when needed, and nothing starts it after a reboot.</p>
 </li>
-<li><strong>No reopening a recent session.</strong> Add sessions on a Linux hub joins sessions that are open; it does not offer to
+<li>
+<p><strong>No reopening a recent session.</strong> Add sessions on a Linux hub joins sessions that are open; it does not offer to
   reopen one from this week, as a Mac does. Run <code>claude --resume</code> in the session's folder yourself:
-  with Join every Claude Code session on (the default), it joins by itself.</li>
+  with Join every Claude Code session on (the default), it joins by itself.</p>
+</li>
 </ul>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/linux.md">docs/linux.md</a> in the repository.</p>
-<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../mac-app/"><span class="pg-small">Previous</span>The Mac app</a><a class="dx-next" href="../phone/"><span class="pg-small">Next</span>Connect your phone</a></nav>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../mac-app/"><span class="pg-small">Previous</span>The Mac app</a><a class="dx-next" href="../keep-running/"><span class="pg-small">Next</span>Keep Pointe running</a></nav>
 </main>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>

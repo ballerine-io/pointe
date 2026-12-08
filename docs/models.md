@@ -80,8 +80,9 @@ add-generic-password -U -s pointe.gemini-api-key -a "<user name>" -w "<the key>"
 Not `security add-generic-password ... -w` with `-w` last: its password prompt keeps only the first 128 characters, and
 some keys are longer. `pointe key check gemini` tells whether the saved key works.
 
-Keys reach only the daemon, and only when a role in use needs them. Never put a key in a file, in a command's
-arguments, or in a chat with an agent. What leaves your Mac, by role: [SECURITY.md](../SECURITY.md#what-leaves-your-machine).
+Keys reach only the daemon, and only when a role in use needs them. Never put a key in a file of your own, in a
+command's arguments, or in a chat with an agent (a Linux hub nobody logs in to keeps it in Pointe's `0600` key file:
+[Keep Pointe running](keep-running.md#keys-on-a-box-nobody-logs-in-to)). What leaves your Mac, by role: [SECURITY.md](../SECURITY.md#what-leaves-your-machine).
 
 ## Choosing models by hand
 

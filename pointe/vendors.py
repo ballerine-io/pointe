@@ -6,7 +6,7 @@
     CLAUDE_VOICE_MOUTH=vendor:model[:voice]   text to speech
 
 Or the same names, in lower case, in ~/.claude-voice/config.json. "local" runs Whisper, Kokoro and any OpenAI-compatible server. CLAUDE_VOICE_OPENAI_URL (or "openai_url") points the OpenAI text models at another host, such as Azure OpenAI. bin/voice-doctor shows what runs. Unset, each role takes the first vendor in its order whose key exists. Keys come from the environment or, on macOS, the
-Keychain item named here, and reach this process only when a role in use needs them.
+Keychain item named here (on Linux the key file, keyfile.py, then the login keyring), and reach this process only when a role in use needs them.
 """
 
 import no_telemetry  # noqa: F401  (first: before anything loads onnxruntime)
@@ -28,6 +28,7 @@ from loguru import logger
 
 import assets
 import childenv
+import keyfile
 import setups
 
 KEYS = {
@@ -65,7 +66,7 @@ FOR_CLAUDE_CODE = {name: os.environ.pop(name) for name in SDK_ROUTING_ENVS if na
 ANTHROPIC_URL = "https://api.anthropic.com"
 OPENAI_URL = "https://api.openai.com/v1"
 GEMINI_URL = "https://generativelanguage.googleapis.com/"
-# Keys read from the Keychain (the Secret Service on Linux), in this process's memory only: never in os.environ, so nothing it starts inherits one.
+# Keys read from the Keychain (on Linux the key file or the Secret Service), in this process's memory only: never in os.environ, so nothing it starts inherits one.
 # vendor -> (the item it came from, the key)
 _found: dict[str, tuple[str, str]] = {}
 # First available wins. The order is the result of bench/results; see README, "Benchmarks".
@@ -135,6 +136,10 @@ def _stored(vendor: str, keep: bool = True) -> str | None:
     value = os.environ.get(env) or os.environ.get(ENV_ALIASES.get(vendor, ""))
     if value:
         return value
+    if sys.platform != "darwin" and (value := from_key_file(vendor)):  # a headless hub's keys (keyfile.py)
+        if keep:
+            _found[vendor] = (keyfile.NAME, value)
+        return value
     # The pre-release names are a Mac Keychain history: on Linux another tool may own an item called `gemini-api-key`.
     own_only = (vendor == "openai" and openai_url()) or sys.platform != "darwin"
     names = (item,) if own_only else (item, LEGACY_ITEMS[vendor])
@@ -176,13 +181,37 @@ def from_secret_service(name: str, timeout: float = 5) -> str | None:
     """Linux's Keychain: the freedesktop Secret Service item whose attribute `service` is `name`, read with libsecret's
     `secret-tool`, or None. None too when secret-tool is missing or no Secret Service answers (a server with no desktop
     login): the key then comes from the environment. A locked keyring may ask its owner to unlock it; past `timeout`
-    this gives up rather than hold the daemon."""
+    this gives up rather than hold the daemon. With no session bus (a service with nobody logged in, SSH) there is no
+    keyring to ask: secret-tool would try to start a bus of its own, so it is not run."""
     tool = shutil.which("secret-tool")
-    if tool is None:
+    if tool is None or not session_bus():
         return None
     got = subprocess.run([tool, "lookup", "service", name], capture_output=True, text=True, timeout=timeout,
                          env=childenv.child_env())
     return (got.stdout.strip() or None) if got.returncode == 0 else None
+
+
+def session_bus() -> bool:
+    """A D-Bus session bus this process can reach, where the Secret Service would answer: named in the environment, or
+    the user bus systemd keeps at $XDG_RUNTIME_DIR/bus."""
+    if os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return True
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    return bool(runtime) and os.path.exists(os.path.join(runtime, "bus"))
+
+
+_refused_file: set[str] = set()
+
+
+def from_key_file(vendor: str) -> str | None:
+    """The vendor's key from the key file (keyfile.py), or None. A file others could read is refused, said once in the
+    log by its reason, never its content."""
+    env, _ = KEYS[vendor]
+    found, why = keyfile.read()
+    if why is not None and why not in _refused_file:
+        _refused_file.add(why)
+        logger.warning(f"Not reading {keyfile.path()}: {why}")
+    return found.get(env) or found.get(ENV_ALIASES.get(vendor, "")) or None
 
 
 def from_store(name: str, timeout: float = 5) -> str | None:

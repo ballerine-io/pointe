@@ -5,6 +5,9 @@
                                   live call (asks again when it is refused), saves it, and restarts Pointe if it runs
         --no-open                 without opening the vendor's page
         --no-restart              without restarting Pointe (the caller does it)
+        --file                    Linux with no usable keyring: into the key file, ~/.config/pointe/keys.env (0600), for a
+                                  box such as a hub kept running by pointe service install. Refused where the login
+                                  keyring stores and reads back (a throwaway item, cleared): use it there
     pointe key check <vendor>     one tiny live call with the saved key: works, refused, or unreachable
 
 
@@ -14,17 +17,20 @@ who do not use a terminal: Claude Code can run this for them.
 
 On Linux the terminal asks, with hidden typing, and the key goes to the login keyring through the freedesktop Secret
 Service (libsecret's `secret-tool`, on its standard input). Where no Secret Service runs, nothing is saved: the words say
-which variable to set for the one command that starts Pointe instead (docs/linux.md).
+to save it in the key file instead (`--file`, keyfile.py), or which variable to set for the one command that starts
+Pointe (docs/linux.md).
 """
 
 import getpass
 import os
+import secrets
 import subprocess
 import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
 import childenv  # noqa: E402
+import keyfile  # noqa: E402
 import vendors  # noqa: E402
 from vendors import KEYS  # noqa: E402
 
@@ -174,6 +180,8 @@ def save_linux(item: str, secret: str) -> str | None:
     tool = vendors.shutil.which("secret-tool")
     if tool is None:
         return NO_SECRET_TOOL
+    if not vendors.session_bus():
+        return NO_SECRET_SERVICE
     try:
         got = subprocess.run([tool, "store", f"--label=Pointe: {item}", "service", item,
                               "account", os.environ.get("USER", "pointe"), "application", "pointe"],
@@ -188,6 +196,31 @@ def save_linux(item: str, secret: str) -> str | None:
     if saved != secret:
         return "the keyring gave back a different key from the one pasted"
     return None
+
+
+PROBE = "pointe.keyring-check"  # a throwaway item: stored, read back and cleared to tell whether the keyring works
+
+
+def keyring_usable() -> bool:
+    """A login keyring `pointe key` can save in: a session bus, secret-tool, and the default collection storing and
+    giving back a throwaway value (then cleared). A locked keyring, or none behind the bus, is not usable: there the
+    key file (--file) is the way. Never True on a Mac, whose Keychain is another path."""
+    tool = vendors.shutil.which("secret-tool")
+    if on_a_mac() or tool is None or not vendors.session_bus():
+        return False
+    value = secrets.token_hex(16)
+    try:
+        stored = subprocess.run([tool, "store", "--label=Pointe: keyring check", "service", PROBE], input=value.encode(),
+                                capture_output=True, timeout=10, env=childenv.child_env())
+        got = subprocess.run([tool, "lookup", "service", PROBE], capture_output=True, timeout=10, env=childenv.child_env())
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    finally:
+        try:
+            subprocess.run([tool, "clear", "service", PROBE], capture_output=True, timeout=10, env=childenv.child_env())
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return stored.returncode == 0 and got.returncode == 0 and got.stdout.decode(errors="replace").strip() == value
 
 
 # The audio-only vendors have no text model: a list of their models is the smallest call their key must authorise.
@@ -279,10 +312,17 @@ def main(argv: list[str]) -> int:
         return 0 if ok else 1
     flags = [a for a in argv if a.startswith("--")]
     names = [a for a in argv if not a.startswith("--")]
-    if len(names) != 1 or names[0] not in KEYS or not set(flags) <= {"--no-open", "--no-restart"}:
-        print(f"usage: pointe key {'|'.join(KEYS)} [--no-open] [--no-restart], or pointe key check <vendor>")
+    if len(names) != 1 or names[0] not in KEYS or not set(flags) <= {"--no-open", "--no-restart", "--file"}:
+        print(f"usage: pointe key {'|'.join(KEYS)} [--no-open] [--no-restart] [--file], or pointe key check <vendor>")
         return 2
     vendor = names[0]
+    to_file = "--file" in flags
+    if to_file and on_a_mac():
+        print("On a Mac the key goes to the Keychain: pointe key " + vendor + ", without --file.")
+        return 2
+    if to_file and keyring_usable():
+        print(f"This machine has a keyring: run `pointe key {vendor}` to store it there.")
+        return 1
     if "--no-open" not in flags:
         open_page(vendor)
     if not on_a_mac() and not sys.stdin.isatty():
@@ -300,15 +340,20 @@ def main(argv: list[str]) -> int:
             break
         refused = True  # the same window again, saying why
     item = KEYS[vendor][1]
-    if failed := save(item, secret):
+    if to_file:
+        if failed := keyfile.save(KEYS[vendor][0], secret):
+            print(f"Could not save the {LABEL[vendor]} key in {keyfile.path()}: {failed}.")
+            return 1
+    elif failed := save(item, secret):
         if on_a_mac():
             print(f"Could not save the {LABEL[vendor]} key in the Keychain (item {item}): {failed}. Copy the key again "
                   f"and run pointe key {vendor}.")
         else:
             env = KEYS[vendor][0]
-            print(f"Could not save the {LABEL[vendor]} key in your login keyring: {failed}. Without a keyring, give it to "
-                  f"Pointe for one start only, from your own secret store: {env}=\"$(<your command that prints it>)\" "
-                  f"pointe restart. Never put it in a file or your shell's startup file (docs/linux.md).")
+            print(f"Could not save the {LABEL[vendor]} key in your login keyring: {failed}. Without a keyring, save it in "
+                  f"Pointe's key file, readable only by you: pointe key {vendor} --file. Or give it to Pointe for one "
+                  f"start only, from your own secret store: {env}=\"$(<your command that prints it>)\" pointe restart. "
+                  f"Never put it in your shell's startup file (docs/linux.md).")
         return 1
     state = os.environ.get("CLAUDE_VOICE_STATE") or os.path.join(os.path.expanduser("~"), ".claude-voice")
     try:
@@ -316,7 +361,7 @@ def main(argv: list[str]) -> int:
     except FileNotFoundError:
         pass
     works = f"The {LABEL[vendor]} key works" if ok else f"Saved the {LABEL[vendor]} key, but it could not be checked ({said})"
-    where = store_name()
+    where = f"{keyfile.path()}, readable only by you" if to_file else store_name()
     if "--no-restart" in flags or not running():
         print(f"{works}. It is saved in {where}.")
         return 0

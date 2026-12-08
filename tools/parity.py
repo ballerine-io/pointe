@@ -618,7 +618,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           mac=[r"SMAppService"], web=MAC_SHELL, ios=MAC_SHELL),
         F("mac.keep", "Keep Pointe running: launchd starts it at login and again if it dies, on by default, with a switch and macOS's approval",
           mac=[r"service: SMAppService \{ SMAppService\.agent\(", ident("settings.keepRunning"), ident("keepRunningNotice")], web=MAC_SHELL, ios=MAC_SHELL,
-          linux="not yet on a Linux hub: a systemd --user unit running `pointe serve` is the counterpart (docs/design/mac-login-item.md)"),
+          linux="a command on a Linux hub, not a control on its page: `pointe service install`, a systemd user unit running `pointe serve`, started again 30 s after it dies (docs/keep-running.md)"),
         F("mac.daemon", "Find, start and restart Pointe on this Mac; say when versions differ",
           mac=[r"func startDaemon\(", r"func restartDaemon\("], web=NO_DAEMON_NO_PAGE, ios="the phone reaches a Mac that already runs Pointe"),
         F("keys.status", "Which roles the keys fill: a key no role needs is Optional, an empty role names the one key to add",
@@ -740,6 +740,12 @@ LINUX_BRANCHES: dict[str, Branch] = {
     "uninstall.py:_store": B("path", SETUP_ONLY + "; the keys are in the login keyring, and the words say so"),
     "footprint.py:key_items": B("path", SETUP_ONLY + "; they are called keyring items"),
     "footprint.py:launch_agent_loaded": B("path", SETUP_ONLY + "; there is no launchd agent to list (mac.keep)"),
+    "service.py:install": B("path", "`pointe service install` writes and enables a systemd user unit that runs `pointe serve`; "
+                            "on a Mac it points to the Mac app's switch", "mac.keep"),
+    "service.py:status": B("path", "`pointe service status` reads systemd's view of the unit, lingering and the key file; on a "
+                           "Mac, launchd's view of the Mac app's agent", "mac.keep"),
+    "service.py:uninstall": B("path", "`pointe service uninstall` stops and removes the unit; on a Mac it points to the Mac "
+                              "app's switch", "mac.keep"),
     "uninstall.py:main": B("path", SETUP_ONLY + "; no Mac app, so no login items to unregister and no System Settings step"),
 }
 

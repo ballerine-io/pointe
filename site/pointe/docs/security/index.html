@@ -54,6 +54,7 @@
 <li><a href="../install/">Install Pointe</a></li>
 <li><a href="../mac-app/">The Mac app</a></li>
 <li><a href="../linux/">A Linux hub</a></li>
+<li><a href="../keep-running/">Keep Pointe running</a></li>
 </ul>
 <p class="dx-nav-h">Connect your phone</p>
 <ul>
@@ -950,6 +951,18 @@ model, and again on what it writes. No briefing is spoken during a meeting or br
 <li>
 <p>Keys come from the environment or the macOS Keychain, and reach the daemon only. A key read from the Keychain stays in
   the daemon's memory, never in its environment.</p>
+</li>
+<li>
+<p><strong>On Linux</strong>, from the environment, then the key file, then the login keyring (the Secret Service, asked only when a
+  session bus is there). The key file, <code>~/.config/pointe/keys.env</code>, is only for a machine with no usable keyring: no session bus, or a
+  keyring that is locked or absent, as on a hub nobody logs in to after a reboot (<a href="../keep-running/#keys-on-a-box-nobody-logs-in-to">Keep Pointe
+  running</a>). <code>pointe key &lt;vendor&gt; --file</code> refuses where the
+  login keyring stores and reads back a throwaway item (cleared at once), and says to use <code>pointe key &lt;vendor&gt;</code>; else it
+  writes it <code>0600</code> in a <code>0700</code> folder, renamed into place; Pointe reads it only when it is a plain
+  file of this account that nobody else can read or change, its folder too, and logs the reason, never the content,
+  when it refuses one (<code>pointe/keyfile.py</code>, <code>tests/test_keyfile.py</code>). It is plain text on disk: it keeps the keys from
+  other accounts, not from a program running as you, which could read the unlocked keyring as well. The systemd unit
+  <code>pointe service install</code> writes holds no key, and nothing in <code>pointe service</code> prints one.</p>
 </li>
 <li>
 <p>No program Pointe starts receives them: not <code>claude agents</code>, <code>git</code>, OpenCode, the local text-model server or any other

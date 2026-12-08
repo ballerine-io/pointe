@@ -107,12 +107,14 @@ and be restarted every 30 s.
 - A Mac without the app has no agent: launchd items from `SMAppService` belong to an app bundle. `pointe` could write
   `~/Library/LaunchAgents/io.ballerine.pointe.daemon.plist` itself later; nothing in `voice-daemon` would change, as it
   asks launchd by label. Not built: the app is the way in for people who want the phone always on.
-- **Linux, not built.** The counterpart is a systemd user unit: `ExecStart=%h/.local/bin/pointe serve`,
-  `Restart=on-failure`, `RestartSec=30`, enabled with `systemctl --user enable --now`, and `loginctl enable-linger`
-  for a headless hub that nobody logs in to (which may need an administrator). `serve`'s exits already mean what
-  systemd's `on-failure` needs. Not trivial enough for this change: `ensure` would need the same hand-off
-  (`systemctl --user is-enabled` / `start`), a `pointe` command to turn it on and off, and linger is a decision for the
-  machine's owner. Tracked as the Linux row of `mac.keep` in the parity matrix.
+- **Linux: built as `pointe service`** ([Keep Pointe running](../keep-running.md), `pointe/service.py`). A systemd
+  user unit, `~/.config/systemd/user/pointe.service`: `ExecStart=~/.local/bin/pointe serve` (the absolute path),
+  `ExecStop=... stop`, `Restart=on-failure`, `RestartSec=30`, enabled with `systemctl --user enable --now`. `serve`'s
+  exits already meant what `on-failure` needs. `KillMode=process`, because the Claude Code sessions Pointe starts in
+  tmux are in the unit's cgroup and must outlive a restart of Pointe. `ensure` hands a start to it as it does to
+  launchd (`systemctl --user is-enabled` / `start`, `POINTE_SYSTEMD_UNIT` in the tests). Lingering stays the machine
+  by design: install says whether it is on and the command, and never runs it. A hub nobody logs in to has a
+  locked login keyring, so its keys come from a `0600` key file (`pointe key <vendor> --file`, `pointe/keyfile.py`).
 
 ## The phone's other dependency: the Twingate connector
 

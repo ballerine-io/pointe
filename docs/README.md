@@ -10,6 +10,8 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
 - [Install](install.md): what Pointe installs, the free and cheap ways in, and how to remove it.
 - [The Mac app](mac-app.md): the call in the menu bar and a native window.
 - [Linux](linux.md): a Linux machine as the hub, keys in the login keyring, reaching it, and who can connect.
+- [Keep Pointe running](keep-running.md): `pointe service` on Linux (a systemd user unit, lingering, the key file
+  for a box nobody logs in to), and the Mac app's Keep Pointe running.
 - [Compared to other tools](comparison.md): the tools that reach your agents from the phone, the voices built into an agent, and where Pointe differs.
 - [Limits](limits.md): what does not work yet, and what was not measured.
 

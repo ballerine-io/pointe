@@ -368,7 +368,7 @@ A feature a surface cannot have, and why. Everything else is on all four.
 | Open at login | Linux hub | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
 | Keep Pointe running: launchd starts it at login and again if it dies, on by default, with a switch and macOS's approval | Page | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
 | Keep Pointe running: launchd starts it at login and again if it dies, on by default, with a switch and macOS's approval | iPhone | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
-| Keep Pointe running: launchd starts it at login and again if it dies, on by default, with a switch and macOS's approval | Linux hub | not yet on a Linux hub: a systemd --user unit running `pointe serve` is the counterpart (docs/design/mac-login-item.md) |
+| Keep Pointe running: launchd starts it at login and again if it dies, on by default, with a switch and macOS's approval | Linux hub | a command on a Linux hub, not a control on its page: `pointe service install`, a systemd user unit running `pointe serve`, started again 30 s after it dies (docs/keep-running.md) |
 | Find, start and restart Pointe on this Mac; say when versions differ | Page | the page exists only while the daemon runs, so there is nothing to start, find or demo from it |
 | Find, start and restart Pointe on this Mac; say when versions differ | iPhone | the phone reaches a Mac that already runs Pointe |
 | Find, start and restart Pointe on this Mac; say when versions differ | Linux hub | the page exists only while the daemon runs, so there is nothing to start, find or demo from it |
@@ -435,6 +435,9 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `pair.py:_wifi` | path | `pair.show` | Same network listens on the private address of the default route (wired or Wi-Fi) |
 | `pair.py:main` | path | `pair.show` | Twingate through a Docker-bridged connector gets the --listen docker hint |
 | `phone_check.py:<module>` | path | `pair.show` | the route check and `pointe doctor` say "this computer", not "this Mac", and the connector hint is `docker start` or Twingate's Linux package, not `colima start` |
+| `service.py:install` | path | `mac.keep` | `pointe service install` writes and enables a systemd user unit that runs `pointe serve`; on a Mac it points to the Mac app's switch |
+| `service.py:status` | path | `mac.keep` | `pointe service status` reads systemd's view of the unit, lingering and the key file; on a Mac, launchd's view of the Mac app's agent |
+| `service.py:uninstall` | path | `mac.keep` | `pointe service uninstall` stops and removes the unit; on a Mac it points to the Mac app's switch |
 | `sinks.py:Keychain.forget` | path | none | a sink's secret taken off is deleted from the Secret Service (secret-tool), not the Keychain |
 | `sinks.py:Sinks.view` | limit | `alerts.sinks` | a Linux hub cannot read its idle time, so it sends even while you are at it, and the card says so; secrets are in the login keyring |
 | `sinks.py:_lookup` | path | none | a sink's secret is read with secret-tool; a failure with nothing on stderr is "not there", any other failure is tried again |

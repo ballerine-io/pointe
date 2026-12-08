@@ -47,6 +47,8 @@ def linux(tmp_path, monkeypatch):
     monkeypatch.setenv("FAKE_KEYRING", str(keyring))
     monkeypatch.setenv("PATH", f"{fake}:/usr/bin:/bin")
     monkeypatch.setenv("USER", "avi")
+    monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", f"unix:path={tmp_path}/bus")  # secret-tool is asked only with a bus
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))  # no key file but a test's own
     for env in vendors.KEY_ENVS:
         monkeypatch.delenv(env, raising=False)
     monkeypatch.setattr(vendors.sys, "platform", "linux")
@@ -166,3 +168,32 @@ def test_uninstall_finds_and_forgets_a_linux_key_by_name(linux, monkeypatch):
     assert uninstall.remove(uninstall.Item("x", keychain="pointe.gemini-api-key")) == "done"
     assert linux.items() == {}
     assert SECRET not in linux.argv()
+
+
+def test_with_no_session_bus_secret_tool_is_never_run(linux, monkeypatch, tmp_path):
+    """A service started with nobody logged in, or SSH: no bus, no keyring to ask. secret-tool would try to start a bus."""
+    monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))  # no `bus` in it
+    assert vendors.key("gemini") is None
+    assert keys.save("pointe.gemini-api-key", SECRET) == keys.NO_SECRET_SERVICE
+    assert linux.argv() == ""
+    (tmp_path / "bus").touch()  # systemd's user bus
+    assert vendors.session_bus()
+
+
+def test_a_keyring_that_stores_and_reads_back_is_usable_and_the_check_leaves_nothing(linux):
+    assert keys.keyring_usable() is True
+    assert linux.items() == {}  # the probe item is cleared
+    assert "store" in linux.argv() and "lookup" in linux.argv() and "clear" in linux.argv()
+
+
+def test_a_bus_with_a_locked_or_absent_keyring_is_not_usable(linux, monkeypatch):
+    monkeypatch.setenv("FAKE_NO_SERVICE", "1")  # secret-tool answers, the keyring does not store
+    assert keys.keyring_usable() is False
+
+
+def test_pointe_key_file_with_a_working_keyring_names_the_keyring_command(linux, monkeypatch, capsys):
+    monkeypatch.setattr(keys.sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(keys.getpass, "getpass", lambda prompt: pytest.fail("refused before asking"))
+    assert keys.main(["gemini", "--file", "--no-open"]) == 1
+    assert "This machine has a keyring: run `pointe key gemini` to store it there." in capsys.readouterr().out

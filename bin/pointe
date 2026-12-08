@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|when|handoffs|memory|log|context|pair|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
+# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|when|handoffs|memory|log|context|pair|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|service|update|uninstall [args]
 unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
@@ -27,7 +27,8 @@ usage() {
     log)       echo "pointe log: the last lines of what Pointe heard, said and did." ;;
     context)   echo "pointe context: what Pointe knows about a session." ;;
     stop)      echo "pointe stop: end the call and stop Pointe." ;;
-    serve)     echo "pointe serve: run Pointe in the foreground until it stops. launchd runs it for the Mac app's Keep Pointe running." ;;
+    serve)     echo "pointe serve: run Pointe in the foreground until it stops. launchd runs it for the Mac app's Keep Pointe running, systemd for pointe service." ;;
+    service)   echo "pointe service install | uninstall | status: keep Pointe running across log outs, crashes and reboots. Linux: a systemd user unit; a Mac: the Mac app's Keep Pointe running, which status shows." ;;
     restart)   echo "pointe restart: start Pointe again, on new keys or a new setup. A running Pointe is stopped only once the new setup can start." ;;
     uninstall) echo "pointe uninstall: remove Pointe, asking about your keys and settings first." ;;
     update)    echo "pointe update [--yes]: the standalone install: the newest release, checked against its SHA-256, and its Claude Code plugin with it. A plugin added from GitHub updates through Claude Code." ;;
@@ -41,7 +42,7 @@ usage() {
     labs)      echo "pointe labs | labs on|off meeting|people|challenge: Settings, Labs from a terminal; for a computer with no screen of its own, or a page opened from elsewhere." ;;
     share)     echo "pointe share SESSION [--private | --shared]: keep a session to yourself, or share it with the people on this machine again." ;;
     notify)    echo "pointe notify test: send a test message through each sink that is on (ntfy, Telegram, webhook; Settings, Alerts)." ;;
-    key)       echo "pointe key <vendor> [--no-restart] | key check <vendor>: save a key in the Keychain, checked first." ;;
+    key)       echo "pointe key <vendor> [--no-restart] [--file] | key check <vendor>: save a key in the Keychain (Linux: the login keyring, or with --file the key file a service reads), checked first." ;;
     setup)     echo "pointe setup [<id> | codex | opencode]: in a terminal, the guided first setup (one question, your key, your first call); <id> chooses a setup; codex and opencode set those up for the voice. Without a terminal, or once set up, it lists the setups." ;;
     join)      echo "pointe join <agent>: add an OpenCode or Codex session to the voice." ;;
     leave)     echo "pointe leave <agent>: take it off the voice." ;;
@@ -66,7 +67,8 @@ case "$cmd" in
   log)     exec "$BIN/voice-log" "$@" ;;
   context) exec "$BIN/voice-context" "$@" ;;
   stop)    exec "$BIN/voice-daemon" stop ;;
-  serve)   exec "$BIN/voice-daemon" serve ;;  # the Mac app's launch agent (apps/macos/LaunchAgents)
+  serve)   exec "$BIN/voice-daemon" serve ;;  # the Mac app's launch agent (apps/macos/LaunchAgents), pointe service's unit
+  service) exec python3 -I "$BIN/../pointe/service.py" "$@" ;;  # standard library only: a systemd user unit, or the Mac app's agent
   restart) # after a key or setup change. A running Pointe with a voice is stopped only once the new setup can talk: a
            # missing or refused key keeps the call up, and the words say what to fix. One without a voice (no-voice, its
            # Add a voice line) has nothing to keep: it restarts, and a start without a key is a step.
@@ -169,7 +171,7 @@ Sessions     pointe join <agent>    add an OpenCode or Codex session (Claude Cod
              pointe open            open the page
              pointe restart         start Pointe again, on new keys or a new setup
              pointe stop            end the call and stop Pointe
-More         pair · apps · local · hub · people · share · labs · node · machine · agent · notify · mcp · talk · log · context · status · version · update · footprint · uninstall
+More         pair · apps · local · hub · people · share · labs · node · machine · agent · notify · mcp · talk · log · context · status · service · version · update · footprint · uninstall
 In Claude Code: /pointe:setup, /pointe:voice, /pointe:stop
 HELP
            exit 0 ;;

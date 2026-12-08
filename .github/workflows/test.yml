@@ -78,7 +78,7 @@ jobs:
   # offline tests above.
   linux-hub:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
@@ -164,6 +164,85 @@ jobs:
         env:
           CLAUDE_VOICE_DAEMON_PORT: "7871"
         run: ~/.pointe/9.9.9/bin/voice-daemon stop || true
+      # docs/keep-running.md: `pointe service` under the runner's own user systemd, with lingering on, as on a hub nobody
+      # logs in to. Its key comes from the key file only (synthetic, never sent: the key check is skipped and no call
+      # starts). systemd starts it, starts it again after the daemon is killed, leaves it stopped after pointe stop,
+      # takes pointe restart, and brings it back after the user's systemd restarts (a log out and in); uninstall then
+      # leaves no unit and nothing running.
+      - name: Kept running by systemd (pointe service), its key from the key file
+        env:
+          CLAUDE_VOICE_SKIP_KEY_CHECK: "1"
+        run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          for _ in $(seq 1 60); do systemctl --user show --property=Version >/dev/null 2>&1 && break; sleep 0.5; done
+          systemctl --user show --property=Version
+          mkdir -p -m 700 ~/.config/pointe
+          ( umask 077; printf 'GOOGLE_API_KEY=%s\n' synthetic-ci-service-not-a-key > ~/.config/pointe/keys.env )
+          P=~/.local/bin/pointe
+          fail() { echo "FAIL: $*" >&2; exit 1; }
+          health() { curl -sf -m 2 -o /dev/null http://127.0.0.1:7860/voice/health; }
+          until_up() { for _ in $(seq 1 240); do health && return 0; sleep 0.5; done; fail "Pointe did not answer"; }
+          listener() { ~/.pointe/9.9.9/bin/voice-listeners pids 7860 | head -1; }
+          in_unit() { local pid; pid="$(listener)"; grep -q 'pointe\.service' "/proc/$pid/cgroup" || fail "pid $pid is not in pointe.service: $(cat "/proc/$pid/cgroup")"; }
+          "$P" service install | tee "$RUNNER_TEMP/svc-install.txt"
+          grep -q "^Installed: ~/.config/systemd/user/pointe.service" "$RUNNER_TEMP/svc-install.txt"
+          grep -q "lingering is on" "$RUNNER_TEMP/svc-install.txt"
+          until_up
+          in_unit
+          "$P" service status | tee "$RUNNER_TEMP/svc-status.txt"
+          grep -q "^Keep Pointe running: on. systemd (your user) runs pointe.service: active (running)" "$RUNNER_TEMP/svc-status.txt"
+          grep -q "holds GOOGLE_API_KEY" "$RUNNER_TEMP/svc-status.txt"
+          grep -rq synthetic-ci-service "$RUNNER_TEMP"/svc-*.txt ~/.config/systemd/user/pointe.service && fail "a key in the output or the unit"
+          # the key reached the daemon from the file, and is in no environment: not systemd's, not the daemon's
+          systemctl --user show-environment | grep -q GOOGLE_API_KEY && fail "a key in systemd's environment"
+          tr '\0' '\n' < "/proc/$(listener)/environ" | grep -q GOOGLE_API_KEY && fail "a key in the daemon's environment"
+          curl -s --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.claude-voice/token)") http://127.0.0.1:7860/voice/status \
+            | python3 -c 'import json, sys; s = json.load(sys.stdin); assert not s.get("no_voice"), s.get("no_voice")'
+          echo "::group::killed: systemd starts it again"
+          OLD="$(listener)"
+          kill -9 "$OLD"
+          for _ in $(seq 1 180); do NEW="$(listener)"; [ -n "$NEW" ] && [ "$NEW" != "$OLD" ] && health && break; sleep 0.5; done
+          health || fail "not back after it was killed"
+          [ "$(listener)" != "$OLD" ] || fail "the same process"
+          in_unit
+          [ "$(systemctl --user show pointe.service --property=NRestarts --value)" -ge 1 ] || fail "systemd did not restart it"
+          echo "::endgroup::"
+          echo "::group::pointe stop: it stays stopped past RestartSec"
+          "$P" stop
+          sleep 40
+          health && fail "it answers after pointe stop"
+          systemctl --user is-active --quiet pointe.service && fail "the unit is active after pointe stop"
+          echo "::endgroup::"
+          echo "::group::pointe restart: through systemd"
+          "$P" restart
+          until_up
+          in_unit
+          echo "::endgroup::"
+          echo "::group::the user's systemd restarts (a log out and in): Pointe is back"
+          sudo systemctl restart "user@$(id -u).service"
+          for _ in $(seq 1 60); do systemctl --user show --property=Version >/dev/null 2>&1 && break; sleep 0.5; done
+          until_up
+          in_unit
+          echo "::endgroup::"
+          ~/.pointe/9.9.9/.venv/bin/python -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import footprint
+          own = [i.what for i in footprint.plan(keys=False)["own"]]; print("\n".join(own))
+          assert any("pointe.service" in w for w in own), own' ~/.pointe/9.9.9/pointe
+          "$P" service uninstall | tee "$RUNNER_TEMP/svc-uninstall.txt"
+          grep -q "^Removed pointe.service." "$RUNNER_TEMP/svc-uninstall.txt"
+          sleep 2
+          health && fail "it answers after uninstall"
+          [ -e ~/.config/systemd/user/pointe.service ] && fail "the unit is still there"
+          [ -L ~/.config/systemd/user/default.target.wants/pointe.service ] && fail "the WantedBy link is still there"
+          systemctl --user cat pointe.service >/dev/null 2>&1 && fail "systemd still knows the unit"
+          "$P" service status > "$RUNNER_TEMP/svc-after.txt" && fail "status says on after uninstall"
+          grep -q "^Keep Pointe running: off" "$RUNNER_TEMP/svc-after.txt"
+      - name: Its logs
+        if: ${{ !cancelled() }}
+        run: |
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          journalctl --user -u pointe.service --no-pager -n 200 || true
+          cat ~/.claude-voice/keep-running.log 2>/dev/null || true
   # The Linux hub end to end (tests/e2e/linux_hub/driver.py): the release install.sh installs runs as a hub with fake
   # vendors (no key, nothing leaves the runner), and its page in headless Chrome calls it, invites a node that joins with
   # `pointe node join`, sees two fake Claude Code sessions join, sends to both, answers prompts of the real permission

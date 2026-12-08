@@ -5,7 +5,7 @@
     pointe uninstall --yes            remove Pointe's own files, the plugin and the standalone install without asking
     pointe uninstall --delete-keys    also Pointe's keys and credentials in the Keychain (never without this or a yes to its own question)
 
-Three groups, each with its own question: Pointe's own files, the plugin and the standalone install (~/.pointe); Pointe's keys and credentials in the Keychain (the login keyring on Linux); and things
+Three groups, each with its own question: Pointe's own files, the plugin and the standalone install (~/.pointe); Pointe's keys and credentials in the Keychain (on Linux the login keyring, and the key file `pointe key --file` wrote); and things
 another tool may share (the Keychain items under the plain names pre-release builds of Pointe used, and the model downloads in the
 shared Hugging Face cache). uv stays: other tools use it. Standard library only, so it runs whatever state the plugin's
 Python is in. The list is footprint.plan(): `pointe footprint` shows the same one, and docs/install.md, "What this does to
@@ -28,7 +28,7 @@ from footprint import (KEY_VENDORS, LINK_MARK, MAC_APP_ID, RC_MARK, SINK_ITEMS, 
 
 
 def _store() -> str:
-    return "Keychain" if sys.platform == "darwin" else "login keyring"
+    return "Keychain" if sys.platform == "darwin" else "login keyring and the key file"
 
 
 def _without_alias(text: str) -> str:

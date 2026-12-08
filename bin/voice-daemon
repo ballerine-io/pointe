@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The one shared voice daemon. Usage: voice-daemon ensure|serve|stop|status
 # ensure: start it if it is not running (prints its URL). Sessions then register with it.
-# serve: run it in the foreground, for launchd: the Mac app's "Keep Pointe running" (docs/design/mac-login-item.md).
-#   Exit 0 when it was stopped on purpose or cannot start until something changes (a refused setting, a node), so launchd leaves it;
-#   non-zero when it died, so launchd starts it again.
+# serve: run it in the foreground, for launchd (the Mac app's "Keep Pointe running", docs/design/mac-login-item.md) or
+#   systemd (pointe service install, docs/keep-running.md).
+#   Exit 0 when it was stopped on purpose or cannot start until something changes (a refused setting, a node), so launchd
+#   and systemd leave it; non-zero when it died, so they start it again.
 # capability: serve  (the Mac app registers its launch agent only with a copy that has this line: PluginInstall.canServe)
 unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 set -euo pipefail
@@ -93,25 +94,40 @@ wait_healthy() {
   exit 1
 }
 
-# The Mac app's launch agent (apps/macos/LaunchAgents) runs `serve` for the default state folder and port. While it is
-# loaded, a start goes through it, so launchd is the one parent and restarts the daemon if it dies. POINTE_LAUNCHD_LABEL
-# names another job (the tests), whatever the folder and port.
+# The Mac app's launch agent (apps/macos/LaunchAgents) runs `serve` for the default state folder and port, and so does
+# the systemd user unit `pointe service install` writes on Linux (pointe/service.py). While either is on, a start goes
+# through it, so launchd or systemd is the one parent and restarts the daemon if it dies. POINTE_LAUNCHD_LABEL and
+# POINTE_SYSTEMD_UNIT name another job (the tests), whatever the folder and port.
 JOB="gui/$(id -u)/${POINTE_LAUNCHD_LABEL:-io.ballerine.pointe.daemon}"
+UNIT="${POINTE_SYSTEMD_UNIT:-pointe.service}"
+if [ -n "${POINTE_SYSTEMD_UNIT:-}" ]; then KEEPER=systemd
+elif [ -n "${POINTE_LAUNCHD_LABEL:-}" ]; then KEEPER=launchd
+elif [ "$PORT" = 7860 ] && [ "$(cd "$STATE" && pwd -P)" = "$(cd "$HOME/.claude-voice" 2>/dev/null && pwd -P)" ]; then
+  if [ "$(uname)" = Darwin ]; then KEEPER=launchd; else KEEPER=systemd; fi
+else KEEPER=""; fi
 kept() {
-  [ -n "${POINTE_LAUNCHD_LABEL:-}" ] || { [ "$PORT" = 7860 ] && [ "$(cd "$STATE" && pwd -P)" = "$(cd "$HOME/.claude-voice" 2>/dev/null && pwd -P)" ]; } || return 1
-  command -v launchctl >/dev/null 2>&1 && launchctl print "$JOB" >/dev/null 2>&1
+  case "$KEEPER" in
+    launchd) command -v launchctl >/dev/null 2>&1 && launchctl print "$JOB" >/dev/null 2>&1 ;;
+    systemd) command -v systemctl >/dev/null 2>&1 && systemctl --user is-enabled --quiet "$UNIT" 2>/dev/null ;;
+    *) return 1 ;;
+  esac
+}
+keeper_start() { if [ "$KEEPER" = launchd ]; then launchctl kickstart "$JOB"; else systemctl --user start "$UNIT"; fi; }  # returns once serve runs
+keeper_running() {
+  if [ "$KEEPER" = launchd ]; then launchctl print "$JOB" 2>/dev/null | grep -q 'state = running'
+  else systemctl --user is-active --quiet "$UNIT" 2>/dev/null; fi
 }
 if [ "$MODE" = ensure ] && kept; then
-  running && wait_healthy  # up already: launchd's, or one started before the agent was on (serve waits for it)
-  "$ROOT/bin/link-pointe" --at-start || true  # the agent runs ~/.local/bin/pointe
-  launchctl kickstart "$JOB" >/dev/null 2>&1 || true
+  running && wait_healthy  # up already: the keeper's, or one started before it was on (serve waits for it)
+  "$ROOT/bin/link-pointe" --at-start || true  # the job runs ~/.local/bin/pointe
+  keeper_start >/dev/null 2>&1 || true
   for _ in $(seq 1 2400); do  # 20 minutes, as the start lock below: a first start downloads
     healthy && { echo "$URL"; exit 0; }
-    launchctl print "$JOB" 2>/dev/null | grep -q 'state = running' || break
+    keeper_running || break
     sleep 0.5
   done
   healthy && { echo "$URL"; exit 0; }
-  # launchd's start ended without a daemon (no key, say): a start of its own here says why in words, or starts it.
+  # the keeper's start ended without a daemon (no key, say): a start of its own here says why in words, or starts it.
 fi
 
 if [ "$MODE" = serve ]; then

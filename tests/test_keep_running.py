@@ -43,6 +43,21 @@ esac
 exit 0
 """
 
+# systemd's user manager, as far as voice-daemon asks it (pointe service install's unit, POINTE_SYSTEMD_UNIT): is-enabled
+# while the unit is enabled; start runs the unit's program once, as systemd does for an active unit.
+SYSTEMCTL = """#!/bin/bash
+echo "systemctl $*" >> "$CALLS"
+[ "$1" = --user ] || exit 9
+alive() { [ -f "$JOBDIR/pid" ] && kill -0 "$(cat "$JOBDIR/pid")" 2>/dev/null; }
+case "$2" in
+  is-enabled) [ -f "$JOBDIR/enabled" ] ;;
+  is-active) alive ;;
+  start) [ -f "$JOBDIR/broken" ] && exit 0
+         alive || { nohup "$JOBPROGRAM" serve >/dev/null 2>&1 </dev/null & echo $! > "$JOBDIR/pid"; } ;;
+  *) exit 2 ;;
+esac
+"""
+
 
 @pytest.fixture
 def rig(tmp_path):
@@ -63,7 +78,8 @@ def rig(tmp_path):
         '  --preflight) echo "preflight skip=${CLAUDE_VOICE_SKIP_KEY_CHECK:-}" >> "$CALLS"; exit "${PREFLIGHT_RC:-0}" ;;\n'
         'esac; done\nexit 0\n')
     (fake / "launchctl").write_text(LAUNCHCTL)
-    for f in (*bin_.iterdir(), fake / "uv", fake / "launchctl"):
+    (fake / "systemctl").write_text(SYSTEMCTL)
+    for f in (*bin_.iterdir(), fake / "uv", fake / "launchctl", fake / "systemctl"):
         f.chmod(0o755)
     port, state, jobdir = free_port(), tmp_path / "state", tmp_path / "job"
     jobdir.mkdir()
@@ -218,3 +234,41 @@ def test_a_folder_or_port_of_its_own_never_asks_launchd(rig):
     (rig.jobdir / "loaded").touch()
     assert _run(rig, "ensure").returncode == 0
     assert "launchctl" not in rig.calls.read_text()
+
+
+def _systemd(rig) -> None:
+    """The rig's job as pointe service install's unit instead of the Mac app's launch agent."""
+    del rig.env["POINTE_LAUNCHD_LABEL"]
+    rig.env["POINTE_SYSTEMD_UNIT"] = "test-pointe.service"
+
+
+def test_with_the_unit_enabled_ensure_starts_it_through_systemd(rig):
+    _systemd(rig)
+    (rig.jobdir / "enabled").touch()
+    got = _run(rig, "ensure")
+    assert got.returncode == 0 and got.stdout.strip() == f"http://127.0.0.1:{rig.port}", got.stderr
+    assert "systemctl --user start test-pointe.service" in rig.calls.read_text()
+    job = int((rig.jobdir / "pid").read_text())
+    pid = int((rig.state / "daemon.pid").read_text())
+    assert int(subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True).stdout) == job
+    assert _run(rig, "ensure").returncode == 0 and rig.calls.read_text().count("--user start") == 1  # running: one start
+    assert "launchctl" not in rig.calls.read_text()
+    _run(rig, "stop")  # pointe stop: serve ends with 0, which Restart=on-failure leaves stopped
+    assert _until(lambda: subprocess.run(["kill", "-0", str(job)], capture_output=True).returncode != 0)
+    assert "stopped on purpose" in _log(rig)
+
+
+def test_with_the_unit_enabled_but_failing_ensure_starts_it_itself(rig):
+    _systemd(rig)
+    (rig.jobdir / "enabled").touch()
+    (rig.jobdir / "broken").touch()  # the unit's start ends at once (no key, say)
+    got = _run(rig, "ensure")
+    assert got.returncode == 0, got.stderr
+    assert len(_listeners(rig.port)) == 1
+
+
+def test_with_the_unit_not_enabled_ensure_starts_it_as_before(rig):
+    _systemd(rig)
+    assert _run(rig, "ensure").returncode == 0
+    calls = rig.calls.read_text()
+    assert "systemctl --user is-enabled --quiet test-pointe.service" in calls and "--user start" not in calls

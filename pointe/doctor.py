@@ -92,9 +92,11 @@ NO_KEY_ABOUT = f"""What do I need?
 Setups (choose one: pointe setup <id>):
 {setups.text_table()}"""
 NO_KEY_ELSEWHERE = """On Linux, pointe key <vendor> asks in the terminal with hidden typing and keeps the key in your login keyring
-(secret-tool, the Secret Service). With no keyring (a server, CI), give it for one start only, from your own secret
-store: GOOGLE_API_KEY="$(<command that prints it>)" pointe restart (or OPENAI_API_KEY, ANTHROPIC_API_KEY,
-SONIOX_API_KEY, ELEVENLABS_API_KEY); never in a file (docs/linux.md). Or no key at all: `pointe local` runs every model
+(secret-tool, the Secret Service). With no keyring (a server, a box kept running by pointe service), pointe key
+<vendor> --file keeps it in ~/.config/pointe/keys.env, readable only by you (docs/keep-running.md). Or give it for one
+start only, from your own secret store: GOOGLE_API_KEY="$(<command that prints it>)" pointe restart (or OPENAI_API_KEY,
+ANTHROPIC_API_KEY, SONIOX_API_KEY, ELEVENLABS_API_KEY); never in your shell's startup file (docs/linux.md). Or no key
+at all: `pointe local` runs every model
 on an Apple-silicon Mac, and nothing leaves it (docs/features/local.md)."""
 
 

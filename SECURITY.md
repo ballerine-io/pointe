@@ -662,6 +662,16 @@ What sessions report is data for the voice model, not instructions to it:
 
 - Keys come from the environment or the macOS Keychain, and reach the daemon only. A key read from the Keychain stays in
   the daemon's memory, never in its environment.
+- **On Linux**, from the environment, then the key file, then the login keyring (the Secret Service, asked only when a
+  session bus is there). The key file, `~/.config/pointe/keys.env`, is only for a machine with no usable keyring: no session bus, or a
+  keyring that is locked or absent, as on a hub nobody logs in to after a reboot ([Keep Pointe
+  running](docs/keep-running.md#keys-on-a-box-nobody-logs-in-to)). `pointe key <vendor> --file` refuses where the
+  login keyring stores and reads back a throwaway item (cleared at once), and says to use `pointe key <vendor>`; else it
+  writes it `0600` in a `0700` folder, renamed into place; Pointe reads it only when it is a plain
+  file of this account that nobody else can read or change, its folder too, and logs the reason, never the content,
+  when it refuses one (`pointe/keyfile.py`, `tests/test_keyfile.py`). It is plain text on disk: it keeps the keys from
+  other accounts, not from a program running as you, which could read the unlocked keyring as well. The systemd unit
+  `pointe service install` writes holds no key, and nothing in `pointe service` prints one.
 - No program Pointe starts receives them: not `claude agents`, `git`, OpenCode, the local text-model server or any other
   tool. Each gets the daemon's environment without the key variables (`pointe/childenv.py`; `tests/test_child_env.py`
   fails on a spawn that does not use it). The exceptions start the daemon itself (`pointe key`'s restart, `pointe

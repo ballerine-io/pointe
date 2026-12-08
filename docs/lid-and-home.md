@@ -54,7 +54,8 @@ laptop one of its machines:
 2. **Install Pointe there**, set it up, and pair your phone with it ([Connect your phone](phone.md)). For a phone away
    from home, use Tailscale on both.
 3. **Keep Pointe running there.** On a Mac: the Mac app's Settings, This Mac, Keep Pointe running, and Open Pointe at
-   login ([The Mac app](mac-app.md)).
+   login ([The Mac app](mac-app.md)). On Linux: `pointe service install`, lingering on, and the key in the key file
+   ([Keep Pointe running](keep-running.md)).
 4. **Make your laptop one of its machines**, so the laptop's sessions join the same voice while it is open
    ([Your own other machines](multi-machine.md#your-own-other-machines)).
 

@@ -555,6 +555,7 @@ def test_a_key_saved_on_linux_carries_pointes_application_attribute(monkeypatch)
     monkeypatch.setattr(keys.vendors.shutil, "which", lambda name: "/fake/secret-tool")
     monkeypatch.setattr(keys.subprocess, "run", lambda command, **kw: stored.append(command) or subprocess.CompletedProcess(command, 0))
     monkeypatch.setattr(keys.vendors, "from_secret_service", lambda item, timeout=5: "s3cr3t")
+    monkeypatch.setattr(keys.vendors, "session_bus", lambda: True)  # secret-tool is run only with one
     assert keys.save_linux("pointe.gemini-api-key", "s3cr3t") is None
     assert stored[0][-2:] == ["application", "pointe"] and stored[0][3:5] == ["service", "pointe.gemini-api-key"], stored
 
