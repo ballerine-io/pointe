@@ -13,8 +13,14 @@ import traceback
 
 TOOLS = ("security", "secret-tool", "osascript")
 SHELLS = ("sh", "bash", "zsh", "dash", "ksh")
-# One of them as a word in a shell's command line (`sh -c "security find-generic-password ..."`, os.system).
-IN_A_LINE = re.compile(r"(?:^|[\s;&|()`'\"/=])(?:security|secret-tool|osascript)(?:$|[\s;&|)`'\"])")
+
+
+def in_a_line(tools) -> re.Pattern:
+    """One of them as a word in a shell's command line (`sh -c "security find-generic-password ..."`, os.system)."""
+    return re.compile(r"(?:^|[\s;&|()`'\"/=])(?:" + "|".join(map(re.escape, tools)) + r")(?:$|[\s;&|)`'\"])")
+
+
+IN_A_LINE = in_a_line(TOOLS)
 
 
 def _words(value) -> list[str]:
@@ -38,11 +44,13 @@ def _started(event: str, args: tuple) -> list[str] | None:
     return None
 
 
-def refused(words: list[str]) -> bool:
-    """The program or any argument is one of the tools (`env security ...` too), or a shell's line names one."""
-    if any(os.path.basename(w) in TOOLS for w in words):
+def refused(words: list[str], also: tuple = ()) -> bool:
+    """The program or any argument is one of the tools (`env security ...` too), or a shell's line names one. `also`:
+    more programs refused the same way (tests/fuzz/fuzz_rig.py: no page, no speech)."""
+    tools, line = (TOOLS, IN_A_LINE) if not also else ((*TOOLS, *also), in_a_line((*TOOLS, *also)))
+    if any(os.path.basename(w) in tools for w in words):
         return True
-    return bool(words) and os.path.basename(words[0]) in SHELLS and any(IN_A_LINE.search(w) for w in words[1:])
+    return bool(words) and os.path.basename(words[0]) in SHELLS and any(line.search(w) for w in words[1:])
 
 
 def _shown(words: list[str]) -> list[str]:
@@ -61,4 +69,5 @@ def _hook(event: str, args: tuple) -> None:
     raise PermissionError(f"refused: {event} {_shown(words)[:3]} (tests/no_keychain)")
 
 
-sys.addaudithook(_hook)
+if __name__ != "no_keychain_rules":  # loaded under that name for its rules alone (tests/fuzz/fuzz_rig.py): no hook
+    sys.addaudithook(_hook)

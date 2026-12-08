@@ -1,0 +1,304 @@
+From 5e8e06f6a864c801d214876bc4559235e702dc76 Mon Sep 17 00:00:00 2001
+From: Alon Peretz <8467965+alonp99@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 13:48:59 +0200
+Subject: [PATCH] Remove the realtime voice fronts: CLAUDE_VOICE_FRONT other
+ than brain stops the start in one line
+
+Gemini Live and OpenAI Realtime are gone from build_front, and the call no longer builds a pipeline for them.
+A start with CLAUDE_VOICE_FRONT set to anything but brain stops with one line, at the doctor's preflight
+(vendors.resolve) and at the daemon's import, before a key is read. The branches that test FRONT stay in
+place for a separate mechanical change. Gemini Live's hearing row in docs/benchmarks.md is marked historical:
+it can no longer be re-run. No outbound host and no comparison row served the fronts alone: both hosts stay,
+for the ears, mouth and text models.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Alon Peretz <8467965+alonp99@users.noreply.github.com>
+---
+ docs/benchmarks.md                     |  4 ++-
+ docs/models.md                         | 10 +++---
+ pointe/daemon.py                       | 46 ++----------------------
+ pointe/vendors.py                      | 15 ++++++--
+ site/pointe/docs/benchmarks/index.html |  6 +++-
+ site/pointe/docs/models/index.html     | 10 +++---
+ tests/test_direct_conversation.py      |  4 +--
+ tests/test_fronts_removed.py           | 48 ++++++++++++++++++++++++++
+ tests/test_voice_local.py              |  6 ----
+ 9 files changed, 80 insertions(+), 69 deletions(-)
+ create mode 100644 tests/test_fronts_removed.py
+
+diff --git a/docs/benchmarks.md b/docs/benchmarks.md
+index 78ad7851..a791a159 100644
+--- a/docs/benchmarks.md
++++ b/docs/benchmarks.md
+@@ -24,7 +24,7 @@ Raw rows behind this page: `bench/results/raw/` (synthetic, no corpus audio).
+ | gemini-3.5-transcribe-live | 92.0% | 0.094 |
+ | OpenAI gpt-4o-transcribe | 90.9% | 0.209 |
+ | OpenAI gpt-4o-mini-transcribe | 85.5% | 0.203 |
+-| Gemini Live, as a whole | 79.6% | 0.240 |
++| Gemini Live, as a whole (historical) | 79.6% | 0.240 |
+ | OpenAI gpt-live-transcribe | 81.1% | 0.195 |
+ | ElevenLabs scribe_v2_realtime | 68.9% | 0.378 |
+ | Whisper large-v3-turbo, local (MLX, M5 Pro, 2026-11-13) | 85.7% | 0.219 |
+@@ -39,6 +39,8 @@ Raw rows behind this page: `bench/results/raw/` (synthetic, no corpus audio).
+   OpenAI after a 500 ms server pause, Gemini with a fixed 0.4 s added, and clips that never gave a final were dropped
+   from the percentiles. Those numbers do not compare, so they are not published. The time Pointe takes end to end is
+   measured on the release benchmarks instead.
++- **Gemini Live, as a whole, is historical.** It measured the realtime front, where the model heard the audio itself.
++  Pointe no longer has that front, so the row cannot be re-run on Pointe; it stays as it was measured.
+ - Pointe uses `stt-rt-v6` because Soniox removes v5 on 2026-12-15, not because v6 measured better.
+ 
+ ## Brain, 2026-11-25
+diff --git a/docs/models.md b/docs/models.md
+index 8b560487..bb40399f 100644
+--- a/docs/models.md
++++ b/docs/models.md
+@@ -16,12 +16,10 @@ vendors that fills every role. You choose a setup, add its keys, and can change
+ The brain does not speak on its own. Speech is a tool call that code checks before you hear it, and approvals follow
+ rules in code, not in the brain's prompt ([How it works](how-it-works.md)).
+ 
+-**The realtime front** is an experimental alternative to the brain, ears and mouth: one speech-to-speech model (Gemini
+-Live or OpenAI Realtime) that hears, decides and speaks. Set `CLAUDE_VOICE_FRONT=gemini` or `openai` in the daemon's
+-environment; the default is `brain`. With a realtime front, Pointe cannot bind your yes to a read-out it wrote itself,
+-so no request is approved by voice: every one waits for a tap. Meeting mode and challenge mode need the brain, and
+-"Voice stays on your Mac" refuses a realtime front (`pointe/daemon.py`, `vendors.resolve`). Gemini Live, measured as a whole
+-for hearing, is in [Benchmarks](benchmarks.md).
++**There is no realtime front.** The experimental speech-to-speech fronts (Gemini Live, OpenAI Realtime) were removed:
++the brain, ears and mouth are the one voice. A start with `CLAUDE_VOICE_FRONT` set to anything but `brain` stops with
++one line that says to unset it (`vendors.refuse_front`). Gemini Live's old hearing number is kept, marked historical, in
++[Benchmarks](benchmarks.md).
+ 
+ ## The setups
+ 
+diff --git a/pointe/daemon.py b/pointe/daemon.py
+index 9c0a2938..4f6b6471 100644
+--- a/pointe/daemon.py
++++ b/pointe/daemon.py
+@@ -281,7 +281,8 @@ if not PAGE_KEY_FILE.exists() or not PAGE_KEY_FILE.read_text().strip():  # empty
+     PAGE_KEY_FILE.write_text(secrets.token_urlsafe(32))
+ PAGE_KEY = PAGE_KEY_FILE.read_text().strip()
+ REGISTRY.load(STATE_DIR / "sessions.json")
+-FRONT = os.environ.get("CLAUDE_VOICE_FRONT", "brain")  # or a realtime model that also decides: gemini, openai
++FRONT = os.environ.get("CLAUDE_VOICE_FRONT", "brain")
++vendors.refuse_front(FRONT)  # the realtime fronts are gone: one line, no traceback
+ _setup: vendors.Setup | vendors.NoVoice | None = None
+ _NO_VOICE_REPORTS: set[str] = set()  # the sessions whose reports were said to be excerpts while there is no voice
+ 
+@@ -14035,40 +14036,6 @@ async def _on_connect(conn: Connection) -> None:
+ 
+ # ---------- the voice pipeline ----------
+ 
+-def build_front():
+-    _agent_tools()  # a realtime model takes its tools once, here
+-    if FRONT == "openai":
+-        vendors.refuse_openai_audio("CLAUDE_VOICE_FRONT=openai")
+-        from pipecat.services.openai.realtime.events import (
+-            AudioConfiguration,
+-            AudioInput,
+-            InputAudioTranscription,
+-            SemanticTurnDetection,
+-            SessionProperties,
+-        )
+-        from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
+-
+-        settings = OpenAIRealtimeLLMService.Settings(
+-            system_instruction=INSTRUCTIONS,
+-            session_properties=SessionProperties(audio=AudioConfiguration(input=AudioInput(
+-                transcription=InputAudioTranscription(), turn_detection=SemanticTurnDetection()))),
+-        )
+-        if MODEL:
+-            settings.model = MODEL
+-        return OpenAIRealtimeLLMService(api_key=vendors.key("openai"), settings=settings, tools=TOOLS)
+-
+-    from pipecat.services.google.gemini_live.llm import ContextWindowCompressionParams, GeminiLiveLLMService
+-
+-    # Sliding-window compression lets a session outlive the context window; the feed grows it fast.
+-    settings = GeminiLiveLLMService.Settings(
+-        system_instruction=INSTRUCTIONS,
+-        context_window_compression=ContextWindowCompressionParams(enabled=True),
+-    )
+-    if MODEL:
+-        settings.model = MODEL
+-    return GeminiLiveLLMService(api_key=vendors.key("gemini"), settings=settings, tools=TOOLS)
+-
+-
+ async def _listed_repos() -> dict[str, list[str]]:
+     """The tracked files of each local session's folder, read off the loop and all together. A call start must not wait on
+     git with the loop held: one `git ls-files` per session took over a second with many sessions, and seconds each on a
+@@ -14426,15 +14393,6 @@ async def run_call(transport) -> None:
+         pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), voices.voice_out(mouth), mouth,
+                              timestretch.processor(_call_speed),
+                              BotSpeechTap(), *mirror, WhisperOut(), transport.output(), PlayedTap()])
+-    else:
+-        context = LLMContext(opening, tools=TOOLS)
+-        state.context = context
+-        user_aggregator, assistant_aggregator = LLMContextAggregatorPair(context)
+-        pipeline = Pipeline([
+-            transport.input(), *gate, *ears, user_aggregator, UserSpeechTap(FrameDirection.UPSTREAM), injector,
+-            build_front(), BotSpeechTap(), *mirror, UserSpeechTap(FrameDirection.DOWNSTREAM), WhisperOut(), transport.output(),
+-            PlayedTap(), ContextUserTap(), assistant_aggregator,
+-        ])
+     # A quiet call is normal (sessions work, the user listens); hang up only a call forgotten for half an hour.
+     voice = PipelineWorker(pipeline, name="voice", params=VOICE_PARAMS,
+                            idle_timeout_secs=IDLE_HANGUP_SECS)
+diff --git a/pointe/vendors.py b/pointe/vendors.py
+index a9cab79d..06babf61 100644
+--- a/pointe/vendors.py
++++ b/pointe/vendors.py
+@@ -369,11 +369,20 @@ class Setup:
+     notes: list[str] = field(default_factory=list)
+ 
+ 
++def front_refused(front: str) -> str:
++    return (f"CLAUDE_VOICE_FRONT={front}: Pointe has no realtime voice front any more (Gemini Live, OpenAI Realtime). "
++            "Unset CLAUDE_VOICE_FRONT and start again.")
++
++
++def refuse_front(front: str) -> None:
++    """The realtime fronts are gone: a start with any other front than the brain stops, in one line, before a key is read."""
++    if front not in ("", "brain"):
++        raise SystemExit(front_refused(front))
++
++
+ def resolve(front: str = "brain") -> Setup:
+     """What will run, given the keys that exist. Fails at start, with the command to fix it, rather than mid-call."""
+-    if front != "brain" and voice_local():
+-        raise SystemExit(f"CLAUDE_VOICE_FRONT={front}: a realtime model hears the audio itself, and {VOICE_LOCAL} is on. "
+-                         "Unset CLAUDE_VOICE_FRONT, or turn the setup off with: pointe local off")
++    refuse_front(front)
+     missing: list[MissingKey] = []
+ 
+     def role(env: str, order: list[str]) -> str:  # every role is looked at: a typo in the last is said before a missing key
+diff --git a/site/pointe/docs/benchmarks/index.html b/site/pointe/docs/benchmarks/index.html
+index 3d2aba3c..d94aaf46 100644
+--- a/site/pointe/docs/benchmarks/index.html
++++ b/site/pointe/docs/benchmarks/index.html
+@@ -173,7 +173,7 @@ separately, on a tagged release: <a href="../../benchmarks/">docs/benchmarks/REA
+ <td>0.203</td>
+ </tr>
+ <tr>
+-<td>Gemini Live, as a whole</td>
++<td>Gemini Live, as a whole (historical)</td>
+ <td>79.6%</td>
+ <td>0.240</td>
+ </tr>
+@@ -210,6 +210,10 @@ separately, on a tagged release: <a href="../../benchmarks/">docs/benchmarks/REA
+   measured on the release benchmarks instead.</p>
+ </li>
+ <li>
++<p><strong>Gemini Live, as a whole, is historical.</strong> It measured the realtime front, where the model heard the audio itself.
++  Pointe no longer has that front, so the row cannot be re-run on Pointe; it stays as it was measured.</p>
++</li>
++<li>
+ <p>Pointe uses <code>stt-rt-v6</code> because Soniox removes v5 on 2026-12-15, not because v6 measured better.</p>
+ </li>
+ </ul>
+diff --git a/site/pointe/docs/models/index.html b/site/pointe/docs/models/index.html
+index 82ef2946..5b8f773b 100644
+--- a/site/pointe/docs/models/index.html
++++ b/site/pointe/docs/models/index.html
+@@ -167,12 +167,10 @@ vendors that fills every role. You choose a setup, add its keys, and can change
+ </table></div>
+ <p>The brain does not speak on its own. Speech is a tool call that code checks before you hear it, and approvals follow
+ rules in code, not in the brain's prompt (<a href="../how-it-works/">How it works</a>).</p>
+-<p><strong>The realtime front</strong> is an experimental alternative to the brain, ears and mouth: one speech-to-speech model (Gemini
+-Live or OpenAI Realtime) that hears, decides and speaks. Set <code>CLAUDE_VOICE_FRONT=gemini</code> or <code>openai</code> in the daemon's
+-environment; the default is <code>brain</code>. With a realtime front, Pointe cannot bind your yes to a read-out it wrote itself,
+-so no request is approved by voice: every one waits for a tap. Meeting mode and challenge mode need the brain, and
+-"Voice stays on your Mac" refuses a realtime front (<code>pointe/daemon.py</code>, <code>vendors.resolve</code>). Gemini Live, measured as a whole
+-for hearing, is in <a href="../benchmarks/">Benchmarks</a>.</p>
++<p><strong>There is no realtime front.</strong> The experimental speech-to-speech fronts (Gemini Live, OpenAI Realtime) were removed:
++the brain, ears and mouth are the one voice. A start with <code>CLAUDE_VOICE_FRONT</code> set to anything but <code>brain</code> stops with
++one line that says to unset it (<code>vendors.refuse_front</code>). Gemini Live's old hearing number is kept, marked historical, in
++<a href="../benchmarks/">Benchmarks</a>.</p>
+ <h2 id="the-setups">The setups</h2>
+ <p>There are six setups. Each one names the vendor for every role, what was measured, what a busy hour costs, and where
+ your words go. The table, with the file and row of every number: <a href="../setups/">Setups</a>. In short:</p>
+diff --git a/tests/test_direct_conversation.py b/tests/test_direct_conversation.py
+index 0fce85d1..cb7f91f4 100644
+--- a/tests/test_direct_conversation.py
++++ b/tests/test_direct_conversation.py
+@@ -605,8 +605,8 @@ def test_a_sentence_is_heard_when_the_call_plays_its_words_not_when_the_mouth_ma
+     assert heard == ["Friday"]
+     source = Path(c.d.__file__).read_text()
+     outputs = [m.start() for m in re.finditer(r"WhisperOut\(\), transport\.output\(\)", source)]
+-    assert len(outputs) == 2 and all(source[at:at + 80].count("PlayedTap()") == 1 for at in outputs), \
+-        "every call pipeline has the heard writer right after its output transport"
++    assert len(outputs) == 1 and all(source[at:at + 80].count("PlayedTap()") == 1 for at in outputs), \
++        "the call pipeline has the heard writer right after its output transport"
+ 
+ 
+ @pytest.mark.parametrize("speed", [0.8, 1.5])
+diff --git a/tests/test_fronts_removed.py b/tests/test_fronts_removed.py
+new file mode 100644
+index 00000000..615e032a
+--- /dev/null
++++ b/tests/test_fronts_removed.py
+@@ -0,0 +1,48 @@
++"""The realtime voice fronts (Gemini Live, OpenAI Realtime) are gone: the brain, ears and mouth are the one voice.
++CLAUDE_VOICE_FRONT set to anything but `brain` stops a start with one line and no traceback, at the doctor's preflight
++(what `pointe start` runs first) and at the daemon's own start (a daemon started by hand, or by a rig)."""
++
++import os
++import re
++import subprocess
++import sys
++from pathlib import Path
++
++import pytest
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
++import doctor  # noqa: E402
++import vendors  # noqa: E402
++
++
++@pytest.mark.parametrize("front", ["gemini", "openai"])
++def test_the_daemon_stops_its_start_with_one_line(tmp_path, front):
++    (tmp_path / "token").write_text("synthetic-token")
++    env = {**os.environ, "CLAUDE_VOICE_STATE": str(tmp_path), "CLAUDE_VOICE_FRONT": front}
++    got = subprocess.run([sys.executable, str(ROOT / "pointe" / "daemon.py"), "--port", "7897"], env=env, cwd=tmp_path,
++                         capture_output=True, text=True, timeout=90)
++    assert got.returncode == 1 and got.stdout == "" and "Traceback" not in got.stderr
++    plain = re.sub(r"\x1b\[[0-9;]*m", "", got.stderr)  # the log may be coloured
++    said = [line for line in plain.strip().splitlines() if "| pipecat:<module>" not in line]  # its import banner
++    assert said == [vendors.front_refused(front)]
++
++
++@pytest.mark.parametrize("front", ["gemini", "openai", "native"])
++def test_the_preflight_stops_the_start_with_the_same_line(tmp_path, monkeypatch, capsys, front):
++    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
++    monkeypatch.setenv("CLAUDE_VOICE_FRONT", front)
++    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))  # no Keychain
++    assert doctor.preflight() == 1
++    assert capsys.readouterr().out.splitlines()[0] == vendors.front_refused(front)
++
++
++@pytest.mark.parametrize("front", ["brain", ""])
++def test_the_brain_or_no_front_is_not_refused(front):
++    vendors.refuse_front(front)
++
++
++def test_the_line_names_the_setting_and_the_fix_in_one_line():
++    line = vendors.front_refused("gemini")
++    assert "CLAUDE_VOICE_FRONT=gemini" in line and "Unset CLAUDE_VOICE_FRONT" in line
++    assert "\n" not in line and "—" not in line
+diff --git a/tests/test_voice_local.py b/tests/test_voice_local.py
+index c72d958e..787a4850 100644
+--- a/tests/test_voice_local.py
++++ b/tests/test_voice_local.py
+@@ -114,12 +114,6 @@ def test_the_environment_cannot_put_ears_back_in_the_cloud(state, every_key, mon
+         vendors.resolve("brain")
+ 
+ 
+-def test_a_realtime_front_that_hears_the_audio_is_refused(state, every_key):
+-    voice_local_on(state)
+-    with pytest.raises(SystemExit, match="Voice stays on your Mac"):
+-        vendors.resolve("gemini")
+-
+-
+ def test_building_a_cloud_ear_or_mouth_directly_is_refused(state, every_key, no_cloud_audio):
+     voice_local_on(state)
+     for vendor in ("soniox", "gemini", "openai", "elevenlabs"):
+-- 
+2.56.0
+
