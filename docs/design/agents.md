@@ -148,6 +148,10 @@ waits for an agent. The reply is written to the mirror as a finished turn when i
 7. **No secret is passed on.** The reply is masked by `readout.mask`, the one credential rule the voice, the alerts
    and the screens share, before the read-back: what the user hears and sees is what goes, with each key, token or
    password shown as `••••••`.
+8. **One machine only, for now.** A relay to or from a session on another machine is refused before the read-back,
+   said or typed, with one line said and shown: "Not sent: shop is on devbox, and relays to or from another machine
+   aren't supported yet." Such a reply is read from the node's mirror and would go over the node link, and no relay
+   rule covers either yet.
 
 A code guard in `_send` refuses a `send_to_claude_code` whose message carries a run of another session's last reply
 (eight words or more in a row) to a different session, and refuses a send when the user's words ask for a relay

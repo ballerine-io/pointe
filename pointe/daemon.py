@@ -11120,6 +11120,17 @@ def _relay_refusal(message: str, target: Session | None) -> dict | None:
 RELAYS = agent_relay.Ledger(STATE_DIR / "relays.json")
 
 
+def _relay_machine_refusal(session: Session) -> dict | None:
+    """A relay to or from a session on another machine is refused until relays across machines are designed: its
+    reply is read from a node's mirror and it would be sent over the node link, which no relay rule covers yet."""
+    if not session.machine:
+        return None
+    line = voice_lines.relay_other_machine(session.name, session.machine)
+    LINES.add(voice_lines.RELAY, line)
+    logger.info(f"relay not sent: {session.name} is on {session.machine}")
+    return {"error": f"Not sent. Say exactly: {line}"}
+
+
 def _relay_consent_refusal(source_name: str, target: Session, text: str) -> dict | None:
     """The reply vouches for the user's yes, or carries the approval the target takes only typed: refused as any send
     to a session that does so (typed_approval_refusal), with the line said and shown."""
@@ -11203,10 +11214,16 @@ async def relay_reply(params: FunctionCallParams):
     if target is None:
         await params.result_callback({"error": "Not sent. Ask which session or agent it goes to."})
         return
+    if refusal := _relay_machine_refusal(target):
+        await params.result_callback(refusal)
+        return
     if source is None:
         source = _last_reported(target)
     if source is None or source is target:
         await params.result_callback({"error": f"Not sent. Ask whose reply goes to {target.name}."})
+        return
+    if refusal := _relay_machine_refusal(source):
+        await params.result_callback(refusal)
         return
     last = _last_reply(source)
     if not last:

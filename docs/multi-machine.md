@@ -472,6 +472,9 @@ is not tested.
   joins, its approvals capability shows as that machine's adapter reports it.
 - **"By the way" questions** about a session on another machine are answered from its transcript, not from a forked
   copy.
+- **No relay to or from a session on another machine yet.** "Send billing's reply to shop" with either on another
+  machine is refused before any read-back, and the voice says and shows: "Not sent: shop is on devbox, and relays to
+  or from another machine aren't supported yet." Tell that session in your own words.
 - **Show while it says** does not show files from another machine yet, and **Challenge me** leaves another machine's
   diffs out of its evidence and says so.
 - **Wi-Fi only (`pointe pair wifi`):** when the address of the machine with your voice changes, pair again and make a
