@@ -155,3 +155,34 @@ def test_a_relay_loop_stops_at_the_fourth_hop_across_a_daemon_restart(d, coding,
     fourth = asyncio.run(scenario())
     assert "already been passed between agents 3 times" in fourth.get("error", ""), fourth
     assert [name for name, _ in coding] == ["beta", "alpha", "beta"]
+
+
+BILLING_SAYS = "The invoice export now rounds each line to cents before the total, so the sums match the ledger."
+
+
+def test_a_send_carrying_a_coding_sessions_reply_is_a_relay_and_goes_through_the_read_back(d, coding, tmp_path,  # noqa: F811
+                                                                                           monkeypatch):
+    """The user did not ask for a relay, but the brain's message to shop carries eight words in a row of billing's
+    reply: refused, as for an agent framework's reply, and the brain is told to call relay_reply."""
+    from test_orchestrator import open_gates
+
+    _, shop = _pair(d, tmp_path, BILLING_SAYS)
+    open_gates(d, monkeypatch, "tell shop to update its totals")
+    d.state.brain_target = "shop"
+    carried = "Update the totals. Billing: the invoice export now rounds each line to cents before the total."
+    assert "relay_reply" in d._relay_refusal(carried, shop)["error"]
+    refused = asyncio.run(d._send(carried))
+    assert "relay_reply" in refused.get("error", ""), refused
+    assert coding == []
+
+
+def test_a_send_with_a_few_of_its_words_or_the_targets_own_reply_is_not_a_relay(d, coding, tmp_path, monkeypatch):  # noqa: F811
+    from test_orchestrator import open_gates
+
+    _pair(d, tmp_path, BILLING_SAYS)
+    shop = d.REGISTRY.sessions["s1"]
+    with open(shop.transcript, "a") as f:
+        f.write(json.dumps(_final("The shop totals now add each line as the cart shows it to the buyer.")) + "\n")
+    open_gates(d, monkeypatch, "tell shop to update its totals")
+    assert d._relay_refusal("Round each line to cents before the total, as billing does.", shop) is None, "7 words"
+    assert d._relay_refusal("You said the shop totals now add each line as the cart shows it; keep that.", shop) is None

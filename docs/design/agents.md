@@ -150,7 +150,9 @@ waits for an agent. The reply is written to the mirror as a finished turn when i
 A code guard in `_send` refuses a `send_to_claude_code` whose message carries a run of another session's last reply
 (eight words or more in a row) to a different session, and refuses a send when the user's words ask for a relay
 ("give/send/pass/forward hermes's answer to …"): the brain is told to call `relay_reply`, only while it has that tool.
-Tested both ways (`tests/test_agents_daemon.py`, `tests/test_relay_coding_sessions.py`).
+The run counts from an agent's reply and from a coding session's alike: a coding session reads web pages and issues
+too, so its output is no safer. Tested both ways (`tests/test_agents_daemon.py`, `tests/test_relay_coding_sessions.py`,
+`tests/test_relay_guards.py`).
 
 ## Approvals
 
