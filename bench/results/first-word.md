@@ -134,7 +134,7 @@ between a fake's event and the stamp the code makes on it. No vendor is reached.
 The rig reproduces the real calls: 2222 ms from the last word to the first sound at the median against 2243 ms on the
 same turns' real calls (p90 2844 against 3289: the real tail had load and settle signals the rig does not replay).
 
-| Stage, milliseconds (median / p90) | Whose | Before (main 19bcfccd) | After (r1-latency) |
+| Stage, milliseconds (median / p90) | Whose | Before (main 19bcfccd) | After (first-word-latency) |
 |---|---|---|---|
 | Last word to final transcript | Soniox, replayed | 735 / 1113 | 735 / 1111 |
 | Final to turn taken (Normal waits 1.3 s from the last word) | policy | 576 / 667 | 566 / 649 |
@@ -179,21 +179,54 @@ nothing of the reply has reached the mouth. Under fakes it fired on 54 of 84 ans
 The answer comes about 0.3 s later at the median because it waits for "One sec." to end (taken here as 0.6 s of
 audio, not measured). Computed from the same turns: with a line of 0.3 s the answer is not later at the median or p90;
 at 0.6 s threshold the line fires on 34 of 84 and the answer is not later at the median. Off by default
-(thinking.py): whether it sounds natural, and the length of the real line, are for real calls and the owner's ears.
+(thinking.py): whether it sounds natural, and the length of the real line, are for real calls and a listener's ears.
 
-### What is left is the vendors', and the runs that would measure it
+### What is left is the vendors'
 
 The remaining time on a one-step answer, at the median: the final transcript 0.74 s, the settle to 1.3 s after the last
-word, the model's first token 0.54 to 0.66 s and its writing 0.59 s, the mouth's first byte 0.19 to 0.27 s. Proposed
-paid runs, none run:
+word, the model's first token 0.54 to 0.66 s and its writing 0.59 s, the mouth's first byte 0.17 to 0.27 s.
 
-1. `tests/e2e/latency.py` on real vendors, main against r1-latency, interleaved, with `POINTE_LATENCY_GAP_SECS=20`
-   (connections closed before each question, as on a real call) and once at 1.5 s: 3 rounds of 12 questions per build
-   at 20 s and 1 round at 1.5 s. 96 turns, about 0.05 USD each: about 5 USD, cap 8. Says whether the HEAD saves the
-   brain's 130 ms and the mouth's 77 ms on real hosts.
-2. The conversational suite, Pointe arm, r1-latency with the early acknowledgement off against on (0.4 s), 45
-   dialogues each, one run: about 16 USD with the two naturalness judges (the 11-28 pair cost 14.52 + 1.53), cap 20.
-   Says first word, time to a useful answer, words over need and naturalness. The owner listens to 10 paired turns.
-3. The relevance check's own time per checker (gemini-3.5-flash-lite, claude-haiku-5-5, gpt-6-luna) on the synthetic
-   conversations of `tests/test_relevance_live.py`: about 300 short calls, under 1 USD. The check is the largest wait
-   on a send.
+## On real vendors (2026-12-08)
+
+`tests/e2e/latency.py` on a call to an isolated daemon (its own state folder and ports), the 12 plain questions per
+round, spoken by a synthetic voice, answered by two synthetic sessions' Pointe. The Anthropic key was refused that day,
+so every round ran with `openai:gpt-6-sol` as the brain and reader, `gemini:gemini-3.5-flash-lite` as the checker,
+Soniox ears and the ElevenLabs mouth. The brain's connection (Anthropic only) and the haiku checker were not measured.
+Main is 7c5d1ef3; the rounds alternated main and this branch. Spend about 4.5 USD at list prices.
+
+**The mouth's connection, opened while the user talks.** Medians and p90 of the mouth's request to its first audio:
+
+| Quiet before each question | Main | This branch | n per build |
+|---|---|---|---|
+| 20 s (3 rounds each) | 262 / 289 ms | 174 / 201 ms | 36 |
+| 1.5 s (1 round each) | 264 / 295 ms | 166 / 179 ms | 12 |
+
+About 90 ms on nearly every turn: even 1.5 s after a reply, main's connection had closed, because the reply played
+and the next question was spoken for longer than the 15 s the pool keeps it. Every branch turn was in the 154 to 236 ms
+range, every main turn but three in 235 to 350 ms. The 77 ms the rig assumed was low.
+
+**The relevance check, per checker.** `tests/test_relevance_live.py` with `RUN_LIVE_CHECKERS`, its 24 synthetic cases
+three times each, every checker alone: gemini-3.5-flash-lite 0.53 s at the median and 0.62 s at p90, 71 of 72 right;
+gpt-5.6-luna 0.95 and 1.48 s, 70 of 72 right. claude-haiku-5-5 was not run (the key was refused).
+
+**The early acknowledgement on a call** (`POINTE_EARLY_ACK_SECS=0.4`, one round of 12 per kind, against the three
+rounds without it at the same 20 s quiet):
+
+| | Without | "One sec." | "Mm." | The waiting sound |
+|---|---|---|---|---|
+| Turns it played on | - | 6 of 12 | 10 of 12 | 5 of 12 |
+| Last word to the first sound of any kind, median | 1.77 s | 1.85 s | 1.80 s | 1.78 s |
+| A ready reply held back by it, median / p90 | - | 0.25 / 0.49 s | 0.79 / 0.86 s | 0.03 s (one outlier) |
+
+- **It brings no sound earlier on this setup.** Without it, Pointe's waiting sound already plays 1.8 s after the last
+  word on a slow reply, which with a 1.4 s settle is 0.4 s after the turn is taken. "One sec." and "Mm." put a word
+  where that tone was.
+- **A spoken one holds the reply back** when the reply is ready while it plays: the line from the mouth's memory
+  carries its trailing silence ("One sec." about 0.98 s in all), and ElevenLabs draws "Mm." out to about 0.5 s.
+- It plays only when the reply is not ready 0.4 s after the turn; the rounds differ in how often (6, 10 and 5 of 12)
+  because the model's own time differed.
+- **Two faults it had, fixed here:** the waiting sound played over the words in the same instant (18 of 18 turns of the
+  first two rounds, rerun after the fix with none), and the turn's timing line lost the reply's hand-off.
+
+Small samples, one setup, synthetic speech, no person's rating. The paired clips are made with `POINTE_LATENCY_AUDIO`.
+Not run: the conversation suite's A/B with its naturalness judges, since its Claude Code sessions use the refused key.
