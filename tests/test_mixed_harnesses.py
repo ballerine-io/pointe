@@ -474,13 +474,14 @@ def test_list_sessions_tells_the_brain_each_sessions_machine_and_whether_it_is_o
 
 def test_the_brain_hears_of_machines_only_when_sessions_are_on_more_than_one(d, node):
     add(d, "cc1", "shop", "/repos/shop")
-    assert "Machines:" not in d._brain_context() and "(Claude, not working)" in d._needs_now()
+    assert not d._standing_now()[1] and "(Claude, not working)" in d._needs_now()
     _join(d, "devbox", "abc", "api")
     _join(d, "laptop", "w1", "web")
     node.machines["laptop"].online, node.machines["laptop"].since = False, 1731590520.0
-    context = d._brain_context()
-    line = next(x for x in context.splitlines() if x.startswith("Machines:"))
-    assert "studio (this Mac, 1 session)" in line and "devbox (Linux, 1 session, 23 ms)" in line
+    assert "Machines:" not in d._brain_context(), "block 2 of the brain's prompt carries it (standing.py)"
+    line = next(x for x in d._standing_now()[1] if x.startswith("Machines:"))
+    assert "studio (this Mac, 1 session)" in line and "devbox (Linux, 1 session)" in line
+    assert " ms" not in line, "a round trip moves every heartbeat: it would rebuild block 2 each time"
     assert "laptop (offline since " in line and ", 1 session)" in line
 
 

@@ -83,6 +83,7 @@ import local
 import meeting as meetings
 import memory
 from api import memory as memory_api
+import standing
 import modes
 import mute
 import phrases
@@ -1439,7 +1440,8 @@ def _news_ahead(said: str, asked: str) -> str | None:
 
 
 def _brain_context() -> str:
-    """Told to the brain before each reply, when it changed, so it cannot answer from a stale memory."""
+    """Told to the brain before each reply, when it changed, so it cannot answer from a stale memory. What changes rarely
+    (the dictionary, the reply length, the machines) and the memory lines are block 2 of its prompt (_standing_now)."""
     lang = "Hebrew" if re.search(r"[\u0590-\u05ff]", state.last_utterance) else "English"
     session = REGISTRY.active
     notes = _brief_of(session) if session else None
@@ -1461,20 +1463,32 @@ def _brain_context() -> str:
         parts.append(challenge.context_line(state.challenge))
     if current_mode() is modes.DRIVE:
         parts.append(drives.RULES)
-    if names := vocabulary.brain_line(DICTIONARY):
-        parts.append(names)
-    if (length := flow.length_rule(PREFS.get("replies.length"))) is not None:
-        parts.append(length)
     if _whispering():
         parts.append(whisper.REPLY_RULE)
     if _muted():
         parts.append(mute.RULE)
-    if machines := _machines_line():
-        parts.append(machines)
     if others := _other_goals():
         parts.append(others)
     parts.append(_needs_now())
     return "\n".join(parts)
+
+
+def _guest_on_call() -> bool:
+    """Someone other than the owner is on this call: memory is not loaded while others listen (standing.py). No call on
+    main has a second party today: a person's voice is their own call (guests.py), and a guest call is Phase 4 of
+    docs/design/multi-machine-clients.md. That phase sets this; the block is rebuilt from it before each request."""
+    return False
+
+
+def _standing_now() -> tuple[list, tuple]:
+    """Block 2 of the brain's prompt (standing.py), read before every request: the memory lines the brain may have now,
+    and the lines that change rarely. A meeting, a guest, a pause, a forget or a withdrawn vendor OK takes the lines out
+    before the next request; a new line is one appended note."""
+    # Every line this brain's vendor may have; a stand-in without the OK gets none (Brain.may_send_memory)
+    lines = standing.for_brain(MEMORY, meeting=_room_heard(), guest=_guest_on_call(),
+                               vendor_ok=standing.allowed(setup().brain, MEMORY))
+    extras = (vocabulary.brain_line(DICTIONARY), flow.length_rule(PREFS.get("replies.length")), _machines_line())
+    return lines, tuple(x for x in extras if x)
 
 
 OTHER_GOALS_MAX = 8  # past this many other sessions the block names none and points to list_sessions (input tokens)
@@ -1593,7 +1607,8 @@ def _needs_user(s: Session) -> bool:
 
 
 def _machines_line() -> str | None:
-    """For the brain, when sessions run on more than one machine: where, and how to speak of it."""
+    """For the brain, when sessions run on more than one machine: where, and how to speak of it. In block 2 of its
+    prompt (_standing_now), so no round trip: that figure moves every heartbeat and would rebuild the block each time."""
     if not _multi_machine():
         return None
     if scale.big(len(REGISTRY.sessions)):
@@ -1604,7 +1619,7 @@ def _machines_line() -> str | None:
     for name in sorted({m for m in on if m}):
         m = known.get(name)
         if m is not None and m.online:
-            facts = [_OS_NAMES.get(m.os, m.os), _count(on.count(name))] + ([f"{m.rtt_ms} ms"] if m.rtt_ms is not None else [])
+            facts = [_OS_NAMES.get(m.os, m.os), _count(on.count(name))]
         else:
             facts = [_since(m.since if m else None), _count(on.count(name))]
         if m is not None and m.owner:  # somebody invited the user to it: the sessions there are that person's
@@ -1895,6 +1910,8 @@ def make_brain(speak, filler=None) -> Brain:
                   + (scale.RULES if state.fleet_rules_told else ""), TOOLS.standard_tools, _brain_context, speak, filler,
                   _open_items, lambda: bool(state.unconfirmed), usage, fallback=vendors.BRAIN_FALLBACK.get(setup().brain),
                   may_stay_silent=lambda: ack_only(state.last_utterance), language_problem=_language_problem)
+    brain.standing = _standing_now
+    brain.may_send_memory = lambda choice: standing.allowed(choice, MEMORY)
     brain.translate = _translate
     brain.key_refused = _key_refused_line
     brain.permission_pending = lambda: bool(REGISTRY.active and REGISTRY.active.permission_id)
@@ -3896,8 +3913,33 @@ def _active_report(session: Session, report: dict) -> str:
             f"in at most three sentences. Part of its final message:\n{report['excerpt']}")
 
 
+REPORT_FLOWS = ("typed_approval_needed", "need", "unblock", "questions", "deadlines", "verdict",
+                "limits")  # the fields kept beyond the report
+
+
+def _without_memory(report: dict, focus: list, source: str, name: str) -> dict:
+    """A turn report with no Focus or Goal line in anything that flows on (standing.leaked): spoken (say, line: the
+    excerpt is said instead), kept on the session (need, unblock, questions, deadlines) or in the receipt (verdict,
+    limits). A field that carries one is dropped; in a list, the item."""
+    if not focus:
+        return report
+    out = dict(report)
+    if standing.leaked(f"{out.get('say', '')} {out.get('line', '')}", focus, source):
+        logger.warning(f"report for {name} said a focus or goal line: the excerpt is said instead")
+        out = {k: v for k, v in out.items() if k not in ("say", "line")}
+    for key in REPORT_FLOWS:
+        value = out.get(key)
+        if isinstance(value, list):
+            out[key] = [x for x in value if not standing.leaked(str(x), focus, source)]
+        elif value and standing.leaked(str(value), focus, source):
+            logger.warning(f"report for {name}: its {key} carried a focus or goal line, dropped")
+            out.pop(key)
+    return out
+
+
 async def _read_model(system: str, prompt: str, thinking: str | None = None) -> dict:
-    """The reading model: slower than the voice, and it sees everything it is given."""
+    """The reading model: slower than the voice, and it sees everything it is given. A `vendors.Prompt` is built for the
+    model that answers (a stand-in may)."""
     state.fleet_stats["reader_calls"] += 1
     return parse_reply(await vendors.text(setup().reader, prompt, system, json_reply=True, thinking=thinking, temperature=0.1))
 
@@ -3911,24 +3953,35 @@ async def _digest_turn(session: Session, text: str) -> dict:
     # session: kept out of its report, which reaches the log and the voice.
     latest = [state.last_utterance] if session is REGISTRY.active and state.meeting is None else []
     asked = state.owner_words.get(session.id, [])[-8:] + latest
+    room, guest = _room_heard(), _guest_on_call()
+
+    def prompt_for(choice: str) -> str:
+        """The report prompt for the model that answers it (vendors.text: a stand-in may): Focus and Goals to judge
+        urgency by only when that model's vendor may have them (standing.for_reader)."""
+        urgency = standing.reader_block(standing.for_reader(MEMORY, choice, meeting=room, guest=guest))
+        return report_prompt(session.name, final, _brief_of(session), asked, session.open_questions, session.deadlines,
+                             recent, sent, state.last_report.get(session.id, ""), state.dropped.get(session.id, []), urgency)
+
+    # Every Focus and Goal line any reader may have been given: a report that says one is caught below
+    focus = standing.for_reader(MEMORY, "", meeting=room, guest=guest)
     try:
         report = await asyncio.wait_for(
             # Low thinking: about 3 s instead of 8, and the user is waiting to hear it.
-            _read_model(for_agent(REPORT_SYSTEM, harnesses.of(session).agent), report_prompt(session.name, final, _brief_of(session), asked, session.open_questions, session.deadlines,
-                                                     recent, sent, state.last_report.get(session.id, ""),
-                                                     state.dropped.get(session.id, [])), "low"),
+            _read_model(for_agent(REPORT_SYSTEM, harnesses.of(session).agent),
+                        vendors.Prompt(prompt_for(setup().reader), prompt_for), "low"),
             REPORT_TIMEOUT_SECS)
         wrong = unsupported(f"{report.get('say', '')} {report.get('line', '')}", f"{final} {recent}")
         if wrong:  # a report once said "live" of a fix that only had a PR open
             logger.warning(f"report for {session.name} rewritten, not in the message: {wrong}")
             report = await asyncio.wait_for(
-                _read_model(for_agent(REPORT_SYSTEM, harnesses.of(session).agent), report_prompt(session.name, final, _brief_of(session), asked, session.open_questions, session.deadlines,
-                                                         recent, sent, state.last_report.get(session.id, ""),
-                                                         state.dropped.get(session.id, []))
-                            + f"\n\nThese words are not in the message, so do not use them or anything they claim: {wrong}", "low"),
+                _read_model(for_agent(REPORT_SYSTEM, harnesses.of(session).agent),
+                            vendors.Prompt(prompt_for(setup().reader) + (fix := f"\n\nThese words are not in the message, so "
+                                                                         f"do not use them or anything they claim: {wrong}"),
+                                           lambda choice: prompt_for(choice) + fix), "low"),
                 REPORT_TIMEOUT_SECS)
             if unsupported(f"{report.get('say', '')} {report.get('line', '')}", f"{final} {recent}"):  # still wrong: the excerpt is safer
                 report = {k: v for k, v in report.items() if k not in ("say", "line")}
+        report = _without_memory(report, focus, f"{final} {recent} {' '.join(asked)}", session.name)
     except vendors.NoVoice:  # no key yet: an excerpt each turn, said once a session
         if session.name not in _NO_VOICE_REPORTS:
             _NO_VOICE_REPORTS.add(session.name)
@@ -11692,12 +11745,13 @@ async def _end_phone_call(ids: set[str] | None) -> None:
 
 
 def _memory_inbox(proposal_id: str, opened: bool) -> None:
-    """One inbox item for a line a command line proposed; closed once a screen keeps or drops it. Fixed words only."""
+    """One inbox item for a line a program on this Mac proposed (it may be an agent with a shell); closed once a screen
+    keeps or drops it. Fixed words only."""
     key = f"memory:{proposal_id}"
     try:
         if opened:
             ATTENTION.open(kind="question", trust="reported", source="machine", action_digest=ATTENTION.digest(key=key),
-                           key=key, title="A command line proposed a memory line")
+                           key=key, title="A program on this Mac proposed a memory line")
         elif (item := ATTENTION.find(key)) is not None:
             ATTENTION.close_item(item.id, "expired")
     except Exception as e:
@@ -11707,7 +11761,10 @@ def _memory_inbox(proposal_id: str, opened: bool) -> None:
 # Memory (docs/features/memory.md): the view, proposals, a screen's confirm, forget, pause and erase.
 memory_api.install(app, memory_api.Host(
     memory=MEMORY, page_key=PAGE_KEY, inbox_open=lambda pid: _memory_inbox(pid, True),
-    inbox_close=lambda pid: _memory_inbox(pid, False), sessions=lambda: list(REGISTRY.sessions.values())))
+    inbox_close=lambda pid: _memory_inbox(pid, False), sessions=lambda: list(REGISTRY.sessions.values()),
+    models=lambda: {"brain": setup().brain, "reader": setup().reader,
+                    "stand_ins": {"brain": vendors.stand_ins(setup().brain, vendors.BRAIN_FALLBACK.get(setup().brain)),
+                                  "reader": vendors.stand_ins(setup().reader)}}))
 
 
 phone_pairing.install(app, phone_pairing.PhoneLink(STATE_DIR, PHONES, machine_id=lambda: HUB.nodes.hub_id), page_key=PAGE_KEY, listener=REMOTE,
@@ -13582,6 +13639,8 @@ async def _status(request: Request) -> dict:
             "speaking": "bot" if ECHO.speaking else "user" if time.time() - state.user_heard_at < 1.2 else None,
             "mode": REGISTRY.mode,
             "held": _held_view(),  # session mode: the other sessions' news, shown and not spoken (scope.py)
+            # memory paused ("all") or paused for this call ("call"): the call screen's chip; None when not paused
+            "memory_paused": "all" if MEMORY.paused else "call" if MEMORY.call_paused else None,
             "voice_lines": LINES.view(),  # what a voice-only control just did, and why (voice_lines.py)
             "direct": _direct_status(),  # a direct conversation with an agent: its replies, sentence by sentence
             "version": VERSION,
@@ -14185,7 +14244,9 @@ async def voice_context(request: Request):
     messages = [m if isinstance(m, dict) else repr(m) for m in (ctx.get_messages(truncate_large_values=True) if ctx else [])]
     return {"connected": state.conn is not None, "tokens": state.tokens, "breakdown": context_breakdown(messages),
             "messages": messages, "notes": {s.name: _brief_of(s) for s in REGISTRY.sessions.values()},
-            "fleet": fleet_view()}
+            "fleet": fleet_view(),
+            # block 2 as the brain's last request carried it (standing.py): the memory lines it holds, and the rare lines
+            "standing": state.front.brain.standing_text if isinstance(state.front, BrainFront) else ""}
 
 
 def _kind(m) -> str:
@@ -14253,7 +14314,8 @@ async def page():
             .replace("{{INBOX}}", (here / "ui_inbox.html").read_text())
             .replace("{{HANDOFFS}}", (here / "ui_handoffs.html").read_text())
             .replace("{{LABS}}", (here / "ui_labs.html").read_text())
-            .replace("{{ASKS}}", (here / "ui_asks.html").read_text()))
+            .replace("{{ASKS}}", (here / "ui_asks.html").read_text())
+            .replace("{{MEMORY}}", (here / "ui_memory.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
 
 

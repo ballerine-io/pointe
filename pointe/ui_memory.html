@@ -1,0 +1,459 @@
+<!-- Memory (memory.py, standing.py, docs/features/memory.md): the lines the user said or typed, in three sections, with
+     where each came from, and every action of the view. Served inside ui.html at {{MEMORY}}; /voice/memory is the only
+     source, and every change goes back to it. A proposal's Keep stays off until its whole text is on screen. -->
+<style>
+  #memsheet .sheetbox { width: min(640px, 100%); gap: 18px; }
+  #memsheet h2 .pill { margin-left: auto; border: 0; border-radius: 999px; min-height: 36px; padding: 0 14px; font: 600 13px var(--font); cursor: pointer;
+                       background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); white-space: nowrap; }
+  #memsheet h2 .pill:hover { background: var(--raised); }
+  #memsheet h2 .pill + .x { margin-left: 0; }
+  #memsheet .meta { color: var(--dim); font-size: 12.5px; line-height: 1.5; margin-top: -10px; }
+  #memsheet .meta button { border: 0; background: none; padding: 0; color: var(--accent); font: 600 12.5px var(--font); cursor: pointer; }
+  #memsheet .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+                    font-size: 13.5px; line-height: 1.5; }
+  #memsheet .card.needs { border-color: var(--orange-line); }
+  #memsheet .card b { font-weight: 600; }
+  #memsheet .card ul { margin: 0; padding-inline-start: 18px; }
+  #memsheet .card .row, #memsheet .sec .row { justify-content: flex-start; }
+  #memsheet .sec { display: flex; flex-direction: column; gap: 2px; }
+  #memsheet .sec > header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid var(--line-strong); }
+  #memsheet .sec h3 { margin: 0; font: 400 19px/1.2 var(--display); letter-spacing: -.01em; color: var(--text); text-transform: none; }
+  #memsheet .sec .kick { color: var(--dim); font-size: 12px; }
+  #memsheet .sec ul { list-style: none; margin: 0; padding: 0; }
+  #memsheet .mline { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 12px 0 12px 14px; border-bottom: 1px solid var(--line);
+                     border-left: 2px solid var(--line-strong); }
+  #memsheet .mline .words { margin: 0; font-size: 16px; line-height: 1.45; font-weight: 500; overflow-wrap: anywhere; white-space: pre-wrap; grid-column: 1; }
+  #memsheet .mline .prov { color: var(--dim); font-size: 12.5px; grid-column: 1; overflow-wrap: anywhere; }
+  #memsheet .mline .prov.caution { color: var(--text); font-weight: 600; }
+  #memsheet .mline .prov.pref { color: var(--text); }
+  #memsheet .mline .more { grid-column: 2; grid-row: 1 / span 2; align-self: start; width: 36px; height: 36px; border-radius: 50%; border: 0; background: none;
+                           color: var(--muted); font: 600 18px/1 var(--font); cursor: pointer; }
+  #memsheet .mline .more:hover, #memsheet .mline .more[aria-expanded=true] { background: var(--raised); color: var(--text); }
+  #memsheet .mline .why { grid-column: 1 / span 2; margin-top: 8px; background: var(--raised); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  #memsheet .why dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+  #memsheet .why dt { color: var(--muted); } #memsheet .why dd { margin: 0; overflow-wrap: anywhere; }
+  #memsheet .why .row { justify-content: flex-start; }
+  #memsheet .row button.small, #memsheet .why button, #memsheet .foot button, #memsheet .card button { min-height: 36px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+  #memsheet .why select { min-height: 36px; border-radius: 10px; padding: 0 10px; font: 13px var(--font); background: var(--card); color: var(--text); border: 1px solid var(--line-strong); }
+  #memsheet .empty { color: var(--dim); font-size: 13px; padding: 12px 0 4px; }
+  #memsheet .waiting .mline { border-inline-start-color: var(--orange); }
+  #memsheet .waiting .acts { grid-column: 1 / span 2; display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  #memsheet .edit { width: 100%; box-sizing: border-box; min-height: 44px; background: var(--card); color: var(--text); border: 1px solid var(--orange-line); border-radius: 10px;
+                    padding: 8px 10px; font: 500 16px var(--font); outline: none; }
+  #memsheet .addbox { display: flex; flex-direction: column; gap: 10px; }
+  #memsheet .addbox .count { color: var(--dim); font-size: 12px; text-align: end; }
+  #memsheet .kinds { display: flex; gap: 6px; flex-wrap: wrap; }
+  #memsheet .kinds label { border: 1px solid var(--line-strong); border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; background: var(--card); }
+  #memsheet .kinds label:has(input:checked) { border-color: var(--orange-line); background: var(--tint); }
+  #memsheet .kinds input { position: absolute; opacity: 0; pointer-events: none; }
+  #mem-sections { display: flex; flex-direction: column; gap: 26px; }
+  #memsheet .foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-top: 4px; }
+  #memsheet .foot .spacer { flex: 1; }
+  #memsheet .foot button { border: 0; cursor: pointer; font: 600 13px var(--font); }
+  #memsheet .foot button.go { min-height: 40px; padding: 0 16px; border-radius: 12px; background: var(--primary); color: var(--on-primary); }
+  #memsheet .foot button.go:hover { opacity: .88; }
+  #memsheet .foot button.link { min-height: 40px; padding: 0 8px; background: none; color: var(--muted); }
+  #memsheet .foot button.link:hover { color: var(--text); text-decoration: underline; }
+  #memsheet .hist .mline .words { color: var(--muted); font-weight: 400; }
+  #memsheet .err { color: var(--danger-text); font-size: 13px; } #memsheet .err:empty { display: none; }
+  #memsheet .note { color: var(--muted); font-size: 13px; }
+  #memtoast { position: fixed; left: 50%; top: 82px; transform: translateX(-50%); z-index: 60; max-width: calc(100vw - 32px); display: none; align-items: center; gap: 12px;
+              background: var(--surface); border: 1px solid var(--orange-line); border-radius: 12px; padding: 10px 14px; font-size: 14px; box-shadow: 0 28px 56px -24px var(--scrim); }
+  #memtoast.on { display: flex; }
+  #memtoast span { overflow-wrap: anywhere; }
+  #memtoast button { border: 0; background: none; color: var(--accent); font: 600 14px var(--font); cursor: pointer; padding: 0; }
+  @media (max-width: 520px) {
+    #memsheet .sheetbox { padding: 20px 16px; }
+    #memsheet h2 { flex-wrap: wrap; }
+  }
+</style>
+<div id="memtoast" role="status" aria-live="polite"><span id="memtoast-text"></span><button id="memtoast-undo" onclick="memUndo()">Undo</button></div>
+<div class="sheetbg" id="memsheet" onclick="if (event.target === this) closeSheet('memsheet')">
+  <div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="mem-h">
+    <h2 id="mem-h">Memory<button type="button" class="pill" id="mem-pause" onclick="memPauseToggle()">Pause memory</button><button class="x" onclick="closeSheet('memsheet')" aria-label="Close">×</button></h2>
+    <div class="lede">Only lines you said, typed, or kept are used.</div>
+    <div class="meta" id="mem-meta"></div>
+    <div id="mem-cards"></div>
+    <section class="sec waiting" id="mem-waiting" hidden aria-labelledby="mem-waiting-h">
+      <header><h3 id="mem-waiting-h">Waiting for you</h3><span class="kick">not used until you keep it</span></header>
+      <ul id="mem-waiting-list"></ul>
+    </section>
+    <div id="mem-sections"></div>
+    <div class="addbox card" id="mem-add" hidden>
+      <form class="addbox" onsubmit="memAdd(event)">
+        <input class="edit" id="mem-new" maxlength="140" placeholder="In your own words" aria-label="A line to remember" autocomplete="off" dir="auto" oninput="memCount()">
+        <div class="kinds" role="radiogroup" aria-label="Where it goes">
+          <label><input type="radio" name="mem-kind" value="standing" checked>How you work</label>
+          <label><input type="radio" name="mem-kind" value="goals">A goal</label>
+          <label><input type="radio" name="mem-kind" value="focus:today">Focus today</label>
+          <label><input type="radio" name="mem-kind" value="focus:week">Focus this week</label>
+        </div>
+        <div class="count" id="mem-count">0 of 140</div>
+        <div id="mem-add-answer"></div>
+        <div class="row"><button type="button" onclick="memAddClose()">Cancel</button><button type="submit" class="go">Keep</button></div>
+      </form>
+    </div>
+    <div class="err" id="mem-err" role="alert"></div>
+    <div class="foot">
+      <button type="button" class="go" id="mem-add-open" onclick="memAddOpen()">+ Add a line</button>
+      <span class="spacer"></span>
+      <button type="button" class="link" id="mem-hist-open" onclick="memHistoryToggle()" aria-expanded="false">History</button>
+      <button type="button" class="link" id="mem-erase-open" onclick="memEraseToggle()" aria-expanded="false">Forget everything…</button>
+    </div>
+    <section class="sec hist" id="mem-history" hidden aria-labelledby="mem-history-h">
+      <header><h3 id="mem-history-h">History</h3><span class="kick">kept 30 days, then erased</span></header>
+      <ul id="mem-history-list"></ul>
+    </section>
+    <div class="card needs" id="mem-erase" hidden>
+      <div>This erases every line, every proposal and the whole History. It cannot be undone, and it is never done by voice.</div>
+      <form class="row" onsubmit="memEraseAll(event)">
+        <input class="edit" id="mem-erase-word" placeholder='Type "forget"' aria-label='Type the word forget to erase everything' autocomplete="off" oninput="memEraseReady()" style="flex:1;min-width:140px">
+        <button type="submit" class="go" id="mem-erase-go" disabled>Erase everything</button>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+  // /voice/memory is the single source (memory.py); this sheet shows it and posts changes (api/memory.py).
+  const mem = {view: null, codes: {}, left: [], open: new Set(), editing: null, timer: 0, toast: null, toastTimer: 0, vendorLater: false};
+  const MEM_SECTIONS = [['focus', 'Focus', '3 at most · ends by itself', 'Say “my focus today is …” on a call, or add one here.'],
+                        ['goals', 'Goals', '4 at most', 'Say “remember that my goal is …”, or add one here.'],
+                        ['standing', 'How you work', '12 at most · what Pointe should know about how you work', 'Say “remember that …”, or add one here.']];
+  const MEM_OPS = {forgotten: 'forgotten', expired: 'ended', replaced: 'replaced'};
+  const MEM_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MEM_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  async function memCall(path, body) {
+    const r = await fetch('/voice/memory' + path, body === undefined ? {} :
+      {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.detail || 'Not saved');
+    return data;
+  }
+  async function openMemory() {
+    $('mem-err').textContent = '';
+    await memLoad();
+    openSheet('memsheet', 'mem-pause');
+    requestAnimationFrame(memArmKeeps);
+    clearInterval(mem.timer);  // what a call keeps meanwhile shows without a reload
+    mem.timer = setInterval(() => { if ($('memsheet').classList.contains('open')) { if (!mem.editing) memLoad(); } else clearInterval(mem.timer); }, 4000);
+  }
+  async function memLoad() {
+    try {
+      const [view, hist] = await Promise.all([memCall(''), memCall('/history')]);
+      mem.left = hist.left || [];
+      mem.codes = view.waiting && view.waiting.length ? await memCall('/codes').catch(() => ({})) : {};
+      memShow(view);
+    } catch (e) { $('mem-err').textContent = e.message; }
+  }
+  async function memDo(path, body, after) {
+    $('mem-err').textContent = '';
+    try { const got = await memCall(path, body); if (after) after(got); await memLoad(); return got; }
+    catch (e) { $('mem-err').textContent = e.message; return null; }
+  }
+
+  function memWhen(at) {  // "6 Dec", or "today 14:02"
+    const d = new Date(at * 1000), now = new Date();
+    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return d.toDateString() === now.toDateString() ? `today ${hm}` : `${d.getDate()} ${MEM_MONTHS[d.getMonth()]}`;
+  }
+  function memUntil(until) {  // a Focus line's end, in words a person says
+    const d = new Date(until * 1000), now = new Date();
+    if (until * 1000 - now < 30 * 3600e3 && d.getHours() === 4 && d.getMinutes() === 0) return 'until tonight';
+    if (d.getHours() === 0 && d.getMinutes() === 0) return `until the end of ${MEM_DAYS[(d.getDay() + 6) % 7]}`;
+    return `until ${MEM_DAYS[d.getDay()]} ${d.getDate()} ${MEM_MONTHS[d.getMonth()]}`;
+  }
+  function memSentTo(v) {
+    const roles = r => r.roles.length > 1 ? `your ${r.roles.slice(0, -1).join(', ')} and ${r.roles.at(-1)} models` : `your ${r.roles[0]} model`;
+    const to = (v.sent_to || []);
+    if (!to.length) return null;
+    // a stand-in answers only when a chosen vendor runs out of quota: it is listed, since it may then receive the lines
+    return to.map(r => r.stand_in ? `${r.name} (if it stands in for ${roles(r)})` : `${r.name} (${roles(r)})`).join(', ');
+  }
+
+  function memShow(v) {
+    mem.view = v;
+    const paused = !!v.paused, off = !v.on;
+    text('mem-pause', paused ? 'Turn memory back on' : 'Pause memory');
+    $('mem-pause').hidden = off || !!v.outside;
+    const sent = memSentTo(v), meta = $('mem-meta');
+    // changed outside Pointe: no line is used and the view has none to show, so no count, no empty sections; the card says it
+    const parts = v.outside ? ['Not used until you decide below'] : [`${v.count} of ${v.of} lines`];
+    const held = (v.sent_to || []).filter(r => r.needs_ok && !r.ok);
+    if (v.count && held.length) parts.push(`not sent to ${held.map(r => r.name).join(' or ')} yet`);
+    else if (v.count && !paused && !off) parts.push(`about ${v.tokens} tokens on each call`, ...(sent ? [`sent to: ${sent}`] : []));
+    meta.replaceChildren(document.createTextNode(parts.join(' · ')));
+    const withdraw = (v.sent_to || []).find(r => r.needs_ok && r.ok);
+    if (withdraw) {
+      const b = el('button', '', 'Stop sending'); b.type = 'button';
+      b.setAttribute('aria-label', `Stop sending your lines to ${withdraw.name}`);
+      b.onclick = () => memDo('/vendor', {vendor: withdraw.vendor, ok: false});
+      meta.append(' · ', b);
+    }
+    const above = $('mem-meta').textContent + '|' + $('mem-cards').textContent;  // what sits above the waiting list
+    $('mem-cards').replaceChildren(...memCards(v));
+    const waiting = v.waiting || [];
+    $('mem-waiting').hidden = !waiting.length;
+    text('mem-waiting-h', `Waiting for you (${waiting.length})`);
+    // An unchanged row stays the same node; only a new or changed one is drawn (and must dwell before its Keep arms)
+    const drawn = new Map([...$('mem-waiting-list').children].map(li => [li.dataset.key, li]));
+    const rows = waiting.map(p => drawn.get(memKey(p)) || memProposal(p));
+    // Any change to the list, or to the cards and meta above it, moves rows under the pointer (a token can pause
+    // memory, and its card appears above): every row waits its dwell again before Keep arms
+    const moved = above !== $('mem-meta').textContent + '|' + $('mem-cards').textContent;
+    if (moved || rows.length !== drawn.size || rows.some(li => !drawn.has(li.dataset.key))) {
+      const now = performance.now();
+      for (const li of rows) li.dataset.shown = now;
+    }
+    $('mem-waiting-list').replaceChildren(...rows);
+    $('mem-sections').replaceChildren(...(v.outside ? [] : MEM_SECTIONS.map(s => memSection(v, ...s))));
+    $('mem-add-open').hidden = off || !!v.outside;
+    text('mem-hist-open', mem.left.length ? `History (${mem.left.length})` : 'History');
+    $('mem-history-list').replaceChildren(...(mem.left.length ? mem.left.map(memLeftRow) : [el('li', 'empty', 'Nothing has left memory in the last 30 days.')]));
+    memArmKeeps();  // at once: a row that moved is off before the next frame can take a click
+    requestAnimationFrame(memArmKeeps);
+  }
+
+  function memCards(v) {
+    const cards = [];
+    const card = (cls, ...kids) => { const c = el('div', 'card ' + cls); c.append(...kids); return c; };
+    const btn = (label, fn, go) => { const b = el('button', go ? 'go' : '', label); b.type = 'button'; b.onclick = fn; return b; };
+    const row = (...kids) => { const r = el('div', 'row'); r.append(...kids); return r; };
+    if (v.outside) {
+      const list = el('ul');
+      for (const t of v.outside.added || []) list.append(el('li', '', `added outside Pointe: ${t}`));
+      for (const t of v.outside.removed || []) list.append(el('li', '', `removed outside Pointe: ${t}`));
+      // the choices memory offers (view.actions): OK alone when the change touched only the history, no line
+      const actions = v.actions || ['keep', 'restore'];
+      const buttons = {
+        ok: () => btn('OK', () => memDo('/outside', {action: 'ok'}), true),
+        keep: () => btn('Keep what the file says', () => memDo('/outside', {action: 'keep'})),
+        restore: () => btn('Go back to Pointe’s copy', () => memDo('/outside', {action: 'restore'}), true),
+      };
+      cards.push(card('needs', el('div', '', v.say), ...(list.children.length ? [list] : []),
+        row(...actions.filter(a => buttons[a]).map(a => buttons[a]()))));
+      return cards;
+    }
+    if (!v.on) {
+      cards.push(card('', el('div', '', 'Memory is off. Lines are not kept, and none is sent to a model.'),
+        row(btn('Turn memory on', async () => { await fetch('/voice/prefs', {method: 'POST', headers: {'content-type': 'application/json'},
+                                                                          body: JSON.stringify({'memory.on': true})}); memLoad(); }, true))));
+      return cards;
+    }
+    if (v.paused) cards.push(card('', el('div', '', v.paused === 'call'
+      ? 'Paused for this call. Nothing in memory is sent to a model until the call ends.'
+      : 'Memory is paused. Your lines stay here, and none is sent to a model until you turn it back on.')));
+    const ask = (v.sent_to || []).find(r => r.needs_ok && !r.ok);
+    if (ask && !mem.vendorLater) cards.push(card('needs', el('div', '', ask.why),
+      el('div', '', 'Until you say yes, your lines stay on this Mac, and no model is sent them.'),
+      row(btn('Not now', () => { mem.vendorLater = true; memShow(mem.view); }),
+          btn(`Send my lines to ${ask.name}`, () => memDo('/vendor', {vendor: ask.vendor, ok: true}), true))));
+    if (!v.count && !(v.waiting || []).length) cards.push(card('', el('div', '', 'Pointe remembers only what you tell it. On a call, say “remember that …” or “my focus today is …”, or add a line here. A line is a few words of yours, and you can take it back at any time.')));
+    return cards;
+  }
+
+  function memSection(v, key, name, kick, hint) {
+    const s = el('section', 'sec'); s.dataset.section = key;
+    const h = el('header'); h.append(el('h3', '', name), el('span', 'kick', kick));
+    const ul = el('ul'); ul.setAttribute('aria-label', name);
+    const rows = v.lines.filter(l => l.section === key);
+    ul.append(...(rows.length ? rows.map(memLine) : [el('li', 'empty', hint)]));
+    s.append(h, ul);
+    return s;
+  }
+
+  function memProv(l) {
+    const bits = [];
+    if (l.section === 'focus' && l.until) bits.push(memUntil(l.until));
+    if (l.folder) bits.push(l.folder.split('/').filter(Boolean).at(-1));
+    const spoken = /^(voiceprint|push-to-talk|a spoken yes)$/.test(l.how);
+    bits.push(`${spoken ? 'said ' : ''}${memWhen(l.at)}, ${l.how}`);
+    return bits.join(' · ');
+  }
+
+  function memLine(l) {
+    const li = el('li', 'mline'); li.dataset.id = l.id;
+    const words = el('p', 'words', l.text);
+    const more = el('button', 'more', '⋯'); more.type = 'button';
+    more.setAttribute('aria-label', `Why this is here, and what you can do: ${l.text}`);
+    more.setAttribute('aria-expanded', mem.open.has(l.id) ? 'true' : 'false');
+    more.onclick = () => { mem.open.has(l.id) ? mem.open.delete(l.id) : mem.open.add(l.id); memShow(mem.view); };
+    li.append(words, more, el('div', 'prov', memProv(l)));
+    if (l.note) li.append(el('div', 'prov pref', l.note));  // a line about approvals: a preference only
+    if (mem.editing === l.id) words.replaceWith(memEditBox(l));
+    if (mem.open.has(l.id)) li.append(memWhy(l));
+    return li;
+  }
+
+  function memWhy(l) {
+    const box = el('div', 'why');
+    const dl = el('dl');
+    const add = (k, v) => { if (v) dl.append(el('dt', '', k), el('dd', '', v)); };
+    const d = new Date(l.at * 1000);
+    add('Your words', l.text);
+    add('When', `${MEM_DAYS[d.getDay()]} ${d.getDate()} ${MEM_MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+    add('How', l.how);
+    add('Session', l.folder ? l.folder.split('/').filter(Boolean).at(-1) : '');
+    add('Replaced', l.replaced);
+    const row = el('div', 'row');
+    const edit = el('button', '', 'Edit'); edit.type = 'button'; edit.onclick = () => { mem.editing = l.id; memShow(mem.view); };
+    const move = el('select'); move.setAttribute('aria-label', `Move: ${l.text}`);
+    for (const [k, name] of [['', 'Move to…'], ...MEM_SECTIONS.filter(s => s[0] !== l.section).map(s => [s[0], s[1]])]) {
+      const o = el('option', '', name); o.value = k; move.append(o);
+    }
+    move.onchange = () => move.value && memDo('/move', {id: l.id, section: move.value});
+    const forget = el('button', '', 'Forget'); forget.type = 'button';
+    forget.setAttribute('aria-label', `Forget: ${l.text}`);
+    forget.onclick = () => memDo('/forget', {id: l.id}, () => { mem.open.delete(l.id); memToast(`Forgotten: ${l.text}`, l); });
+    row.append(edit, move, forget);
+    box.append(dl, row);
+    return box;
+  }
+
+  function memEditBox(l) {
+    const box = el('input', 'edit'); box.value = l.text; box.maxLength = 140; box.dir = 'auto';
+    box.setAttribute('aria-label', `New words for: ${l.text}`);
+    const done = () => { mem.editing = null; memShow(mem.view); };
+    box.onkeydown = async e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); }
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        const to = box.value.trim();
+        if (to && to !== l.text) {  // memory's answer: for words now about approvals, that they are a preference only
+          mem.editing = null;
+          const got = await memDo('/edit', {id: l.id, text: to});
+          if (got && got.say) memToast(got.say, null);
+        }
+        else done();
+      }
+    };
+    requestAnimationFrame(() => { box.focus(); box.select(); });
+    return box;
+  }
+
+  const MEM_DWELL_MS = 600;  // a row on screen, unchanged, this long before its Keep arms: no swap under a click
+  const memKey = p => JSON.stringify([p.id, p.text, p.note || '', p.from, p.at]);
+  function memProposal(p) {
+    const li = el('li', 'mline'); li.dataset.id = p.id; li.dataset.key = memKey(p); li.dataset.shown = performance.now();
+    const words = el('p', 'words', p.text);
+    // Where a proposal came from, said plainly: a program with this Mac's token may be an agent (SECURITY.md, "Memory").
+    const from = p.from === 'voice' ? 'heard on a call, without proof that it was you' : 'proposed by a program on this Mac, which may be an agent';
+    const keep = el('button', 'go', 'Keep'); keep.type = 'button'; keep.disabled = true; keep.dataset.keep = p.id;
+    keep.setAttribute('aria-label', `Keep: ${p.text}`);
+    keep.onclick = () => memConfirm(p);
+    const no = el('button', '', 'No'); no.type = 'button'; no.setAttribute('aria-label', `Do not keep: ${p.text}`);
+    no.onclick = () => memDo('/drop', {id: p.id});
+    const acts = el('div', 'acts row'); acts.append(keep, no);
+    li.append(words, el('div', 'prov', `${from} · ${memWhen(p.at)}`), el('div', 'prov caution', 'Read it before you keep it.'));
+    if (p.note) li.append(el('div', 'prov pref', p.note));  // a line about approvals (memory.about_approvals): a preference only
+    li.append(acts);
+    return li;
+  }
+  // A screen's Keep is proof only that this screen showed the exact text: Keep is on only when this Pointe gave the
+  // proposal's code and every character of the text is in view, not cut and not scrolled away inside its row.
+  function memFullyShown(words) {
+    if (!words || !words.isConnected || words.offsetParent === null) return false;
+    return words.scrollWidth <= words.clientWidth + 1 && words.scrollHeight <= words.clientHeight + 1 && getComputedStyle(words).visibility === 'visible';
+  }
+  function memArmKeeps() {
+    let wait = 0;
+    for (const b of document.querySelectorAll('#mem-waiting-list button[data-keep]')) {
+      const p = (mem.view.waiting || []).find(x => x.id === b.dataset.keep);
+      const li = b.closest('li'), words = li.querySelector('.words');
+      const left = MEM_DWELL_MS - (performance.now() - Number(li.dataset.shown));
+      if (left > 0) wait = Math.max(wait, left);
+      b.disabled = !(left <= 0 && p && mem.codes[p.id] && words.textContent === p.text && memFullyShown(words));
+    }
+    clearTimeout(mem.armTimer);
+    if (wait) mem.armTimer = setTimeout(memArmKeeps, wait + 20);
+  }
+  async function memConfirm(p, replace) {
+    const code = mem.codes[p.id];
+    if (!code) return;
+    const got = await memDo('/confirm', {id: p.id, code, ...(replace ? {replace} : {})});
+    if (got) memAnswer(got, rid => memConfirm(p, rid));
+  }
+
+  function memAnswer(got, replaceWith) {  // what an add or a Keep said back: kept, already there, or full
+    const box = $('mem-add').hidden ? $('mem-err') : $('mem-add-answer');
+    // what memory said: "Kept: ...", and for a line about approvals that it is kept as a preference only
+    if (got.kind === 'kept') { box.replaceChildren(); memAddClose(); memToast(got.say || `Kept: ${got.line.text}`, null); return; }
+    const say = el('div', 'note', got.say);
+    const row = el('div', 'row');
+    const choices = got.kind === 'same' ? [got.line] : got.choices || [];
+    for (const c of choices) {
+      const b = el('button', '', got.kind === 'same' ? 'Replace it' : `Replace: ${c.text}`); b.type = 'button';
+      b.onclick = () => replaceWith(c.id); row.append(b);
+    }
+    box.replaceChildren(say, row);
+  }
+
+  function memAddOpen() { $('mem-add').hidden = false; $('mem-add-answer').replaceChildren(); memCount(); requestAnimationFrame(() => $('mem-new').focus()); }
+  function memAddClose() { $('mem-add').hidden = true; $('mem-new').value = ''; $('mem-add-answer').replaceChildren(); }
+  function memCount() { text('mem-count', `${$('mem-new').value.length} of 140`); }
+  async function memAdd(ev, replace) {
+    if (ev) ev.preventDefault();
+    const words = $('mem-new').value.trim();
+    if (!words) return;
+    const [section, scope] = document.querySelector('input[name=mem-kind]:checked').value.split(':');
+    const got = await memDo('/add', {text: words, section, ...(scope ? {scope} : {}), ...(replace ? {replace} : {})});
+    if (got) memAnswer(got, rid => memAdd(null, rid));
+  }
+
+  function memLeftRow(r) {
+    const li = el('li', 'mline');
+    li.append(el('p', 'words', r.text));
+    li.append(el('div', 'prov', `${MEM_OPS[r.op] || r.op} ${memWhen(r.at)}`));
+    const row = el('div', 'acts row'); row.style.gridColumn = '1 / span 2';
+    const back = el('button', '', 'Put back'); back.type = 'button'; back.setAttribute('aria-label', `Put back: ${r.text}`);
+    back.onclick = () => memDo('/add', {text: r.text, section: r.section || 'standing', ...(r.section === 'focus' ? {scope: 'today'} : {})},
+                               got => memAnswer(got, rid => memDo('/add', {text: r.text, section: r.section, replace: rid})));
+    const erase = el('button', '', 'Erase now'); erase.type = 'button'; erase.setAttribute('aria-label', `Erase now: ${r.text}`);
+    erase.onclick = () => memDo('/erase', {id: r.id});
+    row.append(back, erase);
+    li.append(row);
+    return li;
+  }
+  function memHistoryToggle() {
+    const open = $('mem-history').hidden;
+    $('mem-history').hidden = !open; $('mem-hist-open').setAttribute('aria-expanded', String(open));
+  }
+  function memEraseToggle() {
+    const open = $('mem-erase').hidden;
+    $('mem-erase').hidden = !open; $('mem-erase-open').setAttribute('aria-expanded', String(open));
+    $('mem-erase-word').value = ''; memEraseReady();
+    if (open) requestAnimationFrame(() => $('mem-erase-word').focus());
+  }
+  function memEraseReady() { $('mem-erase-go').disabled = $('mem-erase-word').value.trim().toLowerCase() !== 'forget'; }
+  async function memEraseAll(ev) {
+    ev.preventDefault();
+    const word = $('mem-erase-word').value.trim();
+    if (word.toLowerCase() !== 'forget') return;
+    if (await memDo('/erase-all', {word})) memEraseToggle();
+  }
+  async function memPauseToggle() {
+    await memDo(mem.view && mem.view.paused ? '/resume' : '/pause', {});
+  }
+
+  function memToast(said, forgotten) {
+    mem.toast = forgotten;
+    text('memtoast-text', said);
+    $('memtoast-undo').hidden = !forgotten;
+    $('memtoast').classList.add('on');
+    clearTimeout(mem.toastTimer);
+    mem.toastTimer = setTimeout(() => $('memtoast').classList.remove('on'), 15000);
+  }
+  async function memUndo() {  // a line just forgotten comes back as typed here: it is said once on the next call
+    const l = mem.toast;
+    $('memtoast').classList.remove('on');
+    if (!l) return;
+    const back = {text: l.text, section: l.section};
+    if (l.section === 'focus' && l.until > Date.now() / 1000) back.until = l.until;
+    else if (l.section === 'focus') back.scope = 'today';
+    await memDo('/add', back);
+  }
+  // /voice#memory opens the view (the Mac app's "Memory paused" chip links there), once the page's own script ran
+  const memFromHash = () => { if (location.hash === '#memory' && !$('memsheet').classList.contains('open')) openMemory(); };
+  addEventListener('load', memFromHash);
+  addEventListener('hashchange', memFromHash);
+</script>

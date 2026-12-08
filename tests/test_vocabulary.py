@@ -469,7 +469,8 @@ def test_a_call_starts_without_git_holding_the_loop(voc, monkeypatch):
 def test_the_brain_is_told_how_to_spell_the_names(voc):
     d, client = voc
     client.post("/voice/dictionary", json={"action": "add", "term": "Quillfeather"})
-    assert "spell them this way" in d._brain_context() and "Quillfeather" in d._brain_context()
+    rare = "\n".join(d._standing_now()[1])  # block 2 of the brain's prompt (standing.py)
+    assert "spell them this way" in rare and "Quillfeather" in rare and "Quillfeather" not in d._brain_context()
 
 
 def test_the_clean_up_rewrite_is_given_the_names(voc, monkeypatch):

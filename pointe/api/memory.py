@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 import memory as store
+import standing
 
 
 def screen_of(request, page_key: str) -> str | None:
@@ -41,6 +42,7 @@ class Host:
     inbox_open: Callable[[str], None]  # one inbox item: "a command line proposed a memory line"
     inbox_close: Callable[[str], None]
     sessions: Callable[[], list]
+    models: Callable[[], dict] = dict  # {"brain": choice, "reader": choice}: who receives the lines (standing.recipients)
 
 
 def install(app, host: Host) -> None:
@@ -83,13 +85,44 @@ def install(app, host: Host) -> None:
         until = body.get("until")
         return scope, float(until) if isinstance(until, (int, float)) and not isinstance(until, bool) else None
 
+    def view() -> dict:
+        part = standing.memory_part(host.memory.loaded_lines())
+        shown = host.memory.view()
+        names = [s.name for s in host.sessions()]
+        # a line about approvals carries, on the page, the sentence its keep said (waiting cards carry it from memory.py)
+        shown["lines"] = [{**line, **({"note": store.PREFERENCE_NOTE} if store.about_approvals(line["text"], names) else {})}
+                          for line in shown["lines"]]
+        return {**shown, "sent_to": standing.recipients(host.models(), host.memory),
+                "tokens": standing.tokens(part) if part else 0, "left": len(host.memory.left())}
+
     @app.get("/voice/memory")
     async def memory_view(request: Request):
-        return host.memory.view() if here(request) else refused()
+        return view() if here(request) else refused()
 
     @app.get("/voice/memory/history")
     async def memory_history(request: Request):
-        return {"history": host.memory.history()} if here(request) else refused()
+        return {"history": host.memory.history(), "left": host.memory.left()} if here(request) else refused()
+
+    @app.post("/voice/memory/vendor")
+    async def memory_vendor(request: Request):
+        """The one-time OK to send lines to a vendor that may review them (standing.NEEDS_OK): given only on a screen,
+        which showed the sentence. Withdrawing it adds nothing to what Pointe sends, so the token may do that."""
+        body = await body_of(request)
+        vendor = text_of(body, "vendor")
+        if vendor not in standing.NEEDS_OK:
+            return refused("that vendor needs no OK", 400)
+        if body.get("ok") is True:
+            where = screen(request)
+            if where is None:
+                return refused()
+            if host.memory.outside is not None:  # the OK lives in memory.json, which a screen must settle first
+                return refused(store.words("outside"), 409)
+            host.memory.allow_vendor(vendor, where=where)
+        elif not here(request):
+            return refused()
+        else:
+            host.memory.withdraw_vendor(vendor)
+        return view()
 
     @app.get("/voice/memory/why")
     async def memory_why(request: Request, id: str = ""):
@@ -236,4 +269,4 @@ def install(app, host: Host) -> None:
                 return refused(store.words("outside"), 409)
         else:
             return refused("action must be keep, restore or ok", 400)
-        return host.memory.view()
+        return view()

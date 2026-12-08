@@ -627,15 +627,42 @@ def _stand_in(choice: str) -> str | None:
     return None
 
 
+def stand_ins(choice: str, *also: str | None) -> list[str]:
+    """Every model that may answer for `choice` when its vendor runs out (_stand_in, in order), and `also` (the brain's
+    own fallback): whatever its vendor's quota is now, since that changes any minute. For the Memory view's "sent to"."""
+    out = [c for c in also if c and c.split(":")[0] != choice.split(":")[0]]
+    for order in (CHECKER_ORDER, READER_ORDER, BRAIN_ORDER):
+        if choice in order:
+            out += [o for o in order[order.index(choice) + 1:] + order[:order.index(choice)]
+                    if o.split(":")[0] != choice.split(":")[0] and has(o.split(":")[0])]
+            break
+    return list(dict.fromkeys(out))
+
+
+class Prompt(str):
+    """A prompt whose text depends on the model that reads it: the text for the chosen model, and `for_model(choice)` for
+    any other. vendors.text asks it for the model that actually answers (a stand-in may), so a prompt holding what only
+    some vendors may be sent (memory lines, standing.allowed) is built for the one that reads it. A str to everything else."""
+
+    def __new__(cls, text: str, for_model):  # for_model(choice) -> str
+        made = super().__new__(cls, text)
+        made.for_model = for_model
+        return made
+
+
 async def text(choice: str, prompt: str, system: str | None = None, json_reply: bool = False, thinking: str | None = None,
                max_tokens: int | None = None, temperature: float = 0.0) -> str:
     """One completion. `thinking` is low, medium or high, or None for the model's default. A vendor that refuses for quota
-    or rate limits is skipped for ten minutes, and the next one in the role's order with a key answers instead."""
+    or rate limits is skipped for ten minutes, and the next one in the role's order with a key answers instead.
+    A `Prompt` is built for the model that answers ("vendor:model")."""
+    def made(vendor: str, model: str) -> str:
+        return prompt.for_model(f"{vendor}:{model}") if isinstance(prompt, Prompt) else prompt
+
     vendor, model = choice.split(":", 1)
     if time.time() - _EXHAUSTED.get(vendor, 0) < EXHAUSTED_SECS and (other := _stand_in(choice)):
         vendor, model = other.split(":", 1)
     try:
-        return await _TEXT[vendor](model, prompt, system, json_reply, thinking, max_tokens, temperature)
+        return await _TEXT[vendor](model, made(vendor, model), system, json_reply, thinking, max_tokens, temperature)
     except Exception as error:
         _say_if_refused(vendor, error)
         if not _out_of_quota(error):
@@ -646,7 +673,8 @@ async def text(choice: str, prompt: str, system: str | None = None, json_reply: 
             raise
         logger.warning(f"{vendor} is out of quota or rate limited; {other} answers for ten minutes")
         o_vendor, o_model = other.split(":", 1)
-        return await _TEXT[o_vendor](o_model, prompt, system, json_reply, thinking, max_tokens, temperature)
+        return await _TEXT[o_vendor](o_model, made(o_vendor, o_model), system, json_reply, thinking, max_tokens,
+                                     temperature)
 
 
 async def _gemini_text(model, prompt, system, json_reply, thinking, max_tokens, temperature) -> str:
@@ -789,7 +817,7 @@ async def _anthropic_stream(request: dict, heard) -> object:
         return await stream.get_final_message()
 
 
-async def _anthropic_step(model: str, system: str, messages: list[dict], tools: list[dict], heard=None) -> Step:
+async def _anthropic_step(model: str, system: str | list[str], messages: list[dict], tools: list[dict], heard=None) -> Step:
     converted = []
     for m in messages:
         if m["role"] == "user":
@@ -802,10 +830,12 @@ async def _anthropic_step(model: str, system: str, messages: list[dict], tools: 
                 {"type": "tool_result", "tool_use_id": r["id"], "content": json.dumps(r["result"], ensure_ascii=False)}
                 for r in m["results"]]})
     # Forced tool choice is refused on the newest models: `speak` is required by the prompt, and text counts as speech.
-    # Two cache points: the marker on the system block keeps tools and prompt cached whatever the history does; the
+    # Cache points: the marker on block 1 keeps tools and prompt cached whatever the history and block 2 do; block 2
+    # (standing.py: memory and the rare lines) has its own, so a rebuild of it rewrites the history's cache only; the
     # top-level marker is the automatic one, placed by the API on the last block, so each step reads the steps before it.
     request = dict(
-        model=model, max_tokens=4000, system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+        model=model, max_tokens=4000, system=[{"type": "text", "text": block, "cache_control": {"type": "ephemeral"}}
+                                              for block in ([system] if isinstance(system, str) else system)],
         tools=[{"name": t["name"], "description": t["description"], "input_schema": _schema(t)} for t in tools],
         messages=converted, output_config={"effort": os.environ.get("CLAUDE_VOICE_BRAIN_THINKING", "low")},
         cache_control={"type": "ephemeral"})
@@ -895,10 +925,13 @@ def _as_text_where_foreign(messages: list[dict], vendor: str) -> list[dict]:
     return out
 
 
-async def step(choice: str, system: str, messages: list[dict], tools: list[dict], heard=None) -> Step:
-    """One model step. `heard(text)`, when given and the vendor streams, is called as the reply's speak call is written
-    (see _anthropic_stream); the step returned is the same either way."""
+async def step(choice: str, system: str | list[str], messages: list[dict], tools: list[dict], heard=None) -> Step:
+    """One model step. `system` is one text, or the blocks of one (the brain's: block 1, then block 2): Anthropic gets
+    each as a block with its own cache point, the others one text. `heard(text)`, when given and the vendor streams, is
+    called as the reply's speak call is written (see _anthropic_stream); the step returned is the same either way."""
     vendor, model = choice.split(":", 1)
+    if not isinstance(system, str) and vendor != "anthropic":
+        system = "\n\n".join(block for block in system if block)
     # After a handover (quota), earlier turns came from another vendor: their raw form means nothing here, so they go
     # in the neutral form, as calls and text.
     try:

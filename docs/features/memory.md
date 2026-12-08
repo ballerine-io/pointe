@@ -13,7 +13,7 @@ The rules live in `pointe/memory.py`, the routes in `pointe/api/memory.py`, and 
 
 | Say or do | What happens |
 |---|---|
-| "Remember that release notes go last" | A Standing line |
+| "Remember that release notes go last" | A line in How you work |
 | "Remember that my goal is to ship the v2 API by January" | A Goal |
 | "My focus today is the billing migration" | A Focus line, until 04:00 tomorrow |
 | "My focus this week is the v2 API" | A Focus line, until the end of your last working day |
@@ -40,7 +40,7 @@ Writes from the command line need a terminal: an agent's shell tool has none on 
 |---|---|---|---|
 | Focus | What matters now | "Today" ends at 04:00 the next morning. "This week" ends with your last working day (`week.last_day`, Friday unless you set another). A date set on a screen, a week at most | 3 |
 | Goals | Longer outcomes | Until you change it | 4 |
-| Standing | How Pointe should brief you, and what it should know about you | Until you change it | 12 |
+| How you work | How Pointe should brief you, and what it should know about how you work | Until you change it | 12 |
 
 Each line is at most 140 characters. A Focus line that names a session ("my focus today is billing") is linked to that
 session, so what billing says can be put first.
@@ -98,9 +98,30 @@ erased. Erase on a History row removes a line's words from both files at once. Y
 record and Pointe's log: Erase does not reach those, and says so. "Forget everything" needs the word "forget" typed on
 a screen.
 
-## Not in this version
+## The Memory view
 
-- The Memory view on the page and in the apps, where a waiting line is confirmed, edited, moved or erased. Until it
-  comes, `pointe memory` lists the lines, and a line that waits for a screen stays waiting.
-- How the lines reach the brain (a separate system block, rebuilt on forget, pause, a guest or a meeting), and the
-  one-time OK for a vendor whose terms let it review what is sent: in a later change.
+Settings, then Memory (the page). It shows every line in its section, with when you said it, how Pointe knew it was
+you, and the session it came from. On a line's menu: Edit, Move to another section, Forget. Add a line there, or Keep
+or No a line that waits for a screen: Keep works only once the whole line is on the screen. History puts a line back or
+erases its words now. Pause, and Turn memory back on, are at the top. The view says how many tokens the lines add to
+each call and which vendors receive them. The apps get the view later.
+
+## How it reaches the models
+
+The brain gets the lines as a second block of its system prompt, after the instructions, with its own cache point
+(`pointe/standing.py`). The dictionary line, the reply-length rule and the machines line moved into that block too: they
+change rarely, so they no longer ride in each changed `[right now]` message.
+
+- A line kept during a call is one note in the conversation; the block stays as it was, so the cache holds.
+- A forget, an edit, a move, a pause, a Focus line that ended, a meeting, a guest on the call, or a withdrawn vendor OK
+  rebuilds the block before the next request, and the notes in the conversation are blanked: the words leave both.
+- The reader that writes session reports gets your Focus and Goal lines only (at most 400 characters), to judge
+  urgency. A report that repeats one of them anyway is not spoken: Pointe says the session's own words instead.
+- The checker, the ears, the voice and the session notes get nothing.
+- When a vendor runs out of quota and another stands in, the lines go to the stand-in only if it may have them (the
+  Gemini OK below); the view lists every stand-in that may.
+- Nothing checks the words of a message to a session for your lines: the brain is told never to pass them on, and
+  that instruction is all there is.
+
+Gemini's free tier lets Google review what it is sent, and Pointe cannot tell a free key from a paid one. With a
+Gemini brain or reader, the lines are not sent until you give a one-time OK on a screen; "Stop sending" withdraws it.

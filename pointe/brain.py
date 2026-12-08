@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from loguru import logger
 
 import conversation
+import standing
 import vendors
 from brief import unsupported_in
 from guards import CODE_LEFT_OUT, CODE_LEFT_OUT_HE, code_in_speech, status_intent, without_code
@@ -312,6 +313,14 @@ class Brain:
         self._fault_said = ""  # the vendor fault said last (quota, outage): said once a call, then the page explains
         self._unsaid: str | None = None  # an unasked turn (a session's report) whose model call failed: tried once more
         self.messages: list[dict] = []
+        # Block 2 of the system prompt (standing.py): what it should hold now, as (memory lines, rare lines). The daemon
+        # sets it; read before every request, so a forget, a pause, a guest or a meeting holds from the next one.
+        self.standing: Callable[[], tuple[list, tuple]] = lambda: ([], ())
+        # Whether a model's vendor may be sent memory lines (standing.allowed): asked for the model that takes each
+        # request, so a stand-in for a vendor out of quota gets block 2 and the notes only with its own OK.
+        self.may_send_memory: Callable[[str], bool] = lambda _choice: False  # make_brain says which may
+        self._block: standing.Block | None = None  # block 2 as the last request carried it
+        self._system: str | list[str] = instructions  # what the step now with the model was sent as its system prompt
         self._chars_per_token = CHARS_PER_TOKEN  # what the vendor last counted, so the budget holds in its tokens
         self._lock = asyncio.Lock()
         self._current: asyncio.Task | None = None
@@ -326,6 +335,63 @@ class Brain:
         self._trigger = ""  # what started the turn now running: the user's words, or a bracketed line from the daemon
         self._view: dict | None = None  # the newest message in the history the step now with the model read: what it answers
         self._answered: dict | None = None  # the same, for the last step whose reply was spoken
+
+    @property
+    def standing_text(self) -> str:
+        """Block 2 as the last request carried it: what "What the voice holds" shows."""
+        return self._block.text if self._block else ""
+
+    def _system_now(self, apply: bool = True) -> str | list[str] | None:
+        """The system prompt for the next request: block 1, then block 2 when it holds anything. With `apply`, a line
+        added since is appended to the history as one note (the block stays, and so does the cache), and a removal
+        rebuilds the block and blanks every note this brain appended: the words leave the prompt and the history before
+        the request. Without it (foresee), None when either would happen: a step is not started ahead of that."""
+        lines, extras = self.standing()
+        given = self._block
+        if given is not None and not self._notes_kept(given):
+            given = None  # the trim dropped a note: the block is built again, with that line in it
+        block, notes, rebuilt = standing.refresh(given, lines, extras)
+        if not apply:
+            # Any change waits for the turn's own step: a rebuild blanks notes in the history even when block 2's
+            # text comes out the same (a line that was only a note left), and an add appends one.
+            return None if notes or (rebuilt and self._block is not None) else self._blocks(block)
+        if rebuilt and self._block is not None:
+            self._blank_notes(lines)
+            logger.info("brain: block 2 rebuilt (a line left, or the rare lines changed)")
+        self._block = block
+        for note in notes:
+            self.append(note)
+        self._system = self._blocks(block)
+        return self._system
+
+    def _blocks(self, block: standing.Block) -> str | list[str]:
+        return [self.instructions, block.text] if block.text else self.instructions
+
+    def _blank_notes(self, lines: list) -> None:
+        """Every note of an add whose line is not among `lines` now, in the history and waiting behind a tool, says only
+        that memory changed; a note whose line stays as it was stays too."""
+        stays = {standing.note(line) for line in lines}
+        for m in self.messages:
+            if m["role"] == "user" and standing.is_note(m["content"]) and m["content"] not in stays:
+                m["content"] = standing.CHANGED
+        self._waiting = [standing.CHANGED if standing.is_note(t) and t not in stays else t for t in self._waiting]
+
+    def _notes_kept(self, block: standing.Block) -> bool:
+        """Every note appended since the block was built is still in the history or waiting to be."""
+        if not block.noted:
+            return True
+        have = {m["content"] for m in self.messages if m["role"] == "user"} | set(self._waiting)
+        return all(n in have for n in block.noted)
+
+    def _for(self, choice: str, system: str | list[str], outgoing: list[dict]) -> tuple[str | list[str], list[dict]]:
+        """What `choice` is sent: as built, or, for a vendor without the OK, block 2 without its memory part and no note's
+        words. Decided per request from the model that takes it (a stand-in may answer when another runs out)."""
+        if self.may_send_memory(choice) or isinstance(system, str):
+            return system, outgoing
+        rare = standing.without_memory(self._block)
+        system = [self.instructions, rare] if rare else self.instructions
+        return system, [{**m, "content": standing.WITHHELD} if m["role"] == "user" and standing.is_note(m["content"]) else m
+                        for m in outgoing]
 
     @staticmethod
     def _clipped(text: str) -> str:
@@ -348,17 +414,21 @@ class Brain:
         self.forget()
         if not text.strip() or self.busy or self._tools_running or self._user_turns or self._waiting:
             return
+        system = self._system_now(apply=False)
+        if system is None:
+            return  # memory changed: the turn's own step carries the change
         ahead = [*self.messages, {"role": "user", "content": self._clipped(text)}]
         now = self.context()
         if now != self._given:
             ahead.append({"role": "user", "content": now})
         outgoing, decls = self._outgoing(ahead), self._decls()
+        system, outgoing = self._for(self.choice, system, outgoing)
         relay = Reply() if self.speak_first else None
-        task = asyncio.ensure_future(vendors.step(self.choice, self.instructions, outgoing, decls,
+        task = asyncio.ensure_future(vendors.step(self.choice, system, outgoing, decls,
                                                   **({"heard": relay} if relay else {})))
         task.add_done_callback(lambda t: t.cancelled() or t.exception())  # a failure is met again by the turn's own step
-        self._foreseen = SimpleNamespace(choice=self.choice, outgoing=outgoing, decls=decls, task=task, relay=relay,
-                                         at=time.time(), text=self._clipped(text))
+        self._foreseen = SimpleNamespace(choice=self.choice, system=system, outgoing=outgoing, decls=decls, task=task,
+                                         relay=relay, at=time.time(), text=self._clipped(text))
 
     def forget(self) -> None:
         """What was started ahead is not wanted: the user went on talking."""
@@ -711,12 +781,14 @@ class Brain:
         early = ""  # the first sentence of the reply, once it was said while the model still wrote the rest (_say_first)
         for _ in range(MAX_STEPS):
             self._trim()
+            system = self._system_now()
             now = self.context()
             if now != self._given:  # appended, never edited: vendors cache the prefix, and some refuse an edited one
                 self.append(now)
                 self._given = now
             started = time.time()
-            sent_chars = sum(map(self._chars, self.messages)) + len(self.instructions) + len(json.dumps(decls, ensure_ascii=False))
+            sent_chars = (sum(map(self._chars, self.messages)) + sum(map(len, [system] if isinstance(system, str) else system))
+                          + len(json.dumps(decls, ensure_ascii=False)))
             carried = bool(early)  # said in an earlier step: this one was asked for what follows it
             live = Reply(lambda at: self.stage("first_token", at)) if (
                 own_words and not early and self.speak_first and self.speak_rest and self.may_speak_early()) else None
@@ -1004,12 +1076,12 @@ class Brain:
         async def read(choice: str) -> vendors.Step:
             # Noted when the step reads the history, not when it was asked for: a line appended in between is in its view.
             self._view = next((m for m in reversed(self.messages) if m["role"] == "user" and m["content"] != self._given), None)
-            outgoing = self._outgoing()
+            system, outgoing = self._for(choice, self._system, self._outgoing())
             seen, self._foreseen = self._foreseen, None
             if seen is not None:
                 failed = seen.task.done() and (seen.task.cancelled() or seen.task.exception() is not None)
                 if (not failed and seen.choice == choice and time.time() - seen.at < FORESEEN_SECS and seen.decls == decls
-                        and seen.outgoing == outgoing):
+                        and seen.outgoing == outgoing and seen.system == system):
                     logger.info(f"brain step was started {time.time() - seen.at:.2f} s ahead of its turn")
                     if on_sent:
                         on_sent(seen.at)
@@ -1019,7 +1091,7 @@ class Brain:
                 seen.task.cancel()
             if on_sent:
                 on_sent(time.time())
-            return await vendors.step(choice, self.instructions, outgoing, decls, **({"heard": live} if live else {}))
+            return await vendors.step(choice, system, outgoing, decls, **({"heard": live} if live else {}))
 
         async def race() -> tuple[vendors.Step, bool]:
             """The main model's step; past HEDGE_AFTER_SECS the fallback's beside it; the first good answer wins."""

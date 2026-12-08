@@ -184,7 +184,7 @@ def test_a_proposal_from_the_token_opens_one_inbox_item_and_a_screen_closes_it(m
     assert got.status_code == 202
     pid = got.json()["id"]
     item = m.d.ATTENTION.find(f"memory:{pid}")
-    assert item is not None and item.waiting() and item.title == "A command line proposed a memory line"
+    assert item is not None and item.waiting() and item.title == "A program on this Mac proposed a memory line"
     page = client_for(m.d)
     code = page.get("/voice/memory/codes").json()[pid]
     assert page.post("/voice/memory/confirm", json={"id": pid, "code": code}).json()["kind"] == "kept"

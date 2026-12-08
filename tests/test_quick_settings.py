@@ -253,9 +253,10 @@ def test_the_words_are_not_a_setting_during_a_brain_dump_or_a_meeting(d, monkeyp
 
 
 def test_the_brain_hears_the_level_and_the_limit_takes_whisper_mode(d):
-    assert not any(line.startswith("[reply length") for line in d._brain_context().split("\n"))
+    assert not any(line.startswith("[reply length") for line in d._standing_now()[1])
     d.PREFS.update({"replies.length": "thorough"})
-    assert cv.length_rule("thorough") in d._brain_context()
+    assert cv.length_rule("thorough") in d._standing_now()[1], "block 2 of the brain's prompt (standing.py)"
+    assert cv.length_rule("thorough") not in d._brain_context()
     assert d._reply_limit("hi", "hi") == cv.Limit(120, 8, 5)
     d.PREFS.update({"whisper": True})
     assert d._reply_limit("hi", "hi").words == whisper.MAX_WORDS

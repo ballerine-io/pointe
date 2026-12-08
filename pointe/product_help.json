@@ -1920,6 +1920,17 @@
    ]
   },
   {
+   "id": "page-settings-memory",
+   "title": "Memory",
+   "ask": [
+    "memory"
+   ],
+   "how": "",
+   "page": [
+    "Settings → Memory"
+   ]
+  },
+  {
    "id": "page-settings-local-mode",
    "title": "Local mode",
    "ask": [
@@ -2248,6 +2259,9 @@
      "Can't scan? Copy the link",
      "Connect your phone",
      "Unpair all"
+    ],
+    "Memory": [
+     "Memory…"
     ],
     "Dictionary": [
      "Dictionary…"

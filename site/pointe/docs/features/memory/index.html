@@ -145,7 +145,7 @@ agent ever writes a line: each one is a span of something you said or typed.</p>
 <tbody>
 <tr>
 <td>"Remember that release notes go last"</td>
-<td>A Standing line</td>
+<td>A line in How you work</td>
 </tr>
 <tr>
 <td>"Remember that my goal is to ship the v2 API by January"</td>
@@ -226,8 +226,8 @@ alone keep nothing: people say them while thinking aloud.</p>
 <td>4</td>
 </tr>
 <tr>
-<td>Standing</td>
-<td>How Pointe should brief you, and what it should know about you</td>
+<td>How you work</td>
+<td>How Pointe should brief you, and what it should know about how you work</td>
 <td>Until you change it</td>
 <td>12</td>
 </tr>
@@ -307,17 +307,40 @@ screen. <code>memory-history.jsonl</code> keeps what changed, when and how, for 
 erased. Erase on a History row removes a line's words from both files at once. Your words may also be in that call's
 record and Pointe's log: Erase does not reach those, and says so. "Forget everything" needs the word "forget" typed on
 a screen.</p>
-<h2 id="not-in-this-version">Not in this version</h2>
+<h2 id="the-memory-view">The Memory view</h2>
+<p>Settings, then Memory (the page). It shows every line in its section, with when you said it, how Pointe knew it was
+you, and the session it came from. On a line's menu: Edit, Move to another section, Forget. Add a line there, or Keep
+or No a line that waits for a screen: Keep works only once the whole line is on the screen. History puts a line back or
+erases its words now. Pause, and Turn memory back on, are at the top. The view says how many tokens the lines add to
+each call and which vendors receive them. The apps get the view later.</p>
+<h2 id="how-it-reaches-the-models">How it reaches the models</h2>
+<p>The brain gets the lines as a second block of its system prompt, after the instructions, with its own cache point
+(<code>pointe/standing.py</code>). The dictionary line, the reply-length rule and the machines line moved into that block too: they
+change rarely, so they no longer ride in each changed <code>[right now]</code> message.</p>
 <ul>
+<li>A line kept during a call is one note in the conversation; the block stays as it was, so the cache holds.</li>
 <li>
-<p>The Memory view on the page and in the apps, where a waiting line is confirmed, edited, moved or erased. Until it
-  comes, <code>pointe memory</code> lists the lines, and a line that waits for a screen stays waiting.</p>
+<p>A forget, an edit, a move, a pause, a Focus line that ended, a meeting, a guest on the call, or a withdrawn vendor OK
+  rebuilds the block before the next request, and the notes in the conversation are blanked: the words leave both.</p>
 </li>
 <li>
-<p>How the lines reach the brain (a separate system block, rebuilt on forget, pause, a guest or a meeting), and the
-  one-time OK for a vendor whose terms let it review what is sent: in a later change.</p>
+<p>The reader that writes session reports gets your Focus and Goal lines only (at most 400 characters), to judge
+  urgency. A report that repeats one of them anyway is not spoken: Pointe says the session's own words instead.</p>
+</li>
+<li>
+<p>The checker, the ears, the voice and the session notes get nothing.</p>
+</li>
+<li>
+<p>When a vendor runs out of quota and another stands in, the lines go to the stand-in only if it may have them (the
+  Gemini OK below); the view lists every stand-in that may.</p>
+</li>
+<li>
+<p>Nothing checks the words of a message to a session for your lines: the brain is told never to pass them on, and
+  that instruction is all there is.</p>
 </li>
 </ul>
+<p>Gemini's free tier lets Google review what it is sent, and Pointe cannot tell a free key from a paid one. With a
+Gemini brain or reader, the lines are not sent until you give a one-time OK on a screen; "Stop sending" withdraws it.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/memory.md">docs/features/memory.md</a> in the repository.</p>
 <nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../inbox/"><span class="pg-small">Previous</span>Inbox</a><a class="dx-next" href="../approvals-record/"><span class="pg-small">Next</span>Approvals record</a></nav>
@@ -331,7 +354,8 @@ a screen.</p>
 <li class="dx-l2"><a href="#lines-about-approvals">Lines about approvals</a></li>
 <li class="dx-l2"><a href="#what-is-never-kept">What is never kept</a></li>
 <li class="dx-l2"><a href="#where-it-is-kept">Where it is kept</a></li>
-<li class="dx-l2"><a href="#not-in-this-version">Not in this version</a></li>
+<li class="dx-l2"><a href="#the-memory-view">The Memory view</a></li>
+<li class="dx-l2"><a href="#how-it-reaches-the-models">How it reaches the models</a></li>
 </ul>
 </details>
 </aside>

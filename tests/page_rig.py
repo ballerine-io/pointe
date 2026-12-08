@@ -52,6 +52,7 @@ def page_html() -> str:
         .replace("{{HANDOFFS}}", (ROOT / "pointe" / "ui_handoffs.html").read_text())
         .replace("{{LABS}}", (ROOT / "pointe" / "ui_labs.html").read_text())
         .replace("{{ASKS}}", (ROOT / "pointe" / "ui_asks.html").read_text())
+        .replace("{{MEMORY}}", (ROOT / "pointe" / "ui_memory.html").read_text())
     )
 
 

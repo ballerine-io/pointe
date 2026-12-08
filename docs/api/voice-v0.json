@@ -35,6 +35,7 @@
   "mac_idle_secs": "null",
   "machines": "list",
   "meeting": "null",
+  "memory_paused": "null",
   "mode": "string",
   "mode_state": "object",
   "monologue": "null",
@@ -1021,6 +1022,19 @@
    "headers": {},
    "body": {},
    "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/memory/vendor",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "ok": {
+     "required": false
+    }
+   }
   },
   {
    "method": "GET",

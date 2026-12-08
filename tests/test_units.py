@@ -785,6 +785,8 @@ def test_a_brain_out_of_quota_hands_the_step_to_another_vendor(monkeypatch):
     monkeypatch.setattr(vendors, "_EXHAUSTED", {})
     b = brain.Brain.__new__(brain.Brain)
     b.choice, b.fallback, b.filler, b.instructions, b.messages = "anthropic:claude-sonnet-5-5", "anthropic:claude-haiku-5-5", None, "", []
+    b._system, b._block = b.instructions, None  # the system prompt _run gave this step (block 2 is empty here)
+    b.may_send_memory = lambda choice: True
     result, _ = asyncio.run(b._step([], filled=True))
     assert result == "answered" and tried[-1].startswith("gemini")
 

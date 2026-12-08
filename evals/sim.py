@@ -17,7 +17,9 @@ A scenario is {"mode": "orchestrator"|"session", "sessions": [{"name", "cwd", "a
 "permission": {"tool": "Bash", "input": {...}, "description": "..."}}]}: a session's "permission" is held when the call
 opens, as a Claude Code hook holds one; its read-out is said, but a spoken yes after it approves
 nothing here (the sim plays no audio, so no read-out is ever delivered: the answer gate stays shut). "first_call": true
-opens with the first call's hello check; otherwise the Mac is past it. Output is JSON: events since the last command.
+opens with the first call's hello check; otherwise the Mac is past it. "memory": [{"text", "section", "scope"}] are the
+user's memory lines (memory.py), with the Gemini OK given; "memory_paused": true pauses them. Output is JSON: events
+since the last command.
 """
 
 import argparse
@@ -104,6 +106,14 @@ class Sim:
             self.sessions[spec["name"]] = session
             if spec.get("active") or i == 0:
                 d.REGISTRY.active_id = session.id
+        for line in scenario.get("memory", []):  # the user's lines (memory.py), as kept on an earlier call
+            got = d.MEMORY.add(line["text"], line.get("section", "standing"), how="voiceprint", scope=line.get("scope"))
+            if got.kind != "kept":  # a refused line would make the run look like the no-memory baseline
+                raise SystemExit(f"scenario memory line not kept ({got.kind}): {line['text']!r}")
+        if scenario.get("memory"):
+            d.MEMORY.allow_vendor("gemini", where="page")  # the sim's models are Gemini: the user gave the screen OK
+        if scenario.get("memory_paused"):
+            d.MEMORY.pause()
 
         async def recorded_dispatch(target, message):
             from sessions import voice_message

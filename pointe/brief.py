@@ -110,7 +110,8 @@ def agent_finding(content: str) -> str:
 
 def report_prompt(name: str, final: str, brief: dict | None, asked: list[str], still_open: list[str] = (),
                   clocks: list[str] = (), recent: str = "", sent: list[str] = (), told: str = "",
-                  dropped: list[str] = ()) -> str:
+                  dropped: list[str] = (), urgency: str = "") -> str:
+    """`urgency`: the user's Focus and Goal lines (standing.reader_block), to judge urgency by and never to quote."""
     known = f"What this session is about:\n{json.dumps(brief, ensure_ascii=False)}\n\n" if brief else ""
     wanted = "The owner's recent words on this call, last one latest:\n" + "\n".join(f"- {w}" for w in asked) + "\n\n" if asked else ""
     carried = ""
@@ -127,7 +128,8 @@ def report_prompt(name: str, final: str, brief: dict | None, asked: list[str], s
         carried += f"Already told to the owner in the last report: {told!r}\nDo not repeat it: only what is new; if nothing is, \"speak\" is false.\n\n"
     lately = ("What happened just before it, newer than the notes; [Voice request] lines are what the owner's assistant "
               f"asked for, so say plainly if the message crosses one:\n{recent}\n\n") if recent else ""
-    return f"Session: {name}\n\n{known}{wanted}{carried}{lately}Claude Code's final message, complete:\n{final}"
+    judged = f"{urgency}\n\n" if urgency else ""
+    return f"Session: {name}\n\n{known}{wanted}{carried}{lately}{judged}Claude Code's final message, complete:\n{final}"
 
 
 def parse(text: str | None) -> dict:

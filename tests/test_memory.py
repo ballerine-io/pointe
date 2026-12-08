@@ -358,3 +358,12 @@ def test_a_focus_line_links_the_sessions_its_words_name(store):
     store.add("the onboarding copy", "focus", how="voiceprint", scope="today", now=WED, sessions=sessions)
     assert store.focus_links(WED) == [{"line_id": line.id, "sessions": ["a1"], "folder": "/w/billing"}]
     assert store.focus_links(at("2026-12-10 04:00")) == []
+
+
+def test_history_offers_lines_that_left_but_not_an_edits_old_words(store):
+    """The Memory view's History may put back or erase these. An edit's old words share the live line's id: erasing
+    them from there would erase the line itself."""
+    kept, gone = keep(store, "release notes go last"), keep(store, "failures first, then the rest")
+    store.edit(kept.line.id, "release notes go at the end", where="page", now=WED)
+    store.forget(gone.line.id, now=WED)
+    assert [row["text"] for row in store.left()] == ["failures first, then the rest"]

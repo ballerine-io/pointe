@@ -756,7 +756,7 @@ notes. No model ever writes a line.</p>
   every line kept on a screen is said once by voice at the next turn your voiceprint matched or you held push-to-talk
   on a device (not a typed turn: the screen is the proof being checked): "One line was confirmed on the page at 14:02:
   failures first, then the rest. Say forget to drop it." It is marked said only once Pointe has said it. That script
-  cannot stop the announcement without also holding the call. A Focus line moved to Goals or Standing no longer ends by
+  cannot stop the announcement without also holding the call. A Focus line moved to Goals or How you work no longer ends by
   itself, so it is announced the same way.</p>
 </li>
 <li>
@@ -816,6 +816,50 @@ notes. No model ever writes a line.</p>
   proposal keeps the proposal's id, so its proposal rows go too. Erase reaches memory's two files only: your words may
   also be in that call's record (<code>calls/</code>) and Pointe's log, and the erase answer says so. Forget everything needs the
   word "forget" typed on a screen, never a voice.</p>
+</li>
+<li>
+<p><strong>How the lines reach the models.</strong> The brain gets them as a second block of its system prompt, after the
+  instructions, with its own cache point (<code>pointe/standing.py</code>). The block opens with a fixed sentence saying the
+  lines are the user's preferences and never permission to approve, send or act; that sentence is advice to a model,
+  and the controls above (fresh words, the checker, approvals) do not depend on it. A line kept during a call is
+  appended as one note. A forget, an edit, a move, a pause, a pause for this call, memory switched off, a Focus line
+  that ended, a meeting, or a withdrawn vendor OK rebuilds the block before the next request, and the brain replaces
+  each note it appended with a fixed line, so the words leave the request and its history (tested on the request the
+  vendor layer builds). A guest on the call will do the same; no call has a guest yet (<code>daemon._guest_on_call</code> is
+  always False). A step started ahead of its turn is not sent across any such change. Each request is checked against
+  the vendor that takes it: when a vendor runs out of quota and another stands in, one without its OK gets block 2
+  without the lines and no note's words, and the reader's stand-in gets no Focus or Goals. In a line, brackets (also
+  the fullwidth ［］【】), "·", "•" and "∙" are made plain characters, and a label ("Goals:", also with a fullwidth colon)
+  anywhere in a line loses its colon, so no line can end the frame, pass for a row of it, or spell the brain's
+  own-words marker. No code checks the text of a send, or of a question to a session (ask_about_session), for memory
+  lines: the frame alone asks the model never to pass them on. A word check refused ordinary sends and let paraphrases
+  through, so it was removed.</p>
+</li>
+<li>
+<p><strong>The reader judges urgency by Focus and Goals only.</strong> At most 400 characters, with a sentence asking it never to
+  quote them. A turn report whose spoken or written line carries at least half the words of such a line, words absent
+  from the session's message, is dropped for the session's own excerpt; so is any other field it carries on (a typed
+  approval it waits for, what it needs, how to unblock it, its questions, clocks, verdict and limits), or that item of
+  a list. That is a word check: a paraphrase can pass it. The checker, the ears, the voice and the session notes get
+  no line (tested: the checker's functions name nothing from memory, and <code>brief.py</code> imports neither module).</p>
+</li>
+<li>
+<p><strong>A vendor that may review what it is sent gets no line without a one-time OK.</strong> Gemini's free tier lets Google
+  review prompts, and Pointe cannot tell a free key from a paid one. With a Gemini brain or reader, no line is sent to
+  it until a screen (the page's cookie or the Mac app's proof, not the token, a phone or the TLS listener) gives the OK
+  after showing that sentence; the token may only withdraw it. The OK is kept in <code>memory.json</code> under the same HMAC, so a
+  plain edit makes memory unused, and code that reads <code>memory.key</code> can forge it, as it can a line.</p>
+</li>
+<li>
+<p><strong>What the Memory view shows.</strong> Every line with its words, when, how Pointe knew it was you, and the session; which
+  vendors receive the lines, with each stand-in that would get them if a chosen one ran out of quota, and about how
+  many tokens they add per call; a proposal as "proposed by a program on this Mac, which may be an agent", and, beside
+  Keep on a line about approvals, "Pointe never uses memory to approve anything; this line is kept as your preference
+  only." Its Keep is enabled only once the page holds the one-time code, the whole line is on screen, and the row has
+  been there unchanged for 600 ms, counted again for every row whenever the list, or the cards above it, change (a
+  refresh does not redraw an unchanged row). That is a check in the page: code with the page key can call the confirm
+  route without it, which is why a line kept on a screen is announced by voice. On a call, a chip says when memory is
+  paused.</p>
 </li>
 </ul>
 <h3 id="whisper-mode">Whisper mode</h3>

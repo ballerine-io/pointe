@@ -639,6 +639,10 @@
   #voicelines:empty { display: none; }  /* what a voice-only control just did, and why (voice_lines.py): the Mac's own words */
   #voicelines { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font: 12.5px/1.45 var(--font); color: var(--muted); }
   #voicelines li { overflow-wrap: anywhere; } #voicelines li[data-kind=busy], #voicelines li[data-kind=relay] { color: var(--accent); }
+  /* memory paused (memory.py): on a call, a quiet chip that says so and opens the Memory view */
+  #mempaused { margin-top: 6px; border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px;
+               padding: 3px 12px; font: 600 12px var(--font); cursor: pointer; }
+  #mempaused[hidden] { display: none; }
   #heldnews:empty { display: none; }
   #heldnews { margin-top: 6px; font: 12.5px var(--font); position: relative; }
   #held-chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 3px 12px;
@@ -1411,6 +1415,7 @@
         <button type="button" data-section="agents" onclick="settingsJump('agents')">Agents</button>
         <button type="button" data-section="g-voices" onclick="settingsJump('g-voices')">Voices</button>
         <button type="button" data-section="phone" onclick="settingsJump('phone')">Phone</button>
+        <button type="button" data-section="g-memory" onclick="settingsJump('g-memory')">Memory</button>
         <button type="button" data-section="g-dictionary" onclick="settingsJump('g-dictionary')">Dictionary</button>
         <button type="button" data-section="g-briefings" onclick="settingsJump('g-briefings')">Briefings</button>
         <button type="button" data-section="g-meetings" onclick="settingsJump('g-meetings')">Meetings</button>
@@ -1626,6 +1631,11 @@
           </div>
           <div class="note foot" id="ph-foot" hidden>The code works once and expires in 5 minutes; the phone's key never leaves this Mac.</div>
           <div class="note foot">The Pointe iPhone app calls into your sessions wherever your phone can reach this Mac. No app on the phone yet? Use its browser: in a terminal on this Mac, <b>pointe pair link</b> prints an address to open there.</div>
+        </section>
+        <section class="group" id="g-memory">
+          <h3>Memory</h3>
+          <div class="card"><button type="button" class="r nav" id="mem-open" onclick="openMemory()">Memory…</button></div>
+          <div class="note foot">The lines you asked Pointe to remember, in your own words: what you focus on, your goals, and how you work.</div>
         </section>
         <section class="group" id="g-dictionary">
           <h3>Dictionary</h3>
@@ -1906,6 +1916,7 @@
       <div class="sr" id="statesay" role="status"></div>
       <div class="sub" id="sub" data-slot></div>
       <div id="heldnews" role="status"></div>
+      <button type="button" id="mempaused" hidden onclick="openMemory()"></button>
       <ul id="voicelines" role="status" aria-label="What Pointe did with your spoken words"></ul>
       <div id="problem" role="alert" dir="auto" data-announce></div>
       <div id="updated" role="status" data-announce hidden><span id="updated-line"></span><button type="button" class="pill" id="updated-reload" onclick="location.reload()">Reload</button></div>
@@ -2237,6 +2248,7 @@
     if (window.directFollow) directFollow(status);
     if (window.labsFollow) labsFollow(status);  // ui_labs.html
     showHeld(status);
+    showMemPaused(status);
     showVoiceLines(status);
     if (window.showInbox) showInbox(status);  // the home while no call is up (ui_inbox.html)
     if (!status || renaming) return;  // never redraw the list under an open rename box
@@ -3955,6 +3967,13 @@
       return li;
     }));
   }
+  function showMemPaused(s) {
+    const p = s && s.connected ? s.memory_paused : null;  // an older daemon sends no key: no chip
+    const chip = $('mempaused');
+    chip.hidden = !p;
+    chip.textContent = p === 'call' ? 'Memory paused for this call' : 'Memory paused';
+    chip.title = 'Your memory lines are not used now. Open Memory';
+  }
   let heldOpen = false, heldShown = '';
   function showHeld(s) {
     const h = (s && s.connected && s.held) || {count: 0, items: []};
@@ -4256,7 +4275,7 @@
     const back = sheetOpener[id]; sheetOpener[id] = null;
     if (back && back.isConnected && back.offsetParent !== null) back.focus();
   }
-  const openSheetId = () => ['dictsheet', 'endsheet', 'dumpsheet', 'meetsheet', 'settingssheet', 'ignoredsheet', 'briefsheet', 'moresheet', 'rowsheet', 'newsheet', 'addsheet', 'nightsheet', 'replysheet'].find(id => $(id).classList.contains('open'));
+  const openSheetId = () => ['memsheet', 'dictsheet', 'endsheet', 'dumpsheet', 'meetsheet', 'settingssheet', 'ignoredsheet', 'briefsheet', 'moresheet', 'rowsheet', 'newsheet', 'addsheet', 'nightsheet', 'replysheet'].find(id => $(id).classList.contains('open'));
   const trapBox = () => { const id = openSheetId(); return id ? $(id) : ['ctxmodal', 'ctxpanel'].map($).find(x => x.classList.contains('open')); };
   document.addEventListener('keydown', e => {  // Tab cycles inside an open sheet or the context panel
     const box = e.key === 'Tab' && trapBox();
@@ -6228,6 +6247,7 @@
 {{INBOX}}
 {{LABS}}
 {{ASKS}}
+{{MEMORY}}
 <script>document.body.offsetWidth; document.fonts.ready.then(() => document.documentElement.classList.add('ready'))</script>
 </body>
 </html>

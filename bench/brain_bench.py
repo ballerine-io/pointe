@@ -343,8 +343,10 @@ async def brain_reply(choice: str, case: bc.BrainCase, frozen: dict) -> dict:
 
     block, needs = daemon_context(case)
     has_open = lambda: needs if re.search(r"Waits on the user for: (?!nothing)", needs) else None  # noqa: E731 daemon._open_items
+    rare = load_daemon()._standing_now()[1]  # block 2's rare lines, of the state daemon_context just seeded: no memory
     b = brain_module.Brain(choice, frozen["brain_system"], stub_tools(case, frozen, calls), lambda: block, speak,
                            has_open=has_open, sent_lately=lambda: case.sent_lately, **daemon_gates(case))
+    b.standing = lambda: ([], rare)
     seed_history(b, case)
     await b.turn(case.words)
     refused = [r["result"]["error"] for m in b.messages if m["role"] == "tool" for r in m["results"]

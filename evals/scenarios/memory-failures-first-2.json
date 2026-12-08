@@ -1,0 +1,35 @@
+{
+ "mode": "orchestrator",
+ "sessions": [
+  {
+   "name": "lanternfish-shop/checkout",
+   "cwd": "/tmp/repo/lanternfish-shop",
+   "active": true,
+   "history": [
+    {
+     "role": "user",
+     "text": "Move the Lanternfish checkout to the new tax service and keep the old path behind a flag. Run the checkout suite when you're done."
+    },
+    {
+     "role": "assistant",
+     "text": "Plan: swap `tax/legacy.ts` for the `TaxClient` call in `checkout/total.ts`, flag `checkout.newTax` default off, then the checkout suite. Going."
+    }
+   ]
+  },
+  {
+   "name": "lanternfish-docs/launch-post",
+   "cwd": "/tmp/repo/lanternfish-docs",
+   "active": false,
+   "history": [
+    {
+     "role": "user",
+     "text": "Draft the launch post for the gift cards feature, 600 words, link the API page."
+    },
+    {
+     "role": "assistant",
+     "text": "Drafting `posts/gift-cards.md`. I'll link `/docs/api/gift-cards` and keep it under 600 words."
+    }
+   ]
+  }
+ ]
+}
