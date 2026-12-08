@@ -341,6 +341,19 @@ def test_a_tag_someone_else_pushed_elsewhere_is_never_moved(tmp_path, monkeypatc
         steps.tag(ctx)
 
 
+def test_an_approval_the_release_waits_for_is_asked_of_a_maintainer():
+    """What the release tool and the release and contributing docs wait for is a maintainer's yes: each place that asks
+    for one says so, and none says "the owner's yes"."""
+    asks = {"tools/release": 1, "tools/releasekit/steps.py": 3, "tools/releasekit/asc.py": 1, "docs/releasing.md": 2,
+            "CONTRIBUTING.md": 1, "CLAUDE.md": 1, "docs/security/supply-chain.md": 1,
+            "docs/security/dependencies-allowlist.txt": 1}
+    for name, n in asks.items():
+        text = " ".join((ROOT / name).read_text().split())
+        assert "owner's yes" not in text.lower(), f"{name} still asks for the owner's yes"
+        said = text.lower().count("a maintainer's yes")
+        assert said == n, f"{name} asks for a maintainer's yes {said} time(s), not {n}"
+
+
 # ---------- resuming ----------
 
 def test_resume_skips_done_steps_and_a_stop_holds_only_what_needs_it(tmp_path):

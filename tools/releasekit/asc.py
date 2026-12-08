@@ -78,7 +78,7 @@ def token() -> str:
 
 def upload_ipa(ipa: str) -> subprocess.CompletedProcess:
     """altool --upload-package with the API key. altool reads the key only from a regular file (a pipe and a named pipe
-    are refused), so it is written to a 0600 file in a 0700 folder and removed when altool ends. Only with the owner's
+    are refused), so it is written to a 0600 file in a 0700 folder and removed when altool ends. Only with a maintainer's
     yes (tools/release --asc-key-file); the repository's rule is that a secret never goes in a file."""
     import shutil
     import tempfile

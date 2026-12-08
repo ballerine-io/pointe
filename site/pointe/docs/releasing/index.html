@@ -314,7 +314,7 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 <tr>
 <td>The iPhone upload, on this Mac (in CI the workflow uploads)</td>
 <td>The App Store Connect API key, handed to altool as a file</td>
-<td><strong>Needs the owner's yes</strong> (<code>--asc-key-file</code>): altool reads the key only from a regular file (a pipe and a named pipe are refused), so it goes in a 0600 file in a 0700 folder for the upload and is removed after; the repository's rule is that a secret never goes in a file. Without it the tool stops with the exported <code>.ipa</code> and the command</td>
+<td><strong>Needs a maintainer's yes</strong> (<code>--asc-key-file</code>): altool reads the key only from a regular file (a pipe and a named pipe are refused), so it goes in a 0600 file in a 0700 folder for the upload and is removed after; the repository's rule is that a secret never goes in a file. Without it the tool stops with the exported <code>.ipa</code> and the command</td>
 <td></td>
 </tr>
 <tr>
@@ -349,8 +349,8 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 </tr>
 <tr>
 <td>The App Store submission</td>
-<td>The owner's yes, every time</td>
-<td>The owner</td>
+<td>A maintainer's yes, every time</td>
+<td>A maintainer</td>
 <td></td>
 </tr>
 <tr>

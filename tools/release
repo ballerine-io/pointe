@@ -257,7 +257,7 @@ def main(argv: list[str]) -> int:
         c.add_argument("--hold-site", action="store_true",
                        help="the site gets a preview and waits for --site-approved even with only generated changes; kept for resume")
         c.add_argument("--asc-key-file", action="store_true",
-                       help="upload the iPhone build with altool, the API key in a 0600 file removed after: only with the owner's yes")
+                       help="upload the iPhone build with altool, the API key in a 0600 file removed after: only with a maintainer's yes")
         c.add_argument("--mac-app", help="a Pointe.app already notarized (Xcode's Organizer): the disk image is made from it")
         c.add_argument("--local-signing", action="store_true",
                        help="sign on this Mac (its keychain) instead of the release workflow in CI; kept for resume")

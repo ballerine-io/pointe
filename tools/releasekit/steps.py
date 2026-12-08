@@ -459,8 +459,8 @@ def ios(ctx: Ctx) -> str:
             raise Fail(f"the iPhone export failed: {preflight_tail(said)}")
         ctx.state.set(ipa_build=build)
     if not getattr(ctx.args, "asc_key_file", False):
-        raise Stop(f"Pointe.ipa {ctx.version} ({build}) is exported ({ipa}); the upload needs the API key as a file, which needs the owner's yes",
-                   f"The owner approves it once: tools/release resume --asc-key-file. Or uploads {ipa} with Transporter.", waiting=True)
+        raise Stop(f"Pointe.ipa {ctx.version} ({build}) is exported ({ipa}); the upload needs the API key as a file, which needs a maintainer's yes",
+                   f"A maintainer approves it once: tools/release resume --asc-key-file. Or uploads {ipa} with Transporter.", waiting=True)
     from . import asc as asc_
 
     out = asc_.upload_ipa(str(ipa))
@@ -866,7 +866,7 @@ def screenshots_age(tree: Path) -> str:
 
 
 def app_store(ctx: Ctx) -> str:
-    """The App Store needs the owner's yes each time: the What's New text (the changelog line, never "beta"), the build,
+    """The App Store needs a maintainer's yes each time: the What's New text (the changelog line, never "beta"), the build,
     and screenshots from the tag's ui run when the screens changed."""
     if without_iphone(ctx):
         return f"skip: the iPhone app is not in {ctx.version} (--platforms {ctx.state.fact('platforms')})"
@@ -874,7 +874,7 @@ def app_store(ctx: Ctx) -> str:
 
     whats_new = getattr(ctx.args, "summary", None) or "(the version's CHANGELOG line)"
     versions = ", ".join(f"{v['version']} {v['state']}" for v in asc.app_store_versions()) if asc.have_key() else "not read"
-    raise Stop(f"App Store submission of {ctx.version} ({ctx.state.fact('ios_build')}): needs the owner's yes; the API key cannot "
+    raise Stop(f"App Store submission of {ctx.version} ({ctx.state.fact('ios_build')}): needs a maintainer's yes; the API key cannot "
                f"create the version (Developer role). App Store versions now: {versions}. Screenshots: "
                + screenshots_age(ctx.tree),
                f"The owner, in App Store Connect: App Store, + version {ctx.version}, What's New: \"{whats_new}\", choose build "

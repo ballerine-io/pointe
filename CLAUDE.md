@@ -36,7 +36,7 @@ file adds what an agent editing the repository must do.
 `uv run --locked pytest -q tests/test_supply_chain.py` before any pull request that touches `pyproject.toml`,
 `uv.lock`, `.github/`, `bin/`, `hooks/`, `plugin/`, `channel/`, `pointe/assets.py` or anything that downloads.
 
-- **No new dependency without the owner's yes.** Ask first: the package, its license, what it pulls in, and why nothing
+- **No new dependency without a maintainer's yes.** Ask first: the package, its license, what it pulls in, and why nothing
   already here does the job. Then `pyproject.toml`, `uv lock`, one line per new package (transitive ones too) in
   `docs/security/dependencies-allowlist.txt` with a reason, and a row in `THIRD_PARTY.md`. The test fails until the
   lockfile and the allowlist agree.
