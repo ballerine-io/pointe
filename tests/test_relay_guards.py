@@ -212,3 +212,76 @@ def test_a_relay_from_a_session_on_another_machine_is_refused_with_the_same_line
     line = voice_lines.relay_other_machine("billing", "devbox")
     assert result == {"error": f"Not sent. Say exactly: {line}"}, result
     assert d.state.pending_relay is None and coding == []
+
+
+def _loop(d, coding, tmp_path, monkeypatch):  # noqa: F811
+    """alpha -> beta -> alpha -> beta, each session answering what it got; records keep only the answers."""
+    from test_orchestrator import open_gates
+
+    monkeypatch.setattr(d, "RELAYS", agent_relay.Ledger(tmp_path / "relays.json"))
+    add(d, "a1", "alpha", transcript=_record(tmp_path / "a.jsonl", _user("start"), _final("Alpha's first answer.")))
+    add(d, "b1", "beta", transcript=_record(tmp_path / "b.jsonl"))
+    d._agent_tools()
+    n = iter(range(100))
+
+    async def deliver(session, text, anyway=False):
+        coding.append((session.name, text))
+        with open(session.transcript, "a") as f:
+            f.write(json.dumps(_final(f"{session.name} answer {next(n)}.")) + "\n")
+        return True
+
+    monkeypatch.setattr(d, "deliver", deliver)
+
+    async def hop(src, dst):
+        first = await _relay(d, f"send {src}'s reply to {dst}")
+        return await _relay(d, "yes") if "confirm_first" in first else first
+
+    async def own_words(name, said, message):
+        open_gates(d, monkeypatch, said)
+        d.state.brain_target = name
+        return await d._send(message)
+
+    async def three():
+        for src, dst in (("alpha", "beta"), ("beta", "alpha"), ("alpha", "beta")):
+            assert (await hop(src, dst)).get("sent_to") == [dst]
+
+    return hop, own_words, three
+
+
+def test_the_users_own_message_to_an_idle_session_starts_a_fresh_chain(d, coding, tmp_path, monkeypatch):  # noqa: F811
+    """beta's reply has crossed three relays; the user then asks beta something in their own words. beta's answer to
+    that starts with the user, so it can be passed on again, under the same read-back and yes."""
+    hop, own_words, three = _loop(d, coding, tmp_path, monkeypatch)
+
+    async def scenario():
+        await three()
+        assert (await own_words("beta", "tell beta to tidy the readme", "Tidy the readme.")).get("sent_to") == ["beta"]
+        return await _relay(d, "send beta's reply to alpha")
+
+    first = asyncio.run(scenario())
+    assert first.get("confirm_first", "").startswith("Send beta's last reply to alpha?"), first
+    assert d.state.pending_relay[1]["body"].startswith(agent_relay.RELAY_MARK + " (hop 1 of 3)")
+    assert agent_relay.Ledger(tmp_path / "relays.json").depth("b1", "anything new") == 0, "the reset is on disk too"
+
+
+def test_a_message_to_a_session_still_working_on_a_relay_keeps_its_hop(d, coding, tmp_path, monkeypatch):  # noqa: F811
+    """Its next reply can still come from the relayed turn: the count stays."""
+    hop, own_words, three = _loop(d, coding, tmp_path, monkeypatch)
+
+    async def scenario():
+        await three()
+        d.REGISTRY.sessions["b1"].busy = True
+        assert (await own_words("beta", "tell beta to tidy the readme", "Tidy the readme.")).get("sent_to") == ["beta"]
+        return await hop("beta", "alpha")
+
+    assert "already been passed between agents 3 times" in asyncio.run(scenario()).get("error", "")
+
+
+def test_a_relay_never_starts_a_fresh_chain(d, coding, tmp_path, monkeypatch):  # noqa: F811
+    hop, own_words, three = _loop(d, coding, tmp_path, monkeypatch)
+
+    async def scenario():
+        await three()
+        return await hop("beta", "alpha")
+
+    assert "already been passed between agents 3 times" in asyncio.run(scenario()).get("error", "")
