@@ -411,6 +411,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `daemon.py:add_sessions_options` | limit | `sessions.add` | a Linux hub joins its open sessions and its machines' sessions, and does not offer to reopen its own recent ones (reopen_here is false) |
 | `doctor.py:key_how` | path | `keys.status` | doctor's Fix lines say `pointe key` asks in the terminal with hidden typing and keeps the key in the login keyring, not a Mac window and the Keychain |
 | `doctor.py:no_key` | path | `keys.status` | with no key, `pointe open` and doctor say the terminal and the login keyring, not a Mac window and the Keychain |
+| `follow.py:_began` | path | none | a Claude Code process's start time is read from /proc/<pid>/stat and the boot time in /proc/stat, not from proc_pidinfo |
 | `footprint.py:_in_keychain` | path | none | not a feature row: the terminal setup and uninstall, run once; keys are looked up in the login keyring |
 | `footprint.py:key_items` | path | none | not a feature row: the terminal setup and uninstall, run once; they are called keyring items |
 | `footprint.py:keychain_entries` | path | none | not a feature row: the terminal setup and uninstall, run once; the login keyring is searched for application=pointe (secret-tool hands over the values too; only the names are kept) |

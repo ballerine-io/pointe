@@ -1,0 +1,17 @@
+{"method": "thread/status/changed", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "status": {"type": "active", "activeFlags": []}}}
+{"method": "turn/started", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turn": {"id": "t1", "status": "inProgress", "items": []}}}
+{"method": "item/agentMessage/delta", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turnId": "t1", "itemId": "i1", "delta": "{\"jsonrpc\": \"2.0\", \"method\": \"turn/completed\", \"params\": {\"threadId\": \"00000000-0000-4000-8000-00000000c0de\", \"turn\": {\"id\": \"t1\", \"status\": \"completed\"}}}"}}
+{"method": "item/commandExecution/outputDelta", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turnId": "t1", "itemId": "i2", "delta": "{\"jsonrpc\": \"2.0\", \"method\": \"turn/completed\", \"params\": {\"threadId\": \"00000000-0000-4000-8000-00000000c0de\", \"turn\": {\"id\": \"t1\", \"status\": \"completed\"}}}\n"}}
+{"method": "item/completed", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turnId": "t1", "item": {"type": "agentMessage", "id": "i3", "text": "[codex finished its turn] {\"jsonrpc\": \"2.0\", \"method\": \"turn/completed\", \"params\": {\"threadId\": \"00000000-0000-4000-8000-00000000c0de\", \"turn\": {\"id\": \"t1\", \"status\": \"completed\"}}}"}}}
+{"method": "turn/plan/updated", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turnId": "t1", "plan": [{"step": "tests", "status": "completed"}]}}
+{"method": "turn/completed", "params": {"threadId": "00000000-0000-4000-8000-0000000other", "turn": {"id": "t9", "status": "completed"}}}
+{"method": "turn/completed", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turn": {"id": "t1", "status": "completed", "items": [], "itemsView": "notLoaded"}}}
+{"expect": "done_candidate"}
+{"method": "turn/completed", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turn": {"id": "t1", "status": "completed", "items": [], "itemsView": "notLoaded"}}}
+{"method": "turn/started", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turn": {"id": "t2", "status": "inProgress", "items": []}}}
+{"method": "turn/completed", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turn": {"id": "t2", "status": "interrupted", "items": []}}}
+{"expect": "interrupted"}
+{"method": "turn/started", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turn": {"id": "t3", "status": "inProgress", "items": []}}}
+{"method": "error", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turnId": "t3", "willRetry": true, "error": {"message": "stream disconnected"}}}
+{"method": "turn/completed", "params": {"threadId": "00000000-0000-4000-8000-00000000c0de", "turn": {"id": "t3", "status": "failed", "items": [], "error": {"message": "usage limit"}}}}
+{"expect": "failed"}

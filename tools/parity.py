@@ -724,6 +724,8 @@ LINUX_BRANCHES: dict[str, Branch] = {
                                  "connector hint is `docker start` or Twingate's Linux package, not `colima start`",
                                  "pair.show"),
     "terminal_setup.py:chrome": B("path", SETUP_ONLY + "; Chrome or Chromium is looked up on the PATH"),
+    "follow.py:_began": B("path", "a Claude Code process's start time is read from /proc/<pid>/stat and the boot time "
+                          "in /proc/stat, not from proc_pidinfo"),
     "terminal_setup.py:desktop": B("path", SETUP_ONLY + "; a screen exists only in a desktop session (DISPLAY, WAYLAND_DISPLAY)"),
     "terminal_setup.py:first_setup": B("path", SETUP_ONLY + "; it says \"this machine\" and does not require Chrome first"),
     "footprint.py:_in_keychain": B("path", SETUP_ONLY + "; keys are looked up in the login keyring"),

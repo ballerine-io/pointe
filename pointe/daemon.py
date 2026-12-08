@@ -64,6 +64,7 @@ import latency
 import mac
 import newsession
 import nightshift
+import follow
 import agent_relay
 import agent_routes
 import agents
@@ -4468,6 +4469,7 @@ NIGHT = nightshift.Store(STATE_DIR / "night-shifts.json")
 NIGHT_TICK_SECS = float(os.environ.get("POINTE_NIGHT_TICK_SECS") or 10.0)
 NIGHT_STALL_SECS = float(os.environ.get("POINTE_NIGHT_STALL_SECS") or nightshift.STALL_SECS)
 _NIGHT_WATCH: dict[str, list] = {}  # session id -> the watcher tasks the keeper runs for it while no call is up
+FOLLOW = follow.Follower()  # following with no call: night fronts, held requests, armed handoffs (pointe/follow.py)
 _NIGHT_SEEN: set[str] = set()  # shifts the user has come back to: their blockers alert again
 
 
@@ -4699,20 +4701,14 @@ async def _night_keeper() -> None:
 
 
 async def _night_watchers(shift) -> None:
-    """With no call up nothing follows a session's record, so no report would arrive: the keeper runs each front's
-    harness watcher itself, and stops them when a call's own workers take over or the shift ends."""
-    wanted = set() if shift is None or state.conn is not None else {
+    """With no call up nothing follows a session's record, so no report would arrive: the keeper has each front's
+    harness watcher run (pointe/follow.py), and stopped when a call's own workers take over or the shift ends."""
+    await _follow(_night_fronts(shift))
+
+
+def _night_fronts(shift) -> set[str]:
+    return set() if shift is None or state.conn is not None else {
         f.session_id for f in shift.fronts if f.session_id in REGISTRY.sessions and f.state in ("working", "waiting")}
-    gone = [sid for sid in _NIGHT_WATCH if sid not in wanted]
-    for sid in gone:
-        tasks = _NIGHT_WATCH.pop(sid)
-        for t in tasks:
-            t.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-    for sid in wanted - set(_NIGHT_WATCH):
-        session = REGISTRY.sessions[sid]
-        if not session.followed:
-            _NIGHT_WATCH[sid] = [asyncio.create_task(c) for c in harnesses.of(session).watch(session, feed)]
 
 
 async def _night_joined(session: Session, start_id: str) -> None:
@@ -11322,21 +11318,23 @@ def _approval_watched(session: Session) -> bool:
 
 
 async def _approval_watchers() -> None:
-    """Start and stop the approvals-only watchers (_approval_watched). A request one of them already put to the user
-    stays held when it stops: its own task waits on, and its adapter still notices an answer at its prompt."""
-    wanted = {s.id for s in REGISTRY.sessions.values() if _approval_watched(s)}
-    gone = [sid for sid in _APPROVAL_WATCH if sid not in wanted]
-    for sid in gone:
-        tasks = _APPROVAL_WATCH.pop(sid)
-        for t in tasks:
-            t.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-    for sid in wanted - set(_APPROVAL_WATCH):
-        session = REGISTRY.sessions[sid]
-        coroutines = harnesses.of(session).watch_approvals(session)
-        if coroutines:
-            _APPROVAL_WATCH[sid] = [asyncio.create_task(c) for c in coroutines]
-            logger.info(f"{session.name}: its permission requests are followed with no call (approvals only)")
+    """Start and stop the approvals-only watchers (_approval_watched), with the rest of following (_follow). A request
+    one of them already put to the user stays held when it stops: its own task waits on, and its adapter still
+    notices an answer at its prompt."""
+    await _follow(_night_fronts(NIGHT.current))
+
+
+async def _follow(night: set[str]) -> None:
+    """Each session's reasons to be followed with no call, to pointe/follow.py: a night front, a request that may wait
+    for the screens. An armed handoff is the follower's own (FOLLOW.want). The task maps stay the daemon's."""
+    reasons: dict[str, set[str]] = {}
+    for sid in night:
+        reasons.setdefault(sid, set()).add("night")
+    for session in REGISTRY.sessions.values():
+        if _approval_watched(session):
+            reasons.setdefault(session.id, set()).add("hold")
+    await FOLLOW.update(REGISTRY.sessions, reasons, call_up=state.conn is not None,
+                        stores={"full": _NIGHT_WATCH, "approvals": _APPROVAL_WATCH}, feed=feed)
 
 
 def _held_only_for_screens(session: Session) -> bool:

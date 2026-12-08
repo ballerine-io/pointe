@@ -1,0 +1,13 @@
+{"type": "user", "uuid": "u047", "isSidechain": false, "message": {"role": "user", "content": "fix it"}}
+{"type": "assistant", "uuid": "u048", "isSidechain": false, "message": {"id": "msg_01", "role": "assistant", "content": [{"type": "thinking", "thinking": "...", "signature": "x"}], "stop_reason": "end_turn"}}
+{"type": "assistant", "uuid": "u049", "isSidechain": false, "message": {"id": "msg_01", "role": "assistant", "content": [{"type": "text", "text": "Fixed."}], "stop_reason": "end_turn"}}
+{"expect": "done_candidate", "settle": true}
+{"type": "user", "uuid": "u050", "isSidechain": false, "message": {"role": "user", "content": "and the docs"}}
+{"type": "assistant", "uuid": "u051", "isSidechain": false, "message": {"id": "msg_02", "role": "assistant", "content": [{"type": "text", "text": "Docs updated."}], "stop_reason": "end_turn"}}
+{"type": "user", "uuid": "u052", "isSidechain": false, "message": {"role": "user", "content": "Stop hook feedback:\nupdate the changelog"}, "isMeta": true}
+{"type": "assistant", "uuid": "u053", "isSidechain": false, "message": {"id": "msg_03", "role": "assistant", "content": [{"type": "text", "text": "Changelog updated."}], "stop_reason": "end_turn"}}
+{"expect": "done_candidate", "settle": true}
+{"type": "user", "uuid": "u054", "isSidechain": false, "message": {"role": "user", "content": "deploy"}}
+{"type": "assistant", "uuid": "u055", "isSidechain": false, "message": {"id": "msg_04", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_d", "name": "Bash", "input": {"command": "./deploy.sh"}}], "stop_reason": "tool_use"}}
+{"type": "user", "uuid": "u056", "isSidechain": false, "message": {"role": "user", "content": [{"type": "text", "text": "[Request interrupted by user]"}]}}
+{"expect": "interrupted"}

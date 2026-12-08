@@ -1,0 +1,843 @@
+"""Following a session with no call up, for three reasons: a night shift front ("night"), an armed handoff ("handoff")
+and a request that may wait for the user's screens ("hold"). The night shift runs its harness's full watcher (the
+record and the feed, as before); a hold runs the adapter's approvals-only watcher; a handoff runs a light
+watcher here that only tells when a turn ends. A call's own workers are never touched.
+
+The light watcher reads harness events and nothing else: no record is written for a model, no model reads anything,
+no paid call is made, and it sends nothing to any agent. Each turn of a followed session gives exactly one event:
+
+    {"type": "turn_end", "session_id", "turn_id", "harness", "kind", "at", "gate"}
+
+`kind` is done_candidate (the agent finished its turn: a candidate, a reader still judges it), interrupted (the user
+stopped it), failed (an error ended it, or the session exited before its turn ended) or partial (it ended, but work it
+started still runs in the background, or it ended with no final answer). The event carries no text. `gate` is send
+only on a done_candidate whose end is certain (Claude Code's turn_duration, Codex's turn/completed, OpenCode's
+execution.succeeded); tell_only otherwise, including Claude Code's end_turn-and-wait in a record with no turn_duration.
+A `send` may fire only on gate send; `gate(session)` says before arming whether it ever can.
+
+Where each harness says a turn ended (read in source and in records, 2026-12-06; live runs not checked):
+- Claude Code: its record. A `system` entry `turn_duration` closes a turn after its Stop hooks ran; where a record
+  writes them that is the end, with `pendingBackgroundAgentCount`. `stop_reason: end_turn` is not: one message is
+  split into several entries that each carry it, and a Stop hook can send the agent back to work after it. A record
+  with no `turn_duration` falls back to end_turn, settled for SETTLE_SECS (a new record, not known yet, for
+  FIRST_SETTLE_SECS or until the next prompt). "[Request interrupted by user" is an interrupt; an API error message is
+  a failure. A slash command Claude Code runs itself is not a turn. A background task's end is a user entry with
+  origin task-notification, or (2.1.28 and later) an `attachment` entry of type `queued_command`.
+- Codex (0.131.0 and later): `turn/completed`, whose turn status is completed, interrupted or failed.
+- OpenCode (v2.0.4 and later): `session.execution.succeeded`, `failed` or `interrupted`, one per run. A step end, a
+  tool call and the deprecated `session.idle` are not ends. From v2.3.0, background jobs still running hold the end.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import struct
+import sys
+import time
+import urllib.parse
+from collections import OrderedDict
+from datetime import datetime
+from pathlib import Path
+from typing import Callable
+
+from loguru import logger
+
+KINDS = ("done_candidate", "interrupted", "failed", "partial")
+GATES = ("send", "tell_only")
+REASONS = ("night", "handoff", "hold")
+CANNOT_FOLLOW = "I can only watch that one during a call."
+CODEX_LOCKED = ("That Codex runs in a plain `codex`, which keeps its thread to itself. Start it with "
+                "`codex --remote unix://` and I can watch it.")
+STOP_SECS = 5.0  # a watcher whose last reason was dropped is gone within this
+SETTLE_SECS = 5.0  # Claude Code with no turn_duration: an end_turn nothing continues for this long is the end
+# A record not yet seen to write turn_duration or not (a new one): its end_turn is the end only at the next prompt or
+# after this long, so a Stop hook that sends the agent back after SETTLE_SECS still gives one end.
+FIRST_SETTLE_SECS = 60.0
+POLL_SECS = 0.3  # how often a Claude Code record is read for new lines
+REPOINT_SECS = 5.0  # how often Claude Code is asked where its record is now (/clear and /resume move it)
+ALIVE_EVERY_SECS = 1.0  # how often a followed session is checked for an exit
+RETRY_SECS = 3.0
+OPENCODE_JOBS_FROM = (2, 3, 0)  # OpenCode's background jobs, and the route that lists them, came in v2.3.0
+
+
+def turn_end(session_id: str, turn_id: str, harness: str, kind: str, at: float, gate: str) -> dict:
+    """The one event a turn's end gives. Fixed keys and no text: a forged end can move a time, never carry words."""
+    if kind not in KINDS or gate not in GATES or (gate == "send" and kind != "done_candidate"):
+        raise ValueError(f"{kind} {gate}")
+    return {"type": "turn_end", "session_id": str(session_id), "turn_id": str(turn_id), "harness": str(harness),
+            "kind": kind, "at": float(at), "gate": gate}
+
+
+def followable(session) -> str | None:
+    """None when this session's turn ends can be followed with no call; else the words that say why not. A session on
+    another machine, an agent framework, or a Codex or OpenCode whose version is old or unknown is not followed."""
+    import harnesses
+
+    if getattr(session, "machine", None):
+        return CANNOT_FOLLOW
+    adapter = harnesses.of(session)
+    if adapter.name == "claude-code":
+        return None
+    if adapter.name == "codex":
+        from harnesses.codex import HOLDS_FROM
+
+        version = adapter.link.version
+    elif adapter.name == "opencode":
+        from harnesses.opencode import HOLDS_FROM
+
+        version = adapter.version
+    else:
+        return CANNOT_FOLLOW
+    return None if version is not None and version >= HOLDS_FROM else CANNOT_FOLLOW
+
+
+def gate(session) -> str | None:
+    """Before arming: send when this session's ends can let a `send` fire, tell_only when they can only tell, None
+    when it cannot be followed at all (followable says why). Claude Code ends a turn for certain only where its record
+    writes turn_duration; a new record has written nothing yet, so it is tell_only until it does."""
+    if followable(session) is not None:
+        return None
+    import harnesses
+
+    adapter = harnesses.of(session)
+    if adapter.name != "claude-code":
+        return "send"
+    path = adapter.transcript_path(session)
+    return "send" if _writes_durations(path) or _interactive(path) else "tell_only"
+
+
+def _interactive(path) -> bool:
+    """The record's first entry names interactive Claude Code (`entrypoint: cli`) from DURATIONS_FROM: it will write
+    turn_duration. A record with nothing in it yet cannot say: tell only until its first turn ends."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(65536)
+    except (OSError, TypeError, ValueError):
+        return False
+    for raw in head.splitlines():
+        try:
+            e = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("version"):
+            try:
+                version = tuple(int(x) for x in str(e["version"]).split(".")[:3])
+            except ValueError:
+                return False
+            return e.get("entrypoint") == "cli" and version >= DURATIONS_FROM
+    return False
+
+
+DURATION_SCAN_BYTES = 2_000_000
+
+
+def _writes_durations(path) -> bool:
+    """The record's recent past holds a turn_duration entry."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(max(0, f.seek(0, os.SEEK_END) - DURATION_SCAN_BYTES))
+            tail = f.read()
+    except (OSError, TypeError, ValueError):
+        return False
+    for raw in tail.splitlines():
+        if b"turn_duration" in raw:
+            try:
+                e = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(e, dict) and e.get("type") == "system" and e.get("subtype") == "turn_duration":
+                return True
+    return False
+
+
+class _Seen:
+    """Turn ids already given, the newest few hundred: a replay or a duplicate gives nothing."""
+
+    def __init__(self, cap: int = 500):
+        self._ids: OrderedDict[str, None] = OrderedDict()
+        self._cap = cap
+
+    def __contains__(self, key: str) -> bool:
+        return key in self._ids
+
+    def add(self, key: str) -> bool:
+        if key in self._ids:
+            return False
+        self._ids[key] = None
+        if len(self._ids) > self._cap:
+            self._ids.popitem(last=False)
+        return True
+
+
+# ---------- Claude Code ----------
+
+INTERRUPTED = "[Request interrupted by user"
+_NOTE = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
+_NOTE_STATUS = re.compile(r"<status>\s*([a-z_]+)\s*</status>")
+_NOTE_IDS = re.compile(r"<(task-id|tool-use-id)>\s*([^<\s]+)\s*</\1>")
+_OVER = {"completed", "failed", "killed", "stopped", "error", "cancelled", "canceled"}
+_STOPS = {"TaskStop": "task_id", "KillShell": "shell_id", "KillBash": "shell_id"}  # tools that stop background work
+# A slash command: a skill or prompt command runs as a turn; one Claude Code runs itself (/model, /cost) shows so by
+# its output entry (or `system` local_command), and its caveat comes before it. Neither of those is a turn.
+_COMMAND = ("<command-name>", "<command-message>")
+_COMMAND_DONE = ("<local-command-stdout>", "<local-command-stderr>")
+_COMMAND_CAVEAT = "<local-command-caveat>"
+# Interactive Claude Code from this version writes turn_duration: every such local record does.
+DURATIONS_FROM = (2, 1, 205)
+
+
+def _blocks(content) -> list[dict]:
+    return [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+
+
+def _plain(content) -> str:
+    """What the entry says in plain text: a string, or its text blocks. Never a tool's output."""
+    if isinstance(content, str):
+        return content
+    return " ".join(str(b.get("text") or "") for b in _blocks(content) if b.get("type") == "text")
+
+
+class ClaudeEnds:
+    """Turn ends from Claude Code's record, one entry at a time. A pure state machine: `entry` and `tick` return the
+    ends they give as (turn id, kind)."""
+
+    def __init__(self):
+        self.durations: bool | None = None  # this record writes turn_duration (True), does not (False), not known yet
+        self.running: dict[str, set[str]] = {}  # launching tool_use id -> its task ids: background work not over
+        self._launched: dict[str, float] = {}  # launching tool_use id -> when, from its entry's timestamp
+        self._stopping: dict[str, str] = {}  # a stop tool's tool_use id -> the task it stops
+        self._unconfirmed = False  # an end was given with no turn_duration after it, in a record not known yet
+        self._command = False  # a slash command opened a turn that its output may show was Claude Code's own
+        self.open: bool | None = None  # a turn runs (None: not known)
+        self.closed = False  # Claude Code's exit is its process: the adapter's alive()
+        self.seen = _Seen()
+        self._ended = False  # the turn's end was given and nothing came since
+        self._final = False  # the turn has the agent's final answer (an end_turn)
+        self._pending: tuple[str, float, str] | None = None  # (end id, when, kind): settling, no turn_duration here
+
+    def history(self, entries, alive_since: float | None = None) -> None:
+        """What the record held before following began: it builds the state (background work, the record's kind) and
+        gives no end. `alive_since`: when the Claude Code process running now began. Background work dies with the
+        process that ran it, so a launch from before then is over even with no end in the record."""
+        for e in entries:
+            self.entry(e, 0.0)
+        if self._pending:  # a settled end_turn of the past: that turn is over
+            self._pending, self.open = None, False
+        if alive_since is not None:
+            for use in [u for u, at in self._launched.items() if at < alive_since]:
+                self.running.pop(use, None)
+
+    def tick(self, now: float) -> list[tuple[str, str]]:
+        settle = SETTLE_SECS if self.durations is False else FIRST_SETTLE_SECS
+        if self._pending and now - self._pending[1] >= settle:
+            return self._flush()
+        return []
+
+    def entry(self, e, now: float, key: str = "") -> list[tuple[str, str]]:
+        out = self.tick(now)
+        if not isinstance(e, dict) or e.get("isSidechain"):
+            return out
+        kind = e.get("type")
+        if kind == "system":
+            if e.get("subtype") == "turn_duration":
+                out += self._duration(e, key)
+            elif e.get("subtype") == "local_command":
+                self._own_command()
+            return out
+        if kind == "attachment":
+            self._attachment(e)
+            return out
+        if kind not in ("user", "assistant"):
+            return out
+        message = e.get("message") if isinstance(e.get("message"), dict) else {}
+        content = message.get("content")
+        if kind == "user":
+            return out + self._user(e, content, key)
+        return out + self._assistant(e, message, content, now, key)
+
+    def _end(self, turn_id: str, kind: str) -> tuple[str, str]:
+        self._ended, self._final, self._pending, self.open = True, False, None, False
+        return turn_id, kind
+
+    def _at_prompt(self) -> list[tuple[str, str]]:
+        """The user is at Claude Code's prompt: a settling end_turn is the end, and with no turn_duration after the
+        last end (settling now, or given by the long wait) the record writes none."""
+        if (self._pending or self._unconfirmed) and self.durations is None:
+            self.durations = False
+        return self._flush()
+
+    def _flush(self) -> list[tuple[str, str]]:
+        """A settling end_turn is the end now: its time came, or the user began a new turn."""
+        pending, self._pending = self._pending, None
+        if pending and self.seen.add(pending[0]):
+            self._unconfirmed = self.durations is None
+            return [self._end(pending[0], pending[2])]
+        return []
+
+    def _own_command(self) -> None:
+        """The slash command was one Claude Code runs itself: the turn it opened was none."""
+        if self._command:
+            self._command, self.open = False, False
+
+    def _activity(self) -> list[tuple[str, str]]:
+        self._ended, self._final, self.open, self._command = False, False, True, False
+        return []
+
+    def _duration(self, e: dict, key: str) -> list[tuple[str, str]]:
+        self.durations, self._pending = True, None
+        turn_id = str(e.get("uuid") or key)
+        if self._ended or not self.seen.add(turn_id):
+            return []  # the interrupt or the error already gave this turn's end
+        busy = bool(e.get("pendingBackgroundAgentCount")) or bool(self.running)
+        return [self._end(turn_id, "partial" if busy or not self._final else "done_candidate")]
+
+    def _user(self, e: dict, content, key: str) -> list[tuple[str, str]]:
+        result = e.get("toolUseResult") if isinstance(e.get("toolUseResult"), dict) else {}
+        tool_results = [b for b in _blocks(content) if b.get("type") == "tool_result"]
+        for block in tool_results:
+            use = str(block.get("tool_use_id") or "")
+            task = self._stopping.pop(use, None)
+            if task and not block.get("is_error"):  # stopped: Claude Code often writes no task-notification for it
+                self._end_tasks({task})
+            if use in self.running and block.get("is_error"):
+                self.running.pop(use)  # the launch failed: nothing runs
+            elif result.get("backgroundTaskId") or result.get("isAsync"):  # also a command the user sent to the background
+                ids = {str(result[k]) for k in ("backgroundTaskId", "agentId", "taskId") if result.get(k)}
+                self.running.setdefault(use, set()).update(ids)
+                self._launched.setdefault(use, _when(e))
+        text = _plain(content)
+        origin = e.get("origin") if isinstance(e.get("origin"), dict) else {}
+        if origin.get("kind") == "task-notification":  # written by Claude Code itself; text alone never counts
+            out = self._at_prompt()
+            self._over(text)
+            return out + self._activity()
+        head = text.lstrip()
+        if head.startswith(_COMMAND_CAVEAT):
+            return self._at_prompt()
+        if head.startswith(_COMMAND_DONE):
+            self._own_command()
+            return []
+        if head.startswith(_COMMAND):  # it may be a skill's turn: open until its output shows it was not one
+            out = self._at_prompt() + self._activity()
+            self._command = True
+            return out
+        if text.lstrip().startswith(INTERRUPTED):
+            self._pending = None
+            turn_id = str(e.get("uuid") or key)
+            if self._ended or not self.seen.add(turn_id):
+                return []
+            return [self._end(turn_id, "interrupted")]
+        if e.get("isMeta") or tool_results:  # a Stop hook's feedback, a tool's output: the same turn goes on
+            self._pending = None
+            return self._activity()
+        if not text.strip():
+            return []
+        return self._at_prompt() + self._activity()  # the user's next prompt: a settling end is the end
+
+    def _attachment(self, e: dict) -> None:
+        """Claude Code 2.1.28 and later deliver a background task's end into the turn that runs as an attachment
+        (`queued_command`), not as a user entry: the launch is over, and the turn goes on."""
+        a = e.get("attachment") if isinstance(e.get("attachment"), dict) else {}
+        origin = a.get("origin") if isinstance(a.get("origin"), dict) else {}
+        if a.get("type") == "queued_command" and "task-notification" in (a.get("commandMode"), origin.get("kind")):
+            self._over(str(a.get("prompt") or ""))
+
+    def _over(self, text: str) -> None:
+        for note in _NOTE.findall(text):
+            status = _NOTE_STATUS.search(note)
+            if not status or status.group(1) not in _OVER:
+                continue  # progress, not the end of the work
+            self._end_tasks({value for _, value in _NOTE_IDS.findall(note)})
+
+    def _end_tasks(self, ids: set[str]) -> None:
+        for use in [u for u, tasks in self.running.items() if u in ids or tasks & ids]:
+            self.running.pop(use)
+            self._launched.pop(use, None)
+
+    def _assistant(self, e: dict, message: dict, content, now: float, key: str) -> list[tuple[str, str]]:
+        if e.get("isApiErrorMessage"):
+            self._pending = None
+            turn_id = str(e.get("uuid") or message.get("id") or key)
+            if self._ended or not self.seen.add(turn_id):
+                return []
+            return [self._end(turn_id, "failed")]
+        for block in _blocks(content):
+            stops = _STOPS.get(block.get("name")) if block.get("type") == "tool_use" else None
+            if stops and isinstance(block.get("input"), dict) and block["input"].get(stops):
+                self._stopping[str(block.get("id"))] = str(block["input"][stops])
+            if block.get("type") == "tool_use" and isinstance(block.get("input"), dict) and \
+                    block["input"].get("run_in_background") is True:
+                self.running.setdefault(str(block.get("id")), set())
+                self._launched.setdefault(str(block.get("id")), _when(e))
+        if message.get("stop_reason") != "end_turn":
+            self._pending = None  # it went on working
+            return self._activity()
+        message_id = str(message.get("id") or e.get("uuid") or key)  # one message, several entries: _flush gives it once
+        self._ended, self._final = False, True  # still open: an exit before its end is given is `failed`
+        if not self.durations:
+            self._pending = (message_id, now, "partial" if self.running else "done_candidate")
+        return []
+
+
+def _when(e: dict) -> float:
+    """An entry's time, from its ISO timestamp; infinitely late when it has none (so it is never taken for old)."""
+    try:
+        return datetime.fromisoformat(str(e.get("timestamp")).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return float("inf")
+
+
+# ---------- Codex ----------
+
+_CODEX = {"completed": "done_candidate", "interrupted": "interrupted", "failed": "failed"}
+
+
+class CodexEnds:
+    """Turn ends from the Codex app-server's notifications on one thread. A server request (it has an id) is never one.
+    A turn id is unique only within one app-server process: after a restart (it updates itself) an id may come again,
+    so ids are kept per connection (`new_link`), and an event's turn id names the connection after the first."""
+
+    def __init__(self, thread_id: str):
+        self.thread = thread_id
+        self.link = 0  # how many times the link to the app server was made again
+        self.seen = _Seen()
+        self.open: bool | None = None
+        self.closed = False
+        self.turn: str | None = None
+
+    def message(self, method: str, params, request_id) -> list[tuple[str, str]]:
+        if request_id is not None or not isinstance(params, dict):
+            return []
+        thread = params.get("threadId") or (params.get("thread") or {}).get("id")
+        if thread != self.thread:
+            return []
+        if method == "turn/started":
+            self.open, self.turn = True, str((params.get("turn") or {}).get("id") or "") or None
+        elif method == "turn/completed":
+            return self.turn_over(params.get("turn") or {})
+        elif method == "thread/closed":
+            self.closed = True
+        elif method == "thread/status/changed":
+            status = (params.get("status") or {}).get("type")
+            if status == "notLoaded":
+                self.closed = True
+            elif status == "active":
+                self.open = True
+        return []
+
+    def new_link(self) -> None:
+        self.link += 1
+
+    def turn_over(self, turn: dict) -> list[tuple[str, str]]:
+        kind, turn_id = _CODEX.get(turn.get("status")), str(turn.get("id") or "")
+        if self.link and turn_id:
+            turn_id = f"{turn_id}@{self.link}"
+        if not kind or not turn_id or not self.seen.add(turn_id):
+            return []
+        self.open, self.turn = False, None
+        return [(turn_id, kind)]
+
+
+# ---------- OpenCode ----------
+
+_OPENCODE = {"session.execution.succeeded": "done_candidate", "session.execution.failed": "failed",
+             "session.execution.interrupted": "interrupted"}
+_OUTCOME = {"succeeded": "done_candidate", "failed": "failed", "interrupted": "interrupted"}
+
+
+class OpenCodeEnds:
+    """Turn ends from OpenCode's event stream for one session: the end of each execution (one per busy period)."""
+
+    def __init__(self, session_id: str):
+        self.session = session_id
+        self.seen = _Seen()
+        self.open: bool | None = None
+        self.closed = False
+
+    def event(self, event) -> list[tuple[str, str]]:
+        data = event.get("data") if isinstance(event, dict) and isinstance(event.get("data"), dict) else {}
+        if data.get("sessionID") != self.session:
+            return []
+        kind = event.get("type")
+        if kind == "session.execution.started":
+            self.open = True
+            return []
+        if kind not in _OPENCODE:
+            return []
+        if kind == "session.execution.interrupted" and data.get("reason") == "shutdown":
+            return []  # the service stopped; the run resumes when it is back
+        durable = event.get("durable") if isinstance(event.get("durable"), dict) else {}
+        turn_id = str(event.get("id") or f"seq-{durable.get('seq')}")
+        if not self.seen.add(turn_id):
+            return []
+        self.open = False
+        return [(turn_id, _OPENCODE[kind])]
+
+    def idle(self, at_ms: float, outcome: str) -> list[tuple[str, str]]:
+        """An end the stream missed (it does not replay), read from the session: its last idle time and outcome."""
+        kind, turn_id = _OUTCOME.get(outcome), f"idle-{int(at_ms)}"
+        if not kind or not self.seen.add(turn_id):
+            return []
+        self.open = False
+        return [(turn_id, kind)]
+
+
+# ---------- the follower ----------
+
+class _Track:
+    ends = None  # ClaudeEnds | CodexEnds | OpenCodeEnds, once its watcher runs
+
+
+class Follower:
+    """Owns following when no call is up. The daemon calls `update` each round with the reasons it computes (night,
+    hold); a handoff is armed and dropped with `want` and `drop`. Listeners get each turn_end event."""
+
+    def __init__(self, clock: Callable[[], float] = time.time, feed=None):
+        self.clock = clock
+        self.feed = feed
+        self._listeners: list[Callable[[dict], None]] = []
+        self._armed: dict[str, set[str]] = {}  # session id -> its handoff reasons
+        self._ends: dict[str, list[asyncio.Task]] = {}  # session id -> its light watcher
+        self._stores: dict[str, dict] = {"full": {}, "approvals": {}}
+        self._refused: dict[str, str] = {}  # session id -> why its watcher stopped by itself, in words to say
+
+    def listen(self, callback: Callable[[dict], None]) -> None:
+        self._listeners.append(callback)
+
+    def following(self, session_id: str) -> bool:
+        """Its turn ends are followed now."""
+        return any(not t.done() for t in self._ends.get(session_id, ()))
+
+    def refused(self, session_id: str) -> str | None:
+        """Why a handoff on this session is not followed although it was asked for, in words to say; else None."""
+        return self._refused.get(session_id)
+
+    async def want(self, session, reason: str = "handoff") -> str | None:
+        """Follow this session's turn ends. Returns None, or the words that say why it cannot be followed."""
+        if reason != "handoff":
+            raise ValueError(f"{reason}: the daemon's own reasons come through update()")
+        why = followable(session) or await _locked(session)
+        if why:
+            self._refused[session.id] = why
+            return why
+        self._refused.pop(session.id, None)
+        self._armed.setdefault(session.id, set()).add(reason)
+        if not self.following(session.id):
+            self._ends[session.id] = [asyncio.create_task(self._follow_ends(session))]
+        return None
+
+    async def drop(self, session_id: str, reason: str = "handoff") -> None:
+        reasons = self._armed.get(session_id)
+        if reasons is not None:
+            reasons.discard(reason)
+            if not reasons:
+                self._armed.pop(session_id)
+        if session_id not in self._armed:
+            await _stop(self._ends, session_id)
+
+    async def update(self, sessions: dict, reasons: dict, call_up: bool = False, stores: dict | None = None,
+                     feed=None) -> None:
+        """Start and stop what each session's reasons need. `stores` are the daemon's own task maps (its night and
+        approvals watchers), so what it reads of them stays true. A night shift beats a hold (its watcher brings the
+        requests too); a call stops both, its workers follow from there."""
+        import harnesses
+
+        stores = self._stores if stores is None else stores
+        full, approvals = stores.setdefault("full", {}), stores.setdefault("approvals", {})
+        want_full, want_approvals = set(), set()
+        for sid, why in ({} if call_up else reasons).items():
+            if sid in sessions and "night" in why:
+                want_full.add(sid)
+            elif sid in sessions and "hold" in why:
+                want_approvals.add(sid)
+        for store, wanted in ((full, want_full), (approvals, want_approvals)):
+            for sid in [s for s in store if s not in wanted]:
+                await _stop(store, sid)
+        for sid in want_full - set(full):
+            session = sessions[sid]
+            if not session.followed:  # not beside a call's worker or a follower still stopping
+                full[sid] = [asyncio.create_task(c) for c in harnesses.of(session).watch(session, feed or self.feed)]
+        for sid in want_approvals - set(approvals):
+            session = sessions[sid]
+            coroutines = harnesses.of(session).watch_approvals(session)
+            if coroutines:
+                approvals[sid] = [asyncio.create_task(c) for c in coroutines]
+                logger.info(f"{session.name}: its permission requests are followed with no call (approvals only)")
+        for sid in [s for s in self._ends if s not in sessions or s not in self._armed]:
+            await _stop(self._ends, sid)
+        for sid in [s for s in self._armed if s in sessions and not self.following(s)]:
+            if followable(sessions[sid]) is None:
+                self._ends[sid] = [asyncio.create_task(self._follow_ends(sessions[sid]))]
+
+    def _emit(self, session, harness: str, turn_id: str, kind: str, certain: bool = False) -> None:
+        """`certain`: the harness itself said the turn ended (not an end_turn and a wait)."""
+        event = turn_end(session.id, turn_id, harness, kind, self.clock(),
+                         "send" if certain and kind == "done_candidate" else "tell_only")
+        logger.info(f"{session.name}: turn {kind}")
+        for listener in list(self._listeners):
+            try:
+                listener(event)
+            except Exception:
+                logger.exception("a turn_end listener failed")
+
+    async def _follow_ends(self, session) -> None:
+        """The light watcher of one session, and its exit: an exit before its turn ended is `failed`."""
+        import harnesses
+
+        adapter = harnesses.of(session)
+        watch = {"claude-code": self._claude, "codex": self._codex, "opencode": self._opencode}.get(adapter.name)
+        if watch is None:
+            return
+        track = _Track()
+        body = asyncio.create_task(watch(session, adapter, track))
+        try:
+            while not body.done():
+                await asyncio.wait({body}, timeout=ALIVE_EVERY_SECS)
+                ends = track.ends
+                if body.done() or ends is None:
+                    continue
+                if not adapter.alive(session) or ends.closed:
+                    if ends.open is not False:
+                        turn = getattr(ends, "turn", None) or f"exit-{int(self.clock() * 1000)}"
+                        self._emit(session, adapter.name, turn, "failed")
+                    return
+            if body.exception():
+                logger.warning(f"{session.name}: following its turn ends stopped: {type(body.exception()).__name__}")
+        finally:
+            body.cancel()
+            await asyncio.gather(body, return_exceptions=True)
+
+    async def _claude(self, session, adapter, track: _Track) -> None:
+        ends = track.ends = ClaudeEnds()
+        path, f, asked = None, None, 0.0
+        try:
+            while True:
+                if time.monotonic() - asked > REPOINT_SECS or f is None:
+                    asked = time.monotonic()
+                    now = adapter.transcript_path(session)
+                    if now != path and f is not None:
+                        f.close()
+                        f = None
+                    path = now
+                if f is None:
+                    if not path or not Path(path).exists():
+                        await asyncio.sleep(POLL_SECS)
+                        continue
+                    f = open(path, "rb")
+                    ends.history(await asyncio.to_thread(_whole_lines, f), alive_since=_began(session.pid))
+                start = f.tell()
+                raw = f.readline()
+                if not raw.endswith(b"\n"):  # nothing new, or a line still being written
+                    f.seek(start)
+                    for turn_id, kind in ends.tick(self.clock()):
+                        self._emit(session, adapter.name, turn_id, kind, ends.durations is True)
+                    await asyncio.sleep(POLL_SECS)
+                    continue
+                try:
+                    entry = json.loads(raw)
+                except ValueError:
+                    continue
+                for turn_id, kind in ends.entry(entry, self.clock(), key=f"{path}:{start}"):
+                    self._emit(session, adapter.name, turn_id, kind, ends.durations is True)
+        finally:
+            if f is not None:
+                f.close()
+
+    async def _codex(self, session, adapter, track: _Track) -> None:
+        from harnesses.codex import RpcError
+
+        link = adapter.link
+        ends = track.ends = CodexEnds(session.id)
+        got: asyncio.Queue = asyncio.Queue()
+
+        async def listener(method, params, request_id):
+            for end in ends.message(method, params, request_id):
+                got.put_nowait(end)
+
+        async def resumed():
+            ends.new_link()  # a new app-server connection, maybe a new process: its turn ids start afresh
+            try:
+                await self._codex_resume(session, link, ends, got)
+            except RpcError as e:
+                if "active writer" in str(e):
+                    self._lock_out(session)
+                    got.put_nowait(None)
+                else:
+                    logger.info(f"{session.name}: not resumed for its turn ends after a reconnect (RpcError)")
+            except Exception as e:
+                logger.info(f"{session.name}: not resumed for its turn ends after a reconnect ({type(e).__name__})")
+
+        link.listeners.append(listener)
+        link.reconnected.append(resumed)
+        try:
+            while True:
+                try:
+                    await link.ensure()
+                    await self._codex_resume(session, link, ends, got)
+                    break
+                except RpcError as e:
+                    if "active writer" in str(e):
+                        self._lock_out(session)
+                        return
+                    await asyncio.sleep(RETRY_SECS)
+                except (ConnectionError, OSError, asyncio.TimeoutError):
+                    await asyncio.sleep(RETRY_SECS)
+            while (end := await got.get()) is not None:
+                self._emit(session, adapter.name, *end, certain=True)
+        finally:
+            link.listeners.remove(listener)
+            link.reconnected.remove(resumed)
+
+    def _lock_out(self, session) -> None:
+        """A plain `codex` holds the thread: no end can be read. The handoff is dropped and says why, rather than
+        looking armed while nothing is followed, or asking again each round."""
+        self._refused[session.id] = CODEX_LOCKED
+        self._armed.pop(session.id, None)
+        logger.info(f"{session.name}: a plain codex holds its thread; its turn ends are not followed")
+
+    @staticmethod
+    async def _codex_resume(session, link, ends: CodexEnds, got: asyncio.Queue) -> None:
+        """Subscribe to the thread (`thread/resume`, which names Pointe as the thread's client). A
+        turn that was running when the link went down and runs no more is read once from its turns, also when the
+        thread runs another turn now."""
+        answer = await link.request("thread/resume", {"threadId": session.id, "excludeTurns": True})
+        active = ((answer.get("thread") or {}).get("status") or {}).get("type") == "active"
+        if ends.open:
+            listed = await link.request("thread/turns/list", {"threadId": session.id, "limit": 5})
+            turns = [t for t in listed.get("data") or [] if isinstance(t, dict) and t.get("status") != "inProgress"]
+            turns.sort(key=lambda t: (t.get("startedAt") or 0, str(t.get("id"))))
+            mine = [t for t in turns if ends.turn and t.get("id") == ends.turn]
+            if not mine and not active and not ends.turn:  # which turn it was is not known: the last one that ended
+                mine = turns[-1:]
+            for turn in mine:
+                for end in ends.turn_over(turn):
+                    got.put_nowait(end)
+        if active:
+            ends.open = True
+
+    async def _opencode(self, session, adapter, track: _Track) -> None:
+        import aiohttp
+
+        ends = track.ends = OpenCodeEnds(session.id)
+        service = adapter.service
+        jobs = adapter.version is not None and adapter.version >= OPENCODE_JOBS_FROM
+        last_idle = await _opencode_idle(service, session.id)
+        backoff, first = 1.0, True
+        while True:
+            if not first:
+                idle = await _opencode_idle(service, session.id)
+                busy = idle is not None and idle[2] is not None and idle[2] > idle[0]  # a run is on: nothing ended
+                if idle and ends.open and not busy and (last_idle is None or idle[0] > last_idle[0]):
+                    for turn_id, kind in ends.idle(idle[0], idle[1]):
+                        await self._opencode_end(session, adapter, service, jobs, turn_id, kind)
+                last_idle = idle or last_idle
+            first = False
+            try:
+                async for event in service.events():
+                    backoff = 1.0
+                    given = ends.event(event)
+                    for turn_id, kind in given:
+                        await self._opencode_end(session, adapter, service, jobs, turn_id, kind)
+                    if given:  # the session's idle is this end now: after a drop it is not a missed one
+                        last_idle = await _opencode_idle(service, session.id) or last_idle
+            except (aiohttp.ClientError, ConnectionError, OSError, asyncio.TimeoutError) as e:
+                logger.info(f"{session.name}: OpenCode's event stream dropped ({type(e).__name__}); reconnecting")
+                service.forget_url()
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 30.0)
+
+    async def _opencode_end(self, session, adapter, service, jobs: bool, turn_id: str, kind: str) -> None:
+        if kind == "done_candidate" and jobs and await _opencode_busy(service, session.id):
+            kind = "partial"
+        self._emit(session, adapter.name, turn_id, kind, certain=True)
+
+
+async def _locked(session) -> str | None:
+    """A Codex thread a plain `codex` holds cannot be followed: asked once when a handoff is armed, in words."""
+    import harnesses
+
+    adapter = harnesses.of(session)
+    if adapter.name != "codex":
+        return None
+    from harnesses.codex import RpcError
+
+    try:
+        await adapter.link.ensure()
+        await adapter.link.request("thread/resume", {"threadId": session.id, "excludeTurns": True})
+    except RpcError as e:
+        return CODEX_LOCKED if "active writer" in str(e) else None
+    except (ConnectionError, OSError, asyncio.TimeoutError):
+        return None  # not reachable now: the watcher keeps trying
+    return None
+
+
+async def _stop(store: dict, session_id: str) -> None:
+    tasks = store.pop(session_id, [])
+    for t in tasks:
+        t.cancel()
+    if tasks:
+        await asyncio.wait(tasks, timeout=STOP_SECS)
+
+
+def _began(pid) -> float | None:
+    """When a process started (epoch seconds), read from the kernel with no child process; None when it cannot be
+    told, and then nothing is taken for over."""
+    if not isinstance(pid, int) or pid <= 0:
+        return None
+    try:
+        if sys.platform == "darwin":
+            import ctypes
+
+            info = ctypes.create_string_buffer(136)  # struct proc_bsdinfo
+            got = ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidinfo(pid, 3, ctypes.c_uint64(0), info, 136)  # PROC_PIDTBSDINFO
+            if got != 136:
+                return None
+            sec, usec = struct.unpack_from("<QQ", info.raw, 120)  # pbi_start_tvsec, pbi_start_tvusec
+            return sec + usec / 1e6
+        ticks = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])  # field 22, starttime
+        boot = next(float(line.split()[1]) for line in Path("/proc/stat").read_text().splitlines() if line.startswith("btime "))
+        return boot + ticks / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError, StopIteration, AttributeError):
+        return None
+
+
+def _whole_lines(f) -> list[dict]:
+    """The record up to its last whole line, decoded; the file is left after it."""
+    data = f.read()
+    cut = data.rfind(b"\n") + 1
+    f.seek(f.tell() - (len(data) - cut))
+    out = []
+    for raw in data[:cut].splitlines():
+        try:
+            out.append(json.loads(raw))
+        except ValueError:
+            continue
+    return out
+
+
+async def _opencode_idle(service, session_id: str) -> tuple[float, str, float | None] | None:
+    """The session's last end, as OpenCode keeps it: (time.idle in ms, outcome, time.busy in ms or None), or None when
+    it does not say. A busy time later than the idle one means a run is on now."""
+    try:
+        got = await service.call("GET", f"/api/session/{session_id}", timeout=5)
+    except Exception:
+        return None
+    data = (got or {}).get("data") or {}
+    times = data.get("time") or {}
+    at, outcome, busy = times.get("idle"), data.get("outcome"), times.get("busy")
+    if not isinstance(at, (int, float)) or not outcome:
+        return None
+    return float(at), str(outcome), float(busy) if isinstance(busy, (int, float)) else None
+
+
+async def _opencode_busy(service, session_id: str) -> bool:
+    """Background jobs of the session (and its subagents) still running. True when it cannot be told: not done."""
+    query = urllib.parse.urlencode({"sessionID": session_id, "status": "running", "descendants": "true"})
+    try:
+        got = await service.call("GET", f"/api/experimental/job?{query}", timeout=5)
+    except Exception:
+        return True
+    return bool((got or {}).get("data"))
