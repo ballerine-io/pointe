@@ -130,7 +130,17 @@
 <h1 id="the-iphone-app">The iPhone app</h1>
 <p>The iPhone app has the same call and controls as the page: the sessions, the conversation, approvals (Face ID), the
 modes, and alerts that reach an Apple Watch. It draws the same screens as the Mac app, from the shared <code>PointeKit</code>
-package. It needs a paired route to your Mac: <a href="../phone/">Connect your phone</a> says which one to use and how to pair.</p>
+package. It needs a paired route to your Mac: <a href="../phone/">Connect your phone</a> says which one to use and how to pair.
+Opened before Pointe is on your computer, the pairing screen's <strong>Install Pointe on your Mac</strong> opens the
+README's Install section on GitHub (<a href="../install/">Install</a> has every way); then <code>/pointe:setup phone</code> in Claude Code shows the code to scan.</p>
+<h2 id="the-home-the-inbox">The home: the inbox</h2>
+<p>With no call up, the app's home is the <a href="../features/inbox/">inbox</a>, the same list as the page and the Mac menu: Needs
+you (a request Pointe holds, with Deny and Approve; a question, a prompt waiting at a terminal, an agent's reply, with
+Reply or Hear it and Dismiss), Working, and what finished in the last 12 hours. A held request shows all of what Approve
+lets run, with its answers under it; Approve asks for Face ID and names the exact request the card showed. Under the
+call's state, "Watching 2 sessions" counts the "tell me when it's done" watches (their names are
+on the Mac). With nothing waiting it says "Nothing needs you. Pointe will tell you here and by notification." A call
+takes the screen back.</p>
 <h2 id="getting-the-app">Getting the app</h2>
 <p><strong>Get <a href="https://apps.apple.com/app/id6838678047">Pointe: Voice Coding</a> on the App Store</strong>, or try the next version early on <a href="https://testflight.apple.com/join/gkRJccpc">TestFlight</a>. Or you
 build it on your own Mac with Xcode, from the plugin you installed. In Claude Code, <code>/pointe:setup apps</code> does it for you. In a terminal, one command does the
@@ -405,6 +415,11 @@ app is alive: open, or in the background with the call up. With the call down an
 only when it grants a Background App Refresh (rarely, never in Low Power Mode, never after you swipe the app away).
 "Approve from notifications" (shared with the page's Settings, off by default) adds Approve to a notification for a
 request Pointe can read out; it needs an unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead of Face ID.</p>
+<p>These alerts come from the app itself. For a message on the phone with the app closed or swiped away, turn on
+<strong>ntfy</strong> on the computer: the page's or the Mac app's Settings → Alerts, then subscribe to the topic it shows in the
+free ntfy app (iPhone or Android). On ntfy.sh anyone who knows the topic can read it; the topic is long and random, and
+your own ntfy server, Telegram or a webhook keep it private (<a href="../features/alerts/#ntfy-telegram-and-webhooks">ntfy, Telegram and webhooks</a>).
+<code>pointe notify test</code> sends one message through each to check it.</p>
 <p>To check by hand on a real iPhone and watch (the simulator has no watch; not yet done on real devices):</p>
 <ol>
 <li>
@@ -425,6 +440,7 @@ request Pointe can read out; it needs an unlocked iPhone, or an unlocked Apple W
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
 <ul>
+<li class="dx-l2"><a href="#the-home-the-inbox">The home: the inbox</a></li>
 <li class="dx-l2"><a href="#getting-the-app">Getting the app</a></li>
 <li class="dx-l2"><a href="#what-stays-on-the-mac">What stays on the Mac</a></li>
 <li class="dx-l2"><a href="#machines-and-people">Machines and people</a></li>

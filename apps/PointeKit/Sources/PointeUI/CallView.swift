@@ -17,6 +17,8 @@ struct CallView: View {
     @State private var reach = Reach.ok
     /// Why the phone can't get through to its Mac, from the last status poll; nil while it answers (ConnectionProblem).
     @State private var trouble: ConnectionProblem?
+    /// The iPhone's home with no call: what finished in the last 12 hours (GET /voice/inbox), read while it shows.
+    @State private var inboxDone: [InboxDone] = []
     @State private var helping: ConnectionProblem?  // "How to fix" open on this problem
     @State private var problem: String?
     @State private var showSessions = false
@@ -152,7 +154,9 @@ struct CallView: View {
 
     /// What the screen shows: the demo fixture is always live.
     /// A demo is a call, except a no-call demo of a Mac with no key (the Mac UI test): its stage says Add a voice.
-    private var phase: Call.State { demo == nil ? call.state : demo?.noCall == true && status?.no_voice != nil ? .off : .live }
+    private var phase: Call.State {
+        demo == nil ? call.state : demo?.noCall == true && (status?.no_voice != nil || !Surface.isMac) ? .off : .live
+    }
     private var live: Bool { phase == .live || phase == .reconnecting }
     private var muted: Bool { demo == nil ? call.muted : demo?.screen == .muted }
     private var speaking: Bool {
@@ -526,7 +530,7 @@ struct CallView: View {
                     ConversationView(turns: status?.talk ?? [], polish: status?.polish ?? false, hearing: hearing,
                                      draft: TalkDraft.line(draft: status?.ptt?.draft, open: call.talk.isOpen || status?.ptt?.open == true),
                                      large: status?.whisper?.on == true && status?.whisper?.held == nil,
-                                     placeholder: !panelShown,
+                                     placeholder: !panelShown && !inboxHome,
                                      outgoing: outbox.lines, retry: resend) { editing = $0 }
                     if !panelShown, let problem = Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem) {
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
@@ -537,13 +541,22 @@ struct CallView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
+                // Under the inbox (InboxHome) the conversation is not on the screen: VoiceOver and taps go to the inbox.
+                .accessibilityHidden(inboxHome)
             }
             .accessibilityIdentifier("conversation")  // before the overlay: after it, it covered the stage's own identifiers
             .overlay {  // the empty stage: Connect in the middle, where the conversation will be
                 // In a scroll of its own: taller than the stage (large type, a long reason), it was drawn over the header.
-                if panelShown { StageScroll { ConnectPanel(title: title, face: face, tap: connectTap, act: troubleAct) }.transition(.opacity) }
+                if inboxHome {
+                    InboxHome(status: status, done: inboxDone, answer: inboxAnswer, dismiss: inboxDismiss, talk: inboxTalk)
+                        .transition(.opacity)
+                } else if panelShown {
+                    StageScroll { ConnectPanel(title: title, face: face, tap: connectTap, act: troubleAct) }.transition(.opacity)
+                }
             }
             .motion(.easeInOut(duration: 0.2), value: panelShown)
+            .motion(.easeInOut(duration: 0.2), value: inboxHome)
+            .task(id: inboxHome) { await readInboxDone() }
             .scrollDismissesKeyboard(.interactively)
             .holdToTalk(call.talk.ptt && phase == .live, style: call.talkStyle, press: { call.talkPress(.caption) },
                         release: { call.talkRelease(.caption) }, toggle: { call.talkToggle() })
@@ -836,7 +849,9 @@ struct CallView: View {
                 AttachCard(pending: pending, answer: answerAttach)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            if driving, let request = waiting.first {
+            if inboxHome {
+                // The inbox lists the request with its answers (InboxHome): a second card here showed it twice.
+            } else if driving, let request = waiting.first {
                 DriveRequestCard(session: request, status: status, more: waiting.count - 1)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if let request = shownRequest {
@@ -1004,7 +1019,12 @@ struct CallView: View {
     /// takes over once the conversation covers it.
     /// A connection problem takes the stage over an old conversation too: nothing can be said until it is fixed.
     /// A demo of a Mac with no key (`-demoStatus` with no_voice: the Mac UI test) shows it too.
-    private var panelShown: Bool { phase != .live && ((status?.talk ?? []).isEmpty || trouble != nil) && (demo == nil || status?.no_voice != nil) }
+    private var panelShown: Bool {
+        !inboxHome && phase != .live && ((status?.talk ?? []).isEmpty || trouble != nil) && (demo == nil || status?.no_voice != nil)
+    }
+
+    /// The iPhone's home with no call up is the inbox (InboxHome.swift); the Mac has it in its menu bar item.
+    private var inboxHome: Bool { !Surface.isMac && InboxHome.shown(phase: phase, trouble: trouble != nil, status: status) }
 
     /// The problem card's buttons: Try again dials (and asks for the status at once), Pair again opens the scanner.
     private func troubleAct(_ action: ConnectionProblem.Action) {
@@ -2234,6 +2254,61 @@ struct CallView: View {
             // Live words need a quick refresh while the call is up; idle, once a second is enough.
             try? await Task.sleep(nanoseconds: call.state == .live ? 400_000_000 : 1_000_000_000)
         }
+    }
+
+    // MARK: the inbox, the iPhone's home with no call (InboxHome.swift)
+
+    /// "Done in the last 12 hours", read while the inbox shows: every 10 seconds, as the Mac menu reads its own.
+    private func readInboxDone() async {
+        while inboxHome && !Task.isCancelled {
+            if let demo { inboxDone = demo.inboxDone } else if let list = try? await call.api.inboxDone(since: Date().timeIntervalSince1970 - 12 * 3600) {
+                inboxDone = list.done
+            }
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+        }
+    }
+
+    /// Deny, or Approve after Face ID, with the action digest the card showed. Nil when it reached the Mac or the check
+    /// was cancelled; else why not (a 409 says the request changed).
+    private func inboxAnswer(_ item: InboxItem, _ allow: Bool) async -> String? {
+        if allow {
+            do {
+                guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
+                                                           localizedReason: Self.ownerReason("Approve what \(item.session) wants to run"))
+                else { return OwnerCopy.notChecked }
+            } catch {
+                return OwnerCopy.refusal((error as? LAError)?.code)
+            }
+        }
+        if demo != nil { return nil }
+        do {
+            try await call.api.answer(item, allow: allow)
+            await refreshStatus()
+            return nil
+        } catch {
+            await refreshStatus()
+            return InboxAnswer.problem(error)
+        }
+    }
+
+    /// Out of view on every screen (POST /voice/attention). A reported item only.
+    private func inboxDismiss(_ item: InboxItem) async -> String? {
+        guard item.trust == .reported, let id = item.attentionId else { return nil }
+        if demo != nil { return nil }
+        do {
+            try await call.api.dismissAttention(id)
+            await refreshStatus()
+            return nil
+        } catch {
+            return InboxAnswer.notDismissed(error)
+        }
+    }
+
+    /// Reply or Hear it: the session in focus, and the call, where the user's own words answer it.
+    private func inboxTalk(_ item: InboxItem) async {
+        guard demo == nil else { return }
+        if !item.session.isEmpty { try? await call.api.switchTo(item.session) }  // an agent's question has none
+        connectTap()
     }
 
     /// Approving needs Face ID (or the passcode): the phone may be unlocked in someone else's hand. Denying never does.

@@ -359,6 +359,12 @@ so no UDP route is needed.</p>
 <p>Get the iPhone app on the <a href="https://apps.apple.com/app/id6838678047">App Store</a>, or build it from source with one command,
 <code>pointe apps ios</code>. The steps, the free Apple Account and what to do when a build fails:
 <a href="../iphone-app/#getting-the-app">The iPhone app</a>.</p>
+<h2 id="alerts-with-the-app-closed-ntfy">Alerts with the app closed: ntfy</h2>
+<p>The iPhone app's own alerts come while the app is alive. For a message on the phone with the app closed, or with only
+the phone's browser, turn on <strong>ntfy</strong> on the computer: Settings → Alerts on the page or in the Mac app. Pointe makes a
+long random topic on ntfy.sh (or uses your own ntfy server); subscribe to it in the free ntfy app, and run
+<code>pointe notify test</code> to check. Anyone who knows an ntfy.sh topic can read it, and the messages name your sessions:
+for a private one use your own server, Telegram or a webhook (<a href="../features/alerts/#ntfy-telegram-and-webhooks">ntfy, Telegram and webhooks</a>).</p>
 <h2 id="on-a-weak-network">On a weak network</h2>
 <p>The call is one WebSocket over TCP, so a weak cellular or VPN path shows up as delay, stalls and cut connections, not
 as lost words. Since 1.26 the phone, the page and the Mac app handle that:</p>
@@ -646,6 +652,7 @@ route before they show the code, and <code>pointe doctor</code> checks the route
 <li class="dx-l2"><a href="#in-the-phones-browser">In the phone&#x27;s browser</a></li>
 <li class="dx-l3"><a href="#a-certificate-the-phone-trusts">A certificate the phone trusts</a></li>
 <li class="dx-l2"><a href="#getting-the-app">Getting the app</a></li>
+<li class="dx-l2"><a href="#alerts-with-the-app-closed-ntfy">Alerts with the app closed: ntfy</a></li>
 <li class="dx-l2"><a href="#on-a-weak-network">On a weak network</a></li>
 <li class="dx-l2"><a href="#the-mac-stays-awake-during-a-call">The Mac stays awake during a call</a></li>
 <li class="dx-l2"><a href="#troubleshooting">Troubleshooting</a></li>

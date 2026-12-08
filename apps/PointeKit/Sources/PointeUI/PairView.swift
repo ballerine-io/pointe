@@ -80,6 +80,23 @@ struct PairView: View {
             Button(action: use) { Text("Pair").frame(maxWidth: .infinity) }
                 .buttonStyle(.brandPrimary).controlSize(.large).disabled(link.isEmpty)
             if !scanning { Spacer(minLength: 0) }
+            // Opened before Pointe is on the computer: there is no code to scan yet, so say where Pointe comes from.
+            VStack(alignment: .leading, spacing: 4) {
+                Link(destination: PairCopy.installURL) {
+                    Label(PairCopy.install, systemImage: "arrow.down.circle")
+                        .font(.brand(.subheadline, .semibold)).foregroundStyle(Brand.accent)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("installPointe")
+                Text(PairCopy.installNote).font(.brand(.footnote)).foregroundStyle(Brand.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("installPointeNote")
+                // On a line of its own: wrapped in the sentence it broke after its slash
+                Text(PairCopy.setupCommand).font(.system(.footnote, design: .monospaced)).foregroundStyle(Brand.text)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("installPointeCommand")
+            }
             if let tryDemo {
                 Button(action: tryDemo) {
                     Label("No Mac yet? Try a demo", systemImage: "play.circle")

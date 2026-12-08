@@ -3,6 +3,18 @@
 The iPhone app has the same call and controls as the page: the sessions, the conversation, approvals (Face ID), the
 modes, and alerts that reach an Apple Watch. It draws the same screens as the Mac app, from the shared `PointeKit`
 package. It needs a paired route to your Mac: [Connect your phone](phone.md) says which one to use and how to pair.
+Opened before Pointe is on your computer, the pairing screen's **Install Pointe on your Mac** opens the
+README's Install section on GitHub ([Install](install.md) has every way); then `/pointe:setup phone` in Claude Code shows the code to scan.
+
+## The home: the inbox
+
+With no call up, the app's home is the [inbox](features/inbox.md), the same list as the page and the Mac menu: Needs
+you (a request Pointe holds, with Deny and Approve; a question, a prompt waiting at a terminal, an agent's reply, with
+Reply or Hear it and Dismiss), Working, and what finished in the last 12 hours. A held request shows all of what Approve
+lets run, with its answers under it; Approve asks for Face ID and names the exact request the card showed. Under the
+call's state, "Watching 2 sessions" counts the "tell me when it's done" watches (their names are
+on the Mac). With nothing waiting it says "Nothing needs you. Pointe will tell you here and by notification." A call
+takes the screen back.
 
 ## Getting the app
 
@@ -153,6 +165,12 @@ app is alive: open, or in the background with the call up. With the call down an
 only when it grants a Background App Refresh (rarely, never in Low Power Mode, never after you swipe the app away).
 "Approve from notifications" (shared with the page's Settings, off by default) adds Approve to a notification for a
 request Pointe can read out; it needs an unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead of Face ID.
+
+These alerts come from the app itself. For a message on the phone with the app closed or swiped away, turn on
+**ntfy** on the computer: the page's or the Mac app's Settings → Alerts, then subscribe to the topic it shows in the
+free ntfy app (iPhone or Android). On ntfy.sh anyone who knows the topic can read it; the topic is long and random, and
+your own ntfy server, Telegram or a webhook keep it private ([ntfy, Telegram and webhooks](features/alerts.md#ntfy-telegram-and-webhooks)).
+`pointe notify test` sends one message through each to check it.
 
 To check by hand on a real iPhone and watch (the simulator has no watch; not yet done on real devices):
 1. Alerts on, call up, lock the iPhone, wear the watch. A request arrives: the watch taps, and shows the session and the

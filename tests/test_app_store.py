@@ -149,6 +149,14 @@ def test_the_app_uses_only_exempt_encryption():
         assert not ciphers, (target, ciphers)
 
 
+def test_the_pairing_screens_install_link_is_the_readmes_install_section():
+    """"Install Pointe on your Mac" (PairCopy.installURL) opens the README's own "## Install" on the repository the app
+    already links to: GitHub makes the anchor from the heading, so renaming it breaks the link."""
+    swift = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "ConnectionProblem.swift").read_text()
+    assert 'static let installURL = URL(string: "\\(AboutCopy.repoURL)#install")!' in swift
+    assert "\n## Install\n" in (ROOT / "README.md").read_text()
+
+
 def test_the_app_reaches_only_the_paired_mac():
     """App Privacy is Data Not Collected: the only hosts the app names are links a person taps, opened in Safari.
     Every connection is built on the paired Mac's host (`https://\\(host)`), or loopback on the Mac app."""

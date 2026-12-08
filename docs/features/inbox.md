@@ -1,7 +1,7 @@
 # Inbox
 
 When no call is up, Pointe's home is the inbox: what needs you, what is working, and what finished since you last
-looked. It is the same list on the page and in the Mac menu bar, with the same words.
+looked. It is the same list on the page, in the Mac menu bar and on the iPhone, with the same words.
 
 The words live in `pointe/inbox.py` (`COPY`); the page draws the inbox in `pointe/ui_inbox.html`, the Mac menu in
 `apps/PointeKit/Sources/PointeUI/InboxMenu.swift`, both from `Inbox.swift`'s rules on the Mac side. "Needs you" and
@@ -18,6 +18,7 @@ call, a Claude Code, Codex or OpenCode request waits in the inbox while one of y
 |---|---|
 | The page | The home, whenever no call is up. A call takes the screen back; hang up and the inbox returns |
 | Mac | Click the Pointe item in the menu bar |
+| iPhone | The app's home, whenever no call is up ([The iPhone app](../iphone-app.md#the-home-the-inbox)). Approve asks for Face ID |
 | Command line | `pointe inbox`, then `pointe approve <n>` or `pointe deny <n>` ([below](#on-the-command-line)) |
 
 ## What it shows
