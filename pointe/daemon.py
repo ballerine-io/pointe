@@ -97,7 +97,7 @@ import voices
 import speaker
 import turns
 import turnsound
-from ptt import Ptt
+from ptt import COMMIT_WAIT_SECS, FINAL_WAIT_SECS, Ptt
 import phone_check
 import setups
 import vendors
@@ -5663,9 +5663,11 @@ class PttGate(FrameProcessor):
         super().__init__()
         self._stt = stt  # finalized on a release, so the last words come out at once
         self._soniox = _is_soniox(stt)  # and after a silence, when Soniox holds words (turns.finalize_due)
+        self._commits = _track_commits(stt)  # ears with no finalize: whether the committed audio's words are in
         self._asked = 0.0
         self._ticker = None
         state.ptt.reset()  # a reconnect starts closed
+        state.ptt.final_wait = COMMIT_WAIT_SECS if self._commits else FINAL_WAIT_SECS
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
@@ -5729,13 +5731,15 @@ class PttGate(FrameProcessor):
                 self._release(now, state.ptt.closed_why)
             elif event == "finalize":
                 await self._finalize()
+                if self._commits is not None and self._commits.idle() and state.ptt.sendable():
+                    await self.push_frame(PressEnd(why="transcribed"))  # nothing left to transcribe: no wait
             elif event == "send":
                 logger.info("ptt: the ears never gave the last words: sending what was heard")
                 await self.push_frame(PressEnd(why="timeout"))
 
     async def _finalize(self) -> None:
         """Ask the ears for the words they hold, in their own protocol. OpenAI, ElevenLabs and local Whisper have no such
-        request: they end a segment on the voice detector's stop (ptt.FINAL_WAIT_SECS), and are sent nothing. OpenAI's
+        request: they end a segment on the voice detector's stop (_track_commits), and are sent nothing. OpenAI's
         realtime API answers an event it does not take with an error, and pipecat's reconnect loses the press's words."""
         ws = getattr(self._stt, "_websocket", None)
         if self._soniox and ws is not None:
@@ -14556,6 +14560,79 @@ def _tell_finalized(stt) -> None:
         return messages()
 
     stt._get_websocket = websocket
+
+
+class Commits:
+    """Ears with no finalize commit the audio when the voice detector calls the speech over, and transcribe it in a
+    second or two: `pending` commits not answered yet, `speaking` while the detector hears speech not committed."""
+
+    def __init__(self) -> None:
+        self.pending, self.speaking = 0, False
+
+    def idle(self) -> bool:
+        return not self.pending and not self.speaking
+
+
+ELEVENLABS_ANSWERS = {"session_started", "partial_transcript", "committed_transcript", "committed_transcript_with_timestamps"}
+
+
+def _track_commits(stt) -> Commits | None:
+    """For OpenAI's realtime transcription and ElevenLabs, as pipecat runs them in Pointe (local voice detector, manual
+    commits): counts each commit until its answer, and once none is left pushes PressEnd behind the words, so a
+    push-to-talk press is sent with its last words (ptt.COMMIT_WAIT_SECS if they never come). None for other ears."""
+    from pipecat.frames.frames import VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame
+    from pipecat.services.elevenlabs.stt import CommitStrategy, ElevenLabsRealtimeSTTService
+    from pipecat.services.openai.stt import OpenAIRealtimeSTTService
+
+    openai = isinstance(stt, OpenAIRealtimeSTTService) and not stt._server_vad_enabled
+    elevenlabs = isinstance(stt, ElevenLabsRealtimeSTTService) and stt._commit_strategy == CommitStrategy.MANUAL
+    if not (openai or elevenlabs):
+        return None
+    commits = Commits()
+    process = stt.process_frame
+
+    async def process_frame(frame, direction):
+        if isinstance(frame, VADUserStartedSpeakingFrame):
+            commits.speaking = True
+        elif isinstance(frame, VADUserStoppedSpeakingFrame):  # pipecat commits on it
+            commits.speaking = False
+            commits.pending += 1
+        await process(frame, direction)
+
+    async def answered():
+        commits.pending = max(0, commits.pending - 1)
+        if commits.idle():
+            await stt.push_frame(PressEnd(why="transcribed"))
+
+    stt.process_frame = process_frame
+    if openai:
+        def after(handler):
+            async def handle(evt):
+                await handler(evt)
+                await answered()
+            return handle
+        stt._handle_transcription_completed = after(stt._handle_transcription_completed)
+        stt._handle_transcription_failed = after(stt._handle_transcription_failed)  # also an answer, with no words
+        error = stt._handle_error
+
+        async def on_error(evt):
+            commits.pending = 0  # it raises, pipecat reconnects, and no commit sent before is answered
+            await error(evt)
+        stt._handle_error = on_error
+    else:
+        done = "committed_transcript_with_timestamps" if stt._include_timestamps or stt._include_language_detection \
+            else "committed_transcript"  # pipecat's own choice of which of the pair gives the words
+        respond = stt._process_response
+
+        async def on_response(data):
+            await respond(data)
+            kind = data.get("message_type")
+            if kind == done:
+                await answered()
+            elif kind not in ELEVENLABS_ANSWERS:
+                commits.pending = 0  # an error: no answer comes for what was committed
+        stt._process_response = on_response
+    return commits
 
 
 def _soniox_ears() -> bool:
