@@ -121,3 +121,34 @@ def test_relevance_in_conversation(conversation, said, earlier, proposed, expect
     import daemon
 
     assert asyncio.run(daemon._is_current_request(proposed, said, earlier, conversation)) is expected
+
+
+@pytest.mark.skipif(not os.environ.get("RUN_LIVE_CHECKERS"), reason="times each checker; RUN_LIVE_CHECKERS=vendor:model,...")
+def test_how_long_each_checker_takes_on_the_same_cases(tmp_path, monkeypatch):
+    """The send's wait before "Sent to billing.": every case above, RUN_LIVE_REPEATS times, against each checker alone
+    (the hedge's second checker never starts). Prints the median and p90 seconds and how many answers matched."""
+    import json
+    import time
+
+    (tmp_path / "token").write_text("t")
+    os.environ["CLAUDE_VOICE_STATE"] = str(tmp_path)
+    import daemon
+
+    monkeypatch.setattr(daemon, "CHECK_HEDGE_SECS", 60.0)
+    cases = [(p, s, e, None, x) for s, e, p, x in CASES] + [(p, s, e, c, x) for c, s, e, p, x in CONVERSATION_CASES]
+    repeats = int(os.environ.get("RUN_LIVE_REPEATS") or 3)
+    out = {}
+    for checker in os.environ["RUN_LIVE_CHECKERS"].split(","):
+        monkeypatch.setattr(daemon, "_setup", daemon.vendors.Setup(checker=checker))
+        secs, right = [], 0
+        for _ in range(repeats):
+            for proposed, said, earlier, talk, expected in cases:
+                daemon.vendors._clients.clear()
+                started = time.perf_counter()
+                got = asyncio.run(daemon._is_current_request(proposed, said, earlier, *([talk] if talk else [])))
+                secs.append(time.perf_counter() - started)
+                right += got is expected
+        secs.sort()
+        out[checker] = {"n": len(secs), "median": round(secs[len(secs) // 2], 3), "p90": round(secs[int(0.9 * (len(secs) - 1))], 3),
+                        "right": right}
+    print("CHECKERS " + json.dumps(out))
