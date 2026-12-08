@@ -807,7 +807,9 @@ shifts: tasks, what sessions reported and any approval request they waited on, w
 fixed (Settings → Dictionary on the page or in the app shows, edits and deletes each one); it never takes a yes, no or
 stop word, anything `readout.mask` would hide, or words from a meeting. `memory.json` (0600) holds the memory lines you
 said or typed, with a keyed MAC; `memory.key` (0600) is that key; `memory-history.jsonl` (0600) keeps what changed for
-30 days ([Memory](#memory)). Delete what you no longer need.
+30 days ([Memory](#memory)). `relays.json` (0600) keeps, for each session a reply was relayed to, the hop it was
+passed, and digests of recent relays, never their text, so the limit of three relays in a chain holds across a
+restart. Delete what you no longer need.
 
 ## Machines
 

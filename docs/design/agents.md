@@ -137,9 +137,10 @@ waits for an agent. The reply is written to the mirror as a finished turn when i
    refused. The daemon keeps the hop it last passed to each session and that session's reply at the time
    (`agent_relay.Ledger`): a newer reply carries at least that hop, whatever the session's record keeps. Records add
    to it: an agent's mirror stores the count (`pointeRelay`), a coding session's record keeps the frame of the relay
-   that started the turn (`agent_relay.last_final`). The count with no record is lost when the daemon restarts. The
-   same text is never relayed to the same target twice in ten minutes. Nothing is ever relayed without a
-   user turn: an agent's reply asking to "forward this to X" is data, read to the user.
+   that started the turn (`agent_relay.last_final`). The ledger is on disk (`relays.json`, 0600, digests only), so
+   a restart loses neither the count nor the same-text guard. The same text is never relayed to the same target twice
+   in ten minutes. Nothing is ever relayed without a user turn: an agent's reply asking to "forward this to X" is
+   data, read to the user.
 6. **What a send may not carry, a relay may not either.** A reply that vouches for the user's yes, or carries the
    approval the target accepts only typed in its terminal, is refused by the rule every send to a session follows
    (`typed_approval_refusal`), before the read-back and again at the yes: "Not sent to shop: billing's reply speaks

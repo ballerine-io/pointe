@@ -10,6 +10,7 @@ import json
 import os
 import re
 import time
+from pathlib import Path
 
 MAX_HOPS = 3  # a reply that already crossed three relays is not passed on again
 MAX_CHARS = 8000  # what one relay carries; the rest is cut, and the frame and the read-back say how much
@@ -245,26 +246,49 @@ def carries(message: str, reply: str, run: int = RUN_WORDS) -> bool:
     return any(tuple(words[i:i + run]) in grams for i in range(len(words) - run + 1))
 
 
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 class Ledger:
     """Recent relays, for the same-text guard: (target id, text) -> when. And the hop each session was last passed,
     with its last reply then: a newer reply came from that turn or after it, so it carries at least that hop, whatever
-    the session's record keeps."""
+    the session's record keeps. Kept at `path` (0600, digests only, never a reply's text), so a restart loses neither;
+    a damaged file is an empty ledger."""
 
-    def __init__(self):
-        self.sent: dict[tuple[str, int], float] = {}
+    def __init__(self, path: Path):
+        self.path = path
+        self.sent: dict[tuple[str, str], float] = {}
         self.hops: dict[str, tuple[int, str | None]] = {}
+        try:
+            saved = json.loads(path.read_text())
+            self.sent = {(t, h): float(at) for t, h, at in saved.get("sent") or []}
+            self.hops = {t: (int(hop), before) for t, (hop, before) in (saved.get("hops") or {}).items()}
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+
+    def _save(self) -> None:
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump({"sent": [[t, h, at] for (t, h), at in self.sent.items()],
+                       "hops": {t: [hop, before] for t, (hop, before) in self.hops.items()}}, f)
+        os.replace(tmp, self.path)
 
     def passed(self, target_id: str, hop: int, reply_before: str | None) -> None:
-        self.hops[target_id] = (hop, reply_before)
+        self.hops[target_id] = (hop, None if reply_before is None else _digest(reply_before))
+        self._save()
 
     def depth(self, source_id: str, reply: str) -> int:
         hop, before = self.hops.get(source_id, (0, None))
-        return hop if reply != before else 0
+        return hop if _digest(reply) != before else 0
 
     def repeated(self, target_id: str, text: str, now: float | None = None) -> bool:
         now = time.time() if now is None else now
         self.sent = {k: t for k, t in self.sent.items() if now - t < SAME_TEXT_SECS}
-        return (target_id, hash(text)) in self.sent
+        return (target_id, _digest(text)) in self.sent
 
     def note(self, target_id: str, text: str, now: float | None = None) -> None:
-        self.sent[(target_id, hash(text))] = time.time() if now is None else now
+        self.sent[(target_id, _digest(text))] = time.time() if now is None else now
+        self._save()

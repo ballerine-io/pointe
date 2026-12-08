@@ -1134,7 +1134,9 @@ shifts: tasks, what sessions reported and any approval request they waited on, w
 fixed (Settings → Dictionary on the page or in the app shows, edits and deletes each one); it never takes a yes, no or
 stop word, anything <code>readout.mask</code> would hide, or words from a meeting. <code>memory.json</code> (0600) holds the memory lines you
 said or typed, with a keyed MAC; <code>memory.key</code> (0600) is that key; <code>memory-history.jsonl</code> (0600) keeps what changed for
-30 days (<a href="#memory">Memory</a>). Delete what you no longer need.</p>
+30 days (<a href="#memory">Memory</a>). <code>relays.json</code> (0600) keeps, for each session a reply was relayed to, the hop it was
+passed, and digests of recent relays, never their text, so the limit of three relays in a chain holds across a
+restart. Delete what you no longer need.</p>
 <h2 id="machines">Machines</h2>
 <p>Sessions on another Mac or a Linux host of yours join your voice through a small Pointe there
 (<a href="../multi-machine/">docs/multi-machine.md</a>). The commands, and the rest of this section, call that machine a node

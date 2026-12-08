@@ -11117,7 +11117,7 @@ def _relay_refusal(message: str, target: Session | None) -> dict | None:
     return None
 
 
-RELAYS = agent_relay.Ledger()
+RELAYS = agent_relay.Ledger(STATE_DIR / "relays.json")
 
 
 def _relay_consent_refusal(source_name: str, target: Session, text: str) -> dict | None:
