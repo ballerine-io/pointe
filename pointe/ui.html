@@ -2231,6 +2231,8 @@
     } catch (e) {
       fails++;
     }
+    if (document.body.classList.contains('waiting') && window.inboxLists)
+      await Promise.race([window.inboxLists, new Promise(done => setTimeout(done, 1500))]);
     settle(started);
     waited();
     render();
@@ -2256,6 +2258,7 @@
   // Draws the status the page holds. Each part writes only what changed: a same-value write still lays the page out, and
   // a list rebuilt under the pointer swallows the click whose press and release land on different elements.
   function render() {
+    if (!status && document.body.classList.contains('waiting')) return;  // a list that answered before the Mac's first status
     pttFollow(status);
     showTalk(status);  // before showState: the top bar's Connect pill and problem line depend on whether the panel is on screen
     showState();

@@ -586,4 +586,7 @@
     }
     inboxAnswer(item, allow ? 'allow' : 'deny');
   });
+  // The home's lists (done, tell, Since you were last here), asked for alongside the first status: the first draw has
+  // them, so no card lands after it and pushes the page down. poll() waits for them, a while at most.
+  window.inboxLists = Promise.allSettled([inboxFetchDone(), hoFetch(), sinceFetch()]);
 </script>
