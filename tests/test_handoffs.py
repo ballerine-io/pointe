@@ -726,3 +726,16 @@ def test_no_em_dash_in_the_shipped_tell_files():
     for path in (pointe / "ui_handoffs.html", pointe / "handoffs.py", pointe / "handoffs_cli.py",
                  pointe / "api" / "handoffs.py"):
         assert "—" not in path.read_text(), path.name
+
+
+@pytest.mark.parametrize("folder", ["оk", "yes,go", "deploy;now", "ship​it"])
+def test_tell_names_a_session_by_the_same_rule_as_continuity(store, folder):
+    """One rule for Pointe's own name (pointe/names.py): a folder continuity would not call a session by (a Cyrillic
+    "оk" that reads as "ok", a comma or semicolon a registered name cannot hold, a hidden character), tell does not
+    either, and both make the same words."""
+    import names
+
+    src = Source(id="s-a", name="billing", folder=f"/work/{folder}")
+    joined = store.joined("s-a")
+    want = names.made(names.Who("s-a", names.base(src.name, src.folder, False), joined), [], store.clock())
+    assert store.made(src, [src]) == want

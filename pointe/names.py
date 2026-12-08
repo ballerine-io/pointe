@@ -1,12 +1,12 @@
 """Pointe's own spoken name for a session, pure: the rule in one place for every feature that puts a
-session's name into Pointe's words (continuity's since.py; tell's handoffs.py switches here at integration).
+session's name into Pointe's words (continuity's since.py and tell's handoffs.py).
 
 A session's registered name can be anything: an agent's own title, or whatever a program with the daemon's token set.
 So Pointe's words carry only a name Pointe can stand behind: one the owner gave it (on a screen, or by a voice the
 voice lock was sure of), else its folder's name when that reads as a name, else "a session started 14:02". The name
 is quoted, and two sessions that would sound the same are told apart by when they joined.
 
-The rule and its words are tell's (handoffs.made_name, Handoffs.base and Handoffs.made), unchanged.
+The rule and its words were tell's (Handoffs.base and Handoffs.made, which now call base and made here).
 """
 
 import os

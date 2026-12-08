@@ -39,6 +39,9 @@ from typing import Callable
 
 from loguru import logger
 
+import names
+from names import NAME_CHARS, looks_like_a_name, made_name, quote, shown_name, started  # noqa: F401  (tell's names)
+
 FILE = "handoffs.json"
 KEY_FILE = "handoffs.key"
 EXPIRE_SECS = 12 * 3600.0  # notify_when_idle's lifetime
@@ -48,7 +51,6 @@ ALL_PER_HOUR = 20  # from all of them: a client names itself, so this is the lim
 LEFT_SECS = 60.0  # a watched session missing this long has left: a rescan brings a session back sooner
 STUCK_PERMISSION_SECS = 600.0  # since.py's rule
 STUCK_STILL_SECS = 900.0
-NAME_CHARS = 40
 KEEP_OUTCOMES = 50
 OUTCOME_SECS = 7 * 86400.0
 KEEP_CLOSED = 50
@@ -112,15 +114,6 @@ WORDS = {
 BODIES = {"sink": "Open Pointe to read it."}  # attention.BODIES["agent_reply"]: what a reported item's file keeps
 KIND = "agent_reply"  # tell adds no attention kind: an outcome travels as this existing reported kind
 
-# Never in a name. A control or line break becomes a space; a character that shows nothing or reorders what shows
-# (zero-width, bidi, soft hyphen, combining grapheme joiner, Hangul fillers, the braille blank, Mongolian vowel
-# separator, variation selectors, interlinear annotation marks, tag characters) is taken out, so a name can never read
-# as one thing and be another.
-_CONTROL = re.compile("[\u0000-\u001f\u007f-\u009f\u2028\u2029]")
-_HIDDEN = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164"
-                     "\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\U000e0000-\U000e007f\U000e0100-\U000e01ef]")
-_QUOTES = re.compile(r"[\"“”„‟«»]")
-
 
 class Refused(ValueError):
     """A confirm the store does not take: the words say why."""
@@ -146,42 +139,6 @@ class Source:
 
 
 
-def _folder(path: str) -> str:
-    return shown_name(os.path.basename((path or "").rstrip("/")))
-
-
-# A folder's name is Pointe's own name for a session only when it reads as a name: anything can be a folder's name, and
-# whatever set it (an agent, a program with the daemon's token) could make it read as Pointe's words or as a yes.
-_SENTENCE = re.compile(r"[.!?:;\u061f\u3002]")
-_YES_NO = {"yes", "no", "yeah", "yep", "yup", "nope", "nah", "ok", "okay", "sure", "approve", "approved", "allow",
-           "allowed", "deny", "denied", "confirm", "confirmed", "go", "כן", "לא", "בטח", "אשר", "מאשר"}
-
-
-def looks_like_a_name(text: str) -> bool:
-    """At most 3 words, no sentence punctuation (. ! ? : ;), no yes or no word."""
-    words_ = [w for w in re.split(r"[\s_\-/]+", text or "") if w]
-    return 0 < len(words_) <= 3 and not _SENTENCE.search(text) and not any(w.lower() in _YES_NO for w in words_)
-
-
-def started(at: float | None, now: float) -> str:
-    """When a session joined, on the local clock: "14:02", with the day when it was not today ("Dec 5 14:02")."""
-    if not isinstance(at, (int, float)) or at <= 0:
-        return ""
-    t = time.localtime(at)
-    clock = time.strftime("%H:%M", t)
-    return clock if t[:3] == time.localtime(now)[:3] else f"{time.strftime('%b', t)} {t.tm_mday} {clock}"
-
-
-def made_name(base: str, joined_at: float | None, clash: bool, now: float) -> str:
-    """Pointe's own name for a session from Pointe's own facts (`base`: Handoffs.base, a name the owner set or a folder
-    that reads as one; "" for none), quoted: '"shop"'; with `clash` (another session goes by it too, or it left),
-    '"shop" (started 14:02)'; with no base, 'a session started 14:02'."""
-    when = started(joined_at, now)
-    if not base:
-        return f"a session started {when}" if when else "a session"
-    return f'"{base}" (started {when})' if clash and when else quote(base)
-
-
 def source_of(session) -> Source:
     """A sessions.Session as tell reads it."""
     import harnesses
@@ -190,16 +147,6 @@ def source_of(session) -> Source:
                   harness=harnesses.of(session).name,
                   permission_since=session.permission_since if session.permission_id else None,
                   blocked_on=session.blocked_on or "", busy=bool(session.busy), active_at=session.active_at or 0.0)
-
-
-def shown_name(name: str) -> str:
-    """A name as Pointe's words carry it: no control, hidden, bidi or quote character; at most NAME_CHARS."""
-    raw = _QUOTES.sub("'", _CONTROL.sub(" ", _HIDDEN.sub("", name or "")))
-    return " ".join(raw.split())[:NAME_CHARS].strip()
-
-
-def quote(shown: str) -> str:
-    return f'"{shown}"' if shown else "a session"
 
 
 def words(key: str, name: str = "", minutes: int = 0) -> str:
@@ -212,9 +159,6 @@ def made_words(key: str, made: str, minutes: int = 0) -> str:
     page."""
     line = WORDS[key].format(n=made, m=minutes)
     return line[:1].upper() + line[1:]
-
-
-_ORDER = ("first", "second", "third", "fourth", "fifth", "sixth")
 
 
 # ---------- does a reply ask the user something ----------
@@ -367,31 +311,17 @@ class Handoffs:
             self._save()
 
     def base(self, src: Source) -> str:
-        """What Pointe's own name for a session is made from: the name the owner gave it, else its folder's when that
-        reads as a name (looks_like_a_name), else nothing."""
-        if src.name and self.owner_names.get(src.id) == src.name:
-            return shown_name(src.name)
-        folder = _folder(src.folder)
-        return folder if looks_like_a_name(folder) else ""
+        """What Pointe's own name for a session is made from (names.base): the name the owner gave it, else its folder's
+        when that reads as a name, else nothing."""
+        return names.base(src.name, src.folder, self.owner_names.get(src.id) == src.name)
 
     def made(self, src: Source, others: list[Source]) -> str:
-        """Pointe's own name for a session, quoted: for what is said, posted outside the page, or sent to
-        another agent. When another registered session goes by the same, it is told apart by when it joined, and two
-        that joined in the same minute by their order: 'the earlier "shop" session'."""
-        now = self.clock()
-        mine = self.base(src)
-        same = [o for o in others if o.id != src.id and self.base(o).lower() == mine.lower()]
-        joined = self.joined(src.id)
-        if not same:
-            return made_name(mine, joined, False, now)
-        when = started(joined, now)
-        tied = [o for o in same if started(self.joined(o.id), now) == when]
-        if not tied:
-            return made_name(mine, joined, True, now)
-        group = sorted([src, *tied], key=lambda o: (self.joined(o.id), o.id))
-        rank = [o.id for o in group].index(src.id)
-        order = ("earlier", "later")[rank] if len(group) == 2 else (_ORDER[rank] if rank < len(_ORDER) else f"no. {rank + 1}")
-        return f'the {order} "{mine}" session' if mine else f"the {order} session started {when}"
+        """Pointe's own name for a session, quoted (names.made): for what is said, posted outside the page,
+        or sent to another agent. Another registered session that goes by the same is told apart by when it joined."""
+        def who(s: Source) -> names.Who:
+            return names.Who(s.id, self.base(s), self.joined(s.id))
+
+        return names.made(who(src), [who(o) for o in others], self.clock())
 
     # ---------- arming ----------
 
