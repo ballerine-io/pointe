@@ -10880,6 +10880,17 @@ def _relay_refusal(message: str, target: Session | None) -> dict | None:
 RELAYS = agent_relay.Ledger()
 
 
+def _relay_consent_refusal(source_name: str, target: Session, text: str) -> dict | None:
+    """The reply vouches for the user's yes, or carries the approval the target takes only typed: refused as any send
+    to a session that does so (typed_approval_refusal), with the line said and shown."""
+    if typed_approval_refusal(text, target) is None:
+        return None
+    line = voice_lines.relay_consent(source_name, target.name)
+    LINES.add(voice_lines.RELAY, line)
+    logger.info(f"relay to {target.name} not sent: {source_name}'s reply speaks for the user's yes")
+    return {"error": f"Not sent. Say exactly: {line}"}
+
+
 def _relay_pending() -> tuple[float, dict] | None:
     pending = state.pending_relay
     return pending if pending and time.time() - pending[0] < agent_relay.CONFIRM_SECS else None
@@ -10918,6 +10929,9 @@ async def relay_reply(params: FunctionCallParams):
         target = REGISTRY.sessions.get(what["target"])
         if target is None:
             await params.result_callback({"error": "Not sent: that session left the voice meanwhile."})
+            return
+        if refusal := _relay_consent_refusal(what["source_name"], target, what["text"]):
+            await params.result_callback(refusal)
             return
         adapter = harnesses.of(target)
         began, before = time.time(), _last_reply(target)
@@ -10965,6 +10979,9 @@ async def relay_reply(params: FunctionCallParams):
         return
     if RELAYS.repeated(target.id, text):
         await params.result_callback({"error": f"Not sent: {target.name} got this same reply a few minutes ago. Say so."})
+        return
+    if refusal := _relay_consent_refusal(source.name, target, text):
+        await params.result_callback(refusal)
         return
     if not agent_relay.said_whole(text):  # "all on your screen" must be true: a live screen (presence.py), not driving
         words = len(agent_relay.plain(text).split())
