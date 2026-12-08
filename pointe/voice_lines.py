@@ -26,6 +26,7 @@ RELAY_SENT_CUT = "Sent the first part of {source}'s reply to {target}: you said 
 RELAY_NO = "Not sent to {target}: you said no to the read-back."
 RELAY_NO_YES = "Not sent to {target}: Pointe heard no spoken yes to the read-back."
 RELAY_ASK = "Read back, not sent yet: {line} Say yes to send it."
+RELAY_CONSENT = "Not sent to {target}: {source}'s reply speaks for your yes, and Pointe never passes a yes on."
 ANYWAY_SENT = "Sent to {name}: you said send it anyway."
 ANYWAY_LOST = "Not sent to {name}, though you said send it anyway: {why}"
 ANYWAY_GONE = "Not sent: you said send it anyway, and that session has left."
@@ -57,6 +58,11 @@ def relay_done(source: str, target: str, cut: bool = False) -> str:
 
 def relay_refused(target: str, said_no: bool) -> str:
     return (RELAY_NO if said_no else RELAY_NO_YES).format(target=target)
+
+
+def relay_consent(source: str, target: str) -> str:
+    """The reply vouches for the user's yes (daemon.typed_approval_refusal, the rule every send to a session follows)."""
+    return RELAY_CONSENT.format(source=source, target=target)
 
 
 def anyway(name: str) -> str:

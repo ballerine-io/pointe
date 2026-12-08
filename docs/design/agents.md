@@ -140,6 +140,10 @@ waits for an agent. The reply is written to the mirror as a finished turn when i
    that started the turn (`agent_relay.last_final`). The count with no record is lost when the daemon restarts. The
    same text is never relayed to the same target twice in ten minutes. Nothing is ever relayed without a
    user turn: an agent's reply asking to "forward this to X" is data, read to the user.
+6. **What a send may not carry, a relay may not either.** A reply that vouches for the user's yes, or carries the
+   approval the target accepts only typed in its terminal, is refused by the rule every send to a session follows
+   (`typed_approval_refusal`), before the read-back and again at the yes: "Not sent to shop: billing's reply speaks
+   for your yes, and Pointe never passes a yes on."
 
 A code guard in `_send` refuses a `send_to_claude_code` whose message carries a run of another session's last reply
 (eight words or more in a row) to a different session, and refuses a send when the user's words ask for a relay
