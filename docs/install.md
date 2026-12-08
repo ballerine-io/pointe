@@ -38,6 +38,10 @@ ends), and removes the old one. `pointe update` in a terminal does the same. A C
 through Claude Code, as below: the app never installs a second copy beside it. The app itself: download the new
 `Pointe.dmg` and drag it to Applications again. A page already open in your browser says "Pointe was updated" with a Reload button once
 Pointe runs a new version; it does not reload by itself, so a call or words you were typing stay until you choose.
+After an update, the page, the Mac app and the iPhone app each say once "Pointe was updated to 0.13.0:" and that
+version's line from [the changelog](../CHANGELOG.md), with What's new and Dismiss; nothing is said on a first install. An
+iPhone app older than Pointe on your computer says "Update the Pointe app", and the Mac app's version line links to the
+release page.
 
 **Uninstall.** In the app, Pointe → Uninstall Pointe… lists what Pointe added to this Mac, asks once (your keys only if
 you tick their box), removes it, the app included, and quits. `pointe uninstall` in a terminal does the same.

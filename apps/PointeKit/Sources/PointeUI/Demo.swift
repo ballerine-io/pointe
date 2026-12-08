@@ -14,7 +14,7 @@ struct Demo {
                        newSession, startPending, longTalk,
                        nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working, addressed,
                        direct, directRTL, directWorking,
-                       scopedYes, attachPending, attachChoose, memoryPaused, armed, inbox, inboxEmpty }
+                       scopedYes, attachPending, attachChoose, memoryPaused, armed, inbox, inboxEmpty, updated, appOlder }
     let screen: Screen
     let status: API.Status
     var notes: [API.Note] = []
@@ -41,11 +41,25 @@ struct Demo {
         if let notes = given("-demoNotes", [API.Note].self) { demo.notes = notes }
         if let handoffs = given("-demoHandoffs", API.Handoffs.self) { demo.handoffs = handoffs }
         demo.noCall = demo.noCall || args.contains("-demoNoCall")
+        _ = updateSeenFromLaunch
         return demo
         #else
         return nil
         #endif
     }
+
+    /// `-demoUpdateSeen <version>`: the version this app last said "Pointe was updated" for (UpdateLine.swift), set once
+    /// per launch ("" is a first look). A plain -pointe.updated.seen would hold for the whole run, so Dismiss could not
+    /// change it; and set on each fromLaunch (every redraw of the root) it woke the line's own setting, which redrew the
+    /// root, which set it again: the app hung.
+    static let updateSeenFromLaunch: Void = {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        guard let at = args.firstIndex(of: "-demoUpdateSeen"), args.indices.contains(at + 1) else { return }
+        if args[at + 1].isEmpty { UserDefaults.standard.removeObject(forKey: UpdateNotice.key) }
+        else { UserDefaults.standard.set(args[at + 1], forKey: UpdateNotice.key) }
+        #endif
+    }()
 
     /// "Try a demo": a call with a request waiting, so the approval card, the conversation and the sessions all show.
     static var tryIt: Demo? {
@@ -162,6 +176,8 @@ struct Demo {
         case .attachPending, .attachChoose: attachJSON(choose: screen == .attachChoose)  // NewSession.swift
         case .inbox: inboxJSON()  // InboxHome.swift
         case .inboxEmpty: inboxEmptyJSON
+        case .updated: withVersion("0.13.0", line: true)  // UpdateLine.swift
+        case .appOlder: withVersion("0.99.0", line: false)
         default: callJSON
         }
     }
@@ -186,6 +202,12 @@ struct Demo {
     {"active": null, "connected": false, "mode": "orchestrator", "polish": false, "hearing": "", "talk": [], "attention": [],
      "sessions": [{"name": "shop", "working": false, "waiting": false}, {"name": "docs", "working": false, "waiting": false}]}
     """
+
+    /// The call, from a Mac that runs `version`, with its CHANGELOG.md line when `line`.
+    private static func withVersion(_ version: String, line: Bool) -> String {
+        let changelog = line ? #"{"version": "\#(version)", "subject": "The inbox on the iPhone, and a line when Pointe was updated", "anchor": "013-beta"}"# : "null"
+        return #"{"version": "\#(version)", "changelog": \#(changelog), "# + String(callJSON.drop { $0 != "{" }.dropFirst())
+    }
 
     static let pairing = Pairing(host: "demo.invalid", port: 7443, fingerprint: String(repeating: "0", count: 64),
                                  key: String(repeating: "x", count: 32))

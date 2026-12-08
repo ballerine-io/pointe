@@ -114,6 +114,8 @@ struct API {
         @Tolerant var memory_paused: String? = nil
         /// How many "tell me when it's done" watches are armed (Handoffs.swift): the phone's count; nil from an older Mac.
         @Tolerant var armed: Int? = nil
+        /// The running version's line from CHANGELOG.md (UpdateLine.swift); nil from an older Mac or a checkout.
+        @Tolerant var changelog: ChangelogLine? = nil
         var night_shift: NightShift.Summary?    // the running or the last night shift; nil when there was none, or from an older Mac
         var shift_pending: NightShift.Pending?  // a night shift's read-back that waits for a yes or a tap; nil when none
         #if os(macOS)

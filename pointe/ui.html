@@ -500,6 +500,7 @@
   #problem:empty { display: none; }
   #problem.note { color: var(--muted); }
   #updated { font-size: 13px; color: var(--muted); } #updated button { margin-left: 6px; }
+  #whatsnew { font-size: 13px; color: var(--muted); } #whatsnew a, #whatsnew button { margin-left: 6px; }
 
   .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   /* A wide screen: the call keeps a column of about 1,100 px in the middle (a 750 px Approve, a 2,000 px text box read
@@ -1923,6 +1924,7 @@
       <ul id="voicelines" role="status" aria-label="What Pointe did with your spoken words"></ul>
       <div id="problem" role="alert" dir="auto" data-announce></div>
       <div id="updated" role="status" data-announce hidden><span id="updated-line"></span><button type="button" class="pill" id="updated-reload" onclick="location.reload()">Reload</button></div>
+      <div id="whatsnew" role="status" hidden><span id="whatsnew-line"></span><a id="whatsnew-link" target="_blank" rel="noopener noreferrer">What's new</a><button type="button" class="pill" id="whatsnew-dismiss" onclick="dismissWhatsNew()">Dismiss</button></div>
       <button class="pill" id="fixkey" hidden onclick="fixKey()">Fix the key</button>
       <div id="vlproblem" role="alert"></div>
       <button id="vlignored" onclick="openIgnored()"></button>
@@ -2192,13 +2194,39 @@
     $('updated').hidden = ver === servedBy;
     if (ver !== servedBy) text('updated-line', `Pointe was updated. Reload this page to use the new version.${call.state === 'off' ? '' : ' Reloading ends the call.'}`);
   }
+  // Once after Pointe was updated: "Pointe was updated to 0.13.0: <subject>", the version's line from CHANGELOG.md (the
+  // status's changelog), with What's new on its section. This browser keeps the version it was last said for; a first
+  // visit only keeps it, and a version with no line is kept quietly.
+  const WHATS_NEW_KEY = 'pointe.updated.seen';
+  let whatsNewFor = '';
+  function seenVersion(ver) {
+    try { if (ver === undefined) return localStorage.getItem(WHATS_NEW_KEY); localStorage.setItem(WHATS_NEW_KEY, ver); } catch (_) {}
+    return null;
+  }
+  function noteWhatsNew(s) {
+    const ver = s && s.version, line = s && s.changelog;
+    if (!ver || ver === 'dev') return;
+    const seen = seenVersion();
+    if (seen === null || (seen !== ver && !(line && line.version === ver))) { seenVersion(ver); }
+    const show = seen !== null && seen !== ver && !!line && line.version === ver;
+    $('whatsnew').hidden = !show;
+    if (!show) return;
+    whatsNewFor = ver;
+    text('whatsnew-line', `Pointe was updated to ${ver}: ${line.subject}`);
+    $('whatsnew-link').href = `${ABOUT_COPY.repoURL}/blob/main/CHANGELOG.md#${encodeURIComponent(line.anchor || '')}`;
+    $('whatsnew-dismiss').setAttribute('aria-label', `Dismiss: Pointe was updated to ${ver}`);
+  }
+  function dismissWhatsNew() {
+    if (whatsNewFor) seenVersion(whatsNewFor);
+    $('whatsnew').hidden = true;
+  }
   async function poll() {
     const started = Date.now();
     try {
       const r = await fetch('/voice/status');
       // 401 or 403 is the Mac refusing this page's key: not the same as the Mac being away, and said differently
       denied = r.status === 401 || r.status === 403;
-      if (!denied) { status = await r.json(); const ver = status.version ? status.version + (status.beta ? ' beta' : '') : ''; text('ver', ver); text('about-ver', ver); noteVersion(ver); }
+      if (!denied) { status = await r.json(); const ver = status.version ? status.version + (status.beta ? ' beta' : '') : ''; text('ver', ver); text('about-ver', ver); noteVersion(ver); noteWhatsNew(status); }
       fails = 0;
     } catch (e) {
       fails++;

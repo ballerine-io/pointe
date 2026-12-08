@@ -56,6 +56,9 @@ struct MainWindow: View {
                             }
                         } else {
                             Label("\(note.line) \(note.fix)", systemImage: "arrow.triangle.2.circlepath").textSelection(.enabled)
+                            if VersionCheck.compare(app: model.appVersion, daemon: model.session.daemonVersion) == .appOlder {
+                                Link(AppLinks.openReleases, destination: AppLinks.releases).accessibilityIdentifier("openReleases")
+                            }
                         }
                     }
                     .font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent)

@@ -72,6 +72,51 @@ final class ParityUITests: XCTestCase {
         XCTAssertFalse(any("armedCount").exists, "nothing armed: no line")
     }
 
+    private func launch(_ screen: String, _ more: [String]) {
+        app?.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", screen, "-demoEnglish"] + more
+        app.launch()
+    }
+
+    /// As the page: once after Pointe on the Mac changed version, "Pointe was updated to 0.13.0: <subject>", What's new
+    /// on the changelog, and Dismiss, which this app remembers. A first look only remembers.
+    func testAfterAnUpdateTheLineIsSaidOnceWithWhatsNewAndDismissKeepsItAway() throws {
+        launch("updated", ["-demoUpdateSeen", "0.12.6"])
+        let line = any("updateLineText")
+        XCTAssertTrue(line.waitForExistence(timeout: 15))
+        XCTAssertEqual(line.label, "Pointe was updated to 0.13.0: The inbox on the iPhone, and a line when Pointe was updated")
+        XCTAssertTrue(any("updateWhatsNew").exists, "What's new")
+        let dismiss = app.buttons["updateDismiss"]
+        XCTAssertEqual(dismiss.label, "Dismiss: Pointe was updated to 0.13.0")
+        shot("update-line")
+        dismiss.tap()
+        XCTAssertTrue(any("updateLine").waitForNonExistence(timeout: 5), "dismissed")
+        launch("updated", [])
+        XCTAssertTrue(any("statusLine").waitForExistence(timeout: 15))
+        XCTAssertFalse(any("updateLine").exists, "remembered: not said again")
+    }
+
+    func testAFirstLookSaysNothingAboutAnUpdate() throws {
+        launch("updated", ["-demoUpdateSeen", ""])
+        XCTAssertTrue(any("statusLine").waitForExistence(timeout: 15))
+        sleep(1)
+        XCTAssertFalse(any("updateLine").exists, "a first install is not an update")
+    }
+
+    /// This app older than Pointe on the Mac: one line that says so and how to update it.
+    func testAnAppOlderThanPointeOnTheMacSaysUpdateIt() throws {
+        launch("appOlder", [])
+        let older = any("appOlder")
+        XCTAssertTrue(older.waitForExistence(timeout: 15))
+        XCTAssertTrue(older.label.hasPrefix("Update the Pointe app: Pointe on your Mac is 0.99.0; this app is "), older.label)
+        XCTAssertTrue(older.label.hasSuffix("Update Pointe from the App Store, or TestFlight if you test it there."), older.label)
+        shot("app-older")
+        launch("call", [])
+        XCTAssertTrue(any("statusLine").waitForExistence(timeout: 15))
+        XCTAssertFalse(any("appOlder").exists)
+    }
+
     /// A screenshot for the eye: XCUITest cannot see where a glyph lands. Hebrew and Arabic end at the left edge.
     func testRightToLeftMessagesSnapshot() throws {
         launch("rtl")
