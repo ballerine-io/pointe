@@ -513,11 +513,13 @@ OPENAI_EVENTS = {"session.update", "session.close", "input_audio_buffer.append",
 class OpenAIRealtimeSocket:
     """The transcription session's socket, as the realtime API behaves: an event it does not take is answered with an
     error (pipecat raises on it and reconnects, and the words it was transcribing never come), and a commit of appended
-    audio is answered with the words a moment later."""
+    audio is answered with the next of `words`, `answer_after` seconds later; with None, only when answer() says so
+    (never: a completion lost)."""
 
-    def __init__(self, words: str):
-        self.sent, self._words, self._appended = [], words, False
+    def __init__(self, *words: str, answer_after: float | None = 0.1):
+        self.sent, self._words, self._appended = [], list(words), False
         self._events: asyncio.Queue = asyncio.Queue()
+        self.answer_after, self.held = answer_after, []
 
     async def send(self, message):
         kind = json.loads(message)["type"]
@@ -532,8 +534,17 @@ class OpenAIRealtimeSocket:
                                                                     "message": "buffer too small"}})
                 return
             self._appended = False
-            done = {"type": "conversation.item.input_audio_transcription.completed", "item_id": "i", "transcript": self._words}
-            asyncio.get_running_loop().call_later(0.1, self._events.put_nowait, done)
+            done = {"type": "conversation.item.input_audio_transcription.completed", "item_id": "i",
+                    "transcript": self._words.pop(0)}
+            if self.answer_after is None:
+                self.held.append(done)
+            else:
+                asyncio.get_running_loop().call_later(self.answer_after, self._events.put_nowait, done)
+
+    async def answer(self):
+        """The oldest held commit's words come, and the call has handled them."""
+        self._events.put_nowait(self.held.pop(0))
+        await asyncio.sleep(0.05)
 
     def __aiter__(self):
         return self
@@ -542,35 +553,59 @@ class OpenAIRealtimeSocket:
         return json.dumps(await self._events.get())
 
 
-def test_a_press_heard_by_openai_realtime_ears_is_sent_with_its_words(d, monkeypatch):
-    """OpenAI's realtime transcription has no `finalize`: sent Soniox's on every release, it answered with an error,
-    pipecat reconnected, and the press's words were lost ("nothing heard in the press"). These ears end a segment on
-    the voice detector's stop (pipecat commits the buffer), which the tail, or the detector's idle timeout once the gate
-    holds the audio back, brings after every release."""
-    from pipecat.frames.frames import TranscriptionFrame, VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame
+def _openai_call(d, monkeypatch, socket):
+    """The call with OpenAI's realtime ears on `socket`: what they push (words, the press's end) reaches the ears."""
+    from pipecat.frames.frames import TranscriptionFrame
 
     monkeypatch.setenv("OPENAI_API_KEY", "made-up")
     stt = d.vendors.build_ears("openai", [])
-    socket = OpenAIRealtimeSocket("Look at the parser.")
     stt._websocket = socket
     gate, ears, _, turns, said = _call(d, monkeypatch, stt=stt)
 
     async def to_ears(frame, direction=d.FrameDirection.DOWNSTREAM):
         if isinstance(frame, TranscriptionFrame):
             d.state.user_stopped_at = time.time()
+        if isinstance(frame, (TranscriptionFrame, d.PressEnd)):
             await d.SonioxEars.process_frame(ears, frame, d.FrameDirection.DOWNSTREAM)
     stt.push_frame = to_ears
+    return gate, stt, turns, said
+
+
+async def _speech(d, stt):
+    """The voice detector hears the user, and the audio goes to the ears (run_stt)."""
+    from pipecat.frames.frames import VADUserStartedSpeakingFrame
+
+    await stt.process_frame(VADUserStartedSpeakingFrame(), d.FrameDirection.DOWNSTREAM)
+    await stt._ws_send({"type": "input_audio_buffer.append", "audio": ""})
+
+
+async def _stopped(d, stt):
+    """The voice detector says the speech stopped: pipecat commits the audio."""
+    from pipecat.frames.frames import VADUserStoppedSpeakingFrame
+
+    await stt.process_frame(VADUserStoppedSpeakingFrame(), d.FrameDirection.DOWNSTREAM)
+
+
+FINALIZE_AT = ptt.TAIL_SECS + ptt.LINK_SLACK_SECS + 0.05  # after the release: the tail is over
+
+
+def test_a_press_heard_by_openai_realtime_ears_is_sent_with_its_words(d, monkeypatch):
+    """OpenAI's realtime transcription has no `finalize`: sent Soniox's on every release, it answered with an error,
+    pipecat reconnected, and the press's words were lost ("nothing heard in the press"). These ears end a segment on
+    the voice detector's stop (pipecat commits the buffer), which the tail, or the detector's idle timeout once the gate
+    holds the audio back, brings after every release."""
+    socket = OpenAIRealtimeSocket("Look at the parser.")
+    gate, stt, turns, said = _openai_call(d, monkeypatch, socket)
 
     async def run():
         receiving = asyncio.create_task(stt._receive_messages())
         await _press(d, gate, True)
-        await stt.process_frame(VADUserStartedSpeakingFrame(), d.FrameDirection.DOWNSTREAM)
-        await stt._ws_send({"type": "input_audio_buffer.append", "audio": ""})  # the press's audio (run_stt)
+        await _speech(d, stt)
         await _press(d, gate, False)
-        await stt.process_frame(VADUserStoppedSpeakingFrame(), d.FrameDirection.DOWNSTREAM)  # in the tail: a commit
+        await _stopped(d, stt)  # in the tail: a commit
         await _tail(gate)
         await asyncio.sleep(0.3)
-        await gate.tick(time.time() + ptt.TAIL_SECS + ptt.LINK_SLACK_SECS + ptt.FINAL_WAIT_SECS + 0.1)
+        await gate.tick(time.time() + FINALIZE_AT + ptt.COMMIT_WAIT_SECS + 0.1)
         await asyncio.sleep(0.05)
         failed = receiving.done() and receiving.exception()
         receiving.cancel()
@@ -580,3 +615,119 @@ def test_a_press_heard_by_openai_realtime_ears_is_sent_with_its_words(d, monkeyp
     assert set(socket.sent) <= OPENAI_EVENTS, socket.sent
     assert not failed
     assert turns == ["Look at the parser."] and said == ["Look at the parser."]
+
+
+def test_last_words_transcribed_1_8_s_after_their_commit_are_in_the_press_s_one_turn(d, monkeypatch):
+    """Ears with no finalize: the user talks up to the release, the voice detector stops a second after the audio does,
+    and the commit takes 1.8 s to transcribe. The press waited 2 s from the tail, so its first sentence went alone and
+    the last words came after as a turn of their own."""
+    socket = OpenAIRealtimeSocket("Let's look at the parser.", "And why the retry fails.", answer_after=None)
+    gate, stt, turns, said = _openai_call(d, monkeypatch, socket)
+
+    async def run():
+        receiving = asyncio.create_task(stt._receive_messages())
+        await _press(d, gate, True)
+        await _speech(d, stt)
+        await _stopped(d, stt)
+        await socket.answer()  # the first sentence, inside the press
+        await _speech(d, stt)  # talking up to the release
+        await _press(d, gate, False)
+        released = time.time()
+        await gate.tick(released + FINALIZE_AT)
+        await _stopped(d, stt)  # the detector's idle timeout: no audio since the tail
+        await gate.tick(released + 2.8)  # 1.8 s after the commit, the words not in yet
+        assert turns == []
+        await socket.answer()  # the press goes on these words, long before the ceiling
+        receiving.cancel()
+
+    asyncio.run(run())
+    assert turns == ["Let's look at the parser. And why the retry fails."] and said == turns
+
+
+def test_a_lost_completion_sends_what_was_heard_at_the_ceiling(d, monkeypatch):
+    socket = OpenAIRealtimeSocket("Let's look at the parser.", "lost", answer_after=None)
+    gate, stt, turns, said = _openai_call(d, monkeypatch, socket)
+
+    async def run():
+        receiving = asyncio.create_task(stt._receive_messages())
+        await _press(d, gate, True)
+        await _speech(d, stt)
+        await _stopped(d, stt)
+        await socket.answer()
+        await _speech(d, stt)
+        await _press(d, gate, False)
+        released = time.time()
+        await _stopped(d, stt)  # in the tail; its words never come
+        await gate.tick(released + FINALIZE_AT)
+        await gate.tick(released + FINALIZE_AT + ptt.COMMIT_WAIT_SECS - 0.1)
+        assert turns == []
+        await gate.tick(released + FINALIZE_AT + ptt.COMMIT_WAIT_SECS + 0.1)
+        receiving.cancel()
+
+    asyncio.run(run())
+    assert turns == ["Let's look at the parser."]
+
+
+def test_words_already_in_when_the_tail_ends_are_sent_then(d, monkeypatch):
+    """Nothing left to transcribe: no waiting for a ceiling."""
+    socket = OpenAIRealtimeSocket("Ship it.", answer_after=None)
+    gate, stt, turns, said = _openai_call(d, monkeypatch, socket)
+
+    async def run():
+        receiving = asyncio.create_task(stt._receive_messages())
+        await _press(d, gate, True)
+        await _speech(d, stt)
+        await _press(d, gate, False)
+        released = time.time()
+        await _stopped(d, stt)
+        await socket.answer()
+        assert turns == []  # the press is still in its tail
+        await gate.tick(released + FINALIZE_AT)
+        await asyncio.sleep(0.05)
+        receiving.cancel()
+
+    asyncio.run(run())
+    assert turns == ["Ship it."]
+
+
+def test_elevenlabs_ears_send_the_press_once_its_committed_words_are_in(d, monkeypatch):
+    from pipecat.frames.frames import TranscriptionFrame, VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame
+    from websockets.protocol import State
+
+    class Socket:
+        state = State.OPEN
+
+        def __init__(self):
+            self.sent = []
+
+        async def send(self, message):
+            self.sent.append(json.loads(message))
+
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "made-up")
+    stt = d.vendors.build_ears("elevenlabs", [])
+    socket = stt._websocket = Socket()
+    gate, ears, _, turns, said = _call(d, monkeypatch, stt=stt)
+
+    async def to_ears(frame, direction=d.FrameDirection.DOWNSTREAM):
+        if isinstance(frame, (TranscriptionFrame, d.PressEnd)):
+            await d.SonioxEars.process_frame(ears, frame, d.FrameDirection.DOWNSTREAM)
+    stt.push_frame = to_ears
+
+    async def run():
+        await _press(d, gate, True)
+        await stt.process_frame(VADUserStartedSpeakingFrame(), d.FrameDirection.DOWNSTREAM)
+        await stt.process_frame(VADUserStoppedSpeakingFrame(), d.FrameDirection.DOWNSTREAM)
+        await stt._process_response({"message_type": "committed_transcript", "text": "Let's look at the parser."})
+        await stt.process_frame(VADUserStartedSpeakingFrame(), d.FrameDirection.DOWNSTREAM)
+        await _press(d, gate, False)
+        released = time.time()
+        await gate.tick(released + FINALIZE_AT)
+        await stt.process_frame(VADUserStoppedSpeakingFrame(), d.FrameDirection.DOWNSTREAM)
+        assert [m.get("commit") for m in socket.sent] == [True, True]  # pipecat's manual commits
+        await gate.tick(released + 2.8)
+        assert turns == []
+        await stt._process_response({"message_type": "committed_transcript", "text": "And ship it."})
+        await asyncio.sleep(0.05)
+
+    asyncio.run(run())
+    assert turns == ["Let's look at the parser. And ship it."]

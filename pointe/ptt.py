@@ -12,8 +12,10 @@ LINK_SLACK_SECS = 0.2  # the tail's audio arrives after the release message, by 
 MAX_OPEN_SECS = 90.0  # a thumb on the phone in a pocket: the press ends itself
 QUIET_LINK_SECS = 2.0  # open but no audio arriving: the release was lost with the link
 FINAL_WAIT_SECS = 2.0  # after the finalize, the longest a send waits for the last words: Soniox says when (its <fin>),
-# well inside this; Gemini is asked for them then too, and other ears end theirs when the voice detector, getting no
-# more audio, calls the speech over (1 s); none of them says when, and words after this are their own turn
+# well inside this; Gemini is asked for them then too; words after this are their own turn
+COMMIT_WAIT_SECS = 5.0  # the same for ears with no finalize (OpenAI, ElevenLabs): they commit the audio when the voice
+# detector calls the speech over (up to 1 s after the tail), and the press goes once that commit's words are in; this
+# only when they never come
 
 
 class Ptt:
@@ -40,6 +42,7 @@ class Ptt:
         self.own_words = False  # a final repeated the bot's own suggestion: the message answers no permission
         self.finalized = False  # the tail is over and the ears were asked for the last words
         self.final_due = 0.0  # the send goes without them then
+        self.final_wait = FINAL_WAIT_SECS  # how long after the finalize that is: the call's ears set it
 
     def press(self, now: float) -> bool:
         """True when this opened the gate; a second input pressing while it is open is not a new press."""
@@ -110,7 +113,7 @@ class Ptt:
 
     def tick(self, mode: str, now: float) -> list[str]:
         """Run often. "closed" when the gate closed by itself (closed_why says why); "finalize" once the tail is over;
-        "send" when the last words of a press did not come within FINAL_WAIT_SECS of the finalize."""
+        "send" when the last words of a press did not come within final_wait of the finalize."""
         events = ["closed"] if self._follow(mode, now) else []
         if mode == "ptt" and self.open:
             if now - self.opened_at > MAX_OPEN_SECS:
@@ -123,7 +126,7 @@ class Ptt:
             self.finalize_due = False
             events.append("finalize")
             if self.collecting and not self.open:
-                self.finalized, self.final_due = True, now + FINAL_WAIT_SECS
+                self.finalized, self.final_due = True, now + self.final_wait
         if self.final_due and now >= self.final_due and self.sendable():
             self.final_due = 0.0
             events.append("send")  # the ears never said the last words were in: what was heard goes now
