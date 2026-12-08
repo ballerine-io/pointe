@@ -43,6 +43,8 @@ T_LOW = 0.35  # enough only within a minute of a confident match on the same dev
 MIN_SECS = 1.0
 CONTINUITY_SECS = 60.0
 SCORE_TIMEOUT_SECS = 0.6  # slower than this counts as not scored
+RETRY_SECS = 300.0  # a model that failed to download or load is tried again no sooner, the wait doubling each time
+RETRY_MAX_SECS = 6 * 3600.0
 MAX_SCORED_SECS = 8.0  # the newest speech of a long turn is scored, so a minute of talk costs the same as a sentence
 
 ENROL_SECS = 25.0
@@ -183,6 +185,8 @@ class Embedder:
         self.path = folder / MODEL_NAME
         self.state = "ready" if self.path.exists() else "missing"  # missing | downloading | ready | failed
         self.error: str | None = None
+        self.retry_at = 0.0  # after a failure, ensure() tries again only from then (RETRY_SECS)
+        self._failures = 0
         self._extractor = None
 
     @property
@@ -193,6 +197,8 @@ class Embedder:
         """Blocking: download and load. False (with `error`) when it cannot."""
         if self._extractor is not None:
             return True
+        if self.state == "failed" and time.time() < self.retry_at:
+            return False
         try:
             if not self.path.exists():
                 self.state = "downloading"
@@ -206,8 +212,12 @@ class Embedder:
             self.state, self.error = "ready", None
             return True
         except Exception as e:
-            self.state, self.error = "failed", f"{type(e).__name__}: {e}"[:200]
-            logger.warning(f"voice lock: the speaker model is unavailable ({self.error})")
+            error = f"{type(e).__name__}: {e}"[:200]
+            if error != self.error:  # the same failure again is not news
+                logger.warning(f"voice lock: the speaker model is unavailable ({error})")
+            self.state, self.error = "failed", error
+            self._failures += 1
+            self.retry_at = time.time() + min(RETRY_SECS * 2 ** (self._failures - 1), RETRY_MAX_SECS)
             return False
 
     def embed(self, samples: np.ndarray) -> np.ndarray:
@@ -412,6 +422,7 @@ class VoiceLock:
     # ---- enrolment ----
 
     def start_enrolment(self, device: str) -> None:
+        self.embedder.retry_at = 0.0  # asked for now: an earlier failure's wait does not apply
         self.enrolment = Enrolment(device=device.strip()[:60] or "This device", started_at=time.time(), vectors=[])
         self.collector.clear()
 

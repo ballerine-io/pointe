@@ -227,3 +227,58 @@ def test_ignored_speech_keeps_no_words_in_the_log(tmp_path, capfd):
 def test_the_model_is_pinned_and_licensed():
     assert len(speaker.MODEL_SHA256) == 64 and speaker.MODEL_URL.startswith("https://")
     assert "Apache-2.0" in speaker.MODEL_LICENSE
+
+
+def test_the_model_comes_from_a_url_that_cannot_change_under_its_pin():
+    """The pin is the file voiceprints were enrolled with. The GitHub release asset at the same name was replaced
+    upstream with a different file, so every download failed the hash: the URL names a Hugging Face commit instead."""
+    import re
+
+    assert re.fullmatch(r"https://huggingface\.co/[\w.-]+/[\w.-]+/resolve/[0-9a-f]{40}/" + re.escape(speaker.MODEL_NAME),
+                        speaker.MODEL_URL), speaker.MODEL_URL
+
+
+def test_a_failed_download_waits_before_the_next_and_is_said_once(tmp_path, monkeypatch):
+    """A download that failed was tried again on every utterance: 40 MB a turn, and the same warning each time."""
+    from types import SimpleNamespace
+
+    from loguru import logger
+
+    tries, warned, now = [], [], [1000.0]
+
+    def fetch(asset, path):
+        tries.append(now[0])
+        raise ValueError("the downloaded file's SHA-256 does not match")
+    monkeypatch.setattr(speaker.assets, "fetch", fetch)
+    monkeypatch.setattr(speaker, "time", SimpleNamespace(time=lambda: now[0]))
+    sink = logger.add(lambda m: warned.append(m), level="WARNING")
+    try:
+        e = speaker.Embedder(tmp_path)
+        assert not e.ensure() and not e.ensure() and not e.ensure()
+        assert len(tries) == 1 and e.state == "failed" and "SHA-256" in e.error
+        now[0] += speaker.RETRY_SECS + 1
+        assert not e.ensure() and len(tries) == 2
+        now[0] += speaker.RETRY_SECS + 1  # the wait doubles after each failure
+        assert not e.ensure() and len(tries) == 2
+        now[0] += speaker.RETRY_MAX_SECS
+        assert not e.ensure() and len(tries) == 3
+    finally:
+        logger.remove(sink)
+    assert len(warned) == 1
+
+
+def test_starting_an_enrolment_tries_the_model_again_at_once(tmp_path, monkeypatch):
+    """The user asked for it: a failure an hour ago does not make them wait for the next try."""
+    from types import SimpleNamespace
+
+    tries, now = [], [1000.0]
+
+    def fetch(asset, path):
+        tries.append(now[0])
+        raise OSError("offline")
+    monkeypatch.setattr(speaker.assets, "fetch", fetch)
+    monkeypatch.setattr(speaker, "time", SimpleNamespace(time=lambda: now[0]))
+    lock = speaker.VoiceLock(tmp_path / "voiceprint", tmp_path / "models")
+    assert not lock.embedder.ensure() and not lock.embedder.ensure() and len(tries) == 1
+    lock.start_enrolment("Mac")
+    assert not lock.embedder.ensure() and len(tries) == 2

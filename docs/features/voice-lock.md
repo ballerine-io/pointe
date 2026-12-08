@@ -57,9 +57,10 @@ The voiceprint is biometric data. It is computed and kept only on this Mac, in `
 file per device, 0600), and deleted from Settings → Voice lock. No vendor sees the audio for this check or the
 voiceprint. The journal records an ignored utterance's length and score, never its words.
 
-The model is 3D-Speaker ERes2Net base (Apache-2.0, 40 MB), run by `sherpa-onnx`. It is downloaded on first use from the
-sherpa-onnx GitHub release into `~/.claude-voice/models/`, checked against a pinned SHA-256. See
-[THIRD_PARTY.md](../../THIRD_PARTY.md).
+The model is 3D-Speaker ERes2Net base (Apache-2.0, 40 MB), run by `sherpa-onnx`. It is downloaded on first use from one commit
+of sherpa-onnx's Hugging Face model repository into `~/.claude-voice/models/`, checked against a pinned SHA-256. A failed
+download is said once and tried again after 5 minutes, the wait doubling up to 6 hours; starting an enrolment tries at
+once. See [THIRD_PARTY.md](../../THIRD_PARTY.md).
 
 ## It is not authentication
 
