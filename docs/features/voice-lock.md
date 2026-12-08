@@ -86,7 +86,7 @@ reminder to enrol, and a "you sound different today" prompt.
 
 | Body | Does | Errors |
 |---|---|---|
-| `{action: "enrol", device}` | arms enrolment on the live call | 409: no call, a meeting on, native ears |
+| `{action: "enrol", device}` | arms enrolment on the live call | 409: no call, a meeting on |
 | `{action: "cancel"}` | drops an unfinished enrolment | |
 | `{action: "delete", device?}` | deletes one device's voiceprint, or all | |
 | `{action: "level", level}` | `off`, `approvals`, `commands`, `everything` | 400 bad level; 409 without a voiceprint |

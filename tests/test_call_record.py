@@ -302,7 +302,6 @@ def test_the_action_items_read_back_after_a_meeting_keep_only_their_length(d, mo
         d._bot_says(text, request_id)
 
     monkeypatch.setattr(d.state, "front", type("Front", (), {"_speak": staticmethod(speak)})())
-    monkeypatch.setattr(d, "FRONT", "brain")
     line = d._actions_line(target, [{"what": "Dana moves the launch to March", "due": "Friday"}])
     asyncio.run(d._say_exactly(line, "action items read back", readback=True, room=True))
     assert spoken == [line]

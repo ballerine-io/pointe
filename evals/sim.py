@@ -1,7 +1,6 @@
 """The voice call minus the audio: the real daemon code and the real voice model, driven by text.
 
     sim.py serve --scenario evals/scenarios/x.json --sock /tmp/x.sock     (run in the background; prints "ready")
-         [--front brain|live]  who decides what to say: the brain (brain.py), or Gemini Live as a whole
     sim.py --sock /tmp/x.sock user "what you say"                         one spoken turn; prints what came back
     sim.py --sock /tmp/x.sock final --file reply.md [--session NAME]      Claude Code ends its turn with this message
     sim.py --sock /tmp/x.sock wrote|typed --text "..." [--session NAME]   Claude Code text mid-turn | the user typed
@@ -16,7 +15,7 @@ and any other model call the daemon makes. What is not: audio, speech recognitio
 A scenario is {"mode": "orchestrator"|"session", "sessions": [{"name", "cwd", "active": bool,
 "history": [{"role": "user"|"assistant", "text", "compact": bool}],
 "permission": {"tool": "Bash", "input": {...}, "description": "..."}}]}: a session's "permission" is held when the call
-opens, as a Claude Code hook holds one (brain front only); its read-out is said, but a spoken yes after it approves
+opens, as a Claude Code hook holds one; its read-out is said, but a spoken yes after it approves
 nothing here (the sim plays no audio, so no read-out is ever delivered: the answer gate stays shut). "first_call": true
 opens with the first call's hello check; otherwise the Mac is past it. Output is JSON: events since the last command.
 """
@@ -134,123 +133,6 @@ class Sim:
 
     def kick(self) -> None:
         asyncio.create_task(self._pump())
-
-    async def _pump(self) -> None:
-        if self.speaking or not self.injector.queue:
-            return
-        self.injector.queue.sort(key=self.d._feed_priority)
-        text = self.injector.queue.pop(0)
-        self.speaking = True
-        self.injector.responded_at = time.time()
-        await self.live.send_realtime_input(text=text)
-
-    async def append(self, text: str) -> None:
-        from google.genai import types
-
-        await self.live.send_client_content(
-            turns=[types.Content(role="user", parts=[types.Part(text=text)])], turn_complete=False)
-
-    def config(self):
-        from google.genai import types
-
-        declarations = []
-        for tool in self.d.TOOLS.standard_tools:
-            declarations.append(types.FunctionDeclaration(
-                name=tool.name, description=tool.description,
-                parameters_json_schema={"type": "object", "properties": tool.properties, "required": tool.required}))
-        return types.LiveConnectConfig(
-            response_modalities=[types.Modality.AUDIO], system_instruction=self.d.INSTRUCTIONS,
-            tools=[types.Tool(function_declarations=declarations)],
-            output_audio_transcription=types.AudioTranscriptionConfig(),
-            history_config=types.HistoryConfig(initial_history_in_client_content=True),
-            context_window_compression=types.ContextWindowCompressionConfig(sliding_window=types.SlidingWindow()))
-
-    async def run(self, sock_path: str) -> None:
-        from google import genai
-        from google.genai import types
-        from sessions import follow_transcript
-
-        d = self.d
-        client = genai.Client(api_key=os.environ["GOOGLE_API_KEY"])
-        d.state.http = None
-        async with client.aio.live.connect(model=d.MODEL or "models/gemini-3.8-live", config=self.config()) as live:
-            self.live = live
-            d.state.context = None
-            d.state.conn = d.Connection(injector=self.injector, voice=None, runner=None, workers={})
-            now = time.time()
-            d.state.connected_at = d.state.last_delegation_at = d.state.last_switch_at = now
-            receiver = asyncio.create_task(self._receive())
-            asyncio.create_task(self._keepalive())
-            for session in self.sessions.values():
-                asyncio.create_task(follow_transcript(session, d.feed, lambda: None))
-            if hasattr(d, "_start_briefs"):
-                d._start_briefs()
-            opening = d._opening_context()
-            self.event("opening", messages=[m["content"] for m in opening])
-            self.speaking = True
-            await live.send_client_content(
-                turns=[types.Content(role="user", parts=[types.Part(text=m["content"])]) for m in opening],
-                turn_complete=True)
-            await live.send_realtime_input(text=" ")
-            server = await asyncio.start_unix_server(self._client, path=sock_path)
-            print("ready", flush=True)
-            async with server:
-                self.done = asyncio.Event()
-                await self.done.wait()
-            receiver.cancel()
-
-    async def _keepalive(self) -> None:
-        """A real call streams audio; without any input Gemini closes an idle session after a few minutes."""
-        from google.genai import types
-
-        silence = types.Blob(data=b"\0" * 3200, mime_type="audio/pcm;rate=16000")
-        while True:
-            await asyncio.sleep(20)
-            await self.live.send_realtime_input(audio=silence)
-
-    async def _receive(self) -> None:
-        d = self.d
-        while True:
-            async for msg in self.live.receive():
-                self.last_activity = time.time()
-                if msg.tool_call:
-                    asyncio.create_task(self._tools(msg.tool_call.function_calls))
-                content = msg.server_content
-                if not content:
-                    continue
-                if content.output_transcription and content.output_transcription.text:
-                    self.speaking = True
-                    self.buffer += content.output_transcription.text
-                if content.turn_complete:
-                    if self.buffer.strip():
-                        d._remember("assistant", self.buffer)
-                        self.event("bot", text=self.buffer.strip())
-                    self.buffer, self.speaking = "", False
-                    self.kick()
-
-    async def _tools(self, calls) -> None:
-        from google.genai import types
-
-        handlers = {t.name: t.handler for t in self.d.TOOLS.standard_tools}
-        responses = []
-        self.tools_running += 1
-        for call in calls:
-            outcome = {}
-
-            class Params:
-                arguments = dict(call.args or {})
-
-                @staticmethod
-                async def result_callback(result, *a, **k):
-                    outcome["result"] = result
-
-            await handlers[call.name](Params)
-            self.event("tool", name=call.name, args=dict(call.args or {}), result=outcome.get("result"))
-            responses.append(types.FunctionResponse(id=call.id, name=call.name,
-                                                    response={"result": outcome.get("result")}))
-        self.tools_running -= 1
-        self.last_activity = time.time()
-        await self.live.send_tool_response(function_responses=responses)
 
     async def settle(self, secs: float = SETTLE_SECS) -> None:
         deadline = time.time() + TURN_TIMEOUT_SECS
@@ -426,7 +308,7 @@ def serve(args) -> None:
         (tmp / "first-hello").touch()  # a Mac past its first call: no "say hello" check opens the call
 
     async def main():
-        sim = Sim(scenario, tmp) if args.front == "live" else BrainSim(scenario, tmp)
+        sim = BrainSim(scenario, tmp)
         await sim.run(args.sock)
 
     asyncio.run(main())
@@ -454,7 +336,6 @@ def main() -> None:
     serve_p = sub.add_parser("serve")
     serve_p.add_argument("--scenario", required=True)
     serve_p.add_argument("--sock", required=True, dest="sock")
-    serve_p.add_argument("--front", default="brain", choices=["live", "brain"])
     for op in ("user", "final", "wrote", "typed", "tool", "ask", "wait", "show", "record", "stop"):
         c = sub.add_parser(op)
         c.add_argument("positional", nargs="?")

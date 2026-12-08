@@ -124,14 +124,14 @@ class PointeAdapter(Adapter):
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_CODE_") and k not in drop
                and not k.endswith("_API_KEY")}
         env.update(CLAUDE_VOICE_STATE=str(self.state), CLAUDE_VOICE_DAEMON_PORT=str(self.env.port),
-                   CLAUDE_VOICE_NO_BROWSER="1", CLAUDE_VOICE_FRONT="brain",
+                   CLAUDE_VOICE_NO_BROWSER="1",
                    POINTE_LINK_DIR=str(self.env.folder / "linkdir"), UV_PROJECT_ENVIRONMENT=str(VENV))
         return env
 
     def agent_env(self) -> dict:
         env = self._daemon_env()
         return {k: env[k] for k in ("CLAUDE_VOICE_STATE", "CLAUDE_VOICE_DAEMON_PORT", "CLAUDE_VOICE_NO_BROWSER",
-                                    "CLAUDE_VOICE_FRONT", "POINTE_LINK_DIR", "UV_PROJECT_ENVIRONMENT")}
+                                    "POINTE_LINK_DIR", "UV_PROJECT_ENVIRONMENT")}
 
     def log(self) -> str:
         path = self.state / "daemon.log"

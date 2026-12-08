@@ -49,8 +49,8 @@ allowlist.
 | Host | Why | When |
 |---|---|---|
 | `api.anthropic.com` | brain, reader, checker (Anthropic SDK) | with an Anthropic key |
-| `generativelanguage.googleapis.com` | Gemini text, ears, mouth, realtime front (google-genai) | with a Gemini key |
-| `api.openai.com` | OpenAI text, ears, mouth, realtime front | with an OpenAI key |
+| `generativelanguage.googleapis.com` | Gemini text, ears, mouth (google-genai) | with a Gemini key |
+| `api.openai.com` | OpenAI text, ears, mouth | with an OpenAI key |
 | `api.elevenlabs.io` | ElevenLabs ears and mouth | with an ElevenLabs key |
 | `stt-rt.soniox.com`, `tts-rt.soniox.com` | Soniox ears, meeting ears, mouth (WebSocket) | with a Soniox key |
 | `api.cartesia.ai` | Cartesia mouth and its list of voices; one GET to tell whether a saved key works | with a Cartesia key, chosen in Settings, Voices |

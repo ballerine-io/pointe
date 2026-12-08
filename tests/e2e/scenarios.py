@@ -21,7 +21,6 @@ from hook_session import JoinedSession  # noqa: E402
 REPO = Path(os.environ.get("CLAUDE_VOICE_TEST_REPO", "/tmp/cv-repo"))
 # These suites test the voice layer, not Claude Code: a fast model keeps them quick.
 TEST_MODEL = os.environ.get("CLAUDE_VOICE_TEST_MODEL", "haiku")
-FRONT = sys.argv[1] if len(sys.argv) > 1 else "gemini"
 ECHO_GAIN = float(os.environ.get("POINTE_ECHO_GAIN", "0"))  # > 0: the speakers leak into the mic, as on a laptop
 results: list[dict] = []
 
@@ -167,7 +166,7 @@ async def main():
     reset_repo()
     fresh_state()
     n_allow = 0
-    session = JoinedSession(REPO, "--model", TEST_MODEL, "--permission-mode", "default", front=FRONT)
+    session = JoinedSession(REPO, "--model", TEST_MODEL, "--permission-mode", "default")
     session.start()
     b = Browser(echo_gain=ECHO_GAIN)
     try:
@@ -333,7 +332,7 @@ async def main():
         session.stop()
         stop_daemon()
         passed = sum(r["ok"] for r in results)
-        print(f"\n{passed}/{len(results)} passed ({FRONT})")
+        print(f"\n{passed}/{len(results)} passed")
         Path("/tmp/cv-results.json").write_text(json.dumps(results, ensure_ascii=False, indent=1))
 
 

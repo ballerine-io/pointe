@@ -52,9 +52,9 @@ class Voice(Daemon):
 
     def env(self) -> dict:
         env = super().env()
-        # The daemon's own brain front. The call has no ears (voice.py) and its mouth is never reached: it is opened
-        # in reading mode, where a reply is shown and not synthesised (daemon.MuteOut).
-        env.update(CLAUDE_VOICE_FRONT="brain", POINTE_BENCH_MODELS=self.models,
+        # The call has no ears (voice.py) and its mouth is never reached: it is opened in reading mode, where a reply is
+        # shown and not synthesised (daemon.MuteOut).
+        env.update(POINTE_BENCH_MODELS=self.models,
                    POINTE_BENCH_CALLS=str(self.calls), CLAUDE_VOICE_NO_BROWSER="1",
                    POINTE_BENCH_CHECKOUT=str(self.checkout))
         if self.models == "real":
@@ -87,7 +87,7 @@ class Node:
 
     def env(self) -> dict:
         env = {k: v for k, v in self.voice.env().items() if not k.startswith(("POINTE_BENCH_", "CLAUDE_VOICE_TLS"))
-               and k not in ("GOOGLE_API_KEY", "CLAUDE_VOICE_FRONT")}
+               and k != "GOOGLE_API_KEY"}
         env.update(CLAUDE_VOICE_STATE=str(self.state), CLAUDE_VOICE_DAEMON_PORT=str(self.port),
                    POINTE_LINK_DIR=str(self.state / "link"))
         return env

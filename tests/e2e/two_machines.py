@@ -38,7 +38,7 @@ NODE_STATE, NODE_PORT = Path("/tmp/cv-state-mmw-node"), HUB_PORT + 1
 SPARE_STATE, SPARE_PORT = Path("/tmp/cv-state-mmw-spare"), HUB_PORT + 3
 WORK = Path("/tmp/mmw")
 NODE = "devbox"
-HUB_ENV = {**os.environ, "CLAUDE_VOICE_FRONT": "brain"}
+HUB_ENV = dict(os.environ)
 NODE_ENV = {k: v for k, v in HUB_ENV.items() if k not in ("CLAUDE_VOICE_TLS_PORT",)}
 NODE_ENV.update(CLAUDE_VOICE_STATE=str(NODE_STATE), CLAUDE_VOICE_DAEMON_PORT=str(NODE_PORT))
 REPOS = {"hub-shop": (WORK / "hub" / "shop", "The release codename is Juniper."),
@@ -359,12 +359,12 @@ async def start_sessions() -> dict:
     (harbor) on the node. Each blocking start runs in a thread: a loop blocked for half a minute stops answering the
     call's WebSocket pings, and the hub drops the call."""
     out: dict = {}
-    cc_hub = JoinedSession(REPOS["hub-shop"][0], "--model", TEST_MODEL, "--permission-mode", "default", front="brain")
+    cc_hub = JoinedSession(REPOS["hub-shop"][0], "--model", TEST_MODEL, "--permission-mode", "default")
     await asyncio.to_thread(cc_hub.start)
     out["cc_hub"] = cc_hub
     await asyncio.sleep(4)
     for key in ("node-shop", "lighthouse"):
-        s = NodeSession(REPOS[key][0], "--model", TEST_MODEL, "--permission-mode", "default", front="brain")
+        s = NodeSession(REPOS[key][0], "--model", TEST_MODEL, "--permission-mode", "default")
         await asyncio.to_thread(s.start)
         out[key] = s
         await asyncio.sleep(4)

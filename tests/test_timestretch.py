@@ -145,19 +145,17 @@ def test_the_iphones_own_speed_is_the_calls_speed_when_the_iphone_holds_the_call
 
 def test_the_call_makes_the_speed_right_after_the_mouth_and_asks_no_vendor_for_it():
     source = (ROOT / "pointe" / "daemon.py").read_text()
-    assert "voices.voice_out(mouth), mouth,\n                             timestretch.processor(_call_speed)," in source
+    assert "voices.voice_out(mouth), mouth,\n                         timestretch.processor(_call_speed)," in source
     vendors_source = (ROOT / "pointe" / "vendors.py").read_text()
     assert "speed" not in vendors_source[vendors_source.index("def build_mouth("):].replace("speaking speed", "").replace(
         "speed settings", "").replace("normal speed", ""), "no mouth is built with a speed: the vendors' settings differ or are ignored"
 
 
-def test_every_voice_has_a_speed_and_only_a_realtime_front_has_none():
+def test_every_voice_has_a_speed():
     import voice_matrix
     for m in voice_matrix.MOUTHS:
-        assert quick.speed_shown("brain", m.id), m.id
         row = next(f for f in voice_matrix.features(m.id, {m.vendor}) if f["id"] == "speed")
         assert row["state"] == "ok" and row["note"] == voice_matrix.SPEED_NOTE, m.id
-    assert not quick.speed_shown("gemini", "elevenlabs:eleven_v4_turbo")
 
 
 def test_the_steps_go_to_one_and_a_half_and_fastest_means_that():

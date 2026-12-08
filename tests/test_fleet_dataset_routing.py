@@ -440,7 +440,6 @@ def _a_call(d, monkeypatch, rig, turns: int = 30, sent: list | None = None) -> l
     from pipecat.frames.frames import InputTextRawFrame
     from pipecat.processors.frame_processor import FrameDirection
 
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d, "FIRST_HELLO", Path("/dev/null"))
     monkeypatch.setattr(d, "_may_fast_send", lambda: False)  # every turn goes through the brain, as in the paid runs
     sizes: list[list[int]] = []

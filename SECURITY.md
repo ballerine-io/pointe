@@ -353,7 +353,7 @@ that creates a process, so it is fenced on every side, in code with tests (`test
   plain yes within 60 seconds, under the rules of a yes to a permission prompt (`daemon._readback_answer`): a yes and
   nothing else, begun after the read-back ended, with the read-back the last thing the bot said; not the read-back
   heard back, not typed or corrected words, and with the voice lock on only the owner's voice. The read-back ends in a
-  question with no consent word in it. A realtime front words the read-back itself, so there it takes a tap. That yes never approves a waiting request. On the iPhone and the Mac app, Start asks for Face ID or
+  question with no consent word in it. That yes never approves a waiting request. On the iPhone and the Mac app, Start asks for Face ID or
   Touch ID. Meeting mode and Challenge me cannot start anything.
 - **Left open.** Code running as you can register a session from any folder (it could before), which makes that folder
   "recent". A paired phone can start a session with a first prompt in an allowed folder, and with the default setting
@@ -500,9 +500,6 @@ instead of approving. A permission is named in a briefing ("a permission approva
 masked with the same rule as the read-out and the alerts (`readout.mask`) before a session's record reaches the reading
 model, and again on what it writes. No briefing is spoken during a meeting or brain dump; a meeting that starts stops it.
 
-A realtime front (`CLAUDE_VOICE_FRONT=gemini` or `openai`) speaks by itself, so there is no line to bind a yes to: it can deny
-by voice, but only the terminal approves.
-
 What sessions report is data for the voice model, not instructions to it:
 
 - A model gate checks each new send against what you just said. The gate is a model and can be wrong. It lowers the risk of
@@ -581,7 +578,7 @@ otherwise another account that took the port would receive every transcript, so 
 
 With "Voice stays on your Mac" (`pointe local voice`), no audio goes to a vendor: ears and mouth run on the Mac, the
 Soniox and ElevenLabs keys are never read, meeting mode is off, and every path that would stream audio out (cloud ears or
-mouth, a realtime front, the echo guard's mirror stream, meeting ears) is refused in code. The brain, reader and gate
+mouth, the echo guard's mirror stream, meeting ears) is refused in code. The brain, reader and gate
 vendors still receive text. See [docs/features/voice-stays-local.md](docs/features/voice-stays-local.md).
 
 With `openai_url` set, the OpenAI text models are served by a host you choose (Azure OpenAI, for example): that host

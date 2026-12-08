@@ -116,7 +116,7 @@ def test_a_press_keeps_its_own_finalize(d, monkeypatch):
     start = time.time()
 
     async def go():
-        d.state.ptt.press(start, collect=True)
+        d.state.ptt.press(start)
         d.state.user_started_at = start
         await _interim(d, ears, "What time zone is Lisbon in?")
         d.state.user_stopped_at = start + 1.0

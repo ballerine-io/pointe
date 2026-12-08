@@ -264,8 +264,7 @@ How often a reply needs the retry or the cut on real calls is not measured yet: 
   order and batching, the urgent exception, length in English and Hebrew, elaborate on request, lists, the brain's
   retry-then-cut, one reply per step, no filler on an update, and the real `FeedInjector` and read-out on small clocks.
   The daemon fixture in `tests/test_orchestrator.py` sets the floor's waits to zero, as it does for the settle time.
-- Not changed: the page and the phone (no new state to show), native ears' own turn detection, the realtime fronts'
-  wording (they get the queue and the floor, not the length cut, which lives in the brain).
+- Not changed: the page and the phone (no new state to show).
 - Not run: the paid end-to-end calls in `tests/e2e/` (they need every vendor's key and real sessions).
 - Not measured yet: the live rate of length retries after the new prompt, and whether 5 s and 20 s feel right in use.
   The simulator and the log scripts' counts are the baseline to compare the next calls against.

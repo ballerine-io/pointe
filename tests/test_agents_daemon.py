@@ -123,7 +123,7 @@ def test_the_status_answers_while_an_agents_disclosure_is_shown_with_no_setup(wo
     """/voice/status names where a new agent's words go (_vendor_names). With no key at all setup() raised SystemExit
     there: on CI's keyless runner an agent an earlier test added left its line up, and test_http's status calls answered
     500 (the test of main at 8964c39a)."""
-    def no_setup(front):
+    def no_setup():
         raise world.d.vendors.MissingKey("CLAUDE_VOICE_READER: no key found")
     monkeypatch.setattr(world.d.vendors, "resolve", no_setup)
     monkeypatch.setattr(world.d, "_setup", None)

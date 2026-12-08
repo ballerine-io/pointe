@@ -55,7 +55,7 @@ def test_local_only_refuses_a_cloud_role_instead_of_using_it(state, monkeypatch)
 def test_the_config_written_by_pointe_local_runs_every_role_with_zero_keys(state, monkeypatch):
     monkeypatch.setattr(subprocess, "run", no_keychain)
     local.write_config()
-    s = vendors.resolve("brain")
+    s = vendors.resolve()
     assert {s.brain, s.reader, s.checker} == {f"local:{local.TEXT_MODEL}"}
     assert s.ears == "local" and s.mouth.startswith("local")
 
@@ -531,7 +531,7 @@ def test_status_answers_when_no_setup_can_be_resolved(tmp_path, monkeypatch):
     import daemon
     import vendors
 
-    def no_setup(front):
+    def no_setup():
         raise vendors.MissingKey("CLAUDE_VOICE_READER: no key found")
     monkeypatch.setattr(vendors, "resolve", no_setup)
     monkeypatch.setattr(vendors, "local_only", lambda: False)

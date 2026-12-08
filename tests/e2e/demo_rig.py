@@ -32,7 +32,6 @@ def isolated() -> None:
     port = os.environ.get("CLAUDE_VOICE_DAEMON_PORT", "7860")
     tls = os.environ.get("CLAUDE_VOICE_TLS_PORT", "7443")
     assert port != "7860" and tls != "7443", "set CLAUDE_VOICE_DAEMON_PORT and CLAUDE_VOICE_TLS_PORT to other ports"
-    os.environ.setdefault("CLAUDE_VOICE_FRONT", "brain")
 
 
 def start_daemon() -> None:
@@ -71,7 +70,7 @@ class LiveSession(ClaudeSession):
     def start(self, timeout: float = 120) -> None:  # waits for its own name, not any registration in the log
         name = self.cwd.name
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_CODE_") and k not in ("CLAUDECODE", "CLAUDE_PID")}
-        env.update(CLAUDE_VOICE_NO_BROWSER="1", CLAUDE_VOICE_FRONT=self.front)
+        env.update(CLAUDE_VOICE_NO_BROWSER="1")
         import fcntl
         import pty
         import struct

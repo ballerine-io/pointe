@@ -41,16 +41,15 @@ class Ptt:
         self.finalized = False  # the tail is over and the ears were asked for the last words
         self.final_due = 0.0  # the send goes without them then
 
-    def press(self, now: float, collect: bool = True) -> bool:
-        """True when this opened the gate; a second input pressing while it is open is not a new press. collect=False:
-        no ears of Pointe's own in the call (a realtime model hears the audio and ends its own turns)."""
+    def press(self, now: float) -> bool:
+        """True when this opened the gate; a second input pressing while it is open is not a new press."""
         if self.open:
             return False
         self.open, self.opened_at, self.last_audio_at = True, now, now
         self.closed_why, self.until, self.finalize_due = "", 0.0, False
-        if collect and not self.collecting:  # pressed again before the last one was sent: the same message goes on
+        if not self.collecting:  # pressed again before the last one was sent: the same message goes on
             self.said, self.live, self.speakers, self.own_words = [], "", [], False
-        self.collecting = self.collecting or collect
+        self.collecting = True
         self.finalized, self.final_due = False, 0.0
         return True
 

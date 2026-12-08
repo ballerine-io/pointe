@@ -61,8 +61,7 @@ With the setup on (`"voice_local": true` in `config.json`, or `CLAUDE_VOICE_VOIC
 - The Soniox and ElevenLabs keys are never read, from the environment or the Keychain: their only use here is audio.
 - Ears and mouth resolve to local. A cloud ear or mouth set in `config.json` or the environment stops the daemon at
   start, with the command that turns the setup off. It never falls back to a cloud audio vendor.
-- `build_ears` and `build_mouth` refuse every vendor but local; a realtime front (`CLAUDE_VOICE_FRONT=gemini|openai`)
-  and `CLAUDE_VOICE_EARS=native`, where a model hears the audio, are refused.
+- `build_ears` and `build_mouth` refuse every vendor but local.
 - The echo guard's mirror stream and meeting ears, the two other paths that stream audio to Soniox, call
   `vendors.refuse_cloud_audio` before connecting, and are not built in the first place.
 - Fully local mode (`pointe local`) implies all of this.

@@ -205,7 +205,6 @@ def c(d, monkeypatch, tmp_path):
     monkeypatch.setattr(d, "PREFS", d.Prefs(tmp_path / "prefs.json"))
     monkeypatch.setattr(d, "NOTES", d.Notes())
     monkeypatch.setattr(d, "SHOWS", d.artifacts.Shows())
-    monkeypatch.setattr(d, "FRONT", "brain")
     d.state.conn = fake_conn()
 
     async def push_frame(*_a, **_k):  # typed text goes to the brain from the front of the pipeline
@@ -492,8 +491,3 @@ def test_the_route(d, c):
     assert r.status_code == 200 and r.json()["challenge"]["on"] is False
     d.state.conn = None
     assert http.post("/voice/challenge", json={"action": "start"}).status_code == 409
-
-
-def test_another_front_is_refused(d, c, monkeypatch):
-    monkeypatch.setattr(d, "FRONT", "gemini")
-    assert "brain" in start(d)

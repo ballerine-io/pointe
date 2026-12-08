@@ -139,9 +139,9 @@ def test_the_key_check_at_start_stops_the_tab_from_opening_on_a_refused_key(d, m
     import doctor
     import keys
 
-    monkeypatch.setattr(doctor.vendors, "resolve", lambda front: d.vendors.Setup(brain="gemini:b", reader="gemini:r",
-                                                                                checker="gemini:c", ears="gemini",
-                                                                                mouth="gemini:m"))
+    monkeypatch.setattr(doctor.vendors, "resolve", lambda: d.vendors.Setup(brain="gemini:b", reader="gemini:r",
+                                                                          checker="gemini:c", ears="gemini",
+                                                                          mouth="gemini:m"))
     monkeypatch.delenv("CLAUDE_VOICE_SKIP_KEY_CHECK", raising=False)
     monkeypatch.setattr(keys, "check", lambda vendor, secret=None: (False, d.vendors.refused_help(vendor)))
     assert doctor.preflight() == 1

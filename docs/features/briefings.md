@@ -64,7 +64,6 @@ Session reports that arrive during a briefing are spoken between its parts.
 ## Limits
 
 - "More on lantern" is answered by the voice model with a side question to that session, not by code.
-- With `CLAUDE_VOICE_EARS=native` there are no Pointe ears to catch the playback phrases; taps work.
 - Before you have spoken in a call, briefings default to English.
 
 ## API

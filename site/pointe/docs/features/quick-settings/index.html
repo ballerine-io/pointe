@@ -270,8 +270,7 @@ as long on every voice, and a recognizer hears a line at 0.8× and at 1.5× word
 the first sound: 30 ms of the voice's audio must be in hand, and audio arrives faster than it is played. On four
 seconds of speech the work takes about 10 ms of one core. The echo guard, the phone and the page all get the audio
 as it is heard, at its real length.</p>
-<p>A realtime front (<code>CLAUDE_VOICE_FRONT=gemini|openai</code>) speaks with its model's own voice: the speed control is hidden
-there. At 1× nothing touches the audio.</p>
+<p>At 1× nothing touches the audio.</p>
 <h2 id="the-change-log">The change log</h2>
 <p>Each change of a daemon setting adds a line to <code>~/.claude-voice/settings-changes.log</code>: the time, the key and where it
 came from (<code>voice</code> for a spoken change, <code>app</code> for every other, including the few the daemon makes itself), never a value and never words. Speed names the device (<code>voice.speed.iphone</code>). The file is

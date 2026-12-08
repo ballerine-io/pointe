@@ -448,7 +448,6 @@ def brain_call(d, monkeypatch):
         await d.BrainFront._speak(front, text, request_id)
 
     front._speak = speak
-    monkeypatch.setattr(d, "FRONT", "brain")
     d.state.front, d.state.conn = front, fake_conn()
     return spoken
 

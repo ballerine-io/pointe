@@ -35,7 +35,7 @@ it replaces the three roles too.
 ## What changes
 
 - **Text models only.** With `openai_url` set, the OpenAI key belongs to that host, so Pointe never sends it to OpenAI:
-  OpenAI's ears, mouth and realtime front are refused, and ears and mouth never fall back to OpenAI. Use another vendor
+  OpenAI's ears and mouth are refused, and ears and mouth never fall back to OpenAI. Use another vendor
   for the voice (Soniox, ElevenLabs, Gemini) or the local voice (`pointe local voice`).
 - **https only.** An address that does not start with `https://` is refused, because the key is sent there.
 - **Only this setting.** The OpenAI SDK's own `OPENAI_BASE_URL` (and `OPENAI_CUSTOM_HEADERS`) is not read: set for

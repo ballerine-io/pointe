@@ -88,8 +88,6 @@ A device that had reading mode on is muted.
 
 ## Limits
 
-- Only on the default voice pipeline (the brain). With a realtime front (`CLAUDE_VOICE_FRONT=gemini|openai`) the model
-  makes its own audio, and mute does not stop it.
 - A close by voice ("close billing and pricing") has no card: confirm it with a spoken yes, or close each session from
   its row.
 - An iPhone or Mac app from before 0.8.3 on a call with a 0.8.3 Mac still shows its Read switch and card; they work.

@@ -134,24 +134,12 @@ def test_the_call_reports_token_usage():
     assert daemon.VOICE_PARAMS.enable_usage_metrics  # without it Gemini's usage never leaves the service
 
 
-def test_text_sent_to_the_model_is_recorded_as_the_users_turn(tmp_path):
-    import asyncio
-
-    from pipecat.frames.frames import InputTextRawFrame
+def test_the_context_route_shows_the_users_turn(tmp_path):
     from pipecat.processors.aggregators.llm_context import LLMContext
-    from pipecat.processors.frame_processor import FrameDirection
 
     daemon, client = _client(tmp_path)
     daemon.state.context = LLMContext([])
-    tap, passed = daemon.ContextUserTap(), []
-
-    async def push(frame, direction=FrameDirection.DOWNSTREAM):
-        passed.append(frame)
-
-    tap.push_frame = push
-    tap._FrameProcessor__check_started = lambda frame: True
-    asyncio.run(tap.process_frame(InputTextRawFrame(text="what is Mika doing"), FrameDirection.DOWNSTREAM))
-    assert passed == []  # the assistant aggregator would fold it into the bot's next message
+    daemon.state.context.add_message({"role": "user", "content": "what is Mika doing"})
     body = client.get("/voice/context").json()
     assert body["messages"] == [{"role": "user", "content": "what is Mika doing"}]
     kinds = {r["kind"]: r for r in body["breakdown"]}

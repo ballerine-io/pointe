@@ -1,6 +1,6 @@
 """Shared voice front end for every registered coding-agent session (Claude Code, OpenCode: harnesses/).
 
-A speech-to-speech model (Gemini Live or OpenAI Realtime) holds the conversation. Sessions
+The brain (brain.py), between Pointe's own ears and mouth, holds the conversation. Sessions
 register with this one daemon; the user talks to the active one and switches by naming
 another. Requests reach a session through its channel (launch mode) or inbox socket
 (attach mode); its activity is read from its transcript. Decisions that matter are made
@@ -210,7 +210,6 @@ from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.metrics.metrics import LLMUsageMetricsData
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.services.llm_service import FunctionCallParams
 from pipecat.workers.base_worker import BaseWorker
@@ -298,8 +297,7 @@ if not PAGE_KEY_FILE.exists() or not PAGE_KEY_FILE.read_text().strip():  # empty
     PAGE_KEY_FILE.write_text(secrets.token_urlsafe(32))
 PAGE_KEY = PAGE_KEY_FILE.read_text().strip()
 REGISTRY.load(STATE_DIR / "sessions.json")
-FRONT = os.environ.get("CLAUDE_VOICE_FRONT", "brain")
-vendors.refuse_front(FRONT)  # the realtime fronts are gone: one line, no traceback
+vendors.refuse_front()  # only the brain: any other front stops the start in one line, no traceback
 _setup: vendors.Setup | vendors.NoVoice | None = None
 _NO_VOICE_REPORTS: set[str] = set()  # the sessions whose reports were said to be excerpts while there is no voice
 
@@ -308,7 +306,7 @@ def _resolve() -> vendors.Setup | vendors.NoVoice:
     """The setup, or why a call cannot start for lack of a key: missing (Add a voice), or a store that would not give it.
     A setting that cannot run still raises its SystemExit."""
     try:
-        return vendors.resolve(FRONT)
+        return vendors.resolve()
     except vendors.MissingKey as e:
         return vendors.NoVoice(str(e), vendors.missing_voice())
     except vendors.KeyUnreadable as e:
@@ -589,10 +587,6 @@ DUCK_MAX_SECS = 2.5  # past the longest decision (BARGE_CONFIRM_SECS + BARGE_WOR
 SETTLE_POLL_SECS = 0.03  # how often held words are checked for their settle time: what it adds to every turn
 ECHO_SETTLE_SECS = 0.8  # how far the mirror's transcript can trail the user's ears
 LEVEL = LevelGate()
-# soniox: Soniox transcribes, the model gets text. native: the model hears the audio itself.
-# Soniox won the benchmark (bench/): 94.5% vs 79.6% intent accuracy, 100% vs 72.5% on yes/no.
-EARS = os.environ.get("CLAUDE_VOICE_EARS", "auto")  # "native": a realtime front hears for itself
-MODEL = os.environ.get("CLAUDE_VOICE_MODEL")  # None = the service's newest default
 MAX_FEED_CHARS = 4000
 PERMISSION_NUDGE_SECS = 10  # past a report that is being spoken and the time a reply takes
 PERMISSION_RETRIES = 3
@@ -1031,8 +1025,6 @@ async def _asked_for_held(heard: str) -> bool:
 class FeedInjector(FrameProcessor):
     """Sits right before the voice model so injected feed reaches it.
 
-    Realtime services take appended messages straight from the frame; an append queued at the
-    pipeline head is consumed by the user aggregator instead and never reaches the model.
     Speech the model is asked for waits until it is done talking (or about to talk), and a result
     report the user talked over is re-offered once their barge-in has been answered.
 
@@ -1380,12 +1372,7 @@ class FeedInjector(FrameProcessor):
         if FINISHED_MARK in text and not text.startswith("[resume]"):  # a report comes back once, not forever
             self._report, self._report_speaking = text, False
         active = REGISTRY.active
-        if FRONT != "openai":
-            # Gemini 3.x Live does not reliably speak after appended content plus turn_complete;
-            # realtime text input is treated like the user talking.
-            await self.push_frame(InputTextRawFrame(text=text))
-        else:
-            await self.push_frame(LLMMessagesAppendFrame([{"role": "user", "content": text}], run_llm=True))
+        await self.push_frame(InputTextRawFrame(text=text))
 
 
 BRAIN_RULES = """
@@ -3216,44 +3203,12 @@ class BotSpeechTap(FrameProcessor):
         elif isinstance(frame, BotStartedSpeakingFrame):
             _stage("first_sound")
             state.wait.sound(time.time())
-        elif isinstance(frame, TTSTextFrame) and direction == FrameDirection.DOWNSTREAM:
-            if FRONT != "brain":
-                ECHO.bot_said(frame.text)
-                state.floor.said(frame.text, time.time())
-                _remember("assistant", frame.text)
         elif isinstance(frame, MetricsFrame):
             for d in frame.data:
                 if isinstance(d, LLMUsageMetricsData):
                     u = d.value
                     state.tokens = {"context": u.prompt_tokens, "reply": u.completion_tokens,
                                     "audio_in": u.input_audio_tokens, "at": time.strftime("%H:%M:%S")}
-        await self.push_frame(frame, direction)
-
-
-class ContextUserTap(FrameProcessor):
-    """Records text sent to the voice model as the user's turn in the local context, just before the assistant
-    aggregator. Gemini takes it as user input, but the aggregator would fold it into the bot's next message."""
-
-    async def process_frame(self, frame: Frame, direction: FrameDirection):
-        await super().process_frame(frame, direction)
-        if isinstance(frame, InputTextRawFrame) and direction == FrameDirection.DOWNSTREAM:
-            if state.context is not None and frame.text.strip():
-                state.context.add_message({"role": "user", "content": frame.text})
-            return
-        await self.push_frame(frame, direction)
-
-
-class UserSpeechTap(FrameProcessor):
-    """Native ears: Gemini pushes user transcripts upstream and OpenAI downstream."""
-
-    def __init__(self, direction: FrameDirection):
-        super().__init__()
-        self._direction = direction
-
-    async def process_frame(self, frame: Frame, direction: FrameDirection):
-        await super().process_frame(frame, direction)
-        if direction == self._direction and isinstance(frame, TranscriptionFrame) and frame.text.strip():
-            await on_user_utterance(frame.text.strip())
         await self.push_frame(frame, direction)
 
 
@@ -3562,7 +3517,7 @@ async def feed(session: Session, text: str, respond: bool) -> None:
             state.thread = state.answered_by = (session.id, time.time())
             logger.info(f"feed +respond (a short answer, before the reader): {quick[:MAX_REPORT_CHARS]!r}")
             item = _about(quick[:MAX_FEED_CHARS], session.name, "report", text.split(FINAL_MARK, 1)[-1].strip()[:300])
-            line = _verbatim_answer(text.split(FINAL_MARK, 1)[-1], state.last_utterance) if FRONT == "brain" else None
+            line = _verbatim_answer(text.split(FINAL_MARK, 1)[-1], state.last_utterance)
             if line:
                 _VERBATIM[item] = _about_the_session(line, _spoken_names(session.name).split("/")[0])
             await state.conn.injector.inject(item, True)
@@ -3817,7 +3772,7 @@ def _quick_report(session: Session, text: str) -> str | None:
     weigh: a long or unplain message, a turn nobody asked for, a permission waiting, another mode."""
     final = text.split(FINAL_MARK, 1)[-1].strip()
     asked = (state.unconfirmed.get(session.id) or [""])[-1]
-    if state.dropped.get(session.id) or (state.conn is None or FRONT != "brain" or not asked or "?" in asked or current_mode() is not modes.CONVERSATION
+    if state.dropped.get(session.id) or (state.conn is None or not asked or "?" in asked or current_mode() is not modes.CONVERSATION
             or (session is not REGISTRY.active and REGISTRY.mode == "session")
             or any(s.permission_id for s in REGISTRY.sessions.values())):
         return None
@@ -4957,7 +4912,7 @@ async def _night_words(heard: str) -> bool:
     _remember("user", heard)
     state.last_utterance = heard  # its language; never fresh speech for a send
     line = result.get("confirm_first")
-    if line and FRONT == "brain" and state.front is not None and state.conn is not None:
+    if line and state.front is not None and state.conn is not None:
         await state.conn.injector.inject(f"[read out to the user, by the daemon: tonight's plan, not started yet. Their "
                                          f"next yes or no answers it; the daemon takes it] {line}", False)
         await state.front._speak(line, None)
@@ -5103,8 +5058,6 @@ def _challenge_refusal() -> str | None:
         return "No call is up."
     if state.meeting is not None:
         return "Not during a meeting: a challenge never talks into the room. Ask Pointe in participating mode instead."
-    if FRONT != "brain":
-        return "A challenge needs the brain front (CLAUDE_VOICE_FRONT=brain): only it can be kept from acting."
     if state.challenge is not None:
         return "A challenge is already on."
     if state.drive.on():  # never both: driving wins (set_drive ends a challenge)
@@ -5654,7 +5607,7 @@ class PressEnd(ControlFrame):
 
 class PttGate(FrameProcessor):
     """First after the transport: with the microphone set to push to talk, audio passes only while a press holds the
-    gate open, so nothing reaches the voice detector, the ears or a realtime model otherwise. While a meeting is on the
+    gate open, so nothing reaches the voice detector or the ears otherwise. While a meeting is on the
     room's audio passes for the meeting stream (it took consent and shows a recording indicator); MicGate keeps it from
     the conversation's ears unless a press is on."""
 
@@ -5689,7 +5642,7 @@ class PttGate(FrameProcessor):
         await self.push_frame(frame, direction)
 
     async def _press(self) -> None:
-        if PREFS.get("microphone") != "ptt" or not state.ptt.press(time.time(), collect=self._stt is not None):
+        if PREFS.get("microphone") != "ptt" or not state.ptt.press(time.time()):
             return
         logger.info("ptt: open over the bot: it stops" if ECHO.speaking else "ptt: open")
         state.user_started_at = state.ptt.opened_at  # the consent rules time the answer from the press
@@ -5792,11 +5745,8 @@ async def start_meeting(mode: str, brief: str = "", sessions: list | None = None
         return "A meeting is already starting."
     if state.conn is None:
         return "No call is up."
-    if FRONT != "brain":
-        return ("Meeting mode needs the brain front (CLAUDE_VOICE_FRONT=brain): a realtime model answers whatever it hears, "
-                "so it cannot be kept silent in a room.")
     if state.mic_gate is None:
-        return "Meeting mode needs Pointe's own ears (CLAUDE_VOICE_EARS=auto), not the model hearing the audio itself."
+        return "Meeting mode needs the call's ears, and they are not up."
     if vendors.voice_local():
         return (f"Meeting mode is off in {vendors.VOICE_LOCAL}: telling speakers apart needs Soniox's cloud stream, and "
                 "no local one does it yet.")
@@ -6148,7 +6098,7 @@ async def _meeting_mode_by_voice(m, mode: str, words: str, typed: bool) -> None:
     set_meeting_mode(m, mode)
     NOTES.add("thought", "Participating: I speak when you ask me, or let a raised hand speak." if mode == "participating"
               else "Listening: I only write notes now.", dedup=False)
-    if mode == "participating" and not typed and FRONT == "brain" and state.front is not None:
+    if mode == "participating" and not typed and state.front is not None:
         state.meeting_may_speak_until = time.time() + MEETING_REPLY_SECS
         await state.front._speak("אני בפנים." if re.search(r"[\u0590-\u05ff]", words) else "I'm in.")
 
@@ -6268,14 +6218,14 @@ def _actions_pending_view() -> dict | None:
 
 
 async def _say_exactly(line: str, tag: str, readback: bool = False, room: bool = False) -> None:
-    """Fixed words, said as they are: a read-back the yes then answers. Only the brain front says the daemon's own
-    words; a realtime model words them itself, so a read-back it says takes a tap, never a spoken yes. `room`: the line
-    holds a meeting's words (its action items): the call record keeps only its length."""
+    """Fixed words, said as they are: a read-back the yes then answers. Without the brain's front the voice is given
+    the words instead. `room`: the line holds a meeting's words (its action items): the call record keeps only its
+    length."""
     if state.conn is None:
         return
     if room:
         CALL_RECORD.room(line)
-    if FRONT == "brain" and state.front is not None:
+    if state.front is not None:
         await state.conn.injector.inject(f"[{tag}; said to the user, by the daemon] {line} Do not say it again.", False)
         await state.front._speak(line)
         if readback:
@@ -6490,8 +6440,6 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
         _snooze_nudge()
         _snooze_conflict()
         state.blocked = []  # "leave it": not raised again
-    if FRONT != "brain" and status_intent(text) and state.conn is not None:  # the brain is told before every reply
-        await state.conn.injector.inject(_needs_now(), False)
     if state.meeting is None and (never := scoped_yes.setting_intent(text)) is not None:
         await _scoped_setting_by_voice(text, never, typed)
     elif state.meeting is None and (join := auto_join.setting_intent(text)) is not None:
@@ -6527,7 +6475,7 @@ def _waiting_replies_first(said: str) -> None:
     take no turn of their own (an "okay", a yes or a no, a stop): those leave the queue as it is."""
     injector = state.conn.injector if state.conn is not None else None
     take = getattr(injector, "take_reports", None)
-    if take is None or state.front is None or FRONT != "brain" or current_mode() not in (modes.CONVERSATION, modes.DRIVE) \
+    if take is None or state.front is None or current_mode() not in (modes.CONVERSATION, modes.DRIVE) \
             or backchannel(said) or permission_answer(said) is not None or stop_intent(said) is not None \
             or dismiss_intent(said) or flow.hold_news_intent(said):
         return
@@ -6591,7 +6539,7 @@ def _profile_voice(name: str, language: str) -> str:
 def _direct_ready(session: Session | None) -> bool:
     """A direct conversation with this session is possible now: an agent on this machine whose words go word for word,
     on a call where the daemon speaks its own lines, in plain conversation."""
-    return (_is_agent(session) and not session.machine and state.conn is not None and FRONT == "brain"
+    return (_is_agent(session) and not session.machine and state.conn is not None
             and state.front is not None and state.meeting is None and not _dumping() and state.challenge is None
             and current_mode() in (modes.CONVERSATION, modes.DRIVE) and _agent_profile(session).pipe == "word")
 
@@ -6805,7 +6753,7 @@ async def _direct_sound(up: bool) -> None:
 async def _direct_left_reply(session: Session, text: str) -> bool:
     """The agent answered a message of a direct conversation after the owner left it: kept word for word, and one line
     of Pointe's says so. Opening the conversation again plays it in the agent's own voice. True when it was taken."""
-    if session.id not in DIRECT.said or not _is_agent(session) or state.conn is None or FRONT != "brain" \
+    if session.id not in DIRECT.said or not _is_agent(session) or state.conn is None \
             or state.front is None or _agent_profile(session).pipe != "word":
         return False
     final = text.split(FINAL_MARK, 1)[-1].strip()
@@ -6909,7 +6857,7 @@ async def _direct_entered(session: Session, said: bool = False) -> None:
 async def _direct_entry_words(heard: str) -> bool:
     """"Talk to mika", "דבר עם מיקה": matched in code, so entering needs no model step. Only a whole short utterance
     that names one agent; anything else is the brain's (it may be a request that mentions an agent)."""
-    if state.conn is None or FRONT != "brain" or _dumping() or state.meeting is not None or sessions_module.SENDER.get() \
+    if state.conn is None or _dumping() or state.meeting is not None or sessions_module.SENDER.get() \
             or len(heard.split()) > direct.COMMAND_WORDS or not switch_intent(heard):
         return False
     groups = name_groups(heard, list(REGISTRY.sessions.values()))
@@ -7160,7 +7108,7 @@ async def _stop_by_voice(text: str) -> None:
 
 async def _say_fixed(line: str) -> None:
     """Fixed words, spoken by the daemon itself: the brain is told it said them."""
-    if FRONT != "brain" or state.front is None:
+    if state.front is None:
         await say(f"[say exactly this, nothing else] {line}")
         return
     await state.conn.injector.inject(f"[said to the user, by the daemon] {line}", False)
@@ -7607,7 +7555,7 @@ async def _say_answered(verdict: str) -> None:
     if state.conn is None:
         return
     line = ANSWERED_LINES[(verdict, bool(re.search(r"[\u0590-\u05ff]", state.last_utterance or "")))]
-    if FRONT != "brain" or state.front is None:
+    if state.front is None:
         await say(f"[permission answered] The user {'approved' if verdict == 'allow' else 'denied'} it. Acknowledge in "
                   f"two or three words.")
         return
@@ -11139,7 +11087,7 @@ async def _say_ask(ask) -> None:
 
     if not await free():
         return
-    if FRONT == "brain" and state.front is not None:
+    if state.front is not None:
         await state.conn.injector.inject(asks.read_out_prompt(ask, said=True), False)
         if not await free() or state.front is None:  # a permission that came while the brain was told goes first
             return
@@ -11466,9 +11414,7 @@ ASKS = asks.install(app, SimpleNamespace(store=lambda: ATTENTION, token=lambda: 
 
 
 def _voice_mouth() -> str:
-    """The mouth the next call speaks with, "" when no setup can run or a realtime model speaks for itself."""
-    if FRONT != "brain":
-        return ""
+    """The mouth the next call speaks with, "" when no setup can run."""
     try:
         return setup().mouth or ""
     except (Exception, SystemExit):
@@ -12043,7 +11989,7 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
         readable = node_readable if whole else None
     else:
         readable = read_outs(tool_name, tool_input, session.cwd, run_in, whole)[1]
-    session.permission_spoken = (readable or "") if FRONT == "brain" else ""  # a realtime model words it itself: no line to bind
+    session.permission_spoken = readable or ""
     session.permission_id = request_id
     session.permission_read_at = 0.0
     session.permission_delivered_at = float("inf")
@@ -12121,7 +12067,7 @@ async def _early_yes(session: Session, heard_it: bool) -> None:
     if refused > EARLY_YES_PROMPTS:
         logger.info(f"a yes over the bot again ({refused}): waiting for a fresh yes or a tap")
         return
-    if not heard_it or FRONT != "brain" or state.front is None or not current_mode().reads_out:
+    if not heard_it or state.front is None or not current_mode().reads_out:
         # Cut off before its end: the request is heard again, the line first. Never read out at all (the yes came over
         # another line, "Sent to atlas."): it is read plainly, there was no read-out to wait for the end of.
         await _read_out(session, early=bool(session.permission_read_at))
@@ -12141,7 +12087,7 @@ async def _read_out(session: Session, unsure: bool = False, early: bool = False,
         return  # in a meeting the room must not hear it: the card on the page and the phone is the only way
     """In the daemon's own words, from what will run: a model may word it wrongly, or answer the yes instead of asking."""
     front = state.front
-    if FRONT != "brain" or front is None:
+    if front is None:
         session.permission_delivered_at = float("inf")
         why = ("[the daemon could not tell that yes was the owner's own voice: say so in a few words, then ask again; a tap "
                "on the request also works]\n" if unsure else "")
@@ -12220,7 +12166,7 @@ async def _ask_permission(session: Session) -> None:
     shows it, and the hand-off asks again (_after_quiet). An offline session's prompt is in its terminal."""
     if not current_mode().reads_out or not online(session):
         return
-    if FRONT == "brain" and state.front is not None:
+    if state.front is not None:
         await feed(session, session.permission_text, False)
         asyncio.create_task(_read_out_when_quiet(session, session.permission_id))
         return
@@ -12637,11 +12583,11 @@ async def focus_by_click(session: Session) -> None:
         return
     line = _direct_entry_line(session) if _direct_ready(session) else _focus_line(session)
     logger.info(f"focus by click -> {session.name}")
-    if FRONT == "brain" and state.front is not None:
+    if state.front is not None:
         await state.conn.injector.inject(f"[switched by click; said to the user, by the daemon] {line} Do not say "
                                          f"it again.", False)
         await state.front._speak(line)
-    else:  # a realtime model speaks only for itself: it is given the words
+    else:  # no front to say it: the voice is given the words
         await state.conn.injector.inject(f"[switched by click] Say exactly this, nothing else: {_spoken_names(line)}", True)
     await activate(session)
     if _direct_session() is session:
@@ -13812,8 +13758,6 @@ async def voiceprint_action(request: Request):
             raise HTTPException(status_code=409, detail="Enrolment listens on the live call: connect first.")
         if state.meeting is not None:
             raise HTTPException(status_code=409, detail="Not during a meeting: the room's audio does not reach the lock.")
-        if EARS == "native":
-            raise HTTPException(status_code=409, detail="The voice lock needs Pointe's own ears (CLAUDE_VOICE_EARS=auto).")
         if _off_the_mac(request) and _has_voiceprint() and not _owner_heard_recently():
             # Whoever holds the phone could file their voice as the owner's; Face ID is only in the app. At any level: a
             # voiceprint guards drive mode's yes with the lock off, and counts as soon as the lock goes up.
@@ -13949,9 +13893,8 @@ async def meeting_action(request: Request):
 
 @app.get("/voice/context")
 async def voice_context(request: Request):
-    """What the voice model holds. Gemini keeps the live context server-side and drops the oldest turns once it
-    compresses; this is the call's local copy, so it can hold more than the model still sees. On the Mac only
-    (docs/iphone-app.md): the phone's key and a page over the private network get 403."""
+    """What the voice model holds: the call's local copy of its context. On the Mac only (docs/iphone-app.md): the
+    phone's key and a page over the private network get 403."""
     if _off_the_mac(request):
         raise HTTPException(status_code=403, detail="What the voice holds is shown on the Mac only.")
     ctx = state.context
@@ -14477,7 +14420,7 @@ def _tell_finalized(stt) -> None:
 
 def _soniox_ears() -> bool:
     """The call's ears are Soniox: only its finals come from an endpoint it judged itself."""
-    return EARS != "native" and (setup().ears or "").split(":")[0] == "soniox"
+    return (setup().ears or "").split(":")[0] == "soniox"
 
 
 def _is_soniox(stt) -> bool:
@@ -14529,10 +14472,6 @@ def _spoken(frame) -> tuple[float, float] | None:
 def _call_ears(terms: list[str] | None = None) -> tuple[list, list, object]:
     """The call's ears, the echo guard's mirror (Soniox on the bot's own voice, when there is a key and the voice may leave
     this Mac), and the speech-to-text service among the ears."""
-    if EARS == "native":
-        if vendors.voice_local():
-            raise SystemExit(f"CLAUDE_VOICE_EARS=native: a model would hear the audio, and {vendors.VOICE_LOCAL} is on")
-        return [], [], None
     from pipecat.audio.vad.silero import SileroVADAnalyzer
     from pipecat.processors.audio.vad_processor import VADProcessor
 
@@ -14562,24 +14501,23 @@ async def run_call(transport) -> None:
     injector = FeedInjector()
     ears, mirror, stt = _call_ears(_recognition_terms(await _listed_repos()))
     gate = [PttGate(stt), WhisperIn()]
-    state.phrases = None  # set again below for a brain front's mouth
-    if FRONT == "brain":
-        front = BrainFront(opening)
-        state.context = front.brain
-        mouth = vendors.build_mouth(voices.mouth_choice(setup().mouth), MIRROR_RATE, state.http)
-        mouth._pointe_vendor = setup().mouth.split(":")[0]  # voices.speak_as: a voice of another vendor is not this mouth's to say
-        state.mouth, state.speed = mouth, _call_speed()
-        state.phrases = phrases.Phrases(mouth)
+    state.phrases = None
+    front = BrainFront(opening)
+    state.context = front.brain
+    mouth = vendors.build_mouth(voices.mouth_choice(setup().mouth), MIRROR_RATE, state.http)
+    mouth._pointe_vendor = setup().mouth.split(":")[0]  # voices.speak_as: a voice of another vendor is not this mouth's to say
+    state.mouth, state.speed = mouth, _call_speed()
+    state.phrases = phrases.Phrases(mouth)
 
-        @mouth.event_handler("on_tts_request")
-        async def on_tts_request(_mouth, _context_id, _text):
-            _stage("tts_request")
+    @mouth.event_handler("on_tts_request")
+    async def on_tts_request(_mouth, _context_id, _text):
+        _stage("tts_request")
 
-        # voice_out: each line reaches the mouth in the voice of whoever wrote it, Pointe's unless speak_as said otherwise
-        # timestretch: the device's speaking speed, made here for every voice; what follows gets the audio as it is heard
-        pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), voices.voice_out(mouth), mouth,
-                             timestretch.processor(_call_speed),
-                             BotSpeechTap(), *mirror, WhisperOut(), transport.output(), PlayedTap()])
+    # voice_out: each line reaches the mouth in the voice of whoever wrote it, Pointe's unless speak_as said otherwise
+    # timestretch: the device's speaking speed, made here for every voice; what follows gets the audio as it is heard
+    pipeline = Pipeline([transport.input(), *gate, *ears, injector, front, MuteOut(), voices.voice_out(mouth), mouth,
+                         timestretch.processor(_call_speed),
+                         BotSpeechTap(), *mirror, WhisperOut(), transport.output(), PlayedTap()])
     # A quiet call is normal (sessions work, the user listens); hang up only a call forgotten for half an hour.
     voice = PipelineWorker(pipeline, name="voice", params=VOICE_PARAMS,
                            idle_timeout_secs=IDLE_HANGUP_SECS)
@@ -14596,8 +14534,7 @@ async def run_call(transport) -> None:
 
     @transport.event_handler("on_client_connected")
     async def on_connected(transport, client):
-        logger.info(f"client connected, front={FRONT} {setup() if FRONT == 'brain' else ''} model={MODEL or 'default'}, "
-                    f"sessions: {_names()}")
+        logger.info(f"client connected, {setup()}, sessions: {_names()}")
         await _on_connect(Connection(injector=injector, voice=voice, runner=runner, workers={}, ptt=gate[0]))
         if state.phrases is not None:
             asyncio.create_task(_warm_phrases(state.phrases))
@@ -14820,17 +14757,9 @@ async def _whisper_by_voice(heard: str, on: bool) -> None:
 
 # ---------- quick settings: reply length, speaking speed, clean up my words (quick.py) ----------
 
-def _speed_shown() -> bool:
-    try:
-        mouth = setup().mouth or ""
-    except (Exception, SystemExit):
-        mouth = ""
-    return quick.speed_shown(FRONT, mouth)
-
-
 def _call_speed() -> float:
     """The speed of the device on the call (the Mac app, the iPhone app or the page); 1 where it has none."""
-    return quick.speed_for(PREFS.get("voice.speed"), _surface()) if _speed_shown() else 1.0
+    return quick.speed_for(PREFS.get("voice.speed"), _surface())
 
 
 async def _apply_speed() -> None:
@@ -14847,7 +14776,7 @@ async def _apply_speed() -> None:
 def _quick_status() -> dict:
     """What the quick-settings row shows on every surface. Speed is per device: each shows its own entry."""
     by = state.by_voice
-    return {"length": PREFS.get("replies.length"), "speeds": PREFS.get("voice.speed"), "speed_shown": _speed_shown(),
+    return {"length": PREFS.get("replies.length"), "speeds": PREFS.get("voice.speed"), "speed_shown": True,
             "by_voice": {"key": by[0], "at": by[1]} if by else None}
 
 
@@ -14870,9 +14799,6 @@ async def _quick_by_voice(heard: str, key: str, wanted) -> None:
         PREFS.update({key: after}, by="voice")
         line = quick.length_line(before, after, hebrew)
     elif key == "voice.speed":
-        if not _speed_shown():
-            await _say_exactly(quick.NO_SPEED_LINE[hebrew], "speed not changed")
-            return
         surface = _surface()
         before = quick.speed_for(PREFS.get(key), surface)
         after = quick.step(quick.SPEEDS, before, wanted)
@@ -14890,13 +14816,9 @@ async def _quick_by_voice(heard: str, key: str, wanted) -> None:
 # ---------- the wait for a reply (thinking.py) and spoken progress (progress.py) ----------
 
 def _work_on_words() -> bool:
-    """Work on the owner's own words is running: a model step that answers them, or their words on the way to a session.
-    A realtime front has no step to ask about: it is taken to work until it speaks, for a few seconds at most."""
+    """Work on the owner's own words is running: a model step that answers them, or their words on the way to a session."""
     if state.words_at_work > 0:
         return True
-    if FRONT != "brain":
-        wait = state.wait
-        return bool(wait.taken_at) and wait.sound_at < wait.taken_at and time.time() - wait.taken_at < thinking.HANDED_SECS
     brain = getattr(state.front, "brain", None)  # any step while the turn is open: the reply to a yes is one too
     return bool(getattr(brain, "_user_turns", 0) or getattr(brain, "busy", False))
 

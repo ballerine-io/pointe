@@ -116,8 +116,8 @@ Only Soniox ears have the echo guard, which lets you use laptop speakers. With a
 ## Azure OpenAI and other OpenAI-compatible hosts
 
 `openai_url` in `config.json` (or `CLAUDE_VOICE_OPENAI_URL`) points the OpenAI text models (brain, reader, checker) at
-another host, such as your Azure OpenAI resource. The OpenAI key then belongs to that host, so OpenAI's own ears, mouth
-and realtime front are refused. The address must start with `https://`. Not measured. Setup and details:
+another host, such as your Azure OpenAI resource. The OpenAI key then belongs to that host, so OpenAI's own ears and mouth
+are refused. The address must start with `https://`. Not measured. Setup and details:
 [OpenAI models from another host](features/openai-url.md).
 
 ## Local models

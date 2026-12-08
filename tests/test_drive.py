@@ -111,7 +111,6 @@ def _drive_setup(d, monkeypatch, tool="Bash", tool_input=None, on=True):
         said.append((text, request_id))
         d._note_bot_speech(text, request_id)
 
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d.state, "front", SimpleNamespace(_speak=speak, brain=SimpleNamespace(busy=False)))
     monkeypatch.setattr(d.ECHO, "speaking", False)
     monkeypatch.setattr(d.ECHO, "stopped_at", 0.0)

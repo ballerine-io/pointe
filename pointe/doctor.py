@@ -133,7 +133,7 @@ def preflight(restart: bool = False) -> int:
         print(local.IMPOSTOR.format(url=local.url()))
         return 1
     try:
-        resolved = vendors.resolve(os.environ.get("CLAUDE_VOICE_FRONT", "brain"))
+        resolved = vendors.resolve()
         for note in resolved.notes:
             print(note)
         return check_keys(resolved)

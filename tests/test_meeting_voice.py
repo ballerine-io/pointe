@@ -183,7 +183,6 @@ def _ended_meeting(d, monkeypatch, items=None):
         raise AssertionError("the confirmed action items go as read back, never rewritten by the model")
 
     d.state.front = SimpleNamespace(_speak=speak)
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d, "deliver", deliver)
     monkeypatch.setattr(d, "_user_text", brain)
     return said, asked

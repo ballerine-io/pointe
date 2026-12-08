@@ -168,7 +168,7 @@ class Pointe(Base):
         assert self.state != Path.home() / ".claude-voice"
         return {"CLAUDE_VOICE_STATE": str(self.state), "CLAUDE_VOICE_DAEMON_PORT": str(self.port),
                 "CLAUDE_VOICE_TLS_PORT": str(self.tls), "POINTE_LINK_DIR": str(self.state / "linkbin"),
-                "CLAUDE_VOICE_FRONT": "brain", "CLAUDE_VOICE_NO_BROWSER": "1"}
+                "CLAUDE_VOICE_NO_BROWSER": "1"}
 
     def agent_env(self, name):
         return self.denv()

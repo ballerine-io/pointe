@@ -278,8 +278,8 @@ class Browser:
 class ClaudeSession:
     """bin/claude-voice in a pty, auto-accepting the startup dialogs."""
 
-    def __init__(self, cwd: Path, *claude_args: str, front: str = "brain"):
-        self.cwd, self.args, self.front = cwd, claude_args, front
+    def __init__(self, cwd: Path, *claude_args: str):
+        self.cwd, self.args = cwd, claude_args
         self.screen = ""
         self._stop = False
 
@@ -287,7 +287,7 @@ class ClaudeSession:
         # Run from inside Claude Code, a child session inherits markers that stop it writing a transcript: it would be no
         # real session, and the voice would never hear from it.
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_CODE_") and k not in ("CLAUDECODE", "CLAUDE_PID")}
-        env.update(CLAUDE_VOICE_NO_BROWSER="1", CLAUDE_VOICE_FRONT=self.front)
+        env.update(CLAUDE_VOICE_NO_BROWSER="1")
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(self.cwd)

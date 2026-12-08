@@ -49,7 +49,6 @@ class FakeFront:
 def call(d, monkeypatch):
     """A live call on the default (brain) front, in session mode on alpha, with the bot mid-sentence about alpha."""
     monkeypatch.setattr(d, "FOCUS_SETTLE_SECS", 0.05)
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d, "_refresh_brief", lambda s: asyncio.sleep(0))
     alpha = add(d, "a", "alpha/main")
     beta = add(d, "b", "beta/main")
@@ -125,13 +124,6 @@ def test_clicking_the_focused_session_announces_it_again(call):
     click(call, "alpha/main")
     assert call.conn.injector.cuts >= 1
     assert lines(call) == ["I'm now in session alpha/main. It's not waiting on anything. Last state: Refactoring the parser."]
-
-
-def test_a_realtime_front_is_told_the_exact_line(call, monkeypatch):
-    monkeypatch.setattr(call.d, "FRONT", "gemini")
-    click(call, "gamma/main")
-    asked = [t for t, respond in call.conn.injector.fed if respond]
-    assert len(asked) == 1 and "I'm now in session gamma. It's not waiting on anything." in asked[0], asked
 
 
 def test_the_click_endpoint_announces(call):

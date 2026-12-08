@@ -51,7 +51,7 @@ extension API {
     struct QuickStatus: Decodable, Equatable {
         var length: String?
         var speeds: [String: Double]?
-        var speed_shown: Bool?  // false on a realtime front, whose model speaks with its own voice: no speed control
+        var speed_shown: Bool?  // always true now; an older daemon sent false when its model spoke with its own voice: no speed control
         var by_voice: ByVoice?
         struct ByVoice: Decodable, Equatable {
             let key: String

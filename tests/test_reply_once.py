@@ -33,7 +33,6 @@ class Brain:
 
 @pytest.fixture
 def call(d, monkeypatch):
-    monkeypatch.setattr(d, "FRONT", "brain")
     mika = add(d, "m", "mika")
     luke = add(d, "l", "luke")
     d.REGISTRY.set_active("m")

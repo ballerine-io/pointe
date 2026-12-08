@@ -55,7 +55,6 @@ def call(d, monkeypatch):
     """A live call in orchestrator mode with three sessions; Pointe is mid-sentence, and three reports wait behind it."""
     monkeypatch.setattr(d, "FOCUS_SETTLE_SECS", 0.02)
     monkeypatch.setattr(d, "UPDATE_POLL_SECS", 0.01)
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d, "_refresh_brief", lambda s: asyncio.sleep(0))
     alpha, beta, gamma = add(d, "a", "alpha"), add(d, "b", "beta"), add(d, "c", "gamma")
     d.REGISTRY.set_active("a")
@@ -240,7 +239,6 @@ def test_no_audio_frame_is_sent_after_the_switch(d, monkeypatch):
     from pipecat.services.tts_service import TTSService
 
     monkeypatch.setattr(d, "FOCUS_SETTLE_SECS", 0.02)
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d, "_refresh_brief", lambda s: asyncio.sleep(0))
     add(d, "a", "alpha"), add(d, "b", "beta")
     d.REGISTRY.set_active("a")

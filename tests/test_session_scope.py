@@ -54,7 +54,6 @@ class Voice:
 @pytest.fixture
 def focus(d, monkeypatch):
     """A call on the brain front, focused on alpha (session mode); beta and gamma run in the background."""
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d, "_refresh_brief", lambda s: asyncio.sleep(0))
     monkeypatch.setattr(d, "_night_report", lambda s, r: asyncio.sleep(0))
     alpha = add(d, "a", "alpha")

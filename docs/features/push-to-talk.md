@@ -167,7 +167,7 @@ approval. The simulator has no Action button, no real microphone and no Face ID 
 
 ## What the daemon enforces
 
-- The gate sits first after the transport, before the voice detector, the ears and any realtime model. Closed, it drops
+- The gate sits first after the transport, before the voice detector and the ears. Closed, it drops
   the microphone audio. Whatever a client sends, no audio passes it.
 - While a press is open (and until it is sent) every final transcript is kept, not answered: no settle time, no hold
   phrase, no command, no reply, and no news spoken over it. Interim words and kept finals show as the draft.

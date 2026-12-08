@@ -548,15 +548,6 @@ def test_hey_pointe_in_hebrew_addresses_it():
     assert meetings.addressed("היי פוינט, מה דעתך?") == "מה דעתך?"
 
 
-# 18. fronts without the brain
-
-def test_meeting_mode_says_why_it_cannot_start_without_the_brain_front(d, monkeypatch):
-    _meeting_ready(d, monkeypatch)
-    monkeypatch.setattr(d, "FRONT", "gemini")
-    error = asyncio.run(d.start_meeting("listening"))
-    assert error and "brain" in error.lower()
-
-
 # Web QA, folded in
 
 def test_sending_the_action_items_answers_at_once(d, monkeypatch):

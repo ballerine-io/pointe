@@ -205,7 +205,7 @@ def test_a_brain_error_logged_with_no_setup_names_no_vendor_and_raises_nothing(m
     start); from a log line it ended the test run on CI's keyless machine."""
     import daemon
 
-    def no_setup(front):
+    def no_setup():
         raise vendors.MissingKey("CLAUDE_VOICE_READER: no key found")
     monkeypatch.setattr(vendors, "resolve", no_setup)
     monkeypatch.setattr(daemon, "_setup", None)
@@ -217,7 +217,7 @@ def test_a_fault_or_a_refused_key_shown_with_no_setup_still_answers_the_status(m
     keyless machine a fault an earlier test left within its 90 s made test_http's status calls answer 500 (v0.11.0's tag)."""
     import daemon
 
-    def no_setup(front):
+    def no_setup():
         raise vendors.MissingKey("CLAUDE_VOICE_READER: no key found")
     monkeypatch.setattr(vendors, "resolve", no_setup)
     monkeypatch.setattr(daemon, "_setup", None)

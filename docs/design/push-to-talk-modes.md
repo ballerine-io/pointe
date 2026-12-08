@@ -70,8 +70,7 @@ release is the end of the turn. `Ptt.take` empties it; an empty press sends noth
 
 The message's voice-lock verdict is the weakest of its parts', and if any part repeated the bot's suggestion it answers
 no permission (`state.heard_own_words`): joining parts never makes a stranger's "yes" the owner's. A press made before
-the last one was sent continues it. Without Pointe's own ears (`CLAUDE_VOICE_EARS=native`, a realtime model hears the
-audio) nothing is kept: that model ends its own turns, as before. Always on is unchanged.
+the last one was sent continues it. Always on is unchanged.
 
 **Shown.** Page: the caption is dashed with the label "Draft · not sent yet", then "Sending" after the release, then
 fades as the turn lands in the conversation. App: the live bubble carries the same label (`TalkDraft`); the parity is

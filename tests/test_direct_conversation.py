@@ -93,7 +93,6 @@ class Brain:
 def talk(d, tmp_path, monkeypatch):
     """A call on the brain front with two agents, mika (OpenClaw kind, her own voice) and luke (Hermes kind)."""
     monkeypatch.setenv("POINTE_AGENTS", "on")
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(HOST, "state_dir", tmp_path)
     monkeypatch.setattr(HOST, "save_sessions", lambda: None, raising=False)
     kinds = {"openclaw": FakeAgent("openclaw"), "hermes": FakeAgent("hermes")}

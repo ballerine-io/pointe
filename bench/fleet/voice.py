@@ -269,8 +269,6 @@ def install() -> None:
 
     daemon.COPY_SESSIONS = False
     # No ears: the user's words are typed (/voice/say), so no recognizer is built and no speech vendor is dialled.
-    # This is the daemon's own branch for a call without ears of its own (CLAUDE_VOICE_EARS=native), taken here with
-    # the brain front, which that setting does not allow by itself.
     daemon._call_ears = lambda terms=None: ([], [], None)
     return daemon
 

@@ -27,7 +27,7 @@ from scenarios import _daemon, check, log_time, results  # noqa: E402
 assert str(STATE).startswith("/tmp/cv-state-mmw"), "use CLAUDE_VOICE_STATE=/tmp/cv-state-mmw-dhub"
 assert os.environ.get("ANTHROPIC_API_KEY"), "inject ANTHROPIC_API_KEY from the Keychain for docker run -e"
 TLS_PORT = int(os.environ["CLAUDE_VOICE_TLS_PORT"])
-HUB_ENV = {**os.environ, "CLAUDE_VOICE_FRONT": "brain"}
+HUB_ENV = dict(os.environ)
 HUB_ENV.pop("ANTHROPIC_API_KEY")  # the hub reads its keys from the Keychain itself; this one is for the container only
 CONTAINER = "pointe-mmw-claude-node"
 

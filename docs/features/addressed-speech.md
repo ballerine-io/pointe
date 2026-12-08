@@ -93,8 +93,6 @@ One run on each ears, on one day; the rule was changed while these clips were be
 - A session named for a common word and followed by an order reads as a call: "billing run finished late" would be
   taken for billing. Side talk that happens to begin "Tell billing to…" would too.
 - Hebrew: the name is taken as "פוינט" at the start of a turn. It was tested on written examples only, on no audio.
-- It needs ears that give words: with a speech-to-speech model hearing the audio itself (`CLAUDE_VOICE_EARS=native`) there
-  is no text to read, and the setting changes nothing.
 - There is no sound or spoken sign that side talk was dropped: the state line and the missing reply are the sign.
 - Another person in the room who says "Pointe, …" is taken as you are, unless the [voice lock](voice-lock.md) is on.
 

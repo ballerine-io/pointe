@@ -138,7 +138,7 @@ Every route is reachable with the page cookie, the bearer token and the phone ke
 
 | Route | Body | Returns |
 |---|---|---|
-| `POST /voice/meeting` `start` | `{mode: "listening"\|"participating", consent: true, brief?, sessions?: [name], auto_lookups?}` | `{meeting: <status>}`; 400 without `consent: true` or on a bad body; 409 with the reason (no call, no Soniox key, already on, a realtime front, native ears) |
+| `POST /voice/meeting` `start` | `{mode: "listening"\|"participating", consent: true, brief?, sessions?: [name], auto_lookups?}` | `{meeting: <status>}`; 400 without `consent: true` or on a bad body; 409 with the reason (no call, no Soniox key, already on, the call's ears not up) |
 | `vendors` | | `{vendors: {room_audio, notes, speech, commands}, soniox}` |
 | `mode` | `{mode}` | switches listening/participating |
 | `hand` | `{decision: "speak"\|"type"\|"later"}` | |

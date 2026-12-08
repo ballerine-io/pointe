@@ -45,7 +45,7 @@ class Voice(Daemon):
         env = super().env()
         env.pop("GOOGLE_API_KEY", None)
         env.pop("POINTE_AGENTS", None)
-        env.update(CLAUDE_VOICE_FRONT="brain", CLAUDE_VOICE_NO_BROWSER="1",
+        env.update(CLAUDE_VOICE_NO_BROWSER="1",
                    POINTE_AGENTS_KEY_HOME=str(Path.home()), POINTE_AGENTS_CALLS=str(self.calls),
                    POINTE_AGENTS_SECRETS=",".join(f"{k}={v}" for k, v in self.secrets.items()))
         return env

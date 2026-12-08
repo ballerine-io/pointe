@@ -45,7 +45,6 @@ def test_a_skip_is_never_a_yes(said):
 def call(d, monkeypatch):
     """A live call; Pointe is in the middle of alpha's report, and beta's and gamma's wait behind it."""
     monkeypatch.setattr(d, "UPDATE_POLL_SECS", 0.01)
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d.flow, "QUIET_GAP_SECS", 60.0)  # news waits a minute of quiet here: a skip must not
     alpha, beta, gamma = add(d, "a", "alpha"), add(d, "b", "beta"), add(d, "c", "gamma")
     d.REGISTRY.set_active("a")

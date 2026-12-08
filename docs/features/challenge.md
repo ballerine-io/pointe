@@ -48,8 +48,6 @@ answers "I don't know" to a question of fact. After six objections it asks for y
   before the challenge ends. "You've made your point", "enough" and "די" only end it.
 - Not in a meeting (409). A meeting that starts ends it with no verdict, and so does the end of the call. Driving ends
   it too: see [drive mode](drive-mode.md).
-- It needs the default text-model front: a realtime front cannot be kept from acting (409). With
-  `CLAUDE_VOICE_EARS=native` the phrases are not caught; taps and typed words work.
 
 ## Measured
 
@@ -61,7 +59,7 @@ to 30/30. The system prompt and tool schemas are unchanged.
 
 | | |
 |---|---|
-| `POST /voice/challenge` | `{action: start\|end}` → `{challenge}`. 400 on a bad action; 409 with the reason: no call, a meeting on, already on, none on, a realtime front, driving. Page cookie, bearer token, phone key |
+| `POST /voice/challenge` | `{action: start\|end}` → `{challenge}`. 400 on a bad action; 409 with the reason: no call, a meeting on, already on, none on, driving. Page cookie, bearer token, phone key |
 | status `challenge` | `null`, or `{id, on, since, ended_at, plan, sessions, objections, verdict, evidence, items: [{kind: objection\|rebuttal\|verdict, text, at}]}`. The last one stays (`on: false`) until a new one starts |
 | status `mode_state.mode` | `challenge` while on |
 | notes | kinds `objection`, `rebuttal`, `verdict` |

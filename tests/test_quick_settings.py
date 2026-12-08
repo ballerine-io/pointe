@@ -82,7 +82,7 @@ def test_every_confirmation_is_four_words_at_most():
     lines = [quick.length_line(a, b, he) for a in quick.LEVELS for b in quick.LEVELS for he in (False, True)]
     lines += [quick.speed_line(a, b, w, he) for a in quick.SPEEDS for b in quick.SPEEDS
               for w in (quick.UP, quick.DOWN, b) for he in (False, True)]
-    lines += [quick.polish_line(on, he) for on in (True, False) for he in (False, True)] + list(quick.NO_SPEED_LINE)
+    lines += [quick.polish_line(on, he) for on in (True, False) for he in (False, True)]
     assert all(len(line.split()) <= 4 for line in lines), [line for line in lines if len(line.split()) > 4]
     assert quick.speed_line(1.0, 1.1, quick.UP, False) == "Faster now."
     assert quick.speed_line(1.5, 1.5, quick.UP, False) == "Already at fastest."
@@ -303,12 +303,6 @@ def test_a_voice_whose_vendor_has_no_speed_number_takes_a_speed_all_the_same(d, 
     assert d.PREFS.get("voice.speed") == {"page": 1.1} and not pushed and said == ["Faster now."]
     shown = client_for(d).get("/voice/status").json()["quick"]
     assert shown["speed_shown"] is True and "speed_why" not in shown
-
-
-def test_a_realtime_front_hides_the_speed():
-    assert not quick.speed_shown("gemini", "elevenlabs:eleven_v4_turbo")
-    assert quick.speed_shown("brain", "elevenlabs:eleven_v4_turbo") and quick.speed_shown("brain", "local:kokoro-mlx")
-    assert quick.speed_shown("brain", "gemini:gemini-3.8-flash-lite-tts")
 
 
 def test_each_device_sets_its_own_speed_through_the_prefs(d, monkeypatch):

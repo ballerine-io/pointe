@@ -22,7 +22,7 @@ def keys(tmp_path, monkeypatch):
     """Only the keys a test gives, from the environment: the Keychain is never asked (its tool answers "not found")."""
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     for env in [*vendors.KEY_ENVS, "CLAUDE_VOICE_BRAIN", "CLAUDE_VOICE_READER", "CLAUDE_VOICE_CHECKER", "CLAUDE_VOICE_EARS",
-                "CLAUDE_VOICE_MOUTH", "CLAUDE_VOICE_LOCAL_ONLY", "CLAUDE_VOICE_VOICE_LOCAL", "CLAUDE_VOICE_FRONT"]:
+                "CLAUDE_VOICE_MOUTH", "CLAUDE_VOICE_LOCAL_ONLY", "CLAUDE_VOICE_VOICE_LOCAL"]:
         monkeypatch.delenv(env, raising=False)
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
 

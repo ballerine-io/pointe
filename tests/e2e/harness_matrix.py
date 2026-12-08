@@ -462,7 +462,7 @@ async def main() -> None:
         tapping = asyncio.create_task(tapper())
         await asyncio.sleep(6)
         if "cc" in WANT:
-            cc = JoinedSession(REPO["cc"], "--model", TEST_MODEL, "--permission-mode", "default", front="brain")
+            cc = JoinedSession(REPO["cc"], "--model", TEST_MODEL, "--permission-mode", "default")
             await asyncio.to_thread(cc.start)
         if "oc" in WANT:
             ids["oc"] = created["oc_session"] = await opencode_session()

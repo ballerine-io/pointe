@@ -14,7 +14,7 @@ from rig import ROOT, ClaudeSession, log_lines
 class PluginSession(ClaudeSession):
     def start(self, timeout: float = 90) -> None:
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_CODE_") and k not in ("CLAUDECODE", "CLAUDE_PID")}
-        env.update(CLAUDE_VOICE_NO_BROWSER="1", CLAUDE_VOICE_FRONT=self.front)
+        env.update(CLAUDE_VOICE_NO_BROWSER="1")
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(self.cwd)

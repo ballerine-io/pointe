@@ -724,7 +724,6 @@ def test_the_voice_detectors_silence_starts_no_step_from_the_live_words(d, monke
 
     seen = []
     d.state.front = SimpleNamespace(brain=SimpleNamespace(foresee=seen.append, forget=lambda: None))
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d, "BrainFront", SimpleNamespace)
     d.state.hearing = (time.time(), "how many tests failed in billing")
     ears = d.SonioxEars()

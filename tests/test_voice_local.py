@@ -48,7 +48,6 @@ CLOUD_AUDIO = [
     ("pipecat.services.google.tts", "GeminiTTSService"),
     ("pipecat.services.openai.stt", "OpenAIRealtimeSTTService"),
     ("pipecat.services.openai.tts", "OpenAITTSService"),
-    ("pipecat.services.openai.realtime.llm", "OpenAIRealtimeLLMService"),
     ("pipecat.services.elevenlabs.stt", "ElevenLabsRealtimeSTTService"),
     ("pipecat.services.elevenlabs.tts", "ElevenLabsHttpTTSService"),
 ]
@@ -77,7 +76,7 @@ def no_cloud_audio(monkeypatch):
 
 def test_ears_and_mouth_are_local_and_the_brain_stays_in_the_cloud(state, every_key):
     voice_local_on(state)
-    s = vendors.resolve("brain")
+    s = vendors.resolve()
     assert s.ears == vendors.LOCAL and s.mouth == local.VOICE_MOUTH
     assert s.brain == vendors.BRAIN_ORDER[0] and s.reader == vendors.READER_ORDER[0]
     assert s.checker == vendors.CHECKER_ORDER[0]  # the Gemini gate, text only
@@ -86,7 +85,7 @@ def test_ears_and_mouth_are_local_and_the_brain_stays_in_the_cloud(state, every_
 def test_only_the_brains_key_is_needed(state, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
     voice_local_on(state)
-    s = vendors.resolve("brain")
+    s = vendors.resolve()
     assert s.brain.startswith("anthropic:") and s.checker.startswith("anthropic:") and s.ears == vendors.LOCAL
 
 
@@ -104,14 +103,14 @@ def test_a_cloud_ear_or_mouth_is_refused_never_used(state, every_key, role, valu
     config = json.loads((state / "config.json").read_text())
     (state / "config.json").write_text(json.dumps({**config, role: value}))
     with pytest.raises(SystemExit, match="Voice stays on your Mac"):
-        vendors.resolve("brain")
+        vendors.resolve()
 
 
 def test_the_environment_cannot_put_ears_back_in_the_cloud(state, every_key, monkeypatch):
     voice_local_on(state)
     monkeypatch.setenv("CLAUDE_VOICE_EARS", "soniox")
     with pytest.raises(SystemExit, match="Voice stays on your Mac"):
-        vendors.resolve("brain")
+        vendors.resolve()
 
 
 def test_building_a_cloud_ear_or_mouth_directly_is_refused(state, every_key, no_cloud_audio):
@@ -129,7 +128,6 @@ def test_the_whole_call_builds_with_every_key_present_and_no_cloud_audio_client(
     pytest.importorskip("mlx_whisper", reason="the local extra on Apple silicon")
     voice_local_on(state)
     monkeypatch.setattr(daemon, "_setup", None)
-    monkeypatch.setattr(daemon, "EARS", "auto")
     ears, mirror, stt = daemon._call_ears()
     assert mirror == [] and stt in ears
     assert type(stt).__name__ == "MLXWhisperEars"
@@ -184,7 +182,7 @@ def test_from_fully_local_to_voice_local_the_text_models_go_back_to_the_cloud(st
     local.write_voice_config()
     config = json.loads((state / "config.json").read_text())
     assert "local_only" not in config and not str(config.get("brain", "")).startswith("local:")
-    assert vendors.resolve("brain").brain.startswith("anthropic:")
+    assert vendors.resolve().brain.startswith("anthropic:")
 
 
 def test_pointe_local_voice_without_a_text_key_says_which_key_to_add(state, capsys, monkeypatch):

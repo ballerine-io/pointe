@@ -38,8 +38,26 @@ def test_the_preflight_stops_the_start_with_the_same_line(tmp_path, monkeypatch,
 
 
 @pytest.mark.parametrize("front", ["brain", ""])
-def test_the_brain_or_no_front_is_not_refused(front):
-    vendors.refuse_front(front)
+def test_the_brain_or_no_front_is_not_refused(monkeypatch, front):
+    monkeypatch.setenv("CLAUDE_VOICE_FRONT", front)
+    vendors.refuse_front()
+
+
+# What only a realtime front read: the front itself, its model, and ears that let the model hear the audio.
+FRONT_ONLY = ("CLAUDE_VOICE_FRONT", "CLAUDE_VOICE_MODEL", "CLAUDE_VOICE_EARS=native", "realtime front")
+REFUSAL = {"pointe/vendors.py", "tests/test_fronts_removed.py", "docs/models.md", "docs/benchmarks.md",
+           "site/pointe/docs/models/index.html", "site/pointe/docs/benchmarks/index.html"}  # the refusal, and its history
+
+
+def test_nothing_but_the_refusal_names_a_realtime_front_setting():
+    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    found = []
+    for path in filter(None, tracked.split("\0")):
+        if path in REFUSAL or path.startswith("dev/") or not (ROOT / path).is_file():  # dev/: unapplied patches, never shipped
+            continue
+        text = (ROOT / path).read_text(errors="ignore")
+        found += [f"{path}: {word}" for word in FRONT_ONLY if word in text]
+    assert found == []
 
 
 def test_the_line_names_the_setting_and_the_fix_in_one_line():

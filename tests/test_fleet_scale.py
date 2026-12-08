@@ -488,7 +488,6 @@ def test_the_tool_takes_a_machine_an_owner_a_state_and_a_query(d):
 
 @pytest.fixture
 def call(d, node, fleet_on, monkeypatch):
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d, "_night_report", lambda s, r: asyncio.sleep(0))
     monkeypatch.setattr(d, "_add_worker", lambda s: asyncio.sleep(0))
     refreshed: list[str] = []

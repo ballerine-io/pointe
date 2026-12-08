@@ -157,8 +157,8 @@ apply to what you send them; see [Privacy](README.md#privacy) for what each rece
 | Vendor | Used for |
 |---|---|
 | [Anthropic](https://www.anthropic.com) (Claude API) | brain, reader, checker |
-| [Google](https://ai.google.dev) (Gemini API) | ears, brain, reader, checker, mouth, realtime front |
-| [OpenAI](https://platform.openai.com) | ears, brain, reader, checker, mouth, realtime front |
+| [Google](https://ai.google.dev) (Gemini API) | ears, brain, reader, checker, mouth |
+| [OpenAI](https://platform.openai.com) | ears, brain, reader, checker, mouth |
 | [Soniox](https://soniox.com) | ears (with the echo guard's mirror stream), meeting ears, mouth |
 | [ElevenLabs](https://elevenlabs.io) | ears, mouth |
 | [Cartesia](https://cartesia.ai) | mouth, when chosen in Settings, Voices |

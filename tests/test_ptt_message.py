@@ -83,14 +83,6 @@ def test_pressing_again_before_it_was_sent_goes_on_with_the_same_message():
     assert g.take() == "Check the billing session. And the docs one."
 
 
-def test_without_pointe_s_own_ears_a_press_keeps_nothing():
-    g = ptt.Ptt()
-    g.press(T0, collect=False)
-    assert not g.collecting
-    _closed_and_finalized(g, T0 + 1)
-    assert not g.sendable() and g.tick("ptt", T0 + 10) == []
-
-
 def test_the_status_says_when_the_hearing_is_a_draft():
     g = ptt.Ptt()
     assert g.status("ptt")["draft"] is False

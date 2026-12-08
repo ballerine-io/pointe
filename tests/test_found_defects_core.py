@@ -121,7 +121,6 @@ def test_a_permission_request_during_a_meeting_is_not_told_to_the_brain(d, monke
     """_ask_permission feeds the request text with respond=False, which inject() does not hold during a meeting; in
     participating the brain can then say the command into the room when the owner asks it anything."""
     pushed, _ = _meeting_ready(d, monkeypatch)
-    monkeypatch.setattr(d, "FRONT", "brain")
     s = add(d, "s1", "pricing")
     d.REGISTRY.active_id = s.id
     _start(d, "participating")

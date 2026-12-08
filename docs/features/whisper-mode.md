@@ -73,7 +73,6 @@ heard "Back to normal." as "Back to Denied."; a repeat worked.
   limited.
 - The ears' end-of-speech timing is unchanged for whispers. A faster setting was measured but needs a reconnect
   mid-call.
-- A realtime front (`CLAUDE_VOICE_FRONT=gemini|openai`) gets the audio changes but not the reply rule.
 
 ## API
 

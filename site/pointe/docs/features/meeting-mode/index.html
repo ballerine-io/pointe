@@ -292,7 +292,7 @@ voiceprint, your next turn binds you by itself).</p>
 <tr>
 <td><code>POST /voice/meeting</code> <code>start</code></td>
 <td><code>{mode: "listening"\|"participating", consent: true, brief?, sessions?: [name], auto_lookups?}</code></td>
-<td><code>{meeting: &lt;status&gt;}</code>; 400 without <code>consent: true</code> or on a bad body; 409 with the reason (no call, no Soniox key, already on, a realtime front, native ears)</td>
+<td><code>{meeting: &lt;status&gt;}</code>; 400 without <code>consent: true</code> or on a bad body; 409 with the reason (no call, no Soniox key, already on, the call's ears not up)</td>
 </tr>
 <tr>
 <td><code>vendors</code></td>

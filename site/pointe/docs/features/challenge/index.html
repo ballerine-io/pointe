@@ -193,10 +193,6 @@ answers "I don't know" to a question of fact. After six objections it asks for y
 <p>Not in a meeting (409). A meeting that starts ends it with no verdict, and so does the end of the call. Driving ends
   it too: see <a href="../drive-mode/">drive mode</a>.</p>
 </li>
-<li>
-<p>It needs the default text-model front: a realtime front cannot be kept from acting (409). With
-  <code>CLAUDE_VOICE_EARS=native</code> the phrases are not caught; taps and typed words work.</p>
-</li>
 </ul>
 <h2 id="measured">Measured</h2>
 <p><a href="https://github.com/ballerine-io/pointe/blob/main/bench/results/challenge.md"><code>bench/results/challenge.md</code></a>: six cases, five repeats each, before and after the
@@ -213,7 +209,7 @@ to 30/30. The system prompt and tool schemas are unchanged.</p>
 <tbody>
 <tr>
 <td><code>POST /voice/challenge</code></td>
-<td><code>{action: start\|end}</code> → <code>{challenge}</code>. 400 on a bad action; 409 with the reason: no call, a meeting on, already on, none on, a realtime front, driving. Page cookie, bearer token, phone key</td>
+<td><code>{action: start\|end}</code> → <code>{challenge}</code>. 400 on a bad action; 409 with the reason: no call, a meeting on, already on, none on, driving. Page cookie, bearer token, phone key</td>
 </tr>
 <tr>
 <td>status <code>challenge</code></td>

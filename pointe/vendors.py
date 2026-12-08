@@ -374,15 +374,17 @@ def front_refused(front: str) -> str:
             "Unset CLAUDE_VOICE_FRONT and start again.")
 
 
-def refuse_front(front: str) -> None:
-    """The realtime fronts are gone: a start with any other front than the brain stops, in one line, before a key is read."""
+def refuse_front() -> None:
+    """The realtime fronts are gone: a start with CLAUDE_VOICE_FRONT set to anything but `brain` stops, in one line, before
+    a key is read."""
+    front = os.environ.get("CLAUDE_VOICE_FRONT", "")
     if front not in ("", "brain"):
         raise SystemExit(front_refused(front))
 
 
-def resolve(front: str = "brain") -> Setup:
+def resolve() -> Setup:
     """What will run, given the keys that exist. Fails at start, with the command to fix it, rather than mid-call."""
-    refuse_front(front)
+    refuse_front()
     missing: list[MissingKey] = []
 
     def role(env: str, order: list[str]) -> str:  # every role is looked at: a typo in the last is said before a missing key
@@ -393,9 +395,8 @@ def resolve(front: str = "brain") -> Setup:
             return ""
     with strict_reads():
         s = Setup(reader=role("CLAUDE_VOICE_READER", READER_ORDER), checker=role("CLAUDE_VOICE_CHECKER", CHECKER_ORDER))
-        if front == "brain":
-            s.brain = role("CLAUDE_VOICE_BRAIN", BRAIN_ORDER)
-            s.mouth = role("CLAUDE_VOICE_MOUTH", MOUTH_ORDER)
+        s.brain = role("CLAUDE_VOICE_BRAIN", BRAIN_ORDER)
+        s.mouth = role("CLAUDE_VOICE_MOUTH", MOUTH_ORDER)
         s.ears = role("CLAUDE_VOICE_EARS", EARS_ORDER)
     if missing:
         raise missing[0]

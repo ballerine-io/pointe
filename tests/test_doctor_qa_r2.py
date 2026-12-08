@@ -63,7 +63,7 @@ def test_free_start_says_use_headphones_in_plain_words(free_start, monkeypatch, 
     doctor.main()
     out = capsys.readouterr().out
     assert "Use headphones: on speakers Pointe can hear itself." in out and "mirror stream" not in out
-    assert "mirror stream" not in " ".join(vendors.resolve("brain").notes)
+    assert "mirror stream" not in " ".join(vendors.resolve().notes)
 
 
 def test_a_running_call_that_lost_its_ears_is_not_ready():

@@ -130,7 +130,6 @@ def test_somebody_elses_session_never_ties_one_of_mine():
 @pytest.fixture
 def call(d, avi, monkeypatch):
     """A call in orchestrator mode: ledger is the user's own, shop is Avi's on avi-box, api is on the user's node."""
-    monkeypatch.setattr(d, "FRONT", "brain")
     monkeypatch.setattr(d, "_refresh_brief", lambda s: asyncio.sleep(0))
     monkeypatch.setattr(d, "_night_report", lambda s, r: asyncio.sleep(0))
     monkeypatch.setattr(d, "_add_worker", lambda s: asyncio.sleep(0))

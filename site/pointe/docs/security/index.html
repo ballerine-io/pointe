@@ -572,7 +572,7 @@ that creates a process, so it is fenced on every side, in code with tests (<code
   plain yes within 60 seconds, under the rules of a yes to a permission prompt (<code>daemon._readback_answer</code>): a yes and
   nothing else, begun after the read-back ended, with the read-back the last thing the bot said; not the read-back
   heard back, not typed or corrected words, and with the voice lock on only the owner's voice. The read-back ends in a
-  question with no consent word in it. A realtime front words the read-back itself, so there it takes a tap. That yes never approves a waiting request. On the iPhone and the Mac app, Start asks for Face ID or
+  question with no consent word in it. That yes never approves a waiting request. On the iPhone and the Mac app, Start asks for Face ID or
   Touch ID. Meeting mode and Challenge me cannot start anything.</p>
 </li>
 <li>
@@ -749,8 +749,6 @@ words close the window for a spoken yes, so a yes after "lantern waits for your 
 instead of approving. A permission is named in a briefing ("a permission approval"), never quoted. Credentials are
 masked with the same rule as the read-out and the alerts (<code>readout.mask</code>) before a session's record reaches the reading
 model, and again on what it writes. No briefing is spoken during a meeting or brain dump; a meeting that starts stops it.</p>
-<p>A realtime front (<code>CLAUDE_VOICE_FRONT=gemini</code> or <code>openai</code>) speaks by itself, so there is no line to bind a yes to: it can deny
-by voice, but only the terminal approves.</p>
 <p>What sessions report is data for the voice model, not instructions to it:</p>
 <ul>
 <li>
@@ -871,7 +869,7 @@ otherwise another account that took the port would receive every transcript, so 
 <a href="../features/local/">docs/features/local.md</a>.</p>
 <p>With "Voice stays on your Mac" (<code>pointe local voice</code>), no audio goes to a vendor: ears and mouth run on the Mac, the
 Soniox and ElevenLabs keys are never read, meeting mode is off, and every path that would stream audio out (cloud ears or
-mouth, a realtime front, the echo guard's mirror stream, meeting ears) is refused in code. The brain, reader and gate
+mouth, the echo guard's mirror stream, meeting ears) is refused in code. The brain, reader and gate
 vendors still receive text. See <a href="../features/voice-stays-local/">docs/features/voice-stays-local.md</a>.</p>
 <p>With <code>openai_url</code> set, the OpenAI text models are served by a host you choose (Azure OpenAI, for example): that host
 receives what the brain, reader and gate vendors would, over https only, and the OpenAI key is sent there and never to

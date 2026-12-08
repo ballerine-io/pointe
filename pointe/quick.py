@@ -5,8 +5,7 @@
   limits of each level are conversation.LENGTHS. "Tell me more" still lengthens one answer and changes nothing here.
 - Speaking speed ("voice.speed"): 0.8x to 1.5x in steps of 0.1, kept per device (the Mac app, the iPhone app, the
   page): AirPods on the phone and speakers on the Mac want different speeds. Pointe makes the speed itself, after
-  the voice is made and with the pitch kept (timestretch.py), so every voice takes every step. A realtime front,
-  whose model speaks with a voice of its own, hides the control (`speed_shown`).
+  the voice is made and with the pitch kept (timestretch.py), so every voice takes every step.
 - Clean up my words ("polish"): a cleaned line under each thing the user says, on the screen only.
 - Whisper: whisper.py's own setting, shown in the same row.
 
@@ -79,12 +78,6 @@ def valid_speeds(value) -> bool:
 
 def speed_for(speeds: dict, surface: str) -> float:
     return float(speeds.get(surface, 1.0))
-
-
-def speed_shown(front: str, mouth: str) -> bool:
-    """The speed control is shown: a cascaded call, whatever its voice, because Pointe makes the speed itself
-    (timestretch.py). A realtime front speaks with its model's own voice, which Pointe does not handle."""
-    return front == "brain"
 
 
 UP, DOWN = "up", "down"
@@ -197,6 +190,3 @@ def speed_line(before: float, after: float, wanted, hebrew: bool) -> str:
 
 def polish_line(on: bool, hebrew: bool) -> str:
     return ("מנקה את המילים שלך." if on else "בלי ניקוי.") if hebrew else ("Cleaning up your words." if on else "No more clean-up.")
-
-
-NO_SPEED_LINE = ("Not with this voice.", "לא עם הקול הזה.")

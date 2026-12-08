@@ -72,8 +72,7 @@ the first sound: 30 ms of the voice's audio must be in hand, and audio arrives f
 seconds of speech the work takes about 10 ms of one core. The echo guard, the phone and the page all get the audio
 as it is heard, at its real length.
 
-A realtime front (`CLAUDE_VOICE_FRONT=gemini|openai`) speaks with its model's own voice: the speed control is hidden
-there. At 1× nothing touches the audio.
+At 1× nothing touches the audio.
 
 ## The change log
 

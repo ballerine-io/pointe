@@ -1158,7 +1158,6 @@ class FakeFront:
 def _on_a_call(d, monkeypatch):  # noqa: F811
     front = FakeFront()
     d.state.conn, d.state.front = fake_conn(), front
-    monkeypatch.setattr(d, "FRONT", "brain")
     return front
 
 

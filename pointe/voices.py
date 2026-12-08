@@ -398,7 +398,7 @@ def _wanted(ref: VoiceRef, mouth) -> str:
 
 def speak_as(ref: VoiceRef, text: str, mouth=None) -> list:
     """The frames that say `text` in `ref`'s voice, in the order they go to the mouth: a settings frame when the mouth
-    is in another voice now, then the words. With no mouth to set (a test, a realtime front) only the words. A voice of
+    is in another voice now, then the words. With no mouth to set (a test) only the words. A voice of
     another vendor than the mouth's cannot be said by it: the mouth's own voice says the line.
 
     The words carry whose they are (`pointe_ref`). `VoiceOut`, before the mouth, reads it when the line is about to be

@@ -135,7 +135,6 @@ def test_meeting_mode_off_says_where_to_turn_it_on_when_asked_by_voice(d, monkey
 
 def test_challenge_off_refuses_the_button_and_the_voice(d, monkeypatch, tmp_path):
     monkeypatch.setattr(d, "PREFS", d.Prefs(tmp_path / "prefs.json"))
-    monkeypatch.setattr(d, "FRONT", "brain")
     d.state.conn = fake_conn()
     d.PREFS.update({"labs.challenge": False})
     r = client_for(d).post("/voice/challenge", json={"action": "start"})

@@ -7,7 +7,7 @@ Settings choice (Quick / Normal / Patient) on the page and the phone.
 
 ## 1. How a turn ends today
 
-Soniox mode (`CLAUDE_VOICE_EARS` other than `native`; the default). The pipeline is
+Soniox mode (the default ears). The pipeline is
 `VADProcessor(Silero) → MicGate → SonioxSTTService → SonioxEars` (`daemon.py:5838`).
 
 | Stage | Where | Value today | Role in ending a turn |
@@ -18,9 +18,6 @@ Soniox mode (`CLAUDE_VOICE_EARS` other than `native`; the default). The pipeline
 | Unfinished-sentence hold | `daemon.py:1137-1141` → `guards.unfinished` (`guards.py:70-95`) | `HOLD_UNFINISHED_SECS = 2.5`, `HOLD_MAX_SECS = 10.0` (`daemon.py:302-303`) | A final whose last word is in a closed list (`a the and or but so because if than between whether my your our their um uh` + `to at of for with about from into like is are was were` outside a question, 20 Hebrew particles) or ends in `, - – — …` waits 2.5 s of silence (`_release_held`, `daemon.py:1173-1182`); the next final is appended. |
 | Everything else | `daemon.py:1142` `await self._take(heard)` | **0 s** | Any final that does not match the list is the turn, at once: `_take` pushes `InputTextRawFrame`, `BrainFront` interrupts what it was about to say and starts the reply (`daemon.py:1045-1052`). |
 | Related timers (not turn ends) | `daemon.py:510` `USER_GAP_SECS = 1.2` (news may start this long after the user's last word); `daemon.py:304` `HEARING_SECS = 3.0`; `daemon.py:2820` `HOLD_ADDRESSED_SECS = 2.0` (meeting mode only) | | |
-
-Native mode (`CLAUDE_VOICE_EARS=native`, Gemini/OpenAI realtime) has no ears in the pipeline (`daemon.py:5832-5834`); the
-vendor's own turn detection decides and nothing below applies. It is not the default and not changed here.
 
 ## 2. Root cause
 
