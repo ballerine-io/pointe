@@ -278,7 +278,7 @@ def test_no_script_runs_python_code_with_the_current_folder_on_its_path():
     assert PY_INLINE.findall('"$PY" -c "print(1)"') == [("", "-c")]
 
 
-SHIPPED_PY = ("pointe/*.py", "pointe/harnesses/*.py")
+SHIPPED_PY = ("pointe/*.py", "pointe/harnesses/*.py", "pointe/api/*.py")
 
 
 def test_the_keychain_and_dialog_tools_are_run_by_their_absolute_path():
@@ -395,7 +395,7 @@ def test_every_runtime_download_is_pinned_in_assets():
 
 
 def test_no_module_downloads_around_assets():
-    for path in files("pointe/*.py", "pointe/harnesses/*.py"):
+    for path in files(*SHIPPED_PY):
         if path.name == "assets.py":
             continue
         source = path.read_text()
@@ -439,7 +439,7 @@ def test_fetch_keeps_only_a_file_whose_hash_is_the_pinned_one(tmp_path, monkeypa
 # ---------- egress ----------
 
 URL_HOST = re.compile(r"(?:https?|wss?)://([A-Za-z0-9][A-Za-z0-9.-]*)")
-EGRESS_SOURCES = ("install.sh", "pointe/*.py", "pointe/harnesses/*.py", "bench/**/*.py", "bench/**/*.sh", "bench/**/*.ts", "evals/**/*.py", "tools/demo-video/**/*.py",
+EGRESS_SOURCES = ("install.sh", "pointe/*.py", "pointe/harnesses/*.py", "pointe/api/*.py", "bench/**/*.py", "bench/**/*.sh", "bench/**/*.ts", "evals/**/*.py", "tools/demo-video/**/*.py",
                   "apps/ios/e2e/*.py", "apps/ios/*.sh", "apps/macos/e2e/*", "tools/*.py", "tools/*.sh", "tools/release", "tools/releasekit/*.py", "bin/*", "hooks/**/*", "plugin/**/*", ".claude-plugin/*",
                   "channel/*.mjs", "channel/package.json", "pointe/ui*.html", "site/**/*", "apps/ios/Pointe/**/*.swift", "apps/ios/PointeShared/*.swift", "apps/ios/PointeWidget/*.swift", "apps/PointeKit/Package.swift",
                   "apps/PointeKit/Sources/**/*.swift", "apps/macos/PointeMac/**/*.swift", "apps/macos/*.sh",

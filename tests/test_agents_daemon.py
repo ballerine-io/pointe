@@ -59,6 +59,10 @@ def world(d, tmp_path, monkeypatch):
     monkeypatch.setattr(d.AGENTS, "store", store)
     # The daemon module outlives the test: an agent added here left its "where its words go" line in every later status.
     monkeypatch.setattr(d.AGENTS, "disclose", set())
+    import handoffs  # the tell store outlives the test too: an agent named on a screen stayed the owner's
+
+    for key, value in vars(handoffs.Handoffs(tmp_path / "tell")).items():
+        monkeypatch.setattr(d.HANDOFFS, key, value)
     monkeypatch.setattr(base, "CONFIG", store.by_session)
     monkeypatch.setattr(base, "SECRET", lambda agent: "good-token")
     monkeypatch.setattr(base, "DEVICE", lambda agent: None)
@@ -221,7 +225,8 @@ def test_a_relay_is_read_back_and_sent_marked_only_after_a_spoken_yes(world):
     async def scenario():
         world.d.LINES.clear()
         first = await _relay(world.d, "give hermes's answer to openclaw")
-        assert first["confirm_first"] == ("Send hermes's last reply to openclaw? It says: The deploy window is Thursday at "
+        # Pointe's own names: an agent's name came through the token, so its folder's is said
+        assert first["confirm_first"] == ("Send agent-hermes's last reply to agent-openclaw? It says: The deploy window is Thursday at "
                                           "nine, after the freeze lifts."), "a short reply is read back whole"
         assert world.kinds["openclaw"].got == [], "nothing goes before the yes"
         (asked,) = world.d.LINES.view()  # the read-back is on the screens while a yes still sends it
@@ -235,7 +240,7 @@ def test_a_relay_is_read_back_and_sent_marked_only_after_a_spoken_yes(world):
     (name, message), = world.kinds["openclaw"].got
     assert name == "openclaw" and message.startswith(agent_relay.RELAY_MARK) and "another agent" in message
     assert "by voice through Pointe" not in message, "another agent's output never goes under the owner's name"
-    assert message.split("\n")[2] == 'hermes\'s reply: "The deploy window is Thursday at nine, after the freeze lifts."'
+    assert message.split("\n")[2] == 'agent-hermes\'s reply: "The deploy window is Thursday at nine, after the freeze lifts."'
     assert json.loads(base.AgentHarness.mirror_path(openclaw.id).read_text().splitlines()[0])["pointeRelay"] == 1
 
 
@@ -387,3 +392,21 @@ def test_talk_to_an_agent_in_hebrew_focuses_on_it_and_orchestrator_mode_leaves_i
     result = asyncio.run(scenario())
     assert result.get("active") == hermes.name and result.get("mode") == "session", result
     assert d.mode_intent("תחזור למצב מתזמר", list(d.REGISTRY.sessions.values())) == "orchestrator"
+
+
+@pytest.mark.parametrize("screen", [True, False])
+def test_an_agent_added_on_a_screen_is_named_by_the_owner_and_one_added_with_the_token_is_not(world, screen):
+    """Pointe's own name for a session (handoffs.Handoffs.made): an agent's name typed on a screen is the
+    owner's; one sent with the daemon's token (`pointe agents add`, any program) goes by its folder."""
+    from fastapi.testclient import TestClient
+
+    import handoffs
+
+    client = client_for(world.d) if screen else \
+        TestClient(world.d.app, base_url="http://127.0.0.1:7860", headers={"authorization": "Bearer secret"})
+    added = client.post("/voice/agents", json={"kind": "hermes", "name": "hermes", "url": "http://127.0.0.1:1",
+                                               "secret": "good-token"})
+    assert added.status_code == 200, added.text
+    session = world.d.REGISTRY.sessions[world.store.get("hermes").session_id]
+    assert ("hermes" in world.d.HANDOFFS.owner_names.values()) is screen
+    assert world.d._tell_made(handoffs.source_of(session)) == ('"hermes"' if screen else '"agent-hermes"')

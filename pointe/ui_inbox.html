@@ -4,6 +4,7 @@
      request with Deny and Approve, and its Approve names the action digest it showed; a reported item's card never says
      approve: Reply, Hear it or Dismiss. Served inside ui.html at {{INBOX}}; drawn by showInbox from render(). The apps'
      menu has the same words (InboxCopy in Inbox.swift; tests/test_inbox.py). -->
+{{HANDOFFS}}
 <style>
   /* Its own side padding, never main's wide-screen gutter ((100% - 1100px) / 2): at 2532 px that was 556 px a side of a
      760 px column, and the cards were 34 px wide. */
@@ -235,11 +236,12 @@
         return {trust: 'held', key: 'p:' + x.request_id, x, at: a.at || 0, digest, arm: inboxArmKey(x, digest)};
       })
       .sort((a, b) => (a.x.online === false) - (b.x.online === false) || (a.at || Infinity) - (b.at || Infinity));
-    const reported = att.filter(a => !a.ask && INBOX_REPORTED[a.kind] && rows.has(a.session) && grantOf(s, rows.get(a.session)) !== 'watch')
+    const reported = att.filter(a => !a.ask && !a.tell && INBOX_REPORTED[a.kind] && rows.has(a.session) && grantOf(s, rows.get(a.session)) !== 'watch')
       .map(a => ({trust: 'reported', key: 'r:' + a.id, x: rows.get(a.session), a, at: a.at || 0}))
       // an agent's question through pointe mcp (asks.py, ui_asks.html) has no session: its asker stands in for one
       .concat(att.filter(a => a.ask && a.trust === 'reported')
                  .map(a => ({trust: 'reported', key: 'a:' + a.id, x: {name: a.ask.asker, online: true}, a, at: a.at || 0})))
+      .concat(hoOutcomes(s), hoItems())  // a tell's outcomes and a command line's proposals (ui_handoffs.html)
       .sort((a, b) => (a.at || Infinity) - (b.at || Infinity));
     return [...held, ...reported];
   }
@@ -248,8 +250,8 @@
   function inboxCount(s, sessions) {
     if (!s) return 0;
     const shown = sessions ? new Set(sessions.map(x => x.name)) : null;
-    return inboxItems(s).filter(i => i.x.online !== false && (i.trust === 'reported' || i.x.can_answer !== false)
-                                     && (!shown || shown.has(i.x.name) || (i.a && i.a.ask))).length;
+    return inboxItems(s).filter(i => (i.x.online !== false || (i.a && i.a.tell)) && (i.trust === 'reported' || i.x.can_answer !== false)
+                                     && (!shown || shown.has(i.x.name) || (i.a && (i.a.ask || i.a.tell)))).length;
   }
   const inboxTopHeld = s => inboxItems(s).find(i => i.trust === 'held' && i.x.online !== false && i.x.can_answer !== false);
   const inboxAgo = t => {
@@ -447,6 +449,7 @@
     document.body.classList.toggle('inboxhome', home);
     if (!home) { inboxShown = ''; return; }
     if (Date.now() - inboxDoneAt > 5000) inboxFetchDone();
+    if (Date.now() - hoAt > 5000) hoFetch();
     const items = inboxItems(s), top = inboxTopHeld(s), badges = (s.sessions || []).some(x => (x.harness || 'claude-code') !== 'claude-code');
     if (top && inboxTopAt.key !== top.arm) inboxTopAt = {key: top.arm, at: inboxEver ? Date.now() : 0};  // not on the first paint: nothing was under a hand yet
     if (!top) inboxTopAt = {key: '', at: 0};
@@ -460,7 +463,7 @@
     inboxSummary(s, inboxCount(s), working.length);
     const key = JSON.stringify([items.map(i => [i.key, i.x, i.a, i.digest, inboxBusy.has(i.x.request_id) || inboxBusy.has((i.a || {}).id)]),
                                 working.map(x => [x.name, x.machine, x.harness]), idle.map(x => x.name), away.map(x => x.name),
-                                inboxDone, inboxSince, inboxFirst, badges, top && top.arm, Math.floor(now / 60000),
+                                inboxDone, hoKey(), inboxSince, inboxFirst, badges, top && top.arm, Math.floor(now / 60000),
                                 [...inboxNotes].filter(([, n]) => now < n.until).map(([k, n]) => k + n.text)]);
     if (key === inboxShown) return;
     inboxShown = key;
@@ -469,11 +472,14 @@
 
     const cards = el('div', 'ib-cards');
     const drawn = items.map(i => [i, i.trust === 'held' ? inboxHeldCard(i, s, !!top && i.key === top.key, badges)
+                                     : i.trust === 'proposal' ? hoProposalCard(i) : i.a.tell ? hoOutcomeCard(i, s)
                                      : i.a.ask ? inboxAskCard(i) : inboxReportedCard(i, s, badges)]);
     cards.append(...drawn.map(d => d[1]));
     const needs = items.length ? [cards] : [el('div', 'ib-none', INBOX_COPY.nothingNeeds)];
     const keys = top && top.digest ? el('span', 'ib-keys', INBOX_MAC ? INBOX_COPY.keys : INBOX_COPY.keys.replaceAll('⌘', 'Ctrl+')) : null;
     parts.push(inboxSection(INBOX_COPY.needsYou, inboxCount(s), needs, keys));
+    const armedSec = hoArmedSection();
+    if (armedSec) parts.push(armedSec);
 
     const list = el('ul', 'ib-rows');
     list.append(...working.map(x => {
@@ -481,6 +487,8 @@
       li.append(who('span', 'nm', x, mv));
       if (badges) li.append(el('span', 'hmark', inboxAgent(x)));
       li.append(el('span', 'what', INBOX_COPY.working));
+      const tell = hoTellButton(x);
+      if (tell) li.append(tell);
       return li;
     }));
     const quiet = idle.map(x => whoLabel(x, mv)).join(', ');

@@ -49,6 +49,7 @@ def page_html() -> str:
         .replace("{{DIRECT}}", (ROOT / "pointe" / "ui_direct.html").read_text())
         .replace("{{SINKS}}", (ROOT / "pointe" / "ui_sinks.html").read_text())
         .replace("{{INBOX}}", (ROOT / "pointe" / "ui_inbox.html").read_text())
+        .replace("{{HANDOFFS}}", (ROOT / "pointe" / "ui_handoffs.html").read_text())
         .replace("{{LABS}}", (ROOT / "pointe" / "ui_labs.html").read_text())
         .replace("{{ASKS}}", (ROOT / "pointe" / "ui_asks.html").read_text())
     )
@@ -71,7 +72,7 @@ def fixture(sessions: int = 1, machines: int = 1, talk: int = 0, approval: bool 
     for i, name in enumerate(names):
         machine = MACHINES[i % machines][0] if machines > 1 and i % machines else ""
         waiting = approval and i == 1
-        rows.append({"name": name, "harness": "opencode" if i == 3 else "claude-code", "capabilities": {"approvals": True},
+        rows.append({"id": f"id-{name}", "name": name, "harness": "opencode" if i == 3 else "claude-code", "capabilities": {"approvals": True},
                      "working": not waiting and i % 3 != 2, "waiting": waiting, "machine": machine, "online": True,
                      "request": "Bash(rm -rf build && make test)" if waiting else None, "request_id": f"perm-{i}" if waiting else None,
                      "voice_can_approve": waiting, "needs": "which branch should it target?" if (not waiting and i % 5 == 4) else None,
@@ -146,6 +147,9 @@ class StubMac:
         app.router.add_get("/voice/night-shift", self._night_shift)
         app.router.add_get("/voice/add-sessions", self._add_sessions)
         app.router.add_get("/voice/approvals", self._approvals)
+        app.router.add_get("/voice/handoffs", self._handoffs)
+        app.router.add_get("/voice/handoffs/codes", self._handoff_codes)
+        app.router.add_get("/voice/relay/card", self._relay_card)
         app.router.add_get("/voice/font/{name}", self._font)
         self.routes(app)
         app.router.add_route("POST", "/{tail:.*}", self._post)
@@ -222,6 +226,25 @@ class StubMac:
         await self._stall()
         rows = getattr(self, "approvals", [])
         return web.json_response({"approvals": rows}) if rows is not None else web.json_response({}, status=500)
+
+    # Tell (pointe/api/handoffs.py): what is armed and proposed, each proposal's code, and the Send this to card; a test
+    # may replace them. None for the card: no reply to pass on (404).
+    handoffs = {"armed": [], "proposals": [], "outcomes": [], "changed_outside": False}
+    handoff_codes: dict = {}
+    relay_card: dict | None = None
+
+    async def _handoffs(self, request):
+        await self._stall()
+        return web.json_response(self.handoffs)
+
+    async def _handoff_codes(self, request):
+        await self._stall()
+        return web.json_response(self.handoff_codes)
+
+    async def _relay_card(self, request):
+        self.__dict__.setdefault("card_asks", []).append(request.query.get("source", ""))
+        await self._stall()
+        return web.json_response(self.relay_card) if self.relay_card else web.json_response({"detail": "none"}, status=404)
 
     async def _context(self, request):
         await self._stall()

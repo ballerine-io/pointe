@@ -1,0 +1,368 @@
+"""Tell on the page's home (ui_handoffs.html in ui_inbox.html), in a headless Chrome against the stub Mac
+(tests/page_rig.py). Skipped where that Chrome is not installed.
+
+What a tell told is Pointe's line, never quoted as the session's words; a command line's proposal arms only with its
+one-time code; Armed lists each watch with Stop; a working row arms from the screen; Send this to shows the whole reply
+and sends only once a target was picked and all of it was on screen, naming the digest it showed.
+
+POINTE_TELL_SHOTS=<folder> also writes the screenshots (390 and 1440 wide, light and dark).
+"""
+
+import asyncio
+import base64
+import os
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
+
+pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
+SHOTS = os.environ.get("POINTE_TELL_SHOTS")
+NOW = time.time()
+EVIL = '<img src=x onerror="document.title=1">'
+REPLY = ("The retry fix is in and the suite passes on staging.\n\nRun this before the release:\n```\ngit pull\n"
+         "uv run --locked pytest -q tests/test_retry.py\n```\nNotes are in /work/billing/NOTES.md.\n"
+         + "Why the queue idea was dropped: duplicate charges during failover, measured twice. " * 30)
+
+
+def status() -> dict:
+    s = fixture(sessions=0)
+    s["sessions"] = [
+        {"id": "s-billing", "name": "billing", "harness": "claude-code", "capabilities": {"approvals": True}, "working": False, "waiting": False,
+         "machine": "", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
+        {"id": "s-docs", "name": "docs", "harness": "claude-code", "capabilities": {"approvals": True}, "working": True, "waiting": False,
+         "machine": "", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
+        {"id": "s-api", "name": "api", "harness": "claude-code", "capabilities": {"approvals": True}, "working": True, "waiting": False,
+         "machine": "", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
+        {"id": "s-web", "name": "web", "harness": "claude-code", "capabilities": {"approvals": True}, "working": True, "waiting": False,
+         "machine": "", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
+        {"id": "s-shop", "name": "shop", "harness": "codex", "capabilities": {"approvals": True}, "working": True, "waiting": False,
+         "machine": "", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
+    ]
+    s["attention"] = [
+        {"id": "tell:o1", "kind": "agent_reply", "session": "billing", "title": '"billing" finished', "body": '"billing" finished.',
+         "text": '"billing" finished.', "approvable": False, "at": NOW - 120, "tell": {"end": "done", "handoff": "h-1", "source": "s-billing", "name": "billing",
+                                                         "gate": "send"}},
+        {"id": "tell:o2", "kind": "agent_reply", "session": "", "title": '"infra" stopped with an error',
+         "body": '"infra" stopped with an error.', "text": '"infra" stopped with an error.', "approvable": False, "at": NOW - 600,
+         "tell": {"end": "failed", "handoff": "h-2", "source": "s-infra", "name": "infra"}},
+        {"id": "tell:o3", "kind": "agent_reply", "session": "shop", "title": '"shop" is stuck',
+         "body": '"shop" is stuck: it has waited for your approval for 12 minutes.', "text": "", "approvable": False,
+         "at": NOW - 60, "tell": {"end": "stuck", "handoff": "h-3", "source": "s-shop", "name": "shop"}},
+    ]
+    return s
+
+
+HANDOFFS = {"armed": [{"id": "h-3", "source": "s-shop", "name": "shop", "harness": "codex", "armed_at": NOW - 1800,
+                       "armed_how": "voice", "expires_at": NOW - 1800 + 12 * 3600},
+                      {"id": "h-4", "source": "s-web", "name": "web", "harness": "claude-code", "armed_at": NOW - 300,
+                       "armed_how": "page", "expires_at": NOW - 300 + 12 * 3600}],
+            "proposals": [{"id": "p-1", "source": "s-docs", "name": "docs", "harness": "claude-code", "at": NOW - 30, "by": "cli"}],
+            "outcomes": [], "changed_outside": False}
+
+CARDS = """(() => [...document.querySelectorAll('#inbox .ib-card')].map(c => ({trust: c.dataset.trust, tell: c.dataset.tell || '',
+  name: (c.querySelector('.ib-head .nm') || {}).textContent, state: (c.querySelector('.ib-head .state') || {}).textContent,
+  said: (c.querySelector('.ho-said') || {}).textContent || '', quoted: !!c.querySelector('blockquote'),
+  buttons: [...c.querySelectorAll('.ib-actions button')].map(b => b.textContent)})))()"""
+
+
+async def _home(size=(1440, 900), look="light", stub_setup=None, act=None, shot=None, ready=4):
+    stub = await StubMac().start()
+    stub.status = status()
+    stub.handoffs = HANDOFFS
+    stub.handoff_codes = {"p-1": "code-one-time"}
+    stub.relay_card = {"source": "billing", "source_id": "s-billing", "text": REPLY, "cut": 0, "hidden": 0,
+                       "depth": 0, "digest": "d" * 64,
+                       "describe": "about 300 words, with 2 commands and one file path"}
+    if stub_setup:
+        stub_setup(stub)
+    try:
+        async with Browser() as browser:
+            page = await browser.open(stub.url)
+            await page.cdp("Emulation.setDeviceMetricsOverride", {"width": size[0], "height": size[1], "deviceScaleFactor": 2,
+                                                                  "mobile": size[0] < 600})
+            await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": look},
+                                                                      {"name": "prefers-reduced-motion", "value": "reduce"}]})
+            for _ in range(60):
+                if await page.eval(f"document.querySelectorAll('#inbox .ib-card').length >= {ready}"
+                                   + (" && !!document.querySelector('.ho-armed')" if ready >= 4 else "")):
+                    break
+                await asyncio.sleep(0.1)
+            got = {"cards": await page.eval(CARDS)}
+            if act:
+                got.update(await act(page, stub) or {})
+            if shot and SHOTS:
+                await asyncio.sleep(0.3)
+                data = (await page.cdp("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False}))["data"]
+                Path(SHOTS).mkdir(parents=True, exist_ok=True)
+                Path(SHOTS, f"{shot}-{size[0]}-{look}.png").write_bytes(base64.b64decode(data))
+            return got
+    finally:
+        await stub.stop()
+
+
+def test_what_a_tell_told_is_pointes_line_never_the_sessions_words():
+    cards = {c["name"]: c for c in asyncio.run(_home())["cards"]}
+    assert (cards["billing"]["state"], cards["billing"]["said"]) == ("Finished", '"billing" finished.')
+    assert (cards["infra"]["state"], cards["infra"]["said"]) == ("Stopped with an error", '"infra" stopped with an error.')
+    assert cards["shop"]["state"] == "Stuck"
+    assert not any(c["quoted"] for c in cards.values() if c["tell"])  # a line, not "Its words"
+    assert not any("pprove" in b for c in cards.values() for b in c["buttons"])
+    assert "Send this to…" in cards["billing"]["buttons"] and "Send this to…" not in cards["shop"]["buttons"]
+    assert cards["infra"]["buttons"] == ["Dismiss"]  # gone from the voice: nothing to hear or send
+
+
+def test_needs_you_counts_every_card_a_tell_drew_even_for_a_session_that_left():
+    async def act(page, stub):
+        return {"count": await page.eval("document.querySelector('#inbox section h3 .n').textContent"),
+                "line": await page.eval("document.getElementById('sub').textContent")}
+
+    got = asyncio.run(_home(act=act))
+    assert got["count"].strip() == str(len(got["cards"])) == "4"
+    assert "4 need you" in got["line"]  # the line under the state counts as the section does
+
+
+def test_a_proposal_arms_only_with_its_code():
+    async def act(page, stub):
+        await page.eval("document.getElementById('ib-h_p-1-watch').click(); true")
+        return {"posts": await stub.posted("/voice/handoffs/confirm", 1)}
+
+    got = asyncio.run(_home(act=act))
+    proposal = next(c for c in got["cards"] if c["trust"] == "proposal")
+    assert proposal["name"] == "A command line" and proposal["state"] == "asks Pointe to watch docs"
+    assert proposal["buttons"] == ["Watch it", "No"]
+    assert got["posts"] == [{"id": "p-1", "code": "code-one-time"}]
+
+
+def test_armed_lists_each_watch_with_stop_and_a_working_row_arms_from_the_screen():
+    async def act(page, stub):
+        armed = await page.eval("[...document.querySelectorAll('.ho-armed')].map(li => li.textContent)")
+        stop_label = await page.eval("(document.querySelector('.ho-armed button.ho-act') || {}).textContent")
+        tell = await page.eval("[...document.querySelectorAll('#inbox .ib-rows li.working button.ho-act')].map(b => b.id)")
+        watching = await page.eval("[...document.querySelectorAll('#inbox .ib-rows li.working .ho-on')].map(b => b.textContent)")
+        await page.eval("document.getElementById('ho-stop-h-3').click(); true")
+        cancel = await stub.posted("/voice/handoffs/cancel", 1)
+        await page.eval("document.getElementById('ho-tell-s-api').click(); true")
+        return {"armed": armed, "tell": tell, "watching": watching, "cancel": cancel, "stop_label": stop_label,
+                "arm": await stub.posted("/voice/handoffs/tell", 1)}
+
+    got = asyncio.run(_home(act=act))
+    assert len(got["armed"]) == 2 and got["armed"][0].startswith("shopTell me · since ") and got["armed"][0].endswith("Stop watching")
+    assert got["tell"] == ["ho-tell-s-api"] and got["watching"] == ["Watching"]  # web is armed already: no second button
+    assert got["cancel"] == [{"id": "h-3"}] and got["arm"] == [{"id": "s-api"}]
+    assert got["stop_label"] == "Stop watching"  # the Mac menu's Armed block says the same
+
+
+def test_send_this_to_shows_all_of_it_and_sends_only_once_read_and_aimed():
+    async def act(page, stub):
+        await page.eval("document.getElementById('ib-t_tell_o1-send').click(); true")
+        for _ in range(40):
+            if await page.eval("!!document.querySelector('.ho-relay .ib-exact')"):
+                break
+            await asyncio.sleep(0.1)
+        state = lambda: page.eval("(() => { const b = document.getElementById('ib-t_tell_o1-relay-send'); return {disabled: b.disabled, "
+                                  "label: b.textContent, more: !document.querySelector('.ho-relay .ib-line.warn').hidden, "
+                                  "text: document.querySelector('.ho-relay .ib-exact').textContent, "
+                                  "line: [...document.querySelectorAll('.ho-relay .ib-line')].map(l => l.textContent)}; })()")
+        before = await state()
+        await page.eval("[...document.querySelectorAll('.ho-targets button')].find(b => b.textContent === 'docs').click(); true")
+        await asyncio.sleep(0.2)
+        aimed = await state()
+        await page.eval("document.querySelector('.ho-relay .ib-exact').scrollIntoView({block: 'center'}); true")
+        await asyncio.sleep(0.2)
+        await page.eval("(() => { const b = document.querySelector('.ho-relay .ib-exact'); b.scrollTop = b.scrollHeight; "
+                        "b.dispatchEvent(new Event('scroll')); return true; })()")
+        await asyncio.sleep(0.2)
+        read = await state()
+        await page.eval("document.getElementById('ib-t_tell_o1-relay-send').click(); true")
+        return {"before": before, "aimed": aimed, "read": read, "sent": await stub.posted("/voice/relay/send", 1)}
+
+    got = asyncio.run(_home(size=(390, 844), act=act))
+    assert got["before"]["text"] == REPLY and got["before"]["disabled"]
+    assert "It is about 300 words, with 2 commands and one file path." in got["before"]["line"]
+    assert got["aimed"]["disabled"] and got["aimed"]["more"] and got["aimed"]["label"] == "Send to docs"
+    assert not got["read"]["disabled"] and not got["read"]["more"]
+    assert got["sent"] == [{"source": "s-billing", "target": "s-docs", "digest": "d" * 64}]
+
+
+def test_a_name_with_markup_is_text():
+    def evil(stub):
+        stub.status["sessions"][0]["name"] = stub.status["attention"][0]["session"] = EVIL
+        stub.status["attention"][1]["tell"]["name"] = EVIL  # a source that left: its card goes by the name in the entry
+        stub.handoffs = {**HANDOFFS, "armed": [{**HANDOFFS["armed"][0], "name": EVIL}, HANDOFFS["armed"][1]]}
+
+    async def act(page, stub):
+        return {"title": await page.eval("document.title"), "imgs": await page.eval("document.querySelectorAll('#inbox img').length")}
+
+    got = asyncio.run(_home(stub_setup=evil, act=act))
+    assert got["title"] != "1" and got["imgs"] == 0
+    assert any(c["name"] == EVIL for c in got["cards"])
+
+
+def test_a_finished_turn_whose_end_was_not_certain_has_no_send_this_to():
+    def unsure(stub):
+        stub.status["attention"][0]["tell"]["gate"] = "tell_only"
+
+    cards = {c["name"]: c for c in asyncio.run(_home(stub_setup=unsure))["cards"]}
+    assert cards["billing"]["said"] == '"billing" finished.' and "Send this to…" not in cards["billing"]["buttons"]
+    assert "Hear it" in cards["billing"]["buttons"]
+
+
+def _one_folder(stub):
+    """Two sessions in one folder: A named by its agent's title ("Fix login"), B named shop (review of b60eb3ae). A's
+    outcome is A's card, aimed at by id, and every line on it names A as the sidebar does."""
+    rows = stub.status["sessions"]
+    rows[0].update(id="sA", name="Fix login")
+    rows.insert(1, {**rows[1], "id": "sB", "name": "shop", "working": False})
+    stub.status["sessions"] = [r for r in rows if r["id"] != "s-shop"]
+    stub.status["attention"] = [{**stub.status["attention"][0], "session": "Fix login",  # body: what a sink posts
+                                 "title": '"shop" (started 14:02) finished', "body": '"shop" (started 14:02) finished.',
+                                 "text": '"shop" (started 14:02) finished.',
+                                 "tell": {"end": "done", "handoff": "h-1", "source": "sA", "name": "Fix login", "gate": "send",
+                                          "line": '"Fix login" finished.'}}]
+    stub.handoffs = {**HANDOFFS, "armed": [], "proposals": []}
+    stub.relay_card = {**stub.relay_card, "source": "Fix login", "source_id": "sA"}
+
+
+def test_two_sessions_in_one_folder_each_keep_their_own_card_and_target():
+    async def act(page, stub):
+        await page.eval("document.getElementById('ib-t_tell_o1-send').click(); true")
+        for _ in range(40):
+            if await page.eval("!!document.querySelector('.ho-relay .ho-targets button')"):
+                break
+            await asyncio.sleep(0.1)
+        targets = await page.eval("[...document.querySelectorAll('.ho-targets button')].map(b => [b.textContent, b.dataset.session])")
+        opened = await page.eval("""({pressed: [...document.querySelectorAll('.ho-targets button[aria-pressed=true]')].length,
+            label: document.getElementById('ib-t_tell_o1-relay-send').textContent,
+            of: document.querySelector('.ho-relay .ho-of').textContent})""")
+        await page.eval("document.querySelector('.ho-targets button[data-session=sB]').click(); true")
+        await asyncio.sleep(0.2)
+        await page.eval("(() => { const b = document.querySelector('.ho-relay .ib-exact'); b.scrollTop = b.scrollHeight; return true; })()")
+        await asyncio.sleep(0.4)
+        await page.eval("document.getElementById('ib-t_tell_o1-relay-send').click(); true")
+        return {"targets": targets, "opened": opened, "fetched": getattr(stub, "card_asks", []),
+                "sent": await stub.posted("/voice/relay/send", 1)}
+
+    got = asyncio.run(_home(stub_setup=_one_folder, act=act, ready=1))
+    [card] = [c for c in got["cards"] if c["tell"]]
+    assert card["name"] == "Fix login" and card["said"] == '"Fix login" finished.'
+    assert got["opened"] == {"pressed": 0, "label": "Send", "of": "Fix login's last reply, as it would go. It is that agent's words, not yours or Pointe's."}
+    assert "Send this to…" in card["buttons"] and "Hear it" in card["buttons"]  # found by id: a title-named session too
+    assert ["shop", "sB"] in got["targets"] and not [t for t in got["targets"] if t[1] == "sA"]
+    assert got["fetched"] == ["sA"]
+    assert got["sent"] == [{"source": "sA", "target": "sB", "digest": "d" * 64}]
+
+
+def test_hidden_characters_are_said_on_the_card():
+    def hidden(stub):
+        stub.relay_card = {**stub.relay_card, "hidden": 20}
+
+    async def act(page, stub):
+        await page.eval("document.getElementById('ib-t_tell_o1-send').click(); true")
+        for _ in range(40):
+            if await page.eval("!!document.querySelector('.ho-relay .ib-exact')"):
+                break
+            await asyncio.sleep(0.1)
+        return {"note": await page.eval("(document.querySelector('.ho-relay .ho-hidden') || {}).textContent || ''")}
+
+    got = asyncio.run(_home(stub_setup=hidden, act=act))
+    assert got["note"] == "This reply had hidden characters; Pointe removed 20."
+
+
+def test_send_waits_until_the_end_of_the_reply_was_in_view_not_merely_scrolled_to():
+    """The box scrolled to its end while the page around it had scrolled the box out of view is not read."""
+    async def act(page, stub):
+        await page.eval("document.getElementById('ib-t_tell_o1-send').click(); true")
+        for _ in range(40):
+            if await page.eval("!!document.querySelector('.ho-relay .ib-exact')"):
+                break
+            await asyncio.sleep(0.1)
+        await page.eval("[...document.querySelectorAll('.ho-targets button')].find(b => b.textContent === 'docs').click(); true")
+        await asyncio.sleep(0.3)
+        away = await page.eval("""(() => { const box = document.querySelector('.ho-relay .ib-exact');
+            let p = box.parentElement; while (p && !(p.scrollHeight > p.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
+            const scroller = p || document.scrollingElement; scroller.scrollTop = scroller.scrollHeight;
+            return box.getBoundingClientRect().bottom < 0 || box.getBoundingClientRect().top > innerHeight; })()""")
+        await asyncio.sleep(0.3)
+        await page.eval("(() => { const b = document.querySelector('.ho-relay .ib-exact'); b.scrollTop = b.scrollHeight; b.dispatchEvent(new Event('scroll')); return true; })()")
+        await asyncio.sleep(0.4)
+        hidden_read = await page.eval("!document.getElementById('ib-t_tell_o1-relay-send').disabled")
+        await page.eval("document.querySelector('.ho-relay .ib-exact').scrollIntoView({block: 'center'}); true")
+        await asyncio.sleep(0.4)
+        shown_read = await page.eval("!document.getElementById('ib-t_tell_o1-relay-send').disabled")
+        return {"away": away, "hidden_read": hidden_read, "shown_read": shown_read}
+
+    got = asyncio.run(_home(size=(1440, 700), stub_setup=_long_page, act=act))
+    assert got["away"], "the test must first take the box out of view"
+    assert not got["hidden_read"] and got["shown_read"]
+
+
+def _long_page(stub):
+    """More sessions below the card, so the page can scroll it away."""
+    extra = [{**stub.status["sessions"][2], "id": f"s-x{i}", "name": f"x{i}"} for i in range(30)]
+    stub.status["sessions"] = stub.status["sessions"] + extra
+
+
+@pytest.mark.skipif(not SHOTS, reason="POINTE_TELL_SHOTS is not set")
+@pytest.mark.parametrize("size", [(390, 844), (1440, 900)])
+@pytest.mark.parametrize("look", ["light", "dark"])
+def test_screenshots(size, look):
+    asyncio.run(_home(size=size, look=look, shot="home"))
+
+    async def open_card(page, stub):
+        await page.eval("document.getElementById('ib-t_tell_o1-send').click(); true")
+        await asyncio.sleep(0.5)
+        await page.eval("[...document.querySelectorAll('.ho-targets button')].find(b => b.textContent === 'docs').click(); true")
+        await asyncio.sleep(0.2)
+        await page.eval("document.querySelector('.ho-relay').scrollIntoView({block: 'center'}); true")
+
+    asyncio.run(_home(size=size, look=look, act=open_card, shot="send-this-to"))
+
+    async def armed(page, stub):
+        await page.eval("document.querySelector('.ho-armed').scrollIntoView({block: 'start'}); true")
+
+    asyncio.run(_home(size=size, look=look, act=armed, shot="armed-and-working"))
+
+    def ends(stub):  # what Pointe says when it cannot say finished (review of b60eb3ae)
+        rows = [("o4", "s-api", "api", "asked", '"api" asked you something', '"api" asked you something.'),
+                ("o5", "s-web", "web", "unsure", 'Not sure whether "web" finished',
+                 'I can\'t tell whether "web" finished: Pointe was not watching the whole time.'),
+                ("o6", "s-gone", "infra", "left", '"infra" left', '"infra" left before it finished.'),
+                ("o7", "s-docs", "docs", "canceled_outside", 'Your watch on "docs" was stopped',
+                 'A program on this Mac stopped your watch on "docs".')]
+        names = {"s-api": "api", "s-web": "web", "s-docs": "docs"}
+        stub.status["attention"] = [
+            {"id": f"tell:{i}", "kind": "agent_reply", "session": names.get(src, ""), "title": t, "body": b, "text": b,
+             "approvable": False, "at": NOW - 60 * k, "tell": {"end": end, "handoff": f"h-{i}", "source": src, "name": n}}
+            for k, (i, src, n, end, t, b) in enumerate(rows, 1)]
+        stub.status["attention"].append(
+            {"id": "tell:set-aside", "kind": "agent_reply", "session": "", "title": "Watches set aside",
+             "body": handoffs_words("set_aside"), "text": "", "approvable": False, "at": None, "quiet": True,
+             "tell": {"end": "set_aside", "handoff": "", "source": "", "name": ""}})
+        stub.handoffs = {**HANDOFFS, "armed": [], "proposals": []}
+
+    asyncio.run(_home(size=size, look=look, stub_setup=ends, ready=4, shot="what-pointe-saw"))
+
+    def folder_and_hidden(stub):
+        _one_folder(stub)
+        stub.relay_card = {**stub.relay_card, "hidden": 20}
+
+    async def open_one(page, stub):
+        await page.eval("document.getElementById('ib-t_tell_o1-send').click(); true")
+        await asyncio.sleep(0.5)
+        await page.eval("document.querySelector('.ho-targets button[data-session=sB]').click(); true")
+        await asyncio.sleep(0.2)
+        await page.eval("document.querySelector('.ho-relay').scrollIntoView({block: 'center'}); true")
+
+    asyncio.run(_home(size=size, look=look, stub_setup=folder_and_hidden, act=open_one, ready=1, shot="one-folder-hidden"))
+
+
+def handoffs_words(key: str) -> str:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pointe"))
+    import handoffs
+
+    return handoffs.WORDS[key]

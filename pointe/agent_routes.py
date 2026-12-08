@@ -209,6 +209,8 @@ def install(app, host) -> Agents:
         if not agents.enabled():
             return off
         status, answer = await hub.add(await body_of(request))
+        if status == 200 and (agent := hub.store.get(str(answer.get("name") or ""))) is not None:
+            host.added(request, hub.session(agent))  # named on a screen: the owner's name for it (handoffs.py)
         return answer if status == 200 else PlainTextResponse(answer, status_code=status)
 
     @app.post("/voice/agents/seen")

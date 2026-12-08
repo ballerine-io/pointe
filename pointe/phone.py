@@ -264,7 +264,7 @@ class PhoneSerializer(FrameSerializer):
             elif isinstance(message, dict) and message.get("type") == "ptt" and isinstance(message.get("open"), bool):
                 return PttFrame(open=message["open"])
             elif isinstance(message, dict) and message.get("type") == "hello":  # protocol 3: who the client is
-                # never the token; "machines": the machines the client holds, names and ids only (handoff.py)
+                # never the token; "machines": the machines the client holds, names and ids only (callmove.py)
                 self.client = {k: message.get(k) for k in ("protocol", "device", "capabilities", "machines") if k in message}
         return None
 

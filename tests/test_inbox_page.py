@@ -122,7 +122,7 @@ def test_home_is_needs_you_working_and_done_since_in_words():
         assert [(c["trust"], c["session"]) for c in cards] == [("held", "s1-api"), ("reported", "s2-mobile"), ("reported", "s4-docs")]
         assert "Needs approval" in cards[0]["text"] and "Waiting at its terminal" in cards[1]["text"] and "Asks you" in cards[2]["text"]
         rows = await page.eval("[...document.querySelectorAll('#inbox li.working')].map(li => li.innerText.replace(/\\s+/g, ' '))")
-        assert rows == ["s0-shop Claude Working", "s3-infra OpenCode Working"]  # the agent named: more than one kind runs
+        assert rows == ["s0-shop Claude Working Tell me when done", "s3-infra OpenCode Working Tell me when done"]  # the agent named: more than one kind runs
         assert not await page.eval("document.querySelector('#inbox .st, #inbox .dot')"), "status in words, not dots"
         return True
     assert run(test)

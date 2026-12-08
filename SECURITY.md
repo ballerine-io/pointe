@@ -491,6 +491,22 @@ machine drops and approval requests are held for the screens and never spoken, a
 An approval held this way loses nothing: its card stays tappable, alerts still raise it, and one wordless chime marks it.
 `POST /voice/held` has the held news said; it approves nothing.
 
+### Session names in Pointe's own words
+
+A session's name can be set by things that are not you: an agent's own title, and any program with the daemon's token
+(`POST /voice/register`, `POST /voice/rename`, `pointe agents add`). The page shows the sidebar's name, in quotes, as the
+sidebar does. Everything Pointe says, posts outside the page (a notification), tells a terminal, reads back before a
+relay, or puts in a relay frame to another agent names a session by Pointe's own facts only (`handoffs.Handoffs.made`):
+
+- a name you gave it on a screen (the page, the Mac app, the phone app), renaming a session or adding an agent, or by a
+  voice the voice lock was sure is yours, while the session keeps that name;
+- else its folder's name, when that reads as a name: at most 3 words, no `.` `!` `?` `:` `;`, and no yes or no word;
+- else "a session started 14:02".
+
+Two that go by the same are told apart by when each joined, and two that joined in the same minute by their order ("the
+earlier "shop" session"). A watch (tell) is armed or stopped by voice only on the owner verdict: clean words, the voice
+lock on and sure it is you; anything less changes nothing and says so. See `docs/features/handoffs.md`.
+
 ### Audio briefings
 
 A briefing ("brief me on the night", or scheduled) reads; it never sends or approves. Each part reaches the voice model

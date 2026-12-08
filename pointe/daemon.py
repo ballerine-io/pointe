@@ -65,6 +65,7 @@ import mac
 import newsession
 import nightshift
 import follow
+import handoffs
 import agent_relay
 import agent_routes
 import agents
@@ -82,7 +83,8 @@ import meeting as meetings
 import modes
 import mute
 import phrases
-import handoff
+import callmove
+from api import handoffs as handoffs_api
 import pair
 import progress
 import quick
@@ -2944,6 +2946,8 @@ class SonioxEars(FrameProcessor):
             return
         if not _dumping() and state.meeting is None and skip.intent(heard) and await _skip_by_voice(heard):
             return
+        if not _dumping() and state.meeting is None and state.challenge is None and await _tell_words(heard):
+            return
         if not _dumping() and state.meeting is None and state.challenge is None and await _night_words(heard):
             return
         if not _dumping() and nightshift.stop_intent(heard):
@@ -2975,8 +2979,8 @@ class SonioxEars(FrameProcessor):
             return
         if await _setting_words(heard):
             return
-        # "Call kite": the call moves to another machine the client holds (handoff.py), before any session reads it.
-        if not _dumping() and state.meeting is None and (moved := handoff.intent(
+        # "Call kite": the call moves to another machine the client holds (callmove.py), before any session reads it.
+        if not _dumping() and state.meeting is None and (moved := callmove.intent(
                 heard, _client_machines(), {m.name for m in paired_machines()}, HUB.nodes.hub_id)) is not None:
             await _handoff_by_voice(heard, *moved)
             return
@@ -4470,6 +4474,8 @@ NIGHT_TICK_SECS = float(os.environ.get("POINTE_NIGHT_TICK_SECS") or 10.0)
 NIGHT_STALL_SECS = float(os.environ.get("POINTE_NIGHT_STALL_SECS") or nightshift.STALL_SECS)
 _NIGHT_WATCH: dict[str, list] = {}  # session id -> the watcher tasks the keeper runs for it while no call is up
 FOLLOW = follow.Follower()  # following with no call: night fronts, held requests, armed handoffs (pointe/follow.py)
+HANDOFFS = handoffs.Handoffs(STATE_DIR)  # tell: what is armed, and what each end told (pointe/handoffs.py)
+_TELL_FOLLOWED: set[str] = set()  # sessions the follower follows for an armed tell
 _NIGHT_SEEN: set[str] = set()  # shifts the user has come back to: their blockers alert again
 
 
@@ -4878,6 +4884,75 @@ async def night_shift(params: FunctionCallParams):
     asked = next((t for at, t in reversed(state.recent_said) if time.time() - at < SWITCH_WORDS_SECS
                   and at > state.last_shift_at and nightshift.shift_intent(t) is not None), said)
     await params.result_callback(_shift_ask(asked))
+
+
+async def _tell_words(heard: str) -> bool:
+    """"Tell me when billing is done", "stop watching billing": taken in code from the owner's own live turn
+    (handoffs.intent), never from a session's reply, a relay or an MCP ask, and said back in Pointe's fixed words. True
+    when these words were that and named one known session; anything else ("let me know when dinner is ready") goes on
+    to the voice as ordinary speech."""
+    asked = handoffs.intent(heard)
+    session = handoffs.pick(asked[1], list(REGISTRY.sessions.values()), named_sessions) if asked else None
+    if session is None or session.machine:
+        return False
+    _remember("user", heard)
+    state.last_utterance = heard  # its language; never fresh speech for a send
+    src = handoffs.source_of(session)
+    said = _tell_made(src)  # spoken: never a name an agent wrote
+    verdict = _tell_verdict(heard)
+    if asked[0] == "cancel":  # the same owner as an arm; anything less changes nothing, and says so
+        line = HANDOFFS.cancel(session.id, said=said).say if verdict == "arm" else \
+            handoffs.WORDS["voice_over_speech" if verdict == "voice_over_speech" else "cancel_needs_owner"]
+    else:
+        if verdict == "arm":
+            line = HANDOFFS.arm(src, "voice", follow.followable(session), said=said).say
+        elif verdict == "propose":
+            line = HANDOFFS.propose(src, follow.followable(session), client="voice", by="voice", said=said).say
+        else:
+            line = handoffs.WORDS[verdict]
+    asyncio.get_running_loop().create_task(_tell_follow())
+    logger.info(f"tell by voice: {line}")
+    if state.front is not None and state.conn is not None:
+        await state.conn.injector.inject(f"[said to the user by the daemon, in its own words: a watch on a session. "
+                                         f"Nothing was sent to any session] {line}", False)
+        await state.front._speak(line, None)
+    else:
+        await say(f"[tell] Say this line once, exactly as it is, and nothing more. Send nothing: {line}")
+    return True
+
+
+def _tell_verdict(heard: str) -> str:
+    """handoffs.voice_verdict for the words just taken: "arm" only for the owner's own clean words."""
+    return handoffs.voice_verdict(lock_on=lock_level() != "off", owner=_start_owner_refusal() is None,
+                                  clean=_tell_clean(heard), echo=state.heard_own_words or ECHO.repeats_bot(heard))
+
+
+def _tell_made(src: handoffs.Source) -> str:
+    """Pointe's own name for a session, quoted (Handoffs.made): for what is said, posted outside the page, or sent to
+    another agent. Never a name an agent or a program with the daemon's token set."""
+    return HANDOFFS.made(src, [handoffs.source_of(s) for s in REGISTRY.sessions.values()])
+
+
+def _named_on_screen(request: Request, session: Session | None) -> None:
+    """A session (an agent) named on a screen or the phone: the owner's name for it, Pointe's own. One
+    named with the daemon's token alone never is."""
+    if session is not None and (handoffs_api.screen_of(request, PAGE_KEY) is not None
+                                or request.scope.get("state", {}).get("pointe_phone")):
+        HANDOFFS.owner_named(session.id, session.name)
+
+
+def _relay_name(session: Session) -> str:
+    """Pointe's own name for a session, as a relay's frame and read-back say it: unquoted."""
+    return _tell_made(handoffs.source_of(session)).replace('"', "")
+
+
+def _tell_clean(heard: str) -> bool:
+    """The words were not begun over Pointe's speech or in its tail (the send gate's window, _heard_now), or they came
+    in a push-to-talk press: a press is the user's own hand on this call's device."""
+    began = state.words_began_at or state.user_started_at
+    if PREFS.get("microphone") == "ptt" and state.ptt.opened_at and began and began >= state.ptt.opened_at:
+        return True
+    return not _heard_now(heard, typed=False).early
 
 
 async def _night_words(heard: str) -> bool:
@@ -10633,6 +10708,8 @@ async def rename_session(params: FunctionCallParams):
     if not error:
         target.named_by = "user"
         REGISTRY.save()
+        if _tell_verdict(state.last_utterance or "") == "arm":  # a voice the voice lock was sure is the owner's
+            HANDOFFS.owner_named(target.id, new_name)
     state.last_switch_at = time.time()
     if state.started_joined and state.started_joined[0] == target.id:  # "rename it again" is still the new one
         state.started_joined = (target.id, state.last_switch_at)
@@ -10922,8 +10999,8 @@ async def relay_reply(params: FunctionCallParams):
             await params.result_callback({"error": f"Not sent. Say exactly: It's about {words} words, too long to "
                                           "read out. Open Pointe on a screen and ask again."})
             return
-    body, cut = agent_relay.frame(source.name, text, said, depth + 1)
-    line, shown = agent_relay.read_back(source.name, target.name, text)
+    body, cut = agent_relay.frame(_relay_name(source), text, said, depth + 1)  # Pointe's names, never a token-set one
+    line, shown = agent_relay.read_back(_relay_name(source), _relay_name(target), text)
     state.pending_relay = (time.time(), {"source": source.id, "source_name": source.name, "target": target.id,
                                          "target_name": target.name, "text": text, "body": body, "depth": depth,
                                          "cut": cut, "line": line})
@@ -11335,6 +11412,43 @@ async def _follow(night: set[str]) -> None:
             reasons.setdefault(session.id, set()).add("hold")
     await FOLLOW.update(REGISTRY.sessions, reasons, call_up=state.conn is not None,
                         stores={"full": _NIGHT_WATCH, "approvals": _APPROVAL_WATCH}, feed=feed)
+    await _tell_follow()
+    for sid in REGISTRY.sessions:
+        HANDOFFS.note_joined(sid)
+    watched = HANDOFFS.watched()
+    for told in HANDOFFS.tick([handoffs.source_of(s) for s in REGISTRY.sessions.values() if s.id in watched],
+                              live_ids=set(REGISTRY.sessions)):
+        logger.info(f"tell: {told['title']}")
+
+
+async def _tell_follow() -> None:
+    """The follower follows exactly the sessions an armed tell is on (follow.Follower.want and drop)."""
+    want = {sid for sid in HANDOFFS.watched() if sid in REGISTRY.sessions}
+    for sid in want - _TELL_FOLLOWED:
+        if await FOLLOW.want(REGISTRY.sessions[sid]) is None:
+            _TELL_FOLLOWED.add(sid)
+    for sid in _TELL_FOLLOWED - want:
+        _TELL_FOLLOWED.discard(sid)
+        await FOLLOW.drop(sid)
+
+
+def _tell_end(event: dict) -> None:
+    """A followed turn ended: the outcome is on disk before this returns, and the inbox entry comes from there."""
+    session = REGISTRY.sessions.get(str(event.get("session_id") or "")) if isinstance(event, dict) else None
+    for told in HANDOFFS.end(event, asking=session is not None and _tell_asking(session)):
+        logger.info(f"tell: {told['title']}")
+
+
+def _tell_asking(session: Session) -> bool:
+    """Its turn ended on something for the user: a request, a prompt in its terminal, or a reply whose last line is a
+    question (told as one, and the watch stays)."""
+    if session.permission_id or session.blocked_on:
+        return True
+    last = _last_reply(session)
+    return handoffs.asks_user(last[0] if last else "")
+
+
+FOLLOW.listen(_tell_end)
 
 
 def _held_only_for_screens(session: Session) -> bool:
@@ -11398,7 +11512,8 @@ PEOPLE.labs_refusal = lambda: labs.refusal(PREFS, "people")  # inviting a person
 # Agent frameworks (docs/design/agents.md): each configured agent is a session of its kind while agents are on.
 AGENTS = agent_routes.install(app, SimpleNamespace(state_dir=STATE_DIR, registry=REGISTRY, join=lambda body: _join(body),
                                                    drop=lambda session: _drop(session), people=PEOPLE,
-                                                   vendors=lambda: _vendor_names(), switched=_agent_tools))
+                                                   vendors=lambda: _vendor_names(), switched=_agent_tools,
+                                                   added=lambda request, session: _named_on_screen(request, session)))
 # Sinks (sinks.py): ntfy, Telegram and webhook messages for what waits, while the user is away from this computer. They read
 # the store and never answer.
 SINKS = sinks.install(app, SimpleNamespace(reader=ATTENTION.reader(), prefs=PREFS, folder=STATE_DIR, at_mac=IDLE.at_mac,
@@ -11409,6 +11524,56 @@ presence.install(app, lambda: PRESENCE, lambda: PREFS)
 # Questions an agent asks through `pointe mcp` (asks.py): reported items, answered by words on a screen or by voice.
 ASKS = asks.install(app, SimpleNamespace(store=lambda: ATTENTION, token=lambda: TOKEN, said=lambda a: _ask_said(a),
                                          sessions=lambda: [s.name for s in REGISTRY.sessions.values()]))
+
+
+def _tell_source(ref: str) -> handoffs.Source | None:
+    """A session of this machine by its id, or by its registered name, which is unique (Registry.add). Never by the
+    name Pointe says it by: two sessions in one folder can share that."""
+    found = REGISTRY.sessions.get(ref) or next(
+        (s for s in REGISTRY.sessions.values() if s.name.lower() == ref.strip().lower()), None)
+    return handoffs.source_of(found) if found is not None and not found.machine else None
+
+
+def _tell_followable(session_id: str) -> str | None:
+    session = REGISTRY.sessions.get(session_id)
+    return follow.followable(session) if session is not None else follow.CANNOT_FOLLOW
+
+
+def _card_reply(session_id: str) -> tuple[str, int] | None:
+    session = REGISTRY.sessions.get(session_id)
+    last = _last_reply(session) if session is not None else None
+    return (last[0], max(last[1], RELAYS.depth(session.id, last[0]))) if last else None
+
+
+async def _card_relay(source: handoffs.Source, target: handoffs.Source, text: str, depth: int) -> tuple[bool, str]:
+    """"Send this to X" from a screen that showed all of the reply (api/handoffs.py checked it): the relay's own frame,
+    hop and same-text guard, as a spoken yes to its read-back would send it."""
+    src, to = REGISTRY.sessions.get(source.id), REGISTRY.sessions.get(target.id)
+    if src is None or to is None:
+        return False, "That session left the voice meanwhile."
+    if RELAYS.repeated(to.id, text):
+        return False, f"{to.name} got this same reply a few minutes ago."
+    shown, shown_to = (handoffs.source_of(s).shown or "a session" for s in (src, to))  # the sidebar's: the page's
+    made, made_to = (_relay_name(s) for s in (src, to))  # Pointe's own: for the other agent
+    body, cut = agent_relay.frame(made, text, f"none: the user tapped Send this to {made_to} on a Pointe screen",
+                                  depth + 1)
+    adapter = harnesses.of(to)
+    began, before = time.time(), _last_reply(to)
+    ok = await (adapter.send(to, body, relay_depth=depth + 1) if getattr(adapter, "framework", False) else deliver(to, body))
+    if not ok:
+        return False, _turned_down(to, began, body) or f"Not sent. It did not reach {to.name}."
+    RELAYS.note(to.id, text)
+    RELAYS.passed(to.id, depth + 1, before[0] if before else None)
+    LINES.add(voice_lines.RELAY, voice_lines.relay_done(shown, shown_to, cut))
+    _record(f"relay of {shown}'s reply", [to.name], "relay: the user tapped Send on a screen that showed all of it")
+    to.last_delegation_at = state.last_delegation_at = time.time()
+    return True, f"Sent {shown}'s reply to {shown_to}."
+
+
+handoffs_api.install(app, handoffs_api.Host(
+    handoffs=HANDOFFS, page_key=PAGE_KEY, source=_tell_source, followable=_tell_followable, made=_tell_made,
+    sendable=HANDOFFS.sendable,
+    changed=lambda: asyncio.get_running_loop().create_task(_tell_follow()), reply=_card_reply, relay=_card_relay))
 
 
 def _voice_mouth() -> str:
@@ -11510,6 +11675,7 @@ async def _join(body: dict) -> dict:
     # Claude Code's /pointe:voice runs inside a turn; a session Pointe started joins from a hook, before any turn
     session.joining = not session.channel_url and adapter.joins_mid_turn and not started and not body.get("attached")
     REGISTRY.add(session)
+    HANDOFFS.note_joined(session.id, time.time())  # when it joined: tells two of one name apart in Pointe's words
     _agent_tools(grow_only=True)
     if not getattr(adapter, "framework", False):  # an agent's folder is Pointe's own empty one: never offered for a start
         RECENT_FOLDERS.note(session.cwd)
@@ -11635,6 +11801,7 @@ async def register_remote(node_id: str, machine: str, entry: dict) -> Session | 
     # `joining`). One listed when its machine linked is not in a turn of its own: its next finished turn is news.
     session.joining = harnesses.get(harness).joins_mid_turn and entry.get("joining") is True
     REGISTRY.add(session)
+    HANDOFFS.note_joined(session.id, time.time())  # when it joined: tells two of one name apart in Pointe's words
     _agent_tools(grow_only=True)
     asyncio.create_task(_refresh_brief(session))
     logger.info(f"registered {session.name} on {machine} (pid {session.pid}, remote, {harness})")
@@ -12916,7 +13083,7 @@ async def _user_text(text: str) -> None:
         return
     if await _setting_words(text):  # "back to normal" typed in whisper mode, "be more concise", "speak faster"
         return
-    if (moved := handoff.intent(text, _client_machines(), {m.name for m in paired_machines()}, HUB.nodes.hub_id)) is not None:
+    if (moved := callmove.intent(text, _client_machines(), {m.name for m in paired_machines()}, HUB.nodes.hub_id)) is not None:
         await _handoff_by_voice(text, *moved)  # "call kite" typed moves the call too
         return
     if (wanted := mute.intent(text)) is not None and (wanted or state.mute):  # "talk again" typed works too
@@ -13172,6 +13339,7 @@ async def rename_by_click(request: Request):
     if not error:
         session.named_by = "user"
         REGISTRY.save()
+        _named_on_screen(request, session)  # the owner's own: a name the token set never is
     if error:
         raise HTTPException(status_code=409, detail=error)
     logger.info(f"renamed {body.get('name')} -> {new_name} (click)")
@@ -13331,6 +13499,7 @@ async def _status(request: Request) -> dict:
             "mac_idle_secs": None if (idle := IDLE.secs()) is None else round(idle, 1),
             "keep_awake": KEEP_AWAKE.status(),  # {on, why}: idle sleep held off for a call from another device
             "conflicts": ALARM.open(),
+            "armed": len(HANDOFFS.armed()),  # tell: how many watches, never which (the iPhone and the Mac menu)
             "briefing": _briefing_status(),
             "challenge": (state.challenge or state.last_challenge).status() if (state.challenge or state.last_challenge) else None,
             **labs.status(PREFS),  # Settings, Labs: meeting mode, people, challenge, each on or off
@@ -13380,7 +13549,7 @@ async def _status(request: Request) -> dict:
             **({"phone_listener_problems": list(REMOTE.problems.values())} if REMOTE.problems else {}),
             # Every way to reach this machine, for a paired client to learn (pair.routes_status); never to a page over TLS.
             "routes": _routes() if _shows_invite(request) else [],
-            "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
+            "sessions": [{"id": s.id, "name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
                           "working": _working(s), "waiting": bool(s.permission_id),
                           # An agent framework's session: a tap on it opens a direct conversation (direct.py).
                           **({"is_agent": True} if _is_agent(s) else {}),
@@ -13504,6 +13673,9 @@ def _attention(quiet: bool = False) -> list[dict]:
         items.append(alerts.hand_alert(m.id, m.hand.n, m.hand.line, m.hand.at))
     if alert := _briefing_alert():
         items.append(alert)
+    # what an armed tell told (handoffs.py): Pointe's fixed words, an existing kind, on its source's item by id
+    items.extend(HANDOFFS.entries({s.id: s.name for s in REGISTRY.sessions.values()},
+                                  {s.id: _tell_made(handoffs.source_of(s)) for s in REGISTRY.sessions.values()}))
     attention.sync(ATTENTION, items, REGISTRY.sessions.values())  # each entry gains its item: id, trust, action digest
     items.extend(ASKS.entries())  # agents' questions (asks.py): opened as items already, never through sync
     hushed = {s.name for s in REGISTRY.sessions.values() if _night_quiet(s)}  # a night shift's blockers wait for morning
@@ -13536,8 +13708,12 @@ async def attention_seen(request: Request):
     if any(a.get("id") == seen and (a.get("trust") == "held" or a.get("kind") == "permission") for a in now):
         raise HTTPException(status_code=409, detail="A request waiting for approval is answered with Approve or Deny, "
                                                     "or in its terminal; it cannot be dismissed.")
-    if not ASKS.dismiss_entry(seen, attention.tap_via(request)) and any(a.get("id") == seen for a in now):
-        state.attention_dismissed.add(seen)  # not an agent's question (dismissed there, and it hears so)
+    if seen.startswith("tell:") and handoffs_api.screen_of(request, PAGE_KEY) is None \
+            and not request.scope.get("state", {}).get("pointe_phone"):
+        return JSONResponse({"detail": "A watch's outcome is dismissed on a screen."}, status_code=403)
+    if not ASKS.dismiss_entry(seen, attention.tap_via(request)) and not HANDOFFS.dismiss(seen) \
+            and any(a.get("id") == seen for a in now):
+        state.attention_dismissed.add(seen)  # an agent's question hears it was dismissed; a tell's outcome is kept so
     return {"attention": _attention(quiet=_quiet_here(request))}
 
 
@@ -13965,6 +14141,7 @@ async def page():
             .replace("{{DIRECT}}", (here / "ui_direct.html").read_text())
             .replace("{{SINKS}}", (here / "ui_sinks.html").read_text())
             .replace("{{INBOX}}", (here / "ui_inbox.html").read_text())
+            .replace("{{HANDOFFS}}", (here / "ui_handoffs.html").read_text())
             .replace("{{LABS}}", (here / "ui_labs.html").read_text())
             .replace("{{ASKS}}", (here / "ui_asks.html").read_text()))
     return HTMLResponse(html, headers={"Content-Security-Policy": page_csp(html)})
@@ -15060,8 +15237,8 @@ async def _set_mute(on: bool, how: str) -> None:
 
 
 def _client_machines() -> list[dict]:
-    """The machines the device on the call holds, from its hello (handoff.machines cleans them)."""
-    return handoff.machines((getattr(state.call_client, "client", None) or {}).get("machines"))
+    """The machines the device on the call holds, from its hello (callmove.machines cleans them)."""
+    return callmove.machines((getattr(state.call_client, "client", None) or {}).get("machines"))
 
 
 async def _handoff_by_voice(heard: str, kind: str, machine: dict) -> None:
@@ -15069,7 +15246,7 @@ async def _handoff_by_voice(heard: str, kind: str, machine: dict) -> None:
     device hangs up after it was heard (it waits for the voice to finish)."""
     _remember("user", heard)
     state.last_utterance = heard
-    await _say_exactly(handoff.line(kind, machine["name"]), f"handoff {kind}")
+    await _say_exactly(callmove.line(kind, machine["name"]), f"handoff {kind}")
     sock = state.call_socket
     if kind == "move" and sock is not None:
         logger.info(f"handoff: the call moves to {machine['name']}")

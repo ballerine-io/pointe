@@ -194,7 +194,7 @@ def test_no_listener_trusts_forwarded_headers_or_writes_an_access_log():
     import ast
 
     configs = []
-    paths = sorted([*ROOT.glob("pointe/*.py"), *ROOT.glob("pointe/harnesses/*.py")])
+    paths = sorted([*ROOT.glob("pointe/*.py"), *ROOT.glob("pointe/harnesses/*.py"), *ROOT.glob("pointe/api/*.py")])
     assert len(paths) > 50, "the daemon's modules"
     for path in paths:
         for call in ast.walk(ast.parse(path.read_text())):

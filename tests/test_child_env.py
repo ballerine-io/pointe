@@ -20,7 +20,7 @@ from harnesses import claude_code  # noqa: E402
 
 # What the plugin runs: the daemon's modules (pointe/) and the harness adapters. bench/, evals/, tools/, apps/ios/ and apps/macos/
 # are run by a maintainer by hand and read their own keys.
-SHIPPED = sorted([*ROOT.glob("pointe/*.py"), *ROOT.glob("pointe/harnesses/*.py")])
+SHIPPED = sorted([*ROOT.glob("pointe/*.py"), *ROOT.glob("pointe/harnesses/*.py"), *ROOT.glob("pointe/api/*.py")])
 assert len(SHIPPED) > 50, "the daemon's modules"
 SPAWNS = {("subprocess", n) for n in ("run", "Popen", "call", "check_call", "check_output", "getoutput", "getstatusoutput")}
 SPAWNS |= {("asyncio", "create_subprocess_exec"), ("asyncio", "create_subprocess_shell")}

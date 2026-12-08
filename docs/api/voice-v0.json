@@ -5,6 +5,7 @@
   "addressed": "null",
   "agents": "object",
   "agents_setting": "object",
+  "armed": "number",
   "attach_pending": "null",
   "attention": "list",
   "beta": "bool",
@@ -602,6 +603,60 @@
    "path_params": [
     "name"
    ],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/handoffs",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/handoffs/cancel",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/handoffs/codes",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/handoffs/confirm",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/handoffs/drop",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/handoffs/tell",
+   "path_params": [],
    "query": {},
    "headers": {},
    "body": {},
@@ -1399,6 +1454,32 @@
      "required": false
     },
     "transcript": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/relay/card",
+   "path_params": [],
+   "query": {
+    "source": {
+     "required": false
+    }
+   },
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/relay/send",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "digest": {
      "required": false
     }
    }

@@ -319,7 +319,7 @@ def test_no_session_picks_its_adapter_by_name_alone():
     import re
 
     root = Path(__file__).resolve().parents[1]
-    modules = [*root.glob("pointe/*.py"), *root.glob("pointe/harnesses/*.py")]
+    modules = [*root.glob("pointe/*.py"), *root.glob("pointe/harnesses/*.py"), *root.glob("pointe/api/*.py")]
     assert len(modules) > 20
     for module in modules:
         assert not re.search(r"harnesses\.get\([^)]*\.harness\)", module.read_text()), module.name

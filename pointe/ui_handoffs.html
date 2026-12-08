@@ -1,0 +1,274 @@
+<!-- Tell on the home (handoffs.py, docs/features/handoffs.md). In Needs you: what an armed tell told, in Pointe's fixed
+     words (a line, never quoted as the session's own words), and a command line's proposal with Watch it and No (only a
+     screen arms one: its one-time code goes with the yes). Under it, Armed: each watch with Stop. A working session's row
+     has Tell me when done. A finished session's card has Send this to: the whole reply as it would go, what code found in
+     it, the target, and Send only once all of it was on screen; the send names the digest the card showed. Every word
+     from a session or a record goes in as text (el sets textContent), never as markup. A session is always named to
+     the Mac by its id (the status's `id`), never by its name: two sessions in one folder can be said by one name.
+     Served inside ui_inbox.html at its HANDOFFS mark; drawn from showInbox. -->
+<style>
+  .ib-card .ho-said { color: var(--text); font-size: 14px; line-height: 1.45; margin-top: 8px; overflow-wrap: anywhere; }
+  .ib-card.tell-failed .ib-head .state, .ib-card.tell-stuck .ib-head .state { color: var(--accent); font-weight: 600; }
+  .ib-card.tell-done .ib-head .state { color: var(--success-text); }
+  .ib-card.ho-proposal { border-style: dashed; }
+  .ib-card.ho-proposal .ib-head .nm { font-weight: 500; color: var(--muted); }
+  .ho-relay { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .ib-card.reported.tell > .ho-relay.ho-relay { grid-column: 1 / -1; }  /* the whole card's width, under its buttons */
+  .ho-relay .ho-of { font-size: 12.5px; color: var(--muted); }
+  .ho-relay .ib-exact { font: 13px/1.5 var(--font); max-height: 34vh; }
+  .ho-relay .ho-mark { display: block; height: 1px; }
+  .ho-targets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .ho-targets button { min-height: 34px; padding: 6px 12px; border-radius: 10px; border: 0; cursor: pointer; font: 500 13px var(--font);
+                       background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .ho-targets button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+  .ho-relay .ib-actions { margin-top: 12px; }
+  .ib-rows li .ho-act { margin-left: 10px; border: 0; background: none; cursor: pointer; padding: 4px 8px; border-radius: 8px;
+                        font: 500 12.5px var(--font); color: var(--muted); white-space: nowrap; }
+  .ib-rows li .ho-act:hover:not(:disabled) { background: var(--raised); color: var(--text); }
+  .ib-rows li .ho-act:disabled { opacity: .5; cursor: default; }
+  .ib-rows li .ho-on { cursor: default; color: var(--dim); }
+  .ib-rows li.ho-armed .what { color: var(--muted); }
+  .ib-rows li.working .what + .ho-act { margin-left: 6px; }
+  @media (max-width: 600px) { .ib-rows li { flex-wrap: wrap; } .ib-rows li .ho-act { margin-left: auto; } }
+</style>
+<script>
+  const HANDOFFS_COPY = {
+    armed: 'Armed', tellMe: 'Tell me', watching: 'Watching', tellMeWhenDone: 'Tell me when done', stop: 'Stop watching', since: 'since', until: 'until',
+    state: {done: 'Finished', failed: 'Stopped with an error', stuck: 'Stuck', not_done: 'Not done yet', asked: 'Asked you something',
+            expired: 'Stopped watching', unsure: 'Not sure', left: 'Left', canceled_outside: 'Watch stopped', set_aside: 'Set aside'},
+    hidden: n => `This reply had hidden characters; Pointe removed ${n}.`, pointe: 'Pointe', aSession: 'A session',
+    commandLine: 'A command line', asksToWatch: 'asks Pointe to watch',
+    proposalLine: n => `If you say yes, Pointe tells you when "${n}" finishes, stops with an error, or gets stuck. Nothing is watched yet.`,
+    watchIt: 'Watch it', no: 'No', sendThis: 'Send this to…', sendTo: 'Send to:', send: 'Send', dontSend: "Don't send",
+    replyOf: n => `${n}'s last reply, as it would go. It is that agent's words, not yours or Pointe's.`,
+    cut: n => `The first part goes: ${n} more characters are left out.`,
+    readAll: 'Scroll to the end of the reply: Send waits until all of it was on screen.',
+    noOther: 'No other session to send it to.', changed: 'That reply changed since it was shown. Look at it again.',
+    hearIt: 'Hear it', dismiss: 'Dismiss',
+  };
+  let hoData = null, hoAt = 0, hoCodes = {}, hoOpen = null, hoNote = null;
+  const hoBusy = new Set();
+
+  async function hoGet(path) {
+    try { const r = await fetch(path); return r.ok ? await r.json() : null; } catch (e) { return null; }
+  }
+  async function hoPost(path, body) {
+    try {
+      const r = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+      const data = await r.json().catch(() => ({}));
+      return {ok: r.ok, status: r.status, data, detail: r.ok ? '' : String(data.detail || '')};
+    } catch (e) { return {ok: false, status: 0, data: {}, detail: ''}; }
+  }
+  async function hoFetch() {
+    hoAt = Date.now();
+    const got = await hoGet('/voice/handoffs');
+    if (!got) return;
+    hoData = got;
+    hoCodes = (got.proposals || []).length ? (await hoGet('/voice/handoffs/codes')) || {} : {};
+    inboxShown = ''; render();
+  }
+  const hoRedraw = () => { inboxShown = ''; render(); };
+  const hoArmedOn = id => ((hoData && hoData.armed) || []).some(h => h.source === id);
+
+  // A command line's proposals, as Needs you items: nothing is armed until Watch it.
+  const hoItems = () => ((hoData && hoData.proposals) || []).filter(p => hoCodes[p.id])
+    .map(p => ({trust: 'proposal', key: 'h:' + p.id, x: {name: p.name, online: true}, p, at: p.at}));
+  // The outcomes, from the status's attention list (they ride an existing kind, marked `tell`).
+  // Each on its source's row by id; one whose session left keeps the name Pointe said it by, and is not online.
+  const hoOutcomes = s => {
+    const byId = new Map(((s && s.sessions) || []).map(x => [x.id, x]));
+    return ((s && s.attention) || []).filter(a => a.tell).map(a => ({trust: 'reported', key: 't:' + a.id, a, at: a.at || 0,
+      x: byId.get(a.tell.source) || {name: a.tell.source ? (a.tell.name || HANDOFFS_COPY.aSession) : HANDOFFS_COPY.pointe, online: false}}));
+  };
+
+  function hoHead(item, state, name, cls) {
+    const head = el('div', 'ib-head');
+    head.id = inboxId(item, 'head');
+    head.append(el('span', 'nm' + (cls ? ' ' + cls : ''), name), el('span', 'state', state));
+    const when = inboxAgo(item.at);
+    if (when) head.append(el('span', 'when', when));
+    return head;
+  }
+
+  // Pointe's own English sentence that carries a session's name: the line stays left to right, and only the name is
+  // isolated (<bdi>), so a Hebrew or Arabic name does not turn the sentence around ('.finished "חיובים"').
+  function hoNamed(cls, text, names) {
+    const d = el('div', cls), at = names.filter(Boolean).map(n => [n, text.indexOf(n)]).find(([, i]) => i >= 0);
+    d.dir = 'ltr';
+    if (!at) { d.textContent = text; return d; }
+    const [name, i] = at;
+    d.append(text.slice(0, i), el('bdi', '', name), text.slice(i + name.length));
+    return d;
+  }
+
+  // What a tell told. The line is Pointe's own sentence (handoffs.WORDS), shown as Pointe's, never as a quote.
+  function hoOutcomeCard(item, s) {
+    const a = item.a, x = item.x, end = a.tell.end, card = el('article', 'ib-card reported tell tell-' + end);
+    card.dataset.trust = 'reported'; card.dataset.item = a.id; card.dataset.tell = end;
+    const head = hoHead(item, HANDOFFS_COPY.state[end] || end, x.name);
+    card.setAttribute('aria-labelledby', head.id);
+    // the page's line names the session as the sidebar does; body and title are what a notification posts
+    card.append(head, hoNamed('ho-said', (a.tell && a.tell.line) || a.body || a.title || '', [a.tell && a.tell.name, x.name]));
+    const row = el('div', 'ib-actions'), busy = hoBusy.has(a.id) || inboxBusy.has(a.id);
+    const others = (s.sessions || []).filter(o => o.id && o.id !== x.id && !o.machine && o.online !== false);
+    // Send this to: only after an end the session's harness reported itself (follow's gate "send")
+    if (end === 'done' && a.tell.gate === 'send' && x.online !== false && others.length) {
+      const b = el('button', '', HANDOFFS_COPY.sendThis); b.type = 'button'; b.id = inboxId(item, 'send');
+      b.setAttribute('aria-expanded', String(!!hoOpen && hoOpen.item === a.id));
+      b.onclick = () => hoOpenCard(a.id, x.id);
+      row.append(b);
+    }
+    if (x.online !== false && end !== 'expired') {
+      const b = el('button', '', HANDOFFS_COPY.hearIt); b.type = 'button'; b.id = inboxId(item, 'talk'); b.disabled = busy;
+      b.setAttribute('aria-label', `${HANDOFFS_COPY.hearIt}: ${x.name}`);  // two cards' buttons, told apart by whose
+      b.title = `Talk to ${x.name}: starts a call with it in focus`;
+      b.onclick = () => inboxTalk(x.name);
+      row.append(b);
+    }
+    const d = el('button', 'quiet', HANDOFFS_COPY.dismiss); d.type = 'button'; d.disabled = busy; d.id = inboxId(item, 'dismiss');
+    d.setAttribute('aria-label', `${HANDOFFS_COPY.dismiss}: ${x.name}`);
+    d.onclick = () => { if (hoOpen && hoOpen.item === a.id) hoOpen = null; inboxDismiss(a.id); };
+    row.append(d);
+    card.append(row);
+    if (hoOpen && hoOpen.item === a.id) card.append(hoRelayPanel(item, others));
+    return card;
+  }
+
+  // Send this to: the whole reply as it would go, framed as that agent's words, what code found in it, a target, and
+  // Send only once all of it was on screen. The send names the digest this panel showed.
+  async function hoOpenCard(itemId, source) {
+    if (hoOpen && hoOpen.item === itemId) { hoOpen = null; hoRedraw(); return; }
+    hoOpen = {item: itemId, source, card: null, target: '', read: false, seen: {start: false, end: false}, why: ''};
+    hoRedraw();
+    const card = await hoGet('/voice/relay/card?source=' + encodeURIComponent(source));
+    if (!hoOpen || hoOpen.item !== itemId) return;
+    hoOpen.card = card; hoOpen.why = card ? '' : 'Its reply could not be read.';
+    hoRedraw();
+  }
+  function hoRelayPanel(item, others) {
+    const o = hoOpen, panel = el('div', 'ho-relay');
+    if (!o.card) { panel.append(el('div', 'ib-line' + (o.why ? ' err' : ''), o.why || 'Reading its reply…')); return panel; }
+    panel.append(hoNamed('ho-of', HANDOFFS_COPY.replyOf(o.card.source), [o.card.source]));
+    const box = el('div', 'ib-exact', o.card.text); box.tabIndex = 0;
+    box.setAttribute('aria-label', HANDOFFS_COPY.replyOf(o.card.source));
+    panel.append(box, el('div', 'ib-line', `It is ${o.card.describe}.`));
+    if (o.card.hidden) panel.append(el('div', 'ib-line warn ho-hidden', HANDOFFS_COPY.hidden(o.card.hidden)));
+    if (o.card.cut) panel.append(el('div', 'ib-line warn', HANDOFFS_COPY.cut(o.card.cut)));
+    const targets = el('div', 'ho-targets');
+    targets.append(el('span', '', HANDOFFS_COPY.sendTo));
+    for (const t of others) {
+      const b = el('button', '', t.name); b.type = 'button'; b.setAttribute('aria-pressed', String(o.target === t.id));
+      b.dataset.session = t.id;
+      b.onclick = () => { o.target = t.id; o.targetName = t.name; hoRedraw(); };
+      targets.append(b);
+    }
+    if (!others.length) targets.append(el('span', '', HANDOFFS_COPY.noOther));
+    panel.append(targets);
+    const more = el('div', 'ib-line warn', HANDOFFS_COPY.readAll); more.hidden = true;
+    const row = el('div', 'ib-actions');
+    const send = el('button', 'allow', o.target ? `${HANDOFFS_COPY.send} to ${o.targetName}` : HANDOFFS_COPY.send);
+    send.type = 'button'; send.id = inboxId(item, 'relay-send');
+    const no = el('button', 'quiet', HANDOFFS_COPY.dontSend); no.type = 'button';
+    no.onclick = () => { hoOpen = null; hoRedraw(); };
+    const gate = () => { send.disabled = !o.target || !o.read || hoBusy.has('relay'); more.hidden = o.read; };
+    send.onclick = () => hoSend(o);
+    row.append(no, send);
+    if (o.note) panel.append(el('div', 'ib-line err', o.note));
+    panel.append(more, row);
+    // All of it on screen: a mark at the reply's start and one at its end must each have been in view, inside the box
+    // and inside the window (an IntersectionObserver clips by both), not merely scrolled to while the box was away.
+    const start = el('span', 'ho-mark'), end = el('span', 'ho-mark');
+    box.prepend(start); box.append(end);
+    const seen = new IntersectionObserver(entries => {
+      for (const e of entries) if (e.isIntersecting) o.seen[e.target === start ? 'start' : 'end'] = true;
+      if (o.seen.start && o.seen.end && !o.read) { o.read = true; gate(); }
+    }, {threshold: 1});
+    seen.observe(start); seen.observe(end);
+    gate();
+    return panel;
+  }
+  async function hoSend(o) {
+    if (hoBusy.has('relay')) return;
+    if (!o.card || !o.target || !o.read) return;
+    hoBusy.add('relay'); hoRedraw();
+    const r = await hoPost('/voice/relay/send', {source: o.source, target: o.target, digest: o.card.digest});
+    hoBusy.delete('relay');
+    if (r.ok) { hoOpen = null; sayProblem(r.data.say || 'Sent.', 8, true); }
+    else o.note = r.status === 409 && r.detail.startsWith('That reply changed') ? HANDOFFS_COPY.changed
+                  : (r.detail || NOT_REACHED);
+    hoRedraw();
+  }
+
+  function hoProposalCard(item) {
+    const p = item.p, card = el('article', 'ib-card reported ho-proposal');
+    card.dataset.trust = 'proposal'; card.dataset.proposal = p.id;
+    const head = hoHead(item, `${HANDOFFS_COPY.asksToWatch} ${p.name}`, HANDOFFS_COPY.commandLine);
+    card.setAttribute('aria-labelledby', head.id);
+    card.append(head, el('div', 'ho-said', HANDOFFS_COPY.proposalLine(p.name)));
+    if (hoNote && hoNote.id === p.id) card.append(el('div', 'ib-line err', hoNote.text));
+    const row = el('div', 'ib-actions'), busy = hoBusy.has(p.id);
+    const yes = el('button', 'allow', HANDOFFS_COPY.watchIt); yes.type = 'button'; yes.disabled = busy; yes.id = inboxId(item, 'watch');
+    yes.setAttribute('aria-label', `${HANDOFFS_COPY.watchIt}: ${p.name}`);
+    yes.onclick = () => hoAnswer(p, true);
+    const no = el('button', 'quiet', HANDOFFS_COPY.no); no.type = 'button'; no.disabled = busy; no.id = inboxId(item, 'no');
+    no.setAttribute('aria-label', `${HANDOFFS_COPY.no}: ${p.name}`);
+    no.onclick = () => hoAnswer(p, false);
+    row.append(yes, no);
+    card.append(row);
+    return card;
+  }
+  async function hoAnswer(p, yes) {
+    hoBusy.add(p.id); hoRedraw();
+    const r = yes ? await hoPost('/voice/handoffs/confirm', {id: p.id, code: hoCodes[p.id] || ''})
+                  : await hoPost('/voice/handoffs/drop', {id: p.id});
+    hoBusy.delete(p.id);
+    hoNote = r.ok ? null : {id: p.id, text: r.detail || NOT_REACHED};
+    if (r.ok && yes && r.data.say) sayProblem(r.data.say, 8, true);
+    hoFetch();
+  }
+
+  // A working session's row: arm a tell from this screen.
+  function hoTellButton(x) {
+    if (x.machine || !x.id) return null;
+    if (hoArmedOn(x.id)) return el('span', 'ho-act ho-on', HANDOFFS_COPY.watching);
+    const b = el('button', 'ho-act', HANDOFFS_COPY.tellMeWhenDone); b.type = 'button'; b.disabled = hoBusy.has('arm:' + x.id);
+    b.id = 'ho-tell-' + x.id.replace(/[^\w-]/g, '_');
+    b.setAttribute('aria-label', `${HANDOFFS_COPY.tellMeWhenDone}: ${x.name}`);
+    b.onclick = () => hoArm(x.id);
+    return b;
+  }
+  async function hoArm(id) {
+    hoBusy.add('arm:' + id); hoRedraw();
+    const r = await hoPost('/voice/handoffs/tell', {id});
+    hoBusy.delete('arm:' + id);
+    if (r.ok) sayProblem(r.data.say, 8, true); else sayProblem(r.detail || NOT_REACHED);
+    hoFetch();
+  }
+  async function hoStop(h) {
+    hoBusy.add(h.id); hoRedraw();
+    const r = await hoPost('/voice/handoffs/cancel', {id: h.id});
+    hoBusy.delete(h.id);
+    if (!r.ok) sayProblem(r.detail || NOT_REACHED);
+    hoFetch();
+  }
+
+  // Armed: each watch, since when and until when, and Stop.
+  function hoArmedSection() {
+    const armed = (hoData && hoData.armed) || [];
+    if (!armed.length) return null;
+    const list = el('ul', 'ib-rows');
+    list.append(...armed.map(h => {
+      const li = el('li', 'ho-armed');
+      li.append(el('span', 'nm', h.name),
+                el('span', 'what', `${HANDOFFS_COPY.tellMe} · ${HANDOFFS_COPY.since} ${hhmm(h.armed_at)} · ${HANDOFFS_COPY.until} ${hhmm(h.expires_at)}`));
+      const stop = el('button', 'ho-act', HANDOFFS_COPY.stop); stop.type = 'button'; stop.disabled = hoBusy.has(h.id);
+      stop.id = 'ho-stop-' + h.id; stop.setAttribute('aria-label', `${HANDOFFS_COPY.stop}: ${h.name}`);
+      stop.onclick = () => hoStop(h);
+      li.append(stop);
+      return li;
+    }));
+    return inboxSection(HANDOFFS_COPY.armed, armed.length, [list]);
+  }
+  const hoKey = () => [hoData, Object.keys(hoCodes), hoOpen && [hoOpen.item, !!hoOpen.card, hoOpen.target, hoOpen.note, hoOpen.why],
+                       [...hoBusy], hoNote];
+</script>

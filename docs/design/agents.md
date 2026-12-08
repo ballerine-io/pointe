@@ -116,8 +116,10 @@ waits for an agent. The reply is written to the mirror as a finished turn when i
 1. The daemon, not the model, picks the source (the session named first, else the one whose reply was heard last) and
    the target from the user's words, and takes the source's last finished reply **verbatim** from its record.
 2. It reads it back, and nothing is sent yet. A reply of 40 words or fewer is said whole ("Send hermes's last reply
-   to openclaw? It says: …"). A longer one: its length and first words are said ("It is about 900 words, all on your
-   screen. It begins: …"), and the whole text that would go is on the screens while the yes still sends it. Over the
+   to openclaw? It says: …"). A longer one: its length, what code finds in it (`agent_relay.describe`: commands, links,
+   file paths, words that ask for an approval, counted and never quoted) and its first words are said ("It is about
+   900 words, with 3 commands and a link, all on your screen. It begins: …"), and the whole text that would go is on
+   the screens while the yes still sends it. Over the
    8,000-character cap the read-back says how many characters are left out. A reply too long to say whole needs a
    live screen (one that reported within 30 s, `presence.py`, the signal the hold uses) and no drive mode: otherwise
    nothing is sent and the voice says "It's about N words, too long to read out. Open Pointe on a screen and ask

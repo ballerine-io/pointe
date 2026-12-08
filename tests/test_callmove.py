@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pointe"))
-import handoff  # noqa: E402
+import callmove  # noqa: E402
 
 PHONE = [{"id": "m1", "name": "studio"}, {"id": "m2", "name": "kite"}, {"id": "m3", "name": "avi-box"}]
 
@@ -15,40 +15,40 @@ PHONE = [{"id": "m1", "name": "studio"}, {"id": "m2", "name": "kite"}, {"id": "m
 def test_call_names_a_machine_the_client_holds_and_moves_the_call_there():
     for said in ("call kite", "Call kite.", "move the call to kite", "please hand me over to kite", "take me to kite",
                  "move me to Kite"):
-        assert handoff.intent(said, PHONE, linked=set(), here="m1") == ("move", {"id": "m2", "name": "kite"}), said
-    assert handoff.intent("call avi box", PHONE, linked=set(), here="m1") == ("move", {"id": "m3", "name": "avi-box"})
+        assert callmove.intent(said, PHONE, linked=set(), here="m1") == ("move", {"id": "m2", "name": "kite"}), said
+    assert callmove.intent("call avi box", PHONE, linked=set(), here="m1") == ("move", {"id": "m3", "name": "avi-box"})
 
 
 def test_go_to_a_machine_this_voice_links_keeps_meaning_its_session():
-    assert handoff.intent("go to kite", PHONE, linked={"kite"}, here="m1") is None
-    assert handoff.intent("switch to kite", PHONE, linked=set(), here="m1") == ("move", {"id": "m2", "name": "kite"})
-    assert handoff.intent("call kite", PHONE, linked={"kite"}, here="m1")[0] == "move", "call always means the call"
+    assert callmove.intent("go to kite", PHONE, linked={"kite"}, here="m1") is None
+    assert callmove.intent("switch to kite", PHONE, linked=set(), here="m1") == ("move", {"id": "m2", "name": "kite"})
+    assert callmove.intent("call kite", PHONE, linked={"kite"}, here="m1")[0] == "move", "call always means the call"
 
 
 def test_the_machine_already_on_the_call_and_one_the_client_does_not_hold():
-    assert handoff.intent("call studio", PHONE, linked=set(), here="m1") == ("here", {"id": "m1", "name": "studio"})
-    assert handoff.intent("call devbox", PHONE, linked={"devbox"}, here="m1") == ("unpaired", {"id": "", "name": "devbox"})
-    assert handoff.intent("call devbox", PHONE, linked=set(), here="m1") is None, "not a machine anyone knows: not ours"
+    assert callmove.intent("call studio", PHONE, linked=set(), here="m1") == ("here", {"id": "m1", "name": "studio"})
+    assert callmove.intent("call devbox", PHONE, linked={"devbox"}, here="m1") == ("unpaired", {"id": "", "name": "devbox"})
+    assert callmove.intent("call devbox", PHONE, linked=set(), here="m1") is None, "not a machine anyone knows: not ours"
 
 
 def test_words_that_only_mention_a_machine_or_come_from_an_older_client_move_nothing():
     for said in ("tell kite to pull", "what's on kite", "fix the kite config", "call the tests on kite", "recall kite"):
-        assert handoff.intent(said, PHONE, linked=set(), here="m1") is None, said
-    assert handoff.intent("call kite", [], linked=set(), here="m1") is None
+        assert callmove.intent(said, PHONE, linked=set(), here="m1") is None, said
+    assert callmove.intent("call kite", [], linked=set(), here="m1") is None
 
 
 def test_what_it_says():
-    assert handoff.line("move", "kite") == "Moving you to kite."
-    assert handoff.line("here", "studio") == "You're on studio already."
-    assert handoff.line("unpaired", "devbox") == "This phone is not paired with devbox. Add it in Machines, on the phone."
+    assert callmove.line("move", "kite") == "Moving you to kite."
+    assert callmove.line("here", "studio") == "You're on studio already."
+    assert callmove.line("unpaired", "devbox") == "This phone is not paired with devbox. Add it in Machines, on the phone."
 
 
 def test_the_hello_list_is_cleaned_before_it_is_used():
     raw = [{"id": "m2", "name": "kite"}, {"id": "../x", "name": "a" * 500}, "junk", {"name": "no-id"}] + [{"id": f"x{i}", "name": f"n{i}"} for i in range(40)]
-    got = handoff.machines(raw)
-    assert got[0] == {"id": "m2", "name": "kite"} and len(got) <= handoff.MAX_MACHINES
+    got = callmove.machines(raw)
+    assert got[0] == {"id": "m2", "name": "kite"} and len(got) <= callmove.MAX_MACHINES
     assert all(len(m["name"]) <= 60 and m["id"] != "../x" for m in got)
-    assert handoff.machines(None) == [] and handoff.machines("kite") == []
+    assert callmove.machines(None) == [] and callmove.machines("kite") == []
 
 
 # ---------- on a call (the daemon) ----------

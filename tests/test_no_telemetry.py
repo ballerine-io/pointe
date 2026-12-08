@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ORT_BACKED = ("onnxruntime", "sherpa_onnx", "kokoro_onnx", "faster_whisper")
 ORT_NAMES = re.compile(r"\b(onnxruntime|sherpa_onnx|kokoro_onnx|faster_whisper|pipecat\.audio\.vad\.silero|"
                        r"pipecat\.services\.kokoro|pipecat\.services\.whisper)\b")
-MODULES = sorted([*ROOT.glob("pointe/*.py"), *ROOT.glob("pointe/harnesses/*.py"), *ROOT.glob("bench/*.py")])
+MODULES = sorted([*ROOT.glob("pointe/*.py"), *ROOT.glob("pointe/harnesses/*.py"), *ROOT.glob("pointe/api/*.py"), *ROOT.glob("bench/*.py")])
 assert len(MODULES) > 50, "the globs above must find the daemon's modules"
 
 # Run in a fresh interpreter without the variable: a finder records any ORT-backed import made while it is unset, then

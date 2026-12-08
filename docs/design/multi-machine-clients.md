@@ -379,7 +379,7 @@ Sizes: S under a day, M one to three days, L three to seven, XL more.
   kite" switch; an approval on each machine arrives as one notification and is answered from it; a machine with
   Twingate off shows "not reachable … Twingate" and the other still calls.
 - Tests: `tests/test_machine_identity.py` (the pairing answer and the status carry the id; a node session's `origin`
-  is the same on the hub and on the node's own status); `tests/test_handoff.py` ("call kite" with kite listed gives
+  is the same on the hub and on the node's own status); `tests/test_callmove.py` ("call kite" with kite listed gives
   the handoff, unlisted gives the sentence, "go to kite" with kite linked keeps today's switch); `tests/test_routes.py`
   (adding a route keeps the certificate and the other listeners; an old `remote.json` reads as one route; `--public`
   says so; status `routes`); `tests/test_service.py` (the unit has no key in its environment). PointeKit unit tests:
@@ -492,7 +492,7 @@ Open:
   `id:<machine id>`, else `fp:<fingerprint>`); the item an older app kept is read the old way and replaced once saved
   again. Listing reads each item's data by its persistent reference. The bar over the call and the list (route and
   state, checked every 15 s), tap to move the call, Remove, Face ID to add a second machine; learnt routes, tried in
-  order when the one in use does not connect; "call kite" (`handoff.py`, typed too); alerts merged by `origin` and
+  order when the one in use does not connect; "call kite" (`callmove.py`, typed too); alerts merged by `origin` and
   answered through the machine that runs the session, each machine's own "Approve from notifications" deciding.
   CI runs the app unsigned, where the Simulator's Keychain keeps nothing: the UI tests use `POINTE_MEMORY_VAULT=1`
   (Debug only), so the real Keychain path for several items is proven by unit tests on its logic, not on a device.
