@@ -629,7 +629,11 @@ def test_the_conversations_ears_are_finalised_when_a_meeting_takes_the_microphon
     async def send(message):
         sent.append(message)
 
-    gate = d.PttGate(SimpleNamespace(_websocket=SimpleNamespace(send=send)))
+    from pipecat.services.soniox.stt import SonioxSTTService
+
+    stt = SonioxSTTService.__new__(SonioxSTTService)  # no key, no connection: only its socket is used
+    stt._websocket = SimpleNamespace(send=send)
+    gate = d.PttGate(stt)
     asyncio.run(gate.tick(T0))
     d.state.meeting = SimpleNamespace(ending=False)
     asyncio.run(gate.tick(T0 + 0.1))
