@@ -68,3 +68,24 @@ def test_a_plain_reply_still_goes_after_the_yes(d, coding, tmp_path):  # noqa: F
         return await _relay(d, "yes")
 
     assert asyncio.run(scenario())["sent_to"] == ["shop"]
+
+
+KEY = "kite4412otterpass"
+WITH_KEY = f"Set SHOP_API_TOKEN={KEY} in the shop's env, then rerun the export."
+
+
+def test_a_secret_in_a_relayed_reply_is_masked_in_the_read_back_and_in_what_goes(d, coding, tmp_path):  # noqa: F811
+    """readout.mask, the one credential rule the voice, the alerts and the screens share, also on what a relay carries:
+    the yes approves exactly what goes, and no key reaches another agent."""
+    _pair(d, tmp_path, WITH_KEY)
+
+    async def scenario():
+        first = await _relay(d, "send billing's reply to shop")
+        return first, await _relay(d, "yes")
+
+    first, second = asyncio.run(scenario())
+    assert KEY not in first["confirm_first"] and d.readout.MASK in first["confirm_first"], first
+    assert second["sent_to"] == ["shop"], second
+    (name, body), = coding
+    assert KEY not in body and d.readout.MASK in body, body
+    assert not any(KEY in x["line"] for x in d.LINES.view())

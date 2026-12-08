@@ -144,6 +144,9 @@ waits for an agent. The reply is written to the mirror as a finished turn when i
    approval the target accepts only typed in its terminal, is refused by the rule every send to a session follows
    (`typed_approval_refusal`), before the read-back and again at the yes: "Not sent to shop: billing's reply speaks
    for your yes, and Pointe never passes a yes on."
+7. **No secret is passed on.** The reply is masked by `readout.mask`, the one credential rule the voice, the alerts
+   and the screens share, before the read-back: what the user hears and sees is what goes, with each key, token or
+   password shown as `••••••`.
 
 A code guard in `_send` refuses a `send_to_claude_code` whose message carries a run of another session's last reply
 (eight words or more in a row) to a different session, and refuses a send when the user's words ask for a relay

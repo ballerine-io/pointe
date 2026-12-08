@@ -11212,7 +11212,8 @@ async def relay_reply(params: FunctionCallParams):
     if not last:
         await params.result_callback({"error": f"Not sent: {source.name} has no finished reply to pass on yet."})
         return
-    text, depth = last[0], max(last[1], RELAYS.depth(source.id, last[0]))
+    # Masked as everything Pointe says or shows (readout.mask): the read-back and what goes are the same text.
+    text, depth = readout.mask(last[0]), max(last[1], RELAYS.depth(source.id, last[0]))
     if depth >= agent_relay.MAX_HOPS:
         await params.result_callback({"error": f"Not sent: that reply has already been passed between agents "
                                       f"{depth} times. Say that, and that the user can tell {target.name} in their own words."})
