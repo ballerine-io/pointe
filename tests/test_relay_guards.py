@@ -9,6 +9,8 @@ import stat
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_relay  # noqa: E402
@@ -186,3 +188,27 @@ def test_a_send_with_a_few_of_its_words_or_the_targets_own_reply_is_not_a_relay(
     open_gates(d, monkeypatch, "tell shop to update its totals")
     assert d._relay_refusal("Round each line to cents before the total, as billing does.", shop) is None, "7 words"
     assert d._relay_refusal("You said the shop totals now add each line as the cart shows it; keep that.", shop) is None
+
+
+@pytest.mark.parametrize("typed", [False, True], ids=["spoken", "typed-on-a-screen"])
+def test_a_relay_to_a_session_on_another_machine_is_refused_with_one_line(d, coding, tmp_path, typed):  # noqa: F811
+    """Until relays across machines are decided they are refused, said or typed on a screen alike, before any
+    read-back, with one line the voice says and the screens show."""
+    _pair(d, tmp_path, BILLING_SAYS, machine="devbox")
+    result = asyncio.run(_relay(d, "send billing's reply to shop", typed=typed))
+    line = voice_lines.relay_other_machine("shop", "devbox")
+    assert line == "Not sent: shop is on devbox, and relays to or from another machine aren't supported yet."
+    assert result == {"error": f"Not sent. Say exactly: {line}"}, result
+    assert d.state.pending_relay is None and coding == []
+    assert _relay_lines(d) == [line]
+
+
+def test_a_relay_from_a_session_on_another_machine_is_refused_with_the_same_line(d, coding, tmp_path):  # noqa: F811
+    add(d, "b1", "billing", machine="devbox",
+        transcript=_record(tmp_path / "b1.jsonl", _user("check it"), _final(BILLING_SAYS)))
+    add(d, "s1", "shop", transcript=_record(tmp_path / "s1.jsonl"))
+    d._agent_tools()
+    result = asyncio.run(_relay(d, "send billing's reply to shop"))
+    line = voice_lines.relay_other_machine("billing", "devbox")
+    assert result == {"error": f"Not sent. Say exactly: {line}"}, result
+    assert d.state.pending_relay is None and coding == []
