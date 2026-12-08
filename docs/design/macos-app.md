@@ -238,7 +238,8 @@ keyboard path.
 - **Notifications** (`UNUserNotificationCenter`). One category per kind the daemon names. A permission request has Deny
   first, then Approve only when the daemon marked it `approvable` (the request can be read out and "Approve from
   notifications" is on). The text is the daemon's `title` and `body`: the read-out form, never the full request. The
-  action posts `/voice/approve` with `via: "notification"` and the request's id; the daemon checks it again. Posted only
+  action posts `/voice/approve` with `via: "notification"`, the request's id and its action digest; the daemon checks
+  both again. Posted only
   while the window is not the key window; withdrawn when the item is answered. Approve carries
   `.authenticationRequired`, so a locked Mac asks to unlock first.
 - **Approve needs you.** In the window, Approve asks `LAContext.evaluatePolicy(.deviceOwnerAuthentication)`: Touch ID,

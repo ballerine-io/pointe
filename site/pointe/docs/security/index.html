@@ -1507,7 +1507,9 @@ uses.</p>
 <p><strong>Approve needs Face ID</strong> or the passcode in the app; deny never does. One opt-in exception: with "Approve from notifications"
   on (<code>alerts.watch_approve</code>, off by default; the app asks for Face ID to turn it on), a notification's Approve needs an
   unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead. The daemon accepts it (<code>via: "notification"</code>) only for a request it can
-  read out, bound to that request's id (<code>pointe/alerts.py</code>).</p>
+  read out, bound to that request's id and the action digest the notification was posted with (<code>pointe/alerts.py</code>):
+  one that names no digest, or another request's, is refused, and a notification for a request with no digest offers
+  Deny only.</p>
 </li>
 <li>
 <p><strong>What Face ID protects, and what it does not.</strong> Every Face ID or passcode check in the app (Approve; starting,

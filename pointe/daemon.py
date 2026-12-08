@@ -12304,7 +12304,9 @@ async def approve(request: Request):
     if decision == "allow" and not approvals.recorded(ATTENTION, session, request_id):
         raise HTTPException(status_code=409, detail=CANT_CONFIRM)  # what a tap approves is bound to that record
     notified = p.get("via") == "notification"  # an action on a notification: the phone could not ask for Face ID
-    if notified and decision == "allow" and not (PREFS.get("alerts.watch_approve") and alerts.approvable(session.id, request_id)):
+    # A notification's Approve names the digest of the request it was posted for (the status entry's), as a card does
+    if notified and decision == "allow" and not (PREFS.get("alerts.watch_approve") and alerts.approvable(session.id, request_id)
+                                                 and p.get("action_digest")):
         raise HTTPException(status_code=403, detail="approve this one in the app or on the page")
     if approvals.shows_another_action(ATTENTION, session, request_id, p.get("action_digest")):
         raise HTTPException(status_code=409, detail="that request changed: look at it again before you answer")

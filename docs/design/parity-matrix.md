@@ -150,10 +150,10 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Approve asks that it is you: Face ID on the phone, Touch ID or the password on the Mac <br>`approve.owner` | n/a | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:1345` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:1345` | n/a |
 | How many more requests wait <br>`approve.more` | yes `ui.html:3022` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:838` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:838` | yes (the page) |
 | A request whose machine went offline says it is back in its terminal <br>`approve.offline` | yes `ui.html:2281` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2409` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2409` | yes (the page) |
-| A notification when a session needs you and you are not looking <br>`alerts.notify` | yes `ui.html:6057` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:213` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:213` | yes (the page) |
+| A notification when a session needs you and you are not looking <br>`alerts.notify` | yes `ui.html:6057` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:237` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:237` | yes (the page) |
 | Approve from notifications, as a setting <br>`alerts.approve` | yes `ui.html:1752` | yes `apps/PointeKit/Sources/PointeUI/API.swift:471` | yes `apps/PointeKit/Sources/PointeUI/API.swift:471` | yes (the page) |
-| Deny and Approve on the notification itself <br>`alerts.actions` | n/a | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:277` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:277` | n/a |
-| An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:6059` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:395` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:395` | yes (the page) |
+| Deny and Approve on the notification itself <br>`alerts.actions` | n/a | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:301` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:301` | n/a |
+| An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:6059` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:415` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:415` | yes (the page) |
 | ntfy, Telegram and webhook messages while you are away from the computer <br>`alerts.sinks` | yes `ui_sinks.html:14` | n/a | n/a | yes (the page) |
 | Alerts keep arriving while the app is in the background <br>`alerts.background` | n/a | yes `apps/ios/Pointe/PointeApp.swift:17` | yes `apps/macos/PointeMac/PointeMacApp.swift:24` | n/a |
 

@@ -173,7 +173,9 @@ an <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">age
 <li>
 <p><strong>Approve from a notification</strong> is offered only when the setting is on and the request is one Pointe can read out:
   exactly what a spoken yes could approve. It needs an unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead of Face ID. The
-  daemon accepts it (<code>via: "notification"</code>) only for that request's id. Anything else needs the app (Face ID) or the page.</p>
+  daemon accepts it (<code>via: "notification"</code>) only for that request's id and the action digest the notification carries
+  (the status entry's, sent back with the action): a changed request, or none named, is refused. A request with no
+  digest gets Deny only. Anything else needs the app (Face ID) or the page.</p>
 </li>
 <li>
 <p><strong>Deny</strong> is always offered for a permission, and is the first action.</p>

@@ -204,7 +204,7 @@ final class PairedMachinesTests: XCTestCase {
 
     private func attention(_ id: String, origin: String?, session: String = "shop", title: String = "shop needs approval") -> API.Attention {
         API.Attention(id: id, kind: "permission", text: nil, session: session, request_id: "r1", title: title, body: "run: npm test",
-                      approvable: true, quiet: false, origin: origin)
+                      approvable: true, quiet: false, origin: origin, action_digest: "d1")
     }
 
     /// A cold background wake checks the current machine alone, then the others: an id that changed between the two

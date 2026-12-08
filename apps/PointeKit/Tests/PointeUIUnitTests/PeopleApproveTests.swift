@@ -168,7 +168,7 @@ final class PeopleApproveTests: XCTestCase {
     private func attention(_ session: String) -> API.Attention {
         try! JSONDecoder().decode(API.Attention.self, from: Data("""
         {"id": "permission:9f2c41aa", "kind": "permission", "session": "\(session)", "request_id": "9f2c41aa",
-         "title": "\(session) needs approval", "body": "run: npm test", "approvable": true}
+         "title": "\(session) needs approval", "body": "run: npm test", "approvable": true, "action_digest": "d1"}
         """.utf8))
     }
 

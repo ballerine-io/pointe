@@ -168,7 +168,9 @@ def test_approve_from_a_notification_works_for_a_readable_request_once_the_setti
     client, posts = two
     assert client.post("/voice/prefs", json={"alerts.watch_approve": True}).status_code == 200
     ask(client, "a1b2c3d4", "Bash", "Push", {"command": "git push origin dev"})
-    assert notify_approve(client, "a1b2c3d4").status_code == 200
+    r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "allow",
+                                            "via": "notification", "action_digest": the_permission(client)["action_digest"]})
+    assert r.status_code == 200
     assert verdicts(posts) == [{"request_id": "a1b2c3d4", "behavior": "allow"}]
 
 
@@ -396,3 +398,25 @@ def test_an_approve_is_refused_when_pointe_could_not_record_what_it_approves(d, 
     assert verdicts(posts) == []
     r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "deny"})
     assert r.status_code == 200 and [v["behavior"] for v in verdicts(posts)] == ["deny"]
+
+
+
+def test_a_notification_approve_names_the_digest_of_the_request_it_was_posted_for(d, two):  # noqa: F811
+    client, posts = two
+    d.PREFS.update({"alerts.watch_approve": True})
+    ask(client, "a1b2c3d4", "Bash", "Push", {"command": "git push origin dev"})
+    digest = the_permission(client)["action_digest"]
+    assert digest  # the notification is posted from this entry, digest and all
+    assert notify_approve(client, "a1b2c3d4").status_code == 403  # no digest: approve it in the app
+    r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "allow",
+                                            "via": "notification", "action_digest": "f" * 64})
+    assert r.status_code == 409 and verdicts(posts) == []
+    r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "allow",
+                                            "via": "notification", "action_digest": digest})
+    assert r.status_code == 200 and verdicts(posts) == [{"request_id": "a1b2c3d4", "behavior": "allow"}]
+
+
+def test_a_notification_deny_needs_no_digest(d, two):  # noqa: F811
+    client, posts = two
+    ask(client, "a1b2c3d4", "Bash", "Push", {"command": "git push origin dev"})
+    assert notify_approve(client, "a1b2c3d4", "deny").status_code == 200
