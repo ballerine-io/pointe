@@ -199,9 +199,10 @@ The rules are in `pointe/scale.py` and the tests in `tests/test_fleet_scale.py`.
 measured them ([bench/fleet/RESULTS.md](../../bench/fleet/RESULTS.md)); `POINTE_FLEET=off` turns them off. Up to twelve
 sessions they change nothing.
 
-**Tiers.** Every session is in one tier at a time. In focus: the active session, the thread, sessions that wait on the
+**Tiers.** Every session is in one tier at a time (`scale.STATES`, and the `tiers` of
+`/voice/context`; "foreground" since the user's Focus came, "focus" before). In the foreground: the active session, the thread, sessions that wait on the
 user, urgent ones, sessions sent to with no report yet, and sessions named or asked about in the last ten minutes;
-twelve at most. An event puts a session in focus, never a model's choice. Background: the rest. Quiet: a background
+twelve at most. An event puts a session in the foreground, never a model's choice. Background: the rest. Quiet: a background
 session the person marked ("keep tide quiet", lifted by "stop keeping tide quiet"), and by default every one past the
 twenty most recent on its machine. Recent is by a session's activity when it joined and by the person's words since,
 not by its own work.
@@ -211,9 +212,9 @@ vendor counted this block at 2.82 to 3.1 characters a token in the fleet benchma
 the budget with 8% to spare. The budget is a ceiling: a fleet where little needs the user gets a few hundred tokens.
 Twelve sessions or fewer (`scale.SMALL_FLEET`): the brain is told exactly what it is told with the rules off, in the
 block, the opening, its instructions and `list_sessions`. More: a full line for the active session and for each session in
-focus that needs the user; a short line for each of the four sessions last sent to that have not reported, and the
+the foreground that needs the user; a short line for each of the four sessions last sent to that have not reported, and the
 names of the others, added four sends at a time; one line per machine for the rest ("avi-box (Linux, 23 ms): 18 more, 15 working, none need
-you"); and "And 4 more need you: a, b, c, d" for sessions that wait on the user and found no place in focus.
+you"); and "And 4 more need you: a, b, c, d" for sessions that wait on the user and found no place in the foreground.
 
 The block is appended to the brain's history each time it changes, so its size and how often it changes are what the
 brain reads on every later step. A session that is only named or talked with has no line (it changed the block on 49
@@ -224,7 +225,7 @@ brain's assembled input at 5 machines of 20 within a twentieth of one machine of
 
 **Routing.** With more than eight sessions the classifier sees eight at most: the thread, the active session, the
 best matches of the request's words against each session's name, goal, title, keywords and file names, then the
-sessions in focus. No match and no thread: Pointe asks. A tie of more than eight (a machine named, with many sessions
+sessions in the foreground. No match and no thread: Pointe asks. A tie of more than eight (a machine named, with many sessions
 on it) is narrowed the same way. The same name on several machines is a tie unless the words name the machine; a
 session of the user's own on this machine keeps the plain name.
 

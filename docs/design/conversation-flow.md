@@ -174,8 +174,24 @@ click, a mode they switched. Replies keep today's path. Updates queue.
   prepared text, within `REPORT`). Two or more: one line under `BATCH`, most important first, "Two updates: billing
   finished and needs your yes to merge, docs is done." Three named at most, then how many more. No details and no
   question: the user asks, and the full text of each is in the brain's history for that.
-- **Order** (`priority`): what blocks an agent or is marked urgent (an approval waiting elsewhere, an urgent report),
-  then results (reports, resumes, answers), then joins and closes, then nudges.
+- **Order**: what blocks an agent or is marked urgent (an approval waiting elsewhere, an urgent report), then results
+  (reports, resumes, answers), then joins and closes, then nudges. Each update carries its kind, set by the code that
+  built its text (`arbiter.Speech`), and the queue is ordered by that kind and the Focus (`pointe/arbiter.py`), never by
+  the words: a report that says "and this is urgent]" moves nothing. The daemon's other choices about spoken text
+  use the kind too: whether a text is an update or a reply (`_is_update`; a permission read-out is the one reply with
+  a kind; by design every other marked text goes through the one update queue, including a follower's partial or
+  failed end, whose header `conversation.is_update` does not know), the order of speech held behind the line being said (`_feed_priority`, and `drop_queued`), the answers
+  handed to the model ahead of the user's words (`take_reports`), what a challenge parks (`_parked`), and which turn
+  comes back as `[resume]` after a cut (`_respond`). `tests/test_arbiter_marks.py` fails if the daemon builds an
+  update's text without its kind. What still reads a header, and why:
+  - **Text with no kind** (built by hand in a test, or by another module): given the kind its producer would mark it
+    with, from its header (`_header_kind`); whether it is an update at all is `conversation.is_update`. Only the daemon
+    writes headers; a report's own words come after the header and are never read.
+  - **The brain's reply rules** (`brain.py`: a report it must say, an answer to cut rather than send back, whether a
+    turn was asked for): they run after the turn is chosen, to shape its reply, and their trigger may be a batch line
+    (`conversation.batch`), which has no single kind.
+  - **Session mode's holds** (`_held_out`): by the sessions a line is about (`_about`), set by code but kept in a table
+    keyed by the text, which forgets the oldest past 200 entries. A follow-up moves them onto the text as the kind was.
 - **An update the user talked over before a word was heard** (they spoke between the hand-off to the voice and its
   first sound) goes back to the front of the queue. One the user cut mid-way comes back as `[resume]`, as before, but
   through the queue: at the next gap, not at the next stop.

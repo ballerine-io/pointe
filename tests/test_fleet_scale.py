@@ -548,7 +548,7 @@ def test_a_quiet_sessions_finished_turn_is_not_read_until_it_asks_or_is_named(d,
     asyncio.run(run())
     view = client_for(d).get("/voice/context").json()["fleet"]
     assert view["stats"]["reader_skipped"] == 2 and view["stats"]["reader_calls"] == 3
-    assert view["tiers"] == {"focus": 3, "background": 20, "quiet": 7}  # the active one, the thread, the one named
+    assert view["tiers"] == {"foreground": 3, "background": 20, "quiet": 7}  # the active one, the thread, the one named
 
 
 def test_a_quiet_sessions_finished_turn_is_held_for_the_screen_and_never_lost(d, node, call, monkeypatch):
@@ -584,8 +584,8 @@ def test_with_a_speech_plan_the_brain_never_folds_reports_into_one_line(d, node,
     async def run():
         for s in one_each:
             await d.feed(s, finished(d, s.name), True)
-        voice.injector._queue_update(f"[{asker.name} is waiting for a permission, not the active session] Tell the user "
-                                     f"in one line; they can switch to it by name.")
+        voice.injector._queue_update(d.arbiter.Speech(f"[{asker.name} is waiting for a permission, not the active session] "
+                                                    f"Tell the user in one line; they can switch to it by name.", "permission"))
         for _ in range(8):  # the gaps in the conversation that follow
             voice.injector._asked_at = 0.0
             await voice.injector._deliver_if_free()
@@ -728,8 +728,8 @@ def test_a_burst_from_other_machines_ends_each_report_said_or_held_and_the_plans
     async def run():
         for s in everyone:
             await d.feed(s, finished(d, s.name), True)
-        voice.injector._queue_update(f"[{asker.name} is waiting for a permission, not the active session] Tell the user "
-                                     f"in one line; they can switch to it by name.")
+        voice.injector._queue_update(d.arbiter.Speech(f"[{asker.name} is waiting for a permission, not the active session] "
+                                                    f"Tell the user in one line; they can switch to it by name.", "permission"))
         for _ in range(3):  # the gaps in the conversation that follow
             voice.injector._asked_at = 0.0
             await voice.injector._deliver_if_free()
@@ -778,11 +778,17 @@ def test_approvals_then_sessions_that_need_the_user_then_the_thread_then_the_res
     needs.open_questions = ["Merge?"]
     thread.last_delegation_at = time.time()
     d.state.thread = (thread.id, time.time())
-    items = [f"[{rest.name} finished its turn, not the active session] Say one short line:\nrest",
-             f"[{thread.name} finished its turn, not the active session] Say one short line:\nthread",
-             f"[{needs.name} finished its turn, not the active session] Say one short line:\nneeds",
-             f"[{here[4].name} is waiting for a permission, not the active session] Tell the user in one line."]
-    order = [x.rsplit("\n", 1)[-1][-6:] for x in d._fleet_speech(items)]
+    items = [(f"[{rest.name} finished its turn, not the active session] Say one short line:\nrest", "report"),
+             (f"[{thread.name} finished its turn, not the active session] Say one short line:\nthread", "report"),
+             (f"[{needs.name} finished its turn, not the active session] Say one short line:\nneeds", "report"),
+             (f"[{here[4].name} is waiting for a permission, not the active session] Tell the user in one line.", "permission")]
+    queue = d.arbiter.Queue(item=d._arbiter_item)
+    for text, kind in items:  # marked as the code that builds each text marks it: the order comes from the kind
+        queue.add(d._arbiter_item(d.arbiter.Speech(text, kind)))
+    said = []
+    while queue:  # one thing at a time (arbiter.decide): the order is the order of the gaps
+        said.append(d.arbiter.decide(queue, d.arbiter.Moment(now=time.time())).turn.text)
+    order = [x.rsplit("\n", 1)[-1][-6:] for x in said]
     assert order == [" line.", "needs", "thread", "rest"]
 
 

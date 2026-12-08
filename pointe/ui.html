@@ -643,7 +643,9 @@
   #mempaused { margin-top: 6px; border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px;
                padding: 3px 12px; font: 600 12px var(--font); cursor: pointer; }
   #mempaused[hidden] { display: none; }
-  #heldnews:empty { display: none; }
+  #heldnews:empty, #focusheld:empty { display: none; }
+  /* What the arbiter held back because of the Focus (arbiter.py): a count; the names on hover. A record, not a control. */
+  #focusheld { margin-top: 6px; font: 600 12px var(--font); color: var(--muted); }
   #heldnews { margin-top: 6px; font: 12.5px var(--font); position: relative; }
   #held-chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 3px 12px;
                font: 600 12px var(--font); cursor: pointer; }
@@ -1917,6 +1919,7 @@
       <div class="sub" id="sub" data-slot></div>
       <div id="heldnews" role="status"></div>
       <button type="button" id="mempaused" hidden onclick="openMemory()"></button>
+      <div id="focusheld" role="status"></div>
       <ul id="voicelines" role="status" aria-label="What Pointe did with your spoken words"></ul>
       <div id="problem" role="alert" dir="auto" data-announce></div>
       <div id="updated" role="status" data-announce hidden><span id="updated-line"></span><button type="button" class="pill" id="updated-reload" onclick="location.reload()">Reload</button></div>
@@ -2249,6 +2252,7 @@
     if (window.labsFollow) labsFollow(status);  // ui_labs.html
     showHeld(status);
     showMemPaused(status);
+    showFocusHeld(status);
     showVoiceLines(status);
     if (window.showInbox) showInbox(status);  // the home while no call is up (ui_inbox.html)
     if (!status || renaming) return;  // never redraw the list under an open rename box
@@ -3994,6 +3998,12 @@
     };
     const li = el('li'); li.append(tell); list.append(li);
     $('heldnews').replaceChildren(chip, list);
+  }
+  function showFocusHeld(s) {
+    const f = (s && s.connected && s.held_for_focus) || {};
+    const chip = $('focusheld');
+    if (chip.textContent !== (f.line || '')) chip.textContent = f.line || '';
+    chip.title = (f.sessions || []).join(', ');
   }
   function showCompose(s) {
     const live = !!(s && s.connected);  // any call: the phone's too

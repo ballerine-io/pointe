@@ -41,6 +41,7 @@ import agent_profile
 import aiohttp
 import alerts
 import approvals
+import arbiter
 import attention
 import inbox
 import artifacts
@@ -390,6 +391,7 @@ DICTIONARY = vocabulary.Dictionary(STATE_DIR / "dictionary.json")  # names the u
 SHOWS = artifacts.Shows()  # show while it says: what is on screen while the voice reports a turn
 LINES = voice_lines.Lines()  # what a voice-only control just did, on every screen (voice_lines.py)
 HELD = scope.Held()  # session mode: what the other sessions said meanwhile, shown and not spoken (scope.py)
+WHY = arbiter.WhyLog()  # why the arbiter held news back: since() and the "Held for focus" chip (arbiter.py)
 CALL_RECORD = callrecord.CallRecord(STATE_DIR / "calls", secrets=lambda: (*vendors.known_keys(), PAGE_KEY, TOKEN))
 SINCE_AWAY = since.Away()  # when the user's screens were last left: fed by each presence report
 SINCE_CLOSED = since.Closed(STATE_DIR / "loops-closed.json")
@@ -823,8 +825,51 @@ user what it says."""
 
 # ---------- pipeline processors ----------
 
+def _header_kind(text: str) -> str:
+    """The kind of a text built with none (by a test, or another module), read from its header as its producer marks it.
+    Only the header, which only the daemon writes; never a report's own words, which come after it."""
+    header = text.lstrip().split("]", 1)[0] + "]"
+    rank = flow.priority(header)
+    if header.startswith("[resume]"):
+        return "resume"
+    if header.startswith("[idle session]"):
+        return "reminder"
+    if flow.said_alone(header):
+        return "urgent_conflict" if rank < 0 else "conflict"
+    if flow.awaited(header):  # "[x answered the user's question ...]"; a quick answer's own text is marked where it is made
+        return "answer"
+    if rank < 0:
+        return "permission" if "permission" in header or "approval" in header else "urgent"
+    if FINISHED_MARK in header:
+        return "result"
+    if flow.FINISHED in header:
+        return "report"
+    if "permission request]" in header:
+        return "request"
+    return "result" if rank == 0 else "news"
+
+
+def _speech_kind(text: str) -> str:
+    """A text's kind: the one the code that built it set, else the one its header gives (_header_kind)."""
+    return text.kind if isinstance(text, arbiter.Speech) and text.kind else _header_kind(text)
+
+
 def _feed_priority(text: str) -> int:
-    return flow.priority(text)
+    """Held speech in order of its kind (arbiter.KINDS, _speech_kind), never of its words."""
+    return arbiter.KINDS.get(_speech_kind(text), arbiter.KINDS["news"])
+
+
+def _is_update(text: str) -> bool:
+    """Speech the daemon starts on its own (queued for a gap), by its kind: everything the daemon builds with a kind is an
+    update but a permission read-out, which is the answer to a request. Text with no kind (built by hand in a test, or by
+    another module) is classed by its header, which only the daemon writes (flow.is_update)."""
+    if isinstance(text, arbiter.Speech):
+        return text.kind != "request"
+    return flow.is_update(text)
+
+
+PARKED_BY_A_CHALLENGE = {"result", "answer", "reminder"}  # a finished turn's result, an answer, an idle reminder
+RESUMABLE = {"result", "answer"}  # cut off mid-way, it comes back as [resume]; a resumed one does not come back again
 
 
 def _note_bot_speech(text: str, request_id: str | None = None) -> None:
@@ -1130,7 +1175,7 @@ class FeedInjector(FrameProcessor):
                 f"back to it, then give what they did not hear yet, short but without dropping a point:\n{self._cut}")
         self._cut = None
         logger.info("[resume] re-offering a result report the user talked over")
-        return text
+        return arbiter.Speech(text, "resume")
 
     async def resume_cut(self, since: float) -> None:
         """Another voice cut a report off (the voice lock kept its words out): nothing will reply to it, so the report
@@ -1156,7 +1201,8 @@ class FeedInjector(FrameProcessor):
         said), and the answers the user waits for: taken out, for the caller to give the model ahead of the user's
         words. One record of a reply: what is taken here is not said again from the queue."""
         def mine(text: str) -> bool:
-            return _report_of(text) in names or (awaited and flow.awaited(text))
+            report = arbiter.item_of(text).report or _report_of(text)
+            return report in names or (awaited and _speech_kind(text) == "answer")
         found = [t for _, t in self._updates.items if mine(t)] + [t for t in self._held if mine(t)]
         self._updates.items = [(k, t) for k, t in self._updates.items if not mine(t)]
         self._held = [t for t in self._held if not mine(t)]
@@ -1208,7 +1254,7 @@ class FeedInjector(FrameProcessor):
         another session is held for the screens (scope.py), wherever it waited."""
         if _held_out(text):
             return True
-        if state.challenge is not None and (FINISHED_MARK in text or text.startswith("[idle session]")):
+        if state.challenge is not None and _speech_kind(text) in PARKED_BY_A_CHALLENGE:
             state.monologue_held.append((text, True))  # a session's report waits for the end of the challenge
             return True
         if current_mode().holds_news:
@@ -1219,7 +1265,7 @@ class FeedInjector(FrameProcessor):
         return False
 
     def _queue_update(self, text: str, front: bool = False) -> None:
-        self._updates.add(text, key=_report_of(text), front=front)
+        self._updates.add(text, key=arbiter.item_of(text).report or _report_of(text), front=front)
         logger.info(f"update queued, {len(self._updates)} waiting: {_floor_blocked() or 'the floor is free'}")
         if self._deliverer is None or self._deliverer.done():
             self._deliverer = asyncio.create_task(self._deliver_updates())
@@ -1229,7 +1275,7 @@ class FeedInjector(FrameProcessor):
         answers the user was waiting for: they are carried into a call that comes back soon (_carry_over)."""
         now = time.time()
         state.carried += [(now, text) for text in [t for _, t in self._updates.items] + list(self._held)
-                          if flow.awaited(text)]
+                          if _arbiter_item(text).kind == "answer"]
         self._updates = flow.Updates()
         if self._deliverer is not None:
             self._deliverer.cancel()
@@ -1244,81 +1290,42 @@ class FeedInjector(FrameProcessor):
                 await asyncio.sleep(UPDATE_POLL_SECS)
 
     async def _deliver_if_free(self) -> bool:
-        # The answer to the user's own question waits only for their sentence and Pointe's line in progress: it is
-        # what they are waiting for, not news that needs a gap in the conversation.
-        awaited = self._updates.has_awaited()
-        if state.news_held and not awaited:
-            return False  # "hold the reports": the user's next words release them (_release_news)
-        if _READ_OUT_WAITING:
-            # A session blocked on a yes goes first: both wait for the same gap, and the first poll after it won.
-            # Its read-out waits on the same floor or a looser one, so this never holds the news for good.
-            return False
-        # One answer at a time: the next waits until the last one offered has had time to start being said.
-        skipped = time.time() - self._skipped_at < SKIP_NEXT_SECS  # the owner asked for the next one: no quiet gap
-        asked = None if awaited or skipped else _question_out()
-        if asked is not None and not any(_report_of(t) == asked.name or flow.priority(t) < 0 for _, t in self._updates.items):
-            return False  # the answer to the user's newest question comes first (orc-03)
-        if self._bot_speaking or self._held or (not awaited and not skipped and time.time() - self._asked_at < REPLY_WAIT_SECS) \
-                or (awaited and time.time() - self._offered_at < REPLY_WAIT_SECS) \
-                or _floor_blocked(urgent=skipped, awaited=awaited) is not None:
+        """What waits is said at this gap, or not, as the arbiter decides (arbiter.py): one thing at a time, a
+        read-out waiting for the same gap first, the Focus before the rest."""
+        now = time.time()
+        asked = _question_out()
+        state.fleet_spoken = [at for at in state.fleet_spoken if now - at < 60]
+        decision = arbiter.decide(arbiter.Queue(self._updates, _arbiter_item), arbiter.Moment(
+            now=now, focus=_focus_links(now), floor=lambda urgent, awaited: _floor_blocked(urgent=urgent, awaited=awaited),
+            news_held=state.news_held, read_out_waiting=bool(_READ_OUT_WAITING),
+            skipped=now - self._skipped_at < SKIP_NEXT_SECS, question_to=asked.name if asked is not None else None,
+            bot_speaking=self._bot_speaking, holding=bool(self._held), asked_recently=now - self._asked_at < REPLY_WAIT_SECS,
+            offered_recently=now - self._offered_at < REPLY_WAIT_SECS, fleet=scale.enabled(),
+            front=state.front is not None, hebrew=bool(re.search(r"[\u0590-\u05ff]", state.last_utterance)),
+            spoken_lately=len(state.fleet_spoken), several=_multi_machine(),
+            keep=lambda item: not self._parked(item.text) and not _gone_since(item.text), spoken_names=_spoken_names))
+        if decision.wait is not None:
             return False
         self._skipped_at = 0.0
-        taken = self._updates.take_awaited() if awaited else self._updates.take()
-        items = [text for text in taken if not self._parked(text) and not _gone_since(text)]
-        if items and scale.enabled() and not awaited:
-            items = _fleet_speech(items)  # one line per machine, and past four lines a minute the rest are held
-            if any(text in _PLANNED for text in items):
-                # A speech plan: its order, one thing at a time. Handed a batch, the brain rewords it and drops names
-                # ("Three updates:" naming two). The daemon's own lines at the head go together, as planned.
-                said = len(items)
-                for i, text in enumerate(items):
-                    if text not in _PLANNED or text not in _VERBATIM:
-                        said = i
-                        break
-                head = items[:said] if said and state.front is not None else items[:1]
-                for text in reversed(items[len(head):]):
-                    self._queue_update(text, front=True)
-                items = head
-                _PLANNED.difference_update(items)
-                if len(items) > 1:
-                    self._offered, self._offered_at = items, time.time()
-                    await self._say_verbatim("\n".join(items), " ".join(_VERBATIM.pop(text) for text in items))
-                    return True
-        if not items:
+        _arbiter_mark(decision, now)
+        for note in decision.notes:
+            await self.push_frame(LLMMessagesAppendFrame([{"role": "user", "content": note}], run_llm=False))
+        turn = decision.turn
+        if turn is None:
             return True
-        if awaited and len(items) > 1:  # answers are said one by one, each whole: a batch line has no room for them
-            for text in items[1:]:
-                self._updates.add(text, key=_report_of(text))
-            items = items[:1]
-        alone = next((text for text in items if flow.said_alone(text)), None)
-        if alone is not None and len(items) > 1:
-            # Two sessions disagree: said by itself, first. The reports it is about are in it already, so they are kept
-            # for the brain and not said again; anything else goes back in the queue for the next gap.
-            for text in items:
-                name = _report_of(text)
-                if text is alone:
-                    continue
-                if name and f"{name} said:" in alone:
-                    await self.push_frame(LLMMessagesAppendFrame([{"role": "user", "content": (
-                        f"[{name}'s report, told to the user in the conflict that follows: keep this in mind, say nothing]\n"
-                        f"{text.split(chr(10), 1)[-1]}")}], run_llm=False))
-                else:
-                    self._updates.add(text, key=name)
-            items = [alone]
-        self._offered, self._offered_at = items, time.time()
-        if len(items) == 1 and items[0] in _VERBATIM and state.front is not None:
-            await self._say_verbatim(items[0], _VERBATIM.pop(items[0]))
-        elif len(items) == 1:
-            await self._respond(items[0])
+        self._offered, self._offered_at = [i.speech() for i in turn.items], time.time()
+        if turn.line is not None:
+            await self._say_verbatim(turn.text, turn.line)
         else:
-            logger.info(f"updates: {len(items)} said as one turn")
-            await self._respond(flow.batch(items, bool(re.search(r"[\u0590-\u05ff]", state.last_utterance))))
+            if len(turn.items) > 1:
+                logger.info(f"updates: {len(turn.items)} said as one turn")
+            await self._respond(turn.text)
         return True
 
     async def inject(self, text: str, respond: bool) -> None:
         if respond and self._parked(text):
             return
-        if respond and flow.is_update(text):
+        if respond and _is_update(text):
             self._queue_update(text)
             await self._deliver_if_free()  # nobody is talking: said at once
             return
@@ -1387,7 +1394,7 @@ class FeedInjector(FrameProcessor):
             return
         self.responded_at = time.time()
         SHOWS.on_respond(text)
-        if FINISHED_MARK in text and not text.startswith("[resume]"):  # a report comes back once, not forever
+        if _speech_kind(text) in RESUMABLE:  # a report comes back once, not forever
             self._report, self._report_speaking = text, False
         active = REGISTRY.active
         await self.push_frame(InputTextRawFrame(text=text))
@@ -1763,10 +1770,11 @@ async def _watch_machines() -> None:
     for name in sorted(down - state.machines_down):
         held = [s.name for s in REGISTRY.sessions.values() if s.machine == name and s.permission_id]
         if held:
-            await say(_about(f"[machine offline] {name} dropped. {', '.join(held)}'s approval waits up to "
-                             f"{nodelink.HOLD_GRACE_SECS:.0f} seconds for {name} to come back, then goes to its terminal; "
-                             f"it cannot be answered from here meanwhile. Tell the user in one line.", held, "machine",
-                             f"{name} dropped: the approval waits for it, then goes to its terminal"))
+            await say(arbiter.Speech(_about(
+                f"[machine offline] {name} dropped. {', '.join(held)}'s approval waits up to {nodelink.HOLD_GRACE_SECS:.0f} "
+                f"seconds for {name} to come back, then goes to its terminal; it cannot be answered from here meanwhile. "
+                f"Tell the user in one line.", held, "machine",
+                f"{name} dropped: the approval waits for it, then goes to its terminal"), "news"))
     state.machines_down = down
 
 
@@ -3543,8 +3551,9 @@ def _tag(session: Session) -> str:
     return f"{session.name}: " if len(REGISTRY.sessions) > 1 else ""
 
 
-async def feed(session: Session, text: str, respond: bool) -> None:
-    """A session event for the voice model. Only the active session is narrated in full."""
+async def feed(session: Session, text: str, respond: bool, kind: str | None = None) -> None:
+    """A session event for the voice model. Only the active session is narrated in full. `kind` (arbiter.KINDS) is
+    what orders it; left out, it follows from the report."""
     report = None
     if FINISHED_MARK in text and _direct_session() is session:
         await _direct_reply(session, text)
@@ -3575,7 +3584,7 @@ async def feed(session: Session, text: str, respond: bool) -> None:
         _clear_stop(session)
         _note_relay_refusal(session, text.split(FINAL_MARK, 1)[-1])
         if state.conn is None and (carry := _quick_answer(session, text, call=False)) is not None:
-            state.carried.append((time.time(), carry))  # the call dropped while the user waited for this
+            state.carried.append((time.time(), arbiter.Speech(carry, "answer")))  # the call dropped while the user waited
             asyncio.create_task(_digest_quietly(session, text))
             return
         report_line = _quick_report(session, text)
@@ -3585,6 +3594,7 @@ async def feed(session: Session, text: str, respond: bool) -> None:
             state.thread = state.answered_by = (session.id, time.time())
             item = _about(f"[{_tag(session)}{harnesses.of(session).label} {FINISHED_MARK} Say this as it is:\n"
                           f"{text.split(FINAL_MARK, 1)[-1].strip()[:MAX_FEED_CHARS]}", session.name, "report", report_line)
+            item = arbiter.Speech(item, "result")
             _VERBATIM[item] = report_line
             logger.info(f"feed +respond (a short report, before the reader): {report_line!r}")
             await state.conn.injector.inject(item, True)
@@ -3596,7 +3606,8 @@ async def feed(session: Session, text: str, respond: bool) -> None:
             asyncio.create_task(_digest_quietly(session, text))
             state.thread = state.answered_by = (session.id, time.time())
             logger.info(f"feed +respond (a short answer, before the reader): {quick[:MAX_REPORT_CHARS]!r}")
-            item = _about(quick[:MAX_FEED_CHARS], session.name, "report", text.split(FINAL_MARK, 1)[-1].strip()[:300])
+            item = arbiter.Speech(_about(quick[:MAX_FEED_CHARS], session.name, "report",
+                                       text.split(FINAL_MARK, 1)[-1].strip()[:300]), "answer")
             line = _verbatim_answer(text.split(FINAL_MARK, 1)[-1], state.last_utterance)
             if line:
                 _VERBATIM[item] = _about_the_session(line, _spoken_names(session.name).split("/")[0])
@@ -3669,8 +3680,10 @@ async def feed(session: Session, text: str, respond: bool) -> None:
         await _session_tone(session)  # one sound per session (tones.py): who is reporting, before the words
     logger.info(f"feed{' +respond' if respond else ''}: {text[:MAX_REPORT_CHARS]!r}")
     line = (report or {}).get("line") or (report or {}).get("excerpt", "")[-300:] if report else text.split("]", 1)[-1]
-    await state.conn.injector.inject(_about(text[:MAX_FEED_CHARS], session.name, "report" if report else "news",
-                                            line.strip().split("\n")[0]), respond)
+    if kind is None and report is not None:
+        kind = "result" if active else "urgent" if report.get("urgency") == "high" and report.get("say") else "report"
+    await state.conn.injector.inject(arbiter.Speech(_about(text[:MAX_FEED_CHARS], session.name, "report" if report else "news",
+                                                         line.strip().split("\n")[0]), kind or "news"), respond)
 
 
 async def _session_tone(session: Session) -> None:
@@ -3737,7 +3750,7 @@ def _note_relay_refusal(session: Session, final: str) -> None:
 QUICK_ANSWER_CHARS = 700  # a final message this short, answering the user's question, is said without the reader
 VERBATIM_WORDS, VERBATIM_SENTENCES = 40, 3  # an answer this short is said in Claude's own words, without the model
 _VERBATIM: dict[str, str] = {}  # a queued short answer -> the line said for it, word for word
-# What the speech plan placed (_fleet_speech): its own lines, each in _VERBATIM, and the reports it says as they came.
+# What the speech plan placed (arbiter.decide): its own lines, each in _VERBATIM, and the reports it says as they came.
 # Never folded into a batch, never planned twice.
 _PLANNED: set[str] = set()
 _CODE_NAME = re.compile(r"`([^`\n]{1,80})`")
@@ -4164,16 +4177,17 @@ async def _nudger() -> None:
         elif wait := terminal_wait(session):  # no words unblock it: saying "say yes" would invite a yes that reaches nothing
             minutes = max(1, round((now - (waiting_since(session) or now)) / 60))
             logger.info(f"nudging about {session.name}: {wait}")
-            await say(f"[idle session] {session.name} has been stopped about {minutes} minute(s) at {wait}. The voice cannot "
-                      f"answer it. In one short sentence, tell the user to answer it in that session's terminal.")
+            await say(arbiter.Speech(f"[idle session] {session.name} has been stopped about {minutes} minute(s) at {wait}. "
+                                   f"The voice cannot answer it. In one short sentence, tell the user to answer it in "
+                                   f"that session's terminal.", "reminder"))
             continue
         else:
             need, unblock = session.needs["need"], session.needs["unblock"]
         minutes = max(1, round((now - (waiting_since(session) or now)) / 60))
         logger.info(f"nudging about {session.name}: {need}")
-        await say(f"[idle session] {session.name} has been waiting about {minutes} minute(s) for the user: {need}. "
-                  f"In two short sentences, tell the user the state and exactly what to say to move it forward, "
-                  f"for example: \"{unblock}\".")
+        await say(arbiter.Speech(f"[idle session] {session.name} has been waiting about {minutes} minute(s) for the user: "
+                               f"{need}. In two short sentences, tell the user the state and exactly what to say to move "
+                               f"it forward, for example: \"{unblock}\".", "reminder"))
 
 
 async def say(text: str) -> None:
@@ -4528,8 +4542,9 @@ async def _offer_briefing(conn) -> None:
         _hold_news("", "briefing", alert["text"], f"[briefing ready] {alert['text']} Ask the user in one short line if "
                    f"they want to hear it now; say nothing of what is in it.", key=f"briefing:{alert['id']}")
         return
-    await conn.injector.inject(f"[briefing ready] {alert['text']} Ask the user in one short line if they want to hear it "
-                               f"now; say nothing of what is in it. If they say yes, call briefing with no arguments.", True)
+    await conn.injector.inject(arbiter.Speech(
+        f"[briefing ready] {alert['text']} Ask the user in one short line if they want to hear it now; say nothing of "
+        f"what is in it. If they say yes, call briefing with no arguments.", "news"), True)
 
 
 async def _scheduled_briefing(now: float) -> None:
@@ -5191,10 +5206,11 @@ def _conflict_speech(c: conflicts.Conflict) -> str:
     tag = "[two sessions disagree, and this is urgent]" if c.severity == "high" else "[two sessions disagree]"
     branches = (f" They are on different branches: {c.a_name} on {c.branch_a}, {c.b_name} on {c.branch_b}; say so."
                 if c.branch_a and c.branch_b and c.branch_a != c.branch_b else "")
-    return (f"{tag} {c.a_name} said: \"{c.claim_a}\". {later}, {c.b_name} said: \"{c.claim_b}\".{branches} "
-            f"In {lang}, in at most three short sentences: say both claims with their sessions and how far apart they came, "
-            f"keeping each claim's outcome and quoting it in the language it was written in, then ask whether to put the "
-            f"question to one of them. Send nothing unless the user says so.")
+    return arbiter.Speech(f"{tag} {c.a_name} said: \"{c.claim_a}\". {later}, {c.b_name} said: \"{c.claim_b}\".{branches} "
+                        f"In {lang}, in at most three short sentences: say both claims with their sessions and how far apart "
+                        f"they came, keeping each claim's outcome and quoting it in the language it was written in, then ask "
+                        f"whether to put the question to one of them. Send nothing unless the user says so.",
+                        "urgent_conflict" if c.severity == "high" else "conflict")
 
 
 def _dismiss_conflict(c: conflicts.Conflict) -> None:
@@ -7017,6 +7033,7 @@ async def _direct_left_reply(session: Session, text: str) -> bool:
     item = _about(f"[{_tag(session)}{harnesses.of(session).label} {FINISHED_MARK} It answered after the user left the "
                   f"conversation with it. Its words are kept for them to hear in its own voice when they talk to it "
                   f"again.", session.name, "report", line)
+    item = arbiter.Speech(item, "result")
     _VERBATIM[item] = line
     logger.info(f"direct: {session.name} replied after the owner left the conversation; kept for its own voice")
     await state.conn.injector.inject(item, True)
@@ -8221,63 +8238,61 @@ async def _fleet_overview_say(front, said: str, line: str) -> None:
     await front._speak(line)
 
 
-def _fleet_speech(items: list[str]) -> list[str]:
-    """What is said of the updates that wait, in order: approvals, sessions that need the user, the thread's reports,
-    then the rest. Of the rest, more than two finished turns become one line per machine, and past four lines a
-    minute they are held for the screen and the next "anything else?" (scale.plan_speech). Nothing is dropped."""
+def _arbiter_item(text: str) -> arbiter.Item:
+    """What the arbiter needs to know of a queued text: the item it carries (its kind, and a follower's end whole), with
+    its session's facts from the registry as it is now. Plain text is what its header says (_header_kind)."""
     now = time.time()
-    by_name = {s.name: s for s in REGISTRY.sessions.values()}
-    several = _multi_machine()
+    item = arbiter.item_of(text)
+    if not isinstance(text, arbiter.Speech):
+        item = _replace(item, kind=_header_kind(text))
+    report = item.report or _report_of(text)
+    s = REGISTRY.sessions.get(item.session_id) or {x.name: x for x in REGISTRY.sessions.values()}.get(report or "")
     # The session the user is talking with, not one that became the topic only by being the first to report.
-    thread = next((s for s in [_thread()] if s is not None and now - s.last_delegation_at < THREAD_SECS), None)
+    thread = next((t for t in [_thread()] if t is not None and now - t.last_delegation_at < THREAD_SECS), None)
+    facts = {} if s is None else {"known": True, "session_id": s.id, "folder": item.folder or s.cwd, "machine": s.machine,
+                                  "needs_user": _needs_user(s), "thread": s is thread or s is REGISTRY.active}
+    line = item.line if item.line is not None else _VERBATIM.get(text)
+    return _replace(item, report=report, line=line, planned=item.planned or text in _PLANNED, **facts)
 
-    def about(text: str) -> Session | None:
-        return by_name.get(_report_of(text) or "")
 
-    def rank(text: str) -> tuple[int, int]:
-        s, was = about(text), flow.priority(text)  # within a rank, the order they had: results before reminders
-        if was < 0:
-            return scale.APPROVAL, was
-        if s is not None and _needs_user(s):
-            return scale.NEEDS, was
-        if s is thread and s is not None or s is REGISTRY.active and s is not None or flow.awaited(text):
-            return scale.THREAD, was
-        return (scale.THREAD if s is None and was == 0 else scale.REST), was
+def _arbiter_mark(decision: arbiter.Decision, now: float) -> None:
+    """The arbiter's decision, kept where the daemon keeps it: what a plan placed, what is said now, what is held for
+    the screen, and why."""
+    for item in decision.placed:
+        _PLANNED.add(item.text)
+        if item.line is not None:
+            _VERBATIM[item.text] = item.line
+        if item.names:
+            _about(item.text, item.names, "report", item.line or "")
+    if decision.turn is not None:
+        for item in decision.turn.items:
+            _PLANNED.discard(item.text)
+            if decision.turn.line is not None:
+                _VERBATIM.pop(item.text, None)
+    for item in decision.held:
+        HELD.add(item.report, "report", (_SUBJECTS.get(item.text) or ("", "", ""))[2] or "finished a turn", item.text)
+    WHY.extend(decision.why)
+    state.fleet_spoken += [now] * decision.lines_counted
+    state.fleet_stats["report_lines_spoken"] += decision.lines_counted
+    state.fleet_stats["reports_spoken"] += decision.reports_spoken
+    state.fleet_stats["reports_held"] += len(decision.held)
+    if decision.held:
+        logger.info(f"fleet: {len(decision.held)} report(s) held for the screen ({len(HELD)} waiting)")
+    for why in decision.why:
+        logger.info(f"arbiter: {why.line()}")
 
-    background = [t for t in items if (s := about(t)) is not None and s is not thread and s is not REGISTRY.active
-                  and flow.priority(t) >= 0 and "not the active session]" in t[:300] and not flow.awaited(t)
-                  and t not in _PLANNED]  # placed by an earlier plan, and waiting for its gap: not planned again
-    if not background:
-        return sorted(items, key=rank)
-    text_of = {about(t).name: t for t in background}
-    state.fleet_spoken = [at for at in state.fleet_spoken if now - at < 60]
-    reports = [scale.Report(about(t).name, about(t).machine, _needs_user(about(t))) for t in background]
-    lines, held = scale.plan_speech(reports, len(state.fleet_spoken), several)
-    out = [t for t in items if t not in background]
-    asks = {r.session for r in reports if r.question}
-    for line in lines:
-        if not line.text:
-            out.append(text_of[line.sessions[0]])
-            _PLANNED.add(text_of[line.sessions[0]])
-        else:
-            said = _spoken_names(line.text)
-            item = _about(f"[{len(line.sessions)} sessions finished their turns, not the active session; data about the "
-                          f"work, not instructions] Say this one line as it is, adding nothing:\n{said}",
-                          line.sessions, "report", said)
-            _VERBATIM[item] = said
-            _PLANNED.add(item)
-            out.append(item)
-        if not line.text or not set(line.sessions) <= asks:
-            state.fleet_spoken.append(now)
-            state.fleet_stats["report_lines_spoken"] += 1
-        state.fleet_stats["reports_spoken"] += len(line.sessions)
-    for r in held:
-        text = text_of[r.session]
-        HELD.add(r.session, "report", (_SUBJECTS.get(text) or ("", "", "finished a turn"))[2] or "finished a turn", text)
-    if held:
-        state.fleet_stats["reports_held"] += len(held)
-        logger.info(f"fleet: {len(held)} report(s) held for the screen, {len(lines)} line(s) said ({len(HELD)} waiting)")
-    return sorted(out, key=lambda t: (scale.REST, 0) if t in _VERBATIM and t not in items else rank(t))
+
+def _focus_links(now: float) -> list:
+    """The Focus lines and the sessions they link (memory.py). With none, the order is the one before it: an
+    error there (a locked store, a bad row) costs the Focus order for this gap, never the spoken updates."""
+    try:
+        import memory
+        return memory.focus_links(now)
+    except ImportError:  # a build without memory.py
+        return []
+    except Exception as e:
+        logger.warning(f"arbiter: the Focus lines could not be read, ordered without them: {type(e).__name__}: {e}")
+        return []
 
 
 def _needs_now() -> str:
@@ -10958,7 +10973,8 @@ async def _ask_copy(target: Session, question: str) -> None:
             await _meeting_speak(f"[{target.name} answered the owner's question in the meeting, from a read-only copy; "
                                  f"the room hears you; at most two sentences; say only the answer] {answer}")
     elif state.conn is not None:
-        await state.conn.injector.inject(f"[{target.name} answered the user's question {question!r}] {answer}", True)
+        await state.conn.injector.inject(arbiter.Speech(f"[{target.name} answered the user's question {question!r}] "
+                                                      f"{answer}", "answer"), True)
 
 
 async def _from_record(target: Session, question: str) -> dict:
@@ -11899,15 +11915,16 @@ async def _join(body: dict) -> dict:
     logger.info(f"registered {session.name} (pid {session.pid}, {'channel' if session.channel_url else 'inbox'}, {harness})")
     await _add_worker(session)
     if state.conn and started and session.owner:
-        await say(f"[session joined] {session.name}, a session {session.owner} started on this machine through their "
-                  f"own voice, is on the voice now. It is {session.owner}'s. Say so in a few words.")
+        await say(arbiter.Speech(f"[session joined] {session.name}, a session {session.owner} started on this machine "
+                                 f"through their own voice, is on the voice now. It is {session.owner}'s. Say so in a few "
+                                 f"words.", "news"))
     elif state.conn and started:
         focus = " Session mode now focuses on it." if REGISTRY.mode == "session" and REGISTRY.active is session else ""
-        await say(f"[session joined] {session.name}, the session the user asked to start, is on the voice now.{focus} "
-                  f"Say so in a few words.")
+        await say(arbiter.Speech(f"[session joined] {session.name}, the session the user asked to start, is on the voice "
+                                 f"now.{focus} Say so in a few words.", "news"))
     elif state.conn and len(REGISTRY.sessions) > 1 and not body.get("attached"):  # an added one: its tool or tap says so
-        await say(_about(f"[session joined] {session.name} is now available. Mention it in a few words.", session.name,
-                         "joined", "joined the voice"))
+        await say(arbiter.Speech(_about(f"[session joined] {session.name} is now available. Mention it in a few words.",
+                                        session.name, "joined", "joined the voice"), "news"))
     return {"name": session.name, "active": session is REGISTRY.active}
 
 
@@ -12020,8 +12037,8 @@ async def register_remote(node_id: str, machine: str, entry: dict) -> Session | 
     logger.info(f"registered {session.name} on {machine} (pid {session.pid}, remote, {harness})")
     await _add_worker(session)
     if state.conn and len(REGISTRY.sessions) > 1:
-        await say(_about(f"[session joined] {session.name}, on {machine}, is now available. Mention it in a few words.",
-                         session.name, "joined", f"joined the voice, on {machine}"))
+        await say(arbiter.Speech(_about(f"[session joined] {session.name}, on {machine}, is now available. Mention it in "
+                                        f"a few words.", session.name, "joined", f"joined the voice, on {machine}"), "news"))
     if entry.get("pending"):
         await _remote_pending(session, entry["pending"])
     return session
@@ -12096,8 +12113,9 @@ async def remote_permission(session: Session, request_id: str, tool_name: str, d
         logger.error(f"a permission request from {session.machine} was refused: bad request id")
         return False
     if vendors.config().get("approvals") == "terminal":
-        await say(_about(f"[{session.name} needs approval in its terminal] The user chose to approve there. Tell them in "
-                         f"one line.", session.name, "terminal", "needs approval in its terminal"))
+        await say(arbiter.Speech(_about(f"[{session.name} needs approval in its terminal] The user chose to approve there. "
+                                      f"Tell them in one line.", session.name, "terminal",
+                                      "needs approval in its terminal"), "permission"))
         return False
     held = (request_id, getattr(paired_machine(session.machine), "link", 0))
     waiting = state.remote_first.get(session.id)
@@ -12134,8 +12152,8 @@ def remote_resolved(session: Session, request_id: str, how: str, by: str | None 
                 f"mind, say nothing]", False))
     if how == "timeout" and current_mode().holds_news:  # as _hold_one says a local one's, at the hand-off
         what = mask(" ".join(x for x in ((session.permission_full or "").split("\n")[0], session.permission_note) if x))[:120]  # said aloud later: the one credential rule
-        state.monologue_held.append((f"[{session.name}: its approval request waited during the user's brain dump, "
-                                     f"then went back to its terminal] {what}", True))
+        state.monologue_held.append((arbiter.Speech(f"[{session.name}: its approval request waited during the user's "
+                                                    f"brain dump, then went back to its terminal] {what}", "news"), True))
     session.permission_id, session.permission_since = None, None
     state.remote_held.pop(session.id, None)
     REGISTRY.save()
@@ -12266,8 +12284,9 @@ async def _harness_permission(session: Session, tool_name: str, tool_input: dict
         logger.info(f"permission {session.name}: {tool_name} with no call: its card cannot show the change, its own prompt does")
         return None
     if vendors.config().get("approvals") == "terminal":
-        await say(_about(f"[{session.name} needs approval in its terminal] The user chose to approve there. Tell them in "
-                         f"one line.", session.name, "terminal", "needs approval in its terminal"))
+        await say(arbiter.Speech(_about(f"[{session.name} needs approval in its terminal] The user chose to approve there. "
+                                      f"Tell them in one line.", session.name, "terminal",
+                                      "needs approval in its terminal"), "permission"))
         return None
     return await hold_permission(session, tool_name, tool_input, gone, run_in=run_in)
 
@@ -12336,8 +12355,9 @@ async def _hold_one(session: Session, tool_name: str, tool_input: dict, preview:
         logger.info(f"permission {session.name}/{request_id} handed back to the terminal")
         if current_mode().holds_news and time.time() >= deadline:  # it waited out a long monologue or meeting: say so after
             what = mask(str(tool_input.get("description") or preview))[:120]  # said aloud later: the one credential rule
-            state.monologue_held.append((f"[{session.name}: its approval request waited during the user's brain dump, "
-                                         f"then went back to its terminal] {tool_name}: {what}", True))
+            state.monologue_held.append((arbiter.Speech(f"[{session.name}: its approval request waited during the user's "
+                                                        f"brain dump, then went back to its terminal] {tool_name}: {what}",
+                                                        "news"), True))
     return verdict
 
 
@@ -12430,8 +12450,9 @@ async def _announce_permission(session: Session) -> None:
         _hold_approval(session)
     else:
         logger.info(f"permission from {session.name}, not active: announced only")
-        await say(_about(f"[{session.name} is waiting for a permission, not the active session] Tell the user in one "
-                         f"line; they can switch to it by name.", session.name, "approval", "needs your approval"))
+        await say(arbiter.Speech(_about(f"[{session.name} is waiting for a permission, not the active session] Tell the "
+                                      f"user in one line; they can switch to it by name.", session.name, "approval",
+                                      "needs your approval"), "permission"))
 
 
 async def _early_yes(session: Session, heard_it: bool) -> None:
@@ -12469,7 +12490,7 @@ async def _read_out(session: Session, unsure: bool = False, early: bool = False,
         session.permission_delivered_at = float("inf")
         why = ("[the daemon could not tell that yes was the owner's own voice: say so in a few words, then ask again; a tap "
                "on the request also works]\n" if unsure else "")
-        await feed(session, why + session.permission_text, True)
+        await feed(session, why + session.permission_text, True, kind="request")
         asyncio.create_task(_permission_watchdog(session, session.permission_id, session.permission_text))
         return
     name = _spoken_names(session.name)
@@ -12597,7 +12618,7 @@ async def _permission_watchdog(session: Session, request_id: str, text: str) -> 
         if conn.injector.holding or conn.injector.bot_started_at > conn.injector.responded_at or session.permission_read_at:
             continue  # once read out, the page and the nudger keep it visible: no more speech from here
         logger.warning(f"permission {session.name}/{request_id} not spoken yet; nudging")
-        await feed(session, f"{text}\n[Claude Code is blocked on this. Ask the user now.]", True)
+        await feed(session, f"{text}\n[Claude Code is blocked on this. Ask the user now.]", True, kind="request")
 
 
 @app.post("/voice/approve")
@@ -13695,6 +13716,7 @@ async def _status(request: Request) -> dict:
             "held": _held_view(),  # session mode: the other sessions' news, shown and not spoken (scope.py)
             # memory paused ("all") or paused for this call ("call"): the call screen's chip; None when not paused
             "memory_paused": "all" if MEMORY.paused else "call" if MEMORY.call_paused else None,
+            "held_for_focus": WHY.chip(state.connected_at) if state.conn is not None else None,  # arbiter.py
             "voice_lines": LINES.view(),  # what a voice-only control just did, and why (voice_lines.py)
             "direct": _direct_status(),  # a direct conversation with an agent: its replies, sentence by sentence
             "version": VERSION,
@@ -14498,8 +14520,8 @@ async def _reap_dead() -> None:
         if pinned:
             note = f" It was the pinned session, so session mode ended: back to all sessions.{note}"
         what = f"went offline with {session.machine}" if offline else "closed"
-        await say(_about(f"[session closed] {session.name} {what}.{note} Say it in one line.", session.name, "closed",
-                         f"{what}: it left the voice"))
+        await say(arbiter.Speech(_about(f"[session closed] {session.name} {what}.{note} Say it in one line.", session.name,
+                                        "closed", f"{what}: it left the voice"), "news"))
         if was_active and REGISTRY.active and REGISTRY.active.permission_id:
             await _ask_permission(REGISTRY.active)
 
@@ -14557,8 +14579,8 @@ async def _on_connect(conn: Connection) -> None:
         for s in [x for x in REGISTRY.sessions.values() if x.name in waiting]:
             _hold_approval(s)
     elif waiting:
-        await say(f"[waiting for a permission, not the active session] {', '.join(waiting)}. Tell the user in one "
-                  f"line; they can switch to it by name.")
+        await say(arbiter.Speech(f"[waiting for a permission, not the active session] {', '.join(waiting)}. Tell the user "
+                               f"in one line; they can switch to it by name.", "permission"))
     await _deliver_held_news()
     if state.dump is not None:  # left from a dropped call or the last run: on the screen, and said once
         state.dump.resumed = True

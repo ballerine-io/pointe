@@ -22,6 +22,7 @@
   "first_call": "bool",
   "hearing": "string",
   "held": "object",
+  "held_for_focus": "null",
   "hold": "null",
   "idle_hangup": "bool",
   "invite": "null",

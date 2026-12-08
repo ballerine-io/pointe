@@ -3,3 +3,5 @@
 /bench/** export-ignore
 /evals/** export-ignore
 /site/** export-ignore
+# dev/: what only people building Pointe use, such as a change's later hook into the daemon (dev/patches). Never shipped.
+/dev/** export-ignore

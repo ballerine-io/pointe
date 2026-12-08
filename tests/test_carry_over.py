@@ -26,7 +26,7 @@ def test_a_queued_answer_is_carried_into_the_next_call(call):  # noqa: F811
     async def run():
         first = call.start()
         d.state.floor.user_started(time.time())  # the user talks, so both wait in the queue
-        await first.inject(QUICK_ANSWER, True)
+        await first.inject(d.arbiter.Speech(QUICK_ANSWER, "answer"), True)  # as feed() marks it
         await first.inject(REPORT_DOCS, True)
         first.call_over()
         d.state.conn = None

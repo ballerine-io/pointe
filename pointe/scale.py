@@ -3,7 +3,7 @@
 tests/test_fleet_scale.py.
 
 Three tiers. Every session is in exactly one at a time:
-  focus       the active session, the thread, sessions that wait on the user, urgent ones, those sent to with no
+  foreground  the active session, the thread, sessions that wait on the user, urgent ones, those sent to with no
               report yet, and those named or asked about lately. At most FOCUS_MAX. A session gets here by an event,
               never by a model's choice, and leaves FOCUS_SECS after its last one.
   background  the rest. Counted per machine.
@@ -39,7 +39,7 @@ BUDGET_TOKENS = 1800
 # 2.6 leaves 8% under the worst row, so the vendor's own count stays under the budget.
 CHARS_PER_TOKEN = 2.6
 CANDIDATES_MAX = 8
-LEXICAL_FIRST = 4  # places kept for the best lexical matches before the focus tier fills the rest
+LEXICAL_FIRST = 4  # places kept for the best lexical matches before the foreground tier fills the rest
 SCORE_FLOOR = 1.5
 LIST_ROWS = 20
 REPORTS_PER_MIN = 4  # background report lines spoken in a minute; the rest are held
@@ -47,7 +47,9 @@ COALESCE_OVER = 2  # more background reports than this waiting: one line per mac
 NAMES_IN_A_LINE = 3
 WAITS_MARK = " Waits on the user for:"
 
-FOCUS, BACKGROUND, QUIET = "focus", "background", "quiet"
+# "foreground", not "focus": the user's Focus (memory.focus_links) is another thing, and the model reads this word in
+# list_sessions. The name FOCUS stays, so no caller changes.
+FOCUS, BACKGROUND, QUIET = "foreground", "background", "quiet"
 
 
 def enabled() -> bool:
@@ -100,7 +102,7 @@ def _focus_rank(r: Row, now: float) -> int | None:
 
 
 def tiers(rows: list[Row], now: float) -> dict[str, str]:
-    """Each session's tier, by id. A session that needs the user and found no place in focus stays in the background,
+    """Each session's tier, by id. A session that needs the user and found no place in the foreground stays in the background,
     never quiet: it is named in the block's "more need you" line."""
     ranked = sorted(((rank, -r.touched_at, r.name, r.id) for r in rows if (rank := _focus_rank(r, now)) is not None))
     focus = {sid for *_, sid in ranked[:FOCUS_MAX]}
@@ -135,7 +137,7 @@ class MachineLine:
 
 
 def machine_lines(rows: list[Row], tier: dict[str, str], labels: dict[str, tuple[str, str]]) -> list[MachineLine]:
-    """One line per machine for the sessions out of focus. `labels` gives each machine its spoken name and facts.
+    """One line per machine for the sessions out of the foreground. `labels` gives each machine its spoken name and facts.
     Machines where somebody needs the user first, then the largest."""
     out = []
     for machine in {r.machine for r in rows}:
@@ -149,7 +151,7 @@ def machine_lines(rows: list[Row], tier: dict[str, str], labels: dict[str, tuple
 
 
 def more_need(rows: list[Row], tier: dict[str, str]) -> list[str]:
-    """The sessions that need the user and are not in focus, urgent first: named in the block, never dropped."""
+    """The sessions that need the user and are not in the foreground, urgent first: named in the block, never dropped."""
     return [r.name for r in sorted(rows, key=lambda r: (not r.urgent, r.name, r.id)) if r.needs and tier[r.id] != FOCUS]
 
 
@@ -284,7 +286,7 @@ class Doc:
 @dataclass(frozen=True)
 class Candidate:
     id: str
-    how: str  # thread | active | lexical | focus | machine | all
+    how: str  # thread | active | lexical | foreground | machine | all
     score: float = 0.0
 
 
@@ -357,7 +359,7 @@ def candidates(request: str, docs: list[Doc], thread: str | None = None, active:
     for sid in matched[:LEXICAL_FIRST]:
         take(sid, "lexical")
     for sid in focus:
-        take(sid, "focus")
+        take(sid, FOCUS)
     for sid in matched[LEXICAL_FIRST:]:
         take(sid, "lexical")
     return list(out.values()), bool(matched)
@@ -414,7 +416,8 @@ def _listed(names: list[str], last: str = "and") -> str:
 
 # ---------- list_sessions ----------
 
-STATES = ("needs_you", "working", "idle", "offline", "quiet", "focus")
+STATES = ("needs_you", "working", "idle", "offline", "quiet", FOCUS)
+STATE_ALIASES = {"focus": FOCUS}  # the word before the rename, still accepted on input; never offered
 
 
 def select(rows: list[dict], machine: str = "", owner: str = "", state: str = "", query: str = "",
@@ -432,7 +435,8 @@ def select(rows: list[dict], machine: str = "", owner: str = "", state: str = ""
     tests = {"needs_you": lambda r: bool(r.get("needs_from_user")), "working": lambda r: bool(r.get("working")),
              "idle": lambda r: not r.get("working") and not r.get("needs_from_user"),
              "offline": lambda r: not r.get("online", True), "quiet": lambda r: r.get("tier") == QUIET,
-             "focus": lambda r: r.get("tier") == FOCUS}
+             FOCUS: lambda r: r.get("tier") == FOCUS}
+    state = STATE_ALIASES.get(state, state)
     if state in tests:
         out = [r for r in out if tests[state](r)]
     if query:

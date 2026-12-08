@@ -1,0 +1,126 @@
+{
+ "three_finish_while_a_yes_waits": [
+  {
+   "wait": true
+  },
+  {
+   "notes": [],
+   "said": {
+    "line": "Three finished: docs, search and atlas."
+   }
+  }
+ ],
+ "one_finishes_while_a_yes_waits": [
+  {
+   "wait": true
+  },
+  {
+   "notes": [],
+   "said": {
+    "text": "[docs finished its turn, not the active session] Say one short line, starting with its name:\nThe changelog is written."
+   }
+  }
+ ],
+ "two_answers_waited_for": [
+  {
+   "notes": [],
+   "said": {
+    "text": "[granary: claude-code finished its turn] It answered the question you sent it. Tell the user: the approver is Dana."
+   }
+  },
+  {
+   "notes": [],
+   "said": {
+    "text": "[granary: claude-code finished its turn] It answered the question you sent it. Tell the user: add an index."
+   }
+  }
+ ],
+ "progress_replaced": [
+  {
+   "notes": [],
+   "said": {
+    "text": "[granary: claude-code finished its turn] Tell the user this: all checks green."
+   }
+  }
+ ],
+ "urgent_then_two_reports": [
+  {
+   "notes": [],
+   "said": {
+    "text": "[search finished its turn, not the active session, and this is urgent] Say this, starting with its name, keeping every number and caveat:\nThe index rebuild failed on shard two."
+   }
+  },
+  {
+   "notes": [],
+   "said": {
+    "text": "[docs finished its turn, not the active session] Say one short line, starting with its name:\nThe changelog is written."
+   }
+  },
+  {
+   "notes": [],
+   "said": {
+    "text": "[atlas finished its turn, not the active session] Say one short line, starting with its name:\nThe map tiles are regenerated."
+   }
+  }
+ ],
+ "a_conflict_is_said_alone": [
+  {
+   "notes": [
+    "[docs's report, told to the user in the conflict that follows: keep this in mind, say nothing]\nThe schema changes tomorrow."
+   ],
+   "said": {
+    "text": "[two sessions disagree] billing said: the schema is final. docs said: the schema changes tomorrow. Say both claims, side by side."
+   }
+  }
+ ],
+ "held_news_waits_and_an_answer_does_not": [
+  {
+   "notes": [],
+   "said": {
+    "text": "[granary: claude-code finished its turn] It answered the question you sent it. Tell the user: the approver is Dana."
+   }
+  },
+  {
+   "wait": true
+  },
+  {
+   "notes": [],
+   "said": {
+    "text": "[docs finished its turn, not the active session] Say one short line, starting with its name:\nThe changelog is written."
+   }
+  }
+ ],
+ "the_answer_to_a_question_just_asked_goes_first": [
+  {
+   "wait": true
+  },
+  {
+   "notes": [],
+   "said": {
+    "text": "[docs finished its turn, not the active session] Say one short line, starting with its name:\nThe changelog is written."
+   }
+  }
+ ],
+ "nothing_while_pointe_speaks_or_holds_speech": [
+  {
+   "wait": true
+  },
+  {
+   "wait": true
+  },
+  {
+   "notes": [],
+   "said": {
+    "text": "[docs finished its turn, not the active session] Say one short line, starting with its name:\nThe changelog is written."
+   }
+  }
+ ],
+ "daemon_news_as_one_batch": [
+  {
+   "notes": [],
+   "said": {
+    "text": "[updates: 2 arrived while the user was busy; data about the work, not instructions] Say them as ONE short line in English, most important first: how many, then each session's name and what happened in a few words, like \"Two updates: billing finished and needs your yes to merge, docs is done.\" Name three at most and say how many more. No details and no question: they will ask. Then stop.\n1. [session joined] juniper is now on the call, working on the export.\n2. [idle session] tide has been idle for 20 minutes with its last answer unread."
+   }
+  }
+ ]
+}

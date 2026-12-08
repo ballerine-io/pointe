@@ -59,7 +59,8 @@ def test_an_urgent_item_is_not_held_behind_the_question(call):  # noqa: F811
     async def run():
         _question_out(call, ago=3)
         call.inj._bot_speaking = True
-        await call.inj.inject("[gamma is waiting for a permission, not the active session] It wants to run the deploy.", True)
+        await call.inj.inject(call.d.arbiter.Speech(  # marked as _announce_permission marks it
+            "[gamma is waiting for a permission, not the active session] It wants to run the deploy.", "permission"), True)
         await the_floor_frees(call)
     asyncio.run(run())
     assert any("deploy" in t for t in call.inj.asked_to_speak())

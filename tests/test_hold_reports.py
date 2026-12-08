@@ -44,7 +44,7 @@ def test_held_news_waits_for_the_users_next_words_and_an_answer_they_asked_for_d
         await injector.inject(REPORT_DOCS, True)
         await asyncio.sleep(0.6)  # past the quiet gap
         assert call.asked == [] and injector.queued == 1
-        await injector.inject(QUICK_ANSWER, True)
+        await injector.inject(d.arbiter.Speech(QUICK_ANSWER, "answer"), True)  # as feed() marks it
         await asyncio.sleep(0.2)
         assert [t for _, t in call.asked] == [QUICK_ANSWER]
         assert injector.queued == 1, [t for _, t in injector._updates.items]

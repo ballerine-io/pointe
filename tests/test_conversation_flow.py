@@ -738,7 +738,7 @@ def test_on_the_call_the_answer_to_the_users_own_question_does_not_wait_for_the_
         injector = call.start()
         await call.bot("I asked billing.")
         acked = time.time()
-        await injector.inject(answer, True)
+        await injector.inject(call.d.arbiter.Speech(answer, "answer"), True)
         await asyncio.sleep(0.3)
         assert [text for _, text in call.asked] == [answer]
         assert call.asked[0][0] - acked < cv.QUIET_GAP_SECS - 0.1
@@ -764,7 +764,7 @@ def test_on_the_call_an_awaited_answer_still_waits_for_the_users_sentence(call):
         injector = call.start()
         await call.bot("I asked billing.")
         d.state.floor.user_started(time.time())
-        await injector.inject(QUICK_ANSWER, True)
+        await injector.inject(d.arbiter.Speech(QUICK_ANSWER, "answer"), True)
         await asyncio.sleep(0.3)
         assert call.asked == []
         d.state.floor.user_stopped(time.time())
@@ -888,8 +888,8 @@ def test_on_the_call_a_conflict_is_said_alone_and_first_and_the_reports_it_is_ab
 
         injector.push_frame = push
         d.state.floor.user_started(time.time())  # the user is talking: everything waits
-        for text in (REPORT_BILLING, REPORT_DOCS, REPORT_SEARCH, CLASH):
-            await injector.inject(text, True)
+        for text, kind in ((REPORT_BILLING, "result"), (REPORT_DOCS, "report"), (REPORT_SEARCH, "report"), (CLASH, "conflict")):
+            await injector.inject(d.arbiter.Speech(text, kind), True)
         assert call.asked == [] and injector.queued == 4
         d.state.floor.user_stopped(time.time())
         d.state.floor.user_turn(time.time())
@@ -1143,8 +1143,8 @@ def test_on_the_call_two_awaited_answers_from_one_session_are_said_one_after_the
         injector = call.start()
         monkeypatch.setattr(d, "REPLY_WAIT_SECS", 0.4)  # set directly, a module value outlives the test
         d.state.floor.user_started(time.time())
-        await injector.inject(first, True)
-        await injector.inject(second, True)
+        await injector.inject(d.arbiter.Speech(first, "answer"), True)
+        await injector.inject(d.arbiter.Speech(second, "answer"), True)
         d.state.floor.user_stopped(time.time())
         d.state.floor.user_turn(time.time())
         await asyncio.sleep(0.25)  # less than the time a reply takes to start being said (0.4 here)
