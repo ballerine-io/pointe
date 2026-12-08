@@ -732,7 +732,8 @@ def test_the_page_opened_at_memory_opens_the_view(tmp_path):
         await browser.__aenter__()
         try:
             page = await browser.open(stub.url + "#memory")
-            return await until(page, "document.getElementById('memsheet').classList.contains('open') && "
+            # ?. : until reads it again while the page is still drawing, instead of failing on a missing #memsheet
+            return await until(page, "document.getElementById('memsheet')?.classList.contains('open') && "
                                      "[...document.querySelectorAll('#mem-sections .mline .words')].map(w => w.textContent)")
         finally:
             await close(stub, browser)
