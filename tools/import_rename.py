@@ -61,6 +61,11 @@ HAND: list[tuple[str, str, str]] = [
     # The modules a child loaded, by name: now pointe.<module>.
     ("tests/test_no_keychain_outside_pytest.py", 'print("LOADED " + json.dumps(sorted(m for m, mod in',
      'print("LOADED " + json.dumps(sorted(m.removeprefix("pointe.") for m, mod in'),
+    # pointe service's CI check reads the footprint of the installed copy: the package's parent goes on the path.
+    (".github/workflows/test.yml", """sys.path.insert(0, sys.argv[1]); import footprint\n""",
+     """sys.path.insert(0, sys.argv[1]); from pointe import footprint\n"""),
+    (".github/workflows/test.yml", """in w for w in own), own' ~/.pointe/9.9.9/pointe\n""",
+     """in w for w in own), own' ~/.pointe/9.9.9\n"""),
     ("tests/test_footprint.py", '''imports = set(re.findall(r"^import (\\w+)|^from (\\w+) import", text, re.M))''',
      '''imports = set(re.findall(r"^import (\\w+)|^from (?!pointe\\b)(\\w+) import|^from pointe import (\\w+)", text, re.M))'''),
 ]
