@@ -115,6 +115,20 @@ BODIES = {"sink": "Open Pointe to read it."}  # attention.BODIES["agent_reply"]:
 KIND = "agent_reply"  # tell adds no attention kind: an outcome travels as this existing reported kind
 
 
+class _Joins:
+    """When each session joined, in memory: for a Handoffs given no store (a test). The daemon gives it continuity's
+    since.Spoken, the one store of join times (since-names.json), so tell and continuity tell two sessions apart alike."""
+
+    def __init__(self) -> None:
+        self._at: dict[str, float] = {}
+
+    def joined_now(self, sid: str, at: float, folder: str | None = None) -> None:
+        self._at.setdefault(sid, at)
+
+    def joined_at(self, sid: str) -> float | None:
+        return self._at.get(sid)
+
+
 class Refused(ValueError):
     """A confirm the store does not take: the words say why."""
 
@@ -269,7 +283,7 @@ class Handoffs:
     proposals: list[dict] = field(default_factory=list)
     outcomes: list[dict] = field(default_factory=list)
     asks: list[list] = field(default_factory=list)  # [client, at] per proposal that was taken: the limit survives a restart
-    join_times: dict[str, float] = field(default_factory=dict)  # session id -> when it joined: Pointe's own fact
+    joins: object = field(default_factory=_Joins)  # when each session joined: since.Spoken in the daemon (_Joins' shape)
     owner_names: dict[str, str] = field(default_factory=dict)  # session id -> a name the owner gave it (owner_named)
     notice: bool = False  # the set-aside notice is up: kept on disk until the user dismisses it on a screen
     changed_outside: bool = False
@@ -285,7 +299,7 @@ class Handoffs:
             self._load()
         except Exception as e:  # a bad file never stops Pointe: it is set aside, and the inbox says so
             logger.warning(f"handoffs: {FILE} set aside ({type(e).__name__}): nothing armed")
-            self.handoffs, self.proposals, self.outcomes, self.asks, self.join_times = [], [], [], [], {}
+            self.handoffs, self.proposals, self.outcomes, self.asks = [], [], [], []
             self.owner_names = {}
             self.changed_outside = self.notice = True
 
@@ -294,13 +308,12 @@ class Handoffs:
     def note_joined(self, session_id: str, at: float | None = None) -> None:
         """When a session joined, by id: the daemon calls this where it registers one (`at`), and each round for one it
         had not (the first time Pointe saw it). What tells two sessions of one name apart in Pointe's words."""
-        if session_id and session_id not in self.join_times:
-            self.join_times[session_id] = float(at if at is not None else self.clock())
-            self._save()
+        if session_id and self.joins.joined_at(session_id) is None:
+            self.joins.joined_now(session_id, float(at if at is not None else self.clock()))
 
     def joined(self, session_id: str) -> float:
         self.note_joined(session_id)
-        return self.join_times.get(session_id, 0.0)
+        return self.joins.joined_at(session_id) or 0.0
 
     def owner_named(self, session_id: str, name: str) -> None:
         """The owner named this session on a screen, or by a voice the voice lock was sure of: its name is then
@@ -497,9 +510,8 @@ class Handoffs:
             out.append(self._outcome(h, "stuck", why[0], now, minutes=why[1]))
         if live_ids is not None:
             keep = live_ids | self.watched() | {p["source"] for p in self.proposals}
-            if gone := [sid for sid in {*self.join_times, *self.owner_names} if sid not in keep]:
+            if gone := [sid for sid in self.owner_names if sid not in keep]:
                 for sid in gone:
-                    self.join_times.pop(sid, None)
                     self.owner_names.pop(sid, None)
                 self._save()
         if out or self._prune(now) or (moved and now - self._seen_saved >= 60.0):
@@ -626,7 +638,7 @@ class Handoffs:
 
     def _data(self) -> dict:
         return {"version": 2, "handoffs": self.handoffs, "proposals": self.proposals, "outcomes": self.outcomes,
-                "asks": self.asks, "joined": self.join_times, "owner_names": self.owner_names, "notice": self.notice}
+                "asks": self.asks, "owner_names": self.owner_names, "notice": self.notice}
 
     def _mac(self, data: dict) -> bytes:
         raw = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -660,15 +672,13 @@ class Handoffs:
         outcomes = [_checked(o, _OUTCOME) for o in data.get("outcomes") or []]
         asks = [[str(a[0]), float(a[1])] for a in data.get("asks") or []
                 if isinstance(a, list) and len(a) == 2 and isinstance(a[1], (int, float))]
-        joined, owned, notice = data.get("joined") or {}, data.get("owner_names") or {}, data.get("notice", False)
-        if not isinstance(joined, dict) or any(not isinstance(v, _NUM) for v in joined.values()) \
-                or not isinstance(owned, dict) or any(not isinstance(v, str) for v in owned.values()) \
+        owned, notice = data.get("owner_names") or {}, data.get("notice", False)  # join times: in self.joins
+        if not isinstance(owned, dict) or any(not isinstance(v, str) for v in owned.values()) \
                 or not isinstance(notice, bool):
             raise ValueError("not a shape Pointe writes")
         for h in handoffs:
             h["gap"] = h["state"] == "armed"  # Pointe stopped after this was armed: it was not watching the whole time
         self.handoffs, self.proposals, self.outcomes, self.asks = handoffs, proposals, outcomes, asks
-        self.join_times = {str(k): float(v) for k, v in joined.items()}
         self.owner_names, self.notice = {str(k): v for k, v in owned.items()}, notice
         for p in self.proposals:  # a code is never on disk: a screen asks for new ones after a restart
             self._codes[p["id"]] = secrets.token_urlsafe(16)

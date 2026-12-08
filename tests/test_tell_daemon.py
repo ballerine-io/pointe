@@ -46,6 +46,8 @@ def tell(d, tmp_path, monkeypatch):  # noqa: F811
     store = d.HANDOFFS  # the routes hold this one: it is emptied onto a folder of the test's own, not replaced
     for key, value in vars(handoffs.Handoffs(tmp_path)).items():
         monkeypatch.setattr(store, key, value)
+    monkeypatch.setattr(d, "SINCE_NAMES", d.since.Spoken(tmp_path / "since-names.json"))
+    monkeypatch.setattr(store, "joins", d.SINCE_NAMES)  # as the daemon wires it: one store of join times
     follower = FakeFollower()
     monkeypatch.setattr(d, "FOLLOW", follower)
     monkeypatch.setattr(d, "_TELL_FOLLOWED", set())
@@ -511,7 +513,17 @@ def test_a_session_registered_is_known_from_when_it_joined(d, tell, monkeypatch,
     (tmp_path / "shop").mkdir()
     monkeypatch.setattr(d.time, "time", lambda: 1796900000.0)
     _register(d, "sJ", "shop", str(tmp_path / "shop"))
-    assert d.HANDOFFS.join_times["sJ"] == 1796900000.0
+    assert d.HANDOFFS.joined("sJ") == 1796900000.0
+
+
+def test_tell_and_continuity_read_one_join_time(d, tell, monkeypatch, tmp_path):  # noqa: F811
+    """One store of when a session joined (since-names.json, since.Spoken): a time continuity kept from before a
+    restart is the one tell says, and a register does not start a second clock."""
+    (tmp_path / "shop").mkdir()
+    monkeypatch.setattr(d.time, "time", lambda: 1796900000.0)
+    d.SINCE_NAMES.joined_now("sJ", 1796896400.0)
+    _register(d, "sJ", "shop", str(tmp_path / "shop"))
+    assert d.HANDOFFS.joined("sJ") == d.SINCE_NAMES.joined_at("sJ") == 1796896400.0
 
 
 def test_two_in_one_folder_that_joined_in_one_minute_are_said_by_their_order(d, tell, monkeypatch, tmp_path):  # noqa: F811
@@ -544,7 +556,7 @@ def test_a_session_from_another_machine_is_known_from_when_it_joined(d, tell, no
     monkeypatch.setattr(d.time, "time", lambda: 1796900000.0)
     s = asyncio.run(d.register_remote(node.machines[box].id, box, {"id": "r1", "name": "shop", "cwd": "/srv/shop",
                                                                    "pid": 4242, "harness": "claude-code"}))
-    assert s is not None and d.HANDOFFS.join_times[s.id] == 1796900000.0
+    assert s is not None and d.HANDOFFS.joined(s.id) == 1796900000.0
 
 
 def test_status_says_how_many_watches_are_armed_and_nothing_else_of_them(d, tell):  # noqa: F811

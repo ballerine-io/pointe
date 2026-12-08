@@ -196,11 +196,14 @@ def test_a_source_that_left_is_told_with_its_start(store, clock):
 
 
 def test_join_times_survive_a_restart(tmp_path, clock):
-    store = Handoffs(tmp_path, clock=clock)
+    """They live in continuity's store (since-names.json), which the daemon hands to tell."""
+    import since
+
+    store = Handoffs(tmp_path, clock=clock, joins=since.Spoken(tmp_path / "since-names.json"))
     store.note_joined("s-a", at=T0 - 100)
     clock.at += 600
     store.note_joined("s-a")
-    assert Handoffs(tmp_path, clock=clock).joined("s-a") == T0 - 100
+    assert Handoffs(tmp_path, clock=clock, joins=since.Spoken(tmp_path / "since-names.json")).joined("s-a") == T0 - 100
 
 
 def test_the_owners_own_proposals_never_spend_a_programs_budget(store, clock):
@@ -675,11 +678,14 @@ def test_the_hourly_limit_is_per_client_and_a_refused_ask_does_not_count(store, 
     assert store.propose(docs, client="cli/b").kind == "proposed"
 
 
-def test_join_times_of_sessions_gone_are_forgotten_but_a_watched_ones_kept(store, clock):
-    store.note_joined("s-gone")
+def test_owner_names_of_sessions_gone_are_forgotten_but_a_watched_ones_kept(store, clock):
+    """Join times are continuity's store's to keep (since.Spoken keeps a left session's, bounded): only tell's owner
+    names are forgotten here."""
+    store.owner_named("s-gone", "gone")
+    store.owner_named("s-billing", "billing")
     armed(store, clock)
     store.tick([], live_ids=set())
-    assert "s-gone" not in store.join_times and "s-billing" in store.join_times
+    assert "s-gone" not in store.owner_names and "s-billing" in store.owner_names
 
 
 

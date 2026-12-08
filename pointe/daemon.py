@@ -4627,7 +4627,7 @@ NIGHT_TICK_SECS = float(os.environ.get("POINTE_NIGHT_TICK_SECS") or 10.0)
 NIGHT_STALL_SECS = float(os.environ.get("POINTE_NIGHT_STALL_SECS") or nightshift.STALL_SECS)
 _NIGHT_WATCH: dict[str, list] = {}  # session id -> the watcher tasks the keeper runs for it while no call is up
 FOLLOW = follow.Follower()  # following with no call: night fronts, held requests, armed handoffs (pointe/follow.py)
-HANDOFFS = handoffs.Handoffs(STATE_DIR)  # tell: what is armed, and what each end told (pointe/handoffs.py)
+HANDOFFS = handoffs.Handoffs(STATE_DIR, joins=SINCE_NAMES)  # tell: what is armed, and what each end told (pointe/handoffs.py)
 _TELL_FOLLOWED: set[str] = set()  # sessions the follower follows for an armed tell
 _NIGHT_SEEN: set[str] = set()  # shifts the user has come back to: their blockers alert again
 
@@ -11932,8 +11932,7 @@ async def _join(body: dict) -> dict:
     # Claude Code's /pointe:voice runs inside a turn; a session Pointe started joins from a hook, before any turn
     session.joining = not session.channel_url and adapter.joins_mid_turn and not started and not body.get("attached")
     REGISTRY.add(session)
-    HANDOFFS.note_joined(session.id, time.time())  # when it joined: tells two of one name apart in Pointe's words
-    SINCE_NAMES.joined_now(session.id, time.time(), session.cwd)
+    SINCE_NAMES.joined_now(session.id, time.time(), session.cwd)  # when it joined: tell's and continuity's one store
     _agent_tools(grow_only=True)
     if not getattr(adapter, "framework", False):  # an agent's folder is Pointe's own empty one: never offered for a start
         RECENT_FOLDERS.note(session.cwd)
@@ -12060,8 +12059,7 @@ async def register_remote(node_id: str, machine: str, entry: dict) -> Session | 
     # `joining`). One listed when its machine linked is not in a turn of its own: its next finished turn is news.
     session.joining = harnesses.get(harness).joins_mid_turn and entry.get("joining") is True
     REGISTRY.add(session)
-    HANDOFFS.note_joined(session.id, time.time())  # when it joined: tells two of one name apart in Pointe's words
-    SINCE_NAMES.joined_now(session.id, time.time(), session.cwd)
+    SINCE_NAMES.joined_now(session.id, time.time(), session.cwd)  # when it joined: tell's and continuity's one store
     _agent_tools(grow_only=True)
     asyncio.create_task(_refresh_brief(session))
     logger.info(f"registered {session.name} on {machine} (pid {session.pid}, remote, {harness})")
