@@ -219,7 +219,8 @@ and a filler helps only on a wait of several seconds. So the ladder is: the stat
 the spoken "One sec." at 4.5.</p>
 <p><strong>An early "One sec.", to measure only.</strong> <code>POINTE_EARLY_ACK_SECS=0.4</code> in the daemon's environment says "One sec." 0.4
 seconds after the turn is taken when nothing of the reply has reached the voice, once a turn; the later one is then not
-said again. It is off by default and has no setting on any screen: whether it sounds natural, and how often it holds an
+said again. <code>POINTE_EARLY_ACK_KIND=mm</code> says "Mm." instead, and <code>earcon</code> plays the waiting sound at that time in place
+of words. It is off by default and has no setting on any screen: whether it sounds natural, and how often it holds an
 answer back, is measured on real calls before it is offered (<code>bench/results/first-word.md</code>).</p>
 <h2 id="turn-it-off">Turn it off</h2>
 <ul>

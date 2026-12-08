@@ -63,7 +63,8 @@ the spoken "One sec." at 4.5.
 
 **An early "One sec.", to measure only.** `POINTE_EARLY_ACK_SECS=0.4` in the daemon's environment says "One sec." 0.4
 seconds after the turn is taken when nothing of the reply has reached the voice, once a turn; the later one is then not
-said again. It is off by default and has no setting on any screen: whether it sounds natural, and how often it holds an
+said again. `POINTE_EARLY_ACK_KIND=mm` says "Mm." instead, and `earcon` plays the waiting sound at that time in place
+of words. It is off by default and has no setting on any screen: whether it sounds natural, and how often it holds an
 answer back, is measured on real calls before it is offered (`bench/results/first-word.md`).
 
 ## Turn it off

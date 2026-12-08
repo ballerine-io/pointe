@@ -77,3 +77,25 @@ def test_its_lines_are_kept_as_audio_only_when_it_is_on(d, monkeypatch, ack):  #
     monkeypatch.setattr(d, "EARLY_ACK_SECS", ack)
     kept = d._ack_lines()
     assert (d.EARLY_ACK in kept and d.EARLY_ACK_HE in kept) == bool(ack)
+
+
+@pytest.mark.parametrize("kind", ["mm", "earcon"])
+def test_the_short_kinds_say_mm_or_play_the_waiting_sound_early_and_the_sound_does_not_come_again(d, monkeypatch, kind):  # noqa: F811
+    monkeypatch.setattr(d, "EARLY_ACK_KIND", kind)
+    monkeypatch.setattr(d.thinking, "CUE_AFTER_LAST_WORD_SECS", 0.9)  # the waiting sound would follow inside this turn
+    get = d.PREFS.get
+    monkeypatch.setattr(d.PREFS, "get", lambda k, *a, **kw: True if k == "thinking.cue" else get(k, *a, **kw))
+    rig, out = _turn(d, monkeypatch, SLOW)
+    texts = [text for _, text in rig.pushed]
+    if kind == "mm":
+        assert texts[0] == d.EARLY_MM and d.EARLY_ACK not in texts
+    else:
+        assert texts[0] == rig.EARCON and texts.count(rig.EARCON) == 1 and d.EARLY_ACK not in texts, texts
+    assert 0.4 <= rig.pushed[0][0] - d.state.timing.at["settled"] < 0.45
+
+
+def test_an_unknown_kind_is_the_words():
+    import daemon
+
+    assert daemon._early_ack_kind({"POINTE_EARLY_ACK_KIND": "earcon"}) == "earcon"
+    assert daemon._early_ack_kind({"POINTE_EARLY_ACK_KIND": "loud"}) == daemon._early_ack_kind({}) == "words"

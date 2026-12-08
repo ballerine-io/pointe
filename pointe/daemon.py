@@ -2375,8 +2375,8 @@ class BrainFront(FrameProcessor):
     async def _filler(self) -> None:
         if current_mode().speech == "never" or state.meeting is not None or _muted():  # never a "one sec" into the room
             return
-        if state.wait.acked:
-            return  # said at the start of this wait already (_early_ack)
+        if state.wait.acked and EARLY_ACK_KIND != "earcon":
+            return  # said at the start of this wait already (_early_ack); a sound then is no word, and this one still is
         hebrew = re.search(r"[\u0590-\u05ff]", state.last_utterance)
         text = EARLY_ACK_HE if hebrew else EARLY_ACK
         ECHO.bot_said(text)  # or its echo comes back as the user talking
@@ -7560,7 +7560,11 @@ def _ack_lines() -> list[str]:
     names = [_spoken_names(s.name).split("/")[0] for s in REGISTRY.sessions.values()]
     return [ANSWERED_LINES[("allow", False)], ANSWERED_LINES[("deny", False)],
             *(f"{verb} {name}." for name in names for verb in ("Sent to", "Asking")),
-            *((EARLY_ACK, EARLY_ACK_HE) if EARLY_ACK_SECS else ())]
+            *(_early_ack_lines() if EARLY_ACK_SECS else ())]
+
+
+def _early_ack_lines() -> tuple[str, ...]:
+    return {"words": (EARLY_ACK, EARLY_ACK_HE), "mm": (EARLY_MM,), "earcon": ()}[EARLY_ACK_KIND]
 
 
 async def _warm_phrases(kept) -> None:
@@ -15064,15 +15068,32 @@ def _early_ack_secs(env) -> float | None:
 
 
 EARLY_ACK_SECS = _early_ack_secs(os.environ)
+EARLY_MM = "Mm."
+EARLY_ACK_KINDS = ("words", "mm", "earcon")  # EARLY_ACK, EARLY_MM, or the waiting sound (thinking.cue_pcm) played early
+
+
+def _early_ack_kind(env) -> str:
+    """POINTE_EARLY_ACK_KIND: what the early acknowledgement is, to compare them on calls. Anything else: "words"."""
+    kind = env.get("POINTE_EARLY_ACK_KIND") or ""
+    return kind if kind in EARLY_ACK_KINDS else "words"
+
+
+EARLY_ACK_KIND = _early_ack_kind(os.environ)
 
 
 async def _early_ack() -> None:
     """EARLY_ACK while the model works on the owner's words, in their language, once a turn, from the mouth's memory
     (_ack_lines). The turn's timing line marks it ("ack"): the sound stamps after it are its own, not the reply's."""
-    text = EARLY_ACK_HE if re.search(r"[\u0590-\u05ff]", state.last_utterance) else EARLY_ACK
     _stage("ack")
+    logger.info(f"early acknowledgement ({EARLY_ACK_KIND}), {time.time() - state.wait.taken_at:.2f} s after the turn was taken")
+    if EARLY_ACK_KIND == "earcon":
+        state.wait.cue_played(time.time())  # the waiting sound, once a turn: this was it
+        rate = 24000
+        await state.front.push_frame(OutputAudioRawFrame(audio=thinking.cue_pcm(rate), sample_rate=rate, num_channels=1))
+        return
+    hebrew = re.search(r"[\u0590-\u05ff]", state.last_utterance)
+    text = EARLY_MM if EARLY_ACK_KIND == "mm" else EARLY_ACK_HE if hebrew else EARLY_ACK
     ECHO.bot_said(text)  # or its echo comes back as the user talking
-    logger.info(f"early acknowledgement, {time.time() - state.wait.taken_at:.2f} s after the turn was taken")
     await _pointe_says(state.front.push_frame, text)
 
 

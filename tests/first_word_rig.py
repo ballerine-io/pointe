@@ -244,8 +244,10 @@ class LoopLag:
 class Rig:
     """One call: a few sessions, a history of the usual size, the real ears and front. `turn` speaks one recorded answer."""
 
+    EARCON = "<waiting sound>"  # what the rig records for an audio frame pushed by the daemon itself
+
     def __init__(self, d, monkeypatch, sessions: int = 3, history_pairs: int = 20) -> None:
-        from pipecat.frames.frames import TTSSpeakFrame
+        from pipecat.frames.frames import OutputAudioRawFrame, TTSSpeakFrame
         from pipecat.processors.frame_processor import FrameDirection
         from test_orchestrator import add, fake_conn
         from test_turn_taking import _ears
@@ -279,6 +281,11 @@ class Rig:
                 f"Part {i} is on track: the migration ran, two checks are left, and nothing waits on you. " * 6)})
 
         async def push(frame, direction=None):
+            # The waiting sound is no line for the mouth: it counts here only as the early acknowledgement's earcon.
+            if isinstance(frame, OutputAudioRawFrame) and getattr(d, "EARLY_ACK_KIND", "") == "earcon" and d.EARLY_ACK_SECS:
+                self.pushed.append((time.time(), self.EARCON))
+                if len(self.pushed) == 1:
+                    asyncio.ensure_future(self._mouth(self.EARCON))
             if isinstance(frame, TTSSpeakFrame):
                 self.pushed.append((time.time(), frame.text))
                 if len(self.pushed) == 1:
@@ -293,11 +300,12 @@ class Rig:
         monkeypatch.setattr(self.ears, "push_frame", to_front)
 
     def _acked(self) -> bool:
-        return bool(self.pushed) and self.pushed[0][1] in (getattr(self.d, "EARLY_ACK", None), getattr(self.d, "EARLY_ACK_HE", None))
+        return bool(self.pushed) and self.pushed[0][1] in (getattr(self.d, "EARLY_ACK", None), getattr(self.d, "EARLY_ACK_HE", None),
+                                                           getattr(self.d, "EARLY_MM", None), self.EARCON)
 
     def kept(self, text: str) -> bool:
         """A line the call warmed into the mouth's memory (daemon._ack_lines): it plays without a request."""
-        return text in self.d._ack_lines()
+        return text == self.EARCON or text in self.d._ack_lines()
 
     async def _mouth(self, text: str) -> None:
         """The first line of the turn reaches the mouth: its request, its first byte after the recorded time (from memory
