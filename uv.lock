@@ -2499,6 +2499,9 @@ node = [
     { name = "uvicorn" },
     { name = "websockets" },
 ]
+relay = [
+    { name = "cryptography" },
+]
 test-tools = [
     { name = "pytest-testmon" },
     { name = "pytest-xdist" },
@@ -2536,6 +2539,7 @@ node = [
     { name = "uvicorn", specifier = "==0.54.0" },
     { name = "websockets", specifier = ">=17.4" },
 ]
+relay = [{ name = "cryptography", specifier = ">=50.0.2" }]
 test-tools = [
     { name = "pytest-testmon", specifier = "==2.3.1" },
     { name = "pytest-xdist", specifier = "==3.8.0" },

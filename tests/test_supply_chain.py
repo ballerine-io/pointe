@@ -124,7 +124,7 @@ def test_ci_and_the_e2e_images_install_the_uv_version_setup_installs():
                     assert step.get("with", {}).get("version") == UV_VERSION, f"{wf.name}: setup-uv must name version {UV_VERSION}"
                     pinned += 1
     assert pinned >= 2
-    for dockerfile in files("tests/e2e/linux_node/*Dockerfile"):
+    for dockerfile in [*files("tests/e2e/linux_node/*Dockerfile"), *files("deploy/*/Dockerfile")]:
         assert f"ghcr.io/astral-sh/uv:{UV_VERSION}" in dockerfile.read_text(), rel(dockerfile)
 
 

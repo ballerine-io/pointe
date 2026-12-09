@@ -120,8 +120,8 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
            exec env UV_PROJECT_ENVIRONMENT="$STATE/node-env" uv run -q --locked --only-group node --project "$ROOT" python "$ROOT/pointe/node_cli.py" "$@" ;;
   hub)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/hub_nodes.py "$@" ;;  # machines: invite, nodes, revoke
   link)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/link_cli.py "$@" ;;  # a relay: on, off, status, allow, deny
-  relay)   ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # the relay itself: the node's small environment is enough
-           exec env UV_PROJECT_ENVIRONMENT="$STATE/node-env" uv run -q --locked --only-group node --project "$ROOT" python -I "$ROOT/pointe/relay_server.py" "$@" ;;
+  relay)   ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # the relay itself: Python and cryptography only
+           exec env UV_PROJECT_ENVIRONMENT="$STATE/relay-env" uv run -q --locked --only-group relay --project "$ROOT" python -I "$ROOT/pointe/relay_server.py" "$@" ;;
   machine) cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/machines.py "$@" ;;  # a machine somebody invited you to: add, list, remove
   machines) if [ "${1:-}" = "link" ]; then shift; exec "$0" people invite "$@" --mine; fi; exec "$0" machine list ;;
   agent)   cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/agents.py "$@" ;;  # agent frameworks: add, list, remove

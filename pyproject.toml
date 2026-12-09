@@ -48,6 +48,11 @@ node = [
     "uvicorn==0.54.0",
     "websockets>=17.4",
 ]
+# The Pointe relay (pointe/relay_server.py, deploy/relay/Dockerfile): `uv sync --locked --only-group relay`. Its own
+# certificate and the hubs' Ed25519 keys; nothing else.
+relay = [
+    "cryptography>=50.0.2",
+]
 dev = [
     "httpx>=0.28.1",
     "pytest>=9.2.0",
