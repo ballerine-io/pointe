@@ -4417,6 +4417,8 @@ def _keys_status() -> dict:
             return {"line": "Fully local mode: no key is read.", "keys": {}, "setup": "local", "setups": rows}
         present = {v for v in vendors.KEYS if vendors.has(v)}
         gone = set(vendors.refused())
+        first = setups.recommended(present, gone)
+        rows.sort(key=lambda row: row["id"] != first)  # the one to offer first leads every list
         found = vendors.key_status(present, vendors.voice_local(), chosen, gone)
         try:
             s = setup()
@@ -4426,6 +4428,7 @@ def _keys_status() -> dict:
         uses = {v: [role for role, choice in running.items() if choice and choice.split(":")[0] == v] for v in vendors.KEYS}
         unread = vendors.AUDIO_ONLY if vendors.voice_local() else ()  # as the doctor says: never read, so nothing to add
         _keys_cache = {"line": found["line"], "uses": uses, "setup": chosen.id if chosen else None, "setups": rows,
+                       "recommended": first,
                        "keys": {v: "not read" if v in unread else "refused" if v in present and v in gone
                                 else ("in use" if uses[v] else "not used") if v in present
                                 else found["keys"][v] for v in vendors.KEYS}}

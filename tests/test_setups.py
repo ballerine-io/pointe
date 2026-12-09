@@ -48,14 +48,20 @@ EXPECTED = {
             "checker": "anthropic:claude-haiku-5-5", "ears": "soniox", "mouth": "soniox:tts-rt-v2"},
     "full": {"brain": "anthropic:claude-sonnet-5-5", "reader": "anthropic:claude-sonnet-5-5",
              "checker": "gemini:gemini-3.5-flash-lite", "ears": "soniox", "mouth": "elevenlabs:eleven_v4_turbo"},
+    "soniox-openai": {"brain": "openai:gpt-6-sol", "reader": "openai:gpt-6-sol", "checker": "openai:gpt-5.6-luna",
+                      "ears": "soniox", "mouth": "soniox:tts-rt-v2"},
 }
+
+
+# An optional key is used when saved: ElevenLabs is the voice of the Soniox and OpenAI setup when there is one.
+WITH_EVERY_KEY = {**EXPECTED, "soniox-openai": {**EXPECTED["soniox-openai"], "mouth": "elevenlabs:eleven_v4_turbo"}}
 
 
 @pytest.mark.parametrize("setup_id", list(EXPECTED))
 def test_a_chosen_setup_runs_exactly_its_vendors_whatever_else_is_saved(state, monkeypatch, setup_id):
     _every_key(monkeypatch)
     setups.choose(setup_id)
-    assert _running(vendors.resolve()) == EXPECTED[setup_id]
+    assert _running(vendors.resolve()) == WITH_EVERY_KEY[setup_id]
 
 
 @pytest.mark.parametrize("setup_id", list(EXPECTED))
@@ -206,7 +212,7 @@ def test_setup_asks_one_yes_or_no_and_shows_the_setups_only_when_asked():
     assert '"Yes, Free start (recommended)", "Show me the other setups", "I already have keys"' in text
     said = text[text.index("Otherwise say this, word for word: ") + 35:text.index(" Then ask one question")]
     assert len(said.split()) < 60 and "Free start" in said and "not confidential" in said
-    details = text[text.index("<details><summary>The six setups: only when they ask</summary>"):text.index("</details>")]
+    details = text[text.index("<details><summary>The seven setups: only when they ask</summary>"):text.index("</details>")]
     assert setups.table(full=False).split("\n")[2] in details, "the table is behind the question"
     assert text.index("<details>") > text.index("Start with Free start?")
     for n, name in enumerate(("this Mac", "your setup", "your key", "your first call"), 1):
@@ -308,3 +314,31 @@ def test_config_is_read_again_only_when_the_file_changed(state, monkeypatch):
     assert vendors.config()["machine"] == "studio-two" and len(reads) == 2
     path.unlink()
     assert vendors.config() == {}
+
+
+def test_soniox_ears_with_an_openai_brain_needs_no_anthropic_key():
+    """A refused or absent Anthropic key left only Free start and One OpenAI key, whose ears take English only: a
+    person with Soniox and OpenAI keys had no setup that used their Soniox key."""
+    s = setups.BY_ID["soniox-openai"]
+    assert set(s.keys) == {"soniox", "openai"} and "anthropic" not in (*s.keys, *s.optional)
+    assert vendors.filled({"soniox", "openai"}, setup=s)["ears"] == "soniox"
+
+
+@pytest.mark.parametrize("saved, refused, want", [
+    ({"soniox", "openai", "anthropic"}, {"anthropic"}, "soniox-openai"),  # Anthropic refused
+    ({"soniox", "openai"}, set(), "soniox-openai"),  # no Anthropic key, a Soniox key
+    ({"soniox"}, set(), "soniox-openai"),
+    ({"soniox", "anthropic"}, set(), setups.DEFAULT),  # Anthropic works: the other setups stay as they were
+    (set(), set(), setups.DEFAULT),  # nothing saved: one free key first
+    ({"openai"}, set(), setups.DEFAULT),
+])
+def test_soniox_and_openai_is_offered_first_when_no_anthropic_key_works(saved, refused, want):
+    assert setups.recommended(saved, refused) == want
+
+
+def test_pointe_setup_recommends_it_when_anthropic_was_refused(state, monkeypatch, capsys):
+    monkeypatch.setenv("SONIOX_API_KEY", "synthetic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic")
+    vendors.note_refused("anthropic")
+    assert setups.main([]) == 0
+    assert "Recommended to start: pointe setup soniox-openai" in capsys.readouterr().out

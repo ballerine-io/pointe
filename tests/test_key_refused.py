@@ -169,3 +169,25 @@ def test_the_key_status_says_refused(keyring):
     vendors.note_refused("anthropic")
     s = vendors.key_status({"anthropic", "openai"}, refused=set(vendors.refused()))
     assert s["keys"]["anthropic"] == "refused" and s["roles"]["brain"] == "openai"
+
+
+def test_the_setups_list_offers_soniox_and_openai_first_when_anthropic_was_refused(d, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
+    for env in vendors.KEY_ENVS:
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-anthropic")
+    monkeypatch.setenv("SONIOX_API_KEY", "synthetic-soniox")
+    monkeypatch.setattr(d, "_keys_cache", None)
+    assert d._keys_status()["setups"][0]["id"] == "free"
+    vendors.note_refused("anthropic")
+    monkeypatch.setattr(d, "_keys_cache", None)
+    got = d._keys_status()
+    assert got["setups"][0]["id"] == "soniox-openai" and got["recommended"] == "soniox-openai"
+    assert sorted(r["id"] for r in got["setups"]) == sorted(setups_ids())
+
+
+def setups_ids():
+    import setups
+
+    return list(setups.BY_ID)

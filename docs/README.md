@@ -23,7 +23,7 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
 
 ## Models and setups
 
-- [Models and setups](models.md): the roles, the six setups, keys, choosing models by hand, Azure OpenAI, local models.
+- [Models and setups](models.md): the roles, the seven setups, keys, choosing models by hand, Azure OpenAI, local models.
 - [Setups](setups.md): each setup's vendors, measured results, cost and where your words go.
 - [Benchmarks](benchmarks.md): how each default was chosen.
 

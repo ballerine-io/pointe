@@ -25,7 +25,7 @@ for hearing, is in [Benchmarks](benchmarks.md).
 
 ## The setups
 
-There are six setups. Each one names the vendor for every role, what was measured, what a busy hour costs, and where
+There are seven setups. Each one names the vendor for every role, what was measured, what a busy hour costs, and where
 your words go. The table, with the file and row of every number: [Setups](setups.md). In short:
 
 | Setup | Command | Keys |
@@ -33,6 +33,7 @@ your words go. The table, with the file and row of every number: [Setups](setups
 | Free start | `pointe setup free` | Gemini |
 | One OpenAI key | `pointe setup openai` | OpenAI |
 | Two keys | `pointe setup two` | Soniox + Anthropic |
+| Soniox ears, OpenAI brain | `pointe setup soniox-openai` | Soniox + OpenAI (ElevenLabs optional) |
 | Fastest and most accurate voice | `pointe setup full` | Anthropic + Soniox + ElevenLabs + Gemini |
 | Voice stays on your Mac | `pointe setup voice-local` | Anthropic (Gemini optional) |
 | Fully local | `pointe setup local` | none |

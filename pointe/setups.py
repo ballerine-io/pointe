@@ -88,6 +88,19 @@ SETUPS = (
           cost="about $1.20", privacy="Speech goes to Soniox; session text to Anthropic.",
           pick_for="the best ears with two accounts, on laptop speakers",
           short="Soniox and Anthropic. Best ears, works on speakers."),
+    Setup("soniox-openai", "Soniox ears, OpenAI brain", ("soniox", "openai"),
+          {"openai": ("brain", "reader", "checker"), "soniox": ("ears", "mouth")},
+          optional=("elevenlabs",),  # not Gemini: it comes before OpenAI in the brain's order, and would take the brain
+          measured=(("not run through the audio suite as a whole; ears 95.9% of intents, the highest measured",
+                     "docs/benchmarks.md, ears table, Soniox v6"),
+                    ("brain 87.9% against Sonnet's 95.5% in the same run: the 95% intervals overlap",
+                     "bench/results/brain_substance.md, gpt-6-sol (v7openai)")),
+          speed=(("whole replies not measured; the brain answers in 2.4 s at the median",
+                  "bench/results/brain_substance.md, gpt-6-sol (v7openai)"),),
+          cost="about $0.99 to $1.99",
+          privacy="Speech goes to Soniox; session text to OpenAI (and the replies' text to ElevenLabs, if set).",
+          pick_for="Soniox's ears without an Anthropic key, on laptop speakers",
+          short="Soniox and OpenAI. Soniox's ears without Anthropic, works on speakers."),
     Setup("full", "Fastest and most accurate voice", ("anthropic", "soniox", "elevenlabs", "gemini"),
           {"anthropic": ("brain", "reader"), "gemini": ("checker",), "soniox": ("ears",), "elevenlabs": ("mouth",)},
           measured=(("34 of 35 audio checks, echo guard 4 of 4: the highest whole-setup result",
@@ -130,6 +143,15 @@ SETUPS = (
 )
 BY_ID = {s.id: s for s in SETUPS}
 DEFAULT = "free"  # the one /pointe:setup offers first: one key, about 5 minutes
+NO_ANTHROPIC = "soniox-openai"  # offered first when no Anthropic key works and a Soniox key is saved
+
+
+def recommended(saved: set, refused: set = frozenset()) -> str:
+    """The setup to offer first. Every other setup with Soniox's ears needs Anthropic: with that key refused or absent,
+    a saved Soniox key is used only by this one. Otherwise one free key to start."""
+    if "soniox" in saved and ("anthropic" not in saved or "anthropic" in refused):
+        return NO_ANTHROPIC
+    return DEFAULT
 
 
 def _keys(s: Setup) -> str:
@@ -212,7 +234,7 @@ def main(argv: list[str]) -> int:
         now = chosen(current)
         print(f"{WHY_KEYS}\n\nSetups (pointe setup <id> to use one):\n{text_table()}\n\n{BUSY_HOUR}\n")
         print(f"In use: {now.name} ({now.id})." if now else "In use: none chosen, so each role takes the first vendor with a "
-              f"key. Recommended to start: pointe setup {DEFAULT}.")
+              f"key. Recommended to start: pointe setup {recommended(*_saved_and_refused())}.")
         return 0
     if len(argv) != 1 or argv[0] not in BY_ID:
         print(f"usage: pointe setup [{'|'.join(BY_ID)}]")
@@ -231,6 +253,15 @@ def main(argv: list[str]) -> int:
     else:
         print("If Pointe is running, restart it to use the setup: pointe restart.")
     return 0
+
+
+def _saved_and_refused() -> tuple[set, set]:
+    """The keys saved, and those among them their vendor refused (vendors.refused). Empty when this cannot be told."""
+    try:
+        import vendors
+    except ImportError:
+        return set(), set()
+    return {v for v in NAMES if vendors.saved(v)}, set(vendors.refused())
 
 
 def _missing_keys(s: Setup) -> list[str]:
