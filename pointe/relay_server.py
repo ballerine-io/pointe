@@ -606,7 +606,10 @@ def _hexbytes(value, size: int) -> bytes | None:
 # ---------- the command ----------
 
 def _state(given: str | None) -> Path:
-    return Path(given or os.environ.get("POINTE_RELAY_STATE") or Path.home() / ".pointe-relay")
+    """Where the relay keeps its certificate and admission secret: --state, POINTE_RELAY_STATE (the container's
+    volume), else beside Pointe's own state on this machine."""
+    home = Path(os.environ.get("CLAUDE_VOICE_STATE") or Path.home() / ".claude-voice")
+    return Path(given or os.environ.get("POINTE_RELAY_STATE") or home / "relay")
 
 
 def _port(given: int | None) -> int:
