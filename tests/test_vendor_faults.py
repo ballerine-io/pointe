@@ -166,6 +166,8 @@ def test_ears_that_gave_up_reconnecting_say_so_and_stay_cannot_hear_until_a_new_
     monkeypatch.setattr(d, "_problem", (0.0, ""))
     monkeypatch.setattr(d, "_fault", (0.0, "", ""))
     monkeypatch.setattr(d, "LOST_SETTLE_SECS", 0.0)
+    # The second loss below waits its turn in this list: the next test's revived ears would take it up as their own.
+    monkeypatch.setattr(d, "_lost_waiting", [])
     class GaveUp(STTService):
         is_usable = False
 
