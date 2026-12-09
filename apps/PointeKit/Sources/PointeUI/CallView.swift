@@ -529,6 +529,7 @@ struct CallView: View {
                     if !panelShown, let problem = Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem) {
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
                             .font(.brand(.footnote)).foregroundStyle(Brand.accent).padding(.bottom, 8)
+                        problemActions
                     }
                     // The dock's fade reaches 16 points up over the conversation (brandDock): the newest line ends above it.
                     Color.clear.frame(height: 17).id("end")
@@ -1029,6 +1030,17 @@ struct CallView: View {
     private var echoNote: String? { phase == .live && !call.cancelsEcho ? MacCopy.noEchoCancelling : nil }
 
     /// This screen's own problem first, then the call's, then the Mac's (a refused key, a vendor down), as the page does.
+    /// The way out of the problem shown, where there is one on this device.
+    @ViewBuilder private var problemActions: some View {
+        #if os(macOS)
+        if call.micGivesSilence {
+            Button("Open Sound settings…") { SystemSettings.openSoundInput() }
+                .font(.brand(.subheadline, .semibold)).tint(Brand.accent).padding(.bottom, 8)
+                .accessibilityIdentifier("openSoundSettings")
+        }
+        #endif
+    }
+
     static func shownProblem(screen: String?, call: String?, mac: String?) -> String? {
         [screen, call, mac].compactMap { $0 }.first { !$0.isEmpty }
     }

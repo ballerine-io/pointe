@@ -304,6 +304,8 @@ final class Call {
             #endif
         } else {
             let held = talkOpenedAt.map { Date().timeIntervalSince($0) } ?? 0
+            let now = ProcessInfo.processInfo.systemUptime
+            if held >= TalkStyle.shortPress, mic.pressEnded(openedAt: now - held, at: now) { checkHealth() }
             #if DEBUG
             talkTrace = "held \(Int(held * 1000)) ms · \(pressTrace)"
             #endif
@@ -604,7 +606,7 @@ final class Call {
     }
 
     private func send(_ samples: [Float], end: TimeInterval) {
-        mic.heard(at: ProcessInfo.processInfo.systemUptime)
+        mic.heard(at: ProcessInfo.processInfo.systemUptime, peak: samples.reduce(0) { max($0, abs($1)) })
         guard state == .live, !muted, let wire else {  // muted or no call: nothing is sent, and nothing is held
             sender.reset()
             return
@@ -684,6 +686,7 @@ final class Call {
         }
         let trouble = state != .live ? nil
             : mic.silent ? Call.micSilent
+            : mic.flat && !muted ? Call.micFlat(InputDevice.name())
             : wire?.upStuck == true ? Call.voiceNotReaching(link.pairing?.label ?? "Pointe on this Mac") : nil
         if trouble != audioTrouble {
             audioTrouble = trouble
@@ -803,6 +806,12 @@ final class Call {
 
     nonisolated static let idleHangupNote = ConnectCopy.idleHangupHere
     nonisolated static let micSilent = "Pointe isn't getting audio from the microphone."
+    /// The tap delivers, and all of it is silence: the input device, named when the system names it.
+    nonisolated static func micFlat(_ device: String?) -> String {
+        "The microphone gives only silence\(device.map { " (\($0))" } ?? ""). Check the input and its volume\(Surface.isMac ? " in System Settings, Sound" : "")."
+    }
+    /// The call's problem is the microphone's silence: the screen offers the system's Sound settings.
+    var micGivesSilence: Bool { state == .live && !muted && mic.flat && !mic.silent }
     nonisolated static func voiceNotReaching(_ machine: String) -> String { "Your voice isn't reaching \(machine)." }
 
     /// Why a dropped link is not called back, in the words Connect shows; nil for a live call that dropped, which is

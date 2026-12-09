@@ -110,6 +110,52 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertEqual(ConnectCopy.redialling, "The connection dropped. The call picks up where it was when it is back; Cancel ends it.")
     }
 
+    /// A microphone that delivers audio, all of it silence (the wrong input, its volume at 0, a dead device), showed
+    /// "Listening" for ever: 5 s of it on a live, unmuted call is said, and a sound clears it.
+    func testAMicrophoneThatGivesOnlySilenceIsSaid() {
+        var w = MicWatch()
+        for t in stride(from: 0.0, through: 5.0, by: 0.5) {
+            w.heard(at: t, peak: 0)
+            XCTAssertEqual(w.check(listening: true, at: t), .none, "audio arrives: nothing to restart")
+        }
+        XCTAssertFalse(w.flat, "not yet 5 s")
+        w.heard(at: 5.5, peak: 0)
+        _ = w.check(listening: true, at: 5.5)
+        XCTAssertTrue(w.flat)
+        XCTAssertFalse(w.silent, "the tap delivers: this is not a stopped engine")
+        w.heard(at: 6, peak: 0.02)
+        XCTAssertFalse(w.flat, "a sound: the microphone works")
+        _ = w.check(listening: false, at: 7)
+        w.heard(at: 8, peak: 0)
+        _ = w.check(listening: true, at: 8)
+        w.heard(at: 12, peak: 0)
+        _ = w.check(listening: true, at: 12)
+        XCTAssertFalse(w.flat, "muted meanwhile: the 5 s start again")
+        w.heard(at: 13.5, peak: 0.0000001)
+        _ = w.check(listening: true, at: 13.5)
+        XCTAssertTrue(w.flat, "under the floor is silence")
+        let sound = Surface.isMac ? " in System Settings, Sound" : ""
+        XCTAssertEqual(Call.micFlat("USB Audio"), "The microphone gives only silence (USB Audio). Check the input and its volume\(sound).")
+        XCTAssertEqual(Call.micFlat(nil), "The microphone gives only silence. Check the input and its volume\(sound).")
+    }
+
+    /// In push to talk a whole press of silence is enough: the press is what was meant to be heard.
+    func testAPressOfSilenceIsSaid() {
+        var w = MicWatch()
+        w.heard(at: 0, peak: 0)
+        _ = w.check(listening: true, at: 0)
+        w.heard(at: 1, peak: 0.3)
+        XCTAssertFalse(w.pressEnded(openedAt: 0.5, at: 2), "a sound inside the press")
+        XCTAssertFalse(w.flat)
+        w.heard(at: 3, peak: 0)
+        XCTAssertTrue(w.pressEnded(openedAt: 2.5, at: 3.5))
+        XCTAssertTrue(w.flat)
+        w.heard(at: 4, peak: 0.1)
+        XCTAssertFalse(w.flat)
+        var none = MicWatch()
+        XCTAssertFalse(none.pressEnded(openedAt: 0, at: 0.1), "nothing heard at all: the engine watch says that")
+    }
+
     /// A live, unmuted call whose microphone went silent is restarted once, then said; audio, or muting, clears it.
     func testASilentMicrophoneIsRestartedOnceThenSaid() {
         var w = MicWatch()
@@ -119,7 +165,7 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertFalse(w.silent)
         XCTAssertEqual(w.check(listening: true, at: 5), .none)
         XCTAssertTrue(w.silent)
-        w.heard(at: 5.1)
+        w.heard(at: 5.1, peak: 0.1)
         XCTAssertFalse(w.silent)
         XCTAssertEqual(w.check(listening: true, at: 7.5), .restart)  // a later silence gets its own restart
         XCTAssertEqual(w.check(listening: false, at: 20), .none)  // muted: nothing is expected, and the count starts over

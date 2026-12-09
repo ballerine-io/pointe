@@ -5,6 +5,10 @@ import UIKit
 import UniformTypeIdentifiers
 #else
 import AppKit
+import CoreAudio
+#endif
+#if os(iOS)
+import AVFAudio
 #endif
 
 // The few places where the iPhone and the Mac need a different call for the same thing. A screen is written once
@@ -103,6 +107,35 @@ public enum SystemSettings {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") { NSWorkspace.shared.open(url) }
         #else
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        #endif
+    }
+
+    #if os(macOS)
+    /// System Settings, Sound, on its Input tab: the device and its volume.
+    @MainActor static func openSoundInput() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension?input") { NSWorkspace.shared.open(url) }
+    }
+    #endif
+}
+
+/// The microphone the system gives the call, by the name the system shows; nil when it names none.
+enum InputDevice {
+    static func name() -> String? {
+        #if os(macOS)
+        var device = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
+              device != kAudioObjectUnknown else { return nil }
+        var name: Unmanaged<CFString>?
+        size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        address.mSelector = kAudioObjectPropertyName
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &name) == noErr, let name else { return nil }
+        let text = name.takeRetainedValue() as String
+        return text.isEmpty ? nil : text
+        #else
+        return AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName
         #endif
     }
 }

@@ -87,22 +87,36 @@ struct LinkMachine: Equatable {
 
 /// Whether the microphone feeds the call. A live, unmuted call whose tap delivered nothing for `silentFor` seconds
 /// (the engine stopped under it: Siri, a phone call, a route that changed) gets its audio restarted once; still nothing,
-/// and the screen says so, rather than show Listening to a dead microphone. Times are the caller's clock, in seconds.
+/// and the screen says so, rather than show Listening to a dead microphone. A tap that delivers only silence (the wrong
+/// input, its volume at 0, a dead device) for `flatFor` seconds, or for a whole press, is said too. Times are the
+/// caller's clock, in seconds.
 struct MicWatch: Equatable {
     enum Action: Equatable { case none, restart }
 
     static let silentFor: TimeInterval = 2
+    static let flatFor: TimeInterval = 5
+    /// A buffer whose loudest sample is under this (-100 dBFS) is silence: a working microphone's own noise is far above.
+    static let floor: Float = 0.00001
 
     private var since: TimeInterval?
     private var restarted = false
     /// Nothing from the microphone even after a restart: shown until audio comes.
     private(set) var silent = false
+    /// When the tap last delivered a sound, and when this listening began: silence is counted from the later.
+    private var loudAt: TimeInterval?
+    private var listeningFrom: TimeInterval?
+    /// Audio arrives and all of it is silence: shown until a sound comes.
+    private(set) var flat = false
 
-    /// The tap delivered audio.
-    mutating func heard(at now: TimeInterval) {
+    /// The tap delivered audio; `peak` is its loudest sample.
+    mutating func heard(at now: TimeInterval, peak: Float) {
         since = now
         restarted = false
         silent = false
+        if peak >= Self.floor {
+            loudAt = now
+            flat = false
+        }
     }
 
     /// Checked twice a second. `listening`: the call is live and not muted; anything else starts the count again.
@@ -111,6 +125,9 @@ struct MicWatch: Equatable {
             self = MicWatch()
             return .none
         }
+        let from = listeningFrom ?? now
+        listeningFrom = from
+        if since != nil, now - max(loudAt ?? from, from) > Self.flatFor { flat = true }
         guard let from = since else {
             since = now
             return .none
@@ -123,6 +140,15 @@ struct MicWatch: Equatable {
         }
         restarted = true
         return .restart
+    }
+
+    /// A push-to-talk press opened at `openedAt` closed: true when the tap delivered audio and none of it since the
+    /// press was a sound.
+    mutating func pressEnded(openedAt: TimeInterval, at now: TimeInterval) -> Bool {
+        guard since != nil else { return false }
+        let quiet = (loudAt ?? -.infinity) < openedAt
+        if quiet { flat = true }
+        return quiet
     }
 }
 
