@@ -127,6 +127,7 @@
     itsWords: 'Its words',
     changed: 'That request changed. Look at it again before you answer.',
     cutShort: 'Cut short: not all of what runs is here. Approve it in its terminal, or deny it here.',
+    tapOnly: 'Approve by tap: this request can change files Pointe can\'t show here.',
     offlineAnswer: 'Offline: answer it in its terminal.',
     tooLong: 'Too long for the menu. Open Pointe to read all of it before you approve.',
     finishedAt: 'Finished at',
@@ -324,7 +325,7 @@
       if (x.asked && x.asked.name) card.append(el('div', 'ib-line', askedText(x.asked)));
       return card;
     }
-    if (!x.voice_can_approve && !x.request_truncated) card.append(el('div', 'ib-line', 'Has a secret, never said aloud: check it, then tap.'));
+    if (!x.voice_can_approve && !x.request_truncated) card.append(el('div', 'ib-line', x.request_unshown ? INBOX_COPY.tapOnly : 'Has a secret, never said aloud: check it, then tap.'));
     const row = el('div', 'ib-actions'), keys = top && !!item.digest;
     for (const [label, decision, key] of [[INBOX_COPY.deny, 'deny', '⌘⌫'], [INBOX_COPY.approve, 'allow', '⌘↩']]) {
       if (decision === 'allow' && x.request_truncated) continue;  // cut short: approved only in its terminal

@@ -454,13 +454,13 @@ def ios(ctx: Ctx) -> str:
             said = out.stdout + out.stderr
             if re.search(r"No signing certificate|no .*profile|doesn't match|Provisioning profile", said, re.I):
                 raise Stop("the manual iPhone export needs the Apple Distribution identity and the two App Store profiles",
-                           'The owner: an "Apple Distribution" certificate of team ' + creds.TEAM + ' in the login keychain, and the '
+                           'A maintainer: an "Apple Distribution" certificate of team ' + creds.TEAM + ' in the login keychain, and the '
                            'App Store profiles "Pointe App Store" and "Pointe Widget App Store" installed', waiting=True)
             raise Fail(f"the iPhone export failed: {preflight_tail(said)}")
         ctx.state.set(ipa_build=build)
     if not getattr(ctx.args, "asc_key_file", False):
-        raise Stop(f"Pointe.ipa {ctx.version} ({build}) is exported ({ipa}); the upload needs the API key as a file, which needs the owner's yes",
-                   f"The owner approves it once: tools/release resume --asc-key-file. Or uploads {ipa} with Transporter.", waiting=True)
+        raise Stop(f"Pointe.ipa {ctx.version} ({build}) is exported ({ipa}); the upload needs the API key as a file, which needs a maintainer's yes",
+                   f"A maintainer approves it once: tools/release resume --asc-key-file. Or uploads {ipa} with Transporter.", waiting=True)
     from . import asc as asc_
 
     out = asc_.upload_ipa(str(ipa))
@@ -700,8 +700,8 @@ def site_baseline(ctx: Ctx) -> str | None:
 
 def site_changes(ctx: Ctx, since: str | None) -> list[str]:
     """The site's files a person wrote that changed since production was last deployed (site_baseline), beyond what the
-    tools write (the docs pages, the roadmap, the app cards, the version spans). Those need the owner to see a preview
-    first (docs/releasing.md). With no known baseline, they are taken as changed: in doubt, the owner looks."""
+    tools write (the docs pages, the roadmap, the app cards, the version spans). Those need a maintainer to see a preview
+    first (docs/releasing.md). With no known baseline, they are taken as changed: in doubt, a maintainer looks."""
     if not since or sh(["git", "cat-file", "-e", f"{since}^{{commit}}"], cwd=ctx.tree, check=False).returncode != 0:
         return [NO_SITE_RECORD]
     changed = [f for f in sh(["git", "diff", "--name-only", f"{since}..HEAD", "--", "site/"], cwd=ctx.tree).stdout.split() if f]
@@ -738,8 +738,8 @@ def site(ctx: Ctx) -> str:
             ctx.state.set(preview=PREVIEW.format(branch=branch), preview_from=git(ctx, "rev-parse", "HEAD"))
         why = (f"{len(moved)} hand-written site file(s) changed on main since the approved preview: " + ", ".join(moved[:6])
                if moved else f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}): " + ", ".join(hand[:6])
-               if hand else "the site is held for the owner (--hold-site)")
-        raise Stop(why, f"The owner looks at {ctx.state.fact('preview')}, then: tools/release resume --site-approved", waiting=True)
+               if hand else "the site is held for a maintainer (--hold-site)")
+        raise Stop(why, f"A maintainer looks at {ctx.state.fact('preview')}, then: tools/release resume --site-approved", waiting=True)
     if getattr(ctx.args, "site_approved", False):
         ctx.state.set(site_approved=True)
     sh(["python3", "tools/roadmap.py"], cwd=ctx.tree, timeout=300)
@@ -749,7 +749,7 @@ def site(ctx: Ctx) -> str:
         push_to_main(ctx, git(ctx, "rev-parse", "HEAD"), "the roadmap")
     sh(["site/deploy.sh"], cwd=ctx.tree, timeout=900)
     ctx.state.set(site_deployed_from=git(ctx, "rev-parse", "HEAD"))
-    seen = f"the owner's look at {ctx.state.fact('preview')}" if ctx.state.fact("preview") else "the owner's approval (--site-approved)"
+    seen = f"a maintainer's look at {ctx.state.fact('preview')}" if ctx.state.fact("preview") else "a maintainer's approval (--site-approved)"
     return "site deployed to production" + (f" ({len(hand)} hand-written page(s), after {seen})" if hand else f" (only generated changes, after {seen})" if held else " (only generated changes)")
 
 
@@ -758,8 +758,8 @@ def dry_site(ctx: Ctx) -> str:
     hand = site_changes(ctx, since)
     probe = creds.wrangler()
     words = (f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}) ({', '.join(hand[:5])}): a cut deploys a "
-             "preview and waits for the owner's look" if hand else "only generated site changes, held (--hold-site): a cut deploys a preview "
-             "and waits for the owner's look" if getattr(ctx.args, "hold_site", False) else "only generated site changes: a cut deploys production")
+             "preview and waits for a maintainer's look" if hand else "only generated site changes, held (--hold-site): a cut deploys a preview "
+             "and waits for a maintainer's look" if getattr(ctx.args, "hold_site", False) else "only generated site changes: a cut deploys production")
     if not probe.ok:
         raise Stop(f"dry run: {words}; and {probe.detail}", probe.fix, waiting=True)
     return f"dry run: {words}; wrangler is signed in; nothing deployed"
@@ -852,7 +852,7 @@ def external(ctx: Ctx) -> str:
         state = f" (external state now: {got.get('external')})"
     raise Stop(f"TestFlight's external group and Beta App Review for {ctx.version} ({ctx.state.fact('ios_build')}){state}: the API key "
                "has the Developer role, which Apple refuses for these writes",
-               "The owner, in App Store Connect: TestFlight, the build, add it to the group 'Beta testers', submit for Beta App Review",
+               "A maintainer, in App Store Connect: TestFlight, the build, add it to the group 'Beta testers', submit for Beta App Review",
                waiting=True)
 
 
@@ -866,7 +866,7 @@ def screenshots_age(tree: Path) -> str:
 
 
 def app_store(ctx: Ctx) -> str:
-    """The App Store needs the owner's yes each time: the What's New text (the changelog line, never "beta"), the build,
+    """The App Store needs a maintainer's yes each time: the What's New text (the changelog line, never "beta"), the build,
     and screenshots from the tag's ui run when the screens changed."""
     if without_iphone(ctx):
         return f"skip: the iPhone app is not in {ctx.version} (--platforms {ctx.state.fact('platforms')})"
@@ -874,10 +874,10 @@ def app_store(ctx: Ctx) -> str:
 
     whats_new = getattr(ctx.args, "summary", None) or "(the version's CHANGELOG line)"
     versions = ", ".join(f"{v['version']} {v['state']}" for v in asc.app_store_versions()) if asc.have_key() else "not read"
-    raise Stop(f"App Store submission of {ctx.version} ({ctx.state.fact('ios_build')}): needs the owner's yes; the API key cannot "
+    raise Stop(f"App Store submission of {ctx.version} ({ctx.state.fact('ios_build')}): needs a maintainer's yes; the API key cannot "
                f"create the version (Developer role). App Store versions now: {versions}. Screenshots: "
                + screenshots_age(ctx.tree),
-               f"The owner, in App Store Connect: App Store, + version {ctx.version}, What's New: \"{whats_new}\", choose build "
+               f"A maintainer, in App Store Connect: App Store, + version {ctx.version}, What's New: \"{whats_new}\", choose build "
                f"{ctx.state.fact('ios_build')}, Add for Review. If the screens changed, take the six shots from the tag's ui run "
                f"(gh run download -R {REPO} -n ios-ui-screenshots) per docs/ios/app-store.md", waiting=True)
 
@@ -886,14 +886,14 @@ def iphone(ctx: Ctx) -> str:
     if without_iphone(ctx):
         return f"skip: the iPhone app is not in {ctx.version} (--platforms {ctx.state.fact('platforms')})"
     probe = creds.iphone()
-    if not probe.ok:  # not a blocker: TestFlight's internal group puts the build on the owner's iPhone
-        return f"skip: {probe.detail}; TestFlight's internal group reaches the owner's iPhone"
+    if not probe.ok:  # not a blocker: TestFlight's internal group puts the build on the maintainer's iPhone
+        return f"skip: {probe.detail}; TestFlight's internal group reaches the maintainer's iPhone"
     git(ctx, "checkout", "-q", "--detach", ctx.state.fact("pin_commit"))
     device = ["--device", creds.IPHONE] if creds.IPHONE else []
     out = sh(["bin/pointe", "apps", "ios", "--team", creds.TEAM, "--no-launch", *device], cwd=ctx.tree, check=False, timeout=3600, stream=True)
     if out.returncode != 0:
-        return f"skip: the direct install failed ({preflight_tail(out.stdout)}); TestFlight's internal group reaches the owner's iPhone"
-    return f"Pointe {ctx.version} built from the release commit and installed on the owner's iPhone (not opened)"
+        return f"skip: the direct install failed ({preflight_tail(out.stdout)}); TestFlight's internal group reaches the maintainer's iPhone"
+    return f"Pointe {ctx.version} built from the release commit and installed on the maintainer's iPhone (not opened)"
 
 
 def dry_iphone(ctx: Ctx) -> str:
@@ -907,7 +907,7 @@ def dry_iphone(ctx: Ctx) -> str:
 
 def dry_dist(ctx: Ctx) -> str:
     asc = creds.asc_api_key()
-    raise Stop(f"dry run: TestFlight external and the App Store are the owner's ({asc.detail}). App Store screenshots: "
+    raise Stop(f"dry run: TestFlight external and the App Store are a maintainer's ({asc.detail}). App Store screenshots: "
                + screenshots_age(ctx.tree), asc.fix, waiting=True)
 
 
@@ -939,10 +939,10 @@ STEPS: list[Step] = [
     Step("publish.promote", "prerelease to Latest, then the anonymous download", promote, dry_promote,
          needs=("verify.assets", "verify.dmg", "verify.mac-install", "verify.linux", "publish.ui"), dry_needs=("preflight.notes",)),
     Step("publish.apps-json", "the Mac download on the site's cards", apps_json, dry_apps_json, needs=("publish.promote",)),
-    Step("publish.site", "the site deploy (a preview for the owner first when hand-written pages changed)", site, dry_site, needs=("publish.apps-json",)),
+    Step("publish.site", "the site deploy (a preview for a maintainer first when hand-written pages changed)", site, dry_site, needs=("publish.apps-json",)),
     Step("publish.live", "the live page: hero line, install.sh pin, download", live, dry_live, needs=("publish.site",)),
     Step("dist.testflight", "TestFlight internal", testflight, dry_dist, needs=("artifacts.ios",)),
     Step("dist.external", "TestFlight external and Beta App Review", external, lambda c: "skip: dry run: see dist.testflight", needs=("dist.testflight",)),
     Step("dist.app-store", "the App Store submission", app_store, lambda c: "skip: dry run: see dist.testflight", needs=("artifacts.ios",)),
-    Step("dist.iphone", "the release on the owner's iPhone, if it is reachable", iphone, dry_iphone, needs=("tag",)),
+    Step("dist.iphone", "the release on the maintainer's iPhone, if it is reachable", iphone, dry_iphone, needs=("tag",)),
 ]

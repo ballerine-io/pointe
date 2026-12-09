@@ -349,6 +349,30 @@ def test_install_uv_says_what_to_run_when_it_cannot_read_the_login_shells_path(b
     assert not [p for p in box.home.iterdir() if p.name.startswith((".z", ".bash", ".profile"))]
 
 
+@pytest.mark.parametrize("shell", SHELLS)
+def test_when_uv_cannot_add_local_bin_install_uv_gives_the_line_for_this_shell(box, shell):
+    """uv tool update-shell gives up when it cannot tell the shell (a GitHub runner's Ubuntu: "updating PowerShell is
+    currently unsupported"). install-uv said only "add it yourself"; it now gives the one line for the login shell, and
+    that line is enough for a new terminal to find pointe."""
+    box.env["SHELL"] = shell
+    (box.fake / "uv").write_text(f'#!/bin/sh\n[ "$1 $2" = "tool update-shell" ] && {{ echo "error: the current shell could not be '
+                                 f'determined" >&2; exit 2; }}\nexec "{REAL_UV}" "$@"\n')
+    (box.fake / "uv").chmod(0o755)
+    got = _install_uv(box)
+    assert got.returncode == 0, got.stdout + got.stderr
+    name = Path(shell).name
+    line = ("fish_add_path ~/.local/bin" if name == "fish" else
+            "echo 'export PATH=\"$HOME/.local/bin:$PATH\"' >> ~/" + (".zshrc" if name == "zsh" else ".bash_profile" if sys.platform == "darwin" else ".bashrc"))
+    assert line in got.stdout and "add it yourself" not in got.stdout, got.stdout
+    subprocess.run([shell, "-c", line.replace("~/", str(box.home) + "/")], env={"HOME": str(box.home), "PATH": "/usr/bin:/bin"}, check=True)
+    if name == "bash" and sys.platform != "darwin":  # a Linux terminal's bash is interactive, not a login shell: ~/.bashrc
+        found = subprocess.run([shell, "-i", "-c", "echo $PATH"], env={"HOME": str(box.home), "TERM": "dumb", "PATH": "/usr/bin:/bin"},
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60).stdout
+    else:
+        found = _new_terminal(box, shell, "echo $PATH" if name != "fish" else "string join : $PATH")
+    assert f"{box.home}/.local/bin" in found, found
+
+
 @pytest.mark.keychain  # calls code that would run the keychain tool (tests/test_keychain_guard.py)
 def test_uninstall_replaces_a_startup_file_whole_or_leaves_it(box):
     """A shell startup file cut short would break every new terminal: the edited text is written beside it and renamed

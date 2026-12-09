@@ -482,9 +482,10 @@ def _details() -> tuple:
     port = int(os.environ.get("CLAUDE_VOICE_DAEMON_PORT", "7860"))
     with socket.socket() as s:
         in_use = s.connect_ex(("127.0.0.1", port)) == 0
-    print(f"\nPort {port}: {'in use (Pointe, or another program: pointe status tells which)' if in_use else 'free'}")
+    running = running_status() if in_use else None  # this state folder's own daemon, by its pid file and token
+    said = "free" if not in_use else "used by Pointe (running)" if running is not None else "in use by another program (pointe status tells which)"
+    print(f"\nPort {port}: {said}")
     print("\n" + "\n".join(phone_lines()))
-    running = running_status() if in_use else None
     if running is not None:  # what the running call sees: a key refused after the start check, a quota that ran out
         if (seen := running.get("key_refused")) and seen.get("vendor"):
             refused.append(seen["vendor"])

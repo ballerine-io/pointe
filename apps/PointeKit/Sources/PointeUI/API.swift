@@ -545,6 +545,8 @@ struct API {
         let request: String?       // the exact request: what a tap approves
         /// The request came cut short: a tap may only deny it (the inbox, Inbox.swift). An older Mac sends none.
         var request_truncated: Bool? = nil
+        /// Its card cannot show what a yes lets change (a Codex file change): it takes a tap, and the card says why.
+        var request_unshown: Bool? = nil
         var tone: SessionTone? = nil  // its sound before a report, once it has one (Tones.swift)
         let request_id: String?
         let voice_can_approve: Bool?
@@ -704,11 +706,11 @@ struct API {
         try JSONDecoder().decode(InboxDoneList.self, from: try await checked(request("voice/inbox", query: [URLQueryItem(name: "since", value: String(since))])))
     }
 
-    /// An action on a notification, bound to the request it was posted for. The Mac refuses an Approve (403) unless the
-    /// request could be read out and "Approve from notifications" is on, and a request no longer pending (409).
-    func answerFromNotification(session: String, requestId: String, allow: Bool) async throws {
-        try await post("voice/approve", ["session": session, "request_id": requestId, "decision": allow ? "allow" : "deny",
-                                         "via": "notification"])
+    /// An action on a notification, bound to the request and the action digest it was posted for. The Mac refuses an
+    /// Approve (403) unless the request could be read out, "Approve from notifications" is on and the digest is named,
+    /// and an answer for a request no longer pending, or for another action (409).
+    func answerFromNotification(session: String, requestId: String, digest: String?, allow: Bool) async throws {
+        try await post("voice/approve", AlertAnswer.body(session: session, requestId: requestId, digest: digest, allow: allow))
     }
 
     /// Stop approving a request again (a scoped yes): it is asked again the next time.

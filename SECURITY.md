@@ -110,7 +110,9 @@ With the default brain, a permission prompt is approved only when all of these h
   body, an event's text): it is on the card in full, with no note, and part of what a scoped yes matches. Format and control
   characters (bidi overrides, zero-width spaces) are shown as `\uXXXX`. A request that reached Pointe cut short (a
   preview that does not parse) is marked so, and a tap can only deny it: approve it in its terminal. A tap counts only
-  for the request still pending. The terminal can answer it too.
+  for the request still pending, and an Approve only while Pointe holds its record of what the request lets run (its
+  action digest, in the attention store): when it could not record one, Approve is refused ("Pointe can't confirm what
+  this approves: answer it in its terminal") and Deny still answers. The terminal can answer it too.
 - It was the last thing the bot said. No model wording can open this window, and any other speech closes it. So can being
   cut off, or a change of the active session (a click, or the active session leaving). The request is then read out
   again.
@@ -177,7 +179,8 @@ own prompt at once, as before. What holds:
   Codex file change; a Codex command that also grants the network, folders outside its sandbox, another environment,
   input to a running command, or a field Pointe does not know; an OpenCode edit, whose change is only in its own
   prompt; an OpenCode shell command, whose request names only parts of it and not its folder. On a call each of these
-  is on the card and in its action digest, and takes a tap, never a spoken or session-wide yes; an OpenCode shell
+  is on the card and in its action digest, and takes a tap, never a spoken or session-wide yes (the card says why:
+  "Approve by tap: this request can change files Pointe can't show here"); an OpenCode shell
   command is read whole from the tool call that asked, or shown as its parts with a note that its whole command is
   only in OpenCode's prompt (a tap on such a card approves the whole command).
 - **An answer goes back to the request it was for.** Codex numbers its requests anew each time its daemon restarts:
@@ -1205,7 +1208,9 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
 - **Approve needs Face ID** or the passcode in the app; deny never does. One opt-in exception: with "Approve from notifications"
   on (`alerts.watch_approve`, off by default; the app asks for Face ID to turn it on), a notification's Approve needs an
   unlocked iPhone, or an unlocked Apple Watch on your wrist that iOS mirrors it to, instead. The daemon accepts it (`via: "notification"`) only for a request it can
-  read out, bound to that request's id (`pointe/alerts.py`).
+  read out, bound to that request's id and the action digest the notification was posted with (`pointe/alerts.py`):
+  one that names no digest, or another request's, is refused, and a notification for a request with no digest offers
+  Deny only.
 - **What Face ID protects, and what it does not.** Every Face ID or passcode check in the app (Approve; starting,
   adding or joining sessions; night shift; a machine invite or revoke; lowering the voice lock, deleting a voiceprint
   or adding one beside a stored one; turning on show while it says or approve from notifications; replacing the pairing) runs in the app,

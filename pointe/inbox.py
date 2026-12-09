@@ -44,6 +44,7 @@ COPY = {
     "its_words": "Its words",
     "changed": "That request changed. Look at it again before you answer.",
     "cut_short": "Cut short: not all of what runs is here. Approve it in its terminal, or deny it here.",
+    "tap_only": "Approve by tap: this request can change files Pointe can't show here.",
     "offline_answer": "Offline: answer it in its terminal.",
     "too_long": "Too long for the menu. Open Pointe to read all of it before you approve.",
     "finished_at": "Finished at",

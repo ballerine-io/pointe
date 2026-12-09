@@ -199,7 +199,12 @@ final class ParityUITests: XCTestCase {
         let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "river-lantern")).firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 15))
         chip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)  // under the header material: not "hittable", still on screen
-        app.buttons["Rename"].firstMatch.tap()
+        // One tap only, once the menu is fully open: the alert has a "Rename" button too, so a second tap would submit it.
+        let rename = app.buttons["Rename"].firstMatch
+        XCTAssertTrue(app.waitUntil(rename, \.isHittable, timeout: 5), "Rename in the chip's menu")
+        var frame = rename.frame
+        for _ in 0..<10 { usleep(200_000); if rename.frame == frame { break }; frame = rename.frame }  // still opening: it moves
+        rename.tap()
         let field = app.alerts.textFields.firstMatch
         let opened = field.waitForExistence(timeout: 5)
         shot("rename")
@@ -336,7 +341,9 @@ final class ParityUITests: XCTestCase {
         let notes = chip("notes")
         XCTAssertTrue(notes.waitForExistence(timeout: 5))
         notes.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)
-        app.buttons["Sessions on laptop"].firstMatch.tap()
+        let sessionsOn = app.buttons["Sessions on laptop"].firstMatch
+        XCTAssertTrue(sessionsOn.waitForExistence(timeout: 5), "Sessions on laptop in the chip's menu")
+        sessionsOn.pick()
         XCTAssertTrue(any("machineChip.all").waitForExistence(timeout: 5))
         any("machineChip.all").tap()  // every machine again: the one asked for still comes first
         let section = any("machineSection.laptop")

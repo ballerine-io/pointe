@@ -141,7 +141,7 @@ docs, tests or <code>bench/</code> alone needs no version.</p>
   release; a small change waits for the next batch.</p>
 </li>
 <li>
-<p><strong>Sooner only for an owner-reported bug.</strong> The fix goes out as a patch as soon as it is on <code>main</code> and green.</p>
+<p><strong>Sooner only for a maintainer-reported bug.</strong> The fix goes out as a patch as soon as it is on <code>main</code> and green.</p>
 </li>
 <li>
 <p><strong>The version number</strong> follows step 1's rules: patch for a fix, minor for something a user can newly do or a protocol
@@ -199,7 +199,7 @@ each does by hand:</p>
 <li>
 <p><strong>Publish:</strong> the tag's <code>ui</code> run green; then, and only with the disk image attached and checked and the notes no
    longer the draft, the prerelease becomes Latest, and <code>releases/latest/download/Pointe.dmg</code> must answer 200 with the
-   image's SHA-256. Then <code>apps.json</code>, the roadmap's votes, and the site: a preview for the owner first when a page
+   image's SHA-256. Then <code>apps.json</code>, the roadmap's votes, and the site: a preview for a maintainer first when a page
    written by hand changed since the site was last deployed to production (the newest release on this clone whose site
    step is done; with no record of one, the preview), production directly when only generated content did, unless
    the cut has <code>--hold-site</code> (the preview and the wait whatever changed; kept for resume like <code>--suite-from-ci</code>). If a
@@ -210,8 +210,8 @@ each does by hand:</p>
 </li>
 <li>
 <p><strong>Distribution:</strong> TestFlight's internal group (automatic once Apple has processed the build); the external group,
-   Beta App Review and the App Store submission, which wait for the owner (below); the release installed on the
-   owner's iPhone when it is reachable (<code>pointe apps ios --no-launch</code>: installed, not opened).</p>
+   Beta App Review and the App Store submission, which wait for a maintainer (below); the release installed on the
+   maintainer's iPhone when it is reachable (<code>pointe apps ios --no-launch</code>: installed, not opened).</p>
 </li>
 <li>
 <p><strong>The report:</strong> each platform's state, the links, the SHA-256s, and what waits for whom
@@ -237,7 +237,7 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 <tbody>
 <tr>
 <td>The site's hand-written pages are compared with what production last showed, not with the last tag</td>
-<td>0.12.0's site waited for the owner and was never deployed; 0.12.1 compared with the 0.12.0 tag and put those pages live without his look</td>
+<td>0.12.0's site waited for a maintainer and was never deployed; 0.12.1 compared with the 0.12.0 tag and put those pages live without his look</td>
 </tr>
 <tr>
 <td>Created as a prerelease; Latest only with <code>Pointe-X.Y.Z.dmg</code> and <code>Pointe.dmg</code> attached and checked</td>
@@ -299,7 +299,7 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 <tr>
 <td>The Mac app and the disk image: signing</td>
 <td>The "Developer ID Application" identity of team PP445E78PD, in the login keychain (manual signing: no Xcode account)</td>
-<td>The owner, once: Xcode, Settings, Apple Accounts, the team, Manage Certificates, +, Developer ID Application</td>
+<td>A maintainer, once: Xcode, Settings, Apple Accounts, the team, Manage Certificates, +, Developer ID Application</td>
 <td>login keychain</td>
 </tr>
 <tr>
@@ -311,55 +311,55 @@ lock, taken over only from a run that died. A stopped step names the one thing t
 <tr>
 <td>The iPhone export</td>
 <td>The "Apple Distribution" identity of the team, and the App Store profiles "Pointe App Store" (io.ballerine.pointe) and "Pointe Widget App Store" (io.ballerine.pointe.widget), both with group.io.ballerine.pointe (manual signing: no Xcode account)</td>
-<td>The owner, once a year as they expire: developer.apple.com, Certificates and Profiles</td>
+<td>A maintainer, once a year as they expire: developer.apple.com, Certificates and Profiles</td>
 <td>login keychain, ~/Library/MobileDevice/Provisioning Profiles</td>
 </tr>
 <tr>
 <td>The iPhone upload, on this Mac (in CI the workflow uploads)</td>
 <td>The App Store Connect API key, handed to altool as a file</td>
-<td><strong>Needs the owner's yes</strong> (<code>--asc-key-file</code>): altool reads the key only from a regular file (a pipe and a named pipe are refused), so it goes in a 0600 file in a 0700 folder for the upload and is removed after; the repository's rule is that a secret never goes in a file. Without it the tool stops with the exported <code>.ipa</code> and the command</td>
+<td><strong>Needs a maintainer's yes</strong> (<code>--asc-key-file</code>): altool reads the key only from a regular file (a pipe and a named pipe are refused), so it goes in a 0600 file in a 0700 folder for the upload and is removed after; the repository's rule is that a secret never goes in a file. Without it the tool stops with the exported <code>.ipa</code> and the command</td>
 <td></td>
 </tr>
 <tr>
 <td>Every signing step, on this Mac</td>
 <td>The login keychain unlocked (a locked one makes codesign and notarytool hang)</td>
-<td>The owner unlocks the Mac</td>
+<td>A maintainer unlocks the Mac</td>
 <td></td>
 </tr>
 <tr>
 <td>Signing in CI</td>
 <td>The <code>release</code> environment's secrets ("Signing in CI" below)</td>
-<td>The owner, once and at each rotation: <code>tools/release_secrets.sh</code>, allowing each private key's export in the Keychain dialog</td>
+<td>A maintainer, once and at each rotation: <code>tools/release_secrets.sh</code>, allowing each private key's export in the Keychain dialog</td>
 <td>GitHub's encrypted environment store</td>
 </tr>
 <tr>
 <td>The site</td>
 <td>wrangler signed in to Ballerine's Cloudflare account</td>
-<td>The owner: <code>npx -y wrangler@4.166.0 login</code></td>
+<td>A maintainer: <code>npx -y wrangler@4.166.0 login</code></td>
 <td>wrangler's own store</td>
 </tr>
 <tr>
 <td>A site preview</td>
-<td>The owner's look, when a hand-written page changed</td>
-<td>The owner opens the preview, then <code>tools/release resume --site-approved</code></td>
+<td>A maintainer's look, when a hand-written page changed</td>
+<td>A maintainer opens the preview, then <code>tools/release resume --site-approved</code></td>
 <td></td>
 </tr>
 <tr>
 <td>TestFlight external group, Beta App Review, the App Store</td>
 <td>App Store Connect with an App Manager role or more. The keychain's API key has the Developer role: reads only</td>
-<td>The owner, in App Store Connect, each release (the tool prints the build, the group and the What's New text)</td>
+<td>A maintainer, in App Store Connect, each release (the tool prints the build, the group and the What's New text)</td>
 <td></td>
 </tr>
 <tr>
 <td>The App Store submission</td>
-<td>The owner's yes, every time</td>
-<td>The owner</td>
+<td>A maintainer's yes, every time</td>
+<td>A maintainer</td>
 <td></td>
 </tr>
 <tr>
-<td>The owner's iPhone</td>
+<td>The maintainer's iPhone</td>
 <td>Unlocked, paired with Xcode, on the network or a cable</td>
-<td>The owner</td>
+<td>A maintainer</td>
 <td></td>
 </tr>
 </tbody>
@@ -376,13 +376,13 @@ the key ID, holding the base64 of the <code>.p8</code>). <code>tools/release</co
 openssl on a pipe, and never writes or prints it. It has the Developer role: the build's processing and TestFlight
 state are read with it; creating the App Store version, the external group, Beta App Review and the submission are
 refused (403), so the tool stops there with the clicks.</p>
-<p><strong>Recommendations.</strong> The identities, the profiles and the notary profile stay on the owner's Mac as the fallback when
-CI cannot sign. Give the API key the App Manager role only if the owner wants TestFlight's external group and Beta App
-Review done without a click (the tool would then need those calls; not built). The App Store submission stays the
-owner's, by choice.</p>
+<p><strong>Recommendations.</strong> The identities, the profiles and the notary profile stay on the maintainer's Mac as the fallback when
+CI cannot sign. Give the API key the App Manager role only if a maintainer wants TestFlight's external group and Beta App
+Review done without a click (the tool would then need those calls; not built). The App Store submission stays a
+maintainer's, by choice.</p>
 <h2 id="signing-in-ci">Signing in CI</h2>
 <p><code>tools/release cut</code> signs the disk image and the iPhone build in GitHub Actions, so a release needs nothing from the
-owner's Mac but <code>gh</code>: not its keychain, not Xcode, not being awake and unlocked. It dispatches
+maintainer's Mac but <code>gh</code>: not its keychain, not Xcode, not being awake and unlocked. It dispatches
 <code>.github/workflows/release.yml</code> once per version on the tag, waits for each job, and keeps the run in its state, so
 <code>resume</code> waits on the same run (a red job is re-run once, as CI's are).</p>
 <ul>
@@ -446,9 +446,9 @@ identity, not every identity in the keychain as <code>security export</code> wou
 encrypted store. On the runner they reach the job's environment, are masked in its log, and touch the runner's disk only
 in its temp folder for the length of the job: the job keychain and the key file altool and notarytool read (neither
 reads a key from a pipe). <code>security import</code> takes the <code>.p12</code> passphrase on its command line, on a runner of its own.</p>
-<p><strong>Rotating.</strong> Run <code>tools/release_secrets.sh</code> (or one group: <code>mac</code>, <code>ios</code>, <code>profiles</code>, <code>asc</code>) on the owner's Mac after the
+<p><strong>Rotating.</strong> Run <code>tools/release_secrets.sh</code> (or one group: <code>mac</code>, <code>ios</code>, <code>profiles</code>, <code>asc</code>) on the maintainer's Mac after the
 new certificate, profile or key is in its keychain; each run replaces what it sets and makes a new <code>.p12</code> passphrase.
-macOS asks, in a dialog, to allow the export of each private key: the owner enters the login keychain's password and
+macOS asks, in a dialog, to allow the export of each private key: a maintainer enters the login keychain's password and
 allows it. Then revoke the old certificate or key at developer.apple.com or in App Store Connect. The App Store profiles
 expire once a year with the Apple Distribution certificate. <code>tools/release plan</code> reports whether the environment holds
 every secret and admits only <code>v*</code> tags.</p>
@@ -456,8 +456,8 @@ every secret and admits only <code>v*</code> tags.</p>
 <div class="dx-code"><pre><code>gh api -X PUT repos/ballerine-io/pointe/environments/release -F &#x27;deployment_branch_policy[protected_branches]=false&#x27; -F &#x27;deployment_branch_policy[custom_branch_policies]=true&#x27;
 gh api -X POST repos/ballerine-io/pointe/environments/release/deployment-branch-policies -f name=&#x27;v*&#x27; -f type=tag</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p><strong>Still manual.</strong> TestFlight's external group with Beta App Review, and the App Store submission: the API key has the
-Developer role, which Apple refuses for those writes, so the owner does them in App Store Connect (the tool prints the
-build and the What's New text). With an App Manager key they could follow; the App Store submission stays the owner's
+Developer role, which Apple refuses for those writes, so a maintainer does them in App Store Connect (the tool prints the
+build and the What's New text). With an App Manager key they could follow; the App Store submission stays a maintainer's
 by choice. Anyone who can push a <code>v*</code> tag can run a job in the environment: tag creation is the control.</p>
 <h2 id="1-the-version-commit">1. The version commit</h2>
 <p>Patch for a fix, minor for something a user can newly do, major for a change that breaks a setup. While the major
@@ -528,7 +528,7 @@ standalone install still works: it checks the release against the SHA-256 publis
 patch version, as for a tag. The one exception is the <code>Pointe.dmg</code> copy below, when it holds the wrong image.</p>
 <p>Then the Mac app, from that commit, so the <code>install.sh</code> built into it installs this release:</p>
 <div class="dx-code"><pre><code>tools/build_dmg.sh --upload     # dist/Pointe-X.Y.Z.dmg and .sha256, signed, notarized, stapled; attached to the release</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
-<p><strong>Signing is set up on the owner's Mac, without Xcode's account.</strong> The app is archived and exported with manual signing
+<p><strong>Signing is set up on the maintainer's Mac, without Xcode's account.</strong> The app is archived and exported with manual signing
 by the "Developer ID Application: Alon Peretz (PP445E78PD)" identity in the login keychain, notarized with the notarytool
 profile <code>pointe-notary</code>, and stapled; the disk image is signed with the same identity, notarized and stapled. On another
 Mac, the script names whichever of the two is missing before it archives, and attaches nothing. <code>--app &lt;notarized
@@ -592,7 +592,7 @@ the tarball, the disk image and the SHA-256 of each; the plugin installs from th
 is the Ballerine Engineering hub at <code>/</code>, and <code>site/pointe/</code> is Pointe's page at <code>/pointe/</code>. If <code>site/</code> changed:</p>
 <ol>
 <li><code>site/deploy.sh v2</code> (any branch name) publishes a preview at <code>&lt;branch&gt;.pointe-site-9tz.pages.dev</code>. Look at it.</li>
-<li><code>site/deploy.sh</code> publishes production (branch <code>main</code>), after the owner has seen the preview.</li>
+<li><code>site/deploy.sh</code> publishes production (branch <code>main</code>), after a maintainer has seen the preview.</li>
 </ol>
 <p><strong>The roadmap.</strong> <code>ROADMAP.md</code> and <code>site/pointe/roadmap/</code> are written by <code>tools/roadmap.py</code> from the issues labelled
 <code>roadmap</code>: their <code>horizon/now</code>, <code>horizon/next</code> or <code>horizon/later</code> label, and their 👍 count at that moment. The page is a

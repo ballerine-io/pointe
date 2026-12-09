@@ -32,14 +32,6 @@ final class ChallengeUITests: XCTestCase {
         return entry
     }
 
-    /// A tap on a menu item while the menu is still opening is dropped, and the menu stays up: tap until it closes.
-    private func pick(_ item: XCUIElement) {
-        for _ in 0..<3 {
-            item.tap()
-            if item.waitForNonExistence(timeout: 3) { return }
-        }
-    }
-
     func testThePanelShowsThePlanAndTheExchange() throws {
         launch("challenge")
         XCTAssertTrue(panel.waitForExistence(timeout: 15))
@@ -85,7 +77,7 @@ final class ChallengeUITests: XCTestCase {
         XCTAssertFalse(panel.waitForExistence(timeout: 2))
         let entry = openMenu()
         XCTAssertEqual(entry.label, "Challenge")
-        pick(entry)
+        entry.pick()
         XCTAssertTrue(panel.waitForExistence(timeout: 5), "a new challenge shows again")
         XCTAssertEqual(app.staticTexts["challenge.title"].label, "Challenge")
     }
@@ -95,7 +87,7 @@ final class ChallengeUITests: XCTestCase {
         let entry = openMenu()
         XCTAssertEqual(entry.label, "Challenge")
         XCTAssertTrue(entry.isEnabled, "the demo call is live")
-        pick(entry)
+        entry.pick()
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         XCTAssertTrue(text("No plan yet: say it in a sentence or two.").exists)
         XCTAssertTrue(app.staticTexts["Challenging"].exists)

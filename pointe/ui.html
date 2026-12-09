@@ -3082,7 +3082,7 @@
     }
     b.append(el('div', 'need', meetOn ? 'In a meeting, nothing is approved by voice: click to answer.'
                                : x.request_truncated ? 'A tap can only deny this one.'
-                               : !x.voice_can_approve ? (asks ? asks.asksSecret : 'Has a secret, never said aloud: check it, then tap.')
+                               : !x.voice_can_approve ? (asks ? asks.asksSecret : x.request_unshown ? INBOX_COPY.tapOnly : 'Has a secret, never said aloud: check it, then tap.')
                                : asks ? asks.asksNote
                                : x.name === s.active ? 'Say yes or no, or tap.' : 'Say its name and yes or no, or tap.'));
     if (asks && x.scope_allowed && x.voice_can_approve) {  // a scoped yes is a voice's: the card says the words

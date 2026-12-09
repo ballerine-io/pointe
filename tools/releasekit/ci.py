@@ -1,5 +1,5 @@
 """The release workflow (.github/workflows/release.yml): the disk image and the iPhone build signed in GitHub Actions,
-with the secrets of the environment "release", so a release needs nothing from the owner's Mac but `gh`.
+with the secrets of the environment "release", so a release needs nothing from the maintainer's Mac but `gh`.
 
 tools/release dispatches it once per version on the tag, with the SHA-256 of the install.sh it pinned (the runner pins
 the tag the same way and refuses a different result), and waits for each job. The workflow's token is read-only: the

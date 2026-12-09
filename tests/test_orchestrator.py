@@ -460,6 +460,10 @@ def _consent_setup(d, monkeypatch):
     active = d.REGISTRY.active
     assert active.name == "bluebell/dev"
     with_permission(active, "p1", delivered_at=1.0)
+    # The request's item, as _put_permission opens it, in a store of this test's own (ids repeat across tests): an
+    # Approve is bound to it, and refused when Pointe has none.
+    monkeypatch.setattr(d, "ATTENTION", d.attention.Store(Path(tempfile.mkdtemp(prefix="pointe-attention-"))))
+    d.attention.open_permission(d.ATTENTION, active, "p1", "Bash", json.dumps({"command": "rm -rf build"}), None)
     d.state.conn = fake_conn(bot_started_at=2.0)
     return active, record_channel(d, monkeypatch)
 

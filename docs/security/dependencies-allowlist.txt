@@ -1,6 +1,6 @@
 # Every package in uv.lock, with why it is there. tests/test_supply_chain.py fails when the lockfile and this file
 # disagree in either direction. A new package (direct or transitive) needs a line here with a reason, a row in
-# THIRD_PARTY.md, and the owner's yes in the pull request. Format: name, whitespace, reason.
+# THIRD_PARTY.md, and a maintainer's yes in the pull request. Format: name, whitespace, reason.
 
 addict                           needed by misaki
 aiofiles                         needed by pipecat-ai

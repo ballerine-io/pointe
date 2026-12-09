@@ -326,7 +326,7 @@ The `area/` labels say which part of the code an issue touches, and `platform/` 
 The supply-chain rules are in [CLAUDE.md](CLAUDE.md) ("Supply chain") and enforced by `tests/test_supply_chain.py`.
 In short:
 
-- **No new dependency without the owner's yes.** Ask in the issue first: the package, its license, what it pulls in, and
+- **No new dependency without a maintainer's yes.** Ask in the issue first: the package, its license, what it pulls in, and
   why nothing already here does the job. The iPhone app uses no third-party packages.
 - **Lockfile only:** `uv run --locked` and `uv sync --locked`. Nothing is installed around the lockfile.
 - **Every download is pinned** by SHA-256 or commit in `pointe/assets.py`, and every host the code can reach is listed in

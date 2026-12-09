@@ -10,7 +10,8 @@
 #   list      one line per installed copy, newest first: kind, version, root (tab-separated)
 #   newest    the root of the copy that wins (beside a standalone install, never a plugin copy without its Python);
 #             exit 1 when nothing is installed
-#   plugins   each Pointe Claude Code plugin Claude Code recorded or cached, any marketplace: marketplace, root
+#   plugins   each Pointe Claude Code plugin Claude Code recorded, any marketplace: marketplace, root (with no record
+#             at all, each copy in its cache)
 #   stale     each Pointe Claude Code plugin, from any marketplace, older than the newest copy: marketplace, version,
 #             root. Its /pointe:voice and hooks still run in every Claude Code session and cannot talk to the newer daemon.
 #   advise    the same, in words that say how to update or remove each one (install.sh and pointe doctor print them)
@@ -65,7 +66,7 @@ list() {
   done | sort -t "$(printf '\t')" -k1,1Vr -k2,2r | cut -f3-
 }
 
-plugins() {  # every Pointe plugin folder Claude Code recorded or cached, any marketplace: marketplace, root
+plugins() {  # every Pointe plugin folder Claude Code recorded, any marketplace: marketplace, root
   local dir key root
   for dir in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR"} "$HOME/.claude"; do
     for key in $(grep -o '"pointe@[A-Za-z0-9_.-]*"' "$dir/plugins/installed_plugins.json" 2>/dev/null | tr -d '"' | sort -u); do
@@ -73,6 +74,9 @@ plugins() {  # every Pointe plugin folder Claude Code recorded or cached, any ma
                 | sed -n 's/.*"installPath": *"\([^"]*\)".*/\1/p' | head -1)"
       if [ -n "$root" ] && [ -d "$root" ]; then printf '%s\t%s\n' "${key#pointe@}" "$(cd "$root" && pwd -P)"; fi
     done
+    # The record says what is installed: an uninstall takes a plugin out of it and can leave its copy in the cache,
+    # unmarked. The cache counts only where there is no record (a Claude Code from before it kept one).
+    [ -f "$dir/plugins/installed_plugins.json" ] && continue
     for root in "$dir"/plugins/cache/*/pointe/*/; do
       [ -d "$root" ] && [ ! -e "${root%/}/.orphaned_at" ] || continue
       key="${root#"$dir"/plugins/cache/}"

@@ -129,3 +129,27 @@ def test_the_page_card_shows_the_note_apart_and_cues_a_request_longer_than_its_b
 def test_the_page_card_for_a_request_cut_short_offers_only_deny():
     card = _card(request='Bash\n{"command": "ls; xxxx', request_note="run", request_truncated=True)
     assert card["buttons"] == ["Deny"] and card["cut"].startswith("Cut short")
+
+
+NEEDS = "[...document.querySelectorAll('#attention .ask .need')].map(e => e.textContent)"
+
+
+def test_the_page_card_says_why_a_request_whose_change_is_not_shown_takes_a_tap():
+    import os
+
+    import pytest
+    from page_rig import CHROME, fixture
+    if not os.path.exists(CHROME):
+        pytest.skip("headless Chrome is not installed here")
+    from test_ui_layout import LIVE, _run
+    out = []
+    for unshown in (True, False):
+        status = fixture(sessions=3, approval=True, connected=True)
+        status["sessions"][1].update(request_id="perm-1", voice_can_approve=False, request_truncated=False,
+                                     request='Codex file change\n{"grant_root": "", "description": "Rename a variable"}',
+                                     **({"request_unshown": True} if unshown else {}))
+        status["active"] = status["sessions"][1]["name"]
+        out.append(_run([(390, LIVE, NEEDS)], status)[0])
+    tap_only = "Approve by tap: this request can change files Pointe can't show here."
+    assert tap_only in out[0] and not any("secret" in t for t in out[0]), out[0]
+    assert any(t.startswith("Has a secret") for t in out[1]) and tap_only not in out[1], out[1]

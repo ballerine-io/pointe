@@ -32,6 +32,7 @@ public enum InboxCopy {
     static let itsWords = "Its words"
     static let changed = "That request changed. Look at it again before you answer."
     static let cutShort = "Cut short: not all of what runs is here. Approve it in its terminal, or deny it here."
+    static let tapOnly = "Approve by tap: this request can change files Pointe can't show here."
     static let offlineAnswer = "Offline: answer it in its terminal."
     static let tooLong = "Too long for the menu. Open Pointe to read all of it before you approve."
     static let finishedAt = "Finished at"
@@ -42,6 +43,13 @@ public enum InboxCopy {
     static let tool = "Tool"
     static let readFirst = "Read it first."
     static let keys = "⌘↩ approves the first request, ⌘⌫ denies it"
+}
+
+extension InboxCopy {
+    /// Why a request takes a tap when no voice can approve it: its change is not on the card, or it holds a secret.
+    static func tapReason(_ s: API.Session) -> String {
+        s.request_unshown == true ? tapOnly : "Has a secret, never said aloud: check it, then \(Surface.tap)."
+    }
 }
 
 /// One thing that waits, as the inbox shows it. Held and reported are told apart by `trust`, and their answers do not
@@ -218,7 +226,8 @@ public struct InboxModel: Equatable, Sendable {
         let lines = request.split(separator: "\n", omittingEmptySubsequences: false)
         let tooLong = forMenu && (lines.count > menuLines || lines.contains { $0.count > menuLineChars })
         var actions: [InboxItem.Action] = []
-        var note: String? = cut ? InboxCopy.cutShort : tooLong ? InboxCopy.tooLong : nil
+        var note: String? = cut ? InboxCopy.cutShort : tooLong ? InboxCopy.tooLong
+            : s.voice_can_approve != true && s.request_unshown == true ? InboxCopy.tapOnly : nil
         if s.isOffline {
             note = InboxCopy.offlineAnswer
         } else if machines.waitsFor(s) == nil {  // somebody else is asked first on that machine: no answer from here yet

@@ -482,3 +482,18 @@ def test_a_real_hidden_character_and_its_written_escape_are_two_requests(r, firs
     assert r.approved() == ["r1"] and r.a.permission_id == "r2"
     r.put(r.a, "r3", first)
     assert r.approved() == ["r1", "r3"]
+
+
+def test_the_status_says_a_request_is_tap_only_because_its_change_is_not_shown(r):
+    """The screens say why a request takes a tap: one whose change the card cannot show is not "a secret"."""
+    from test_orchestrator import client_for
+
+    r.a.harness = "codex"
+    tool, asked = _codex_change("1", "Rename a variable")
+    r.put(r.a, "r1", "", tool=tool, tool_input=asked)
+    row = next(s for s in client_for(r.d).get("/voice/status").json()["sessions"] if s["name"] == r.a.name)
+    assert row["voice_can_approve"] is False and row["request_unshown"] is True
+    r.a.harness = "claude-code"
+    r.put(r.a, "r2", CMD)
+    row = next(s for s in client_for(r.d).get("/voice/status").json()["sessions"] if s["name"] == r.a.name)
+    assert row["voice_can_approve"] is True and not row.get("request_unshown")

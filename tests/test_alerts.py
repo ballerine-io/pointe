@@ -28,8 +28,12 @@ BASE = {"cwd": "/tmp/acme-shop", "pid": os.getpid(), "transcript": "/tmp/none.js
 
 @pytest.fixture
 def two(d, monkeypatch, tmp_path):
-    """Two sessions with channels; "lantern" is not active, so its permission is only announced."""
+    """Two sessions with channels; "lantern" is not active, so its permission is only announced. A store of the test's
+    own: request ids repeat across these tests, and an Approve is bound to the request's item in it."""
+    import attention
+
     monkeypatch.setattr(d, "PREFS", d.Prefs(tmp_path / "prefs.json"))
+    monkeypatch.setattr(d, "ATTENTION", attention.Store(tmp_path / "attention"))
     client = client_for(d)
     client.post("/voice/register", headers=AUTH, json={"id": "e", "name": "bluebell/dev", "channel_url": "http://127.0.0.1:1/b", **BASE})
     client.post("/voice/register", headers=AUTH, json={"id": "f", "name": "river-lantern", "channel_url": "http://127.0.0.1:1/r", **BASE})
@@ -164,7 +168,9 @@ def test_approve_from_a_notification_works_for_a_readable_request_once_the_setti
     client, posts = two
     assert client.post("/voice/prefs", json={"alerts.watch_approve": True}).status_code == 200
     ask(client, "a1b2c3d4", "Bash", "Push", {"command": "git push origin dev"})
-    assert notify_approve(client, "a1b2c3d4").status_code == 200
+    r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "allow",
+                                            "via": "notification", "action_digest": the_permission(client)["action_digest"]})
+    assert r.status_code == 200
     assert verdicts(posts) == [{"request_id": "a1b2c3d4", "behavior": "allow"}]
 
 
@@ -372,3 +378,45 @@ def test_a_held_request_cannot_be_dismissed_even_when_its_item_was_not_stored(d,
     asyncio.run(d._put_permission(s, "abcd1234", "Bash", "list", json.dumps({"command": "rm -rf build"})))
     assert client_for(d).post("/voice/attention", json={"id": "permission:abcd1234"}).status_code == 409
     assert "permission:abcd1234" not in d.state.attention_dismissed
+
+
+# ---------- an Approve is bound to what Pointe recorded, or refused ----------
+
+CANT_CONFIRM = "Pointe can't confirm what this approves: answer it in its terminal"
+
+
+def test_an_approve_is_refused_when_pointe_could_not_record_what_it_approves(d, two, monkeypatch):  # noqa: F811
+    """The attention store keeps each held request's action digest. When it could not open the item, a tap was checked
+    by the request id alone: now Approve is refused and Deny still answers."""
+    client, posts = two
+    monkeypatch.setattr(d.attention, "open_permission", lambda *a, **k: None)  # as when the store fails
+    ask(client, "a1b2c3d4", "Bash", "Push", {"command": "git push origin dev"})
+    for body in ({}, {"action_digest": "0" * 64}):
+        r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "allow",
+                                                **body})
+        assert r.status_code == 409 and r.json()["detail"] == CANT_CONFIRM, r.text
+    assert verdicts(posts) == []
+    r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "deny"})
+    assert r.status_code == 200 and [v["behavior"] for v in verdicts(posts)] == ["deny"]
+
+
+
+def test_a_notification_approve_names_the_digest_of_the_request_it_was_posted_for(d, two):  # noqa: F811
+    client, posts = two
+    d.PREFS.update({"alerts.watch_approve": True})
+    ask(client, "a1b2c3d4", "Bash", "Push", {"command": "git push origin dev"})
+    digest = the_permission(client)["action_digest"]
+    assert digest  # the notification is posted from this entry, digest and all
+    assert notify_approve(client, "a1b2c3d4").status_code == 403  # no digest: approve it in the app
+    r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "allow",
+                                            "via": "notification", "action_digest": "f" * 64})
+    assert r.status_code == 409 and verdicts(posts) == []
+    r = client.post("/voice/approve", json={"session": "river-lantern", "request_id": "a1b2c3d4", "decision": "allow",
+                                            "via": "notification", "action_digest": digest})
+    assert r.status_code == 200 and verdicts(posts) == [{"request_id": "a1b2c3d4", "behavior": "allow"}]
+
+
+def test_a_notification_deny_needs_no_digest(d, two):  # noqa: F811
+    client, posts = two
+    ask(client, "a1b2c3d4", "Bash", "Push", {"command": "git push origin dev"})
+    assert notify_approve(client, "a1b2c3d4", "deny").status_code == 200

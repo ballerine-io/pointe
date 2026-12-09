@@ -341,6 +341,29 @@ def test_a_tag_someone_else_pushed_elsewhere_is_never_moved(tmp_path, monkeypatc
         steps.tag(ctx)
 
 
+def test_an_approval_the_release_waits_for_is_asked_of_a_maintainer():
+    """What the release tool and the release and contributing docs wait for is a maintainer's yes: each place that asks
+    for one says so, and none says "the owner's yes"."""
+    asks = {"tools/release": 1, "tools/releasekit/steps.py": 3, "tools/releasekit/asc.py": 1, "docs/releasing.md": 2,
+            "CONTRIBUTING.md": 1, "CLAUDE.md": 1, "docs/security/supply-chain.md": 1,
+            "docs/security/dependencies-allowlist.txt": 1}
+    for name, n in asks.items():
+        text = " ".join((ROOT / name).read_text().split())
+        assert "owner's yes" not in text.lower(), f"{name} still asks for the owner's yes"
+        said = text.lower().count("a maintainer's yes")
+        assert said == n, f"{name} asks for a maintainer's yes {said} time(s), not {n}"
+
+
+
+def test_the_release_material_names_who_acts_as_a_maintainer():
+    """Every instruction the release tool prints, and the release doc, says a maintainer does it, on the maintainer's
+    Mac or iPhone: the word "owner" is not in them."""
+    files = [ROOT / "tools" / "release", ROOT / "tools" / "release_secrets.sh", ROOT / "docs" / "releasing.md",
+             *sorted((ROOT / "tools" / "releasekit").glob("*.py"))]
+    said = [f"{p.relative_to(ROOT)}:{n}" for p in files for n, line in enumerate(p.read_text().splitlines(), 1)
+            if re.search(r"\bowner", line, re.I)]
+    assert not said, said
+
 # ---------- resuming ----------
 
 def test_resume_skips_done_steps_and_a_stop_holds_only_what_needs_it(tmp_path):

@@ -139,7 +139,7 @@ final class MachinesTests: XCTestCase {
     private func attention(_ session: String, _ id: String) -> API.Attention {
         try! JSONDecoder().decode(API.Attention.self, from: Data("""
         {"id": "permission:\(id)", "kind": "permission", "session": "\(session)", "request_id": "\(id)",
-         "title": "\(session) needs approval", "body": "run the tests", "approvable": true}
+         "title": "\(session) needs approval", "body": "run the tests", "approvable": true, "action_digest": "d1"}
         """.utf8))
     }
 

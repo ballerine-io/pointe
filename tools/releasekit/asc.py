@@ -3,7 +3,7 @@
 The key is a generic password (service pointe-asc-api-key-p8, account: the key ID) holding the base64 of the .p8. It is
 read into this process, handed to openssl on a pipe to sign one short-lived token, and never written, logged or printed.
 The key has the Developer role: reads work (apps, builds, their processing and TestFlight state); creating an App Store
-version or submitting is refused (403), so those stay the owner's, in the browser.
+version or submitting is refused (403), so those stay a maintainer's, in the browser.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ def _raw_signature(der: bytes) -> bytes:
 def token() -> str:
     got = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", SERVICE, "-a", KEY_ID, "-w"], capture_output=True)
     if got.returncode != 0:
-        raise Stop("no App Store Connect API key in the keychain", f"The owner adds it: service {SERVICE}, account {KEY_ID} (the base64 of the .p8)")
+        raise Stop("no App Store Connect API key in the keychain", f"A maintainer adds it: service {SERVICE}, account {KEY_ID} (the base64 of the .p8)")
     pem = base64.b64decode(got.stdout.strip())
     now = int(time.time())
     head = _b64url(json.dumps({"alg": "ES256", "kid": KEY_ID, "typ": "JWT"}).encode())
@@ -78,7 +78,7 @@ def token() -> str:
 
 def upload_ipa(ipa: str) -> subprocess.CompletedProcess:
     """altool --upload-package with the API key. altool reads the key only from a regular file (a pipe and a named pipe
-    are refused), so it is written to a 0600 file in a 0700 folder and removed when altool ends. Only with the owner's
+    are refused), so it is written to a 0600 file in a 0700 folder and removed when altool ends. Only with a maintainer's
     yes (tools/release --asc-key-file); the repository's rule is that a secret never goes in a file."""
     import shutil
     import tempfile

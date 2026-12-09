@@ -65,6 +65,9 @@ struct AlertNote: Equatable, Sendable {
     let requestId: String?
     /// With several machines: the pairing an action on it goes to (AlertMerge).
     var machine: String? = nil
+    /// The action digest of the request it was posted for (the Mac's status entry): an Approve names it, and the Mac
+    /// refuses one for any other action.
+    var digest: String? = nil
 }
 
 /// Which notifications a status poll posts and withdraws. Pure, so it is tested without iOS.
@@ -104,15 +107,27 @@ enum AlertPlan {
             return AlertNote(id: a.id, title: title, body: body, category: openCategory, kind: kind, session: a.session, requestId: nil)
         }
         guard let session = a.session, let requestId = a.request_id else { return nil }
+        // Approve only with the request's digest: the Mac refuses an Approve from a notification that names none.
+        let digest = a.action_digest.flatMap { $0.isEmpty ? nil : $0 }
         return AlertNote(id: a.id, title: title, body: body,
-                         category: watchApprove && a.approvable == true ? approveCategory : denyCategory,
-                         kind: kind, session: session, requestId: requestId)
+                         category: watchApprove && a.approvable == true && digest != nil ? approveCategory : denyCategory,
+                         kind: kind, session: session, requestId: requestId, digest: digest)
     }
 
     /// What `posted` records for a note: its id and its category. A request posted without actions while its machine was
     /// offline is posted again, with them, once the machine is back (same identifier: it replaces the old one). An entry
     /// stored by an older build is a bare id: it counts as posted with actions, so nothing is posted twice.
     static func key(_ n: AlertNote) -> String { "\(n.id)|\(n.category)" }
+
+    /// What a notification carries for its actions: the session, the request, the action digest, the pairing.
+    static func userInfo(_ n: AlertNote) -> [String: String] {
+        var info = ["kind": n.kind]
+        if let session = n.session { info["session"] = session }
+        if let requestId = n.requestId { info["request_id"] = requestId }
+        if let digest = n.digest { info["action_digest"] = digest }
+        if let machine = n.machine { info["machine"] = machine }
+        return info
+    }
 
     /// The notification id of a `posted` entry (one stored by an older build is a bare id).
     static func id(ofKey key: String) -> String {
@@ -166,12 +181,21 @@ enum AlertAnswer {
         let requestId: String
         let allow: Bool
         var machine: String? = nil
+        var digest: String? = nil
     }
 
     static func decision(action: String, userInfo: [AnyHashable: Any]) -> Decision? {
         guard action == approve || action == deny, let session = userInfo["session"] as? String,
               let requestId = userInfo["request_id"] as? String else { return nil }
-        return Decision(session: session, requestId: requestId, allow: action == approve, machine: userInfo["machine"] as? String)
+        return Decision(session: session, requestId: requestId, allow: action == approve, machine: userInfo["machine"] as? String,
+                        digest: userInfo["action_digest"] as? String)
+    }
+
+    /// What /voice/approve is sent for an action on a notification.
+    static func body(session: String, requestId: String, digest: String?, allow: Bool) -> [String: String] {
+        var body = ["session": session, "request_id": requestId, "decision": allow ? "allow" : "deny", "via": "notification"]
+        if let digest, !digest.isEmpty { body["action_digest"] = digest }
+        return body
     }
 
     /// What to tell the user afterwards; nil when the answer reached the session.
@@ -341,11 +365,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         c.sound = .default
         // Breaks through a Focus only with the Time Sensitive entitlement; without it iOS delivers it as active.
         c.interruptionLevel = n.kind == "permission" ? .timeSensitive : .active
-        var info = ["kind": n.kind]
-        if let session = n.session { info["session"] = session }
-        if let requestId = n.requestId { info["request_id"] = requestId }
-        if let machine = n.machine { info["machine"] = machine }
-        c.userInfo = info
+        c.userInfo = AlertPlan.userInfo(n)
         return UNNotificationRequest(identifier: n.id, content: c, trigger: nil)
     }
 
@@ -418,7 +438,8 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         let message: String?
         if let link = link(for: d.machine) {
             do {
-                try await API.standalone(link).answerFromNotification(session: d.session, requestId: d.requestId, allow: d.allow)
+                try await API.standalone(link).answerFromNotification(session: d.session, requestId: d.requestId, digest: d.digest,
+                                                                      allow: d.allow)
             } catch {
                 failure = error
             }

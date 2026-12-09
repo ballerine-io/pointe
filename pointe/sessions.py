@@ -111,6 +111,7 @@ class Session:
     permission_exact: str = ""  # the same before hidden characters are written as escapes: what a scoped yes matches
     permission_note: str = ""  # the session model's description: one line, capped, shown apart as its note
     permission_truncated: bool = False  # the preview came cut short: a tap may deny it, never approve it
+    permission_unshown: bool = False  # its card cannot show what a yes lets change (shows_everything): a tap answers it
     permission_since: float | None = None  # when it arrived: a background session can wait on it for long
     permission_until: float = 0.0  # when the voice lets go of it: far off for a session on a night shift (nightshift.PARK_SECS)
     tone: int | None = None  # its sound before a report (tones.py): given at its first report, then kept
@@ -163,7 +164,7 @@ class Session:
 
 PERSISTED = ("id", "name", "named_by", "cwd", "pid", "transcript", "inbox_socket", "inbox_token", "channel_url",
              "permission_id", "permission_text", "permission_since", "permission_cut", "permission_full", "permission_spoken",
-             "permission_note", "permission_truncated",
+             "permission_note", "permission_truncated", "permission_unshown",
              "harness", "home", "harness_data", "machine", "tone", "owner", "quiet")  # Claude Code still waits after a restart
 MAX_DEPARTED = 20
 MAX_KEPT = 50  # names and leaves remembered for sessions no longer on the voice

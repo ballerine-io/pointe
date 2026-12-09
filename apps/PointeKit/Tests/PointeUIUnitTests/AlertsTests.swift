@@ -10,7 +10,7 @@ final class AlertsTests: XCTestCase {
     private let readable = """
     [{"id": "permission:a1b2c3d4", "kind": "permission", "session": "river-lantern", "request_id": "a1b2c3d4",
       "title": "river-lantern needs approval", "body": "run: git push origin dev", "text": "run: git push origin dev",
-      "approvable": true, "at": 1000}]
+      "approvable": true, "at": 1000, "action_digest": "d1"}]
     """
     private let unreadable = """
     [{"id": "permission:c0ffee01", "kind": "permission", "session": "river-lantern", "request_id": "c0ffee01",
@@ -112,6 +112,26 @@ final class AlertsTests: XCTestCase {
     }
 
     // MARK: actions
+
+    func testANotificationCarriesItsRequestsDigestAndItsApproveSendsItBack() {
+        let n = plan(attention(readable)).post[0]
+        XCTAssertEqual(n.digest, "d1")
+        let info = AlertPlan.userInfo(n)
+        XCTAssertEqual(info["action_digest"], "d1")
+        let d = AlertAnswer.decision(action: AlertAnswer.approve, userInfo: info)
+        XCTAssertEqual(d?.digest, "d1")
+        let body = AlertAnswer.body(session: d!.session, requestId: d!.requestId, digest: d!.digest, allow: true)
+        XCTAssertEqual(body, ["session": "river-lantern", "request_id": "a1b2c3d4", "decision": "allow", "via": "notification",
+                              "action_digest": "d1"])
+        XCTAssertNil(AlertAnswer.body(session: "s", requestId: "r", digest: nil, allow: false)["action_digest"])
+    }
+
+    func testARequestWithNoDigestGetsNoApproveOnItsNotification() {
+        let noDigest = readable.replacingOccurrences(of: #", "action_digest": "d1""#, with: "")
+        let n = plan(attention(noDigest)).post[0]
+        XCTAssertEqual(n.category, AlertPlan.denyCategory, "the Mac refuses an Approve that names no digest: only Deny is offered")
+        XCTAssertNil(AlertPlan.userInfo(n)["action_digest"])
+    }
 
     func testApproveAndDenyCarryTheirSessionAndRequestId() {
         let info: [AnyHashable: Any] = ["session": "river-lantern", "request_id": "a1b2c3d4"]

@@ -6,7 +6,8 @@ A notification sits on a lock screen and a wrist, so it shows less than the page
   request that cannot be read out shows only its tool's name, and the exact text stays in the app and the page;
 - anything that looks like a credential is not shown at all (readout.redact, the same rule the voice follows);
 - an Approve on a notification can reach only a request that a spoken yes could approve (readable, nothing withheld),
-  bound to its request id. The daemon checks that again when the answer arrives (`approvable`);
+  bound to its request id and its item's action digest, which the notification carries and sends back. The daemon checks
+  both again when the answer arrives (`approvable`, then the digest);
 - a prompt the voice does not hold (a session stopped in its own terminal) shows fixed words and has no actions.
 """
 

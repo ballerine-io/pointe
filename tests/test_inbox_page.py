@@ -572,3 +572,27 @@ def test_where_a_request_runs_is_said_above_what_runs_in_normal_weight():
         assert tool == ["Tool: Bash in /other/folder", "400", True], tool
         return True
     assert run(test, s)
+
+
+# ---------- why a request takes a tap ----------
+
+TAP_ONLY = "Approve by tap: this request can change files Pointe can't show here."
+
+
+def test_a_held_card_says_why_it_takes_a_tap_secret_or_change_not_shown():
+    """A Codex file change is tap only because its change is not on the card, not because it holds a secret."""
+    async def lines(page):
+        await until(page, "!!document.querySelector('#inbox .ib-card.held')")
+        return await page.eval("[...document.querySelectorAll('#inbox .ib-card.held .ib-line')].map(e => e.textContent)")
+
+    async def unshown(stub, page):
+        return await lines(page)
+
+    s = status()
+    s["sessions"][1].update(voice_can_approve=False, request_unshown=True)
+    got = run(unshown, s)
+    assert TAP_ONLY in got and not any("secret" in line for line in got), got
+    s = status()
+    s["sessions"][1].update(voice_can_approve=False)
+    got = run(unshown, s)
+    assert any(line.startswith("Has a secret") for line in got) and TAP_ONLY not in got, got

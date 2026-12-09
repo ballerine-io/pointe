@@ -12483,6 +12483,7 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     # A card that cannot show everything a yes grants (its harness's shows_everything, on this machine or another one)
     # takes a tap: nothing is read out
     whole = not isinstance(tool_input, dict) or harnesses.of(session).shows_everything(tool_name, tool_input)
+    session.permission_unshown = not whole  # the screens say why it takes a tap: not a secret, a change they can't show
     if session.machine:  # the node's read-out, from the unmasked input: the preview here is masked
         readable = node_readable if whole else None
     else:
@@ -12721,6 +12722,9 @@ async def _permission_watchdog(session: Session, request_id: str, text: str) -> 
         await feed(session, f"{text}\n[Claude Code is blocked on this. Ask the user now.]", True, kind="request")
 
 
+CANT_CONFIRM = "Pointe can't confirm what this approves: answer it in its terminal"
+
+
 @app.post("/voice/approve")
 async def approve(request: Request):
     """A tap on the page or the phone, which show the exact request. Only the request still pending counts: a tap on a
@@ -12744,8 +12748,12 @@ async def approve(request: Request):
         raise HTTPException(status_code=409, detail=f"{first['name']} is asked first. You can answer in a moment.")
     if decision == "allow" and session.permission_truncated:  # what runs is not all on the card: approve where it is
         raise HTTPException(status_code=409, detail="this request came cut short: approve it in its terminal, or deny it here")
+    if decision == "allow" and not approvals.recorded(ATTENTION, session, request_id):
+        raise HTTPException(status_code=409, detail=CANT_CONFIRM)  # what a tap approves is bound to that record
     notified = p.get("via") == "notification"  # an action on a notification: the phone could not ask for Face ID
-    if notified and decision == "allow" and not (PREFS.get("alerts.watch_approve") and alerts.approvable(session.id, request_id)):
+    # A notification's Approve names the digest of the request it was posted for (the status entry's), as a card does
+    if notified and decision == "allow" and not (PREFS.get("alerts.watch_approve") and alerts.approvable(session.id, request_id)
+                                                 and p.get("action_digest")):
         raise HTTPException(status_code=403, detail="approve this one in the app or on the page")
     if approvals.shows_another_action(ATTENTION, session, request_id, p.get("action_digest")):
         raise HTTPException(status_code=409, detail="that request changed: look at it again before you answer")
@@ -13912,6 +13920,7 @@ async def _status(request: Request) -> dict:
                           # its sound before a report, once it has one and while the setting is on (tones.py)
                           "tone": tones.status(s.tone) if PREFS.get("reports.tones") else None,
                           "voice_can_approve": bool(s.permission_id and not s.permission_cut and online(s)),
+                          **({"request_unshown": True} if s.permission_id and s.permission_unshown else {}),
                           # A prompt in its terminal is a need too: both screens show "needs you" and these words.
                           # Claude Code kept the voice's message from Claude: that first, with the setting that fixes it.
                           "needs": inbox_need(s, time.time()) or (s.needs["need"] if s.needs else

@@ -259,6 +259,19 @@ def test_an_installed_plugin_is_said_with_its_version_and_add_changes_nothing(ma
     assert got.returncode == 0 and "already" in got.stdout and mac.asked() == ["plugin marketplace list --json"]
 
 
+def test_after_an_uninstall_the_copy_left_in_claude_codes_cache_is_not_installed(mac):
+    """Claude Code's uninstall takes pointe@pointe out of its record (installed_plugins.json) and can leave the copy in
+    its cache, unmarked: the record says what is installed, so add installs it again."""
+    mac.claude(mac.fake / "claude", listing())
+    plugin_installed(mac, "9.9.1")
+    (mac.home / ".claude" / "plugins" / "installed_plugins.json").write_text(json.dumps(
+        {"version": 2, "plugins": {"other@elsewhere": [{"scope": "user", "installPath": "/nowhere", "version": "1.0"}]}}))
+    assert mac.run("status").stdout.startswith("missing\t")
+    got = mac.run("add")
+    assert got.returncode == 0 and "already" not in got.stdout, got
+    assert mac.asked()[-1] == "plugin install pointe@pointe" and "is added to Claude Code" in got.stdout
+
+
 def test_a_mac_without_the_developer_tools_still_gets_the_plugin(mac):
     """The plugin comes from the installed folder: no git, so no "install the developer tools" dialog."""
     mac.claude(mac.fake / "claude")
