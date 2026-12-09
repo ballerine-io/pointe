@@ -2858,10 +2858,13 @@ class SonioxEars(FrameProcessor):
         so no settle time, and nothing in it was acted on before. The weakest voice-lock verdict among its parts, and
         any part that repeated the bot, answer for the whole."""
         speakers, own_words = state.ptt.speakers, state.ptt.own_words
+        if state.lost is not None and state.lost.get("ears"):
+            state.ptt.ears_trouble()
         text = state.ptt.take()
         state.hearing = (0.0, "")  # it shows in the conversation now
+        outcome = state.ptt.settle(sent=bool(text), now=time.time())  # the screens say this, not "Sent" over nothing
         if not text:
-            logger.info(f"ptt: nothing heard in the press ({why}): nothing sent")
+            logger.info(f"ptt: nothing heard in the press ({why}, {outcome['why']}, {outcome['bytes']} bytes): nothing sent")
             return
         if speakers:
             state.last_speaker = min(speakers, key=lambda v: (VOICE.confident(v), speaker.strong(v)))
@@ -5690,7 +5693,8 @@ class PttGate(FrameProcessor):
             await self._press() if frame.open else self._release(time.time(), "released")
             return
         if isinstance(frame, InputAudioRawFrame) and direction == FrameDirection.DOWNSTREAM:
-            if not state.ptt.audio(len(frame.audio), PREFS.get("microphone"), time.time(), room=_room_heard()):
+            if not state.ptt.audio(len(frame.audio), PREFS.get("microphone"), time.time(), room=_room_heard(),
+                                   loud=bool(frame.audio.strip(b"\0"))):
                 return
         elif isinstance(frame, StartFrame) and self._ticker is None:
             self._ticker = self.create_task(self._ticks(), "ptt-ticks")
@@ -14779,6 +14783,10 @@ async def run_call(transport) -> None:
 
     @voice.event_handler("on_pipeline_error")
     async def on_pipeline_error(_worker, frame):
+        from pipecat.services.stt_service import STTService
+
+        if isinstance(frame.processor, STTService):
+            state.ptt.ears_trouble()  # a press under way may lose its words: its outcome says why
         await _service_lost(frame.processor)
     runner = WorkerRunner(handle_sigint=False)  # uvicorn owns Ctrl-C
     await runner.add_workers(voice)

@@ -215,7 +215,11 @@ chunk left 83 to 94 ms after the touch (it was 108 to 191 ms), and a press's aud
   Push to talk (the text names Always on in either other setting) or no call is up; otherwise the gate is pressed as a client's message would press it, the client gets
   `{"type": "ptt", "open": bool, "by": "shortcut"}` on the call socket and sends accordingly, and the reply is
   `{"open": bool, "mode": "ptt"}`. `GET /voice/status` carries `talk_command` (the command to bind) on this Mac only.
-- Status `ptt: {mode, open, opened_at, closed_at, closed_why, sent_bytes, room_heard, room_bytes, draft}`. `draft: true`
+- Status `ptt: {mode, open, opened_at, closed_at, closed_why, sent_bytes, room_heard, room_bytes, draft, last}`. `last`: what
+  became of the last press, `{at, sent, why, bytes}` or null; `why` is `sent`, `nothing_heard` (sound, no words),
+  `no_audio` (no audio, or only zeros: a muted or dead microphone), `ears_reconnecting` (the ears failed during the press)
+  or `timeout` (the gate ended the press itself); `bytes` is the press's own audio. A client shows "Sending…" from its
+  release until a `last` newer than it arrives. `draft: true`
   while a press's words are kept and not sent yet; `hearing` is then all of them so far, however long the pause. `closed_why`:
   `released`, `held too long`, `no audio`, `switched to push to talk`, `the microphone setting changed`. `sent_bytes` counts audio that passed the gate in
   this call. Clients show `open` as the truth.

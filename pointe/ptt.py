@@ -18,8 +18,16 @@ COMMIT_WAIT_SECS = 5.0  # the same for ears with no finalize (OpenAI, ElevenLabs
 # only when they never come
 
 
+GATE_ENDED = ("held too long", "no audio")  # closed_why when the gate ended a press itself, not a release
+
+
 class Ptt:
     def __init__(self) -> None:
+        # What became of the last press: {at, sent, why, bytes}. why: "sent", "nothing_heard" (sound, no words),
+        # "no_audio" (no bytes, or only zeros: a muted or dead microphone), "ears_reconnecting" (the ears dropped during
+        # it), "timeout" (the gate ended it: held too long, or the release was lost). Outlives a reconnect: the screens
+        # compare its time with their own release.
+        self.last: dict | None = None
         self.reset()
 
     def reset(self) -> None:
@@ -43,6 +51,9 @@ class Ptt:
         self.finalized = False  # the tail is over and the ears were asked for the last words
         self.final_due = 0.0  # the send goes without them then
         self.final_wait = FINAL_WAIT_SECS  # how long after the finalize that is: the call's ears set it
+        self.press_bytes = 0  # the audio the press's message passed, and whether any of it was not silence
+        self.press_loud = False
+        self.press_trouble = False  # the ears failed during it
 
     def press(self, now: float, collect: bool = True) -> bool:
         """True when this opened the gate; a second input pressing while it is open is not a new press. collect=False:
@@ -53,6 +64,7 @@ class Ptt:
         self.closed_why, self.until, self.finalize_due = "", 0.0, False
         if collect and not self.collecting:  # pressed again before the last one was sent: the same message goes on
             self.said, self.live, self.speakers, self.own_words = [], "", [], False
+            self.press_bytes, self.press_loud, self.press_trouble = 0, False, False
         self.collecting = self.collecting or collect
         self.finalized, self.final_due = False, 0.0
         return True
@@ -77,6 +89,19 @@ class Ptt:
         self.collecting, self.said, self.live, self.finalized, self.final_due = False, [], "", False, 0.0
         return text
 
+    def ears_trouble(self) -> None:
+        """The ears failed or reconnected while a press's words were being kept: what they heard may be lost."""
+        if self.collecting:
+            self.press_trouble = True
+
+    def settle(self, sent: bool, now: float) -> dict:
+        """The press's outcome, once its message went or was found empty: what every screen says after "Sending…"."""
+        why = ("sent" if sent else "no_audio" if not self.press_bytes or not self.press_loud
+               else "ears_reconnecting" if self.press_trouble else "timeout" if self.closed_why in GATE_ENDED
+               else "nothing_heard")
+        self.last = {"at": now, "sent": sent, "why": why, "bytes": self.press_bytes}
+        return self.last
+
     def release(self, now: float, why: str = "released") -> bool:
         if not self.open:
             return False
@@ -98,13 +123,16 @@ class Ptt:
         self._follow(mode, now)
         return mode != "ptt" or self.open or now < self.until
 
-    def audio(self, nbytes: int, mode: str, now: float, room: bool = False) -> bool:
+    def audio(self, nbytes: int, mode: str, now: float, room: bool = False, loud: bool = True) -> bool:
         """One chunk of microphone audio arrived: True if it may go on. With room=True (a meeting is on) it always may,
-        but only the meeting stream may take it unless passes() also holds."""
+        but only the meeting stream may take it unless passes() also holds. loud=False: every sample was zero."""
         self.last_audio_at = now
         ok = self.passes(mode, now)
         if ok:
             self.passed_bytes += nbytes
+            if self.collecting:
+                self.press_bytes += nbytes
+                self.press_loud = self.press_loud or loud
         elif room:
             self.room_bytes += nbytes
             return True
@@ -144,4 +172,5 @@ class Ptt:
         return {"mode": mode, "open": self.open, "opened_at": self.opened_at or None,
                 "closed_at": self.closed_at or None, "closed_why": self.closed_why,
                 "sent_bytes": self.passed_bytes, "room_heard": mode == "ptt" and room, "room_bytes": self.room_bytes,
-                "draft": self.collecting}  # "hearing" is then the press's words so far, not sent yet
+                "draft": self.collecting,  # "hearing" is then the press's words so far, not sent yet
+                "last": self.last}
