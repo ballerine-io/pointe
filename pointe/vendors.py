@@ -593,9 +593,16 @@ def _out_of_quota(error: Exception) -> bool:
     return any(sign in text for sign in ("429", "resource_exhausted", "rate_limit", "ratelimit", "quota", "insufficient_quota"))
 
 
-# What each vendor says to a wrong, revoked or unpaid key (captured with made-up keys), and our own sentence for it.
+# What each vendor says to a wrong, revoked or unpaid key (captured with made-up keys, or from its error reference: the
+# cases in tests/test_key_refused.py), and our own sentence for it. "missing api key": Soniox with no key; "api key
+# expired" and "reported as leaked": Gemini; "invalid_auth": Deepgram's err_code; "cartesia api error (status 401)":
+# pipecat's words for any Cartesia 401, whose body Cartesia does not document.
 _REFUSED = ("api key not valid", "invalid api key", "invalid_api_key", "incorrect api key", "invalid x-api-key",
-            "invalid bearer token", "authentication_error", "key was refused")
+            "invalid bearer token", "authentication_error", "key was refused", "missing api key", "api key expired",
+            "reported as leaked", "invalid_auth", "cartesia api error (status 401)")
+# OpenAI's and ElevenLabs' ears refuse a key at the WebSocket handshake. Pointe's own links speak WebSocket too, so this
+# counts only with a vendor named in the line.
+_REFUSED_NAMED = ("server rejected websocket connection: http 401",)
 _VENDOR_NAMES = {"gemini": "gemini", "google": "gemini", "anthropic": "anthropic", "openai": "openai", "soniox": "soniox",
                  "elevenlabs": "elevenlabs", "cartesia": "cartesia", "deepgram": "deepgram"}
 
@@ -604,9 +611,11 @@ def refused_key(text: str) -> str | None:
     """The vendor an error says refused its key: "" when the text does not name one, None when it is not a refused key.
     The first vendor named wins: a pipeline error starts with its service (GeminiSTTService#1 ...)."""
     low = text.lower()
-    if not any(sign in low for sign in _REFUSED):
-        return None
-    return _named(low)
+    if any(sign in low for sign in _REFUSED):
+        return _named(low)
+    if any(sign in low for sign in _REFUSED_NAMED) and (vendor := _named(low)):
+        return vendor
+    return None
 
 
 _QUOTA = ("resource_exhausted", "quota", "insufficient_quota", "billing", "credit balance")

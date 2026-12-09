@@ -191,3 +191,47 @@ def setups_ids():
     import setups
 
     return list(setups.BY_ID)
+
+
+# ---------- each vendor's own words for a refused key, as they reach the log ----------
+# From the vendors' public error references and the pipecat 1.15 services that log them (the line is pipecat's
+# "<service> error: <message>"). A wording a vendor's docs do not give is marked as taken from the library or a report.
+
+@pytest.mark.parametrize("line, vendor", [
+    # Soniox ears and voice: error_code 401 "Incorrect API key provided..." (docs.soniox.com, errors); with no key at all,
+    # "Missing API key."
+    ("SonioxSTTService#0 error: Error: 401 (_receive_messages) - Incorrect API key provided. You can get an API key at "
+     "https://console.soniox.com", "soniox"),
+    ("SonioxSTTService#0 error: Error: 401 (_receive_messages) - Missing API key.", "soniox"),
+    # OpenAI ears: refused at the WebSocket handshake, before any error event (pipecat openai/stt.py)
+    ("OpenAIRealtimeSTTService#0 error: Error connecting to OpenAI Realtime STT: server rejected WebSocket connection: "
+     "HTTP 401", "openai"),
+    ("OpenAIRealtimeSTTService#0 error: OpenAI Realtime STT error [invalid_api_key]: Incorrect API key provided: sk-ab***",
+     "openai"),
+    # ElevenLabs ears: refused at the handshake (pipecat elevenlabs/stt.py)
+    ("ElevenLabsRealtimeSTTService#0 error: Unable to connect to ElevenLabs Realtime STT: server rejected WebSocket "
+     "connection: HTTP 401", "elevenlabs"),
+    # Gemini: an expired key, and a key Google found published (ai.google.dev troubleshooting)
+    ("GeminiTTSService#0 error: Gemini GenAI TTS generation error: 400 INVALID_ARGUMENT. {'error': {'message': 'API key "
+     "expired. Please renew the API key.'}}", "gemini"),
+    ("GeminiTTSService#0 error: Gemini GenAI TTS generation error: 403 PERMISSION_DENIED. {'error': {'message': 'Your API "
+     "key was reported as leaked. Please use another API key.'}}", "gemini"),
+    # Deepgram voice: {"err_code":"INVALID_AUTH","err_msg":"Invalid credentials."} (developers.deepgram.com, errors)
+    ('DeepgramHttpTTSService#0 error: Error getting audio: HTTP 401: {"err_code":"INVALID_AUTH","err_msg":"Invalid '
+     'credentials.","request_id":"r1"}', "deepgram"),
+    # Cartesia voice: its 401 body is not documented; pipecat's own prefix for it is the reliable part
+    ('CartesiaHttpTTSService#0 error: Cartesia API error (status 401): {"error_code":"x","title":"y"}', "cartesia"),
+], ids=["soniox", "soniox-missing", "openai-handshake", "openai-event", "elevenlabs-handshake", "gemini-expired",
+        "gemini-leaked", "deepgram", "cartesia"])
+def test_each_vendors_refusal_is_known_as_a_refused_key(line, vendor):
+    assert vendors.refused_key(line) == vendor
+
+
+@pytest.mark.parametrize("line", [
+    "dialing studio failed: server rejected WebSocket connection: HTTP 401",  # Pointe's own link to another machine
+    "OpenAIRealtimeSTTService#0 error: server rejected WebSocket connection: HTTP 503",
+    'DeepgramHttpTTSService#0 error: Error getting audio: HTTP 429: {"err_code":"TOO_MANY_REQUESTS"}',
+    "CartesiaHttpTTSService#0 error: Cartesia API error (status 500): internal",
+])
+def test_other_failures_are_not_a_refused_key(line):
+    assert vendors.refused_key(line) is None
