@@ -92,6 +92,10 @@ struct API {
         var machines: [Machine]?    // every machine with sessions on this voice, this Mac included; nil from a Mac without them
         /// Every way to reach this machine, for a client that holds several (an older machine sends none).
         @Tolerant var routes: [Pairing.Route]? = nil
+        /// The routes through this machine's relay, each with its door's certificate (door.py); nil from an older Mac.
+        @Tolerant var doors: [Pairing.Route]? = nil
+        /// Phones and machines that paired through the relay and wait for Allow (the Mac app asks; Door.swift).
+        @Tolerant var link_waiting: [LinkWaiting]? = nil
         var invite: Invite?         // the one-time code to pair another machine, while one is outstanding
         var invite_ended: String?   // why the last invite ended early: wrong codes, and the addresses they came from
         var starting: [NewSession.Starting]?    // sessions Pointe is starting, or that just failed to; nil from an older Mac

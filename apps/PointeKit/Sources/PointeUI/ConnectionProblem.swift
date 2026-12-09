@@ -207,6 +207,16 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     let port: Int
     var route: PhoneRoute { PhoneRoute(host: host) }
 
+    /// Nothing answered on that route (no name, no network, a timeout, a refused port): another route may. Never a
+    /// refusal the Mac or the pin gave, which another route must not get past.
+    var unanswered: Bool {
+        switch cause {
+        case .nameNotFound, .timedOut, .refused, .offline, .wrongNetwork, .localNetworkOff, .tailnetOff: true
+        case .other(let text): !text.hasPrefix("HTTP")
+        default: false
+        }
+    }
+
     /// The state in words, over the title. Nil where none of them is known to be true: Local Network access is a switch
     /// on the phone, and an error the phone cannot read says nothing of the Mac.
     var state: LinkState? {

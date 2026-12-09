@@ -233,9 +233,12 @@ final class PairingFlow {
         case .invite(let invite):
             note = PairingNote(text: "Pairing with your Mac…", state: .working)
             do {
-                let (p, mac) = try await redeem(invite)
+                let (got, mac) = try await redeem(invite)
+                var p = got
+                p.waiting = nil  // what to check on the Mac, said once here; never stored
                 adopt(p)
-                note = PairingNote(text: offer.adding ? "Added \(mac)." : "Paired with \(mac).", state: .done)
+                note = PairingNote(text: got.waiting.map { DoorCopy.paired(mac, words: $0) }
+                                   ?? (offer.adding ? "Added \(mac)." : "Paired with \(mac)."), state: .done)
             } catch let why as ConnectionProblem {
                 fail(why, offer)
             } catch {

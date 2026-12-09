@@ -15,7 +15,8 @@ SOURCES = [ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI", ROOT / "apps" /
 # (phone_pairing.install, the_page).
 # Add a voice (API.addVoice) opens the Mac's key window, and its look again (API.recheckVoice) runs when the Mac app comes
 # to the front: only the Mac app calls them; the phone's stage only says where to add the key.
-MAC_ONLY = {"/voice/phone/invite", "/voice/phone/routes", "/voice/phone/unpair", "/voice/key", "/voice/recheck"}
+MAC_ONLY = {"/voice/phone/invite", "/voice/phone/routes", "/voice/phone/unpair", "/voice/key", "/voice/recheck",
+            "/voice/link/allow", "/voice/link/deny"}  # Allow for what paired through the relay: on the Mac only (door.py)
 
 
 def app_paths() -> set[str]:

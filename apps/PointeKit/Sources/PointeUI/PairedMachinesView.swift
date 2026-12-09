@@ -62,7 +62,8 @@ final class MachinesWatch {
                     reach[p.storeKey] = .answering(sessions: status.sessions.count, need: here?.need ?? 0)
                     trace.kept += 1
                     flow.learned(p, id: here?.machine_id, name: here?.name)
-                    if let routes = status.routes, !routes.isEmpty { flow.learned(p, routes: routes) }
+                    let routes = (status.routes ?? []) + (status.doors ?? [])  // a relay's last: tried after the direct ones
+                    if !routes.isEmpty { flow.learned(p, routes: routes) }
                     if p.storeKey != current {  // the current machine's alerts come from the call's own poll
                         await AlertCenter.shared.sync(status.attention, api: nil, machines: MachineView(status), from: p)
                     }

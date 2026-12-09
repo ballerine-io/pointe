@@ -13,6 +13,7 @@ struct CallView: View {
     private let shell: CallShell?
     @State private var call: Call
     @State private var status: API.Status?
+    @State private var linkDecided: Set<String> = []  // allowed or denied here: not asked again while the status catches up
     @State private var outbox = Outbox()  // typed lines on their way to the Mac
     @State private var reach = Reach.ok
     /// Why the phone can't get through to its Mac, from the last status poll; nil while it answers (ConnectionProblem).
@@ -1827,6 +1828,18 @@ struct CallView: View {
                presenting: disclosures.pending(status)) { d in
             Button(PeopleCopy.ok) { disclosureOK(d) }.accessibilityIdentifier("disclosureOK")
         } message: { d in Text(PeopleCopy.disclosure(d, owner: MachineView(status).info(d.machine)?.owner)) }
+        .modifier(LinkAllowAlert(asking: linkAsking) { decideLink($0, $1) })
+    }
+
+    /// The first phone or machine that paired through the relay and waits for Allow: the Mac app asks (Door.swift).
+    private var linkAsking: API.LinkWaiting? {
+        guard Surface.isMac, demo == nil else { return nil }
+        return status?.link_waiting?.first { !linkDecided.contains($0.kind + ":" + $0.id) }
+    }
+
+    private func decideLink(_ allow: Bool, _ w: API.LinkWaiting) {
+        linkDecided.insert(w.kind + ":" + w.id)
+        Task { try? await call.api.decideLink(allow: allow, w); await refreshStatus() }
     }
 
 
