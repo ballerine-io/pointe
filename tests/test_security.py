@@ -661,3 +661,38 @@ def test_the_phone_key_reaches_add_sessions_as_the_app_and_security_md_say(tmp_p
     assert tls(app).get("/voice/add-sessions", headers=phone).status_code == 200
     assert tls(app).post("/voice/add-sessions", headers=phone, json={"join": ["k"]}).status_code == 200
     assert tls(app).get("/voice/add-sessions", headers={"authorization": "Bearer guess"}).status_code == 403
+
+
+from test_orchestrator import add, d  # noqa: E402,F401  (d is a fixture)
+
+
+def test_a_sessions_notes_are_not_written_whole_to_the_log(d, tmp_path, monkeypatch):
+    """The notes on a session (what it is about, its open questions) went into daemon.log at INFO, whole, thousands of
+    characters a line: the log is shared when asking for help, and the notes are session content."""
+    import asyncio
+
+    from loguru import logger
+
+    transcript = tmp_path / "t.jsonl"
+    transcript.write_text('{"type": "user"}\n')
+    s = add(d, "s1", "lantern", transcript=str(transcript))
+    secret_goal = "Migrate the billing ledger for Northwind Traders before the quarterly close"
+    notes = {"goal": secret_goal, "state": "half done", "open": ["which currency table"]}
+
+    async def read_model(*_a, **_k):
+        return notes
+
+    monkeypatch.setattr(d, "_read_model", read_model)
+    monkeypatch.setattr(d, "current_transcript", lambda session: str(transcript))
+    monkeypatch.setattr(d, "session_record", lambda *a: "record")
+    monkeypatch.setattr(d, "_brief_file", lambda session: tmp_path / "briefs" / "s1.json")
+    lines = []
+    sink = logger.add(lambda m: lines.append(str(m)), level="INFO", format="{message}")
+    try:
+        asyncio.run(d._refresh_brief(s))
+    finally:
+        logger.remove(sink)
+    assert s.brief == notes
+    said = [line for line in lines if "notes on lantern" in line]
+    assert said and not any(secret_goal in line or "currency" in line for line in lines), said
+    assert "3 keys" in said[0]

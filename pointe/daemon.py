@@ -4030,7 +4030,7 @@ async def _refresh_brief(session: Session, tries: int = BRIEF_RETRIES) -> None:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # holds what the session is about
         with os.fdopen(fd, "w") as f:
             json.dump({"brief": notes, "size": size}, f, ensure_ascii=False)
-        logger.info(f"notes on {session.name} updated: {json.dumps(notes, ensure_ascii=False)}")
+        logger.info(f"notes on {session.name} updated: {len(notes)} keys")  # the notes are session content: not in the log
         if state.conn and session is REGISTRY.active:
             # Reports carry the news; the notes are repeated only often enough to outlast the sliding window.
             state.notes_turns[session.id] = turns = state.notes_turns.get(session.id, NOTES_EVERY_TURNS) + 1
