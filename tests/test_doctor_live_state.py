@@ -129,3 +129,34 @@ def test_the_port_says_whose_it_is(state, monkeypatch, capsys, ours):
     line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith(f"Port {port}:"))
     assert line == (f"Port {port}: used by Pointe (running)" if ours
                     else f"Port {port}: in use by another program (pointe status tells which)"), line
+
+
+def _doctor(state, monkeypatch, capsys, live):
+    import subprocess
+
+    for env in [*vendors.KEY_ENVS, "CLAUDE_VOICE_BRAIN", "CLAUDE_VOICE_EARS", "CLAUDE_VOICE_MOUTH"]:
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-anthropic")
+    monkeypatch.setenv("SONIOX_API_KEY", "synthetic-soniox")
+    monkeypatch.setattr(doctor, "running_status", lambda: live)
+    monkeypatch.setattr(doctor, "install_lines", lambda: [])
+    monkeypatch.setattr(doctor, "phone_lines", lambda: [])
+    monkeypatch.setattr(doctor, "footprint_lines", lambda: [])
+    monkeypatch.setattr(sys, "argv", ["doctor.py"])
+    import setups
+
+    setups.choose("two")
+    vendors.note_refused("anthropic")
+    code = doctor.main()
+    return code, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("live", [None, {"version": "9.9.9", "key_refused": None, "problem": None}],
+                         ids=["not running", "running, its line gone"])
+def test_a_remembered_refusal_is_not_ready_whether_or_not_pointe_runs(state, monkeypatch, capsys, live):
+    """With Pointe running, the doctor read only the live status, whose refusal line was gone after 90 s: "Pointe is
+    ready" while the call could not think."""
+    code, out = _doctor(state, monkeypatch, capsys, live)
+    assert code == 1 and out.startswith("Pointe is not ready: the Anthropic key was refused.")
+    assert any(line.split()[:2] == ["refused", "anthropic"] for line in out.splitlines()), out
