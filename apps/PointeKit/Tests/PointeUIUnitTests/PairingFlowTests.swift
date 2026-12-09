@@ -1,3 +1,4 @@
+import LocalAuthentication
 import XCTest
 @testable import PointeUI
 
@@ -254,5 +255,44 @@ final class PairingFlowTests: XCTestCase {
         flow.scanned(evilLink)
         let message = flow.offer?.message ?? ""
         XCTAssertTrue(message.contains(String(otherFp.prefix(16))) && message.contains("should match what your Mac shows"), message)
+    }
+    /// A first pairing from a link with its key in it said "Paired with your Mac." without ever reaching the Mac: a
+    /// wrong address or a Mac that is away showed up only at the first call. It is asked first, as a replace is.
+    func testAFirstPairingReachesTheMacBeforeItSaysPaired() async {
+        let keeper = Keeper(nil)
+        let away = flow(keeper, answers: false)
+        away.scanned("pointe://pair?v=1&host=studio.example.ts.net&port=7443&fp=\(fp)&key=\(key)")
+        await away.confirm()
+        XCTAssertEqual(keeper.saves, [], "nothing kept from a Mac that did not answer")
+        XCTAssertNil(away.pairing)
+        XCTAssertEqual(away.problem?.cause, .timedOut, "and it says why")
+        XCTAssertNotEqual(away.note?.state, .done)
+        let there = flow(keeper)
+        there.scanned("pointe://pair?v=1&host=studio.example.ts.net&port=7443&fp=\(fp)&key=\(key)")
+        await there.confirm()
+        XCTAssertEqual(keeper.stored?.host, "studio.example.ts.net")
+        XCTAssertEqual(there.note?.state, .done)
+    }
+
+    /// Face ID that did not pass (no match, no passcode, locked out) did nothing and said nothing, outside Approve.
+    func testAnOwnerCheckThatFailsSaysWhy() async {
+        struct Locked: Error {}
+        let keeper = Keeper(home)
+        let failing = PairingFlow(keeper: keeper, ownerCheck: { _ in throw LAError(.authenticationFailed) },
+                                  redeem: { _ in throw Refused() }, answers: { _ in nil }, several: { false })
+        await failing.unpair()
+        XCTAssertEqual(keeper.stored, home)
+        XCTAssertEqual(failing.note, PairingNote(text: "Not done: that did not match. Try again.", state: .failed))
+        let cancelled = PairingFlow(keeper: keeper, ownerCheck: { _ in throw LAError(.userCancel) },
+                                    redeem: { _ in throw Refused() }, answers: { _ in nil }, several: { false })
+        await cancelled.unpair()
+        XCTAssertNil(cancelled.note, "cancelled: the person knows")
+        let other = PairingFlow(keeper: keeper, ownerCheck: { _ in throw Locked() },
+                                redeem: { _ in throw Refused() }, answers: { _ in nil }, several: { false })
+        other.scanned(evilLink)
+        await other.confirm()
+        XCTAssertEqual(other.note?.text, "Not done: Pointe could not check that it is you. Try again.")
+        XCTAssertEqual(keeper.stored, home)
+        XCTAssertEqual(OwnerCopy.notDone(.passcodeNotSet)?.hasPrefix("Not done: this"), true)
     }
 }

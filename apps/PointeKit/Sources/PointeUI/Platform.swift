@@ -52,6 +52,11 @@ enum OwnerCopy {
                                           : "Not approved: this phone has no passcode, so Pointe cannot check that it is you. Set one in Settings."
     static let noMatch = "Not approved: that did not match. Try again."
 
+    /// The same for any other action the owner check guards (pairing, unpairing, starting a session).
+    static func notDone(_ code: LAError.Code?) -> String? {
+        refusal(code).map { "Not done" + $0.dropFirst("Not approved".count) }
+    }
+
     /// Nil when the person cancelled: they know why nothing happened.
     static func refusal(_ code: LAError.Code?) -> String? {
         switch code {

@@ -189,8 +189,8 @@ public struct PointeRoot: View {
     }
 
     /// Face ID or the passcode, as for Approve: replacing the Mac this phone talks to.
-    private static func ownerCheck(_ reason: String) async -> Bool {
-        (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true
+    private static func ownerCheck(_ reason: String) async throws -> Bool {
+        try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
     }
 
     private static func redeem(_ invite: PairingInvite) async throws -> (Pairing, String) {

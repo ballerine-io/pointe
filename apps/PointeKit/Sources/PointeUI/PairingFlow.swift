@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import LocalAuthentication
 
 /// Where the pairings are kept: the Keychain in the app (`KeychainPairing`), something else in a test. A keeper that
 /// holds one pairing gets the several-machine calls as that one.
@@ -99,7 +100,8 @@ final class PairingFlow {
     private var failed: PairingOffer?
 
     private let keeper: PairingKeeping
-    private let ownerCheck: (String) async -> Bool
+    /// Face ID or the passcode: true when it passed; it throws LocalAuthentication's error when it could not.
+    private let ownerCheck: (String) async throws -> Bool
     private let redeem: (PairingInvite) async throws -> (Pairing, String)
     private let answers: (Pairing) async -> ConnectionProblem?
     private let several: () -> Bool
@@ -107,7 +109,7 @@ final class PairingFlow {
 
     /// `redeem` trades a one-time code for the phone key; `answers` asks a pairing's Mac over its pinned connection:
     /// nil when it answered, else why not. `live`: a call is up or on its way (PhoneTalk).
-    init(keeper: PairingKeeping, ownerCheck: @escaping (String) async -> Bool,
+    init(keeper: PairingKeeping, ownerCheck: @escaping (String) async throws -> Bool,
          redeem: @escaping (PairingInvite) async throws -> (Pairing, String),
          answers: @escaping (Pairing) async -> ConnectionProblem?, several: @escaping () -> Bool = { SeveralMachines.on },
          live: @escaping @MainActor () -> Bool = { false }) {
@@ -214,14 +216,15 @@ final class PairingFlow {
     }
 
     private func finish(_ offer: PairingOffer) async {
-        if offer.needsOwner, !(await ownerCheck(offer.ownerReason)) {
+        if offer.needsOwner, !(await owner(offer.ownerReason)) {
             attempt += 1
             return
         }
         scanning = false  // the note about the code shows over the call, not under the scanner
         switch offer.link {
         case .ready(let p):
-            if offer.needsOwner, let why = await answers(p) {
+            note = PairingNote(text: "Pairing with your Mac…", state: .working)
+            if let why = await answers(p) {  // a first pairing too: "Paired" is said only once the Mac answered
                 fail(why, offer)
                 return
             }
@@ -239,6 +242,19 @@ final class PairingFlow {
                 fail(ConnectionProblem(cause: .other(error.localizedDescription), host: invite.host, port: invite.port), offer)
             }
         }
+    }
+
+    /// The owner check, and when it did not pass, why, on the note (nothing when the person cancelled it).
+    private func owner(_ reason: String) async -> Bool {
+        let why: String?
+        do {
+            if try await ownerCheck(reason) { return true }
+            why = OwnerCopy.notDone(nil)
+        } catch {
+            why = OwnerCopy.notDone((error as? LAError)?.code)
+        }
+        if let why { note = PairingNote(text: why, state: .failed) }
+        return false
     }
 
     /// Keeps a pairing that has been confirmed, or the one a UI test gave at launch (an environment variable no other
@@ -309,7 +325,7 @@ final class PairingFlow {
     /// With several machines it is the current one only. `hangUp` runs once the owner passed, before the machine goes:
     /// a refused check leaves the call up, and the call is not carried to the machine that becomes current.
     func unpair(hangUp: () async -> Void = {}) async {
-        guard let current = pairing, await ownerCheck("Unpair this phone from \(current.label)") else { return }
+        guard let current = pairing, await owner("Unpair this phone from \(current.label)") else { return }
         await hangUp()
         if several() && pairings.count > 1 { keeper.remove(current) } else { keeper.forget() }
         reload()

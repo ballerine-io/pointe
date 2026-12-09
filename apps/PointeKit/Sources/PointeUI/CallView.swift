@@ -1359,8 +1359,17 @@ struct CallView: View {
     }
 
     /// Face ID or the passcode, as for Approve. Also in the demo: a lowering there must fail the same way.
+    /// Face ID or the passcode for a guarded action; when it did not pass, the problem line says why (not on a cancel).
     private func ownerCheck(_ reason: String) async -> Bool {
-        (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: Self.ownerReason(reason))) == true
+        let why: String?
+        do {
+            if try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: Self.ownerReason(reason)) { return true }
+            why = OwnerCopy.notDone(nil)
+        } catch {
+            why = OwnerCopy.notDone((error as? LAError)?.code)
+        }
+        if let why { problem = why }
+        return false
     }
 
     /// Turning it on lowers what an Approve needs, so it asks for Face ID first, like lowering the voice lock.

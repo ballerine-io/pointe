@@ -72,8 +72,9 @@ final class PairProblemUITests: XCTestCase {
     }
 
     func testAPairedPhoneWhoseMacCantBeFoundSaysWhyOnTheCallScreen() {
-        let app = unpaired()
-        paste("pointe://pair?v=1&host=\(host)&port=7443&fp=\(fingerprint)&key=\(key)", in: app)
+        let app = XCUIApplication()  // paired before the Mac went away: a pairing is kept only once its Mac answered
+        app.launchEnvironment["POINTE_PAIR"] = "pointe://pair?v=1&host=\(host)&port=7443&fp=\(fingerprint)&key=\(key)"
+        app.launch()
         let title = app.staticTexts["problemTitle"]
         XCTAssertTrue(NSPredicate(format: "label == %@", "Can't find your Mac").wait(for: title, timeout: 30),
                       "the status poll finds no Mac, and the stage says why")

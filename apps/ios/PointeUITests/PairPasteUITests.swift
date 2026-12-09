@@ -74,13 +74,24 @@ final class PairPasteUITests: XCTestCase {
         for element in [problem, field] { XCTAssertGreaterThanOrEqual(element.frame.minY, top) }
     }
 
-    func testAPastedLinkPairsAndConnectSaysTheMacCannotBeReachedAndUnpairNeedsTheOwner() {
+    /// A link with its key in it said "Paired with your Mac." without reaching the Mac: the Mac is asked first now.
+    func testAPastedLinkToAMacThatDoesNotAnswerSaysSoAndPairsNothing() {
         let app = unpaired()
         paste("pointe://pair?v=1&host=127.0.0.1&port=1&fp=\(fingerprint)&key=\(key)", in: app)
-
+        let title = app.staticTexts["problemTitle"]
+        XCTAssertTrue(NSPredicate(format: "label == %@", "Pointe is not answering").wait(for: title, timeout: 30),
+                      "the Mac is asked before anything is kept: \(title.exists ? title.label : "no problem shown")")
+        XCTAssertEqual(app.staticTexts["problemDetail"].label, "127.0.0.1 answered, but nothing listens on port 1.")
+        XCTAssertTrue(app.buttons["tryDemo"].exists, "still on the pairing screen")
         let note = app.descendants(matching: .any)["pairing-note"].firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: 10), "the app says how the pairing went")
-        XCTAssertEqual(note.label, "Paired with your Mac.")
+        XCTAssertFalse(note.exists && note.label == "Paired with your Mac.", "never said paired")
+    }
+
+    /// A phone paired with a Mac that then stops answering: Connect says why, and Unpair needs the owner.
+    func testAPairedPhoneWhoseMacDoesNotAnswerSaysWhyAndUnpairNeedsTheOwner() {
+        let app = XCUIApplication()
+        app.launchEnvironment["POINTE_PAIR"] = "pointe://pair?v=1&host=127.0.0.1&port=1&fp=\(fingerprint)&key=\(key)"
+        app.launch()
 
         let title = app.staticTexts["problemTitle"]
         XCTAssertTrue(NSPredicate(format: "label == %@", "Pointe is not answering").wait(for: title, timeout: 20),
