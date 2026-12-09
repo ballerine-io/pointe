@@ -9,6 +9,7 @@ uv run --locked pytest -q tests/test_fleet_scale.py
 import asyncio
 import difflib
 import random
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -52,8 +53,12 @@ def put(d, sid: str, name: str, machine: str = "", **fields) -> Session:
 
 
 def machine(node, name: str, **facts) -> str:
-    node.machines[name] = sessions_mod.Machine(name=name, id=f"n{abs(hash(name)) % 10**8:08d}", os="linux", online=True,
-                                               rtt_ms=23, **facts)
+    """A machine called `name`, with an id as hub_nodes pairs one: its first six characters are its own."""
+    mid = node.machines[name].id if name in node.machines else ""
+    taken = {m.id[:6] for n, m in node.machines.items() if n != name}
+    while not mid or mid[:6] in taken:
+        mid = secrets.token_hex(8)
+    node.machines[name] = sessions_mod.Machine(name=name, id=mid, os="linux", online=True, rtt_ms=23, **facts)
     return name
 
 
@@ -378,6 +383,14 @@ def shops(d, node, fleet_on, monkeypatch):
         out.append(asyncio.run(d.register_remote(node.machines[box].id, box, body)))
     assert [s.name for s in out[:3]] == ["shop", "shop kestrel", "shop osprey"]
     return out
+
+
+def test_each_machine_has_an_id_whose_first_six_characters_no_other_machine_has(node):
+    """Hub session ids carry a node id's first six characters (daemon.register_remote), so hub_nodes gives each node
+    a prefix of its own when it pairs. Two machines here with one prefix would share their sessions' ids: the second
+    machine's "shop" refreshed the first one's, and ten machines were counted as nine."""
+    ids = [node.machines[machine(node, f"box-{i}")].id for i in range(3000)]
+    assert len({i[:6] for i in ids}) == len(ids)
 
 
 def test_shop_on_ten_machines_asks_which_machine_and_shop_on_one_of_them_routes(d, shops, monkeypatch):
