@@ -40,6 +40,7 @@ from urllib.parse import urlencode
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
 import childenv  # noqa: E402
+import door  # noqa: E402
 import nodelink  # noqa: E402
 from phone_check import _here  # noqa: E402  ("Mac" on a Mac, "computer" on Linux)
 from remote import TLS_PORT  # noqa: E402
@@ -343,7 +344,14 @@ def invite_pairing_link(code: str) -> str:
     # An SSH route: the client's tunnel arrives at this machine's loopback; `ssh` is the target it runs ssh to.
     where = {"host": "127.0.0.1", "ssh": config["host"]} if kind == "ssh" else {"host": config["host"]}
     return "pointe://pair?" + urlencode({"v": CODE_PAIRING_VERSION, **where, "port": TLS_PORT, "fp": fingerprint(),
-                                         "code": code, "via": kind})
+                                         "code": code, "via": kind, **_door_routes()})
+
+
+def _door_routes() -> dict:
+    """`r`: the routes through the door (door.py), each with its own fingerprint, tried after the direct one. Absent
+    while no relay is on, so a code is as it was."""
+    found = door.routes(STATE)
+    return {"r": door.encode_routes(found)} if found else {}
 
 
 _HOST_NAME = re.compile(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*")
@@ -454,7 +462,7 @@ def invite_link(code: str) -> str:
     """The line `pointe node join` takes: the listener the phone uses, its certificate's fingerprint, a one-time code.
     No lasting secret: the code is single use and dies in ten minutes."""
     return "pointe://hub?" + urlencode({"v": nodelink.INVITE_VERSION, "host": invite_host(), "port": TLS_PORT,
-                                        "fp": fingerprint(), "code": code})
+                                        "fp": fingerprint(), "code": code, **_door_routes()})
 
 
 def _to_terminal() -> bool:

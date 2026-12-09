@@ -19,6 +19,7 @@
   "connected": "bool",
   "dictionary": "object",
   "direct": "null",
+  "doors": "list",
   "drive": "object",
   "first_call": "bool",
   "hearing": "string",
@@ -32,6 +33,8 @@
   "key_refused": "null",
   "keys": "object",
   "labs": "object",
+  "link": "null",
+  "link_waiting": "list",
   "local": "object",
   "mac_idle_secs": "null",
   "machines": "list",
@@ -741,6 +744,33 @@
      "required": false
     }
    }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/link",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/link/allow",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/link/deny",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
   },
   {
    "method": "POST",

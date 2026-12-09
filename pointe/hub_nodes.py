@@ -923,8 +923,9 @@ class Hub:
 
     # ---------- pairing ----------
 
-    def pair(self, body, address: str) -> tuple[int, dict | str]:
-        """POST /voice/node/pair: (status, the node's key and the hub's identity, or why not)."""
+    def pair(self, body, address: str, door: bool = False) -> tuple[int, dict | str]:
+        """POST /voice/node/pair: (status, the node's key and the hub's identity, or why not). `door`: it came through
+        the door (door.py), so the key waits for Allow, and the answer carries the words both screens show."""
         invites = self.invites
         if not invites.outstanding:
             return 403, NO_SUCH_INVITE
@@ -939,13 +940,43 @@ class Hub:
         if problem:
             return 409, problem
         invites.cancel()
-        paired = self.nodes.add(name, str(body.get("os") or ""))
+        paired = self.nodes.add(name, str(body.get("os") or ""), **({"waiting": time.time()} if door else {}))
         self._track(paired)
         invites.paired = {"name": name, "address": address, "network": network(address),
-                          "key_fp": nodelink.fingerprint(paired["key"])}
-        logger.info(paired_line(invites.paired))
+                          "key_fp": nodelink.fingerprint(paired["key"]), **({"waiting": True} if door else {})}
+        logger.info(paired_line(invites.paired) + (" through the door: it waits for Allow" if door else ""))
+        waits = {"waiting": True, "words": nodelink.words(paired["key"])} if door else {}
         return 200, {"node_id": paired["id"], "node_key": paired["key"], "name": name,
-                     "hub": {"id": self.nodes.hub_id, "name": _here(self.state_dir)}, "vendors": self._vendors()}
+                     "hub": {"id": self.nodes.hub_id, "name": _here(self.state_dir)}, "vendors": self._vendors(), **waits}
+
+    def waiting(self) -> list[dict]:
+        """Machines that paired through the door and wait for Allow."""
+        return [{"kind": "node", "id": n["id"], "name": n["name"], "what": "machine", "words": nodelink.words(n["key"]),
+                 "since": n["waiting"]} for n in self.nodes.nodes.values() if n.get("waiting") and n.get("key")]
+
+    def allow(self, node_id: str) -> bool:
+        paired = self.nodes.get(node_id)
+        if paired is None or not paired.get("waiting"):
+            return False
+        self.nodes.nodes[node_id] = {k: v for k, v in paired.items() if k != "waiting"}
+        self.nodes.save()
+        logger.info(f"machine {paired['name']} allowed: it links from now on")
+        return True
+
+    async def deny(self, node_id: str) -> bool:
+        paired = self.nodes.get(node_id)
+        if paired is None or not paired.get("waiting"):
+            return False
+        return await self.revoke(paired["name"])
+
+    async def expire(self) -> list[str]:
+        """Machines that waited longer than nodelink.WAIT_SECS for Allow are removed: their names."""
+        now = time.time()
+        gone = [n["name"] for n in list(self.nodes.nodes.values())
+                if n.get("waiting") and now - n["waiting"] > nodelink.WAIT_SECS]
+        for name in gone:
+            await self.revoke(name)
+        return gone
 
     # ---------- the link ----------
 
@@ -1004,6 +1035,8 @@ class Hub:
                 logger.warning(f"node link from {address or 'loopback'} refused: "
                                f"{_cut(hello['node']['name'], MAX_LABEL_CHARS)!r} is not paired, or its key is wrong")
             return await _close(ws, nodelink.CLOSE_UNAUTHORIZED, "not paired with this hub")
+        if paired.get("waiting"):  # paired through the door: its key is right, and the owner has not allowed it yet
+            return await _close(ws, nodelink.CLOSE_WAITING, "waiting for Allow on the hub")
         return paired, hello
 
     def _skewed(self, paired: dict, version: str, older: bool) -> None:
@@ -1289,6 +1322,7 @@ def install(app, hub: Hub, link: Callable[[str], str] | None = None) -> None:
     from fastapi import Request, WebSocket
     from fastapi.responses import JSONResponse, PlainTextResponse
 
+    from door import on_door
     from remote import Remote
 
     if link is None:
@@ -1316,7 +1350,7 @@ def install(app, hub: Hub, link: Callable[[str], str] | None = None) -> None:
         body = await pairing_body(request)
         if body is None:
             return PlainTextResponse("too large", status_code=413)
-        status, answer = hub.pair(body, request.client.host if request.client else "")
+        status, answer = hub.pair(body, request.client.host if request.client else "", door=on_door(request.scope))
         return JSONResponse(answer) if status == 200 else PlainTextResponse(answer, status_code=status)
 
     def owner(request: Request) -> bool:

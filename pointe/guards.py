@@ -1130,8 +1130,11 @@ class LocalAuth:
     """ASGI, so WebSockets are covered too. On the main listener every route needs a secret: a container or another user
     can reach loopback with any Host header it likes, and a voice call is a microphone into the user's sessions."""
 
-    def __init__(self, app, token: str, page_key: str, remote=None, phone=None):
+    def __init__(self, app, token: str, page_key: str, remote=None, phone=None, phone_waiting=None):
+        """`phone(authorization)`: which paired phone holds this key. `phone_waiting(authorization)`: the phone it
+        belongs to when it paired through the door and waits for Allow (phone_pairing.Phones.waiting_for)."""
         self.app, self.token, self.page_key, self.remote, self.phone = app, token, page_key, remote, phone
+        self.phone_waiting = phone_waiting
         self.proofs = local_proof.Proofs(page_key, token)
 
     def _authorized(self, connection: HTTPConnection) -> bool:
@@ -1165,6 +1168,14 @@ class LocalAuth:
         else:
             await PlainTextResponse("bad request: the query string is not UTF-8", status_code=400)(scope, receive, send)
 
+    async def _waiting(self, scope, receive, send, waits: dict) -> None:
+        """A phone that paired through the door and is not allowed yet: the words to check, and where to allow it."""
+        if scope["type"] == "websocket":
+            return await send({"type": "websocket.close", "code": 4403})
+        detail = (f"Waiting for Allow: on the computer with Pointe, allow {waits['name']} (pointe link allow, the page, "
+                  f"or the Mac app) if it shows the words {waits['words']}.")
+        await JSONResponse({"detail": detail, "waiting": True, "words": waits["words"]}, status_code=403)(scope, receive, send)
+
     async def _refuse(self, scope, receive, send, text: str = "forbidden") -> None:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
@@ -1194,6 +1205,8 @@ class LocalAuth:
                 if isinstance(who, str):
                     scope["state"]["pointe_phone_id"] = who  # which phone: Unpair ends only its call
                 return await self.app(scope, receive, send)
+            if self.phone_waiting and (waits := self.phone_waiting(connection.headers.get("authorization"))):
+                return await self._waiting(scope, receive, send, waits)
             if scope["path"] == "/voice/phone":
                 return await self._refuse(scope, receive, send)
         if scope["path"] in _NODE_PATHS:

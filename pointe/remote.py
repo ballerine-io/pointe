@@ -25,6 +25,7 @@ from guards import is_local_request
 from phone_check import _here
 
 TLS_PORT = int(os.environ.get("CLAUDE_VOICE_TLS_PORT", "7443"))  # a second daemon (tests) needs its own
+DOOR_PORT = int(os.environ.get("CLAUDE_VOICE_DOOR_PORT", "7442"))  # door.py: loopback only, behind a relay
 COOKIE = "pointe_pair"
 LOOPBACK = "127.0.0.1"
 UNREADABLE = (OSError, ValueError, TypeError, AttributeError)  # a remote.json cut short or edited by hand
@@ -33,13 +34,17 @@ UNREADABLE = (OSError, ValueError, TypeError, AttributeError)  # a remote.json c
 def _bind(address: str) -> socket.socket:
     """The listening socket for one address, bound here so the error says which address failed and why: uvicorn
     binding it itself only logs the error and calls sys.exit, which ends every listener with it."""
+    return _bind_on(address, TLS_PORT)
+
+
+def _bind_on(address: str, port: int) -> socket.socket:
     family = socket.AF_INET6 if ":" in address else socket.AF_INET
     sock = socket.socket(family, socket.SOCK_STREAM)
     try:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         if family == socket.AF_INET6:
             sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
-        sock.bind((address, TLS_PORT))
+        sock.bind((address, port))
         sock.listen(2048)
         sock.setblocking(False)
     except OSError:
@@ -181,8 +186,9 @@ class Remote:
 
     @staticmethod
     def on_tls_listener(scope) -> bool:
-        """By the port that accepted the connection. A Host or X-Forwarded-Proto header is the caller's to forge."""
-        return (scope.get("server") or (None, 0))[1] == TLS_PORT
+        """By the port that accepted the connection. A Host or X-Forwarded-Proto header is the caller's to forge. The
+        door (door.py) is a TLS listener too: what it lets through is checked as this one's is."""
+        return (scope.get("server") or (None, 0))[1] in (TLS_PORT, DOOR_PORT)
 
     def websocket_allowed(self, connection) -> bool:
         self._fresh_token()

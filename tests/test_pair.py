@@ -96,7 +96,7 @@ def test_the_invite_line_round_trips_to_what_the_node_needs(pair, tmp_path):
     line = pair.invite_link("K7PQ-2MXD")
     assert line.startswith("pointe://hub?")
     assert nodelink.parse_invite(line) == {"host": "studio.tail1234.ts.net", "port": 7443, "fp": pair.fingerprint(),
-                                           "code": "K7PQ-2MXD"}
+                                           "code": "K7PQ-2MXD", "routes": []}
     assert (tmp_path / "remote_token").read_text() not in line and "key=" not in line  # nothing but the one-time code
 
 

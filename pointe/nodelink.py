@@ -5,10 +5,12 @@ the contract both sides build to (docs/design/multi-machine.md, "Protocol"). Unk
 dropped, so one side can move first. A node imports this module: nothing here may load Pipecat, a model or a key.
 """
 
+import base64
 import hashlib
 import hmac
 import json
 import math
+import re
 import os
 import secrets
 import time
@@ -39,6 +41,8 @@ CLOSE_BAD_HELLO = 4400  # no hello in time, or not a hello: the node keeps its k
 CLOSE_UNAUTHORIZED = 4401  # wrong HMAC, or a revoked key: the node deletes its key, and only for this code
 CLOSE_DEAD = 4408  # no pong for DEAD_AFTER_SECS
 CLOSE_ALREADY_CONNECTED = 4409  # a second connection with a key that is already connected; the first stays
+CLOSE_WAITING = 4403  # paired through the door, not allowed on the hub yet: the node keeps its key and tries again
+WAIT_SECS = 600.0  # a key that paired through the door and is not allowed by then is deleted
 CLOSE_TOO_OLD = 4426
 
 MAX_FRAME_BYTES = 1 << 20
@@ -306,7 +310,9 @@ def transcript_frames(session_id: str, gen: int, offset: int, data: bytes) -> tu
 
 
 def parse_invite(line: str) -> dict:
-    """What `pointe node join` needs from the hub's invite line: {host, port, fp, code}. ValueError for anything else."""
+    """What `pointe node join` needs from the hub's invite line: {host, port, fp, code, routes}. `routes`: the routes
+    through the hub's door (door.py), each with its own fingerprint, tried after the direct one; [] when the line has
+    none. ValueError for anything else, a damaged route list included."""
     url = urlparse(line.strip())
     query = {k: v[0] for k, v in parse_qs(url.query).items()}
     if url.scheme != "pointe" or url.netloc != "hub" or query.get("v") != str(INVITE_VERSION):
@@ -315,7 +321,38 @@ def parse_invite(line: str) -> dict:
     if not (query.get("host") and query.get("code") and port.isdigit() and 0 < int(port) < 65536
             and len(fp) == 64 and all(c in "0123456789abcdef" for c in fp)):
         raise ValueError("the invite is incomplete: copy the whole line `pointe hub invite` printed")
-    return {"host": query["host"], "port": int(port), "fp": fp, "code": query["code"]}
+    routes = decode_routes(query["r"]) if "r" in query else []
+    return {"host": query["host"], "port": int(port), "fp": fp, "code": query["code"], "routes": routes}
+
+
+MAX_ROUTES = 6
+ROUTE_KINDS = ("relay", "public")  # a door's routes (door.py): a relay, or a public name whose port passes TCP through
+_ROUTE_HOST = re.compile(r"(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*")
+
+
+def encode_routes(found: list[dict]) -> str:
+    """A join code's `r`: the routes as JSON, base64url without padding."""
+    return base64.urlsafe_b64encode(json.dumps(found, separators=(",", ":")).encode()).decode().rstrip("=")
+
+
+def decode_routes(text: str) -> list[dict]:
+    """`r` back to routes. One bad route refuses the whole list (ValueError), so a damaged code never half works."""
+    try:
+        found = json.loads(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)))
+    except (ValueError, TypeError) as e:
+        raise ValueError("the code's route list cannot be read") from e
+    if not isinstance(found, list) or not 0 < len(found) <= MAX_ROUTES:
+        raise ValueError("the code's route list is empty or too long")
+    out = []
+    for r in found:
+        fp = r.get("fp") if isinstance(r, dict) else None
+        port = r.get("port") if isinstance(r, dict) else None
+        if not (isinstance(r, dict) and r.get("kind") in ROUTE_KINDS and isinstance(r.get("host"), str) and _ROUTE_HOST.fullmatch(r["host"])
+                and isinstance(port, int) and not isinstance(port, bool) and 0 < port < 65536
+                and isinstance(fp, str) and re.fullmatch(r"[0-9a-f]{64}", fp)):
+            raise ValueError("a route in the code is not one Pointe makes")
+        out.append({"kind": r["kind"], "host": r["host"], "port": port, "fp": fp})
+    return out
 
 
 def common(theirs_max: int, theirs_min: int | None = None, mine_min: int | None = None,
@@ -385,6 +422,43 @@ def parse_machine_invite(line: str) -> dict:
         raise ValueError("the invite is incomplete: copy the whole line")
     return {"host": query["host"], "port": int(port), "fp": fp, "code": query["code"],
             "name": " ".join(query.get("name", "").split())[:HELLO_CHARS]}
+
+
+# Four of these name a key (`words`): shown on the hub and on the device that paired through the door, so the owner can
+# see that the one asking is the one in their hand before Allow. 256 words, so four carry 32 bits of the key's hash.
+WORDS = ("acorn", "alder", "alpha", "amber", "anchor", "angle", "apple", "apron", "arch", "arrow", "aspen", "atlas",
+         "attic", "autumn", "badge", "baker", "balmy", "bamboo", "banjo", "barley", "basil", "basin", "beach",
+         "beacon", "bean", "bear", "beaver", "bell", "berry", "bison", "blade", "blanket", "bloom", "board",
+         "bonfire", "border", "bottle", "bramble", "branch", "bread", "breeze", "brick", "bridge", "brook", "broom",
+         "bubble", "bucket", "buffalo", "bugle", "cabin", "cactus", "camel", "candle", "canoe", "canyon", "carpet",
+         "carrot", "castle", "cedar", "cello", "chalk", "cherry", "chess", "cider", "circle", "clay", "cliff",
+         "clover", "cobalt", "cocoa", "comet", "copper", "coral", "cotton", "cougar", "cradle", "crane", "crater",
+         "crayon", "cricket", "crystal", "dahlia", "daisy", "dancer", "delta", "desert", "dolphin", "dove", "dragon",
+         "drift", "drum", "dune", "eagle", "easel", "echo", "elbow", "ember", "emerald", "falcon", "feather", "fern",
+         "ferry", "fiddle", "field", "fig", "flame", "flint", "flute", "forest", "fossil", "fountain", "fox",
+         "garden", "garnet", "geyser", "ginger", "glacier", "globe", "goose", "granite", "grape", "gravel", "guitar",
+         "hammock", "harbor", "harp", "hazel", "heron", "hickory", "honey", "horizon", "island", "ivory", "jasmine",
+         "jacket", "jungle", "kayak", "kettle", "kiwi", "koala", "ladder", "lagoon", "lantern", "larch", "lemon",
+         "lily", "linen", "lizard", "locket", "lotus", "magnet", "mango", "maple", "marble", "meadow", "melon",
+         "mint", "mirror", "mitten", "moose", "mosaic", "moss", "mountain", "nectar", "needle", "nest", "nutmeg",
+         "oasis", "ocean", "olive", "onion", "orbit", "orchid", "otter", "owl", "paddle", "panda", "paper", "parrot",
+         "peach", "pebble", "pepper", "piano", "pillow", "pine", "planet", "plum", "pocket", "pond", "poppy",
+         "prairie", "puffin", "pumpkin", "quail", "quartz", "quill", "rabbit", "radish", "raft", "rain", "raven",
+         "reef", "ribbon", "river", "robin", "rocket", "rose", "saddle", "saffron", "salmon", "satin", "scarf",
+         "shell", "shore", "silver", "sketch", "sled", "slate", "sparrow", "spice", "spruce", "squash", "star",
+         "stone", "storm", "sugar", "summit", "sunset", "swan", "teapot", "thistle", "thunder", "tiger", "timber",
+         "toast", "topaz", "torch", "tulip", "tunnel", "turtle", "valley", "velvet", "violet", "violin", "walnut",
+         "walrus", "wave", "whale", "willow", "window", "winter", "wolf", "wren", "yarn", "zebra", "zinnia")
+
+
+def words(key: str) -> str:
+    """Four words from the SHA-256 of a key: the same on both screens, and nothing of the key itself."""
+    return words_of(hashlib.sha256(key.encode()).hexdigest())
+
+
+def words_of(digest: str) -> str:
+    """The same four words from the key's SHA-256 in hex, as phones.json keeps it."""
+    return " ".join(WORDS[b] for b in bytes.fromhex(digest)[:4])
 
 
 def new_nonce() -> str:

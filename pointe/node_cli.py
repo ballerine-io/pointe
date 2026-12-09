@@ -85,17 +85,10 @@ def join(invite: str, name: str | None, state: Path = STATE, port: int = PORT, s
         raise SystemExit("uv is missing. Install it: https://docs.astral.sh/uv/")
     if _daemon_here(port):
         raise SystemExit(DAEMON_HERE.format(port=port))
-    try:
-        seen = peer_fingerprint(invited["host"], invited["port"])
-    except OSError as e:
-        raise SystemExit(f"cannot reach the hub at {invited['host']}:{invited['port']} ({type(e).__name__}). It must "
-                         f"be on the same private network (Tailscale, Twingate, the LAN)")
-    if not hmac.compare_digest(seen, invited["fp"]):
-        raise SystemExit("the hub's certificate is not the one in the invite. If the hub re-paired or rotated its "
-                         "certificate (pointe pair rotate), ask for a new invite.")
+    route = _reachable(invited)
     name = name or socket.gethostname().split(".")[0].lower()
     body = {"code": invited["code"], "name": name, "os": _os(), "arch": platform.machine(), "version": _version()}
-    got = _checked(asyncio.run(_pair_request(invited, body)), name)
+    got = _checked(asyncio.run(_pair_request({**invited, **route}, body)), name)
     name = got["name"]  # the hub's invite may have named this machine: that is the name it knows
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
     hub = got["hub"]
@@ -103,13 +96,39 @@ def join(invite: str, name: str | None, state: Path = STATE, port: int = PORT, s
     _write_private(state / "node.json", json.dumps({
         "id": got["node_id"], "name": name,
         "hub": {"id": hub["id"], "name": hub["name"], "host": invited["host"], "port": invited["port"],
-                "fp": invited["fp"]}}) + "\n")  # one line: bin/voice-node and bin/voice-open read it with sed
+                "fp": invited["fp"]},
+        # The door's routes (door.py) beside the hub, never inside its object: the scripts' sed reads that one.
+        **({"routes": invited["routes"]} if invited["routes"] else {})}) + "\n")  # one line: bin/voice-node and bin/voice-open read it with sed
     vendors = ", ".join(got.get("vendors") or []) or "none (fully local)"
     if start:
         subprocess.run([str(ROOT / "bin" / "voice-node"), "ensure"], check=False, env=childenv.child_env())
+    if got.get("waiting"):
+        print(f"Paired through {hub['name']}'s relay. Allow this machine on {hub['name']} (pointe link allow, the page, "
+              f"or the Mac app) if it shows the words: {nodelink.words(got['node_key'])}. It links once allowed.")
     print(f"Paired with {hub['name']} as {name} (key {nodelink.fingerprint(got['node_key'])}). Sessions you join here "
           f"reach its voice: /pointe:voice in Claude Code, pointe join opencode|codex in a folder. Their transcripts "
           f"(credentials masked) go to {hub['name']} and its vendors: {vendors}.")
+
+
+def _reachable(invited: dict) -> dict:
+    """The first of the invite's routes that answers, the direct one first, its certificate the route's own pin. A
+    certificate that is not the pin stops here, said, and is never "try the next route": it is someone else's TLS."""
+    routes = [{"kind": "direct", "host": invited["host"], "port": invited["port"], "fp": invited["fp"]}, *invited["routes"]]
+    first_error = None
+    for route in routes:
+        try:
+            seen = peer_fingerprint(route["host"], route["port"], timeout=3 if len(routes) > 1 else 10)
+        except OSError as e:
+            first_error = first_error or e
+            continue
+        if not hmac.compare_digest(seen, route["fp"]):
+            raise SystemExit("the hub's certificate is not the one in the invite. If the hub re-paired or rotated its "
+                             "certificate (pointe pair rotate), ask for a new invite.")
+        return route
+    tried = f" or its {len(routes) - 1} other route{'s' if len(routes) > 2 else ''}" if len(routes) > 1 else ""
+    raise SystemExit(f"cannot reach the hub at {invited['host']}:{invited['port']}{tried} ({type(first_error).__name__}). "
+                     "It must be on the same private network (Tailscale, Twingate, the LAN), or have a relay on "
+                     "(pointe link on there)")
 
 
 async def _pair_request(invited: dict, body: dict) -> dict:
