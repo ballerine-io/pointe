@@ -172,6 +172,29 @@ final class TalkStyleTests: XCTestCase {
     }
 }
 
+/// A press while the call is placed or its link dialled again was lost without a word (and on the Mac the shortcut
+/// pulled the window over the editor). It is said, and a press the link's drop cut is said too.
+@MainActor
+final class TalkNotReadyTests: XCTestCase {
+    func testAPressBeforeTheLinkIsUpSaysToPressAgain() {
+        XCTAssertEqual(TalkGate.notReady(.connecting), "Connecting: press again")
+        XCTAssertEqual(TalkGate.notReady(.reconnecting), "Reconnecting: press again")
+        XCTAssertNil(TalkGate.notReady(.live), "taken")
+        XCTAssertNil(TalkGate.notReady(.off), "no call: the caller offers Connect")
+        XCTAssertEqual(TalkGate.droppedMidPress, "The connection dropped during the press: say it again")
+    }
+
+    func testWithNoCallAPressOpensNothing() {
+        let call = Call(link: DaemonLink(local: LocalDaemon(endpoint: { nil })))
+        call.setMicrophone("ptt")
+        call.talkPress(.ring)
+        XCTAssertFalse(call.talk.isOpen, "no link: nothing would be sent")
+        XCTAssertNil(call.talkNote)
+        call.talkToggle()
+        XCTAssertFalse(call.talk.isOpen)
+    }
+}
+
 /// What became of a press (status ptt.last): "Sending…" from the release until the Mac says, then "Sent" or why
 /// nothing went. A press that heard nothing said "Sent" and then nothing at all.
 final class PressReportTests: XCTestCase {

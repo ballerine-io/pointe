@@ -266,9 +266,20 @@ final class Call {
     }
 
     /// `touched`: when the finger came down, on the audio clock (`systemUptime`); nil when it is now.
-    func talkPress(_ input: TalkGate.Input, touched: TimeInterval? = nil) { changeTalk(touched: touched) { $0.press(input) } }
+    func talkPress(_ input: TalkGate.Input, touched: TimeInterval? = nil) {
+        if takesPress() { changeTalk(touched: touched) { $0.press(input) } }
+    }
     func talkRelease(_ input: TalkGate.Input) { changeTalk { $0.release(input) } }
-    func talkToggle(touched: TimeInterval? = nil) { changeTalk(touched: touched) { $0.toggle() } }
+    func talkToggle(touched: TimeInterval? = nil) {
+        if takesPress() { changeTalk(touched: touched) { $0.toggle() } }
+    }
+
+    /// Only a live link takes a press: before it, the press is said (TalkGate.notReady) and nothing opens.
+    private func takesPress() -> Bool {
+        guard state != .live else { return true }
+        if let line = TalkGate.notReady(state) { note(line, for: TalkGate.notReadyFor) }
+        return false
+    }
 
     /// The Mac's status: a press it closed by itself closes here too, with a chime.
     func follow(_ status: API.PTTStatus?) {
@@ -842,6 +853,7 @@ final class Call {
         wire = nil
         playout.flush()
         sender.reset()
+        if talk.isOpen, state == .reconnecting { note(TalkGate.droppedMidPress, for: PressReport.problemFor) }
         talk.reset()
         if quietSecs != 0 { quietSecs = 0 }
         mic = MicWatch()

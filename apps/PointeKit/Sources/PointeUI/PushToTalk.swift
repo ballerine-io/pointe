@@ -65,6 +65,20 @@ struct TalkGate: Equatable {
         isOpen || (macOpen && releasedAt == nil)
     }
 
+    /// A press while the call is placed or its link dialled again: nothing would reach the Mac, so it is said, not
+    /// opened. Nil when the press is taken (live) or there is no call.
+    static func notReady(_ state: Call.State) -> String? {
+        switch state {
+        case .connecting: "Connecting: press again"
+        case .reconnecting: "Reconnecting: press again"
+        case .live, .off: nil
+        }
+    }
+
+    /// The link dropped while a press was open: its words may not have reached the Mac.
+    static let droppedMidPress = "The connection dropped during the press: say it again"
+    static let notReadyFor: TimeInterval = 3
+
     /// The line when the Mac closed a press by itself, in the page's words (tests/test_ptt_modes.py holds both).
     static func closedLine(_ why: String, style: TalkStyle) -> String {
         why == "held too long" ? "Talk closed after 90 s: \(style == .tap ? "tap" : "press") again" : "Talk closed: no audio reached the Mac"

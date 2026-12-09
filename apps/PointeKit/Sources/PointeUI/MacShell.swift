@@ -353,11 +353,12 @@ public final class MacSession: CallShell {
     public func toggleMute() { if live, !call.talk.ptt { call.toggleMute() } }
 
     /// The talk shortcut or the bubble went down. On a call in push to talk it is the talk button (a hold, or a tap in
-    /// Tap to talk); in Always on a tap turns the microphone off or on, and a hold talks (AlwaysOnKey). False with no
-    /// call: the caller brings the window forward instead.
+    /// Tap to talk); in Always on a tap turns the microphone off or on, and a hold talks (AlwaysOnKey). While the call is
+    /// placed or dialled again the press is said, not lost, and no window comes forward. False with no call: the caller
+    /// brings the window forward instead.
     @discardableResult
     public func talkDown() -> Bool {
-        guard call.state == .live else { return false }
+        guard call.state != .off else { return false }
         let touched = ProcessInfo.processInfo.systemUptime
         if !call.talk.ptt { call.setMuted(alwaysOnKey.down(at: touched, muted: call.muted)) }
         else if call.talkStyle == .tap { call.talkToggle(touched: touched) }
@@ -367,7 +368,7 @@ public final class MacSession: CallShell {
 
     public func talkUp() {
         let muted = alwaysOnKey.up(at: ProcessInfo.processInfo.systemUptime)
-        guard call.state == .live else { return }
+        guard call.state != .off else { return }
         if !call.talk.ptt { if let muted { call.setMuted(muted) } }
         else if call.talkStyle == .hold { call.talkRelease(.shortcut) }
     }
