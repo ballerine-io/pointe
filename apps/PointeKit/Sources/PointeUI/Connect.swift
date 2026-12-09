@@ -17,6 +17,9 @@ enum ConnectCopy {
     static let cannotHear = "Cannot hear you"
     static let cannotAnswer = "Cannot answer you"
     static let fixKey = "Fix the key"
+    /// After Fix the key: the page's CONNECT_COPY.keyWindow (on the Mac) and fixOnMac (anywhere else).
+    static let keyWindow = "A window opened on the Mac: paste the new key there. Pointe checks it and restarts."
+    static func fixOnMac(_ vendor: String) -> String { "Fix it on the Mac: Settings → Model keys there, or pointe key \(vendor)." }
     /// No key yet (status no_voice): the page's CONNECT_COPY.addVoice, addVoiceOnMac, voiceWindow and voiceNoAnswer.
     static let addVoice = "Add a voice"
     static let voiceWindow = "A window opened on the Mac: paste the key there. Pointe checks it and restarts."
@@ -203,6 +206,22 @@ struct ConnectPill: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("topConnect")
+    }
+}
+
+/// Fix the key: the one way out of a refused key, for the call screen's button and the Mac's Settings row. On the Mac,
+/// its key window for that vendor (`pointe key <vendor>`, through the daemon); on the phone, where to fix it, since a
+/// key is never typed there. Returns the line to show: what happened, or why not.
+@MainActor
+enum Connect {
+    static func fixKey(vendor: String, api: API) async -> String {
+        guard Surface.isMac else { return ConnectCopy.fixOnMac(vendor) }
+        do {
+            try await api.addVoice(vendor: vendor)
+            return ConnectCopy.keyWindow
+        } catch {
+            return VoiceNote.after(error)
+        }
     }
 }
 

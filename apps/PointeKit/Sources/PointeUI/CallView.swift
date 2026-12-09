@@ -1032,6 +1032,11 @@ struct CallView: View {
     /// This screen's own problem first, then the call's, then the Mac's (a refused key, a vendor down), as the page does.
     /// The way out of the problem shown, where there is one on this device.
     @ViewBuilder private var problemActions: some View {
+        if let refused = status?.key_refused, demo == nil {
+            Button(ConnectCopy.fixKey) { Task { problem = await Connect.fixKey(vendor: refused.vendor, api: call.api) } }
+                .font(.brand(.subheadline, .semibold)).tint(Brand.accent).padding(.bottom, 8)
+                .accessibilityIdentifier("fixKey")
+        }
         #if os(macOS)
         if call.micGivesSilence {
             Button("Open Sound settings…") { SystemSettings.openSoundInput() }
