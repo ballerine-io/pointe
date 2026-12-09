@@ -49,10 +49,18 @@ enum ConnectCopy {
             + " If so, its phone listener may be off: on the Mac, Settings → Phone → Connect your phone."
     }
 
+    /// Pointe answered with a status this app cannot read: one side is newer than the other.
+    static let unreadableTitle = "Update the app or Pointe"
+    static var unreadable: String {
+        Surface.isMac ? "Pointe on this Mac sent a status this app can't read. Update the app or Pointe."
+            : "Pointe on your Mac sent a status this app can't read. Update the app, or Pointe on the Mac."
+    }
+
     static func offTitle(reach: Reach, macOnACall: Bool) -> String {
         switch reach {
         case .rejected: return Surface.isMac ? MacCopy.notConnected : notPairedTitle
         case .unreachable: return Surface.isMac ? MacCopy.notAnswering : unreachableTitle
+        case .unreadable: return unreadableTitle
         case .ok: return macOnACall ? elsewhere : notConnected
         }
     }
@@ -75,8 +83,17 @@ extension ConnectCopy {
     static func unreachableHere(_ host: String) -> String { Surface.isMac ? MacCopy.daemonDown : unreachable(host) }
 }
 
-/// Whether /voice/status answers: the Mac away, or the Mac refusing this phone's key, are two different problems.
-enum Reach: Equatable { case ok, unreachable, rejected }
+/// Whether /voice/status answers: the Mac away, the Mac refusing this phone's key, and a status this app cannot read
+/// are different problems, each with its own way out.
+enum Reach: Equatable {
+    case ok, unreachable, rejected, unreadable
+
+    /// What a failed status request says.
+    static func of(_ error: Error) -> Reach {
+        if case API.Failure.status(let code, _) = error, code == 401 || code == 403 { return .rejected }
+        return error is DecodingError ? .unreadable : .unreachable
+    }
+}
 
 /// What the Connect control shows, from what the screen knows. Pure, so the parity tests can read every state.
 struct ConnectFace: Equatable {
@@ -100,6 +117,7 @@ struct ConnectFace: Equatable {
     static func make(phase: Call.State, reach: Reach, host: String, problem: String?, macOnACall: Bool,
                      trouble: ConnectionProblem? = nil, noVoice: API.NoVoice? = nil, note: String? = nil) -> ConnectFace {
         let issue: String? = trouble?.detail ?? (reach == .rejected ? ConnectCopy.notPairedHere : reach == .unreachable ? ConnectCopy.unreachableHere(host)
+            : reach == .unreadable ? ConnectCopy.unreadable
             : (problem?.isEmpty == false ? problem : nil))
         let dialling = phase == .connecting || phase == .reconnecting
         if let noVoice, issue == nil, phase == .off, !macOnACall, noVoice.locked {

@@ -688,6 +688,18 @@ struct API {
         _ = try await checked(request(path, method: "POST", body: body))
     }
 
+    /// Where a status failed to decode ("ptt.open"), for the log: the field that changed shape.
+    static func codingPath(_ error: Error) -> String? {
+        guard let error = error as? DecodingError else { return nil }
+        let path: [CodingKey]
+        switch error {
+        case .typeMismatch(_, let c), .valueNotFound(_, let c), .dataCorrupted(let c): path = c.codingPath
+        case .keyNotFound(let key, let c): path = c.codingPath + [key]
+        @unknown default: return nil
+        }
+        return path.map(\.stringValue).joined(separator: ".")
+    }
+
     func status() async throws -> Status {
         try JSONDecoder().decode(Status.self, from: try await checked(request("voice/status")))
     }

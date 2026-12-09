@@ -306,7 +306,7 @@ public final class PhoneTalk: TalkLauncher, CallShell {
     nonisolated static func reach(_ reach: Reach) -> TalkSnapshot.Reach {
         switch reach {
         case .ok: .ok
-        case .unreachable: .unreachable
+        case .unreachable, .unreadable: .unreachable
         case .rejected: .rejected
         }
     }

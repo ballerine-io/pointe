@@ -1005,6 +1005,7 @@ struct CallView: View {
     }
 
     private var subtitle: String {
+        if reach == .unreadable { return ConnectCopy.unreadable }
         if Surface.isMac, reach != .ok { return reach == .rejected ? MacCopy.keyRefused : MacCopy.daemonDown }
         if reach == .rejected { return ProblemCopy.pairAgainHow }
         if reach == .unreachable { return "Is Twingate, Tailscale or the same Wi-Fi on for this phone?" }
@@ -2201,6 +2202,10 @@ struct CallView: View {
             } catch API.Failure.status(let code, _) where code == 401 || code == 403 {
                 reach = .rejected  // the Mac answers, and refuses this phone's key: not the same as the Mac being away
                 trouble = link.problem(status: code)
+            } catch let error as DecodingError {
+                reach = .unreadable  // the Mac answers in a shape this app does not know: an update, not the network
+                trouble = nil
+                DaemonLink.log.error("status unreadable at \(API.codingPath(error) ?? "?", privacy: .public)")
             } catch {
                 if Task.isCancelled { return }  // the screen went (a switch of machine): not the Mac being away
                 reach = .unreachable

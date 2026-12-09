@@ -225,7 +225,7 @@ public final class MacSession: CallShell {
     /// The menu bar item's help tag and what VoiceOver reads.
     public var menuTitle: String {
         if reach != .ok && phase != .live {
-            guard reach == .rejected else { return MacCopy.notAnswering }
+            guard reach == .rejected else { return reach == .unreadable ? ConnectCopy.unreadableTitle : MacCopy.notAnswering }
             return remote.map { MacCopy.machineRefused($0.label) } ?? MacCopy.keyRefused
         }
         return needCount > 0 ? MacCopy.needYou(needCount) : stateTitle
@@ -270,10 +270,10 @@ public final class MacSession: CallShell {
             call.follow(fresh.ptt)
             await AlertCenter.shared.sync(fresh.attention, api: call.api, machines: MachineView(fresh))
             if reach != .ok { reach = .ok }
-        } catch API.Failure.status(let code, _) where code == 401 || code == 403 {
-            if reach != .rejected { reach = .rejected }
         } catch {
-            if reach != .unreachable { reach = .unreachable }
+            let now = Reach.of(error)
+            if now == .unreadable, reach != now { DaemonLink.log.error("status unreadable at \(API.codingPath(error) ?? "?", privacy: .public)") }
+            if reach != now { reach = now }
         }
     }
 
