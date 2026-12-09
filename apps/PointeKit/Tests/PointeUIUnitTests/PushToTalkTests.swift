@@ -172,6 +172,39 @@ final class TalkStyleTests: XCTestCase {
     }
 }
 
+/// The talk shortcut in Always on (the Mac's ⌃⌥Space, the window's Space, the bubble): a tap turns the microphone off or
+/// on, and a hold talks. Press, speak, let go muted the microphone, and the next sentences went nowhere.
+final class AlwaysOnKeyTests: XCTestCase {
+    func testAHoldNeverEndsMuted() {
+        var key = AlwaysOnKey()
+        XCTAssertFalse(key.down(at: 10, muted: false), "the microphone stays on while the key is held")
+        XCTAssertEqual(key.up(at: 11.5), false, "a hold leaves it on")
+        XCTAssertFalse(key.down(at: 20, muted: true), "held while muted: on at once, so the words are heard")
+        XCTAssertEqual(key.up(at: 21), false)
+    }
+
+    func testATapTurnsTheMicrophoneOffOrOn() {
+        var key = AlwaysOnKey()
+        XCTAssertFalse(key.down(at: 10, muted: false))
+        XCTAssertEqual(key.up(at: 10.1), true, "a tap mutes")
+        XCTAssertFalse(key.down(at: 12, muted: true))
+        XCTAssertEqual(key.up(at: 12.1), false, "a second tap turns it on again")
+    }
+
+    func testAKeyUpWithNoDownChangesNothing() {
+        var key = AlwaysOnKey()
+        XCTAssertNil(key.up(at: 5), "the down went to another mode, or the call came up between them")
+        _ = key.down(at: 6, muted: false)
+        _ = key.up(at: 6.1)
+        XCTAssertNil(key.up(at: 6.2), "one up per down")
+    }
+
+    func testTheHintSaysWhatTheKeyDoes() {
+        XCTAssertEqual(AlwaysOnKey.hint(shortcut: "⌃⌥Space"), "⌃⌥Space: mic on/off")
+        XCTAssertEqual(AlwaysOnKey.tap, TalkStyle.shortPress, "a tap is what Hold to talk calls a short press")
+    }
+}
+
 /// A press is one message: its words show as a draft until the Mac sends them (tests/test_ptt_message.py holds the page's).
 final class TalkDraftTests: XCTestCase {
     func testThePressDraftIsLabelledUntilItIsSent() {

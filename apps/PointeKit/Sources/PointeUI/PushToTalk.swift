@@ -117,6 +117,32 @@ struct TalkGate: Equatable {
     }
 }
 
+/// The Mac's talk shortcut in Always on (the shortcut, the window's Space, the bubble): a tap turns the microphone off
+/// or on, and a hold talks and never ends muted. Muting at the press left the microphone off after press, speak, let
+/// go. A hold while muted turns it on at once, so its words are heard. Times are the audio clock, in seconds.
+struct AlwaysOnKey {
+    /// Shorter than this is a tap: the same line as Hold to talk's short press.
+    static let tap = TalkStyle.shortPress
+
+    private var pressed: (at: TimeInterval, muted: Bool)?
+
+    /// The key went down: the microphone's mute from now (always on: a hold may be words).
+    mutating func down(at now: TimeInterval, muted: Bool) -> Bool {
+        pressed = (now, muted)
+        return false
+    }
+
+    /// The key came up: the mute to set, nil with no press to end.
+    mutating func up(at now: TimeInterval) -> Bool? {
+        guard let p = pressed else { return nil }
+        pressed = nil
+        return now - p.at < Self.tap ? !p.muted : false
+    }
+
+    /// The bubble's mode line in Always on: what the key does.
+    static func hint(shortcut: String) -> String { "\(shortcut): mic on/off" }
+}
+
 /// A press is one message, as a voice message is: its words show as a draft until the press closes and the Mac sends
 /// all of it as one turn (docs/design/push-to-talk-modes.md). The page says the same (tests/test_ptt_message.py).
 enum TalkDraft {

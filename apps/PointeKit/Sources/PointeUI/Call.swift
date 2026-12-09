@@ -238,7 +238,7 @@ final class Call {
         playout.flush()
     }
 
-    private func setMuted(_ value: Bool) {
+    func setMuted(_ value: Bool) {
         muted = value
         #if os(iOS)
         try? AVAudioApplication.shared.setInputMuted(value)

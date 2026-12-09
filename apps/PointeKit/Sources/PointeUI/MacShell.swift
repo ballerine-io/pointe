@@ -45,6 +45,7 @@ public final class MacSession: CallShell {
     private var poller: Task<Void, Never>?
     @ObservationIgnored private var beat = PresenceBeat(surface: "mac")
     @ObservationIgnored let presses = CallPresses(center: MacRemoteCommands())
+    @ObservationIgnored private var alwaysOnKey = AlwaysOnKey()
     // The inbox in the menu (InboxMenu.swift): what finished since the menu last closed, why the last answer from it
     // did not land, and what was answered from it and is not yet gone from the status.
     var inboxDone: [InboxDone] = []
@@ -352,19 +353,23 @@ public final class MacSession: CallShell {
     public func toggleMute() { if live, !call.talk.ptt { call.toggleMute() } }
 
     /// The talk shortcut or the bubble went down. On a call in push to talk it is the talk button (a hold, or a tap in
-    /// Tap to talk); in Always on it mutes. False with no call: the caller brings the window forward instead.
+    /// Tap to talk); in Always on a tap turns the microphone off or on, and a hold talks (AlwaysOnKey). False with no
+    /// call: the caller brings the window forward instead.
     @discardableResult
     public func talkDown() -> Bool {
         guard call.state == .live else { return false }
         let touched = ProcessInfo.processInfo.systemUptime
-        if !call.talk.ptt { call.toggleMute() }
+        if !call.talk.ptt { call.setMuted(alwaysOnKey.down(at: touched, muted: call.muted)) }
         else if call.talkStyle == .tap { call.talkToggle(touched: touched) }
         else { call.talkPress(.shortcut, touched: touched) }
         return true
     }
 
     public func talkUp() {
-        if call.state == .live, call.talk.ptt, call.talkStyle == .hold { call.talkRelease(.shortcut) }
+        let muted = alwaysOnKey.up(at: ProcessInfo.processInfo.systemUptime)
+        guard call.state == .live else { return }
+        if !call.talk.ptt { if let muted { call.setMuted(muted) } }
+        else if call.talkStyle == .hold { call.talkRelease(.shortcut) }
     }
 
     /// The skip shortcut, or the bubble's skip button: what Pointe is saying stops, here at once and on the Mac's side,
