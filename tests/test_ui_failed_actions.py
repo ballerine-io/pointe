@@ -7,6 +7,7 @@ installed.
 """
 
 import asyncio
+import json
 import os
 import sys
 from pathlib import Path
@@ -15,7 +16,7 @@ import pytest
 from aiohttp import web
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
+from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 
@@ -104,16 +105,24 @@ def test_typed_words_that_were_not_sent_stay_in_the_box_with_the_reason():
     assert box2 == "and docs too" and "did not answer" in problem2
 
 
-def test_a_refused_drive_key_or_microphone_change_says_why_after_the_refresh():
-    """QA round 3: these wrote their refusal on the problem line and the refresh that followed the click wiped it."""
+@pytest.mark.parametrize("poll_between", [False, True], ids=["prompt", "a-poll-between"])
+def test_a_refused_drive_key_or_microphone_change_says_why_after_the_refresh(poll_between):
+    """QA round 3: these wrote their refusal on the problem line and the refresh that followed the click wiped it.
+    The refused key is on the Mac's status, as a real one is: `poll_between` lets a poll land before the click."""
     async def script(stub, page):
         out = []
-        for path, call in (("/voice/drive", "setDrive(true)"), ("/voice/prefs", "setMicMode('ptt')"), ("/voice/key", "fixKey()")):
+        for path, call, said in (("/voice/drive", "setDrive(true)", "refused at /voice/drive"),
+                                 ("/voice/prefs", "setMicMode('ptt')", "microphone mode did not change"),
+                                 ("/voice/key", "fixKey()", "refused at /voice/key")):
             stub.refuse = {path: (409, f"refused at {path}")}
             if path == "/voice/key":
-                await page.eval("status.key_refused = {vendor: 'gemini'}")
+                stub.status["key_refused"] = {"vendor": "gemini"}
+                await until(page, "!!(status && status.key_refused)")
+                if poll_between:
+                    await stub.polled(1)
             await page.eval(f"(async () => {{ await {call}; return true; }})()")
-            await asyncio.sleep(1.5)
+            await until(page, f"document.getElementById('problem').textContent.includes({json.dumps(said)})")
+            await stub.polled(2)  # the refresh after the click, and the one after it
             out.append(await page.eval("document.getElementById('problem').textContent"))
         return out
     drive, mic, key = _run(script)
