@@ -226,3 +226,27 @@ def test_a_fault_or_a_refused_key_shown_with_no_setup_still_answers_the_status(m
     assert daemon.vendor_fault() == {"vendor": "gemini", "ears": False, "kind": "quota"}
     monkeypatch.setattr(daemon, "_problem", (daemon.time.time(), "GeminiSTTService#1 exception: API key not valid."))
     assert daemon.key_refused() == {"vendor": "gemini", "ears": False}
+
+
+def test_a_refused_ears_key_is_still_said_ten_minutes_on_until_the_call_ends(d, monkeypatch, tmp_path):
+    """The line lasted 90 s; then the page went back to Listening over ears that could not hear, and no later error
+    renewed it (a refusal brings no reconnect)."""
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, "SonioxSTTService#0 error: Invalid API key")
+    assert d.key_refused() == {"vendor": "soniox", "ears": True}
+    monkeypatch.setattr(d, "_problem", (d._problem[0] - 600, d._problem[1]))  # ten minutes later
+    assert d.key_refused() == {"vendor": "soniox", "ears": True}
+    assert d.current_problem() == vendors.refused_help("soniox")
+    d._call_ended()
+    assert d.key_refused() is None and d.current_problem() is None
+
+
+def test_a_refused_key_line_ends_when_a_new_key_is_saved(d, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    note(d, "SonioxSTTService#0 error: Invalid API key")
+    monkeypatch.setattr(d, "_problem", (d._problem[0] - 600, d._problem[1]))
+    vendors.clear_refused("soniox")  # pointe key soniox saved a new one
+    assert d.key_refused() is None

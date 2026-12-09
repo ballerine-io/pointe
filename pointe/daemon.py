@@ -456,8 +456,11 @@ def _brain_answered() -> None:
 
 def current_problem() -> str | None:
     lost = state.lost
-    if lost is not None and vendors.refused_key(_problem[1]) is None:
+    refused = vendors.refused_key(_problem[1])
+    if lost is not None and refused is None:
         return lost["line"]
+    if refused is not None and _problem[0] and (not refused or refused in vendors.refused()):
+        return _problem[1]  # no reconnect renews a refusal: it stays until a new key is saved or the call ends
     return _problem[1] if time.time() - _problem[0] < PROBLEM_SHOWN_SECS else None
 
 
@@ -4489,7 +4492,11 @@ async def _briefing_scheduler() -> None:
 
 
 def _call_ended() -> None:
-    """"The night" starts here; a briefing does not outlive its call."""
+    """"The night" starts here; a briefing does not outlive its call, nor a refused key's line (the next call says it
+    again if the key is still refused)."""
+    global _problem
+    if vendors.refused_key(_problem[1]) is not None:
+        _problem = (0.0, "")
     state.call_break = True
     CALL_RECORD.end()
     SCOPES.clear()  # a scoped yes ends with its call: the next call may be anyone's
