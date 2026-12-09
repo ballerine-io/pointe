@@ -5,6 +5,7 @@ tests/test_setups.py). Every number names the file and row it comes from; nothin
 
     pointe setup              the table, and the setup in use
     pointe setup <id>         use that setup from now on: exactly its vendors (config.json "setup")
+    pointe setup <id> --restart   and restart Pointe on it; a restart that is refused puts the setup before back
 
 Standard library only: tools/write_setups.py imports it without the project's packages.
 """
@@ -236,10 +237,13 @@ def main(argv: list[str]) -> int:
         print(f"In use: {now.name} ({now.id})." if now else "In use: none chosen, so each role takes the first vendor with a "
               f"key. Recommended to start: pointe setup {recommended(*_saved_and_refused())}.")
         return 0
+    restart = "--restart" in argv
+    argv = [a for a in argv if a != "--restart"]
     if len(argv) != 1 or argv[0] not in BY_ID:
-        print(f"usage: pointe setup [{'|'.join(BY_ID)}]")
+        print(f"usage: pointe setup [{'|'.join(BY_ID)}] [--restart]")
         return 2
     s = BY_ID[argv[0]]
+    before = _snapshot()
     choose(s.id)
     print(f"Setup: {s.name}. Pointe now uses {_keys(s) if s.keys else 'no key'}"
           f"{' and the models on this Mac' if s.local else ''}, and no other vendor.")
@@ -250,9 +254,49 @@ def main(argv: list[str]) -> int:
         print(f"Not saved yet: the {' and the '.join(NAMES[v] for v in missing)} key. Save "
               f"{'it' if len(missing) == 1 else 'them'} first ({'; '.join(f'pointe key {v}' for v in missing)}): until then "
               "Pointe cannot start on this setup, and pointe restart keeps it running as it is.")
-    else:
+    elif not restart:
         print("If Pointe is running, restart it to use the setup: pointe restart.")
-    return 0
+    if not restart:
+        return 0
+    if _restart() == 0:
+        print(f"Pointe runs on {s.name} now.")
+        return 0
+    _put_back(before)  # the running Pointe and config.json must not disagree: the next start would take an untried setup
+    print(f"Not switched: Pointe keeps running as it was, on the setup before. Fix what is said above, then pointe setup "
+          f"{s.id} --restart again.")
+    return 1
+
+
+def _kept() -> tuple[Path, ...]:
+    """What choose() changes: config.json, and the choice `pointe local off` would bring back."""
+    return state() / "config.json", state() / "local" / "config.before-local.json"
+
+
+def _snapshot() -> dict:
+    found = {}
+    for path in _kept():
+        try:
+            found[path] = path.read_text()
+        except FileNotFoundError:
+            found[path] = None
+    return found
+
+
+def _put_back(snapshot: dict) -> None:
+    for path, text in snapshot.items():
+        if text is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+
+
+def _restart() -> int:
+    """`pointe restart`: it stops the running Pointe only once the new setup can talk (doctor --preflight --restart),
+    and prints why not."""
+    import subprocess
+
+    return subprocess.run([str(Path(__file__).resolve().parents[1] / "bin" / "pointe"), "restart"]).returncode
 
 
 def _saved_and_refused() -> tuple[set, set]:

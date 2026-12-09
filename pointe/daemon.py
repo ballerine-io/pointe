@@ -13388,7 +13388,10 @@ async def use_setup(request: Request):
     if why := await asyncio.to_thread(_setup_refused, chosen):
         logger.info(f"setup {chosen} refused on the page: {why}")
         raise HTTPException(status_code=409, detail=why)
-    _run_on_the_mac([str(POINTE_CLI), "setup", chosen], [str(POINTE_CLI), "restart"])
+    if setups.BY_ID[chosen].local:  # `pointe local` writes these, and downloads their models first
+        _run_on_the_mac([str(POINTE_CLI), "setup", chosen], [str(POINTE_CLI), "restart"])
+    else:  # one command: a restart that is refused puts the setup before back, so config.json and Pointe agree
+        _run_on_the_mac([str(POINTE_CLI), "setup", chosen, "--restart"])
     logger.info(f"setup {chosen} chosen on the page")
     return {"ok": True}
 

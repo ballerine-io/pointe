@@ -342,3 +342,25 @@ def test_pointe_setup_recommends_it_when_anthropic_was_refused(state, monkeypatc
     vendors.note_refused("anthropic")
     assert setups.main([]) == 0
     assert "Recommended to start: pointe setup soniox-openai" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+def test_a_switch_whose_restart_is_refused_puts_the_old_setup_back(state, monkeypatch, capsys, restarted):
+    """`pointe setup <id>` wrote the new setup, then the restart was refused (a key missing or refused): the running
+    Pointe and config.json disagreed, and the next start took a setup nobody had seen work."""
+    before = json.dumps({"setup": "free", "machine": "desk"}, indent=2) + "\n"
+    (state / "config.json").write_text(before)
+    monkeypatch.setattr(setups, "_restart", lambda: 0 if restarted else 1)
+    assert setups.main(["two", "--restart"]) == (0 if restarted else 1)
+    now = (state / "config.json").read_text()
+    if restarted:
+        assert json.loads(now)["setup"] == "two"
+    else:
+        assert now == before
+        assert "Not switched" in capsys.readouterr().out
+
+
+def test_a_switch_with_no_config_before_removes_the_new_one_when_refused(state, monkeypatch):
+    monkeypatch.setattr(setups, "_restart", lambda: 1)
+    assert setups.main(["two", "--restart"]) == 1
+    assert not (state / "config.json").exists()
