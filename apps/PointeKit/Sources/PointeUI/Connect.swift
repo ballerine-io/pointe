@@ -37,6 +37,8 @@ enum ConnectCopy {
     static let busy = "A call is already up on another page or phone. Hang up there first."
     static let notPaired = "This phone is no longer paired. Pair again from the page: Settings → Phone → Connect your phone."
     static let idleHangup = "The Mac hung up after 30 minutes of quiet. Tap Connect to talk again."
+    /// A phone's call that could not get back to its Mac for LinkMachine.phoneGivesUpAfter: the microphone is off.
+    static let gaveUp = "The connection did not come back in 2 minutes, so the call ended. Tap Connect to call again."
     static let micDenied = "Pointe needs the microphone: allow it in Settings, then tap Try again."
     /// Under Connect: the type bar opens from the keyboard button, and typing needs the call (the page's typeLaterTap).
     static let typeLaterTap = "Once connected, tap the keyboard to type"

@@ -171,7 +171,9 @@ as lost words. Since 1.26 the phone, the page and the Mac app handle that:
   without a hang-up, and the app dials again at once (then backing off to 8 seconds, with jitter). The new connection
   carries a token for the call, and the Mac puts it back on the same call: the conversation, the voice and the press go
   on, and Pointe does not greet you again. While it does, the state line says "Reconnecting…". A Wi-Fi to cellular
-  switch is noticed at once on the iPhone; a connection that goes silent, after 6 seconds.
+  switch is noticed at once on the iPhone; a connection that goes silent, after 6 seconds. A connection that does not
+  open within 10 seconds is tried again. After 2 minutes with no answer from the Mac the iPhone ends the call and turns
+  its microphone off, and says to tap Connect.
 - **The audio is a quarter of the size.** The apps send and receive IMA ADPCM (96 kbit/s down, 64 up, against 384 and
   256 for raw PCM). The page in a browser keeps PCM.
 - **Nothing falls minutes behind.** Each side measures what is still on the way: the Mac drops new bot audio while the

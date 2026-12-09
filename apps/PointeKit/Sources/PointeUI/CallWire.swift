@@ -23,6 +23,15 @@ struct LinkMachine: Equatable {
     private(set) var redial = Redial()
     /// This dial is the user's own Connect, not a redial: a refusal on it is said, not retried.
     private(set) var dialledByUser = false
+    /// How long a dropped call is dialled again before it ends, from the drop; nil keeps trying (the Mac's loopback).
+    var giveUpAfter: TimeInterval?
+    /// When the link last dropped with no answer from the Mac since, on the caller's clock.
+    private var droppedAt: TimeInterval?
+
+    /// A phone's call stops dialling a Mac that is away after this, and its microphone with it.
+    static let phoneGivesUpAfter: TimeInterval = 120
+    /// A socket that has not opened by then is given up: the system's own wait is a minute.
+    static let dialTimeout: TimeInterval = 10
 
     /// Connect was tapped.
     mutating func start() {
@@ -41,24 +50,38 @@ struct LinkMachine: Equatable {
     mutating func answered(token: String) {
         self.token = token
         dialledByUser = false
+        droppedAt = nil
         redial.reset()
     }
 
-    /// The link ended without a hang-up here. A refusal ends the call with its reason; anything else is dialled again.
-    mutating func dropped(code: Int, http: Int?, reason: String, place: String, random: Double) -> Action {
+    /// The link ended without a hang-up here. A refusal ends the call with its reason; anything else is dialled again,
+    /// until `giveUpAfter` since the drop. `now`: the caller's clock, in seconds.
+    mutating func dropped(code: Int, http: Int?, reason: String, place: String, random: Double,
+                          at now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Action {
         let first = dialledByUser && token == nil
         if let why = Call.refusal(code: code, http: http, reason: reason, firstDial: first, place: place) {
             return end(why)
         }
-        state = .reconnecting
-        dialledByUser = false
-        return .dial(after: redial.next(random: random))
+        return redialOrGiveUp(random: random, at: now)
+    }
+
+    /// The socket did not open within `dialTimeout`: a dial that never answered.
+    mutating func dialTimedOut(place: String, random: Double) -> Action {
+        dropped(code: 0, http: nil, reason: "", place: place, random: random)
     }
 
     /// Nothing from the Mac for Call.deadAfter: this link is given up and a new one dialled.
-    mutating func quiet(random: Double) -> Action {
+    mutating func quiet(random: Double, at now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Action {
         guard state == .live else { return .none }
+        return redialOrGiveUp(random: random, at: now)
+    }
+
+    private mutating func redialOrGiveUp(random: Double, at now: TimeInterval) -> Action {
+        let since = droppedAt ?? now
+        if let limit = giveUpAfter, now - since >= limit { return end(ConnectCopy.gaveUp) }
+        droppedAt = since
         state = .reconnecting
+        dialledByUser = false
         return .dial(after: redial.next(random: random))
     }
 
@@ -73,6 +96,7 @@ struct LinkMachine: Equatable {
     mutating func hungUp() {
         state = .off
         token = nil
+        droppedAt = nil
         redial.reset()
     }
 
@@ -80,6 +104,7 @@ struct LinkMachine: Equatable {
         state = .off
         token = nil
         problem = why
+        droppedAt = nil
         redial.reset()
         return .stop
     }

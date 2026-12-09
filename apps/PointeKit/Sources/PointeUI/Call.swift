@@ -12,9 +12,9 @@ import AppKit
 
 /// One call to the Mac: the device's voice processing (echo cancellation) in, the bot's voice out, over one WebSocket.
 /// A link that drops is dialled again at once and the Mac puts the phone back on the same call (LinkMachine, phone.py
-/// protocol 5), until the user hangs up. The voice and the socket run off the main thread (CallWire). The same call on
-/// the iPhone (to the Mac it paired with) and in the Mac app (to the daemon on its own Mac): what differs is the link
-/// and how each system gives a microphone.
+/// protocol 5), until the user hangs up or, on a phone's link, 2 minutes pass with no answer (LinkMachine). The voice
+/// and the socket run off the main thread (CallWire). The same call on the iPhone (to the Mac it paired with) and in
+/// the Mac app (to the daemon on its own Mac): what differs is the link and how each system gives a microphone.
 @MainActor @Observable
 final class Call {
     enum State: Equatable { case off, connecting, live, reconnecting }
@@ -66,6 +66,8 @@ final class Call {
     @ObservationIgnored private var sender = TalkSender()  // what of the microphone goes; while push to talk is closed, the last moments held
     @ObservationIgnored private var wanted = false
     @ObservationIgnored private var redialTask: Task<Void, Never>?
+    /// Gives up a socket that has not opened within LinkMachine.dialTimeout.
+    @ObservationIgnored private var dialTimer: Task<Void, Never>?
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
     @ObservationIgnored private var lastPath: String?
@@ -104,6 +106,7 @@ final class Call {
 
     init(link: DaemonLink) {
         self.link = link
+        machine.giveUpAfter = link.isLocal ? nil : LinkMachine.phoneGivesUpAfter  // the Mac's own loopback keeps trying
         engine.attach(player)  // wired when the call starts: asking for the mixer reaches the audio server, which may not be up yet
         playout = Playout(player: player, format: playFormat) { [weak self] speaking in
             Task { @MainActor in if self?.botSpeaking != speaking { self?.botSpeaking = speaking } }
@@ -204,6 +207,13 @@ final class Call {
         }
         self.wire = wire
         wire.start(hello: Wire.hello(device: link.device, resume: machine.token, machines: Self.handoffMachines(link)))
+        dialTimer?.cancel()
+        dialTimer = Task { @MainActor [weak self, weak wire] in
+            try? await Task.sleep(for: .seconds(LinkMachine.dialTimeout))
+            guard let self, !Task.isCancelled, let wire, wire === self.wire, self.state != .live else { return }
+            print("pointe: the call's socket did not open in \(Int(LinkMachine.dialTimeout)) s")
+            self.apply(self.machine.dialTimedOut(place: self.place, random: .random(in: 0..<1)), close: .goingAway)
+        }
         trace()
     }
 
@@ -359,6 +369,8 @@ final class Call {
     /// A new link: the press starts closed. The hello went out with the socket; the Mac answers it with the call.
     private func opened() {
         guard wanted, wire != nil else { return }
+        dialTimer?.cancel()
+        dialTimer = nil
         machine.opened()
         sync()
         talk.reset()
@@ -847,6 +859,8 @@ final class Call {
     private func stop(state: State, close: URLSessionWebSocketTask.CloseCode) {
         keepAlive?.cancel()
         keepAlive = nil
+        dialTimer?.cancel()
+        dialTimer = nil
         redialTask?.cancel()
         redialTask = nil
         wire?.close(close)

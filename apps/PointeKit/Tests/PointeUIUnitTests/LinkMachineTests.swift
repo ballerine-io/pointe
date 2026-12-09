@@ -48,15 +48,55 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertEqual(m.state, .off)
     }
 
-    func testAFirstDialThatNeverOpensSaysWhyButARedialThatCannotReachTheMacKeepsTrying() {
+    /// A redial keeps trying for about 2 minutes on a phone's link, then the call ends and the microphone stops: it
+    /// redialled for ever with the microphone running (the orange dot, the battery). The Mac's own loopback keeps trying.
+    func testAFirstDialThatNeverOpensSaysWhyButARedialThatCannotReachTheMacKeepsTryingForTwoMinutes() {
         var m = LinkMachine()
         m.start()
         XCTAssertEqual(m.dropped(code: 0, http: nil, reason: "", place: "mac:7443", random: 0), .stop)
         XCTAssertEqual(m.problem, ConnectCopy.unreachableHere("mac:7443"))
         var r = live()
-        _ = r.dropped(code: 1006, http: nil, reason: "", place: "mac:7443", random: 0)
-        XCTAssertEqual(r.dropped(code: 0, http: nil, reason: "", place: "mac:7443", random: 0), .dial(after: 0.25))
+        r.giveUpAfter = LinkMachine.phoneGivesUpAfter
+        _ = r.dropped(code: 1006, http: nil, reason: "", place: "mac:7443", random: 0, at: 1000)
+        XCTAssertEqual(r.dropped(code: 0, http: nil, reason: "", place: "mac:7443", random: 0, at: 1001), .dial(after: 0.25))
         XCTAssertNil(r.problem)
+        XCTAssertEqual(r.dropped(code: 0, http: nil, reason: "", place: "mac:7443", random: 0, at: 1119), .dial(after: 0.5),
+                       "still inside the 2 minutes")
+        XCTAssertEqual(r.dropped(code: 0, http: nil, reason: "", place: "mac:7443", random: 0, at: 1120), .stop)
+        XCTAssertEqual(r.state, .off)
+        XCTAssertEqual(r.problem, ConnectCopy.gaveUp)
+        XCTAssertNil(r.token)
+        XCTAssertEqual(LinkMachine.phoneGivesUpAfter, 120)
+        var mac = live()
+        _ = mac.dropped(code: 1006, http: nil, reason: "", place: "this Mac", random: 0, at: 0)
+        XCTAssertEqual(mac.dropped(code: 0, http: nil, reason: "", place: "this Mac", random: 0, at: 3600), .dial(after: 0.25),
+                       "no limit unless one is set")
+    }
+
+    /// The 2 minutes count from the drop; the Mac answering a redial starts them again, and so does a quiet link.
+    func testTheTwoMinutesCountFromTheDropUntilTheMacAnswers() {
+        var r = live()
+        r.giveUpAfter = 120
+        XCTAssertEqual(r.quiet(random: 1, at: 0), .dial(after: 0.25))
+        r.opened()
+        r.answered(token: "tok")
+        _ = r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1, at: 200)
+        XCTAssertEqual(r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1, at: 310), .dial(after: 0.5),
+                       "110 s since this drop, not since the first")
+        XCTAssertEqual(r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1, at: 321), .stop)
+    }
+
+    /// A dial whose socket never opens was left on "Connecting to …" for up to a minute against an asleep computer.
+    /// After 10 s it counts as a dial that never answered: the user's own Connect says why, a redial tries again.
+    func testADialThatDoesNotOpenIn10SecondsIsGivenUp() {
+        XCTAssertEqual(LinkMachine.dialTimeout, 10)
+        var m = LinkMachine()
+        m.start()
+        XCTAssertEqual(m.dialTimedOut(place: "mac:7443", random: 0), .stop)
+        XCTAssertEqual(m.problem, ConnectCopy.unreachableHere("mac:7443"))
+        var r = live()
+        _ = r.dropped(code: 1006, http: nil, reason: "", place: "mac:7443", random: 0)
+        XCTAssertEqual(r.dialTimedOut(place: "mac:7443", random: 0), .dial(after: 0.25))
     }
 
     func testUnpairingEndsTheCallWhateverTheState() {
