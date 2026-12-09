@@ -119,12 +119,15 @@ struct MicWatch: Equatable {
     enum Action: Equatable { case none, restart }
 
     static let silentFor: TimeInterval = 2
+    /// Still nothing after the restart: tried again this often, since an interruption may never say it ended.
+    static let retryEvery: TimeInterval = 10
     static let flatFor: TimeInterval = 5
     /// A buffer whose loudest sample is under this (-100 dBFS) is silence: a working microphone's own noise is far above.
     static let floor: Float = 0.00001
 
     private var since: TimeInterval?
     private var restarted = false
+    private var restartedAt: TimeInterval = 0
     /// Nothing from the microphone even after a restart: shown until audio comes.
     private(set) var silent = false
     /// When the tap last delivered a sound, and when this listening began: silence is counted from the later.
@@ -161,9 +164,10 @@ struct MicWatch: Equatable {
         since = now
         if restarted {
             silent = true
-            return .none
+            guard now - restartedAt >= Self.retryEvery else { return .none }
         }
         restarted = true
+        restartedAt = now
         return .restart
     }
 

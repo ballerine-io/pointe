@@ -212,4 +212,19 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertEqual(w.check(listening: true, at: 21), .none)
         XCTAssertEqual(w.check(listening: true, at: 23.5), .restart)
     }
+
+    /// An interruption that never sends its "ended" (Siri, a call, a route) left the microphone dead for the rest of
+    /// the call: one restart, then only words. While it stays silent it is tried again every 10 s.
+    func testASilentMicrophoneIsTriedAgainEvery10Seconds() {
+        var w = MicWatch()
+        _ = w.check(listening: true, at: 0)
+        XCTAssertEqual(w.check(listening: true, at: 2.5), .restart)
+        XCTAssertEqual(w.check(listening: true, at: 5), .none)
+        XCTAssertTrue(w.silent)
+        var restarts: [TimeInterval] = []
+        for t in stride(from: 5.5, through: 40, by: 0.5) where w.check(listening: true, at: t) == .restart { restarts.append(t) }
+        XCTAssertEqual(restarts, [12.5, 22.5, 32.5], "every 10 s")
+        XCTAssertTrue(w.silent, "said all along")
+        XCTAssertEqual(MicWatch.retryEvery, 10)
+    }
 }

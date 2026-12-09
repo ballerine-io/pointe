@@ -766,8 +766,10 @@ final class Call {
         apply(machine.networkChanged(), close: .goingAway)
     }
 
-    /// The app came back to the foreground: dial now a call that dropped while it was away.
+    /// The app came back to the foreground: dial now a call that dropped while it was away, and start again a microphone
+    /// left silent by an interruption that never said it ended.
     func resume() async {
+        if state == .live, mic.silent { restartAudio() }
         guard wanted, state == .reconnecting else { return }
         dial()
     }
