@@ -629,14 +629,25 @@ enum AppVersion {
         return build.map { "\(short) (\($0))" } ?? short
     }
 
-    /// "1.2.0", without the build number, for a header with little room.
-    static var short: String { app.split(separator: " ").first.map(String.init) ?? app }
+    /// "1.2.0", without the build number, for a header with little room; a dev build keeps its commit ("1.2.0+gabc1234").
+    static var short: String { short(of: app) }
+    static func short(of app: String) -> String { identity(app) }
+
+    /// Which build this is, in the words of the Mac's status (`version` then `build`): "0.12.6" for a release,
+    /// "0.12.6+gabc1234" for a build from a checkout, whose build number is "<n>.dev.<sha>" (given on xcodebuild's line).
+    static func identity(_ app: String) -> String {
+        let parts = app.split(separator: " ", maxSplits: 1)
+        let version = parts.first.map(String.init) ?? app
+        guard parts.count == 2, let dev = parts[1].range(of: ".dev.") else { return version }
+        let sha = parts[1][dev.upperBound...].prefix { $0.isHexDigit }.prefix(7)
+        return version + (sha.isEmpty ? "+dev" : "+g\(sha)")
+    }
 
     /// `store`: the iPhone app, which ships through the App Store, where a beta is refused (App Review 2.2): its line
     /// never says beta. The Mac app is a download, and a 0.x one says so.
     static func line(app: String, mac: String?, store: Bool = !Surface.isMac) -> String {
         let shown = !store && isBeta(app) ? "\(app) · beta" : app
-        guard let mac, !mac.isEmpty, mac != app.split(separator: " ").first.map(String.init) else { return shown }
+        guard let mac, !mac.isEmpty, mac != identity(app) else { return shown }
         return "\(shown) · Mac \(mac)"
     }
 

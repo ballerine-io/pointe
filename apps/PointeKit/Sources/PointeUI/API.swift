@@ -44,6 +44,9 @@ struct API {
 
     struct Status: Decodable, Equatable {
         let version: String?   // the Mac's Pointe; the brand line shows it when it differs from this app
+        var build: String? = nil  // which build of it: "" on a release, "+g<sha7>" from a checkout, "+dev" otherwise
+        /// The Mac's version and build, as `AppVersion.identity` says this app's.
+        var macBuild: String? { version.map { $0 + (build ?? "") } }
         /// The call protocol the Mac speaks, and the oldest app protocol it still serves: either side can be too old
         /// for the other (ConnectionCause.of(macProtocol:oldestApp:)). Nil from a Mac before them.
         var phone_protocol: Int? = nil

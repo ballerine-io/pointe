@@ -598,7 +598,7 @@ struct CallView: View {
     private var top: some View {
         AnyView(VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
-                BrandHeader(mac: status?.version)
+                BrandHeader(mac: status?.macBuild)
                 Spacer()
                 if demo?.tried == true { DemoBadge { call.hangUp(); unpair() } }
                 #if os(iOS)  // drive mode is for a phone in a car: the Mac shows it and stops it, as the page does, and never starts it
@@ -1103,7 +1103,7 @@ struct CallView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    BrandHeader(mac: status?.version)
+                    BrandHeader(mac: status?.macBuild)
                     Spacer()
                     if phase == .live { hangUpIcon } else { ConnectPill(phase: phase, face: face, tap: connectTap) }
                     menu
