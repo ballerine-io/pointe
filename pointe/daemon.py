@@ -14550,7 +14550,8 @@ async def _check_audio(who: str, heartbeat, told: bool) -> bool:
     started, one muted on the device). Not in push to talk, where silence between presses is the rule. The line goes
     when audio arrives. True once told."""
     global _problem
-    line = NO_AUDIO_LINE.format(device="your phone" if who == "phone" else "the page")
+    mac_app = (getattr(state.call_client, "client", None) or {}).get("device") == "Mac"  # its hello says so
+    line = NO_AUDIO_LINE.format(device="your phone" if who == "phone" else "the Mac app" if mac_app else "the page")
     if told:
         if heartbeat.heard_secs and _problem[1] == line:
             _problem = (0.0, "")
