@@ -50,6 +50,8 @@ final class Call {
     private var awaitingFirstFrame = false
     #endif
     private var talkNotes = 0
+    /// What became of the last press, from the Mac's status.
+    @ObservationIgnored private var report = PressReport()
     /// Drive mode is on (the Mac's word): an AirPods or lock-screen play/pause mutes, when iOS sends it as one.
     var driving = false { didSet { if driving != oldValue { remoteCommands(on: talk.ptt) } } }
 
@@ -271,6 +273,9 @@ final class Call {
     /// The Mac's status: a press it closed by itself closes here too, with a chime.
     func follow(_ status: API.PTTStatus?) {
         if let mode = status?.mode { setMicrophone(mode) }
+        if let last = report.follow(status) {
+            note(PressReport.line(last, style: talkStyle), for: last.sent == true ? TalkStyle.sentFor : PressReport.problemFor)
+        }
         if let why = talk.follow(status) {
             talkClosedWhy = why
             #if os(iOS)
@@ -288,6 +293,7 @@ final class Call {
         if talk.isOpen {
             talkClosedWhy = nil
             talkNote = nil
+            report.opened()
             talkOpenedAt = Date()
             #if DEBUG
             let now = ProcessInfo.processInfo.systemUptime
@@ -301,8 +307,13 @@ final class Call {
             #if DEBUG
             talkTrace = "held \(Int(held * 1000)) ms · \(pressTrace)"
             #endif
-            let short = talkStyle == .hold && held < TalkStyle.shortPress
-            note(short ? TalkStyle.shortPressLine : TalkStyle.sentLine, for: short ? TalkStyle.shortPressFor : TalkStyle.sentFor)
+            if talkStyle == .hold && held < TalkStyle.shortPress {
+                note(TalkStyle.shortPressLine, for: TalkStyle.shortPressFor)
+            } else if report.closed() {
+                note(PressReport.sending, for: PressReport.waitAtMost)
+            } else {
+                note(TalkStyle.sentLine, for: TalkStyle.sentFor)
+            }
         }
         sendTalk(talk.isOpen)
         if talk.isOpen { sendHeld(touched: touched ?? ProcessInfo.processInfo.systemUptime) }

@@ -172,6 +172,56 @@ final class TalkStyleTests: XCTestCase {
     }
 }
 
+/// What became of a press (status ptt.last): "Sending…" from the release until the Mac says, then "Sent" or why
+/// nothing went. A press that heard nothing said "Sent" and then nothing at all.
+final class PressReportTests: XCTestCase {
+    private func ptt(_ json: String) -> API.PTTStatus {
+        try! JSONDecoder().decode(API.PTTStatus.self, from: Data(json.utf8))
+    }
+
+    func testTheReleaseWaitsForTheMacsWordOnThatPress() {
+        var r = PressReport()
+        XCTAssertNil(r.follow(ptt(#"{"mode":"ptt","open":false,"last":{"at":100,"sent":true,"why":"sent","bytes":9000}}"#)),
+                     "an earlier press's outcome, before this one")
+        XCTAssertTrue(r.closed(), "a Mac that tells outcomes: Sending… until it does")
+        XCTAssertNil(r.follow(ptt(#"{"mode":"ptt","open":false,"last":{"at":100,"sent":true,"why":"sent","bytes":9000}}"#)),
+                     "still the earlier press")
+        let last = r.follow(ptt(#"{"mode":"ptt","open":false,"last":{"at":105,"sent":false,"why":"nothing_heard","bytes":32000}}"#))
+        XCTAssertEqual(last?.why, "nothing_heard")
+        XCTAssertNil(r.follow(ptt(#"{"mode":"ptt","open":false,"last":{"at":105,"sent":false,"why":"nothing_heard","bytes":32000}}"#)),
+                     "said once")
+    }
+
+    func testAFirstPressWaitsFromNoOutcomeYet() {
+        var r = PressReport()
+        XCTAssertNil(r.follow(ptt(#"{"mode":"ptt","open":false,"last":null}"#)))
+        XCTAssertTrue(r.closed())
+        XCTAssertEqual(r.follow(ptt(#"{"mode":"ptt","last":{"at":1,"sent":true,"why":"sent","bytes":10}}"#))?.sent, true)
+    }
+
+    func testAnOlderMacThatTellsNothingIsSentAtOnce() {
+        var r = PressReport()
+        XCTAssertNil(r.follow(ptt(#"{"mode":"ptt","open":false}"#)))
+        XCTAssertFalse(r.closed(), "no ptt.last on that Mac: Sent at the release, as before")
+    }
+
+    func testEachOutcomeHasItsLine() {
+        func last(_ sent: Bool, _ why: String, _ bytes: Int = 100) -> API.PTTLast {
+            try! JSONDecoder().decode(API.PTTLast.self, from: Data(#"{"at":1,"sent":\#(sent),"why":"\#(why)","bytes":\#(bytes)}"#.utf8))
+        }
+        XCTAssertEqual(PressReport.sending, "Sending…")
+        XCTAssertEqual(PressReport.line(last(true, "sent"), style: .hold), "Sent")
+        XCTAssertEqual(PressReport.line(last(true, "timeout"), style: .hold), "Sent", "what was heard went")
+        XCTAssertEqual(PressReport.line(last(false, "nothing_heard"), style: .hold), "Nothing heard: hold, speak, then let go")
+        XCTAssertEqual(PressReport.line(last(false, "nothing_heard"), style: .tap), "Nothing heard: tap, speak, then tap again")
+        XCTAssertEqual(PressReport.line(last(false, "no_audio", 0), style: .hold), "No sound reached Pointe: check the microphone")
+        XCTAssertEqual(PressReport.line(last(false, "ears_reconnecting"), style: .hold), "The ears were reconnecting: say it again")
+        XCTAssertEqual(PressReport.line(last(false, "timeout"), style: .hold), "Nothing heard: hold, speak, then let go")
+        XCTAssertEqual(PressReport.line(last(false, "something new"), style: .hold), "Nothing heard: hold, speak, then let go")
+        XCTAssertFalse(PressReport.line(last(true, "sent"), style: .hold).contains("\u{2014}"))
+    }
+}
+
 /// The talk shortcut in Always on (the Mac's ⌃⌥Space, the window's Space, the bubble): a tap turns the microphone off or
 /// on, and a hold talks. Press, speak, let go muted the microphone, and the next sentences went nowhere.
 final class AlwaysOnKeyTests: XCTestCase {

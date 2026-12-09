@@ -305,6 +305,31 @@ struct API {
         let closed_why: String?  // "released", "held too long", "no audio", "switched to push to talk"
         let room_heard: Bool?    // a meeting is on: the room reaches the meeting without a press; talking to Pointe still needs one
         let draft: Bool?         // `hearing` is a press's words, sent as one message when it closes; nil from an older Mac
+        /// What became of the last press (PressReport); nil before the first.
+        let last: PTTLast?
+        /// The Mac says what became of each press: `last` is in its status, null before the first press.
+        let tellsLast: Bool
+
+        private enum CodingKeys: String, CodingKey { case mode, open, closed_why, room_heard, draft, last }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            mode = try c.decodeIfPresent(String.self, forKey: .mode)
+            open = try c.decodeIfPresent(Bool.self, forKey: .open)
+            closed_why = try c.decodeIfPresent(String.self, forKey: .closed_why)
+            room_heard = try c.decodeIfPresent(Bool.self, forKey: .room_heard)
+            draft = try c.decodeIfPresent(Bool.self, forKey: .draft)
+            last = try c.decodeIfPresent(PTTLast.self, forKey: .last)
+            tellsLast = c.contains(.last)
+        }
+    }
+
+    /// The Mac's word on the last press: sent, or why not ("nothing_heard", "no_audio", "ears_reconnecting", "timeout").
+    struct PTTLast: Decodable, Equatable {
+        let at: Double?    // when the Mac decided, its epoch seconds
+        let sent: Bool?
+        let why: String?
+        let bytes: Int?    // the press's audio that reached the Mac
     }
 
     // MARK: meeting mode (docs/features/meeting-mode.md). Every field optional: an older daemon
