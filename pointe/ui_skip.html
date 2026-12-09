@@ -19,10 +19,10 @@
   };
   let skipGone = 0;  // a tap hides the button at once; the next status says whether another line is being said
   // Pointe is speaking on the call, wherever the call is: the daemon stops it, so the page of another device may ask.
-  const skipShows = s => !!(s && s.connected && s.speaking === 'bot') && Date.now() > skipGone;
+  const skipShows = s => !!(s && s.connected && s.speaking === 'bot') && monoMs() > skipGone;
   function skipFollow(s) { $('skipbtn').classList.toggle('on', skipShows(s)); }
   async function skipNow() {
-    skipGone = Date.now() + 700; skipFollow(status);
+    skipGone = monoMs() + 700; skipFollow(status);
     if (call.player) call.player.port.postMessage('flush');  // what this browser still holds to play stops now
     try {
       const r = await fetch('/voice/skip', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});

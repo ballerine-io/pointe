@@ -159,7 +159,7 @@ def test_the_conversation_does_not_say_the_state_line_again_each_turn():
     async def run():
         stub, browser, page = await _open(1440, False, inbox_status(connected=True))
         try:
-            await page.eval("call.state = 'live'; call.since = Date.now() - 5000; render(); true")
+            await page.eval("call.state = 'live'; call.since = monoMs() - 5000; render(); true")
             await asyncio.sleep(1)
             await page.eval(P.LIVE_WATCH)
             for speaking in ("user", None, "bot", None):

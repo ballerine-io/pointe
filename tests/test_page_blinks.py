@@ -141,7 +141,7 @@ PILL = """(() => { const p = document.getElementById('callpill'), b = document.g
   return {shown: getComputedStyle(p).visibility === 'visible', text: p.textContent, label: p.getAttribute('aria-label'),
           role: p.getAttribute('role'), focusable: p.tabIndex >= 0, connect: getComputedStyle(b).visibility,
           width: Math.round(r.width), slot: Math.round(slot.width), overflow: p.scrollWidth > p.clientWidth,
-          ran: Math.floor((Date.now() - call.since) / 1000)}; })()"""
+          ran: Math.floor((monoMs() - call.since) / 1000)}; })()"""
 
 
 @pytest.mark.parametrize("width", [1440, 390])
@@ -156,12 +156,12 @@ def test_on_a_call_the_pills_slot_shows_how_long_the_call_has_run(width):
                 await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 900,
                                                                        "deviceScaleFactor": 1, "mobile": False})
                 await asyncio.sleep(0.5)
-                await page.eval("call.since = Date.now() - 133000; " + LIVE)
+                await page.eval("call.since = monoMs() - 133000; " + LIVE)
                 await asyncio.sleep(1.2)
                 live = await page.eval(PILL)
                 fits = {}
                 for when in (59 * 60 + 59, 3600):
-                    await page.eval(f"call.since = Date.now() - {when * 1000 + 200}; showCallPill(); true")
+                    await page.eval(f"call.since = monoMs() - {when * 1000 + 200}; showCallPill(); true")
                     fits[when] = await page.eval(PILL)
                 return live, fits
         finally:

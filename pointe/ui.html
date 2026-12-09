@@ -2097,6 +2097,9 @@
     e.dir = 'ltr'; e.replaceChildren(...phrase('span', '', words, ...names).childNodes); };
   // Writes only on change: setting the same text again still lays the page out, and the status is drawn every 700 ms.
   const text = (id, value) => { const e = $(id); if (e.textContent !== value) e.textContent = value; };
+  // How long something lasts on this page (a hold, a confirm window, a countdown, a poll's pace): the monotonic clock,
+  // which a wake from sleep or a network time fix never moves. It starts near 0 at load: "never" is -Infinity, not 0.
+  const monoMs = () => performance.now();
 
   // Long worktree names ("cfx-9994-replace-…/cfx-9994-replace-…") keep their ticket and their distinguishing tail.
   function short(name) {
@@ -2146,7 +2149,7 @@
   // A refusal, an error or a notice of the page's own: held on the problem line for a while, so the refresh that follows
   // a click does not wipe it before anyone has read it.
   function sayProblem(text, secs = 12, note = false) {  // note: a step that went well (Add a voice's window), not in the accent
-    pageProblem = text; pageProblemNote = note; pageProblemUntil = Date.now() + secs * 1000; $('problem').textContent = text;
+    pageProblem = text; pageProblemNote = note; pageProblemUntil = monoMs() + secs * 1000; $('problem').textContent = text;
     $('problem').classList.toggle('note', note);
   }
   // A POST that never throws: a Mac that did not answer comes back as a refusal with no status, so a button it disabled
@@ -2159,11 +2162,11 @@
   }
   // One at a time: overlapping polls can come back out of order, and an older answer would undo a newer one
   // (a turn that appeared, then vanished for seconds). A refresh asked for meanwhile runs right after.
-  let polled = 0;
+  let polled = -Infinity;
   async function refresh() {
     if (inflight) { again = true; return; }
-    if (document.hidden && Date.now() - polled < 2000) return;  // nobody sees a hidden tab: every 2 s is enough
-    inflight = true; polled = Date.now();
+    if (document.hidden && monoMs() - polled < 2000) return;  // nobody sees a hidden tab: every 2 s is enough
+    inflight = true; polled = monoMs();
     try { await poll(); } finally { inflight = false; }
     if (again) { again = false; refresh(); }
   }
@@ -2178,7 +2181,7 @@
     if (ver !== servedBy) text('updated-line', `Pointe was updated. Reload this page to use the new version.${call.state === 'off' ? '' : ' Reloading ends the call.'}`);
   }
   async function poll() {
-    const started = Date.now();
+    const started = monoMs();
     try {
       const r = await fetch('/voice/status');
       // 401 or 403 is the Mac refusing this page's key: not the same as the Mac being away, and said differently
@@ -2198,15 +2201,15 @@
   // leave a click looking ignored). A refused request drops the override; the next poll shows what the Mac has.
   const wants = new Map();  // key -> {apply, settledAt, until}
   function want(key, apply, request) {
-    const w = {apply, settledAt: 0, until: Date.now() + 8000};
+    const w = {apply, settledAt: 0, until: monoMs() + 8000};
     wants.set(key, w);
     if (status) { apply(status); render(); }
-    request.then(ok => { if (ok === false) wants.delete(key); else w.settledAt = Date.now(); }, () => wants.delete(key));
+    request.then(ok => { if (ok === false) wants.delete(key); else w.settledAt = monoMs(); }, () => wants.delete(key));
   }
   function settle(started) {
     if (!status) return;
     for (const [key, w] of wants) {
-      if ((w.settledAt && started >= w.settledAt) || Date.now() > w.until) wants.delete(key);
+      if ((w.settledAt && started >= w.settledAt) || monoMs() > w.until) wants.delete(key);
       else w.apply(status);
     }
   }
@@ -2283,7 +2286,7 @@
         return chip;
       }) : []));
     }
-    const asking = confirming && Date.now() < confirming.until ? confirming.name : '';
+    const asking = confirming && monoMs() < confirming.until ? confirming.name : '';
     // A session I own on this machine, while the machine has people (or the session is already private): Private applies.
     for (const x of s.sessions) if (x.machine && x.private === undefined && sharedThere.get(x.name)) x.private = true;  // the status does not say it yet
     const canShare = x => mayShare(s, mv, x);
@@ -2374,7 +2377,7 @@
     // pointer, the hover and the keyboard focus stay on the same element across polls.
     const foldedNames = machinesFolded(), seen = new Set();
     // What a machine says about itself, under its header: "avi-box removed you", with Remove next to it.
-    const leaving = revoking && Date.now() < revoking.until ? revoking.name : '';
+    const leaving = revoking && monoMs() < revoking.until ? revoking.name : '';
     const gone = m => !m.here && canInvite && !remotePage && !!m.notice
                       && (typeof m.removed === 'boolean' ? m.removed : / removed you\b/.test(m.notice));
     const notice = m => {
@@ -3048,8 +3051,8 @@
       const button = el('button', decision, asks ? (decision === 'allow' ? asks.yesOnce : asks.no) : label);
       button.onclick = e => { e.stopPropagation(); answer(x, decision, button, drawn); };
       if (decision === 'allow') {
-        if (armed.id !== cardArm(x)) armed = {id: cardArm(x), until: Date.now() + ARM_MS};
-        const wait = armed.until - Date.now();
+        if (armed.id !== cardArm(x)) armed = {id: cardArm(x), until: monoMs() + ARM_MS};
+        const wait = armed.until - monoMs();
         if (wait > 0) {
           button.disabled = true;
           setTimeout(() => { if (button.isConnected && !row.dataset.answering) button.disabled = false; }, wait);
@@ -3203,7 +3206,7 @@
     }
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/voice/call${muteQuery()}`);
     ws.binaryType = 'arraybuffer'; call.ws = ws;
-    ws.onopen = () => { call.state = 'live'; wantCall = true; call.heard = Date.now(); mediaQuiet(); claimMediaKeys(); pttReset(); showState();
+    ws.onopen = () => { call.state = 'live'; wantCall = true; call.heard = monoMs(); mediaQuiet(); claimMediaKeys(); pttReset(); showState();
       call.duck.gain.value = 1;  // a duck from the last link never carries over
       // Protocol 5 (phone.py): the token of the call this page is on brings it back over this new link, as it was.
       ws.send(JSON.stringify({type: 'hello', protocol: 5, device: remotePage ? 'phone browser' : 'page', capabilities: ['ptt', 'resume', 'duck'],
@@ -3213,7 +3216,7 @@
       call.alive = setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({type: 'pong', id: call.answered || 0, alive: true})); }, 2000);
     };
     ws.onmessage = e => {
-      call.heard = Date.now();  // anything from the Mac proves the link is up
+      call.heard = monoMs();  // anything from the Mac proves the link is up
       if (typeof e.data === 'string') {
         const m = JSON.parse(e.data);
         if (m.type === 'interrupt') call.player.port.postMessage('flush');
@@ -3306,8 +3309,8 @@
   }
   function dumpDiscard(id) {  // two clicks: the first asks
     const b = $(id);
-    if (Date.now() > dumpDiscardSure) { dumpDiscardSure = Date.now() + 4000; b.textContent = DUMP_COPY.discardSure;
-      setTimeout(() => { if (Date.now() > dumpDiscardSure) b.textContent = DUMP_COPY.discard; }, 4100); return; }
+    if (monoMs() > dumpDiscardSure) { dumpDiscardSure = monoMs() + 4000; b.textContent = DUMP_COPY.discardSure;
+      setTimeout(() => { if (monoMs() > dumpDiscardSure) b.textContent = DUMP_COPY.discard; }, 4100); return; }
     dumpDiscardSure = 0; b.textContent = DUMP_COPY.discard;
     closeSheet('dumpsheet');
     dumpAction('discard');
@@ -3320,8 +3323,8 @@
   }
   async function dumpSend() {  // two clicks, no dialog: the first names where it goes, the second sends
     const session = $('dump-session').value;
-    if (Date.now() > dumpSure) { dumpSure = Date.now() + 4000; dumpSendLabel(true);
-      setTimeout(() => { if (Date.now() > dumpSure) dumpSendLabel(false); }, 4100); return; }
+    if (monoMs() > dumpSure) { dumpSure = monoMs() + 4000; dumpSendLabel(true);
+      setTimeout(() => { if (monoMs() > dumpSure) dumpSendLabel(false); }, 4100); return; }
     dumpSure = 0; dumpSendLabel(false); $('dump-send').disabled = true; $('dump-err').textContent = '';
     try {
       await dumpEdit();  // what is on screen is what goes
@@ -3379,7 +3382,7 @@
     const chosen = dumpPicked && dumpPicked.id === d.id && [...pick.options].some(o => o.value === dumpPicked.value) ? dumpPicked.value : null;
     pick.value = chosen ?? (!to.orchestrator && sessions.some(x => x.name === to.session) ? to.session : '');
     dumpGone(d);
-    if (Date.now() > dumpSure) dumpSendLabel(false);
+    if (monoMs() > dumpSure) dumpSendLabel(false);
     $('dump-err').textContent = d.problem || '';
     if (fresh && d.id !== dumpClosed()) {
       openSheet('dumpsheet', 'dump-text');
@@ -3476,7 +3479,7 @@
   }
   // A call can die without a close: a VPN drops, the laptop sleeps. Six seconds with nothing from the Mac means dead.
   setInterval(() => {
-    if (call.state === 'live' && call.ws && Date.now() - (call.heard || 0) > 6000) {
+    if (call.state === 'live' && call.ws && monoMs() - (call.heard || -Infinity) > 6000) {
       pageEvent('no answer from the Mac for 6 s: reconnecting');
       dropLink();
     }
@@ -3537,7 +3540,7 @@
     // On the inbox home the panel sits under Needs you, Working and Done, often below the fold: the top bar's pill
     // stays, so a Connect is always in view (a long inbox left none, under "press Connect to talk").
     const issue = connectIssue(), panel = connectLi.isConnected && !document.body.matches('.meeting, .meetend, .inboxhome');
-    const ownLine = !(panel ? '' : issue) && Date.now() < pageProblemUntil ? pageProblem : '';
+    const ownLine = !(panel ? '' : issue) && monoMs() < pageProblemUntil ? pageProblem : '';
     text('problem', (panel ? '' : issue) || ownLine || (s && s.problem ? s.problem : '')
       || (remotePage && fails >= 3 && typeof phoneLinkWhy === 'function' ? phoneLinkWhy() : ''));  // ui_phone_link.html
     $('problem').classList.toggle('note', !!ownLine && pageProblemNote);
@@ -3560,7 +3563,7 @@
     // the turn was taken and nothing is said yet (ui_thinking.html): before "Hearing you", whose last words are that turn's
     else if (typeof phaseIs === 'function' && phaseIs(s, 'thinking')) [st, title] = ['thinking', phaseLine(s)];
     else if (s.speaking === 'user') [st, title] = ['user', 'Hearing you'];
-    else if (pttMode()) [st, title] = ['ptt', Date.now() < ptt.whyUntil ? ptt.why
+    else if (pttMode()) [st, title] = ['ptt', monoMs() < ptt.whyUntil ? ptt.why
                                        : roomHeard() ? `Meeting: room is heard · ${pttStyleLabel().toLowerCase()}` : pttStyleLabel()];
     else if (typeof phaseIs === 'function' && phaseIs(s, 'working')) [st, title] = ['working', phaseLine(s)];
     // "Only when I say Pointe" (ui_addressed.html): the line says how to talk
@@ -3574,7 +3577,7 @@
     document.body.classList.toggle('firstrun', !!(s && s.first_call));
     $('fixkey').hidden = !(s && s.key_refused && s.key_refused.vendor) || denied || fails >= 3 || (s.connected && !mine);  // its own problem only
     // the link itself, from the call's heartbeat, so "connected" is never a guess
-    const quiet = mine && call.heard ? (Date.now() - call.heard) / 1000 : 0;
+    const quiet = mine && call.heard ? (monoMs() - call.heard) / 1000 : 0;
     const health = !mine ? '' : quiet > 3 ? ` · no answer for ${Math.round(quiet)} s` : remotePage && call.rtt != null ? ` · round trip ${call.rtt} ms` : '';
     // not paired: the last status this page could read is stale, and Connect cannot help
     const sub = denied ? [] : voicelessTitle(title) ? where
@@ -3647,11 +3650,11 @@
     return all < 1 ? 'On call, under a minute' : `On call, ${[part(h, 'hour'), part(m, 'minute')].filter(Boolean).join(' ')}`; };
   function showCallPill() {
     const live = call.state === 'live', pill = $('callpill');
-    if (live) call.since = call.since || Date.now(); else if (!wantCall) call.since = 0;  // a redial is the same call
+    if (live) call.since = call.since || monoMs(); else if (!wantCall) call.since = 0;  // a redial is the same call
     pill.classList.toggle('vacant', !live);
     $('pillslot').classList.toggle('call', live);
     if (!live) return;
-    const ms = Date.now() - call.since;
+    const ms = monoMs() - call.since;
     text('callpill', `On call · ${callTime(ms)}`);
     const words = callWords(ms);
     if (pill.getAttribute('aria-label') !== words) pill.setAttribute('aria-label', words);
@@ -3783,11 +3786,11 @@
   // press counts only alone (nothing else within MEDIA_BURST_MS) and outside the quiet window after any of those; one
   // that is ignored extends the window, as the churn is still going.
   function mediaQuiet() {
-    media.quietUntil = Date.now() + MEDIA_QUIET_MS;
+    media.quietUntil = monoMs() + MEDIA_QUIET_MS;
     if (media.pending) { clearTimeout(media.pending); media.pending = null; }
   }
   function mediaPress(action) {
-    if (Date.now() < media.quietUntil || media.pending) {
+    if (monoMs() < media.quietUntil || media.pending) {
       pageEvent(`media key ${action} ignored: ${media.pending ? 'more than one at once' : 'the system, not a press'}`);
       mediaQuiet();
       return;
@@ -4001,8 +4004,8 @@
   let touchedRow = '';  // the row a tap last landed on: its ⋯ stays shown across redraws (a touch screen with a trackpad)
   let confirming = null;
   async function disconnect(name) {
-    if (!(confirming && confirming.name === name && Date.now() < confirming.until)) {
-      confirming = {name, until: Date.now() + 3000};
+    if (!(confirming && confirming.name === name && monoMs() < confirming.until)) {
+      confirming = {name, until: monoMs() + 3000};
       render(); setTimeout(render, 3100);
       return;
     }
@@ -4018,7 +4021,7 @@
   };
   let rowSheetName = '';
   function drawRowSheet() {
-    const sure = !!confirming && confirming.name === rowSheetName && Date.now() < confirming.until;
+    const sure = !!confirming && confirming.name === rowSheetName && monoMs() < confirming.until;
     text('row-cut', sure ? ROW_COPY.sure : ROW_COPY.cut);
     $('row-cut').classList.toggle('sure', sure);
     const s = status, x = s && s.sessions.find(y => y.name === rowSheetName), mv = machineView(s);
@@ -4041,7 +4044,7 @@
     if (shown && shown.el.isConnected) startRename(shown.el, name);
   }
   async function rowDisconnect() {
-    const sure = !!confirming && confirming.name === rowSheetName && Date.now() < confirming.until;
+    const sure = !!confirming && confirming.name === rowSheetName && monoMs() < confirming.until;
     await disconnect(rowSheetName);
     if (sure) closeSheet('rowsheet');
     else { drawRowSheet(); setTimeout(drawRowSheet, 3100); }
@@ -4205,7 +4208,7 @@
                      action: 'Action item', hand: 'Raised hand', session_news: 'Session news', brief: 'Context',
                      summary: 'Summary', speaker: 'Speaker', conflict: 'Conflict'};
   const VENDOR = {soniox: 'Soniox', anthropic: 'Anthropic', gemini: 'Google Gemini', openai: 'OpenAI', elevenlabs: 'ElevenLabs', cartesia: 'Cartesia', deepgram: 'Deepgram', local: 'this Mac'};
-  let meetOn = false, meetFilter = 'all', notesVersion = -1, notesById = new Map(), transcript = [], transcriptAt = 0;
+  let meetOn = false, meetFilter = 'all', notesVersion = -1, notesById = new Map(), transcript = [], transcriptAt = -Infinity;
   let endShown = false, sendSure = 0, naming = null, meetCanStart = false, notesClosed = false, meetSince = 0, meetId = null;
   const lookingUp = new Set();
   const meetingOf = s => (s && s.meeting) || null;
@@ -4335,11 +4338,11 @@
   }
   // Two clicks, no dialog, as Send: ending stops the listening for good, and Discard drops the notes for good.
   let endSure = 0, discardSure = 0;
-  const endLabel = () => Date.now() < endSure ? 'End the meeting?' : 'End meeting';
+  const endLabel = () => monoMs() < endSure ? 'End the meeting?' : 'End meeting';
   async function endMeeting() {
-    if (Date.now() > endSure) {
-      endSure = Date.now() + 4000; $('meetend').textContent = endLabel();
-      setTimeout(() => { if (Date.now() > endSure && !$('meetend').disabled) $('meetend').textContent = endLabel(); }, 4100);
+    if (monoMs() > endSure) {
+      endSure = monoMs() + 4000; $('meetend').textContent = endLabel();
+      setTimeout(() => { if (monoMs() > endSure && !$('meetend').disabled) $('meetend').textContent = endLabel(); }, 4100);
       return;
     }
     endSure = 0; $('meetend').textContent = endLabel();
@@ -4388,8 +4391,8 @@
   }
   async function sendActions() {  // two clicks, no dialog: the first names where it goes, the second sends
     const session = $('endsession').value;
-    if (Date.now() > sendSure) { sendSure = Date.now() + 4000; $('endsend').textContent = `Send to ${short(session)}?`;
-      setTimeout(() => { if (Date.now() > sendSure) $('endsend').textContent = 'Send action items'; }, 4100); return; }
+    if (monoMs() > sendSure) { sendSure = monoMs() + 4000; $('endsend').textContent = `Send to ${short(session)}?`;
+      setTimeout(() => { if (monoMs() > sendSure) $('endsend').textContent = 'Send action items'; }, 4100); return; }
     sendSure = 0; $('endsend').disabled = true; $('enderr').textContent = '';
     $('endok').textContent = `Sending the action items to ${short(session)}…`;
     try { await meetPost({action: 'send_actions', session}); $('endok').textContent = `Asked to send the action items to ${short(session)}, as listed here.`; }
@@ -4397,9 +4400,9 @@
     $('endsend').textContent = 'Send action items';
   }
   async function discardMeeting() {
-    if (Date.now() > discardSure) {
-      discardSure = Date.now() + 4000; $('enddiscard').textContent = 'Discard the notes?';
-      setTimeout(() => { if (Date.now() > discardSure) $('enddiscard').textContent = 'Discard'; }, 4100);
+    if (monoMs() > discardSure) {
+      discardSure = monoMs() + 4000; $('enddiscard').textContent = 'Discard the notes?';
+      setTimeout(() => { if (monoMs() > discardSure) $('enddiscard').textContent = 'Discard'; }, 4100);
       return;
     }
     discardSure = 0; $('enddiscard').textContent = 'Discard';
@@ -4428,8 +4431,8 @@
     renderNotes();
   }
   async function loadTranscript() {
-    if (Date.now() - transcriptAt < 2500) return;
-    transcriptAt = Date.now();
+    if (monoMs() - transcriptAt < 2500) return;
+    transcriptAt = monoMs();
     const data = await (await fetch('/voice/meeting/transcript')).json().catch(() => null);
     transcript = (data && data.turns) || [];
     if (meetFilter === 'transcript') renderNotes();
@@ -4438,7 +4441,7 @@
     for (const b of document.querySelectorAll('#notes .filters button')) { b.className = b.dataset.f === meetFilter ? 'on' : ''; b.setAttribute('aria-pressed', b.dataset.f === meetFilter); }
   }
   document.querySelectorAll('#notes .filters button').forEach(b => b.onclick = () => {
-    meetFilter = b.dataset.f; showFilters(); transcriptAt = 0;
+    meetFilter = b.dataset.f; showFilters(); transcriptAt = -Infinity;
     if (meetFilter === 'transcript') loadTranscript();
     renderNotes();
   });
@@ -4493,7 +4496,7 @@
         x.append(el('span', 'who', names.get(t.speaker) || t.who || `Speaker ${t.speaker}`), t.text); li.append(x);
         if (m && m.on && names.get(t.speaker) !== 'You') {
           const acts = el('div', 'acts'); const b = el('button', '', 'That was me');
-          b.onclick = async () => { try { await meetPost({action: 'owner', turn_id: t.id}); } catch (e) { sayProblem(plain(e)); } transcriptAt = 0; refresh(); };
+          b.onclick = async () => { try { await meetPost({action: 'owner', turn_id: t.id}); } catch (e) { sayProblem(plain(e)); } transcriptAt = -Infinity; refresh(); };
           acts.append(b); li.append(acts);
         }
         return li;
@@ -4616,8 +4619,8 @@
   function setLock(level) { voicePrint({action: 'level', level}); }
   function deleteVoice(device) {
     const key = device || '*';
-    if (!deleting || deleting.device !== key || Date.now() > deleting.until) {
-      deleting = {device: key, until: Date.now() + 8000};
+    if (!deleting || deleting.device !== key || monoMs() > deleting.until) {
+      deleting = {device: key, until: monoMs() + 8000};
       $('vl-confirm').textContent = device ? `Delete the voiceprint for ${device}? Click Delete again.`
                                            : 'Delete your voiceprint from this Mac? The lock turns off. Click again to delete.';
       showVoiceLock(status);
@@ -4670,7 +4673,7 @@
     text('vl-enrolbtn', v.enrolled ? 'Add this device' : 'Enrol my voice');
     $('vl-enrolbtn').disabled = !live;
     $('vl-deleteall').hidden = !v.enrolled;
-    if (deleting && Date.now() > deleting.until) { deleting = null; $('vl-confirm').textContent = ''; }
+    if (deleting && monoMs() > deleting.until) { deleting = null; $('vl-confirm').textContent = ''; }
     for (const b of $('vl-levels').querySelectorAll('button')) {
       const on = b.dataset.level === v.level;
       b.className = on ? 'on' : ''; b.setAttribute('aria-checked', on);
@@ -4963,7 +4966,7 @@
   // section asked for keeps the mark until the user scrolls the panel themselves.
   for (const ev of ['wheel', 'touchmove', 'pointerdown', 'keydown']) $('set-panel').addEventListener(ev, () => { settingsJumped = false; }, {passive: true});
   function settingsJump(id) {
-    settingsJumping = Date.now() + 700; settingsJumped = true; settingsMark(id);
+    settingsJumping = monoMs() + 700; settingsJumped = true; settingsMark(id);
     $('set-panel').scrollTo({top: $(id).offsetTop - 12, behavior: glide()});
   }
   function syncSettingsNav() {
@@ -4971,7 +4974,7 @@
     if (!$('set-nav').querySelector('button.on:not([hidden])')) settingsMark(SETTINGS_SECTIONS.find(id => !$(id).hidden));
   }
   $('set-panel').addEventListener('scroll', () => {
-    if (Date.now() < settingsJumping || settingsJumped) return;
+    if (monoMs() < settingsJumping || settingsJumped) return;
     const top = $('set-panel').scrollTop + 60;
     let cur = null;
     for (const id of SETTINGS_SECTIONS) if (!$(id).hidden && (cur === null || $(id).offsetTop <= top)) cur = id;
@@ -5009,14 +5012,14 @@
       for (const k of page.kinds) $('agent-kind').append(new Option(k.title, k.kind));
       agentKindPicked();
     }
-    const sig = JSON.stringify([page.agents, agentRemoving && Date.now() < agentRemoving.until ? agentRemoving.name : '']);
+    const sig = JSON.stringify([page.agents, agentRemoving && monoMs() < agentRemoving.until ? agentRemoving.name : '']);
     if (sig !== agentsShown) {
       agentsShown = sig;
       $('agents-none').hidden = page.agents.length > 0;
       $('agents-list').replaceChildren(...page.agents.map(a => {
         const li = el('li'), away = a.state === 'offline' || a.state === 'blocked';
         li.append(el('span', 'mn', a.name), el('span', 'mmeta' + (away ? ' away' : ''), agentFacts(a)));
-        const sure = agentRemoving && agentRemoving.name === a.name && Date.now() < agentRemoving.until;
+        const sure = agentRemoving && agentRemoving.name === a.name && monoMs() < agentRemoving.until;
         const b = el('button', sure ? 'sure' : '', sure ? `Remove ${a.name}?` : 'Remove');
         b.id = 'agent-remove-' + a.name; b.title = 'Remove it from your voice and delete its saved credential';
         b.onclick = () => removeAgent(a.name);
@@ -5073,8 +5076,8 @@
     refresh();
   }
   async function removeAgent(name) {
-    if (!agentRemoving || agentRemoving.name !== name || Date.now() > agentRemoving.until) {
-      agentRemoving = {name, until: Date.now() + 5000}; agentsShown = ''; showAgents(status); return;
+    if (!agentRemoving || agentRemoving.name !== name || monoMs() > agentRemoving.until) {
+      agentRemoving = {name, until: monoMs() + 5000}; agentsShown = ''; showAgents(status); return;
     }
     agentRemoving = null;
     let r = null;
@@ -5098,12 +5101,12 @@
     const st = s.invite;
     if (st && st.code) {  // the status has no link: the one the make answered stays while the code does
       const link = st.link || (invite && invite.code === st.code ? invite.link : '');
-      invite = {code: st.code, link, until: Date.now() + (st.expires_in || 0) * 1000};
+      invite = {code: st.code, link, until: monoMs() + (st.expires_in || 0) * 1000};
     }
     // cancelled, used or expired on the Mac (a Mac without the field sends none); a poll that left before the code was
     // made says null too, so a code made here is kept for a moment
-    else if (st === null && !(invite && Date.now() - (invite.made || 0) < 3000)) invite = null;
-    const asking = revoking && Date.now() < revoking.until ? revoking.name : '';
+    else if (st === null && !(invite && monoMs() - (invite.made || -Infinity) < 3000)) invite = null;
+    const asking = revoking && monoMs() < revoking.until ? revoking.name : '';
     const stale = fails > 0;  // the last status this page read: nobody's state is known now
     const sig = JSON.stringify([s.machines, asking, canInvite, stale]);
     if (sig !== machinesShown) {
@@ -5135,7 +5138,7 @@
     showAdd();
   }
   function showInvite() {
-    const left = invite ? Math.max(0, Math.round((invite.until - Date.now()) / 1000)) : 0;
+    const left = invite ? Math.max(0, Math.round((invite.until - monoMs()) / 1000)) : 0;
     const live = !!(invite && invite.code && left > 0);
     $('mach-invite').hidden = !live;
     $('mach-cancel').hidden = !live;
@@ -5173,7 +5176,7 @@
   }
   async function inviteMachine() {
     const reply = await hubPost('/voice/hub/invite', {});
-    if (reply && reply.code) invite = {code: reply.code, link: reply.link || '', made: Date.now(), until: Date.now() + (reply.expires_in || 600) * 1000};
+    if (reply && reply.code) invite = {code: reply.code, link: reply.link || '', made: monoMs(), until: monoMs() + (reply.expires_in || 600) * 1000};
     showInvite(); refresh();
   }
   async function cancelInvite() {
@@ -5181,8 +5184,8 @@
     showInvite(); refresh();
   }
   async function revokeMachine(name) {  // two clicks, no dialog, as Disconnect
-    if (!(revoking && revoking.name === name && Date.now() < revoking.until)) {
-      revoking = {name, until: Date.now() + 3000};
+    if (!(revoking && revoking.name === name && monoMs() < revoking.until)) {
+      revoking = {name, until: monoMs() + 3000};
       render(); setTimeout(render, 3100);
       return;
     }
@@ -5251,8 +5254,8 @@
     const r = x.resolved_by;
     if (!r || !r.name) return false;
     const key = `${x.name}|${r.at}`;
-    if (!answeredSeen.has(key)) { answeredSeen.set(key, Date.now()); setTimeout(() => { render(); if (answeredSeen.size > 50) answeredSeen.clear(); }, ANSWERED_MS + 50); }
-    return Date.now() - answeredSeen.get(key) < ANSWERED_MS;
+    if (!answeredSeen.has(key)) { answeredSeen.set(key, monoMs()); setTimeout(() => { render(); if (answeredSeen.size > 50) answeredSeen.clear(); }, ANSWERED_MS + 50); }
+    return monoMs() - answeredSeen.get(key) < ANSWERED_MS;
   }
   // Join every Claude Code session (prefs "sessions.auto_join", on by default): auto_join.COPY, word for word (tested)
   const AUTO_JOIN_COPY = {
@@ -5429,8 +5432,8 @@
     if (!here) { $('people-h').hidden = $('people-trust').hidden = true; return; }
     const pi = s.people_invite;  // a code made elsewhere (the app, the command line) shows here too
     if (pi && pi.code && pi.code !== personCancelled && !(personInvite && personInvite.code === pi.code))
-      personInvite = {code: pi.code, link: pi.link || '', name: pi.name || '', svg: pi.svg || '', until: Date.now() + (pi.expires_in || 0) * 1000};
-    const asking = removing && Date.now() < removing.until ? removing.name : '';
+      personInvite = {code: pi.code, link: pi.link || '', name: pi.name || '', svg: pi.svg || '', until: monoMs() + (pi.expires_in || 0) * 1000};
+    const asking = removing && monoMs() < removing.until ? removing.name : '';
     const sig = JSON.stringify([people, asking]);
     if (sig !== peopleShown) {
       peopleShown = sig;
@@ -5466,7 +5469,7 @@
     showPersonInvite();
   }
   function showPersonInvite() {
-    const left = personInvite ? Math.max(0, Math.round((personInvite.until - Date.now()) / 1000)) : 0;
+    const left = personInvite ? Math.max(0, Math.round((personInvite.until - monoMs()) / 1000)) : 0;
     const live = !!(personInvite && left > 0);
     $('people-invite').hidden = !live;
     $('people-cancel').hidden = !live;
@@ -5501,7 +5504,7 @@
     if (!name) { $('people-name').focus(); return; }
     const made = await hubPost('/voice/people/invite', {name, grant: inviteGrant}, 'people-err');
     if (!made || !made.code) return;  // the Mac's sentence is under the form, which keeps the name
-    personInvite = {code: made.code, link: made.link || '', name: made.name || name, svg: made.svg || '', until: Date.now() + (made.expires_in || 600) * 1000};
+    personInvite = {code: made.code, link: made.link || '', name: made.name || name, svg: made.svg || '', until: monoMs() + (made.expires_in || 600) * 1000};
     personFormOpen = false; personCancelled = ''; $('people-name').value = ''; inviteGrant = 'send';
     if (status) showPeople(status);
     $('people-copy').focus();
@@ -5532,7 +5535,7 @@
     if (!personInvite || personInvite.code !== code) return;
     if (st && st.paired) return personDone('');
     if (st && st.ended) return personDone(`${String(st.ended)[0].toUpperCase()}${String(st.ended).slice(1)}${/[.!?]$/.test(st.ended) ? '' : '.'}`);
-    if (Date.now() >= personInvite.until || (st && !st.code)) return personDone('');
+    if (monoMs() >= personInvite.until || (st && !st.code)) return personDone('');
     if (st && st.code === code) {  // a page opened while the code waits has no line yet
       if (st.link && !personInvite.link) personInvite.link = st.link;
       if (st.name && !personInvite.name) personInvite.name = st.name;
@@ -5549,8 +5552,8 @@
       hubPost('/voice/people/grant', {name, grant}, 'people-err').then(r => { refresh(); return !!r; }));
   }
   async function removePerson(name) {  // two clicks, no dialog, as Revoke
-    if (!(removing && removing.name === name && Date.now() < removing.until)) {
-      removing = {name, until: Date.now() + 3000};
+    if (!(removing && removing.name === name && monoMs() < removing.until)) {
+      removing = {name, until: monoMs() + 3000};
       render(); setTimeout(render, 3100);
       return;
     }
@@ -5567,7 +5570,7 @@
   function showPhones(s) {
     $('phone').hidden = location.protocol === 'https:';
     const paired = ((s && s.phones) || {}).paired || [];
-    const sure = Date.now() < phoneSure.until ? phoneSure.id : '';
+    const sure = monoMs() < phoneSure.until ? phoneSure.id : '';
     const sig = JSON.stringify([paired, sure, Math.floor(Date.now() / 30000)]);
     if (sig === phonesShown) return;
     phonesShown = sig;
@@ -5661,7 +5664,7 @@
                                                           ...(typeof phoneBesideAsk === 'function' ? phoneBesideAsk() : {})});
     $('ph-show').disabled = false;
     if (!made || !made.code) return;
-    phoneQR = {...made, until: Date.now() + made.expires_in * 1000};
+    phoneQR = {...made, until: monoMs() + made.expires_in * 1000};
     $('ph-pick').hidden = true; $('ph-qr').hidden = false; $('ph-foot').hidden = false; $('ph-done').textContent = '';
     $('ph-svg').replaceChildren(...qrNodes(made.svg));  // made by this Mac (segno): no image service sees the code
     $('ph-link').textContent = made.link;
@@ -5694,7 +5697,7 @@
   }
   async function phoneTick() {  // once a second while the code shows: the countdown, and the phone pairing
     if (!phoneQR) return;
-    const left = Math.max(0, Math.round((phoneQR.until - Date.now()) / 1000));
+    const left = Math.max(0, Math.round((phoneQR.until - monoMs()) / 1000));
     $('ph-left').textContent = `Waiting for your phone · expires in ${clock(left)}`;
     const st = await fetch('/voice/phone/invite').then(r => r.ok ? r.json() : null).catch(() => null);
     if (!phoneQR) return;
@@ -5717,8 +5720,8 @@
     phoneFinish('');
   }
   async function phoneUnpair(id) {  // two clicks, no dialog, as Revoke; id 'all' signs out every phone
-    if (!(phoneSure.id === id && Date.now() < phoneSure.until)) {
-      phoneSure = {id, until: Date.now() + 3000}; phonesShown = '';
+    if (!(phoneSure.id === id && monoMs() < phoneSure.until)) {
+      phoneSure = {id, until: monoMs() + 3000}; phonesShown = '';
       showPhones(status); setTimeout(() => { phonesShown = ''; showPhones(status); }, 3100);
       return;
     }
@@ -5797,25 +5800,25 @@
   // docs/design/push-to-talk-modes.md. The daemon sees one press either way; its 90 s limit covers a tap forgotten open.
   const PTT_TAIL_MS = 400, PTT_SHORT_MS = 250;
   const PTT_STYLES = {hold: 'Hold to talk', tap: 'Tap to talk'};
-  const ptt = {held: new Set(), toggled: false, sent: false, seenOpen: false, tailUntil: 0, why: '', whyUntil: 0, capsAt: 0, openedAt: 0,
+  const ptt = {held: new Set(), toggled: false, sent: false, seenOpen: false, tailUntil: 0, why: '', whyUntil: 0, capsAt: -Infinity, openedAt: -Infinity,
                key: localStorage.getItem('pointe.pttKey') || 'Space', style: PTT_STYLES[localStorage.getItem('pointe.pttStyle')] ? localStorage.getItem('pointe.pttStyle') : 'hold'};
   const pttMode = () => !!(status && status.ptt && status.ptt.mode === 'ptt');
   const pttTap = () => ptt.style === 'tap';
   const pttStyleLabel = () => PTT_STYLES[ptt.style];
   function pttSetStyle(style) { if (!PTT_STYLES[style]) return; ptt.style = style; localStorage.setItem('pointe.pttStyle', style); }
-  function pttNote(why, ms) { ptt.why = why; ptt.whyUntil = Date.now() + ms; setTimeout(showState, ms + 50); }
+  function pttNote(why, ms) { ptt.why = why; ptt.whyUntil = monoMs() + ms; setTimeout(showState, ms + 50); }
   const pttOpen = () => ptt.held.size > 0 || ptt.toggled;
   const roomHeard = () => !!(status && status.ptt && status.ptt.room_heard);  // a meeting takes the room without a press
-  const micSends = () => !pttMode() || roomHeard() || pttOpen() || Date.now() < ptt.tailUntil;
+  const micSends = () => !pttMode() || roomHeard() || pttOpen() || monoMs() < ptt.tailUntil;
   const keyName = code => code.replace(/^Key|^Digit/, '').replace(/^Arrow(.*)/, '$1 arrow');
   function pttSync() {  // tell the daemon when the union of the inputs opens or closes
     const open = pttMode() && pttOpen();
     if (open !== ptt.sent) {
       ptt.sent = open; ptt.seenOpen = false; ptt.whyUntil = 0;
-      if (open) ptt.openedAt = Date.now();
+      if (open) ptt.openedAt = monoMs();
       else {
-        ptt.tailUntil = Date.now() + PTT_TAIL_MS;
-        const short = !pttTap() && Date.now() - ptt.openedAt < PTT_SHORT_MS;  // a tap in Hold mode heard no word: say where Tap to talk is
+        ptt.tailUntil = monoMs() + PTT_TAIL_MS;
+        const short = !pttTap() && monoMs() - ptt.openedAt < PTT_SHORT_MS;  // a tap in Hold mode heard no word: say where Tap to talk is
         if (short) pttNote('Hold to talk · or choose Tap to talk in Settings', 2000); else pttNote('Sent', 600);
       }
       if (call.ws && call.ws.readyState === 1) call.ws.send(JSON.stringify({type: 'ptt', open, at: Date.now()}));
@@ -5851,7 +5854,7 @@
   const typingNow = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
   document.addEventListener('keydown', e => {
     if (!pttMode() || call.state !== 'live' || capturing) return;
-    if (e.code === 'CapsLock') { if (!e.repeat) { ptt.capsAt = Date.now(); pttToggle(); } return; }
+    if (e.code === 'CapsLock') { if (!e.repeat) { ptt.capsAt = monoMs(); pttToggle(); } return; }
     if (e.code !== ptt.key || typingNow() || openSheetId() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (document.activeElement.closest('button, [role=button]') && document.activeElement.id !== 'mic') return;  // it presses the focused control
     e.preventDefault();
@@ -5859,7 +5862,7 @@
   });
   document.addEventListener('keyup', e => {
     if (e.code === 'CapsLock') {  // a toggle: macOS sends a keydown when it turns on and a keyup when it turns off
-      if (pttMode() && call.state === 'live' && Date.now() - ptt.capsAt > 600) pttToggle();
+      if (pttMode() && call.state === 'live' && monoMs() - ptt.capsAt > 600) pttToggle();
       return;
     }
     if (e.code === ptt.key && ptt.held.has('key')) { e.preventDefault(); pttHold('key', false); }

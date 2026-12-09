@@ -31,14 +31,14 @@
   const PHASE_HOLD_MS = 900;
   let phaseTold = null, phaseToldAt = 0;
   function phaseRemote(m) {
-    phaseTold = m.name ? {name: m.name, session: m.session || null} : null; phaseToldAt = Date.now();
+    phaseTold = m.name ? {name: m.name, session: m.session || null} : null; phaseToldAt = monoMs();
     showState();
     setTimeout(showState, PHASE_HOLD_MS + 20);  // never confirmed (nothing was coming): back to what the status says
   }
   function phaseNow(s) {
     if (!s || !s.connected) return null;
     if (s.phase && s.phase.name) return s.phase;
-    return phaseTold && Date.now() - phaseToldAt < PHASE_HOLD_MS ? phaseTold : null;
+    return phaseTold && monoMs() - phaseToldAt < PHASE_HOLD_MS ? phaseTold : null;
   }
   const phaseIs = (s, name) => { const p = phaseNow(s); return !!p && p.name === name; };
   const phaseLine = s => { const p = phaseNow(s); return !p ? '' : p.name === 'thinking' ? THINKING_COPY.thinking : THINKING_COPY.working(p.session || ''); };
