@@ -100,6 +100,7 @@ import turnsound
 from ptt import COMMIT_WAIT_SECS, FINAL_WAIT_SECS, Ptt
 import phone_check
 import setups
+import skew
 import vendors
 import voice_routes
 import voices
@@ -13478,6 +13479,7 @@ async def _status(request: Request) -> dict:
             "voice_lines": LINES.view(),  # what a voice-only control just did, and why (voice_lines.py)
             "direct": _direct_status(),  # a direct conversation with an agent: its replies, sentence by sentence
             "version": VERSION,
+            "build": skew.build(),  # "" on a tagged release; tells a checkout's build from the release of the same version
             "phone_protocol": phone.PROTOCOL, "oldest_phone_protocol": phone.OLDEST_APP_PROTOCOL,
             "beta": BETA,
             "ptt": state.ptt.status(PREFS.get("microphone"), _room_heard()),
