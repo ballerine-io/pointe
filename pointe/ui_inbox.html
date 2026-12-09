@@ -156,7 +156,7 @@
   inboxTop.append(inboxTitle, inboxSum);
   inboxBox.append(inboxTop, inboxBody);
   document.querySelector('.stage').prepend(inboxBox);
-  let inboxShown = '', inboxSumShown = '', inboxDone = null, inboxDoneAt = 0, inboxDoneBusy = false;
+  let inboxShown = '', inboxSumShown = '', inboxDone = null, inboxDoneAt = -Infinity, inboxDoneBusy = false;
   const inboxBusy = new Set();       // request ids and item ids an answer is on its way for
   const inboxNotes = new Map();      // session -> {text, until}: why the last answer did not land, kept through redraws
   // Approve waits ARM_MS after the request it answers was first drawn, and again after its card became the first one:
@@ -176,7 +176,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { inboxLeft(); return; }
     if (inboxStored()) { inboxSince = inboxStored(); inboxFirst = false; }
-    inboxDone = null; inboxDoneAt = 0; refresh();
+    inboxDone = null; inboxDoneAt = -Infinity; refresh();
   });
 
   // The page's home while no call is up on it or anywhere, and the Mac answers this page's key.
@@ -276,18 +276,18 @@
   }
   function inboxNote(card, name) {
     const n = inboxNotes.get(name);
-    if (n && Date.now() < n.until) { const line = el('div', 'ib-line err', n.text); line.setAttribute('role', 'alert'); card.append(line); }
+    if (n && monoMs() < n.until) { const line = el('div', 'ib-line err', n.text); line.setAttribute('role', 'alert'); card.append(line); }
   }
 
   // When Approve on this card may be used: ARM_MS after it was first drawn, and after it became the first card.
   function inboxArmedAt(item, top) {
-    if (!inboxArmed.has(item.arm)) inboxArmed.set(item.arm, Date.now());
+    if (!inboxArmed.has(item.arm)) inboxArmed.set(item.arm, monoMs());
     return Math.max(inboxArmed.get(item.arm), top && inboxTopAt.key === item.arm ? inboxTopAt.at : 0) + ARM_MS;
   }
   // Approve's state from what holds it back: an answer on its way, a long request not read to its end, arming.
   function inboxSync(b) {
     if (!b.isConnected) return;
-    const wait = Number(b.dataset.armed) - Date.now();
+    const wait = Number(b.dataset.armed) - monoMs();
     b.disabled = inboxBusy.has(b.dataset.request) || b.dataset.unread === '1' || wait > 0;
     clearTimeout(b._arm);
     if (wait > 0) b._arm = setTimeout(() => inboxSync(b), wait);
@@ -450,17 +450,17 @@
     const home = inboxHome(s);
     document.body.classList.toggle('inboxhome', home);
     if (!home) { inboxShown = ''; return; }
-    if (Date.now() - inboxDoneAt > 5000) inboxFetchDone();
-    if (Date.now() - hoAt > 5000) hoFetch();
-    if (Date.now() - sinceAt > 5000) sinceFetch();
+    if (monoMs() - inboxDoneAt > 5000) inboxFetchDone();
+    if (monoMs() - hoAt > 5000) hoFetch();
+    if (monoMs() - sinceAt > 5000) sinceFetch();
     const items = inboxItems(s), top = inboxTopHeld(s), badges = (s.sessions || []).some(x => (x.harness || 'claude-code') !== 'claude-code');
-    if (top && inboxTopAt.key !== top.arm) inboxTopAt = {key: top.arm, at: inboxEver ? Date.now() : 0};  // not on the first paint: nothing was under a hand yet
+    if (top && inboxTopAt.key !== top.arm) inboxTopAt = {key: top.arm, at: inboxEver ? monoMs() : 0};  // not on the first paint: nothing was under a hand yet
     if (!top) inboxTopAt = {key: '', at: 0};
     const names = new Set(items.map(i => i.x.name));
     const rest = (s.sessions || []).filter(x => !names.has(x.name));
     const working = rest.filter(x => x.working && x.online !== false), idle = rest.filter(x => !x.working && x.online !== false);
     const away = rest.filter(x => x.online === false);
-    const now = Date.now();
+    const now = monoMs();
     inboxTitle.hidden = items.length > 0;  // the tagline is for the empty home; with work to do, the work comes first
     inboxSum.classList.toggle('ib-quiet', items.length > 0);  // the sections' counts show it; a screen reader still hears it
     inboxSummary(s, inboxCount(s), working.length);
@@ -505,7 +505,7 @@
     const done = (inboxDone && inboxDone.done) || [];
     const clear = el('button', '', INBOX_COPY.clear); clear.type = 'button'; clear.id = 'ib-clear';
     clear.title = 'Count from now';
-    clear.onclick = () => { inboxSince = Date.now() / 1000; inboxFirst = false; inboxLeft(); inboxDone = {done: []}; inboxDoneAt = 0; inboxShown = ''; render(); };
+    clear.onclick = () => { inboxSince = Date.now() / 1000; inboxFirst = false; inboxLeft(); inboxDone = {done: []}; inboxDoneAt = -Infinity; inboxShown = ''; render(); };
     const doneList = el('ul', 'ib-rows');
     doneList.append(...done.map(g => {
       const li = el('li', 'done'), name = g.machine ? `${short(g.session)} · ${g.machine}` : short(g.session);
@@ -532,7 +532,7 @@
 
   async function inboxFetchDone() {
     if (inboxDoneBusy) return;
-    inboxDoneBusy = true; inboxDoneAt = Date.now();
+    inboxDoneBusy = true; inboxDoneAt = monoMs();
     try {
       const r = await fetch('/voice/inbox?since=' + encodeURIComponent(inboxSince));
       if (r.ok) { inboxDone = await r.json(); render(); }
@@ -550,7 +550,7 @@
     else {
       const changed = r.status === 409 && /^that request changed/i.test(r.detail);
       const why = changed ? INBOX_COPY.changed : r.status ? ('Not answered: ' + (r.detail || `the Mac said ${r.status}`)).replace(/[.!?]?$/, m => m || '.') : NOT_REACHED;
-      inboxNotes.set(x.name, {text: why, until: Date.now() + 12000});
+      inboxNotes.set(x.name, {text: why, until: monoMs() + 12000});
     }
     inboxShown = ''; render(); refresh();  // drawn now: a key right after the answer sees the buttons as they are
   }
@@ -582,7 +582,7 @@
     const allow = e.key === 'Enter', b = card.querySelector(allow ? 'button.allow' : 'button.deny');
     if (!b || (allow && !item.digest)) return;
     if (b.disabled) {  // not armed yet, or a long request not read to its end: say why nothing happened
-      if (allow && !inboxBusy.has(item.x.request_id)) { inboxNotes.set(item.x.name, {text: INBOX_COPY.readFirst, until: Date.now() + 4000}); inboxShown = ''; render(); }
+      if (allow && !inboxBusy.has(item.x.request_id)) { inboxNotes.set(item.x.name, {text: INBOX_COPY.readFirst, until: monoMs() + 4000}); inboxShown = ''; render(); }
       return;
     }
     inboxAnswer(item, allow ? 'allow' : 'deny');
