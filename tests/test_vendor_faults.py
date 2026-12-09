@@ -3,6 +3,7 @@ a network drop Pipecat stopped reconnecting the ears and the call stayed deaf; a
 connection... Say that again?" on every turn; a send that went through was followed by "Say that again?"."""
 
 import asyncio
+import pytest
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -252,3 +253,32 @@ def test_a_refused_key_line_ends_when_a_new_key_is_saved(d, monkeypatch, tmp_pat
     monkeypatch.setattr(d, "_problem", (d._problem[0] - 600, d._problem[1]))
     vendors.clear_refused("soniox")  # pointe key soniox saved a new one
     assert d.key_refused() is None
+
+
+@pytest.mark.parametrize("logged, shown", [
+    ("brain failed: APITimeoutError: Request timed out.", "Gemini took too long to answer. Say it again."),
+    ("brain failed: APIConnectionError: Connection error.",
+     "Gemini could not be reached: check this computer's network, then say it again."),
+    ("brain failed: KeyError: 'choices'", "Gemini could not answer. Say it again in a moment."),
+    ("notes on lantern failed: TimeoutError",
+     "The notes on lantern could not be updated (it took too long): Pointe tries again when the session changes."),
+    ("inbox post to lantern failed: [Errno 61] Connection refused",
+     "A message to lantern did not arrive. Send it again, or check that the session still runs."),
+    ("the call could not start: there is no Soniox key on this computer (pointe key soniox saves one)",
+     "The call could not start: there is no Soniox key on this computer (pointe key soniox saves one)"),
+])
+def test_known_errors_are_shown_in_words_never_the_librarys_text(d, monkeypatch, logged, shown):
+    """The page showed "brain failed: APITimeoutError: …" as its problem line."""
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, logged)
+    assert d.current_problem() == shown
+
+
+@pytest.mark.parametrize("logged", ["relevance check failed; refusing", "tool send_to_claude_code failed: KeyError: 'x'",
+                                    "night shift keeper failed: ValueError: bad entry", "housekeeping: the sweep failed; tried again in 5 s"])
+def test_an_internal_error_is_not_a_line_for_a_person(d, monkeypatch, logged):
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, logged)
+    assert d.current_problem() is None

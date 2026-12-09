@@ -419,13 +419,48 @@ def _note_problem(message) -> None:
         text = vendors.fault_help(kind, vendor)
     elif shown and vendor_fault():
         return
-    elif not ours:
+    elif not ours or (text := _in_words(text)) is None:
         # A library's own error ("SonioxTTSService#0 exception (/Users/.../websocket_service.py:260): ...") is no line for
-        # a person, and status carries the line to paired phones: what it means reaches them through _service_lost.
+        # a person, and status carries the line to paired phones: what it means reaches them through _service_lost. Nor
+        # is one of ours outside the list below: it stays in the log.
         return
     for value in vendors.known_keys():
         text = text.replace(value, "[key]")
     _problem = (time.time(), text[:200])
+
+
+def _kind_words(kind: str) -> str:
+    return "it took too long" if "timeout" in kind.lower() else "no connection" if "connect" in kind.lower() else "an error"
+
+
+def _brain_failed(kind: str) -> str:
+    name = vendors.NAMES.get(_brain_vendor(), "The model")
+    if "timeout" in kind.lower():
+        return f"{name} took too long to answer. Say it again."
+    if "connect" in kind.lower():
+        return f"{name} could not be reached: check this computer's network, then say it again."
+    return f"{name} could not answer. Say it again in a moment."
+
+
+# The daemon's own error lines a person can act on, in words; every other one stays in the log only. Exception text
+# never reaches the line: it can hold a path, a URL, or a vendor's echo of the request.
+_PROBLEM_WORDS = (
+    (re.compile(r"brain failed: (\w+)"), lambda m: _brain_failed(m[1])),
+    (re.compile(r"notes on (.+?) failed: (\w+)"),
+     lambda m: f"The notes on {m[1]} could not be updated ({_kind_words(m[2])}): Pointe tries again when the session changes."),
+    (re.compile(r"report for (.+?) failed"), lambda m: f"The report on {m[1]} could not be read whole: an excerpt is used."),
+    (re.compile(r"inbox post to (.+?) failed"),
+     lambda m: f"A message to {m[1]} did not arrive. Send it again, or check that the session still runs."),
+    (re.compile(r"start of (.+?) failed"), lambda m: f"{m[1]} could not be started. pointe doctor says more."),
+    (re.compile(r"the call could not start: (.+)"), lambda m: f"The call could not start: {m[1]}"),  # _call_failed's words
+)
+
+
+def _in_words(text: str) -> str | None:
+    for pattern, words in _PROBLEM_WORDS:
+        if found := pattern.match(text):
+            return words(found)
+    return None
 
 
 def _brain_vendor() -> str:

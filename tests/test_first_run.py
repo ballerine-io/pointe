@@ -127,7 +127,8 @@ def test_a_text_model_refusal_reaches_the_page(monkeypatch):
 def test_other_problems_still_show(monkeypatch):
     monkeypatch.setattr(daemon, "_problem", (0.0, ""))
     note("notes on demo-app failed: TimeoutError")
-    assert daemon.current_problem() == "notes on demo-app failed: TimeoutError"
+    assert daemon.current_problem() == ("The notes on demo-app could not be updated (it took too long): Pointe tries again "
+                                        "when the session changes.")  # in words: never the exception's name
 
 
 @pytest.mark.parametrize("step", ["text", "step"])
