@@ -57,3 +57,115 @@ def test_the_daemon_brain_uses_the_daemon_line(d, monkeypatch):
     b = d.make_brain(speak)
     asyncio.run(b.turn("hello"))
     assert spoken == []
+
+
+# ---------- a refused key is remembered: no setup chosen picks around it, and every screen says "refused" ----------
+
+import json  # noqa: E402
+import subprocess  # noqa: E402
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture
+def keyring(tmp_path, monkeypatch):
+    """A state folder of its own, no Keychain, and synthetic Anthropic and OpenAI keys in the environment."""
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    for env in [*vendors.KEY_ENVS, "CLAUDE_VOICE_BRAIN", "CLAUDE_VOICE_READER", "CLAUDE_VOICE_CHECKER", "CLAUDE_VOICE_EARS",
+                "CLAUDE_VOICE_MOUTH", "CLAUDE_VOICE_LOCAL_ONLY", "CLAUDE_VOICE_VOICE_LOCAL"]:
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-anthropic")
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-openai")
+    return tmp_path
+
+
+def test_with_no_setup_chosen_a_refused_anthropic_key_gives_way_to_a_working_openai_key(keyring):
+    assert vendors.pick("CLAUDE_VOICE_BRAIN", vendors.BRAIN_ORDER) == "anthropic:claude-sonnet-5-5"
+    vendors.note_refused("anthropic")
+    assert vendors.pick("CLAUDE_VOICE_BRAIN", vendors.BRAIN_ORDER) == "openai:gpt-6-sol"
+    assert vendors.resolve().brain == "openai:gpt-6-sol"
+
+
+def test_a_refused_key_with_nothing_to_stand_in_is_still_picked_so_its_refusal_is_said(keyring, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY")
+    vendors.note_refused("anthropic")
+    assert vendors.pick("CLAUDE_VOICE_BRAIN", vendors.BRAIN_ORDER) == "anthropic:claude-sonnet-5-5"
+
+
+def test_the_refusal_holds_no_key_and_a_save_or_a_working_check_ends_it(keyring):
+    import keys
+
+    vendors.note_refused("anthropic")
+    written = (keyring / "refused.json").read_text()
+    assert "synthetic" not in written and set(json.loads(written)) == {"anthropic"}
+    vendors.clear_refused("anthropic")
+    assert vendors.refused() == {}
+
+
+def test_a_check_of_the_saved_key_remembers_a_refusal_and_forgets_it_when_it_works(keyring, monkeypatch):
+    import keys
+
+    answer = [(False, vendors.refused_help("anthropic"))]
+    monkeypatch.setattr(keys, "_check", lambda *a: answer[0])
+    assert keys.check("anthropic")[0] is False and "anthropic" in vendors.refused()
+    answer[0] = (None, "The anthropic key could not be checked: no connection to anthropic.")
+    keys.check("anthropic")
+    assert "anthropic" in vendors.refused(), "offline says nothing about the key"
+    answer[0] = (True, "The anthropic key works.")
+    keys.check("anthropic")
+    assert vendors.refused() == {}
+
+
+def test_a_refused_key_pasted_in_the_window_is_not_the_saved_key(keyring, monkeypatch):
+    import keys
+
+    monkeypatch.setattr(keys, "_check", lambda *a: (False, vendors.refused_help("anthropic")))
+    keys.check("anthropic", "a-candidate-not-saved-yet")
+    assert vendors.refused() == {}
+
+
+def test_saving_a_key_ends_its_refusal(keyring, monkeypatch):
+    import keys
+
+    vendors.note_refused("anthropic")
+    monkeypatch.setattr(keys, "ask", lambda *a: "a-new-key")
+    monkeypatch.setattr(keys, "check", lambda *a: (True, "works"))
+    monkeypatch.setattr(keys, "save", lambda *a: None)
+    monkeypatch.setattr(keys, "running", lambda: False)
+    assert keys.main(["anthropic", "--no-open"]) == 0
+    assert vendors.refused() == {}
+
+
+def test_the_daemon_remembers_a_refusal_it_hears_and_the_keys_rows_say_refused(d, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
+    for env in vendors.KEY_ENVS:
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setenv("GOOGLE_API_KEY", "synthetic-gemini")
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_keys_cache", None)
+    d._note_problem(SimpleNamespace(record={"message": "GeminiSTTService#1 exception: API key not valid."}))
+    assert "gemini" in vendors.refused()
+    assert d._keys_status()["keys"]["gemini"] == "refused"
+
+
+def test_a_setup_whose_key_was_refused_is_not_switched_to(d, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
+    for env in vendors.KEY_ENVS:
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-anthropic")
+    monkeypatch.setenv("SONIOX_API_KEY", "synthetic-soniox")
+    assert d._setup_refused("two") is None
+    vendors.note_refused("anthropic")
+    why = d._setup_refused("two")
+    assert why.startswith("Not switched") and "Anthropic" in why and "refused" in why and "Fix the key" in why
+
+
+def test_the_key_status_says_refused(keyring):
+    vendors.note_refused("anthropic")
+    s = vendors.key_status({"anthropic", "openai"}, refused=set(vendors.refused()))
+    assert s["keys"]["anthropic"] == "refused" and s["roles"]["brain"] == "openai"

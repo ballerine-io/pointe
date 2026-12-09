@@ -230,7 +230,13 @@ def check(vendor: str, secret: str | None = None) -> tuple[bool | None, str]:
         os.environ[env] = secret  # this process only: the vendor's client reads its key from here
         vendors._clients.pop(vendor, None)
     try:
-        return _check(vendor, asyncio, urllib)
+        ok, said = _check(vendor, asyncio, urllib)
+        if secret is None:  # the saved key: a refusal is remembered until a new one is saved (vendors.refused)
+            if ok is True:
+                vendors.clear_refused(vendor)
+            elif ok is False and said == vendors.refused_help(vendor):
+                vendors.note_refused(vendor)
+        return ok, said
     finally:
         if secret is not None:
             vendors._clients.pop(vendor, None)
@@ -322,6 +328,7 @@ def main(argv: list[str]) -> int:
                   f"Pointe for one start only, from your own secret store: {env}=\"$(<your command that prints it>)\" "
                   f"pointe restart. Never put it in a file or your shell's startup file (docs/linux.md).")
         return 1
+    vendors.clear_refused(vendor)
     state = os.environ.get("CLAUDE_VOICE_STATE") or os.path.join(os.path.expanduser("~"), ".claude-voice")
     try:
         os.remove(os.path.join(state, "no-voice"))  # `pointe open` no longer says Add a voice: a key is saved

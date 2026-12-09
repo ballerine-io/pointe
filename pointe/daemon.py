@@ -398,13 +398,16 @@ def _note_problem(message) -> None:
     """A wrong key or a vendor outage otherwise shows only in a log, while the page says Listening. A refused key, or a
     vendor out of quota or failing, is said in words, and stays over the errors it causes next ("can no longer do its
     job", "completed with no audio")."""
-    global _problem, _fault
+    global _problem, _fault, _keys_cache
     text = message.record["message"].split("\n")[0]
     shown = current_problem()
     ours = not str(message.record.get("name") or "").startswith("pipecat")
     if (vendor := vendors.refused_key(text)) is not None:
         if not vendor and shown and vendors.refused_key(shown):
             return  # the same refusal, said without its vendor: keep the line that names it
+        if vendor and vendor not in vendors.refused():
+            vendors.note_refused(vendor)  # the next start passes over it, and Settings says "refused"
+            _keys_cache = None
         text = vendors.refused_help(vendor)
     elif shown and vendors.refused_key(shown) is not None:
         return
@@ -4413,7 +4416,8 @@ def _keys_status() -> dict:
         if vendors.local_only():
             return {"line": "Fully local mode: no key is read.", "keys": {}, "setup": "local", "setups": rows}
         present = {v for v in vendors.KEYS if vendors.has(v)}
-        found = vendors.key_status(present, vendors.voice_local(), chosen)
+        gone = set(vendors.refused())
+        found = vendors.key_status(present, vendors.voice_local(), chosen, gone)
         try:
             s = setup()
             running = {"brain": s.brain, "reader": s.reader, "checker": s.checker, "ears": s.ears, "mouth": s.mouth}
@@ -4422,7 +4426,8 @@ def _keys_status() -> dict:
         uses = {v: [role for role, choice in running.items() if choice and choice.split(":")[0] == v] for v in vendors.KEYS}
         unread = vendors.AUDIO_ONLY if vendors.voice_local() else ()  # as the doctor says: never read, so nothing to add
         _keys_cache = {"line": found["line"], "uses": uses, "setup": chosen.id if chosen else None, "setups": rows,
-                       "keys": {v: "not read" if v in unread else ("in use" if uses[v] else "not used") if v in present
+                       "keys": {v: "not read" if v in unread else "refused" if v in present and v in gone
+                                else ("in use" if uses[v] else "not used") if v in present
                                 else found["keys"][v] for v in vendors.KEYS}}
     return _keys_cache
 
@@ -13350,9 +13355,13 @@ def _setup_refused(chosen: str) -> str | None:
     elif chosen == "local":
         why = local.supported(local.TEXT_MODEL)
     else:
-        missing = setups._missing_keys(setups.BY_ID[chosen])
-        why = None if not missing else (f"{setups.BY_ID[chosen].name} needs the {' and the '.join(setups.NAMES[v] for v in missing)} key, "
-                           f"and it is not saved: Add… beside it, then Use this setup again.")
+        s = setups.BY_ID[chosen]
+        missing = setups._missing_keys(s)
+        gone = [v for v in s.keys if v in vendors.refused()]
+        why = (f"{s.name} needs the {' and the '.join(setups.NAMES[v] for v in missing)} key, and it is not saved: "
+               "Add… beside it, then Use this setup again." if missing else
+               f"{s.name} uses the {setups.NAMES[gone[0]]} key, and {setups.NAMES[gone[0]]} refused it: Fix the key "
+               f"(pointe key {gone[0]}), then Use this setup again." if gone else None)
     return f"Not switched, Pointe keeps running as it is. {why}" if why else None
 
 
