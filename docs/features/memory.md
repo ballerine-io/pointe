@@ -28,6 +28,11 @@ The rules live in `pointe/memory.py`, the routes in `pointe/api/memory.py`, and 
 | `pointe memory export <file>` | A Markdown copy. Nothing reads one back |
 
 The Hebrew openers work the same: "תזכור ש..." or "תזכרי ש...", "הפוקוס שלי היום ...", "הפוקוס שלי השבוע ...".
+
+On a screen, Memory is on the page: Settings, Memory, then Memory…, with every line, when and how you said it, Forget,
+and Pause memory. While memory is paused, the call shows a Memory paused chip on the page and in both apps; in the Mac
+app the chip opens the page's Memory, and on the iPhone it says Memory is on your Mac's page. The apps have no Memory
+view of their own yet.
 Only those openers keep a line, and only at the start of what you say. "From now on", "my goal is" and "note about me"
 alone keep nothing: people say them while thinking aloud.
 

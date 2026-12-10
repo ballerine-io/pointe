@@ -28,6 +28,8 @@ from any voice denies a pending request, in every mode.
 | [Session tones](session-tones.md) | Off by default: a short tone before a background session's report, the same one for that session every time |
 | [Inbox](inbox.md) | The home when no call is up, on the page and in the Mac menu bar: what needs you, what is working, what finished since you last looked; Approve only on a request Pointe holds; `pointe inbox` and `pointe approve <n>` on the command line; with no call, a Claude Code request waits while one of your screens is live |
 | [Memory](memory.md) | Up to 19 short lines in your own words: your focus today, your goals, how you want to be told things; kept at once only when Pointe knows it is you, never written by a model |
+| [Watch a session](handoffs.md) | "Tell me when billing is done": Pointe tells you once when it finishes, stops with an error, or gets stuck, in its own words; Stop watching ends it |
+| [Since you were last here](inbox.md#since-you-were-last-here) | What you sent and approved, what your sessions did, and what you said you would do, since your last call or your last look at a screen; built from Pointe's records, never by a model |
 | [Approvals record](approvals-record.md) | Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score; and "yes for this session", which approves the exact same request again |
 | [Accessibility](accessibility.md) | A name for every control, nothing told by sound, motion or colour alone, Reduce Motion, large text |
 | [Conflict alarm](conflict-alarm.md) | Two sessions claim opposite things about the same work: you hear it at once |
@@ -62,8 +64,10 @@ Where each one works, and how to reach it:
 | [Progress updates](progress.md#use-it) | "keep me posted", "stop updates" | Settings → Turn taking → Progress updates | Settings → Progress updates | Settings → Progress updates |
 | [Only when I say Pointe](addressed-speech.md#use-it) | no: a setting; then every turn starts with "Pointe" or a session's name | the switch above the mic; Settings → Microphone | the switch above the mic; Settings → Microphone | the microphone chip in the title strip; Settings → Microphone |
 | [Session tones](session-tones.md#use-it) | no: a setting | Settings → Turn taking → Session tones | Settings → Session tones | Settings → Session tones |
-| [Inbox](inbox.md#use-it) | no: a list to read and answer | the home, with no call up | not yet | the menu bar item |
-| [Memory](memory.md#use-it) | "remember that ...", "my focus today is ...", "forget that ...", "undo" | not yet: `pointe memory` in a terminal | not yet | not yet |
+| [Inbox](inbox.md#use-it) | no: a list to read and answer | the home, with no call up | the home, with no call up | the menu bar item |
+| [Memory](memory.md#use-it) | "remember that ...", "my focus today is ...", "forget that ...", "undo" | Settings → Memory → Memory…; `pointe memory` in a terminal | not yet: a Memory paused chip says Memory is on your Mac's page | the Memory paused chip opens the page's Memory |
+| [Watch a session](handoffs.md#use-it) | "tell me when billing is done", "stop watching billing" | Tell me when done on a Working row; each watch on the home, with Stop watching | how many sessions Pointe watches, never their names | the menu bar item lists each watch, with Stop watching |
+| [Since you were last here](inbox.md#since-you-were-last-here) | "what happened?", "what did I promise?" | the top of the home, with no call up | not yet | not yet |
 | [Approvals record](approvals-record.md#use-it) | no: a list to read | Settings → Approvals record | Settings → Approvals record | Settings → Approvals record |
 | [Yes for this session](approvals-record.md#yes-for-this-session) | "yes for this session", "stop approving that", "never approve for the whole session" | Settings → Permissions → Never approve for the whole session | Settings → Permissions → Never approve for the whole session | Settings → Permissions → Never approve for the whole session |
 | [Conflict alarm](conflict-alarm.md#use-it) | the alarm is spoken; "I know" dismisses it | the card; Settings → Conflict alarm | the card; Settings → Conflict alarm | the card; Settings → Conflict alarm |
