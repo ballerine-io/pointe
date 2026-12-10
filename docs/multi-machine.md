@@ -33,7 +33,7 @@ no keys. It watches its own sessions, types your requests into them and holds th
 The short way: on the machine with your voice, `pointe add computer` prints one line. Paste it on the other machine:
 
 ```
-curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh --join 'pointe://hub?v=1&…'
+cd "$(mktemp -d)" && curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh --join 'pointe://hub?v=1&…'
 ```
 
 It installs Pointe there (checked against its SHA-256, as always), joins your voice, and keeps the node running as a

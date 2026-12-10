@@ -43,7 +43,8 @@ def test_on_linux_a_user_unit_runs_the_node_through_the_pointe_command_and_resta
     systemd = Manager()
     said = node_service.install(run=systemd, platform="linux")
     unit = (home / ".config" / "systemd" / "user" / "pointe-node.service").read_text()
-    assert f"ExecStart={home}/.local/bin/pointe node run" in unit and "Restart=always" in unit
+    assert f"ExecStart={home}/.local/bin/pointe node run" in unit and "Restart=on-failure" in unit, \
+        "a failure is started again; a clean end (revoked, not paired) is not, so nothing loops"
     assert f'Environment="CLAUDE_VOICE_STATE={home}/state"' in unit and 'CLAUDE_VOICE_DAEMON_PORT=7966' in unit
     assert "WantedBy=default.target" in unit
     assert ["systemctl", "--user", "daemon-reload"] in systemd.calls
@@ -63,7 +64,7 @@ def test_on_a_mac_a_launch_agent_keeps_the_node_alive(home, monkeypatch):
     said = node_service.install(run=launchd, platform="darwin")
     agent = plistlib.loads((home / "Library" / "LaunchAgents" / "io.ballerine.pointe.node.plist").read_bytes())
     assert agent["ProgramArguments"] == [f"{home}/.local/bin/pointe", "node", "run"]
-    assert agent["KeepAlive"] is True and agent["RunAtLoad"] is True
+    assert agent["KeepAlive"] == {"SuccessfulExit": False} and agent["RunAtLoad"] is True
     assert agent["EnvironmentVariables"]["CLAUDE_VOICE_STATE"] == f"{home}/state"
     assert ["launchctl", "bootstrap", f"gui/{os.getuid()}", str(node_service.agent_path())] in launchd.calls
     assert "launch agent" in said
@@ -109,3 +110,15 @@ def test_uninstall_lists_the_service_and_removes_it_for_real(home, tmp_path):
         assert got.returncode == 0, got.stderr
     assert not node_service.unit_path().exists() and not node_service.agent_path().exists()
     assert footprint.node_service_items() == []
+
+
+def test_run_ends_cleanly_on_what_a_restart_cannot_fix_and_ensure_says_it_failed(tmp_path):
+    """Not paired: `voice-node run` (the service) exits 0, so systemd's on-failure and launchd's SuccessfulExit leave it
+    stopped; `ensure` still exits 1."""
+    root = Path(__file__).resolve().parents[1]
+    env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "CLAUDE_VOICE_STATE": str(tmp_path / "state"),
+           "CLAUDE_VOICE_DAEMON_PORT": "7966"}
+    run = subprocess.run([str(root / "bin" / "voice-node"), "run"], env=env, capture_output=True, text=True, timeout=30)
+    ensure = subprocess.run([str(root / "bin" / "voice-node"), "ensure"], env=env, capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0 and "not paired" in run.stderr
+    assert ensure.returncode == 1 and "not paired" in ensure.stderr

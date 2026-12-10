@@ -628,3 +628,13 @@ def test_join_installs_a_node_and_joins_and_says_what_to_do_when_the_hub_does_no
     assert "Joining the hub..." in out and "cannot reach the hub" in out, out[-2000:]
     assert got.returncode == 1 and "pointe add computer" in out and "--service" in out
     assert (linux.pointe_home / "9.9.1" / ".pointe-install").exists(), "the install itself stays"
+
+
+def test_join_on_a_computer_that_holds_a_voice_changes_nothing(linux, releases):
+    state = Path(linux.env["CLAUDE_VOICE_STATE"])
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "remote.json").write_text('{"host": "studio.example.internal"}')
+    line = "pointe://hub?v=1&host=127.0.0.1&port=1&fp=" + "ab" * 32 + "&code=ABCD-EFGH"
+    got = install(linux, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]), "--join", line)
+    assert got.returncode == 1 and "runs Pointe with a voice" in got.stderr and not linux.pointe_home.exists()
+    assert not (state / "role").exists()

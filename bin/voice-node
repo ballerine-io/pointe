@@ -29,8 +29,11 @@ ours() {  # started below as the python process itself, so the listener is that 
 }
 refuse_daemon() {
   echo "voice-node: a Pointe daemon (a hub, with the call) is running on port $PORT. A machine is the hub or a node, not both: stop it first with bin/voice-daemon stop, or use another port with CLAUDE_VOICE_DAEMON_PORT" >&2
-  exit 1
+  exit "$FOR_GOOD"
 }
+# `run` (under the node service) ends with 0 on what starting again cannot fix (not paired, revoked, the port taken),
+# so the service, which restarts only a failure, stops instead of trying every few seconds; ensure says it with 1.
+FOR_GOOD=1; [ "${1:-}" = run ] && FOR_GOOD=0
 
 case "${1:-ensure}" in
   status)
@@ -43,6 +46,9 @@ case "${1:-ensure}" in
       for _ in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 0.25; done
       kill -9 "$PID" 2>/dev/null || true
       rm -f "$PIDFILE" "$STATE/daemon.root"
+      if [ -e "$HOME/.config/systemd/user/pointe-node.service" ] || [ -e "$HOME/Library/LaunchAgents/io.ballerine.pointe.node.plist" ]; then
+        echo "voice-node: the node service may start it again (on a Mac it does); to stop it for good: pointe node service remove" >&2
+      fi
     elif running; then
       echo "voice-node: what runs on port $PORT is not the node; leaving it (bin/voice-daemon stop stops a daemon)" >&2
     else
@@ -53,9 +59,11 @@ case "${1:-ensure}" in
   *) echo "usage: voice-node ensure|run|stop|status" >&2; exit 2 ;;
 esac
 
-[ -f "$STATE/node.json" ] || { echo "voice-node: this machine is not paired with a hub. Pair it: pointe node join '<invite>'" >&2; exit 1; }
+[ -f "$STATE/node.json" ] || { echo "voice-node: this machine is not paired with a hub. Pair it: pointe node join '<invite>'" >&2; exit "$FOR_GOOD"; }
 FOREGROUND=""; [ "${1:-}" = run ] && FOREGROUND=1
-if [ -n "$FOREGROUND" ] && running && is_node && ours; then  # one node only: the service's takes over from ensure's
+# One node only: the service's takes over from one `ensure` started, but only a process proven to be that node is
+# stopped (its pid among those that listen on the port): a stale pid file may name another program now.
+if [ -n "$FOREGROUND" ] && running && is_node && "$ROOT/bin/voice-listeners" pids "$PORT" 2>/dev/null | grep -qxF "$(cat "$PIDFILE")"; then
   kill "$(cat "$PIDFILE")" 2>/dev/null || true
   for _ in $(seq 1 40); do running || break; sleep 0.25; done
 fi
@@ -69,7 +77,7 @@ fi
 rm -f "$PIDFILE"
 if "$ROOT/bin/voice-listeners" taken "$PORT"; then
   health >/dev/null && ! is_node && refuse_daemon
-  echo "voice-node: port $PORT is taken by another process. Use another: CLAUDE_VOICE_DAEMON_PORT=7870" >&2; exit 1
+  echo "voice-node: port $PORT is taken by another process. Use another: CLAUDE_VOICE_DAEMON_PORT=7870" >&2; exit "$FOR_GOOD"
 fi
 
 command -v uv >/dev/null 2>&1 || { echo "voice-node: uv is missing. Install it: https://docs.astral.sh/uv/" >&2; exit 1; }
@@ -94,7 +102,8 @@ for var in $(env | sed -n 's/^\(CLAUDE_CODE_[A-Z_]*\)=.*/\1/p'); do UNSET+=(-u "
 if [ -n "$FOREGROUND" ]; then  # this process becomes the node: its pid is the one the hook and status check
   echo $$ >"$PIDFILE"
   echo "$ROOT" >"$STATE/daemon.root"
-  exec env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" "$PY" "$ROOT/pointe/node.py" serve --port "$PORT"
+  umask 077  # the log holds session content: the same 0600 daemon.log as ensure's, not the service manager's log
+  exec env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" "$PY" "$ROOT/pointe/node.py" serve --port "$PORT" >"$STATE/daemon.log" 2>&1
 fi
 env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" nohup "$PY" "$ROOT/pointe/node.py" serve --port "$PORT" \
   >"$STATE/daemon.log" 2>&1 </dev/null &

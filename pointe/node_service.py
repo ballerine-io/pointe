@@ -15,6 +15,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -48,13 +49,15 @@ def _service_env() -> dict:
 def unit_text() -> str:
     env = "".join(f'Environment="{k}={v}"\n' for k, v in sorted(_service_env().items()))
     return ("[Unit]\nDescription=Pointe node: this machine's sessions on your Pointe hub\nAfter=network-online.target\n\n"
-            f"[Service]\nExecStart={command()} node run\n{env}Restart=always\nRestartSec=5\n\n"
+            f"[Service]\nExecStart={command()} node run\n{env}Restart=on-failure\nRestartSec=5\n\n"
             "[Install]\nWantedBy=default.target\n")
 
 
 def agent_plist() -> bytes:
+    # Again after a failure, not after a clean end: `voice-node run` ends with 0 on what starting again cannot fix.
     return plistlib.dumps({"Label": LABEL, "ProgramArguments": [command(), "node", "run"], "RunAtLoad": True,
-                           "KeepAlive": True, "EnvironmentVariables": _service_env(), "ThrottleInterval": 5})
+                           "KeepAlive": {"SuccessfulExit": False}, "EnvironmentVariables": _service_env(),
+                           "ThrottleInterval": 5})
 
 
 def _write(path: Path, data: bytes) -> None:
@@ -77,7 +80,11 @@ def install(run=subprocess.run, platform: str = sys.platform) -> str:
         path = agent_path()
         _write(path, agent_plist())
         domain = f"gui/{os.getuid()}"
-        _ok(run, "launchctl", "bootout", f"{domain}/{LABEL}")  # an older copy of the agent, if it was loaded
+        if _ok(run, "launchctl", "bootout", f"{domain}/{LABEL}"):  # an older copy of the agent was loaded
+            for _ in range(20):  # bootout returns before launchd lets go of the label: bootstrap then fails
+                if not _ok(run, "launchctl", "print", f"{domain}/{LABEL}"):
+                    break
+                time.sleep(0.25)
         if not _ok(run, "launchctl", "bootstrap", domain, str(path)):
             raise RuntimeError(f"launchd did not load {path}: run launchctl bootstrap {domain} {path}")
         return f"The node runs now, and again after a crash or at login (launch agent {LABEL})."

@@ -107,6 +107,12 @@ fi
 for tool in curl tar; do command -v "$tool" >/dev/null 2>&1 || die "$tool is missing"; done
 if [ -n "$JOIN" ]; then  # checked before anything changes: a line cut short installs nothing
   case "$JOIN" in "pointe://hub?"*) ;; *) die "--join takes the line pointe add computer printed (pointe://hub?...)" ;; esac
+  # A computer that holds a voice stays one: joining would turn it into a node and leave its voice unreachable.
+  # Its own files say so (a hub that ever answered has first-hello; one with a phone, remote.json and phones.json).
+  if ! grep -qsx node "$STATE/role" && { [ -e "$STATE/remote.json" ] || [ -e "$STATE/phones.json" ] \
+       || [ -e "$STATE/first-hello" ]; }; then
+    die "this computer runs Pointe with a voice (a hub): --join is for a computer that joins one. Nothing was changed."
+  fi
 elif [ "$(uname -s)" = Darwin ]; then
   ROLE=hub
 elif [ -z "$ROLE" ] && [ "$MODE" = install ]; then  # an update keeps what is there: a node has a node.json
@@ -192,7 +198,11 @@ say "  - add       ~/.local/bin to a new terminal's PATH (uv tool update-shell: 
 if [ -n "$RESTART" ] && [ -n "$YES" ]; then say "  - restart   Pointe on $VERSION, unless a call is live: then it runs on until pointe restart"
 elif [ -n "$RESTART" ]; then say "  - restart   Pointe on $VERSION (a restart ends a call: if one is live, you are asked first)"; fi
 while IFS= read -r dir; do [ -z "$dir" ] || say "  - remove    $(pretty "$dir") (Pointe $(version_in "$dir"))"; done <<<"$OLD"
-say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all but uv and its PATH line, which other tools use."
+if [ -n "$JOIN" ]; then
+  say "Nothing needs sudo. The node starts at login, as a service (pointe node service remove stops that). pointe uninstall removes it all but uv and its PATH line, which other tools use."
+else
+  say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all but uv and its PATH line, which other tools use."
+fi
 ask "Go ahead?" || { say "Nothing changed."; exit 1; }
 
 mkdir -p "$POINTE_HOME"
