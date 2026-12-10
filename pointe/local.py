@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a scrip
 import no_telemetry  # noqa: E402,F401  (before anything imports onnxruntime)
 import assets  # noqa: E402
 import childenv  # noqa: E402
+import skew  # noqa: E402
 import vendors  # noqa: E402
 
 TEXT_MODEL = "mlx-community/gemma-4-26b-a4b-it-4bit"  # Apache-2.0; why: docs/features/local.md
@@ -194,7 +195,9 @@ def answering(base: str | None = None) -> bool:
     """Whether the text-model server at `base` (by default the one config.json names) lists its models."""
     base = base or vendors.config().get("local_url") or url()
     try:
-        with urllib.request.urlopen(f"{base}/models", timeout=2) as r:
+        # On this machine, never through a proxy; a configured server elsewhere may need one.
+        on_here = urllib.parse.urlsplit(base).hostname in ("127.0.0.1", "localhost", "::1")
+        with (skew.local_open if on_here else urllib.request.urlopen)(f"{base}/models", timeout=2) as r:
             return r.status == 200
     except OSError:
         return False
@@ -315,7 +318,7 @@ def _warm(text_model: str) -> bool:
     body = json.dumps({"model": text_model, "messages": [{"role": "user", "content": "Say ok."}], "max_tokens": 4}).encode()
     request = urllib.request.Request(f"{url()}/chat/completions", data=body, headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=600) as r:
+        with skew.local_open(request, timeout=600) as r:  # url() is 127.0.0.1: never through a proxy
             return r.status == 200
     except OSError:
         return False
