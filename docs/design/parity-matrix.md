@@ -152,8 +152,8 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | A request whose machine went offline says it is back in its terminal <br>`approve.offline` | yes `ui.html:2333` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2544` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2544` | yes (the page) |
 | A notification when a session needs you and you are not looking <br>`alerts.notify` | yes `ui.html:6122` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:237` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:237` | yes (the page) |
 | Approve from notifications, as a setting <br>`alerts.approve` | yes `ui.html:1765` | yes `apps/PointeKit/Sources/PointeUI/API.swift:478` | yes `apps/PointeKit/Sources/PointeUI/API.swift:478` | yes (the page) |
-| Deny and Approve on the notification itself <br>`alerts.actions` | n/a | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:301` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:301` | n/a |
-| An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:6124` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:415` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:415` | yes (the page) |
+| Deny and Approve on the notification itself <br>`alerts.actions` | n/a | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:304` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:304` | n/a |
+| An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:6124` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:418` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:418` | yes (the page) |
 | ntfy, Telegram and webhook messages while you are away from the computer <br>`alerts.sinks` | yes `ui_sinks.html:14` | n/a | n/a | yes (the page) |
 | Alerts keep arriving while the app is in the background <br>`alerts.background` | n/a | yes `apps/ios/Pointe/PointeApp.swift:17` | yes `apps/macos/PointeMac/PointeMacApp.swift:24` | n/a |
 

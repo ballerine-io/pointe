@@ -2270,7 +2270,7 @@ struct CallView: View {
     private var inboxScreen: some View {
         InboxHome(status: status, done: inboxDone,
                   screenProblem: Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem),
-                  alertsOn: AlertCenter.shared.enabled, openAlerts: { showAlerts = true },
+                  alertsOn: AlertCenter.on, openAlerts: { showAlerts = true },
                   answer: inboxAnswer, dismiss: inboxDismiss, talk: inboxTalk)
     }
 
