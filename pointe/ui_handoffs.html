@@ -156,7 +156,7 @@
     const o = hoOpen, panel = el('div', 'ho-relay');
     if (!o.card) { panel.append(el('div', 'ib-line' + (o.why ? ' err' : ''), o.why || 'Reading its reply…')); return panel; }
     panel.append(hoNamed('ho-of', HANDOFFS_COPY.replyOf(o.card.source), [o.card.source]));
-    const box = el('div', 'ib-exact'); box.tabIndex = 0;
+    const box = el('div', 'ib-exact'); box.tabIndex = 0; box.dir = 'auto';  // a Hebrew or Arabic reply runs right to left
     box.append(...hoReply(o.card.text));
     box.setAttribute('aria-label', HANDOFFS_COPY.replyOf(o.card.source));
     panel.append(box, el('div', 'ib-line', `It is ${o.card.describe}.`));
