@@ -187,6 +187,42 @@ final class TalkNotReadyTests: XCTestCase {
         XCTAssertTrue(page.contains("dropped: '\(TalkGate.droppedMidPress)'"))
     }
 
+    /// The guard itself, on a Call: while it is placed or dialled again a press, a tap-to-talk toggle or the Mac's
+    /// shortcut opens nothing (nothing would reach the Mac) and the state line says to press again.
+    func testAPressWhileTheCallIsPlacedOrRedialledOpensNothingAndSaysSo() {
+        let call = Call(link: DaemonLink(local: LocalDaemon(endpoint: { nil })))
+        call.setMicrophone("ptt")
+        call.drive { $0.start() }
+        XCTAssertEqual(call.state, .connecting)
+        call.talkPress(.ring)
+        XCTAssertFalse(call.talk.isOpen, "nothing opens before the Mac answers")
+        XCTAssertEqual(call.talkNote, "Connecting: press again")
+        call.talkToggle()
+        XCTAssertFalse(call.talk.isOpen)
+        call.drive {
+            $0.answered(token: "tok")
+            _ = $0.dropped(code: 1006, http: nil, reason: "", place: "this Mac", random: 0)
+        }
+        XCTAssertEqual(call.state, .reconnecting)
+        call.talkPress(.shortcut)
+        XCTAssertFalse(call.talk.isOpen)
+        XCTAssertEqual(call.talkNote, "Reconnecting: press again")
+        call.drive { $0.answered(token: "tok") }
+        XCTAssertEqual(call.state, .live)
+        call.talkPress(.ring)
+        XCTAssertTrue(call.talk.isOpen, "live: the press is taken")
+        call.talkRelease(.ring)
+    }
+
+    /// The Mac's talk shortcut while a call is placed or redialled is the call's (said there, no window pulled over the
+    /// editor); only with no call does the caller bring the window forward.
+    func testTheMacsShortcutIsTheCallsWhileItIsPlacedOrRedialled() {
+        XCTAssertTrue(TalkGate.shortcutIsTheCalls(.connecting))
+        XCTAssertTrue(TalkGate.shortcutIsTheCalls(.reconnecting))
+        XCTAssertTrue(TalkGate.shortcutIsTheCalls(.live))
+        XCTAssertFalse(TalkGate.shortcutIsTheCalls(.off))
+    }
+
     /// A demo draws a live call on a Call that is off: its presses still open the gate there (PushToTalkUITests).
     func testWithNoCallThePressIsTheDemosAndSaysNothing() {
         let call = Call(link: DaemonLink(local: LocalDaemon(endpoint: { nil })))

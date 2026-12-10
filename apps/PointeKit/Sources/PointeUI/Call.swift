@@ -293,6 +293,14 @@ final class Call {
         return false
     }
 
+    #if DEBUG
+    /// Tests: the link's decisions moved by hand, with no microphone and no socket; the screen's state follows.
+    func drive(_ change: (inout LinkMachine) -> Void) {
+        change(&machine)
+        sync()
+    }
+    #endif
+
     /// The Mac's status: a press it closed by itself closes here too, with a chime.
     func follow(_ status: API.PTTStatus?) {
         if let mode = status?.mode { setMicrophone(mode) }

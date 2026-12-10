@@ -374,7 +374,7 @@ public final class MacSession: CallShell {
     /// brings the window forward instead.
     @discardableResult
     public func talkDown() -> Bool {
-        guard call.state != .off else { return false }
+        guard TalkGate.shortcutIsTheCalls(call.state) else { return false }
         let touched = ProcessInfo.processInfo.systemUptime
         if !call.talk.ptt { call.setMuted(alwaysOnKey.down(at: touched, muted: call.muted)) }
         else if call.talkStyle == .tap { call.talkToggle(touched: touched) }
@@ -384,7 +384,7 @@ public final class MacSession: CallShell {
 
     public func talkUp() {
         let muted = alwaysOnKey.up(at: ProcessInfo.processInfo.systemUptime)
-        guard call.state != .off else { return }
+        guard TalkGate.shortcutIsTheCalls(call.state) else { return }
         if !call.talk.ptt { if let muted { call.setMuted(muted) } }
         else if call.talkStyle == .hold { call.talkRelease(.shortcut) }
     }
