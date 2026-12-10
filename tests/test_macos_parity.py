@@ -223,3 +223,13 @@ def test_the_project_file_is_what_its_generator_writes():
                           cwd=ROOT, capture_output=True, text=True, check=True).stdout
     same_as_generated((MAC / "PointeMac.xcodeproj" / "project.pbxproj").read_text(), made, "run python3 apps/macos/tools/make_project.py",
                       "project.pbxproj")
+
+
+def test_a_given_up_call_and_a_change_that_ends_the_call_read_as_on_the_mac():
+    """The page on the Mac ends a dropped call after 30 s, and asks before a key or setup change ends one, in the Mac
+    app's words; a phone's page gives up in the iPhone's (ConnectCopy.gaveUp)."""
+    connect = page_dict("CONNECT_COPY")
+    assert connect["gaveUpHere"] == MAC_COPY["loopbackGaveUp"]
+    assert page_dict("KEYS_COPY")["endsCall"] == MAC_COPY["endsCall"]
+    app = (UI / "Connect.swift").read_text()
+    assert f'static let gaveUp = "{connect["gaveUp"]}"' in app
