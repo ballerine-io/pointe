@@ -1,10 +1,12 @@
-<!-- Continuity on the home (since.py): "Since you were last here", open loops and what is armed, above
-     "Needs you" and only when it has content. GET /voice/since; a loop closes with POST /voice/since/loops. Every word
+<!-- Continuity on the home (since.py): "Since you were last here" and the things you said you would do (open
+     loops), above "Needs you" and only when it has content. Watches are not repeated here: the home shows each on its
+     Working row or under Watching (ui_handoffs.html). GET /voice/since; a loop closes with POST /voice/since/loops. Every word
      from a record goes in as text (el sets textContent), never as markup. Served inside ui_inbox.html, at its SINCE mark;
      drawn by sinceSection() from showInbox. -->
 <style>
   .sn-line { color: var(--muted); font-size: 13.5px; margin-top: 6px; line-height: 1.45; overflow-wrap: anywhere; }
   .sn-line b { color: var(--text); font-weight: 600; }
+  .sn-lede { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
   .sn-loop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
   .sn-loop .sn-notes { color: var(--dim); }
   .sn-loop button { min-height: 32px; padding: 4px 12px; border-radius: 10px; border: 0; font: 500 12.5px var(--font);
@@ -13,8 +15,9 @@
 <script>
   const SINCE_COPY = {
     title: 'Since you were last here', sent: 'You sent', approved: 'You approved', denied: 'denied',
-    finished: 'Finished', failed: 'Failed', stuck: 'Stuck', loops: 'Open loops', armed: 'Armed',
-    done: 'Done', notMine: 'Not mine', none: 'none', meeting: 'from a meeting', tellMe: 'tell me when it is done',
+    lede: 'What you sent and approved, and what your sessions did.',
+    finished: 'Finished', failed: 'Failed', stuck: 'Stuck', loops: 'Things you said you would do',
+    done: 'Done', notMine: 'Not mine', none: 'none', meeting: 'from a meeting',
   };
   let sinceData = null, sinceAt = -Infinity;
 
@@ -52,6 +55,7 @@
     if ((s.finished || []).length) rows.push(sinceLine(SINCE_COPY.finished, s.finished.join(', ')));
     if ((s.failed || []).length) rows.push(sinceLine(SINCE_COPY.failed, s.failed.join(', ')));
     for (const x of s.stuck || []) rows.push(sinceLine(SINCE_COPY.stuck, x.why));
+    if ((s.loops || []).length) { const d = el('div', 'sn-line'); d.append(el('b', '', SINCE_COPY.loops + ':')); rows.push(d); }
     for (const loop of s.loops || []) {
       const d = el('div', 'sn-line sn-loop');
       d.dir = 'auto';
@@ -63,8 +67,8 @@
       }
       rows.push(d);
     }
-    for (const a of s.armed || []) rows.push(sinceLine(SINCE_COPY.armed, `${a.session}, ${SINCE_COPY.tellMe}`));
-    if (!rows.length) return null;
-    return inboxSection(`${SINCE_COPY.title} (${s.since_label})`, rows.length, rows);
+    const items = rows.length - ((s.loops || []).length ? 1 : 0);  // the loops' label is not an item
+    if (!items) return null;
+    return inboxSection(`${SINCE_COPY.title} (${s.since_label})`, items, [el('div', 'sn-lede', SINCE_COPY.lede), ...rows]);
   }
 </script>

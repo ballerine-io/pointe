@@ -433,3 +433,28 @@ def test_a_failed_close_arm_or_memory_load_says_why_in_words_never_the_browsers(
     assert got["memory-on-refused"]["mem"] == "memory.on cannot change during a meeting", got["memory-on-refused"]
     assert all(v["rejections"] == 0 for k, v in got.items() if k != "cards"), got
 
+
+SINCE = {"since_label": "yesterday 18:00", "sent": [{"to": ["billing"], "words": "check the migration"}],
+         "approved": [], "finished": ["billing"], "failed": [], "stuck": [],
+         "loops": [{"id": "l1", "label": "check the migration", "session": "billing", "by": "Dana", "said": True}],
+         "armed": [{"session": "web"}]}
+
+
+def test_since_says_what_it_holds_names_the_loops_and_leaves_the_watches_to_the_home():
+    """"Since you were last here" had no word on what it holds; its loops ("Open loops") came with Done / Not mine and
+    no word on what a loop is; and it listed the watches a third time, beside Working and the sidebar."""
+    class SinceMac(StubMac):
+        def routes(self, app):
+            async def since(request):
+                return web.json_response(SINCE)
+            app.router.add_get("/voice/since", since)
+
+    async def act(page, stub):
+        sec = "[...document.querySelectorAll('#inbox section')].find(s => s.querySelector('h3').textContent.startsWith('Since you were last here'))"
+        await until(page, f"!!({sec})")
+        return {"since": await page.eval(f"({sec}).innerText")}
+
+    text = asyncio.run(_home(act=act, mac=SinceMac))["since"]
+    assert "What you sent and approved, and what your sessions did." in text, text
+    assert "Things you said you would do" in text and "check the migration about billing, by Dana" in text, text
+    assert "Armed" not in text and "tell me when it is done" not in text, text
