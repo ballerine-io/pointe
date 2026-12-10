@@ -23,8 +23,8 @@ final class ConnectTroubleTests: XCTestCase {
             try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": false, "sessions": []\#(extra)}"#.utf8))
         }
         XCTAssertNil(named.problem(version: try status("")), "a Mac from before the check")
-        XCTAssertNil(named.problem(version: try status(#", "phone_protocol": 4, "oldest_phone_protocol": 1"#)))
-        XCTAssertEqual(named.problem(version: try status(#", "phone_protocol": 3"#))?.cause, .macTooOld)
+        XCTAssertNil(named.problem(version: try status(#", "phone_protocol": 5, "oldest_phone_protocol": 1"#)))
+        XCTAssertEqual(named.problem(version: try status(#", "phone_protocol": 4"#))?.cause, .macTooOld, "it never answers the hello")
         XCTAssertEqual(named.problem(version: try status(#", "phone_protocol": 9, "oldest_phone_protocol": 9"#))?.cause, .appTooOld)
     }
 

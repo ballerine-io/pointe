@@ -187,6 +187,7 @@ final class TalkNotReadyTests: XCTestCase {
         XCTAssertTrue(page.contains("dropped: '\(TalkGate.droppedMidPress)'"))
     }
 
+    #if DEBUG  // Call.drive, the tests' hand on the link, is in Debug builds only
     /// The guard itself, on a Call: while it is placed or dialled again a press, a tap-to-talk toggle or the Mac's
     /// shortcut opens nothing (nothing would reach the Mac) and the state line says to press again.
     func testAPressWhileTheCallIsPlacedOrRedialledOpensNothingAndSaysSo() {
@@ -228,6 +229,7 @@ final class TalkNotReadyTests: XCTestCase {
         XCTAssertEqual(call.state, .reconnecting)
         XCTAssertEqual(call.talkNote, TalkGate.droppedMidPress)
     }
+    #endif
 
     /// The Mac's talk shortcut while a call is placed or redialled is the call's (said there, no window pulled over the
     /// editor); only with no call does the caller bring the window forward.
