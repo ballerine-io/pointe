@@ -1,6 +1,7 @@
 """bin/voice-doctor's advice: what a setup measured, and the one key that would improve it most."""
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -69,3 +70,26 @@ def test_the_way_to_add_a_key_is_this_machines(monkeypatch, platform):
         assert "a Mac window" in said and "Keychain" in said
     else:
         assert "Mac window" not in said and "Keychain" not in said and "hidden typing" in said and "keyring" in said
+
+
+def test_the_doctor_without_uv_points_to_setup(tmp_path):
+    """Plugin-only, before setup: the doctor said "Install uv first" with Astral's page, where /pointe:setup or
+    bin/install-uv installs the pinned uv, checked. Its verdict lines now read like the doctor's own."""
+    root = Path(__file__).resolve().parents[1]
+    got = subprocess.run([str(root / "bin" / "voice-doctor")], env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"},
+                         capture_output=True, text=True, timeout=30)
+    assert got.returncode == 1 and "MISSING  uv" in got.stdout, got
+    assert "Pointe is not ready" in got.stdout and "/pointe:setup" in got.stdout
+    assert f"{root}/bin/install-uv" in got.stdout and "docs.astral.sh" not in got.stdout
+
+
+def test_the_plugin_setup_on_linux_installs_uv_and_hands_over_to_the_terminal():
+    """/pointe:setup was Mac-only (sw_vers, a Mac key window, the Keychain): on Linux the key is typed with hidden
+    typing in a terminal (pointe key), which a Claude Code tool call cannot give it."""
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "plugin" / "commands" / "setup.md").read_text()
+    allowed = text.split("allowed-tools:", 1)[1].split("\n", 1)[0]
+    assert "Bash(uname -s)" in allowed
+    linux = " ".join(text.split("**On Linux**", 1)[1].split("**Step 1 of 4", 1)[0].split())
+    assert "`uname -s`" in linux and "`${CLAUDE_PLUGIN_ROOT}/bin/install-uv`" in linux and "`pointe setup`" in linux
+    assert "docs/linux.md" in linux

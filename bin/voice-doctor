@@ -4,7 +4,13 @@ unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 PATH="$PATH:$HOME/.local/bin"  # where uv's installer puts uv: a session started before it ran does not have it on PATH
-command -v uv >/dev/null 2>&1 && echo "ok       uv" || { echo "MISSING  uv"; echo "Install uv first: https://docs.astral.sh/uv/"; exit 1; }
+if command -v uv >/dev/null 2>&1; then echo "ok       uv"
+else  # before setup: setup installs the pinned uv, its installer checked against a SHA-256 (bin/install-uv)
+  echo "MISSING  uv"
+  echo "Pointe is not ready: uv, which runs Pointe's Python, is not installed."
+  echo "Fix: /pointe:setup in Claude Code installs it, or in a terminal: $ROOT/bin/install-uv"
+  exit 1
+fi
 command -v node >/dev/null 2>&1 && echo "ok       node" || echo "optional node     only for pointe start; /pointe:voice does not need it"
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
 if grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; then  # a node: its own small environment
