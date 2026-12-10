@@ -34,6 +34,28 @@ final class VoiceLockUITests: XCTestCase {
 
     private func help() -> String { any("voiceLockHelp").label }
 
+    /// The invite had three buttons in one row: Teach my voice, Not now and Skip, and Not now beside Skip read as one.
+    /// Two buttons now, and never being asked again a quiet link under them, as on the page.
+    func testTheInviteHasTwoButtonsAndAQuietDontAskAgainUnderThem() {
+        let status = #"{"active": "billing/main", "connected": true, "mode": "orchestrator", "polish": false, "hearing": "", "talk": [], "#
+            + #""sessions": [{"name": "billing/main", "working": true, "waiting": false, "needs": null}], "#
+            + #""voice_invite": {"kind": "first"}}"#
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "call", "-demoEnglish", "-demoStatus", status]
+        app.launch()
+        let teach = app.buttons["voiceInviteTeach"], notNow = app.buttons["voiceInviteNotNow"], skip = app.buttons["voiceInviteSkip"]
+        XCTAssertTrue(teach.waitForExistence(timeout: 15), "the invite shows")
+        XCTAssertEqual(teach.label, "Teach my voice")
+        XCTAssertEqual(notNow.label, "Not now")
+        XCTAssertEqual(skip.label, "Don\u{2019}t ask again")
+        XCTAssertEqual(teach.frame.midY, notNow.frame.midY, accuracy: 2, "the two buttons share their row")
+        XCTAssertGreaterThan(skip.frame.minY, max(teach.frame.maxY, notNow.frame.maxY), "Don't ask again is under them, not a third button")
+        XCTAssertLessThan(skip.frame.height, teach.frame.height, "a quiet link, smaller than the buttons")
+        shot("voice-invite-first")
+        skip.tap()
+        XCTAssertTrue(teach.waitForNonExistence(timeout: 5), "answered: the invite goes at once")
+    }
+
     /// The system's "Enter iPhone Passcode" sheet, when this simulator has a passcode: closed, which fails the check.
     private func cancelPasscode() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")

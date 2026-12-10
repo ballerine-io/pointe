@@ -68,8 +68,16 @@ struct VoiceInviteCard: View {
                 VStack(alignment: .leading, spacing: 8) { buttons }
             }
             .font(.brand(.subheadline))
-            if invite.kind == "first" {
-                Text(VoiceInviteCopy.later).font(.brand(.caption)).foregroundStyle(Brand.muted)
+            // Two buttons, and never being asked again a quiet link under them, as the page draws it: Not now and Skip
+            // side by side read as one.
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Button(VoiceInviteCopy.skip, action: skip).buttonStyle(.plain)
+                    .font(.brand(.caption)).foregroundStyle(Brand.text).underline(color: Brand.lineStrong)
+                    .accessibilityIdentifier("voiceInviteSkip")
+                if invite.kind == "first" {
+                    Text(VoiceInviteCopy.later).font(.brand(.caption)).foregroundStyle(Brand.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -83,6 +91,5 @@ struct VoiceInviteCard: View {
     @ViewBuilder private var buttons: some View {
         Button(VoiceInviteCopy.teach, action: teach).buttonStyle(.brandPrimary).accessibilityIdentifier("voiceInviteTeach")
         Button(VoiceInviteCopy.notNow, action: notNow).buttonStyle(.brandQuiet).accessibilityIdentifier("voiceInviteNotNow")
-        Button(VoiceInviteCopy.skip, action: skip).buttonStyle(.brandQuiet).accessibilityIdentifier("voiceInviteSkip")
     }
 }
