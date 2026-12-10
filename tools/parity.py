@@ -617,7 +617,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           mac=[r"service: SMAppService \{ SMAppService\.agent\(", ident("settings.keepRunning"), ident("keepRunningNotice")], web=MAC_SHELL, ios=MAC_SHELL,
           linux="not yet on a Linux hub: a systemd --user unit running `pointe serve` is the counterpart (docs/design/mac-login-item.md)"),
         F("mac.daemon", "Find, start and restart Pointe on this Mac; say when versions differ",
-          mac=[r"func startDaemon\(", r"func restartDaemon\("], web=NO_DAEMON_NO_PAGE, ios="the phone reaches a Mac that already runs Pointe"),
+          mac=[r"func startDaemon\(", r"func restartAsked\("], web=NO_DAEMON_NO_PAGE, ios="the phone reaches a Mac that already runs Pointe"),
         F("keys.status", "Which roles the keys fill: a key no role needs is Optional, an empty role names the one key to add",
           web=['id="g-keys"', "KEYS_COPY"], mac=[r"KeyPlan\(present:", r"KeyCopy\.whatYouNeed"],
           ios="the keys live in the Mac's Keychain, and the iPhone app shows none of them"),

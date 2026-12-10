@@ -53,9 +53,9 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Feature | Page | iPhone | Mac | Linux hub |
 |---|---|---|---|---|
 | Microphone: Always on or Push to talk <br>`talk.mode` | yes `ui.html:1436` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:147` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:147` | yes (the page) |
-| The microphone at hand: the switch over the mic, or on the Mac a chip in the quick row <br>`talk.switch` | yes `ui.html:2029` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:151` | yes `apps/macos/PointeMac/Panels.swift:126` | yes (the page) |
+| The microphone at hand: the switch over the mic, or on the Mac a chip in the quick row <br>`talk.switch` | yes `ui.html:2029` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:151` | yes `apps/macos/PointeMac/Panels.swift:138` | yes (the page) |
 | Talk button: Hold to talk or Tap to talk <br>`talk.style` | yes `ui.html:1438` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:156` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:156` | yes (the page) |
-| The mic is the talk button: hold it, or tap it <br>`talk.ring` | yes `ui.html:1935` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:280` | yes `apps/macos/PointeMac/AppModel.swift:732` | yes (the page) |
+| The mic is the talk button: hold it, or tap it <br>`talk.ring` | yes `ui.html:1935` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:280` | yes `apps/macos/PointeMac/AppModel.swift:756` | yes (the page) |
 | A draft of what a press has heard so far <br>`talk.draft` | yes `ui.html:2009` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:525` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:525` | yes (the page) |
 | Why the Mac closed a press by itself (held too long, no audio) <br>`talk.closed-why` | yes `ui.html:6023` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:33` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:33` | yes (the page) |
 | Talk without touching the screen: a key, a system-wide shortcut, or the Action button <br>`talk.key` | yes `ui.html:1439` | yes `apps/ios/PointeShared/TalkIntents.swift:13` | yes `apps/macos/PointeMac/HotKey.swift:5` | yes (the page) |
@@ -250,26 +250,26 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Pair with the Mac: scan or paste the code in the app, then confirm; unpair this phone <br>`pair.read` | n/a | yes `apps/PointeKit/Sources/PointeUI/PairView.swift:6` | n/a | n/a |
 | Appearance: System, Light or Dark <br>`appearance` | yes `ui.html:1779` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:327` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:327` | yes (the page) |
 | About: what Pointe is, the version, the repository <br>`about` | yes `ui.html:1787` | yes `apps/PointeKit/Sources/PointeUI/About.swift:54` | yes `apps/PointeKit/Sources/PointeUI/About.swift:54` | yes (the page) |
-| The app's version beside the daemon's when they differ <br>`about.version` | yes `ui.html:1276` | yes `apps/PointeKit/Sources/PointeUI/Brand.swift:613` | yes `apps/macos/PointeMac/AppModel.swift:358` | yes (the page) |
+| The app's version beside the daemon's when they differ <br>`about.version` | yes `ui.html:1276` | yes `apps/PointeKit/Sources/PointeUI/Brand.swift:613` | yes `apps/macos/PointeMac/AppModel.swift:362` | yes (the page) |
 | Local mode, as one read-only line <br>`local-mode` | yes `ui.html:1690` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:72` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:72` | yes (the page) |
 | The voice knows where this surface keeps each control (product_help.json) <br>`help` | yes `product_help.json (56 topics)` | yes `product_help.json (59 topics)` | yes `product_help.json (58 topics)` | yes (the page) |
 | A demo with invented sessions, no Mac needed <br>`demo` | n/a | yes `apps/PointeKit/Sources/PointeUI/Demo.swift:7` | yes `apps/PointeKit/Sources/PointeUI/Demo.swift:7` | n/a |
-| Keyboard: a key for every main action <br>`keys` | yes `ui.html:4041` | n/a | yes `apps/macos/PointeMac/Panels.swift:246` | yes (the page) |
+| Keyboard: a key for every main action <br>`keys` | yes `ui.html:4041` | n/a | yes `apps/macos/PointeMac/Panels.swift:258` | yes (the page) |
 
 ## The Mac shell
 
 | Feature | Page | iPhone | Mac | Linux hub |
 |---|---|---|---|---|
 | A menu bar item with the state and who needs you <br>`mac.menubar` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:24` | n/a |
-| The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the Mac: its menu bar item) <br>`inbox` | yes `ui_inbox.html:446` | n/a | yes `apps/PointeKit/Sources/PointeUI/InboxMenu.swift:157` | yes (the page) |
+| The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the Mac: its menu bar item) <br>`inbox` | yes `ui_inbox.html:446` | n/a | yes `apps/PointeKit/Sources/PointeUI/InboxMenu.swift:167` | yes (the page) |
 | A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × <br>`mac.bubble` | n/a | n/a | yes `apps/macos/PointeMac/Bubble.swift:182` | n/a |
-| The talk mode and the talk shortcut ("Hold ⌃⌥Space"), in the window and the bubble <br>`mac.talkmode` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:211` | n/a |
-| Play/pause in a call: Mute Pointe, Skip or Nothing, set in Settings; taken only during a call; the window and bubble say what an AirPods press does <br>`mac.airpods` | n/a | n/a | yes `apps/PointeKit/Sources/PointeUI/MacShell.swift:417` | n/a |
+| The talk mode and the talk shortcut ("Hold ⌃⌥Space"), in the window and the bubble <br>`mac.talkmode` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:223` | n/a |
+| Play/pause in a call: Mute Pointe, Skip or Nothing, set in Settings; taken only during a call; the window and bubble say what an AirPods press does <br>`mac.airpods` | n/a | n/a | yes `apps/PointeKit/Sources/PointeUI/MacShell.swift:410` | n/a |
 | Open at login <br>`mac.login` | n/a | n/a | yes `apps/macos/PointeMac/Platform.swift:5` | n/a |
 | Keep Pointe running: launchd starts it at login and again if it dies, on by default, with a switch and macOS's approval <br>`mac.keep` | n/a | n/a | yes `apps/macos/PointeMac/Platform.swift:25` | n/a |
-| Find, start and restart Pointe on this Mac; say when versions differ <br>`mac.daemon` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:297` | n/a |
-| Which roles the keys fill: a key no role needs is Optional, an empty role names the one key to add <br>`keys.status` | yes `ui.html:1456` | n/a | yes `apps/macos/PointeMac/AppModel.swift:547` | yes (the page) |
-| Which vendor keys are in the Keychain, and Add… <br>`mac.keys` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:540` | n/a |
+| Find, start and restart Pointe on this Mac; say when versions differ <br>`mac.daemon` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:309` | n/a |
+| Which roles the keys fill: a key no role needs is Optional, an empty role names the one key to add <br>`keys.status` | yes `ui.html:1456` | n/a | yes `apps/macos/PointeMac/AppModel.swift:551` | yes (the page) |
+| Which vendor keys are in the Keychain, and Add… <br>`mac.keys` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:544` | n/a |
 
 ## The phone alone
 
