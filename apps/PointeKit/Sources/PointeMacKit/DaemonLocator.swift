@@ -343,6 +343,12 @@ public struct DaemonLocator: Sendable {
     }
 
 
+    /// The copy whose scripts a start, restart, key or setup runs: the one that runs (daemon.root) when it is a Pointe, so
+    /// a checkout is never swapped for the installed copy behind the person's back; else the installed one (`plugin()`).
+    public func commandCopy() -> PluginInstall? {
+        plugin(chosen: runningRoot())
+    }
+
     /// The saved keys their vendor refused, as the daemon remembers them (vendors.REFUSED_FILE: the vendor and a time, no
     /// key material) until a new key is saved or a check finds it works.
     public func refusedKeys() -> Set<Vendor> {

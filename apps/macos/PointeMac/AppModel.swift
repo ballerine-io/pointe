@@ -295,7 +295,7 @@ final class AppModel {
 
     /// Starts the daemon through the plugin's own `voice-daemon ensure`. The first run downloads, so this can take a while.
     func startDaemon() async {
-        guard let plugin, daemon != .starting else { return }
+        guard let plugin = commandPlugin, daemon != .starting else { return }
         daemon = .starting
         do {
             try await locator.ensure(plugin)
@@ -338,6 +338,10 @@ final class AppModel {
         let path = url.standardizedFileURL.path, mine = home.standardizedFileURL.path
         return path.hasPrefix(mine + "/") ? "~" + path.dropFirst(mine.count) : path
     }
+
+    /// The copy a start, restart, key or setup runs: the one that runs (a checkout stays a checkout), else the installed
+    /// one. Nil with no Pointe at all.
+    var commandPlugin: PluginInstall? { plugin == nil ? nil : locator.commandCopy() ?? plugin }
 
     /// The folder the running Pointe started from: a checkout can run while the app would start the installed copy.
     var runningFrom: String? { daemon == .running ? locator.runningRoot().map { Self.shortPath($0) } : nil }
@@ -539,7 +543,7 @@ final class AppModel {
     /// Fix the key on a refused key's row is this too: `pointe key` says whether the key was saved, so the call is hung up
     /// only when Pointe did restart on it.
     func addKey(_ vendor: Vendor) async {
-        guard let plugin else { keyNote = MacCopy.noPlugin; return }
+        guard let plugin = commandPlugin else { keyNote = MacCopy.noPlugin; return }
         let said = await Self.restarting(callUp: session.callUp, ask: confirmEndingCall, run: { duringCall in
             self.keyNote = "Paste the key in the window that opened. Pointe checks it, saves it and \(self.daemon == .running ? "restarts" : "starts")."
             // `pointe key` checks the key with one tiny call, asks again when it is refused, and restarts a running Pointe on it.
@@ -563,7 +567,7 @@ final class AppModel {
     /// `pointe setup <id>`: the daemon uses exactly that setup's vendors. A running one restarts on it in the same
     /// command (`--restart`), which keeps the setup before when the restart is refused.
     func chooseSetup(_ id: String) async {
-        guard let plugin else { keyNote = MacCopy.noPlugin; return }
+        guard let plugin = commandPlugin else { keyNote = MacCopy.noPlugin; return }
         let restart = daemon == .running
         let said = await Self.restarting(callUp: restart && session.callUp, ask: confirmEndingCall, run: { duringCall in
             self.setupBusy = true
@@ -626,7 +630,7 @@ final class AppModel {
     /// call ends only once the person said so; one this app cannot see (another machine's screen is up) the command
     /// refuses to end, in its own words.
     func restartAsked() async {
-        guard let plugin, daemon != .starting else { return }
+        guard let plugin = commandPlugin, daemon != .starting else { return }
         let said = await Self.restarting(callUp: session.callUp, ask: confirmEndingCall, run: { duringCall in
             await self.pointeRestart(plugin, duringCall: duringCall)
         }, hangUp: session.hangUp)
@@ -768,7 +772,7 @@ final class AppModel {
     /// progress: asked first, and Cancel keeps the switch on.
     func setKeepRunning(_ on: Bool) async {
         if session.isDemo { demoKeepRunning = on; return }
-        guard !on, daemon == .running, let plugin else { applyKeepRunning(on); return }
+        guard !on, daemon == .running, let plugin = commandPlugin else { applyKeepRunning(on); return }
         let said = await Self.restarting(callUp: session.callUp, ask: confirmEndingCall, run: { duringCall in
             self.applyKeepRunning(false)
             return await self.pointeRestart(plugin, duringCall: duringCall)

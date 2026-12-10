@@ -251,6 +251,18 @@ final class PointeMacTests: XCTestCase {
         }
     }
 
+    /// A start, Restart, a key or a setup ran the installed copy's scripts and swapped a checkout's Pointe for it without a
+    /// word: each runs the copy that runs (DaemonLocator.commandCopy, tested in LocatorTests).
+    func testEveryStartOrRestartRunsTheCopyThatRuns() throws {
+        let model = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/AppModel.swift"), encoding: .utf8)
+        for command in ["func startDaemon(", "func addKey(", "func chooseSetup(", "func restartAsked(", "func setKeepRunning("] {
+            let start = model.range(of: command)!.lowerBound
+            let body = String(model[start..<model.range(of: "\n    }\n", range: start..<model.endIndex)!.upperBound])
+            XCTAssertTrue(body.contains("commandPlugin"), "\(command) runs the copy that runs")
+        }
+    }
+
     /// A setup switch said nothing while it ran, and a local one downloads its models for minutes.
     func testASetupSwitchSaysWhatItIsDoing() {
         XCTAssertEqual(AppModel.setupNote("local", restart: true), "Downloading the models Fully local runs on this Mac: this can take several minutes…")

@@ -312,6 +312,22 @@ struct Sandbox {
         #expect(runner.ran.last?.2?["PATH"]?.hasPrefix(root.appendingPathComponent(".venv/bin").path + ":") == true)
     }
 
+    /// A Restart, a key or a setup from the app ran the installed copy's scripts, which stopped a checkout's Pointe and
+    /// started the installed one in its place, without a word. The commands run from the copy that runs: daemon.root when
+    /// it is a Pointe, else the installed one.
+    @Test func theCommandsRunFromTheCopyThatRuns() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        try box.plugin(".pointe/1.15.0", version: "1.15.0")
+        try box.write("", to: ".pointe/1.15.0/.pointe-install")
+        let checkout = try box.plugin("code/pointe", version: "1.15.0")
+        let locator = box.locator(FakeRunner())
+        #expect(locator.commandCopy()?.root.lastPathComponent == "1.15.0", "nothing runs: the installed copy")
+        try box.write(checkout.path + "\n", to: ".claude-voice/daemon.root")
+        #expect(locator.commandCopy()?.root.standardizedFileURL == checkout.standardizedFileURL, "the checkout that runs")
+        try box.write(box.home.appendingPathComponent("gone").path, to: ".claude-voice/daemon.root")
+        #expect(locator.commandCopy()?.root.lastPathComponent == "1.15.0", "a folder that is no Pointe now: the installed copy")
+    }
+
     /// The folder the running Pointe started from, as bin/voice-daemon records it (`daemon.root`, which pointe doctor reads
     /// too): a checkout can run while the app would start the installed copy.
     @Test func theRunningCopysFolderIsRead() async throws {
