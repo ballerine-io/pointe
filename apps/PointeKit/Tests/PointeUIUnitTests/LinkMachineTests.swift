@@ -102,17 +102,80 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertEqual(r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1, at: 321), .stop)
     }
 
-    /// A dial whose socket never opens was left on "Connecting to …" for up to a minute against an asleep computer.
-    /// After 10 s it counts as a dial that never answered: the user's own Connect says why, a redial tries again.
-    func testADialThatDoesNotOpenIn10SecondsIsGivenUp() {
-        XCTAssertEqual(LinkMachine.dialTimeout, 10)
+    /// A dial the Mac does not answer was left on "Connecting to …" for up to a minute against an asleep computer.
+    /// After 15 s, the page's wait (its first answer waits on the call's ears being built), it counts as a dial that
+    /// never answered: the user's own Connect says why, a redial tries again.
+    func testADialThatIsNotAnsweredIn15SecondsIsGivenUp() throws {
+        XCTAssertEqual(LinkMachine.dialTimeout, 15)
+        let page = try Repo.text("pointe/ui.html")
+        XCTAssertTrue(page.contains("const DIAL_SECS = \(Int(LinkMachine.dialTimeout));"), "the page waits as long")
         var m = LinkMachine()
         m.start()
         XCTAssertEqual(m.dialTimedOut(place: "mac:7443", random: 0), .stop)
-        XCTAssertEqual(m.problem, ConnectCopy.unreachableHere("mac:7443"))
+        XCTAssertEqual(m.problem, Surface.isMac ? ConnectCopy.unanswered : ConnectCopy.unreachable("mac:7443"),
+                       "a phone's socket that never opened: the Mac's address is the question")
         var r = live()
         _ = r.dropped(code: 1006, http: nil, reason: "", place: "mac:7443", random: 0)
         XCTAssertEqual(r.dialTimedOut(place: "mac:7443", random: 0), .dial(after: 0.25))
+        var answered = live()
+        XCTAssertEqual(answered.dialTimedOut(place: "mac:7443", random: 0), .none, "the Mac answered: the dial is done")
+        XCTAssertEqual(answered.state, .live)
+    }
+
+    /// The Mac's first dial that timed out said Pointe "is not running" (a dial can time out on a Pointe that runs and
+    /// builds the call slowly); the page says it did not answer. A socket that opened and got no answer says so too.
+    func testADialThatTimesOutSaysSo() throws {
+        XCTAssertEqual(ConnectCopy.unanswered, "The call did not connect: Pointe did not answer in 15 s.")
+        let page = try Repo.text("pointe/ui.html")
+        XCTAssertTrue(page.contains("failed: why => `The call did not connect${why ? ': ' + why : ''}.`"))
+        XCTAssertTrue(page.contains("unanswered: secs => `Pointe did not answer in ${secs} s`"))
+        var m = LinkMachine()
+        m.start()
+        m.opened()
+        XCTAssertEqual(m.dialTimedOut(place: "mac:7443", random: 0), .stop)
+        XCTAssertEqual(m.problem, ConnectCopy.unanswered, "it opened: the address is right, Pointe did not answer")
+        XCTAssertEqual(m.state, .off)
+    }
+
+    /// The Mac answers the hello once the call can start (its ears and voice built; phone.py). The apps showed the
+    /// call live, "Listening", at the socket's open: talk and words went nowhere until then, or for good when the Mac
+    /// then closed it 4500. Open is not live, on a first dial and on a redial; the Mac's answer is.
+    func testTheCallIsLiveOnlyOnceTheMacAnswered() {
+        var m = LinkMachine()
+        m.start()
+        m.opened()
+        XCTAssertEqual(m.state, .connecting, "open is not live")
+        m.answered(token: "tok")
+        XCTAssertEqual(m.state, .live)
+        _ = m.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 0)
+        m.opened()
+        XCTAssertEqual(m.state, .reconnecting, "a redial's socket open: the Mac has not taken the call back yet")
+        XCTAssertEqual(m.quiet(random: 0), .none, "not live: the dial's own timer covers it")
+        m.answered(token: "tok")
+        XCTAssertEqual(m.state, .live)
+    }
+
+    /// The Mac closes a call it cannot start with 4500 and the reason (a refused key, a setup it cannot build). On a
+    /// redial (Pointe restarted with no usable key under a live call) the apps took it for a drop and dialled again
+    /// for 30 s or 2 minutes, then ended with "did not come back"; the page stops at once and shows the reason.
+    func testACallTheMacRefusesOnARedialEndsWithItsReason() throws {
+        let why = "the Anthropic key was refused. Fix the key: pointe key anthropic"
+        var r = live()
+        r.giveUpAfter = LinkMachine.phoneGivesUpAfter
+        XCTAssertNotEqual(r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 0), .stop, "a drop is redialled")
+        r.opened()
+        XCTAssertEqual(r.dropped(code: 4500, http: 101, reason: why, place: "h:1", random: 0), .stop)
+        XCTAssertEqual(r.problem, ConnectCopy.failed(why))
+        XCTAssertEqual(r.state, .off)
+        XCTAssertNil(r.token)
+        var first = LinkMachine()
+        first.start()
+        first.opened()
+        XCTAssertEqual(first.dropped(code: 4500, http: 101, reason: why, place: "h:1", random: 0), .stop)
+        XCTAssertEqual(first.problem, ConnectCopy.failed(why))
+        let page = try Repo.text("pointe/ui.html")
+        XCTAssertTrue(page.contains("else if (e.code === 4500) { wantCall = false; callNote = CONNECT_COPY.failed(e.reason); }"),
+                      "the page's rule, which the apps match")
     }
 
     func testUnpairingEndsTheCallWhateverTheState() {

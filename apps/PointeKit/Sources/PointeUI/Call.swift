@@ -67,7 +67,7 @@ final class Call {
     @ObservationIgnored private var sender = TalkSender()  // what of the microphone goes; while push to talk is closed, the last moments held
     @ObservationIgnored private var wanted = false
     @ObservationIgnored private var redialTask: Task<Void, Never>?
-    /// Gives up a socket that has not opened within LinkMachine.dialTimeout.
+    /// Gives up a dial the Mac has not answered within LinkMachine.dialTimeout.
     @ObservationIgnored private var dialTimer: Task<Void, Never>?
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
@@ -212,7 +212,7 @@ final class Call {
         dialTimer = Task { @MainActor [weak self, weak wire] in
             try? await Task.sleep(for: .seconds(LinkMachine.dialTimeout))
             guard let self, !Task.isCancelled, let wire, wire === self.wire, self.state != .live else { return }
-            DaemonLink.log.notice("the call's socket did not open in \(Int(LinkMachine.dialTimeout)) s")
+            DaemonLink.log.notice("the Mac did not answer the call in \(Int(LinkMachine.dialTimeout)) s")
             self.apply(self.machine.dialTimedOut(place: self.place, random: .random(in: 0..<1)), close: .goingAway)
         }
         trace()
@@ -368,19 +368,17 @@ final class Call {
         wire?.send(text: TalkGate.message(open: open, at: Date()))
     }
 
-    /// A new link: the press starts closed. The hello went out with the socket; the Mac answers it with the call.
+    /// A new link: the press starts closed. The hello went out with the socket; the Mac answers it with the call, and
+    /// only then is the call live (`wireEvent`). The dial's timer runs until that answer.
     private func opened() {
         guard wanted, wire != nil else { return }
-        dialTimer?.cancel()
-        dialTimer = nil
         machine.opened()
-        sync()
         talk.reset()
         keepAlive?.cancel()
         keepAlive = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: Call.aliveEvery)
-                guard let self, self.state == .live, let wire = self.wire else { return }
+                guard let self, self.state != .off, let wire = self.wire else { return }
                 wire.sendAlive()
             }
         }
@@ -679,7 +677,10 @@ final class Call {
         case .control(.ptt(let open)):  // a system-wide shortcut on the Mac pressed the gate: this phone sends as if its own press held it
             changeTalk { $0.set(open: open) }
         case .control(.call(let token, let resumed, _, _)):
+            dialTimer?.cancel()
+            dialTimer = nil
             machine.answered(token: token)
+            sync()
             if resumed {
                 resumes += 1
                 if talk.ptt { sendTalk(false) }  // the press starts closed on a new link, here and on the Mac
@@ -849,11 +850,16 @@ final class Call {
     /// knows this phone is back) keeps trying, where 1.23 counted the open as a first try and ended the call as busy.
     nonisolated static func refusal(code: Int, http: Int?, reason: String, firstDial: Bool, place: String) -> String? {
         if code == 4401 || code == 1008 || http == 401 || http == 403 { return ConnectCopy.notPairedHere }
+        // The Mac could not start the call (a refused key, a setup it cannot build): a redial would fail the same way.
+        if code == Call.failedCode { return ConnectCopy.failed(reason) }
         guard firstDial else { return nil }
         if code == 4409 { return ConnectCopy.busy }
         if http == nil && code <= 0 { return ConnectCopy.unreachableHere(place) }  // never answered: no upgrade, no close frame
         return ConnectCopy.failed(reason.isEmpty ? (http.map { "HTTP \($0)" } ?? "code \(code)") : reason)
     }
+
+    /// The Mac's close for a call it cannot start, with the reason to show (daemon.CALL_FAILED).
+    nonisolated static let failedCode = 4500
 
     /// A link that dropped is called back; a call the Mac's idle timer ended is not (nil: the Mac did not say).
     nonisolated static func redials(idleHangup: Bool?) -> Bool { idleHangup != true }

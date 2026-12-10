@@ -45,6 +45,8 @@ enum ConnectCopy {
     static func connecting(_ place: String) -> String { "Connecting to \(place)…" }
     static func micFailed(_ why: String) -> String { "The microphone could not start: \(why)" }
     static func failed(_ why: String) -> String { "The call did not connect\(why.isEmpty ? "" : ": " + why)." }
+    /// A dial the Mac did not answer within LinkMachine.dialTimeout: the page's CONNECT_COPY.unanswered.
+    static var unanswered: String { failed("Pointe did not answer in \(Int(LinkMachine.dialTimeout)) s") }
     /// From the phone, a Mac that does not answer and a Mac whose phone listener is off look the same: say both.
     static func unreachable(_ host: String) -> String {
         "Can't reach your Mac at \(host). Is Twingate or Tailscale on? Is the Mac awake?"
