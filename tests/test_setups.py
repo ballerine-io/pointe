@@ -412,8 +412,8 @@ def test_a_switch_that_stopped_pointe_and_failed_says_what_runs(state, monkeypat
         return restarted_old
 
     monkeypatch.setattr(setups, "_restart", restart)
-    monkeypatch.setattr(setups, "_running", lambda: running[0], raising=False)
-    monkeypatch.setattr(setups, "_start", start, raising=False)
+    monkeypatch.setattr(setups, "_running", lambda: running[0])
+    monkeypatch.setattr(setups, "_start", start)
     assert setups.main(["two", "--restart"]) == 1
     out = capsys.readouterr().out
     assert said in out and "keeps running as it was" not in out and "runs on Two keys now" not in out
@@ -423,7 +423,7 @@ def test_a_switch_that_stopped_pointe_and_failed_says_what_runs(state, monkeypat
 def test_a_switch_refused_before_the_stop_keeps_pointe_running_as_it_was(state, monkeypatch, capsys):
     (state / "config.json").write_text(json.dumps({"setup": "free"}))
     monkeypatch.setattr(setups, "_restart", lambda during_call=False: 1)  # a live call, or the new setup's key is refused
-    monkeypatch.setattr(setups, "_running", lambda: True, raising=False)
-    monkeypatch.setattr(setups, "_start", lambda: pytest.fail("Pointe still runs: nothing to start"), raising=False)
+    monkeypatch.setattr(setups, "_running", lambda: True)
+    monkeypatch.setattr(setups, "_start", lambda: pytest.fail("Pointe still runs: nothing to start"))
     assert setups.main(["two", "--restart"]) == 1
     assert "Not switched: Pointe keeps running as it was" in capsys.readouterr().out
