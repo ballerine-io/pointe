@@ -84,7 +84,9 @@ async def _show(page, stub, name: str) -> None:
 def sweep(name: str, width: int, dark: bool) -> dict:
     async def run():
         extra = SCREENS.get(name, (None, {}))[1]
-        stub, browser, page = await _open(width, dark, inbox_status(connected=bool(extra.get("connected"))))
+        s = inbox_status(connected=bool(extra.get("connected")))
+        s.update({k: extra[k] for k in ("keys",) if k in extra})  # what a Settings screen shows; the home stays the inbox's
+        stub, browser, page = await _open(width, dark, s)
         try:
             await _show(page, stub, name)
             contrast = await page.eval(P.CONTRAST)

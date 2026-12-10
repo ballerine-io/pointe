@@ -233,6 +233,13 @@ def _agent_replies() -> dict:
     return {"sessions": rows, "active": "mika", "mode": "session", "attention": replies, "talk": []}  # a new page: no conversation yet
 
 
+REFUSED_KEYS = {"line": "Setup: Free start. Every role is filled.", "setup": "free",
+                "keys": {"gemini": "in use", "openai": "optional", "anthropic": "refused", "soniox": "not used", "elevenlabs": "optional"},
+                "uses": {"gemini": ["brain", "reader", "checker", "ears", "mouth"]},
+                "setups": [{"id": "free", "name": "Free start", "short": "One Gemini key.", "pick_for": "trying Pointe at no cost",
+                            "cost": "$0 until the free quota ends", "keys": ["gemini"]},
+                           {"id": "voice-local", "name": "Voice stays on your Mac", "short": "One Anthropic key.",
+                            "pick_for": "confidential work", "cost": "about $0.40", "keys": ["soniox"]}]}
 SCREENS = {
     "home": (None, {}), "call": (LIVE, {"connected": True}), "inbox": (None, {"approval": True}),
     "no-voice": (None, {"no_voice": {"vendor": "gemini", "line": "Add a voice: pointe key gemini"}}),
@@ -242,6 +249,11 @@ SCREENS = {
     "meeting": ("openMeeting(); true", {}), "context": ("openCtx(); true", {}),
     "row": ("openRowSheet(status.sessions[0].name); true", {}), "more": ("document.getElementById('morebtn').click(); true", {}),
     "agent-replies": (None, _agent_replies()),
+    # a dropped call given up (LINK_GIVE_UP), and Model keys with a refused key, then asking before a switch ends the call
+    "gave-up": ("wantCall = false; callNote = CONNECT_COPY.gaveUpHere; showState(); true", {}),
+    "keys-refused": ("openSettings().then(() => settingsJump('g-keys')); true", {"keys": REFUSED_KEYS}),
+    "keys-ask": ("openSettings().then(() => { settingsJump('g-keys'); document.querySelector('#pref-setups .r button').click(); }); true",
+                 {"keys": REFUSED_KEYS, "connected": True}),
 }
 SECTIONS = ("g-voices", "g-keys", "g-alerts", "g-approvals", "g-briefings", "g-labs", "g-mic", "machines", "phone", "voicelock", "agents")
 CASES = ([(name, width, slow) for name in SCREENS for width in (1440, 390) for slow in (False, True)]
