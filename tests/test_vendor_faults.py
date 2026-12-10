@@ -519,3 +519,35 @@ def test_ears_whose_own_key_is_refused_while_they_come_back_stop_trying_and_say_
     assert ears.tries == tries, "no reconnect can fix a refused key"
     assert d.state.lost is None and d.current_problem() == vendors.refused_help("soniox")
     assert d.key_refused() == {"vendor": "soniox", "ears": True}
+
+
+# ---------- why a call ended or never started, in words: never Python's own text ----------
+
+@pytest.mark.parametrize("error", [
+    KeyError("'transcript_path'"),
+    AttributeError("'NoneType' object has no attribute 'push_frame'"),
+    RuntimeError("Task <Task pending name='Task-12' coro=<run_call() running at /Users/someone/pointe/daemon.py:14890>>"),
+])
+def test_an_unexpected_error_never_reaches_the_screen_word_for_word(d, monkeypatch, error):
+    """The handler wraps the whole call, so a crash mid-call read "The call did not connect: 'NoneType' object has no
+    attribute 'push_frame'", path and all."""
+    monkeypatch.setattr(vendors, "has", lambda v: True)
+    why = d._call_failed(error)
+    assert str(error).strip("'\"")[:12] not in why and "/Users" not in why
+    assert "pointe log" in why
+
+
+def test_pointes_own_reasons_and_a_network_failure_are_said(d, monkeypatch):
+    monkeypatch.setattr(vendors, "has", lambda v: True)
+    assert d._call_failed(SystemExit("CLAUDE_VOICE_EARS=cartesia: unknown vendor. Choose from: soniox")) == \
+        "CLAUDE_VOICE_EARS=cartesia: unknown vendor. Choose from: soniox"  # Pointe's own words for a setting
+    assert "network" in d._call_failed(ConnectionError("[Errno 61] Connect call failed ('api.soniox.com', 443)"))
+
+
+@pytest.mark.parametrize("phone, hello, device", [(True, {}, "the iPhone"), (False, {"device": "Mac"}, "the Mac app"),
+                                                  (False, {}, "a page")])
+def test_a_second_client_is_told_where_the_call_is(d, monkeypatch, phone, hello, device):
+    monkeypatch.setattr(d.state, "phone_socket", object() if phone else None)
+    monkeypatch.setattr(d.state, "call_socket", object())
+    monkeypatch.setattr(d.state, "call_client", SimpleNamespace(client=hello))
+    assert d._busy_reason() == f"a call is already up on {device}"
