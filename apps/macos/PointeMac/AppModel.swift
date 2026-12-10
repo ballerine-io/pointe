@@ -371,11 +371,21 @@ final class AppModel {
 
     var pageURL: URL { DaemonEndpoint(port: locator.paths.port, credential: .token("")).pageURL }
 
-    /// The page, opened the way `bin/voice-open` does, so the browser has its own key.
+    /// The page, opened the way `bin/voice-open` does, so the browser has its own key. A page that did not open says why.
     func openPage() {
         guard let plugin else { NSWorkspace.shared.open(pageURL); return }
         let locator = locator
-        Task.detached { try? await locator.openPage(plugin) }  // through the runner: started disclaimed
+        Task {
+            let opened: (ok: Bool, line: String)
+            do { opened = try await Task.detached { try await locator.openPage(plugin) }.value }  // through the runner: started disclaimed
+            catch { opened = (false, error.localizedDescription) }
+            guard !opened.ok else { return }
+            windows.activate()
+            let alert = NSAlert()
+            alert.messageText = MacCopy.pageNotOpened
+            alert.informativeText = opened.line
+            alert.runModal()
+        }
     }
 
     // MARK: installing Pointe (install.sh, built into the app)

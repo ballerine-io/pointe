@@ -269,6 +269,21 @@ struct Sandbox {
         #expect(locator.refusedKeys().isEmpty)
     }
 
+    /// Open the page failed in silence. It says the script's reason, and the script's python3 is the install's own: the
+    /// Mac's /usr/bin/python3, on a Mac without the developer tools, asks to install them instead of running.
+    @Test func openingThePageSaysWhyItFailedAndRunsOnPointesOwnPython() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let root = try box.plugin("src/pointe", version: "1.15.0")
+        try box.write("#!/bin/sh\n", to: "src/pointe/.venv/bin/python3")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.appendingPathComponent(".venv/bin/python3").path)
+        let plugin = try #require(PluginInstall(root: root))
+        let runner = FakeRunner()
+        runner.script = CommandResult(status: 1, errors: "voice-open: no browser opener found; open the page by hand\n")
+        let got = try await box.locator(runner, environment: ["PATH": "/usr/bin:/bin", "HOME": box.home.path]).openPage(plugin)
+        #expect(!got.ok && got.line == "voice-open: no browser opener found; open the page by hand")
+        #expect(runner.ran.last?.2?["PATH"]?.hasPrefix(root.appendingPathComponent(".venv/bin").path + ":") == true)
+    }
+
     /// pointe stop writes stop.requested before it stops Pointe, and a start removes it: a Pointe gone without it stopped
     /// by itself, and the app may start it again.
     @Test func aStopOnPurposeIsToldFromACrash() async throws {

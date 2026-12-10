@@ -254,9 +254,18 @@ public struct DaemonLocator: Sendable {
         return (result.status == 0, Self.lastLines(result.output.isEmpty ? result.errors : result.output, 1))
     }
 
-    /// The page in the browser, as `bin/voice-open` opens it: the browser then holds its own key.
-    public func openPage(_ plugin: PluginInstall) async throws {
-        _ = try await runner.run(plugin.root.appendingPathComponent("bin/voice-open"), [], environment: scriptEnvironment(), timeout: 30)
+    /// The page in the browser, as `bin/voice-open` opens it: the browser then holds its own key. Its `python3` (it reads
+    /// the default browser) is the install's own: /usr/bin/python3 on a Mac without the developer tools asks to install
+    /// them instead of running. Returns whether it worked, and why not.
+    @discardableResult
+    public func openPage(_ plugin: PluginInstall) async throws -> (ok: Bool, line: String) {
+        var env = scriptEnvironment()
+        let own = plugin.root.appendingPathComponent(".venv/bin")
+        if FileManager.default.isExecutableFile(atPath: own.appendingPathComponent("python3").path) {
+            env["PATH"] = own.path + ":" + (env["PATH"] ?? "")
+        }
+        let result = try await runner.run(plugin.root.appendingPathComponent("bin/voice-open"), [], environment: env, timeout: 30)
+        return (result.status == 0, Self.said(result, 1))
     }
 
     public func stop(_ plugin: PluginInstall) async throws {

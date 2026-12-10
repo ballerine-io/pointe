@@ -62,6 +62,7 @@ public enum MacCopy {
     public static let stoppedAgain = "Pointe stopped again. Show log says why; Start tries once more."
     public static let stoppedOnPurpose = "Pointe was stopped (pointe stop). Start it here when you want it."
     public static let showLog = "Show log"
+    public static let pageNotOpened = "The page did not open."
     /// The call's link to Pointe on this Mac stayed down: the call ends and the microphone is off.
     public static let loopbackGaveUp = "Pointe on this Mac did not come back in 30 seconds, so the call ended and the microphone is off. Press Connect to call again."
     /// A key, a setup or Restart while a call is up: Pointe restarts, which ends the call. Asked first, never done unasked.
