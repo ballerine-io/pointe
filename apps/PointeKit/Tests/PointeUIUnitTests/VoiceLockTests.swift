@@ -83,6 +83,7 @@ final class VoiceLockTests: XCTestCase {
                        "Voice lock can't check voices: the model is missing. Until it can, only a tap approves.")
         XCTAssertEqual(VoiceLockCopy.ignored(2), "2 ignored (not your voice)")
         XCTAssertEqual(VoiceLockCopy.enrolledOn("iPhone"), "Enrolled on: iPhone")
+        XCTAssertEqual(VoiceLockCopy.enrol, "Teach my voice", "the first call's invite and the page's Settings say teach for the same act")
         XCTAssertEqual(VoiceLockCopy.didntCount("too quiet"), "Didn't count: too quiet")
         XCTAssertEqual(VoiceLockCopy.percent(0.424), "42%")
         XCTAssertEqual(VoiceLockCopy.percent(1.3), "100%")

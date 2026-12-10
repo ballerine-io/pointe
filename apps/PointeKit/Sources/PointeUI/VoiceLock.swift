@@ -34,7 +34,7 @@ enum VoiceLockLevel: String, CaseIterable, Identifiable {
 enum VoiceLockCopy {
     static let title = "Voice lock"
     static let intro = "Pointe can learn your voice so other voices in the room can't approve or command. Your voiceprint stays on your Mac."
-    static let enrol = "Enrol my voice"
+    static let enrol = "Teach my voice"  // the invite's verb for the same act
     static let connectFirst = "Connect a call first: enrolment listens on the call."
     static let readAloud = "Read this line aloud"
     static let downloading = "Downloading the voice model (40 MB, once)…"
