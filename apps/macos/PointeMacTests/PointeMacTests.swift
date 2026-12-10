@@ -191,6 +191,7 @@ final class PointeMacTests: XCTestCase {
         XCTAssertEqual(AppModel.pluginLine(root: URL(fileURLWithPath: "/Users/mira/.pointe/0.12.6"), version: "0.12.6", home: home),
                        "version 0.12.6, in ~/.pointe/0.12.6")
         XCTAssertEqual(AppModel.pluginLine(root: URL(fileURLWithPath: "/opt/pointe"), version: "0.12.6", home: home), "version 0.12.6, in /opt/pointe")
+        XCTAssertEqual(AppModel.shortPath(URL(fileURLWithPath: "/Users/mira/code/pointe"), home: home), "~/code/pointe", "the folder Pointe runs from")
         let kit = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("../PointeKit/Sources/PointeUI").standardized
         let call = try String(contentsOf: kit.appendingPathComponent("CallView.swift"), encoding: .utf8)

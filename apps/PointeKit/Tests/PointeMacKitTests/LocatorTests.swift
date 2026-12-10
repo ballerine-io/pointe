@@ -284,6 +284,16 @@ struct Sandbox {
         #expect(runner.ran.last?.2?["PATH"]?.hasPrefix(root.appendingPathComponent(".venv/bin").path + ":") == true)
     }
 
+    /// The folder the running Pointe started from, as bin/voice-daemon records it (`daemon.root`, which pointe doctor reads
+    /// too): a checkout can run while the app would start the installed copy.
+    @Test func theRunningCopysFolderIsRead() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let locator = box.locator(FakeRunner())
+        #expect(locator.runningRoot() == nil)
+        try box.write("/Users/mira/code/pointe\n", to: ".claude-voice/daemon.root")
+        #expect(locator.runningRoot()?.path == "/Users/mira/code/pointe")
+    }
+
     /// pointe stop writes stop.requested before it stops Pointe, and a start removes it: a Pointe gone without it stopped
     /// by itself, and the app may start it again.
     @Test func aStopOnPurposeIsToldFromACrash() async throws {

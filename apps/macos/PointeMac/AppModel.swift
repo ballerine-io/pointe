@@ -361,10 +361,17 @@ final class AppModel {
 
     /// Settings' Plugin row: the copy this app starts and restarts, and where it is.
     static func pluginLine(root: URL, version: String, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> String {
-        let path = root.standardizedFileURL.path, mine = home.standardizedFileURL.path
-        let shown = path.hasPrefix(mine + "/") ? "~" + path.dropFirst(mine.count) : path
-        return "version \(version), in \(shown)"
+        "version \(version), in \(shortPath(root, home: home))"
     }
+
+    /// A folder as Settings says it: under the home folder with "~".
+    static func shortPath(_ url: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> String {
+        let path = url.standardizedFileURL.path, mine = home.standardizedFileURL.path
+        return path.hasPrefix(mine + "/") ? "~" + path.dropFirst(mine.count) : path
+    }
+
+    /// The folder the running Pointe started from: a checkout can run while the app would start the installed copy.
+    var runningFrom: String? { daemon == .running ? locator.runningRoot().map { Self.shortPath($0) } : nil }
 
     /// "Pointe on this Mac is 1.14.8; this app is 1.15.0", and how to bring the older side up; nil when they agree.
     var versionNote: (line: String, fix: String)? { VersionCheck.note(app: appVersion, daemon: session.daemonVersion) }

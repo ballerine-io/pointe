@@ -323,6 +323,14 @@ public struct DaemonLocator: Sendable {
         return json["setup"] as? String
     }
 
+    /// The folder the running Pointe started from (`daemon.root`, written by bin/voice-daemon at each start, removed at a
+    /// stop): nil when none is recorded.
+    public func runningRoot() -> URL? {
+        guard let text = try? String(contentsOf: paths.stateDir.appendingPathComponent("daemon.root"), encoding: .utf8) else { return nil }
+        let path = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return path.isEmpty ? nil : URL(fileURLWithPath: path)
+    }
+
     /// pointe stop wrote `stop.requested` (bin/voice-daemon) and no start has removed it: Pointe is down on purpose.
     public func stoppedOnPurpose() -> Bool {
         FileManager.default.fileExists(atPath: paths.stateDir.appendingPathComponent("stop.requested").path)

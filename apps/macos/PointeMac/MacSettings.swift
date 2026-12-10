@@ -59,6 +59,10 @@ struct MacSettingsSections: View {
                     .multilineTextAlignment(.trailing).textSelection(.enabled)
             }
             .accessibilityIdentifier("settings.plugin")
+            if let from = model.runningFrom {
+                LabeledContent("Runs from") { Text(from).multilineTextAlignment(.trailing).textSelection(.enabled) }
+                    .accessibilityIdentifier("settings.runsFrom")
+            }
             if let note = model.versionNote {
                 Text("\(note.line) \(note.fix)").font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent).textSelection(.enabled)
             }
