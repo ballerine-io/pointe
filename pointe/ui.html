@@ -1407,18 +1407,18 @@
     </div>
     <div class="sbody">
       <nav class="snav" id="set-nav" aria-label="Settings sections">
+        <button type="button" data-section="g-mic" onclick="settingsJump('g-mic')">Microphone</button>
+        <button type="button" data-section="g-keys" onclick="settingsJump('g-keys')">Model keys</button>
+        <button type="button" data-section="phone" onclick="settingsJump('phone')">Phone</button>
+        <button type="button" data-section="g-voices" onclick="settingsJump('g-voices')">Voices</button>
         <button type="button" data-section="voicelock" onclick="settingsJump('voicelock')">Voice lock</button>
         <button type="button" data-section="machines" onclick="settingsJump('machines')">Machines</button>
         <button type="button" data-section="agents" onclick="settingsJump('agents')">Agents</button>
-        <button type="button" data-section="g-voices" onclick="settingsJump('g-voices')">Voices</button>
-        <button type="button" data-section="phone" onclick="settingsJump('phone')">Phone</button>
         <button type="button" data-section="g-dictionary" onclick="settingsJump('g-dictionary')">Dictionary</button>
         <button type="button" data-section="g-briefings" onclick="settingsJump('g-briefings')">Briefings</button>
         <button type="button" data-section="g-meetings" onclick="settingsJump('g-meetings')">Meetings</button>
         <button type="button" data-section="g-local" onclick="settingsJump('g-local')">Local mode</button>
-        <button type="button" data-section="g-keys" onclick="settingsJump('g-keys')">Model keys</button>
         <button type="button" data-section="g-show" onclick="settingsJump('g-show')">Show while it says</button>
-        <button type="button" data-section="g-mic" onclick="settingsJump('g-mic')">Microphone</button>
         <button type="button" data-section="g-turns" onclick="settingsJump('g-turns')">Turn taking</button>
         <button type="button" data-section="g-newsessions" onclick="settingsJump('g-newsessions')">New sessions</button>
         <button type="button" data-section="g-conflicts" onclick="settingsJump('g-conflicts')">Conflict alarm</button>
@@ -1430,6 +1430,105 @@
         <button type="button" data-section="g-about" onclick="settingsJump('g-about')">About</button>
       </nav>
       <div class="spanel" id="set-panel">
+        <section class="group" id="g-mic">
+          <h3>Microphone</h3>
+          <div class="card">
+            <label class="field">Microphone<select id="pref-mic" onchange="$('pref-mic-hint').hidden = this.value !== 'addressed'"><option value="always">Always on</option><option value="addressed">Only when I say Pointe</option><option value="ptt">Push to talk</option></select></label>
+            <div class="note" id="pref-mic-hint" hidden></div>
+            <label class="field">Talk button<select id="pref-style"><option value="hold">Hold to talk</option><option value="tap">Tap to talk</option></select></label>
+            <div class="field">Talk key<button type="button" id="pref-key" onclick="captureKey()"></button></div>
+          </div>
+          <div class="note foot">In push to talk, nothing you say leaves this Mac unless you press the key or the mic button (hold it, or tap to start and
+            tap again to send: this browser's choice), except
+            during a meeting you started: the room is heard for its notes, and talking to Pointe still needs the hold. Caps Lock
+            turns talking on and off (a toggle: a browser cannot see it held). Keys work only while this tab is focused; for any
+            app, bind the shortcut below.</div>
+          <div class="card" id="pref-talk">
+            <div class="field">System-wide shortcut<button type="button" id="pref-talk-copy" onclick="copyTalkCommand()">Copy command</button></div>
+            <div class="note" id="pref-talk-cmd"></div>
+            <div class="help">Talk from any app, with this page in the background: press once to talk, again to stop. In the Shortcuts
+              app, make a new shortcut; add the action <b>Run Shell Script</b> and paste the command; open its details (ⓘ) and
+              <b>Add Keyboard Shortcut</b>, for example ⌃⌥Space. The same 90 s limit as Caps Lock applies, and the call must be up
+              (the page or the iPhone app). For hold to talk from any app, a tool such as Raycast, Hammerspoon or BetterTouchTool runs
+              the command with <b>on</b> on key down and <b>off</b> on key up.</div>
+          </div>
+        </section>
+        <section class="group" id="g-keys">
+          <h3>Model keys</h3>
+          <div class="card"><div class="note" id="pref-keys-line"></div><div id="pref-keys"></div></div>
+          <div class="note foot" id="pref-setups-h"></div>
+          <div class="card"><div id="pref-setups"></div></div>
+          <div class="note foot"><b id="pref-keys-title"></b> <span id="pref-keys-need"></span></div>
+          <div class="note foot" id="pref-keys-sub"></div>
+          <div class="note foot" id="pref-keys-how"></div>
+        </section>
+        <section id="phone" class="group" aria-labelledby="ph-h">
+          <h3 id="ph-h">Phone</h3>
+          <div class="card">
+            <ul class="mlist" id="ph-list" aria-label="Paired phones"></ul>
+            <div class="ok" id="ph-done" role="status"></div>
+            <div id="ph-pick" hidden>
+              <div class="help">How should your phone reach this Mac?</div>
+              <div class="proutes" id="ph-routes" role="radiogroup" aria-label="How the phone reaches this Mac"></div>
+              <form id="ph-hostform" onsubmit="event.preventDefault(); phoneRoutes($('ph-host').value)">
+                <input id="ph-host" aria-label="A network name you set up" placeholder="Or a name you set up (Twingate, a VPN)" autocomplete="off" spellcheck="false">
+                <button type="submit" id="ph-check">Check</button>
+              </form>
+              <div class="note" id="ph-advice" role="alert"></div>
+              <div class="note" id="ph-cert"></div>
+              <div class="row" style="justify-content:flex-start">
+                <button class="go" type="button" id="ph-show" onclick="phoneCode()">Show the code</button>
+                <button type="button" onclick="phonePickDone()">Cancel</button>
+              </div>
+            </div>
+            <div id="ph-qr" hidden>
+              <div class="help">Scan it in the Pointe app on your iPhone.</div>
+              <div id="ph-route-check" role="status" hidden></div>
+              <div class="qrtile"><div id="ph-svg" role="img" aria-label="Pairing code"></div></div>
+              <div id="ph-fp" class="help" dir="ltr"></div>
+              <div id="ph-left" role="timer"></div>
+              <div class="row">
+                <button type="button" id="ph-copy" onclick="phoneCopyLink()">Can't scan? Copy the link</button>
+                <button type="button" id="ph-cancel" onclick="phoneCancel()">Cancel</button>
+              </div>
+              <div id="ph-link" class="sr" dir="ltr"></div>
+            </div>
+            <div class="row" style="justify-content:flex-start" id="ph-actions">
+              <button type="button" class="go" id="ph-connect" onclick="phoneConnect()">Connect your phone</button>
+              <button type="button" id="ph-unpair" onclick="phoneUnpair('all')" hidden>Unpair all</button>
+            </div>
+            <div class="note" id="ph-rule"></div>
+            <div class="err" id="ph-err" role="alert"></div>
+          </div>
+          <div class="note foot" id="ph-foot" hidden>The code works once and expires in 5 minutes; the phone's key never leaves this Mac.</div>
+          <div class="note foot">The Pointe iPhone app calls into your sessions wherever your phone can reach this Mac. No app on the phone yet? Use its browser: in a terminal on this Mac, <b>pointe pair link</b> prints an address to open there.</div>
+        </section>
+        <section class="group" id="g-voices" aria-labelledby="voices-h">
+          <h3 id="voices-h">Voices</h3>
+          <div class="note" id="voices-lede"></div>
+          <div class="card">
+            <div class="vlabel" id="voices-choosing"></div>
+            <div id="voices-who" role="tablist" aria-labelledby="voices-choosing"></div>
+            <div id="voices-line"><span id="voices-sample" dir="auto"></span><button type="button" id="voices-edit"></button></div>
+            <div id="voices-filters">
+              <input id="voices-search" type="search" autocomplete="off" hidden>
+              <button type="button" class="vf" id="voices-f-he" aria-pressed="false"></button>
+              <button type="button" class="vf" id="voices-f-fav" aria-pressed="false"></button>
+              <button type="button" class="vf" id="voices-f-free" aria-pressed="false"></button>
+            </div>
+            <div class="note" id="voices-greyed" role="status" hidden></div>
+            <ul id="voices-list" aria-label="Voices"></ul>
+            <div class="row"><button type="button" id="voices-all" hidden></button></div>
+            <div class="err" id="voices-err" role="alert"></div>
+            <div id="voices-alike"></div>
+          </div>
+          <div class="note foot" id="voices-preview-note"></div>
+          <div class="vlabel" id="voices-features-h"></div>
+          <div class="card"><ul id="voices-features"></ul></div>
+          <div class="vlabel" id="voices-vendors-h"></div>
+          <div class="card"><table id="voices-vendors"></table><div class="ok" id="voices-next" role="status"></div></div>
+          <div class="note foot" id="voices-vendors-hint"></div>
+        </section>
         <section id="voicelock" class="group" aria-labelledby="vl-h" hidden>
           <h3 id="vl-h">Voice lock</h3>
           <div class="card">
@@ -1561,73 +1660,6 @@
             it is done, and wait in "what needs me" if you are busy. OpenClaw: the gateway token. Hermes: the API server key. The
             credential goes to this Mac's Keychain and is never shown again.</div>
         </section>
-        <section class="group" id="g-voices" aria-labelledby="voices-h">
-          <h3 id="voices-h">Voices</h3>
-          <div class="note" id="voices-lede"></div>
-          <div class="card">
-            <div class="vlabel" id="voices-choosing"></div>
-            <div id="voices-who" role="tablist" aria-labelledby="voices-choosing"></div>
-            <div id="voices-line"><span id="voices-sample" dir="auto"></span><button type="button" id="voices-edit"></button></div>
-            <div id="voices-filters">
-              <input id="voices-search" type="search" autocomplete="off" hidden>
-              <button type="button" class="vf" id="voices-f-he" aria-pressed="false"></button>
-              <button type="button" class="vf" id="voices-f-fav" aria-pressed="false"></button>
-              <button type="button" class="vf" id="voices-f-free" aria-pressed="false"></button>
-            </div>
-            <div class="note" id="voices-greyed" role="status" hidden></div>
-            <ul id="voices-list" aria-label="Voices"></ul>
-            <div class="row"><button type="button" id="voices-all" hidden></button></div>
-            <div class="err" id="voices-err" role="alert"></div>
-            <div id="voices-alike"></div>
-          </div>
-          <div class="note foot" id="voices-preview-note"></div>
-          <div class="vlabel" id="voices-features-h"></div>
-          <div class="card"><ul id="voices-features"></ul></div>
-          <div class="vlabel" id="voices-vendors-h"></div>
-          <div class="card"><table id="voices-vendors"></table><div class="ok" id="voices-next" role="status"></div></div>
-          <div class="note foot" id="voices-vendors-hint"></div>
-        </section>
-        <section id="phone" class="group" aria-labelledby="ph-h">
-          <h3 id="ph-h">Phone</h3>
-          <div class="card">
-            <ul class="mlist" id="ph-list" aria-label="Paired phones"></ul>
-            <div class="ok" id="ph-done" role="status"></div>
-            <div id="ph-pick" hidden>
-              <div class="help">How should your phone reach this Mac?</div>
-              <div class="proutes" id="ph-routes" role="radiogroup" aria-label="How the phone reaches this Mac"></div>
-              <form id="ph-hostform" onsubmit="event.preventDefault(); phoneRoutes($('ph-host').value)">
-                <input id="ph-host" aria-label="A network name you set up" placeholder="Or a name you set up (Twingate, a VPN)" autocomplete="off" spellcheck="false">
-                <button type="submit" id="ph-check">Check</button>
-              </form>
-              <div class="note" id="ph-advice" role="alert"></div>
-              <div class="note" id="ph-cert"></div>
-              <div class="row" style="justify-content:flex-start">
-                <button class="go" type="button" id="ph-show" onclick="phoneCode()">Show the code</button>
-                <button type="button" onclick="phonePickDone()">Cancel</button>
-              </div>
-            </div>
-            <div id="ph-qr" hidden>
-              <div class="help">Scan it in the Pointe app on your iPhone.</div>
-              <div id="ph-route-check" role="status" hidden></div>
-              <div class="qrtile"><div id="ph-svg" role="img" aria-label="Pairing code"></div></div>
-              <div id="ph-fp" class="help" dir="ltr"></div>
-              <div id="ph-left" role="timer"></div>
-              <div class="row">
-                <button type="button" id="ph-copy" onclick="phoneCopyLink()">Can't scan? Copy the link</button>
-                <button type="button" id="ph-cancel" onclick="phoneCancel()">Cancel</button>
-              </div>
-              <div id="ph-link" class="sr" dir="ltr"></div>
-            </div>
-            <div class="row" style="justify-content:flex-start" id="ph-actions">
-              <button type="button" class="go" id="ph-connect" onclick="phoneConnect()">Connect your phone</button>
-              <button type="button" id="ph-unpair" onclick="phoneUnpair('all')" hidden>Unpair all</button>
-            </div>
-            <div class="note" id="ph-rule"></div>
-            <div class="err" id="ph-err" role="alert"></div>
-          </div>
-          <div class="note foot" id="ph-foot" hidden>The code works once and expires in 5 minutes; the phone's key never leaves this Mac.</div>
-          <div class="note foot">The Pointe iPhone app calls into your sessions wherever your phone can reach this Mac. No app on the phone yet? Use its browser: in a terminal on this Mac, <b>pointe pair link</b> prints an address to open there.</div>
-        </section>
         <section class="group" id="g-dictionary">
           <h3>Dictionary</h3>
           <div class="card"><button type="button" class="r nav" id="dict-open" onclick="openDictionary()">Dictionary…</button></div>
@@ -1659,43 +1691,11 @@
           <h3>Local mode</h3>
           <div class="card"><div class="note" id="pref-local"></div></div>
         </section>
-        <section class="group" id="g-keys">
-          <h3>Model keys</h3>
-          <div class="card"><div class="note" id="pref-keys-line"></div><div id="pref-keys"></div></div>
-          <div class="note foot" id="pref-setups-h"></div>
-          <div class="card"><div id="pref-setups"></div></div>
-          <div class="note foot"><b id="pref-keys-title"></b> <span id="pref-keys-need"></span></div>
-          <div class="note foot" id="pref-keys-sub"></div>
-          <div class="note foot" id="pref-keys-how"></div>
-        </section>
         <section class="group" id="g-show">
           <h3>Show while it says</h3>
           <div class="card"><label class="tick"><input type="checkbox" id="pref-showphone"> Also show on the phone</label></div>
           <div class="note foot">Show the files and test output the voice talks about. On this Mac it is always on; the pane can be
             folded away for screen sharing. Code stays on your Mac unless you turn this on for the phone.</div>
-        </section>
-        <section class="group" id="g-mic">
-          <h3>Microphone</h3>
-          <div class="card">
-            <label class="field">Microphone<select id="pref-mic" onchange="$('pref-mic-hint').hidden = this.value !== 'addressed'"><option value="always">Always on</option><option value="addressed">Only when I say Pointe</option><option value="ptt">Push to talk</option></select></label>
-            <div class="note" id="pref-mic-hint" hidden></div>
-            <label class="field">Talk button<select id="pref-style"><option value="hold">Hold to talk</option><option value="tap">Tap to talk</option></select></label>
-            <div class="field">Talk key<button type="button" id="pref-key" onclick="captureKey()"></button></div>
-          </div>
-          <div class="note foot">In push to talk, nothing you say leaves this Mac unless you press the key or the mic button (hold it, or tap to start and
-            tap again to send: this browser's choice), except
-            during a meeting you started: the room is heard for its notes, and talking to Pointe still needs the hold. Caps Lock
-            turns talking on and off (a toggle: a browser cannot see it held). Keys work only while this tab is focused; for any
-            app, bind the shortcut below.</div>
-          <div class="card" id="pref-talk">
-            <div class="field">System-wide shortcut<button type="button" id="pref-talk-copy" onclick="copyTalkCommand()">Copy command</button></div>
-            <div class="note" id="pref-talk-cmd"></div>
-            <div class="help">Talk from any app, with this page in the background: press once to talk, again to stop. In the Shortcuts
-              app, make a new shortcut; add the action <b>Run Shell Script</b> and paste the command; open its details (ⓘ) and
-              <b>Add Keyboard Shortcut</b>, for example ⌃⌥Space. The same 90 s limit as Caps Lock applies, and the call must be up
-              (the page or the iPhone app). For hold to talk from any app, a tool such as Raycast, Hammerspoon or BetterTouchTool runs
-              the command with <b>on</b> on key down and <b>off</b> on key up.</div>
-          </div>
         </section>
         <section class="group" id="g-turns">
           <h3>Turn taking</h3>

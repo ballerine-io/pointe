@@ -2189,6 +2189,28 @@
   },
   "page": {
    "settings": {
+    "Microphone": [
+     "Microphone",
+     "Talk button",
+     "Talk key",
+     "System-wide shortcut",
+     "Always on",
+     "Only when I say Pointe",
+     "Push to talk",
+     "Hold to talk",
+     "Tap to talk",
+     "Copy command"
+    ],
+    "Model keys": [],
+    "Phone": [
+     "Check",
+     "Show the code",
+     "Cancel",
+     "Can't scan? Copy the link",
+     "Connect your phone",
+     "Unpair all"
+    ],
+    "Voices": [],
     "Voice lock": [
      "Cancel",
      "Enrol my voice",
@@ -2211,15 +2233,6 @@
      "Address",
      "Token or key",
      "Agent (optional)"
-    ],
-    "Voices": [],
-    "Phone": [
-     "Check",
-     "Show the code",
-     "Cancel",
-     "Can't scan? Copy the link",
-     "Connect your phone",
-     "Unpair all"
     ],
     "Dictionary": [
      "Dictionary…"
@@ -2247,21 +2260,8 @@
      "Ask again before the next meeting"
     ],
     "Local mode": [],
-    "Model keys": [],
     "Show while it says": [
      "Also show on the phone"
-    ],
-    "Microphone": [
-     "Microphone",
-     "Talk button",
-     "Talk key",
-     "System-wide shortcut",
-     "Always on",
-     "Only when I say Pointe",
-     "Push to talk",
-     "Hold to talk",
-     "Tap to talk",
-     "Copy command"
     ],
     "Turn taking": [
      "Wait before answering",
