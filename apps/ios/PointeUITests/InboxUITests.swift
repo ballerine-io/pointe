@@ -111,8 +111,9 @@ final class InboxUITests: XCTestCase {
     }
 
     /// Notifications are off until turned on: the empty inbox says so, and its button opens Settings, Notifications.
+    /// Off is pinned at launch: an earlier test in the same simulator may have turned them on.
     func testNothingWaitingSaysWhereNewsWillCome() {
-        launch("inboxEmpty")
+        launch("inboxEmpty", more: ["-pointe.alerts", "NO"])
         let empty = any("inboxEmpty")
         XCTAssertTrue(empty.waitForExistence(timeout: 5))
         XCTAssertTrue(empty.label.contains("Nothing needs you.") && empty.label.contains("Pointe will tell you here. Notifications are off."),
@@ -123,7 +124,7 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(turnOn.exists, "the way to turn them on")
         turnOn.tap()
         XCTAssertTrue(any("alertsPhone").waitForExistence(timeout: 5), "Settings, Notifications")
-        launch("inboxEmpty", dark: true)
+        launch("inboxEmpty", dark: true, more: ["-pointe.alerts", "NO"])
         XCTAssertTrue(any("inboxEmpty").waitForExistence(timeout: 5))
         shot("inbox-empty-dark")
     }
