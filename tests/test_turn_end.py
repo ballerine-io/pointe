@@ -132,14 +132,15 @@ def test_where_the_record_writes_turn_duration_end_turn_alone_is_not_the_end(tmp
 
 def test_with_no_turn_duration_end_turn_is_the_end_after_a_short_wait(tmp_path, fast):
     s, path = _session(tmp_path)
-    fed, ends = asyncio.run(_follow(s, path, [user("go"), end("m1", "Done.")], settle_after=0.4))
+    fed, ends = asyncio.run(_follow(s, path, [user("go"), end("m1", "Done.")], settle_after=0.4,
+                                    until=lambda fed, ends: ends))
     assert [r.rsplit(sessions.FINAL_MARK, 1)[-1] for r in _finished(fed)] == ["Done."] and len(ends) == 1
 
 
 def test_with_no_turn_duration_a_stop_hook_inside_the_wait_still_gives_one_report(tmp_path, fast):
     s, path = _session(tmp_path)
     steps = [user("go"), end("m1", "Docs updated."), feedback("update the changelog"), end("m2", "Changelog updated.")]
-    fed, ends = asyncio.run(_follow(s, path, steps, settle_after=0.4))
+    fed, ends = asyncio.run(_follow(s, path, steps, settle_after=0.4, until=lambda fed, ends: ends))
     [report] = _finished(fed)
     assert report.endswith("Changelog updated.") and len(ends) == 1
 
