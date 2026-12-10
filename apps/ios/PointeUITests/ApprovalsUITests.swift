@@ -43,7 +43,10 @@ final class ApprovalsUITests: XCTestCase {
         for dark in [false, true] {
             launch(["-sheet", "approvals"], dark: dark)
             XCTAssertTrue(row("p5").waitForExistence(timeout: 15))
-            XCTAssertTrue(row("p5").label.hasPrefix("Approved by voice, harbor, 21 Nov, 08:00, Bash"), row("p5").label)
+            // The time follows the device's 12- or 24-hour setting (ApprovalsCopy.when): "08:00" or "8:00 AM".
+            let when = ["Approved by voice, harbor, 21 Nov, 08:00, Bash", "Approved by voice, harbor, 21 Nov, 8:00\u{202F}AM, Bash",
+                        "Approved by voice, harbor, 21 Nov, 8:00 AM, Bash"]
+            XCTAssertTrue(when.contains { row("p5").label.hasPrefix($0) }, row("p5").label)
             XCTAssertTrue(row("p5").label.hasSuffix("Voice lock commands: score 0.64"), row("p5").label)
             XCTAssertTrue(row("p4").label.hasSuffix("Voice lock off: the voice was not checked"), row("p4").label)
             XCTAssertTrue(row("p3").label.hasPrefix("Approved from a notification, docs on devbox"), row("p3").label)
