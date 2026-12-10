@@ -381,3 +381,35 @@ def test_through_the_door_the_browser_pairing_cookie_opens_no_phone_route(tmp_pa
     monkeypatch.setattr(remote, "DOOR_PORT", 443)  # now the same requests come through the door
     assert client.get("/voice/status", headers=cookie).status_code == 403
     assert client.post("/voice/approve", headers=cookie, json={}).status_code == 403
+
+
+def test_through_the_door_the_node_challenge_names_nothing_and_has_its_own_allowance(world, monkeypatch):
+    hub, host, registry, clock, mono, state = world
+    monkeypatch.setattr(remote, "DOOR_PORT", 7999)
+
+    async def scenario():
+        entry = paired(hub, "devbox")
+        fake = FakeNode(hub, entry)
+        fake.pipe.scope = {"server": ("127.0.0.1", 7999)}  # it came through the door
+        fake.task = asyncio.create_task(hub.serve(fake.pipe))
+        challenge = await fake.recv("challenge")
+        assert challenge["hub"]["name"] == "" and "version" not in challenge, "a stranger learns no name or version"
+        await fake.pipe.close()
+        hub._waiting[hub_nodes.DOOR] = hub_nodes.MAX_WAITING_PER_ADDRESS  # eight silent sockets through the relay
+        loopback = FakeNode(hub, entry)
+        assert (await loopback.connect())["t"] == "welcome", "a connector on loopback is not held up by them"
+        await loopback.drop()
+
+    run(scenario())
+
+
+def test_wrong_codes_through_the_door_are_counted_as_the_relays_not_loopbacks(tmp_path, monkeypatch):
+    phones = phone_pairing.Phones(tmp_path, clock=Clock())
+    link = phone_pairing.PhoneLink(tmp_path, phones)
+    app = FastAPI()
+    phone_pairing.install(app, link, page_key="p", listener=None)
+    monkeypatch.setattr(remote, "DOOR_PORT", 80)
+    link.invites.make()
+    client = TestClient(app)
+    assert client.post("/voice/phone/pair", json={"code": "AAAA-AAAA"}).status_code == 403
+    assert link.invites.guessers == {hub_nodes.DOOR: 1}

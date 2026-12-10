@@ -51,6 +51,10 @@ HELLO_WAIT_SECS = 10.0
 # holds one for a round trip; every node behind one connector shares its address (127.0.0.1), so the share is not one.
 MAX_WAITING_PER_ADDRESS = 8
 MAX_WAITING = 32
+# Through the door every machine arrives from the hub's own loopback (the relay link), so one address is everyone:
+# they share a larger allowance of their own, and the relay bounds each real address (relay_server.Limits.per_source).
+DOOR = "the relay"
+MAX_WAITING_THROUGH_DOOR = 24
 REFUSED_LOG_SECS = 60.0  # a refused link is logged once per address in this: refusing takes no secret, so no bound
 STALE_PROBE_SECS = 3.0  # a new connection with a key already linked: the old link must answer a ping within this
 MAX_MIRROR_BYTES_PER_NODE = 4 << 30  # every mirror of one node together; past it, entries are counted, not written
@@ -982,14 +986,16 @@ class Hub:
 
     async def serve(self, ws) -> None:
         """The /voice/node WebSocket: a nonce, the node's HMAC over it, then frames until the link drops."""
-        address = _peer(ws)
-        if sum(self._waiting.values()) >= MAX_WAITING or self._waiting.get(address, 0) >= MAX_WAITING_PER_ADDRESS:
+        door = _on_door(ws)
+        address = DOOR if door else _peer(ws)
+        cap = MAX_WAITING_THROUGH_DOOR if door else MAX_WAITING_PER_ADDRESS
+        if sum(self._waiting.values()) >= MAX_WAITING or self._waiting.get(address, 0) >= cap:
             if self._tell_refusal(address):
                 logger.warning(f"node link from {address or 'loopback'} refused before its hello: too many are waiting")
             return await _close(ws, 1013, "too many connections waiting")  # before accept: the node backs off, retries
         self._waiting[address] = self._waiting.get(address, 0) + 1
         try:
-            proven = await self._hello(ws, address)
+            proven = await self._hello(ws, address, door)
         finally:
             self._waiting[address] -= 1
             if not self._waiting[address]:
@@ -1006,12 +1012,15 @@ class Hub:
         self._refusals_told[address] = now
         return True
 
-    async def _hello(self, ws, address: str) -> tuple[dict, dict] | None:
-        """The challenge and the node's answer: (its pairing, its hello), or None once the socket is closed."""
+    async def _hello(self, ws, address: str, door: bool = False) -> tuple[dict, dict] | None:
+        """The challenge and the node's answer: (its pairing, its hello), or None once the socket is closed. Through the
+        door the challenge names nothing: anyone can open this socket there, so this computer's name and Pointe's
+        version wait until a key is proven (the node keeps the name it paired with)."""
         await ws.accept()
         nonce = nodelink.new_nonce()
-        await ws.send_text(encode("challenge", nonce=nonce, hub={"id": self.nodes.hub_id, "name": _here(self.state_dir)},
-                                  protocol=nodelink.PROTOCOL, protocol_min=nodelink.MIN_PROTOCOL, version=skew.version()))
+        await ws.send_text(encode("challenge", nonce=nonce, hub={"id": self.nodes.hub_id, "name": "" if door else _here(self.state_dir)},
+                                  protocol=nodelink.PROTOCOL, protocol_min=nodelink.MIN_PROTOCOL,
+                                  **({} if door else {"version": skew.version()})))
         try:
             hello = decode(await asyncio.wait_for(ws.receive_text(), HELLO_WAIT_SECS), NODE_FRAMES)
         except Exception:  # silence, or it went
@@ -1025,7 +1034,8 @@ class Hub:
             # No protocol both speak: said to the node in the close, and on this side with the machine, by name, when
             # the hello is from the machine it claims to be (its key answers the nonce as every protocol has).
             older = hello["protocol"] < nodelink.MIN_PROTOCOL
-            if paired is not None and nodelink.check(paired["key"], nonce, self.nodes.hub_id, hello["auth"]):
+            if (paired is not None and not paired.get("waiting")  # one not allowed yet puts no notice on this hub
+                    and nodelink.check(paired["key"], nonce, self.nodes.hub_id, hello["auth"])):
                 self._skewed(paired, _cut(hello["node"]["version"], 20), older)
             return await _close(ws, nodelink.CLOSE_TOO_OLD, nodelink.too_old(
                 "host", nodelink.MIN_PROTOCOL, hello["protocol"]) if older else nodelink.too_old(
@@ -1300,6 +1310,13 @@ class Hub:
         self.mirrors.prune(self._clock(), live)
 
 
+def _on_door(ws) -> bool:
+    from door import on_door
+
+    scope = getattr(ws, "scope", None)
+    return isinstance(scope, dict) and on_door(scope)
+
+
 def _peer(ws) -> str:
     client = getattr(ws, "client", None)
     return str(getattr(client, "host", "") or "")
@@ -1350,7 +1367,9 @@ def install(app, hub: Hub, link: Callable[[str], str] | None = None) -> None:
         body = await pairing_body(request)
         if body is None:
             return PlainTextResponse("too large", status_code=413)
-        status, answer = hub.pair(body, request.client.host if request.client else "", door=on_door(request.scope))
+        door = on_door(request.scope)  # every client of the relay arrives from loopback: one bucket, said as the relay
+        address = DOOR if door else request.client.host if request.client else ""
+        status, answer = hub.pair(body, address, door=door)
         return JSONResponse(answer) if status == 200 else PlainTextResponse(answer, status_code=status)
 
     def owner(request: Request) -> bool:

@@ -313,7 +313,9 @@ def install(app, link: PhoneLink, page_key: str, listener,
         body = await hub_nodes.pairing_body(request)
         if body is None:
             return PlainTextResponse("too large", status_code=413)
-        status, answer = link.redeem(body, request.client.host if request.client else "", door=on_door(request.scope))
+        door = on_door(request.scope)  # every client of the relay arrives from loopback: one bucket, said as the relay
+        address = hub_nodes.DOOR if door else request.client.host if request.client else ""
+        status, answer = link.redeem(body, address, door=door)
         return JSONResponse(answer) if status == 200 else PlainTextResponse(answer, status_code=status)
 
     @app.get("/voice/phone/routes")
