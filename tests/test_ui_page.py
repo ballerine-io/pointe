@@ -187,7 +187,7 @@ def test_settings_reopens_at_the_top_with_the_first_section_marked():
         return {jumped, reopened: {top: document.getElementById('set-panel').scrollTop, marked: marked()}};
     })()"""))
     assert got["jumped"]["top"] > 0 and got["jumped"]["marked"] == "phone"
-    assert got["reopened"] == {"top": 0, "marked": "voicelock"}
+    assert got["reopened"] == {"top": 0, "marked": "g-mic"}
 
 
 @pytest.mark.skipif(sys.platform == "linux", reason="headless Chrome on Linux lists no microphone")

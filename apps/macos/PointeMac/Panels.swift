@@ -43,6 +43,18 @@ struct MainWindow: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.horizontal, 18)
                 }
+                if let note = model.windowNote {  // why an answer or a switch from the menu bar's inbox did not happen
+                    HStack(spacing: 10) {
+                        Label(note, systemImage: "exclamationmark.circle").textSelection(.enabled)
+                        Button(KeepRunning.Copy.ok) { model.dismissWindowNote() }.accessibilityIdentifier("windowNote.ok")
+                    }
+                    .font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent)
+                    .padding(.vertical, 6)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("windowNote")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 18)
+                }
                 if model.ready, let stopped = model.stoppedNote {  // Pointe ran here and is down: what happened, and the way back
                     HStack(spacing: 10) {
                         Label(stopped, systemImage: "exclamationmark.triangle").textSelection(.enabled)

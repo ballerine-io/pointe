@@ -286,6 +286,19 @@ def test_sim_builds_unsigned_for_the_newest_iphone_simulator_and_opens_it(rig):
     assert "iPhone 18 Pro (iOS 27.2)" in got.stdout
 
 
+def test_an_iphone_build_from_a_checkout_names_its_commit_too(rig):
+    """The iPhone app read a checkout's build as the release: its build number was never stamped. Both builds of it, the
+    Simulator's and the iPhone's, carry "<n>.dev.<sha7>" with the iPhone project's own <n>, as the Mac's does."""
+    sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True).stdout.strip()
+    number = apps.project_build_number(project=apps.IOS_PROJECT)
+    assert rig.run("ios", "--sim", FAKE_IDENTITIES="find_identity_none.txt").returncode == 0
+    assert rig.run("ios", "--no-launch", "--team", TEAM).returncode == 0
+    for build in rig.builds():
+        assert setting(build, "CURRENT_PROJECT_VERSION") == f"{number}.dev.{sha}", build
+        assert setting(build, "MARKETING_VERSION") is None
+    assert number != apps.project_build_number(), "the iPhone's own number, not the Mac's"
+
+
 def test_sim_without_an_iphone_simulator_says_where_to_get_one(rig):
     (rig.tmp / "none.json").write_text('{"devices": {}}')
     got = rig.run("ios", "--sim", FAKE_SIMULATORS=str(rig.tmp / "none.json"))

@@ -265,6 +265,7 @@ def _voice_open(tmp_path, no_voice: str | None, opener: str = "works", args: tup
     for folder in (bin_, fake, state):
         folder.mkdir()
     shutil.copy(ROOT / "bin" / "voice-open", bin_ / "voice-open")
+    shutil.copy(ROOT / "bin" / "pointe-python", bin_ / "pointe-python")
     (bin_ / "voice-ours").write_text("#!/bin/bash\nexit 0\n")
     for name in ("open", "xdg-open") if opener == "works" else ():
         (fake / name).write_text(f'#!/bin/bash\necho "$@" >> {tmp_path / "opened"}\n')

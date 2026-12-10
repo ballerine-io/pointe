@@ -263,3 +263,159 @@ def test_sound_the_browser_stopped_during_a_call_is_said_and_a_tap_starts_it_aga
     stopped, back = asyncio.run(run())
     assert stopped == "The browser stopped the call's sound: tap or click the page to start it again.", stopped
     assert back == "running"
+
+
+def test_a_redial_the_mac_refuses_stops_and_says_its_reason():
+    """A live call whose link dropped is dialled again; the Mac, restarted meanwhile with no usable key, closes the redial
+    with 4500 and the reason. A redial met that close as one more drop: "Reconnecting…" for ever, the reason never shown.
+    A first dial's 4500 reads the same as any failed first dial, so only a redial tells the two apart."""
+    async def run():
+        stub, browser, page = await _dial("call")
+        try:
+            await until(page, "call.state === 'live'")
+            stub.call_answer = "Gemini refused the key: Fix the key (pointe key gemini)"
+            lost = stub.call_ws
+            await lost.close(code=1011)  # the link drops; the page dials again
+            said = await until(page, f"(c => c.state === 'off' && !c.want && c)({CALL})", timeout=15)
+            dials = len(stub.calls)
+            await stub.polled(4)  # time for another redial, had one been due
+            return said, dials, list(stub.calls)
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    said, dials, calls = asyncio.run(run())
+    assert "The call did not connect: Gemini refused the key: Fix the key (pointe key gemini)." in said["why"], said
+    assert not said["retry"] and "Reconnecting" not in said["title"], said
+    assert dials == 2 and len(calls) == 2, calls
+
+
+class Unreachable(StubMac):
+    """The stub Mac, whose call socket refuses every dial once `down` is set: a Mac that went away mid-call."""
+
+    down = False
+
+    async def _call(self, request):
+        if self.down:
+            self.calls.append(request.query_string)
+            return web.Response(status=503)
+        return await super()._call(request)
+
+
+GAVE_UP = """(() => ({state: call.state, want: wantCall, retry: !!retry, mic: !!call.stream && window.__track.readyState,
+  why: document.getElementById('connect-why').textContent + ' ' + document.getElementById('problem').textContent,
+  box: document.getElementById('typed').disabled, send: document.getElementById('typed-send').disabled}))()"""
+
+
+def test_a_link_that_stays_down_ends_the_call_stops_the_microphone_and_says_so():
+    """The apps give a dropped call up (the iPhone after 2 minutes, the Mac's own loopback after 30 s); the page kept
+    "Reconnecting… attempt N" for ever with the microphone open, and its type box took lines no call would answer."""
+    async def run():
+        stub = await Unreachable().start()
+        stub.status = fixture(sessions=2, connected=True)  # the Mac holds the call meanwhile: its status says connected
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.eval("LINK_GIVE_UP.here = 3; startCall(); true")  # the 30 s, shortened for the test
+                await until(page, "call.state === 'live'")
+                await page.eval("window.__track = call.stream.getAudioTracks()[0]; true")
+                stub.down = True
+                await stub.call_ws.close(code=1011)
+                redialling = await until(page, f"(c => c.want && c.state !== 'live' && c)({GAVE_UP})")
+                gave_up = await until(page, f"(c => !c.want && c)({GAVE_UP})", timeout=20)
+                gave_up["track"] = await page.eval("window.__track.readyState")
+                dials = len(stub.calls)
+                await stub.polled(4)
+                return redialling, gave_up, dials, len(stub.calls)
+        finally:
+            await stub.stop()
+    redialling, gave_up, dials, later = asyncio.run(run())
+    # nothing typed goes to a call this page is not on; the box keeps its words and the focus
+    assert redialling["send"] and not redialling["box"], redialling
+    assert "Pointe on this Mac did not come back in 30 seconds, so the call ended and the microphone is off. " \
+           "Press Connect to call again." in gave_up["why"], gave_up
+    assert gave_up["state"] == "off" and not gave_up["retry"] and not gave_up["mic"] and gave_up["track"] == "ended", gave_up
+    assert later == dials, (dials, later)
+
+
+def test_the_give_up_lines_are_the_apps():
+    page = (Path(__file__).resolve().parents[1] / "pointe" / "ui.html").read_text()
+    for line in ("The connection did not come back in 2 minutes, so the call ended. Tap Connect to call again.",
+                 "Pointe on this Mac did not come back in 30 seconds, so the call ended and the microphone is off. "
+                 "Press Connect to call again."):
+        assert line in page, line
+    assert "LINK_GIVE_UP = {here: 30, away: 120}" in page
+
+
+SILENT = """(() => { const dst = call.ctx.createMediaStreamDestination();  // a source that delivers only zeros
+  call.source.disconnect(); call.source = call.ctx.createMediaStreamSource(dst.stream); call.source.connect(call.capture); return true; })()"""
+LOUD = """(() => { call.source.disconnect(); call.source = call.ctx.createMediaStreamSource(call.stream); call.source.connect(call.capture);
+  return true; })()"""
+PROBLEM = "document.getElementById('problem').textContent"
+
+
+def test_a_microphone_that_gives_only_silence_is_said_in_always_on_and_the_line_goes_with_sound():
+    """The apps say a microphone whose every sample is silence (the wrong input, its volume at 0); the page, where most
+    first calls start in Always on, said nothing and showed Listening to a dead microphone."""
+    async def run():
+        stub, browser, page = await _dial("call")
+        try:
+            await until(page, "call.state === 'live'")
+            await page.eval("MIC_FLAT.secs = 1; true")  # the 5 s, shortened for the test
+            await page.eval(SILENT)
+            said = await until(page, f"(t => t.includes('only silence') && t)({PROBLEM})")
+            await page.eval(LOUD)  # the fake device's beeps
+            gone = await until(page, f"!{PROBLEM}.includes('only silence')")
+            return said, gone
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    said, gone = asyncio.run(run())
+    assert said.startswith("The microphone gives only silence") and said.endswith("Check the input and its volume."), said
+    assert gone
+
+
+def test_silence_between_presses_in_push_to_talk_is_not_a_silent_microphone():
+    async def run():
+        stub, browser, page = await _dial("call")
+        stub.status["ptt"]["mode"] = "ptt"
+        try:
+            await until(page, "call.state === 'live' && pttMode()")
+            await page.eval("MIC_FLAT.secs = 1; true")
+            await page.eval(SILENT)
+            await stub.polled(3)  # well past the shortened wait
+            return await page.eval(PROBLEM)
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    assert "only silence" not in asyncio.run(run())
+
+
+ONCE = """(() => { const seen = e => !!e && !e.hidden && !e.classList.contains('vacant') && e.getClientRects().length > 0
+    && getComputedStyle(e).visibility !== 'hidden';
+  const why = document.getElementById('connect-why'), problem = document.getElementById('problem');
+  return {stage: seen(why) ? why.textContent : '', bar: seen(problem) ? problem.textContent : '',
+          buttons: [document.getElementById('connectbtn'), document.getElementById('topconnect')].filter(seen).map(b => b.textContent.trim())}; })()"""
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_a_mac_that_stops_answering_is_said_once_with_one_button(width):
+    """"Pointe is not answering": the long line stood under the top bar's title and again under the stage's, and Try
+    again was in both; at 390 px the top bar grew to five lines and pushed the page down."""
+    async def run():
+        stub = await StubMac().start()
+        stub.status = fixture(sessions=3)
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 900,
+                                                                       "deviceScaleFactor": 1, "mobile": False})
+                await until(page, "!!status")
+                await page.eval("window.fetch = () => Promise.reject(new TypeError('Failed to fetch')); true")
+                await until(page, "fails >= 3 && document.getElementById('connect-why').textContent.includes('not answering')", timeout=20)
+                await until(page, "document.getElementById('connectbtn-label').textContent === 'Try again'")
+                return await page.eval(ONCE)
+        finally:
+            await stub.stop()
+    got = asyncio.run(run())
+    assert got["stage"].startswith("Pointe on this Mac is not answering.") and got["bar"] == "", got
+    assert got["buttons"] == ["Try again"], got

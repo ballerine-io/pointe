@@ -538,17 +538,21 @@ def plan(args, cmd: list[str], team: str | None, lines: list[str]) -> int:
 
 # ---------- mac ----------
 
-def project_build_number(root: Path | None = None) -> str:
-    """The Mac project's own CURRENT_PROJECT_VERSION, as committed."""
-    found = re.search(r"CURRENT_PROJECT_VERSION = (\d+);", ((root or ROOT) / "apps" / "macos" / "PointeMac.xcodeproj" / "project.pbxproj").read_text())
+MAC_PROJECT = Path("apps") / "macos" / "PointeMac.xcodeproj"
+IOS_PROJECT = Path("apps") / "ios" / "Pointe.xcodeproj"
+
+
+def project_build_number(root: Path | None = None, project: Path = MAC_PROJECT) -> str:
+    """A project's own CURRENT_PROJECT_VERSION, as committed."""
+    found = re.search(r"CURRENT_PROJECT_VERSION = (\d+);", ((root or ROOT) / project / "project.pbxproj").read_text())
     return found.group(1) if found else "1"
 
 
-def mac_build_number(root: Path | None = None) -> str | None:
-    """The build number for a Mac app built from this copy: None on a release (the project's own stands); "<n>.dev.<sha7>"
+def mac_build_number(root: Path | None = None, project: Path = MAC_PROJECT) -> str | None:
+    """The build number for an app built from this copy: None on a release (the project's own stands); "<n>.dev.<sha7>"
     from any other commit, "<n>.dev" when that cannot be told: skew.build's answer, which the daemon's status carries as
     `build`, and AppVersion.identity reads it back. The version strings never change: install.sh, Installer.swift and
-    VersionCheck compare them."""
+    VersionCheck compare them. `project`: the Mac's, or the iPhone's (IOS_PROJECT)."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))  # skew.py beside this file: standard library only, like this one
     try:
         build = importlib.import_module("skew").build(root or ROOT)
@@ -556,7 +560,7 @@ def mac_build_number(root: Path | None = None) -> str | None:
         sys.path.pop(0)
     if not build:
         return None
-    number = project_build_number(root)
+    number = project_build_number(root, project)
     return f"{number}.dev.{build[2:]}" if build.startswith("+g") else f"{number}.dev"
 
 
@@ -653,6 +657,8 @@ def ios_build_cmd(out: Path, destination: str, team: str | None, bundle: str | N
     so its build is made again without it (cmd_ios); the Simulator needs no profile and always has it."""
     cmd = ["xcodebuild", "build", "-project", str(ROOT / "apps" / "ios" / "Pointe.xcodeproj"), "-scheme", "Pointe",
            "-derivedDataPath", str(out / "dd"), "-destination", destination, "-quiet", f"POINTE_SHARE_GROUP={'YES' if group else 'NO'}"]
+    if number := mac_build_number(project=IOS_PROJECT):  # a checkout's build names its commit, as the Mac app's does
+        cmd.append(f"CURRENT_PROJECT_VERSION={number}")
     if team:
         return cmd + ["-configuration", "Release", "-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration",
                       f"DEVELOPMENT_TEAM={team}", "CODE_SIGN_STYLE=Automatic", f"POINTE_BUNDLE_ID={bundle}"]

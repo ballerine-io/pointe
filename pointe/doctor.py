@@ -261,8 +261,13 @@ def install_lines() -> list[str]:
     except (OSError, ValueError):
         return lines
     which = next(((kind, version) for kind, version, path in rows if Path(path).resolve() == ran), None)
-    build = skew.build(ran)  # "" for a release: the version alone is the same for a release, main and a branch
+    # The running process's own build ("" for a release), not the files: after a git pull with no restart they differ
+    on_disk = skew.build(ran)
+    said = (running_status() or {}).get("build")
+    build = said if isinstance(said, str) else on_disk  # a Pointe too old to say its build
     lines.append(f"  running: {f'the {names[which[0]]}, {which[1]}{build}' if which else f'{ran}, build {build}' if build else ran}")
+    if build != on_disk:
+        lines.append(f"  Its folder now holds {f'build {on_disk}' if on_disk else 'a release'}: pointe restart runs it.")
     if rows and Path(rows[0][2]).resolve() != ran:
         lines.append(f"  The {names[rows[0][0]]} is newer ({rows[0][1]}): pointe restart runs it.")
     return lines

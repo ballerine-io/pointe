@@ -67,8 +67,8 @@ final class BriefingTests: XCTestCase {
         var c = DateComponents()
         (c.year, c.month, c.day, c.hour, c.minute) = (2026, 11, 11, 8, 30)  // a Wednesday
         let at = Calendar.current.date(from: c)!.timeIntervalSince1970
-        XCTAssertEqual(BriefingCopy.heading(at: at, since: "overnight", scheduled: true), "Wed 08:30 · overnight · scheduled")
-        XCTAssertEqual(BriefingCopy.heading(at: at, since: "today", scheduled: false), "Wed 08:30 · today")
+        XCTAssertEqual(BriefingCopy.heading(at: at, since: "overnight", scheduled: true, twelveHour: false), "Wed 08:30 · overnight · scheduled")
+        XCTAssertEqual(BriefingCopy.heading(at: at, since: "today", scheduled: false, twelveHour: false), "Wed 08:30 · today")
     }
 
     func testTheReminderLandsOnTheChosenWeekdays() {

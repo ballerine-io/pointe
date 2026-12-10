@@ -358,11 +358,11 @@ def restart(during_call: bool = False) -> bool:
 
 
 def main(argv: list[str]) -> int:
-    if argv and argv[0] == "guard":  # bin/pointe restart and update: exit 1, saying the call, while one is live
+    if argv and argv[0] == "guard":  # bin/pointe restart and update: exit 3, saying the call, while one is live
         call = None if set(argv[1:]) & set(DURING_CALL) else live_call()
         if call:
             print(during_call_line(call))
-        return 1 if call else 0
+        return 3 if call else 0  # 3 only: bin/pointe reads any other exit as the check failing, never as a call
     if len(argv) == 2 and argv[0] == "check" and argv[1] in KEYS:
         ok, said = check(argv[1])
         print(said)

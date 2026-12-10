@@ -48,3 +48,80 @@ def test_the_session_start_hook_runs_its_own_python_when_it_has_one(tmp_path):
     subprocess.run([str(root / "bin" / "register-session"), "--quiet"], env=env, input=event, capture_output=True,
                    text=True, timeout=60)
     assert set(ran.read_text().split()) == {"venv"}
+
+
+def _stub(root: Path, *names: str, body: str = "exit 0") -> None:
+    for name in names:
+        (root / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
+        (root / "bin" / name).chmod(0o755)
+
+
+def _voice_ask(root, env):  # nothing answers: its one sentence comes from skew.py
+    return [str(root / "bin" / "voice-ask"), "cli", "/voice/status"]
+
+
+def _log(root, env):
+    state = Path(env["CLAUDE_VOICE_STATE"])
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "journal.jsonl").write_text('{"at": "2026-01-01T10:00:00.000", "level": "INFO", "event": "hello"}\n')
+    return [str(root / "bin" / "pointe"), "log"]
+
+
+def _context(root, env):
+    _stub(root, "voice-ours")
+    _stub(root, "voice-ask", body="echo '{}'")
+    return [str(root / "bin" / "pointe"), "context"]
+
+
+def _attach(root, env):
+    _stub(root, "voice-daemon", "register-session", "voice-ours", "voice-open")
+    _stub(root, "voice-ask", body="echo '{\"connected\": true}'")
+    env.update(CLAUDE_CODE_SESSION_ID="sess-1", CLAUDE_CODE_MESSAGING_SOCKET="/tmp/none")
+    return [str(root / "bin" / "claude-voice-attach")]
+
+
+def _start(root, env):
+    _stub(root, "voice-daemon", "register-session", "voice-ours", "voice-open")
+    _stub(root, "voice-ask", body="echo '{\"connected\": true}'")
+    (root / "channel" / "node_modules" / "@modelcontextprotocol").mkdir(parents=True)
+    (root / ".claude-plugin" / "plugin.json").write_text('{"version": "9.9.9"}')
+    fake = Path(env["PATH"].split(":")[0])
+    for tool in ("node", "claude"):
+        (fake / tool).write_text("#!/bin/sh\nexit 0\n")
+        (fake / tool).chmod(0o755)
+    Path(env["CLAUDE_VOICE_STATE"]).mkdir(parents=True, exist_ok=True)
+    (Path(env["CLAUDE_VOICE_STATE"]) / "token").write_text("synthetic-token")
+    return [str(root / "bin" / "claude-voice")]
+
+
+def _browser(root, env):
+    return [str(root / "bin" / "voice-open"), "--browser"]
+
+
+SCRIPTS = {"voice-ask": _voice_ask, "pointe log": _log, "pointe context": _context, "pointe attach": _attach,
+           "pointe start": _start}
+if sys.platform == "darwin":  # the default browser is read with Python on a Mac only
+    SCRIPTS["voice-open --browser"] = _browser
+
+
+@pytest.mark.parametrize("script", SCRIPTS)
+@pytest.mark.parametrize("venv", [True, False], ids=["with its Python", "before the first sync"])
+def test_every_script_runs_its_own_python_when_it_has_one(tmp_path, script, venv):
+    """/pointe:voice (claude-voice-attach), any refusal sentence (voice-ask), pointe log, pointe context, pointe start and
+    the setup's browser check ran /usr/bin/python3 even beside Pointe's own: Apple's install dialog on a clean Mac."""
+    root, env, ran = _copy(tmp_path, venv)
+    shutil.copytree(ROOT / "channel", root / "channel", ignore=shutil.ignore_patterns("node_modules"))
+    argv = SCRIPTS[script](root, env)
+    subprocess.run(argv, env=env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    used = set(ran.read_text().split()) if ran.exists() else set()
+    assert used == ({"venv"} if venv else {"system"}), used
+
+
+def test_no_script_names_the_systems_python_but_the_one_pick():
+    """One place picks the Python (bin/pointe-python): a new script that types python3 itself fails here."""
+    import re
+
+    found = [f"{p.name}:{n}" for p in sorted((ROOT / "bin").iterdir()) if p.name not in ("pointe-python", "pointe-apps")
+             for n, line in enumerate(p.read_text(errors="replace").splitlines(), 1)
+             if re.search(r"\bpython3\s+-", line.split("#", 1)[0])]
+    assert not found, found

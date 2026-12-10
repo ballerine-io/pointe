@@ -12,7 +12,7 @@ SYSTEM="$(uname -s)"
 # (or Chromium) does, and this says why; with neither, the default browser does, said to be unchecked.
 pick_browser() {  # sets DEFAULT, CHROME (the Chrome to open it in, or empty), CHROMIUM (1: the default is one), NAME
   if [ "$SYSTEM" = Darwin ]; then
-    DEFAULT="$(python3 -I -c 'import os, plistlib
+    DEFAULT="$("$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/pointe-python" -I -c 'import os, plistlib
 try:
     with open(os.path.expanduser("~/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist"), "rb") as f:
         handlers = plistlib.load(f).get("LSHandlers", [])

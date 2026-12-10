@@ -5,10 +5,7 @@ set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
 PATH="$PATH:$HOME/.local/bin"  # where uv's installer puts uv: a session started before it ran does not have it on PATH
-# The commands below that need only the standard library run on Pointe's own Python when it has one: on a Mac without
-# the Command Line Tools, /usr/bin/python3 is Apple's placeholder, which opens an install dialog instead of running. The
-# system's python3 only before the first sync (a Claude Code plugin copy has no Python of its own).
-PY="$BIN/../.venv/bin/python"; [ -x "$PY" ] || PY=python3
+PY="$BIN/pointe-python"  # standard library only: Pointe's own Python when it has one, never Apple's placeholder
 cmd="${1:-help}"; [ $# -gt 0 ] && shift
 # `pointe <command> --help` says what the command does and does nothing else: before this, `local --help` started the
 # 19 GB fully local install and `stop --help` ended the call. pair and node read their own --help.
@@ -48,8 +45,8 @@ usage() {
     share)     echo "pointe share SESSION [--private | --shared]: keep a session to yourself, or share it with the people on this machine again." ;;
     notify)    echo "pointe notify test: send a test message through each sink that is on (ntfy, Telegram, webhook; Settings, Alerts)." ;;
     key)       echo "pointe key <vendor> [--no-restart] [--during-call] [--file] | key check <vendor>: save a key in the Keychain (Linux: the login keyring, or with --file the key file a service reads), checked first; a live call is not ended to use it unless --during-call." ;;
-    setup)     echo "pointe setup [<id> | codex | opencode]: in a terminal, the guided first setup (one question, your key, your first call); <id> chooses a setup; codex and opencode set those up for the voice. Without a terminal, or once set up, it lists the setups." ;;
-    join)      echo "pointe join <agent>: add an OpenCode or Codex session to the voice." ;;
+    setup)     echo "pointe setup [<id> | codex | opencode]: in a terminal, the guided first setup (one question, your key, your first call); <id> chooses a setup; codex and opencode set those up for the voice. Without a terminal, or once set up, it lists the setups. pointe setup <id> --restart [--during-call]: choose it and start Pointe again on it, never over a live call unless --during-call." ;;
+    join)      echo "pointe join codex|opencode [options]: add a Codex or OpenCode session to the voice. pointe join codex --help lists its options." ;;
     leave)     echo "pointe leave <agent>: take it off the voice." ;;
     auto-join) echo "pointe auto-join [on | off | status]: Join every Claude Code session. On (the default), each Claude Code session joins Pointe as it starts, and stays the same session after a resume, /clear or compaction." ;;
     alias)     echo "pointe alias install [--name cc|cl] | remove | status: a shortcut in your shell's startup file (zsh: ~/.zshrc, bash: ~/.bashrc) that starts Claude Code; with auto-join on, it is on Pointe from the start." ;;
@@ -58,8 +55,22 @@ usage() {
     *)         return 1 ;;
   esac
 }
+# keys.py guard, before a restart or an update: exit 0, no live call to end; 3, a call is live, its line on stdout. Any
+# other exit is the check itself failing (uv, an import error): never read as a call, and nothing goes ahead on it.
+live_call() {  # live_call "<what was not done>" [args]: returns 0, the call's line in CALL, while a call is live
+  local undone="$1" rc=0; shift
+  CALL="$(uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" 2>/dev/null)" || rc=$?
+  case "$rc" in
+    0) return 1 ;;
+    3) return 0 ;;
+    *) echo "Pointe could not tell whether a call is live (its check ended with exit $rc), so $undone. pointe doctor says more." >&2
+       exit 1 ;;
+  esac
+}
+OWN_HELP="pair node help -h --help"  # these read their own --help; join and leave too once a harness is named
+case "$cmd" in join|leave) case "${1:-}" in ""|-*) ;; *) OWN_HELP="$OWN_HELP $cmd" ;; esac ;; esac
 for arg in "$@"; do
-  case "$arg" in -h|--help) case "$cmd" in pair|node|help|-h|--help) ;; *) usage "$cmd" && exit 0 ;; esac ;; esac
+  case "$arg" in -h|--help) case " $OWN_HELP " in *" $cmd "*) ;; *) usage "$cmd" && exit 0 ;; esac ;; esac
 done
 case "$cmd" in
   start)   exec "$BIN/claude-voice" "$@" ;;        # a new session, with Claude Code's channel
@@ -96,7 +107,8 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
            STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
            if "$BIN/voice-daemon" status | grep -q '^running'; then
              "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
-             if ! uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2; then
+             if live_call "nothing was restarted" "$@"; then
+               echo "$CALL" >&2
                answer=""
                [ -t 0 ] && [ -t 2 ] && { read -r -p "Restart now, ending the call? [y/N] " answer || answer=""; }
                case "$answer" in y|Y|yes|Yes|YES) ;; *) exit 3 ;; esac
@@ -118,7 +130,7 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
   agents)  exec "$0" agent list ;;
   mcp)     # standard library only: an agent starts it, fast. Apple's /usr/bin/python3 without the Command Line Tools is a
            # placeholder that opens an install dialog instead of running: say so on stderr, where the agent logs it
-           if [ "$PY" = python3 ] && [ "$(uname)" = Darwin ] && [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
+           if [ ! -x "$BIN/../.venv/bin/python" ] && [ "$(uname)" = Darwin ] && [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
              echo "pointe mcp: python3 here is Apple's placeholder until the Command Line Tools are installed. Run: xcode-select --install" >&2
              exit 1
            fi
@@ -171,7 +183,10 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
            if [ -n "$STANDALONE" ]; then  # the update restarts Pointe: never over a live call unasked (--during-call)
              if "$BIN/voice-daemon" status | grep -q '^running'; then
                "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
-               uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2 || exit 1
+               if live_call "nothing was updated" "$@"; then  # the guard's own line names pointe restart, which updates nothing
+                 echo "${CALL%%: *}: an update restarts Pointe, which would end it, so nothing was updated. Update after the call, or now, ending the call: pointe update --during-call." >&2
+                 exit 1
+               fi
              fi
              DURING=""; ARGS=(); for a in "$@"; do case "$a" in --during-call|--force) DURING=1 ;; *) ARGS+=("$a") ;; esac; done
              # install.sh's own restart is told through the environment: an older install.sh has no such option

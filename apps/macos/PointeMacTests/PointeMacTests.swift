@@ -169,7 +169,8 @@ final class PointeMacTests: XCTestCase {
     /// starts nothing by itself: it cannot tell a crash from pointe stop, a restart or an update in a terminal (launchd's
     /// Keep Pointe running starts a crashed one again), and one it started on its own would undo the person's stop.
     func testAPointeThatStoppedIsSaidAndStartedOnlyByThePerson() throws {
-        XCTAssertEqual(AppModel.stoppedLine(.stopped), MacCopy.stopped)
+        XCTAssertEqual(AppModel.stoppedLine(.stopped), MacCopy.daemonDown, "one sentence for Pointe down, wherever the Mac says it")
+        XCTAssertEqual(AppModel.stateLine(.stopped, build: nil), MacCopy.daemonDown)
         XCTAssertEqual(AppModel.stoppedLine(.starting), MacCopy.starting)
         XCTAssertEqual(AppModel.stoppedLine(.checking), MacCopy.starting)
         XCTAssertEqual(AppModel.stoppedLine(.failed("uv is missing.")), "Pointe did not start: uv is missing.")
@@ -179,7 +180,7 @@ final class PointeMacTests: XCTestCase {
         let from = model.range(of: "func locate() async {")!.lowerBound
         let locate = String(model[from..<model.range(of: "\n    }\n", range: from..<model.endIndex)!.upperBound])
         XCTAssertFalse(locate.contains("startDaemon"), "a look never starts Pointe")
-        for command in ["func addKey(", "func chooseSetup(", "func restartAsked("] {
+        for command in ["func addKey(", "func chooseSetup(", "private func pointeRestart("] {
             let start = model.range(of: command)!.lowerBound
             let body = String(model[start..<model.range(of: "\n    }\n", range: start..<model.endIndex)!.upperBound])
             XCTAssertTrue(body.contains("restartingAround"), "\(command): a restart the person started here shows no stopped line")
@@ -215,6 +216,63 @@ final class PointeMacTests: XCTestCase {
         XCTAssertEqual(asked, 1)
         XCTAssertNil(AppModel.duringCall(callUp: true) { false }, "Cancel: nothing runs")
         XCTAssertEqual(MacCopy.endsCall, "This ends the call. Continue?")
+    }
+
+    /// "This ends the call" must be what happens. Turning Keep Pointe running off restarted Pointe with no question; and
+    /// after a key, setup or restart the app hung up before the command ran (a refused restart still cut the call), or
+    /// not at all after one that worked (its link redialled the new Pointe and a new call began). Every command that
+    /// restarts Pointe goes through one path: asked first, nothing on Cancel, the call hung up after a restart that
+    /// worked and only then.
+    func testAChangeThatRestartsPointeEndsTheCallItSaidItWould() async throws {
+        var log: [String] = []
+        let cancelled = await AppModel.restarting(callUp: true, ask: { log.append("ask"); return false },
+                                                  run: { _ in log.append("run"); return (true, "") }, hangUp: { log.append("hang up") })
+        XCTAssertNil(cancelled)
+        XCTAssertEqual(log, ["ask"], "Cancel runs nothing")
+        log = []
+        let done = await AppModel.restarting(callUp: true, ask: { log.append("ask"); return true },
+                                             run: { during in log.append("run \(during)"); return (true, "Pointe restarted.") }, hangUp: { log.append("hang up") })
+        XCTAssertEqual(done?.line, "Pointe restarted.")
+        XCTAssertEqual(log, ["ask", "run true", "hang up"], "hung up after the restart worked, as it said")
+        log = []
+        _ = await AppModel.restarting(callUp: true, ask: { true }, run: { _ in log.append("run"); return (false, "Not restarted.") },
+                                      hangUp: { log.append("hang up") })
+        XCTAssertEqual(log, ["run"], "a refused restart leaves the call up")
+        log = []
+        _ = await AppModel.restarting(callUp: false, ask: { log.append("ask"); return true },
+                                      run: { during in log.append("run \(during)"); return (true, "") }, hangUp: { log.append("hang up") })
+        XCTAssertEqual(log, ["run false"], "no call: no question, nothing to hang up")
+        let model = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/AppModel.swift"), encoding: .utf8)
+        XCTAssertFalse(model.contains("locator.stop("), "no restart outside the asked path")
+        for command in ["func addKey(", "func chooseSetup(", "func restartAsked(", "func setKeepRunning("] {
+            let start = model.range(of: command)!.lowerBound
+            let body = String(model[start..<model.range(of: "\n    }\n", range: start..<model.endIndex)!.upperBound])
+            XCTAssertTrue(body.contains("Self.restarting("), "\(command) restarts Pointe through the asked path")
+        }
+    }
+
+    /// A start, Restart, a key or a setup ran the installed copy's scripts and swapped a checkout's Pointe for it without a
+    /// word: each runs the copy that runs (DaemonLocator.commandCopy, tested in LocatorTests).
+    func testEveryStartOrRestartRunsTheCopyThatRuns() throws {
+        let model = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/AppModel.swift"), encoding: .utf8)
+        for command in ["func startDaemon(", "func addKey(", "func chooseSetup(", "func restartAsked(", "func setKeepRunning("] {
+            let start = model.range(of: command)!.lowerBound
+            let body = String(model[start..<model.range(of: "\n    }\n", range: start..<model.endIndex)!.upperBound])
+            XCTAssertTrue(body.contains("commandPlugin"), "\(command) runs the copy that runs")
+        }
+    }
+
+    /// The menu bar's inbox opened the window after a refused answer or a failed switch, but its reason was drawn only in
+    /// the menu, which had closed: the window opened with no word. The reason rides with the open and stays over the
+    /// window until OK.
+    func testTheWindowSaysWhyTheMenuOpenedIt() throws {
+        let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let app = try String(contentsOf: here.appendingPathComponent("PointeMac/PointeMacApp.swift"), encoding: .utf8)
+        XCTAssertEqual(app.components(separatedBy: "{ model.showMain(saying: $0) }").count - 1, 2, "both inbox menus pass the reason")
+        let panels = try String(contentsOf: here.appendingPathComponent("PointeMac/Panels.swift"), encoding: .utf8)
+        XCTAssertTrue(panels.contains("if let note = model.windowNote") && panels.contains(#"accessibilityIdentifier("windowNote")"#))
     }
 
     /// A setup switch said nothing while it ran, and a local one downloads its models for minutes.

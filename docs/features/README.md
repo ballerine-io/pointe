@@ -48,7 +48,7 @@ Where each one works, and how to reach it:
 
 | Feature | Voice | Page | iPhone | Mac |
 |---|---|---|---|---|
-| [Voice lock](voice-lock.md#use-it) | no phrase; enrolment listens to you read lines on the call | Settings → Voice lock | Settings → Voice lock | Settings → Voice lock |
+| [Voice lock](voice-lock.md#use-it) | no phrase; teaching it your voice listens to you read lines on the call | Settings → Voice lock | Settings → Voice lock | Settings → Voice lock |
 | [Self-learning vocabulary](vocabulary.md#use-it) | no: a fix is typed | click a line you said; Settings → Dictionary | tap a line you said; Settings → Dictionary | click a line you said; Settings → Dictionary |
 | [Drive & walk mode](drive-mode.md#use-it) | "drive mode", "I've stopped" | no Drive button (for a phone in a car); shows it, "I've stopped" | Drive (the car) at the top | no Drive button, as on the page; shows it, "I've stopped" |
 | [Push to talk](push-to-talk.md#use-it) | no: a setting | the switch above the mic; Space | the switch above the mic; Talk to Pointe: the Action button, a Control, a widget | the microphone chip at the top; the talk shortcut |

@@ -156,7 +156,7 @@ jobs:
           CLAUDE_VOICE_DAEMON_PORT: "7873"
         run: |
           CLAUDE_VOICE_DAEMON_PORT=7871 ~/.pointe/9.9.9/bin/voice-daemon stop || true
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gnome-keyring libsecret-tools dbus >/dev/null
+          tools/ci_apt_install.sh gnome-keyring libsecret-tools dbus  # a second mirror when the runner's has none
           dbus-run-session -- bash -c 'printf "%s" "throwaway-ci-keyring" | gnome-keyring-daemon --unlock >/dev/null && \
             ~/.pointe/9.9.9/.venv/bin/python -I tests/e2e/linux_hub/keyring.py ~/.pointe/9.9.9'
       - name: Stop it

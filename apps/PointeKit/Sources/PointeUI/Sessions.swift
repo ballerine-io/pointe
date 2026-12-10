@@ -686,12 +686,12 @@ enum MachinesCopy {
         "Revoke \(name)? Its sessions leave the voice, and it needs a new code to come back."
     }
 
-    /// "14:02" today, "Mon 14:02" before; "a while" when the Mac did not say.
-    static func since(_ t: Double?, now: Date = Date()) -> String {
+    /// "14:02" today, "Mon 14:02" before (with a 12-hour clock "2:02 PM"); "a while" when the Mac did not say.
+    static func since(_ t: Double?, now: Date = Date(), twelveHour: Bool = ClockStyle.twelveHour()) -> String {
         guard let t else { return "a while" }
         let d = Date(timeIntervalSince1970: t), f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = Calendar.current.isDate(d, inSameDayAs: now) ? "HH:mm" : "EEE HH:mm"
+        f.dateFormat = (Calendar.current.isDate(d, inSameDayAs: now) ? "" : "EEE ") + ClockStyle.time(twelveHour)
         return f.string(from: d)
     }
 

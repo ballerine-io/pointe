@@ -1006,6 +1006,7 @@
   .settings #pref-setups .snote { font-size: 13px; color: var(--accent); } .settings #pref-setups .snote:empty { display: none; }
   .settings #pref-keys .r { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) auto; }  /* every state at one x */
   .settings #pref-keys .kstate { color: var(--muted); } .settings #pref-keys .kstate.inUse { color: var(--text); }
+  .settings #pref-keys .kstate.refused { color: var(--accent); }
   .settings #mach-invite { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; }
   .settings #mach-invite .note { padding: 0; }
   .settings #pref-consent .note { padding-bottom: 4px; } .settings #pref-consent .row { padding-top: 0; }
@@ -1414,19 +1415,19 @@
     </div>
     <div class="sbody">
       <nav class="snav" id="set-nav" aria-label="Settings sections">
+        <button type="button" data-section="g-mic" onclick="settingsJump('g-mic')">Microphone</button>
+        <button type="button" data-section="g-keys" onclick="settingsJump('g-keys')">Model keys</button>
+        <button type="button" data-section="phone" onclick="settingsJump('phone')">Phone</button>
+        <button type="button" data-section="g-voices" onclick="settingsJump('g-voices')">Voices</button>
         <button type="button" data-section="voicelock" onclick="settingsJump('voicelock')">Voice lock</button>
         <button type="button" data-section="machines" onclick="settingsJump('machines')">Machines</button>
         <button type="button" data-section="agents" onclick="settingsJump('agents')">Agents</button>
-        <button type="button" data-section="g-voices" onclick="settingsJump('g-voices')">Voices</button>
-        <button type="button" data-section="phone" onclick="settingsJump('phone')">Phone</button>
         <button type="button" data-section="g-memory" onclick="settingsJump('g-memory')">Memory</button>
         <button type="button" data-section="g-dictionary" onclick="settingsJump('g-dictionary')">Dictionary</button>
         <button type="button" data-section="g-briefings" onclick="settingsJump('g-briefings')">Briefings</button>
         <button type="button" data-section="g-meetings" onclick="settingsJump('g-meetings')">Meetings</button>
         <button type="button" data-section="g-local" onclick="settingsJump('g-local')">Local mode</button>
-        <button type="button" data-section="g-keys" onclick="settingsJump('g-keys')">Model keys</button>
         <button type="button" data-section="g-show" onclick="settingsJump('g-show')">Show while it says</button>
-        <button type="button" data-section="g-mic" onclick="settingsJump('g-mic')">Microphone</button>
         <button type="button" data-section="g-turns" onclick="settingsJump('g-turns')">Turn taking</button>
         <button type="button" data-section="g-newsessions" onclick="settingsJump('g-newsessions')">New sessions</button>
         <button type="button" data-section="g-conflicts" onclick="settingsJump('g-conflicts')">Conflict alarm</button>
@@ -1438,6 +1439,105 @@
         <button type="button" data-section="g-about" onclick="settingsJump('g-about')">About</button>
       </nav>
       <div class="spanel" id="set-panel">
+        <section class="group" id="g-mic">
+          <h3>Microphone</h3>
+          <div class="card">
+            <label class="field">Microphone<select id="pref-mic" onchange="$('pref-mic-hint').hidden = this.value !== 'addressed'"><option value="always">Always on</option><option value="addressed">Only when I say Pointe</option><option value="ptt">Push to talk</option></select></label>
+            <div class="note" id="pref-mic-hint" hidden></div>
+            <label class="field">Talk button<select id="pref-style"><option value="hold">Hold to talk</option><option value="tap">Tap to talk</option></select></label>
+            <div class="field">Talk key<button type="button" id="pref-key" onclick="captureKey()"></button></div>
+          </div>
+          <div class="note foot">In push to talk, nothing you say leaves this Mac unless you press the key or the mic button (hold it, or tap to start and
+            tap again to send: this browser's choice), except
+            during a meeting you started: the room is heard for its notes, and talking to Pointe still needs the hold. Caps Lock
+            turns talking on and off (a toggle: a browser cannot see it held). Keys work only while this tab is focused; for any
+            app, bind the shortcut below.</div>
+          <div class="card" id="pref-talk">
+            <div class="field">System-wide shortcut<button type="button" id="pref-talk-copy" onclick="copyTalkCommand()">Copy command</button></div>
+            <div class="note" id="pref-talk-cmd"></div>
+            <div class="help">Talk from any app, with this page in the background: press once to talk, again to stop. In the Shortcuts
+              app, make a new shortcut; add the action <b>Run Shell Script</b> and paste the command; open its details (ⓘ) and
+              <b>Add Keyboard Shortcut</b>, for example ⌃⌥Space. The same 90 s limit as Caps Lock applies, and the call must be up
+              (the page or the iPhone app). For hold to talk from any app, a tool such as Raycast, Hammerspoon or BetterTouchTool runs
+              the command with <b>on</b> on key down and <b>off</b> on key up.</div>
+          </div>
+        </section>
+        <section class="group" id="g-keys">
+          <h3>Model keys</h3>
+          <div class="card"><div class="note" id="pref-keys-line"></div><div id="pref-keys"></div></div>
+          <div class="note foot" id="pref-setups-h"></div>
+          <div class="card"><div id="pref-setups"></div></div>
+          <div class="note foot"><b id="pref-keys-title"></b> <span id="pref-keys-need"></span></div>
+          <div class="note foot" id="pref-keys-sub"></div>
+          <div class="note foot" id="pref-keys-how"></div>
+        </section>
+        <section id="phone" class="group" aria-labelledby="ph-h">
+          <h3 id="ph-h">Phone</h3>
+          <div class="card">
+            <ul class="mlist" id="ph-list" aria-label="Paired phones"></ul>
+            <div class="ok" id="ph-done" role="status"></div>
+            <div id="ph-pick" hidden>
+              <div class="help">How should your phone reach this Mac?</div>
+              <div class="proutes" id="ph-routes" role="radiogroup" aria-label="How the phone reaches this Mac"></div>
+              <form id="ph-hostform" onsubmit="event.preventDefault(); phoneRoutes($('ph-host').value)">
+                <input id="ph-host" aria-label="A network name you set up" placeholder="Or a name you set up (Twingate, a VPN)" autocomplete="off" spellcheck="false">
+                <button type="submit" id="ph-check">Check</button>
+              </form>
+              <div class="note" id="ph-advice" role="alert"></div>
+              <div class="note" id="ph-cert"></div>
+              <div class="row" style="justify-content:flex-start">
+                <button class="go" type="button" id="ph-show" onclick="phoneCode()">Show the code</button>
+                <button type="button" onclick="phonePickDone()">Cancel</button>
+              </div>
+            </div>
+            <div id="ph-qr" hidden>
+              <div class="help">Scan it in the Pointe app on your iPhone.</div>
+              <div id="ph-route-check" role="status" hidden></div>
+              <div class="qrtile"><div id="ph-svg" role="img" aria-label="Pairing code"></div></div>
+              <div id="ph-fp" class="help" dir="ltr"></div>
+              <div id="ph-left" role="timer"></div>
+              <div class="row">
+                <button type="button" id="ph-copy" onclick="phoneCopyLink()">Can't scan? Copy the link</button>
+                <button type="button" id="ph-cancel" onclick="phoneCancel()">Cancel</button>
+              </div>
+              <div id="ph-link" class="sr" dir="ltr"></div>
+            </div>
+            <div class="row" style="justify-content:flex-start" id="ph-actions">
+              <button type="button" class="go" id="ph-connect" onclick="phoneConnect()">Connect your phone</button>
+              <button type="button" id="ph-unpair" onclick="phoneUnpair('all')" hidden>Unpair all</button>
+            </div>
+            <div class="note" id="ph-rule"></div>
+            <div class="err" id="ph-err" role="alert"></div>
+          </div>
+          <div class="note foot" id="ph-foot" hidden>The code works once and expires in 5 minutes; the phone's key never leaves this Mac.</div>
+          <div class="note foot">The Pointe iPhone app calls into your sessions wherever your phone can reach this Mac. No app on the phone yet? Use its browser: in a terminal on this Mac, <b>pointe pair link</b> prints an address to open there.</div>
+        </section>
+        <section class="group" id="g-voices" aria-labelledby="voices-h">
+          <h3 id="voices-h">Voices</h3>
+          <div class="note" id="voices-lede"></div>
+          <div class="card">
+            <div class="vlabel" id="voices-choosing"></div>
+            <div id="voices-who" role="tablist" aria-labelledby="voices-choosing"></div>
+            <div id="voices-line"><span id="voices-sample" dir="auto"></span><button type="button" id="voices-edit"></button></div>
+            <div id="voices-filters">
+              <input id="voices-search" type="search" autocomplete="off" hidden>
+              <button type="button" class="vf" id="voices-f-he" aria-pressed="false"></button>
+              <button type="button" class="vf" id="voices-f-fav" aria-pressed="false"></button>
+              <button type="button" class="vf" id="voices-f-free" aria-pressed="false"></button>
+            </div>
+            <div class="note" id="voices-greyed" role="status" hidden></div>
+            <ul id="voices-list" aria-label="Voices"></ul>
+            <div class="row"><button type="button" id="voices-all" hidden></button></div>
+            <div class="err" id="voices-err" role="alert"></div>
+            <div id="voices-alike"></div>
+          </div>
+          <div class="note foot" id="voices-preview-note"></div>
+          <div class="vlabel" id="voices-features-h"></div>
+          <div class="card"><ul id="voices-features"></ul></div>
+          <div class="vlabel" id="voices-vendors-h"></div>
+          <div class="card"><table id="voices-vendors"></table><div class="ok" id="voices-next" role="status"></div></div>
+          <div class="note foot" id="voices-vendors-hint"></div>
+        </section>
         <section id="voicelock" class="group" aria-labelledby="vl-h" hidden>
           <h3 id="vl-h">Voice lock</h3>
           <div class="card">
@@ -1569,73 +1669,6 @@
             it is done, and wait in "what needs me" if you are busy. OpenClaw: the gateway token. Hermes: the API server key. The
             credential goes to this Mac's Keychain and is never shown again.</div>
         </section>
-        <section class="group" id="g-voices" aria-labelledby="voices-h">
-          <h3 id="voices-h">Voices</h3>
-          <div class="note" id="voices-lede"></div>
-          <div class="card">
-            <div class="vlabel" id="voices-choosing"></div>
-            <div id="voices-who" role="tablist" aria-labelledby="voices-choosing"></div>
-            <div id="voices-line"><span id="voices-sample" dir="auto"></span><button type="button" id="voices-edit"></button></div>
-            <div id="voices-filters">
-              <input id="voices-search" type="search" autocomplete="off" hidden>
-              <button type="button" class="vf" id="voices-f-he" aria-pressed="false"></button>
-              <button type="button" class="vf" id="voices-f-fav" aria-pressed="false"></button>
-              <button type="button" class="vf" id="voices-f-free" aria-pressed="false"></button>
-            </div>
-            <div class="note" id="voices-greyed" role="status" hidden></div>
-            <ul id="voices-list" aria-label="Voices"></ul>
-            <div class="row"><button type="button" id="voices-all" hidden></button></div>
-            <div class="err" id="voices-err" role="alert"></div>
-            <div id="voices-alike"></div>
-          </div>
-          <div class="note foot" id="voices-preview-note"></div>
-          <div class="vlabel" id="voices-features-h"></div>
-          <div class="card"><ul id="voices-features"></ul></div>
-          <div class="vlabel" id="voices-vendors-h"></div>
-          <div class="card"><table id="voices-vendors"></table><div class="ok" id="voices-next" role="status"></div></div>
-          <div class="note foot" id="voices-vendors-hint"></div>
-        </section>
-        <section id="phone" class="group" aria-labelledby="ph-h">
-          <h3 id="ph-h">Phone</h3>
-          <div class="card">
-            <ul class="mlist" id="ph-list" aria-label="Paired phones"></ul>
-            <div class="ok" id="ph-done" role="status"></div>
-            <div id="ph-pick" hidden>
-              <div class="help">How should your phone reach this Mac?</div>
-              <div class="proutes" id="ph-routes" role="radiogroup" aria-label="How the phone reaches this Mac"></div>
-              <form id="ph-hostform" onsubmit="event.preventDefault(); phoneRoutes($('ph-host').value)">
-                <input id="ph-host" aria-label="A network name you set up" placeholder="Or a name you set up (Twingate, a VPN)" autocomplete="off" spellcheck="false">
-                <button type="submit" id="ph-check">Check</button>
-              </form>
-              <div class="note" id="ph-advice" role="alert"></div>
-              <div class="note" id="ph-cert"></div>
-              <div class="row" style="justify-content:flex-start">
-                <button class="go" type="button" id="ph-show" onclick="phoneCode()">Show the code</button>
-                <button type="button" onclick="phonePickDone()">Cancel</button>
-              </div>
-            </div>
-            <div id="ph-qr" hidden>
-              <div class="help">Scan it in the Pointe app on your iPhone.</div>
-              <div id="ph-route-check" role="status" hidden></div>
-              <div class="qrtile"><div id="ph-svg" role="img" aria-label="Pairing code"></div></div>
-              <div id="ph-fp" class="help" dir="ltr"></div>
-              <div id="ph-left" role="timer"></div>
-              <div class="row">
-                <button type="button" id="ph-copy" onclick="phoneCopyLink()">Can't scan? Copy the link</button>
-                <button type="button" id="ph-cancel" onclick="phoneCancel()">Cancel</button>
-              </div>
-              <div id="ph-link" class="sr" dir="ltr"></div>
-            </div>
-            <div class="row" style="justify-content:flex-start" id="ph-actions">
-              <button type="button" class="go" id="ph-connect" onclick="phoneConnect()">Connect your phone</button>
-              <button type="button" id="ph-unpair" onclick="phoneUnpair('all')" hidden>Unpair all</button>
-            </div>
-            <div class="note" id="ph-rule"></div>
-            <div class="err" id="ph-err" role="alert"></div>
-          </div>
-          <div class="note foot" id="ph-foot" hidden>The code works once and expires in 5 minutes; the phone's key never leaves this Mac.</div>
-          <div class="note foot">The Pointe iPhone app calls into your sessions wherever your phone can reach this Mac. No app on the phone yet? Use its browser: in a terminal on this Mac, <b>pointe pair link</b> prints an address to open there.</div>
-        </section>
         <section class="group" id="g-memory">
           <h3>Memory</h3>
           <div class="card"><button type="button" class="r nav" id="mem-open" onclick="openMemory()">Memory…</button></div>
@@ -1672,43 +1705,11 @@
           <h3>Local mode</h3>
           <div class="card"><div class="note" id="pref-local"></div></div>
         </section>
-        <section class="group" id="g-keys">
-          <h3>Model keys</h3>
-          <div class="card"><div class="note" id="pref-keys-line"></div><div id="pref-keys"></div></div>
-          <div class="note foot" id="pref-setups-h"></div>
-          <div class="card"><div id="pref-setups"></div></div>
-          <div class="note foot"><b id="pref-keys-title"></b> <span id="pref-keys-need"></span></div>
-          <div class="note foot" id="pref-keys-sub"></div>
-          <div class="note foot" id="pref-keys-how"></div>
-        </section>
         <section class="group" id="g-show">
           <h3>Show while it says</h3>
           <div class="card"><label class="tick"><input type="checkbox" id="pref-showphone"> Also show on the phone</label></div>
           <div class="note foot">Show the files and test output the voice talks about. On this Mac it is always on; the pane can be
             folded away for screen sharing. Code stays on your Mac unless you turn this on for the phone.</div>
-        </section>
-        <section class="group" id="g-mic">
-          <h3>Microphone</h3>
-          <div class="card">
-            <label class="field">Microphone<select id="pref-mic" onchange="$('pref-mic-hint').hidden = this.value !== 'addressed'"><option value="always">Always on</option><option value="addressed">Only when I say Pointe</option><option value="ptt">Push to talk</option></select></label>
-            <div class="note" id="pref-mic-hint" hidden></div>
-            <label class="field">Talk button<select id="pref-style"><option value="hold">Hold to talk</option><option value="tap">Tap to talk</option></select></label>
-            <div class="field">Talk key<button type="button" id="pref-key" onclick="captureKey()"></button></div>
-          </div>
-          <div class="note foot">In push to talk, nothing you say leaves this Mac unless you press the key or the mic button (hold it, or tap to start and
-            tap again to send: this browser's choice), except
-            during a meeting you started: the room is heard for its notes, and talking to Pointe still needs the hold. Caps Lock
-            turns talking on and off (a toggle: a browser cannot see it held). Keys work only while this tab is focused; for any
-            app, bind the shortcut below.</div>
-          <div class="card" id="pref-talk">
-            <div class="field">System-wide shortcut<button type="button" id="pref-talk-copy" onclick="copyTalkCommand()">Copy command</button></div>
-            <div class="note" id="pref-talk-cmd"></div>
-            <div class="help">Talk from any app, with this page in the background: press once to talk, again to stop. In the Shortcuts
-              app, make a new shortcut; add the action <b>Run Shell Script</b> and paste the command; open its details (ⓘ) and
-              <b>Add Keyboard Shortcut</b>, for example ⌃⌥Space. The same 90 s limit as Caps Lock applies, and the call must be up
-              (the page or the iPhone app). For hold to talk from any app, a tool such as Raycast, Hammerspoon or BetterTouchTool runs
-              the command with <b>on</b> on key down and <b>off</b> on key up.</div>
-          </div>
         </section>
         <section class="group" id="g-turns">
           <h3>Turn taking</h3>
@@ -3138,13 +3139,14 @@
   // that empties the moment the user cuts the bot off.
   const CAPTURE = `
     class Capture extends AudioWorkletProcessor {
-      constructor() { super(); this.step = sampleRate / 16000; this.pos = 0; this.out = []; }
+      constructor() { super(); this.step = sampleRate / 16000; this.pos = 0; this.out = []; this.peak = 0; }
       process(inputs) {
         const x = inputs[0][0]; if (!x) return true;
+        for (let i = 0; i < x.length; i++) this.peak = Math.max(this.peak, Math.abs(x[i]));  // before rounding: -100 dBFS is not 0
         for (; this.pos < x.length; this.pos += this.step) {
           const i = Math.floor(this.pos), f = this.pos - i, v = x[i] + ((x[i + 1] ?? x[i]) - x[i]) * f;
           this.out.push(Math.max(-1, Math.min(1, v)) * 0x7fff);
-          if (this.out.length === 320) { this.port.postMessage(Int16Array.from(this.out)); this.out = []; }
+          if (this.out.length === 320) { this.port.postMessage({pcm: Int16Array.from(this.out), peak: this.peak}); this.out = []; this.peak = 0; }
         }
         this.pos -= x.length; return true;
       }
@@ -3207,13 +3209,20 @@
     micDenied: 'The browser blocked the microphone. Allow it for this page, then press Connect.',
     noMic: 'No microphone found. Plug one in, then press Connect.',
     micFailed: why => `The microphone could not start: ${why}`,
+    // every sample silence for MIC_FLAT.secs while the call listens: the apps' micFlat, the device named when known
+    micFlat: device => `The microphone gives only silence${device ? ` (${device})` : ''}. Check the input and its volume.`,
     busy: 'A call is already up on another page or phone. Hang up there first.',
     elsewhereWhy: 'The call is on the phone or another page. Hang up there to talk here.',
     idleHangup: 'The Mac hung up after 30 minutes of quiet. Press Connect to talk again.',
+    // A dropped call that did not come back within LINK_GIVE_UP: ended, the microphone off. The apps' ConnectCopy.gaveUp
+    // (a phone, away from the Mac) and MacCopy.loopbackGaveUp (on the Mac itself).
+    gaveUp: 'The connection did not come back in 2 minutes, so the call ended. Tap Connect to call again.',
+    gaveUpHere: 'Pointe on this Mac did not come back in 30 seconds, so the call ended and the microphone is off. Press Connect to call again.',
     failed: why => `The call did not connect${why ? ': ' + why : ''}.`,
     unanswered: secs => `Pointe did not answer in ${secs} s`,
     soundStopped: "The browser stopped the call's sound: tap or click the page to start it again.",
     typeToo: 'Or type below · Press Space to turn the mic off', typeLater: 'Or type below once connected',
+    typeTooPtt: (key, tap) => `Or type below · ${tap ? 'Tap' : 'Hold'} ${key} to talk`,  // push to talk: the dock's words
     // the box folded away (a phone): it opens from the keyboard button. typeLaterTap is the app's line too (ConnectCopy).
     typeTooTap: 'Or tap the keyboard to type', typeLaterTap: 'Once connected, tap the keyboard to type',
   };
@@ -3255,7 +3264,10 @@
         await call.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([CAPTURE], {type: 'text/javascript'})));
         if (dial !== call.dial) return;
         const capture = call.capture = new AudioWorkletNode(call.ctx, 'capture');
-        capture.port.onmessage = e => { if (call.ws && call.ws.readyState === 1 && micSends()) { call.ws.send(e.data.buffer); call.sent = (call.sent || 0) + 1; } };
+        capture.port.onmessage = e => {
+          micLevel(e.data.peak);
+          if (call.ws && call.ws.readyState === 1 && micSends()) { call.ws.send(e.data.pcm.buffer); call.sent = (call.sent || 0) + 1; }
+        };
         const sink = call.ctx.createGain(); sink.gain.value = 0;  // a worklet with no path to the speakers may never run
         capture.connect(sink).connect(call.ctx.destination);
         call.player = new AudioWorkletNode(call.ctx, 'player', {outputChannelCount: [1]});
@@ -3304,7 +3316,7 @@
         if (m.type === 'reading' && typeof m.on === 'boolean') muteRemote(m.on);  // said by voice: this browser keeps it
         if (m.type === 'phase') phaseRemote(m);  // the turn was taken: Thinking… now, not at the next poll
         if (m.type === 'call' && typeof m.resume === 'string') {
-          call.token = m.resume; retries = 0; if (m.resumed) pageEvent('back on the same call');
+          call.token = m.resume; retries = 0; call.downSince = 0; if (m.resumed) pageEvent('back on the same call');
           clearTimeout(dialTimer);
           if (call.state === 'connecting' && call.ws === ws) { call.state = 'live'; wantCall = true; showState(); }
         }
@@ -3488,7 +3500,7 @@
   });
   function endCall() {  // hung up by the user: a prompt the voice holds goes back to the terminal now
     const resume = call.token;  // the call's token: a page not on the call hangs up only itself
-    wantCall = false; clearTimeout(retry); retry = null; callNote = ''; call.token = null; call.dial++;
+    wantCall = false; clearTimeout(retry); retry = null; callNote = ''; call.token = null; call.dial++; call.downSince = 0;
     if (pageProblem === CONNECT_COPY.soundStopped) pageProblemUntil = 0;  // no call, no sound to start
     fetch('/voice/hung-up', {method: 'POST', headers: {'content-type': 'application/json'},
                              body: JSON.stringify(resume ? {resume} : {})});
@@ -3557,7 +3569,8 @@
     const icon = voiceless && !dialling ? CONNECT_ICON.voice : CONNECT_ICON.call, path = b.querySelector('svg path');
     if (path.getAttribute('d') !== icon) path.setAttribute('d', icon);
     const folded = !$('compose').offsetHeight;
-    text('connect-hint', denied ? '' : live ? (folded ? CONNECT_COPY.typeTooTap : CONNECT_COPY.typeToo) : noVoice() ? CONNECT_COPY.typeNoVoice
+    text('connect-hint', denied ? '' : live ? (folded ? CONNECT_COPY.typeTooTap : pttMode() ? CONNECT_COPY.typeTooPtt(keyName(ptt.key), pttTap()) : CONNECT_COPY.typeToo)
+      : noVoice() ? CONNECT_COPY.typeNoVoice
       : folded ? CONNECT_COPY.typeLaterTap : CONNECT_COPY.typeLater);
     // (c): a Mac without the phone's listener (older Macs send nothing), said only once a phone is paired: a newcomer's
     // first view is about this Mac's call, not a phone they never set up. Never while dialling, or while the Mac is not
@@ -3583,12 +3596,25 @@
   function keepCallUp() {  // a network change drops the link; it comes back unless the user or the idle timer ended it
     if (!wantCall || retry) return;
     if (micError || micStartError) { wantCall = false; return; }
-    if (status && status.idle_hangup) { wantCall = false; callNote = CONNECT_COPY.idleHangup; return; }  // otherwise keep trying until hung up
+    if (status && status.idle_hangup) { wantCall = false; callNote = CONNECT_COPY.idleHangup; return; }
+    call.downSince = call.downSince || monoMs();
+    if (linkGivenUp()) return;
     // Redial in apps/PointeKit/Sources/PointeKit/LinkPolicy.swift: 0.25 s, doubling to 8 s, each wait with jitter. The
     // Mac holds the call for the page 30 s (calllink.py), so a blip is bridged and nothing is said again.
     const base = Math.min(8, 0.25 * 2 ** retries);
-    retry = setTimeout(() => { retry = null; retries++; pageEvent(`reconnecting, attempt ${retries}`); startCall(true); },
+    retry = setTimeout(() => { retry = null; if (linkGivenUp()) return; retries++; pageEvent(`reconnecting, attempt ${retries}`); startCall(true); },
                        1000 * (base / 2 + Math.random() * base / 2));
+  }
+  // How long a dropped call is dialled again before it ends, as the apps (LinkMachine.giveUp): on the Mac itself its
+  // Pointe is gone after 30 s; a phone's network can take longer to come back.
+  const LINK_GIVE_UP = {here: 30, away: 120};
+  function linkGivenUp() {  // the link has been down too long: the call ends, and the microphone is let go
+    if (!call.downSince || monoMs() - call.downSince < 1000 * (remotePage ? LINK_GIVE_UP.away : LINK_GIVE_UP.here)) return false;
+    pageEvent('the link did not come back: the call ended');
+    wantCall = false; call.downSince = 0; call.dial++; callNote = remotePage ? CONNECT_COPY.gaveUp : CONNECT_COPY.gaveUpHere;
+    micTracks().forEach(t => t.stop()); call.stream = null;
+    pttReset(); showState();
+    return true;
   }
   const DIAL_SECS = 15;
   // The browser can stop the call's AudioContext under it (another app took the audio, a phone call on iOS): no sound
@@ -3608,6 +3634,26 @@
   for (const ev of ['pointerdown', 'keydown'])
     document.addEventListener(ev, () => { if (['suspended', 'interrupted'].includes(call.ctx?.state)) call.ctx.resume().catch(() => {}); }, true);
   const micTracks = () => call.stream ? call.stream.getAudioTracks() : [];
+  // A microphone that delivers only silence (the wrong input, its volume at 0, a dead device) looks like a quiet room:
+  // said once the call has listened MIC_FLAT.secs to nothing above the floor, as the apps' MicWatch. Not muted, and
+  // not in push to talk, where silence between presses is the rule. The line goes with the first sound.
+  const MIC_FLAT = {floor: 0.00001, secs: 5};  // -100 dBFS: a working microphone's own noise is far above it
+  let micLoudAt = 0, micFlatLine = '';
+  function micLevel(peak) {
+    const now = monoMs(), listening = call.state === 'live' && !pttMode() && !muted;
+    if (!listening || peak >= MIC_FLAT.floor) {
+      micLoudAt = now;
+      if (micFlatLine && pageProblem === micFlatLine) { pageProblemUntil = 0; showState(); }
+      micFlatLine = '';
+      return;
+    }
+    // said again once another line it gave way to has gone, while the microphone is still silent
+    if (micFlatLine) { if (pageProblem !== micFlatLine && now >= pageProblemUntil) { sayProblem(micFlatLine, 3600); showState(); } return; }
+    if (now - (micLoudAt || now) < MIC_FLAT.secs * 1000) { micLoudAt = micLoudAt || now; return; }
+    micFlatLine = CONNECT_COPY.micFlat((micTracks()[0] || {}).label || '');
+    pageEvent('the microphone gives only silence');
+    sayProblem(micFlatLine, 3600); showState();
+  }
   // micError: what the permission and the device list say, re-read every 2 s. micStartError: why the last dial could
   // not start the microphone, kept until the next dial (no permission state shows it).
   let micError = '', micStartError = '';
@@ -3645,7 +3691,10 @@
     // screen the top bar says it.
     // On the inbox home the panel sits under Needs you, Working and Done, often below the fold: the top bar's pill
     // stays, so a Connect is always in view (a long inbox left none, under "press Connect to talk").
-    const issue = connectIssue(), panel = connectLi.isConnected && !document.body.matches('.meeting, .meetend, .inboxhome');
+    // The home is asked, not read off the body's class: showInbox sets that after this, so the draw where the Mac stopped
+    // answering (the home goes) still saw the home and said the reason and Try again in the top bar too.
+    const home = typeof inboxHome === 'function' && inboxHome(s);  // ui_inbox.html
+    const issue = connectIssue(), panel = connectLi.isConnected && !home && !document.body.matches('.meeting, .meetend');
     const ownLine = !(panel ? '' : issue) && monoMs() < pageProblemUntil ? pageProblem : '';
     text('problem', (panel ? '' : issue) || ownLine || (s && s.problem ? s.problem : '')
       || (remotePage && fails >= 3 && typeof phoneLinkWhy === 'function' ? phoneLinkWhy() : ''));  // ui_phone_link.html
@@ -3699,6 +3748,7 @@
     }
     const live = !!(s && s.connected && mine);
     $('hangup').disabled = !live;
+    showCompose(s);  // at once when this page's link drops, not at the next poll
     showDump(s);
     // The mic is a mic: it reads as off until the call is live, and its tooltip points at Connect.
     const micOff = !mine;
@@ -4022,7 +4072,7 @@
   async function sendTyped(ev) {
     ev.preventDefault();
     const box = $('typed'), text = box.value.trim();
-    if (!text) return;
+    if (!text || $('typed-send').disabled) return;  // Enter while the call is dialled again: kept in the box
     box.value = ''; typedGrow();
     if (meetOn) {  // in a meeting the box asks Pointe: a note in listening, spoken to the room in participating
       try { await meetPost({action: 'ask', text}); } catch (e) { box.value = text; sayProblem(plain(e)); }
@@ -4111,8 +4161,10 @@
     chip.title = (f.sessions || []).join(', ');
   }
   function showCompose(s) {
-    const live = !!(s && s.connected);  // any call: the phone's too
-    $('typed').disabled = $('typed-send').disabled = !live;
+    // any call, the phone's too. While this page's own call is dialled again nothing would answer here: Send waits,
+    // the box keeps its words and the focus.
+    const live = !!(s && s.connected), redialling = wantCall && call.state !== 'live';
+    $('typed').disabled = !live; $('typed-send').disabled = !live || redialling;
     const want = !meetOn ? 'Type to the voice…' : (meetingOf(s) || {}).mode === 'participating' ? 'Ask Pointe (it answers the room)…' : 'Ask Pointe (the answer is a note)…';
     const placeholder = live ? want : 'Type to the voice… (connect first)';  // a placeholder set again lays the page out
     if ($('typed').placeholder !== placeholder && (!live || !$('typed').value)) $('typed').placeholder = placeholder;
@@ -4971,11 +5023,15 @@
     how: 'Add… opens the vendor\'s key page and a window on this Mac; Pointe checks the key and restarts to use it.',
     howRemote: 'Add or replace a key on the Mac: its page or the Mac app\'s Settings, or pointe key <vendor>.',
     setups: 'Setups, with the cost of a busy hour of talk', switchTo: 'Switch on the Mac: pointe setup ', current: 'In use',
-    add: 'Add…', replace: 'Replace…', use: 'Use this setup', addKey: v => `Add the ${v} key…`,
+    add: 'Add…', replace: 'Replace…', fix: 'Fix the key…', use: 'Use this setup', addKey: v => `Add the ${v} key…`,
     missing: names => `Needs the ${names.join(' and the ')} key${names.length > 1 ? 's' : ''}: not saved yet.`,
     keyWindow: 'A window opened on this Mac: paste the key there.', switching: 'Switching. Pointe restarts in a moment.',
-    inUse: 'In use', notUsed: 'Saved, not used', needed: 'Needed', optional: 'Optional', notRead: 'Not read: the voice stays on this Mac'};
-  const KEY_STATE = {'in use': 'inUse', 'not used': 'notUsed', needed: 'needed', optional: 'optional', 'not read': 'notRead'};
+    inUse: 'In use', notUsed: 'Saved, not used', needed: 'Needed', optional: 'Optional', notRead: 'Not read: the voice stays on this Mac',
+    refused: 'Refused',
+    // A key or a setup restarts Pointe, which ends a live call: asked first (the Mac app's MacCopy.endsCall), the same
+    // button a second time goes on.
+    endsCall: 'This ends the call. Continue?', goOn: 'Continue'};
+  const KEY_STATE = {'in use': 'inUse', 'not used': 'notUsed', needed: 'needed', optional: 'optional', 'not read': 'notRead', refused: 'refused'};
   text('pref-keys-title', KEYS_COPY.title); text('pref-keys-need', KEYS_COPY.need); text('pref-keys-sub', KEYS_COPY.why);
   text('pref-keys-how', remotePage ? KEYS_COPY.howRemote : KEYS_COPY.how); text('pref-setups-h', KEYS_COPY.setups);
   // An open sheet follows the Mac: after Use this setup, Pointe comes back on the other setup and the sheet says so.
@@ -4993,8 +5049,8 @@
       row.append(el('span', '', VENDOR[vendor] || vendor),
                  el('span', 'kstate ' + (KEY_STATE[st] || ''), (KEYS_COPY[KEY_STATE[st]] || st) + (uses.length ? ': ' + uses.join(', ') : '')));
       if (!remotePage && st !== 'not read') {  // the window opens on the Mac: a phone's page keeps the words only
-        const b = el('button', 'pill', st === 'needed' || st === 'optional' ? KEYS_COPY.add : KEYS_COPY.replace);
-        b.onclick = () => keysPost('/voice/key', {vendor}, KEYS_COPY.keyWindow);
+        const b = el('button', 'pill', st === 'needed' || st === 'optional' ? KEYS_COPY.add : st === 'refused' ? KEYS_COPY.fix : KEYS_COPY.replace);
+        keysAsk(b, 'key:' + vendor, $('pref-keys-line'), '/voice/key', {vendor}, KEYS_COPY.keyWindow);
         row.append(b);
       }
       return row;
@@ -5014,17 +5070,34 @@
       else if (!current && missing.length) {
         for (const v of missing) {
           const b = el('button', 'pill', KEYS_COPY.addKey(VENDOR[v] || v));
-          b.onclick = () => keysPost('/voice/key', {vendor: v}, KEYS_COPY.keyWindow, note);
+          keysAsk(b, `setup:${x.id}:key:${v}`, note, '/voice/key', {vendor: v}, KEYS_COPY.keyWindow);
           row.append(b);
         }
       } else if (!current) {
         const b = el('button', 'pill', KEYS_COPY.use);
-        b.onclick = () => keysPost('/voice/setup', {id: x.id}, KEYS_COPY.switching, note);
+        keysAsk(b, 'setup:' + x.id, note, '/voice/setup', {id: x.id}, KEYS_COPY.switching);
         row.append(b);
       }
       return row;
     }));
     $('pref-setups-h').hidden = !(k && k.setups && k.setups.length);
+  }
+  // With a call up, the first click asks (the line by the button says the call ends, the button reads Continue) and a
+  // second within 5 s sends, telling the Mac the call may end; it restarts during a call only then.
+  let keysSure = null;  // {id, until}
+  function keysAsk(b, id, where, path, body, done) {
+    const sure = () => !!keysSure && keysSure.id === id && monoMs() < keysSure.until, label = b.textContent;
+    if (sure()) { b.textContent = KEYS_COPY.goOn; where.textContent = KEYS_COPY.endsCall; }  // drawn again while asking
+    b.onclick = () => {
+      if (!(status && status.connected)) return keysPost(path, body, done, where);
+      if (!sure()) {
+        keysSure = {id, until: monoMs() + 5000}; b.textContent = KEYS_COPY.goOn; where.textContent = KEYS_COPY.endsCall;
+        setTimeout(() => { if (keysSure && keysSure.id === id && !sure()) { keysSure = null; showKeys(); } }, 5100);
+        return;
+      }
+      keysSure = null; b.textContent = label;
+      keysPost(path, {...body, during_call: true}, done, where);
+    };
   }
   async function keysPost(path, body, done, where = $('pref-keys-line')) {  // a refusal shows by the click that met it
     const r = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
@@ -5945,13 +6018,17 @@
   // gets "Sent" at the release, as before. The apps' PressReport says the same words (PushToTalk.swift).
   const PRESS_COPY = {sending: 'Sending…', noAudio: 'No sound reached Pointe: check the microphone',
                       earsReconnecting: 'The ears were reconnecting: say it again',
+                      callEnded: 'The call ended during the press: say it again',  // why call_ended: the call ended first
+                      noAnswer: 'No answer about that press: say it again',  // "Sending…" for PRESS_WAIT_MS, and no outcome
                       nothingHeard: tap => tap ? 'Nothing heard: tap, speak, then tap again' : 'Nothing heard: hold, speak, then let go'};
-  const PRESS_WAIT_MS = 10000, PRESS_PROBLEM_MS = 4000;  // the Mac's own wait for the last words is about 6 s
+  let PRESS_WAIT_MS = 10000;  // the Mac's own wait for the last words is about 6 s
+  const PRESS_PROBLEM_MS = 4000;
   const pressTells = () => !!(status && status.ptt && 'last' in status.ptt);
   const pressAt = () => String(((status && status.ptt && status.ptt.last) || {}).at ?? '');
   function pressLine(last) {
     if (last.sent) return 'Sent';
-    return last.why === 'no_audio' ? PRESS_COPY.noAudio : last.why === 'ears_reconnecting' ? PRESS_COPY.earsReconnecting : PRESS_COPY.nothingHeard(pttTap());
+    return last.why === 'no_audio' ? PRESS_COPY.noAudio : last.why === 'ears_reconnecting' ? PRESS_COPY.earsReconnecting
+      : last.why === 'call_ended' ? PRESS_COPY.callEnded : PRESS_COPY.nothingHeard(pttTap());
   }
   // A press while the call is placed or its link dialled again reaches nobody: said, not opened. The apps' TalkGate
   // says the same words (PushToTalk.swift).
@@ -5965,10 +6042,18 @@
   function pttLinkLost(pressed) { if (pressed && wantCall) pttEarly(EARLY_COPY.dropped, 4000); }
   function pressFollow(p) {  // the awaited press's outcome, once, when a status with a newer `last` arrives
     if (ptt.awaiting === null) return;
-    if (monoMs() > ptt.awaitUntil) { ptt.awaiting = null; return; }
+    if (monoMs() > ptt.awaitUntil) return pressUnanswered();
     if (!p.last || String(p.last.at) === ptt.awaiting) return;
     ptt.awaiting = null;
-    pttNote(pressLine(p.last), p.last.sent ? 600 : PRESS_PROBLEM_MS);
+    const line = pressLine(p.last);
+    if (call.state === 'live') pttNote(line, p.last.sent ? 600 : PRESS_PROBLEM_MS);
+    else if (!p.last.sent) { sayProblem(line, PRESS_PROBLEM_MS / 1000); showState(); }  // no call: the stage has no press line
+  }
+  function pressUnanswered() {  // "Sending…" ran out with no word from the Mac: never nothing
+    if (ptt.awaiting === null) return;
+    ptt.awaiting = null;
+    if (call.state === 'live') pttNote(PRESS_COPY.noAnswer, PRESS_PROBLEM_MS);
+    else { sayProblem(PRESS_COPY.noAnswer, PRESS_PROBLEM_MS / 1000); showState(); }  // no call: the stage has no press line
   }
   const pttOpen = () => ptt.held.size > 0 || ptt.toggled;
   const roomHeard = () => !!(status && status.ptt && status.ptt.room_heard);  // a meeting takes the room without a press
@@ -5983,7 +6068,10 @@
         ptt.tailUntil = monoMs() + PTT_TAIL_MS;
         const short = !pttTap() && monoMs() - ptt.openedAt < PTT_SHORT_MS;  // a tap in Hold mode heard no word: say where Tap to talk is
         if (short) pttNote('Hold to talk · or choose Tap to talk in Settings', 2000);
-        else if (pressTells()) { ptt.awaiting = pressAt(); ptt.awaitUntil = monoMs() + PRESS_WAIT_MS; pttNote(PRESS_COPY.sending, PRESS_WAIT_MS); }
+        else if (pressTells()) {
+          const at = ptt.awaiting = pressAt(); ptt.awaitUntil = monoMs() + PRESS_WAIT_MS; pttNote(PRESS_COPY.sending, PRESS_WAIT_MS);
+          setTimeout(() => { if (ptt.awaiting === at && monoMs() >= ptt.awaitUntil) pressUnanswered(); }, PRESS_WAIT_MS + 20);
+        }
         else pttNote('Sent', 600);
       }
       if (call.ws && call.ws.readyState === 1) call.ws.send(JSON.stringify({type: 'ptt', open, at: Date.now()}));

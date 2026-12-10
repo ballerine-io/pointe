@@ -132,7 +132,7 @@ def test_approve_needs_a_terminal_and_deny_does_not(state, daemon, monkeypatch, 
     monkeypatch.setattr(inbox_cli, "_typed", lambda: False)
     assert inbox_cli.main(["approve", "1"]) == 1
     assert not any(route == "/voice/approve" for route, _ in daemon[0])
-    assert "refused when its input is not a terminal" in capsys.readouterr().err
+    assert "pointe approve needs a terminal" in capsys.readouterr().err
     assert inbox_cli.main(["deny", "1"]) == 0 and daemon[0][-1][1]["decision"] == "deny"
     assert inbox_cli.main(["inbox"]) == 0
 
@@ -143,7 +143,7 @@ def test_approve_from_a_pipe_is_refused_through_the_real_command(state, tmp_path
         "n", "kind", "trust", "session", "request_id", "action_digest", "can_approve", "can_deny", "why")}]}))
     got = subprocess.run([sys.executable, "-I", str(Path(inbox_cli.__file__)), "approve", "1"], input="", text=True,
                          capture_output=True, env={**os.environ, "CLAUDE_VOICE_STATE": str(state)})
-    assert got.returncode == 1 and "its input is not a terminal" in got.stderr
+    assert got.returncode == 1 and "needs a terminal" in got.stderr
 
 
 def test_a_held_row_with_no_request_text_leaves_no_blank_line(state, daemon, capsys):
@@ -220,3 +220,13 @@ def test_since_reads_the_same_in_the_cli_and_the_docs_as_on_the_page():
     for where, text in (("pointe since --help", usage), ("pointe help", since_help), ("inbox.md", section),
                         ("the features table", row), ("inbox_cli", inbox_cli.__doc__)):
         assert title.lower() in text.lower() and lede.rstrip(".").lower() in text.lower(), (where, text)
+
+
+def test_approve_without_a_terminal_says_what_to_do_in_plain_words(monkeypatch, capsys):
+    """It said "a speed bump against an agent's shell tool, not proof that you typed it": the reason, not what to do."""
+    monkeypatch.setattr(inbox_cli, "_typed", lambda: False)
+    assert inbox_cli.main(["approve", "1"]) == 1
+    err = capsys.readouterr().err
+    assert "speed bump" not in err and "proof" not in err, err
+    assert err.startswith("pointe approve needs a terminal. Type it in a terminal yourself, or approve on the page, "
+                          "in the app, or in the agent's own prompt."), err

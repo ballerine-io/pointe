@@ -115,8 +115,8 @@ final class MachinesTests: XCTestCase {
 
     func testOfflineSinceIsAClockTimeTodayAndADayBefore() {
         let today = Date(timeIntervalSince1970: now)
-        XCTAssertTrue(MachinesCopy.since(now - 60, now: today).range(of: #"^\d\d:\d\d$"#, options: .regularExpression) != nil)
-        XCTAssertTrue(MachinesCopy.since(now - 3 * 86_400, now: today).range(of: #"^[A-Z][a-z]{2} \d\d:\d\d$"#, options: .regularExpression) != nil)
+        XCTAssertTrue(MachinesCopy.since(now - 60, now: today, twelveHour: false).range(of: #"^\d\d:\d\d$"#, options: .regularExpression) != nil)
+        XCTAssertTrue(MachinesCopy.since(now - 3 * 86_400, now: today, twelveHour: false).range(of: #"^[A-Z][a-z]{2} \d\d:\d\d$"#, options: .regularExpression) != nil)
         XCTAssertEqual(MachinesCopy.since(nil), "a while")
     }
 

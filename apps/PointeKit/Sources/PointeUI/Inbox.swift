@@ -175,9 +175,12 @@ public struct InboxModel: Equatable, Sendable {
     /// An agent's words in a menu start with this, so no line of theirs reads as Pointe's or as a button.
     static let quote = "│ "
 
-    static func clock(_ t: Double) -> String {
+    static func clock(_ t: Double) -> String { clock(t, twelveHour: ClockStyle.twelveHour()) }
+
+    static func clock(_ t: Double, twelveHour: Bool) -> String {
         let f = DateFormatter()
-        f.dateFormat = "HH:mm"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = ClockStyle.time(twelveHour)
         return f.string(from: Date(timeIntervalSince1970: t))
     }
 

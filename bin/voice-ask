@@ -12,7 +12,8 @@ BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 [ $# -ge 2 ] || { echo "usage: voice-ask PART ROUTE [request options]" >&2; exit 2; }
 PART="$1" ROUTE="$2"
 shift 2
-say() { python3 -I "$BIN/../pointe/skew.py" sentence "$1" "$PORT" >&2; }
+PY="$BIN/pointe-python"  # Pointe's own Python when it has one: never Apple's placeholder
+say() { "$PY" -I "$BIN/../pointe/skew.py" sentence "$1" "$PORT" >&2; }
 [ -r "$STATE/token" ] && "$BIN/voice-ours" </dev/null || { say 0 </dev/null; exit 22; }
 VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$BIN/../.claude-plugin/plugin.json" 2>/dev/null | head -1)"
 API="$(sed -n 's/^API = \([0-9][0-9]*\).*/\1/p' "$BIN/../pointe/skew.py" | head -1)"

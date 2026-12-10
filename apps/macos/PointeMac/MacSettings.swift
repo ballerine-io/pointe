@@ -130,7 +130,7 @@ struct MacSettingsSections: View {
                         Label(KeyRow.text(state), systemImage: KeyRow.symbol(state))
                             .foregroundStyle(state == .inUse ? PointeLook.successText : [.needed, .refused].contains(state) ? PointeLook.accent : PointeLook.muted)
                         if state == .refused {
-                            Button(MacSession.fixKeyLabel) { Task { await model.fixKey(vendor) } }
+                            Button(MacSession.fixKeyLabel) { Task { await model.addKey(vendor) } }
                                 .buttonStyle(.bordered)
                                 .disabled(model.plugin == nil)
                                 .accessibilityLabel("Fix the \(vendor.label) key")

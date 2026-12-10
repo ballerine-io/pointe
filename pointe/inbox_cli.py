@@ -162,9 +162,8 @@ def answer(decision: str, argv: list[str]) -> int:
     if decision == "allow" and not _typed():
         # An agent's shell tool has no terminal on its input: one easy command must not let it approve its own
         # request. A deny takes nothing away, so it needs none. Code running as you can still approve (SECURITY.md).
-        print("pointe approve is refused when its input is not a terminal: a speed bump against an agent's shell "
-              "tool, not proof that you typed it. Approve on the page, in the app, or in the agent's own prompt.",
-              file=sys.stderr)
+        print("pointe approve needs a terminal. Type it in a terminal yourself, or approve on the page, in the app, or "
+              "in the agent's own prompt.", file=sys.stderr)
         return 1
     n = int(argv[0])
     try:

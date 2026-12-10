@@ -557,7 +557,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
     ("Voice lock, dictionary, conflicts, show", [
         F("lock.level", "Voice lock: which actions only your voice may do",
           web=['id="vl-levels"'], swift=[r"voiceLevel-|" + ident("settings.voiceLock")]),
-        F("lock.enrol", "Enrol your voice, per device, and delete a voiceprint",
+        F("lock.enrol", "Teach Pointe your voice, per device, and delete a voiceprint",
           web=['id="vl-enrolbtn"', 'id="vl-deleteall"'], swift=[ident("enrolLine"), r"deleteVoiceprint-"]),
         F("lock.invite", "The invite to teach Pointe your voice: after the first hello, and once after a fallback; Skip",
           web=['id="voiceinvite"', "/voice/voice-invite", "'invite-skip'"],
@@ -634,7 +634,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           mac=[r"service: SMAppService \{ SMAppService\.agent\(", ident("settings.keepRunning"), ident("keepRunningNotice")], web=MAC_SHELL, ios=MAC_SHELL,
           linux="a command on a Linux hub, not a control on its page: `pointe service install`, a systemd user unit running `pointe serve`, started again 30 s after it dies (docs/keep-running.md)"),
         F("mac.daemon", "Find, start and restart Pointe on this Mac; say when versions differ",
-          mac=[r"func startDaemon\(", r"func restartDaemon\("], web=NO_DAEMON_NO_PAGE, ios="the phone reaches a Mac that already runs Pointe"),
+          mac=[r"func startDaemon\(", r"func restartAsked\("], web=NO_DAEMON_NO_PAGE, ios="the phone reaches a Mac that already runs Pointe"),
         F("keys.status", "Which roles the keys fill: a key no role needs is Optional, an empty role names the one key to add",
           web=['id="g-keys"', "KEYS_COPY"], mac=[r"KeyPlan\(present:", r"KeyCopy\.whatYouNeed"],
           ios="the keys live in the Mac's Keychain, and the iPhone app shows none of them"),

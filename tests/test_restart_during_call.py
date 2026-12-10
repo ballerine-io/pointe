@@ -71,7 +71,7 @@ def test_a_key_saved_during_a_call_is_kept_and_pointe_is_left_running(daemon_ans
 
 
 def test_the_cli_guard_says_the_call_and_fails_and_passes_when_told(daemon_answers, capsys):
-    assert keys.main(["guard"]) == 1
+    assert keys.main(["guard"]) == 3  # 3, a call: bin/pointe reads any other failure as the check failing
     assert capsys.readouterr().out.startswith("A call from the iPhone is live")
     assert keys.main(["guard", "--during-call"]) == 0 and keys.main(["guard", "--force"]) == 0
     daemon_answers["status"] = {"connected": False}
@@ -83,8 +83,10 @@ def test_pointe_restart_and_update_ask_the_guard_unless_told():
     script = (ROOT / "bin" / "pointe").read_text()
     restart = script[script.index("  restart) #"):script.index("\n  uninstall) exec")]
     update = script[script.index("  update)  #"):script.index("\n  version|")]
+    guard = script[script.index("live_call() {"):script.index("\n}\n", script.index("live_call() {"))]
+    assert "keys.py\" guard" in guard, guard
     for block in (restart, update):
-        assert "keys.py\" guard" in block, block[:300]
+        assert "if live_call " in block, block[:300]
 
 
 def _bin(tmp_path):
@@ -101,7 +103,7 @@ def _bin(tmp_path):
     fake = tmp_path / "fake"
     fake.mkdir()
     (fake / "uv").write_text(f'#!/bin/bash\necho "uv $*" >> {calls}\ncase "$*" in *"keys.py guard"*--during-call*) exit 0 ;; '
-                             '*"keys.py guard"*) echo "A call from the iPhone is live, on lantern: restarting ..."; exit 1 ;; '
+                             '*"keys.py guard"*) echo "A call from the iPhone is live, on lantern: restarting ..."; exit 3 ;; '
                              'esac\nexit 0\n')
     for f in (*bin_.iterdir(), fake / "uv"):
         f.chmod(0o755)

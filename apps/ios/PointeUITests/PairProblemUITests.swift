@@ -49,6 +49,7 @@ final class PairProblemUITests: XCTestCase {
                        "Tried \(host):7443 · a name you route yourself (Twingate, a VPN or a tunnel)")
         XCTAssertTrue(app.staticTexts["problemFix"].label.contains("run colima start"), app.staticTexts["problemFix"].label)
         for id in ["problemTryAgain", "problemPairAgain", "problemHowToFix"] { XCTAssertTrue(app.buttons[id].isHittable, id) }
+        XCTAssertFalse(app.buttons["Hang up"].exists, "no call: no Hang up, dimmed or not, beside Try again")
         shot(app, "1-cant-find-your-mac")
 
         sleep(20)  // past the 15 s the old note lasted

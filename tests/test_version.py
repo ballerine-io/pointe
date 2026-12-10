@@ -112,6 +112,28 @@ def test_a_release_archive_says_its_own_build_not_dev(tmp_path):
     assert skew.build(_archive(repo, tmp_path / "after")) == f"+g{sha}"
 
 
+
+def test_the_archive_stamp_carries_whole_commit_ids(tmp_path):
+    """`%h` and describe's `-g<abbrev>` grow with the clone's object count, so one tag archived from two clones gave two
+    different tarballs, and a release's assets must never change. The stamp holds 40-hex ids; skew.build cuts to 7."""
+    repo = tmp_path / "repo"
+    (repo / "pointe").mkdir(parents=True)
+    shutil.copy(ROOT / ".gitattributes", repo / ".gitattributes")
+    shutil.copy(ROOT / "pointe" / "BUILD", repo / "pointe" / "BUILD")
+    subprocess.run([*GIT, "init", "-q", str(repo)], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", "one"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "tag", "v9.9.9"], check=True)
+    (repo / "README").write_text("x")
+    subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", "two"], check=True)
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+    archived = _archive(repo, tmp_path / "after")
+    stamp = (archived / "pointe" / "BUILD").read_text().strip()
+    assert stamp == f"v9.9.9-1-g{head} {head}", stamp
+    assert skew.build(archived) == f"+g{head[:7]}"
+
 def test_pointe_version_says_the_build_beside_the_version(tmp_path):
     manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
     for word in ("version", "--version", "-V"):
@@ -160,6 +182,31 @@ def test_doctor_says_the_build_that_runs(tmp_path, monkeypatch):
     monkeypatch.setattr(doctor, "state_dir", lambda: state)
     assert f"  running: {copy.resolve()}, build +gabcdef1" in doctor.install_lines()
 
+
+
+def test_doctor_names_the_build_the_process_runs_not_the_files_on_disk(tmp_path, monkeypatch):
+    """After a git pull with no restart the folder holds a newer commit than the running Pointe: the doctor said the
+    files' build as the one running."""
+    import doctor
+
+    copy = tmp_path / "copy"
+    (copy / "pointe").mkdir(parents=True)
+    (copy / "pointe" / "BUILD").write_text("v0.12.6-3-gabcdef1\n")
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "daemon.pid").write_text(str(os.getpid()))
+    (state / "daemon.root").write_text(str(copy))
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(state))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("POINTE_HOME", str(tmp_path / "no-pointe-home"))
+    monkeypatch.setattr(doctor, "state_dir", lambda: state)
+    monkeypatch.setattr(doctor, "running_status", lambda: {"version": "0.12.6", "build": "+g1111111"})
+    lines = doctor.install_lines()
+    assert f"  running: {copy.resolve()}, build +g1111111" in lines, lines
+    assert any("+gabcdef1" in line and "pointe restart" in line for line in lines), lines
+    monkeypatch.setattr(doctor, "running_status", lambda: {"version": "0.12.6", "build": "+gabcdef1"})
+    lines = doctor.install_lines()
+    assert f"  running: {copy.resolve()}, build +gabcdef1" in lines and not any("pointe restart" in x for x in lines)
 
 def test_footprint_names_this_copy_and_its_build(box):
     import footprint

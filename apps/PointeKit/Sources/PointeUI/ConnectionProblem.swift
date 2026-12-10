@@ -191,7 +191,7 @@ enum ConnectionCause: Equatable, Sendable {
 /// The call protocol this app speaks (its hello), and the oldest Mac protocol it still works with.
 enum PhoneProtocol {
     static let app = Wire.protocolVersion
-    static let oldestMac = 4
+    static let oldestMac = 5  // the call goes live on the answer to the hello (protocol 5)
 }
 
 /// What the phone says when it can't reach its Mac: a plain cause, where it looked and over what, the fix for that

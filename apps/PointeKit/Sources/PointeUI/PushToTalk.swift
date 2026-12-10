@@ -75,6 +75,10 @@ struct TalkGate: Equatable {
         }
     }
 
+    /// The Mac's talk shortcut belongs to the call in every state but off: while it is placed or dialled again the
+    /// press is said (`notReady`) and no window comes forward. With no call the caller brings the window forward.
+    static func shortcutIsTheCalls(_ state: Call.State) -> Bool { state != .off }
+
     /// The link dropped while a press was open: its words may not have reached the Mac.
     static let droppedMidPress = "The connection dropped during the press: say it again"
     static let notReadyFor: TimeInterval = 3
@@ -171,6 +175,7 @@ struct PressReport: Equatable {
         switch last.why {
         case "no_audio": return "No sound reached Pointe: check the microphone"
         case "ears_reconnecting": return "The ears were reconnecting: say it again"
+        case "call_ended": return "The call ended during the press: say it again"
         default: return style == .tap ? "Nothing heard: tap, speak, then tap again" : "Nothing heard: hold, speak, then let go"
         }
     }

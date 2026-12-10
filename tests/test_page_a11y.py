@@ -87,6 +87,7 @@ def sweep(name: str, width: int, dark: bool) -> dict:
         s = inbox_status(connected=bool(extra.get("connected")))
         if extra.get("empty_home"):  # a first visit: no session has joined yet
             s.update(sessions=[], attention=[], active=None, talk=[])
+        s.update({k: extra[k] for k in ("keys",) if k in extra})  # what a Settings screen shows; the home stays the inbox's
         stub, browser, page = await _open(width, dark, s)
         try:
             await _show(page, stub, name)
@@ -508,3 +509,18 @@ def test_the_voice_lock_card_and_a_meeting_lookup_keep_a_hebrew_name_isolated():
             " meta: {lookup: {session: 'חיובים'}}}); document.body.classList.add('meeting'); renderNotes(); return true; })()")
     lookup = _mixed_on(s, note, ready="[...document.querySelectorAll('#notelist button')].some(b => b.textContent.includes('Look it up'))")
     assert not card and not lookup, json.dumps({"card": card, "lookup": lookup}, ensure_ascii=False)
+
+
+def test_settings_opens_on_what_a_first_call_needs_and_the_panel_follows_the_menu():
+    """Settings opened on Voice lock, with Model keys 11th and Microphone 13th of 22: a new user looked for the two
+    things a first call needs at the bottom of a long list. The panel's sections are in the menu's order, so a scroll
+    down the panel and a walk down the menu meet them alike."""
+    import re
+    page = (Path(__file__).resolve().parents[1] / "pointe" / "ui.html").read_text()
+    nav = page[page.index('<nav class="snav" id="set-nav"'):]
+    menu = re.findall(r'data-section="([\w-]+)"', nav[:nav.index("</nav>")])
+    panel = page[page.index('<div class="spanel" id="set-panel">'):]
+    panel = panel[:panel.index('<div class="sheetbg"')]
+    sections = re.findall(r'^        <section (?:class="group" id="([\w-]+)"|id="([\w-]+)" class="group")', panel, re.M)
+    assert menu[:4] == ["g-mic", "g-keys", "phone", "g-voices"], menu
+    assert [a or b for a, b in sections] == menu

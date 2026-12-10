@@ -17,7 +17,7 @@ import pytest
 from aiohttp import web
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
+from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 
@@ -104,8 +104,9 @@ def test_a_setup_names_its_missing_key_before_the_click_and_a_refusal_shows_besi
         await page.eval("openSettings()")
         await asyncio.sleep(0.4)
         before = await page.eval(SETUPS)
-        await page.eval("[...document.querySelectorAll('#pref-setups .r')][2].querySelector('button').click()")
-        await asyncio.sleep(0.6)
+        for _ in range(2):  # a call is up: the first click asks whether to end it (tests/test_page_keys.py)
+            await page.eval("[...document.querySelectorAll('#pref-setups .r')][2].querySelector('button').click()")
+        await until(page, "[...document.querySelectorAll('#pref-setups .snote')].some(n => n.textContent.startsWith('Not switched'))")
         return before, await page.eval(SETUPS)
     refused = "Not switched, Pointe keeps running as it is. Voice stays on your Mac needs headphones."
     before, after = _page({**fixture(sessions=2, connected=True), "keys": KEYS}, script, refuse={"/voice/setup": (409, refused)})

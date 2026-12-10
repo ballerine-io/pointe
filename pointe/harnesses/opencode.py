@@ -274,10 +274,12 @@ class OpenCode(Harness):
     def join(self, argv: list[str]) -> dict:
         import argparse
 
-        parser = argparse.ArgumentParser(prog="pointe join opencode")
-        parser.add_argument("--session")
-        parser.add_argument("--name")
-        parser.add_argument("--install-command", action="store_true")
+        parser = argparse.ArgumentParser(prog="pointe join opencode", description="Add an OpenCode session to the voice: "
+                                         "by default the one in this folder that is working or was used last.")
+        parser.add_argument("--session", help="the session's id (ses_...), to join another one")
+        parser.add_argument("--name", help="the name Pointe calls it by (default: the folder's name)")
+        parser.add_argument("--install-command", action="store_true",
+                            help="add a /voice command to OpenCode that joins the session it is typed in")
         args = parser.parse_args(argv)
         have = cli_version()
         if have is not None and have < NEEDS:
@@ -596,9 +598,11 @@ class OpenCode(Harness):
 
 
 def version_of(text) -> tuple[int, ...] | None:
-    """"2.3.2" or "v2.3.2" as (2, 3, 2); None for anything else."""
+    """"2.3.2" or "v2.3.2" as (2, 3, 2); None for anything else, and for 0.0.0, which a snapshot build prints for no
+    version at all."""
     found = re.match(r"v?(\d+)\.(\d+)\.(\d+)", str(text or "").strip())
-    return tuple(int(x) for x in found.groups()) if found else None
+    version = tuple(int(x) for x in found.groups()) if found else None
+    return version if version and any(version) else None
 
 
 # The local service and the plugin API (Plugin.define, ctx.command.transform) that joining and /voice use: OpenCode 2.
@@ -610,6 +614,9 @@ def cli_version() -> tuple[int, ...] | None:
     try:
         got = subprocess.run(["opencode", "--version"], capture_output=True, text=True, timeout=10,
                              env=childenv.child_env())
+    except FileNotFoundError:  # not "open OpenCode": there is none to open
+        raise SystemExit("OpenCode is not installed here (no opencode command on the PATH). Install OpenCode 2.0 or "
+                         "newer, then try again.")
     except (OSError, subprocess.SubprocessError):
         return None
     return None if got.returncode else version_of(got.stdout.strip().split()[-1] if got.stdout.strip() else "")

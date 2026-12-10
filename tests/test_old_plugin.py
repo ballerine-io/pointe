@@ -122,6 +122,7 @@ def attach_with(tmp_path: Path, status_answer: str) -> subprocess.CompletedProce
     fake.mkdir()
     shutil.copy(ROOT / "bin" / "claude-voice-attach", bin_dir)
     shutil.copy(ROOT / "bin" / "voice-ask", bin_dir)  # the one script that asks the daemon, and the words it prints
+    shutil.copy(ROOT / "bin" / "pointe-python", bin_dir)  # the Python both run
     (tmp_path / "pointe").mkdir()
     shutil.copy(ROOT / "pointe" / "skew.py", tmp_path / "pointe")
     scripts = {"voice-daemon": "echo http://127.0.0.1:7999", "register-session": 'echo \'{"name": "shop", "active": true}\'',
