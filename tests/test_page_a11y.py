@@ -74,7 +74,9 @@ async def _show(page, stub, name: str) -> None:
         await page.eval("window.fetch = () => Promise.reject(new TypeError('Failed to fetch')); true")
         await asyncio.sleep(4)
     elif action:
-        await page.eval(action)
+        # Without its "; true" the action's value is the opener's promise, and eval waits for it: a sheet that opens only
+        # once the Mac answers (Briefing) is open before it is read, however slow the runner.
+        await page.eval(action.removesuffix("; true"))
         await asyncio.sleep(1.2)
     if extra.get("connected"):
         await page.eval(LIVE)
