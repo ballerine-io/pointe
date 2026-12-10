@@ -403,16 +403,17 @@ class Invites:
         back, about a minute at most; it cannot lock it out for good."""
         # `shared`: every client of the relay also takes from one bucket of the relay's, so together they can delay a
         # pairing, never use up PAIR_WRONG_PER_INVITE and cancel it (each alone is held by its own address's bucket).
+        relayed = shared is not None
         if shared == address:
-            shared = None  # the relay named no client: its own bucket is the shared one already
-        if shared is not None and self.through_relay >= PAIR_WRONG_PER_INVITE // 2:
-            return 429, "too many wrong codes through the relay for this code: make a new one (on the Wi-Fi it still works)"
+            shared = None  # the relay named no client: its own bucket is the shared one already, taken once
         if not self._take(address) or shared is not None and not self._take(shared):
             return 429, "too many attempts: wait a minute"
         if self.matches(code):
             return None
+        if relayed and self.through_relay >= PAIR_WRONG_PER_INVITE // 2:
+            return 403, "wrong code"  # past half, relay clients' guesses no longer count: they never end the code
         self.wrong += 1
-        if shared is not None:
+        if relayed:
             self.through_relay += 1
         self.guessers[address] = self.guessers.get(address, 0) + 1
         if self.wrong < PAIR_WRONG_PER_INVITE:

@@ -112,7 +112,7 @@ if [ -n "$JOIN" ]; then  # checked before anything changes: a line cut short ins
   # remote.json and phones.json. A node has none of them.
   if ! grep -qsx node "$STATE/role" && { [ -e "$STATE/page_key" ] || [ -e "$STATE/remote.json" ] \
        || [ -e "$STATE/phones.json" ] || [ -e "$STATE/first-hello" ]; }; then
-    die "this computer runs Pointe with a voice (a hub): --join is for a computer that joins one. Nothing was changed."
+    die "this computer runs Pointe with a voice (a hub): --join is for a computer that joins one. Nothing was changed. To make it a node instead: pointe uninstall (keep or remove its keys), then this line again."
   fi
 elif [ "$(uname -s)" = Darwin ]; then
   ROLE=hub

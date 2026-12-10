@@ -922,9 +922,9 @@ key not allowed in ten minutes is deleted. The relay sees addresses, times and s
 traffic, not read, change, pair or approve. Its admission secret decides who may register a hub, and a hub's channel
 belongs to its Ed25519 key. Limits: anyone with the relay's line can use the relay's bandwidth for a hub of their own;
 a relay can always deny service, and a hub trusts the client addresses its relay names (on the hub's authenticated
-link) for its per-address limits, with one wrong-code allowance shared by every relay client and at most 10 wrong
-codes through the relay per code, so that a flood through the relay can hold off pairing through it (not on the
-Wi-Fi) and never cancel a code; behind a network that re-signs TLS the relay's route fails, by design.
+link) for its per-address limits, with one wrong-code allowance shared by every relay client and at most 10 of a
+code's wrong guesses counted from the relay, so that a flood through the relay can delay pairing through it and
+never cancel a code; behind a network that re-signs TLS the relay's route fails, by design.
 
 ### Agents in a cluster (`pointe add fleet`)
 

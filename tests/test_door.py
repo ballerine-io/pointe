@@ -575,9 +575,15 @@ def test_wrong_codes_through_the_relay_stop_at_half_and_a_relay_that_names_no_cl
         assert invites.check("AAAA-AAAA", f"203.0.113.{n}", hub_nodes.DOOR) == (403, "wrong code")
         clock.now += 45
     assert invites.through_relay == hub_nodes.PAIR_WRONG_PER_INVITE // 2 and invites.outstanding
-    assert "make a new one" in invites.check("AAAA-AAAA", "203.0.113.99", hub_nodes.DOOR)[1]
+    clock.now += 45
+    assert invites.check("AAAA-AAAA", "203.0.113.99", hub_nodes.DOOR) == (403, "wrong code")
+    assert invites.wrong == hub_nodes.PAIR_WRONG_PER_INVITE // 2, "past half, a relay guess no longer counts"
+    clock.now += 45
+    assert invites.check(invites.code, "203.0.113.98", hub_nodes.DOOR) is None, "and the right code still pairs"
+    invites.make()
     assert invites.check("AAAA-AAAA", "192.168.1.30") == (403, "wrong code"), "on the Wi-Fi it is still tried"
     fresh = hub_nodes.Invites(Clock(), secs=300)
     fresh.make()
     answers = [fresh.check("AAAA-AAAA", hub_nodes.DOOR, hub_nodes.DOOR)[0] for _ in range(hub_nodes.PAIR_BURST)]
     assert 429 not in answers, "one bucket, taken once per try"
+    assert fresh.through_relay == hub_nodes.PAIR_BURST, "and counted as the relay's, toward its half"

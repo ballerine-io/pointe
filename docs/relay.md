@@ -108,9 +108,9 @@ Who may do what on the relay:
 - The relay tells the hub each device's address on the hub's own authenticated link (never taken from what the device
   sends), so the hub counts wrong codes and unanswered connections per device, as on its other routes, and its lines
   name that address. Devices through the relay together hold at most half of the hub's room for unanswered machine
-  connections, and share one allowance of wrong codes on top of their own, and at most 10 wrong codes per code: a
-  stranger flooding the relay can hold off pairing through it until you make a new code (on the Wi-Fi it still works),
-  and cannot use up a code's 20 wrong guesses and cancel it.
+  connections, and share one allowance of wrong codes on top of their own; past 10 wrong codes through the relay,
+  theirs no longer count. A stranger flooding the relay can delay pairing through it while the flood lasts, and
+  cannot use up a code's 20 wrong guesses and cancel it.
 
 The relay's log has the hub's address and the first characters of its channel id when a hub registers, and nothing a
 device sends. It never logs the admission secret. `GET /health` on its port answers counts only (hubs and joined
