@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
+from aiohttp import web  # noqa: E402
+from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 
@@ -130,3 +131,42 @@ def test_a_refused_key_does_not_look_like_a_live_mic_and_its_fix_is_a_button_and
     assert got["fix"][1] >= 36, got
     # both read-backs are sentences, alike, as the app's StartCard: no monospace, no code box (QA round 5)
     assert got["readbacks"] == [[False, "rgba(0, 0, 0, 0)"]] * 2, got
+
+
+class Hanging(StubMac):
+    """The stub Mac, whose next status answer (after `hang_next` is set) waits until `release` is set: a Mac whose
+    event loop stalled, or a network that holds the request without failing it."""
+
+    hang_next = False
+
+    async def _status(self, request):
+        if self.hang_next:
+            self.hang_next = False
+            self.status_hits += 1
+            await self.release.wait()
+            return web.json_response(self.status)
+        return await super()._status(request)
+
+
+def test_a_status_poll_that_hangs_is_given_up_and_the_next_one_draws_the_mac_as_it_is():
+    """One poll at a time: a request that never came back held every later poll, and the page stayed on its last state
+    for as long as the request hung."""
+    async def run():
+        stub = Hanging()
+        stub.release = asyncio.Event()
+        await stub.start()
+        stub.status = fixture(sessions=2, connected=True)
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await until(page, "document.getElementById('sub').textContent.includes('2 sessions')")
+                hits = stub.status_hits
+                stub.hang_next = True
+                while stub.status_hits == hits:  # the hung request has reached the Mac
+                    await asyncio.sleep(0.02)
+                stub.status = fixture(sessions=3, connected=True)
+                return await until(page, "document.getElementById('sub').textContent.includes('3 sessions')", timeout=12)
+        finally:
+            stub.release.set()
+            await stub.stop()
+    assert asyncio.run(run())

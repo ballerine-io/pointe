@@ -2183,7 +2183,9 @@
   async function poll() {
     const started = monoMs();
     try {
-      const r = await fetch('/voice/status');
+      // One poll at a time, so one that hangs (a stalled Mac, a network holding the request) would hold every later one:
+      // given up after 4 s, it counts as a failed poll and the next one goes.
+      const r = await fetch('/voice/status', {signal: AbortSignal.timeout(4000)});
       // 401 or 403 is the Mac refusing this page's key: not the same as the Mac being away, and said differently
       denied = r.status === 401 || r.status === 403;
       // build: "" on a release, "+g<sha7>" from a checkout; it tells two builds of one version apart, here and for noteVersion
