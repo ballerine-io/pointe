@@ -294,10 +294,9 @@ final class Call {
     }
 
     #if DEBUG
-    /// Tests: the link's decisions moved by hand, with no microphone and no socket; the screen's state follows.
-    func drive(_ change: (inout LinkMachine) -> Void) {
-        change(&machine)
-        sync()
+    /// Tests: the link's decisions made by hand, with no microphone and no socket, and carried out as a socket's would be.
+    func drive(_ decide: (inout LinkMachine) -> LinkMachine.Action) {
+        apply(decide(&machine))
     }
     #endif
 
@@ -886,7 +885,8 @@ final class Call {
         wire = nil
         playout.flush()
         sender.reset()
-        if talk.isOpen, state == .reconnecting { note(TalkGate.droppedMidPress, for: PressReport.problemFor) }
+        // A press open, or released and still "Sending…": its words may not have reached the Mac.
+        if talk.isOpen || talkNote == PressReport.sending, state == .reconnecting { note(TalkGate.droppedMidPress, for: PressReport.problemFor) }
         talk.reset()
         if quietSecs != 0 { quietSecs = 0 }
         mic = MicWatch()

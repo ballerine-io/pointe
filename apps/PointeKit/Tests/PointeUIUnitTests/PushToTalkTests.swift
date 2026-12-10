@@ -192,7 +192,7 @@ final class TalkNotReadyTests: XCTestCase {
     func testAPressWhileTheCallIsPlacedOrRedialledOpensNothingAndSaysSo() {
         let call = Call(link: DaemonLink(local: LocalDaemon(endpoint: { nil })))
         call.setMicrophone("ptt")
-        call.drive { $0.start() }
+        call.drive { $0.start(); return .none }
         XCTAssertEqual(call.state, .connecting)
         call.talkPress(.ring)
         XCTAssertFalse(call.talk.isOpen, "nothing opens before the Mac answers")
@@ -201,17 +201,32 @@ final class TalkNotReadyTests: XCTestCase {
         XCTAssertFalse(call.talk.isOpen)
         call.drive {
             $0.answered(token: "tok")
-            _ = $0.dropped(code: 1006, http: nil, reason: "", place: "this Mac", random: 0)
+            return $0.dropped(code: 1006, http: nil, reason: "", place: "this Mac", random: 0)
         }
         XCTAssertEqual(call.state, .reconnecting)
         call.talkPress(.shortcut)
         XCTAssertFalse(call.talk.isOpen)
         XCTAssertEqual(call.talkNote, "Reconnecting: press again")
-        call.drive { $0.answered(token: "tok") }
+        call.drive { $0.answered(token: "tok"); return .none }
         XCTAssertEqual(call.state, .live)
         call.talkPress(.ring)
         XCTAssertTrue(call.talk.isOpen, "live: the press is taken")
         call.talkRelease(.ring)
+    }
+
+    /// "Sending…" after a release stayed up to 10 s over "Reconnecting…" when the link dropped meanwhile: the press's
+    /// words may not have reached the Mac, and that is said, as for a drop during the press.
+    func testADropAfterTheReleaseSaysSo() {
+        let call = Call(link: DaemonLink(local: LocalDaemon(endpoint: { nil })))
+        call.follow(try! JSONDecoder().decode(API.PTTStatus.self, from: Data(#"{"mode":"ptt","open":false,"last":null}"#.utf8)))
+        call.drive { $0.start(); $0.answered(token: "tok"); return .none }
+        call.talkPress(.ring)
+        Thread.sleep(forTimeInterval: TalkStyle.shortPress + 0.05)  // a real press, not a tap
+        call.talkRelease(.ring)
+        XCTAssertEqual(call.talkNote, PressReport.sending)
+        call.drive { $0.dropped(code: 1006, http: nil, reason: "", place: "this Mac", random: 0) }
+        XCTAssertEqual(call.state, .reconnecting)
+        XCTAssertEqual(call.talkNote, TalkGate.droppedMidPress)
     }
 
     /// The Mac's talk shortcut while a call is placed or redialled is the call's (said there, no window pulled over the
@@ -266,6 +281,13 @@ final class PressReportTests: XCTestCase {
         var r = PressReport()
         XCTAssertNil(r.follow(ptt(#"{"mode":"ptt","open":false}"#)))
         XCTAssertFalse(r.closed(), "no ptt.last on that Mac: Sent at the release, as before")
+    }
+
+    /// A press the call's end cut off gets an outcome of its own (why "call_ended"): before, it got none.
+    func testAPressTheCallsEndCutOffIsSaid() throws {
+        let last = try JSONDecoder().decode(API.PTTLast.self, from: Data(#"{"at":1,"sent":false,"why":"call_ended","bytes":100}"#.utf8))
+        XCTAssertEqual(PressReport.line(last, style: .hold), "The call ended during the press: say it again")
+        XCTAssertEqual(PressReport.line(last, style: .tap), "The call ended during the press: say it again")
     }
 
     func testEachOutcomeHasItsLine() {

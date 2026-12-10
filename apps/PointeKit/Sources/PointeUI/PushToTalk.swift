@@ -175,6 +175,7 @@ struct PressReport: Equatable {
         switch last.why {
         case "no_audio": return "No sound reached Pointe: check the microphone"
         case "ears_reconnecting": return "The ears were reconnecting: say it again"
+        case "call_ended": return "The call ended during the press: say it again"
         default: return style == .tap ? "Nothing heard: tap, speak, then tap again" : "Nothing heard: hold, speak, then let go"
         }
     }
