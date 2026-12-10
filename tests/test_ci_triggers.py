@@ -100,3 +100,27 @@ def test_the_iphone_ui_job_has_room_for_the_whole_suite():
     suite alone took 72 minutes at 0.11.2 and 102 on 2026-11-30 (run 46345282180), and the next run timed out at 120."""
     job = yaml.safe_load((WORKFLOWS / "ui.yml").read_text())["jobs"]["ios-ui"]
     assert job["timeout-minutes"] >= 180
+
+
+def _runs(workflow: Path) -> list[tuple[str, str]]:
+    doc = yaml.safe_load(workflow.read_text())
+    return [(f"{workflow.name}:{job}:{step.get('name', '')}", step.get("run", "")) for job, spec in doc["jobs"].items()
+            for step in spec.get("steps", [])]
+
+
+def test_every_apt_install_reads_a_fresh_index_and_tries_again():
+    """linux-hub failed on and off with "Package 'gnome-keyring' has no installation candidate": the runner's index
+    was read while a mirror moved. Each install reads the index again before each of a few tries."""
+    found = 0
+    for workflow in sorted(WORKFLOWS.glob("*.yml")):
+        for where, run in _runs(workflow):
+            if not re.search(r"apt-get [^\n]*\binstall\b", run):
+                continue
+            found += 1
+            loop = re.search(r"for attempt in ([\d ]+); do(.*?)done", run, re.S)
+            assert loop and len(loop.group(1).split()) >= 3, f"{where}: no retry around apt-get install"
+            body = loop.group(2)
+            update, install = (re.search(rf"apt-get [^\n]*\b{word}\b", body) for word in ("update", "install"))
+            assert update and install and update.start() < install.start(), f"{where}: update first, in each try"
+            assert "Acquire::Retries" in body, f"{where}: apt's own download retries"
+    assert found, "the keyring step installs gnome-keyring"
