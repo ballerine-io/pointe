@@ -183,3 +183,11 @@ def test_the_command_runs_on_python_3_9(state):
                           "print(inbox_cli.render({'needs_you': [], 'working': [], 'since': 0, 'done': []}))",
                           str(Path(inbox_cli.__file__).parent)], capture_output=True, text=True)
     assert got.returncode == 0 and "Nothing needs you." in got.stdout, got.stderr
+
+
+def test_since_with_a_time_says_it_takes_none_and_where_a_time_goes(monkeypatch, capsys):
+    """`pointe since 14:00` answered with the inbox's usage line."""
+    monkeypatch.setattr(inbox_cli, "_ask", lambda route, body=None: pytest.fail("nothing is asked"))
+    assert inbox_cli.main(["since", "14:00"]) == 2
+    err = capsys.readouterr().err
+    assert "takes no time" in err and "pointe inbox --since 14:00" in err and "usage" not in err, err

@@ -1,15 +1,16 @@
-"""`pointe when <session> --tell-me`, `pointe handoffs`, `pointe handoffs cancel <session>` (docs/features/handoffs.md).
-Standard library only, through a running Pointe, as `pointe inbox`.
+"""`pointe watch <session>`, `pointe watch list`, `pointe watch stop <session>` (docs/features/handoffs.md). Standard
+library only, through a running Pointe, as `pointe inbox`.
 
-`pointe when` asks Pointe to tell you when a session's turn ends. It is refused when its input is not a terminal (an
-agent's shell tool has none), and from a terminal it is a proposal: Pointe watches only once you confirm it on a
-screen (the page or the Mac app). `pointe handoffs cancel` is refused without a terminal too, and a watch it takes
-away leaves an inbox item that says so. All of these are speed bumps against code running as you, not proof
-(SECURITY.md).
-`pointe handoffs` lists what is armed, what waits for a screen, and the outcomes not dismissed.
+`pointe watch` asks Pointe to tell you when a session finishes, stops with an error, or gets stuck. It is refused when
+its input is not a terminal (an agent's shell tool has none), and from a terminal it is a proposal: Pointe watches only
+once you confirm it on a screen (the page or the Mac app). `pointe watch stop` is refused without a terminal too, and a
+watch it takes away leaves an inbox item that says so. All of these are speed bumps against code running as you, not
+proof (SECURITY.md).
+`pointe watch list` (or `pointe watch`) lists what Pointe watches, what waits for a screen, and what it told you.
 
-    pointe when <session> --tell-me
-    pointe handoffs [cancel <session>]
+    pointe watch <session> | watch list | watch stop <session>
+The names before `watch` still work, each saying its new name once: `pointe when <session> [--tell-me]`,
+`pointe handoffs`, `pointe handoffs cancel <session>`.
 """
 
 from __future__ import annotations  # run by macOS's own python3 (3.9): no `X | None` at run time
@@ -18,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-USAGE = "usage: pointe when <session> --tell-me | pointe handoffs [cancel <session>]"
+USAGE = "usage: pointe watch <session> | pointe watch list | pointe watch stop <session>"
 
 
 def _ask(route: str, body: dict | None = None):
@@ -43,21 +44,22 @@ def _clock(at) -> str:
 
 def _refused_without_a_terminal(what: str) -> bool:
     if _typed():
-        return False
-    print(f"pointe {what} is refused when its input is not a terminal: a speed bump against an agent's shell tool, not "
-          "proof that you typed it. Use the page, the Mac app, or your voice.", file=sys.stderr)
+        return False  # an agent's shell tool has no terminal on its input
+    print(f"pointe {what} needs a terminal. Type it in a terminal yourself, or use the page, the Mac app or your voice.",
+          file=sys.stderr)
     return True
 
 
-def when(argv: list[str]) -> int:
-    if "--tell-me" not in argv or len([a for a in argv if a.startswith("--")]) != 1:
+def _renamed(old: str, new: str) -> None:
+    print(f"(pointe {old} is now {new}.)", file=sys.stderr)
+
+
+def watch(argv: list[str]) -> int:
+    name = " ".join(argv).strip()
+    if not name or any(a.startswith("--") for a in argv):
         print(USAGE, file=sys.stderr)
         return 2
-    name = " ".join(a for a in argv if a != "--tell-me").strip()
-    if not name:
-        print(USAGE, file=sys.stderr)
-        return 2
-    if _refused_without_a_terminal("when"):
+    if _refused_without_a_terminal("watch"):
         return 1
     got, why = _ask("/voice/handoffs/tell", {"session": name})
     if got is None:
@@ -72,35 +74,34 @@ def show() -> int:
     if view is None:
         print(why, file=sys.stderr)
         return 1
-    out = ["Armed"]
-    for h in view.get("armed") or []:
-        out.append(f"  {_clean(h.get('said'))}: tell me, since {_clock(h.get('armed_at'))} ({_clean(h.get('armed_how'))}),"
+    out = ["Watching: Pointe tells you when each finishes, stops with an error, or gets stuck"]
+    for h in view.get("armed") or []:  # the route's key: one name, "watch", for what it holds
+        out.append(f"  {_clean(h.get('said'))}: since {_clock(h.get('armed_at'))} (asked by {_clean(h.get('armed_how'))}),"
                    f" until {_clock(h.get('expires_at'))}")
     if not view.get("armed"):
-        out.append("  Nothing is armed.")
+        out.append("  No session.")
     if view.get("proposals"):
-        out += ["", "Waiting for a screen"]
-        out += [f"  {_clean(p.get('said'))}: asked from a command line at {_clock(p.get('at'))}. Confirm it on the page."
-                for p in view["proposals"]]
+        out += ["", "Waiting for you to confirm on a screen (the page or the Mac app)"]
+        out += [f"  {_clean(p.get('said'))}: asked from a command line at {_clock(p.get('at'))}" for p in view["proposals"]]
     if view.get("outcomes"):
-        out += ["", "Told"]
+        out += ["", "Told you"]
         out += [f"  {_clean(o.get('title'))}, {_clock(o.get('at'))}" for o in view["outcomes"]]
     if view.get("changed_outside"):
-        out += ["", "The list was changed outside Pointe, so nothing in it was armed."]
+        out += ["", "The list was changed outside Pointe, so Pointe watches nothing in it."]
     print("\n".join(out))
     return 0
 
 
-def cancel(argv: list[str]) -> int:
+def stop(argv: list[str]) -> int:
     name = " ".join(argv).strip()
     if not name:
         print(USAGE, file=sys.stderr)
         return 2
-    if _refused_without_a_terminal("handoffs cancel"):
+    if _refused_without_a_terminal("watch stop"):
         return 1
     got, why = _ask("/voice/handoffs/cancel", {"session": name})
     if got is None:
-        print(f"Not canceled. {why}", file=sys.stderr)
+        print(f"Not stopped. {why}", file=sys.stderr)
         return 1
     print(_clean(got.get("say")))
     return 0
@@ -108,12 +109,25 @@ def cancel(argv: list[str]) -> int:
 
 def main(argv: list[str]) -> int:
     what, rest = (argv[0], argv[1:]) if argv else ("", [])
-    if what == "when":
-        return when(rest)
+    if what == "watch":
+        if not rest or rest == ["list"]:
+            return show()
+        if rest[0] == "stop":
+            return stop(rest[1:])
+        return watch(rest)
+    if what == "when":  # the old names: each still works, and says its new one
+        session = [a for a in rest if a != "--tell-me"]
+        if not session or any(a.startswith("--") for a in session):
+            print(USAGE, file=sys.stderr)
+            return 2
+        _renamed("when", f"pointe watch {' '.join(session)}")
+        return watch(session)
     if what == "handoffs" and not rest:
+        _renamed("handoffs", "pointe watch list")
         return show()
     if what == "handoffs" and rest[0] == "cancel":
-        return cancel(rest[1:])
+        _renamed("handoffs cancel", f"pointe watch stop {' '.join(rest[1:])}".rstrip())
+        return stop(rest[1:])
     print(USAGE, file=sys.stderr)
     return 2
 
