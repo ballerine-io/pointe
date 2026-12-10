@@ -41,4 +41,4 @@ for m in msgs:
     print(f"  {m.get('role', '?'):9} {str(c or '').replace(chr(10), ' ')[:300]}")
 PY
 )"
-printf '%s' "$BODY" | python3 -I -c "$SHOW" "${1:-}"
+printf '%s' "$BODY" | "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/pointe-python" -I -c "$SHOW" "${1:-}"

@@ -34,7 +34,8 @@ def _machine(tmp_path, system, default, chrome, display=True, chrome_name="googl
     bin_, fake, state, home = tmp_path / "bin", tmp_path / "fake", tmp_path / "state", tmp_path / "home"
     for folder in (bin_, fake, state, home):
         folder.mkdir()
-    shutil.copy(ROOT / "bin" / "voice-open", bin_ / "voice-open")
+    for name in ("voice-open", "pointe-python"):
+        shutil.copy(ROOT / "bin" / name, bin_ / name)
     (bin_ / "voice-ours").write_text("#!/bin/bash\nexit 0\n")
     log = tmp_path / "asked"
     scripts = {"open": f'echo "open $*" >> {log}', "xdg-open": f'echo "xdg-open $*" >> {log}', "uname": f"echo {system}",

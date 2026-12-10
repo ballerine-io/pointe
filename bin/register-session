@@ -21,8 +21,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# Pointe's own Python when it has one: /usr/bin/python3 on a Mac without the Command Line Tools opens an install dialog.
-PY="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/.venv/bin/python"; [ -x "$PY" ] || PY=python3
+PY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/pointe-python"  # Pointe's own Python when it has one
 SESSION_ID="${CLAUDE_CODE_SESSION_ID:-}"
 TRANSCRIPT=""
 if [ ! -t 0 ]; then  # hook mode: the event JSON carries the session id and transcript path
