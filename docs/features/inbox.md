@@ -148,7 +148,8 @@ Done since 09:40
 - **Done since**: each session that finished a turn since the time. Without `--since`, the last 8 hours.
 
 `pointe approve <n>` and `pointe deny <n>` answer item `n` of the list `pointe inbox` printed last. `pointe approve` is
-refused when its input is not a terminal: a speed bump against an agent's shell tool, not proof that you typed it.
+refused when its input is not a terminal (an agent's shell tool has none): type it in a terminal yourself, or approve
+on a screen. That is a speed bump against code running as you, not proof that you typed it (SECURITY.md).
 `pointe deny` and `pointe inbox` need none. They take the same
 path and the same checks as a tap on the page, and the approvals record says the answer came from the command line
 (`via: cli`). The list names each request by its id and its action digest: if the request changed or was answered
