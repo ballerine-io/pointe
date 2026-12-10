@@ -3209,7 +3209,8 @@
     }
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/voice/call${muteQuery()}`);
     ws.binaryType = 'arraybuffer'; call.ws = ws;
-    ws.onopen = () => { call.state = 'live'; wantCall = true; call.heard = monoMs(); mediaQuiet(); claimMediaKeys(); pttReset(); showState();
+    // Open is not live: the Mac answers the hello once the call can start ({type: 'call'} below), or closes with 4500.
+    ws.onopen = () => { call.heard = monoMs(); mediaQuiet(); claimMediaKeys(); pttReset(); showState();
       call.duck.gain.value = 1;  // a duck from the last link never carries over
       // Protocol 5 (phone.py): the token of the call this page is on brings it back over this new link, as it was.
       ws.send(JSON.stringify({type: 'hello', protocol: 5, device: remotePage ? 'phone browser' : 'page', capabilities: ['ptt', 'resume', 'duck'],
@@ -3228,7 +3229,10 @@
         if (m.type === 'ptt' && typeof m.open === 'boolean') pttRemote(m.open);  // a system-wide shortcut pressed on the Mac
         if (m.type === 'reading' && typeof m.on === 'boolean') muteRemote(m.on);  // said by voice: this browser keeps it
         if (m.type === 'phase') phaseRemote(m);  // the turn was taken: Thinking… now, not at the next poll
-        if (m.type === 'call' && typeof m.resume === 'string') { call.token = m.resume; retries = 0; if (m.resumed) pageEvent('back on the same call'); }
+        if (m.type === 'call' && typeof m.resume === 'string') {
+          call.token = m.resume; retries = 0; if (m.resumed) pageEvent('back on the same call');
+          if (call.state === 'connecting' && call.ws === ws) { call.state = 'live'; wantCall = true; showState(); }
+        }
         return;
       }
       call.received = (call.received || 0) + 1;
@@ -3243,6 +3247,8 @@
       const was = call.state; call.state = 'off'; call.ws = null; call.player?.port.postMessage('flush'); pttReset();
       // While redialling, "already up" is the dead call the Mac has not closed yet (it does within 12 s): keep trying.
       if (e.code === 4409 && !again) { wantCall = false; callNote = CONNECT_COPY.busy; }
+      // the Mac could not start the call (a refused key, a setup it cannot build): a redial would fail the same way
+      else if (e.code === 4500) { wantCall = false; callNote = CONNECT_COPY.failed(e.reason); }
       else if (was === 'live' || again) keepCallUp();
       // A first dial that never opened: say so here, with the browser's close reason when it gave one. The poll says
       // more (the Mac not answering, the key refused), and the panel shows that first.

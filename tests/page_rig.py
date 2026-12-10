@@ -126,6 +126,9 @@ class StubMac:
         self.status_hits = 0
         self.calls: list[str] = []  # the query string of each call the page dialled
         self.call_ws = None  # the page's call socket, to send it text as the daemon does
+        # How the call socket answers the page's hello, as the daemon does (phone.py, protocol 5): "call" (the call
+        # started), None (never: a Mac still building the call, or stalled), or a reason to close with 4500 (it cannot).
+        self.call_answer: str | None = "call"
         self._runner = None
 
     @property
@@ -187,13 +190,19 @@ class StubMac:
         html = page_html()
         return web.Response(text=html, content_type="text/html", headers={"Content-Security-Policy": page_csp(html)})
 
-    async def _call(self, request):  # the call's socket: accepted, never spoken on
+    async def _call(self, request):  # the call's socket: the hello answered as `call_answer` says, no audio
         ws = web.WebSocketResponse()
         await ws.prepare(request)
         self.calls.append(request.query_string)
         self.call_ws = ws
-        async for _ in ws:
-            pass
+        async for message in ws:
+            if message.type != web.WSMsgType.TEXT or (json.loads(message.data) or {}).get("type") != "hello":
+                continue
+            if self.call_answer == "call":
+                await ws.send_str(json.dumps({"type": "call", "resume": f"call-{len(self.calls)}", "resumed": False,
+                                              "codec": "pcm16", "grace": 30}))
+            elif self.call_answer:
+                await ws.close(code=4500, message=self.call_answer.encode())
         return ws
 
     async def _status(self, request):

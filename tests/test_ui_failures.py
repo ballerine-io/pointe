@@ -170,3 +170,55 @@ def test_a_status_poll_that_hangs_is_given_up_and_the_next_one_draws_the_mac_as_
             stub.release.set()
             await stub.stop()
     assert asyncio.run(run())
+
+
+CALL = """(() => ({state: call.state, want: wantCall, retry: !!retry, title: document.getElementById('state').textContent,
+  why: document.getElementById('connect-why').textContent + ' ' + document.getElementById('problem').textContent}))()"""
+
+
+async def _dial(answer):
+    stub = await StubMac().start()
+    stub.status = fixture(sessions=2)
+    stub.call_answer = answer
+    browser = Browser()
+    await browser.__aenter__()
+    page = await browser.open(stub.url)
+    await page.eval("startCall(); true")
+    return stub, browser, page
+
+
+def test_a_call_the_mac_cannot_start_says_its_reason_and_is_not_dialled_again():
+    """The Mac closes a call it cannot start with 4500 and the reason (phone.py). The page went live when the socket
+    opened, so the close read as a dropped call: "Reconnecting…", dialled again for ever, the reason never shown."""
+    async def run():
+        stub, browser, page = await _dial("the ears refused the Soniox key")
+        try:
+            said = await until(page, f"(c => c.why.includes('the ears refused the Soniox key') && c)({CALL})")
+            await stub.polled(4)  # time for a redial, had one been due
+            return said, await page.eval(CALL), list(stub.calls)
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    said, later, calls = asyncio.run(run())
+    assert "The call did not connect: the ears refused the Soniox key." in said["why"], said
+    assert later["state"] == "off" and not later["want"] and not later["retry"] and "Reconnecting" not in later["title"], later
+    assert len(calls) == 1, calls
+
+
+def test_the_call_is_live_when_the_mac_answers_not_when_the_socket_opens():
+    async def run():
+        stub, browser, page = await _dial(None)  # the socket opens; the Mac has not answered yet
+        try:
+            while not stub.calls:
+                await asyncio.sleep(0.02)
+            await stub.polled(2)
+            waiting = await page.eval(CALL)
+            await stub.call_ws.send_str('{"type": "call", "resume": "call-1", "resumed": false, "codec": "pcm16", "grace": 30}')
+            live = await until(page, f"(c => c.state === 'live' && c)({CALL})")
+            return waiting, live
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    waiting, live = asyncio.run(run())
+    assert waiting["state"] == "connecting" and waiting["title"].startswith("Connecting to"), waiting
+    assert live["want"], live
