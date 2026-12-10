@@ -13,6 +13,7 @@ Standard library only: tools/write_setups.py imports it without the project's pa
 
 import json
 import os
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -267,12 +268,21 @@ def main(argv: list[str]) -> int:
         print("If Pointe is running, restart it to use the setup: pointe restart.")
     if not restart:
         return 0
-    if _restart(during_call) == 0:
+    # Asked, not taken from the exit code: pointe restart stops Pointe and then starts it, so a failure after the stop
+    # leaves nothing running, and voice-daemon's "not started" exits 0.
+    if _restart(during_call) == 0 and _running():
         print(f"Pointe runs on {s.name} now.")
         return 0
     _put_back(before)  # the running Pointe and config.json must not disagree: the next start would take an untried setup
-    print(f"Not switched: Pointe keeps running as it was, on the setup before. Fix what is said above, then pointe setup "
-          f"{s.id} --restart again.")
+    again = f"Fix what is said above, then pointe setup {s.id} --restart again."
+    if _running():  # refused before the stop: a live call, or the new setup's key
+        print(f"Not switched: Pointe keeps running as it was, on the setup before. {again}")
+    elif _start():
+        print(f"Not switched: Pointe stopped and the new setup did not start, so Pointe started again on the setup "
+              f"before. {again}")
+    else:
+        print(f"Not switched, and Pointe is not running: the new setup did not start, nor did the setup before. "
+              f"pointe doctor says why; pointe restart starts it again. {again}")
     return 1
 
 
@@ -303,10 +313,24 @@ def _put_back(snapshot: dict) -> None:
 def _restart(during_call: bool = False) -> int:
     """`pointe restart`: it stops the running Pointe only once the new setup can talk (doctor --preflight --restart)
     and no call is live unless asked, and prints why not."""
-    import subprocess
-
     return subprocess.run([str(Path(__file__).resolve().parents[1] / "bin" / "pointe"), "restart",
                            *(["--during-call"] if during_call else [])]).returncode
+
+
+def _daemon(command: str) -> subprocess.CompletedProcess:
+    return subprocess.run([str(Path(__file__).resolve().parents[1] / "bin" / "voice-daemon"), command],
+                          capture_output=True, text=True)
+
+
+def _running() -> bool:
+    """This state folder's Pointe runs (voice-daemon status)."""
+    return _daemon("status").stdout.startswith("running")
+
+
+def _start() -> bool:
+    """Start Pointe on the setup config.json holds now (voice-daemon ensure), and say whether it runs."""
+    _daemon("ensure")
+    return _running()
 
 
 def _saved_and_refused() -> tuple[set, set]:
