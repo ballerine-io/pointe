@@ -231,6 +231,20 @@ final class PointeMacTests: XCTestCase {
         XCTAssertEqual(BubbleRule.bubbleMode(pushToTalk: true, addressed: false, hold: true, shortcut: "⌃⌥Space"), "Hold ⌃⌥Space")
     }
 
+    /// VoiceOver has one action and no held press. In Hold to talk the action was a press and its release at once, so
+    /// nothing was ever said: the first action now holds the button and the next lets go and sends. In Always on it is a
+    /// tap (the key's own up comes with it, or the press is left open), the microphone on or off.
+    func testVoiceOverCanTalkFromTheBubbleInEveryMode() {
+        XCTAssertEqual(BubbleRule.voiceOverSteps(off: true, pushToTalk: true, hold: true, talking: false), [.call])
+        XCTAssertEqual(BubbleRule.voiceOverSteps(off: false, pushToTalk: true, hold: true, talking: false), [.down], "the first action holds")
+        XCTAssertEqual(BubbleRule.voiceOverSteps(off: false, pushToTalk: true, hold: true, talking: true), [.up], "the next one sends")
+        XCTAssertEqual(BubbleRule.voiceOverSteps(off: false, pushToTalk: true, hold: false, talking: false), [.down], "Tap to talk: a tap")
+        XCTAssertEqual(BubbleRule.voiceOverSteps(off: false, pushToTalk: true, hold: false, talking: true), [.down])
+        for hold in [true, false] {
+            XCTAssertEqual(BubbleRule.voiceOverSteps(off: false, pushToTalk: false, hold: hold, talking: false), [.down, .up], "Always on: mic on/off")
+        }
+    }
+
     /// Why a call did not start comes first; heard words keep their newest end; a session's name keeps its start, so
     /// "…ser access capability question" cannot happen.
     func testTheDetailLineSaysWhyAndKeepsANamesStart() {

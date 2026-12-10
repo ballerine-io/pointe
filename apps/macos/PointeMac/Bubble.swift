@@ -25,6 +25,18 @@ enum BubbleRule {
         return talkMode(pushToTalk: pushToTalk, addressed: addressed, hold: hold, shortcut: shortcut)
     }
 
+    enum TalkStep: Equatable { case call, down, up }
+
+    /// VoiceOver's one action on the talk button, which can hold nothing down: with no call it places one; in Hold to
+    /// talk the first action holds the button and the next lets go and sends (a press and its release at once sent
+    /// nothing); in Tap to talk it is a tap; in Always on a tap of the key, the microphone on or off.
+    static func voiceOverSteps(off: Bool, pushToTalk: Bool, hold: Bool, talking: Bool) -> [TalkStep] {
+        if off { return [.call] }
+        if !pushToTalk { return [.down, .up] }
+        if !hold { return [.down] }
+        return [talking ? .up : .down]
+    }
+
     static func talkModeGlyph(pushToTalk: Bool) -> String { pushToTalk ? "hand.tap" : "waveform" }
 
     /// "Skip ⌃⌥S": the key that skips what Pointe is saying, said the way the talk shortcut is. Nil with no working one.
@@ -308,8 +320,15 @@ struct BubbleView: View {
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(off ? MacCopy.connect : ptt ? (open ? "Talking" : session.talkLabel) : (session.muted ? MicCopy.turnOn : MicCopy.turnOff))
+            .accessibilityHint(ptt && session.holdToTalk && open ? "Activate again to send" : "")
             .accessibilityAction {
-                if off { Task { await model.toggleCall() } } else { session.talkDown(); if session.holdToTalk { session.talkUp() } }
+                for step in BubbleRule.voiceOverSteps(off: off, pushToTalk: ptt, hold: session.holdToTalk, talking: open) {
+                    switch step {
+                    case .call: Task { await model.toggleCall() }
+                    case .down: session.talkDown()
+                    case .up: session.talkUp()
+                    }
+                }
             }
             .accessibilityIdentifier("bubble.talk")
     }
