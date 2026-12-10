@@ -3155,6 +3155,7 @@
     unanswered: secs => `Pointe did not answer in ${secs} s`,
     soundStopped: "The browser stopped the call's sound: tap or click the page to start it again.",
     typeToo: 'Or type below · Press Space to turn the mic off', typeLater: 'Or type below once connected',
+    typeTooPtt: (key, tap) => `Or type below · ${tap ? 'Tap' : 'Hold'} ${key} to talk`,  // push to talk: the dock's words
     // the box folded away (a phone): it opens from the keyboard button. typeLaterTap is the app's line too (ConnectCopy).
     typeTooTap: 'Or tap the keyboard to type', typeLaterTap: 'Once connected, tap the keyboard to type',
   };
@@ -3498,7 +3499,8 @@
     const icon = voiceless && !dialling ? CONNECT_ICON.voice : CONNECT_ICON.call, path = b.querySelector('svg path');
     if (path.getAttribute('d') !== icon) path.setAttribute('d', icon);
     const folded = !$('compose').offsetHeight;
-    text('connect-hint', denied ? '' : live ? (folded ? CONNECT_COPY.typeTooTap : CONNECT_COPY.typeToo) : noVoice() ? CONNECT_COPY.typeNoVoice
+    text('connect-hint', denied ? '' : live ? (folded ? CONNECT_COPY.typeTooTap : pttMode() ? CONNECT_COPY.typeTooPtt(keyName(ptt.key), pttTap()) : CONNECT_COPY.typeToo)
+      : noVoice() ? CONNECT_COPY.typeNoVoice
       : folded ? CONNECT_COPY.typeLaterTap : CONNECT_COPY.typeLater);
     // (c): a Mac without the phone's listener (older Macs send nothing), said only once a phone is paired: a newcomer's
     // first view is about this Mac's call, not a phone they never set up. Never while dialling, or while the Mac is not
@@ -5906,8 +5908,10 @@
   // gets "Sent" at the release, as before. The apps' PressReport says the same words (PushToTalk.swift).
   const PRESS_COPY = {sending: 'Sending…', noAudio: 'No sound reached Pointe: check the microphone',
                       earsReconnecting: 'The ears were reconnecting: say it again',
+                      noAnswer: 'No answer about that press: say it again',  // "Sending…" for PRESS_WAIT_MS, and no outcome
                       nothingHeard: tap => tap ? 'Nothing heard: tap, speak, then tap again' : 'Nothing heard: hold, speak, then let go'};
-  const PRESS_WAIT_MS = 10000, PRESS_PROBLEM_MS = 4000;  // the Mac's own wait for the last words is about 6 s
+  let PRESS_WAIT_MS = 10000;  // the Mac's own wait for the last words is about 6 s
+  const PRESS_PROBLEM_MS = 4000;
   const pressTells = () => !!(status && status.ptt && 'last' in status.ptt);
   const pressAt = () => String(((status && status.ptt && status.ptt.last) || {}).at ?? '');
   function pressLine(last) {
@@ -5926,10 +5930,15 @@
   function pttLinkLost(pressed) { if (pressed && wantCall) pttEarly(EARLY_COPY.dropped, 4000); }
   function pressFollow(p) {  // the awaited press's outcome, once, when a status with a newer `last` arrives
     if (ptt.awaiting === null) return;
-    if (monoMs() > ptt.awaitUntil) { ptt.awaiting = null; return; }
+    if (monoMs() > ptt.awaitUntil) return pressUnanswered();
     if (!p.last || String(p.last.at) === ptt.awaiting) return;
     ptt.awaiting = null;
     pttNote(pressLine(p.last), p.last.sent ? 600 : PRESS_PROBLEM_MS);
+  }
+  function pressUnanswered() {  // "Sending…" ran out with no word from the Mac: never nothing
+    if (ptt.awaiting === null) return;
+    ptt.awaiting = null;
+    pttNote(PRESS_COPY.noAnswer, PRESS_PROBLEM_MS);
   }
   const pttOpen = () => ptt.held.size > 0 || ptt.toggled;
   const roomHeard = () => !!(status && status.ptt && status.ptt.room_heard);  // a meeting takes the room without a press
@@ -5944,7 +5953,10 @@
         ptt.tailUntil = monoMs() + PTT_TAIL_MS;
         const short = !pttTap() && monoMs() - ptt.openedAt < PTT_SHORT_MS;  // a tap in Hold mode heard no word: say where Tap to talk is
         if (short) pttNote('Hold to talk · or choose Tap to talk in Settings', 2000);
-        else if (pressTells()) { ptt.awaiting = pressAt(); ptt.awaitUntil = monoMs() + PRESS_WAIT_MS; pttNote(PRESS_COPY.sending, PRESS_WAIT_MS); }
+        else if (pressTells()) {
+          const at = ptt.awaiting = pressAt(); ptt.awaitUntil = monoMs() + PRESS_WAIT_MS; pttNote(PRESS_COPY.sending, PRESS_WAIT_MS);
+          setTimeout(() => { if (ptt.awaiting === at && monoMs() >= ptt.awaitUntil) pressUnanswered(); }, PRESS_WAIT_MS + 20);
+        }
         else pttNote('Sent', 600);
       }
       if (call.ws && call.ws.readyState === 1) call.ws.send(JSON.stringify({type: 'ptt', open, at: Date.now()}));
