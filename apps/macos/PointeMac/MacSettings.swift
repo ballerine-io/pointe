@@ -65,7 +65,7 @@ struct MacSettingsSections: View {
             HStack {
                 Button("Start") { Task { await model.startDaemon() } }
                     .disabled(model.plugin == nil || model.daemon == .running || model.daemon == .starting || model.daemon == .node)
-                Button("Restart") { Task { await model.restartDaemon() } }
+                Button("Restart") { Task { await model.restartAsked() } }
                     .disabled(model.plugin == nil || model.daemon == .starting || model.daemon == .node)
                 if model.daemon == .starting { ProgressView().controlSize(.small) }
                 Spacer()
@@ -132,7 +132,7 @@ struct MacSettingsSections: View {
         } header: {
             Text("Model keys")
         } footer: {
-            Text("\(KeyCopy.whatYouNeedTitle) \(KeyCopy.whatYouNeed)\n\n\(KeyCopy.whyKeys)\n\nKeys stay in your Keychain. This app only checks that one is there: it never reads, shows or stores a key. Add… opens Pointe's own window, which hands the key to the Keychain. After Add…, Pointe tries the key with one tiny live call. Restart Pointe to use a new key or setup. Each setup's measured results and sources: docs/setups.md.")
+            Text("\(KeyCopy.whatYouNeedTitle) \(KeyCopy.whatYouNeed)\n\n\(KeyCopy.whyKeys)\n\nKeys stay in your Keychain. This app only checks that one is there: it never reads, shows or stores a key. Add… opens Pointe's own window, which hands the key to the Keychain. After Add…, Pointe tries the key with one tiny live call. A new key or setup restarts a running Pointe to use it; a call that is up ends only after you say so. Each setup's measured results and sources: docs/setups.md.")
         }
         .task { model.refreshKeys() }
     }

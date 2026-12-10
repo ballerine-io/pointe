@@ -498,9 +498,14 @@ final class AppModel {
     /// After Add…, one tiny live call says whether the saved key works (`pointe key check`): the app never sees the key.
     func addKey(_ vendor: Vendor) async {
         guard let plugin else { keyNote = MacCopy.noPlugin; return }
+        guard let duringCall = askToEndCall() else { return }
         keyNote = "Paste the key in the window that opened. Pointe checks it, saves it and \(daemon == .running ? "restarts" : "starts")."
         // `pointe key` checks the key with one tiny call, asks again when it is refused, and restarts a running Pointe on it.
-        keyNote = (try? await locator.addKey(vendor, plugin: plugin)) ?? "The key window did not open."
+        do {
+            keyNote = try await locator.addKey(vendor, plugin: plugin, duringCall: duringCall).line
+        } catch {
+            keyNote = "The key window did not open: \(error.localizedDescription)"
+        }
         await keysChanged()
     }
 
@@ -511,14 +516,56 @@ final class AppModel {
         if !session.isDemo, keyPlan?.ready == true, daemon == .stopped { await startDaemon() }
     }
 
-    /// `pointe setup <id>`: the daemon uses exactly that setup's vendors after a restart.
+    /// `pointe setup <id>`: the daemon uses exactly that setup's vendors. A running one restarts on it in the same
+    /// command (`--restart`), which keeps the setup before when the restart is refused.
     func chooseSetup(_ id: String) async {
         guard let plugin else { keyNote = MacCopy.noPlugin; return }
+        let restart = daemon == .running
+        guard let duringCall = restart ? askToEndCall() : false else { return }
         setupBusy = true
-        keyNote = (try? await locator.chooseSetup(id, plugin: plugin)) ?? "The setup could not be saved."
+        keyNote = Self.setupNote(id, restart: restart)
+        do {
+            keyNote = try await locator.chooseSetup(id, plugin: plugin, restart: restart, duringCall: duringCall).line
+        } catch {
+            keyNote = "The setup could not be saved: \(error.localizedDescription)"
+        }
         setupBusy = false
         setupID = locator.chosenSetup()
         await keysChanged()
+    }
+
+    /// What a setup switch is doing while it runs: a local setup downloads its models first, for minutes.
+    static func setupNote(_ id: String, restart: Bool) -> String {
+        let choice = SetupChoice.named(id)
+        let name = choice?.name ?? id
+        if choice?.local.isEmpty == false { return "Downloading the models \(name) runs on this Mac: this can take several minutes…" }
+        return restart ? "Switching to \(name): Pointe restarts on it…" : "Saving \(name)…"
+    }
+
+    // MARK: a live call
+
+    /// A key, a setup or Restart restarts Pointe, which ends a live call (this app's, the page's or a phone's): the person
+    /// is asked first. False with no call, true once they said Continue, nil when they said Cancel.
+    static func duringCall(callUp: Bool, ask: () -> Bool) -> Bool? {
+        guard callUp else { return false }
+        return ask() ? true : nil
+    }
+
+    private func askToEndCall() -> Bool? {
+        Self.duringCall(callUp: session.callUp) {
+            let alert = NSAlert()
+            alert.messageText = MacCopy.endsCall
+            alert.informativeText = MacCopy.endsCallWhy
+            alert.addButton(withTitle: "Continue")
+            alert.addButton(withTitle: "Cancel")
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+    }
+
+    /// Settings' Restart: a live call ends only once the person said so.
+    func restartAsked() async {
+        guard askToEndCall() != nil else { return }
+        await restartDaemon()
     }
 
     // MARK: where a new session may start

@@ -263,11 +263,14 @@ public struct DaemonLocator: Sendable {
         _ = try await runner.run(plugin.daemon, ["stop"], environment: scriptEnvironment(), timeout: 60)
     }
 
-    /// `pointe key <vendor>`: the plugin's hidden-input dialog, which saves the key through `security -i` and reads it back.
-    /// The key never passes through this app. Returns the script's one line ("Saved…", "Cancelled…").
-    public func addKey(_ vendor: Vendor, plugin: PluginInstall) async throws -> String {
-        let result = try await runner.run(plugin.cli, ["key", vendor.rawValue], environment: scriptEnvironment(), timeout: 300)
-        return Self.lastLines(result.output, 1)
+    /// `pointe key <vendor>`: the plugin's hidden-input dialog, which saves the key through `security -i` and reads it back,
+    /// then restarts a running Pointe on it. The key never passes through this app. The window waits for a person, who
+    /// may be making the key at the vendor's page. `duringCall`: the person said a live call may end for the restart.
+    /// Returns whether it worked, and what it said ("The Soniox key works…", "Cancelled…", or why it failed).
+    public func addKey(_ vendor: Vendor, plugin: PluginInstall, duringCall: Bool = false) async throws -> (ok: Bool, line: String) {
+        let result = try await runner.run(plugin.cli, ["key", vendor.rawValue] + (duringCall ? ["--during-call"] : []),
+                                          environment: scriptEnvironment(), timeout: 1800)
+        return (result.status == 0, Self.said(result, 1))
     }
 
     /// `pointe key check <vendor>`: one tiny live call with the saved key. Returns its one line ("The gemini key works.").
@@ -276,11 +279,22 @@ public struct DaemonLocator: Sendable {
         return Self.lastLines(result.output, 1)
     }
 
-    /// `pointe setup <id>`: from now on the daemon uses exactly that setup's vendors. The local setups download their
+    /// `pointe setup <id>`: from now on the daemon uses exactly that setup's vendors. `restart`: a running Pointe restarts
+    /// on it in the same command, which puts the setup before back when the restart is refused, so the running Pointe and
+    /// config.json never disagree. `duringCall`: the person said a live call may end. The local setups download their
     /// models first, so this can take minutes.
-    public func chooseSetup(_ id: String, plugin: PluginInstall) async throws -> String {
-        let result = try await runner.run(plugin.cli, ["setup", id], environment: scriptEnvironment(), timeout: 1200)
-        return Self.lastLines(result.output, 2)
+    public func chooseSetup(_ id: String, plugin: PluginInstall, restart: Bool, duringCall: Bool = false) async throws -> (ok: Bool, line: String) {
+        let arguments = ["setup", id] + (restart ? ["--restart"] : []) + (duringCall ? ["--during-call"] : [])
+        let result = try await runner.run(plugin.cli, arguments, environment: scriptEnvironment(), timeout: 1200)
+        return (result.status == 0, Self.said(result, 2))
+    }
+
+    /// What a script said: its last lines; on a failure its reason from stderr first, then its own last line, so the
+    /// words that say why are never lost to the other stream. A script that printed nothing gives its exit status.
+    static func said(_ result: CommandResult, _ n: Int) -> String {
+        guard result.status != 0 else { return lastLines(result.output, n) }
+        let lines = [lastLines(result.errors, 2), lastLines(result.output, 1)].filter { !$0.isEmpty }
+        return lines.isEmpty ? "It stopped with exit status \(result.status)." : lines.joined(separator: "\n")
     }
 
     /// `pointe uninstall`'s own script, run by the install's own Python: macOS's /usr/bin/python3 asks to install the

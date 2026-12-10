@@ -185,6 +185,9 @@ public final class MacSession: CallShell {
     public var daemonVersion: String? { status?.version }
     /// Which build of it runs: its version and build ("0.12.6+gabc1234"), as `AppVersion.identity` says this app's.
     public var daemonBuild: String? { status?.macBuild }
+    /// A call is up on the machine the call goes to: this app's own (being placed too), or the page's or a phone's. A
+    /// restart of Pointe would end it.
+    public var callUp: Bool { demo == nil && (phase != .off || status?.connected == true) }
     /// The daemon answers this app (false: stopped, or the key was refused).
     public var reachable: Bool { reach == .ok }
     /// The call goes to this Mac's own daemon, not to a paired machine.

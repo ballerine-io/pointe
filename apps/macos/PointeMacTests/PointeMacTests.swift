@@ -155,6 +155,25 @@ final class PointeMacTests: XCTestCase {
         XCTAssertTrue(window.contains("MacSetupSheetView(sheet: sheet, version: model.session.daemonBuild)"), "the setup guide's About too")
     }
 
+    /// A key, a setup or Restart restarts Pointe, and a restart ends a live call: the person is asked first ("This ends
+    /// the call. Continue?"), and only a Continue lets the command end it (--during-call). Cancel runs nothing.
+    func testAKeyASetupOrARestartEndsALiveCallOnlyWhenThePersonSaysSo() {
+        var asked = 0
+        XCTAssertEqual(AppModel.duringCall(callUp: false) { asked += 1; return true }, false, "no call: nothing to ask")
+        XCTAssertEqual(asked, 0)
+        XCTAssertEqual(AppModel.duringCall(callUp: true) { asked += 1; return true }, true)
+        XCTAssertEqual(asked, 1)
+        XCTAssertNil(AppModel.duringCall(callUp: true) { false }, "Cancel: nothing runs")
+        XCTAssertEqual(MacCopy.endsCall, "This ends the call. Continue?")
+    }
+
+    /// A setup switch said nothing while it ran, and a local one downloads its models for minutes.
+    func testASetupSwitchSaysWhatItIsDoing() {
+        XCTAssertEqual(AppModel.setupNote("local", restart: true), "Downloading the models Fully local runs on this Mac: this can take several minutes…")
+        XCTAssertEqual(AppModel.setupNote("two", restart: true), "Switching to Two keys: Pointe restarts on it…")
+        XCTAssertEqual(AppModel.setupNote("free", restart: false), "Saving Free start…")
+    }
+
     /// The setup guide's slash commands never wrap after their slash.
     func testASlashCommandStaysWhole() {
         let line = SetupPanel.unbroken("Start it here, or run /pointe:voice in a session. See docs/setups.md.")

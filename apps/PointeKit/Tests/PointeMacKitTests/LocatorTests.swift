@@ -8,12 +8,14 @@ import Testing
 final class FakeRunner: CommandRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var log: [(URL, [String], [String: String]?)] = []
+    private var waits: [TimeInterval] = []
     var listening = "", children = "", script = CommandResult(status: 0, output: "http://127.0.0.1:7999\n")
 
     var ran: [(URL, [String], [String: String]?)] { lock.withLock { log } }
+    var timeouts: [TimeInterval] { lock.withLock { waits } }
 
     func run(_ executable: URL, _ arguments: [String], environment: [String: String]?, timeout: TimeInterval) async throws -> CommandResult {
-        lock.withLock { log.append((executable, arguments, environment)) }
+        lock.withLock { log.append((executable, arguments, environment)); waits.append(timeout) }
         switch executable.lastPathComponent {
         case "lsof": return CommandResult(status: listening.isEmpty ? 1 : 0, output: listening)
         case "pgrep": return CommandResult(status: children.isEmpty ? 1 : 0, output: children)
@@ -215,8 +217,44 @@ struct Sandbox {
         let runner = FakeRunner()
         runner.script = CommandResult(status: 0, output: "Saved your soniox key in the Keychain as soniox-api-key.\n")
         let said = try await box.locator(runner).addKey(.soniox, plugin: plugin)
-        #expect(said.hasPrefix("Saved your soniox key"))
+        #expect(said.ok && said.line.hasPrefix("Saved your soniox key"))
         #expect(runner.ran.last?.1 == ["key", "soniox"])
+        #expect(runner.timeouts.last ?? 0 >= 1800, "the key window waits for a person: it was killed at 300 s while the guide said five minutes")
+    }
+
+    /// A key or a setup that failed said nothing (or a line from the wrong stream): its own reason, from stderr, comes
+    /// first, then the script's last line.
+    @Test func aKeyOrSetupThatFailsSaysWhy() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let plugin = try #require(PluginInstall(root: try box.plugin("src/pointe", version: "1.15.0")))
+        let runner = FakeRunner()
+        runner.script = CommandResult(status: 1, output: "Setup: Two keys. Pointe now uses Soniox and Anthropic.\nNot switched: Pointe keeps running as it was.\n",
+                                      errors: "ok   the ears\nfix  The Anthropic key was refused.\nNot restarted: Pointe keeps running as it was.\n")
+        let locator = box.locator(runner)
+        let setup = try await locator.chooseSetup("two", plugin: plugin, restart: true)
+        #expect(!setup.ok)
+        #expect(setup.line == "fix  The Anthropic key was refused.\nNot restarted: Pointe keeps running as it was.\nNot switched: Pointe keeps running as it was.")
+        runner.script = CommandResult(status: 2)
+        let failed = try await locator.addKey(.soniox, plugin: plugin)
+        #expect(!failed.ok && failed.line == "It stopped with exit status 2.", "nothing printed: the status at least")
+    }
+
+    /// `pointe setup <id> --restart`, one command, when Pointe runs: a restart it refuses puts the setup before back. A
+    /// live call ends only when the person said so (--during-call); a stopped Pointe gets the setup alone.
+    @Test func aSetupRestartsARunningPointeInOneCommandAndEndsACallOnlyWhenAsked() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let plugin = try #require(PluginInstall(root: try box.plugin("src/pointe", version: "1.15.0")))
+        let runner = FakeRunner()
+        runner.script = CommandResult(status: 0, output: "Pointe runs on Two keys now.\n")
+        let locator = box.locator(runner)
+        #expect(try await locator.chooseSetup("two", plugin: plugin, restart: true).line == "Pointe runs on Two keys now.")
+        #expect(runner.ran.last?.1 == ["setup", "two", "--restart"])
+        _ = try await locator.chooseSetup("two", plugin: plugin, restart: true, duringCall: true)
+        #expect(runner.ran.last?.1 == ["setup", "two", "--restart", "--during-call"])
+        _ = try await locator.chooseSetup("free", plugin: plugin, restart: false)
+        #expect(runner.ran.last?.1 == ["setup", "free"])
+        _ = try await locator.addKey(.gemini, plugin: plugin, duringCall: true)
+        #expect(runner.ran.last?.1 == ["key", "gemini", "--during-call"])
     }
 
     /// Every script of the plugin goes through the runner, which starts it disclaimed (CommandRunnerTests).
