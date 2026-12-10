@@ -404,9 +404,11 @@ def _note_problem(message) -> None:
     shown = current_problem()
     ours = not str(message.record.get("name") or "").startswith("pipecat")
     if (vendor := vendors.refused_key(text)) is not None:
-        if not vendor and shown and vendors.refused_key(shown):
-            return  # the same refusal, said without its vendor: keep the line that names it
-        if vendor and vendor not in vendors.refused():
+        if not vendor:  # the brain's SDK names no vendor ("Error code: 401 ... invalid x-api-key"); pipecat's module does
+            vendor = _brain_vendor() if text.startswith("brain failed") else vendors._named(str(message.record.get("name") or ""))
+        if not vendor:
+            return  # no key to fix: a line with Fix the key and no vendor leads nowhere, and nothing is remembered
+        if vendor not in vendors.refused():
             vendors.note_refused(vendor)  # the next start passes over it, and Settings says "refused"
             _keys_cache = None
         text = vendors.refused_help(vendor)
