@@ -1,4 +1,5 @@
-"""The Pointe relay: a public door for a hub that has no public address. Usage:
+"""The Pointe relay: a public door for a hub that has no public address.
+Experimental: not yet tested on real networks; feedback welcome. Usage:
 
   pointe relay serve [--port 443] [--state DIR]   run it (the container runs this)
   pointe relay line [--host ADDRESS]              the line for `pointe link on --relay` on the hub; it holds this

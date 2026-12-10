@@ -1,5 +1,7 @@
 # Agents in a cluster: the Pointe connector
 
+**Experimental:** not yet tested on real networks; [feedback welcome](https://github.com/ballerine-io/pointe/issues).
+
 Agents that run in a private Kubernetes cluster (OpenClaw, Hermes Agent, any A2A or OpenAI-compatible agent) usually
 have no address your computer with Pointe (the hub) can reach: their Services are inside the cluster, and nothing
 comes in. The connector is one small pod in that cluster that dials out to your hub and carries the hub's connections

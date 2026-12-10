@@ -1,5 +1,7 @@
 # Reach your computer from any network: the Pointe relay
 
+**Experimental:** not yet tested on real networks; [feedback welcome](https://github.com/ballerine-io/pointe/issues).
+
 The relay is one small process you run on a server with a public address. Your computer with Pointe (the hub) dials
 out to it and keeps a connection open, so the hub needs no open port and no public address. Your phone, your Mac app
 and your other machines dial the relay, and the relay joins each of them to the hub. What passes is the same TLS

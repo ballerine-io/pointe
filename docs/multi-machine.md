@@ -30,6 +30,8 @@ no keys. It watches its own sessions, types your requests into them and holds th
 
 ### Set it up
 
+**Experimental:** not yet tested on real networks; [feedback welcome](https://github.com/ballerine-io/pointe/issues).
+
 The short way: on the machine with your voice, `pointe add computer` prints one line. Paste it on the other machine:
 
 ```

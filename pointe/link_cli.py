@@ -1,4 +1,5 @@
-"""Reach this hub from any network, through a relay you run (docs/relay.md). Usage:
+"""Reach this hub from any network, through a relay you run (docs/relay.md).
+Experimental: not yet tested on real networks; feedback welcome. Usage:
 
   pointe link on --relay '<line>' [--host ADDRESS]   use the relay whose line `pointe relay line` printed there; the
                                                     address is the relay's, if the line has none

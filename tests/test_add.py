@@ -84,6 +84,25 @@ def test_add_phone_hands_the_running_pointe_a_code_it_can_redeem_and_asks_allow_
     assert link.redeem({"code": code, "device": "Dana's iPhone"}, "127.0.0.1")[0] == 200
 
 
+def test_add_phone_and_computer_work_on_direct_routes_with_no_relay(hub, monkeypatch, capsys):
+    import pair
+
+    daemon = Daemon(new_phone={"id": "p9", "name": "Dana's iPhone"},
+                    invite=[{"code": "ABCD-EFGH"}, {"paired": {"name": "devbox", "key_fp": "1234"}}])
+    monkeypatch.setattr(add_cli, "_daemon", daemon)
+    monkeypatch.setattr(add_cli.sys.stdout, "isatty", lambda: True)
+    links = []
+    real = pair.invite_pairing_link
+    monkeypatch.setattr(pair, "invite_pairing_link", lambda code: links.append(real(code)) or links[-1])
+    add_cli.phone(wait_secs=5, every=0)
+    q = dict(parse_qsl(urlsplit(links[0]).query))
+    assert q["host"] == "studio.example.internal" and "r" not in q, "no relay is linked: direct routes only"
+    add_cli.computer("devbox", wait_secs=5, every=0)
+    out = capsys.readouterr().out
+    assert "Paired: Dana's iPhone." in out and "Joined: devbox" in out
+    assert not [path for path, _ in daemon.posts if path.startswith("/voice/link/")], "nothing waits for Allow"
+
+
 def test_a_terminal_code_that_ended_or_is_damaged_is_dropped(hub):
     link = phone_pairing.PhoneLink(hub, phone_pairing.Phones(hub))
     for written in ({"hash": "ab" * 32, "until": time.time() - 1}, {"hash": "zz", "until": time.time() + 60}, "not json"):

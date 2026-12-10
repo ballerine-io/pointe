@@ -1,4 +1,4 @@
-"""Add a device or a computer to this hub, from its terminal. Usage:
+"""Add a device or a computer to this hub, from its terminal. Experimental: not yet tested on real networks; feedback welcome. Usage:
 
   pointe add phone       one QR for the Pointe iPhone or Mac app, with every route to this computer (Wi-Fi, a private
                          network, the relay); shown only in a terminal

@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agents in a cluster: the Pointe connector · Pointe docs</title>
-<meta name="description" content="Agents that run in a private Kubernetes cluster (OpenClaw, Hermes Agent, any A2A or OpenAI-compatible agent) usually have no address your computer with…">
+<meta name="description" content="Experimental: not yet tested on real networks; feedback welcome.">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Agents in a cluster: the Pointe connector">
-<meta property="og:description" content="Agents that run in a private Kubernetes cluster (OpenClaw, Hermes Agent, any A2A or OpenAI-compatible agent) usually have no address your computer with…">
+<meta property="og:description" content="Experimental: not yet tested on real networks; feedback welcome.">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/fleets/">
 <meta name="twitter:card" content="summary_large_image">
@@ -128,6 +128,7 @@
 <main id="main" class="dx-main">
 <article class="dx-doc">
 <h1 id="agents-in-a-cluster-the-pointe-connector">Agents in a cluster: the Pointe connector</h1>
+<p><strong>Experimental:</strong> not yet tested on real networks; <a href="https://github.com/ballerine-io/pointe/issues">feedback welcome</a>.</p>
 <p>Agents that run in a private Kubernetes cluster (OpenClaw, Hermes Agent, any A2A or OpenAI-compatible agent) usually
 have no address your computer with Pointe (the hub) can reach: their Services are inside the cluster, and nothing
 comes in. The connector is one small pod in that cluster that dials out to your hub and carries the hub's connections
