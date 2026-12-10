@@ -159,7 +159,8 @@ def test_a_mirror_with_no_candidate_is_left_for_the_primary_archive(tmp_path):
     assert Path(own).parent == tmp_path, "no file under /etc changes"
     updates = [c for c in calls if " update" in c]
     assert len(updates) == 3 and all("APT::Update::Error-Mode=any" in c for c in updates), calls
-    assert [c for c in calls if c.startswith("sudo ")] == ["sudo rm -rf /var/lib/apt/lists/*"] * 2, calls
+    root = [c for c in calls if c.startswith("sudo ")]  # the glob is expanded where the lists exist (a Linux runner)
+    assert len(root) == 2 and all(c.startswith("sudo rm -rf /var/lib/apt/lists/") for c in root), calls
     assert "Unable to locate package libsecret-tools" in got.stdout, "each failed try shows what apt said"
 
 
