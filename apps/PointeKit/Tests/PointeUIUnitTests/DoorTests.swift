@@ -101,4 +101,17 @@ final class DoorTests: XCTestCase {
         XCTAssertEqual(DoorCopy.asks(w), "A phone named Dana's iPhone asks to join through the relay")
         XCTAssertTrue(DoorCopy.check(w).hasSuffix("plum grape beach puffin."))
     }
+
+    func testAPhoneThatWaitsForAllowIsToldSoWithTheWordsNeverThatItIsNotPaired() {
+        let p = ConnectionProblem(cause: .waitingForAllow("plum grape beach puffin"), host: "relay.example.net", port: 443)
+        XCTAssertEqual(p.title, "Waiting for Allow")
+        XCTAssertTrue(p.detail.contains("plum grape beach puffin"))
+        XCTAssertFalse(p.actions.contains(.pairAgain), "pairing again would only wait again")
+        XCTAssertFalse(p.unanswered, "the Mac answered: no other route is tried")
+        XCTAssertNil(p.state)
+        XCTAssertEqual(ConnectCopy.offTitle(reach: .waiting, macOnACall: false), "Waiting for Allow")
+        let face = ConnectFace.make(phase: .off, reach: .waiting, host: "relay.example.net", problem: nil, macOnACall: false, trouble: p)
+        XCTAssertEqual(face.why, p.detail)
+        XCTAssertNotEqual(face.why, ConnectCopy.notPairedHere)
+    }
 }

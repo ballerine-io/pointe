@@ -103,6 +103,8 @@ enum ConnectionCause: Equatable, Sendable {
     case certificateChanged, notPaired
     case macTooOld, appTooOld
     case codeSpent, tooManyTries
+    /// Paired through the Mac's relay, and not allowed there yet: the words the Mac shows beside this device.
+    case waitingForAllow(String)
     case other(String)
 
     /// A request that got no HTTP answer. `pinRefused`: the pinned delegate was offered a certificate other than the
@@ -227,13 +229,14 @@ struct ConnectionProblem: Equatable, Sendable, Error {
         case .refused: .stopped
         case .certificateChanged, .notPaired, .codeSpent, .tooManyTries: .needsPairing
         case .macTooOld, .appTooOld: .needsUpdate
-        case .localNetworkOff: nil
+        case .localNetworkOff, .waitingForAllow: nil
         }
     }
 
     var title: String {
         switch cause {
         case .nameNotFound: ProblemCopy.nameNotFoundTitle
+        case .waitingForAllow: ProblemCopy.waitingTitle
         case .timedOut: ProblemCopy.timedOutTitle
         case .refused: ProblemCopy.refusedTitle
         case .offline: ProblemCopy.offlineTitle
@@ -254,6 +257,7 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     var detail: String {
         switch cause {
         case .nameNotFound: ProblemCopy.nameNotFound(host)
+        case .waitingForAllow(let words): ProblemCopy.waiting(words)
         case .timedOut: ProblemCopy.timedOut(place)
         case .refused: ProblemCopy.refused(host, port)
         case .offline: ProblemCopy.offline
@@ -274,6 +278,7 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     var fix: String {
         switch cause {
         case .timedOut: ProblemCopy.wake(route.hint)
+        case .waitingForAllow: ProblemCopy.allowOnTheMac
         case .nameNotFound, .wrongNetwork, .other: route.hint
         case .tailnetOff: ProblemCopy.turnOnTailscale
         case .refused: ProblemCopy.startPointe
@@ -296,6 +301,7 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     var actions: [Action] {
         switch cause {
         case .certificateChanged, .notPaired, .codeSpent: [.pairAgain, .howToFix]
+        case .waitingForAllow: [.tryAgain, .howToFix]  // pairing again would only wait again
         default: [.tryAgain, .pairAgain, .howToFix]
         }
     }
@@ -344,6 +350,11 @@ enum ProblemCopy {
     static func wake(_ hint: String) -> String { "Wake your Mac (open the lid, or press a key), then try again. Still nothing? \(hint)" }
     static let certificateTitle = "Your Mac's certificate changed"
     static let notPairedTitle = "Not paired"
+    static let waitingTitle = "Waiting for Allow"
+    static func waiting(_ words: String) -> String {
+        "Your Mac has not allowed \(Surface.thisDevice) yet. Allow it there if it shows the words \(words)."
+    }
+    static let allowOnTheMac = "On your Mac: Allow on the page or in the Mac app, or run pointe link allow."
     static let macTooOldTitle = "Pointe on your Mac is too old"
     static let appTooOldTitle = "This app is too old"
     static let codeSpentTitle = "The code was used"

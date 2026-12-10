@@ -65,6 +65,7 @@ enum ConnectCopy {
         case .rejected: return Surface.isMac ? MacCopy.notConnected : notPairedTitle
         case .unreachable: return Surface.isMac ? MacCopy.notAnswering : unreachableTitle
         case .unreadable: return unreadableTitle
+        case .waiting: return ProblemCopy.waitingTitle
         case .ok: return macOnACall ? elsewhere : notConnected
         }
     }
@@ -87,13 +88,15 @@ extension ConnectCopy {
     static func unreachableHere(_ host: String) -> String { Surface.isMac ? MacCopy.daemonDown : unreachable(host) }
 }
 
-/// Whether /voice/status answers: the Mac away, the Mac refusing this phone's key, and a status this app cannot read
-/// are different problems, each with its own way out.
+/// Whether /voice/status answers: the Mac away, the Mac refusing this phone's key, a status this app cannot read, and
+/// a Mac that has not allowed this device yet (it paired through the relay) are different problems, each with its own
+/// way out.
 enum Reach: Equatable {
-    case ok, unreachable, rejected, unreadable
+    case ok, unreachable, rejected, unreadable, waiting
 
     /// What a failed status request says.
     static func of(_ error: Error) -> Reach {
+        if case API.Failure.waiting = error { return .waiting }
         if case API.Failure.status(let code, _) = error, code == 401 || code == 403 { return .rejected }
         return error is DecodingError ? .unreadable : .unreachable
     }

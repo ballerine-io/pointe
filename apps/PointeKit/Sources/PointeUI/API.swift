@@ -656,7 +656,9 @@ struct API {
         let spawn: Bool?
     }
 
-    enum Failure: Error { case status(Int, String) }
+    /// `waiting`: the Mac refused this device's key because it paired through the relay and is not allowed yet; the
+    /// words the Mac shows beside it (door.py).
+    enum Failure: Error { case status(Int, String), waiting(String) }
 
     /// This phone's name for the Mac's list, percent-encoded: a header is ASCII, and a name is often "Mira’s iPhone".
     static func header(for name: String) -> String {
@@ -685,8 +687,9 @@ struct API {
         let (data, response) = try await send(r)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {
-            let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
-            throw Failure.status(code, detail ?? "HTTP \(code)")
+            let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if code == 403, body?["waiting"] as? Bool == true { throw Failure.waiting(String((body?["words"] as? String ?? "").prefix(80))) }
+            throw Failure.status(code, body?["detail"] as? String ?? "HTTP \(code)")
         }
         return data
     }
