@@ -306,4 +306,23 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertTrue(w.silent, "said all along")
         XCTAssertEqual(MicWatch.retryEvery, 10)
     }
+
+    /// A restart stops the engine, and with it what Pointe was saying: the 10 s retry cut Pointe's voice off every
+    /// time while the microphone stayed silent. A restart waits while Pointe speaks, then comes at once.
+    func testARetryWaitsWhilePointeSpeaks() {
+        var w = MicWatch()
+        _ = w.check(listening: true, at: 0)
+        XCTAssertEqual(w.check(listening: true, at: 2.5), .restart)
+        _ = w.check(listening: true, at: 5)
+        var restarts: [TimeInterval] = []
+        for t in stride(from: 5.5, through: 40, by: 0.5) where w.check(listening: true, speaking: t >= 10 && t < 20, at: t) == .restart {
+            restarts.append(t)
+        }
+        XCTAssertEqual(restarts, [20, 30, 40], "none while Pointe speaks; the next as soon as it stops")
+        XCTAssertTrue(w.silent, "said all along")
+        var first = MicWatch()
+        _ = first.check(listening: true, speaking: true, at: 0)
+        XCTAssertEqual(first.check(listening: true, speaking: true, at: 2.5), .none, "the first restart waits too")
+        XCTAssertEqual(first.check(listening: true, speaking: false, at: 5), .restart)
+    }
 }

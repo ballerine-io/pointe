@@ -714,7 +714,8 @@ final class Call {
     /// and dialled again, not left showing "Listening".
     func checkHealth() {
         let now = ProcessInfo.processInfo.systemUptime
-        if mic.check(listening: wanted && state == .live && !muted, at: now) == .restart {
+        // A stopped engine plays nothing, whatever the voice's last word was: only a running one is waited for.
+        if mic.check(listening: wanted && state == .live && !muted, speaking: botSpeaking && engine.isRunning, at: now) == .restart {
             DaemonLink.audio.notice("nothing from the microphone for \(Int(MicWatch.silentFor)) s: starting the audio again")
             restartAudio()
         }

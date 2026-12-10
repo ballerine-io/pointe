@@ -173,7 +173,9 @@ struct MicWatch: Equatable {
     }
 
     /// Checked twice a second. `listening`: the call is live and not muted; anything else starts the count again.
-    mutating func check(listening: Bool, at now: TimeInterval) -> Action {
+    /// `speaking`: Pointe's voice is playing. A restart stops the engine and cuts it off, so it waits until the voice
+    /// ends.
+    mutating func check(listening: Bool, speaking: Bool = false, at now: TimeInterval) -> Action {
         guard listening else {
             self = MicWatch()
             return .none
@@ -191,6 +193,7 @@ struct MicWatch: Equatable {
             silent = true
             guard now - restartedAt >= Self.retryEvery else { return .none }
         }
+        guard !speaking else { return .none }
         restarted = true
         restartedAt = now
         return .restart
