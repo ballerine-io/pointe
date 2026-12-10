@@ -306,7 +306,8 @@ public final class PhoneTalk: TalkLauncher, CallShell {
     nonisolated static func reach(_ reach: Reach) -> TalkSnapshot.Reach {
         switch reach {
         case .ok: .ok
-        case .unreachable, .unreadable: .unreachable
+        // Waiting for Allow on the Mac: away for now, never "pair again", which would only wait again.
+        case .unreachable, .unreadable, .waiting: .unreachable
         case .rejected: .rejected
         }
     }

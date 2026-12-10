@@ -235,8 +235,9 @@ async def relayed(box: DoorBox) -> None:
     assert status == 403 and said["waiting"] and said["words"] == paired["words"], (status, said)
     import websockets.exceptions
 
-    with pytest.raises(websockets.exceptions.InvalidStatus):
+    with pytest.raises(websockets.exceptions.ConnectionClosed) as closed:
         await phone.call(asyncio.Event(), asyncio.Event())
+    assert closed.value.rcvd.code == 4403 and closed.value.rcvd.reason == paired["words"], "the call says why: the words"
     [waits] = link_state(box, token)["waiting"]
     assert waits["kind"] == "phone" and waits["words"] == paired["words"] and waits["name"] == "Test iPhone"
     assert local(box.hub_port, "/voice/status", token)["link_waiting"][0]["words"] == paired["words"]

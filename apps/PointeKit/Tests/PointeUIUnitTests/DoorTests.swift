@@ -114,4 +114,10 @@ final class DoorTests: XCTestCase {
         XCTAssertEqual(face.why, p.detail)
         XCTAssertNotEqual(face.why, ConnectCopy.notPairedHere)
     }
+
+    func testACallWhileWaitingSaysTheWordsAndEveryOtherRefusalIsAsBefore() {
+        let said = Call.refusal(code: 4403, http: nil, reason: "plum grape beach puffin", firstDial: true, place: "relay.example.net:443")
+        XCTAssertEqual(said, ProblemCopy.waiting("plum grape beach puffin"))
+        XCTAssertEqual(Call.refusal(code: 4401, http: nil, reason: "", firstDial: true, place: "x"), ConnectCopy.notPairedHere)
+    }
 }

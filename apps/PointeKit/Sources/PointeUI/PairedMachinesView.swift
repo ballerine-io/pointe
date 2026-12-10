@@ -50,6 +50,7 @@ final class MachinesWatch {
                     do { return (p, .success(try await API.standalone(DaemonLink(p)).status()), (nil, nil)) }
                     catch {
                         if case API.Failure.status = error { return (p, .failure(error), (nil, nil)) }  // it answered, and refused
+                        if case API.Failure.waiting = error { return (p, .failure(error), (nil, nil)) }  // it answered: waits for Allow
                         return (p, .failure(error), await Self.answering(p))
                     }
                 }
@@ -76,6 +77,7 @@ final class MachinesWatch {
                     }
                     let link = DaemonLink(p)
                     let problem: ConnectionProblem? = if case API.Failure.status(let code, _) = error { link.problem(status: code) }
+                        else if case API.Failure.waiting(let words) = error { ConnectionProblem(cause: .waitingForAllow(words), host: p.host, port: p.port) }
                         else { link.problem(error, pinRefused: false) }
                     let since = downSince[p.storeKey] ?? Date()
                     downSince[p.storeKey] = since

@@ -1176,8 +1176,9 @@ class LocalAuth:
 
     async def _waiting(self, scope, receive, send, waits: dict) -> None:
         """A phone that paired through the door and is not allowed yet: the words to check, and where to allow it."""
-        if scope["type"] == "websocket":
-            return await send({"type": "websocket.close", "code": 4403})
+        if scope["type"] == "websocket":  # opened and closed, so the app reads 4403 and the words, not a bare 403
+            await send({"type": "websocket.accept"})
+            return await send({"type": "websocket.close", "code": 4403, "reason": waits["words"]})
         detail = (f"Waiting for Allow: on the computer with Pointe, allow {waits['name']} (pointe link allow, the page, "
                   f"or the Mac app) if it shows the words {waits['words']}.")
         await JSONResponse({"detail": detail, "waiting": True, "words": waits["words"]}, status_code=403)(scope, receive, send)
