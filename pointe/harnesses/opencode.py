@@ -12,7 +12,7 @@ daemon's permission flow (read-out, consent rules, Face ID taps); the answer is 
 {decision: "once" | "reject"}. If the user answers in OpenCode first (permission.replied), or the request leaves the
 service's pending list (an interrupt sends no event), the voice lets go. With no call up, `watch_approvals` follows only
 the requests, so they can wait for the user's screens (docs/features/inbox.md, hold without a call).
-Side questions: a fork of the session answers, and the fork is deleted.
+Side questions: a fork of the session answers with every tool refused, and the fork is deleted.
 
 Checked against OpenCode v2.3.2's source (anomalyco/opencode at c0ad18b4): permission.asked goes to every client of the
 event stream, so the TUI draws its own prompt while Pointe has the request, and permission.replied closes it in every client; a pending request has no timeout.
@@ -45,6 +45,9 @@ RESYNC_SECS = 5.0  # a slow poll under the event stream: the stream drops a slow
 GONE_AFTER_SECS = 60.0  # the service unreachable this long, or the session deleted: it is off the voice
 # The first version whose reply route takes `decision` (v2.0.0 to v2.0.3 named it `reply`): held with no call from here.
 HOLDS_FROM = (2, 0, 4)
+# A session's rules are evaluated after its agent's, and the last match wins (v2.3.2 core/permission.ts): every tool
+# call in a side question's fork is refused, whatever the configuration allows.
+DENY_ALL = [{"action": "*", "resource": "*", "effect": "deny"}]
 TOOL_NAMES = {"bash": "Bash", "shell": "Bash", "edit": "Edit", "write": "Write", "read": "Read", "webfetch": "WebFetch", "glob": "Glob",
               "grep": "Grep", "list": "LS", "patch": "Edit", "multiedit": "MultiEdit", "task": "Task"}
 
@@ -548,12 +551,19 @@ class OpenCode(Harness):
         return bool((got.get("data") if isinstance(got.get("data"), dict) else got).get("interrupted"))
 
     async def side_question(self, session, question: str) -> str | None:
-        """A fork answers, so the live session is never touched; the fork is deleted after."""
+        """A fork answers, so the live session is never touched; the fork is deleted after. A fork copies the session's
+        agent and permissions, so whatever the configuration allows would run in it unasked: it may run no tool at all
+        (DENY_ALL), and a service that does not keep that ruleset is asked nothing."""
         fork = (await self.service.call("POST", f"/api/session/{session.id}/fork", {}) or {}).get("data") or {}
         fork_id = fork.get("id")
         if not fork_id:
             return None
         try:
+            await self.service.call("PATCH", f"/api/session/{fork_id}", {"permissions": DENY_ALL})
+            kept = ((await self.service.call("GET", f"/api/session/{fork_id}") or {}).get("data") or {}).get("permissions")
+            if not (isinstance(kept, list) and kept and kept[-1] == DENY_ALL[-1]):
+                logger.info(f"OpenCode fork {fork_id[:12]} kept no deny-all ruleset: the side question is not asked")
+                return None
             await self.service.call("POST", f"/api/session/{fork_id}/prompt", {
                 "text": f"{question}\n\n(Answer from what you already know in this session. Do not use any tool.)"})
             deadline = time.time() + 110

@@ -37,12 +37,23 @@ class FakeOpenCode:
         self.events: asyncio.Queue = asyncio.Queue()
         self.connections = 0
         self.drop_first = False
+        self.rules: dict[str, list] = {}  # session id -> its permission ruleset (PATCH /api/session/{id})
+        self.keeps_rules = True  # False: a service that takes the PATCH and drops the ruleset
+        self.order: list[str] = []
 
     async def get_session(self, request):
         sid = request.match_info["sid"]
-        if sid != "ses_live" or sid in self.deleted:
+        if sid not in ("ses_live", "ses_fork") or sid in self.deleted:
             return web.json_response({"error": "not found"}, status=404)
-        return web.json_response({"data": {"id": sid, "title": "Shop checkout"}})
+        return web.json_response({"data": {"id": sid, "title": "Shop checkout",
+                                           **({"permissions": self.rules[sid]} if sid in self.rules else {})}})
+
+    async def update(self, request):
+        body = await request.json()
+        self.order.append(f"patch {request.match_info['sid']}")
+        if "permissions" in body and self.keeps_rules:
+            self.rules[request.match_info["sid"]] = body["permissions"]
+        return web.Response(status=204)
 
     def app(self) -> web.Application:
         app = web.Application()
@@ -54,6 +65,7 @@ class FakeOpenCode:
         r.add_post("/api/session/{sid}/fork", self.fork)
         r.add_post("/api/session/{sid}/interrupt", self.interrupt)
         r.add_delete("/api/session/{sid}", self.delete)
+        r.add_patch("/api/session/{sid}", self.update)
         r.add_get("/api/session/{sid}", self.get_session)
         r.add_get("/api/event", self.event_stream)
         return app
@@ -76,6 +88,7 @@ class FakeOpenCode:
         return web.json_response({})
 
     async def prompt(self, request):
+        self.order.append(f"prompt {request.match_info['sid']}")
         self.prompts.append((request.match_info["sid"], await request.json()))
         return web.json_response({"data": {}})
 
@@ -284,6 +297,31 @@ def test_a_side_question_is_answered_by_a_fork_that_is_then_deleted(fake, tmp_pa
 
     assert asyncio.run(scenario()) == "The fork says hello."
     assert fake.prompts[0][0] == "ses_fork" and fake.deleted == ["ses_fork"]
+
+
+@pytest.mark.parametrize("keeps", [True, False])
+def test_a_side_question_fork_may_run_no_tool(fake, tmp_path, monkeypatch, keeps):
+    """OpenCode v2.3.2's source: a fork copies the session's agent and its `permission` (session/projector.ts
+    projectFork), so the tools its configuration allows would run with no prompt. The fork is given a deny-all ruleset
+    first (PATCH /api/session/{id}; a session's rules are evaluated after the agent's, the last match wins); a service
+    that does not keep it gets no question at all, and its fork is deleted."""
+    monkeypatch.setattr(asyncio, "sleep", _fast_sleep)
+    fake.keeps_rules = keeps
+
+    async def scenario():
+        runner, oc = await _serve(fake)
+        answer = await oc.side_question(_session(tmp_path), "who owns the rollout?")
+        await oc.service.close()
+        await runner.cleanup()
+        return answer
+
+    answer = asyncio.run(scenario())
+    assert fake.deleted == ["ses_fork"]
+    if keeps:
+        assert answer == "The fork says hello." and fake.order[:2] == ["patch ses_fork", "prompt ses_fork"]
+        assert fake.rules["ses_fork"] == [{"action": "*", "resource": "*", "effect": "deny"}]
+    else:
+        assert answer is None and fake.prompts == []
 
 
 _real_sleep = asyncio.sleep
