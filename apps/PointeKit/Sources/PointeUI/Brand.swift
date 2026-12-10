@@ -634,11 +634,12 @@ enum AppVersion {
     static func short(of app: String) -> String { identity(app) }
 
     /// Which build this is, in the words of the Mac's status (`version` then `build`): "0.12.6" for a release,
-    /// "0.12.6+gabc1234" for a build from a checkout, whose build number is "<n>.dev.<sha>" (given on xcodebuild's line).
+    /// "0.12.6+gabc1234" for a build from a checkout, whose build number is "<n>.dev.<sha>" (given on xcodebuild's line),
+    /// "0.12.6+dev" for one whose commit could not be told ("<n>.dev").
     static func identity(_ app: String) -> String {
         let parts = app.split(separator: " ", maxSplits: 1)
         let version = parts.first.map(String.init) ?? app
-        guard parts.count == 2, let dev = parts[1].range(of: ".dev.") else { return version }
+        guard parts.count == 2, let dev = parts[1].range(of: #"\.dev(\.|\)|$)"#, options: .regularExpression) else { return version }
         let sha = parts[1][dev.upperBound...].prefix { $0.isHexDigit }.prefix(7)
         return version + (sha.isEmpty ? "+dev" : "+g\(sha)")
     }

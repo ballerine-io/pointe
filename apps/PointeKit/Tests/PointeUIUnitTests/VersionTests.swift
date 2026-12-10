@@ -42,6 +42,9 @@ final class VersionTests: XCTestCase {
         XCTAssertEqual(AppVersion.identity("0.12.6 (82.dev.abc1234)"), "0.12.6+gabc1234")
         XCTAssertEqual(AppVersion.identity("0.12.6 (82.dev.abc1234def5678)"), "0.12.6+gabc1234", "seven characters, as the Mac says it")
         XCTAssertEqual(AppVersion.identity("0.12.6 (82.dev.)"), "0.12.6+dev")
+        XCTAssertEqual(AppVersion.identity("0.12.6 (82.dev)"), "0.12.6+dev",
+                       "a build from a checkout whose commit could not be told (pointe apps: \"<n>.dev\") is not the release")
+        XCTAssertEqual(AppVersion.identity("0.12.6 (82.devices)"), "0.12.6", "only the word .dev")
         XCTAssertEqual(AppVersion.identity("0.12.6+gabc1234"), "0.12.6+gabc1234", "already the short form")
         XCTAssertEqual(AppVersion.identity("dev"), "dev")
         XCTAssertEqual(AppVersion.short(of: "0.12.6 (82.dev.abc1234)"), "0.12.6+gabc1234")
