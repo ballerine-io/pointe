@@ -68,13 +68,16 @@ def build(root: Path | None = None) -> str:
 def _from_git(where: Path) -> str:
     import subprocess  # here, not at the top: bin/voice-ask runs this file for its sentence alone
 
+    import childenv  # git's hardened form: a hand-made .git config runs none of its commands (tests/test_git_runs_nothing.py)
+
     try:
-        tagged = subprocess.run(["git", "-C", str(where), "describe", "--tags", "--exact-match", "--match", "v*", "HEAD"],
-                                capture_output=True, text=True, timeout=5).returncode == 0
+        tagged = subprocess.run(childenv.git_argv("-C", str(where), "describe", "--tags", "--exact-match", "--match", "v*",
+                                                  "HEAD"), capture_output=True, text=True, timeout=5,
+                                env=childenv.git_env()).returncode == 0
         if tagged:
             return ""
-        sha = subprocess.run(["git", "-C", str(where), "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True,
-                             timeout=5).stdout.strip()
+        sha = subprocess.run(childenv.git_argv("-C", str(where), "rev-parse", "--short=7", "HEAD"), capture_output=True,
+                             text=True, timeout=5, env=childenv.git_env()).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return "+dev"
     return f"+g{sha}" if re.fullmatch(r"[0-9a-f]{7,40}", sha) else "+dev"

@@ -10,6 +10,7 @@
   "beta": "bool",
   "brain_dump": "null",
   "briefing": "object",
+  "build": "string",
   "call": "object",
   "can_invite": "bool",
   "challenge": "null",
