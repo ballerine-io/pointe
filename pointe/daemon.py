@@ -14917,7 +14917,7 @@ def _since_inputs(at: float | None = None) -> dict:
                 notes={s.name: _brief_of(s) for s in sessions if not s.machine},
                 sessions=[since.snapshot(s, owner_named=HANDOFFS.owner_names.get(s.id) == s.name,  # tell's store
                                          joined_at=SINCE_NAMES.joined_at(s.id)) for s in sessions],
-                owner_turns={p.stem: memory.owner_turns(p.stem) for p in folder.glob("*.jsonl")},
+                owner_turns=memory.all_owner_turns(),  # kept in memory: the call records are listed off the loop
                 night=shift.summary() if (shift := NIGHT.since(now - since.DAY_SECS)) else None,
                 ends=SINCE_ENDS.all(), armed=[row for provider in SINCE_ARMED for row in provider()],
                 closed=SINCE_CLOSED.ids(), exclude=CALL_RECORD.path, spoken=SINCE_NAMES, since_at=at, away=SINCE_AWAY.at)
@@ -14926,6 +14926,8 @@ def _since_inputs(at: float | None = None) -> dict:
 def _since_build(inputs: dict) -> dict:
     """Off the event loop: since.build reads the call files."""
     args = dict(inputs)
+    have = {p.stem for p in args["calls"].glob("*.jsonl")}
+    args["owner_turns"] = {call: turns for call, turns in args["owner_turns"].items() if call in have}
     at, away = args.pop("since_at"), args.pop("away")
     args["since_at"] = at if at is not None else since.since_at(args["calls"], away, args["now"], exclude=args["exclude"])
     return since.build(**args)
@@ -14934,6 +14936,11 @@ def _since_build(inputs: dict) -> dict:
 async def _since_block(at: float | None = None) -> dict:
     """What happened since the user last spoke with Pointe (since.py), or since `at`."""
     return await asyncio.to_thread(_since_build, _since_inputs(at))
+
+
+async def _call_inputs() -> tuple[dict, dict[str, list[str]]]:
+    """What a call's start reads before its pipeline exists, all at once: since.py's block and the sessions' files."""
+    return await asyncio.gather(_since_block(), _listed_repos())
 
 
 def _sessions_opening(asked: bool = False) -> list[dict]:
@@ -15316,11 +15323,11 @@ async def run_call(transport) -> None:
     if state.progress_loop is None or state.progress_loop.done():
         state.progress_loop = asyncio.create_task(_progress_loop())
 
-    state.since_block = await _since_block()
+    state.since_block, repos = await _call_inputs()
     opening = _opening_context()
     state.tokens = None
     injector = FeedInjector()
-    ears, mirror, stt = _call_ears(_recognition_terms(await _listed_repos()))
+    ears, mirror, stt = _call_ears(_recognition_terms(repos))
     gate = [PttGate(stt), WhisperIn()]
     state.phrases = None
     front = BrainFront(opening)

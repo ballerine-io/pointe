@@ -1334,6 +1334,11 @@ def owner_turns(call) -> list[dict]:
     return [dict(t) for t in _TURNS.get(_call_key(call), [])]
 
 
+def all_owner_turns() -> dict[str, list[dict]]:
+    """owner_turns of every call kept in memory, by its record's name: read with no file touched."""
+    return {call: owner_turns(call) for call in list(_TURNS)}
+
+
 def focus_links(now: float | None = None) -> list[dict]:
     """[{line_id, sessions: [id], folder}]: what the arbiter and the receipt read."""
     return STORE.focus_links(now) if STORE is not None else []
