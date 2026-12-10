@@ -2,7 +2,8 @@
 (tests/page_rig.py). Skipped where that Chrome is not installed.
 
 What a tell told is Pointe's line, never quoted as the session's words; a command line's proposal arms only with its
-one-time code; Armed lists each watch with Stop; a working row arms from the screen; Send this to shows the whole reply
+one-time code; a watch is on its working row, the rest under Watching, each with Stop watching; a working row arms from
+the screen; Send this to shows the whole reply
 and sends only once a target was picked and all of it was on screen, naming the digest it showed.
 
 POINTE_TELL_SHOTS=<folder> also writes the screenshots (390 and 1440 wide, light and dark).
@@ -17,6 +18,7 @@ import time
 from pathlib import Path
 
 import pytest
+from aiohttp import web
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
@@ -71,8 +73,8 @@ CARDS = """(() => [...document.querySelectorAll('#inbox .ib-card')].map(c => ({t
   buttons: [...c.querySelectorAll('.ib-actions button')].map(b => b.textContent)})))()"""
 
 
-async def _home(size=(1440, 900), look="light", stub_setup=None, act=None, shot=None, ready=4):
-    stub = await StubMac().start()
+async def _home(size=(1440, 900), look="light", stub_setup=None, act=None, shot=None, ready=4, mac=StubMac):
+    stub = await mac().start()
     stub.status = status()
     stub.handoffs = copy.deepcopy(HANDOFFS)  # its own: a stub_setup that renames rows (test_page_a11y) never reaches the next test
     stub.handoff_codes = {"p-1": "code-one-time"}
@@ -90,7 +92,7 @@ async def _home(size=(1440, 900), look="light", stub_setup=None, act=None, shot=
                                                                       {"name": "prefers-reduced-motion", "value": "reduce"}]})
             for _ in range(60):
                 if await page.eval(f"document.querySelectorAll('#inbox .ib-card').length >= {ready}"
-                                   + (" && !!document.querySelector('.ho-armed')" if ready >= 4 else "")):
+                                   + (" && !!document.querySelector('[id^=ho-stop-]')" if ready >= 4 else "")):
                     break
                 await asyncio.sleep(0.1)
             got = {"cards": await page.eval(CARDS)}
@@ -139,23 +141,41 @@ def test_a_proposal_arms_only_with_its_code():
     assert got["posts"] == [{"id": "p-1", "code": "code-one-time"}]
 
 
-def test_armed_lists_each_watch_with_stop_and_a_working_row_arms_from_the_screen():
-    async def act(page, stub):
-        armed = await page.eval("[...document.querySelectorAll('.ho-armed')].map(li => li.textContent)")
-        stop_label = await page.eval("(document.querySelector('.ho-armed button.ho-act') || {}).textContent")
-        tell = await page.eval("[...document.querySelectorAll('#inbox .ib-rows li.working button.ho-act')].map(b => b.id)")
-        watching = await page.eval("[...document.querySelectorAll('#inbox .ib-rows li.working .ho-on')].map(b => b.textContent)")
-        await page.eval("document.getElementById('ho-stop-h-3').click(); true")
-        cancel = await stub.posted("/voice/handoffs/cancel", 1)
-        await page.eval("document.getElementById('ho-tell-s-api').click(); true")
-        return {"armed": armed, "tell": tell, "watching": watching, "cancel": cancel, "stop_label": stop_label,
-                "arm": await stub.posted("/voice/handoffs/tell", 1)}
+HEADS = "[...document.querySelectorAll('#inbox section h3')].map(h => h.firstChild.textContent)"
+ROWS = """[...document.querySelectorAll('#inbox .ib-rows li')].map(li => ({cls: li.className, text: li.innerText.replace(/\\s+/g, ' '),
+  buttons: [...li.querySelectorAll('button')].map(b => [b.id, b.textContent])}))"""
 
-    got = asyncio.run(_home(act=act))
-    assert len(got["armed"]) == 2 and got["armed"][0].startswith("shopTell me · since ") and got["armed"][0].endswith("Stop watching")
-    assert got["tell"] == ["ho-tell-s-api"] and got["watching"] == ["Watching"]  # web is armed already: no second button
+
+def test_a_watch_is_on_its_working_row_and_only_the_rest_are_under_watching():
+    """One feature had four names, and a watched session sat under Armed, under Working and in the sidebar at once.
+    A working session's watch is now on its Working row ("Watching", with Stop watching); a section named Watching
+    lists only the watches on sessions that are not working. "Armed" is said nowhere."""
+    def setup(stub):
+        stub.handoffs["armed"].append({"id": "h-5", "source": "s-billing", "name": "billing", "harness": "claude-code",
+                                       "armed_at": NOW - 60, "armed_how": "page", "expires_at": NOW - 60 + 12 * 3600})
+
+    async def act(page, stub):
+        await until(page, "!!document.getElementById('ho-stop-h-5')")
+        got = {"heads": await page.eval(HEADS), "rows": await page.eval(ROWS),
+               "text": await page.eval("document.getElementById('inbox').innerText")}
+        await page.eval("document.getElementById('ho-stop-h-3').click(); true")
+        got["cancel"] = await stub.posted("/voice/handoffs/cancel", 1)
+        await page.eval("document.getElementById('ho-tell-s-api').click(); true")
+        got["arm"] = await stub.posted("/voice/handoffs/tell", 1)
+        return got
+
+    got = asyncio.run(_home(stub_setup=setup, act=act))
+    assert "Armed" not in got["text"] and "Armed" not in "".join(got["heads"]), got["heads"]
+    assert [h for h in got["heads"] if h in ("Working", "Watching")] == ["Working", "Watching"], got["heads"]
+    working = {r["text"].split(" ")[0]: r for r in got["rows"] if "working" in r["cls"].split()}
+    assert set(working) == {"api", "web"}, working  # docs and shop are under Needs you
+    assert "Working · Watching" in working["web"]["text"], working["web"]  # watched: the row says so, with the way out
+    assert working["web"]["buttons"] == [["ho-stop-h-4", "Stop watching"]], working["web"]
+    assert working["api"]["buttons"] == [["ho-tell-s-api", "Tell me when done"]], working["api"]
+    watching = [r for r in got["rows"] if "ho-armed" in r["cls"].split()]
+    assert [r["text"].split(" ")[0] for r in watching] == ["shop", "billing"], watching  # on no Working row: stuck, idle
+    assert watching[1]["text"].startswith("billing Watching since ") and watching[1]["buttons"] == [["ho-stop-h-5", "Stop watching"]]
     assert got["cancel"] == [{"id": "h-3"}] and got["arm"] == [{"id": "s-api"}]
-    assert got["stop_label"] == "Stop watching"  # the Mac menu's Armed block says the same
 
 
 def test_send_this_to_shows_all_of_it_and_sends_only_once_read_and_aimed():
@@ -324,7 +344,7 @@ def test_screenshots(size, look):
     asyncio.run(_home(size=size, look=look, act=open_card, shot="send-this-to"))
 
     async def armed(page, stub):
-        await page.eval("document.querySelector('.ho-armed').scrollIntoView({block: 'start'}); true")
+        await page.eval("document.querySelector('[id^=ho-stop-]').closest('section').scrollIntoView({block: 'start'}); true")
 
     asyncio.run(_home(size=size, look=look, act=armed, shot="armed-and-working"))
 
@@ -412,3 +432,4 @@ def test_a_failed_close_arm_or_memory_load_says_why_in_words_never_the_browsers(
     assert got["memory-on-drop"]["mem"].startswith(reached), got["memory-on-drop"]
     assert got["memory-on-refused"]["mem"] == "memory.on cannot change during a meeting", got["memory-on-refused"]
     assert all(v["rejections"] == 0 for k, v in got.items() if k != "cards"), got
+

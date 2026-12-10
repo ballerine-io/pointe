@@ -483,8 +483,6 @@
     const sinceSec = sinceSection();
     if (sinceSec) parts.push(sinceSec);
     parts.push(inboxSection(INBOX_COPY.needsYou, inboxCount(s), needs, keys));
-    const armedSec = hoArmedSection();
-    if (armedSec) parts.push(armedSec);
 
     const list = el('ul', 'ib-rows');
     list.append(...working.map(x => {
@@ -492,8 +490,7 @@
       li.append(who('span', 'nm', x, mv));
       if (badges) li.append(el('span', 'hmark', inboxAgent(x)));
       li.append(el('span', 'what', INBOX_COPY.working));
-      const tell = hoTellButton(x);
-      if (tell) li.append(tell);
+      li.append(...hoTellButton(x));  // ui_handoffs.html: watched, or Tell me when done
       return li;
     }));
     const quiet = idle.map(x => whoLabel(x, mv)).join(', ');
@@ -501,6 +498,8 @@
     if (quiet) work.push(phrase('div', 'ib-idle', `${INBOX_COPY.idle}: ${quiet}`, ...idle.flatMap(x => whoNames(x, mv))));
     if (away.length) work.push(phrase('div', 'ib-idle', `${INBOX_COPY.offline}: ${away.map(x => whoLabel(x, mv)).join(', ')}`, ...away.flatMap(x => whoNames(x, mv))));
     parts.push(inboxSection(INBOX_COPY.working, working.length, work));
+    const watchSec = hoWatchingSection(new Set(working.filter(x => !x.machine).map(x => x.id)));
+    if (watchSec) parts.push(watchSec);
 
     const done = (inboxDone && inboxDone.done) || [];
     const clear = el('button', '', INBOX_COPY.clear); clear.type = 'button'; clear.id = 'ib-clear';
