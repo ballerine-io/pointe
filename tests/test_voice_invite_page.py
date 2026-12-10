@@ -79,7 +79,8 @@ def test_the_first_invite_says_what_it_unlocks_how_long_where_it_stays_and_skip(
         stub, browser, page = await opened("first", width)
         try:
             shown = await until(page, CARD)
-            names = await page.eval("[...document.querySelectorAll('#voiceinvite button')].map(b => b.textContent)")
+            names = await page.eval("[...document.querySelectorAll('#voiceinvite .answer button')].map(b => b.textContent)")
+            names.append(await page.eval("(b => b && !b.closest('.answer') && b.textContent)(document.getElementById('invite-skip'))"))
             fits = await page.eval("(() => { const c = document.getElementById('voiceinvite'); return c.scrollWidth <= c.clientWidth; })()")
             await stub.posted("/voice/voice-invite", 1)
             stub.status["voice_invite"] = None  # a meeting came and went: the card leaves, and comes back
@@ -94,7 +95,8 @@ def test_the_first_invite_says_what_it_unlocks_how_long_where_it_stays_and_skip(
     shown, names, fits, posts = asyncio.run(run())
     for words in (COPY["title"], COPY["body"], COPY["how"]):
         assert words in shown
-    assert names == ["Teach my voice", "Not now", "Skip"] and fits
+    # two buttons a new user can tell apart, and a quiet way to never be asked (Not now and Skip read as one)
+    assert names == ["Teach my voice", "Not now", "Don't ask again"] and fits
     assert posts == [{"action": "seen", "kind": "first"}], "seen once, however often the status is drawn"
 
 

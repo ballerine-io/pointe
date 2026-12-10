@@ -5,6 +5,8 @@
   #voiceinvite { padding: 0 var(--gutter); } #voiceinvite:empty { display: none; }
   #voiceinvite .ask .need { margin-top: 6px; line-height: 1.45; }
   #voiceinvite .ask .need.later { font-size: 12px; margin-top: 10px; }
+  #voiceinvite .ask .need.later button { border: 0; background: none; padding: 0; margin-right: 6px; font: inherit; color: var(--text);
+                                         text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-height: 24px; }
   @media (min-width: 700px) { #voiceinvite .ask .answer button { flex: 0 0 auto; min-width: 112px; } }  /* wide: sized to their words, not stretched */
 </style>
 <script>
@@ -16,8 +18,8 @@
     fallback: 'That went to the screen: Pointe does not know your voice yet. Teach it? About a minute, and it stays on this Mac.',
     teach: 'Teach my voice',
     notNow: 'Not now',
-    skip: 'Skip',
-    later: 'After Skip, it is in Settings, Voice lock.',
+    skip: 'Don\'t ask again',
+    later: 'Teaching your voice stays in Settings, Voice lock.',
   };
   const vinv = {key: '', told: new Set(), answered: new Set(), err: ''};
   function voiceInviteAnswer(kind, action) {
@@ -48,11 +50,13 @@
     teach.onclick = () => voiceInviteTeach(kind);
     const later = el('button', 'deny', INVITE_COPY.notNow); later.type = 'button'; later.id = 'invite-later';
     later.onclick = () => voiceInviteAnswer(kind, 'not_now');
-    const skip = el('button', 'deny', INVITE_COPY.skip); skip.type = 'button'; skip.id = 'invite-skip';
+    // Two buttons, and never being asked again as a quiet link under them: Not now and Skip side by side read as one.
+    const skip = el('button', '', INVITE_COPY.skip); skip.type = 'button'; skip.id = 'invite-skip';
     skip.onclick = () => voiceInviteAnswer(kind, 'skip');
-    row.append(teach, later, skip);
-    card.append(row);
-    if (first) card.append(el('div', 'need later', INVITE_COPY.later));
+    row.append(teach, later);
+    const foot = el('div', 'need later');
+    foot.append(skip, first ? INVITE_COPY.later : '');
+    card.append(row, foot);
     $('voiceinvite').replaceChildren(card);
   }
 </script>

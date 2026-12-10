@@ -16,8 +16,8 @@ enum VoiceInviteCopy {
     static let fallback = "That went to the screen: Pointe does not know your voice yet. Teach it? About a minute, and it stays on this Mac."
     static let teach = "Teach my voice"
     static let notNow = "Not now"
-    static let skip = "Skip"
-    static let later = "After Skip, it is in Settings, Voice lock."
+    static let skip = "Don't ask again"
+    static let later = "Teaching your voice stays in Settings, Voice lock."
 }
 
 /// What this screen did with the Mac's offer: an answered one is hidden at once, before the Mac's next status; each kind
