@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
+from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 SHOTS = os.environ.get("POINTE_TELL_SHOTS")
@@ -367,3 +367,48 @@ def handoffs_words(key: str) -> str:
     import handoffs
 
     return handoffs.WORDS[key]
+
+
+# ---------- a failed action on Since, Memory and Tell is said in words ----------
+
+# The next request to a path in window.__fail fails as a dropped network does ({drop: true}), or is answered with
+# {status, detail}; any method.
+FAIL_NEXT = """window.__fail = {}; window.__rejections = 0; addEventListener('unhandledrejection', () => window.__rejections++);
+  const real = window.fetch;
+  window.fetch = async (u, o) => { const f = window.__fail[String(u)];
+    if (f) { delete window.__fail[String(u)];
+      if (f.drop) throw new TypeError('Failed to fetch');
+      return new Response(JSON.stringify({detail: f.detail}), {status: f.status, headers: {'content-type': 'application/json'}}); }
+    return real(u, o); }; true"""
+LINES = """(() => ({problem: document.getElementById('problem').textContent, mem: document.getElementById('mem-err').textContent,
+  rejections: window.__rejections}))()"""
+
+
+def test_a_failed_close_arm_or_memory_load_says_why_in_words_never_the_browsers():
+    """Closing an open loop that failed said nothing; the memory view showed the browser's "Failed to fetch" and its
+    Turn memory on never looked at the answer; a Tell refused with no reason said the Mac had not answered."""
+    async def act(page, stub):
+        await page.eval(FAIL_NEXT)
+        out = {}
+        steps = [("since-drop", "'/voice/since/loops'", "{drop: true}", "sinceClose('l1', 'done')", "problem"),
+                 ("since-refused", "'/voice/since/loops'", "{status: 409, detail: 'That loop is already closed.'}",
+                  "sinceClose('l1', 'done')", "problem"),
+                 ("tell-bare", "'/voice/handoffs/tell'", "{status: 500, detail: ''}", "hoArm('s-api')", "problem"),
+                 ("memory-drop", "'/voice/memory'", "{drop: true}", "memLoad()", "mem"),
+                 ("memory-on-drop", "'/voice/prefs'", "{drop: true}", "memTurnOn()", "mem"),
+                 ("memory-on-refused", "'/voice/prefs'", "{status: 400, detail: 'memory.on cannot change during a meeting'}",
+                  "memTurnOn()", "mem")]
+        for name, path, fail, call, where in steps:
+            await page.eval("sayProblem('', 0); document.getElementById('mem-err').textContent = ''; true")
+            await page.eval(f"window.__fail[{path}] = {fail}; {call}; true")
+            out[name] = await until(page, f"(l => l.{where} && l)({LINES})")
+        return out
+    got = asyncio.run(_home(act=act))
+    reached = "The Mac did not answer, so nothing changed."
+    assert got["since-drop"]["problem"].startswith(reached), got["since-drop"]
+    assert got["since-refused"]["problem"] == "That loop is already closed.", got["since-refused"]
+    assert got["tell-bare"]["problem"] == "Not done: the Mac said 500.", got["tell-bare"]
+    assert got["memory-drop"]["mem"].startswith(reached), got["memory-drop"]
+    assert got["memory-on-drop"]["mem"].startswith(reached), got["memory-on-drop"]
+    assert got["memory-on-refused"]["mem"] == "memory.on cannot change during a meeting", got["memory-on-refused"]
+    assert all(v["rejections"] == 0 for k, v in got.items() if k != "cards"), got
