@@ -109,11 +109,21 @@ extension MacSession {
         await refresh()
     }
 
-    /// Reply or Hear it: the session in focus, and the call. The caller brings the window forward.
-    public func talk(about item: InboxItem) async {
-        guard item.trust == .reported, !isDemo else { return }
-        if !item.session.isEmpty { try? await call.api.switchTo(item.session) }  // an agent's question has none
+    /// Reply or Hear it: the session in focus, and the call. The caller brings the window forward. A switch the Mac did
+    /// not make is said, and nothing is dialled: the call would go to the session that was in focus before. Returns that
+    /// line, nil when the call was placed.
+    @discardableResult
+    public func talk(about item: InboxItem) async -> String? {
+        guard item.trust == .reported, !isDemo else { return nil }
+        if !item.session.isEmpty {  // an agent's question has none
+            do { try await call.api.switchTo(item.session) } catch {
+                let detail: String? = if case API.Failure.status(_, let said) = error, !said.isEmpty { said } else { nil }
+                inboxProblem = InboxProblem(text: InboxMenu.notSwitched(item.session, detail), item: item.id)
+                return inboxProblem?.text
+            }
+        }
         await connect()
+        return nil
     }
 }
 
@@ -157,9 +167,10 @@ public enum InboxLook {
 public struct InboxMenu: View {
     private let session: MacSession
     private let answers: Bool
-    private let open: () -> Void
+    private let open: (String?) -> Void
 
-    public init(session: MacSession, answers: Bool = true, open: @escaping () -> Void) {
+    /// `open`: the window forward, with the reason the menu could not say once it closed (nil: just open it).
+    public init(session: MacSession, answers: Bool = true, open: @escaping (String?) -> Void) {
         self.session = session
         self.answers = answers
         self.open = open
@@ -174,7 +185,7 @@ public struct InboxMenu: View {
             if inbox.needsYou.isEmpty { Text(InboxCopy.nothingNeeds) }
             ForEach(inbox.needsYou) { item in
                 if item.id == top && answers {
-                    Button(item.headline, action: open)
+                    Button(item.headline) { open(nil) }
                     contents(item, keys: item.id == keyed)
                 } else {
                     Menu(item.headline) { contents(item, keys: false) }
@@ -199,14 +210,20 @@ public struct InboxMenu: View {
     /// disabled item, and what Approve runs must read at full contrast. Other lines are disabled.
     @ViewBuilder private func contents(_ item: InboxItem, keys: Bool) -> some View {
         ForEach(Array(InboxModel.menuLines(item).enumerated()), id: \.offset) { line in
-            if item.trust == .held { Button(line.element, action: open) } else { Text(line.element) }
+            if item.trust == .held { Button(line.element) { open(nil) } } else { Text(line.element) }
         }
         if let note = item.note { Text(note) }
         ForEach(item.actions.filter { answers || ($0 != .approve && $0 != .deny) }, id: \.self) { action in
             Button(item.button(action)) { act(item, action) }
                 .keyboardShortcut(keys ? Self.key(action) : nil)
         }
-        if !answers && item.trust == .held { Button(InboxCopy.openToAnswer, action: open) }
+        if !answers && item.trust == .held { Button(InboxCopy.openToAnswer) { open(nil) } }
+    }
+
+    /// Reply or Hear it, when the Mac did not put the session in focus.
+    static func notSwitched(_ session: String, _ detail: String? = nil) -> String {
+        let why = detail.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 } ?? "Pointe on the Mac did not answer"
+        return "Not switched to \(session): \(why). Nothing was dialled."
     }
 
     static func key(_ action: InboxItem.Action) -> KeyboardShortcut? {
@@ -222,12 +239,12 @@ public struct InboxMenu: View {
         case .approve, .deny:
             Task {
                 await session.answer(item, allow: action == .approve)
-                if session.inboxProblemLine != nil { open() }
+                if let why = session.inboxProblemLine { open(why) }  // the menu that would say it has closed
             }
         case .dismiss: Task { await session.dismiss(item) }
         case .reply, .hearIt:
-            open()
-            Task { await session.talk(about: item) }
+            open(nil)
+            Task { if let why = await session.talk(about: item) { open(why) } }
         }
     }
 }

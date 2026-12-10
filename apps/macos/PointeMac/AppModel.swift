@@ -162,6 +162,18 @@ final class AppModel {
     /// Over the call screen: what became of Pointe after it ran here, while it is down and not being restarted from here.
     var stoppedNote: String? { ran && !restarting ? Self.stoppedLine(daemon) : nil }
 
+    /// A line over the window from the menu bar's inbox: why an answer or a switch from it did not happen, which the menu
+    /// said only while it was open. Gone when dismissed, or with the next one.
+    private(set) var windowNote: String?
+
+    /// The window forward, saying `note` over it when there is one.
+    func showMain(saying note: String?) {
+        if let note { windowNote = note }
+        windows.showMain()
+    }
+
+    func dismissWindowNote() { windowNote = nil }
+
     /// The daemon's log in Console (`daemon.log` in the state folder): why a start failed or Pointe stopped.
     func showLog() {
         let log = locator.paths.log

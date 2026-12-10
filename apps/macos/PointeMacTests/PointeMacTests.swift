@@ -263,6 +263,17 @@ final class PointeMacTests: XCTestCase {
         }
     }
 
+    /// The menu bar's inbox opened the window after a refused answer or a failed switch, but its reason was drawn only in
+    /// the menu, which had closed: the window opened with no word. The reason rides with the open and stays over the
+    /// window until OK.
+    func testTheWindowSaysWhyTheMenuOpenedIt() throws {
+        let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let app = try String(contentsOf: here.appendingPathComponent("PointeMac/PointeMacApp.swift"), encoding: .utf8)
+        XCTAssertEqual(app.components(separatedBy: "{ model.showMain(saying: $0) }").count - 1, 2, "both inbox menus pass the reason")
+        let panels = try String(contentsOf: here.appendingPathComponent("PointeMac/Panels.swift"), encoding: .utf8)
+        XCTAssertTrue(panels.contains("if let note = model.windowNote") && panels.contains(#"accessibilityIdentifier("windowNote")"#))
+    }
+
     /// A setup switch said nothing while it ran, and a local one downloads its models for minutes.
     func testASetupSwitchSaysWhatItIsDoing() {
         XCTAssertEqual(AppModel.setupNote("local", restart: true), "Downloading the models Fully local runs on this Mac: this can take several minutes…")

@@ -358,7 +358,23 @@ final class InboxMenuKeyTests: XCTestCase {
         XCTAssertNotEqual(InboxMenu.key(.approve), KeyboardShortcut(.return, modifiers: .command), "⌘↩ is Connect and Hang up")
         let menu = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Sources/PointeUI/InboxMenu.swift").standardized, encoding: .utf8)
-        XCTAssertTrue(menu.contains("if session.inboxProblemLine != nil { open() }"), "a refused answer opens the window")
+        XCTAssertTrue(menu.contains("if let why = session.inboxProblemLine { open(why) }"), "a refused answer opens the window, saying why")
+        XCTAssertTrue(menu.contains("if let why = await session.talk(about: item) { open(why) }"), "so does a failed switch")
+        XCTAssertEqual(InboxMenu.notSwitched("billing", "No session named billing."), "Not switched to billing: No session named billing. Nothing was dialled.")
+    }
+
+    /// Reply or Hear it from the menu: a session switch that failed was swallowed and the call dialled anyway, on the session
+    /// that was in focus before. The failure is said, and nothing is dialled. (MacSession reads paired machines from the
+    /// Keychain: this test runs in CI only.)
+    @MainActor func testTheMenusReplySaysAFailedSwitch() async throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["CI"] == nil, "reads the Keychain: CI only")
+        let session = MacSession(daemon: LocalDaemon(endpoint: { nil }))
+        let item = InboxItem(id: "r1", trust: .reported, kind: "done", session: "billing", label: "billing", state: "Replied",
+                             detail: "finished", note: nil, actions: [.reply], requestId: nil, attentionId: "a1", digest: nil)
+        let said = await session.talk(about: item)
+        XCTAssertEqual(said, InboxMenu.notSwitched("billing"))
+        XCTAssertEqual(session.phase, .off, "nothing dialled")
+        XCTAssertEqual(session.inboxProblemLine, said)
     }
 }
 #endif

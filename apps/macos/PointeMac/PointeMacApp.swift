@@ -259,7 +259,7 @@ struct MenuContent: View {
         // window's card owns the answer, and the inbox comes after the call's controls, without them.
         if inbox, !call {
             Divider()
-            InboxMenu(session: session) { model.windows.showMain() }
+            InboxMenu(session: session) { model.showMain(saying: $0) }
         }
         Divider()
         Button(MacMenu.title(MacSession.connectLabel(phase: session.phase, needsVoice: session.needsVoice, keyLocked: session.keyLocked))) { Task { await model.toggleCall() } }
@@ -275,7 +275,7 @@ struct MenuContent: View {
         }
         if inbox, call {
             Divider()
-            InboxMenu(session: session, answers: false) { model.windows.showMain() }
+            InboxMenu(session: session, answers: false) { model.showMain(saying: $0) }
         }
         Divider()
         Button("Open Pointe") { model.windows.showMain() }.keyboardShortcut("o")
