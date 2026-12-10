@@ -76,6 +76,7 @@
   "voice_invite": "null",
   "voice_lines": "list",
   "voice_lock": "object",
+  "watching": "number",
   "whisper": "object"
  },
  "messages": {
