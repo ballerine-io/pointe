@@ -159,16 +159,25 @@ jobs:
           fi
           set -e
           grep -E "error:|Test Case .*(passed|failed|skipped)|Executed [0-9]+ tests|\*\* TEST" "$OUT/xcodebuild.log" || tail -40 "$OUT/xcodebuild.log"
+          # A test FailureShots pictured (it recorded an issue) in a run that ended green: it crashed and passed when run
+          # again, or survived its own issue. Named below, never hidden by the green.
+          ONCE="$(find "$OUT/failures" -name '*.png' 2>/dev/null | sed 's|.*/||; s/\.png$//; s/^PointeUITests-//; s/-/ /' | sort -u)"
           {
             echo "### PointeUITests ($([ "$FULL" = true ] && echo every test || echo 'the fast tier: the critical flows'))"
             grep -E "Executed [0-9]+ tests" "$OUT/xcodebuild.log" | tail -1
-            echo; echo "Failed:"; grep -E "Test Case .* failed" "$OUT/xcodebuild.log" | sed 's/^/- /' || echo "- none"
+            echo; echo "Failed:"; grep -E "Test Case .* failed" "$OUT/xcodebuild.log" | sed 's/^/- /' | grep . || echo "- none"
             if [ -n "$CRASHED" ]; then
               echo; echo "Crashed under the test runner, run once more ($([ "${again:-1}" -eq 0 ] && echo passed || echo failed again)):"
               echo "$CRASHED" | sed 's/^PointeUITests\//- /'
             fi
-            echo; echo "Skipped (each needs a test daemon or a stand-in Mac):"; grep -E "Test Case .* skipped" "$OUT/xcodebuild.log" | sed 's/^/- /' || echo "- none"
+            if [ "$status" -eq 0 ] && [ -n "$ONCE" ]; then
+              echo; echo "Failed once, then passed (a warning, not a pass: ios-ui-failures has each screen):"
+              echo "$ONCE" | sed 's/^/- /'
+            fi
+            echo; echo "Skipped (each needs a test daemon or a stand-in Mac):"; grep -E "Test Case .* skipped" "$OUT/xcodebuild.log" | sed 's/^/- /' | grep . || echo "- none"
           } >> "$GITHUB_STEP_SUMMARY"
+          # Each one also as an annotation on the run, where a green check would otherwise hide it.
+          [ "$status" -ne 0 ] || echo "$ONCE" | while read -r t; do [ -z "$t" ] || echo "::warning title=UI test failed once::$t failed, then passed"; done
           exit "$status"
       # The meeting screens' screenshot test is on the demo fixtures too, but it shares its switch (MEETING_SHOTS) with
       # the tests that need a Mac, so it runs by name.
