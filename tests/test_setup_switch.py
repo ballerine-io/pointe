@@ -65,3 +65,10 @@ def test_saved_never_keeps_the_key_in_this_process(d, monkeypatch):
     assert d.vendors.saved("openai")
     import os
     assert "OPENAI_API_KEY" not in os.environ
+
+
+def test_the_page_switch_restarts_through_the_setup_command_so_a_refusal_restores_it(d, client, monkeypatch):
+    c, ran = client
+    _saved(d, monkeypatch, "openai")
+    c.post("/voice/setup", json={"id": "openai"})
+    assert ran == [([str(d.POINTE_CLI), "setup", "openai", "--restart", "--during-call"],)]

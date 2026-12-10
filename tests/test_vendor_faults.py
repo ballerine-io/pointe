@@ -3,6 +3,7 @@ a network drop Pipecat stopped reconnecting the ears and the call stayed deaf; a
 connection... Say that again?" on every turn; a send that went through was followed by "Say that again?"."""
 
 import asyncio
+import pytest
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -166,6 +167,8 @@ def test_ears_that_gave_up_reconnecting_say_so_and_stay_cannot_hear_until_a_new_
     monkeypatch.setattr(d, "_problem", (0.0, ""))
     monkeypatch.setattr(d, "_fault", (0.0, "", ""))
     monkeypatch.setattr(d, "LOST_SETTLE_SECS", 0.0)
+    # The second loss below waits its turn in this list: the next test's revived ears would take it up as their own.
+    monkeypatch.setattr(d, "_lost_waiting", [])
     class GaveUp(STTService):
         is_usable = False
 
@@ -226,3 +229,95 @@ def test_a_fault_or_a_refused_key_shown_with_no_setup_still_answers_the_status(m
     assert daemon.vendor_fault() == {"vendor": "gemini", "ears": False, "kind": "quota"}
     monkeypatch.setattr(daemon, "_problem", (daemon.time.time(), "GeminiSTTService#1 exception: API key not valid."))
     assert daemon.key_refused() == {"vendor": "gemini", "ears": False}
+
+
+def test_a_refused_ears_key_is_still_said_ten_minutes_on_until_the_call_ends(d, monkeypatch, tmp_path):
+    """The line lasted 90 s; then the page went back to Listening over ears that could not hear, and no later error
+    renewed it (a refusal brings no reconnect)."""
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, "SonioxSTTService#0 error: Invalid API key")
+    assert d.key_refused() == {"vendor": "soniox", "ears": True}
+    monkeypatch.setattr(d, "_problem", (d._problem[0] - 600, d._problem[1]))  # ten minutes later
+    assert d.key_refused() == {"vendor": "soniox", "ears": True}
+    assert d.current_problem() == vendors.refused_help("soniox")
+    d._call_ended()
+    assert d.key_refused() is None and d.current_problem() is None
+
+
+def test_a_refused_key_line_ends_when_a_new_key_is_saved(d, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    note(d, "SonioxSTTService#0 error: Invalid API key")
+    monkeypatch.setattr(d, "_problem", (d._problem[0] - 600, d._problem[1]))
+    vendors.clear_refused("soniox")  # pointe key soniox saved a new one
+    assert d.key_refused() is None
+
+
+@pytest.mark.parametrize("logged, shown", [
+    ("brain failed: APITimeoutError: Request timed out.", "Gemini took too long to answer. Say it again."),
+    ("brain failed: APIConnectionError: Connection error.",
+     "Gemini could not be reached: check this computer's network, then say it again."),
+    ("brain failed: KeyError: 'choices'", "Gemini could not answer. Say it again in a moment."),
+    ("notes on lantern failed: TimeoutError",
+     "The notes on lantern could not be updated (it took too long): Pointe tries again when the session changes."),
+    ("inbox post to lantern failed: [Errno 61] Connection refused",
+     "A message to lantern did not arrive. Send it again, or check that the session still runs."),
+    ("the call could not start: there is no Soniox key on this computer (pointe key soniox saves one)",
+     "The call could not start: there is no Soniox key on this computer (pointe key soniox saves one)"),
+])
+def test_known_errors_are_shown_in_words_never_the_librarys_text(d, monkeypatch, logged, shown):
+    """The page showed "brain failed: APITimeoutError: …" as its problem line."""
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, logged)
+    assert d.current_problem() == shown
+
+
+@pytest.mark.parametrize("logged", ["relevance check failed; refusing", "tool send_to_claude_code failed: KeyError: 'x'",
+                                    "night shift keeper failed: ValueError: bad entry", "housekeeping: the sweep failed; tried again in 5 s"])
+def test_an_internal_error_is_not_a_line_for_a_person(d, monkeypatch, logged):
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, logged)
+    assert d.current_problem() is None
+
+
+class InternalServerError(Exception):  # anthropic's and openai's SDK name for a 500
+    pass
+
+
+class OverloadedError(Exception):  # anthropic's for a 529
+    pass
+
+
+@pytest.mark.parametrize("error, want", [
+    (DOWN, ("down", "")),  # google-genai: "{code} {STATUS}. {...}"
+    (InternalServerError("Error code: 500 - {'type': 'error', 'error': {'type': 'api_error', 'message': 'Internal server "
+                         "error'}}"), ("down", "")),
+    (OverloadedError("Error code: 529 - {'type': 'error', 'error': {'type': 'overloaded_error', 'message': 'Overloaded'}}"),
+     ("down", "")),
+    ("GeminiSTTService#0 error: 503 UNAVAILABLE. The model is overloaded.", ("down", "gemini")),
+    ('DeepgramHttpTTSService#0 error: Error getting audio: HTTP 500: {"err_code":"INTERNAL"}', ("down", "deepgram")),
+    ("CartesiaHttpTTSService#0 error: Cartesia API error (status 502): bad gateway", ("down", "cartesia")),
+    ("HTTP 503 soniox", ("down", "soniox")),  # keys.check's own line for an audio vendor's answer
+], ids=["gemini-sdk", "anthropic-500", "anthropic-529", "gemini-ears", "deepgram", "cartesia", "key-check"])
+def test_a_vendors_own_server_error_is_a_fault(error, want):
+    assert vendors.fault(error) == want
+
+
+@pytest.mark.parametrize("line", [
+    "channel lantern/send -> 500: <html><title>500 Internal Server Error</title></html>",  # a session's own channel
+    "inbox post to gemini-docs failed: 500",  # a session named after a vendor is still not the vendor
+    "tool send_to_claude_code failed: ValueError: expected 503 items",
+    "night shift: the report of harbor was not handled: RuntimeError: exit status 500",
+])
+def test_pointes_own_lines_with_a_5xx_in_them_are_not_a_vendor_outage(d, monkeypatch, line):
+    """Any line with "500" in it was called a vendor outage: a session's channel answering 500 showed "The model is not
+    answering (an error on its side)" on the page."""
+    assert vendors.fault(line) is None
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, line)
+    assert d.vendor_fault() is None and "not answering" not in (d.current_problem() or "")

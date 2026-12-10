@@ -164,11 +164,13 @@ def test_a_failure_reaches_the_page_without_the_key(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-value")
     monkeypatch.setattr(daemon, "_journal_sink", None)  # another test started the journal: its sinks ended with it
     daemon._start_journal()
-    daemon.logger.error("x" * 190 + " sk-secret-value")  # cut after masking: never part of a key
-    assert "sk-" not in client.get("/voice/status").json()["problem"]
+    daemon.logger.error("the call could not start: " + "x" * 165 + " sk-secret-value")  # cut after masking: never part of a key
+    problem = client.get("/voice/status").json()["problem"]
+    assert problem.startswith("The call could not start: xxx") and "sk-" not in problem
     daemon.logger.error("brain failed: AuthenticationError: bad key sk-secret-value")
     problem = client.get("/voice/status").json()["problem"]
-    assert "AuthenticationError" in problem and "sk-secret-value" not in problem
+    assert problem.endswith("could not answer. Say it again in a moment.")  # in words, with no exception text at all
+    assert "AuthenticationError" not in problem and "sk-secret-value" not in problem
     monkeypatch.setattr(daemon, "PROBLEM_SHOWN_SECS", -1.0)
     assert client.get("/voice/status").json()["problem"] is None
 

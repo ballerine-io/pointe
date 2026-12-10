@@ -31,6 +31,7 @@ ROSTER = True  # tests turn it off: they never run the real `claude`
 ROSTER_SECS = 15.0  # at most one read per account in this time, and only while a session could be at a prompt
 ROSTER_QUIET_SECS = 5.0  # a session whose record moved this recently is working, not waiting
 ROSTER_TIMEOUT_SECS = 3.0
+MISS_RETRY_SECS = 60.0  # a moved transcript not found yet is looked for again no sooner: each look scans every project
 
 
 def home_of(session) -> Path:
@@ -66,6 +67,7 @@ class ClaudeCode(Harness):
         self._roster_asked: dict[str, float] = {}  # config dir -> when a read last began
         self._roster_seen: dict[str, float] = {}  # session id -> the read it last took its state from
         self._record_seen: dict[str, tuple] = {}  # session id -> (path, size, mtime) of its record when last read here
+        self._moved: dict[tuple, tuple[str | None, float]] = {}  # (home, pid, new id) -> the file found or None, and when
 
     @property
     def side_questions(self) -> bool:  # type: ignore[override]
@@ -92,13 +94,13 @@ class ClaudeCode(Harness):
         state = stat.strip()  # the first letter is the state (Z zombie, X dead on Linux); the E flag (macOS): exiting
         self._gone[session.pid] = not state or state[0] in "ZX" or "E" in state
         if ROSTER and not session.followed:
-            self._from_record(session)
+            # Off the loop: a transcript that moved is found by a scan of every project, which held it for half a second.
+            self._from_record(session, await asyncio.to_thread(self.transcript_path, session))
         await self._see_prompt(session)
 
-    def _from_record(self, session) -> None:
+    def _from_record(self, session, path: str) -> None:
         """With nothing following its transcript (no call up on the hub), the end of the record says whether a turn is
         open, so a prompt it stops at is still read; only when the file changed."""
-        path = self.transcript_path(session)
         try:
             st = os.stat(path)
         except (OSError, TypeError, ValueError):
@@ -270,8 +272,13 @@ class ClaudeCode(Harness):
             return session.transcript
         if not session_id or Path(session.transcript).stem == session_id:
             return session.transcript
-        found = next((home / "projects").glob(f"*/{session_id}.jsonl"), None)
-        return str(found) if found else session.transcript
+        known = (str(home), session.pid, session_id)
+        found, at = self._moved.get(known, (None, 0.0))
+        if found is None and time.time() - at >= MISS_RETRY_SECS:
+            hit = next((home / "projects").glob(f"*/{session_id}.jsonl"), None)
+            found = str(hit) if hit else None
+            self._moved[known] = (found, time.time())
+        return found or session.transcript
 
     def title(self, session) -> str | None:
         from sessions import session_title

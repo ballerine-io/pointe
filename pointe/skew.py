@@ -38,6 +38,51 @@ def version() -> str:
         return "0"
 
 
+_STAMPED = re.compile(r"v\d[\w.]*(?:-\d+-g([0-9a-f]{4,40}))?")
+_BUILD: list = []  # this copy's build, once: it cannot change under a running process
+
+
+def build(root: Path | None = None) -> str:
+    """Which build this copy is, beside its version: "" for a tagged release, "+g<commit>" for any other commit,
+    "+dev" when that cannot be told (no history and no stamp). The version alone is the same for a release, main and a
+    branch. A release archive carries `git describe` in pointe/BUILD (export-subst); a checkout asks git."""
+    if root is None and _BUILD:
+        return _BUILD[0]
+    where = Path(root) if root is not None else Path(__file__).resolve().parents[1]
+    try:
+        stamped = (where / "pointe" / "BUILD").read_text().strip()
+    except OSError:
+        stamped = ""
+    if stamped and not stamped.startswith("$Format"):
+        found = _STAMPED.fullmatch(stamped)
+        said = "+dev" if not found else f"+g{found.group(1)[:7]}" if found.group(1) else ""
+    elif (where / ".git").exists():  # a file in a worktree, a folder in a clone
+        said = _from_git(where)
+    else:
+        said = "+dev"
+    if root is None:
+        _BUILD.append(said)
+    return said
+
+
+def _from_git(where: Path) -> str:
+    import subprocess  # here, not at the top: bin/voice-ask runs this file for its sentence alone
+
+    import childenv  # git's hardened form: a hand-made .git config runs none of its commands (tests/test_git_runs_nothing.py)
+
+    try:
+        tagged = subprocess.run(childenv.git_argv("-C", str(where), "describe", "--tags", "--exact-match", "--match", "v*",
+                                                  "HEAD"), capture_output=True, text=True, timeout=5,
+                                env=childenv.git_env()).returncode == 0
+        if tagged:
+            return ""
+        sha = subprocess.run(childenv.git_argv("-C", str(where), "rev-parse", "--short=7", "HEAD"), capture_output=True,
+                             text=True, timeout=5, env=childenv.git_env()).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "+dev"
+    return f"+g{sha}" if re.fullmatch(r"[0-9a-f]{7,40}", sha) else "+dev"
+
+
 def header(part: str, version: str) -> str:
     """What a caller of this copy sends."""
     return f"{part}/{version} api={API}"

@@ -40,7 +40,7 @@
   let muteWanted = null, muteAnswered = 0;
   function muteNow(s) {
     if (s && s.connected && s.reading) {
-      if (muteWanted !== null && (!!s.reading.on === muteWanted || (muteAnswered && Date.now() - muteAnswered > 3000))) muteWanted = null;
+      if (muteWanted !== null && (!!s.reading.on === muteWanted || (muteAnswered && monoMs() - muteAnswered > 3000))) muteWanted = null;
       return {on: muteWanted ?? !!s.reading.on, held: s.reading.held || null, writing: !!s.reading.writing};
     }
     return {on: muteStored(), held: null, writing: false};
@@ -60,7 +60,7 @@
       try {
         const r = await fetch('/voice/reading', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({on})});
         if (!r.ok) throw new Error(String(r.status));
-        if (muteWanted === on) muteAnswered = Date.now();
+        if (muteWanted === on) muteAnswered = monoMs();
       } catch (e) { if (muteWanted === on) muteWanted = null; sayProblem(MUTE_COPY.failed); }
     });
     muteSending = send;

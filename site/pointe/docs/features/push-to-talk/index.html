@@ -416,7 +416,11 @@ chunk left 83 to 94 ms after the touch (it was 108 to 191 ms), and a press's aud
   <code>{"open": bool, "mode": "ptt"}</code>. <code>GET /voice/status</code> carries <code>talk_command</code> (the command to bind) on this Mac only.</p>
 </li>
 <li>
-<p>Status <code>ptt: {mode, open, opened_at, closed_at, closed_why, sent_bytes, room_heard, room_bytes, draft}</code>. <code>draft: true</code>
+<p>Status <code>ptt: {mode, open, opened_at, closed_at, closed_why, sent_bytes, room_heard, room_bytes, draft, last}</code>. <code>last</code>: what
+  became of the last press, <code>{at, sent, why, bytes}</code> or null; <code>why</code> is <code>sent</code>, <code>nothing_heard</code> (sound, no words),
+  <code>no_audio</code> (no audio, or only zeros: a muted or dead microphone), <code>ears_reconnecting</code> (the ears failed during the press)
+  or <code>timeout</code> (the gate ended the press itself); <code>bytes</code> is the press's own audio. A client shows "Sending…" from its
+  release until a <code>last</code> newer than it arrives. <code>draft: true</code>
   while a press's words are kept and not sent yet; <code>hearing</code> is then all of them so far, however long the pause. <code>closed_why</code>:
   <code>released</code>, <code>held too long</code>, <code>no audio</code>, <code>switched to push to talk</code>, <code>the microphone setting changed</code>. <code>sent_bytes</code> counts audio that passed the gate in
   this call. Clients show <code>open</code> as the truth.</p>

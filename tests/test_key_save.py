@@ -161,7 +161,7 @@ def test_a_save_that_does_not_read_back_says_so_and_never_works(offline, monkeyp
     monkeypatch.setattr(keys, "check", lambda vendor, secret=None: (True, "The soniox key works."))
     restarted = []
     monkeypatch.setattr(keys, "running", lambda: True)
-    monkeypatch.setattr(keys, "restart", lambda: restarted.append(1) or True)
+    monkeypatch.setattr(keys, "restart", lambda during_call=False: restarted.append(1) or True)
     assert keys.main(["soniox", "--no-open"]) == 1
     out = capsys.readouterr().out
     assert out.startswith("Could not save the Soniox key in the Keychain (item pointe.soniox-api-key): ")

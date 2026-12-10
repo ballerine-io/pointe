@@ -29,9 +29,9 @@ usage() {
     stop)      echo "pointe stop: end the call and stop Pointe." ;;
     serve)     echo "pointe serve: run Pointe in the foreground until it stops. launchd runs it for the Mac app's Keep Pointe running, systemd for pointe service." ;;
     service)   echo "pointe service install | uninstall | status: keep Pointe running across log outs, crashes and reboots. Linux: a systemd user unit; a Mac: the Mac app's Keep Pointe running, which status shows." ;;
-    restart)   echo "pointe restart: start Pointe again, on new keys or a new setup. A running Pointe is stopped only once the new setup can start." ;;
+    restart)   echo "pointe restart [--during-call]: start Pointe again, on new keys or a new setup. A running Pointe is stopped only once the new setup can start, and never over a live call unless --during-call." ;;
     uninstall) echo "pointe uninstall: remove Pointe, asking about your keys and settings first." ;;
-    update)    echo "pointe update [--yes]: the standalone install: the newest release, checked against its SHA-256, and its Claude Code plugin with it. A plugin added from GitHub updates through Claude Code." ;;
+    update)    echo "pointe update [--yes] [--during-call]: the standalone install: the newest release, checked against its SHA-256, and its Claude Code plugin with it. A plugin added from GitHub updates through Claude Code." ;;
     hub)       echo "pointe hub invite [--name NAME] | nodes | revoke NAME: the machines that join this one." ;;
     machine)   echo "pointe machine add '<line>' [--name NAME] | list | remove NAME: the machines in your voice; add takes the line a machine's owner gave you." ;;
     machines)  echo "pointe machines: the machines in your voice, and whose each one is. pointe machines link <name>: a one-time line that links another machine of your own to this one (pointe machine add '<line>' there)." ;;
@@ -42,7 +42,7 @@ usage() {
     labs)      echo "pointe labs | labs on|off meeting|people|challenge: Settings, Labs from a terminal; for a computer with no screen of its own, or a page opened from elsewhere." ;;
     share)     echo "pointe share SESSION [--private | --shared]: keep a session to yourself, or share it with the people on this machine again." ;;
     notify)    echo "pointe notify test: send a test message through each sink that is on (ntfy, Telegram, webhook; Settings, Alerts)." ;;
-    key)       echo "pointe key <vendor> [--no-restart] [--file] | key check <vendor>: save a key in the Keychain (Linux: the login keyring, or with --file the key file a service reads), checked first." ;;
+    key)       echo "pointe key <vendor> [--no-restart] [--during-call] [--file] | key check <vendor>: save a key in the Keychain (Linux: the login keyring, or with --file the key file a service reads), checked first; a live call is not ended to use it unless --during-call." ;;
     setup)     echo "pointe setup [<id> | codex | opencode]: in a terminal, the guided first setup (one question, your key, your first call); <id> chooses a setup; codex and opencode set those up for the voice. Without a terminal, or once set up, it lists the setups." ;;
     join)      echo "pointe join <agent>: add an OpenCode or Codex session to the voice." ;;
     leave)     echo "pointe leave <agent>: take it off the voice." ;;
@@ -73,8 +73,11 @@ case "$cmd" in
            # missing or refused key keeps the call up, and the words say what to fix. One without a voice (no-voice, its
            # Add a voice line) has nothing to keep: it restarts, and a start without a key is a step.
            STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
-           if "$BIN/voice-daemon" status | grep -q '^running' && [ ! -e "$STATE/no-voice" ]; then
+           if "$BIN/voice-daemon" status | grep -q '^running'; then  # never ends a live call unasked (--during-call)
              "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
+             uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2 || exit 1
+           fi
+           if "$BIN/voice-daemon" status | grep -q '^running' && [ ! -e "$STATE/no-voice" ]; then
              uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/doctor.py" --preflight --restart >&2 || {
                echo "Not restarted: Pointe keeps running as it was. Fix the above, then pointe restart again." >&2; exit 1; }
            fi
@@ -140,7 +143,14 @@ case "$cmd" in
            if grep -q '^plugin' <<<"$INSTALLED" && [ -z "$STANDALONE" ]; then  # a standalone install's plugin follows it
              echo "The Claude Code plugin updates through Claude Code: claude plugin marketplace update pointe, then claude plugin update pointe@pointe, then pointe restart."
            fi
-           [ -n "$STANDALONE" ] && exec "$STANDALONE/install.sh" --update "$@"
+           if [ -n "$STANDALONE" ]; then  # the update restarts Pointe: never over a live call unasked (--during-call)
+             if "$BIN/voice-daemon" status | grep -q '^running'; then
+               "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
+               uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2 || exit 1
+             fi
+             ARGS=(); for a in "$@"; do case "$a" in --during-call|--force) ;; *) ARGS+=("$a") ;; esac; done
+             exec "$STANDALONE/install.sh" --update ${ARGS[@]+"${ARGS[@]}"}
+           fi
            if [ -z "$INSTALLED" ]; then
              FOLDER="$(cd "$BIN/.." && pwd -P)"
              # A clone made before the repository's history was rewritten shares no commit with origin's main: git pull

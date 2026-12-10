@@ -199,7 +199,7 @@ def test_mic_mode_toggle_follows_the_daemon_and_sets_the_preference():
         window.__posts = []; const real = window.fetch;
         window.fetch = async (u, o) => { if (o && o.method === 'POST') window.__posts.push([String(u), JSON.parse(o.body)]); return real(u, o); };
         window.__status = {...window.__status, connected: true, ptt: {...window.__status.ptt, mode: 'ptt'}};
-        call.state = 'live'; call.heard = Date.now();
+        call.state = 'live'; call.heard = monoMs();
         await __fresh();
         const after = [on('micmode-always'), on('micmode-ptt'), document.getElementById('keyhint').textContent,
                        document.getElementById('miclabel').textContent, document.body.dataset.state];
@@ -273,7 +273,7 @@ CONNECT_STATES = """(async () => {
     // a first dial that never opened
     callNote = 'The call did not connect.'; showState(); out.failed = snap(); callNote = '';
     // live: the panel loses its button, the pill steps aside for the dock's Hang up, the mic is a mic
-    window.__status = {...window.__status, connected: true}; call.state = 'live'; call.heard = Date.now(); await __fresh(); out.live = snap();
+    window.__status = {...window.__status, connected: true}; call.state = 'live'; call.heard = monoMs(); await __fresh(); out.live = snap();
     // with a conversation on screen the top bar carries the reason and the pill is the way back
     call.state = 'off'; window.__status = {...window.__status, connected: false, talk: [{id: 1, who: 'user', text: 'hello'}, {id: 2, who: 'assistant', text: 'hi'}]};
     callNote = 'The call did not connect.'; await __fresh(); out.dropped = {...snap(), panelShown: !!document.getElementById('connectempty'),

@@ -387,6 +387,63 @@ def config() -> dict:
     return copy.deepcopy(_CONFIG[1])
 
 
+REFUSED_FILE = "refused.json"  # vendor -> when its saved key was last refused: no key material, only the vendor and a time
+
+
+def _refused_path() -> Path:
+    return Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice")) / REFUSED_FILE
+
+
+def refused() -> dict[str, float]:
+    """The vendors whose saved key was refused (keys.check, or the call hearing it), and when: remembered until
+    `pointe key <vendor>` saves a new one or a check finds it works. A refusal otherwise lasted only while its line was
+    shown, and the next start picked the same refused key again."""
+    try:
+        got = json.loads(_refused_path().read_text())
+    except (OSError, ValueError):
+        return {}
+    return {v: float(t) for v, t in got.items() if v in KEYS and isinstance(t, (int, float))} if isinstance(got, dict) else {}
+
+
+def _write_refused(found: dict[str, float]) -> None:
+    path = _refused_path()
+    try:
+        if not found:
+            path.unlink(missing_ok=True)
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        new = path.with_suffix(".new")
+        new.write_text(json.dumps(found) + "\n")
+        os.replace(new, path)
+    except OSError as e:
+        logger.info(f"the refused keys could not be written: {type(e).__name__}")
+
+
+def note_refused(vendor: str) -> None:
+    if vendor in KEYS and vendor not in (found := refused()):
+        _write_refused({**found, vendor: time.time()})
+
+
+def clear_refused(vendor: str) -> None:
+    if vendor in (found := refused()):
+        found.pop(vendor)
+        _write_refused(found)
+
+
+def _working_first(choices: list[str], env: str) -> str:
+    """The first choice whose key was not refused, said in one line when a refused one is passed over. With every key
+    refused, the first: its refusal is then said where it fails, never "no key"."""
+    gone = refused()
+    for choice in choices:
+        if choice.split(":")[0] not in gone:
+            if choice != choices[0]:
+                passed = NAMES.get(choices[0].split(":")[0], choices[0])
+                logger.warning(f"{env}: the {passed} key was refused (pointe key {choices[0].split(':')[0]} saves a new "
+                               f"one), so {choice} runs instead")
+            return choice
+    return choices[0]
+
+
 class MissingKey(SystemExit):
     """The one exit a first run without a key gives: Pointe can start without a voice (Add a voice). Every other exit of
     resolve is a setting that cannot run, and stops the start in its own words."""
@@ -424,9 +481,8 @@ def pick(env: str, order: list[str]) -> str:
         need = next(c.split(":")[0] for c in order if c.split(":")[0] in chosen.keys)
         raise MissingKey(f"{env}: the setup {chosen.name} needs its {NAMES[need]} key: {missing_key_help(need)}. "
                          "Another setup: pointe setup")
-    for choice in order:
-        if has(choice.split(":")[0]):
-            return choice
+    if usable := [c for c in order if has(c.split(":")[0])]:
+        return _working_first(usable, env)
     raise MissingKey(f"{env}: no key found for any of {order}. {missing_key_help(order[0].split(':')[0])}")
 
 
@@ -502,9 +558,11 @@ ROLE_WORDS = {"brain": "think", "reader": "read your sessions", "checker": "chec
               "mouth": "speak"}
 
 
-def filled(present: set[str], voice_on_mac: bool = False, setup: "setups.Setup | None" = None) -> dict[str, str | None]:
+def filled(present: set[str], voice_on_mac: bool = False, setup: "setups.Setup | None" = None,
+           refused: set[str] = frozenset()) -> dict[str, str | None]:
     """Each role's vendor with only these keys and no role chosen by hand, None where no key fills it. A chosen setup
-    allows only its own vendors; one that runs a role on this Mac fills it with LOCAL."""
+    allows only its own vendors; one that runs a role on this Mac fills it with LOCAL. With no setup, a `refused` key
+    gives way to another that fills the role, as pick does."""
     if setup is not None:
         present = present & {*setup.keys, *setup.optional}
         voice_on_mac = voice_on_mac or bool(setup.local)
@@ -513,7 +571,9 @@ def filled(present: set[str], voice_on_mac: bool = False, setup: "setups.Setup |
         if (voice_on_mac and role in ("ears", "mouth")) or (setup is not None and setup.local == "all"):
             roles[role] = LOCAL
         else:
-            roles[role] = next((c.split(":")[0] for c in order if c.split(":")[0] in present), None)
+            usable = [c.split(":")[0] for c in order if c.split(":")[0] in present]
+            working = [v for v in usable if setup is not None or v not in refused]
+            roles[role] = (working or usable or [None])[0]
     return roles
 
 
@@ -525,11 +585,12 @@ def _a(name: str) -> str:
     return f"{'an' if name[0] in 'AEIOU' else 'a'} {name}"
 
 
-def key_status(present: set[str], voice_on_mac: bool = False, setup: "setups.Setup | None" = None) -> dict:
+def key_status(present: set[str], voice_on_mac: bool = False, setup: "setups.Setup | None" = None,
+               refused: set[str] = frozenset()) -> dict:
     """What each key does here, and the one problem worth saying. With a setup chosen, a key it uses and that is not
     there is "needed", and every other key "optional". With none, an empty role names the single key that fills it.
-    A key no role needs is "optional", never "missing"."""
-    roles = filled(present, voice_on_mac, setup)
+    A key no role needs is "optional", never "missing"; a saved key its vendor refused is "refused"."""
+    roles = filled(present, voice_on_mac, setup, refused)
     empty = [r for r, v in roles.items() if v is None]
     if setup is not None:
         needed = [v for v in setup.keys if v not in present]
@@ -538,7 +599,8 @@ def key_status(present: set[str], voice_on_mac: bool = False, setup: "setups.Set
     else:
         needed = []
     uses = {v: [r for r, x in roles.items() if x == v] for v in KEYS}
-    keys = {v: "not read" if voice_on_mac and v in AUDIO_ONLY else ("in use" if uses[v] else "not used") if v in present
+    keys = {v: "not read" if voice_on_mac and v in AUDIO_ONLY else "refused" if v in present and v in refused
+            else ("in use" if uses[v] else "not used") if v in present
             else "needed" if v in needed else "optional" for v in KEYS}  # "not read": nothing to add, the doctor's words
     head = f"Setup: {setup.name}. " if setup is not None else ""
     if setup is not None and needed:
@@ -617,9 +679,16 @@ def _out_of_quota(error: Exception) -> bool:
     return any(sign in text for sign in ("429", "resource_exhausted", "rate_limit", "ratelimit", "quota", "insufficient_quota"))
 
 
-# What each vendor says to a wrong, revoked or unpaid key (captured with made-up keys), and our own sentence for it.
+# What each vendor says to a wrong, revoked or unpaid key (captured with made-up keys, or from its error reference: the
+# cases in tests/test_key_refused.py), and our own sentence for it. "missing api key": Soniox with no key; "api key
+# expired" and "reported as leaked": Gemini; "invalid_auth": Deepgram's err_code; "cartesia api error (status 401)":
+# pipecat's words for any Cartesia 401, whose body Cartesia does not document.
 _REFUSED = ("api key not valid", "invalid api key", "invalid_api_key", "incorrect api key", "invalid x-api-key",
-            "invalid bearer token", "authentication_error", "key was refused")
+            "invalid bearer token", "authentication_error", "key was refused", "missing api key", "api key expired",
+            "reported as leaked", "invalid_auth", "cartesia api error (status 401)")
+# OpenAI's and ElevenLabs' ears refuse a key at the WebSocket handshake. Pointe's own links speak WebSocket too, so this
+# counts only with a vendor named in the line.
+_REFUSED_NAMED = ("server rejected websocket connection: http 401",)
 _VENDOR_NAMES = {"gemini": "gemini", "google": "gemini", "anthropic": "anthropic", "openai": "openai", "soniox": "soniox",
                  "elevenlabs": "elevenlabs", "cartesia": "cartesia", "deepgram": "deepgram"}
 
@@ -628,14 +697,22 @@ def refused_key(text: str) -> str | None:
     """The vendor an error says refused its key: "" when the text does not name one, None when it is not a refused key.
     The first vendor named wins: a pipeline error starts with its service (GeminiSTTService#1 ...)."""
     low = text.lower()
-    if not any(sign in low for sign in _REFUSED):
-        return None
-    return _named(low)
+    if any(sign in low for sign in _REFUSED):
+        return _named(low)
+    if any(sign in low for sign in _REFUSED_NAMED) and (vendor := _named(low)):
+        return vendor
+    return None
 
 
 _QUOTA = ("resource_exhausted", "quota", "insufficient_quota", "billing", "credit balance")
 _RATE = ("429", "rate_limit", "ratelimit", "rate limit", "too many requests")
-_DOWN = re.compile(r"\b50[0234]\b|internal server error|internal error|service unavailable|bad gateway|overloaded|servererror")
+# A vendor's own server error, in the shapes its client gives one: google-genai "503 UNAVAILABLE." (the status token in
+# capitals), the Anthropic and OpenAI SDKs "Error code: 500 - {...}" (529: Anthropic overloaded), pipecat's speech
+# services "HTTP 500" and "(status 500)". Read only where the line names a vendor or carries an SDK's error type: a
+# number alone is no vendor's, and "channel lantern/send -> 500" was shown as the model not answering.
+_DOWN_GOOGLE = re.compile(r"\b50[0234] (?:INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|BAD_GATEWAY)\b")
+_DOWN = re.compile(r"error code: 5(?:0[0234]|29)\b|\bhttp 50[0234]\b|\(status 50[0234]\)|overloaded_error")
+_SDK_ERRORS = ("servererror", "internalservererror", "apistatuserror", "overloadederror", "serviceunavailableerror")
 
 
 def _named(low: str) -> str:
@@ -652,7 +729,7 @@ def fault(error) -> tuple[str, str] | None:
         kind = "quota"
     elif any(sign in low for sign in _RATE):
         kind = "rate"
-    elif _DOWN.search(low):
+    elif (_DOWN_GOOGLE.search(text) or _DOWN.search(low)) and (_named(low) or any(t in low for t in _SDK_ERRORS)):
         kind = "down"
     else:
         return None
@@ -698,7 +775,8 @@ def _stand_in(choice: str) -> str | None:
         if choice in order:
             for other in order[order.index(choice) + 1:] + order[:order.index(choice)]:
                 vendor = other.split(":")[0]
-                if vendor != choice.split(":")[0] and has(vendor) and time.time() - _EXHAUSTED.get(vendor, 0) > EXHAUSTED_SECS:
+                if vendor != choice.split(":")[0] and has(vendor) and time.time() - _EXHAUSTED.get(vendor, 0) > EXHAUSTED_SECS \
+                        and vendor not in refused():
                     return other
     return None
 

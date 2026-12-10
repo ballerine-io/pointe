@@ -426,7 +426,8 @@ def _details() -> tuple:
     print("\n".join(harnesses_here()))
     present = {v for v in vendors.KEYS if vendors.has(v)}
     setup = setups.chosen(vendors.config())
-    status = vendors.key_status(present, vendors.voice_local() and not vendors.local_only(), setup)
+    remembered = set(vendors.refused()) & present  # refused before, by a check or a call: not a working key until saved again
+    status = vendors.key_status(present, vendors.voice_local() and not vendors.local_only(), setup, remembered)
     print(f"\nSetup: {setup.name} ({setup.id}). Switch: pointe setup" if setup else
           "\nSetup: none chosen, so each role takes the first vendor with a key. Choose one: pointe setup")
     chosen, keyless, failed = {}, not present, {}
@@ -440,6 +441,9 @@ def _details() -> tuple:
         uses = [role for role, choice in chosen.items() if choice.split(":")[0] == vendor]
         if vendor in vendors.AUDIO_ONLY and vendors.voice_local() and not vendors.local_only():
             print(f"  not read {vendor} (audio only: the voice stays on this Mac)")
+        elif vendor in remembered:
+            print(f"  refused  {vendor} (its vendor refused the saved key: pointe key {vendor} saves a new one"
+                  + (f"; {', '.join(uses)} use{'s' if len(uses) == 1 else ''} it" if uses else "") + ")")
         elif vendor in present:
             unused = (f"not used: the {setup.name} setup does not use it" if setup and vendor not in setup.keys
                       + setup.optional else "not used: another key fills its roles")
@@ -486,8 +490,10 @@ def _details() -> tuple:
     said = "free" if not in_use else "used by Pointe (running)" if running is not None else "in use by another program (pointe status tells which)"
     print(f"\nPort {port}: {said}")
     print("\n" + "\n".join(phone_lines()))
+    used = {c.split(":")[0] for c in chosen.values()} & set(vendors.KEYS)
+    refused += sorted(used & remembered)  # a refusal outlives its line on the page and the start that saw it
     if running is not None:  # what the running call sees: a key refused after the start check, a quota that ran out
-        if (seen := running.get("key_refused")) and seen.get("vendor"):
+        if (seen := running.get("key_refused")) and seen.get("vendor") and seen["vendor"] not in refused:
             refused.append(seen["vendor"])
         elif (seen := running.get("vendor_fault")) and seen.get("kind") in ("quota", "rate", "down", "lost"):
             faults.append((seen["kind"], seen.get("vendor") or ""))
@@ -496,7 +502,7 @@ def _details() -> tuple:
         # Not running: the start's own check, one tiny call per key, so a refused key is not "ready" while the start
         # refuses it. Offline or a vendor not answering stays unknown, as at the start.
         with contextlib.redirect_stdout(io.StringIO()):
-            refused += [v for v in sorted({c.split(":")[0] for c in chosen.values()} & set(vendors.KEYS)) if _refused(v)]
+            refused += [v for v in sorted(used - set(refused)) if _refused(v)]
     if live:
         print("\nLive check, one short call per text model:")
         for role in ("brain", "reader", "checker"):

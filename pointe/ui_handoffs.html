@@ -46,7 +46,7 @@
     noOther: 'No other session to send it to.', changed: 'That reply changed since it was shown. Look at it again.',
     hearIt: 'Hear it', dismiss: 'Dismiss',
   };
-  let hoData = null, hoAt = 0, hoCodes = {}, hoOpen = null, hoNote = null;
+  let hoData = null, hoAt = -Infinity, hoCodes = {}, hoOpen = null, hoNote = null;
   const hoBusy = new Set();
 
   async function hoGet(path) {
@@ -60,7 +60,7 @@
     } catch (e) { return {ok: false, status: 0, data: {}, detail: ''}; }
   }
   async function hoFetch() {
-    hoAt = Date.now();
+    hoAt = monoMs();
     const got = await hoGet('/voice/handoffs');
     if (!got) return;
     hoData = got;

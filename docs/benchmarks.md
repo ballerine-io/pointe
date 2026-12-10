@@ -118,6 +118,7 @@ Other setups, the same hour, from the measured cost per reply in `bench/results/
 | Gemini only, billing on | $0.25 | $0.03 | $0.13 | $0.30 to $0.54 | $0.70 to $0.95 |
 | Gemini only, free tier | $0 | $0 | $0 | $0 | $0 until the quota ends |
 | OpenAI only | $0.16 to $1.16 | $0.04 | $0.39 | $0.36 | $0.95 to $1.95 |
+| OpenAI, Soniox | $0.16 to $1.16 | $0.04 | $0.55 (Soniox) | $0.24 | $0.99 to $1.99 |
 | Anthropic, Gemini, voice on the Mac | $0.27 | $0.10 | $0 (Kokoro, local) | $0 (Whisper, local) | $0.40 |
 | Gemini only, voice on the Mac (not run through the audio suite) | $0.25 | $0.03 | $0 | $0 | $0.30 |
 | Fully local | $0 | $0 | $0 | $0 | $0 |

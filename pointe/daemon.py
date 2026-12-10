@@ -111,6 +111,7 @@ import turnsound
 from ptt import COMMIT_WAIT_SECS, FINAL_WAIT_SECS, Ptt
 import phone_check
 import setups
+import skew
 import vendors
 import voice_routes
 import voices
@@ -426,13 +427,16 @@ def _note_problem(message) -> None:
     """A wrong key or a vendor outage otherwise shows only in a log, while the page says Listening. A refused key, or a
     vendor out of quota or failing, is said in words, and stays over the errors it causes next ("can no longer do its
     job", "completed with no audio")."""
-    global _problem, _fault
+    global _problem, _fault, _keys_cache
     text = message.record["message"].split("\n")[0]
     shown = current_problem()
     ours = not str(message.record.get("name") or "").startswith("pipecat")
     if (vendor := vendors.refused_key(text)) is not None:
         if not vendor and shown and vendors.refused_key(shown):
             return  # the same refusal, said without its vendor: keep the line that names it
+        if vendor and vendor not in vendors.refused():
+            vendors.note_refused(vendor)  # the next start passes over it, and Settings says "refused"
+            _keys_cache = None
         text = vendors.refused_help(vendor)
     elif shown and vendors.refused_key(shown) is not None:
         return
@@ -444,13 +448,48 @@ def _note_problem(message) -> None:
         text = vendors.fault_help(kind, vendor)
     elif shown and vendor_fault():
         return
-    elif not ours:
+    elif not ours or (text := _in_words(text)) is None:
         # A library's own error ("SonioxTTSService#0 exception (/Users/.../websocket_service.py:260): ...") is no line for
-        # a person, and status carries the line to paired phones: what it means reaches them through _service_lost.
+        # a person, and status carries the line to paired phones: what it means reaches them through _service_lost. Nor
+        # is one of ours outside the list below: it stays in the log.
         return
     for value in vendors.known_keys():
         text = text.replace(value, "[key]")
     _problem = (time.time(), text[:200])
+
+
+def _kind_words(kind: str) -> str:
+    return "it took too long" if "timeout" in kind.lower() else "no connection" if "connect" in kind.lower() else "an error"
+
+
+def _brain_failed(kind: str) -> str:
+    name = vendors.NAMES.get(_brain_vendor(), "The model")
+    if "timeout" in kind.lower():
+        return f"{name} took too long to answer. Say it again."
+    if "connect" in kind.lower():
+        return f"{name} could not be reached: check this computer's network, then say it again."
+    return f"{name} could not answer. Say it again in a moment."
+
+
+# The daemon's own error lines a person can act on, in words; every other one stays in the log only. Exception text
+# never reaches the line: it can hold a path, a URL, or a vendor's echo of the request.
+_PROBLEM_WORDS = (
+    (re.compile(r"brain failed: (\w+)"), lambda m: _brain_failed(m[1])),
+    (re.compile(r"notes on (.+?) failed: (\w+)"),
+     lambda m: f"The notes on {m[1]} could not be updated ({_kind_words(m[2])}): Pointe tries again when the session changes."),
+    (re.compile(r"report for (.+?) failed"), lambda m: f"The report on {m[1]} could not be read whole: an excerpt is used."),
+    (re.compile(r"inbox post to (.+?) failed"),
+     lambda m: f"A message to {m[1]} did not arrive. Send it again, or check that the session still runs."),
+    (re.compile(r"start of (.+?) failed"), lambda m: f"{m[1]} could not be started. pointe doctor says more."),
+    (re.compile(r"the call could not start: (.+)"), lambda m: f"The call could not start: {m[1]}"),  # _call_failed's words
+)
+
+
+def _in_words(text: str) -> str | None:
+    for pattern, words in _PROBLEM_WORDS:
+        if found := pattern.match(text):
+            return words(found)
+    return None
 
 
 def _brain_vendor() -> str:
@@ -481,8 +520,11 @@ def _brain_answered() -> None:
 
 def current_problem() -> str | None:
     lost = state.lost
-    if lost is not None and vendors.refused_key(_problem[1]) is None:
+    refused = vendors.refused_key(_problem[1])
+    if lost is not None and refused is None:
         return lost["line"]
+    if refused is not None and _problem[0] and (not refused or refused in vendors.refused()):
+        return _problem[1]  # no reconnect renews a refusal: it stays until a new key is saved or the call ends
     return _problem[1] if time.time() - _problem[0] < PROBLEM_SHOWN_SECS else None
 
 
@@ -2909,10 +2951,13 @@ class SonioxEars(FrameProcessor):
         so no settle time, and nothing in it was acted on before. The weakest voice-lock verdict among its parts, and
         any part that repeated the bot, answer for the whole."""
         speakers, own_words = state.ptt.speakers, state.ptt.own_words
+        if state.lost is not None and state.lost.get("ears"):
+            state.ptt.ears_trouble()
         text = state.ptt.take()
         state.hearing = (0.0, "")  # it shows in the conversation now
+        outcome = state.ptt.settle(sent=bool(text), now=time.time())  # the screens say this, not "Sent" over nothing
         if not text:
-            logger.info(f"ptt: nothing heard in the press ({why}): nothing sent")
+            logger.info(f"ptt: nothing heard in the press ({why}, {outcome['why']}, {outcome['bytes']} bytes): nothing sent")
             return
         if speakers:
             state.last_speaker = min(speakers, key=lambda v: (VOICE.confident(v), speaker.strong(v)))
@@ -4131,7 +4176,7 @@ async def _refresh_brief(session: Session, tries: int = BRIEF_RETRIES) -> None:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # holds what the session is about
         with os.fdopen(fd, "w") as f:
             json.dump({"brief": notes, "size": size}, f, ensure_ascii=False)
-        logger.info(f"notes on {session.name} updated: {json.dumps(notes, ensure_ascii=False)}")
+        logger.info(f"notes on {session.name} updated: {len(notes)} keys")  # the notes are session content: not in the log
         if state.conn and session is REGISTRY.active:
             # Reports carry the news; the notes are repeated only often enough to outlast the sliding window.
             state.notes_turns[session.id] = turns = state.notes_turns.get(session.id, NOTES_EVERY_TURNS) + 1
@@ -4526,7 +4571,10 @@ def _keys_status() -> dict:
         if vendors.local_only():
             return {"line": "Fully local mode: no key is read.", "keys": {}, "setup": "local", "setups": rows}
         present = {v for v in vendors.KEYS if vendors.has(v)}
-        found = vendors.key_status(present, vendors.voice_local(), chosen)
+        gone = set(vendors.refused())
+        first = setups.recommended(present, gone)
+        rows.sort(key=lambda row: row["id"] != first)  # the one to offer first leads every list
+        found = vendors.key_status(present, vendors.voice_local(), chosen, gone)
         try:
             s = setup()
             running = {"brain": s.brain, "reader": s.reader, "checker": s.checker, "ears": s.ears, "mouth": s.mouth}
@@ -4535,7 +4583,9 @@ def _keys_status() -> dict:
         uses = {v: [role for role, choice in running.items() if choice and choice.split(":")[0] == v] for v in vendors.KEYS}
         unread = vendors.AUDIO_ONLY if vendors.voice_local() else ()  # as the doctor says: never read, so nothing to add
         _keys_cache = {"line": found["line"], "uses": uses, "setup": chosen.id if chosen else None, "setups": rows,
-                       "keys": {v: "not read" if v in unread else ("in use" if uses[v] else "not used") if v in present
+                       "recommended": first,
+                       "keys": {v: "not read" if v in unread else "refused" if v in present and v in gone
+                                else ("in use" if uses[v] else "not used") if v in present
                                 else found["keys"][v] for v in vendors.KEYS}}
     return _keys_cache
 
@@ -4595,7 +4645,11 @@ async def _briefing_scheduler() -> None:
 
 
 def _call_ended() -> None:
-    """"The night" starts here; a briefing does not outlive its call."""
+    """"The night" starts here; a briefing does not outlive its call, nor a refused key's line (the next call says it
+    again if the key is still refused)."""
+    global _problem
+    if vendors.refused_key(_problem[1]) is not None:
+        _problem = (0.0, "")
     state.call_break = True
     CALL_RECORD.end()
     SCOPES.clear()  # a scoped yes ends with its call: the next call may be anyone's
@@ -5855,7 +5909,8 @@ class PttGate(FrameProcessor):
             await self._press() if frame.open else self._release(time.time(), "released")
             return
         if isinstance(frame, InputAudioRawFrame) and direction == FrameDirection.DOWNSTREAM:
-            if not state.ptt.audio(len(frame.audio), PREFS.get("microphone"), time.time(), room=_room_heard()):
+            if not state.ptt.audio(len(frame.audio), PREFS.get("microphone"), time.time(), room=_room_heard(),
+                                   loud=bool(frame.audio.strip(b"\0"))):
                 return
         elif isinstance(frame, StartFrame) and self._ticker is None:
             self._ticker = self.create_task(self._ticks(), "ptt-ticks")
@@ -13745,7 +13800,7 @@ async def add_key(request: Request):
     if sys.platform != "darwin":  # no key window off a Mac: the terminal asks, with hidden typing (keys.py)
         raise HTTPException(status_code=409, detail=f"In a terminal on this machine: pointe key {vendor}. It asks for "
                                                     "the key with hidden typing and saves it in your login keyring.")
-    _run_on_the_mac([str(POINTE_CLI), "key", vendor])
+    _run_on_the_mac([str(POINTE_CLI), "key", vendor, "--during-call"])  # pressed on this Mac: the person asked
     logger.info(f"key window opened for {vendor}")
     return {"ok": True}
 
@@ -13758,9 +13813,13 @@ def _setup_refused(chosen: str) -> str | None:
     elif chosen == "local":
         why = local.supported(local.TEXT_MODEL)
     else:
-        missing = setups._missing_keys(setups.BY_ID[chosen])
-        why = None if not missing else (f"{setups.BY_ID[chosen].name} needs the {' and the '.join(setups.NAMES[v] for v in missing)} key, "
-                           f"and it is not saved: Add… beside it, then Use this setup again.")
+        s = setups.BY_ID[chosen]
+        missing = setups._missing_keys(s)
+        gone = [v for v in s.keys if v in vendors.refused()]
+        why = (f"{s.name} needs the {' and the '.join(setups.NAMES[v] for v in missing)} key, and it is not saved: "
+               "Add… beside it, then Use this setup again." if missing else
+               f"{s.name} uses the {setups.NAMES[gone[0]]} key, and {setups.NAMES[gone[0]]} refused it: Fix the key "
+               f"(pointe key {gone[0]}), then Use this setup again." if gone else None)
     return f"Not switched, Pointe keeps running as it is. {why}" if why else None
 
 
@@ -13777,7 +13836,10 @@ async def use_setup(request: Request):
     if why := await asyncio.to_thread(_setup_refused, chosen):
         logger.info(f"setup {chosen} refused on the page: {why}")
         raise HTTPException(status_code=409, detail=why)
-    _run_on_the_mac([str(POINTE_CLI), "setup", chosen], [str(POINTE_CLI), "restart"])
+    if setups.BY_ID[chosen].local:  # `pointe local` writes these, and downloads their models first
+        _run_on_the_mac([str(POINTE_CLI), "setup", chosen], [str(POINTE_CLI), "restart", "--during-call"])
+    else:  # one command: a restart that is refused puts the setup before back, so config.json and Pointe agree
+        _run_on_the_mac([str(POINTE_CLI), "setup", chosen, "--restart", "--during-call"])
     logger.info(f"setup {chosen} chosen on the page")
     return {"ok": True}
 
@@ -13810,6 +13872,7 @@ async def _status(request: Request) -> dict:
     show = _may_show(request)
     return {"active": REGISTRY.active.name if REGISTRY.active else None,
             "connected": state.conn is not None,
+            "call_from": _surface() if state.conn is not None else None,  # iphone, mac or page: who a restart would cut off
             "problem": current_problem(),
             "key_refused": key_refused(),
             "vendor_fault": vendor_fault(),
@@ -13829,6 +13892,7 @@ async def _status(request: Request) -> dict:
             "direct": _direct_status(),  # a direct conversation with an agent: its replies, sentence by sentence
             "version": VERSION,
             "changelog": _changelog_view(),  # this version's line from CHANGELOG.md: "Pointe was updated to …" on the screens
+            "build": skew.build(),  # "" on a tagged release; tells a checkout's build from the release of the same version
             "phone_protocol": phone.PROTOCOL, "oldest_phone_protocol": phone.OLDEST_APP_PROTOCOL,
             "beta": BETA,
             "ptt": state.ptt.status(PREFS.get("microphone"), _room_heard()),
@@ -14980,7 +15044,8 @@ async def _check_audio(who: str, heartbeat, told: bool) -> bool:
     started, one muted on the device). Not in push to talk, where silence between presses is the rule. The line goes
     when audio arrives. True once told."""
     global _problem
-    line = NO_AUDIO_LINE.format(device="your phone" if who == "phone" else "the page")
+    mac_app = (getattr(state.call_client, "client", None) or {}).get("device") == "Mac"  # its hello says so
+    line = NO_AUDIO_LINE.format(device="your phone" if who == "phone" else "the Mac app" if mac_app else "the page")
     if told:
         if heartbeat.heard_secs and _problem[1] == line:
             _problem = (0.0, "")
@@ -15034,15 +15099,18 @@ ELEVENLABS_ANSWERS = {"session_started", "partial_transcript", "committed_transc
 
 def _track_commits(stt) -> Commits | None:
     """For OpenAI's realtime transcription and ElevenLabs, as pipecat runs them in Pointe (local voice detector, manual
-    commits): counts each commit until its answer, and once none is left pushes PressEnd behind the words, so a
-    push-to-talk press is sent with its last words (ptt.COMMIT_WAIT_SECS if they never come). None for other ears."""
+    commits), and local Whisper (a segment per voice-detector stop): counts each commit or segment until its answer,
+    and once none is left pushes PressEnd behind the words, so a push-to-talk press is sent with its last words
+    (ptt.COMMIT_WAIT_SECS if they never come). None for other ears."""
     from pipecat.frames.frames import VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame
     from pipecat.services.elevenlabs.stt import CommitStrategy, ElevenLabsRealtimeSTTService
     from pipecat.services.openai.stt import OpenAIRealtimeSTTService
+    from pipecat.services.stt_service import SegmentedSTTService
 
     openai = isinstance(stt, OpenAIRealtimeSTTService) and not stt._server_vad_enabled
     elevenlabs = isinstance(stt, ElevenLabsRealtimeSTTService) and stt._commit_strategy == CommitStrategy.MANUAL
-    if not (openai or elevenlabs):
+    segmented = isinstance(stt, SegmentedSTTService)
+    if not (openai or elevenlabs or segmented):
         return None
     commits = Commits()
     process = stt.process_frame
@@ -15061,7 +15129,19 @@ def _track_commits(stt) -> Commits | None:
             await stt.push_frame(PressEnd(why="transcribed"))
 
     stt.process_frame = process_frame
-    if openai:
+    if segmented:
+        transcribe = stt.run_stt
+
+        async def run_stt(audio: bytes):
+            try:
+                async for frame in transcribe(audio):
+                    yield frame  # pushed before the next is asked for: the words are ahead of the PressEnd below
+            except Exception:
+                commits.pending = 0  # pipecat logs it; no words come for this segment
+                raise
+            await answered()
+        stt.run_stt = run_stt
+    elif openai:
         def after(handler):
             async def handle(evt):
                 await handler(evt)
@@ -15200,6 +15280,10 @@ async def run_call(transport) -> None:
 
     @voice.event_handler("on_pipeline_error")
     async def on_pipeline_error(_worker, frame):
+        from pipecat.services.stt_service import STTService
+
+        if isinstance(frame.processor, STTService):
+            state.ptt.ears_trouble()  # a press under way may lose its words: its outcome says why
         await _service_lost(frame.processor)
     runner = WorkerRunner(handle_sigint=False)  # uvicorn owns Ctrl-C
     await runner.add_workers(voice)

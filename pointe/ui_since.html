@@ -16,10 +16,10 @@
     finished: 'Finished', failed: 'Failed', stuck: 'Stuck', loops: 'Open loops', armed: 'Armed',
     done: 'Done', notMine: 'Not mine', none: 'none', meeting: 'from a meeting', tellMe: 'tell me when it is done',
   };
-  let sinceData = null, sinceAt = 0;
+  let sinceData = null, sinceAt = -Infinity;
 
   async function sinceFetch() {
-    sinceAt = Date.now();
+    sinceAt = monoMs();
     try {
       const r = await fetch('/voice/since');
       if (r.ok) { sinceData = await r.json(); inboxShown = ''; render(); }

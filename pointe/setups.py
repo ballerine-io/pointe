@@ -5,6 +5,8 @@ tests/test_setups.py). Every number names the file and row it comes from; nothin
 
     pointe setup              the table, and the setup in use
     pointe setup <id>         use that setup from now on: exactly its vendors (config.json "setup")
+    pointe setup <id> --restart   and restart Pointe on it; a restart that is refused puts the setup before back
+                                  (a live call refuses it too, unless --during-call)
 
 Standard library only: tools/write_setups.py imports it without the project's packages.
 """
@@ -88,6 +90,19 @@ SETUPS = (
           cost="about $1.20", privacy="Speech goes to Soniox; session text to Anthropic.",
           pick_for="the best ears with two accounts, on laptop speakers",
           short="Soniox and Anthropic. Best ears, works on speakers."),
+    Setup("soniox-openai", "Soniox ears, OpenAI brain", ("soniox", "openai"),
+          {"openai": ("brain", "reader", "checker"), "soniox": ("ears", "mouth")},
+          optional=("elevenlabs",),  # not Gemini: it comes before OpenAI in the brain's order, and would take the brain
+          measured=(("not run through the audio suite as a whole; ears 95.9% of intents, the highest measured",
+                     "docs/benchmarks.md, ears table, Soniox v6"),
+                    ("brain 87.9% against Sonnet's 95.5% in the same run: the 95% intervals overlap",
+                     "bench/results/brain_substance.md, gpt-6-sol (v7openai)")),
+          speed=(("whole replies not measured; the brain answers in 2.4 s at the median",
+                  "bench/results/brain_substance.md, gpt-6-sol (v7openai)"),),
+          cost="about $0.99 to $1.99",
+          privacy="Speech goes to Soniox; session text to OpenAI (and the replies' text to ElevenLabs, if set).",
+          pick_for="Soniox's ears without an Anthropic key, on laptop speakers",
+          short="Soniox and OpenAI. Soniox's ears without Anthropic, works on speakers."),
     Setup("full", "Fastest and most accurate voice", ("anthropic", "soniox", "elevenlabs", "gemini"),
           {"anthropic": ("brain", "reader"), "gemini": ("checker",), "soniox": ("ears",), "elevenlabs": ("mouth",)},
           measured=(("34 of 35 audio checks, echo guard 4 of 4: the highest whole-setup result",
@@ -130,6 +145,15 @@ SETUPS = (
 )
 BY_ID = {s.id: s for s in SETUPS}
 DEFAULT = "free"  # the one /pointe:setup offers first: one key, about 5 minutes
+NO_ANTHROPIC = "soniox-openai"  # offered first when no Anthropic key works and a Soniox key is saved
+
+
+def recommended(saved: set, refused: set = frozenset()) -> str:
+    """The setup to offer first. Every other setup with Soniox's ears needs Anthropic: with that key refused or absent,
+    a saved Soniox key is used only by this one. Otherwise one free key to start."""
+    if "soniox" in saved and ("anthropic" not in saved or "anthropic" in refused):
+        return NO_ANTHROPIC
+    return DEFAULT
 
 
 def _keys(s: Setup) -> str:
@@ -212,12 +236,16 @@ def main(argv: list[str]) -> int:
         now = chosen(current)
         print(f"{WHY_KEYS}\n\nSetups (pointe setup <id> to use one):\n{text_table()}\n\n{BUSY_HOUR}\n")
         print(f"In use: {now.name} ({now.id})." if now else "In use: none chosen, so each role takes the first vendor with a "
-              f"key. Recommended to start: pointe setup {DEFAULT}.")
+              f"key. Recommended to start: pointe setup {recommended(*_saved_and_refused())}.")
         return 0
+    restart = "--restart" in argv
+    during_call = "--during-call" in argv  # passed on to pointe restart: the person asked to end a live call
+    argv = [a for a in argv if a not in ("--restart", "--during-call")]
     if len(argv) != 1 or argv[0] not in BY_ID:
-        print(f"usage: pointe setup [{'|'.join(BY_ID)}]")
+        print(f"usage: pointe setup [{'|'.join(BY_ID)}] [--restart]")
         return 2
     s = BY_ID[argv[0]]
+    before = _snapshot()
     choose(s.id)
     print(f"Setup: {s.name}. Pointe now uses {_keys(s) if s.keys else 'no key'}"
           f"{' and the models on this Mac' if s.local else ''}, and no other vendor.")
@@ -228,9 +256,59 @@ def main(argv: list[str]) -> int:
         print(f"Not saved yet: the {' and the '.join(NAMES[v] for v in missing)} key. Save "
               f"{'it' if len(missing) == 1 else 'them'} first ({'; '.join(f'pointe key {v}' for v in missing)}): until then "
               "Pointe cannot start on this setup, and pointe restart keeps it running as it is.")
-    else:
+    elif not restart:
         print("If Pointe is running, restart it to use the setup: pointe restart.")
-    return 0
+    if not restart:
+        return 0
+    if _restart(during_call) == 0:
+        print(f"Pointe runs on {s.name} now.")
+        return 0
+    _put_back(before)  # the running Pointe and config.json must not disagree: the next start would take an untried setup
+    print(f"Not switched: Pointe keeps running as it was, on the setup before. Fix what is said above, then pointe setup "
+          f"{s.id} --restart again.")
+    return 1
+
+
+def _kept() -> tuple[Path, ...]:
+    """What choose() changes: config.json, and the choice `pointe local off` would bring back."""
+    return state() / "config.json", state() / "local" / "config.before-local.json"
+
+
+def _snapshot() -> dict:
+    found = {}
+    for path in _kept():
+        try:
+            found[path] = path.read_text()
+        except FileNotFoundError:
+            found[path] = None
+    return found
+
+
+def _put_back(snapshot: dict) -> None:
+    for path, text in snapshot.items():
+        if text is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+
+
+def _restart(during_call: bool = False) -> int:
+    """`pointe restart`: it stops the running Pointe only once the new setup can talk (doctor --preflight --restart)
+    and no call is live unless asked, and prints why not."""
+    import subprocess
+
+    return subprocess.run([str(Path(__file__).resolve().parents[1] / "bin" / "pointe"), "restart",
+                           *(["--during-call"] if during_call else [])]).returncode
+
+
+def _saved_and_refused() -> tuple[set, set]:
+    """The keys saved, and those among them their vendor refused (vendors.refused). Empty when this cannot be told."""
+    try:
+        import vendors
+    except ImportError:
+        return set(), set()
+    return {v for v in NAMES if vendors.saved(v)}, set(vendors.refused())
 
 
 def _missing_keys(s: Setup) -> list[str]:

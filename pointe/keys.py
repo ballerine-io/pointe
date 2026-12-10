@@ -8,6 +8,7 @@
         --file                    Linux with no usable keyring: into the key file, ~/.config/pointe/keys.env (0600), for a
                                   box such as a hub kept running by pointe service install. Refused where the login
                                   keyring stores and reads back (a throwaway item, cleared): use it there
+        --during-call             restart even while a call is live, which ends it (otherwise Pointe is left running)
     pointe key check <vendor>     one tiny live call with the saved key: works, refused, or unreachable
 
 
@@ -263,7 +264,13 @@ def check(vendor: str, secret: str | None = None) -> tuple[bool | None, str]:
         os.environ[env] = secret  # this process only: the vendor's client reads its key from here
         vendors._clients.pop(vendor, None)
     try:
-        return _check(vendor, asyncio, urllib)
+        ok, said = _check(vendor, asyncio, urllib)
+        if secret is None:  # the saved key: a refusal is remembered until a new one is saved (vendors.refused)
+            if ok is True:
+                vendors.clear_refused(vendor)
+            elif ok is False and said == vendors.refused_help(vendor):
+                vendors.note_refused(vendor)
+        return ok, said
     finally:
         if secret is not None:
             vendors._clients.pop(vendor, None)
@@ -310,22 +317,57 @@ def running() -> bool:
     return got.stdout.startswith("running")
 
 
-def restart() -> bool:
-    """Stop Pointe and start it again on the new key: the joined sessions and the page's key outlast it."""
+DURING_CALL = ("--during-call", "--force")  # the person asked for the call to end
+CALL_FROM = {"iphone": "the iPhone", "mac": "the Mac app", "page": "the page"}
+
+
+class CallLive(RuntimeError):
+    """A restart would end a live call nobody asked to end: its words say which call, and how to go ahead."""
+
+
+def live_call() -> str | None:
+    """The call a restart would end, in words ("A call from the iPhone is live, on lantern"), or None: asked of the
+    Pointe running from this state folder (none running, or one that does not answer, has no call to end)."""
+    import doctor
+
+    status = doctor.running_status()
+    if not isinstance(status, dict) or not status.get("connected"):
+        return None
+    where = CALL_FROM.get(str(status.get("call_from") or ""))
+    on = status.get("active")
+    return "A call" + (f" from {where}" if where else "") + " is live" + (f", on {on}" if on else "")
+
+
+def during_call_line(call: str) -> str:
+    return (f"{call}: restarting Pointe now would end it, so Pointe keeps running as it is. It uses the change once "
+            "restarted after the call (pointe restart), or now, ending the call: pointe restart --during-call.")
+
+
+def restart(during_call: bool = False) -> bool:
+    """Stop Pointe and start it again on the new key: the joined sessions and the page's key outlast it. Never ends a
+    live call unasked: CallLive says which, unless `during_call`."""
+    if not during_call and (call := live_call()):
+        raise CallLive(during_call_line(call))
     daemon = os.path.join(BIN, "voice-daemon")
     subprocess.run([daemon, "stop"], capture_output=True)
     return subprocess.run([daemon, "ensure"], capture_output=True).returncode == 0
 
 
 def main(argv: list[str]) -> int:
+    if argv and argv[0] == "guard":  # bin/pointe restart and update: exit 1, saying the call, while one is live
+        call = None if set(argv[1:]) & set(DURING_CALL) else live_call()
+        if call:
+            print(during_call_line(call))
+        return 1 if call else 0
     if len(argv) == 2 and argv[0] == "check" and argv[1] in KEYS:
         ok, said = check(argv[1])
         print(said)
         return 0 if ok else 1
     flags = [a for a in argv if a.startswith("--")]
     names = [a for a in argv if not a.startswith("--")]
-    if len(names) != 1 or names[0] not in KEYS or not set(flags) <= {"--no-open", "--no-restart", "--file"}:
-        print(f"usage: pointe key {'|'.join(KEYS)} [--no-open] [--no-restart] [--file], or pointe key check <vendor>")
+    if len(names) != 1 or names[0] not in KEYS or not set(flags) <= {"--no-open", "--no-restart", "--file", *DURING_CALL}:
+        print(f"usage: pointe key {'|'.join(KEYS)} [--no-open] [--no-restart] [--file] [--during-call], or pointe key check "
+              "<vendor>")
         return 2
     vendor = names[0]
     to_file = "--file" in flags
@@ -367,6 +409,7 @@ def main(argv: list[str]) -> int:
                   f"start only, from your own secret store: {env}=\"$(<your command that prints it>)\" pointe restart. "
                   f"Never put it in your shell's startup file (docs/linux.md).")
         return 1
+    vendors.clear_refused(vendor)
     state = os.environ.get("CLAUDE_VOICE_STATE") or os.path.join(os.path.expanduser("~"), ".claude-voice")
     try:
         os.remove(os.path.join(state, "no-voice"))  # `pointe open` no longer says Add a voice: a key is saved
@@ -377,7 +420,12 @@ def main(argv: list[str]) -> int:
     if "--no-restart" in flags or not running():
         print(f"{works}. It is saved in {where}.")
         return 0
-    if restart():
+    try:
+        restarted = restart(during_call=bool(set(flags) & set(DURING_CALL)))
+    except CallLive as e:
+        print(f"{works}. It is saved in {where}. {e}")
+        return 0
+    if restarted:
         print(f"{works}. It is saved in {where}, and Pointe restarted to use it.")
         return 0
     print(f"{works}. It is saved in {where}, but Pointe did not start again: run /pointe:doctor.")

@@ -382,3 +382,89 @@ def test_room_audio_that_finds_no_meeting_stream_never_reaches_the_conversation_
 def test_outside_a_meeting_the_status_says_the_room_is_not_heard(d):
     d.PREFS.update({"microphone": "ptt"})
     assert client_for(d).get("/voice/status").json()["ptt"]["room_heard"] is False
+
+
+# ---------- what became of the last press: every screen says it, instead of "Sent" over nothing ----------
+
+def _pressed(p, nbytes=640, loud=True, at=T0):
+    p.press(at)
+    if nbytes:
+        p.audio(nbytes, "ptt", at + 0.1, loud=loud)
+    p.release(at + 1)
+
+
+def test_a_press_that_heard_no_words_says_so_with_its_bytes():
+    p = ptt.Ptt()
+    assert p.status("ptt")["last"] is None
+    _pressed(p)
+    p.settle(sent=False, now=T0 + 3)
+    assert p.status("ptt")["last"] == {"at": T0 + 3, "sent": False, "why": "nothing_heard", "bytes": 640}
+    json.dumps(p.status("ptt"))
+
+
+def test_a_press_with_words_is_sent():
+    p = ptt.Ptt()
+    _pressed(p)
+    p.settle(sent=True, now=T0 + 3)
+    assert p.status("ptt")["last"]["sent"] is True and p.status("ptt")["last"]["why"] == "sent"
+
+
+def test_a_press_with_no_audio_at_all_or_only_zeros_is_no_audio():
+    """Wrong input device, input volume 0, a dead microphone: the screen said Listening and nothing came."""
+    p = ptt.Ptt()
+    _pressed(p, nbytes=0)
+    p.settle(sent=False, now=T0 + 3)
+    assert p.status("ptt")["last"] == {"at": T0 + 3, "sent": False, "why": "no_audio", "bytes": 0}
+    p = ptt.Ptt()
+    _pressed(p, loud=False)
+    p.settle(sent=False, now=T0 + 3)
+    assert p.status("ptt")["last"]["why"] == "no_audio" and p.status("ptt")["last"]["bytes"] == 640
+
+
+def test_a_press_whose_ears_dropped_says_they_were_reconnecting():
+    p = ptt.Ptt()
+    _pressed(p)
+    p.ears_trouble()
+    p.settle(sent=False, now=T0 + 3)
+    assert p.status("ptt")["last"]["why"] == "ears_reconnecting"
+
+
+def test_a_press_the_gate_ended_itself_with_no_words_is_a_timeout():
+    p = ptt.Ptt()
+    p.press(T0)
+    p.audio(640, "ptt", T0 + 0.1)
+    p.tick("ptt", T0 + ptt.MAX_OPEN_SECS + 1)  # a thumb in a pocket
+    p.settle(sent=False, now=T0 + ptt.MAX_OPEN_SECS + 3)
+    assert p.status("ptt")["last"]["why"] == "timeout"
+
+
+def test_each_press_counts_its_own_audio():
+    p = ptt.Ptt()
+    _pressed(p, nbytes=0)
+    p.settle(sent=False, now=T0 + 3)
+    p.take()
+    _pressed(p, at=T0 + 10)
+    p.settle(sent=False, now=T0 + 13)
+    assert p.status("ptt")["last"]["why"] == "nothing_heard"
+
+
+def _zeros(d):
+    return d.InputAudioRawFrame(audio=b"\0\0" * 320, sample_rate=16000, num_channels=1)
+
+
+@pytest.mark.parametrize("frame, want", [(_audio, "nothing_heard"), (_zeros, "no_audio")], ids=["sound", "zeros"])
+def test_an_empty_press_through_the_call_sets_its_outcome_on_the_status(d, monkeypatch, frame, want):
+    gate, _, _ = _gate(d, monkeypatch, stt=object())
+    ears = d.SonioxEars()
+
+    async def go():
+        await _feed(d, gate, phone.PttFrame(open=True))
+        for _ in range(3):
+            await _feed(d, gate, frame(d))
+        await _feed(d, gate, phone.PttFrame(open=False))
+        await gate.tick(time.time() + ptt.TAIL_SECS + ptt.LINK_SLACK_SECS + 0.05)
+        assert d.state.ptt.sendable()
+        await d.SonioxEars._send_press(ears, "finalized")
+    asyncio.run(go())
+    last = d.state.ptt.status("ptt")["last"]
+    assert last["sent"] is False and last["why"] == want and last["bytes"] == 3 * 640

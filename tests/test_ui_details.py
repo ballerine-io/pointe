@@ -151,7 +151,7 @@ def test_meeting_notes_drop_not_stated_and_never_nest_brackets():
 
 def test_a_machine_invite_has_copy_and_the_phone_route_in_use_says_in_use():
     async def script(stub, page):
-        await page.eval("""invite = {code: 'ABCD-1234', link: 'pointe://hub?v=1&code=x', made: Date.now(), until: Date.now() + 60000};
+        await page.eval("""invite = {code: 'ABCD-1234', link: 'pointe://hub?v=1&code=x', made: monoMs(), until: monoMs() + 60000};
           openSettings(); showInvite();""")
         await asyncio.sleep(0.3)
         return await page.eval("[document.getElementById('mach-copy').textContent, !!document.getElementById('mach-copy').offsetParent]")
