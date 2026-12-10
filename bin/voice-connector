@@ -19,7 +19,7 @@ clipboard() {
   else cat; fi  # piped in: voice-connector < file
 }
 NETWORK=(); [ "$(uname -s)" = Darwin ] || NETWORK=(--network host)
-clipboard | python3 -I -c '
+clipboard | "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/pointe-python" -I -c '
 import re, sys
 cmd = sys.stdin.read()
 pairs = re.findall(r"(?:--env|-e)\s+\"?(TWINGATE_[A-Z_]+)=\"?([^\"\s]+)\"?", cmd)

@@ -14,6 +14,7 @@ done
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+PY="$ROOT/bin/pointe-python"  # Pointe's own Python when it has one: never Apple's placeholder
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
 PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
 
@@ -22,13 +23,13 @@ command -v node >/dev/null 2>&1 || { echo "claude-voice: Node.js is missing; lau
 URL="$("$ROOT/bin/voice-daemon" ensure)"
 
 # A free port for this session's channel, so several voice sessions can run at once.
-CHANNEL_PORT="$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
+CHANNEL_PORT="$("$PY" -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
 CLAUDE_VOICE_TOKEN="$(cat "$STATE/token")"
 export CLAUDE_VOICE_TOKEN CLAUDE_VOICE_CHANNEL_PORT="$CHANNEL_PORT" CLAUDE_VOICE_DAEMON_URL="http://127.0.0.1:$PORT"
 export CLAUDE_VOICE_STATE="$STATE" CLAUDE_VOICE_DAEMON_PORT="$PORT"  # for the SessionStart hook
 export POINTE_START=launch  # it joins with its channel, through the hook below: the plugin's auto-join leaves it alone
 # Who the channel says it is to the daemon (pointe/skew.py): a daemon of another version answers it in a sentence.
-POINTE_CLIENT="channel/$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/.claude-plugin/plugin.json" | head -1) api=$(python3 -I "$ROOT/pointe/skew.py" api)"
+POINTE_CLIENT="channel/$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/.claude-plugin/plugin.json" | head -1) api=$("$PY" -I "$ROOT/pointe/skew.py" api)"
 export POINTE_CLIENT
 SESSION_STATE="$STATE/sessions/$$"
 mkdir -p "$SESSION_STATE"
@@ -43,7 +44,7 @@ cat >"$SESSION_STATE/settings.json" <<EOF
 EOF
 
 "$ROOT/bin/voice-ours" || { echo "claude-voice: the program on port $PORT is not Pointe, or nothing here can tell (lsof, ss or /proc)" >&2; exit 1; }  # the token goes only to the daemon
-CONNECTED="$({ "$ROOT/bin/voice-ask" plugin /voice/status || true; } | python3 -I -c 'import json,sys
+CONNECTED="$({ "$ROOT/bin/voice-ask" plugin /voice/status || true; } | "$PY" -I -c 'import json,sys
 try: print(json.load(sys.stdin)["connected"])
 except Exception: pass' 2>/dev/null || true)"  # a Pointe of another version: voice-ask said so in one sentence
 [ -n "${CLAUDE_VOICE_NO_BROWSER:-}" ] || [ "$CONNECTED" = True ] || "$ROOT/bin/voice-open"

@@ -80,7 +80,7 @@ def test_voice_context_reads_the_context_on_stdin_not_its_command_line(daemon):
     assert got.returncode == 0, got.stderr[-500:]
     assert "messages: 1000 (showing 20)" in got.stdout
     script = (BIN / "voice-context").read_text()
-    assert '"$BODY"' not in script.split("python3", 1)[1].split("\n", 1)[0], "the body is never an argument"
+    assert '"$BODY"' not in script.split("pointe-python", 1)[1].split("\n", 1)[0], "the body is never an argument"
 
 
 def _stub_open(tmp: Path) -> tuple[Path, Path]:
