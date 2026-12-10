@@ -286,17 +286,28 @@ final class AppModel {
         await startDaemon()
     }
 
-    var daemonLine: String {
-        switch daemon {
+    var daemonLine: String { Self.stateLine(daemon, build: session.daemonBuild) }
+
+    /// Settings' State: a running Pointe by its build ("Running, version 0.12.6+gabc1234"), so a checkout, main and the
+    /// release, which share a version, can be told apart.
+    static func stateLine(_ phase: DaemonPhase, build: String?) -> String {
+        switch phase {
         case .checking: "Looking for Pointe on this Mac…"
         case .noPlugin: MacCopy.noPlugin
         case .node: MacCopy.node
         case .stopped: MacCopy.daemonDown
         case .squatter: MacCopy.squatter
         case .starting: MacCopy.starting
-        case .running: session.daemonVersion.map { "Running, version \($0)" } ?? "Running"
+        case .running: build.map { "Running, version \($0)" } ?? "Running"
         case .failed(let why): why
         }
+    }
+
+    /// Settings' Plugin row: the copy this app starts and restarts, and where it is.
+    static func pluginLine(root: URL, version: String, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> String {
+        let path = root.standardizedFileURL.path, mine = home.standardizedFileURL.path
+        let shown = path.hasPrefix(mine + "/") ? "~" + path.dropFirst(mine.count) : path
+        return "version \(version), in \(shown)"
     }
 
     /// "Pointe on this Mac is 1.14.8; this app is 1.15.0", and how to bring the older side up; nil when they agree.

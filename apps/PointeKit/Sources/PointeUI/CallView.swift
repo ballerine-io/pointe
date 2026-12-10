@@ -496,7 +496,7 @@ struct CallView: View {
                 VoicesSheet(actions: voicesActions).sheetSurface()
             }
             .sheet(isPresented: $showAbout) {
-                AboutSheet(mac: status?.version).presentationDetents([.medium]).sheetSurface()
+                AboutSheet(mac: status?.macBuild).presentationDetents([.medium]).sheetSurface()
             }
             .sheet(isPresented: $showDictionary) {
                 VocabularySheet(load: loadDictionary, change: changeDictionary, delete: deleteFromDictionary, setLearn: setLearn)

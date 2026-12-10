@@ -25,7 +25,7 @@ struct MainWindow: View {
         }
         // The window's, not the guide's: Settings opened from the guide stays open when Pointe comes up under it.
         .sheet(item: Binding(get: { model.setupSheet }, set: { model.setupSheet = $0 })) { sheet in
-            MacSetupSheetView(sheet: sheet, version: model.session.daemonVersion) { MacSettingsSections().environment(model) }
+            MacSetupSheetView(sheet: sheet, version: model.session.daemonBuild) { MacSettingsSections().environment(model) }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {

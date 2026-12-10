@@ -54,7 +54,11 @@ struct MacSettingsSections: View {
             LabeledContent("State") { Text(model.daemonLine).multilineTextAlignment(.trailing).textSelection(.enabled) }
                 .accessibilityIdentifier("settings.daemon")
             LabeledContent("This app", value: model.appVersion)
-            LabeledContent("Plugin", value: model.plugin.map { "version \($0.version)" } ?? "not found")
+            LabeledContent("Plugin") {
+                Text(model.plugin.map { AppModel.pluginLine(root: $0.root, version: $0.version) } ?? "not found")
+                    .multilineTextAlignment(.trailing).textSelection(.enabled)
+            }
+            .accessibilityIdentifier("settings.plugin")
             if let note = model.versionNote {
                 Text("\(note.line) \(note.fix)").font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent).textSelection(.enabled)
             }

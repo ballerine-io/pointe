@@ -137,6 +137,24 @@ final class PointeMacTests: XCTestCase {
         XCTAssertTrue(AppModel.showsCall(daemon: .running, restarting: false, demo: false, live: false))
     }
 
+    /// Every build said 0.12.6: Settings and About name the build Pointe on this Mac runs ("0.12.6+gabc1234", from the
+    /// status's version and build), and the folder the app starts it from.
+    func testSettingsAndAboutNameTheRunningBuildAndItsFolder() throws {
+        XCTAssertEqual(AppModel.stateLine(.running, build: "0.12.6+gabc1234"), "Running, version 0.12.6+gabc1234")
+        XCTAssertEqual(AppModel.stateLine(.running, build: nil), "Running")
+        let home = URL(fileURLWithPath: "/Users/mira")
+        XCTAssertEqual(AppModel.pluginLine(root: URL(fileURLWithPath: "/Users/mira/.pointe/0.12.6"), version: "0.12.6", home: home),
+                       "version 0.12.6, in ~/.pointe/0.12.6")
+        XCTAssertEqual(AppModel.pluginLine(root: URL(fileURLWithPath: "/opt/pointe"), version: "0.12.6", home: home), "version 0.12.6, in /opt/pointe")
+        let kit = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("../PointeKit/Sources/PointeUI").standardized
+        let call = try String(contentsOf: kit.appendingPathComponent("CallView.swift"), encoding: .utf8)
+        XCTAssertTrue(call.contains("AboutSheet(mac: status?.macBuild)"), "About names the Mac's build, as the header does")
+        let window = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/Panels.swift"), encoding: .utf8)
+        XCTAssertTrue(window.contains("MacSetupSheetView(sheet: sheet, version: model.session.daemonBuild)"), "the setup guide's About too")
+    }
+
     /// The setup guide's slash commands never wrap after their slash.
     func testASlashCommandStaysWhole() {
         let line = SetupPanel.unbroken("Start it here, or run /pointe:voice in a session. See docs/setups.md.")
