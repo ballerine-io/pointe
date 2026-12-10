@@ -23,11 +23,12 @@ import childenv
 
 LABELS = {"wifi": "Wi-Fi", "tailscale": "Tailscale", "name": "a name you route yourself (Twingate, a VPN or a tunnel)"}
 HINTS = {
-    "name": ("Is your VPN app on, on both devices? Is the connector on the Mac running? With Docker or Colima it stops "
-             "after a restart: run `colima start`."),
+    "name": "Is your VPN app on, on both devices? Is the connector on the Mac running?",
     "tailscale": "Is Tailscale connected on both?",
     "wifi": "Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both.",
 }
+# A route's further fix, for those it fits: How to fix on the iPhone (RouteCopy.nameMore) and `pointe doctor` on a Mac.
+MORE = {"name": "With Docker or Colima the connector stops after a restart: run `colima start`."}
 # The link's state in one or two words, first on every surface: the page, the Mac app, the iPhone and `pointe doctor`.
 # The app's are LinkCopy in ConnectionProblem.swift; tests/test_phone_check.py holds the two to the same text.
 STATES = {"connected": "Connected", "asleep": "Mac asleep", "wrong_network": "Wrong network",
@@ -204,6 +205,8 @@ def lines(found: dict | None) -> list[str]:
     out.append(f"  {mark} {found['said']}")
     if found["fix"]:
         out.append(f"  Fix: {found['fix']}")
+        if ON_MAC and found["kind"] in MORE:
+            out.append(f"       {MORE[found['kind']]}")
     if found["ok"] is not True:
         out.append(f"  Help: {found['help']}")
     if ON_MAC and found["ok"] is not True:

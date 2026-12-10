@@ -74,7 +74,9 @@ async def _show(page, stub, name: str) -> None:
         await page.eval("window.fetch = () => Promise.reject(new TypeError('Failed to fetch')); true")
         await asyncio.sleep(4)
     elif action:
-        await page.eval(action)
+        # Without its "; true" the action's value is the opener's promise, and eval waits for it: a sheet that opens only
+        # once the Mac answers (Briefing) is open before it is read, however slow the runner.
+        await page.eval(action.removesuffix("; true"))
         await asyncio.sleep(1.2)
     if extra.get("connected"):
         await page.eval(LIVE)
@@ -143,7 +145,9 @@ def test_hebrew_and_arabic_run_right_to_left_and_pointes_sentences_stay_left_to_
     sentence of Pointe's that carries one ("<name> needs approval") stays left to right, the name isolated in it."""
     async def run():
         extra = SCREENS.get(name, (None, {}))[1]
-        stub, browser, page = await _open(width, False, _rtl(inbox_status(connected=bool(extra.get("connected")))))
+        s = _rtl(inbox_status(connected=bool(extra.get("connected"))))
+        s.update({k: extra[k] for k in ("keys",) if k in extra})  # as the sweep: Model keys has its rows to ask from
+        stub, browser, page = await _open(width, False, s)
         try:
             await _show(page, stub, name)
             if width < 500 and name in ("home", "call"):

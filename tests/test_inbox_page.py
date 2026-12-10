@@ -61,6 +61,7 @@ class InboxMac(StubMac):
 
     done = []
     refuse_digest = False
+    inbox_delay = 0.0  # seconds before /voice/inbox answers: an ask still out while the tab is left or Clear is pressed
 
     def routes(self, app):
         app.router.add_get("/voice/inbox", self._inbox)
@@ -69,6 +70,7 @@ class InboxMac(StubMac):
 
     async def _inbox(self, request):
         self.inbox_asks.append(float(request.query.get("since", "0")))
+        await asyncio.sleep(self.inbox_delay)
         return web.json_response({"since": float(request.query.get("since", "0")), "done": self.done, "epoch": "e1", "seq": 9})
 
     async def _approve(self, request):
@@ -389,11 +391,40 @@ def test_done_since_counts_from_when_the_tab_was_last_left():
         await page.eval("Object.defineProperty(document, 'hidden', {configurable: true, get: () => false});"
                         "document.dispatchEvent(new Event('visibilitychange')); true")
         assert await until(page, f"inboxSince === {left}"), "back on the tab: Done since counts from when it was left"
-        await until(page, "inboxDoneBusy === false")
-        await asyncio.sleep(0.3)
+        assert await until(page, f"inboxDone && inboxDone.since === {left}"), "and what it shows was asked for that time"
         assert abs(stub.inbox_asks[-1] - left) < 0.01, stub.inbox_asks
         return True
     assert run(test)
+
+
+@pytest.mark.parametrize("how", ["return", "clear"])
+def test_an_answer_asked_for_an_older_since_is_never_shown(how):
+    """The tab is left and come back to, or Clear is pressed, while an ask is still out: its answer counts from the old
+    time, so it is dropped and the page asks again, instead of listing under "Done since <now>" what finished before."""
+    async def test(stub, page):
+        stub.inbox_delay = 0.6
+        await until(page, "inboxDoneBusy === false")
+        await page.eval("inboxDoneAt = -Infinity; inboxFetchDone(); true")
+        assert await page.eval("inboxDoneBusy"), "an ask is out"
+        old = await page.eval("inboxSince")
+        if how == "return":
+            await page.eval("Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});"
+                            "document.dispatchEvent(new Event('visibilitychange'));"
+                            "Object.defineProperty(document, 'hidden', {configurable: true, get: () => false});"
+                            "document.dispatchEvent(new Event('visibilitychange')); true")
+        else:
+            await page.eval("document.getElementById('ib-clear').click(); true")
+        since = await page.eval("inboxSince")
+        assert since != old
+        shown = set()
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            shown.add(await page.eval("inboxDone ? (inboxDone.since === undefined ? 'none' : inboxDone.since) : null"))
+            await asyncio.sleep(0.02)
+        assert old not in shown and since in shown, (old, since, shown)
+        return True
+    now = time.time()
+    assert run(test, done=[{"session": "s0-shop", "machine": "", "source": "session", "turns": 3, "first_at": now - 900, "last_at": now - 60}])
 
 
 def test_every_count_is_of_items():

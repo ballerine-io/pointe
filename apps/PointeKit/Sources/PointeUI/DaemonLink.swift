@@ -106,7 +106,7 @@ struct DaemonLink: Hashable, Sendable {
 
     /// One session for the call and its requests. The phone's trusts exactly the paired certificate; the Mac's keeps
     /// nothing (no cookie jar, no cache) and talks to loopback only.
-    func session(onOpen: @escaping @Sendable () -> Void) -> URLSession {
+    func session(onOpen: @escaping @Sendable (_ socket: Int) -> Void) -> URLSession {
         switch kind {
         case .phone(let pairing):
             let delegate = PinnedDelegate(fingerprint: pairing.fingerprint)
@@ -153,10 +153,10 @@ struct DaemonLink: Hashable, Sendable {
 
 /// Tells the call its socket opened. The Mac's link has no certificate to pin: it is loopback.
 final class OpenDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
-    private let onOpen: @Sendable () -> Void
-    init(onOpen: @escaping @Sendable () -> Void) { self.onOpen = onOpen }
+    private let onOpen: @Sendable (_ socket: Int) -> Void
+    init(onOpen: @escaping @Sendable (_ socket: Int) -> Void) { self.onOpen = onOpen }
 
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
-        onOpen()
+        onOpen(webSocketTask.taskIdentifier)
     }
 }

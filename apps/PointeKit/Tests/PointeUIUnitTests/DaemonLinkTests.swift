@@ -65,7 +65,7 @@ final class DaemonLinkTests: XCTestCase {
         XCTAssertNil(r.value(forHTTPHeaderField: "Cookie"))
         XCTAssertNil(r.value(forHTTPHeaderField: LocalProof.header))
         XCTAssertNotEqual(r.url?.scheme, "http")
-        let api = API(link: link, session: link.session(onOpen: {}))
+        let api = API(link: link, session: link.session(onOpen: { _ in }))
         do {
             _ = try await api.status()
             XCTFail("no endpoint: nothing to ask")
@@ -87,7 +87,7 @@ final class DaemonLinkTests: XCTestCase {
         // the discard port: nothing answers HTTP there
         let link = DaemonLink(local: LocalDaemon(endpoint: { DaemonEndpoint(port: 9, credential: .pageKey("made-up", token: "made-up")) }, lost: { flag.lost = true }))
         do {
-            _ = try await API(link: link, session: link.session(onOpen: {})).status()
+            _ = try await API(link: link, session: link.session(onOpen: { _ in })).status()
             XCTFail("nothing listens there")
         } catch {
             XCTAssertTrue(flag.lost)

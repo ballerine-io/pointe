@@ -31,9 +31,19 @@ SHEET = """(() => ({line: document.getElementById('pref-keys-line').textContent,
     buttons: [...r.querySelectorAll('button')].map(b => b.textContent)}))}))()"""
 
 
-def _run(status, script):
+class LateSetupMac(StubMac):
+    """Use this setup answered late, as a Mac that is slow to answer it: the answer lands after the next click."""
+
+    async def _post(self, request):
+        answer = await super()._post(request)
+        if request.path == "/voice/setup":
+            await asyncio.sleep(0.8)
+        return answer
+
+
+def _run(status, script, mac=StubMac):
     async def run():
-        stub = await StubMac().start()
+        stub = await mac().start()
         stub.status = status
         try:
             async with Browser() as browser:
@@ -58,8 +68,10 @@ def test_a_refused_key_reads_refused_in_the_accent_and_offers_to_fix_it():
     assert by["Soniox"]["button"] == "Replace…" and by["OpenAI"]["button"] == "Add…", rows
 
 
-def test_a_key_or_setup_change_during_a_call_asks_first_and_only_then_says_the_call_may_end():
-    """Add key and Use this setup restart Pointe, which ends a live call: the page ended it with no question."""
+@pytest.mark.parametrize("mac", [StubMac, LateSetupMac], ids=["prompt", "late"])
+def test_a_key_or_setup_change_during_a_call_asks_first_and_only_then_says_the_call_may_end(mac):
+    """Add key and Use this setup restart Pointe, which ends a live call: the page ended it with no question. A setup's
+    answer that lands after a key's question leaves the question on screen."""
     async def script(stub, page):
         await page.eval("[...document.querySelectorAll('#pref-setups .r')][1].querySelector('button').click(); true")
         asked = await until(page, f"(s => s.setups[1].note.includes('ends the call') && s)({SHEET})")
@@ -69,10 +81,12 @@ def test_a_key_or_setup_change_during_a_call_asks_first_and_only_then_says_the_c
         setup = await stub.posted("/voice/setup", 1)
         await page.eval("[...document.querySelectorAll('#pref-keys .r')].find(r => r.textContent.startsWith('Soniox')).querySelector('button').click(); true")
         asked_key = await until(page, f"(s => s.line.includes('ends the call') && s)({SHEET})")
+        await until(page, f"{SHEET}.setups[1].note === ''")  # the setup's answer has landed: it clears its own line
+        asked_key = await page.eval(SHEET)
         await page.eval("[...document.querySelectorAll('#pref-keys .r')].find(r => r.textContent.startsWith('Soniox')).querySelector('button').click(); true")
         key = await stub.posted("/voice/key", 1)
         return asked, before, setup, asked_key, key
-    asked, before, setup, asked_key, key = _run({**fixture(sessions=2, connected=True), "keys": KEYS}, script)
+    asked, before, setup, asked_key, key = _run({**fixture(sessions=2, connected=True), "keys": KEYS}, script, mac)
     assert asked["setups"][1] == {"note": "This ends the call. Continue?", "buttons": ["Continue"]}, asked
     assert "/voice/setup" not in before, before
     assert setup == [{"id": "voice-local", "during_call": True}], setup

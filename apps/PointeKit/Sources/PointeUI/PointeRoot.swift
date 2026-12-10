@@ -201,7 +201,7 @@ public struct PointeRoot: View {
     /// The new Mac answers its status with the new key, over a connection pinned to its certificate: nil, or why not.
     private static func answers(_ pairing: Pairing) async -> ConnectionProblem? {
         let link = DaemonLink(pairing)
-        let session = link.session(onOpen: {})
+        let session = link.session(onOpen: { _ in })
         defer { session.finishTasksAndInvalidate() }
         do {
             let (_, response) = try await session.data(for: link.request("voice/status"))

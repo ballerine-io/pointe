@@ -402,6 +402,12 @@ final class ClockTests: XCTestCase {
         XCTAssertEqual(BriefingCopy.heading(at: t, since: "since 9:00", scheduled: true, twelveHour: false), "Mon 14:02 · since 9:00 · scheduled")
         XCTAssertEqual(NightShiftSheet.when(t, twelveHour: true), "Mon 7 Dec 2:02 PM")
         XCTAssertEqual(NightShiftSheet.when(t, twelveHour: false), "Mon 7 Dec 14:02")
+        #if os(macOS)
+        XCTAssertEqual(MacSession.doneTitle(since: t, now: monday, twelveHour: true), "Done since 2:02 PM")
+        XCTAssertEqual(MacSession.doneTitle(since: t, now: monday, twelveHour: false), "Done since 14:02")
+        XCTAssertEqual(MacSession.doneTitle(since: t, now: later, twelveHour: true), "Done since Mon 2:02 PM", "the Mac menu")
+        XCTAssertEqual(MacSession.doneTitle(since: t, now: later, twelveHour: false), "Done since Mon 14:02")
+        #endif
     }
 
     func testTheDevicesChoiceIsReadFromItsHourCycle() {

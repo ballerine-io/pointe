@@ -192,7 +192,8 @@ def test_a_name_whose_connector_is_down_says_so_with_the_connector_hint(state, m
     assert seen == ["127.0.0.1", NAME], "the listener first, then the route"
     assert found["ok"] is False
     assert found["said"] == f"{NAME} does not reach this Mac."
-    assert found["fix"] == phone_check.HINTS["name"] and "colima start" in found["fix"] and "connector" in found["fix"]
+    assert found["fix"] == phone_check.HINTS["name"] and "connector" in found["fix"]
+    assert "colima" not in found["fix"].lower(), "the card's line: Colima is for How to fix"
     assert found["help"].startswith("https://github.com/ballerine-io/pointe/blob/main/docs/")
 
 
@@ -397,6 +398,16 @@ def test_the_phone_and_the_mac_say_each_routes_hint_and_name_in_the_same_words()
         assert app[f"{kind}Hint"] == phone_check.HINTS[kind], kind
         assert app[f"{kind}Label"] == phone_check.LABELS[kind], kind
         assert app[f"{kind}Help"] == phone_check.HELP[kind], kind
+
+
+def test_the_colima_line_is_how_to_fixs_not_the_cards_in_the_same_words_on_both_sides():
+    """The pairing problem card told everyone on a name route "With Docker or Colima it stops after a restart: run
+    `colima start`", a line only for those who run the connector that way. The card and the pairing check say the
+    hint; How to fix (the iPhone's sheet) and `pointe doctor` on a Mac add the Colima line."""
+    app = _swift("RouteCopy")
+    assert "colima" not in phone_check.HINTS["name"].lower() and "colima" not in app["nameHint"].lower()
+    assert phone_check.MORE == {"name": "With Docker or Colima the connector stops after a restart: run `colima start`."}
+    assert app["nameMore"] == phone_check.MORE["name"]
 
 
 def test_the_phone_the_page_and_doctor_name_each_link_state_in_the_same_words():

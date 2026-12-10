@@ -19,12 +19,12 @@ final class JoinLiveTests: XCTestCase {
         // The pin: the same key with another certificate's fingerprint reaches nothing.
         let other = DaemonLink(Pairing(host: pairing.host, port: pairing.port, fingerprint: String(repeating: "0", count: 64), key: pairing.key))
         do {
-            _ = try await API(link: other, session: other.session(onOpen: {})).status()
+            _ = try await API(link: other, session: other.session(onOpen: { _ in })).status()
             XCTFail("a listener whose certificate is not the paired one answered")
         } catch {}
 
         let daemon = DaemonLink(pairing)
-        let api = API(link: daemon, session: daemon.session(onOpen: {}))
+        let api = API(link: daemon, session: daemon.session(onOpen: { _ in }))
         let status = try await api.status()
         XCTAssertNil(daemon.problem(version: status), "the hub and this app speak the same protocol")
         let session = try XCTUnwrap(status.sessions.first { $0.name == name }, "the node's session is in the phone's status")

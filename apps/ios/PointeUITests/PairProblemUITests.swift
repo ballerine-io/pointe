@@ -47,7 +47,8 @@ final class PairProblemUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["problemDetail"].label, "This phone can't look up \(host).")
         XCTAssertEqual(app.staticTexts["problemTried"].label,
                        "Tried \(host):7443 · a name you route yourself (Twingate, a VPN or a tunnel)")
-        XCTAssertTrue(app.staticTexts["problemFix"].label.contains("run colima start"), app.staticTexts["problemFix"].label)
+        XCTAssertTrue(app.staticTexts["problemFix"].label.contains("connector on the Mac"), app.staticTexts["problemFix"].label)
+        XCTAssertFalse(app.staticTexts["problemFix"].label.contains("olima"), "Colima is How to fix's: \(app.staticTexts["problemFix"].label)")
         for id in ["problemTryAgain", "problemPairAgain", "problemHowToFix"] { XCTAssertTrue(app.buttons[id].isHittable, id) }
         XCTAssertFalse(app.buttons["Hang up"].exists, "no call: no Hang up, dimmed or not, beside Try again")
         shot(app, "1-cant-find-your-mac")
@@ -58,6 +59,7 @@ final class PairProblemUITests: XCTestCase {
         app.buttons["problemHowToFix"].tap()
         XCTAssertTrue(app.staticTexts["helpFix"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["helpFix"].label.contains("connector on the Mac"))
+        XCTAssertTrue(app.staticTexts["helpRouteMore"].label.contains("run colima start"), "the Colima line, here only")
         XCTAssertTrue(app.buttons["helpGuide"].exists || app.links["helpGuide"].exists, "the guide for this route")
         shot(app, "2-how-to-fix")
         app.buttons["helpClose"].tap()

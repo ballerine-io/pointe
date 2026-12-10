@@ -8,7 +8,7 @@ final class LinkMachineTests: XCTestCase {
     private func live(token: String? = "tok") -> LinkMachine {
         var m = LinkMachine()
         m.start()
-        m.opened()
+        m.dialOpened()
         if let token { m.answered(token: token) }
         return m
     }
@@ -17,7 +17,7 @@ final class LinkMachineTests: XCTestCase {
         var m = LinkMachine()
         m.start()
         XCTAssertEqual(m.state, .connecting)
-        m.opened()
+        m.dialOpened()
         m.answered(token: "tok")
         XCTAssertEqual(m.state, .live)
         let next = m.dropped(code: 1006, http: nil, reason: "", place: "mac:7443", random: 1)
@@ -32,7 +32,7 @@ final class LinkMachineTests: XCTestCase {
     func testARedialThatMeetsTheMacsHeldCallKeepsTryingInsteadOfEndingAsBusy() {
         var m = live()
         _ = m.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 0)
-        m.opened()  // the redial's socket opened...
+        m.dialOpened()  // the redial's socket opened...
         let next = m.dropped(code: 4409, http: 101, reason: "a call is already up", place: "h:1", random: 0)  // ...and was turned away
         XCTAssertEqual(m.state, .reconnecting)
         XCTAssertNil(m.problem)
@@ -42,7 +42,7 @@ final class LinkMachineTests: XCTestCase {
     func testConnectOnAMacWhereAnotherCallIsUpSaysSo() {
         var m = LinkMachine()
         m.start()
-        m.opened()
+        m.dialOpened()
         XCTAssertEqual(m.dropped(code: 4409, http: 101, reason: "", place: "h:1", random: 0), .stop)
         XCTAssertEqual(m.problem, ConnectCopy.busy)
         XCTAssertEqual(m.state, .off)
@@ -94,7 +94,7 @@ final class LinkMachineTests: XCTestCase {
         var r = live()
         r.giveUpAfter = 120
         XCTAssertEqual(r.quiet(random: 1, at: 0), .dial(after: 0.25))
-        r.opened()
+        r.dialOpened()
         r.answered(token: "tok")
         _ = r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1, at: 200)
         XCTAssertEqual(r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1, at: 310), .dial(after: 0.5),
@@ -131,7 +131,7 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertTrue(page.contains("unanswered: secs => `Pointe did not answer in ${secs} s`"))
         var m = LinkMachine()
         m.start()
-        m.opened()
+        m.dialOpened()
         XCTAssertEqual(m.dialTimedOut(place: "mac:7443", random: 0), .stop)
         XCTAssertEqual(m.problem, ConnectCopy.unanswered, "it opened: the address is right, Pointe did not answer")
         XCTAssertEqual(m.state, .off)
@@ -143,12 +143,12 @@ final class LinkMachineTests: XCTestCase {
     func testTheCallIsLiveOnlyOnceTheMacAnswered() {
         var m = LinkMachine()
         m.start()
-        m.opened()
+        m.dialOpened()
         XCTAssertEqual(m.state, .connecting, "open is not live")
         m.answered(token: "tok")
         XCTAssertEqual(m.state, .live)
         _ = m.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 0)
-        m.opened()
+        m.dialOpened()
         XCTAssertEqual(m.state, .reconnecting, "a redial's socket open: the Mac has not taken the call back yet")
         XCTAssertEqual(m.quiet(random: 0), .none, "not live: the dial's own timer covers it")
         m.answered(token: "tok")
@@ -163,14 +163,14 @@ final class LinkMachineTests: XCTestCase {
         var r = live()
         r.giveUpAfter = LinkMachine.phoneGivesUpAfter
         XCTAssertNotEqual(r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 0), .stop, "a drop is redialled")
-        r.opened()
+        r.dialOpened()
         XCTAssertEqual(r.dropped(code: 4500, http: 101, reason: why, place: "h:1", random: 0), .stop)
         XCTAssertEqual(r.problem, ConnectCopy.failed(why))
         XCTAssertEqual(r.state, .off)
         XCTAssertNil(r.token)
         var first = LinkMachine()
         first.start()
-        first.opened()
+        first.dialOpened()
         XCTAssertEqual(first.dropped(code: 4500, http: 101, reason: why, place: "h:1", random: 0), .stop)
         XCTAssertEqual(first.problem, ConnectCopy.failed(why))
         let page = try Repo.text("pointe/ui.html")
@@ -197,7 +197,7 @@ final class LinkMachineTests: XCTestCase {
             if case .dial(let after) = m.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1) { waits.append(after) }
         }
         XCTAssertEqual(waits, [0.25, 0.5, 1, 2, 4, 8, 8])
-        m.opened()
+        m.dialOpened()
         m.answered(token: "tok")
         XCTAssertEqual(m.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1), .dial(after: 0.25))
     }
@@ -212,6 +212,45 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertEqual(l.networkChanged(), .dial(after: 0))
         var off = LinkMachine()
         XCTAssertEqual(off.networkChanged(), .none, "no call, nothing to move")
+    }
+
+    /// Try again right after a hang-up: the hung-up dial's socket opened after the new dial went out and counted as the
+    /// new one's. On a phone the new dial, which never opened, then timed out as "Pointe did not answer" instead of
+    /// asking about the Mac's address. Only the dial's own socket opens it.
+    func testALateOpenOfAnEarlierDialsSocketIsNotTheNewDials() {
+        var m = LinkMachine()
+        m.start()
+        m.dialling(socket: 1)
+        m.hungUp()
+        m.start()
+        m.dialling(socket: 2)
+        XCTAssertFalse(m.opened(socket: 1), "the hung-up dial's socket, late")
+        XCTAssertEqual(m.dialTimedOut(place: "mac:7443", random: 0), .stop)
+        XCTAssertEqual(m.problem, Surface.isMac ? ConnectCopy.unanswered : ConnectCopy.unreachable("mac:7443"),
+                       "a phone's socket that never opened: the Mac's address is the question")
+        var own = LinkMachine()
+        own.start()
+        own.dialling(socket: 3)
+        XCTAssertTrue(own.opened(socket: 3))
+        XCTAssertEqual(own.dialTimedOut(place: "mac:7443", random: 0), .stop)
+        XCTAssertEqual(own.problem, ConnectCopy.unanswered, "its own socket opened: Pointe did not answer")
+    }
+
+    /// Back from the background, a redial still waiting for the Mac's answer was dialled again: its socket closed, its
+    /// 15 s started over, and the call the Mac was building for it was thrown away. A dropped call waiting for its
+    /// redial, or a socket still opening (it may have died in the background), is dialled at once.
+    func testComingBackDialsADroppedCallButNotARedialTheMacIsAnswering() {
+        var m = live()
+        XCTAssertFalse(m.dialsOnResume, "live")
+        _ = m.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 0)
+        XCTAssertTrue(m.dialsOnResume, "dropped, its redial not out yet")
+        m.dialling(socket: 2)
+        XCTAssertTrue(m.dialsOnResume, "its socket still opening")
+        m.opened(socket: 2)
+        XCTAssertFalse(m.dialsOnResume, "open, waiting for the Mac to answer")
+        _ = m.dialTimedOut(place: "h:1", random: 0)
+        XCTAssertTrue(m.dialsOnResume, "the Mac did not answer in time: dialled again")
+        XCTAssertFalse(LinkMachine().dialsOnResume, "no call")
     }
 
     func testHangingUpForgetsTheCall() {
@@ -324,5 +363,13 @@ final class LinkMachineTests: XCTestCase {
         _ = first.check(listening: true, speaking: true, at: 0)
         XCTAssertEqual(first.check(listening: true, speaking: true, at: 2.5), .none, "the first restart waits too")
         XCTAssertEqual(first.check(listening: true, speaking: false, at: 5), .restart)
+    }
+}
+
+private extension LinkMachine {
+    /// A dial went out and its own socket opened.
+    mutating func dialOpened() {
+        dialling(socket: 7)
+        opened(socket: 7)
     }
 }

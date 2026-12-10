@@ -226,7 +226,7 @@ final class StandaloneSessions: @unchecked Sendable {
     func session(_ link: DaemonLink) -> URLSession {
         lock.withLock {
             if let kept = byLink[link] { return kept }
-            let made = link.session(onOpen: {})
+            let made = link.session(onOpen: { _ in })
             byLink[link] = made
             return made
         }

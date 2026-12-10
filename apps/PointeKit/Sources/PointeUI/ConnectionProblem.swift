@@ -32,6 +32,14 @@ enum PhoneRoute: String, Equatable, Sendable {
         }
     }
 
+    /// The route's further fix, for those it fits: How to fix shows it under the hint; the card does not.
+    var more: String? {
+        switch self {
+        case .name: RouteCopy.nameMore
+        case .wifi, .tailscale: nil
+        }
+    }
+
     var help: URL {
         let link: String = switch self {
         case .wifi: RouteCopy.wifiHelp
@@ -48,7 +56,8 @@ enum RouteCopy {
     static let wifiLabel = "Wi-Fi"
     static let tailscaleLabel = "Tailscale"
     static let nameLabel = "a name you route yourself (Twingate, a VPN or a tunnel)"
-    static let nameHint = "Is your VPN app on, on both devices? Is the connector on the Mac running? With Docker or Colima it stops after a restart: run `colima start`."
+    static let nameHint = "Is your VPN app on, on both devices? Is the connector on the Mac running?"
+    static let nameMore = "With Docker or Colima the connector stops after a restart: run `colima start`."
     static let tailscaleHint = "Is Tailscale connected on both?"
     static let wifiHint = "Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both."
     static let wifiHelp = "https://github.com/ballerine-io/pointe/blob/main/docs/phone/wifi.md#when-it-stops-working"
