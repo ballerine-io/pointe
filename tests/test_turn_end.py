@@ -72,8 +72,9 @@ def _session(tmp_path, history=(), harness="claude-code"):
     return Session(id="cc", name="billing", cwd=str(tmp_path), pid=1, transcript=str(path), harness=harness), path
 
 
-async def _follow(s, path, steps, settle_after=0.0):
-    """Writes the steps (an entry, or a number: seconds to wait) and returns every feed line and each turn end."""
+async def _follow(s, path, steps, settle_after=0.0, until=None):
+    """Writes the steps (an entry, or a number: seconds to wait) and returns every feed line and each turn end. With
+    `until(fed, ends)`, waits for it to hold before the settle: a busy machine can wake the follower late."""
     fed, ends = [], []
 
     async def feed(_s, text, respond):
@@ -89,6 +90,9 @@ async def _follow(s, path, steps, settle_after=0.0):
             f.write(json.dumps(step) + "\n")
             f.flush()
             await asyncio.sleep(0.02)
+    deadline = time.monotonic() + 10
+    while until and not until(fed, ends) and time.monotonic() < deadline:
+        await asyncio.sleep(0.05)
     await asyncio.sleep(0.5 + settle_after)
     task.cancel()
     await asyncio.gather(task, return_exceptions=True)
@@ -234,7 +238,7 @@ def test_with_no_turn_duration_a_slow_stop_hook_continuation_is_not_reported_ear
     s, path = _session(tmp_path)
     steps = [user("go"), end("m1", "Docs updated."), feedback("update the changelog"), 0.8,
              end("m2", "Changelog updated.")]
-    fed, ends = asyncio.run(_follow(s, path, steps, settle_after=0.4))
+    fed, ends = asyncio.run(_follow(s, path, steps, settle_after=0.4, until=lambda fed, ends: ends))
     [report] = _finished(fed)
     assert report.endswith("Changelog updated.") and "Docs updated." not in report and len(ends) == 1
 
