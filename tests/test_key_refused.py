@@ -180,7 +180,7 @@ def test_the_setups_list_offers_soniox_and_openai_first_when_anthropic_was_refus
     monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-anthropic")
     monkeypatch.setenv("SONIOX_API_KEY", "synthetic-soniox")
     monkeypatch.setattr(d, "_keys_cache", None)
-    assert d._keys_status()["setups"][0]["id"] == "free"
+    assert d._keys_status()["setups"][0]["id"] == "two"  # both keys work: their own setup
     vendors.note_refused("anthropic")
     monkeypatch.setattr(d, "_keys_cache", None)
     got = d._keys_status()
@@ -363,3 +363,19 @@ def test_settings_stop_saying_refused_once_a_check_in_another_process_forgets_it
     assert d._keys_status()["keys"]["anthropic"] != "refused"
     vendors.note_refused("anthropic")
     assert d._keys_status()["keys"]["anthropic"] == "refused"
+
+
+def test_a_chosen_setup_leads_the_list_not_the_recommended_one(d, monkeypatch, tmp_path):
+    """The recommendation led the page's and the apps' list even when a setup was chosen, above the one in use."""
+    import setups
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
+    for env in vendors.KEY_ENVS:
+        monkeypatch.delenv(env, raising=False)
+    for env in ("SONIOX_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.setenv(env, "synthetic")
+    setups.choose("soniox-openai")
+    monkeypatch.setattr(d, "_keys_cache", None)
+    got = d._keys_status()
+    assert got["setups"][0]["id"] == "soniox-openai" and got["recommended"] == "two"

@@ -4494,7 +4494,7 @@ def _keys_status() -> dict:
         present = {v for v in vendors.KEYS if vendors.has(v)}
         gone = set(vendors.refused())
         first = setups.recommended(present, gone)
-        rows.sort(key=lambda row: row["id"] != first)  # the one to offer first leads every list
+        rows.sort(key=lambda row: (row["id"] != (chosen.id if chosen else first), row["id"] != first))  # in use, then offered
         found = vendors.key_status(present, vendors.voice_local(), chosen, gone)
         try:
             s = setup()
