@@ -19,6 +19,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import sys
 import time
 from dataclasses import dataclass, field
@@ -352,15 +353,20 @@ def _write_refused(found: dict[str, float]) -> None:
         logger.info(f"the refused keys could not be written: {type(e).__name__}")
 
 
+_REFUSED_LOCK = threading.Lock()  # a read, then a write: the doctor checks several keys side by side
+
+
 def note_refused(vendor: str) -> None:
-    if vendor in KEYS and vendor not in (found := refused()):
-        _write_refused({**found, vendor: time.time()})
+    with _REFUSED_LOCK:
+        if vendor in KEYS and vendor not in (found := refused()):
+            _write_refused({**found, vendor: time.time()})
 
 
 def clear_refused(vendor: str) -> None:
-    if vendor in (found := refused()):
-        found.pop(vendor)
-        _write_refused(found)
+    with _REFUSED_LOCK:
+        if vendor in (found := refused()):
+            found.pop(vendor)
+            _write_refused(found)
 
 
 def _working_first(choices: list[str], env: str) -> str:
