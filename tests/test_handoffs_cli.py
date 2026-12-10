@@ -39,7 +39,7 @@ def test_an_agents_shell_is_refused_before_anything_is_asked(asked, monkeypatch,
     monkeypatch.setattr(handoffs_cli, "_typed", lambda: False)
     assert handoffs_cli.main(["when", "billing", "--tell-me"]) == 1
     assert asked == []
-    assert "not a terminal" in capsys.readouterr().err
+    assert "needs a terminal" in capsys.readouterr().err
 
 
 def test_from_a_terminal_it_proposes_and_says_where_to_confirm(asked, monkeypatch, capsys):
@@ -50,7 +50,8 @@ def test_from_a_terminal_it_proposes_and_says_where_to_confirm(asked, monkeypatc
     assert "Confirm it on a Pointe screen" in out
 
 
-@pytest.mark.parametrize("argv", [["when"], ["when", "billing"], ["when", "--tell-me"], ["when", "billing", "--send", "docs"]])
+@pytest.mark.parametrize("argv", [["when"], ["when", "--tell-me"], ["when", "billing", "--send", "docs"], ["watch", "stop"],
+                                  ["watch", "billing", "--send", "docs"]])
 def test_usage(asked, monkeypatch, argv):
     monkeypatch.setattr(handoffs_cli, "_typed", lambda: True)
     assert handoffs_cli.main(argv) == 2 and asked == []
@@ -59,8 +60,8 @@ def test_usage(asked, monkeypatch, argv):
 def test_the_list(asked, capsys):
     assert handoffs_cli.main(["handoffs"]) == 0
     out = capsys.readouterr().out
-    assert "Armed" in out and '"billing": tell me' in out and '"docs"' in out and '"shop" finished' in out
-    assert '"shop" (started 14:02): tell me' in out and "approve" not in out  # a terminal: Pointe's own names only
+    assert "Watching" in out and '"billing": since' in out and '"docs"' in out and '"shop" finished' in out
+    assert '"shop" (started 14:02): since' in out and "approve" not in out  # a terminal: Pointe's own names only
 
 
 def test_cancel_is_refused_without_a_terminal_too(asked, monkeypatch, capsys):
@@ -68,7 +69,7 @@ def test_cancel_is_refused_without_a_terminal_too(asked, monkeypatch, capsys):
     from a screen leaves an inbox item besides (tests/test_handoffs_api.py)."""
     monkeypatch.setattr(handoffs_cli, "_typed", lambda: False)
     assert handoffs_cli.main(["handoffs", "cancel", "billing"]) == 1
-    assert asked == [] and "not a terminal" in capsys.readouterr().err
+    assert asked == [] and "needs a terminal" in capsys.readouterr().err
 
 
 def test_cancel_from_a_terminal(asked, monkeypatch):
@@ -88,4 +89,60 @@ def test_a_name_with_an_escape_is_never_written_raw_to_the_terminal(monkeypatch,
 def test_it_runs_on_the_systems_python_with_the_standard_library_only():
     got = subprocess.run([sys.executable, "-I", str(ROOT / "pointe" / "handoffs_cli.py"), "when"], capture_output=True,
                          text=True, timeout=30)
-    assert got.returncode == 2 and "usage" in got.stderr
+    assert got.returncode == 2 and "usage" in got.stderr and "pointe watch" in got.stderr
+
+
+def test_watch_proposes_and_says_where_to_confirm(asked, monkeypatch, capsys):
+    """One name for the feature: `pointe watch <session>` (the flag `pointe when` needed is gone)."""
+    monkeypatch.setattr(handoffs_cli, "_typed", lambda: True)
+    assert handoffs_cli.main(["watch", "billing", "codex"]) == 0
+    assert asked == [("/voice/handoffs/tell", {"session": "billing codex"})]
+    said = capsys.readouterr()
+    assert "Confirm it on a Pointe screen" in said.out and said.err == ""
+
+
+def test_watch_list_says_what_each_part_is_and_never_armed(asked, capsys):
+    for argv in (["watch", "list"], ["watch"]):
+        assert handoffs_cli.main(argv) == 0
+        out = capsys.readouterr().out
+        assert "Armed" not in out and "armed" not in out, out
+        lines = out.splitlines()
+        assert lines[0].startswith("Watching: Pointe tells you when"), out
+        assert '  "billing": since ' in out and '"shop" (started 14:02): since ' in out, out
+        assert any(line.startswith("Waiting for you to confirm on a screen") for line in lines), out
+        assert any(line.startswith("Told you") for line in lines) and '"shop" finished' in out, out
+
+
+def test_watch_stop_stops_from_a_terminal_only(asked, monkeypatch, capsys):
+    monkeypatch.setattr(handoffs_cli, "_typed", lambda: False)
+    assert handoffs_cli.main(["watch", "stop", "billing"]) == 1 and asked == []
+    monkeypatch.setattr(handoffs_cli, "_typed", lambda: True)
+    assert handoffs_cli.main(["watch", "stop", "billing"]) == 0
+    assert asked == [("/voice/handoffs/cancel", {"session": "billing"})]
+
+
+@pytest.mark.parametrize("argv, new", [(["when", "billing", "--tell-me"], "pointe watch billing"),
+                                       (["when", "billing"], "pointe watch billing"),
+                                       (["handoffs"], "pointe watch list"),
+                                       (["handoffs", "cancel", "billing"], "pointe watch stop billing")])
+def test_the_old_names_still_work_and_say_the_new_one_once(asked, monkeypatch, capsys, argv, new):
+    monkeypatch.setattr(handoffs_cli, "_typed", lambda: True)
+    assert handoffs_cli.main(argv) == 0
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and f"is now {new}" in err, err
+
+
+def test_a_refusal_without_a_terminal_says_what_to_do_in_plain_words(asked, monkeypatch, capsys):
+    monkeypatch.setattr(handoffs_cli, "_typed", lambda: False)
+    handoffs_cli.main(["watch", "billing"])
+    err = capsys.readouterr().err
+    assert "speed bump" not in err and "proof" not in err, err
+    assert "Type it in a terminal yourself, or use the page, the Mac app or your voice." in err, err
+
+
+def test_one_spelling_of_stopped(monkeypatch, capsys):
+    monkeypatch.setattr(handoffs_cli, "_typed", lambda: True)
+    monkeypatch.setattr(handoffs_cli, "_ask", lambda route, body=None: (None, "Pointe did not answer."))
+    assert handoffs_cli.main(["watch", "stop", "billing"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("Not stopped.") and "cancel" not in err.lower(), err

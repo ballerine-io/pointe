@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|when|handoffs|memory|log|context|pair|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|service|update|uninstall [args]
+# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|since|watch|memory|log|context|pair|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|service|update|uninstall [args]
 unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
@@ -22,10 +22,11 @@ usage() {
     footprint) echo "pointe footprint: every file and hook Pointe placed outside its folder, and every host it reached since it started." ;;
     status)    echo "pointe status: whether Pointe is running, and its address." ;;
     inbox)     echo "pointe inbox [--since HH:MM]: what needs you, which sessions are working, and which finished since a time (the last 8 hours)." ;;
-    when)      echo "pointe when <session> --tell-me: ask Pointe to tell you when a session finishes, stops with an error, or gets stuck. From a terminal only, and you confirm it on a Pointe screen." ;;
-    handoffs)  echo "pointe handoffs [cancel <session>]: what Pointe is watching for you, what waits for a screen, and what it told you." ;;
+    watch)     echo "pointe watch <session> | watch list | watch stop <session>: Pointe tells you when a session finishes, stops with an error, or gets stuck. From a terminal only, and you confirm a watch on a Pointe screen. list (or no word) shows what Pointe watches, what waits for a screen, and what it told you." ;;
+    when)      echo "pointe when <session>: the old name of pointe watch <session>, and still works." ;;
+    handoffs)  echo "pointe handoffs [cancel <session>]: the old name of pointe watch list (and pointe watch stop <session>), and still works." ;;
     approve)   echo "pointe approve <n>: approve request n of the list pointe inbox showed last, if it has not changed since." ;;
-    since)     echo "pointe since: what happened since you last spoke with Pointe, your open loops and what is armed, built from its records." ;;
+    since)     echo "pointe since: since you were last here (your last call, or your last look at a Pointe screen): what you sent and approved, what your sessions did, your open loops and what Pointe watches, built from its records. For another time: pointe inbox --since HH:MM." ;;
     deny)      echo "pointe deny <n>: deny request n of the list pointe inbox showed last, if it has not changed since." ;;
     memory)    echo "pointe memory [--json] | why <id> | add \"<text>\" [--focus today|week | --goal] | forget <id> | pause | export <file>: the lines Pointe keeps in your own words. add only proposes: confirm it on a Pointe screen. Writes need a terminal." ;;
     log)       echo "pointe log: the last lines of what Pointe heard, said and did." ;;
@@ -150,7 +151,7 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
   apps)    exec "$BIN/pointe-apps" "$@" ;;       # the iPhone and Mac apps, built from source: doctor, mac, ios
   auto-join) exec "$PY" -I "$BIN/../pointe/auto_join.py" "$@" ;;  # standard library only: a pref, set through a running Pointe
   inbox|approve|deny|since) exec "$PY" -I "$BIN/../pointe/inbox_cli.py" "$cmd" "$@" ;;  # standard library only: through a running Pointe
-  when|handoffs) exec "$PY" -I "$BIN/../pointe/handoffs_cli.py" "$cmd" "$@" ;;  # the same; a proposal until a screen confirms it
+  watch|when|handoffs) exec "$PY" -I "$BIN/../pointe/handoffs_cli.py" "$cmd" "$@" ;;  # the same; a watch is a proposal until a screen confirms it; when and handoffs are its old names
   alias)   exec "$PY" -I "$BIN/../pointe/shell_alias.py" "$@" ;;  # standard library only: one block in the shell's startup file
   join|leave) # another harness: pointe join opencode. A node runs it in its own small environment (no Pipecat).
            STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
@@ -196,7 +197,8 @@ Start here   pointe doctor          what is ready, and the one thing to fix
              pointe setup           the guided first setup; later, choose which models Pointe uses
              pointe key <vendor>    save a key in the Keychain, checked first
 Inbox        pointe inbox           what needs you, what is working, what finished
-             pointe since           what happened since you last spoke, and your open loops
+             pointe since           what happened since you were last here, and your open loops
+             pointe watch <session> tell you when a session finishes, stops with an error, or gets stuck
              pointe approve <n>     approve request n from pointe inbox (pointe deny <n> denies it)
 Memory       pointe memory          the lines Pointe keeps in your own words, and what waits for a screen
 Sessions     pointe join <agent>    add an OpenCode or Codex session (Claude Code: /pointe:voice)

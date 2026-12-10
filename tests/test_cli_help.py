@@ -14,7 +14,7 @@ import local  # noqa: E402
 
 COMMANDS = ["start", "attach", "open", "talk", "doctor", "footprint", "status", "log", "context", "stop", "restart", "uninstall",
             "hub", "people", "share", "labs", "machine", "machines", "agent", "agents", "mcp", "key", "setup", "join", "leave", "local", "apps",
-            "inbox", "approve", "deny", "memory", "service"]
+            "inbox", "approve", "deny", "memory", "service", "watch", "since"]
 
 
 @pytest.fixture
@@ -138,3 +138,29 @@ def test_a_virtual_env_the_user_has_active_does_not_reach_uv(pointe, tmp_path):
     subprocess.run([str(script), "labs"], env={**env, "VIRTUAL_ENV": str(tmp_path / "their-venv")}, capture_output=True, text=True, timeout=30)
     said = calls.read_text()
     assert "uv VIRTUAL_ENV=unset" in said and "their-venv" not in said, said
+
+
+def test_help_names_watch_and_since_and_the_old_names_say_the_new_one(pointe):
+    script, calls, env = pointe
+    got = subprocess.run([str(script), "help"], env=env, capture_output=True, text=True)
+    assert "pointe watch <session>" in got.stdout and "pointe since" in got.stdout, got.stdout
+    for old, new in (("when", "pointe watch"), ("handoffs", "pointe watch list")):
+        said = subprocess.run([str(script), old, "--help"], env=env, capture_output=True, text=True).stdout
+        assert said.startswith(f"pointe {old}") and new in said and "armed" not in said.lower(), said
+
+
+def test_watch_reaches_the_watch_command(pointe):
+    script, calls, env = pointe
+    subprocess.run([str(script), "watch", "billing"], env=env, capture_output=True, text=True)
+    assert "handoffs_cli.py watch billing" in calls.read_text()
+
+
+def test_no_usage_says_since_you_last_spoke(pointe):
+    """"Since" is the later of the last call's end and the last look at a screen: one title, "since you were last here"."""
+    script, calls, env = pointe
+    for word in ("since", "help"):
+        said = subprocess.run([str(script), word, "--help"] if word != "help" else [str(script), "help"], env=env,
+                              capture_output=True, text=True).stdout
+        assert "last spoke" not in said and "armed" not in said.lower(), said
+    assert "since you were last here" in subprocess.run([str(script), "since", "--help"], env=env, capture_output=True,
+                                                        text=True).stdout

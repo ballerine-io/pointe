@@ -10,7 +10,7 @@ an agent only told Pointe about is answered in its session or on a call.
     pointe inbox [--since HH:MM]
     pointe approve <n>
     pointe deny <n>
-    pointe since          what happened since you last spoke with Pointe (GET /voice/since, since.py)
+    pointe since          what happened since you were last here (GET /voice/since, since.py)
 """
 
 from __future__ import annotations  # run by macOS's own python3 (3.9): no `X | None` at run time
@@ -196,6 +196,10 @@ def main(argv: list[str]) -> int:
         return show(rest)
     if what in ("approve", "deny"):
         return answer("allow" if what == "approve" else "deny", rest)
+    if what == "since" and rest and _since(rest[0], time.time()) is not None:  # a time: the inbox takes one
+        print(f"pointe since takes no time: it starts when you were last here. For what finished since {rest[0]}: "
+              f"pointe inbox --since {rest[0]}", file=sys.stderr)
+        return 2
     if what == "since" and not rest:
         got, why = _ask("/voice/since")
         if got is None:
