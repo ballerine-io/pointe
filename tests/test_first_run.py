@@ -111,6 +111,7 @@ def note(text: str) -> None:
 
 def test_the_page_names_the_refused_key_and_keeps_it_over_what_follows(monkeypatch):
     monkeypatch.setattr(daemon, "_problem", (0.0, ""))
+    monkeypatch.setattr(daemon, "_refusal", (0.0, ""))
     note(REFUSALS["gemini"])
     note("voice: GeminiSTTService#1 can no longer do its job")
     note("ElevenLabsHttpTTSService#0 error: TTS context 1b3e completed with no audio")
@@ -120,6 +121,7 @@ def test_the_page_names_the_refused_key_and_keeps_it_over_what_follows(monkeypat
 
 def test_a_text_model_refusal_reaches_the_page(monkeypatch):
     monkeypatch.setattr(daemon, "_problem", (0.0, ""))
+    monkeypatch.setattr(daemon, "_refusal", (0.0, ""))
     note(vendors.refused_help("anthropic"))
     note("notes on demo-app failed: AuthenticationError")
     assert "anthropic key was refused" in daemon.current_problem()
@@ -127,6 +129,7 @@ def test_a_text_model_refusal_reaches_the_page(monkeypatch):
 
 def test_other_problems_still_show(monkeypatch):
     monkeypatch.setattr(daemon, "_problem", (0.0, ""))
+    monkeypatch.setattr(daemon, "_refusal", (0.0, ""))
     note("notes on demo-app failed: TimeoutError")
     assert daemon.current_problem() == ("The notes on demo-app could not be updated (it took too long): Pointe tries again "
                                         "when the session changes.")  # in words: never the exception's name
@@ -191,6 +194,7 @@ def test_pointe_local_off_stop_and_status_install_nothing(stranger, command):
 
 def test_a_refusal_that_names_no_vendor_keeps_the_one_that_did(monkeypatch):
     monkeypatch.setattr(daemon, "_problem", (0.0, ""))
+    monkeypatch.setattr(daemon, "_refusal", (0.0, ""))
     note(vendors.refused_help("anthropic"))
     note("brain failed: AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': "
          "'authentication_error', 'message': 'Invalid bearer token'}}")
