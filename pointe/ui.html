@@ -3147,6 +3147,8 @@
     elsewhereWhy: 'The call is on the phone or another page. Hang up there to talk here.',
     idleHangup: 'The Mac hung up after 30 minutes of quiet. Press Connect to talk again.',
     failed: why => `The call did not connect${why ? ': ' + why : ''}.`,
+    unanswered: secs => `Pointe did not answer in ${secs} s`,
+    soundStopped: "The browser stopped the call's sound: tap or click the page to start it again.",
     typeToo: 'Or type below · Press Space to turn the mic off', typeLater: 'Or type below once connected',
     // the box folded away (a phone): it opens from the keyboard button. typeLaterTap is the app's line too (ConnectCopy).
     typeTooTap: 'Or tap the keyboard to type', typeLaterTap: 'Once connected, tap the keyboard to type',
@@ -3184,7 +3186,7 @@
           if (call.state === 'live') dropLink();
         });
       });
-      call.ctx = call.ctx || new AudioContext({latencyHint: 'interactive'});
+      if (!call.ctx) { call.ctx = new AudioContext({latencyHint: 'interactive'}); call.ctx.onstatechange = soundFollow; }
       if (!call.player) {
         await call.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([CAPTURE], {type: 'text/javascript'})));
         if (dial !== call.dial) return;
@@ -3209,6 +3211,14 @@
     }
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/voice/call${muteQuery()}`);
     ws.binaryType = 'arraybuffer'; call.ws = ws;
+    // A Mac that took the socket and never answers (or a socket that never opens) left "Connecting…" for ever. The
+    // apps give a dial 10 s; the page 15, since its first answer can wait on the call's ears being built.
+    let unanswered = false;
+    const dialTimer = setTimeout(() => {
+      if (call.ws !== ws || call.state !== 'connecting') return;
+      unanswered = true; pageEvent(`no answer from the Mac in ${DIAL_SECS} s`);
+      try { ws.close(4000); } catch (e) {}
+    }, DIAL_SECS * 1000);
     // Open is not live: the Mac answers the hello once the call can start ({type: 'call'} below), or closes with 4500.
     ws.onopen = () => { call.heard = monoMs(); mediaQuiet(); claimMediaKeys(); pttReset(); showState();
       call.duck.gain.value = 1;  // a duck from the last link never carries over
@@ -3231,6 +3241,7 @@
         if (m.type === 'phase') phaseRemote(m);  // the turn was taken: Thinking… now, not at the next poll
         if (m.type === 'call' && typeof m.resume === 'string') {
           call.token = m.resume; retries = 0; if (m.resumed) pageEvent('back on the same call');
+          clearTimeout(dialTimer);
           if (call.state === 'connecting' && call.ws === ws) { call.state = 'live'; wantCall = true; showState(); }
         }
         return;
@@ -3242,6 +3253,7 @@
       call.player.port.postMessage(out, [out.buffer]);
     };
     ws.onclose = e => {
+      clearTimeout(dialTimer);
       if (call.ws && call.ws !== ws) return;  // an old link closing after the redial started: not this call
       clearInterval(call.alive);
       const was = call.state; call.state = 'off'; call.ws = null; call.player?.port.postMessage('flush'); pttReset();
@@ -3252,7 +3264,8 @@
       else if (was === 'live' || again) keepCallUp();
       // A first dial that never opened: say so here, with the browser's close reason when it gave one. The poll says
       // more (the Mac not answering, the key refused), and the panel shows that first.
-      else if (was === 'connecting') callNote = CONNECT_COPY.failed(e.reason || (e.code && e.code !== 1006 ? `code ${e.code}` : ''));
+      else if (was === 'connecting') callNote = CONNECT_COPY.failed(unanswered ? CONNECT_COPY.unanswered(DIAL_SECS)
+                                                                   : e.reason || (e.code && e.code !== 1006 ? `code ${e.code}` : ''));
       showState();
     };
   }
@@ -3411,6 +3424,7 @@
   function endCall() {  // hung up by the user: a prompt the voice holds goes back to the terminal now
     const resume = call.token;  // the call's token: a page not on the call hangs up only itself
     wantCall = false; clearTimeout(retry); retry = null; callNote = ''; call.token = null; call.dial++;
+    if (pageProblem === CONNECT_COPY.soundStopped) pageProblemUntil = 0;  // no call, no sound to start
     fetch('/voice/hung-up', {method: 'POST', headers: {'content-type': 'application/json'},
                              body: JSON.stringify(resume ? {resume} : {})});
     call.ws?.close(1000); call.state = 'off'; showState();
@@ -3511,6 +3525,23 @@
     retry = setTimeout(() => { retry = null; retries++; pageEvent(`reconnecting, attempt ${retries}`); startCall(true); },
                        1000 * (base / 2 + Math.random() * base / 2));
   }
+  const DIAL_SECS = 15;
+  // The browser can stop the call's AudioContext under it (another app took the audio, a phone call on iOS): no sound
+  // either way while the call looks live. It is started again at once; when the browser wants a gesture first, the
+  // page says so and the next tap or click starts it.
+  function soundFollow() {
+    const ctx = call.ctx, running = !ctx || ctx.state === 'running' || ctx.state === 'closed';
+    if (running) {
+      if (pageProblem === CONNECT_COPY.soundStopped) { pageProblem = ''; pageProblemUntil = 0; showState(); }
+      return;
+    }
+    if (call.state !== 'live' && !wantCall) return;
+    pageEvent(`the call's sound is ${ctx.state}`);
+    ctx.resume().catch(() => {});
+    if (ctx.state !== 'running') { sayProblem(CONNECT_COPY.soundStopped, 3600); showState(); }
+  }
+  for (const ev of ['pointerdown', 'keydown'])
+    document.addEventListener(ev, () => { if (['suspended', 'interrupted'].includes(call.ctx?.state)) call.ctx.resume().catch(() => {}); }, true);
   const micTracks = () => call.stream ? call.stream.getAudioTracks() : [];
   // micError: what the permission and the device list say, re-read every 2 s. micStartError: why the last dial could
   // not start the microphone, kept until the next dial (no permission state shows it).

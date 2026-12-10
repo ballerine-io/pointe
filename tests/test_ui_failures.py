@@ -222,3 +222,44 @@ def test_the_call_is_live_when_the_mac_answers_not_when_the_socket_opens():
     waiting, live = asyncio.run(run())
     assert waiting["state"] == "connecting" and waiting["title"].startswith("Connecting to"), waiting
     assert live["want"], live
+
+
+def test_a_dial_the_mac_never_answers_ends_after_15_s_and_says_so():
+    """"Connecting…" had no end: a Mac that took the socket and never answered left the page dialling for ever."""
+    async def run():
+        stub, browser, page = await _dial(None)
+        try:
+            said = await until(page, f"(c => c.state === 'off' && c)({CALL})", timeout=25)
+            await stub.polled(3)
+            return said, list(stub.calls)
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    said, calls = asyncio.run(run())
+    assert "The call did not connect: Pointe did not answer in 15 s." in said["why"] and not said["want"], said
+    assert len(calls) == 1, calls
+
+
+SOUND = "document.getElementById('problem').textContent"
+
+
+def test_sound_the_browser_stopped_during_a_call_is_said_and_a_tap_starts_it_again():
+    """An AudioContext the browser suspends or interrupts (another app took the audio, a phone call on iOS) left the
+    call looking live with no sound either way."""
+    async def run():
+        stub, browser, page = await _dial("call")
+        try:
+            await until(page, "call.state === 'live' && call.ctx.state === 'running'")
+            await page.eval("call.ctx.resume = () => Promise.resolve(); call.ctx.suspend(); true")  # it stays stopped
+            stopped = await until(page, f"(t => t.includes('stopped the call') && t)({SOUND})")
+            await page.eval("delete call.ctx.resume; true")
+            await page.cdp("Input.dispatchMouseEvent", {"type": "mousePressed", "x": 5, "y": 300, "button": "left", "clickCount": 1})
+            await page.cdp("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": 5, "y": 300, "button": "left", "clickCount": 1})
+            back = await until(page, f"call.ctx.state === 'running' && !{SOUND}.includes('stopped the call') && 'running'")
+            return stopped, back
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    stopped, back = asyncio.run(run())
+    assert stopped == "The browser stopped the call's sound: tap or click the page to start it again.", stopped
+    assert back == "running"
