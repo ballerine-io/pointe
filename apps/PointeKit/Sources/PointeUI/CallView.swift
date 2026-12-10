@@ -537,6 +537,16 @@ struct CallView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
             }
+            // Before the overlay as well: the empty stage's scroll is a second one under these, and SwiftUI then watched
+            // whichever it found first ("Multiple scroll views were found"), not the conversation.
+            .onScrollGeometryChange(for: ScrollPin.self) { ScrollPin($0) } action: { _, new in
+                if follow.moved(bottom: new.bottom, offset: new.offset) {
+                    Task { @MainActor in if follow.stillFollowing { scroller.scrollTo("end", anchor: .bottom) } }
+                }
+            }
+            .onScrollPhaseChange { _, phase in
+                follow.phase(scrolling: phase == .tracking || phase == .interacting || phase == .decelerating, animating: phase == .animating)
+            }
             .accessibilityIdentifier("conversation")  // before the overlay: after it, it covered the stage's own identifiers
             .overlay {  // the empty stage: Connect in the middle, where the conversation will be
                 // In a scroll of its own: taller than the stage (large type, a long reason), it was drawn over the header.
@@ -548,14 +558,6 @@ struct CallView: View {
                         release: { call.talkRelease(.caption) }, toggle: { call.talkToggle() })
             .defaultScrollAnchor(.bottom, for: .initialOffset)  // only where it starts: growing content must not pull you down
             .defaultScrollAnchor(.top, for: .sizeChanges)
-            .onScrollGeometryChange(for: ScrollPin.self) { ScrollPin($0) } action: { _, new in
-                if follow.moved(bottom: new.bottom, offset: new.offset) {
-                    Task { @MainActor in if follow.stillFollowing { scroller.scrollTo("end", anchor: .bottom) } }
-                }
-            }
-            .onScrollPhaseChange { _, phase in
-                follow.phase(scrolling: phase == .tracking || phase == .interacting || phase == .decelerating, animating: phase == .animating)
-            }
             .onChange(of: "\(status?.talk?.last?.id ?? -1)|\(hearing)") { old, new in
                 guard follow.newLine() else { return }
                 // A glide per new line; words heard arrive every poll, and a 0.3 s glide each made the view shake.
