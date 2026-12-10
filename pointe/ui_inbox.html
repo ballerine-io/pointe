@@ -32,7 +32,7 @@
   #inbox .ib-sum { color: var(--muted); font-size: 13.5px; margin: 6px 0 0; }
   #inbox .ib-sum b { color: var(--text); font-weight: 600; }
   #inbox .ib-top:has(.ib-title[hidden]) .ib-sum { margin-top: 0; }
-  #inbox .ib-top { margin-bottom: 16px; }  /* the hero's line never sits on the first section's heading */
+  #inbox .ib-top:has(.ib-title:not([hidden])) { margin-bottom: 16px; }  /* the hero's line never sits on the first heading */
   #inbox section { margin-top: 20px; }
   #inbox .ib-body > section:first-child { margin-top: 0; }
   #inbox h3 { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
@@ -519,7 +519,7 @@
     }));
     // Not drawn before the list's first answer ("Nothing has finished" was said before anything was read); a read that
     // failed with no list before it says so.
-    if (!empty && (inboxDone || inboxDoneWhy))
+    if ((!empty || done.length) && (inboxDone || inboxDoneWhy))  // what finished stays after every session left
       parts.push(inboxSection(inboxFirst ? INBOX_COPY.doneRecent : `${INBOX_COPY.doneSince} ${sinceText(inboxSince)}`, done.length,
                               done.length ? [doneList] : [el('div', 'ib-none' + (inboxDone ? '' : ' err'), inboxDone ? INBOX_COPY.nothingDone : inboxDoneWhy)],
                               done.length ? clear : null));

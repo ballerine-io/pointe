@@ -2191,13 +2191,14 @@
   // The version and build of the Pointe that served this page, from its first status: a later one from another means
   // Pointe was updated under an open tab. Said with a Reload button, never reloaded by itself: a call, typed words and
   // an open sheet stay until the user chooses.
-  let servedBy = '';
+  let servedBy = '', servedVersion = '';
   function noteVersion(ver) {
     if (!ver) return;
-    servedBy = servedBy || ver;
+    servedBy = servedBy || ver; servedVersion = servedVersion || (status && status.version) || '';
     $('updated').hidden = ver === servedBy;
     if (ver === servedBy) return;
-    const line = status && status.changelog, now = line && line.version === status.version ? line : null;  // noteWhatsNew folds into this
+    // a new version with its changelog line: noteWhatsNew folds into this. Another build of the same version is not one.
+    const line = status && status.changelog, now = line && line.version === status.version && line.version !== servedVersion ? line : null;
     text('updated-line', (now ? `Pointe was updated to ${now.version}: ${now.subject}. Reload to use it.` : 'Pointe was updated. Reload this page to use the new version.')
                          + (call.state === 'off' ? '' : ' Reloading ends the call.'));
   }
@@ -2215,11 +2216,12 @@
     if (!ver || ver === 'dev') return;
     // Updated under this open tab: one line says both, with Reload and What's new, and counts as said (the reload that
     // follows says nothing again). Two lines that each began "Pointe was updated" read as two events.
-    const fold = !$('updated').hidden && !!line && line.version === ver;
+    const fold = !$('updated').hidden && !!line && line.version === ver && ver !== servedVersion;
     $('updated-whatsnew').hidden = !fold;
     if (fold) {
       $('updated-whatsnew').href = `${ABOUT_COPY.repoURL}/blob/main/CHANGELOG.md#${encodeURIComponent(line.anchor || '')}`;
-      seenVersion(ver); $('whatsnew').hidden = true;
+      if (seenVersion() !== ver) seenVersion(ver);
+      $('whatsnew').hidden = true;
       return;
     }
     const seen = seenVersion();

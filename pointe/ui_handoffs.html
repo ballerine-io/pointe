@@ -74,7 +74,7 @@
     inboxShown = ''; render();
   }
   const hoRedraw = () => { inboxShown = ''; render(); };
-  const hoWatchOn = id => ((hoData && hoData.armed) || []).find(h => h.source === id);
+  const hoWatchesOn = id => ((hoData && hoData.armed) || []).filter(h => h.source === id);
 
   // A command line's proposals, as Needs you items: nothing is armed until Watch it.
   const hoItems = () => ((hoData && hoData.proposals) || []).filter(p => hoCodes[p.id])
@@ -198,7 +198,7 @@
   // The reply as it goes, with each code fence drawn as code: the fence lines stay in the text (hidden), so what the
   // box holds is still exactly what would be sent. Every part is text, never markup.
   function hoReply(text) {
-    const out = [], fence = /```[^\n]*\n([\s\S]*?)```/g;
+    const out = [], fence = /^```[^\n]*\n([\s\S]*?)^```/gm;  // fences on their own lines: an inline ``` is text
     let at = 0, m;
     while ((m = fence.exec(text))) {
       if (m.index > at) out.push(text.slice(at, m.index));
@@ -253,11 +253,11 @@
   // A working session's row: watched, "· Watching" and Stop watching; otherwise Tell me when done, which watches it.
   function hoTellButton(x) {
     if (x.machine || !x.id) return [];
-    const h = hoWatchOn(x.id);
-    if (h) {
+    const hs = hoWatchesOn(x.id);
+    if (hs.length) {  // each watch on it has its own Stop watching
       const on = el('span', 'ho-watching', ` · ${HANDOFFS_COPY.watching}`);
-      on.title = `${HANDOFFS_COPY.since} ${hhmm(h.armed_at)} · ${HANDOFFS_COPY.until} ${hhmm(h.expires_at)}`;
-      return [on, hoStopButton(h)];
+      on.title = `${HANDOFFS_COPY.since} ${hhmm(hs[0].armed_at)} · ${HANDOFFS_COPY.until} ${hhmm(hs[0].expires_at)}`;
+      return [on, ...hs.map(hoStopButton)];
     }
     const b = el('button', 'ho-act', HANDOFFS_COPY.tellMeWhenDone); b.type = 'button'; b.disabled = hoBusy.has('arm:' + x.id);
     b.id = 'ho-tell-' + x.id.replace(/[^\w-]/g, '_');
