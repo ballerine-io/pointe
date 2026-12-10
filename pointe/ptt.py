@@ -25,8 +25,8 @@ class Ptt:
     def __init__(self) -> None:
         # What became of the last press: {at, sent, why, bytes}. why: "sent", "nothing_heard" (sound, no words),
         # "no_audio" (no bytes, or only zeros: a muted or dead microphone), "ears_reconnecting" (the ears dropped during
-        # it), "timeout" (the gate ended it: held too long, or the release was lost). Outlives a reconnect: the screens
-        # compare its time with their own release.
+        # it), "timeout" (the gate ended it: held too long, or the release was lost), "call_ended" (the call ended before
+        # its words were sent: they never are). Outlives a reconnect: the screens compare its time with their own release.
         self.last: dict | None = None
         self.reset()
 
@@ -100,6 +100,15 @@ class Ptt:
                else "ears_reconnecting" if self.press_trouble else "timeout" if self.closed_why in GATE_ENDED
                else "nothing_heard")
         self.last = {"at": now, "sent": sent, "why": why, "bytes": self.press_bytes}
+        return self.last
+
+    def call_ended(self, now: float) -> dict | None:
+        """The call ended while a press's words were kept (still held, or its last words not in): they are never a turn
+        (a hang-up must not send them), and the screens are told so rather than left on "Sending…"."""
+        if not self.collecting:
+            return None
+        self.collecting, self.said, self.live = False, [], ""
+        self.last = {"at": now, "sent": False, "why": "call_ended", "bytes": self.press_bytes}
         return self.last
 
     def release(self, now: float, why: str = "released") -> bool:

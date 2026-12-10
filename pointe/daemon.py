@@ -5768,7 +5768,9 @@ class PttGate(FrameProcessor):
         elif isinstance(frame, StartFrame) and self._ticker is None:
             self._ticker = self.create_task(self._ticks(), "ptt-ticks")
             logger.info(f"ptt: the call starts with the microphone {PREFS.get('microphone')}")
-        elif isinstance(frame, (EndFrame, CancelFrame)) and self._ticker is not None:
+        elif isinstance(frame, (EndFrame, CancelFrame)) and state.ptt.call_ended(time.time()):
+            logger.info("ptt: the call ended during a press: its words are not sent")
+        if isinstance(frame, (EndFrame, CancelFrame)) and self._ticker is not None:
             await self.cancel_task(self._ticker)
             self._ticker = None
             heard = state.heartbeat_info.heard_secs if state.heartbeat_info is not None else None
