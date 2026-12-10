@@ -25,7 +25,10 @@ LIVE = "call.state = 'live'; call.rtt = 23; render(); true"
 def _status(**extra) -> dict:
     s = fixture(sessions=3, machines=2, talk=3, approval=bool(extra.pop("approval", False)),
                 connected=bool(extra.pop("connected", False)))
+    empty = extra.pop("empty_home", False)
     s.update(extra)
+    if empty:  # a first visit: no session has joined yet
+        s.update(sessions=[], attention=[], active=None, talk=[])
     s["version"] = "0.13.0"
     return s
 
@@ -243,6 +246,7 @@ SCREENS = {
     "meeting": ("openMeeting(); true", {}), "context": ("openCtx(); true", {}),
     "row": ("openRowSheet(status.sessions[0].name); true", {}), "more": ("document.getElementById('morebtn').click(); true", {}),
     "agent-replies": (None, _agent_replies()),
+    "first-empty": (None, {"empty_home": True}),
 }
 SECTIONS = ("g-voices", "g-keys", "g-alerts", "g-approvals", "g-briefings", "g-labs", "g-mic", "machines", "phone", "voicelock", "agents")
 CASES = ([(name, width, slow) for name in SCREENS for width in (1440, 390) for slow in (False, True)]

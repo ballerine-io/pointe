@@ -32,6 +32,7 @@
   #inbox .ib-sum { color: var(--muted); font-size: 13.5px; margin: 6px 0 0; }
   #inbox .ib-sum b { color: var(--text); font-weight: 600; }
   #inbox .ib-top:has(.ib-title[hidden]) .ib-sum { margin-top: 0; }
+  #inbox .ib-top { margin-bottom: 16px; }  /* the hero's line never sits on the first section's heading */
   #inbox section { margin-top: 20px; }
   #inbox .ib-body > section:first-child { margin-top: 0; }
   #inbox h3 { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
@@ -439,7 +440,7 @@
 
   function inboxSummary(s, needs, working) {
     const parts = [[needs, `${needs} need${needs === 1 ? 's' : ''} you`, true], [working, `${working} working`]].filter(c => c[0]);
-    const words = !(s.sessions || []).length ? 'No sessions yet. Join one: /pointe:voice in Claude Code, or pointe join opencode in its folder.'
+    const words = !(s.sessions || []).length ? 'No sessions yet. Join one: /pointe:voice in Claude Code, or pointe join codex or pointe join opencode in its folder.'
       : !parts.length ? 'All quiet.' : parts.map(p => p[1]).join(' · ');
     if (words === inboxSumShown) return;
     inboxSumShown = words;
@@ -474,6 +475,8 @@
     inboxShown = key;
     const mv = machineView(s);
     const parts = [];
+    // No session yet: the hero and the way to join, then Connect. Three empty sections said nothing a first visit can use.
+    const empty = !(s.sessions || []).length && !items.length;
 
     const cards = el('div', 'ib-cards');
     const drawn = items.map(i => [i, i.trust === 'held' ? inboxHeldCard(i, s, !!top && i.key === top.key, badges)
@@ -484,7 +487,7 @@
     const keys = top && top.digest ? el('span', 'ib-keys', INBOX_MAC ? INBOX_COPY.keys : INBOX_COPY.keys.replaceAll('⌘', 'Ctrl+')) : null;
     const sinceSec = sinceSection();
     if (sinceSec) parts.push(sinceSec);
-    parts.push(inboxSection(INBOX_COPY.needsYou, inboxCount(s), needs, keys));
+    if (!empty) parts.push(inboxSection(INBOX_COPY.needsYou, inboxCount(s), needs, keys));
 
     const list = el('ul', 'ib-rows');
     list.append(...working.map(x => {
@@ -499,7 +502,7 @@
     const work = working.length ? [list] : [el('div', 'ib-none', INBOX_COPY.nothingWorking)];
     if (quiet) work.push(phrase('div', 'ib-idle', `${INBOX_COPY.idle}: ${quiet}`, ...idle.flatMap(x => whoNames(x, mv))));
     if (away.length) work.push(phrase('div', 'ib-idle', `${INBOX_COPY.offline}: ${away.map(x => whoLabel(x, mv)).join(', ')}`, ...away.flatMap(x => whoNames(x, mv))));
-    parts.push(inboxSection(INBOX_COPY.working, working.length, work));
+    if (!empty) parts.push(inboxSection(INBOX_COPY.working, working.length, work));
     const watchSec = hoWatchingSection(new Set(working.filter(x => !x.machine).map(x => x.id)));
     if (watchSec) parts.push(watchSec);
 
@@ -516,7 +519,7 @@
     }));
     // Not drawn before the list's first answer ("Nothing has finished" was said before anything was read); a read that
     // failed with no list before it says so.
-    if (inboxDone || inboxDoneWhy)
+    if (!empty && (inboxDone || inboxDoneWhy))
       parts.push(inboxSection(inboxFirst ? INBOX_COPY.doneRecent : `${INBOX_COPY.doneSince} ${sinceText(inboxSince)}`, done.length,
                               done.length ? [doneList] : [el('div', 'ib-none' + (inboxDone ? '' : ' err'), inboxDone ? INBOX_COPY.nothingDone : inboxDoneWhy)],
                               done.length ? clear : null));

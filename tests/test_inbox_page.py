@@ -648,3 +648,33 @@ def test_done_since_that_could_not_be_read_says_so_and_never_nothing_finished():
                                  "s.querySelector('h3').textContent.startsWith('Done')))")
     text = _late(test, fail=500)
     assert "What finished could not be read: the Mac said 500." in text and "Nothing has finished" not in text, text
+
+
+SEEN_BUTTONS = """[document.getElementById('connectbtn'), document.getElementById('topconnect')].filter(b => !b.hidden
+  && !b.classList.contains('vacant') && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map(b => b.textContent.trim())"""
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_a_first_visit_with_no_session_is_the_hero_the_way_to_join_and_one_connect(width):
+    """With no session the home said "No sessions yet" three times, drew three empty sections ("Nothing needs you",
+    "No session is working", "Nothing has finished"), and offered two Connect buttons; Codex was not named."""
+    async def go():
+        stub = await InboxMac().start()
+        stub.status = fixture(sessions=0)
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 900,
+                                                                       "deviceScaleFactor": 1, "mobile": False})
+                await until(page, "document.body.classList.contains('inboxhome') && !!document.querySelector('#inbox .ib-sum').textContent")
+                await stub.polled(2)
+                return {"sections": await page.eval(SECTIONS), "sum": await page.eval("document.querySelector('#inbox .ib-sum').textContent"),
+                        "sub": await page.eval("document.getElementById('sub').textContent"), "buttons": await page.eval(SEEN_BUTTONS)}
+        finally:
+            await stub.stop()
+    got = asyncio.run(go())
+    assert got["sections"] == [], got
+    assert got["sum"] == ("No sessions yet. Join one: /pointe:voice in Claude Code, or pointe join codex or pointe join opencode "
+                          "in its folder."), got
+    assert "No sessions yet" not in got["sub"], got  # said once, on the home
+    assert got["buttons"] == ["Connect"], got

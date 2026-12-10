@@ -2463,7 +2463,7 @@
     // Sessions Pointe is starting, or that just failed to start, sit under the sessions until they join.
     const starts = (s.starting || []).map(x => ['+' + x.id, JSON.stringify(x), () => startingRow(x)]);
     const wanted = (!s.sessions.length
-      ? (starts.length ? [] : [['', '', () => el('div', 'empty', 'No sessions yet. Join one: /pointe:voice in Claude Code, or pointe join opencode in its folder. Or start one here: New session.')]])
+      ? (starts.length ? [] : [['', '', () => el('div', 'empty', 'No sessions yet. Join one: /pointe:voice in Claude Code, or pointe join codex or pointe join opencode in its folder. Or start one here: New session.')]])
       : !mv.multi ? byUrgency(s.sessions).map(keyed)
       : mv.groups.flatMap(g => [['@' + g.m.name, headerSig(g), () => header(g)],
                                 ...(g.m.notice ? [['!' + g.m.name, JSON.stringify([g.m.notice, gone(g.m), leaving === g.m.name]), () => notice(g.m)]] : []),
@@ -3634,7 +3634,8 @@
     // session and machine names.
     const on = machineFilter === MINE ? ' of yours' : machineFilter ? ` on ${machineFilter}` : '';  // the machine filter narrows this line too
     // a Mac not answering: the last count it sent is stale, so none is shown
-    const where = !s || fails >= 3 ? [] : !(s.sessions || []).length ? ['No sessions yet: /pointe:voice in Claude Code, or pointe join opencode']
+    // no session yet: the home says how to join (ui_inbox.html); elsewhere the sidebar does
+    const where = !s || fails >= 3 || !(s.sessions || []).length ? []
       : s.mode === 'session' ? ['Focused on ', {b: short(s.active || '')}]
       : [`${sessions.length} session${sessions.length === 1 ? '' : 's'}${on}`,
          ...(need ? [' · ', {b: `${need} need${need === 1 ? 's' : ''} you`}] : [])];
@@ -3721,7 +3722,9 @@
     text('topconnect', pillLabel);
     pill.classList.toggle('hang', mine); pill.classList.toggle('quiet', !mine && dialling);
     // Not on screen, its slot kept (nothing beside it moves): on a live call Hang up is the dock's, beside the mic, as in the apps
-    pill.classList.toggle('vacant', ((panel || denied || (voiceless && remotePage)) && !mine) || live);
+    // the empty home (no session yet) has its Connect right under the hero: one on screen
+    const emptyHome = typeof inboxHome === 'function' && inboxHome(s) && !(s.sessions || []).length;
+    pill.classList.toggle('vacant', ((panel || denied || emptyHome || (voiceless && remotePage)) && !mine) || live);
     showCallPill();
     showConnect();
     const micMode = pttMode() ? 'ptt' : (status && status.ptt && status.ptt.mode === 'addressed') ? 'addressed' : 'always';  // the dock's switch follows the daemon, as Settings → Microphone does

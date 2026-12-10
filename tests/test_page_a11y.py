@@ -84,7 +84,10 @@ async def _show(page, stub, name: str) -> None:
 def sweep(name: str, width: int, dark: bool) -> dict:
     async def run():
         extra = SCREENS.get(name, (None, {}))[1]
-        stub, browser, page = await _open(width, dark, inbox_status(connected=bool(extra.get("connected"))))
+        s = inbox_status(connected=bool(extra.get("connected")))
+        if extra.get("empty_home"):  # a first visit: no session has joined yet
+            s.update(sessions=[], attention=[], active=None, talk=[])
+        stub, browser, page = await _open(width, dark, s)
         try:
             await _show(page, stub, name)
             contrast = await page.eval(P.CONTRAST)
@@ -130,7 +133,7 @@ def test_a_sheet_opened_from_the_keyboard_takes_the_focus_keeps_it_and_gives_it_
     assert not bad, bad
 
 
-RTL_CASES = [(n, w) for n in [*SCREENS, *(f"settings:{g}" for g in SECTIONS)] if n not in ("update", "offline") for w in (1440, 390)]
+RTL_CASES = [(n, w) for n in [*SCREENS, *(f"settings:{g}" for g in SECTIONS)] if n not in ("update", "offline", "first-empty") for w in (1440, 390)]
 
 
 @pytest.mark.parametrize("name,width", RTL_CASES, ids=[f"{n}-{w}" for n, w in RTL_CASES])
