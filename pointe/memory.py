@@ -1360,6 +1360,30 @@ def _typed() -> bool:
     return sys.stdin.isatty()
 
 
+def _ask(question: str) -> bool:
+    """A yes at a terminal; no terminal is a no."""
+    if not sys.stdin.isatty():
+        return False
+    try:
+        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
+def render_why(why: dict) -> str:
+    """`pointe memory why <id>`: where a line came from, in words."""
+    if not why.get("text"):
+        return why.get("say") or "No such line: pointe memory lists them."
+    out = [f"\"{why['text']}\"", f"  In: {SECTION_NAMES.get(why.get('section'), (why.get('section'),))[0]}"]
+    if isinstance(why.get("at"), (int, float)):
+        out.append(f"  Kept: {time.strftime('%d %b %Y, %H:%M', time.localtime(why['at']))}, {why.get('how') or 'how unknown'}")
+    if isinstance(why.get("until"), (int, float)):
+        out.append(f"  Ends: {time.strftime('%d %b, %H:%M', time.localtime(why['until']))}")
+    if why.get("replaced"):
+        out.append(f"  It replaced: \"{why['replaced']}\"")
+    return "\n".join(out)
+
+
 def render(view: dict) -> str:
     if view.get("outside"):
         out = [view["say"]]
@@ -1403,16 +1427,16 @@ def main(argv: list[str]) -> int:
         print(json.dumps(view, ensure_ascii=False, indent=1) if "--json" in rest else render(view))
         return 0
     if what == "why" and len(rest) == 1:
-        print(json.dumps(_daemon("GET", f"/voice/memory/why?id={rest[0]}"), ensure_ascii=False, indent=1))
+        print(render_why(_daemon("GET", f"/voice/memory/why?id={rest[0]}")))
         return 0
     if what == "add" and rest:
-        section, scope = "standing", None
-        if "--goal" in rest:
+        section, scope, words = "standing", None, list(rest)
+        if "--goal" in words:
             section = "goals"
-        if "--focus" in rest:
-            i = rest.index("--focus")
-            section, scope = "focus", (rest[i + 1] if i + 1 < len(rest) and rest[i + 1] in ("today", "week") else "today")
-        text = next((a for a in rest if not a.startswith("--") and a not in ("today", "week")), "")
+        if "--focus" in words:
+            i = words.index("--focus")
+            section, scope = "focus", (words.pop(i + 1) if i + 1 < len(words) and words[i + 1] in ("today", "week") else "today")
+        text = " ".join(a for a in words if not a.startswith("--"))  # unquoted, the line is every word, not the first
         got = _daemon("POST", "/voice/memory/add", {"text": text, "section": section, "scope": scope})
         print(got.get("say") or "Proposed. Confirm it on a Pointe screen.")
         return 0
@@ -1428,8 +1452,19 @@ def main(argv: list[str]) -> int:
         print('Turn memory back on on a Pointe screen, or say "use my memory again" on a call holding push-to-talk.')
         return 1
     if what == "export" and len(rest) == 1:
-        Path(rest[0]).write_text(markdown(_daemon("GET", "/voice/memory")))
-        print(f"Written: {rest[0]}. Nothing reads it back into Pointe.")
+        path = Path(rest[0])
+        if path.exists() and not _ask(f"{path} exists. Replace it with your memory?"):
+            print(f"Not written: {path} exists, and Pointe does not replace a file unasked. Name another file.",
+                  file=sys.stderr)
+            return 1
+        text = markdown(_daemon("GET", "/voice/memory"))
+        try:
+            path.write_text(text)
+        except OSError as e:
+            print(f"{path} could not be written ({e.strerror or type(e).__name__}): check the folder exists and is yours.",
+                  file=sys.stderr)
+            return 1
+        print(f"Written: {path}. Nothing reads it back into Pointe.")
         return 0
     print(USAGE, file=sys.stderr)
     return 2

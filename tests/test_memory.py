@@ -367,3 +367,61 @@ def test_history_offers_lines_that_left_but_not_an_edits_old_words(store):
     store.edit(kept.line.id, "release notes go at the end", where="page", now=WED)
     store.forget(gone.line.id, now=WED)
     assert [row["text"] for row in store.left()] == ["failures first, then the rest"]
+
+
+# ---------- the command line: pointe memory ----------
+
+@pytest.fixture
+def cli(monkeypatch):
+    """pointe memory, with a terminal and a daemon that records what it is asked."""
+    import hub_nodes
+
+    asked = []
+    answers = {"/voice/memory": {"count": 0, "of": 19, "on": True, "lines": []},
+               "/voice/memory/why?id=m1": {"id": "m1", "text": "Answer in short sentences", "section": "standing",
+                                            "at": WED, "how": "typed on the page", "where": "page", "until": None,
+                                            "sessions": [], "folder": None, "replaced": ""}}
+
+    def daemon(method, path, body=None, timeout=5):
+        asked.append((method, path, body))
+        return answers.get(path, {})
+
+    monkeypatch.setattr(hub_nodes, "_daemon", daemon)
+    monkeypatch.setattr(memory, "_typed", lambda: True)
+    return asked
+
+
+@pytest.mark.parametrize("argv, text, section, scope", [
+    (["add", "remember", "the", "milk"], "remember the milk", "standing", None),
+    (["add", "ship", "it", "today"], "ship it today", "standing", None),  # "today" is a word of the line here
+    (["add", "call", "the", "bank", "--focus", "week"], "call the bank", "focus", "week"),
+    (["add", "--goal", "learn", "Swift"], "learn Swift", "goals", None),
+])
+def test_pointe_memory_add_takes_every_word(cli, argv, text, section, scope):
+    """`pointe memory add remember the milk` proposed only "remember"."""
+    assert memory.main(argv) == 0
+    assert cli[-1] == ("POST", "/voice/memory/add", {"text": text, "section": section, "scope": scope})
+
+
+def test_pointe_memory_export_to_a_folder_that_does_not_exist_says_so(cli, tmp_path, capsys):
+    assert memory.main(["export", str(tmp_path / "no-such-folder" / "memory.md")]) == 1
+    err = capsys.readouterr().err
+    assert "could not be written" in err and "Traceback" not in err
+
+
+def test_pointe_memory_export_never_replaces_a_file_unasked(cli, tmp_path, capsys, monkeypatch):
+    mine = tmp_path / "notes.md"
+    mine.write_text("my own notes")
+    monkeypatch.setattr(memory, "_ask", lambda question: False, raising=False)
+    assert memory.main(["export", str(mine)]) == 1
+    assert mine.read_text() == "my own notes"
+    monkeypatch.setattr(memory, "_ask", lambda question: True, raising=False)
+    assert memory.main(["export", str(mine)]) == 0
+    assert mine.read_text().startswith("# Pointe memory")
+
+
+def test_pointe_memory_why_says_it_in_words(cli, capsys):
+    assert memory.main(["why", "m1"]) == 0
+    out = capsys.readouterr().out
+    assert "Answer in short sentences" in out and "typed on the page" in out and "How you work" in out
+    assert "{" not in out and '"section"' not in out
