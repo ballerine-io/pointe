@@ -159,10 +159,11 @@ def _two(d, a_first: bool):  # noqa: F811
     shop = os.path.join(tempfile.mkdtemp(), "shop")
     os.makedirs(shop)
     made = []
+    minute = time.time() // 60 * 60  # both join inside one minute, whenever the test runs: told apart by their order
     for sid, name, by in ([("sA", "Fix login", "title"), ("sB", "shop", "folder")] if a_first
                           else [("sB", "shop", "folder"), ("sA", "Fix login", "title")]):
         made.append(add(d, sid, name, cwd=shop, named_by=by))
-        d.HANDOFFS.note_joined(sid, time.time() + len(made))  # as the register route does: one minute, in this order
+        d.HANDOFFS.note_joined(sid, minute + len(made))  # as the register route does, in this order
     return d.REGISTRY.sessions["sA"], d.REGISTRY.sessions["sB"]
 
 
