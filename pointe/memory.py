@@ -1350,8 +1350,8 @@ def unannounced() -> list[Line]:
 
 # ---------- `pointe memory` ----------
 
-USAGE = ('usage: pointe memory [--json] | why <id> | add "<text>" [--focus today|week | --goal] | forget <id> | pause '
-         '| export <file>')
+USAGE = ('usage: pointe memory [--json] | why <id> [--json] | add <text> [--focus today|week | --goal] | forget <id> '
+         '| pause | export <file> [--replace]')
 NOT_A_TERMINAL = ("pointe memory {what} is refused when its input is not a terminal: a speed bump against an agent's "
                   "shell tool, not proof that you typed it. Use a Pointe screen, or say it on a call.")
 
@@ -1426,8 +1426,9 @@ def main(argv: list[str]) -> int:
         view = _daemon("GET", "/voice/memory")
         print(json.dumps(view, ensure_ascii=False, indent=1) if "--json" in rest else render(view))
         return 0
-    if what == "why" and len(rest) == 1:
-        print(render_why(_daemon("GET", f"/voice/memory/why?id={rest[0]}")))
+    if what == "why" and rest and not rest[0].startswith("--") and set(rest[1:]) <= {"--json"}:
+        why = _daemon("GET", f"/voice/memory/why?id={rest[0]}")
+        print(json.dumps(why, ensure_ascii=False, indent=1) if "--json" in rest else render_why(why))
         return 0
     if what == "add" and rest:
         section, scope, words = "standing", None, list(rest)
@@ -1451,11 +1452,11 @@ def main(argv: list[str]) -> int:
     if what == "resume":
         print('Turn memory back on on a Pointe screen, or say "use my memory again" on a call holding push-to-talk.')
         return 1
-    if what == "export" and len(rest) == 1:
+    if what == "export" and rest and not rest[0].startswith("--") and set(rest[1:]) <= {"--replace"}:
         path = Path(rest[0])
-        if path.exists() and not _ask(f"{path} exists. Replace it with your memory?"):
-            print(f"Not written: {path} exists, and Pointe does not replace a file unasked. Name another file.",
-                  file=sys.stderr)
+        if path.exists() and "--replace" not in rest and not _ask(f"{path} exists. Replace it with your memory?"):
+            print(f"Not written: {path} exists, and Pointe does not replace a file unasked. Name another file, or add "
+                  "--replace.", file=sys.stderr)
             return 1
         text = markdown(_daemon("GET", "/voice/memory"))
         try:

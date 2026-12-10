@@ -425,3 +425,16 @@ def test_pointe_memory_why_says_it_in_words(cli, capsys):
     out = capsys.readouterr().out
     assert "Answer in short sentences" in out and "typed on the page" in out and "How you work" in out
     assert "{" not in out and '"section"' not in out
+
+
+def test_pointe_memory_export_replaces_a_file_when_asked_to_without_a_terminal(cli, tmp_path, monkeypatch):
+    mine = tmp_path / "notes.md"
+    mine.write_text("old export")
+    monkeypatch.setattr(memory, "_ask", lambda question: False)
+    assert memory.main(["export", str(mine), "--replace"]) == 0
+    assert mine.read_text().startswith("# Pointe memory")
+
+
+def test_pointe_memory_why_json_keeps_the_raw_answer(cli, capsys):
+    assert memory.main(["why", "m1", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["section"] == "standing"
