@@ -27,16 +27,17 @@ final class SettingsUITests: XCTestCase {
                                          "micRing", "micModeSwitch")).firstMatch
     }
 
-    /// Opens a picker's choices. A tap while the sheet still settles opens nothing: tap again until they show, waiting on
-    /// the choices themselves, never a fixed time.
+    /// Opens a picker's choices. A tap while the sheet still settles opens nothing: tap again when they have not shown,
+    /// waiting on the choices themselves, never a fixed time. The words can be on screen already (the mic's own control
+    /// says "Hold to talk"), so the picker is always tapped first.
     private func open(_ app: XCUIApplication, _ setting: String, showing choice: XCUIElement) -> Bool {
         let picker = app.settingsItem(setting, .button)
-        for _ in 0..<3 where !choice.exists {
+        for _ in 0..<3 {
             guard app.waitUntil(picker, \.isHittable, timeout: 5) else { break }
             picker.tap()
-            _ = choice.waitForExistence(timeout: 3)
+            if app.waitUntil(choice, \.isHittable, timeout: 5) { return true }
         }
-        return app.waitUntil(choice, \.isHittable, timeout: 5)
+        return false
     }
 
     private func pick(_ app: XCUIApplication, _ setting: String, _ option: String) {

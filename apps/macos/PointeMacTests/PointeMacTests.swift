@@ -176,10 +176,12 @@ final class PointeMacTests: XCTestCase {
         XCTAssertNil(AppModel.stoppedLine(.running))
         let model = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("PointeMac/AppModel.swift"), encoding: .utf8)
-        let locate = String(model[model.range(of: "func locate() async {")!.lowerBound...].prefix(1600))
+        let from = model.range(of: "func locate() async {")!.lowerBound
+        let locate = String(model[from..<model.range(of: "\n    }\n", range: from..<model.endIndex)!.upperBound])
         XCTAssertFalse(locate.contains("startDaemon"), "a look never starts Pointe")
         for command in ["func addKey(", "func chooseSetup(", "func restartAsked("] {
-            let body = String(model[model.range(of: command)!.lowerBound...].prefix(1400))
+            let start = model.range(of: command)!.lowerBound
+            let body = String(model[start..<model.range(of: "\n    }\n", range: start..<model.endIndex)!.upperBound])
             XCTAssertTrue(body.contains("restartingAround"), "\(command): a restart the person started here shows no stopped line")
         }
     }
