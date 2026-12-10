@@ -165,3 +165,15 @@ def test_footprint_names_this_copy_and_its_build(box):
     import footprint
 
     assert footprint.report()[-1] == f"This copy: Pointe {skew.version()}{skew.build()}, in {ROOT}"
+
+
+def test_a_test_release_says_it_is_the_release_it_stands_for(tmp_path):
+    """tools/release_tarball.py worktree(): this tree as a release of `version` would hold it, so its pointe/BUILD is
+    stamped as `git archive` stamps the release's tag, and `pointe version` there says the version alone."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import release_tarball
+
+    archive = release_tarball.worktree(tmp_path / "rel", "9.9.1")
+    with tarfile.open(archive) as t:
+        t.extractall(tmp_path / "x", filter="data")
+    assert skew.build(tmp_path / "x" / "pointe-9.9.1") == ""

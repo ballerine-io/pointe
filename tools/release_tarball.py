@@ -59,7 +59,7 @@ def build(tag: str, out: Path) -> Path:
 
 def worktree(out: Path, version: str) -> Path:
     """The working tree as a release of `version` would hold it (tracked and new files, less export-ignore), with that
-    version in its manifest: a test release, never published."""
+    version in its manifest and its tag in pointe/BUILD: a test release, never published."""
     listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                             check=True, capture_output=True).stdout.decode().split("\0")
     paths = [p for p in listed if p and (ROOT / p).is_file()]
@@ -73,8 +73,9 @@ def worktree(out: Path, version: str) -> Path:
             if path in ignored:
                 continue
             info = tar.gettarinfo(str(ROOT / path), f"pointe-{version}/{path}")
-            if path == ".claude-plugin/plugin.json":
-                data = re.sub(r'"version": *"[^"]*"', f'"version": "{version}"', (ROOT / path).read_text()).encode()
+            if path in (".claude-plugin/plugin.json", "pointe/BUILD"):
+                data = (f"v{version}\n" if path == "pointe/BUILD" else  # as `git archive` stamps the release's tag
+                        re.sub(r'"version": *"[^"]*"', f'"version": "{version}"', (ROOT / path).read_text())).encode()
                 info.size = len(data)
                 tar.addfile(info, io.BytesIO(data))
             else:
