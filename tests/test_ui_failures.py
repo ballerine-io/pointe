@@ -385,3 +385,34 @@ def test_silence_between_presses_in_push_to_talk_is_not_a_silent_microphone():
             await browser.__aexit__(None, None, None)
             await stub.stop()
     assert "only silence" not in asyncio.run(run())
+
+
+ONCE = """(() => { const seen = e => !!e && !e.hidden && !e.classList.contains('vacant') && e.getClientRects().length > 0
+    && getComputedStyle(e).visibility !== 'hidden';
+  const why = document.getElementById('connect-why'), problem = document.getElementById('problem');
+  return {stage: seen(why) ? why.textContent : '', bar: seen(problem) ? problem.textContent : '',
+          buttons: [document.getElementById('connectbtn'), document.getElementById('topconnect')].filter(seen).map(b => b.textContent.trim())}; })()"""
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_a_mac_that_stops_answering_is_said_once_with_one_button(width):
+    """"Pointe is not answering": the long line stood under the top bar's title and again under the stage's, and Try
+    again was in both; at 390 px the top bar grew to five lines and pushed the page down."""
+    async def run():
+        stub = await StubMac().start()
+        stub.status = fixture(sessions=3)
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 900,
+                                                                       "deviceScaleFactor": 1, "mobile": False})
+                await until(page, "!!status")
+                await page.eval("window.fetch = () => Promise.reject(new TypeError('Failed to fetch')); true")
+                await until(page, "fails >= 3 && document.getElementById('connect-why').textContent.includes('not answering')", timeout=20)
+                await until(page, "document.getElementById('connectbtn-label').textContent === 'Try again'")
+                return await page.eval(ONCE)
+        finally:
+            await stub.stop()
+    got = asyncio.run(run())
+    assert got["stage"].startswith("Pointe on this Mac is not answering.") and got["bar"] == "", got
+    assert got["buttons"] == ["Try again"], got

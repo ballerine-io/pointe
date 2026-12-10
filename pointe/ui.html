@@ -3624,7 +3624,10 @@
     // screen the top bar says it.
     // On the inbox home the panel sits under Needs you, Working and Done, often below the fold: the top bar's pill
     // stays, so a Connect is always in view (a long inbox left none, under "press Connect to talk").
-    const issue = connectIssue(), panel = connectLi.isConnected && !document.body.matches('.meeting, .meetend, .inboxhome');
+    // The home is asked, not read off the body's class: showInbox sets that after this, so the draw where the Mac stopped
+    // answering (the home goes) still saw the home and said the reason and Try again in the top bar too.
+    const home = typeof inboxHome === 'function' && inboxHome(s);  // ui_inbox.html
+    const issue = connectIssue(), panel = connectLi.isConnected && !home && !document.body.matches('.meeting, .meetend');
     const ownLine = !(panel ? '' : issue) && monoMs() < pageProblemUntil ? pageProblem : '';
     text('problem', (panel ? '' : issue) || ownLine || (s && s.problem ? s.problem : '')
       || (remotePage && fails >= 3 && typeof phoneLinkWhy === 'function' ? phoneLinkWhy() : ''));  // ui_phone_link.html
