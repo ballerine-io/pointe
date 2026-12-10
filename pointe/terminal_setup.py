@@ -22,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # the checkout
 sys.path.insert(0, str(ROOT / "pointe"))  # run with python -I
+import childenv  # noqa: E402
 import setups  # noqa: E402
 import shell_alias  # noqa: E402
 
@@ -75,8 +76,8 @@ def chrome() -> bool:
     """A browser the page opens in: Chrome or Chromium, or a default browser that is another Chromium browser (Brave,
     Edge, Arc). bin/voice-open's own check, so setup never refuses a browser the opener uses, nor accepts one it skips."""
     try:
-        return subprocess.run([str(BIN / "voice-open"), "--browser"], capture_output=True, text=True,
-                              timeout=30).returncode == 0
+        return subprocess.run([str(BIN / "voice-open"), "--browser"], capture_output=True, text=True, timeout=30,
+                              env=childenv.child_env()).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
 

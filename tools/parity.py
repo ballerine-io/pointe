@@ -723,7 +723,7 @@ LINUX_BRANCHES: dict[str, Branch] = {
     "phone_check.py:<module>": B("path", "the route check and `pointe doctor` say \"this computer\", not \"this Mac\", and the "
                                  "connector hint is `docker start` or Twingate's Linux package, not `colima start`",
                                  "pair.show"),
-    "terminal_setup.py:chrome": B("path", SETUP_ONLY + "; Chrome or Chromium is looked up on the PATH"),
+    "terminal_setup.py:here": B("path", SETUP_ONLY + "; codex and opencode setup say \"this machine\", not \"this Mac\""),
     "terminal_setup.py:desktop": B("path", SETUP_ONLY + "; a screen exists only in a desktop session (DISPLAY, WAYLAND_DISPLAY)"),
     "terminal_setup.py:first_setup": B("path", SETUP_ONLY + "; it says \"this machine\" and does not require Chrome first"),
     "footprint.py:_in_keychain": B("path", SETUP_ONLY + "; keys are looked up in the login keyring"),

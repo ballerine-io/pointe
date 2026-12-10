@@ -53,15 +53,6 @@ def daemon(path: str, body: dict) -> dict:
         raise SystemExit(skew.sentence(200, raw, PORT))
 
 
-def start() -> None:
-    """Start Pointe when it is not running, or end the command with its launcher's own last line."""
-    started = subprocess.run([str(ROOT / "bin" / "voice-daemon"), "ensure"], capture_output=True, text=True)
-    if started.returncode:
-        lines = [line.strip() for line in f"{started.stdout or ''}\n{started.stderr or ''}".splitlines() if line.strip()]
-        why = lines[-1].removeprefix("voice-daemon: ") if lines else "pointe doctor says why"
-        raise SystemExit(f"Pointe {why}" if why.startswith("did not start") else f"Pointe did not start: {why}")
-
-
 def main(argv: list[str], leave: bool = False) -> None:
     import harnesses
 
@@ -80,7 +71,12 @@ def main(argv: list[str], leave: bool = False) -> None:
         except LookupError:
             print("That session was not on the voice.")
         return
-    start()
+    # Starts the daemon, which reads keys from the environment it is given: this one's (NEEDS_KEYS in test_child_env).
+    started = subprocess.run([str(ROOT / "bin" / "voice-daemon"), "ensure"], capture_output=True, text=True)
+    if started.returncode:  # the launcher's own last line, never a traceback
+        lines = [line.strip() for line in f"{started.stdout or ''}\n{started.stderr or ''}".splitlines() if line.strip()]
+        why = lines[-1].removeprefix("voice-daemon: ") if lines else "pointe doctor says why"
+        raise SystemExit(f"Pointe {why}" if why.startswith("did not start") else f"Pointe did not start: {why}")
     joined = daemon("/voice/register", {**body, "harness": harness.name})
     print(f"{harness.label} session \"{body.get('harness_data', {}).get('title') or body['id']}\" is on the voice as {joined['name']}.")
 
