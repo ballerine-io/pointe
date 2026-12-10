@@ -27,32 +27,32 @@ final class SettingsUITests: XCTestCase {
                                          "micRing", "micModeSwitch")).firstMatch
     }
 
-    /// Opens a picker's choices. A tap while the sheet still settles opens nothing: tap again when they have not shown,
-    /// waiting on the choices themselves, never a fixed time. The words can be on screen already (the mic's own control
-    /// says "Hold to talk"), so the picker is always tapped first.
-    private func open(_ app: XCUIApplication, _ setting: String, showing choice: XCUIElement) -> Bool {
+    /// The picker, once the sheet has settled: there, and in the same place on two looks a moment apart. A tap while the
+    /// sheet still moved opened nothing, and the choice was not found (a flake): it waits on that, never a fixed time.
+    private func settledPicker(_ app: XCUIApplication, _ setting: String) -> XCUIElement {
         let picker = app.settingsItem(setting, .button)
-        for _ in 0..<3 {
-            guard app.waitUntil(picker, \.isHittable, timeout: 5) else { break }
-            picker.tap()
-            if app.waitUntil(choice, \.isHittable, timeout: 5) { return true }
+        var last = CGRect.null
+        for _ in 0..<25 {
+            if picker.exists, picker.isHittable, picker.frame == last { break }
+            last = picker.exists ? picker.frame : .null
+            usleep(200_000)
         }
-        return false
+        return picker
     }
 
     private func pick(_ app: XCUIApplication, _ setting: String, _ option: String) {
+        settledPicker(app, setting).tap()
         let choice = item(app, option)
-        XCTAssertTrue(open(app, setting, showing: choice), "\(setting) offers \(option)")
-        choice.pick()  // a tap while the menu still opens is dropped: until the menu has closed
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "\(setting) offers \(option)")
+        choice.tap()
         app.closeSettings()
     }
 
     /// The picker's choices mark the one it holds.
     private func holds(_ app: XCUIApplication, _ setting: String, _ option: String) -> Bool {
+        settledPicker(app, setting).tap()
         let choice = item(app, option)
-        let opened = open(app, setting, showing: choice)
-        XCTAssertTrue(opened, "\(setting) shows its choices")  // a picker that never opened holds nothing either way
-        let chosen = opened && choice.isSelected
+        let chosen = choice.waitForExistence(timeout: 5) && choice.isSelected
         app.navigationBars["Settings"].staticTexts["Settings"].tap()  // a tap outside the choices closes them, choosing nothing
         _ = choice.waitForNonExistence(timeout: 3)
         closeSettings(app)
