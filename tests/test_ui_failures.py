@@ -263,3 +263,27 @@ def test_sound_the_browser_stopped_during_a_call_is_said_and_a_tap_starts_it_aga
     stopped, back = asyncio.run(run())
     assert stopped == "The browser stopped the call's sound: tap or click the page to start it again.", stopped
     assert back == "running"
+
+
+def test_a_redial_the_mac_refuses_stops_and_says_its_reason():
+    """A live call whose link dropped is dialled again; the Mac, restarted meanwhile with no usable key, closes the redial
+    with 4500 and the reason. A redial met that close as one more drop: "Reconnecting…" for ever, the reason never shown.
+    A first dial's 4500 reads the same as any failed first dial, so only a redial tells the two apart."""
+    async def run():
+        stub, browser, page = await _dial("call")
+        try:
+            await until(page, "call.state === 'live'")
+            stub.call_answer = "Gemini refused the key: Fix the key (pointe key gemini)"
+            lost = stub.call_ws
+            await lost.close(code=1011)  # the link drops; the page dials again
+            said = await until(page, f"(c => c.state === 'off' && !c.want && c)({CALL})", timeout=15)
+            dials = len(stub.calls)
+            await stub.polled(4)  # time for another redial, had one been due
+            return said, dials, list(stub.calls)
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    said, dials, calls = asyncio.run(run())
+    assert "The call did not connect: Gemini refused the key: Fix the key (pointe key gemini)." in said["why"], said
+    assert not said["retry"] and "Reconnecting" not in said["title"], said
+    assert dials == 2 and len(calls) == 2, calls
