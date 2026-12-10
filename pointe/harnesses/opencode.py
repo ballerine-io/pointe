@@ -66,10 +66,13 @@ class Service:
             down = ConnectionError("the OpenCode service is not running (start OpenCode, or `opencode service start`)")
             if time.monotonic() < self._next_lookup:  # every watcher and probe asks: one process, not one each
                 raise down
-            got = subprocess.run(["opencode", "service", "status"], capture_output=True, text=True, timeout=10,
-                                 env=childenv.child_env())
-            words = got.stdout.split()
-            if got.returncode or not words or not words[0].startswith("http"):
+            try:
+                got = subprocess.run(["opencode", "service", "status"], capture_output=True, text=True, timeout=10,
+                                     env=childenv.child_env())
+            except subprocess.SubprocessError:  # it took over 10 s: down, like any lookup that found nothing
+                got = None
+            words = got.stdout.split() if got else []
+            if not got or got.returncode or not words or not words[0].startswith("http"):
                 self._lookup_wait = min(max(self._lookup_wait * 2, 2.0), LOOKUP_BACKOFF_MAX)
                 self._next_lookup = time.monotonic() + self._lookup_wait
                 raise down

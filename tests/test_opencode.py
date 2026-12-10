@@ -376,3 +376,33 @@ def test_a_v2_shell_request_is_read_out_like_a_bash_one():
     tool, tool_input = tool_request({"action": "shell", "resources": ["touch created.txt"]},
                                     _shell_call("touch created.txt"))
     assert tool == "Bash" and readable_request(tool, tool_input, "/repo") == "run: touch created.txt"
+
+
+def test_a_service_lookup_that_times_out_leaves_the_watcher_running(tmp_path, monkeypatch):
+    """`opencode service status` is given 10 s; past it subprocess raises TimeoutExpired, which no watcher caught: the
+    approvals watcher ended with no word and the session's requests stopped reaching the voice."""
+    import subprocess
+
+    import harnesses.opencode as oc_module
+
+    asked = []
+
+    def slow_status(argv, **kwargs):
+        asked.append(argv)
+        raise subprocess.TimeoutExpired(argv, kwargs.get("timeout"))
+
+    monkeypatch.setattr(oc_module.subprocess, "run", slow_status)
+    oc = OpenCode(Service(password="test-only"))
+
+    async def scenario():
+        watcher = asyncio.create_task(oc._events(_session(tmp_path), everything=False))
+        await asyncio.sleep(0.3)
+        alive = not watcher.done()
+        watcher.cancel()
+        return alive, None if alive else watcher.exception()
+
+    alive, died_of = asyncio.run(scenario())
+    assert alive, died_of
+    assert asked and asked[0][:3] == ["opencode", "service", "status"]
+    with pytest.raises(ConnectionError, match="not running"):
+        oc.service.url()  # the next lookup waits its back-off, as after any failed one
