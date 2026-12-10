@@ -102,6 +102,7 @@
 <li><a href="../session-tones/">Session tones</a></li>
 <li><a href="./" aria-current="page">Inbox</a></li>
 <li><a href="../memory/">Memory</a></li>
+<li><a href="../handoffs/">Watch a session</a></li>
 <li><a href="../approvals-record/">Approvals record</a></li>
 <li><a href="../accessibility/">Accessibility</a></li>
 <li><a href="../conflict-alarm/">Conflict alarm</a></li>
@@ -115,7 +116,6 @@
 <li><a href="../voice-stays-local/">Voice stays on your Mac</a></li>
 <li><a href="../local/">Fully local</a></li>
 <li><a href="../openai-url/">OpenAI models from another host</a></li>
-<li><a href="../handoffs/">Tell me when it is done</a></li>
 </ul>
 <p class="dx-nav-h">Contributing</p>
 <ul>
@@ -196,6 +196,38 @@ the state, in the tab's title, in the Mac's menu bar item and its menu, and on t
 that is down, or one somebody else is asked first, is listed but not counted. One function counts (inboxCount on the
 page, MachineView.needingYou from InboxModel.items in the apps), so no screen counts what the inbox does not list. The tagline "One voice for all your
 coding agents" shows only on an empty home.</p>
+<h2 id="since-you-were-last-here">Since you were last here</h2>
+<p>Above the inbox, the page shows what happened since you were last here: since the later of the end of your last call
+and your last look at a Pointe screen. It lists what you sent and approved on that call, which sessions finished,
+failed or are stuck, your open loops (what you said you would do, each with Done and Not mine), and the sessions Pointe
+watches (<a href="../handoffs/">Watch a session</a>). Pointe builds it in code from its own records; no model writes it
+(<code>pointe/since.py</code>, <code>GET /voice/since</code>).</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Voice</td>
+<td>"What happened?", "What did I promise?": the call reads it in short words</td>
+</tr>
+<tr>
+<td>The page</td>
+<td>The top of the home, with no call up</td>
+</tr>
+<tr>
+<td>iPhone, Mac</td>
+<td>Not yet: the call reads it to you, and the page shows it</td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>pointe since</code>. It takes no time: for what finished since a time, <code>pointe inbox --since HH:MM</code></td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="held-and-reported-never-share-a-card">Held and reported never share a card</h2>
 <div class="dx-table"><table>
 <thead>
@@ -364,7 +396,8 @@ Done since 09:40
 <li><strong>Done since</strong>: each session that finished a turn since the time. Without <code>--since</code>, the last 8 hours.</li>
 </ul>
 <p><code>pointe approve &lt;n&gt;</code> and <code>pointe deny &lt;n&gt;</code> answer item <code>n</code> of the list <code>pointe inbox</code> printed last. <code>pointe approve</code> is
-refused when its input is not a terminal: a speed bump against an agent's shell tool, not proof that you typed it.
+refused when its input is not a terminal (an agent's shell tool has none): type it in a terminal yourself, or approve
+on a screen. That is a speed bump against code running as you, not proof that you typed it (SECURITY.md).
 <code>pointe deny</code> and <code>pointe inbox</code> need none. They take the same
 path and the same checks as a tap on the page, and the approvals record says the answer came from the command line
 (<code>via: cli</code>). The list names each request by its id and its action digest: if the request changed or was answered
@@ -559,6 +592,7 @@ Code names such a request in its hook (<code>agent_id</code>) from 2.1.69; an ol
 <ul>
 <li class="dx-l2"><a href="#use-it">Use it</a></li>
 <li class="dx-l2"><a href="#what-it-shows">What it shows</a></li>
+<li class="dx-l2"><a href="#since-you-were-last-here">Since you were last here</a></li>
 <li class="dx-l2"><a href="#held-and-reported-never-share-a-card">Held and reported never share a card</a></li>
 <li class="dx-l2"><a href="#the-answer-names-what-it-answers">The answer names what it answers</a></li>
 <li class="dx-l2"><a href="#keys">Keys</a></li>

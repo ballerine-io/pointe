@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tell me when it is done · Pointe docs</title>
+<title>Watch a session · Pointe docs</title>
 <meta name="description" content="&quot;Tell me when billing is done&quot;: Pointe watches that session and tells you once, in its own words, when its turn finishes, stops with an error, or gets…">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
-<meta property="og:title" content="Tell me when it is done">
+<meta property="og:title" content="Watch a session">
 <meta property="og:description" content="&quot;Tell me when billing is done&quot;: Pointe watches that session and tells you once, in its own words, when its turn finishes, stops with an error, or gets…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/handoffs/">
@@ -102,6 +102,7 @@
 <li><a href="../session-tones/">Session tones</a></li>
 <li><a href="../inbox/">Inbox</a></li>
 <li><a href="../memory/">Memory</a></li>
+<li><a href="./" aria-current="page">Watch a session</a></li>
 <li><a href="../approvals-record/">Approvals record</a></li>
 <li><a href="../accessibility/">Accessibility</a></li>
 <li><a href="../conflict-alarm/">Conflict alarm</a></li>
@@ -115,7 +116,6 @@
 <li><a href="../voice-stays-local/">Voice stays on your Mac</a></li>
 <li><a href="../local/">Fully local</a></li>
 <li><a href="../openai-url/">OpenAI models from another host</a></li>
-<li><a href="./" aria-current="page">Tell me when it is done</a></li>
 </ul>
 <p class="dx-nav-h">Contributing</p>
 <ul>
@@ -128,7 +128,7 @@
 </nav>
 <main id="main" class="dx-main">
 <article class="dx-doc">
-<h1 id="tell-me-when-it-is-done">Tell me when it is done</h1>
+<h1 id="watch-a-session">Watch a session</h1>
 <p>"Tell me when billing is done": Pointe watches that session and tells you once, in its own words, when its turn
 finishes, stops with an error, or gets stuck. It sends nothing to any agent. With no call up, the telling goes to the
 inbox and to your notifications (ntfy, Telegram, desktop) while you are away.</p>
@@ -147,23 +147,23 @@ inbox and to your notifications (ntfy, Telegram, desktop) while you are away.</p
 </tr>
 <tr>
 <td>The page</td>
-<td>Tell me when done on a session's Working row. Armed, under Needs you, lists each watch with Stop watching</td>
+<td>Tell me when done on a session's Working row; the row then says Watching. The home lists each watch with Stop watching</td>
 </tr>
 <tr>
 <td>The Mac menu</td>
-<td>An Armed block lists each watch with Stop watching</td>
+<td>A Watching block lists each watch with Stop watching</td>
 </tr>
 <tr>
 <td>The iPhone</td>
-<td>The number of watches only (<code>armed</code> in <code>/voice/status</code>): no names cross the phone's connection</td>
+<td>How many sessions Pointe watches, never their names: no session name crosses the phone's connection</td>
 </tr>
 <tr>
 <td>Command line</td>
-<td><code>pointe when billing --tell-me</code> asks; you confirm on a screen. <code>pointe handoffs</code> lists; <code>pointe handoffs cancel billing</code> stops. Both need a terminal</td>
+<td><code>pointe watch billing</code> asks; you confirm on a screen. <code>pointe watch list</code> lists; <code>pointe watch stop billing</code> stops. Each needs a terminal. The older names still work: <code>pointe when billing --tell-me</code>, <code>pointe handoffs</code>, <code>pointe handoffs cancel billing</code></td>
 </tr>
 </tbody>
 </table></div>
-<p>Pointe answers an arm with one line: "I will tell you when "billing" finishes, stops with an error, or gets stuck. Keep
+<p>Pointe answers a new watch with one line: "I will tell you when "billing" finishes, stops with an error, or gets stuck. Keep
 the computer awake." Pointe does not keep the Mac awake for you.</p>
 <h2 id="what-it-tells">What it tells</h2>
 <div class="dx-table"><table>
@@ -207,11 +207,11 @@ the computer awake." Pointe does not keep the Mac awake for you.</p>
 <td>"billing" left before it finished. The watch ends</td>
 </tr>
 <tr>
-<td>Pointe restarted, and the session is idle with record movement since the arm</td>
+<td>Pointe restarted, and the session is idle with record movement since the watch began</td>
 <td>"I can't tell whether "billing" finished: Pointe was not watching the whole time." The watch ends</td>
 </tr>
 <tr>
-<td>A program on this Mac stops the watch (<code>pointe handoffs cancel</code>, the token)</td>
+<td>A program on this Mac stops the watch (<code>pointe watch stop</code>, the token)</td>
 <td>"A program on this Mac stopped your watch on "billing"." A watch never goes quietly</td>
 </tr>
 </tbody>
@@ -262,8 +262,8 @@ that left is told with when it joined. Pointe records when each session joined w
 <p>If <code>handoffs.json</code> was changed outside Pointe (its hash does not match, or it holds shapes Pointe does not write),
 Pointe sets it aside, watches nothing from it, and says so in the inbox. Pointe starts either way. The notice stays,
 across saves and restarts, until you dismiss it on a screen.</p>
-<h2 id="who-can-arm-one">Who can arm one</h2>
-<p>Only you. A spoken tell arms only when both hold:</p>
+<h2 id="who-can-start-one">Who can start one</h2>
+<p>Only you. A spoken "tell me when" starts a watch only when both hold:</p>
 <ul>
 <li>
 <p>the words did not begin while Pointe was speaking or in the moment after (the same window the send gate uses), and
@@ -275,17 +275,17 @@ across saves and restarts, until you dismiss it on a screen.</p>
 </ul>
 <p>Stopping a watch by voice ("stop watching billing") needs the same: anything less changes nothing, and Pointe says
 it needs your own voice or a screen.</p>
-<p>With the voice lock off, Pointe cannot tell your voice from another, so a spoken tell only proposes, and you confirm it
+<p>With the voice lock off, Pointe cannot tell your voice from another, so a spoken "tell me when" only proposes, and you confirm it
 on a screen: "I will watch "billing" once you confirm it on a Pointe screen." A session's reply, a relayed text and an
-agent's <code>ask_human</code> never arm anything; an agent that wants a watch proposes it in its question, and you arm it.</p>
-<p>A request with only the daemon's token (<code>pointe when</code>, <code>curl</code>, an agent's shell tool) only proposes. The proposal shows
+agent's <code>ask_human</code> never start a watch; an agent that wants a watch proposes it in its question, and you start it.</p>
+<p>A request with only the daemon's token (<code>pointe watch</code>, <code>curl</code>, an agent's shell tool) only proposes. The proposal shows
 on the page as "A command line asks Pointe to watch docs" with Watch it and No; Watch it sends the proposal's one-time
-code, which only a screen can read. <code>pointe when</code> is refused outright when its input is not a terminal. At most 6
+code, which only a screen can read. <code>pointe watch</code> is refused outright when its input is not a terminal. At most 6
 proposals an hour from one client (its <code>x-pointe-client</code> header) and 20 from all; an ask refused for another reason
 does not count, and neither does a proposal by your own voice. Dismissing a watch's outcome needs a screen or the phone, not the token.</p>
 <p>These are speed bumps, not proof. Code running as you can read the page key and the file's key; the screens (the page on
 this machine and the Mac app) are where the line is drawn. Nothing here answers over the phone's TLS listener; the phone
-arms by voice.</p>
+starts a watch by voice.</p>
 <h2 id="send-this-to">Send this to</h2>
 <p>A handoff sends only when the session's end is certain. <code>follow.gate(session)</code> is send for Codex, OpenCode, and Claude
 Code records that write turn_duration or whose first entry names interactive Claude Code (<code>entrypoint: cli</code>) from
@@ -324,7 +324,7 @@ voice's line too: "Not sent: docs is on devbox, and relays to or from another ma
 </tr>
 <tr>
 <td>Codex</td>
-<td>Yes. Watching names Pointe as the thread's client for hooks and plugin gating; the arm line says so</td>
+<td>Yes. Watching names Pointe as the thread's client for hooks and plugin gating; the line that starts the watch says so</td>
 </tr>
 <tr>
 <td>OpenCode</td>
@@ -354,14 +354,14 @@ rule), <code>pointe/handoffs_cli.py</code>, <code>pointe/ui_handoffs.html</code>
 <code>tests/test_relay_describe.py</code>, and in the patch <code>tests/test_tell_daemon.py</code> and <code>tests/test_tell_page.py</code>.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/handoffs.md">docs/features/handoffs.md</a> in the repository.</p>
-<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../openai-url/"><span class="pg-small">Previous</span>OpenAI models from another host</a><a class="dx-next" href="../../contributing/"><span class="pg-small">Next</span>Contributing</a></nav>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../memory/"><span class="pg-small">Previous</span>Memory</a><a class="dx-next" href="../approvals-record/"><span class="pg-small">Next</span>Approvals record</a></nav>
 </main>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
 <ul>
 <li class="dx-l2"><a href="#use-it">Use it</a></li>
 <li class="dx-l2"><a href="#what-it-tells">What it tells</a></li>
-<li class="dx-l2"><a href="#who-can-arm-one">Who can arm one</a></li>
+<li class="dx-l2"><a href="#who-can-start-one">Who can start one</a></li>
 <li class="dx-l2"><a href="#send-this-to">Send this to</a></li>
 <li class="dx-l2"><a href="#per-agent">Per agent</a></li>
 <li class="dx-l2"><a href="#not-yet">Not yet</a></li>

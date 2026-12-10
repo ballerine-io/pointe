@@ -6,6 +6,7 @@ stops telling the truth (a control removed from a surface must flip its cell). T
 Mac-only branch in pointe/ must say what it means there (parity.LINUX_BRANCHES).
 """
 
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -189,3 +190,28 @@ def test_the_scan_notices_each_controls_line_removed_beyond_the_cells_known_to_m
             if all(parity._find(p, {**files[s], path: "\n".join(lines)}) for p in needs):
                 still_yes.add(f"{f.id}/{s}")
     assert still_yes <= STILL_YES_WITHOUT_THEIR_LINE, sorted(still_yes - STILL_YES_WITHOUT_THEIR_LINE)
+
+
+
+# The features table's rows (docs/features/README.md, "Where each one works") that the scan has a row for: a cell there
+# said "not yet" for the iPhone's inbox and the page's Memory after both existed.
+TABLE_ROWS = {"inbox.md#use-it": "inbox", "memory.md#use-it": "memory", "handoffs.md#use-it": "watch",
+              "inbox.md#since-you-were-last-here": "since"}
+
+
+def test_the_features_table_says_not_yet_exactly_where_the_scan_finds_not_yet():
+    text = (ROOT / "docs" / "features" / "README.md").read_text().split("Where each one works", 1)[1]
+    rows = {}
+    for line in text.splitlines():
+        m = re.match(r"\| \[[^\]]+\]\(([^)]+)\) \|", line)
+        if m and m.group(1) in TABLE_ROWS:
+            rows[m.group(1)] = [c.strip() for c in line.strip().strip("|").split("|")]
+    assert set(rows) == set(TABLE_ROWS), f"rows missing from the table: {set(TABLE_ROWS) - set(rows)}"
+    wrong = []
+    for link, cells in rows.items():
+        for surface, said in zip(("web", "ios", "mac"), cells[2:5]):
+            cell = MATRIX[TABLE_ROWS[link]][surface]
+            scan_not_yet = cell.state in ("no", "partial") or (cell.state == "n/a" and cell.why.startswith("not yet"))
+            if said.startswith("not yet") != scan_not_yet:
+                wrong.append(f"{link} on {surface}: the table says {said!r}, the scan {cell.state} {cell.why!r}")
+    assert not wrong, "\n".join(wrong)

@@ -39,6 +39,21 @@ that is down, or one somebody else is asked first, is listed but not counted. On
 page, MachineView.needingYou from InboxModel.items in the apps), so no screen counts what the inbox does not list. The tagline "One voice for all your
 coding agents" shows only on an empty home.
 
+## Since you were last here
+
+Above the inbox, the page shows what happened since you were last here: since the later of the end of your last call
+and your last look at a Pointe screen. It lists what you sent and approved on that call, which sessions finished,
+failed or are stuck, your open loops (what you said you would do, each with Done and Not mine), and the sessions Pointe
+watches ([Watch a session](handoffs.md)). Pointe builds it in code from its own records; no model writes it
+(`pointe/since.py`, `GET /voice/since`).
+
+| Surface | Where |
+|---|---|
+| Voice | "What happened?", "What did I promise?": the call reads it in short words |
+| The page | The top of the home, with no call up |
+| iPhone, Mac | Not yet: the call reads it to you, and the page shows it |
+| Command line | `pointe since`. It takes no time: for what finished since a time, `pointe inbox --since HH:MM` |
+
 ## Held and reported never share a card
 
 | Card | When | States | Answers |
@@ -149,7 +164,8 @@ Done since 09:40
 - **Done since**: each session that finished a turn since the time. Without `--since`, the last 8 hours.
 
 `pointe approve <n>` and `pointe deny <n>` answer item `n` of the list `pointe inbox` printed last. `pointe approve` is
-refused when its input is not a terminal: a speed bump against an agent's shell tool, not proof that you typed it.
+refused when its input is not a terminal (an agent's shell tool has none): type it in a terminal yourself, or approve
+on a screen. That is a speed bump against code running as you, not proof that you typed it (SECURITY.md).
 `pointe deny` and `pointe inbox` need none. They take the same
 path and the same checks as a tap on the page, and the approvals record says the answer came from the command line
 (`via: cli`). The list names each request by its id and its action digest: if the request changed or was answered

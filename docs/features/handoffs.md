@@ -1,4 +1,4 @@
-# Tell me when it is done
+# Watch a session
 
 "Tell me when billing is done": Pointe watches that session and tells you once, in its own words, when its turn
 finishes, stops with an error, or gets stuck. It sends nothing to any agent. With no call up, the telling goes to the
@@ -9,12 +9,12 @@ inbox and to your notifications (ntfy, Telegram, desktop) while you are away.
 | Surface | How |
 |---|---|
 | Voice | "Tell me when billing is done", "stop watching billing". Hebrew too: "תגיד לי כש billing מסיים". Only words that name a session Pointe knows: "let me know when dinner is ready" goes to the voice as usual |
-| The page | Tell me when done on a session's Working row. Armed, under Needs you, lists each watch with Stop watching |
-| The Mac menu | An Armed block lists each watch with Stop watching |
-| The iPhone | The number of watches only (`armed` in `/voice/status`): no names cross the phone's connection |
-| Command line | `pointe when billing --tell-me` asks; you confirm on a screen. `pointe handoffs` lists; `pointe handoffs cancel billing` stops. Both need a terminal |
+| The page | Tell me when done on a session's Working row; the row then says Watching. The home lists each watch with Stop watching |
+| The Mac menu | A Watching block lists each watch with Stop watching |
+| The iPhone | How many sessions Pointe watches, never their names: no session name crosses the phone's connection |
+| Command line | `pointe watch billing` asks; you confirm on a screen. `pointe watch list` lists; `pointe watch stop billing` stops. Each needs a terminal. The older names still work: `pointe when billing --tell-me`, `pointe handoffs`, `pointe handoffs cancel billing` |
 
-Pointe answers an arm with one line: "I will tell you when "billing" finishes, stops with an error, or gets stuck. Keep
+Pointe answers a new watch with one line: "I will tell you when "billing" finishes, stops with an error, or gets stuck. Keep
 the computer awake." Pointe does not keep the Mac awake for you.
 
 ## What it tells
@@ -29,8 +29,8 @@ the computer awake." Pointe does not keep the Mac awake for you.
 | Waits for your approval 10 minutes, waits at its own terminal, or works 15 minutes with no record movement | "billing" is stuck, with the reason. Once; the watch stays |
 | 12 hours pass | "I stopped watching "billing" after 12 hours. I can't tell whether it finished." In the inbox only, never a notification |
 | Leaves (its session ends) for a minute | "billing" left before it finished. The watch ends |
-| Pointe restarted, and the session is idle with record movement since the arm | "I can't tell whether "billing" finished: Pointe was not watching the whole time." The watch ends |
-| A program on this Mac stops the watch (`pointe handoffs cancel`, the token) | "A program on this Mac stopped your watch on "billing"." A watch never goes quietly |
+| Pointe restarted, and the session is idle with record movement since the watch began | "I can't tell whether "billing" finished: Pointe was not watching the whole time." The watch ends |
+| A program on this Mac stops the watch (`pointe watch stop`, the token) | "A program on this Mac stopped your watch on "billing"." A watch never goes quietly |
 
 Pointe never says "did not finish": it says only what it saw. Every sentence is Pointe's own, from `WORDS` in
 `pointe/handoffs.py`, with the session's name cleaned (no control, zero-width, bidi, variation-selector or tag
@@ -63,9 +63,9 @@ If `handoffs.json` was changed outside Pointe (its hash does not match, or it ho
 Pointe sets it aside, watches nothing from it, and says so in the inbox. Pointe starts either way. The notice stays,
 across saves and restarts, until you dismiss it on a screen.
 
-## Who can arm one
+## Who can start one
 
-Only you. A spoken tell arms only when both hold:
+Only you. A spoken "tell me when" starts a watch only when both hold:
 
 - the words did not begin while Pointe was speaking or in the moment after (the same window the send gate uses), and
   are not an echo of Pointe's own words. Words in a push-to-talk press on the call's own device count as clean;
@@ -74,19 +74,19 @@ Only you. A spoken tell arms only when both hold:
 Stopping a watch by voice ("stop watching billing") needs the same: anything less changes nothing, and Pointe says
 it needs your own voice or a screen.
 
-With the voice lock off, Pointe cannot tell your voice from another, so a spoken tell only proposes, and you confirm it
+With the voice lock off, Pointe cannot tell your voice from another, so a spoken "tell me when" only proposes, and you confirm it
 on a screen: "I will watch "billing" once you confirm it on a Pointe screen." A session's reply, a relayed text and an
-agent's `ask_human` never arm anything; an agent that wants a watch proposes it in its question, and you arm it.
+agent's `ask_human` never start a watch; an agent that wants a watch proposes it in its question, and you start it.
 
-A request with only the daemon's token (`pointe when`, `curl`, an agent's shell tool) only proposes. The proposal shows
+A request with only the daemon's token (`pointe watch`, `curl`, an agent's shell tool) only proposes. The proposal shows
 on the page as "A command line asks Pointe to watch docs" with Watch it and No; Watch it sends the proposal's one-time
-code, which only a screen can read. `pointe when` is refused outright when its input is not a terminal. At most 6
+code, which only a screen can read. `pointe watch` is refused outright when its input is not a terminal. At most 6
 proposals an hour from one client (its `x-pointe-client` header) and 20 from all; an ask refused for another reason
 does not count, and neither does a proposal by your own voice. Dismissing a watch's outcome needs a screen or the phone, not the token.
 
 These are speed bumps, not proof. Code running as you can read the page key and the file's key; the screens (the page on
 this machine and the Mac app) are where the line is drawn. Nothing here answers over the phone's TLS listener; the phone
-arms by voice.
+starts a watch by voice.
 
 ## Send this to
 
@@ -121,7 +121,7 @@ Following is the follower's (`docs/design/follower.md`). In short:
 | Agent | Tell |
 |---|---|
 | Claude Code | Yes. On a record with no `turn_duration`, a slow Stop hook can make one turn look like two: tell only, never `send` |
-| Codex | Yes. Watching names Pointe as the thread's client for hooks and plugin gating; the arm line says so |
+| Codex | Yes. Watching names Pointe as the thread's client for hooks and plugin gating; the line that starts the watch says so |
 | OpenCode | Yes |
 | Older versions, other machines, agent frameworks | "I can only watch that one during a call." |
 

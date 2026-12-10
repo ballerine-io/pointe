@@ -9,10 +9,10 @@ without a reason. What the rows mean, how the scan works and the component spec:
 
 | Surface | yes | partial | no | n/a (bound to another surface) |
 |---|---|---|---|---|
-| Page | 166 | 0 | 0 | 33 |
-| iPhone | 176 | 0 | 0 | 23 |
-| Mac | 185 | 0 | 0 | 14 |
-| Linux hub | 166 | 0 | 0 | 33 |
+| Page | 169 | 0 | 0 | 33 |
+| iPhone | 177 | 0 | 0 | 25 |
+| Mac | 187 | 0 | 0 | 15 |
+| Linux hub | 169 | 0 | 0 | 33 |
 
 Before this work (a pre-release build (2026-11-21)), by the same scan:
 
@@ -262,7 +262,10 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Feature | Page | iPhone | Mac | Linux hub |
 |---|---|---|---|---|
 | A menu bar item with the state and who needs you <br>`mac.menubar` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:24` | n/a |
-| The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the Mac: its menu bar item) <br>`inbox` | yes `ui_inbox.html:449` | n/a | yes `apps/PointeKit/Sources/PointeUI/InboxMenu.swift:158` | yes (the page) |
+| The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the iPhone: its home; the Mac: its menu bar item) <br>`inbox` | yes `ui_inbox.html:449` | yes `apps/PointeKit/Sources/PointeUI/InboxHome.swift:26` | yes `apps/PointeKit/Sources/PointeUI/InboxMenu.swift:158` | yes (the page) |
+| Memory: the lines Pointe keeps in your own words, each with when and how you said it, to forget or pause (the Mac: the page's, from its Memory paused chip) <br>`memory` | yes `ui_memory.html:133` | n/a | yes `apps/macos/PointeMac/Panels.swift:19` | yes (the page) |
+| Watch a session: Pointe tells you when it finishes, stops with an error or gets stuck; each watch with Stop watching <br>`watch` | yes `ui_handoffs.html:66` | n/a | yes `apps/PointeKit/Sources/PointeUI/Handoffs.swift:70` | yes (the page) |
+| Since you were last here: what you sent and approved, what your sessions did, your open loops <br>`since` | yes `ui_since.html:24` | n/a | n/a | yes (the page) |
 | A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × <br>`mac.bubble` | n/a | n/a | yes `apps/macos/PointeMac/Bubble.swift:182` | n/a |
 | The talk mode and the talk shortcut ("Hold ⌃⌥Space"), in the window and the bubble <br>`mac.talkmode` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:211` | n/a |
 | Play/pause in a call: Mute Pointe, Skip or Nothing, set in Settings; taken only during a call; the window and bubble say what an AirPods press does <br>`mac.airpods` | n/a | n/a | yes `apps/PointeKit/Sources/PointeUI/MacShell.swift:421` | n/a |
@@ -353,7 +356,10 @@ A feature a surface cannot have, and why. Everything else is on all four.
 | A menu bar item with the state and who needs you | Page | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
 | A menu bar item with the state and who needs you | iPhone | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
 | A menu bar item with the state and who needs you | Linux hub | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
-| The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the Mac: its menu bar item) | iPhone | not yet: the iPhone answers from its alerts and the call screen's card (docs/features/inbox.md) |
+| Memory: the lines Pointe keeps in your own words, each with when and how you said it, to forget or pause (the Mac: the page's, from its Memory paused chip) | iPhone | not yet: the phone shows Memory paused and says Memory is on the Mac's page (docs/features/memory.md) |
+| Watch a session: Pointe tells you when it finishes, stops with an error or gets stuck; each watch with Stop watching | iPhone | the phone shows how many sessions Pointe watches, never their names: no session name crosses its connection (docs/features/handoffs.md) |
+| Since you were last here: what you sent and approved, what your sessions did, your open loops | iPhone | not yet: the call reads it to you, and the page shows it (docs/features/inbox.md) |
+| Since you were last here: what you sent and approved, what your sessions did, your open loops | Mac | not yet: the call reads it to you, and the page shows it (docs/features/inbox.md) |
 | A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × | Page | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
 | A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × | iPhone | a Mac shell feature: AppKit only (docs/design/macos-app.md) |
 | A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, × | Linux hub | a Mac shell feature: AppKit only (docs/design/macos-app.md) |

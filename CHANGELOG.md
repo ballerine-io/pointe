@@ -10,6 +10,7 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.12 (beta)
 
+- **Unreleased** (beta): Since you were last here on the home, Memory in your own words (Settings, Memory, and `pointe memory`), Watch a session ("tell me when billing is done", `pointe watch`), and the inbox as the iPhone's home
 - **Unreleased** (beta): If you run Pointe from a git clone made before this release, run `git fetch origin && git reset --keep origin/main` once (or clone again).
 - **0.12.6** (2026-12-03, beta): An ordinary word no longer picks a session, a held request says why, the Mac app keeps Pointe running with a switch that works, and OpenCode works end to end
 - **0.12.5** (2026-12-02, beta): An ordinary word no longer picks a session, a held request says why, the Mac app keeps Pointe running, and OpenCode works end to end

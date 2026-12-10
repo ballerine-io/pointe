@@ -602,9 +602,23 @@ GROUPS: list[tuple[str, list[Feature]]] = [
     ("The Mac shell", [
         F("mac.menubar", "A menu bar item with the state and who needs you",
           mac=[r"MenuBarExtra"], web=MAC_SHELL, ios=MAC_SHELL),
-        F("inbox", "The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the Mac: its menu bar item)",
+        F("inbox", "The inbox while no call is up: Needs you with Deny and Approve, Working, Done since (the iPhone: its "
+          "home; the Mac: its menu bar item)",
           web=[r"function showInbox\(", r"/voice/inbox\?since="], mac=[r"struct InboxMenu\b", r"InboxMenu\(session:"],
-          ios="not yet: the iPhone answers from its alerts and the call screen's card (docs/features/inbox.md)"),
+          ios=[r"struct InboxHome\b", r"InboxHome\(status:"]),
+        F("memory", "Memory: the lines Pointe keeps in your own words, each with when and how you said it, to forget or "
+          "pause (the Mac: the page's, from its Memory paused chip)",
+          web=[r"function openMemory\(", r"fetch\('/voice/memory'"], mac=[r"openPage\(anchor: \"memory\"\)"],
+          ios="not yet: the phone shows Memory paused and says Memory is on the Mac's page (docs/features/memory.md)"),
+        F("watch", "Watch a session: Pointe tells you when it finishes, stops with an error or gets stuck; each watch with "
+          "Stop watching",
+          web=[r"'/voice/handoffs'", r"'/voice/handoffs/cancel'"], mac=[r"func stopWatching\(", r"cancelHandoff\("],
+          ios="the phone shows how many sessions Pointe watches, never their names: no session name crosses its "
+              "connection (docs/features/handoffs.md)"),
+        F("since", "Since you were last here: what you sent and approved, what your sessions did, your open loops",
+          web=[r"fetch\('/voice/since'\)"],
+          ios="not yet: the call reads it to you, and the page shows it (docs/features/inbox.md)",
+          mac="not yet: the call reads it to you, and the page shows it (docs/features/inbox.md)"),
         F("mac.bubble", "A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, ×",
           mac=[r"struct BubbleView\b", r"func acceptsFirstMouse\b", r"\"bubble\.close\"", r"func resetBubblePosition\("],
           web=MAC_SHELL, ios=MAC_SHELL),

@@ -102,6 +102,7 @@
 <li><a href="../session-tones/">Session tones</a></li>
 <li><a href="../inbox/">Inbox</a></li>
 <li><a href="./" aria-current="page">Memory</a></li>
+<li><a href="../handoffs/">Watch a session</a></li>
 <li><a href="../approvals-record/">Approvals record</a></li>
 <li><a href="../accessibility/">Accessibility</a></li>
 <li><a href="../conflict-alarm/">Conflict alarm</a></li>
@@ -115,7 +116,6 @@
 <li><a href="../voice-stays-local/">Voice stays on your Mac</a></li>
 <li><a href="../local/">Fully local</a></li>
 <li><a href="../openai-url/">OpenAI models from another host</a></li>
-<li><a href="../handoffs/">Tell me when it is done</a></li>
 </ul>
 <p class="dx-nav-h">Contributing</p>
 <ul>
@@ -198,7 +198,11 @@ agent ever writes a line: each one is a span of something you said or typed.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The Hebrew openers work the same: "<span lang="he" dir="rtl">תזכור ש</span>..." or "<span lang="he" dir="rtl">תזכרי ש</span>...", "<span lang="he" dir="rtl">הפוקוס שלי היום</span> ...", "<span lang="he" dir="rtl">הפוקוס שלי השבוע</span> ...".
+<p>The Hebrew openers work the same: "<span lang="he" dir="rtl">תזכור ש</span>..." or "<span lang="he" dir="rtl">תזכרי ש</span>...", "<span lang="he" dir="rtl">הפוקוס שלי היום</span> ...", "<span lang="he" dir="rtl">הפוקוס שלי השבוע</span> ...".</p>
+<p>On a screen, Memory is on the page: Settings, Memory, then Memory…, with every line, when and how you said it, Forget,
+and Pause memory. While memory is paused, the call shows a Memory paused chip on the page and in both apps; in the Mac
+app the chip opens the page's Memory, and on the iPhone it says Memory is on your Mac's page. The apps have no Memory
+view of their own yet.
 Only those openers keep a line, and only at the start of what you say. "From now on", "my goal is" and "note about me"
 alone keep nothing: people say them while thinking aloud.</p>
 <p>Writes from the command line need a terminal: an agent's shell tool has none on its input, so <code>pointe memory add</code>,
@@ -344,7 +348,7 @@ change rarely, so they no longer ride in each changed <code>[right now]</code> m
 Gemini brain or reader, the lines are not sent until you give a one-time OK on a screen; "Stop sending" withdraws it.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/memory.md">docs/features/memory.md</a> in the repository.</p>
-<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../inbox/"><span class="pg-small">Previous</span>Inbox</a><a class="dx-next" href="../approvals-record/"><span class="pg-small">Next</span>Approvals record</a></nav>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../inbox/"><span class="pg-small">Previous</span>Inbox</a><a class="dx-next" href="../handoffs/"><span class="pg-small">Next</span>Watch a session</a></nav>
 </main>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
