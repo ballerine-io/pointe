@@ -116,7 +116,13 @@ WantedBy=default.target
 
 
 def default_instance() -> str | None:
-    """Why this Pointe cannot be the service, or None. The unit runs the default state folder and port only."""
+    """Why this Pointe cannot be the service, or None. The unit runs the default state folder and port only, and a hub:
+    a node's `pointe serve` exits at once (bin/voice-daemon), so its unit would say it runs while nothing does."""
+    folder = home() / ".claude-voice"
+    if (folder / "role").is_file() and (folder / "role").read_text(errors="replace").strip() == "node" \
+            or '"hub"' in _text(folder / "node.json"):
+        return ("this computer is a node: its sessions join the hub's voice, and pointe service keeps a hub running. "
+                "On a node, /pointe:voice or pointe restart starts it")
     state = os.environ.get("CLAUDE_VOICE_STATE")
     if state and os.path.realpath(state) != os.path.realpath(home() / ".claude-voice"):
         return f"this Pointe has a state folder of its own (CLAUDE_VOICE_STATE={state}); the service runs ~/.claude-voice only"
@@ -124,6 +130,13 @@ def default_instance() -> str | None:
     if port and port != DEFAULT_PORT:
         return f"this Pointe has a port of its own (CLAUDE_VOICE_DAEMON_PORT={port}); the service runs port {DEFAULT_PORT} only"
     return None
+
+
+def _text(path: Path) -> str:
+    try:
+        return path.read_text(errors="replace")
+    except OSError:
+        return ""
 
 
 def _run(*command: str, timeout: float = 90) -> subprocess.CompletedProcess | None:

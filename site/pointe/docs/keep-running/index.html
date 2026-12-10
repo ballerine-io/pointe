@@ -161,6 +161,9 @@ and a Mac at home</a>) you want it started again by the system.</p>
 </tbody>
 </table></div>
 <p><code>pointe service status</code> says, on both, whether it is on and running.</p>
+<p>This is for a hub, the computer that holds the voice. A node (a computer whose sessions join a hub, <code>pointe node join</code>)
+is not a service: <code>pointe service install</code> refuses there and changes nothing, and <code>/pointe:voice</code> or <code>pointe restart</code>
+starts the node.</p>
 <h2 id="linux-pointe-service">Linux: <code>pointe service</code></h2>
 <div class="dx-code"><pre><code>pointe service install      # a systemd user unit, enabled and started now
 pointe service status       # on or off, running, restarts, lingering, where its keys come from
