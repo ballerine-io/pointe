@@ -238,7 +238,7 @@ struct EmptyNote: View {
 }
 
 /// A plain button in a settings row: the accent, or red when it deletes. The app's ink foreground would otherwise make
-/// "Enrol my voice" and "Delete my voiceprint" look like two more lines of text. Set on the section that needs it, not on
+/// "Teach my voice" and "Delete my voiceprint" look like two more lines of text. Set on the section that needs it, not on
 /// the whole list: a swipe action is a button too, and takes the style around it.
 struct BrandRowButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled

@@ -48,7 +48,7 @@ final class VoiceLockUITests: XCTestCase {
         launch("voiceLock")
         openSheet()
         XCTAssertTrue(text("Pointe can learn your voice").exists, "the intro")
-        XCTAssertTrue(app.buttons["Enrol my voice"].isEnabled, "the demo call is live")
+        XCTAssertTrue(app.buttons["Teach my voice"].isEnabled, "the demo call is live")
         XCTAssertTrue(app.buttons["voiceLevel-off"].isEnabled)
         for level in ["approvals", "commands", "everything"] {
             XCTAssertFalse(app.buttons["voiceLevel-\(level)"].isEnabled, "\(level) needs a voiceprint")
