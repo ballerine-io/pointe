@@ -8,19 +8,20 @@ The rules live in `pointe/speaker.py`. The daemon asks it on each final utteranc
 
 ## Use it
 
-- **Voice:** no phrase turns it on or sets a level. Enrolment listens on the call: you read the lines it shows aloud.
-- **Page:** Settings → Voice lock → Enrol my voice, then the level.
+- **Voice:** no phrase turns it on or sets a level. Teaching it your voice happens on the call: you read the lines it
+  shows aloud.
+- **Page:** Settings → Voice lock → Teach my voice, then the level.
 - **iPhone app:** Settings (••• at the top) → Voice lock.
 - **Mac app:** Settings (••• at the top, or ⌘,) → Voice lock.
 
-Enrol during a call: Pointe asks you to read a few lines, and learns those utterances instead of answering them. Each
-device (the Mac's microphone, the iPhone) gets its own voiceprint; scoring compares against every voiceprint and the
+Teach Pointe your voice during a call: it asks you to read a few lines, and learns those utterances instead of
+answering them. Each device (the Mac's microphone, the iPhone) gets its own voiceprint; scoring compares against every voiceprint and the
 best one wins.
 
 | Level | What it does |
 |---|---|
 | **Off** | No check. |
-| **Approvals** | A spoken yes counts only in your voice. A no counts from anyone. The default after the first enrolment. |
+| **Approvals** | A spoken yes counts only in your voice. A no counts from anyone. The default once you first taught Pointe your voice. |
 | **Commands** | Other voices never reach the voice model. They are listed as ignored, with their words, in memory only. |
 | **Everything** | The same, and their words are not shown or kept. Live captions stay empty until the final words pass the check. |
 
@@ -59,7 +60,7 @@ voiceprint. The journal records an ignored utterance's length and score, never i
 
 The model is 3D-Speaker ERes2Net base (Apache-2.0, 40 MB), run by `sherpa-onnx`. It is downloaded on first use from one commit
 of sherpa-onnx's Hugging Face model repository into `~/.claude-voice/models/`, checked against a pinned SHA-256. A failed
-download is said once and tried again after 5 minutes, the wait doubling up to 6 hours; starting an enrolment tries at
+download is said once and tried again after 5 minutes, the wait doubling up to 6 hours; starting to teach your voice tries at
 once. See [THIRD_PARTY.md](../../THIRD_PARTY.md).
 
 ## It is not authentication
@@ -79,7 +80,7 @@ level to use; Commands and Everything are not yet recommended on that evidence.
 ## Not built
 
 A profile for the bot's own voice as an impostor (the echo guard covers echo), adapting the voiceprint over time, a
-reminder to enrol, and a "you sound different today" prompt.
+reminder to teach it your voice, and a "you sound different today" prompt.
 
 ## API
 

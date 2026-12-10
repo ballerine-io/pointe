@@ -132,13 +132,18 @@ count. Pointe already requires a bound yes for approvals; the voice lock adds "a
 (<code>on_user_utterance</code>).</p>
 <h2 id="use-it">Use it</h2>
 <ul>
-<li><strong>Voice:</strong> no phrase turns it on or sets a level. Enrolment listens on the call: you read the lines it shows aloud.</li>
-<li><strong>Page:</strong> Settings → Voice lock → Enrol my voice, then the level.</li>
+<li>
+<p><strong>Voice:</strong> no phrase turns it on or sets a level. Teaching it your voice happens on the call: you read the lines it
+  shows aloud.</p>
+</li>
+<li>
+<p><strong>Page:</strong> Settings → Voice lock → Teach my voice, then the level.</p>
+</li>
 <li><strong>iPhone app:</strong> Settings (••• at the top) → Voice lock.</li>
 <li><strong>Mac app:</strong> Settings (••• at the top, or ⌘,) → Voice lock.</li>
 </ul>
-<p>Enrol during a call: Pointe asks you to read a few lines, and learns those utterances instead of answering them. Each
-device (the Mac's microphone, the iPhone) gets its own voiceprint; scoring compares against every voiceprint and the
+<p>Teach Pointe your voice during a call: it asks you to read a few lines, and learns those utterances instead of
+answering them. Each device (the Mac's microphone, the iPhone) gets its own voiceprint; scoring compares against every voiceprint and the
 best one wins.</p>
 <div class="dx-table"><table>
 <thead>
@@ -154,7 +159,7 @@ best one wins.</p>
 </tr>
 <tr>
 <td><strong>Approvals</strong></td>
-<td>A spoken yes counts only in your voice. A no counts from anyone. The default after the first enrolment.</td>
+<td>A spoken yes counts only in your voice. A no counts from anyone. The default once you first taught Pointe your voice.</td>
 </tr>
 <tr>
 <td><strong>Commands</strong></td>
@@ -213,7 +218,7 @@ file per device, 0600), and deleted from Settings → Voice lock. No vendor sees
 voiceprint. The journal records an ignored utterance's length and score, never its words.</p>
 <p>The model is 3D-Speaker ERes2Net base (Apache-2.0, 40 MB), run by <code>sherpa-onnx</code>. It is downloaded on first use from one commit
 of sherpa-onnx's Hugging Face model repository into <code>~/.claude-voice/models/</code>, checked against a pinned SHA-256. A failed
-download is said once and tried again after 5 minutes, the wait doubling up to 6 hours; starting an enrolment tries at
+download is said once and tried again after 5 minutes, the wait doubling up to 6 hours; starting to teach your voice tries at
 once. See <a href="https://github.com/ballerine-io/pointe/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</p>
 <h2 id="it-is-not-authentication">It is not authentication</h2>
 <p>It is a check against the bystander, not an attacker. A recording of your voice can pass it.</p>
@@ -226,7 +231,7 @@ people. A bench on recorded people (several microphones, a cold, real impostors)
 level to use; Commands and Everything are not yet recommended on that evidence.</p>
 <h2 id="not-built">Not built</h2>
 <p>A profile for the bot's own voice as an impostor (the echo guard covers echo), adapting the voiceprint over time, a
-reminder to enrol, and a "you sound different today" prompt.</p>
+reminder to teach it your voice, and a "you sound different today" prompt.</p>
 <h2 id="api">API</h2>
 <p><code>POST /voice/voiceprint</code> (page cookie, bearer token, phone key), returns <code>{voice_lock: &lt;status&gt;}</code>:</p>
 <div class="dx-table"><table>
