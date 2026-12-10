@@ -1307,3 +1307,46 @@ def test_join_refuses_a_hub_answer_that_names_a_path_or_breaks_a_format_and_writ
     assert not (tmp_path / "home" / ".ssh").exists()
     written = [p for p in tmp_path.rglob("*") if p.is_file()]
     assert written == [], written
+
+
+# ---------- bin/voice-node's start: the last run's log, and this start's token ----------
+
+def _voice_node_rig(tmp_path, token_ok: bool):
+    """bin/voice-node ensure with stand-ins: a uv that syncs nothing, a node env whose python makes the token (or
+    fails to) and whose serve dies at once, as a crash does, and an openssl that fails. Nothing reaches the network."""
+    state, fake = tmp_path / "state", tmp_path / "bin"
+    state.mkdir()
+    fake.mkdir()
+    (state / "node.json").write_text(json.dumps({"id": "x", "name": "devbox", "hub": {"id": "h", "name": "studio"}}))
+    (fake / "uv").write_text("#!/bin/sh\nexit 0\n")
+    (fake / "openssl").write_text("#!/bin/sh\nexit 1\n")
+    python = state / "node-env" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    token = "echo 0123456789abcdef0123456789abcdef0123456789abcdef" if token_ok else "exit 1"
+    python.write_text(f'#!/bin/sh\ncase "$*" in *secrets*) {token};; *) echo "Traceback: this run crashed"; exit 1;; esac\n')
+    for f in (fake / "uv", fake / "openssl", python):
+        f.chmod(0o755)
+    env = {**os.environ, "CLAUDE_VOICE_STATE": str(state), "CLAUDE_VOICE_DAEMON_PORT": str(_free_port()),
+           "PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"}
+    return state, lambda: subprocess.run([str(ROOT / "bin" / "voice-node"), "ensure"], env=env, capture_output=True,
+                                         text=True, timeout=60)
+
+
+def test_a_node_start_keeps_the_last_runs_log_beside_the_new_one(tmp_path):
+    state, ensure = _voice_node_rig(tmp_path, token_ok=True)
+    (state / "daemon.log").write_text("the run before: Traceback (most recent call last)\n")
+    assert ensure().returncode == 1  # the stand-in serve crashes
+    assert (state / "daemon.log.1").read_text() == "the run before: Traceback (most recent call last)\n"
+    assert oct((state / "daemon.log.1").stat().st_mode & 0o777) == "0o600"  # it holds session content
+    assert "this run crashed" in (state / "daemon.log").read_text()
+    ensure()
+    assert "the run before" not in (state / "daemon.log.1").read_text(), "one run kept, not every run"
+
+
+def test_a_node_start_whose_token_step_fails_leaves_no_empty_token_and_does_not_start(tmp_path):
+    state, ensure = _voice_node_rig(tmp_path, token_ok=False)
+    (state / "token").write_text("the last start's token\n")
+    out = ensure()
+    assert out.returncode == 1 and "token" in out.stderr and "pointe doctor" in out.stderr
+    assert (state / "token").read_text() == "the last start's token\n" and not (state / "token.new").exists()
+    assert not (state / "daemon.log").exists(), "serve never started"

@@ -71,9 +71,18 @@ command -v uv >/dev/null 2>&1 || { echo "voice-node: uv is missing. Install it: 
 UV_PROJECT_ENVIRONMENT="$ENV_DIR" uv sync --locked --quiet --only-group node --project "$ROOT"
 PY="$ENV_DIR/bin/python"
 
-( umask 077; "$PY" -I -c 'import secrets; print(secrets.token_hex(24))' >"$STATE/token" )
+# Written whole or not at all, as bin/voice-daemon does: an empty token reads as set up.
+( umask 077
+  { "$PY" -I -c 'import secrets; print(secrets.token_hex(24))' 2>/dev/null || openssl rand -hex 24 2>/dev/null; } >"$STATE/token.new" ) || true
+if ! grep -qxE '[0-9a-f]{48}' "$STATE/token.new" 2>/dev/null; then
+  rm -f "$STATE/token.new"
+  echo "voice-node: could not make this start's token: neither the node's Python ($PY) nor openssl answered. Run pointe doctor" >&2
+  exit 1
+fi
+mv -f "$STATE/token.new" "$STATE/token"
 umask 077  # the log holds session content
-rm -f "$STATE/daemon.log"
+# The last run's log is kept beside the new one: after a crash, it is the evidence, and this start is often the fix.
+mv -f "$STATE/daemon.log" "$STATE/daemon.log.1" 2>/dev/null && chmod 600 "$STATE/daemon.log.1" || true
 UNSET=(-u CLAUDE_CONFIG_DIR -u CLAUDECODE -u CLAUDE_PID)
 for var in $(env | sed -n 's/^\(CLAUDE_CODE_[A-Z_]*\)=.*/\1/p'); do UNSET+=(-u "$var"); done
 env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" nohup "$PY" "$ROOT/pointe/node.py" serve --port "$PORT" \
