@@ -14528,7 +14528,7 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
         if link is not None and link.takes(calllink.resume_token(hello), who, phone_id):
             await link.resume(websocket, hello)
             return
-        await websocket.close(code=4409, reason="a call is already up")
+        await websocket.close(code=4409, reason=_busy_reason())
         return
     from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
@@ -14581,6 +14581,7 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
         await run_call(transport)
     except (Exception, SystemExit) as e:  # SystemExit: a setup the ears or the voice refuse; it would stop the daemon
         why = _call_failed(e)
+        logger.warning(f"the call failed: {type(e).__name__}: {str(e)[:300]}")  # for pointe log, never the screen
         logger.error(f"the call could not start: {why}")
         await link.close(CALL_FAILED, why)
     finally:
@@ -14611,9 +14612,23 @@ def _call_failed(error: BaseException) -> str:
     ears = _ears_vendor()
     if ears and not vendors.has(ears):
         why = f"there is no {vendors.NAMES.get(ears, ears)} key on this computer (pointe key {ears} saves one)"
-    else:
-        why = (str(error).strip().splitlines() or [type(error).__name__])[0].rstrip(".")
+    elif isinstance(error, vendors.KeyUnreadable):
+        why = vendors.unreadable_voice(error)["line"]
+    elif isinstance(error, (SystemExit, vendors.NoVoice)):  # Pointe's own sentence for a setting that cannot run
+        why = (str(error).strip().splitlines() or ["this setup cannot run (pointe doctor says why)"])[0].rstrip(".")
+    elif (vendor := vendors.refused_key(f"{type(error).__name__} {error}")) is not None:
+        why = (f"the {vendors.NAMES[vendor]} key was refused (pointe key {vendor})" if vendor else
+               "a model key was refused (pointe doctor says which)")
+    elif isinstance(error, (ConnectionError, TimeoutError, OSError)):
+        why = "a vendor could not be reached: check this computer's network"
+    else:  # Python's own text can hold a path or a vendor's echo of the request: the log keeps it, the screen does not
+        why = "an error in Pointe ended it (pointe log shows it)"
     return why.encode()[:123].decode(errors="ignore")
+
+
+def _busy_reason() -> str:
+    """The close reason for a second client while a call is up: which device has it, so the person knows where to hang up."""
+    return "a call is already up on " + {"iphone": "the iPhone", "mac": "the Mac app"}.get(_surface(), "a page")
 
 
 async def _check_audio(who: str, heartbeat, told: bool) -> bool:
