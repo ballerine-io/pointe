@@ -148,10 +148,17 @@ DEFAULT = "free"  # the one /pointe:setup offers first: one key, about 5 minutes
 NO_ANTHROPIC = "soniox-openai"  # offered first when no Anthropic key works and a Soniox key is saved
 
 
+BEST_FIRST = ("full", "two", "soniox-openai", "free", "openai")  # by the whole-setup audio result; the local ones download
+
+
 def recommended(saved: set, refused: set = frozenset()) -> str:
-    """The setup to offer first. Every other setup with Soniox's ears needs Anthropic: with that key refused or absent,
-    a saved Soniox key is used only by this one. Otherwise one free key to start."""
-    if "soniox" in saved and ("anthropic" not in saved or "anthropic" in refused):
+    """The setup to offer first: the best one whose keys are all saved and none refused, so nobody is sent for a key
+    they lack. With none, a saved Soniox key without a working Anthropic one is used only by Soniox and OpenAI;
+    otherwise one free key to start."""
+    working = set(saved) - set(refused)
+    if found := next((i for i in BEST_FIRST if set(BY_ID[i].keys) <= working), None):
+        return found
+    if "soniox" in working and "anthropic" not in working:
         return NO_ANTHROPIC
     return DEFAULT
 

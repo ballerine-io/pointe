@@ -328,9 +328,12 @@ def test_soniox_ears_with_an_openai_brain_needs_no_anthropic_key():
     ({"soniox", "openai", "anthropic"}, {"anthropic"}, "soniox-openai"),  # Anthropic refused
     ({"soniox", "openai"}, set(), "soniox-openai"),  # no Anthropic key, a Soniox key
     ({"soniox"}, set(), "soniox-openai"),
-    ({"soniox", "anthropic"}, set(), setups.DEFAULT),  # Anthropic works: the other setups stay as they were
+    ({"soniox", "anthropic"}, set(), "two"),  # Anthropic works: its own setup, not a Gemini key they lack
     (set(), set(), setups.DEFAULT),  # nothing saved: one free key first
-    ({"openai"}, set(), setups.DEFAULT),
+    ({"openai"}, set(), "openai"),  # the key they have, not a new account
+    ({"soniox", "openai", "anthropic"}, set(), "two"),  # Free start needed a Gemini key they did not have
+    ({"soniox", "anthropic", "elevenlabs", "gemini", "openai"}, set(), "full"),
+    ({"soniox", "anthropic", "elevenlabs", "gemini"}, {"elevenlabs"}, "two"),  # never one whose key was refused
 ])
 def test_soniox_and_openai_is_offered_first_when_no_anthropic_key_works(saved, refused, want):
     assert setups.recommended(saved, refused) == want
@@ -380,3 +383,4 @@ def test_a_refused_key_the_setup_needs_is_still_picked_so_its_refusal_is_said(st
     setups.choose("soniox-openai")
     vendors.note_refused("soniox")
     assert vendors.resolve().ears == "soniox"
+
