@@ -245,6 +245,24 @@ final class PointeMacTests: XCTestCase {
         }
     }
 
+    /// The talk button sends one down per press and its up exactly once: from the gesture's end, or, when the bubble
+    /// went small mid-press and the button left the screen, from its leaving. The release never came then, and the
+    /// press stayed open.
+    func testABubblePressEndsOnceHoweverItEnds() throws {
+        var press = BubblePress()
+        XCTAssertTrue(press.press())
+        XCTAssertFalse(press.press(), "a drag's further changes are the same press")
+        XCTAssertTrue(press.release())
+        XCTAssertFalse(press.release(), "the button leaving after the release sends nothing")
+        XCTAssertFalse(press.release(), "no press: no release")
+        XCTAssertTrue(press.press())
+        XCTAssertTrue(press.release(), "the bubble went small mid-press: its leaving ends the press")
+        let bubble = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/Bubble.swift"), encoding: .utf8)
+        XCTAssertTrue(bubble.contains(".onDisappear(perform: letGo)"), "the talk button ends its press when it leaves the screen")
+        XCTAssertTrue(bubble.contains("@GestureState private var held"), "the press follows a GestureState, which ends however the gesture does")
+    }
+
     /// Why a call did not start comes first; heard words keep their newest end; a session's name keeps its start, so
     /// "…ser access capability question" cannot happen.
     func testTheDetailLineSaysWhyAndKeepsANamesStart() {

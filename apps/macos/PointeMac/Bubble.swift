@@ -129,6 +129,24 @@ enum BubbleRule {
     }
 }
 
+/// The bubble's talk button as presses sent: one down per press, and its up exactly once, from the gesture's end or, when
+/// the bubble went small mid-press and the button left the screen, from its leaving.
+struct BubblePress {
+    private(set) var down = false
+
+    /// True when this is a new press, to be sent.
+    mutating func press() -> Bool {
+        defer { down = true }
+        return !down
+    }
+
+    /// True when a press was sent and its release is now due.
+    mutating func release() -> Bool {
+        defer { down = false }
+        return down
+    }
+}
+
 /// The bubble's view host. The panel never becomes key and the app is usually not active, so AppKit hands a click to
 /// the view only if the view takes the first mouse; without this every click on the bubble was swallowed, Connect
 /// included.
@@ -163,7 +181,9 @@ final class BubbleHost<Content: View>: NSHostingView<Content> {
 /// other apps and never takes the keyboard from them.
 struct BubbleView: View {
     @Environment(AppModel.self) private var model
-    @State private var pressed = false
+    /// Down while the talk button is held: a GestureState goes back to false however the gesture ends.
+    @GestureState private var held = false
+    @State private var press = BubblePress()
 
     var body: some View {
         let small = model.bubbleSmall && !model.bubbleExpanded
@@ -306,17 +326,9 @@ struct BubbleView: View {
             .foregroundStyle(open ? PointeLook.onOrange : PointeLook.text)
             .background(open ? PointeLook.orange : PointeLook.raised, in: Circle())
             .contentShape(Circle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    guard !pressed else { return }
-                    pressed = true
-                    // Placing the call or dialling its link again: a press is not a hang-up (talkDown does nothing then).
-                    if off { Task { await model.toggleCall() } } else { session.talkDown() }
-                }
-                .onEnded { _ in
-                    pressed = false
-                    session.talkUp()
-                })
+            .gesture(DragGesture(minimumDistance: 0).updating($held) { _, state, _ in state = true })
+            .onChange(of: held) { _, now in now ? pressDown() : letGo() }
+            .onDisappear(perform: letGo)  // the bubble went small mid-press: the gesture's end never comes
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(off ? MacCopy.connect : ptt ? (open ? "Talking" : session.talkLabel) : (session.muted ? MicCopy.turnOn : MicCopy.turnOff))
@@ -331,6 +343,16 @@ struct BubbleView: View {
                 }
             }
             .accessibilityIdentifier("bubble.talk")
+    }
+
+    /// Placing the call or dialling its link again: a press is not a hang-up (talkDown does nothing then).
+    private func pressDown() {
+        guard press.press() else { return }
+        if model.session.phase == .off { Task { await model.toggleCall() } } else { model.session.talkDown() }
+    }
+
+    private func letGo() {
+        if press.release() { model.session.talkUp() }
     }
 
     private func control(_ symbol: String, help: String, id: String, action: @escaping () -> Void) -> some View {
