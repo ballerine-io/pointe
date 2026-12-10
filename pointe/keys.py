@@ -331,8 +331,8 @@ def live_call() -> str | None:
     import doctor
 
     status = doctor.running_status()
-    if not isinstance(status, dict) or not status.get("connected"):
-        return None
+    if not isinstance(status, dict) or not status.get("connected") or status.get("node"):
+        return None  # a node's "connected" is its hub's call, which a node's restart does not end
     where = CALL_FROM.get(str(status.get("call_from") or ""))
     on = status.get("active")
     return "A call" + (f" from {where}" if where else "") + " is live" + (f", on {on}" if on else "")

@@ -141,3 +141,27 @@ def test_the_page_header_is_the_mark_and_pointe_and_about_shows_the_credit():
     assert got["repo"] == "https://github.com/ballerine-io/pointe" and got["maker"] == "https://ballerine.com/", got
     assert got["privacy"] == "https://github.com/ballerine-io/pointe/blob/main/PRIVACY.md", got
     assert got["ver"] == "9.8.7", got
+
+
+@pytest.mark.parametrize("vendor", ["anthropic", "soniox", "elevenlabs"])
+def test_a_refused_key_reads_one_way_everywhere(vendor, monkeypatch, tmp_path):
+    """The same refusal read "The anthropic key…", "the Anthropic key was refused" and "Anthropic refused it", and the
+    line still said "out of credit", which is a quota and has its own words."""
+    sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+    import daemon  # its state folder is the test run's (tests/conftest.py); the refusal below goes to tmp_path
+    import doctor
+    import vendors
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+
+    name = vendors.NAMES[vendor]
+    said = {"line": vendors.refused_help(vendor), "spoken": vendors.refused_spoken(vendor),
+            "doctor": " ".join(doctor.verdict(0, {"needed": [], "fix": None}, None, [vendor]))}
+    setup = next(s for s in daemon.setups.SETUPS if vendor in s.keys)
+    monkeypatch.setattr(daemon.setups, "_missing_keys", lambda s: [])
+    vendors.note_refused(vendor)
+    said["switch"] = daemon._setup_refused(setup.id)
+    for where, line in said.items():
+        assert f"{name} key was refused" in line, (where, line)
+        assert f"pointe key {vendor}" in line, (where, line)
+        assert "credit" not in line, (where, line)

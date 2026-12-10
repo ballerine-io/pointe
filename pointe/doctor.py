@@ -134,6 +134,7 @@ def preflight(restart: bool = False) -> int:
     if vendors.local_only() and local.impostor():
         print(local.IMPOSTOR.format(url=local.url()))
         return 1
+    recheck_refused()
     try:
         resolved = vendors.resolve()
         for note in resolved.notes:
@@ -169,6 +170,22 @@ def preflight(restart: bool = False) -> int:
               f"{textwrap.fill(vendors.WHAT_YOU_NEED, 100)}\n{textwrap.fill(vendors.WHY_KEYS, 118)}\n"
               "pointe doctor shows each role.")
     return 1 if restart else 0
+
+
+def recheck_refused() -> None:
+    """Each remembered refusal (vendors.refused) is checked again, one tiny call per key, before the setup is chosen: a
+    key passed over is never in use, so the start's own check never reached it, and a refusal lasted until the person
+    found pointe key check. keys.check forgets it when the key works; offline, it stays. CLAUDE_VOICE_SKIP_KEY_CHECK=1
+    (a start under launchd) skips it."""
+    if os.environ.get("CLAUDE_VOICE_SKIP_KEY_CHECK") == "1":
+        return
+    from concurrent.futures import ThreadPoolExecutor
+
+    import keys
+
+    if gone := [v for v in vendors.refused() if vendors.has(v)]:
+        with ThreadPoolExecutor(len(gone)) as pool:
+            list(pool.map(keys.check, gone))
 
 
 def check_keys(resolved) -> int:
@@ -381,7 +398,7 @@ def verdict(problems: int, status: dict, setup, refused: list[str], faults: list
         return [f"Pointe is ready.{name} Start a call: {start}."]
     if refused:
         vendor = refused[0]
-        return [f"Pointe is not ready: the {NAMES.get(vendor, vendor)} key was refused.",
+        return [f"Pointe is not ready: the {vendors.NAMES.get(vendor, vendor)} key was refused.",
                 f"Fix: pointe key {vendor}   ({key_how(vendor)})"]
     if faults:
         kind, vendor = faults[0]
@@ -427,6 +444,7 @@ def _details() -> tuple:
     print("\n".join(harnesses_here()))
     present = {v for v in vendors.KEYS if vendors.has(v)}
     setup = setups.chosen(vendors.config())
+    recheck_refused()
     remembered = set(vendors.refused()) & present  # refused before, by a check or a call: not a working key until saved again
     status = vendors.key_status(present, vendors.voice_local() and not vendors.local_only(), setup, remembered)
     print(f"\nSetup: {setup.name} ({setup.id}). Switch: pointe setup" if setup else
@@ -443,7 +461,7 @@ def _details() -> tuple:
         if vendor in vendors.AUDIO_ONLY and vendors.voice_local() and not vendors.local_only():
             print(f"  not read {vendor} (audio only: the voice stays on this Mac)")
         elif vendor in remembered:
-            print(f"  refused  {vendor} (its vendor refused the saved key: pointe key {vendor} saves a new one"
+            print(f"  refused  {vendor} (the {vendors.NAMES.get(vendor, vendor)} key was refused: pointe key {vendor} saves a new one"
                   + (f"; {', '.join(uses)} use{'s' if len(uses) == 1 else ''} it" if uses else "") + ")")
         elif vendor in present:
             unused = (f"not used: the {setup.name} setup does not use it" if setup and vendor not in setup.keys
@@ -494,9 +512,12 @@ def _details() -> tuple:
     used = {c.split(":")[0] for c in chosen.values()} & set(vendors.KEYS)
     refused += sorted(used & remembered)  # a refusal outlives its line on the page and the start that saw it
     if running is not None:  # what the running call sees: a key refused after the start check, a quota that ran out
-        if (seen := running.get("key_refused")) and seen.get("vendor") and seen["vendor"] not in refused:
-            refused.append(seen["vendor"])
-        elif (seen := running.get("vendor_fault")) and seen.get("kind") in ("quota", "rate", "down", "lost"):
+        if seen := running.get("key_refused"):
+            # An older Pointe could say vendor "": only the brain refuses without naming its vendor.
+            vendor = seen.get("vendor") or chosen.get("brain", "").split(":")[0]
+            if vendor and vendor not in refused:
+                refused.append(vendor)
+        if (seen := running.get("vendor_fault")) and seen.get("kind") in ("quota", "rate", "down", "lost"):
             faults.append((seen["kind"], seen.get("vendor") or ""))
         print(running_line(running))
     elif not live and not vendors.local_only() and chosen:

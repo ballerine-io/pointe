@@ -109,24 +109,30 @@ def note(text: str) -> None:
     daemon._note_problem(SimpleNamespace(record={"message": text}))
 
 
-def test_the_page_names_the_refused_key_and_keeps_it_over_what_follows(monkeypatch):
+def test_the_page_names_the_refused_key_and_keeps_it_over_what_follows(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))  # a refusal heard is remembered: in this test's folder
     monkeypatch.setattr(daemon, "_problem", (0.0, ""))
+    monkeypatch.setattr(daemon, "_refusal", (0.0, ""))
     note(REFUSALS["gemini"])
     note("voice: GeminiSTTService#1 can no longer do its job")
     note("ElevenLabsHttpTTSService#0 error: TTS context 1b3e completed with no audio")
     shown = daemon.current_problem()
-    assert "gemini key was refused" in shown and "pointe key gemini" in shown
+    assert "Gemini key was refused" in shown and "pointe key gemini" in shown
 
 
-def test_a_text_model_refusal_reaches_the_page(monkeypatch):
+def test_a_text_model_refusal_reaches_the_page(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))  # a refusal heard is remembered: in this test's folder
     monkeypatch.setattr(daemon, "_problem", (0.0, ""))
+    monkeypatch.setattr(daemon, "_refusal", (0.0, ""))
     note(vendors.refused_help("anthropic"))
     note("notes on demo-app failed: AuthenticationError")
-    assert "anthropic key was refused" in daemon.current_problem()
+    assert "Anthropic key was refused" in daemon.current_problem()
 
 
-def test_other_problems_still_show(monkeypatch):
+def test_other_problems_still_show(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))  # a refusal heard is remembered: in this test's folder
     monkeypatch.setattr(daemon, "_problem", (0.0, ""))
+    monkeypatch.setattr(daemon, "_refusal", (0.0, ""))
     note("notes on demo-app failed: TimeoutError")
     assert daemon.current_problem() == ("The notes on demo-app could not be updated (it took too long): Pointe tries again "
                                         "when the session changes.")  # in words: never the exception's name
@@ -189,12 +195,14 @@ def test_pointe_local_off_stop_and_status_install_nothing(stranger, command):
     assert "local.py" in stranger.calls() and "--extra local" not in stranger.calls()
 
 
-def test_a_refusal_that_names_no_vendor_keeps_the_one_that_did(monkeypatch):
+def test_a_refusal_that_names_no_vendor_keeps_the_one_that_did(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))  # a refusal heard is remembered: in this test's folder
     monkeypatch.setattr(daemon, "_problem", (0.0, ""))
+    monkeypatch.setattr(daemon, "_refusal", (0.0, ""))
     note(vendors.refused_help("anthropic"))
     note("brain failed: AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': "
          "'authentication_error', 'message': 'Invalid bearer token'}}")
-    assert "anthropic key was refused" in daemon.current_problem()
+    assert "Anthropic key was refused" in daemon.current_problem()
 
 
 # ---------- a node: its voice is the hub's, so the hub's setup is never its next step ----------

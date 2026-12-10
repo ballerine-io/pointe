@@ -286,6 +286,26 @@ def test_a_call_that_ends_while_a_press_is_open_sends_nothing(d, monkeypatch):
     asyncio.run(run())
     assert turns == [] and said == [] and ws.sent == []
     assert not d.state.ptt.collecting and not d.state.ptt.open
+    # and the screens are told what became of it, not left on "Sending…" (docs: the press outcome's why)
+    last = d.state.ptt.last
+    assert last is not None and last["sent"] is False and last["why"] == "call_ended"
+
+
+def test_a_press_already_sent_keeps_its_outcome_when_the_call_ends(d, monkeypatch):
+    from pipecat.frames.frames import EndFrame
+
+    gate, ears, ws, turns, said = _call(d, monkeypatch)
+
+    async def run():
+        await _press(d, gate, True)
+        await _final(d, ears, "Run the tests.")
+        await _press(d, gate, False)
+        await _tail(gate)
+        await _finalized(d, ears)
+        await d.PttGate.process_frame(gate, EndFrame(), d.FrameDirection.DOWNSTREAM)
+
+    asyncio.run(run())
+    assert turns == ["Run the tests."] and d.state.ptt.last["why"] == "sent"
 
 
 def test_the_draft_shows_while_the_button_is_open_however_long_the_pause(d, monkeypatch):

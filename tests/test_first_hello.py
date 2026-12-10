@@ -120,8 +120,8 @@ def test_a_refused_ears_key_is_reported_as_cannot_hear(d, monkeypatch):
 
 
 def test_a_refused_brain_key_is_reported_but_not_as_the_ears(d, monkeypatch):
-    _refused(d, monkeypatch, "Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', "
-                             "'message': 'invalid x-api-key'}} anthropic")
+    _refused(d, monkeypatch, "brain failed: AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': "
+                             "'authentication_error', 'message': 'invalid x-api-key'}} anthropic")
     assert d.key_refused() == {"vendor": "anthropic", "ears": False}  # the fixture's ears are Soniox
 
 
@@ -146,7 +146,7 @@ def test_the_key_check_at_start_stops_the_tab_from_opening_on_a_refused_key(d, m
     monkeypatch.setattr(keys, "check", lambda vendor, secret=None: (False, d.vendors.refused_help(vendor)))
     assert doctor.preflight() == 1
     out = capsys.readouterr().out
-    assert "The gemini key was refused" in out and "pointe key gemini" in out
+    assert "The Gemini key was refused" in out and "pointe key gemini" in out
     monkeypatch.setattr(keys, "check", lambda vendor, secret=None: (None, "could not be checked: no connection"))
     assert doctor.preflight() == 0, "offline is not refused: the call may still work"
 

@@ -141,8 +141,8 @@ def test_a_report_is_not_retried_after_the_user_spoke(monkeypatch):
     assert spoken == [] and left == []
 
 
-def note(d, text):
-    d._note_problem(SimpleNamespace(record={"message": text}))
+def note(d, text, name=""):
+    d._note_problem(SimpleNamespace(record={"message": text, "name": name}))
 
 
 def test_the_page_names_an_exhausted_quota_and_keeps_it_over_the_raw_errors_that_follow(d, monkeypatch):
@@ -215,7 +215,7 @@ def test_a_brain_error_logged_with_no_setup_names_no_vendor_and_raises_nothing(m
     assert daemon._brain_vendor() == ""
 
 
-def test_a_fault_or_a_refused_key_shown_with_no_setup_still_answers_the_status(monkeypatch):
+def test_a_fault_or_a_refused_key_shown_with_no_setup_still_answers_the_status(monkeypatch, tmp_path):
     """/voice/status reads both while their line is shown. With no key at all, setup() raised SystemExit there: on CI's
     keyless machine a fault an earlier test left within its 90 s made test_http's status calls answer 500 (v0.11.0's tag)."""
     import daemon
@@ -227,7 +227,11 @@ def test_a_fault_or_a_refused_key_shown_with_no_setup_still_answers_the_status(m
     monkeypatch.setattr(daemon.state, "lost", None)
     monkeypatch.setattr(daemon, "_fault", (daemon.time.time(), "quota", "gemini"))
     assert daemon.vendor_fault() == {"vendor": "gemini", "ears": False, "kind": "quota"}
-    monkeypatch.setattr(daemon, "_problem", (daemon.time.time(), "GeminiSTTService#1 exception: API key not valid."))
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    vendors.note_refused("gemini")
+    monkeypatch.setattr(daemon, "_problem", (0.0, ""))
+    monkeypatch.setattr(daemon, "_fault", (0.0, "", ""))
+    monkeypatch.setattr(daemon, "_refusal", (daemon.time.time(), "gemini"))
     assert daemon.key_refused() == {"vendor": "gemini", "ears": False}
 
 
@@ -393,3 +397,235 @@ def test_pointes_own_lines_about_quota_or_billing_are_not_a_vendor_quota(d, monk
     monkeypatch.setattr(d, "_fault", (0.0, "", ""))
     note(d, line)
     assert d.vendor_fault() is None and "turn on billing" not in (d.current_problem() or "")
+
+
+# ---------- a refusal of one vendor's key never hides another vendor's trouble ----------
+
+def _another_refused(d, monkeypatch, tmp_path):
+    """A Gemini checker key refused earlier in the call; the ears are Soniox (the fixture's setup)."""
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    d._note_problem(SimpleNamespace(record={"message": vendors.refused_help("gemini"), "name": "vendors"}))
+    assert d.key_refused() == {"vendor": "gemini", "ears": False}
+
+
+def test_ears_that_drop_while_another_vendors_refusal_is_shown_are_still_said_and_revived(d, monkeypatch, tmp_path):
+    from pipecat.services.stt_service import STTService
+
+    _another_refused(d, monkeypatch, tmp_path)
+    said = []
+
+    async def say_exactly(line, tag):
+        said.append(line)
+
+    monkeypatch.setattr(d, "_say_exactly", say_exactly)
+    monkeypatch.setattr(d, "LOST_SETTLE_SECS", 0.0)
+    monkeypatch.setattr(d, "REVIVE_WAITS", (0.01,))
+    monkeypatch.setattr(d, "REVIVE_SETTLE_SECS", 0.01)
+    monkeypatch.setattr(d, "_lost_waiting", [])
+    monkeypatch.setattr(d.state, "conn", SimpleNamespace())
+
+    class Ears(STTService):
+        is_usable = property(lambda self: self._usable)
+
+        async def set_usable(self, value):
+            self._usable = value
+
+        async def _do_reconnect(self):
+            self.tries += 1
+
+        async def run_stt(self, audio):
+            yield None
+
+    ears = Ears.__new__(Ears)
+    ears._name, ears._usable, ears.tries = "SonioxSTTService#0", False, 0
+
+    async def call():
+        await d._service_lost(ears)
+        assert d.current_problem() == said[0] and d.vendor_fault()["vendor"] == "soniox"
+        assert d.key_refused() is None, "the screen says Cannot hear you, not Fix the Gemini key"
+        for _ in range(200):
+            if d.state.lost is None:
+                break
+            await asyncio.sleep(0.01)
+
+    asyncio.run(call())
+    assert said == ["I can't hear you: the connection to Soniox dropped. I'm reconnecting; typing still works.",
+                    "I can hear you again."]
+    assert ears.tries >= 1 and ears.is_usable
+    assert d.current_problem() == vendors.refused_help("gemini"), "back to the refusal, which no reconnect fixes"
+    assert d.key_refused() == {"vendor": "gemini", "ears": False}
+
+
+def test_another_vendors_fault_is_said_over_a_refusal_then_the_refusal_comes_back(d, monkeypatch, tmp_path):
+    _another_refused(d, monkeypatch, tmp_path)
+    note(d, "ElevenLabsHttpTTSService#0 error: ElevenLabs API error: HTTP 500 internal")
+    assert d.current_problem() == vendors.fault_help("down", "elevenlabs")
+    assert d.vendor_fault()["vendor"] == "elevenlabs" and d.key_refused() is None
+    monkeypatch.setattr(d, "_problem", (d._problem[0] - 600, d._problem[1]))
+    monkeypatch.setattr(d, "_fault", (d._fault[0] - 600, *d._fault[1:]))
+    assert d.current_problem() == vendors.refused_help("gemini") and d.key_refused()["vendor"] == "gemini"
+
+
+def test_the_refused_vendors_own_follow_on_errors_do_not_replace_its_line(d, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, "SonioxSTTService#0 error: Invalid API key")
+    note(d, "SonioxSTTService#0 error: HTTP 500 after the refusal")
+    assert d.current_problem() == vendors.refused_help("soniox") and d.vendor_fault() is None
+
+
+def test_ears_whose_own_key_is_refused_while_they_come_back_stop_trying_and_say_the_refusal(d, monkeypatch, tmp_path):
+    from pipecat.services.stt_service import STTService
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    monkeypatch.setattr(d, "_say_exactly", lambda line, tag: asyncio.sleep(0))
+    monkeypatch.setattr(d, "LOST_SETTLE_SECS", 0.0)
+    monkeypatch.setattr(d, "REVIVE_WAITS", (0.01,))
+    monkeypatch.setattr(d, "_lost_waiting", [])
+    monkeypatch.setattr(d.state, "conn", SimpleNamespace())
+
+    class Ears(STTService):
+        is_usable = False
+        tries = 0
+
+        async def set_usable(self, value):
+            pass
+
+        async def _do_reconnect(self):
+            self.tries += 1
+            raise ConnectionError("cannot connect")
+
+        async def run_stt(self, audio):
+            yield None
+
+    ears = Ears.__new__(Ears)
+    ears._name = "SonioxSTTService#0"
+
+    async def call():
+        await d._service_lost(ears)
+        await asyncio.sleep(0.05)
+        note(d, "SonioxSTTService#0 error: Invalid API key")
+        await asyncio.sleep(0.05)
+        tries = ears.tries
+        await asyncio.sleep(0.05)
+        return tries
+
+    tries = asyncio.run(call())
+    assert ears.tries == tries, "no reconnect can fix a refused key"
+    assert d.state.lost is None and d.current_problem() == vendors.refused_help("soniox")
+    assert d.key_refused() == {"vendor": "soniox", "ears": True}
+
+
+# ---------- why a call ended or never started, in words: never Python's own text ----------
+
+@pytest.mark.parametrize("error", [
+    KeyError("'transcript_path'"),
+    AttributeError("'NoneType' object has no attribute 'push_frame'"),
+    RuntimeError("Task <Task pending name='Task-12' coro=<run_call() running at /Users/someone/pointe/daemon.py:14890>>"),
+])
+def test_an_unexpected_error_never_reaches_the_screen_word_for_word(d, monkeypatch, error):
+    """The handler wraps the whole call, so a crash mid-call read "The call did not connect: 'NoneType' object has no
+    attribute 'push_frame'", path and all."""
+    monkeypatch.setattr(vendors, "has", lambda v: True)
+    why = d._call_failed(error)
+    assert str(error).strip("'\"")[:12] not in why and "/Users" not in why
+    assert "pointe log" in why
+
+
+def test_pointes_own_reasons_and_a_network_failure_are_said(d, monkeypatch):
+    monkeypatch.setattr(vendors, "has", lambda v: True)
+    assert d._call_failed(SystemExit("CLAUDE_VOICE_EARS=cartesia: unknown vendor. Choose from: soniox")) == \
+        "CLAUDE_VOICE_EARS=cartesia: unknown vendor. Choose from: soniox"  # Pointe's own words for a setting
+    assert "network" in d._call_failed(ConnectionError("[Errno 61] Connect call failed ('api.soniox.com', 443)"))
+
+
+@pytest.mark.parametrize("phone, hello, device", [(True, {}, "the iPhone"), (False, {"device": "Mac"}, "the Mac app"),
+                                                  (False, {}, "a page")])
+def test_a_second_client_is_told_where_the_call_is(d, monkeypatch, phone, hello, device):
+    monkeypatch.setattr(d.state, "phone_socket", object() if phone else None)
+    monkeypatch.setattr(d.state, "call_socket", object())
+    monkeypatch.setattr(d.state, "call_client", SimpleNamespace(client=hello))
+    assert d._busy_reason() == f"a call is already up on {device}"
+
+
+def test_a_refusal_said_again_does_not_take_the_line_back_from_another_vendors_newer_fault(d, monkeypatch, tmp_path):
+    """Each step of the brain says its refusal again: the line went back to it while another vendor's fault was new."""
+    _another_refused(d, monkeypatch, tmp_path)  # the Gemini key
+    note(d, "ElevenLabsHttpTTSService#0 error: ElevenLabs API error: HTTP 500 internal")
+    d._note_problem(SimpleNamespace(record={"message": vendors.refused_help("gemini"), "name": "vendors"}))
+    assert d.current_problem() == vendors.fault_help("down", "elevenlabs")
+
+
+def test_a_loss_whose_vendor_cannot_be_named_is_still_said(d, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d.state, "lost", {"vendor": "", "ears": True, "kind": "lost", "line": "I can't hear you."})
+    assert d.current_problem() == "I can't hear you." and d.vendor_fault()["kind"] == "lost"
+
+
+def test_a_loss_already_shown_gives_way_when_its_own_key_is_then_refused(d, monkeypatch, tmp_path):
+    """The ears dropped and were being brought back; then their vendor refused the key: the screen says the refusal
+    and Fix the key, not that the link dropped."""
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d.state, "lost", {"vendor": "soniox", "ears": True, "kind": "lost", "line": "I can't hear you."})
+    note(d, "SonioxSTTService#0 error: Invalid API key")
+    assert d.current_problem() == vendors.refused_help("soniox") and d.vendor_fault() is None
+    assert d.key_refused() == {"vendor": "soniox", "ears": True}
+
+
+def test_ears_whose_own_key_was_refused_are_not_called_dropped(d, monkeypatch, tmp_path):
+    from pipecat.services.stt_service import STTService
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "LOST_SETTLE_SECS", 0.0)
+    monkeypatch.setattr(d, "_lost_waiting", [])
+    said = []
+    monkeypatch.setattr(d, "_say_exactly", lambda line, tag: said.append(line) or asyncio.sleep(0))
+    note(d, "SonioxSTTService#0 error: Invalid API key")
+
+    class GaveUp(STTService):
+        is_usable = False
+
+        async def run_stt(self, audio):
+            yield None
+
+    ears = GaveUp.__new__(GaveUp)
+    ears._name = "SonioxSTTService#0"
+    asyncio.run(d._service_lost(ears))
+    assert said == [] and d.state.lost is None and d.current_problem() == vendors.refused_help("soniox")
+
+
+@pytest.mark.parametrize("line, name, vendor", [
+    ("WebsocketTTSService#0 exception: server rejected WebSocket connection: HTTP 401", "pipecat.services.elevenlabs.tts",
+     "elevenlabs"),  # only the module names the vendor
+    ("STTService#0 error: invalid api key", "pipecat.services.stt_service", "soniox"),  # the call's ears (the fixture's)
+    ("TTSService#0 error: invalid api key", "pipecat.services.tts_service", "elevenlabs"),  # the call's voice
+])
+def test_a_vendor_refusal_whose_line_names_no_vendor_is_its_services(d, monkeypatch, tmp_path, line, name, vendor):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    note(d, line, name=name)
+    assert set(vendors.refused()) == {vendor} and d.key_refused()["vendor"] == vendor
+
+
+def test_a_call_that_could_not_start_on_a_refused_key_remembers_it(d, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(vendors, "has", lambda v: True)
+    why = d._call_failed(RuntimeError("SonioxSTTService: Error: 401 - Incorrect API key provided"))
+    assert why == "the Soniox key was refused (pointe key soniox)" and set(vendors.refused()) == {"soniox"}
+
+
+def test_an_unreadable_key_and_a_local_file_error_are_not_called_the_network(d, monkeypatch):
+    monkeypatch.setattr(vendors, "has", lambda v: True)
+    locked = vendors.KeyUnreadable("Pointe: Soniox", "the Keychain is locked")
+    locked.vendor = "soniox"
+    assert d._call_failed(locked) == vendors.unreadable_voice(locked)["line"][:123]
+    assert "network" not in d._call_failed(FileNotFoundError(2, "No such file or directory", "/tmp/model.bin"))
+    assert "network" in d._call_failed(TimeoutError())

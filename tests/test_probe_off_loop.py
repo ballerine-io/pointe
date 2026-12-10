@@ -96,3 +96,58 @@ def test_a_miss_is_scanned_again_at_most_once_a_minute(tmp_path, monkeypatch):
     clock[0] += cc.MISS_RETRY_SECS + 1
     assert harness.transcript_path(session).endswith("new-id.jsonl")
     assert len(scans) == 2
+
+
+def test_with_a_call_up_the_follower_never_scans_on_the_loop(tmp_path, monkeypatch):
+    """With a call up the session is followed, so probe() skipped its threaded scan, and follow_transcript asked
+    transcript_path on the loop itself: once per /clear or /resume, and once a minute for a miss, exactly when a stall
+    clips the call's audio. On the loop it answers at once from what it knows, and the scan runs in a thread."""
+    scans = _slow_glob(monkeypatch)
+    session = _moved_session(tmp_path)
+    session.followed = True
+    harness = cc.ClaudeCode()
+    gaps, answers = [], []
+
+    async def go():
+        done = asyncio.Event()
+
+        async def heartbeat():
+            last = time.monotonic()
+            while not done.is_set():
+                await asyncio.sleep(0.01)
+                now = time.monotonic()
+                gaps.append(now - last)
+                last = now
+
+        beat = asyncio.create_task(heartbeat())
+        await asyncio.sleep(0.02)
+        answers.append(harness.transcript_path(session))  # as sessions.current_transcript does, from _follow_one
+        answers.append(harness.transcript_path(session))
+        for _ in range(100):
+            await asyncio.sleep(0.02)
+            if harness.transcript_path(session).endswith("new-id.jsonl"):
+                break
+        answers.append(harness.transcript_path(session))
+        done.set()
+        await beat
+
+    asyncio.run(go())
+    assert max(gaps) < 0.1, f"the loop stood still for {max(gaps):.2f} s"
+    assert answers[0] == session.transcript  # the last answer, until the thread's scan is in
+    assert answers[-1].endswith("new-id.jsonl") and len(scans) == 1
+
+
+def test_a_lookup_while_the_loop_shuts_down_never_scans_on_it(tmp_path, monkeypatch):
+    """With the thread pool already shut down, the lookup fell back to scanning on the loop itself."""
+    scans = _slow_glob(monkeypatch)
+    session = _moved_session(tmp_path)
+    harness = cc.ClaudeCode()
+
+    async def go():
+        await asyncio.get_running_loop().shutdown_default_executor()
+        started = time.monotonic()
+        got = harness.transcript_path(session)
+        return got, time.monotonic() - started
+
+    got, took = asyncio.run(go())
+    assert got == session.transcript and took < 0.1 and scans == []

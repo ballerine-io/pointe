@@ -123,3 +123,12 @@ def test_pointe_restart_during_call_ends_it_when_told(tmp_path):
 
 def test_the_status_says_where_the_call_is_from(d):
     assert client_for(d).get("/voice/status").json()["call_from"] is None  # no call up
+
+
+def test_a_node_is_restarted_while_its_hubs_call_is_up(daemon_answers, stops):
+    """A node's status says connected while the hub's call is up, and the node's restart was refused with "restarting
+    Pointe now would end it": the call is the hub's, and goes on. The node's sessions come back once it is up again."""
+    daemon_answers["status"] = {"node": True, "hub": "studio", "link": "up", "connected": True}
+    assert keys.live_call() is None
+    assert keys.restart()
+    assert [Path(argv[0]).name for argv in stops] == ["voice-daemon", "voice-daemon"]

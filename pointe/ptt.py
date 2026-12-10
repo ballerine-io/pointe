@@ -25,8 +25,8 @@ class Ptt:
     def __init__(self) -> None:
         # What became of the last press: {at, sent, why, bytes}. why: "sent", "nothing_heard" (sound, no words),
         # "no_audio" (no bytes, or only zeros: a muted or dead microphone), "ears_reconnecting" (the ears dropped during
-        # it), "timeout" (the gate ended it: held too long, or the release was lost). Outlives a reconnect: the screens
-        # compare its time with their own release.
+        # it), "timeout" (the gate ended it: held too long, or the release was lost), "call_ended" (the call ended before
+        # its words were sent: they never are). Outlives a reconnect: the screens compare its time with their own release.
         self.last: dict | None = None
         self.reset()
 
@@ -54,6 +54,8 @@ class Ptt:
         self.press_bytes = 0  # the audio the press's message passed, and whether any of it was not silence
         self.press_loud = False
         self.press_trouble = False  # the ears failed during it
+        self.first_audio_at = 0.0  # this call's first microphone audio, in any mode
+        self.heard_loud = False  # and whether any of it was not silence (a sample other than zero)
 
     def press(self, now: float) -> bool:
         """True when this opened the gate; a second input pressing while it is open is not a new press."""
@@ -101,6 +103,15 @@ class Ptt:
         self.last = {"at": now, "sent": sent, "why": why, "bytes": self.press_bytes}
         return self.last
 
+    def call_ended(self, now: float) -> dict | None:
+        """The call ended while a press's words were kept (still held, or its last words not in): they are never a turn
+        (a hang-up must not send them), and the screens are told so rather than left on "Sending…"."""
+        if not self.collecting:
+            return None
+        self.collecting, self.said, self.live = False, [], ""
+        self.last = {"at": now, "sent": False, "why": "call_ended", "bytes": self.press_bytes}
+        return self.last
+
     def release(self, now: float, why: str = "released") -> bool:
         if not self.open:
             return False
@@ -126,6 +137,8 @@ class Ptt:
         """One chunk of microphone audio arrived: True if it may go on. With room=True (a meeting is on) it always may,
         but only the meeting stream may take it unless passes() also holds. loud=False: every sample was zero."""
         self.last_audio_at = now
+        self.first_audio_at = self.first_audio_at or now
+        self.heard_loud = self.heard_loud or loud
         ok = self.passes(mode, now)
         if ok:
             self.passed_bytes += nbytes
@@ -138,6 +151,11 @@ class Ptt:
         else:
             self.dropped_bytes += nbytes
         return ok
+
+    def only_zeros_for(self, now: float) -> float:
+        """How long this call's microphone has sent audio with every sample zero, from its first audio (a wrong input,
+        volume 0, a dead device); 0 once anything louder came. A microphone turned off after speaking is not this."""
+        return 0.0 if self.heard_loud or not self.first_audio_at else now - self.first_audio_at
 
     def tick(self, mode: str, now: float) -> list[str]:
         """Run often. "closed" when the gate closed by itself (closed_why says why); "finalize" once the tail is over;

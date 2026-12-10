@@ -19,6 +19,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import sys
 import time
 from dataclasses import dataclass, field
@@ -405,6 +406,15 @@ def refused() -> dict[str, float]:
     return {v: float(t) for v, t in got.items() if v in KEYS and isinstance(t, (int, float))} if isinstance(got, dict) else {}
 
 
+def refused_stamp() -> tuple | None:
+    """When the refused keys last changed, from any process (pointe key check, a key saved): what a cache of them keys on."""
+    try:
+        st = _refused_path().stat()
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size, st.st_ino
+
+
 def _write_refused(found: dict[str, float]) -> None:
     path = _refused_path()
     try:
@@ -419,15 +429,20 @@ def _write_refused(found: dict[str, float]) -> None:
         logger.info(f"the refused keys could not be written: {type(e).__name__}")
 
 
+_REFUSED_LOCK = threading.Lock()  # a read, then a write: the doctor checks several keys side by side
+
+
 def note_refused(vendor: str) -> None:
-    if vendor in KEYS and vendor not in (found := refused()):
-        _write_refused({**found, vendor: time.time()})
+    with _REFUSED_LOCK:
+        if vendor in KEYS and vendor not in (found := refused()):
+            _write_refused({**found, vendor: time.time()})
 
 
 def clear_refused(vendor: str) -> None:
-    if vendor in (found := refused()):
-        found.pop(vendor)
-        _write_refused(found)
+    with _REFUSED_LOCK:
+        if vendor in (found := refused()):
+            found.pop(vendor)
+            _write_refused(found)
 
 
 def _working_first(choices: list[str], env: str) -> str:
@@ -475,9 +490,12 @@ def pick(env: str, order: list[str]) -> str:
     if chosen is not None and chosen.local != "all":
         allowed = {*chosen.keys, *chosen.optional}
         order = [c for c in order if c.split(":")[0] in allowed]
-        for choice in order:
-            if has(choice.split(":")[0]):
-                return choice
+        gone = set(refused()) & set(chosen.optional)
+        # A refused optional key gives way to the setup's own (ElevenLabs refused: Soniox speaks); a refused key the
+        # setup needs is still picked, so its refusal is said where it fails.
+        present = [c for c in order if has(c.split(":")[0])]
+        if usable := [c for c in present if c.split(":")[0] not in gone] or present:
+            return usable[0]
         need = next(c.split(":")[0] for c in order if c.split(":")[0] in chosen.keys)
         raise MissingKey(f"{env}: the setup {chosen.name} needs its {NAMES[need]} key: {missing_key_help(need)}. "
                          "Another setup: pointe setup")
@@ -764,15 +782,18 @@ def fault_spoken(kind: str, vendor: str, default: str = "") -> str:
 
 
 def refused_help(vendor: str) -> str:
-    return (f"The {vendor or 'model'} key was refused: it is wrong, revoked or out of credit. Save the right one with "
-            f"pointe key {vendor or '<vendor>'}, or run /pointe:setup again.")
+    """A refusal is remembered (refused()): the check is how a key that works after all is used again."""
+    v = vendor or "<vendor>"
+    return (f"The {NAMES.get(vendor, vendor or 'model')} key was refused: it is wrong or revoked. Save the right one with "
+            f"pointe key {v}, or check it again with pointe key check {v}.")
 
 
 def refused_spoken(vendor: str, hebrew: bool = False) -> str:
     """The refused key, short enough to say aloud."""
+    name = NAMES.get(vendor, vendor)
     if hebrew:
-        return f"המפתח של {vendor} נדחה. בדוק אותו עם pointe key {vendor}."
-    return f"My {vendor} key was refused. Check it with pointe key {vendor}."
+        return f"המפתח של {name} נדחה. בדוק אותו עם pointe key {vendor}."
+    return f"My {name} key was refused. Check it with pointe key {vendor}."
 
 
 def _say_if_refused(vendor: str, error: Exception) -> None:

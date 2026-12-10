@@ -421,33 +421,38 @@ HAD_CALLS = JOURNAL.exists()  # before this start writes to it: a Mac used with 
 PROBLEM_SHOWN_SECS = 90.0
 _problem: tuple[float, str] = (0.0, "")
 _fault: tuple[float, str, str] = (0.0, "", "")  # when, kind, vendor: the vendor fault behind the line shown
+_refusal: tuple[float, str] = (0.0, "")  # when, vendor: a key this call heard refused, said until saved again or the call ends
 
 
 def _note_problem(message) -> None:
     """A wrong key or a vendor outage otherwise shows only in a log, while the page says Listening. A refused key, or a
     vendor out of quota or failing, is said in words, and stays over the errors it causes next ("can no longer do its
-    job", "completed with no audio")."""
-    global _problem, _fault, _keys_cache
+    job", "completed with no audio"). Another vendor's fault is said over a refusal for its time, then the refusal
+    again: one refused key must not hide that the ears dropped."""
+    global _problem, _fault, _keys_cache, _refusal
     text = message.record["message"].split("\n")[0]
     shown = current_problem()
     ours = not str(message.record.get("name") or "").startswith("pipecat")
-    if (vendor := vendors.refused_key(text)) is not None:
-        if not vendor and shown and vendors.refused_key(shown):
-            return  # the same refusal, said without its vendor: keep the line that names it
-        if vendor and vendor not in vendors.refused():
+    gone = _refused_now()
+    if (vendor := _refusal_of(text, str(message.record.get("name") or ""))) is not None:
+        if not vendor:
+            return  # no key to fix: a line with Fix the key and no vendor leads nowhere, and nothing is remembered
+        if vendor not in vendors.refused():
             vendors.note_refused(vendor)  # the next start passes over it, and Settings says "refused"
             _keys_cache = None
-        text = vendors.refused_help(vendor)
-    elif shown and vendors.refused_key(shown) is not None:
+        if _refused_now() != vendor:  # said again at each step: a newer fault of another vendor keeps the line
+            _refusal = (time.time(), vendor)
         return
     elif (found := vendors.fault(text)) is not None:
         kind, vendor = found
         if not vendor and text.startswith("brain failed"):
             vendor = _brain_vendor()
+        if gone and vendor == gone:
+            return  # follows from its refused key, which its line already says
         _fault = (time.time(), kind, vendor)
         text = vendors.fault_help(kind, vendor)
-    elif shown and vendor_fault():
-        return
+    elif shown and (vendor_fault() or gone):
+        return  # "notes on lantern failed" after a refusal or a fault is what they cause next
     elif not ours or (text := _in_words(text)) is None:
         # A library's own error ("SonioxTTSService#0 exception (/Users/.../websocket_service.py:260): ...") is no line for
         # a person, and status carries the line to paired phones: what it means reaches them through _service_lost. Nor
@@ -456,6 +461,26 @@ def _note_problem(message) -> None:
     for value in vendors.known_keys():
         text = text.replace(value, "[key]")
     _problem = (time.time(), text[:200])
+
+
+_SERVICE_LINE = re.compile(r"\w+Service#\d+ ")  # pipecat's line for a vendor's service: "SonioxSTTService#0 error: ..."
+
+
+def _refusal_of(text: str, name: str) -> str | None:
+    """The vendor whose saved key this ERROR line says was refused ("" when it cannot be named), or None. Read only where
+    a vendor answered: a pipecat service's record, the brain's failure, or vendors' own sentence for a reader's or a
+    checker's refusal. Pointe's own channels, links and agents answer 401 and "invalid api key" too, about no key of
+    ours, and a refusal is remembered: a misread one passed over a working key at every start."""
+    if name.startswith("pipecat") or _SERVICE_LINE.match(text):
+        vendor = vendors.refused_key(f"{text} {name}")  # pipecat's module may be what names it (services.elevenlabs.tts)
+        if vendor != "":
+            return vendor
+        service = (_SERVICE_LINE.match(text) or [""])[0]
+        return _ears_vendor() if "STTService" in service else _mouth_vendor() if "TTSService" in service else ""
+    if text.startswith("brain failed:"):  # the brain's SDK names no vendor ("Error code: 401 ... invalid x-api-key")
+        vendor = vendors.refused_key(text)
+        return vendor or _brain_vendor() if vendor is not None else None
+    return next((v for v in vendors.KEYS if text == vendors.refused_help(v)), None)
 
 
 def _kind_words(kind: str) -> str:
@@ -500,6 +525,13 @@ def _brain_vendor() -> str:
         return ""
 
 
+def _mouth_vendor() -> str:
+    try:
+        return (setup().mouth or "").split(":")[0]
+    except vendors.NoVoice:
+        return ""
+
+
 def _ears_vendor() -> str:
     """The ears' vendor, or "" when no setup can run: /voice/status asks while a fault's line is shown."""
     try:
@@ -518,22 +550,32 @@ def _brain_answered() -> None:
         _fault = (0.0, "", "")
 
 
+def _refused_now() -> str:
+    """The vendor whose key this call heard refused, while it is still remembered (a new key saved ends it), or ""."""
+    return _refusal[1] if _refusal[0] and _refusal[1] in vendors.refused() else ""
+
+
+def _lost_now() -> dict | None:
+    """The service that gave up reconnecting, unless its own key is the refused one: that is the refusal's to say."""
+    lost, gone = state.lost, _refused_now()
+    return None if lost is None or (gone and lost["vendor"] == gone) else lost
+
+
 def current_problem() -> str | None:
-    lost = state.lost
-    refused = vendors.refused_key(_problem[1])
-    if lost is not None and refused is None:
+    if (lost := _lost_now()) is not None:
         return lost["line"]
-    if refused is not None and _problem[0] and (not refused or refused in vendors.refused()):
-        return _problem[1]  # no reconnect renews a refusal: it stays until a new key is saved or the call ends
-    return _problem[1] if time.time() - _problem[0] < PROBLEM_SHOWN_SECS else None
+    fresh = _problem[1] if time.time() - _problem[0] < PROBLEM_SHOWN_SECS else None
+    if gone := _refused_now():  # no reconnect renews a refusal: it stays until a new key is saved or the call ends
+        return fresh if fresh and _problem[0] > _refusal[0] else vendors.refused_help(gone)
+    return fresh
 
 
 def vendor_fault() -> dict | None:
     """A vendor that cannot do its part now, while its line is shown: out of quota, failing, or a service that gave up
     reconnecting for the rest of the call (state.lost). The page then says Cannot hear you or Cannot answer you, with a
     red dot, never Listening with a green one. A refused key is key_refused's."""
-    if state.lost is not None:
-        return {k: state.lost[k] for k in ("vendor", "ears", "kind")}
+    if (lost := _lost_now()) is not None:
+        return {k: lost[k] for k in ("vendor", "ears", "kind")}
     when, kind, vendor = _fault
     if kind and time.time() - when < PROBLEM_SHOWN_SECS:
         return {"vendor": vendor, "ears": bool(vendor) and vendor == _ears_vendor(), "kind": kind}
@@ -542,12 +584,11 @@ def vendor_fault() -> dict | None:
 
 def key_refused() -> dict | None:
     """A refused key, while its line is shown: which vendor, and whether the ears run on it. The page then says Cannot
-    hear you (or Cannot answer you) with a red dot and Fix the key, never Listening with a green one."""
-    shown = current_problem()
-    vendor = vendors.refused_key(shown) if shown else None
-    if vendor is None:
-        return None
-    return {"vendor": vendor, "ears": bool(vendor) and vendor == _ears_vendor()}
+    hear you (or Cannot answer you) with a red dot and Fix the key, never Listening with a green one. Never vendor ""."""
+    gone = _refused_now()
+    if not gone or current_problem() != vendors.refused_help(gone):
+        return None  # another vendor's dropped ears or outage is said meanwhile, and is what the screen must show
+    return {"vendor": gone, "ears": gone == _ears_vendor()}
 
 
 def _journal(message) -> None:
@@ -4557,14 +4598,18 @@ def _local_status() -> dict:
 
 
 _keys_cache: dict | None = None
+_keys_refused: tuple | None = None  # vendors.refused_stamp() when _keys_cache was built
 
 
 def _keys_status() -> dict:
     """Settings → Model keys: the setup in use, which roles each key fills, "optional" for a key the setup does not
     need, and the setups to switch to. Whether a key is there, never its value. Read once: a new key or setup reaches
-    the daemon only on a restart."""
-    global _keys_cache
-    if _keys_cache is None:
+    the daemon only on a restart. A refusal remembered or forgotten (pointe key check, in its own process) is read
+    again at once."""
+    global _keys_cache, _keys_refused
+    stamp = vendors.refused_stamp()
+    if _keys_cache is None or _keys_refused != stamp:
+        _keys_refused = stamp
         chosen = setups.chosen(vendors.config())
         rows = [{"id": x.id, "name": x.name, "short": x.short, "pick_for": x.pick_for, "cost": x.cost, "keys": list(x.keys)}
                 for x in setups.SETUPS]
@@ -4573,7 +4618,7 @@ def _keys_status() -> dict:
         present = {v for v in vendors.KEYS if vendors.has(v)}
         gone = set(vendors.refused())
         first = setups.recommended(present, gone)
-        rows.sort(key=lambda row: row["id"] != first)  # the one to offer first leads every list
+        rows.sort(key=lambda row: (row["id"] != (chosen.id if chosen else first), row["id"] != first))  # in use, then offered
         found = vendors.key_status(present, vendors.voice_local(), chosen, gone)
         try:
             s = setup()
@@ -4647,9 +4692,8 @@ async def _briefing_scheduler() -> None:
 def _call_ended() -> None:
     """"The night" starts here; a briefing does not outlive its call, nor a refused key's line (the next call says it
     again if the key is still refused)."""
-    global _problem
-    if vendors.refused_key(_problem[1]) is not None:
-        _problem = (0.0, "")
+    global _refusal
+    _refusal = (0.0, "")
     state.call_break = True
     CALL_RECORD.end()
     SCOPES.clear()  # a scoped yes ends with its call: the next call may be anyone's
@@ -5915,7 +5959,9 @@ class PttGate(FrameProcessor):
         elif isinstance(frame, StartFrame) and self._ticker is None:
             self._ticker = self.create_task(self._ticks(), "ptt-ticks")
             logger.info(f"ptt: the call starts with the microphone {PREFS.get('microphone')}")
-        elif isinstance(frame, (EndFrame, CancelFrame)) and self._ticker is not None:
+        elif isinstance(frame, (EndFrame, CancelFrame)) and state.ptt.call_ended(time.time()):
+            logger.info("ptt: the call ended during a press: its words are not sent")
+        if isinstance(frame, (EndFrame, CancelFrame)) and self._ticker is not None:
             await self.cancel_task(self._ticker)
             self._ticker = None
             heard = state.heartbeat_info.heard_secs if state.heartbeat_info is not None else None
@@ -13818,8 +13864,8 @@ def _setup_refused(chosen: str) -> str | None:
         gone = [v for v in s.keys if v in vendors.refused()]
         why = (f"{s.name} needs the {' and the '.join(setups.NAMES[v] for v in missing)} key, and it is not saved: "
                "Add… beside it, then Use this setup again." if missing else
-               f"{s.name} uses the {setups.NAMES[gone[0]]} key, and {setups.NAMES[gone[0]]} refused it: Fix the key "
-               f"(pointe key {gone[0]}), then Use this setup again." if gone else None)
+               f"{s.name} uses the {setups.NAMES[gone[0]]} key, and the {setups.NAMES[gone[0]]} key was refused: Fix "
+               f"the key (pointe key {gone[0]}), then Use this setup again." if gone else None)
     return f"Not switched, Pointe keeps running as it is. {why}" if why else None
 
 
@@ -14951,7 +14997,7 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
         if link is not None and link.takes(calllink.resume_token(hello), who, phone_id):
             await link.resume(websocket, hello)
             return
-        await websocket.close(code=4409, reason="a call is already up")
+        await websocket.close(code=4409, reason=_busy_reason())
         return
     from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
@@ -15004,6 +15050,7 @@ async def socket_call(websocket: WebSocket, who: str) -> None:
         await run_call(transport)
     except (Exception, SystemExit) as e:  # SystemExit: a setup the ears or the voice refuse; it would stop the daemon
         why = _call_failed(e)
+        logger.warning(f"the call failed: {type(e).__name__}: {str(e)[:300]}")  # for pointe log, never the screen
         logger.error(f"the call could not start: {why}")
         await link.close(CALL_FAILED, why)
     finally:
@@ -15034,25 +15081,45 @@ def _call_failed(error: BaseException) -> str:
     ears = _ears_vendor()
     if ears and not vendors.has(ears):
         why = f"there is no {vendors.NAMES.get(ears, ears)} key on this computer (pointe key {ears} saves one)"
-    else:
-        why = (str(error).strip().splitlines() or [type(error).__name__])[0].rstrip(".")
+    elif isinstance(error, vendors.KeyUnreadable):
+        why = vendors.unreadable_voice(error)["line"]
+    elif isinstance(error, (SystemExit, vendors.NoVoice)):  # Pointe's own sentence for a setting that cannot run
+        why = (str(error).strip().splitlines() or ["this setup cannot run (pointe doctor says why)"])[0].rstrip(".")
+    elif (vendor := vendors.refused_key(f"{type(error).__name__} {error}")) is not None:
+        if vendor:
+            vendors.note_refused(vendor)  # the next start passes over it, as a refusal heard on the call is
+        why = (f"the {vendors.NAMES[vendor]} key was refused (pointe key {vendor})" if vendor else
+               "a model key was refused (pointe doctor says which)")
+    elif isinstance(error, (ConnectionError, TimeoutError, socket.gaierror)):
+        why = "a vendor could not be reached: check this computer's network"
+    else:  # Python's own text can hold a path or a vendor's echo of the request: the log keeps it, the screen does not
+        why = "an error in Pointe ended it (pointe log shows it)"
     return why.encode()[:123].decode(errors="ignore")
+
+
+def _busy_reason() -> str:
+    """The close reason for a second client while a call is up: which device has it, so the person knows where to hang up."""
+    return "a call is already up on " + {"iphone": "the iPhone", "mac": "the Mac app"}.get(_surface(), "a page")
 
 
 async def _check_audio(who: str, heartbeat, told: bool) -> bool:
     """Said and shown once a call: the pipeline reads the client's link and no audio comes (a microphone the app never
     started, one muted on the device). Not in push to talk, where silence between presses is the rule. The line goes
-    when audio arrives. True once told."""
+    when audio arrives. True once told. On the page also a microphone whose audio is all zeros: the apps check its level
+    themselves (with a button to the system's sound settings), the page cannot."""
     global _problem
     mac_app = (getattr(state.call_client, "client", None) or {}).get("device") == "Mac"  # its hello says so
     line = NO_AUDIO_LINE.format(device="your phone" if who == "phone" else "the Mac app" if mac_app else "the page")
+    zeros = state.ptt.only_zeros_for(time.time()) if who == "page" and not mac_app else 0.0
     if told:
-        if heartbeat.heard_secs and _problem[1] == line:
+        if heartbeat.heard_secs and not zeros and _problem[1] == line:
             _problem = (0.0, "")
         return True
-    if heartbeat.deaf_for() < NO_AUDIO_SECS or PREFS.get("microphone") == "ptt" or state.conn is None:
+    if (heartbeat.deaf_for() < NO_AUDIO_SECS and zeros < NO_AUDIO_SECS) or PREFS.get("microphone") == "ptt" \
+            or state.conn is None:
         return False
-    logger.warning(f"{who}: no audio {heartbeat.deaf_for():.0f} s into the call")
+    logger.warning(f"{who}: no audio {heartbeat.deaf_for():.0f} s into the call" if not zeros else
+                   f"{who}: the microphone sent only silence for {zeros:.0f} s")
     _problem = (time.time(), line)
     await _say_exactly(line, "no audio from the client")
     return True
@@ -15280,11 +15347,7 @@ async def run_call(transport) -> None:
 
     @voice.event_handler("on_pipeline_error")
     async def on_pipeline_error(_worker, frame):
-        from pipecat.services.stt_service import STTService
-
-        if isinstance(frame.processor, STTService):
-            state.ptt.ears_trouble()  # a press under way may lose its words: its outcome says why
-        await _service_lost(frame.processor)
+        await _on_pipeline_error(frame)
     runner = WorkerRunner(handle_sigint=False)  # uvicorn owns Ctrl-C
     await runner.add_workers(voice)
     if state.call_link is not None:
@@ -15332,6 +15395,14 @@ REVIVE_SETTLE_SECS = 3.0  # a reconnect that holds this long is back; one that f
 _lost_waiting: list = []  # services that gave up while another loss held state.lost
 
 
+async def _on_pipeline_error(frame) -> None:
+    from pipecat.services.stt_service import STTService
+
+    if isinstance(frame.processor, STTService):
+        state.ptt.ears_trouble()  # a press under way may lose its words: its outcome says why
+    await _service_lost(frame.processor)
+
+
 async def _service_lost(processor) -> None:
     """Pipecat stops reconnecting a service after its retries ("can no longer do its job"), all within milliseconds of a
     dropped link, and by its default policy keeps the call running: the ears stayed deaf for the rest of the call, even
@@ -15352,7 +15423,7 @@ async def _service_lost(processor) -> None:
     vendor = (getattr(setup(), role) or "").split(":")[0]
     state.lost = {"vendor": vendor, "ears": role == "ears", "kind": "lost", "line": ""}  # claimed
     await asyncio.sleep(LOST_SETTLE_SECS)
-    if vendors.refused_key(_problem[1]) is not None:
+    if _refused_now() == vendor:
         state.lost = None
         logger.warning(f"{role} stopped: its key was refused")
         await _next_lost()
@@ -15378,7 +15449,11 @@ async def _revive(processor, role: str, conn) -> None:
     while True:
         await asyncio.sleep(REVIVE_WAITS[min(attempt, len(REVIVE_WAITS) - 1)])
         attempt += 1
-        if state.conn is not conn or state.lost is None or vendors.refused_key(_problem[1]) is not None:
+        if state.conn is not conn or state.lost is None:
+            return
+        if _refused_now() == state.lost["vendor"]:  # its key was refused meanwhile: no reconnect can fix that
+            state.lost = None
+            await _next_lost()
             return
         try:
             if hasattr(processor, "_consecutive_failures"):
@@ -15401,8 +15476,7 @@ async def _revive(processor, role: str, conn) -> None:
             return
         if not processor.is_usable:
             continue  # it gave up again
-        if vendors.refused_key(_problem[1]) is None:
-            _problem = (0.0, "")
+        _problem = (0.0, "")
         state.lost = None
         logger.info(f"{role} back after {attempt} tries: {processor}")
         if role == "ears":

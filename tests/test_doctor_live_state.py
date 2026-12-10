@@ -160,3 +160,33 @@ def test_a_remembered_refusal_is_not_ready_whether_or_not_pointe_runs(state, mon
     code, out = _doctor(state, monkeypatch, capsys, live)
     assert code == 1 and out.startswith("Pointe is not ready: the Anthropic key was refused.")
     assert any(line.split()[:2] == ["refused", "anthropic"] for line in out.splitlines()), out
+
+
+def test_a_running_call_whose_refusal_names_no_vendor_is_not_ready(state, monkeypatch, capsys):
+    """An older Pointe's status could carry key_refused with vendor "": the doctor skipped it and said ready while the
+    call could not think. The brain is the one that refuses without naming its vendor."""
+    import socket
+    import subprocess
+
+    listener = socket.socket()  # the doctor asks the running Pointe only when its port answers: this test's own port
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    monkeypatch.setenv("CLAUDE_VOICE_DAEMON_PORT", str(listener.getsockname()[1]))
+
+    for env in [*vendors.KEY_ENVS, "CLAUDE_VOICE_BRAIN", "CLAUDE_VOICE_EARS", "CLAUDE_VOICE_MOUTH"]:
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-anthropic")
+    monkeypatch.setenv("SONIOX_API_KEY", "synthetic-soniox")
+    monkeypatch.setattr(doctor, "running_status", lambda: {"version": "9.9.9", "key_refused": {"vendor": "", "ears": False}})
+    for quiet in ("install_lines", "phone_lines", "footprint_lines"):
+        monkeypatch.setattr(doctor, quiet, lambda: [])
+    monkeypatch.setattr(sys, "argv", ["doctor.py"])
+    import setups
+
+    setups.choose("two")
+    try:
+        assert doctor.main() == 1
+    finally:
+        listener.close()
+    assert capsys.readouterr().out.startswith("Pointe is not ready: the Anthropic key was refused.")

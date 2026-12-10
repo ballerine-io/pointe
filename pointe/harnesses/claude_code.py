@@ -34,6 +34,12 @@ ROSTER_TIMEOUT_SECS = 3.0
 MISS_RETRY_SECS = 60.0  # a moved transcript not found yet is looked for again no sooner: each look scans every project
 
 
+def _scan_failed(done) -> None:
+    """A moved transcript's scan, run in a thread: its failure is said in the log, not lost with the future."""
+    if not done.cancelled() and (e := done.exception()) is not None:
+        logger.info(f"a moved transcript could not be looked for: {type(e).__name__}")
+
+
 def home_of(session) -> Path:
     """The Claude config dir the session runs under: each account (CLAUDE_CONFIG_DIR) keeps its own transcripts."""
     return Path(getattr(session, "home", "") or DEFAULT_HOME)
@@ -264,7 +270,9 @@ class ClaudeCode(Harness):
 
     def transcript_path(self, session) -> str:
         """Claude Code's record of the process wins: the id a hook reported can name a file that never appears (launch
-        mode), and /clear or /resume moves a running session to a new file."""
+        mode), and /clear or /resume moves a running session to a new file. The scan for a moved file reads every
+        project: asked on the event loop (a call's follower), it runs in a thread and this answers with what it knows
+        until the scan is in, so the call's audio never waits on it."""
         home = home_of(session)
         try:
             session_id = json.loads((home / "sessions" / f"{session.pid}.json").read_text()).get("sessionId")
@@ -275,10 +283,22 @@ class ClaudeCode(Harness):
         known = (str(home), session.pid, session_id)
         found, at = self._moved.get(known, (None, 0.0))
         if found is None and time.time() - at >= MISS_RETRY_SECS:
-            hit = next((home / "projects").glob(f"*/{session_id}.jsonl"), None)
-            found = str(hit) if hit else None
-            self._moved[known] = (found, time.time())
+            self._moved[known] = (None, time.time())  # asked: no second scan while this one runs
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:  # no loop in this thread (probe's own thread, a command): scan here
+                return self._scan(home, known, session_id) or session.transcript
+            try:
+                loop.run_in_executor(None, self._scan, home, known, session_id).add_done_callback(_scan_failed)
+            except RuntimeError:  # the loop is shutting down: no scan, and never one on the loop
+                pass
         return found or session.transcript
+
+    def _scan(self, home: Path, known: tuple, session_id: str) -> str | None:
+        hit = next((home / "projects").glob(f"*/{session_id}.jsonl"), None)
+        found = str(hit) if hit else None
+        self._moved[known] = (found, time.time())
+        return found
 
     def title(self, session) -> str | None:
         from sessions import session_title

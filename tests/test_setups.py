@@ -328,9 +328,12 @@ def test_soniox_ears_with_an_openai_brain_needs_no_anthropic_key():
     ({"soniox", "openai", "anthropic"}, {"anthropic"}, "soniox-openai"),  # Anthropic refused
     ({"soniox", "openai"}, set(), "soniox-openai"),  # no Anthropic key, a Soniox key
     ({"soniox"}, set(), "soniox-openai"),
-    ({"soniox", "anthropic"}, set(), setups.DEFAULT),  # Anthropic works: the other setups stay as they were
+    ({"soniox", "anthropic"}, set(), "two"),  # Anthropic works: its own setup, not a Gemini key they lack
     (set(), set(), setups.DEFAULT),  # nothing saved: one free key first
-    ({"openai"}, set(), setups.DEFAULT),
+    ({"openai"}, set(), "openai"),  # the key they have, not a new account
+    ({"soniox", "openai", "anthropic"}, set(), "two"),  # Free start needed a Gemini key they did not have
+    ({"soniox", "anthropic", "elevenlabs", "gemini", "openai"}, set(), "full"),
+    ({"soniox", "anthropic", "elevenlabs", "gemini"}, {"elevenlabs"}, "two"),  # never one whose key was refused
 ])
 def test_soniox_and_openai_is_offered_first_when_no_anthropic_key_works(saved, refused, want):
     assert setups.recommended(saved, refused) == want
@@ -351,6 +354,8 @@ def test_a_switch_whose_restart_is_refused_puts_the_old_setup_back(state, monkey
     before = json.dumps({"setup": "free", "machine": "desk"}, indent=2) + "\n"
     (state / "config.json").write_text(before)
     monkeypatch.setattr(setups, "_restart", lambda during_call=False: 0 if restarted else 1)
+    monkeypatch.setattr(setups, "_running", lambda: True)  # refused before the stop, or started on the new setup
+    monkeypatch.setattr(setups, "_start", lambda: pytest.fail("Pointe still runs: nothing to start"))
     assert setups.main(["two", "--restart"]) == (0 if restarted else 1)
     now = (state / "config.json").read_text()
     if restarted:
@@ -362,5 +367,63 @@ def test_a_switch_whose_restart_is_refused_puts_the_old_setup_back(state, monkey
 
 def test_a_switch_with_no_config_before_removes_the_new_one_when_refused(state, monkeypatch):
     monkeypatch.setattr(setups, "_restart", lambda during_call=False: 1)
+    monkeypatch.setattr(setups, "_running", lambda: True)
     assert setups.main(["two", "--restart"]) == 1
     assert not (state / "config.json").exists()
+
+
+def test_a_refused_optional_key_gives_way_inside_its_setup(state, monkeypatch):
+    """Soniox and OpenAI with ElevenLabs refused: the page said the switch was fine, the restart's key check refused
+    ElevenLabs, and the switch rolled back, though Soniox can speak. An optional key is used only while it works."""
+    _every_key(monkeypatch)
+    setups.choose("soniox-openai")
+    vendors.note_refused("elevenlabs")
+    assert _running(vendors.resolve()) == EXPECTED["soniox-openai"]  # Soniox speaks
+
+
+def test_a_refused_key_the_setup_needs_is_still_picked_so_its_refusal_is_said(state, monkeypatch):
+    _every_key(monkeypatch)
+    setups.choose("soniox-openai")
+    vendors.note_refused("soniox")
+    assert vendors.resolve().ears == "soniox"
+
+
+
+@pytest.mark.parametrize("restart_code, restarted_old, said", [
+    (1, True, "Pointe stopped and the new setup did not start, so Pointe started again on the setup before"),
+    (1, False, "Pointe is not running"),
+    (0, True, "Pointe stopped and the new setup did not start, so Pointe started again on the setup before"),
+], ids=["stopped-then-failed", "nothing-starts", "exit-0-but-not-started"])
+def test_a_switch_that_stopped_pointe_and_failed_says_what_runs(state, monkeypatch, capsys, restart_code, restarted_old, said):
+    """pointe restart stops Pointe, then starts it on the new setup: a failure after the stop restored config.json but
+    nothing ran, while the line said "Pointe keeps running as it was". And voice-daemon's "not started" exits 0, which
+    read as "Pointe runs on <setup> now"."""
+    before = json.dumps({"setup": "free"}, indent=2) + "\n"
+    (state / "config.json").write_text(before)
+    running = [True]
+
+    def restart(during_call=False):
+        running[0] = False  # stopped; the new setup did not come up
+        return restart_code
+
+    def start():
+        assert (state / "config.json").read_text() == before, "the setup before is back first"
+        running[0] = restarted_old
+        return restarted_old
+
+    monkeypatch.setattr(setups, "_restart", restart)
+    monkeypatch.setattr(setups, "_running", lambda: running[0])
+    monkeypatch.setattr(setups, "_start", start)
+    assert setups.main(["two", "--restart"]) == 1
+    out = capsys.readouterr().out
+    assert said in out and "keeps running as it was" not in out and "runs on Two keys now" not in out
+    assert (state / "config.json").read_text() == before
+
+
+def test_a_switch_refused_before_the_stop_keeps_pointe_running_as_it_was(state, monkeypatch, capsys):
+    (state / "config.json").write_text(json.dumps({"setup": "free"}))
+    monkeypatch.setattr(setups, "_restart", lambda during_call=False: 1)  # a live call, or the new setup's key is refused
+    monkeypatch.setattr(setups, "_running", lambda: True)
+    monkeypatch.setattr(setups, "_start", lambda: pytest.fail("Pointe still runs: nothing to start"))
+    assert setups.main(["two", "--restart"]) == 1
+    assert "Not switched: Pointe keeps running as it was" in capsys.readouterr().out
