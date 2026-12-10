@@ -10,7 +10,7 @@ inbox and to your notifications (ntfy, Telegram, desktop) while you are away.
 |---|---|
 | Voice | "Tell me when billing is done", "stop watching billing". Hebrew too: "תגיד לי כש billing מסיים". Only words that name a session Pointe knows: "let me know when dinner is ready" goes to the voice as usual |
 | The page | Tell me when done on a session's Working row; the row then says Watching. The home lists each watch with Stop watching |
-| The Mac menu | A Watching block lists each watch with Stop watching |
+| The Mac menu | Under Working, "Watching 2 sessions" lists each watch with Stop watching |
 | The iPhone | How many sessions Pointe watches, never their names: no session name crosses the phone's connection |
 | Command line | `pointe watch billing` asks; you confirm on a screen. `pointe watch list` lists; `pointe watch stop billing` stops. Each needs a terminal. The older names still work: `pointe when billing --tell-me`, `pointe handoffs`, `pointe handoffs cancel billing` |
 

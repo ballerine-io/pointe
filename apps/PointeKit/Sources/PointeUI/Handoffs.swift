@@ -36,8 +36,6 @@ extension API {
 /// The words of the watches ("tell me when it's done"): one name for the feature, watch, Watching and Stop watching, as
 /// the page says it; and Pointe's own name for each session, never a title.
 enum HandoffsCopy {
-    /// The title over the list of watches (the Mac menu's).
-    static let armed = "Watching"
     static let stop = "Stop watching"
     static let watchingUnnamed = "Watching a session"
     /// A finished reply the page can send on: where, in the words of the page's own button ("Send billing's reply to…").
@@ -46,7 +44,12 @@ enum HandoffsCopy {
 
     /// The phone's line: how many sessions are watched, never which (the phone is not a screen for the list).
     static func watchingCount(_ status: API.Status?) -> String? {
-        guard let n = status?.watching ?? status?.armed, n > 0 else { return nil }
+        (status?.watching ?? status?.armed).flatMap(watchingCount)
+    }
+
+    /// "Watching 2 sessions", under Working on the iPhone's home and in the Mac menu; nil with none.
+    static func watchingCount(_ n: Int) -> String? {
+        guard n > 0 else { return nil }
         return n == 1 ? "Watching 1 session" : "Watching \(n) sessions"
     }
 

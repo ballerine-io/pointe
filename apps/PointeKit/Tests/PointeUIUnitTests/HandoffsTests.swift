@@ -44,7 +44,9 @@ final class HandoffsTests: XCTestCase {
     func testStopWatchingIsTheScreensAndNamesTheWatchById() throws {
         XCTAssertEqual(API.Handoffs.cancelBody(try view(Self.view).armed[1]), ["id": "h2"])
         XCTAssertEqual(HandoffsCopy.stop, "Stop watching", "one word for one action, as the page says it")
-        XCTAssertEqual(HandoffsCopy.armed, "Watching", "one name for the feature: watch, Watching, Stop watching; never Armed")
+        XCTAssertEqual(HandoffsCopy.watchingCount(2), "Watching 2 sessions", "one name for the feature: watch, Watching, Stop watching; never Armed")
+        XCTAssertEqual(HandoffsCopy.watchingCount(1), "Watching 1 session")
+        XCTAssertNil(HandoffsCopy.watchingCount(0), "nothing watched: no line")
     }
 
     func testTheDemoShowsWatchesAndNeedsNoNetwork() throws {
@@ -107,7 +109,7 @@ final class HandoffsTests: XCTestCase {
     }
 
     func testTheWordsHaveNoEmDash() throws {
-        for line in [HandoffsCopy.armed, HandoffsCopy.stop, HandoffsCopy.watchingUnnamed, HandoffsCopy.notStopped]
+        for line in [HandoffsCopy.watchingCount(2)!, HandoffsCopy.stop, HandoffsCopy.watchingUnnamed, HandoffsCopy.notStopped]
             + (try view(Self.view).armed.map(HandoffsCopy.watching)) {
             XCTAssertFalse(line.contains("\u{2014}"), line)
         }
