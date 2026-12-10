@@ -79,7 +79,7 @@ final class MachinesUITests: XCTestCase {
         remove.tap()
         // By its identifier: while the dialog comes up the swipe's own Remove can still be in the tree, and a tap on it
         // lands outside the dialog and closes it.
-        let confirm = app.buttons["confirmRemovePairedMachine"]
+        let confirm = app.buttons["confirmRemovePairedMachine"].firstMatch  // a button in a button, both named so
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Remove asks first")
         confirm.tap()
         let gone = NSPredicate(format: "exists == false")
