@@ -64,6 +64,7 @@ allowlist.
 | `api.github.com` | the roadmap issues and their 👍 counts, through `gh api` | `tools/roadmap.py` (`site/deploy.sh --roadmap`), run by a maintainer; never by the plugin |
 | `api.appstoreconnect.apple.com` | the iPhone build's processing and TestFlight state, with a token signed in memory from the team's API key in the login keychain (Developer role: reads only) | `tools/release`, run by a maintainer at a release; never by the plugin |
 | `eng.ballerine.com` | the live site's page and `/pointe/install.sh`, read after a deploy to check the hero line and the pin | `tools/release`, run by a maintainer at a release; never by the plugin |
+| `archive.ubuntu.com` | gnome-keyring, libsecret-tools and dbus, checked against the Ubuntu archive key, when the runner's own mirror has no candidate | `tools/ci_apt_install.sh`, in CI's Linux hub job only; never by the plugin |
 | `astral.sh`, `releases.astral.sh` | the pinned uv installer | `bin/install-uv`, when uv is missing |
 | `pypi.org`, `files.pythonhosted.org` | Python packages, by hash | `uv sync --locked` |
 | `registry.npmjs.org` | the channel's packages, by integrity | `npm ci` in launch mode |

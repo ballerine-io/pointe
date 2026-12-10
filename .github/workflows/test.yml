@@ -156,21 +156,7 @@ jobs:
           CLAUDE_VOICE_DAEMON_PORT: "7873"
         run: |
           CLAUDE_VOICE_DAEMON_PORT=7871 ~/.pointe/9.9.9/bin/voice-daemon stop || true
-          # "has no installation candidate" on and off: an index file the mirror failed to serve is only a warning to
-          # apt-get update, which exits 0 with the package missing. Error-Mode=any fails the try; each try then drops the
-          # lists, asks past any cache, and waits longer.
-          APT=(sudo apt-get -o Acquire::Retries=3 -o Acquire::http::No-Cache=true)
-          for attempt in 1 2 3 4; do
-            if "${APT[@]}" -o APT::Update::Error-Mode=any update -qq >"$RUNNER_TEMP/apt.log" 2>&1 \
-               && "${APT[@]}" install -y -qq --no-install-recommends gnome-keyring libsecret-tools dbus >>"$RUNNER_TEMP/apt.log" 2>&1; then
-              break
-            fi
-            tail -5 "$RUNNER_TEMP/apt.log"
-            [ "$attempt" = 4 ] && { echo "apt-get failed four times"; exit 1; }
-            echo "apt-get failed (try $attempt of 4): reading the index again in $((attempt * 30)) s"
-            sudo rm -rf /var/lib/apt/lists/*
-            sleep $((attempt * 30))
-          done
+          tools/ci_apt_install.sh gnome-keyring libsecret-tools dbus  # a second mirror when the runner's has none
           dbus-run-session -- bash -c 'printf "%s" "throwaway-ci-keyring" | gnome-keyring-daemon --unlock >/dev/null && \
             ~/.pointe/9.9.9/.venv/bin/python -I tests/e2e/linux_hub/keyring.py ~/.pointe/9.9.9'
       - name: Stop it

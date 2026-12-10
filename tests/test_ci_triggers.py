@@ -108,28 +108,72 @@ def _runs(workflow: Path) -> list[tuple[str, str]]:
             for step in spec.get("steps", [])]
 
 
-def test_every_apt_install_reads_a_fresh_index_and_tries_again():
-    """linux-hub failed on and off with "Package 'gnome-keyring' has no installation candidate": the runner's index
-    was read while a mirror moved. Each install reads the index again before each of a few tries."""
-    found = 0
+APT_INSTALL = ROOT / "tools" / "ci_apt_install.sh"
+
+
+def test_every_apt_install_in_ci_goes_through_the_one_script():
+    """linux-hub failed on and off with "Package 'gnome-keyring' has no installation candidate". One script holds the
+    retries and the second mirror; a workflow that types apt-get install itself has neither."""
+    found = []
     for workflow in sorted(WORKFLOWS.glob("*.yml")):
         for where, run in _runs(workflow):
-            for name, words in re.findall(r"^\s*(\w+)=\(([^)\n]*apt-get[^)\n]*)\)", run, re.M):  # a command kept in an array
-                run = run.replace(f'"${{{name}[@]}}"', words)
-            if not re.search(r"apt-get [^\n]*\binstall\b", run):
-                continue
-            found += 1
-            loop = re.search(r"for attempt in ([\d ]+); do(.*?)done", run, re.S)
-            assert loop and len(loop.group(1).split()) >= 3, f"{where}: no retry around apt-get install"
-            body = loop.group(2)
-            update, install = (re.search(rf"apt-get [^\n]*\b{word}\b", body) for word in ("update", "install"))
-            assert update and install and update.start() < install.start(), f"{where}: update first, in each try"
-            assert "Acquire::Retries" in body, f"{where}: apt's own download retries"
-            # An index file that failed to download is only a warning to apt-get update, which then exits 0 with the
-            # package missing ("Unable to locate package" on all three tries, 20 s apart): an error, and fresh lists.
-            assert "APT::Update::Error-Mode=any" in update.group(0), f"{where}: a partial index must fail the try"
-            assert "rm -rf /var/lib/apt/lists/" in body and "No-Cache=true" in body, f"{where}: each try reads it anew"
-    assert found, "the keyring step installs gnome-keyring"
+            assert not re.search(r"apt-get [^\n]*\binstall\b", run), f"{where}: use tools/ci_apt_install.sh"
+            found += [where for line in run.splitlines() if line.strip().startswith("tools/ci_apt_install.sh ")]
+    assert any("linux-hub" in w for w in found), "the keyring step installs gnome-keyring through the script"
+
+
+def _apt(tmp_path, apt_get: str, tries: str = "4"):
+    """tools/ci_apt_install.sh with stand-ins: apt-get as given, an apt-cache and a sleep that do nothing, and a sudo
+    that runs only those two and writes nothing else down but what it was asked."""
+    import subprocess
+
+    fake, calls = tmp_path / "fake", tmp_path / "calls"
+    fake.mkdir()
+    (fake / "apt-get").write_text(f'#!/bin/bash\necho "apt-get $*" >> {calls}\n{apt_get}\n')
+    (fake / "apt-cache").write_text("#!/bin/sh\nexit 0\n")
+    (fake / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    (fake / "sudo").write_text(f'#!/bin/bash\ncase "$1" in apt-get|apt-cache) exec "$@" ;; esac\necho "sudo $*" >> {calls}\n')
+    for f in fake.iterdir():
+        f.chmod(0o755)
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "RUNNER_TEMP": str(tmp_path), "UBUNTU_CODENAME": "noble", "APT_TRIES": tries}
+    got = subprocess.run(["bash", str(APT_INSTALL), "gnome-keyring", "libsecret-tools", "dbus"], env=env,
+                         capture_output=True, text=True, timeout=30)
+    return got, calls.read_text().splitlines() if calls.exists() else []
+
+
+# The runner's own sources hold no candidate (what linux-hub saw: update in under a second, then "Unable to locate
+# package libsecret-tools" on every try); only a sources list of the script's own, passed by option, finds them.
+NO_CANDIDATE_ON_THE_RUNNERS_MIRROR = ('case "$*" in *install*) [[ "$*" == *Dir::Etc::SourceList=* ]] && exit 0; '
+                                      'echo "E: Unable to locate package libsecret-tools" >&2; exit 100 ;; esac; exit 0')
+
+
+def test_a_mirror_with_no_candidate_is_left_for_the_primary_archive(tmp_path):
+    got, calls = _apt(tmp_path, NO_CANDIDATE_ON_THE_RUNNERS_MIRROR)
+    assert got.returncode == 0, got.stdout + got.stderr
+    installs = [c for c in calls if " install " in c]
+    assert len(installs) == 3 and all("SourceList" not in c for c in installs[:2]) and "SourceList" in installs[2], calls
+    own = re.search(r"Dir::Etc::SourceList=(\S+)", installs[2]).group(1)
+    assert Path(own).read_text().splitlines() == [
+        f"deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu {suite} main universe"
+        for suite in ("noble", "noble-updates", "noble-security")]
+    assert Path(own).parent == tmp_path, "no file under /etc changes"
+    updates = [c for c in calls if " update" in c]
+    assert len(updates) == 3 and all("APT::Update::Error-Mode=any" in c for c in updates), calls
+    assert [c for c in calls if c.startswith("sudo ")] == ["sudo rm -rf /var/lib/apt/lists/*"] * 2, calls
+    assert "Unable to locate package libsecret-tools" in got.stdout, "each failed try shows what apt said"
+
+
+def test_a_partial_index_is_a_failed_try_and_the_next_one_reads_it_again(tmp_path):
+    flaky = (f'case "$*" in *update*) [ -e {tmp_path}/once ] && exit 0; touch {tmp_path}/once; '
+             'echo "E: Failed to fetch ... Hash Sum mismatch" >&2; exit 100 ;; esac; exit 0')
+    got, calls = _apt(tmp_path, flaky)
+    assert got.returncode == 0 and "SourceList" not in " ".join(calls), calls
+    assert [c.split()[-1] for c in calls if c.startswith("apt-get") and " update" in c] == ["-qq", "-qq"], calls
+
+
+def test_when_every_try_fails_the_step_fails(tmp_path):
+    got, calls = _apt(tmp_path, 'case "$*" in *install*) exit 100 ;; esac; exit 0', tries="3")
+    assert got.returncode == 1 and "apt-get failed 3 times" in got.stdout, got.stdout
 
 
 def _ios_ui_step() -> str:
