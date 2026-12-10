@@ -39,7 +39,7 @@ final class InboxHomeTests: XCTestCase {
         XCTAssertTrue(demo.noCall)
         XCTAssertEqual(InboxModel.make(demo.status).needsYou, [])
         XCTAssertEqual(PhoneInboxCopy.empty, "Nothing needs you.")
-        XCTAssertEqual(PhoneInboxCopy.emptyWhere, "Pointe will tell you here and by notification.")
+        XCTAssertEqual(PhoneInboxCopy.emptyWhere(alertsOn: true), "Pointe will tell you here and by notification.")
     }
 
     func testVoiceOverReadsEachCardWhole_AndEachButtonSaysWhoseItIs() throws {
@@ -63,8 +63,42 @@ final class InboxHomeTests: XCTestCase {
     }
 
     func testThePhonesOwnWordsHaveNoEmDash() {
-        for line in [PhoneInboxCopy.empty, PhoneInboxCopy.emptyWhere, PhoneInboxCopy.whatRuns, PairCopy.install, PairCopy.installNote] {
+        for line in [PhoneInboxCopy.empty, PhoneInboxCopy.emptyWhere(alertsOn: true), PhoneInboxCopy.emptyWhere(alertsOn: false),
+                     PhoneInboxCopy.turnOnAlerts, PhoneInboxCopy.whatRuns, PairCopy.install, PairCopy.installNote] {
             XCTAssertFalse(line.contains("\u{2014}"), line)
         }
+    }
+    /// With no call the inbox is the whole screen: a problem drawn under it, on the conversation, was never seen.
+    func testTheScreensProblemShowsOnTheInbox() {
+        XCTAssertEqual(InboxHome.problemLine(own: nil, screen: "The Mac did not answer."), "The Mac did not answer.")
+        XCTAssertEqual(InboxHome.problemLine(own: "Not answered: gone.", screen: "The Mac did not answer."), "Not answered: gone.",
+                       "the inbox's own answer first: it is about the card just tapped")
+        XCTAssertNil(InboxHome.problemLine(own: nil, screen: nil))
+        XCTAssertNil(InboxHome.problemLine(own: nil, screen: ""))
+    }
+
+    /// The empty inbox promised notifications that are off until turned on: it says so, with the way to turn them on.
+    func testTheEmptyInboxPromisesNotificationsOnlyWhenTheyAreOn() {
+        XCTAssertEqual(PhoneInboxCopy.emptyWhere(alertsOn: true), "Pointe will tell you here and by notification.")
+        XCTAssertEqual(PhoneInboxCopy.emptyWhere(alertsOn: false), "Pointe will tell you here. Notifications are off.")
+        XCTAssertEqual(PhoneInboxCopy.turnOnAlerts, "Turn on notifications")
+    }
+
+    /// Reply or Hear it on a call already being placed hung it up (Connect is a toggle), and a switch that failed was
+    /// swallowed: the call then went to whichever session was in focus.
+    func testReplyDialsOnlyWithNoCallAndAFailedSwitchIsSaid() {
+        XCTAssertTrue(InboxHome.dials(phase: .off))
+        for phase in [Call.State.connecting, .live, .reconnecting] { XCTAssertFalse(InboxHome.dials(phase: phase), "\(phase)") }
+        XCTAssertEqual(PhoneInboxCopy.notSwitched("billing", API.Failure.status(404, "no such session")),
+                       "Not switched to billing: no such session.")
+        XCTAssertEqual(PhoneInboxCopy.notSwitched("billing", URLError(.timedOut)), AlertCopy.unreachable)
+    }
+
+    /// "Done in the last 12 hours" said "nothing done" when the request for it failed: a failure hides the section.
+    func testAFailedReadHidesWhatFinishedInsteadOfSayingNothingWasDone() {
+        XCTAssertNil(InboxHome.finished(nil), "not read: no section")
+        XCTAssertEqual(InboxHome.finished([]), [InboxCopy.nothingDone])
+        let one = InboxDone(session: "billing", turns: 1, last_at: 0)
+        XCTAssertEqual(InboxHome.finished([one], clock: { _ in "09:20" }), ["billing: \(InboxCopy.finishedAt) 09:20"])
     }
 }

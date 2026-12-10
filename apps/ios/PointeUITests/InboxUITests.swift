@@ -107,14 +107,19 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(any("inboxItem.api").waitForNonExistence(timeout: 10), "approved after Face ID: out of the inbox")
     }
 
+    /// Notifications are off until turned on: the empty inbox says so, and its button opens Settings, Notifications.
     func testNothingWaitingSaysWhereNewsWillCome() {
         launch("inboxEmpty")
         let empty = any("inboxEmpty")
         XCTAssertTrue(empty.waitForExistence(timeout: 5))
-        XCTAssertTrue(empty.label.contains("Nothing needs you.") && empty.label.contains("Pointe will tell you here and by notification."),
+        XCTAssertTrue(empty.label.contains("Nothing needs you.") && empty.label.contains("Pointe will tell you here. Notifications are off."),
                       empty.label)
         XCTAssertFalse(any("armedCount").exists, "nothing watched: no count")
         shot("inbox-empty-light")
+        let turnOn = app.buttons["inboxTurnOnAlerts"]
+        XCTAssertTrue(turnOn.exists, "the way to turn them on")
+        turnOn.tap()
+        XCTAssertTrue(any("alertsPhone").waitForExistence(timeout: 5), "Settings, Notifications")
         launch("inboxEmpty", dark: true)
         XCTAssertTrue(any("inboxEmpty").waitForExistence(timeout: 5))
         shot("inbox-empty-dark")
