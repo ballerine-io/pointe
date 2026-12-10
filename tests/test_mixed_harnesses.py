@@ -189,7 +189,8 @@ def test_pointe_join_asks_the_harness_for_its_session_and_registers_it(monkeypat
         "id": "ses_abc", "title": "Shop checkout", "location": {"directory": "/repos/shop"}})
     sent = []
     monkeypatch.setattr(join, "daemon", lambda path, body: sent.append((path, body)) or {"name": "shop"})
-    monkeypatch.setattr(join.subprocess, "run", lambda *a, **k: None)
+    # `voice-daemon ensure` starts Pointe; `opencode --version` says one that joins
+    monkeypatch.setattr(join.subprocess, "run", lambda argv, **k: join.subprocess.CompletedProcess(argv, 0, "2.3.2\n", ""))
     join.main(["opencode"])
     path, body = sent[0]
     assert path == "/voice/register" and body["harness"] == "opencode" and body["id"] == "ses_abc"

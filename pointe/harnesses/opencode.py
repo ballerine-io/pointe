@@ -277,7 +277,14 @@ class OpenCode(Harness):
         parser.add_argument("--name")
         parser.add_argument("--install-command", action="store_true")
         args = parser.parse_args(argv)
+        have = cli_version()
+        if have is not None and have < NEEDS:
+            raise SystemExit(f"This OpenCode is {'.'.join(map(str, have))}. Pointe works with OpenCode 2.0 or newer: "
+                             "update OpenCode (opencode.ai), then try again.")
         if args.install_command:
+            if have is None:  # the file below would fail at every start of an OpenCode older than 2.0
+                raise SystemExit("/voice was not added: `opencode --version` did not say a version, and Pointe works "
+                                 "with OpenCode 2.0 or newer. Check that OpenCode runs, then try again.")
             install_command()
             return {}
         found = pick_session(os.getcwd(), args.session)
@@ -590,6 +597,20 @@ def version_of(text) -> tuple[int, ...] | None:
     """"2.3.2" or "v2.3.2" as (2, 3, 2); None for anything else."""
     found = re.match(r"v?(\d+)\.(\d+)\.(\d+)", str(text or "").strip())
     return tuple(int(x) for x in found.groups()) if found else None
+
+
+# The local service and the plugin API (Plugin.define, ctx.command.transform) that joining and /voice use: OpenCode 2.
+NEEDS = (2, 0, 0)
+
+
+def cli_version() -> tuple[int, ...] | None:
+    """`opencode --version` as (2, 3, 2); None when it does not run or says no version."""
+    try:
+        got = subprocess.run(["opencode", "--version"], capture_output=True, text=True, timeout=10,
+                             env=childenv.child_env())
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return None if got.returncode else version_of(got.stdout.strip().split()[-1] if got.stdout.strip() else "")
 
 
 # ---------- joining from the command line (pointe join opencode) ----------

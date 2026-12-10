@@ -406,3 +406,45 @@ def test_a_service_lookup_that_times_out_leaves_the_watcher_running(tmp_path, mo
     assert asked and asked[0][:3] == ["opencode", "service", "status"]
     with pytest.raises(ConnectionError, match="not running"):
         oc.service.url()  # the next lookup waits its back-off, as after any failed one
+
+
+@pytest.mark.parametrize("said,writes", [("2.3.2\n", True), ("1.14.2\n", False), ("", False)])
+def test_voice_is_added_only_to_an_opencode_whose_version_takes_it(tmp_path, monkeypatch, capsys, said, writes):
+    """The plugin Pointe writes uses OpenCode 2's plugin API (Plugin.define, ctx.command.transform: the same from
+    v2.0.0 to v2.3.2), and joining needs its local service. An older OpenCode would fail at every start on that file:
+    below 2.0, or when the version cannot be read, nothing is written, and the person is told why."""
+    import subprocess
+
+    import harnesses.opencode as oc_module
+
+    def opencode(argv, **kwargs):
+        assert argv == ["opencode", "--version"], argv  # the service is never asked first
+        return subprocess.CompletedProcess(argv, 0 if said else 1, stdout=said, stderr="")
+
+    monkeypatch.setattr(oc_module.subprocess, "run", opencode)
+    monkeypatch.setattr(oc_module, "PLUGIN", tmp_path / "plugins" / "pointe-voice.ts")
+    if writes:
+        assert OpenCode().join(["--install-command"]) == {}
+        assert "Plugin.define" in oc_module.PLUGIN.read_text()
+        return
+    with pytest.raises(SystemExit) as refused:
+        OpenCode().join(["--install-command"])
+    assert not oc_module.PLUGIN.exists() and "OpenCode 2.0 or newer" in str(refused.value)
+    assert ("1.14.2" in str(refused.value)) == bool(said)
+
+
+def test_joining_from_an_opencode_older_than_2_says_so_before_looking_for_its_service(monkeypatch):
+    import subprocess
+
+    import harnesses.opencode as oc_module
+
+    asked = []
+
+    def opencode(argv, **kwargs):
+        asked.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout="1.14.2\n", stderr="")
+
+    monkeypatch.setattr(oc_module.subprocess, "run", opencode)
+    with pytest.raises(SystemExit, match="OpenCode 2.0 or newer"):
+        OpenCode().join([])
+    assert asked == [["opencode", "--version"]]
