@@ -52,6 +52,24 @@ final class HandoffsTests: XCTestCase {
         XCTAssertEqual(demo.handoffs?.armed.map(HandoffsCopy.watching), [#"Watching "shop""#, #"Watching "billing""#])
     }
 
+    /// The Mac names the watches `watching` now (each with `since` and `how`), and keeps `armed` beside them for older
+    /// apps: this app reads the new name first, and an older Mac's `armed` still.
+    func testTheMacsWatchingIsReadFirstAndAnOlderMacsArmedStill() throws {
+        let new = try view(#"""
+        {"watching": [{"id": "w1", "source": "s-shop", "name": "Fix checkout", "harness": "claude_code", "since": 1000,
+                       "how": "page", "expires_at": 44200, "said": "\"shop\""}],
+         "armed": [{"id": "old", "said": "\"stale\""}]}
+        """#)
+        XCTAssertEqual(new.armed.map(\.id), ["w1"])
+        XCTAssertEqual(try view(Self.view).armed.map(\.id), ["h1", "h2"], "an older Mac: armed")
+        func status(_ extra: String) throws -> API.Status {
+            try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": false, "sessions": []\#(extra)}"#.utf8))
+        }
+        XCTAssertEqual(HandoffsCopy.watchingCount(try status(#", "watching": 3, "armed": 3"#)), "Watching 3 sessions")
+        XCTAssertEqual(HandoffsCopy.watchingCount(try status(#", "watching": 1"#)), "Watching 1 session")
+        XCTAssertEqual(HandoffsCopy.watchingCount(try status(#", "armed": 2"#)), "Watching 2 sessions", "an older Mac")
+    }
+
     /// The phone is not a screen for /voice/handoffs: it shows how many watches there are, from /voice/status `armed`,
     /// and no name.
     func testThePhoneSaysHowManySessionsAreWatchedAndNoName() throws {

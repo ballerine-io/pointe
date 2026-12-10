@@ -20,11 +20,13 @@ extension API {
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
-            // An entry this app cannot read is left out, never shown under another name.
-            armed = ((try? c.decodeIfPresent([Tolerant<Armed>].self, forKey: .armed)) ?? nil)?.compactMap(\.wrappedValue) ?? []
+            // An entry this app cannot read is left out, never shown under another name. The Mac's `watching` first; an
+            // older Mac's `armed`, which a newer one keeps beside it for older apps.
+            func list(_ key: Keys) -> [Armed]? { ((try? c.decodeIfPresent([Tolerant<Armed>].self, forKey: key)) ?? nil)?.compactMap(\.wrappedValue) }
+            armed = list(.watching) ?? list(.armed) ?? []
         }
 
-        private enum Keys: String, CodingKey { case armed }
+        private enum Keys: String, CodingKey { case watching, armed }
 
         /// Stop watching names the watch by its id: two sessions can go by one name.
         static func cancelBody(_ watch: Armed) -> [String: String] { ["id": watch.id] }
@@ -42,7 +44,7 @@ enum HandoffsCopy {
 
     /// The phone's line: how many sessions are watched, never which (the phone is not a screen for the list).
     static func watchingCount(_ status: API.Status?) -> String? {
-        guard let n = status?.armed, n > 0 else { return nil }
+        guard let n = status?.watching ?? status?.armed, n > 0 else { return nil }
         return n == 1 ? "Watching 1 session" : "Watching \(n) sessions"
     }
 

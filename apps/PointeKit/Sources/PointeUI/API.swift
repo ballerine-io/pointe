@@ -115,7 +115,9 @@ struct API {
         @Tolerant var voice_lines: [VoiceLine]?  // what a voice-only control just did, and why (voice_lines.py)
         /// Memory paused: "all", or "call" for this call only (Memory.swift); nil while it runs, or from an older Mac.
         @Tolerant var memory_paused: String? = nil
-        /// How many "tell me when it's done" watches are armed (Handoffs.swift): the phone's count; nil from an older Mac.
+        /// How many "tell me when it's done" watches there are (Handoffs.swift): the phone's count. `watching` from a
+        /// Mac that names the feature so, `armed` (kept beside it) from an older one; nil from one before the feature.
+        @Tolerant var watching: Int? = nil
         @Tolerant var armed: Int? = nil
         /// The running version's line from CHANGELOG.md (UpdateLine.swift); nil from an older Mac or a checkout.
         @Tolerant var changelog: ChangelogLine? = nil
