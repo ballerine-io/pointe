@@ -628,4 +628,16 @@ def test_an_unreadable_key_and_a_local_file_error_are_not_called_the_network(d, 
     locked.vendor = "soniox"
     assert d._call_failed(locked) == vendors.unreadable_voice(locked)["line"][:123]
     assert "network" not in d._call_failed(FileNotFoundError(2, "No such file or directory", "/tmp/model.bin"))
+    assert "network" not in d._call_failed(OSError(28, "No space left on device", "/tmp/model.bin"))
     assert "network" in d._call_failed(TimeoutError())
+
+
+def test_a_machine_that_is_offline_is_told_to_check_its_network(d, monkeypatch):
+    import errno
+
+    import aiohttp
+
+    monkeypatch.setattr(vendors, "has", lambda v: True)
+    for error in (OSError(errno.ENETUNREACH, "Network is unreachable"), OSError(errno.EHOSTUNREACH, "No route to host"),
+                  aiohttp.ClientConnectionError("Cannot connect to host api.soniox.com:443"), ConnectionResetError()):
+        assert "network" in d._call_failed(error), error
