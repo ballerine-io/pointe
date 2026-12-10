@@ -444,8 +444,11 @@ def _refusal_of(text: str, name: str) -> str | None:
     checker's refusal. Pointe's own channels, links and agents answer 401 and "invalid api key" too, about no key of
     ours, and a refusal is remembered: a misread one passed over a working key at every start."""
     if name.startswith("pipecat") or _SERVICE_LINE.match(text):
-        vendor = vendors.refused_key(text)
-        return vendor or vendors._named(name.lower()) if vendor is not None else None
+        vendor = vendors.refused_key(f"{text} {name}")  # pipecat's module may be what names it (services.elevenlabs.tts)
+        if vendor != "":
+            return vendor
+        service = (_SERVICE_LINE.match(text) or [""])[0]
+        return _ears_vendor() if "STTService" in service else _mouth_vendor() if "TTSService" in service else ""
     if text.startswith("brain failed:"):  # the brain's SDK names no vendor ("Error code: 401 ... invalid x-api-key")
         vendor = vendors.refused_key(text)
         return vendor or _brain_vendor() if vendor is not None else None
@@ -494,6 +497,13 @@ def _brain_vendor() -> str:
         return ""
 
 
+def _mouth_vendor() -> str:
+    try:
+        return (setup().mouth or "").split(":")[0]
+    except vendors.NoVoice:
+        return ""
+
+
 def _ears_vendor() -> str:
     """The ears' vendor, or "" when no setup can run: /voice/status asks while a fault's line is shown."""
     try:
@@ -519,8 +529,8 @@ def _refused_now() -> str:
 
 def _lost_now() -> dict | None:
     """The service that gave up reconnecting, unless its own key is the refused one: that is the refusal's to say."""
-    lost = state.lost
-    return lost if lost is not None and lost["vendor"] != _refused_now() else None
+    lost, gone = state.lost, _refused_now()
+    return None if lost is None or (gone and lost["vendor"] == gone) else lost
 
 
 def current_problem() -> str | None:
@@ -14620,9 +14630,11 @@ def _call_failed(error: BaseException) -> str:
     elif isinstance(error, (SystemExit, vendors.NoVoice)):  # Pointe's own sentence for a setting that cannot run
         why = (str(error).strip().splitlines() or ["this setup cannot run (pointe doctor says why)"])[0].rstrip(".")
     elif (vendor := vendors.refused_key(f"{type(error).__name__} {error}")) is not None:
+        if vendor:
+            vendors.note_refused(vendor)  # the next start passes over it, as a refusal heard on the call is
         why = (f"the {vendors.NAMES[vendor]} key was refused (pointe key {vendor})" if vendor else
                "a model key was refused (pointe doctor says which)")
-    elif isinstance(error, (ConnectionError, TimeoutError, OSError)):
+    elif isinstance(error, (ConnectionError, TimeoutError, socket.gaierror)):
         why = "a vendor could not be reached: check this computer's network"
     else:  # Python's own text can hold a path or a vendor's echo of the request: the log keeps it, the screen does not
         why = "an error in Pointe ended it (pointe log shows it)"
