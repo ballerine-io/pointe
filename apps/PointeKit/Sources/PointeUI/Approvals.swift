@@ -74,18 +74,21 @@ enum ApprovalsCopy {
         return PeopleCopy.shown(person) + (a.link.flatMap { $0.isEmpty ? nil : ", from \($0)" } ?? "")
     }
 
-    /// "20 Nov, 09:14": the Mac's own clock, as it wrote it.
-    static func when(_ at: String) -> String {
+    /// "20 Nov, 09:14" (with a 12-hour clock "20 Nov, 9:14 AM"): the Mac's own clock, as it wrote it.
+    static func when(_ at: String, twelveHour: Bool = ClockStyle.twelveHour()) -> String {
         let parts = at.split(separator: " ")
         guard parts.count == 2, parts[0].count == 10, parts[1].count >= 5 else { return at }
-        let day = parts[0].split(separator: "-")
+        let day = parts[0].split(separator: "-"), clock = parts[1].prefix(5).split(separator: ":")
         let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        guard day.count == 3, let month = Int(day[1]), (1...12).contains(month), let d = Int(day[2]) else { return at }
-        return "\(d) \(months[month - 1]), \(parts[1].prefix(5))"
+        guard day.count == 3, let month = Int(day[1]), (1...12).contains(month), let d = Int(day[2]),
+              clock.count == 2, let h = Int(clock[0]), (0..<24).contains(h), clock[1].count == 2, Int(clock[1]) != nil
+        else { return at }
+        let time = twelveHour ? "\(h % 12 == 0 ? 12 : h % 12):\(clock[1]) \(h < 12 ? "AM" : "PM")" : String(parts[1].prefix(5))
+        return "\(d) \(months[month - 1]), \(time)"
     }
 
-    static func spoken(_ a: API.Approval) -> String {
-        [head(a), person(a), a.machine.map { "\(a.session) on \($0)" } ?? a.session, when(a.at), a.request, lock(a)].compactMap { $0 }.joined(separator: ", ")
+    static func spoken(_ a: API.Approval, twelveHour: Bool = ClockStyle.twelveHour()) -> String {
+        [head(a), person(a), a.machine.map { "\(a.session) on \($0)" } ?? a.session, when(a.at, twelveHour: twelveHour), a.request, lock(a)].compactMap { $0 }.joined(separator: ", ")
     }
 }
 

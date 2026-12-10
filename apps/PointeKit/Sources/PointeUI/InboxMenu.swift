@@ -20,12 +20,17 @@ extension MacSession {
     /// The inbox as the menu draws it.
     public var inbox: InboxModel { InboxModel.make(status, forMenu: true, hidden: inboxHidden) }
 
-    /// "Done since 09:40", the time the menu last closed; a first look, "Done in the last 12 hours".
+    /// "Done since 09:40" (with a 12-hour clock "9:40 AM"), the time the menu last closed; a first look, "Done in the
+    /// last 12 hours".
     public var inboxDoneTitle: String {
-        if inboxFirstLook { return InboxCopy.doneRecent }
-        let at = Date(timeIntervalSince1970: inboxSince)
+        inboxFirstLook ? InboxCopy.doneRecent : Self.doneTitle(since: inboxSince)
+    }
+
+    nonisolated static func doneTitle(since t: Double, now: Date = Date(), twelveHour: Bool = ClockStyle.twelveHour()) -> String {
+        let at = Date(timeIntervalSince1970: t)
         let f = DateFormatter()
-        f.dateFormat = Calendar.current.isDateInToday(at) ? "HH:mm" : "EEE HH:mm"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = (Calendar.current.isDate(at, inSameDayAs: now) ? "" : "EEE ") + ClockStyle.time(twelveHour)
         return "\(InboxCopy.doneSince) \(f.string(from: at))"
     }
 
