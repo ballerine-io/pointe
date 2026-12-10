@@ -321,3 +321,38 @@ def test_pointes_own_lines_with_a_5xx_in_them_are_not_a_vendor_outage(d, monkeyp
     monkeypatch.setattr(d, "_fault", (0.0, "", ""))
     note(d, line)
     assert d.vendor_fault() is None and "not answering" not in (d.current_problem() or "")
+
+
+class RateLimitError(Exception):  # anthropic's and openai's SDK name for a 429
+    pass
+
+
+@pytest.mark.parametrize("error, want", [
+    (RateLimitError("Error code: 429 - {'type': 'error', 'error': {'type': 'rate_limit_error', 'message': 'Number of "
+                    "request tokens has exceeded your per-minute rate limit'}}"), ("rate", "")),
+    (RateLimitError("Error code: 429 - {'error': {'message': 'Rate limit reached for gpt-6-sol', 'type': 'requests', "
+                    "'code': 'rate_limit_exceeded'}}"), ("rate", "")),
+    ("Error code: 429 - rate_limit_error from anthropic", ("rate", "anthropic")),
+    ('DeepgramHttpTTSService#0 error: Error getting audio: HTTP 429: {"err_code":"TOO_MANY_REQUESTS"}', ("rate", "deepgram")),
+    ("CartesiaHttpTTSService#0 error: Cartesia API error (status 429): slow down", ("rate", "cartesia")),
+    ("SonioxSTTService#0 error: Error: 429 (_receive_messages) - Too many requests.", ("rate", "soniox")),
+    ("HTTP 429 elevenlabs", ("rate", "elevenlabs")),  # keys.check's own line for an audio vendor's answer
+], ids=["anthropic", "openai", "anthropic-line", "deepgram", "cartesia", "soniox", "key-check"])
+def test_a_vendors_own_rate_limit_is_a_fault(error, want):
+    assert vendors.fault(error) == want
+
+
+@pytest.mark.parametrize("line", [
+    "channel lantern/send -> 429: <html><title>429 Too Many Requests</title></html>",  # a session's own channel
+    "inbox post to gemini-docs failed: 429",  # a session named after a vendor is still not the vendor
+    "tool send_to_claude_code failed: RuntimeError: GitHub API rate limit exceeded for 203.0.113.7",
+    "night shift: the report of harbor was not handled: ValueError: expected 429 lines",
+])
+def test_pointes_own_lines_with_a_429_in_them_are_not_a_vendor_rate_limit(d, monkeypatch, line):
+    """Any line with "429", "rate limit" or "too many requests" in it was a vendor limiting the key: the page said "The
+    model is limiting how often this key may call it" over a session's own error."""
+    assert vendors.fault(line) is None
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, line)
+    assert d.vendor_fault() is None and "limiting" not in (d.current_problem() or "")

@@ -619,14 +619,19 @@ def refused_key(text: str) -> str | None:
 
 
 _QUOTA = ("resource_exhausted", "quota", "insufficient_quota", "billing", "credit balance")
-_RATE = ("429", "rate_limit", "ratelimit", "rate limit", "too many requests")
+# A vendor limiting the key, in its client's shapes: the Anthropic and OpenAI SDKs' "Error code: 429 - {...}" with
+# rate_limit_error or rate_limit_exceeded, pipecat's speech services' "HTTP 429", "(status 429)" and Soniox's "Error: 429
+# (...)". Read, as _DOWN is, only where the line names a vendor or carries an SDK's error type: "GitHub API rate limit"
+# in a tool's error, or a session's channel answering 429, is no vendor's.
+_RATE = re.compile(r"error code: 429\b|\bhttp 429\b|\(status 429\)|\berror: 429 \(|rate_limit_error|rate_limit_exceeded")
 # A vendor's own server error, in the shapes its client gives one: google-genai "503 UNAVAILABLE." (the status token in
 # capitals), the Anthropic and OpenAI SDKs "Error code: 500 - {...}" (529: Anthropic overloaded), pipecat's speech
 # services "HTTP 500" and "(status 500)". Read only where the line names a vendor or carries an SDK's error type: a
 # number alone is no vendor's, and "channel lantern/send -> 500" was shown as the model not answering.
 _DOWN_GOOGLE = re.compile(r"\b50[0234] (?:INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|BAD_GATEWAY)\b")
 _DOWN = re.compile(r"error code: 5(?:0[0234]|29)\b|\bhttp 50[0234]\b|\(status 50[0234]\)|overloaded_error")
-_SDK_ERRORS = ("servererror", "internalservererror", "apistatuserror", "overloadederror", "serviceunavailableerror")
+_SDK_ERRORS = ("servererror", "internalservererror", "apistatuserror", "overloadederror", "serviceunavailableerror",
+               "ratelimiterror")
 
 
 def _named(low: str) -> str:
@@ -641,7 +646,7 @@ def fault(error) -> tuple[str, str] | None:
     low = text.lower()
     if any(sign in low for sign in _QUOTA):
         kind = "quota"
-    elif any(sign in low for sign in _RATE):
+    elif _RATE.search(low) and (_named(low) or any(t in low for t in _SDK_ERRORS)):
         kind = "rate"
     elif (_DOWN_GOOGLE.search(text) or _DOWN.search(low)) and (_named(low) or any(t in low for t in _SDK_ERRORS)):
         kind = "down"
