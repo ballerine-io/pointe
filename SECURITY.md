@@ -913,14 +913,17 @@ tabs and screenshots, and opens the page to anyone who can also reach the listen
 A hub with no public address can use a Pointe relay its owner runs (docs/relay.md). The hub dials out to the relay;
 devices dial the relay; the relay joins the two TCP streams and never ends the devices' TLS, which runs to a second
 listener on the hub's loopback (`door.py`, port 7442): its own certificate, named `pointe` and nothing else, TLS 1.3
-only, and 404 for everything but the phone's routes, the machine link and the two pairing requests. Codes pin that
+only, and 404 for everything but the phone's routes (its own key only: never the browser pairing cookie), the machine
+link and the two pairing requests; the machine link names nothing before a key is proven. Codes pin that
 certificate on the relay's route, so a relay that ends TLS is refused before a byte is sent (tests/test_door_proof.py).
 A phone or machine that pairs through it gets a key that opens nothing until the owner allows it on the hub, after
 comparing four words derived from the key's hash on both screens; Allow and Deny answer only on the hub itself, and a
 key not allowed in ten minutes is deleted. The relay sees addresses, times and sizes, never content; it can drop
 traffic, not read, change, pair or approve. Its admission secret decides who may register a hub, and a hub's channel
 belongs to its Ed25519 key. Limits: anyone with the relay's line can use the relay's bandwidth for a hub of their own;
-a relay can always deny service; behind a network that re-signs TLS the relay's route fails, by design.
+a relay can always deny service; the hub cannot tell clients of the relay apart, so one can use up their shared
+pairing and connection allowance (delay, never pair); behind a network that re-signs TLS the relay's route fails,
+by design.
 
 ### The iPhone app
 

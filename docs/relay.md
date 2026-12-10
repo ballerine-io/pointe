@@ -1,4 +1,4 @@
-# Reach your computer from anywhere: the Pointe relay
+# Reach your computer from any network: the Pointe relay
 
 The relay is one small process you run on a server with a public address. Your computer with Pointe (the hub) dials
 out to it and keeps a connection open, so the hub needs no open port and no public address. Your phone, your Mac app
@@ -6,13 +6,13 @@ and your other machines dial the relay, and the relay joins each of them to the 
 session they use on Wi-Fi: it starts on the device and ends on the hub, and the device checks the hub's certificate by
 its fingerprint. The relay passes the bytes and cannot read or change them.
 
-Use it when your phone or another machine must reach the hub from anywhere, and you do not want an account with a
-network provider on every device. On the same Wi-Fi, or with Tailscale or Twingate on both ends, you do not need it
+Use it when your phone or another machine must reach the hub from networks you do not control (cellular, a hotel's
+Wi-Fi, a cloud VM), and you do not want an account with a network provider on every device. On the same Wi-Fi, or with Tailscale or Twingate on both ends, you do not need it
 ([Connect your phone](phone.md)).
 
 ## Run the relay
 
-You need a server with a public IPv4 address and TCP port 443 open to the internet (a small VM is enough), with
+You need a Linux server with a public IPv4 address and TCP port 443 open to the internet (a small VM is enough), with
 Docker. No domain name and no certificate authority are needed. In a clone of this repository:
 
 ```bash
@@ -24,6 +24,10 @@ docker exec pointe-relay pointe-relay line --host 203.0.113.7
 Put your server's public address in place of `203.0.113.7`. The last command prints one line,
 `pointe://relay?v=1&host=...&port=443&fp=...&admit=...`. It holds the relay's admission secret: anyone with the line
 can put their own hub on your relay. Copy it to your hub only, and do not paste it into a chat or a ticket.
+
+The relay's limits are per client address, so it must see each client's own address. Docker on Linux with its default
+bridge network passes it through; Docker Desktop and rootless Docker can show every client as one address. There, run
+the container with `--network host` (and `-e POINTE_RELAY_PORT=443`, as root) instead of `-p 443:8443`.
 
 The relay keeps its certificate and its admission secret in the `pointe-relay` volume, and nothing else. A new volume
 makes a new certificate and a new secret, so the hub needs the new line, and every device needs a new code.
@@ -44,9 +48,9 @@ doubling to 30). `pointe link status` says whether the link is up, and since whe
 Wi-Fi and private routes stay as they were.
 
 The hub answers the relay on a second listener, on its own loopback address only (port 7442). That listener has its own
-certificate, named `pointe` and nothing else, so a stranger who reaches it through the relay learns nothing about your
-computer's names or addresses. It speaks TLS 1.3 only, and answers only the phone's routes, the machine link and the
-two pairing requests: everything else, the page included, is "not found".
+certificate, named `pointe` and nothing else, and before a key is proven it does not say this computer's name or
+Pointe's version. It speaks TLS 1.3 only, and answers only the phone's routes (to the phone's own key, never a browser's
+pairing cookie), the machine link and the two pairing requests: everything else, the page included, is "not found".
 
 ## Pair a phone or a machine through the relay
 
@@ -60,8 +64,8 @@ A device that pairs through the relay waits for you:
 1. It gets its key at once, but the key opens nothing yet. The phone shows four words; `pointe node join` prints them.
 2. The hub shows the same four words, with the device's name: one line on the page, an alert in the Mac app, and
    `pointe link status`.
-3. If the words match, allow it: Allow on the page or in the Mac app, or `pointe link allow`. If not, Deny (or
-   `pointe link deny`): its key is deleted.
+3. If the words match, allow it: Allow on the page or in the Mac app, or `pointe link allow` (it shows the words and
+   asks first). If not, Deny (or `pointe link deny`): its key is deleted.
 
 A device not allowed within ten minutes is removed. Allow and Deny work only on the hub itself, never from a phone or
 over the relay. A device paired on the Wi-Fi or a private network does not wait, as before.
@@ -97,6 +101,10 @@ Who may do what on the relay:
 - A stranger who reaches your hub through the relay meets the hub's relay listener and its rules: a pairing request
   needs a live one-time code (single use, five minutes for a phone and ten for a machine, at most 20 wrong guesses per
   code), and a device paired that way still waits for your Allow.
+- The hub sees every device that comes through the relay from its own loopback address, so it cannot tell two of them
+  apart: wrong codes and unanswered connections through the relay share one allowance, kept apart from the hub's other
+  routes. A stranger can therefore use up that allowance and delay a pairing through the relay (never get one), or
+  hold the relay's route busy; the relay's own per-address limits are what bound one stranger.
 
 The relay's log has the hub's address and the first characters of its channel id when a hub registers, and nothing a
 device sends. It never logs the admission secret. `GET /health` on its port answers counts only (hubs and joined
@@ -111,13 +119,13 @@ connections).
 | A joined connection with no bytes either way | closed after 5 minutes (a call sends something every 2 seconds) |
 | Each direction of each connection | 2 Mbit/s (a call needs about 160 kbit/s) |
 | Devices per hub | 64 |
-| Connections from one address at once | 64 |
+| Connections from one address at once | 16 (not counted for the hub's own address) |
 | New connections from one address | 240 a minute |
 | Hubs on one relay | 256 |
 | The hub's link | a ping every 20 seconds; dropped after 60 seconds without an answer |
 
-One relay serves one hub without any setup: every device that reaches it goes to that hub. Several hubs can share a
-relay only through a wildcard DNS name, each device asking for `<channel id>.<that name>`.
+One relay serves one hub: every device that reaches it goes to that hub. `pointe link` does not set up several hubs on
+one relay yet; run one relay per hub.
 
 ## Not covered yet
 

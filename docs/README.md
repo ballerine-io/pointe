@@ -17,7 +17,7 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
 
 - [Connect your phone](phone.md): which route to use, pairing, the phone's browser, and troubleshooting.
 - [Lid closed, and a Mac at home](lid-and-home.md): what sleep does to the phone's call, and a voice that stays up.
-- [The Pointe relay](relay.md): reach your computer from anywhere through one small server you run, and what that
+- [The Pointe relay](relay.md): reach your computer from any network through one small server you run, and what that
   server can and cannot see.
 - Step by step: [Wi-Fi](phone/wifi.md), [Tailscale](phone/tailscale.md), [Twingate](phone/twingate.md),
   [Cloudflare Tunnel with Access](phone/cloudflare.md).
