@@ -69,6 +69,7 @@ class Item:
     env: tuple = ()  # (name, value) set for the command; value None: unset
     account: str | None = None  # with keychain: the item's account, when several items share that service name
     timeout: float = 120  # seconds the command may take
+    tell: bool = False  # the command's last line is shown beside "done": what it did is the person's next step
 
 
 def home() -> Path:

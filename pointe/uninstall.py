@@ -13,6 +13,7 @@ your Mac", says it in words.
 """
 from __future__ import annotations  # macOS's own python3 (3.9) runs this: `bin/pointe uninstall` needs no uv
 
+import json
 import os
 import shutil
 import subprocess
@@ -74,17 +75,30 @@ def key_window_item() -> Item | None:
                 command=(sys.executable, "-I", "-c", "import os, signal, sys; os.kill(int(sys.argv[1]), signal.SIGTERM)", str(pid)))
 
 
+def node_leave_item() -> Item | None:
+    """A node paired with a hub tells the hub it leaves, while the node still runs to say it: uninstalled without
+    that, the hub lists this machine for ever."""
+    try:
+        hub = json.loads((footprint.state() / "node.json").read_text())["hub"]["name"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return Item(f"Leave the hub {hub}, so it stops listing this machine (pointe node leave)", tell=True,
+                command=(str(ROOT / "bin" / "pointe"), "node", "leave"))
+
+
+STOP_WHAT = "Stop Pointe (the voice daemon and, in fully local mode, its text model)"
+
+
 def plan() -> dict[str, list[Item]]:
-    """footprint.plan(), with Pointe stopped first. What only a person can remove (the plugin, with no claude command)
-    is said once, in PLUGIN_BY_HAND; uv is listed as kept, never removed."""
+    """footprint.plan(), with Pointe stopped first (a node leaves its hub before that). What only a person can remove
+    (the plugin, with no claude command) is said once, in PLUGIN_BY_HAND; uv is listed as kept, never removed."""
     groups = footprint.plan()
-    stop = Item("Stop Pointe (the voice daemon and, in fully local mode, its text model)",
-                command=(str(ROOT / "bin" / "voice-daemon"), "stop"))
+    stop = Item(STOP_WHAT, command=(str(ROOT / "bin" / "voice-daemon"), "stop"))
     own = [i for i in groups["own"] if (i.path or i.command or i.rc) and not i.by_hand]
     by_hand = [i for i in groups["own"] + groups["shared"] if i.by_hand and i.by_hand != footprint.PLUGIN_STEP]  # the plugin's: PLUGIN_BY_HAND
     shared = [i for i in groups["shared"] if not i.by_hand]
-    window = key_window_item()
-    return {"own": ([window] if window else []) + [stop] + own, "keys": groups["keys"], "shared": shared, "by_hand": by_hand}
+    first = [i for i in (key_window_item(), node_leave_item()) if i]
+    return {"own": first + [stop] + own, "keys": groups["keys"], "shared": shared, "by_hand": by_hand}
 
 
 def _ask(question: str) -> bool:
@@ -104,7 +118,10 @@ def remove(item: Item) -> str:
             for name, value in item.env:
                 env.pop(name, None) if value is None else env.__setitem__(name, value)
             got = subprocess.run(list(item.command), capture_output=True, text=True, timeout=item.timeout, env=env)
-            return "done" if got.returncode == 0 else f"failed: {(got.stderr or got.stdout).strip()[:200]}"
+            if got.returncode != 0:
+                return f"failed: {(got.stderr or got.stdout).strip()[:200]}"
+            said = got.stdout.strip().splitlines()[-1:] if item.tell else []
+            return f"done: {said[0][:300]}" if said else "done"
         if item.rc:
             text = _without_alias(item.rc.read_text())
             shell_alias._write(item.rc, shell_alias.without_block(text) if shell_alias.installed(text) else text)
@@ -158,8 +175,10 @@ def main(argv: list[str]) -> int:
     own = bool(groups["own"]) and ("--yes" in argv or _ask("Remove Pointe's own files, the plugin and the standalone install?"))
     keys = bool(groups["keys"]) and ("--delete-keys" in argv or (interactive and _ask(f"Delete Pointe's keys and credentials from the {_store()}?")))
     shared = bool(groups["shared"]) and interactive and _ask("Also remove the shared items listed above?")
-    # Pointe stopped first; then the keys, while the state folder still names its agents; then the rest
-    chosen = (groups["own"][:1] if own else []) + (groups["keys"] if keys else []) + (groups["own"][1:] if own else [])
+    # Pointe stopped first (what goes before the stop with it); then the keys, while the state folder still names its
+    # agents; then the rest
+    cut = next((n + 1 for n, i in enumerate(groups["own"]) if i.what == STOP_WHAT), 1)
+    chosen = (groups["own"][:cut] if own else []) + (groups["keys"] if keys else []) + (groups["own"][cut:] if own else [])
     chosen += groups["shared"] if shared else []
     if not chosen:
         print("Nothing removed.")
@@ -175,8 +194,9 @@ def main(argv: list[str]) -> int:
             continue
         result = remove(item)
         failed += result.startswith("failed")
-        running = running or (item is groups["own"][0] and result.startswith("failed"))  # the stop
-        print(f"  {result:9} {item.what}")
+        running = running or (item.what == STOP_WHAT and result.startswith("failed"))
+        shown, said = ("done", result[6:]) if result.startswith("done: ") else (result, "")
+        print(f"  {shown:9} {item.what}" + (f": {said}" if said else ""))
     if sys.platform == "darwin" and any(i.path and i.path.name == "Pointe.app" for i in chosen):
         print(f"\n{LOGIN_ITEMS_NOTE}")
     if failed:
