@@ -14,9 +14,9 @@ The rules live in `pointe/speaker.py`. The daemon asks it on each final utteranc
 - **iPhone app:** Settings (••• at the top) → Voice lock.
 - **Mac app:** Settings (••• at the top, or ⌘,) → Voice lock.
 
-Teach Pointe your voice during a call: it asks you to read a few lines, and learns those utterances instead of
-answering them. Each device (the Mac's microphone, the iPhone) gets its own voiceprint; scoring compares against every voiceprint and the
-best one wins.
+Teach Pointe your voice during a call: it asks you to read a few lines, and learns those utterances instead of answering
+them. Each device (the Mac's microphone, the iPhone) gets its own voiceprint; scoring compares against every voiceprint
+and the best one wins.
 
 | Level | What it does |
 |---|---|
