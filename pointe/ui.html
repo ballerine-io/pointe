@@ -3146,6 +3146,10 @@
     busy: 'A call is already up on another page or phone. Hang up there first.',
     elsewhereWhy: 'The call is on the phone or another page. Hang up there to talk here.',
     idleHangup: 'The Mac hung up after 30 minutes of quiet. Press Connect to talk again.',
+    // A dropped call that did not come back within LINK_GIVE_UP: ended, the microphone off. The apps' ConnectCopy.gaveUp
+    // (a phone, away from the Mac) and MacCopy.loopbackGaveUp (on the Mac itself).
+    gaveUp: 'The connection did not come back in 2 minutes, so the call ended. Tap Connect to call again.',
+    gaveUpHere: 'Pointe on this Mac did not come back in 30 seconds, so the call ended and the microphone is off. Press Connect to call again.',
     failed: why => `The call did not connect${why ? ': ' + why : ''}.`,
     unanswered: secs => `Pointe did not answer in ${secs} s`,
     soundStopped: "The browser stopped the call's sound: tap or click the page to start it again.",
@@ -3240,7 +3244,7 @@
         if (m.type === 'reading' && typeof m.on === 'boolean') muteRemote(m.on);  // said by voice: this browser keeps it
         if (m.type === 'phase') phaseRemote(m);  // the turn was taken: Thinking… now, not at the next poll
         if (m.type === 'call' && typeof m.resume === 'string') {
-          call.token = m.resume; retries = 0; if (m.resumed) pageEvent('back on the same call');
+          call.token = m.resume; retries = 0; call.downSince = 0; if (m.resumed) pageEvent('back on the same call');
           clearTimeout(dialTimer);
           if (call.state === 'connecting' && call.ws === ws) { call.state = 'live'; wantCall = true; showState(); }
         }
@@ -3424,7 +3428,7 @@
   });
   function endCall() {  // hung up by the user: a prompt the voice holds goes back to the terminal now
     const resume = call.token;  // the call's token: a page not on the call hangs up only itself
-    wantCall = false; clearTimeout(retry); retry = null; callNote = ''; call.token = null; call.dial++;
+    wantCall = false; clearTimeout(retry); retry = null; callNote = ''; call.token = null; call.dial++; call.downSince = 0;
     if (pageProblem === CONNECT_COPY.soundStopped) pageProblemUntil = 0;  // no call, no sound to start
     fetch('/voice/hung-up', {method: 'POST', headers: {'content-type': 'application/json'},
                              body: JSON.stringify(resume ? {resume} : {})});
@@ -3519,12 +3523,25 @@
   function keepCallUp() {  // a network change drops the link; it comes back unless the user or the idle timer ended it
     if (!wantCall || retry) return;
     if (micError || micStartError) { wantCall = false; return; }
-    if (status && status.idle_hangup) { wantCall = false; callNote = CONNECT_COPY.idleHangup; return; }  // otherwise keep trying until hung up
+    if (status && status.idle_hangup) { wantCall = false; callNote = CONNECT_COPY.idleHangup; return; }
+    call.downSince = call.downSince || monoMs();
+    if (linkGivenUp()) return;
     // Redial in apps/PointeKit/Sources/PointeKit/LinkPolicy.swift: 0.25 s, doubling to 8 s, each wait with jitter. The
     // Mac holds the call for the page 30 s (calllink.py), so a blip is bridged and nothing is said again.
     const base = Math.min(8, 0.25 * 2 ** retries);
-    retry = setTimeout(() => { retry = null; retries++; pageEvent(`reconnecting, attempt ${retries}`); startCall(true); },
+    retry = setTimeout(() => { retry = null; if (linkGivenUp()) return; retries++; pageEvent(`reconnecting, attempt ${retries}`); startCall(true); },
                        1000 * (base / 2 + Math.random() * base / 2));
+  }
+  // How long a dropped call is dialled again before it ends, as the apps (LinkMachine.giveUp): on the Mac itself its
+  // Pointe is gone after 30 s; a phone's network can take longer to come back.
+  const LINK_GIVE_UP = {here: 30, away: 120};
+  function linkGivenUp() {  // the link has been down too long: the call ends, and the microphone is let go
+    if (!call.downSince || monoMs() - call.downSince < 1000 * (remotePage ? LINK_GIVE_UP.away : LINK_GIVE_UP.here)) return false;
+    pageEvent('the link did not come back: the call ended');
+    wantCall = false; call.downSince = 0; call.dial++; callNote = remotePage ? CONNECT_COPY.gaveUp : CONNECT_COPY.gaveUpHere;
+    micTracks().forEach(t => t.stop()); call.stream = null;
+    pttReset(); showState();
+    return true;
   }
   const DIAL_SECS = 15;
   // The browser can stop the call's AudioContext under it (another app took the audio, a phone call on iOS): no sound
@@ -3634,6 +3651,7 @@
     }
     const live = !!(s && s.connected && mine);
     $('hangup').disabled = !live;
+    showCompose(s);  // at once when this page's link drops, not at the next poll
     showDump(s);
     // The mic is a mic: it reads as off until the call is live, and its tooltip points at Connect.
     const micOff = !mine;
@@ -4031,7 +4049,8 @@
     $('heldnews').replaceChildren(chip, list);
   }
   function showCompose(s) {
-    const live = !!(s && s.connected);  // any call: the phone's too
+    // any call, the phone's too; not while this page's own call is being dialled again: nothing would answer here
+    const live = !!(s && s.connected) && !(wantCall && call.state !== 'live');
     $('typed').disabled = $('typed-send').disabled = !live;
     const want = !meetOn ? 'Type to the voice…' : (meetingOf(s) || {}).mode === 'participating' ? 'Ask Pointe (it answers the room)…' : 'Ask Pointe (the answer is a note)…';
     const placeholder = live ? want : 'Type to the voice… (connect first)';  // a placeholder set again lays the page out

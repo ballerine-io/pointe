@@ -287,3 +287,57 @@ def test_a_redial_the_mac_refuses_stops_and_says_its_reason():
     assert "The call did not connect: Gemini refused the key: Fix the key (pointe key gemini)." in said["why"], said
     assert not said["retry"] and "Reconnecting" not in said["title"], said
     assert dials == 2 and len(calls) == 2, calls
+
+
+class Unreachable(StubMac):
+    """The stub Mac, whose call socket refuses every dial once `down` is set: a Mac that went away mid-call."""
+
+    down = False
+
+    async def _call(self, request):
+        if self.down:
+            self.calls.append(request.query_string)
+            return web.Response(status=503)
+        return await super()._call(request)
+
+
+GAVE_UP = """(() => ({state: call.state, want: wantCall, retry: !!retry, mic: !!call.stream,
+  why: document.getElementById('connect-why').textContent + ' ' + document.getElementById('problem').textContent,
+  typed: document.getElementById('typed').disabled}))()"""
+
+
+def test_a_link_that_stays_down_ends_the_call_stops_the_microphone_and_says_so():
+    """The apps give a dropped call up (the iPhone after 2 minutes, the Mac's own loopback after 30 s); the page kept
+    "Reconnecting… attempt N" for ever with the microphone open, and its type box took lines no call would answer."""
+    async def run():
+        stub = await Unreachable().start()
+        stub.status = fixture(sessions=2, connected=True)  # the Mac holds the call meanwhile: its status says connected
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.eval("LINK_GIVE_UP.here = 3; startCall(); true")  # the 30 s, shortened for the test
+                await until(page, "call.state === 'live'")
+                stub.down = True
+                await stub.call_ws.close(code=1011)
+                redialling = await until(page, f"(c => c.want && c.state !== 'live' && c)({GAVE_UP})")
+                gave_up = await until(page, f"(c => !c.want && c)({GAVE_UP})", timeout=20)
+                dials = len(stub.calls)
+                await stub.polled(4)
+                return redialling, gave_up, dials, len(stub.calls)
+        finally:
+            await stub.stop()
+    redialling, gave_up, dials, later = asyncio.run(run())
+    assert redialling["typed"], redialling  # nothing typed goes to a call this page is not on
+    assert "Pointe on this Mac did not come back in 30 seconds, so the call ended and the microphone is off. " \
+           "Press Connect to call again." in gave_up["why"], gave_up
+    assert gave_up["state"] == "off" and not gave_up["retry"] and not gave_up["mic"], gave_up
+    assert later == dials, (dials, later)
+
+
+def test_the_give_up_lines_are_the_apps():
+    page = (Path(__file__).resolve().parents[1] / "pointe" / "ui.html").read_text()
+    for line in ("The connection did not come back in 2 minutes, so the call ended. Tap Connect to call again.",
+                 "Pointe on this Mac did not come back in 30 seconds, so the call ended and the microphone is off. "
+                 "Press Connect to call again."):
+        assert line in page, line
+    assert "LINK_GIVE_UP = {here: 30, away: 120}" in page
