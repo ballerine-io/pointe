@@ -200,3 +200,62 @@ def test_the_opencode_service_is_reached_without_a_proxy(monkeypatch, tmp_path):
     finally:
         service.pointe.close()
     assert found["id"] == "ses_abc" and service.pointe.seen[0][1]["Authorization"].startswith("Basic ")
+
+
+def test_joining_codex_where_it_is_not_installed_says_so(monkeypatch):
+    """Not "Codex's shared daemon is not running (FileNotFoundError)": the daemon is not the problem."""
+    from harnesses import codex
+
+    monkeypatch.setattr(codex.shutil, "which", lambda name: None)
+    with pytest.raises(SystemExit) as said:
+        codex.Codex().join([])
+    assert "Codex is not installed" in str(said.value) and "Error" not in str(said.value), said.value
+
+
+def test_joining_opencode_where_it_is_not_installed_says_so(monkeypatch):
+    """Not "Open OpenCode": there is none to open."""
+    def missing(argv, **kwargs):
+        raise FileNotFoundError(argv[0])
+
+    monkeypatch.setattr(opencode.subprocess, "run", missing)
+    for argv in ([], ["--install-command"]):
+        with pytest.raises(SystemExit) as said:
+            opencode.OpenCode().join(argv)
+        assert "OpenCode is not installed" in str(said.value) and "Open OpenCode" not in str(said.value), said.value
+
+
+def test_the_usage_lists_only_what_pointe_join_can_join():
+    """`pointe join hermes` said "join from inside the session instead": an agent is added, not joined."""
+    harnesses.register_agents()
+    with pytest.raises(SystemExit) as said:
+        join.main(["hermes"])
+    usage = str(said.value)
+    assert "codex" in usage and "opencode" in usage, usage
+    assert not any(agent in usage.split("(")[0] for agent in ("hermes", "openclaw", "a2a", "openai")), usage
+    assert "pointe agent add" in usage, usage
+
+
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_join_help_is_the_usage_and_not_a_failure(capsys, flag):
+    with pytest.raises(SystemExit) as said:
+        join.main([flag])
+    assert said.value.code in (0, None) and "pointe join codex" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name, options", [("codex", ["--thread", "--name"]),
+                                           ("opencode", ["--session", "--name", "--install-command"])])
+def test_each_harness_says_its_own_options(capsys, name, options):
+    with pytest.raises(SystemExit) as said:
+        harnesses.get(name).join(["--help"])
+    out = capsys.readouterr().out
+    assert said.value.code == 0 and f"pointe join {name}" in out, out
+    for option in options:  # each with a few words on what it does, not only its name
+        lines = [line for line in out.splitlines() if line.strip().startswith(option)]
+        words = [w for w in " ".join(lines).split() if not w.startswith("-") and not w.isupper()]
+        assert len(words) >= 2, (option, out)
+
+
+def test_nothing_answering_names_the_command_that_starts_pointe():
+    """`pointe start` opens a new Claude Code session; `pointe open` starts Pointe if it is not running."""
+    said = skew.sentence(0, b"", 7860)
+    assert said.endswith("Start it: pointe open") and "pointe start" not in said, said

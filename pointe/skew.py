@@ -144,7 +144,7 @@ def sentence(status: int, body: bytes | str, port: int | str = "") -> str:
     if isinstance(detail, str) and detail.strip() and detail not in ("Not Found", "Method Not Allowed"):
         return "Pointe: " + " ".join(detail.split())[:400]  # the route's own reason ("no call is up"), not a version's
     if not status:
-        return f"Pointe: nothing answered{where}. Start it: pointe start"
+        return f"Pointe: nothing answered{where}. Start it: pointe open"  # pointe start opens a Claude Code session
     if status == 200:
         return (f"Pointe: the answer{where} was not what this version reads: another version of Pointe is running. "
                 "pointe doctor names it and how to update")

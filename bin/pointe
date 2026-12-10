@@ -39,8 +39,8 @@ usage() {
     share)     echo "pointe share SESSION [--private | --shared]: keep a session to yourself, or share it with the people on this machine again." ;;
     notify)    echo "pointe notify test: send a test message through each sink that is on (ntfy, Telegram, webhook; Settings, Alerts)." ;;
     key)       echo "pointe key <vendor> [--no-restart] [--during-call] | key check <vendor>: save a key in the Keychain, checked first; a live call is not ended to use it unless --during-call." ;;
-    setup)     echo "pointe setup [<id> | codex | opencode]: in a terminal, the guided first setup (one question, your key, your first call); <id> chooses a setup; codex and opencode set those up for the voice. Without a terminal, or once set up, it lists the setups." ;;
-    join)      echo "pointe join <agent>: add an OpenCode or Codex session to the voice." ;;
+    setup)     echo "pointe setup [<id> | codex | opencode]: in a terminal, the guided first setup (one question, your key, your first call); <id> chooses a setup; codex and opencode set those up for the voice. Without a terminal, or once set up, it lists the setups. pointe setup <id> --restart [--during-call]: choose it and start Pointe again on it, never over a live call unless --during-call." ;;
+    join)      echo "pointe join codex|opencode [options]: add a Codex or OpenCode session to the voice. pointe join codex --help lists its options." ;;
     leave)     echo "pointe leave <agent>: take it off the voice." ;;
     auto-join) echo "pointe auto-join [on | off | status]: Join every Claude Code session. On (the default), each Claude Code session joins Pointe as it starts, and stays the same session after a resume, /clear or compaction." ;;
     alias)     echo "pointe alias install [--name cc|cl] | remove | status: a shortcut in your shell's startup file (zsh: ~/.zshrc, bash: ~/.bashrc) that starts Claude Code; with auto-join on, it is on Pointe from the start." ;;
@@ -61,8 +61,10 @@ live_call() {  # live_call "<what was not done>" [args]: returns 0, the call's l
        exit 1 ;;
   esac
 }
+OWN_HELP="pair node help -h --help"  # these read their own --help; join and leave too once a harness is named
+case "$cmd" in join|leave) case "${1:-}" in ""|-*) ;; *) OWN_HELP="$OWN_HELP $cmd" ;; esac ;; esac
 for arg in "$@"; do
-  case "$arg" in -h|--help) case "$cmd" in pair|node|help|-h|--help) ;; *) usage "$cmd" && exit 0 ;; esac ;; esac
+  case "$arg" in -h|--help) case " $OWN_HELP " in *" $cmd "*) ;; *) usage "$cmd" && exit 0 ;; esac ;; esac
 done
 case "$cmd" in
   start)   exec "$BIN/claude-voice" "$@" ;;        # a new session, with Claude Code's channel
