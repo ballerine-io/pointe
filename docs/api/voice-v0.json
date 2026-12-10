@@ -466,6 +466,12 @@
    }
   },
   {
+   "method": "WEBSOCKET",
+   "path": "/voice/connector",
+   "path_params": [],
+   "query": {}
+  },
+  {
    "method": "GET",
    "path": "/voice/context",
    "path_params": [],
@@ -597,6 +603,46 @@
      "required": false
     },
     "to": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/enroll",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/fleets",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/fleets",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "add": {
+     "required": false
+    },
+    "remove": {
+     "required": false
+    },
+    "rotate": {
+     "required": false
+    },
+    "targets": {
      "required": false
     }
    }

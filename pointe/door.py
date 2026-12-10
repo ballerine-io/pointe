@@ -33,7 +33,7 @@ CERT_NAME = "pointe"
 PEERS: dict[int, str] = {}
 
 # What a stranger may reach through the door. The phone's own routes are guards.phone_path's, opened by its key.
-DOOR_PATHS = {"/voice/node", "/voice/node/pair", "/voice/phone/pair"}
+DOOR_PATHS = {"/voice/node", "/voice/node/pair", "/voice/phone/pair", "/voice/connector", "/voice/enroll"}
 
 
 def cert_paths(state_dir: Path) -> tuple[Path, Path]:

@@ -38,6 +38,7 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
   Agents).
 - [Machines and people](multi-machine.md): sessions on your other Macs and Linux machines in the same call, and a
   machine several people share, each from their own voice.
+- [Agents in a cluster](fleets.md): one connector pod that dials out to your hub and reaches only the agents you list.
 - [Cloud sessions](cloud-sessions.md): what Pointe can and cannot reach in vendor-hosted sessions.
 
 ## Features

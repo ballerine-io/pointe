@@ -351,14 +351,19 @@ def _more_routes(first: str) -> dict:
     """`r`: every other way to this machine, so one code reaches it from wherever the device is: the other direct
     routes (this listener's certificate), then the relay's (the door's own, door.py). The device tries them in this
     order after the code's own. Absent when there is no other route, so a code is as it was."""
+    found = more_routes(first)
+    return {"r": door.encode_routes(found)} if found else {}
+
+
+def more_routes(first: str) -> list[dict]:
+    """The routes `_more_routes` encodes, as a list (a fleet's line carries the same)."""
     try:
         fp = fingerprint()
     except (OSError, ValueError):
-        return {}
+        return []
     direct = [{"kind": r["kind"], "host": r["host"], "port": TLS_PORT, "fp": fp} for r in route_list()
               if r["kind"] in nodelink.ROUTE_KINDS and r["host"] != first]
-    found = direct[:nodelink.MAX_ROUTES - 1] + door.routes(STATE)[:1]
-    return {"r": door.encode_routes(found)} if found else {}
+    return direct[:nodelink.MAX_ROUTES - 1] + door.routes(STATE)[:1]
 
 
 _HOST_NAME = re.compile(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*")

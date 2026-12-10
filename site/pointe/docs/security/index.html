@@ -78,6 +78,7 @@
 <li><a href="../how-it-works/">How it works</a></li>
 <li><a href="../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
 <li><a href="../multi-machine/">Machines and people</a></li>
+<li><a href="../fleets/">Agents in a cluster: the Pointe connector</a></li>
 <li><a href="../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
 </ul>
 <p class="dx-nav-h">Features</p>
@@ -1332,6 +1333,15 @@ traffic, not read, change, pair or approve. Its admission secret decides who may
 belongs to its Ed25519 key. Limits: anyone with the relay's line can use the relay's bandwidth for a hub of their own;
 a relay can always deny service, and a hub trusts the client addresses its relay names (on the hub's authenticated
 link) for its per-address limits; behind a network that re-signs TLS the relay's route fails, by design.</p>
+<h3 id="agents-in-a-cluster-pointe-add-fleet">Agents in a cluster (<code>pointe add fleet</code>)</h3>
+<p>A connector pod in a cluster dials out to the hub (docs/fleets.md, <code>fleet.py</code>, <code>connector.py</code>): it enrols with the
+fleet's reusable token (kept on the hub as its SHA-256 only), gets a key of its own (the node's HMAC handshake proves
+it), and carries the hub's connections only to the targets its own ConfigMap lists, whatever the hub asks. Its manifest
+has no service account token, no root, a read-only root filesystem, no capabilities and nothing listening, and a
+NetworkPolicy with no ingress. On the hub each target is a loopback port that answers only the daemon's own process.
+Limits: a stolen token can enrol a connector and answer as an agent, and the hub would send it that agent's token (at
+most 4 instances, a notice for each, the oldest live one is used, <code>pointe fleet rotate</code>); the connector sees agent
+traffic in the clear inside the cluster.</p>
 <h3 id="the-iphone-app">The iPhone app</h3>
 <ul>
 <li>
@@ -1606,6 +1616,7 @@ uses.</p>
 <li class="dx-l2"><a href="#the-mac-app">The Mac app</a></li>
 <li class="dx-l2"><a href="#phone-access-experimental-off-by-default">Phone access (experimental, off by default)</a></li>
 <li class="dx-l3"><a href="#through-a-relay-pointe-link">Through a relay (pointe link)</a></li>
+<li class="dx-l3"><a href="#agents-in-a-cluster-pointe-add-fleet">Agents in a cluster (pointe add fleet)</a></li>
 <li class="dx-l3"><a href="#the-iphone-app">The iPhone app</a></li>
 </ul>
 </details>

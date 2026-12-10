@@ -48,6 +48,12 @@ node = [
     "uvicorn==0.54.0",
     "websockets>=17.4",
 ]
+# The connector of an agent fleet (pointe/connector.py, deploy/connector/Dockerfile): `uv sync --locked --only-group
+# connector`. Dials the hub (aiohttp) and logs; nothing else.
+connector = [
+    "aiohttp>=3.14.5",
+    "loguru>=0.7.3",
+]
 # The Pointe relay (pointe/relay_server.py, deploy/relay/Dockerfile): `uv sync --locked --only-group relay`. Its own
 # certificate and the hubs' Ed25519 keys; nothing else.
 relay = [

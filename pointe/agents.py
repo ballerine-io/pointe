@@ -180,8 +180,17 @@ def _private(host: str) -> bool:
 
 
 def normalized(url) -> str:
-    """An address typed without a scheme ("127.0.0.1:18789") is http: what a local gateway serves."""
+    """An address typed without a scheme ("127.0.0.1:18789") is http: what a local gateway serves. fleet://<fleet>/
+    <target> is that target's loopback port on this hub (fleet.py), where a connector in the cluster carries it; one
+    this hub does not have is left as typed, and url_problem says why."""
     url = str(url or "").strip()
+    if url.startswith("fleet://"):
+        import fleet
+
+        try:
+            return fleet.resolve(url, Path(os.environ.get("CLAUDE_VOICE_STATE") or Path.home() / ".claude-voice"))
+        except ValueError:
+            return url
     return url if "://" in url or not url else "http://" + url
 
 

@@ -924,6 +924,17 @@ belongs to its Ed25519 key. Limits: anyone with the relay's line can use the rel
 a relay can always deny service, and a hub trusts the client addresses its relay names (on the hub's authenticated
 link) for its per-address limits; behind a network that re-signs TLS the relay's route fails, by design.
 
+### Agents in a cluster (`pointe add fleet`)
+
+A connector pod in a cluster dials out to the hub (docs/fleets.md, `fleet.py`, `connector.py`): it enrols with the
+fleet's reusable token (kept on the hub as its SHA-256 only), gets a key of its own (the node's HMAC handshake proves
+it), and carries the hub's connections only to the targets its own ConfigMap lists, whatever the hub asks. Its manifest
+has no service account token, no root, a read-only root filesystem, no capabilities and nothing listening, and a
+NetworkPolicy with no ingress. On the hub each target is a loopback port that answers only the daemon's own process.
+Limits: a stolen token can enrol a connector and answer as an agent, and the hub would send it that agent's token (at
+most 4 instances, a notice for each, the oldest live one is used, `pointe fleet rotate`); the connector sees agent
+traffic in the clear inside the cluster.
+
 ### The iPhone app
 
 - **Pairing.** `pointe pair tailscale|wifi|host <name>` makes a TLS certificate for that one name, and a QR code with its

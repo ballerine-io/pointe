@@ -136,3 +136,48 @@ def test_the_phones_pairing_route_takes_the_terminals_code(hub):
     (hub / add_cli.CODE_FILE).write_text(json.dumps({"hash": made._hash.hex(), "until": time.time() + 60}))
     got = TestClient(app).post("/voice/phone/pair", json={"code": code, "device": "Dana's iPhone"})
     assert got.status_code == 200 and len(got.json()["key"]) >= 32
+
+
+def test_add_fleet_writes_a_private_manifest_whose_line_and_targets_are_the_hubs(hub, monkeypatch, capsys, tmp_path):
+    import yaml
+
+    import fleet
+
+    calls = []
+
+    def daemon(method, path, body=None):
+        calls.append((method, path, body))
+        targets = {"ace": {"host": "openclaw-ace.agents.svc", "port": 18789, "local": 40001}}
+        return {"name": "prod", "token": "cd" * 32, "targets": targets}
+
+    monkeypatch.setattr(add_cli, "_daemon", daemon)
+    out = tmp_path / "out.yaml"
+    add_cli.main(["fleet", "prod", "--target", "ace=openclaw-ace.agents.svc:18789", "--out", str(out),
+                  "--proxy", "http://proxy.example.com:3128"])
+    assert calls == [("POST", "/voice/fleets", {"add": "prod", "targets": ["ace=openclaw-ace.agents.svc:18789"]})]
+    assert oct(out.stat().st_mode)[-3:] == "600"
+    secret, config, deployment, _ = yaml.safe_load_all(out.read_text())
+    line = nodelink.parse_fleet_line(secret["stringData"]["POINTE_JOIN"])
+    import pair
+
+    assert line["host"] == "studio.example.internal" and line["fp"] == pair.fingerprint() and line["token"] == "cd" * 32
+    assert fleet.parse_targets(config["data"]["targets"].splitlines()) == {"ace": {"host": "openclaw-ace.agents.svc", "port": 18789}}
+    printed = capsys.readouterr().out
+    assert f"kubectl apply -f {out}" in printed and "fleet://prod/ace" in printed and "deploy/connector/Dockerfile" in printed
+
+
+def test_add_fleet_refuses_a_bad_target_before_it_asks_the_hub(hub, monkeypatch):
+    monkeypatch.setattr(add_cli, "_daemon", lambda *a, **k: pytest.fail("the hub was asked"))
+    with pytest.raises(SystemExit, match="name=host:port"):
+        add_cli.main(["fleet", "prod", "--target", "ace"])
+
+
+def test_fleet_rotate_writes_a_new_manifest_with_the_new_token(hub, monkeypatch, tmp_path):
+    import yaml
+
+    monkeypatch.setattr(add_cli, "_daemon", lambda m, p, b=None: {
+        "name": "prod", "token": "ef" * 32, "targets": {"ace": {"host": "a.svc", "port": 1, "local": 2}}})
+    out = tmp_path / "rotated.yaml"
+    add_cli.main(["fleets", "rotate", "prod", "--out", str(out)])
+    secret = next(yaml.safe_load_all(out.read_text()))
+    assert nodelink.parse_fleet_line(secret["stringData"]["POINTE_JOIN"])["token"] == "ef" * 32

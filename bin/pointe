@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|log|context|pair|add|link|relay|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
+# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|log|context|pair|add|fleet|link|relay|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|update|uninstall [args]
 unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
@@ -29,7 +29,8 @@ usage() {
     uninstall) echo "pointe uninstall: remove Pointe, asking about your keys and settings first." ;;
     update)    echo "pointe update [--yes] [--during-call]: the standalone install: the newest release, checked against its SHA-256, and its Claude Code plugin with it. A plugin added from GitHub updates through Claude Code." ;;
     hub)       echo "pointe hub invite [--name NAME] | nodes | revoke NAME: the machines that join this one." ;;
-    add)       echo "pointe add phone | computer [--name NAME]: one QR with every route for the Pointe app, or one line to paste on another computer that installs Pointe, joins and keeps running." ;;
+    add)       echo "pointe add phone | computer [--name NAME] | fleet NAME --target NAME=HOST:PORT ...: one QR with every route for the Pointe app, one line to paste on another computer that installs Pointe, joins and keeps running, or one Kubernetes manifest for a cluster of agents." ;;
+    fleet)     echo "pointe fleet list | rotate NAME | remove NAME: agent fleets in a cluster, reached through their connector (pointe add fleet)." ;;
     link)      echo "pointe link on --relay '<line>' [--host ADDRESS] | off | status | allow [N] | deny [N]: reach this computer from any network through a relay you run; a device that pairs through it waits for Allow here." ;;
     relay)     echo "pointe relay serve [--port 443] [--state DIR] | line [--host ADDRESS] | health: run a Pointe relay on a server with a public address (docs/relay.md); line prints what pointe link on --relay takes." ;;
     machine)   echo "pointe machine add '<line>' [--name NAME] | list | remove NAME: the machines in your voice; add takes the line a machine's owner gave you." ;;
@@ -121,7 +122,8 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
            ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # this machine as a node: no Pipecat, no keys
            exec env UV_PROJECT_ENVIRONMENT="$STATE/node-env" uv run -q --locked --only-group node --project "$ROOT" python "$ROOT/pointe/node_cli.py" "$@" ;;
   hub)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/hub_nodes.py "$@" ;;  # machines: invite, nodes, revoke
-  add)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/add_cli.py "$@" ;;  # a phone or a computer, one code each
+  add)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/add_cli.py "$@" ;;  # a phone, a computer or a fleet, one code each
+  fleet)   cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/add_cli.py fleets "$@" ;;
   link)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/link_cli.py "$@" ;;  # a relay: on, off, status, allow, deny
   relay)   ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # the relay itself: Python and cryptography only
            exec env UV_PROJECT_ENVIRONMENT="$STATE/relay-env" uv run -q --locked --only-group relay --project "$ROOT" python -I "$ROOT/pointe/relay_server.py" "$@" ;;

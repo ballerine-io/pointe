@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents in a cluster: the Pointe connector · Pointe docs</title>
+<meta name="description" content="Agents that run in a private Kubernetes cluster (OpenClaw, Hermes Agent, any A2A or OpenAI-compatible agent) usually have no address your computer with…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Agents in a cluster: the Pointe connector">
+<meta property="og:description" content="Agents that run in a private Kubernetes cluster (OpenClaw, Hermes Agent, any A2A or OpenAI-compatible agent) usually have no address your computer with…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/fleets/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/fleets/' + location.hash);
+</script>
+<link rel="icon" href="../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../pages.css">
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../features/">Features</a>
+    <a href="../" aria-current="true">Docs</a>
+    <a href="../../benchmarks/">Benchmarks</a>
+    <a href="../../roadmap/">Roadmap</a>
+    <a href="../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../">Pointe documentation</a></li>
+<li><a href="../comparison/">Compared to other tools</a></li>
+<li><a href="../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../getting-started/">Getting started</a></li>
+<li><a href="../install/">Install Pointe</a></li>
+<li><a href="../mac-app/">The Mac app</a></li>
+<li><a href="../linux/">A Linux hub</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../phone/">Connect your phone</a></li>
+<li><a href="../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../iphone-app/">The iPhone app</a></li>
+<li><a href="../lid-and-home/">Lid closed, and a Mac at home</a></li>
+<li><a href="../relay/">Reach your computer from any network: the Pointe relay</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../models/">Models and setups</a></li>
+<li><a href="../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../architecture/">Architecture</a></li>
+<li><a href="../how-it-works/">How it works</a></li>
+<li><a href="../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../multi-machine/">Machines and people</a></li>
+<li><a href="./" aria-current="page">Agents in a cluster: the Pointe connector</a></li>
+<li><a href="../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../features/">Features</a></li>
+<li><a href="../features/voice-lock/">Voice lock</a></li>
+<li><a href="../features/vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../features/drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../features/push-to-talk/">Push to talk</a></li>
+<li><a href="../features/briefings/">Audio briefings</a></li>
+<li><a href="../features/brain-dump/">Brain dump</a></li>
+<li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
+<li><a href="../features/show-while-it-says/">Show while it says</a></li>
+<li><a href="../features/whisper-mode/">Whisper mode</a></li>
+<li><a href="../features/mute/">Mute</a></li>
+<li><a href="../features/skip/">Skip</a></li>
+<li><a href="../features/thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../features/progress/">Progress updates</a></li>
+<li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../features/session-tones/">Session tones</a></li>
+<li><a href="../features/inbox/">Inbox</a></li>
+<li><a href="../features/approvals-record/">Approvals record</a></li>
+<li><a href="../features/accessibility/">Accessibility</a></li>
+<li><a href="../features/conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../features/meeting-mode/">Meeting mode</a></li>
+<li><a href="../features/new-session/">Start a new session</a></li>
+<li><a href="../features/add-sessions/">Add sessions</a></li>
+<li><a href="../features/night-shift/">Night shift</a></li>
+<li><a href="../features/clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../features/quick-settings/">Quick settings</a></li>
+<li><a href="../features/voices/">Voices</a></li>
+<li><a href="../features/voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../features/local/">Fully local</a></li>
+<li><a href="../features/openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../contributing/">Contributing</a></li>
+<li><a href="../releasing/">Releasing</a></li>
+<li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">38 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="agents-in-a-cluster-the-pointe-connector">Agents in a cluster: the Pointe connector</h1>
+<p>Agents that run in a private Kubernetes cluster (OpenClaw, Hermes Agent, any A2A or OpenAI-compatible agent) usually
+have no address your computer with Pointe (the hub) can reach: their Services are inside the cluster, and nothing
+comes in. The connector is one small pod in that cluster that dials out to your hub and carries the hub's connections
+to the agents you list, and to nothing else. The agents are not changed, and nothing of Pointe runs inside them.</p>
+<h2 id="set-it-up">Set it up</h2>
+<p>On the hub, once per cluster:</p>
+<div class="dx-code"><pre><code class="language-bash">pointe add fleet prod --target ace=openclaw-ace.agents.svc.cluster.local:18789 \
+                      --target hermes=hermes.agents.svc.cluster.local:8642 \
+                      --image registry.example.com/pointe-connector:1</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It writes <code>pointe-connector-prod.yaml</code> (private: its Secret holds the fleet's token) with:</p>
+<ul>
+<li>
+<p>a <strong>Secret</strong> with the line the connector joins with: where the hub is, its certificate's fingerprint, and the
+  fleet's enrolment token;</p>
+</li>
+<li>
+<p>a <strong>ConfigMap</strong> with the targets, <code>name=host:port</code> each: the only places the connector ever dials;</p>
+</li>
+<li>
+<p>a <strong>Deployment</strong> of one connector: no service account token, not root, a read-only root filesystem, every
+  capability dropped, no port it listens on;</p>
+</li>
+<li>
+<p>a <strong>NetworkPolicy</strong>: nothing in; out only to DNS, the targets' ports, and the hub (or the proxy).</p>
+</li>
+</ul>
+<p>Apply it (or put it in your GitOps repository, with the Secret in your secret store):</p>
+<div class="dx-code"><pre><code class="language-bash">kubectl apply -f pointe-connector-prod.yaml</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>The image is built from a clone of Pointe and pushed to your registry:
+<code>docker build -f deploy/connector/Dockerfile -t registry.example.com/pointe-connector:1 .</code></p>
+<p>A cluster that reaches the internet only through a forward proxy: add <code>--proxy http://proxy.example.com:3128</code>. The
+connector opens one CONNECT tunnel to the hub through it, and checks the hub's certificate inside the tunnel. A proxy
+that opens and re-signs TLS is refused, as everywhere in Pointe. The proxy's allow list needs the hub's address only
+(the relay's, with <a href="../relay/">the Pointe relay</a>).</p>
+<p>Then add each agent on the hub, once, with its own token as for any agent (<a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">Agents</a>):</p>
+<div class="dx-code"><pre><code class="language-bash">pointe agent add openclaw fleet://prod/ace --name ace</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p><code>fleet://prod/ace</code> is that target's port on the hub's own loopback. Only the Pointe process itself may use that port:
+a connection from any other program on the hub is closed before anything reaches the cluster.</p>
+<h2 id="what-runs-where">What runs where</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connector pods</td>
+<td>one per cluster (two for cover during a node drain). Each enrols with the fleet's token and gets a key of its own; at most 4 per fleet.</td>
+</tr>
+<tr>
+<td>A new pod</td>
+<td>a notice in <code>pointe fleet list</code>: "prod: a new connector joined, pod-…, from 10.0.3.7". A restarted pod is a new instance; one not seen for a day is removed.</td>
+</tr>
+<tr>
+<td>Streams</td>
+<td>the hub opens one per connection, through the oldest live instance; at most 64 per instance, and one whose far side stops reading is closed past 1 MB.</td>
+</tr>
+<tr>
+<td>Targets</td>
+<td>checked every 30 seconds; <code>pointe fleet list</code> says which answer.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>pointe fleet rotate prod</code> makes a new token and writes a new manifest: the old token enrols nothing more, and the
+connectors linked with it are cut off until the new Secret is applied. <code>pointe fleet remove prod</code> ends the fleet.</p>
+<h2 id="what-each-side-can-do">What each side can do</h2>
+<ul>
+<li>
+<p><strong>The connector</strong> holds no agent token and no vendor key. It sees the hub's traffic to the agents in the clear, as
+  any pod on that path could; use https targets where the agent offers them. It dials only the targets in its
+  ConfigMap, whatever the hub asks, and its NetworkPolicy holds the same line from the cluster's side.</p>
+</li>
+<li>
+<p><strong>A stolen fleet token</strong> can enrol a connector and answer as an agent, and the hub would send that agent's token to
+  it. Against it: the token lives in a Secret; at most 4 instances; a notice for each new one; the hub uses the oldest
+  live instance, never a brand-new one while an older one is linked; <code>pointe fleet rotate</code>.</p>
+</li>
+<li>
+<p><strong>The hub</strong> can reach only the targets the cluster's own ConfigMap lists. The connector is not a general proxy.</p>
+</li>
+<li><strong>What leaves the cluster</strong>: the agents' replies go to the hub and to the hub's speech and model vendors, as for any
+  agent you add. Agree to that with the cluster's owner first.</li>
+</ul>
+<h2 id="not-covered">Not covered</h2>
+<ul>
+<li>A Helm chart or an operator: one manifest file is the whole install.</li>
+<li>Finding agents by itself: the connector never reads the Kubernetes API, and you list each target and add each agent.</li>
+<li>Allow for a new instance: a new instance is a notice. Rotate the token when a notice is not one of yours.</li>
+<li>Coding sessions in pods (a node as a pod's entry process) are not part of the connector.</li>
+</ul>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/fleets.md">docs/fleets.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../multi-machine/"><span class="pg-small">Previous</span>Machines and people</a><a class="dx-next" href="../cloud-sessions/"><span class="pg-small">Next</span>Cloud sessions: what Pointe can and cannot control</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#set-it-up">Set it up</a></li>
+<li class="dx-l2"><a href="#what-runs-where">What runs where</a></li>
+<li class="dx-l2"><a href="#what-each-side-can-do">What each side can do</a></li>
+<li class="dx-l2"><a href="#not-covered">Not covered</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../">Pointe</a>
+      <a href="../">Docs</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

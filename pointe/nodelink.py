@@ -357,6 +357,32 @@ def decode_routes(text: str) -> list[dict]:
     return out
 
 
+FLEET_VERSION = 1  # the `pointe://fleet?v=` line's format (fleet.py): a connector's join line
+
+
+def fleet_line(host: str, port: int, fp: str, token: str, routes: list[dict]) -> str:
+    """What a fleet's connector joins with: where the hub listens, its certificate, the fleet's reusable enrolment token,
+    and the hub's other routes (`r`). It is a lasting secret: it goes into the cluster's Secret, nowhere else."""
+    from urllib.parse import urlencode
+
+    return "pointe://fleet?" + urlencode({"v": FLEET_VERSION, "host": host, "port": port, "fp": fp, "t": token,
+                                          **({"r": encode_routes(routes)} if routes else {})})
+
+
+def parse_fleet_line(line: str) -> dict:
+    """{host, port, fp, token, routes} from a fleet line; ValueError for anything else, a damaged route list included."""
+    url = urlparse(line.strip())
+    query = {k: v[0] for k, v in parse_qs(url.query).items()}
+    if url.scheme != "pointe" or url.netloc != "fleet" or query.get("v") != str(FLEET_VERSION):
+        raise ValueError("not a Pointe fleet line (pointe://fleet?v=1&...): pointe add fleet prints it into the manifest")
+    fp, port, token = query.get("fp", "").lower(), query.get("port", ""), query.get("t", "")
+    if not (query.get("host") and port.isdigit() and 0 < int(port) < 65536 and re.fullmatch(r"[0-9a-f]{64}", fp)
+            and re.fullmatch(r"[0-9a-f]{64}", token)):
+        raise ValueError("the fleet line is incomplete")
+    return {"host": query["host"], "port": int(port), "fp": fp, "token": token,
+            "routes": decode_routes(query["r"]) if "r" in query else []}
+
+
 def common(theirs_max: int, theirs_min: int | None = None, mine_min: int | None = None,
            mine_max: int | None = None) -> int | None:
     """The protocol a link uses: the newest both sides speak, or None when there is none. A side that names no

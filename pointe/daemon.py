@@ -58,6 +58,7 @@ import drive as drives
 import scale
 import remote
 import door
+import fleet
 import relay_client
 import harnesses
 import relay
@@ -11399,6 +11400,8 @@ HUB = hub_nodes.Hub(STATE_DIR, REGISTRY)  # the machines paired with this Mac: t
 hub_nodes.install(app, HUB)  # wraps the lifespan just set
 DIALER = machines.install(app, HUB)  # the machines somebody invited this voice to: added, then dialed
 door.install(DOOR, RELAY_LINK, app)  # wraps the lifespan just set: the door and the relay link run inside it
+FLEET = fleet.FleetHub(STATE_DIR, lambda: HUB.nodes.hub_id)  # agent fleets' connectors, and a port per target
+fleet.install(app, FLEET)
 
 
 def _people_event(line: str) -> None:

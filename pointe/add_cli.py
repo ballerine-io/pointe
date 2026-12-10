@@ -5,6 +5,12 @@
   pointe add computer [--name NAME]
                          one line to paste on the other computer: it installs Pointe there, joins this hub, and keeps
                          the node running as a service
+  pointe add fleet NAME --target NAME=HOST:PORT [--target ...] [--namespace NS] [--proxy URL] [--image IMAGE]
+                   [--out FILE]
+                         one Kubernetes manifest for a cluster of agents: a connector that dials out to this hub and
+                         reaches only the targets listed (docs/fleets.md)
+  pointe fleet list | rotate NAME [--out FILE ...] | remove NAME
+                         the fleets, a new token for one (its connectors enrol again), or one taken out
 
 Each holds a one-time code (five minutes for a phone, ten for a computer). A device that pairs through the relay
 waits until you allow it: the words show here, and you are asked.
@@ -102,6 +108,87 @@ def computer(name: str | None, wait_secs: float = 600.0, every: float = 1.0) -> 
     raise SystemExit("The line expired: pointe add computer again.")
 
 
+def _options(argv: list[str], names: tuple[str, ...]) -> dict[str, list[str]]:
+    got: dict[str, list[str]] = {n: [] for n in names}
+    i = 0
+    while i < len(argv):
+        if argv[i] in names and i + 1 < len(argv):
+            got[argv[i]].append(argv[i + 1])
+            i += 2
+        else:
+            raise SystemExit(f"{argv[i]}: not an option here\n\n{__doc__.strip()}")
+    return got
+
+
+FLEET_OPTIONS = ("--target", "--namespace", "--proxy", "--image", "--out")
+
+
+def _write_manifest(name: str, token: str, targets: dict, opts: dict) -> Path:
+    import fleet
+    import nodelink
+    import pair
+    import relay_server
+    from remote import TLS_PORT
+
+    first = pair.invite_host()  # SystemExit with the fix when this computer has no route set up
+    line = nodelink.fleet_line(first, TLS_PORT, pair.fingerprint(), token, pair.more_routes(first))
+    proxy = (opts["--proxy"] or [""])[-1]
+    text = fleet.manifest(name, line, {t: {"host": w["host"], "port": w["port"]} for t, w in targets.items()},
+                          namespace=(opts["--namespace"] or ["agents"])[-1], image=(opts["--image"] or [""])[-1],
+                          proxy=proxy)
+    out = Path((opts["--out"] or [f"pointe-connector-{name}.yaml"])[-1])
+    relay_server._write_private(out, text.encode())  # 0600: its Secret holds the fleet's token
+    return out
+
+
+def add_fleet(argv: list[str]) -> None:
+    import fleet
+
+    if not argv or argv[0].startswith("-"):
+        raise SystemExit("pointe add fleet NAME --target NAME=HOST:PORT ...: name the fleet first, such as prod")
+    name, opts = argv[0], _options(argv[1:], FLEET_OPTIONS)
+    try:
+        fleet.parse_targets(opts["--target"])
+    except ValueError as e:
+        raise SystemExit(f"{e}. Nothing was changed.")
+    made = _daemon("POST", "/voice/fleets", {"add": name, "targets": opts["--target"]})
+    out = _write_manifest(name, made["token"], made["targets"], opts)
+    print(f"Wrote {out} (private: its Secret holds the fleet's enrolment token). In the cluster: kubectl apply -f {out}")
+    if not opts["--image"]:
+        print("The connector's image: docker build -f deploy/connector/Dockerfile -t <your registry>/pointe-connector . "
+              "in a clone of Pointe, push it, and give it here with --image.")
+    print("Then add each agent here, once, with its own token as before:")
+    for target in made["targets"]:
+        print(f"  pointe agent add <openclaw|hermes|a2a|openai> fleet://{name}/{target} --name {target}")
+    print("A new connector instance is a notice in pointe fleet list. pointe fleet rotate "
+          f"{name} for a new token if this file is seen by someone else.")
+
+
+def fleet_command(argv: list[str]) -> None:
+    what = argv[0] if argv else "list"
+    if what == "list":
+        got = _daemon("GET", "/voice/fleets")
+        if not got["fleets"]:
+            return print("No fleets. Add one: pointe add fleet NAME --target NAME=HOST:PORT")
+        for f in got["fleets"]:
+            online = sum(i["online"] for i in f["instances"])
+            print(f"{f['name']}: {online} of {len(f['instances'])} connector instance(s) linked")
+            for t in f["targets"]:
+                print(f"  {t['address']}  {'reached' if t['up'] else 'not reached'} (127.0.0.1:{t['local']} here)")
+        for line in got.get("notices") or []:
+            print(f"notice: {line}")
+        return None
+    if what in ("rotate", "remove") and len(argv) > 1:
+        if what == "remove":
+            _daemon("POST", "/voice/fleets", {"remove": argv[1]})
+            return print(f"The fleet {argv[1]} is removed: its connectors are refused from now on.")
+        made = _daemon("POST", "/voice/fleets", {"rotate": argv[1]})
+        out = _write_manifest(argv[1], made["token"], made["targets"], _options(argv[2:], FLEET_OPTIONS))
+        return print(f"New token: the old one enrols nothing more, and its connectors are unlinked. Apply {out} "
+                     f"(kubectl apply -f {out}) and restart the connector.")
+    raise SystemExit(__doc__.strip())
+
+
 def main(argv: list[str]) -> None:
     if not argv or argv[0] in ("-h", "--help", "help"):
         return print(__doc__.strip())
@@ -109,6 +196,10 @@ def main(argv: list[str]) -> None:
         return phone()
     if argv[0] == "computer":
         return computer(argv[argv.index("--name") + 1] if "--name" in argv[:-1] else None)
+    if argv[0] == "fleet":
+        return add_fleet(argv[1:])
+    if argv[0] == "fleets":  # pointe fleet ...
+        return fleet_command(argv[1:])
     raise SystemExit(__doc__.strip())
 
 

@@ -2483,6 +2483,10 @@ local = [
 ]
 
 [package.dev-dependencies]
+connector = [
+    { name = "aiohttp" },
+    { name = "loguru" },
+]
 dev = [
     { name = "httpx" },
     { name = "pytest" },
@@ -2525,6 +2529,10 @@ requires-dist = [
 provides-extras = ["local"]
 
 [package.metadata.requires-dev]
+connector = [
+    { name = "aiohttp", specifier = ">=3.14.5" },
+    { name = "loguru", specifier = ">=0.7.3" },
+]
 dev = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "pytest", specifier = ">=9.2.0" },
