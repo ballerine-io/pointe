@@ -551,3 +551,11 @@ def test_a_second_client_is_told_where_the_call_is(d, monkeypatch, phone, hello,
     monkeypatch.setattr(d.state, "call_socket", object())
     monkeypatch.setattr(d.state, "call_client", SimpleNamespace(client=hello))
     assert d._busy_reason() == f"a call is already up on {device}"
+
+
+def test_a_refusal_said_again_does_not_take_the_line_back_from_another_vendors_newer_fault(d, monkeypatch, tmp_path):
+    """Each step of the brain says its refusal again: the line went back to it while another vendor's fault was new."""
+    _another_refused(d, monkeypatch, tmp_path)  # the Gemini key
+    note(d, "ElevenLabsHttpTTSService#0 error: ElevenLabs API error: HTTP 500 internal")
+    d._note_problem(SimpleNamespace(record={"message": vendors.refused_help("gemini"), "name": "vendors"}))
+    assert d.current_problem() == vendors.fault_help("down", "elevenlabs")

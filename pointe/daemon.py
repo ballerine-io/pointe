@@ -412,7 +412,8 @@ def _note_problem(message) -> None:
         if vendor not in vendors.refused():
             vendors.note_refused(vendor)  # the next start passes over it, and Settings says "refused"
             _keys_cache = None
-        _refusal = (time.time(), vendor)
+        if _refused_now() != vendor:  # said again at each step: a newer fault of another vendor keeps the line
+            _refusal = (time.time(), vendor)
         return
     elif (found := vendors.fault(text)) is not None:
         kind, vendor = found
