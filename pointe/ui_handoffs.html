@@ -18,6 +18,9 @@
   .ho-relay .ho-of { font-size: 12.5px; color: var(--muted); }
   .ho-relay .ib-exact { font: 13px/1.5 var(--font); max-height: 34vh; }
   .ho-relay .ho-mark { display: block; height: 1px; }
+  .ho-relay pre.ho-code { font: 12.5px/1.5 var(--mono); background: var(--raised); border-radius: 8px; padding: 8px 10px; margin: 6px 0;
+                          white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ho-relay .ho-fence { display: none; }
   .ho-targets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
   .ho-targets button { min-height: 34px; padding: 6px 12px; border-radius: 10px; border: 0; cursor: pointer; font: 500 13px var(--font);
                        background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -40,7 +43,7 @@
     hidden: n => `This reply had hidden characters; Pointe removed ${n}.`, pointe: 'Pointe', aSession: 'A session',
     commandLine: 'A command line', asksToWatch: 'asks Pointe to watch',
     proposalLine: n => `If you say yes, Pointe tells you when "${n}" finishes, stops with an error, or gets stuck. Nothing is watched yet.`,
-    watchIt: 'Watch it', no: 'No', sendThis: 'Send this to…', sendTo: 'Send to:', send: 'Send', dontSend: "Don't send",
+    watchIt: 'Watch it', no: 'No', sendThis: n => [`Send `, n, `'s reply to…`], sendTo: 'Send to:', send: 'Send', dontSend: "Don't send",
     replyOf: n => `${n}'s last reply, as it would go. It is that agent's words, not yours or Pointe's.`,
     cut: n => `The first part goes: ${n} more characters are left out.`,
     readAll: 'Scroll to the end of the reply: Send waits until all of it was on screen.',
@@ -116,7 +119,8 @@
     const others = (s.sessions || []).filter(o => o.id && o.id !== x.id && !o.machine && o.online !== false);
     // Send this to: only after an end the session's harness reported itself (follow's gate "send")
     if (end === 'done' && a.tell.gate === 'send' && x.online !== false && others.length) {
-      const b = el('button', '', HANDOFFS_COPY.sendThis); b.type = 'button'; b.id = inboxId(item, 'send');
+      const b = el('button'); b.type = 'button'; b.id = inboxId(item, 'send'); b.dir = 'ltr';  // says whose reply: "this" was the card's
+      b.append(...HANDOFFS_COPY.sendThis(x.name).map((part, i) => i === 1 ? el('bdi', '', part) : part));
       b.setAttribute('aria-expanded', String(!!hoOpen && hoOpen.item === a.id));
       b.onclick = () => hoOpenCard(a.id, x.id);
       row.append(b);
@@ -152,7 +156,8 @@
     const o = hoOpen, panel = el('div', 'ho-relay');
     if (!o.card) { panel.append(el('div', 'ib-line' + (o.why ? ' err' : ''), o.why || 'Reading its reply…')); return panel; }
     panel.append(hoNamed('ho-of', HANDOFFS_COPY.replyOf(o.card.source), [o.card.source]));
-    const box = el('div', 'ib-exact', o.card.text); box.tabIndex = 0;
+    const box = el('div', 'ib-exact'); box.tabIndex = 0;
+    box.append(...hoReply(o.card.text));
     box.setAttribute('aria-label', HANDOFFS_COPY.replyOf(o.card.source));
     panel.append(box, el('div', 'ib-line', `It is ${o.card.describe}.`));
     if (o.card.hidden) panel.append(el('div', 'ib-line warn ho-hidden', HANDOFFS_COPY.hidden(o.card.hidden)));
@@ -189,6 +194,21 @@
     seen.observe(start); seen.observe(end);
     gate();
     return panel;
+  }
+  // The reply as it goes, with each code fence drawn as code: the fence lines stay in the text (hidden), so what the
+  // box holds is still exactly what would be sent. Every part is text, never markup.
+  function hoReply(text) {
+    const out = [], fence = /```[^\n]*\n([\s\S]*?)```/g;
+    let at = 0, m;
+    while ((m = fence.exec(text))) {
+      if (m.index > at) out.push(text.slice(at, m.index));
+      const pre = el('pre', 'ho-code'), open = m[0].slice(0, m[0].indexOf('\n') + 1);
+      pre.append(el('span', 'ho-fence', open), m[1], el('span', 'ho-fence', '```'));
+      out.push(pre);
+      at = m.index + m[0].length;
+    }
+    if (at < text.length) out.push(text.slice(at));
+    return out;
   }
   async function hoSend(o) {
     if (hoBusy.has('relay')) return;

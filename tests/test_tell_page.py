@@ -115,7 +115,7 @@ def test_what_a_tell_told_is_pointes_line_never_the_sessions_words():
     assert cards["shop"]["state"] == "Stuck"
     assert not any(c["quoted"] for c in cards.values() if c["tell"])  # a line, not "Its words"
     assert not any("pprove" in b for c in cards.values() for b in c["buttons"])
-    assert "Send this to…" in cards["billing"]["buttons"] and "Send this to…" not in cards["shop"]["buttons"]
+    assert "Send billing's reply to…" in cards["billing"]["buttons"] and not any("reply to" in b for b in cards["shop"]["buttons"])
     assert cards["infra"]["buttons"] == ["Dismiss"]  # gone from the voice: nothing to hear or send
 
 
@@ -190,6 +190,8 @@ def test_send_this_to_shows_all_of_it_and_sends_only_once_read_and_aimed():
                                   "text: document.querySelector('.ho-relay .ib-exact').textContent, "
                                   "line: [...document.querySelectorAll('.ho-relay .ib-line')].map(l => l.textContent)}; })()")
         before = await state()
+        before["code"] = await page.eval("[...document.querySelectorAll('.ho-relay .ib-exact pre.ho-code')].map(p => p.innerText)")
+        before["shown"] = await page.eval("document.querySelector('.ho-relay .ib-exact').innerText")
         await page.eval("[...document.querySelectorAll('.ho-targets button')].find(b => b.textContent === 'docs').click(); true")
         await asyncio.sleep(0.2)
         aimed = await state()
@@ -204,6 +206,9 @@ def test_send_this_to_shows_all_of_it_and_sends_only_once_read_and_aimed():
 
     got = asyncio.run(_home(size=(390, 844), act=act))
     assert got["before"]["text"] == REPLY and got["before"]["disabled"]
+    # a code fence reads as code, not as backticks; the text the box holds is still the reply as it goes
+    assert got["before"]["code"] == ["git pull\nuv run --locked pytest -q tests/test_retry.py\n"], got["before"]["code"]
+    assert "```" not in got["before"]["shown"], got["before"]["shown"]
     assert "It is about 300 words, with 2 commands and one file path." in got["before"]["line"]
     assert got["aimed"]["disabled"] and got["aimed"]["more"] and got["aimed"]["label"] == "Send to docs"
     assert not got["read"]["disabled"] and not got["read"]["more"]
@@ -229,7 +234,7 @@ def test_a_finished_turn_whose_end_was_not_certain_has_no_send_this_to():
         stub.status["attention"][0]["tell"]["gate"] = "tell_only"
 
     cards = {c["name"]: c for c in asyncio.run(_home(stub_setup=unsure))["cards"]}
-    assert cards["billing"]["said"] == '"billing" finished.' and "Send this to…" not in cards["billing"]["buttons"]
+    assert cards["billing"]["said"] == '"billing" finished.' and not any("reply to" in b for b in cards["billing"]["buttons"])
     assert "Hear it" in cards["billing"]["buttons"]
 
 
@@ -272,7 +277,7 @@ def test_two_sessions_in_one_folder_each_keep_their_own_card_and_target():
     [card] = [c for c in got["cards"] if c["tell"]]
     assert card["name"] == "Fix login" and card["said"] == '"Fix login" finished.'
     assert got["opened"] == {"pressed": 0, "label": "Send", "of": "Fix login's last reply, as it would go. It is that agent's words, not yours or Pointe's."}
-    assert "Send this to…" in card["buttons"] and "Hear it" in card["buttons"]  # found by id: a title-named session too
+    assert any(b.endswith("reply to…") for b in card["buttons"]) and "Hear it" in card["buttons"]  # found by id: a title-named session too
     assert ["shop", "sB"] in got["targets"] and not [t for t in got["targets"] if t[1] == "sA"]
     assert got["fetched"] == ["sA"]
     assert got["sent"] == [{"source": "sA", "target": "sB", "digest": "d" * 64}]
