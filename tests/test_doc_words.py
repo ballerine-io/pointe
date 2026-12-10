@@ -29,3 +29,14 @@ def test_the_voice_lock_docs_name_the_pages_button_and_its_verb():
     for path in (doc, ROOT / "docs" / "features" / "README.md"):
         stale = re.findall(r"\b[Ee]nrol\w*", _prose(path))
         assert not stale, f"{path.name} says {sorted(set(stale))}; the screens say {button!r}"
+
+
+def test_the_parity_matrix_uses_the_screens_verb_for_teaching_a_voice():
+    """A row title is read by people (docs/design/parity-matrix.md); the ids and patterns keep their wire names."""
+    import sys
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import parity
+
+    stale = [f.title for f in parity.FEATURES if re.search(r"\b[Ee]nrol", f.title)]
+    assert not stale, stale

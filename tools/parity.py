@@ -557,7 +557,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
     ("Voice lock, dictionary, conflicts, show", [
         F("lock.level", "Voice lock: which actions only your voice may do",
           web=['id="vl-levels"'], swift=[r"voiceLevel-|" + ident("settings.voiceLock")]),
-        F("lock.enrol", "Enrol your voice, per device, and delete a voiceprint",
+        F("lock.enrol", "Teach Pointe your voice, per device, and delete a voiceprint",
           web=['id="vl-enrolbtn"', 'id="vl-deleteall"'], swift=[ident("enrolLine"), r"deleteVoiceprint-"]),
         F("lock.ignored", "What the lock ignored, and the note after three unsure yeses",
           web=['id="ignoredsheet"', "unsure_streak"], swift=[r"struct IgnoredSheet\b", ident("voiceUnsure")]),
