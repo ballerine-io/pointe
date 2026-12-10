@@ -19,15 +19,21 @@ import XCTest
 
 /// What CI saw when a test failed: the screen and the app's element tree, written to FAILURE_SHOTS (the ui workflow
 /// uploads that folder) at a test's first issue. The tests attach no picture of their own when an assertion fails.
+/// An issue that does not fail the test (a SwiftUI runtime warning) is kept too, moved under `passed-with-issue` once
+/// the test passed: in the folder's top level it read as a test that failed and passed on a retry.
 final class FailureShots: NSObject, XCTestObservation {
     private let folder: String
     private var taken = Set<String>()
 
     init(folder: String) { self.folder = folder }
 
-    func testCase(_ testCase: XCTestCase, didRecord issue: XCTIssue) {
-        let name = testCase.name.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression)
+    private static func name(_ testCase: XCTestCase) -> String {
+        testCase.name.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression)
             .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+    }
+
+    func testCase(_ testCase: XCTestCase, didRecord issue: XCTIssue) {
+        let name = Self.name(testCase)
         guard taken.insert(name).inserted else { return }  // the first issue is the one to see; and no loop if a picture fails
         let path = "\(folder)/\(name)", what = issue.compactDescription
         MainActor.assumeIsolated {
@@ -36,5 +42,13 @@ final class FailureShots: NSObject, XCTestObservation {
             guard app.state == .runningForeground else { return }  // asking a stopped app for its tree records one more issue
             try? "\(what)\n\n\(app.debugDescription)".write(toFile: "\(path).txt", atomically: true, encoding: .utf8)
         }
+    }
+
+    func testCaseDidFinish(_ testCase: XCTestCase) {
+        let name = Self.name(testCase)
+        guard taken.contains(name), testCase.testRun?.hasSucceeded == true else { return }
+        let files = FileManager.default, passed = "\(folder)/passed-with-issue"
+        try? files.createDirectory(atPath: passed, withIntermediateDirectories: true)
+        for ext in ["png", "txt"] { try? files.moveItem(atPath: "\(folder)/\(name).\(ext)", toPath: "\(passed)/\(name).\(ext)") }
     }
 }
