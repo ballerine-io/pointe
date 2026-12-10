@@ -269,3 +269,29 @@ def test_the_follower_and_tell_feed_failed_and_armed_in_the_running_daemon(d, st
     d.HANDOFFS.arm(handoffs.source_of(s), "page")
     block = asyncio.run(d._since_block(at=time.time() - 3600))
     assert block["failed"] == ['"billing"'] and [a["session"] for a in block["armed"]] == ['"billing"']
+
+
+def test_the_status_counts_the_watches_under_both_names(d, monkeypatch):
+    """An older app reads "armed"; the one name for the feature is "watching"."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(d.HANDOFFS, "armed", lambda: [{"id": "h1"}, {"id": "h2"}])
+    got = client_for(d).get("/voice/status").json()
+    assert got["watching"] == got["armed"] == 2
+
+
+def test_the_since_block_keeps_only_the_owner_turns_of_calls_still_on_disk(d, monkeypatch, tmp_path):
+    monkeypatch.setattr(d, "STATE_DIR", tmp_path)
+    (tmp_path / "calls").mkdir()
+    (tmp_path / "calls" / "kept.jsonl").write_text("")
+    seen = {}
+
+    def build(**args):
+        seen.update(args)
+        return {}
+
+    monkeypatch.setattr(d.since, "build", build)
+    monkeypatch.setattr(d.since, "since_at", lambda *a, **k: 0.0)
+    monkeypatch.setattr(d.memory, "all_owner_turns", lambda: {"kept": [{"id": "t1"}], "gone": [{"id": "t2"}]})
+    d._since_build(d._since_inputs())
+    assert seen["owner_turns"] == {"kept": [{"id": "t1"}]}
