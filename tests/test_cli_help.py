@@ -138,3 +138,17 @@ def test_a_virtual_env_the_user_has_active_does_not_reach_uv(pointe, tmp_path):
     subprocess.run([str(script), "labs"], env={**env, "VIRTUAL_ENV": str(tmp_path / "their-venv")}, capture_output=True, text=True, timeout=30)
     said = calls.read_text()
     assert "uv VIRTUAL_ENV=unset" in said and "their-venv" not in said, said
+
+
+@pytest.mark.parametrize("name", ["codex", "opencode"])
+def test_join_with_a_harness_reaches_its_own_help(pointe, name):
+    """`pointe join codex --help` printed only the generic line: --thread, --name, --session were nowhere."""
+    script, calls, env = pointe
+    subprocess.run([str(script), "join", name, "--help"], env=env, capture_output=True, text=True, timeout=30)
+    assert f"join.py {name} --help" in calls.read_text()
+
+
+def test_setup_help_names_the_restart_it_can_do(pointe):
+    script, calls, env = pointe
+    got = subprocess.run([str(script), "setup", "--help"], env=env, capture_output=True, text=True)
+    assert "pointe setup <id> --restart [--during-call]" in got.stdout and not calls.exists(), got.stdout

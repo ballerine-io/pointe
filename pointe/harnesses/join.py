@@ -51,13 +51,26 @@ def daemon(path: str, body: dict) -> dict:
         raise SystemExit(skew.sentence(200, raw, PORT))
 
 
+def joinable() -> list[str]:
+    """The harnesses `pointe join` reaches: those with a join of their own. Claude Code joins from inside the session
+    (/pointe:voice); an agent framework is added (pointe agent add), not joined."""
+    import harnesses
+    from harnesses.base import Harness
+
+    return [n for n in harnesses.names() if n != "claude-code" and type(harnesses.get(n)).join is not Harness.join]
+
+
 def main(argv: list[str], leave: bool = False) -> None:
     import harnesses
 
-    if not argv or argv[0] not in harnesses.names() or argv[0] == "claude-code":
-        others = [n for n in harnesses.names() if n != "claude-code"]
-        raise SystemExit(f"usage: pointe {'leave' if leave else 'join'} {'|'.join(others)} [options]  "
-                         f"(Claude Code sessions use /pointe:voice and /pointe:leave)")
+    if not argv or argv[0] not in joinable():
+        verb = "leave" if leave else "join"
+        usage = (f"usage: pointe {verb} {'|'.join(joinable())} [options]; pointe {verb} codex --help lists its options. "
+                 "Claude Code sessions use /pointe:voice and /pointe:leave; agents: pointe agent add")
+        if argv and argv[0] in ("-h", "--help"):
+            print(usage)
+            raise SystemExit(0)
+        raise SystemExit(usage)
     harness = harnesses.get(argv[0])
     body = harness.join(argv[1:])
     if not body:  # the adapter did something else (installed a command): nothing to send

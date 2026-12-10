@@ -274,10 +274,12 @@ class OpenCode(Harness):
     def join(self, argv: list[str]) -> dict:
         import argparse
 
-        parser = argparse.ArgumentParser(prog="pointe join opencode")
-        parser.add_argument("--session")
-        parser.add_argument("--name")
-        parser.add_argument("--install-command", action="store_true")
+        parser = argparse.ArgumentParser(prog="pointe join opencode", description="Add an OpenCode session to the voice: "
+                                         "by default the one in this folder that is working or was used last.")
+        parser.add_argument("--session", help="the session's id (ses_...), to join another one")
+        parser.add_argument("--name", help="the name Pointe calls it by (default: the folder's name)")
+        parser.add_argument("--install-command", action="store_true",
+                            help="add a /voice command to OpenCode that joins the session it is typed in")
         args = parser.parse_args(argv)
         have = cli_version()
         if have is not None and have < NEEDS:
@@ -610,6 +612,9 @@ def cli_version() -> tuple[int, ...] | None:
     try:
         got = subprocess.run(["opencode", "--version"], capture_output=True, text=True, timeout=10,
                              env=childenv.child_env())
+    except FileNotFoundError:  # not "open OpenCode": there is none to open
+        raise SystemExit("OpenCode is not installed here (no opencode command on the PATH). Install OpenCode 2.0 or "
+                         "newer, then try again.")
     except (OSError, subprocess.SubprocessError):
         return None
     return None if got.returncode else version_of(got.stdout.strip().split()[-1] if got.stdout.strip() else "")
