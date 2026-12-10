@@ -18,7 +18,7 @@ struct CallView: View {
     /// Why the phone can't get through to its Mac, from the last status poll; nil while it answers (ConnectionProblem).
     @State private var trouble: ConnectionProblem?
     /// The iPhone's home with no call: what finished in the last 12 hours (GET /voice/inbox), read while it shows.
-    @State private var inboxDone: [InboxDone] = []
+    @State private var inboxDone: [InboxDone]? = []
     @State private var helping: ConnectionProblem?  // "How to fix" open on this problem
     @State private var problem: String?
     @State private var showSessions = false
@@ -548,7 +548,7 @@ struct CallView: View {
             .overlay {  // the empty stage: Connect in the middle, where the conversation will be
                 // In a scroll of its own: taller than the stage (large type, a long reason), it was drawn over the header.
                 if inboxHome {
-                    InboxHome(status: status, done: inboxDone, answer: inboxAnswer, dismiss: inboxDismiss, talk: inboxTalk)
+                    inboxScreen
                         .transition(.opacity)
                 } else if panelShown {
                     StageScroll { ConnectPanel(title: title, face: face, tap: connectTap, act: troubleAct) }.transition(.opacity)
@@ -2266,11 +2266,19 @@ struct CallView: View {
 
     // MARK: the inbox, the iPhone's home with no call (InboxHome.swift)
 
+    /// Off CallView.body's own chain: built only when the inbox shows (ViewStackTests).
+    private var inboxScreen: some View {
+        InboxHome(status: status, done: inboxDone,
+                  screenProblem: Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem),
+                  alertsOn: AlertCenter.on, openAlerts: { showAlerts = true },
+                  answer: inboxAnswer, dismiss: inboxDismiss, talk: inboxTalk)
+    }
+
     /// "Done in the last 12 hours", read while the inbox shows: every 10 seconds, as the Mac menu reads its own.
     private func readInboxDone() async {
         while inboxHome && !Task.isCancelled {
-            if let demo { inboxDone = demo.inboxDone } else if let list = try? await call.api.inboxDone(since: Date().timeIntervalSince1970 - 12 * 3600) {
-                inboxDone = list.done
+            if let demo { inboxDone = demo.inboxDone } else {
+                inboxDone = (try? await call.api.inboxDone(since: Date().timeIntervalSince1970 - 12 * 3600))?.done  // nil: not read
             }
             try? await Task.sleep(nanoseconds: 10_000_000_000)
         }
@@ -2313,10 +2321,13 @@ struct CallView: View {
     }
 
     /// Reply or Hear it: the session in focus, and the call, where the user's own words answer it.
-    private func inboxTalk(_ item: InboxItem) async {
-        guard demo == nil else { return }
-        if !item.session.isEmpty { try? await call.api.switchTo(item.session) }  // an agent's question has none
-        connectTap()
+    private func inboxTalk(_ item: InboxItem) async -> String? {
+        guard demo == nil else { return nil }
+        if !item.session.isEmpty {  // an agent's question has none
+            do { try await call.api.switchTo(item.session) } catch { return PhoneInboxCopy.notSwitched(item.session, error) }
+        }
+        if InboxHome.dials(phase: phase) { connectTap() }
+        return nil
     }
 
     /// Approving needs Face ID (or the passcode): the phone may be unlocked in someone else's hand. Denying never does.

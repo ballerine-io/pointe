@@ -242,7 +242,10 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     private let center = UNUserNotificationCenter.current()
     private let defaults = UserDefaults.standard
 
-    var enabled: Bool { defaults.bool(forKey: "pointe.alerts") }
+    var enabled: Bool { Self.on }
+    /// Whether notifications are on, without the notification center: a screen reads it while it draws, and in a test
+    /// bundle `UNUserNotificationCenter.current()` raises.
+    nonisolated static var on: Bool { UserDefaults.standard.bool(forKey: "pointe.alerts") }
 
     /// The Mac app's link to its daemon, and whether its window is the one in front: set by the app. The iPhone has its
     /// pairing in the Keychain and asks iOS whether it is on screen.

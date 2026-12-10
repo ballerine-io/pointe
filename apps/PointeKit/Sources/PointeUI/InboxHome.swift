@@ -9,19 +9,35 @@ import SwiftUI
 /// The phone's own words, beside InboxCopy (which is word for word the page's and inbox.COPY).
 enum PhoneInboxCopy {
     static let empty = "Nothing needs you."
-    static let emptyWhere = "Pointe will tell you here and by notification."
+    /// Notifications are off until turned on in Settings: the empty inbox promises them only when they are on.
+    static func emptyWhere(alertsOn: Bool) -> String {
+        alertsOn ? "Pointe will tell you here and by notification." : "Pointe will tell you here. Notifications are off."
+    }
+    static let turnOnAlerts = "Turn on notifications"
     static let whatRuns = "What runs"
+
+    /// Reply or Hear it could not put the session in focus: the call would have gone to another one.
+    static func notSwitched(_ session: String, _ error: Error) -> String {
+        guard case API.Failure.status(_, let detail) = error, !detail.isEmpty, !detail.hasPrefix("HTTP ") else { return AlertCopy.unreachable }
+        return detail.hasSuffix(".") ? "Not switched to \(session): \(detail)" : "Not switched to \(session): \(detail)."
+    }
 }
 
 struct InboxHome: View {
     let status: API.Status?
-    let done: [InboxDone]
+    /// What finished in the last 12 hours; nil when it could not be read, and the section is not drawn.
+    let done: [InboxDone]?
+    /// The call screen's problem: with no call the inbox is the whole screen, and the conversation under it is not seen.
+    let screenProblem: String?
+    let alertsOn: Bool
+    /// Settings, Notifications.
+    let openAlerts: () -> Void
     /// Deny, or Approve after Face ID: nil when it reached the Mac or the check was cancelled, else why not.
     let answer: (InboxItem, Bool) async -> String?
     /// Dismiss: nil when the Mac took it out of view, else why not.
     let dismiss: (InboxItem) async -> String?
-    /// Reply or Hear it: the session in focus, and the call.
-    let talk: (InboxItem) async -> Void
+    /// Reply or Hear it: the session in focus, and the call. Nil when it went, else why not.
+    let talk: (InboxItem) async -> String?
 
     @State private var hidden: Set<String> = []
     @State private var arming = InboxArming()
@@ -33,6 +49,20 @@ struct InboxHome: View {
         phase == .off && !trouble && status != nil && status?.no_voice == nil
     }
 
+    /// The line over the inbox: its own answer's problem first (it is about the card just tapped), else the screen's.
+    static func problemLine(own: String?, screen: String?) -> String? {
+        [own, screen].compactMap { $0 }.first { !$0.isEmpty }
+    }
+
+    /// Reply and Hear it dial only with no call: Connect is a toggle, and on a call being placed a second tap hung it up.
+    static func dials(phase: Call.State) -> Bool { phase == .off }
+
+    /// "Done in the last 12 hours", line by line; nil, and no section, when it could not be read.
+    static func finished(_ done: [InboxDone]?, clock: (Double) -> String = InboxModel.clock) -> [String]? {
+        guard let done else { return nil }
+        return done.isEmpty ? [InboxCopy.nothingDone] : done.map { $0.line(clock) }
+    }
+
     private var inbox: InboxModel { InboxModel.make(status, hidden: hidden) }
 
     var body: some View {
@@ -40,8 +70,8 @@ struct InboxHome: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Color.clear.frame(height: 0).id("inboxTop")
-                if let problem {
-                    Label(problem.text, systemImage: "exclamationmark.triangle.fill")
+                if let problem = Self.problemLine(own: problem?.text, screen: screenProblem) {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill")
                         .font(.brand(.footnote)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("inboxProblem")
                 }
@@ -74,15 +104,7 @@ struct InboxHome: View {
     @ViewBuilder private var needsYou: some View {
         section(InboxCopy.needsYou, id: "inboxNeedsYou") {
             if inbox.needsYou.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Image(systemName: "tray").font(.system(size: 28)).foregroundStyle(Brand.dim).accessibilityHidden(true)
-                    Text(PhoneInboxCopy.empty).font(.brand(.title3, .semibold))
-                    Text(PhoneInboxCopy.emptyWhere).font(.brand(.subheadline)).foregroundStyle(Brand.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, 8)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("inboxEmpty")
+                InboxEmpty(alertsOn: alertsOn, openAlerts: openAlerts)
             } else {
                 ForEach(inbox.needsYou) { item in card(item) }
             }
@@ -99,10 +121,7 @@ struct InboxHome: View {
     }
 
     @ViewBuilder private var finished: some View {
-        section(InboxCopy.doneRecent, id: "inboxDone") {
-            if done.isEmpty { quiet(InboxCopy.nothingDone) }
-            ForEach(done) { quiet($0.line()) }
-        }
+        if let lines = Self.finished(done) { InboxFinished(lines: lines) }
     }
 
     private func section<Content: View>(_ title: String, id: String, @ViewBuilder content: () -> Content) -> some View {
@@ -183,7 +202,7 @@ struct InboxHome: View {
         case .dismiss:
             if let why = await dismiss(item) { problem = (why, item.id) } else { hidden.insert(item.id); problem = nil }
         case .reply, .hearIt:
-            await talk(item)
+            if let why = await talk(item) { problem = (why, item.id) }
         }
     }
 
@@ -203,5 +222,45 @@ struct InboxHome: View {
     /// Approve and Deny name the request, as the Mac menu does; the others say whose item they act on.
     static func buttonLabel(_ action: InboxItem.Action, _ item: InboxItem) -> String {
         action == .approve || action == .deny ? item.button(action) : "\(InboxItem.label(action)), \(item.label)"
+    }
+}
+
+/// Nothing needs you: where news will come, and the way to turn notifications on when they are off. A view of its own,
+/// so the inbox's body stays shallow (ViewStackTests).
+private struct InboxEmpty: View {
+    let alertsOn: Bool
+    let openAlerts: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: "tray").font(.system(size: 28)).foregroundStyle(Brand.dim).accessibilityHidden(true)
+            Text(PhoneInboxCopy.empty).font(.brand(.title3, .semibold))
+            Text(PhoneInboxCopy.emptyWhere(alertsOn: alertsOn)).font(.brand(.subheadline)).foregroundStyle(Brand.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("inboxEmpty")
+        if !alertsOn {
+            Button(PhoneInboxCopy.turnOnAlerts, action: openAlerts)
+                .font(.brand(.subheadline, .semibold)).tint(Brand.accent)
+                .accessibilityIdentifier("inboxTurnOnAlerts")
+        }
+    }
+}
+
+/// "Done in the last 12 hours", drawn only when it was read.
+private struct InboxFinished: View {
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(InboxCopy.doneRecent).font(.brand(.footnote, .semibold)).foregroundStyle(Brand.muted).textCase(.uppercase)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("inboxDone")
+            ForEach(Array(lines.enumerated()), id: \.offset) {
+                Text($0.element).font(.brand(.subheadline)).foregroundStyle(Brand.text).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
