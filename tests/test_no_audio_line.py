@@ -38,3 +38,51 @@ def test_the_no_audio_line_names_the_client_the_call_came_from(d, monkeypatch, w
     d.state.call_client = SimpleNamespace(client=hello)
     assert asyncio.run(d._check_audio(who, Deaf(), False)) is True
     assert said == [d.NO_AUDIO_LINE.format(device=device)] and d.current_problem() == said[0]
+
+
+class Zeros:
+    """The page's microphone sends audio, every sample of it zero: a wrong input, volume 0, a dead device."""
+    heard_secs = 30.0
+
+    def deaf_for(self):
+        return 0.0
+
+
+def _page_call(d, monkeypatch, mode="always"):
+    said = []
+
+    async def say_exactly(line, tag):
+        said.append(line)
+
+    monkeypatch.setattr(d, "_say_exactly", say_exactly)
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    d.PREFS.update({"microphone": mode})
+    d.state.conn = object()
+    d.state.call_client = SimpleNamespace(client={})
+    d.state.ptt.reset()
+    return said
+
+
+def _audio(d, mode, secs, loud):
+    start = d.time.time() - secs
+    for i in range(int(secs * 10) + 1):
+        d.state.ptt.audio(4800, mode, start + i / 10, loud=loud)
+
+
+def test_always_on_with_a_microphone_of_only_zeros_says_so(d, monkeypatch):
+    """The apps notice a silent microphone; the page, where most people start, said Listening for ever."""
+    said = _page_call(d, monkeypatch)
+    _audio(d, "always", 6.0, loud=False)
+    assert asyncio.run(d._check_audio("page", Zeros(), False)) is True
+    assert said == [d.NO_AUDIO_LINE.format(device="the page")]
+    _audio(d, "always", 0.2, loud=True)  # it hears now: the line goes
+    asyncio.run(d._check_audio("page", Zeros(), True))
+    assert d.current_problem() is None
+
+
+@pytest.mark.parametrize("secs, loud", [(3.0, False), (6.0, True)], ids=["too soon", "it heard something"])
+def test_a_quiet_start_or_a_microphone_that_heard_is_not_called_silent(d, monkeypatch, secs, loud):
+    said = _page_call(d, monkeypatch)
+    _audio(d, "always", secs, loud=loud)
+    _audio(d, "always", 0.0, loud=False)  # the latest chunk is quiet either way (the mic turned off after speaking)
+    assert asyncio.run(d._check_audio("page", Zeros(), False)) is False and said == []

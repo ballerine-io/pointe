@@ -54,6 +54,8 @@ class Ptt:
         self.press_bytes = 0  # the audio the press's message passed, and whether any of it was not silence
         self.press_loud = False
         self.press_trouble = False  # the ears failed during it
+        self.first_audio_at = 0.0  # this call's first microphone audio, in any mode
+        self.heard_loud = False  # and whether any of it was not silence (a sample other than zero)
 
     def press(self, now: float, collect: bool = True) -> bool:
         """True when this opened the gate; a second input pressing while it is open is not a new press. collect=False:
@@ -136,6 +138,8 @@ class Ptt:
         """One chunk of microphone audio arrived: True if it may go on. With room=True (a meeting is on) it always may,
         but only the meeting stream may take it unless passes() also holds. loud=False: every sample was zero."""
         self.last_audio_at = now
+        self.first_audio_at = self.first_audio_at or now
+        self.heard_loud = self.heard_loud or loud
         ok = self.passes(mode, now)
         if ok:
             self.passed_bytes += nbytes
@@ -148,6 +152,11 @@ class Ptt:
         else:
             self.dropped_bytes += nbytes
         return ok
+
+    def only_zeros_for(self, now: float) -> float:
+        """How long this call's microphone has sent audio with every sample zero, from its first audio (a wrong input,
+        volume 0, a dead device); 0 once anything louder came. A microphone turned off after speaking is not this."""
+        return 0.0 if self.heard_loud or not self.first_audio_at else now - self.first_audio_at
 
     def tick(self, mode: str, now: float) -> list[str]:
         """Run often. "closed" when the gate closed by itself (closed_why says why); "finalize" once the tail is over;
