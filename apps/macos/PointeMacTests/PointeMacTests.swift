@@ -222,6 +222,15 @@ final class PointeMacTests: XCTestCase {
         XCTAssertNotEqual(BubbleRule.talkModeGlyph(pushToTalk: true), BubbleRule.talkModeGlyph(pushToTalk: false))
     }
 
+    /// In Always on the talk key turns the microphone off and on: the bubble's line says so, with the key, where it said
+    /// "Always on" and the key's effect was a surprise (a press, words and a release left the microphone off).
+    func testInAlwaysOnTheBubbleSaysWhatTheTalkKeyDoes() {
+        XCTAssertEqual(BubbleRule.bubbleMode(pushToTalk: false, addressed: false, hold: true, shortcut: "⌃⌥Space"), "⌃⌥Space: mic on/off")
+        XCTAssertEqual(BubbleRule.bubbleMode(pushToTalk: false, addressed: false, hold: true, shortcut: nil), "Always on", "no key that works")
+        XCTAssertEqual(BubbleRule.bubbleMode(pushToTalk: false, addressed: true, hold: true, shortcut: "⌃⌥Space"), "Say “Pointe”")
+        XCTAssertEqual(BubbleRule.bubbleMode(pushToTalk: true, addressed: false, hold: true, shortcut: "⌃⌥Space"), "Hold ⌃⌥Space")
+    }
+
     /// Why a call did not start comes first; heard words keep their newest end; a session's name keeps its start, so
     /// "…ser access capability question" cannot happen.
     func testTheDetailLineSaysWhyAndKeepsANamesStart() {

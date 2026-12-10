@@ -208,8 +208,10 @@ def main() -> int:
         app.wait("statusLine")
         mode = app.ax("label", "bubble.mode").stdout.strip()
         check("on a call the bubble shows the state and the talk mode", app.wait("bubble.state") and app.has("bubble.talk") and app.has("bubble.close"), mode)
-        check("the window names the same talk mode, on its microphone chip", mode != "" and mode == app.ax("value", "talkMode").stdout.strip()
-              and app.ax("label", "talkMode").stdout.strip() == "Microphone", mode)
+        chip = app.ax("value", "talkMode").stdout.strip()  # in Always on the bubble says what the talk key does instead
+        check("the window names the talk mode on its microphone chip, and the bubble the same or the key's effect in Always on",
+              mode != "" and (mode.endswith(": mic on/off") if chip == "Always on" else mode == chip)
+              and app.ax("label", "talkMode").stdout.strip() == "Microphone", f"{mode} / {chip}")
         app.shot("bubble", "dark")
         check("× hides the bubble", app.press("bubble.close") and app.wait("bubble.state", 4, gone=True))
     finally:

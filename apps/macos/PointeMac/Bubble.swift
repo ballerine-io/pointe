@@ -18,6 +18,13 @@ enum BubbleRule {
         return "\(hold ? "Hold" : "Tap") \(shortcut)"
     }
 
+    /// The bubble's talk line: in Always on, what the talk key does there ("⌃⌥Space: mic on/off", AlwaysOnKey); else the
+    /// talk mode. The window's microphone chip keeps the mode's name.
+    static func bubbleMode(pushToTalk: Bool, addressed: Bool, hold: Bool, shortcut: String?) -> String {
+        if !pushToTalk, !addressed, let shortcut { return AlwaysOnKey.hint(shortcut: shortcut) }
+        return talkMode(pushToTalk: pushToTalk, addressed: addressed, hold: hold, shortcut: shortcut)
+    }
+
     static func talkModeGlyph(pushToTalk: Bool) -> String { pushToTalk ? "hand.tap" : "waveform" }
 
     /// "Skip ⌃⌥S": the key that skips what Pointe is saying, said the way the talk shortcut is. Nil with no working one.
@@ -196,7 +203,7 @@ struct BubbleView: View {
                 .help(detail.text)
                 .accessibilityLabel(detail.text)
                 .accessibilityIdentifier("bubble.detail")
-                let mode = BubbleRule.modeLine(talkMode: model.talkMode, speaking: session.speaking, skipHint: model.skipHint)
+                let mode = BubbleRule.modeLine(talkMode: model.bubbleMode, speaking: session.speaking, skipHint: model.skipHint)
                 HStack(spacing: 6) {
                     Label(mode.text, systemImage: mode.skip ? BubbleRule.skipGlyph : BubbleRule.talkModeGlyph(pushToTalk: session.pushToTalk))
                         .lineLimit(1)

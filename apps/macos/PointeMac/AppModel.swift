@@ -181,6 +181,11 @@ final class AppModel {
         BubbleRule.talkMode(pushToTalk: session.pushToTalk, addressed: session.addressed, hold: session.holdToTalk, shortcut: shortcutNote == nil ? shortcut?.display : nil)
     }
 
+    /// The bubble's talk line: in Always on, what the talk key does ("⌃⌥Space: mic on/off").
+    var bubbleMode: String {
+        BubbleRule.bubbleMode(pushToTalk: session.pushToTalk, addressed: session.addressed, hold: session.holdToTalk, shortcut: shortcutNote == nil ? shortcut?.display : nil)
+    }
+
     /// Keeps the bubble and the window in step with the call: the bubble shows or hides, a call the person placed that
     /// ended with a reason opens the window on that reason, and play/pause is Pointe's only while the call is up.
     private func watchCall() {
