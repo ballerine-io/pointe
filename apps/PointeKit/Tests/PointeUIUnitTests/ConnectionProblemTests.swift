@@ -93,6 +93,8 @@ final class ConnectionProblemTests: XCTestCase {
         XCTAssertNil(ConnectionCause.of(macProtocol: nil, oldestApp: nil))
         XCTAssertNil(ConnectionCause.of(macProtocol: PhoneProtocol.app, oldestApp: 1))
         XCTAssertEqual(ConnectionCause.of(macProtocol: PhoneProtocol.oldestMac - 1, oldestApp: nil), .macTooOld)
+        XCTAssertEqual(ConnectionCause.of(macProtocol: 4, oldestApp: nil), .macTooOld,
+                       "the call is live on the Mac's answer to the hello, which protocol 5 brought: a 4 never answers")
         XCTAssertEqual(ConnectionCause.of(macProtocol: PhoneProtocol.app + 1, oldestApp: PhoneProtocol.app + 1), .appTooOld)
     }
 
