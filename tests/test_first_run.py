@@ -2,6 +2,7 @@
 wrong key is named as a wrong key. The error texts are the vendors' own, captured with made-up keys."""
 
 import asyncio
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -194,3 +195,34 @@ def test_a_refusal_that_names_no_vendor_keeps_the_one_that_did(monkeypatch):
     note("brain failed: AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': "
          "'authentication_error', 'message': 'Invalid bearer token'}}")
     assert "anthropic key was refused" in daemon.current_problem()
+
+
+# ---------- a node: its voice is the hub's, so the hub's setup is never its next step ----------
+
+def _first_run(state: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([str(ROOT / "bin" / "voice-first-run"), *args], capture_output=True, text=True, timeout=30,
+                          env={"PATH": "/usr/bin:/bin", "HOME": str(state.parent), "CLAUDE_VOICE_STATE": str(state)})
+
+
+def test_a_hub_not_set_up_is_told_to_run_the_setup(tmp_path):
+    state = tmp_path / "state"
+    assert "/pointe:setup" in _first_run(state).stdout
+    assert _first_run(state, "--needed").stdout == "needed\n"
+
+
+def test_a_paired_node_is_not_told_to_run_the_hubs_setup(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "role").write_text("node\n")
+    (state / "node.json").write_text('{"name": "laptop", "hub": {"name": "studio", "host": "10.0.0.2", "port": 7443}}')
+    assert _first_run(state).stdout == ""
+    assert _first_run(state, "--needed").stdout == "done\n"
+
+
+def test_a_node_not_yet_paired_is_told_how_to_pair_not_to_set_up_a_voice(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "role").write_text("node\n")
+    said = json.loads(_first_run(state).stdout)["systemMessage"]
+    assert "/pointe:setup" not in said and "pointe hub invite" in said and "pointe node join" in said
+    assert _first_run(state, "--needed").stdout == "done\n"  # /pointe:voice then says how to pair (voice-node)
