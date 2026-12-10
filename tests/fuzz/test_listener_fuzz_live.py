@@ -25,7 +25,7 @@ def test_a_short_run_against_a_live_daemon_finds_nothing_and_the_daemon_lives(tm
                         health_every=50, alive=daemon.alive)
         assert daemon.alive() and daemon.control() == 200
         during = daemon.refusals()
-        # Past the guard, with the token: Use this setup runs `pointe setup free --restart --during-call` on the Mac. The rig
+        # Past the guard, with the token: Use this setup runs `pointe setup free --restart` on the Mac (no call to end). The rig
         # refuses it, and that one refusal is all it records.
         status = daemon.send_with_token("POST", "/voice/setup", {"id": "free"})
         after = daemon.refusals()
@@ -33,5 +33,5 @@ def test_a_short_run_against_a_live_daemon_finds_nothing_and_the_daemon_lives(tm
     tls = sum(n for listener, n in report.listeners.items() if listener == "tls")
     assert tls > 50 and report.statuses[403] > 100, report.render(daemon.port, daemon.tls_port)
     assert during == [], f"the daemon tried to start {[(r['event'], r['argv']) for r in during]}"
-    assert status == 500 and [(r["event"], r["argv"][0][1:]) for r in after] == [("_run_on_the_mac", ["setup", "free", "--restart", "--during-call"])], (
+    assert status == 500 and [(r["event"], r["argv"][0][1:]) for r in after] == [("_run_on_the_mac", ["setup", "free", "--restart"])], (
         status, after)
