@@ -1409,7 +1409,7 @@ def _daemon(method: str, path: str, body: dict | None = None, timeout: float = 5
                                      headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
                                               skew.HEADER: skew.header("cli", skew.version())})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with skew.local_open(request, timeout=timeout) as response:  # never through a proxy
             return json.loads(response.read())
     except urllib.error.HTTPError as e:
         said = e.read().decode(errors="replace")

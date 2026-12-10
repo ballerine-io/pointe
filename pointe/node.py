@@ -19,7 +19,6 @@ import platform
 import re
 import sys
 import time
-import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -1144,7 +1143,9 @@ class _LocalOnly:
 
 def _local_health(port: int) -> dict | None:
     try:
-        return json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/voice/health", timeout=2).read())
+        import skew  # here: a node's health check reaches this machine, never a proxy
+
+        return json.loads(skew.local_open(f"http://127.0.0.1:{port}/voice/health", timeout=2).read())
     except (OSError, ValueError):
         return None
 

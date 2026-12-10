@@ -25,7 +25,7 @@ struct MainWindow: View {
         }
         // The window's, not the guide's: Settings opened from the guide stays open when Pointe comes up under it.
         .sheet(item: Binding(get: { model.setupSheet }, set: { model.setupSheet = $0 })) { sheet in
-            MacSetupSheetView(sheet: sheet, version: model.session.daemonVersion) { MacSettingsSections().environment(model) }
+            MacSetupSheetView(sheet: sheet, version: model.session.daemonBuild) { MacSettingsSections().environment(model) }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
@@ -40,6 +40,23 @@ struct MainWindow: View {
                     .font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.muted)
                     .padding(.vertical, 6)
                     .accessibilityIdentifier("keepRunningNotice")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 18)
+                }
+                if model.ready, let stopped = model.stoppedNote {  // Pointe ran here and is down: what happened, and the way back
+                    HStack(spacing: 10) {
+                        Label(stopped, systemImage: "exclamationmark.triangle").textSelection(.enabled)
+                        if model.daemon == .starting || model.daemon == .checking {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Button("Start") { Task { await model.startDaemon() } }.accessibilityIdentifier("stopped.start")
+                        }
+                        Button(MacCopy.showLog) { model.showLog() }.accessibilityIdentifier("stopped.showLog")
+                    }
+                    .font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent)
+                    .padding(.vertical, 6)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("stoppedNote")
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.horizontal, 18)
                 }
@@ -171,9 +188,15 @@ struct SetupPanel: View {
                 step(done: model.daemon == .running, title: "Your first call", detail: [.stopped, .noPlugin].contains(model.daemon)
                      ? "Start Pointe, put on headphones, press Connect and say hello: Pointe answers that it hears you." : model.daemonLine) {
                     switch model.daemon {
-                    case .stopped, .failed:
+                    case .stopped:
                         Button("Start Pointe") { Task { await model.startDaemon() } }.buttonStyle(.borderedProminent).tint(PointeLook.primary)
                             .accessibilityIdentifier("startDaemon")
+                    case .failed:  // its last lines say why; the whole log says more
+                        HStack {
+                            Button("Start Pointe") { Task { await model.startDaemon() } }.buttonStyle(.borderedProminent).tint(PointeLook.primary)
+                                .accessibilityIdentifier("startDaemon")
+                            Button(MacCopy.showLog) { model.showLog() }.accessibilityIdentifier("setup.showLog")
+                        }
                     case .starting, .checking: ProgressView().controlSize(.small)
                     default: EmptyView()
                     }

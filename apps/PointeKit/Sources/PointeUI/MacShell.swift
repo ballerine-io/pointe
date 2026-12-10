@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import LocalAuthentication
+import os
 import PointeKit
 import SwiftUI
 
@@ -100,7 +101,7 @@ public final class MacSession: CallShell {
                 opened = try await SSHTunnel.open(target: ssh, remote: p.port)
                 target = DaemonLink(p.through(port: opened!.port))
             } catch {
-                print("pointe: machines: \(error)")  // the call screen then says the machine cannot be reached
+                DaemonLink.log.error("machines: \(String(describing: error))")  // the call screen then says the machine cannot be reached
             }
         }
         // The notifications posted for the machine being left: Approve or Deny on one would go to the new machine.
@@ -187,6 +188,11 @@ public final class MacSession: CallShell {
     public var sessionCount: Int { status?.sessions.count ?? 0 }
     /// The daemon's version, once it has answered.
     public var daemonVersion: String? { status?.version }
+    /// Which build of it runs: its version and build ("0.12.6+gabc1234"), as `AppVersion.identity` says this app's.
+    public var daemonBuild: String? { status?.macBuild }
+    /// A call is up on the machine the call goes to: this app's own (being placed too), or the page's or a phone's. A
+    /// restart of Pointe would end it.
+    public var callUp: Bool { demo == nil && (phase != .off || status?.connected == true) }
     /// The daemon answers this app (false: stopped, or the key was refused).
     public var reachable: Bool { reach == .ok }
     /// The call goes to this Mac's own daemon, not to a paired machine.
@@ -346,6 +352,16 @@ public final class MacSession: CallShell {
     /// The Connect item's words, in the menu bar item's menu and the Call menu.
     public static func connectLabel(phase: Phase, needsVoice: Bool, keyLocked: Bool = false) -> String {
         phase != .off ? MacCopy.hangUp : needsVoice ? (keyLocked ? MacCopy.tryAgain : MacCopy.addVoice) : MacCopy.connect
+    }
+
+    /// Fix the key, as the call screen says it: Settings' row for a refused key.
+    public static let fixKeyLabel = ConnectCopy.fixKey
+
+    /// Fix the key from Settings: the call screen's one way out of a refused key (`Connect.fixKey`), the key window on
+    /// this Mac through Pointe, which checks the new key and restarts on it. Returns the line to show.
+    public func fixKey(vendor: String) async -> String {
+        let api = remote == nil ? call.api : API(link: local, session: local.session(onOpen: {}))  // this Mac's key, whichever machine the call is on
+        return await Connect.fixKey(vendor: vendor, api: api)
     }
 
     /// The key window on the Mac (`pointe key`, through the daemon, as the window's Add a voice does).

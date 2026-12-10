@@ -179,7 +179,7 @@ struct PressReport: Equatable {
 /// The Mac's talk shortcut in Always on (the shortcut, the window's Space, the bubble): a tap turns the microphone off
 /// or on, and a hold talks and never ends muted. Muting at the press left the microphone off after press, speak, let
 /// go. A hold while muted turns it on at once, so its words are heard. Times are the audio clock, in seconds.
-struct AlwaysOnKey {
+public struct AlwaysOnKey {
     /// Shorter than this is a tap: the same line as Hold to talk's short press.
     static let tap = TalkStyle.shortPress
 
@@ -199,7 +199,7 @@ struct AlwaysOnKey {
     }
 
     /// The bubble's mode line in Always on: what the key does.
-    static func hint(shortcut: String) -> String { "\(shortcut): mic on/off" }
+    public static func hint(shortcut: String) -> String { "\(shortcut): mic on/off" }
 }
 
 /// A press is one message, as a voice message is: its words show as a draft until the press closes and the Mac sends

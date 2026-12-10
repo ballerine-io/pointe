@@ -53,25 +53,38 @@ struct MacSettingsSections: View {
         Section {
             LabeledContent("State") { Text(model.daemonLine).multilineTextAlignment(.trailing).textSelection(.enabled) }
                 .accessibilityIdentifier("settings.daemon")
+            if let note = model.restartNote {
+                Text(note).font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent).textSelection(.enabled)
+                    .accessibilityIdentifier("settings.restartNote")
+            }
             LabeledContent("This app", value: model.appVersion)
-            LabeledContent("Plugin", value: model.plugin.map { "version \($0.version)" } ?? "not found")
+            LabeledContent("Plugin") {
+                Text(model.plugin.map { AppModel.pluginLine(root: $0.root, version: $0.version) } ?? "not found")
+                    .multilineTextAlignment(.trailing).textSelection(.enabled)
+            }
+            .accessibilityIdentifier("settings.plugin")
+            if let from = model.runningFrom {
+                LabeledContent("Runs from") { Text(from).multilineTextAlignment(.trailing).textSelection(.enabled) }
+                    .accessibilityIdentifier("settings.runsFrom")
+            }
             if let note = model.versionNote {
                 Text("\(note.line) \(note.fix)").font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent).textSelection(.enabled)
             }
             HStack {
                 Button("Start") { Task { await model.startDaemon() } }
                     .disabled(model.plugin == nil || model.daemon == .running || model.daemon == .starting || model.daemon == .node)
-                Button("Restart") { Task { await model.restartDaemon() } }
+                Button("Restart") { Task { await model.restartAsked() } }
                     .disabled(model.plugin == nil || model.daemon == .starting || model.daemon == .node)
                 if model.daemon == .starting { ProgressView().controlSize(.small) }
                 Spacer()
+                Button(MacCopy.showLog) { model.showLog() }.accessibilityIdentifier("settings.showLog")
                 Button(MacCopy.openPage) { model.openPage() }.disabled(model.daemon != .running)
             }
             .buttonStyle(.bordered)
         } header: {
             Text("Pointe on this Mac")
         } footer: {
-            Text("Restart ends the call and starts Pointe again on the plugin's current code, as /pointe:stop and /pointe:voice do.")
+            Text("Restart starts Pointe again on the plugin's current code, as pointe restart does: a call that is up ends only after you say so, and a Pointe whose new start could not talk keeps running and says why.")
         }
 
         Section {
@@ -115,11 +128,19 @@ struct MacSettingsSections: View {
                         let has = model.keys[vendor] == true
                         let state = model.keyPlan?.state(vendor) ?? .optional
                         Label(KeyRow.text(state), systemImage: KeyRow.symbol(state))
-                            .foregroundStyle(state == .inUse ? PointeLook.successText : state == .needed ? PointeLook.accent : PointeLook.muted)
-                        Button(has ? "Replace…" : "Add…") { Task { await model.addKey(vendor) } }
-                            .buttonStyle(.bordered)
-                            .disabled(model.plugin == nil)
-                            .accessibilityLabel("\(has ? "Replace" : "Add") the \(vendor.label) key")
+                            .foregroundStyle(state == .inUse ? PointeLook.successText : [.needed, .refused].contains(state) ? PointeLook.accent : PointeLook.muted)
+                        if state == .refused {
+                            Button(MacSession.fixKeyLabel) { Task { await model.fixKey(vendor) } }
+                                .buttonStyle(.bordered)
+                                .disabled(model.plugin == nil)
+                                .accessibilityLabel("Fix the \(vendor.label) key")
+                                .accessibilityIdentifier("settings.key.\(vendor.rawValue).fix")
+                        } else {
+                            Button(has ? "Replace…" : "Add…") { Task { await model.addKey(vendor) } }
+                                .buttonStyle(.bordered)
+                                .disabled(model.plugin == nil)
+                                .accessibilityLabel("\(has ? "Replace" : "Add") the \(vendor.label) key")
+                        }
                     }
                 }
                 .accessibilityIdentifier("settings.key.\(vendor.rawValue)")
@@ -128,7 +149,7 @@ struct MacSettingsSections: View {
         } header: {
             Text("Model keys")
         } footer: {
-            Text("\(KeyCopy.whatYouNeedTitle) \(KeyCopy.whatYouNeed)\n\n\(KeyCopy.whyKeys)\n\nKeys stay in your Keychain. This app only checks that one is there: it never reads, shows or stores a key. Add… opens Pointe's own window, which hands the key to the Keychain. After Add…, Pointe tries the key with one tiny live call. Restart Pointe to use a new key or setup. Each setup's measured results and sources: docs/setups.md.")
+            Text("\(KeyCopy.whatYouNeedTitle) \(KeyCopy.whatYouNeed)\n\n\(KeyCopy.whyKeys)\n\nKeys stay in your Keychain. This app only checks that one is there: it never reads, shows or stores a key. Add… opens Pointe's own window, which hands the key to the Keychain. After Add…, Pointe tries the key with one tiny live call. A new key or setup restarts a running Pointe to use it; a call that is up ends only after you say so. Each setup's measured results and sources: docs/setups.md.")
         }
         .task { model.refreshKeys() }
     }
@@ -202,6 +223,7 @@ enum KeyRow {
         case .notUsed: KeyCopy.notUsed
         case .needed: KeyCopy.needed
         case .optional: KeyCopy.optional
+        case .refused: KeyCopy.refused
         }
     }
 
@@ -211,6 +233,7 @@ enum KeyRow {
         case .notUsed: "checkmark.circle"
         case .needed: "exclamationmark.circle"
         case .optional: "circle.dashed"
+        case .refused: "xmark.octagon"
         }
     }
 }

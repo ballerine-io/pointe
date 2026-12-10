@@ -17,6 +17,7 @@ import argparse
 import base64
 import datetime
 import hashlib
+import importlib
 import json
 import os
 import plistlib
@@ -537,11 +538,35 @@ def plan(args, cmd: list[str], team: str | None, lines: list[str]) -> int:
 
 # ---------- mac ----------
 
+def project_build_number(root: Path | None = None) -> str:
+    """The Mac project's own CURRENT_PROJECT_VERSION, as committed."""
+    found = re.search(r"CURRENT_PROJECT_VERSION = (\d+);", ((root or ROOT) / "apps" / "macos" / "PointeMac.xcodeproj" / "project.pbxproj").read_text())
+    return found.group(1) if found else "1"
+
+
+def mac_build_number(root: Path | None = None) -> str | None:
+    """The build number for a Mac app built from this copy: None on a release (the project's own stands); "<n>.dev.<sha7>"
+    from any other commit, "<n>.dev" when that cannot be told: skew.build's answer, which the daemon's status carries as
+    `build`, and AppVersion.identity reads it back. The version strings never change: install.sh, Installer.swift and
+    VersionCheck compare them."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))  # skew.py beside this file: standard library only, like this one
+    try:
+        build = importlib.import_module("skew").build(root or ROOT)
+    finally:
+        sys.path.pop(0)
+    if not build:
+        return None
+    number = project_build_number(root)
+    return f"{number}.dev.{build[2:]}" if build.startswith("+g") else f"{number}.dev"
+
+
 def mac_build_cmd(out: Path, team: str | None, bundle: str | None) -> list[str]:
     cmd = ["xcodebuild", "build", "-project", str(ROOT / "apps" / "macos" / "PointeMac.xcodeproj"), "-scheme", "PointeMac",
            "-configuration", "Release", "-derivedDataPath", str(out / "dd"), "-destination", "platform=macOS", "-quiet",
            # a plain build signs in get-task-allow: any process of the user could attach and record under the mic grant
            "CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO"]
+    if number := mac_build_number():
+        cmd.append(f"CURRENT_PROJECT_VERSION={number}")
     if team:  # your certificate: macOS remembers the microphone permission across rebuilds
         return cmd + ["-allowProvisioningUpdates", f"DEVELOPMENT_TEAM={team}", "CODE_SIGN_IDENTITY=Apple Development",
                       "CODE_SIGN_STYLE=Automatic", f"PRODUCT_BUNDLE_IDENTIFIER={bundle}.mac"]

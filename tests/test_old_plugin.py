@@ -27,10 +27,11 @@ def copy_of(root: Path, version: str, standalone: bool = False) -> Path:
     return root
 
 
-def home_with(tmp_path: Path, plugins: dict[str, str], standalone: str = "0.8.7", record: bool = True) -> dict:
+def home_with(tmp_path: Path, plugins: dict[str, str], standalone: str | None = "0.8.7", record: bool = True) -> dict:
     """HOME with a standalone install and Claude Code plugins {marketplace: version}, recorded as Claude Code does."""
     home = tmp_path / "home"
-    copy_of(home / ".pointe" / standalone, standalone, standalone=True)
+    if standalone:
+        copy_of(home / ".pointe" / standalone, standalone, standalone=True)
     recorded = {}
     for market, version in plugins.items():
         root = copy_of(home / ".claude" / "plugins" / "cache" / market / "pointe" / version, version)
@@ -55,7 +56,9 @@ def test_an_old_plugin_from_another_marketplace_is_found_and_named_with_how_to_r
     advice = run(env, "advise")
     assert "0.1.6" in advice and '"ballerine"' in advice and "0.8.7" in advice
     assert "claude plugin uninstall pointe@ballerine" in advice
-    assert "claude plugin install pointe@pointe" in advice
+    # beside a standalone install, the current plugin comes from the install itself, not from GitHub
+    add = f"{Path(env['HOME']).resolve() / '.pointe' / '0.8.7' / 'bin' / 'pointe-claude-plugin'} add"
+    assert add in advice and "github.com" not in advice and "claude plugin install" not in advice
 
 
 def test_an_old_plugin_only_in_the_cache_is_found_too(tmp_path):
@@ -73,7 +76,16 @@ def test_a_copy_left_in_the_cache_after_an_uninstall_is_not_a_plugin(tmp_path):
 def test_an_older_plugin_from_pointes_own_marketplace_is_told_to_update(tmp_path):
     env = home_with(tmp_path, {"pointe": "0.8.1"})
     advice = run(env, "advise")
-    assert "claude plugin update pointe@pointe" in advice and "uninstall" not in advice
+    add = f"{Path(env['HOME']).resolve() / '.pointe' / '0.8.7' / 'bin' / 'pointe-claude-plugin'} add"
+    assert add in advice and "claude plugin" not in advice and "uninstall" not in advice
+
+
+def test_with_no_standalone_install_the_advice_is_claude_codes_own(tmp_path):
+    """A newer GitHub plugin beside an older one: no install to add it from, so Claude Code's own commands."""
+    env = home_with(tmp_path, {"pointe": "0.8.7", "ballerine": "0.1.6"}, standalone=None)
+    advice = run(env, "advise")
+    assert "claude plugin uninstall pointe@ballerine" in advice and "claude plugin install pointe@pointe" in advice
+    assert "pointe-claude-plugin" not in advice
 
 
 def test_a_current_or_newer_plugin_and_an_orphaned_copy_say_nothing(tmp_path):

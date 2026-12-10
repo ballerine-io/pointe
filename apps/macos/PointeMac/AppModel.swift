@@ -33,6 +33,8 @@ final class AppModel {
 
     let session: MacSession
     let appVersion: String
+    /// CFBundleVersion: "<n>.dev.<sha>" for a build from a checkout (apps.py, apps/macos/build.sh).
+    let appBuild: String?
 
     private(set) var daemon: DaemonPhase = .checking
     /// The first look for the daemon has answered. Before it the window shows neither the call screen nor the setup
@@ -40,6 +42,8 @@ final class AppModel {
     private(set) var located = false
     private(set) var plugin: PluginInstall?
     private(set) var keys: [Vendor: Bool] = [:]
+    /// Saved keys their vendor refused, as Pointe remembers them (`refused.json`).
+    private(set) var refusedKeys: Set<Vendor> = []
     private(set) var keyNote: String?
     private(set) var setupID: String?
     private(set) var setupBusy = false
@@ -111,6 +115,7 @@ final class AppModel {
 
     private init() {
         appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        appBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         let box = box
         session = MacSession(daemon: LocalDaemon(endpoint: { box.endpoint }, lost: { box.set(nil) }))
         shortcut = Shortcut.stored(in: defaults)
@@ -125,15 +130,43 @@ final class AppModel {
     /// Restart, from Settings: the daemon is down for a moment, by the person's own hand.
     private(set) var restarting = false
 
-    /// The call screen shows: Pointe runs on this Mac (or is being restarted from here), or a demo is on. Otherwise the
-    /// window is the setup guide. A restart that swapped in the whole checklist read as if setup had been lost.
-    var ready: Bool { Self.showsCall(daemon: daemon, restarting: restarting, demo: session.isDemo, live: session.live) }
+    /// Pointe answered in this launch: from then on a stop keeps the call screen, with `stoppedLine` over it.
+    private(set) var ran = false
+
+    /// The call screen shows: Pointe runs on this Mac (or is being restarted from here, or stopped after it ran in this
+    /// launch), or a demo is on. Otherwise the window is the setup guide. A restart that swapped in the whole checklist
+    /// read as if setup had been lost; a crash did the same, with the call still redialling.
+    var ready: Bool { Self.showsCall(daemon: daemon, restarting: restarting, demo: session.isDemo, live: session.live, ran: ran) }
 
     /// Launched, and the first look has not answered yet: the window is the brand's empty stage.
     var undecided: Bool { !ready && daemon == .checking && !located }
 
-    static func showsCall(daemon: DaemonPhase, restarting: Bool, demo: Bool, live: Bool) -> Bool {
-        daemon == .running || demo || live || (restarting && (daemon == .starting || daemon == .stopped || daemon == .checking))
+    static func showsCall(daemon: DaemonPhase, restarting: Bool, demo: Bool, live: Bool, ran: Bool = false) -> Bool {
+        let down = daemon == .starting || daemon == .stopped || daemon == .checking
+        if case .failed = daemon, ran { return true }
+        return daemon == .running || demo || live || (restarting && down) || (ran && down)
+    }
+
+    /// The line over the call screen while Pointe that ran in this launch is down; nil while it runs. The app starts nothing
+    /// by itself: it cannot tell a crash from pointe stop, a restart or an update in a terminal, and Keep Pointe running
+    /// (launchd) starts a crashed one again.
+    static func stoppedLine(_ phase: DaemonPhase) -> String? {
+        switch phase {
+        case .running, .noPlugin, .node, .squatter: nil
+        case .starting, .checking: MacCopy.starting
+        case .stopped: MacCopy.stopped
+        case .failed(let why): "Pointe did not start: \(why)"
+        }
+    }
+
+    /// Over the call screen: what became of Pointe after it ran here, while it is down and not being restarted from here.
+    var stoppedNote: String? { ran && !restarting ? Self.stoppedLine(daemon) : nil }
+
+    /// The daemon's log in Console (`daemon.log` in the state folder): why a start failed or Pointe stopped.
+    func showLog() {
+        let log = locator.paths.log
+        if FileManager.default.fileExists(atPath: log.path) { NSWorkspace.shared.open(log) }
+        else { NSWorkspace.shared.activateFileViewerSelecting([locator.paths.stateDir]) }
     }
 
     // MARK: launch
@@ -176,6 +209,11 @@ final class AppModel {
     /// The talk mode as the bubble and the window say it: "Always on", or "Hold ⌥Space" in push to talk.
     var talkMode: String {
         BubbleRule.talkMode(pushToTalk: session.pushToTalk, addressed: session.addressed, hold: session.holdToTalk, shortcut: shortcutNote == nil ? shortcut?.display : nil)
+    }
+
+    /// The bubble's talk line: in Always on, what the talk key does ("⌃⌥Space: mic on/off").
+    var bubbleMode: String {
+        BubbleRule.bubbleMode(pushToTalk: session.pushToTalk, addressed: session.addressed, hold: session.holdToTalk, shortcut: shortcutNote == nil ? shortcut?.display : nil)
     }
 
     /// Keeps the bubble and the window in step with the call: the bubble shows or hides, a call the person placed that
@@ -237,7 +275,9 @@ final class AppModel {
         guard daemon != .starting else { return }
         do {
             box.set(try await locator.endpoint())
+            if daemon != .running { refusedKeys = locator.refusedKeys() }  // a key fixed meanwhile is no longer said refused
             set(.running)
+            ran = true
         } catch LocatorError.node {
             box.set(nil); set(.node)
         } catch LocatorError.squatter {
@@ -283,18 +323,36 @@ final class AppModel {
         await startDaemon()
     }
 
-    var daemonLine: String {
-        switch daemon {
+    var daemonLine: String { Self.stateLine(daemon, build: session.daemonBuild) }
+
+    /// Settings' State: a running Pointe by its build ("Running, version 0.12.6+gabc1234"), so a checkout, main and the
+    /// release, which share a version, can be told apart.
+    static func stateLine(_ phase: DaemonPhase, build: String?) -> String {
+        switch phase {
         case .checking: "Looking for Pointe on this Mac…"
         case .noPlugin: MacCopy.noPlugin
         case .node: MacCopy.node
         case .stopped: MacCopy.daemonDown
         case .squatter: MacCopy.squatter
         case .starting: MacCopy.starting
-        case .running: session.daemonVersion.map { "Running, version \($0)" } ?? "Running"
+        case .running: build.map { "Running, version \($0)" } ?? "Running"
         case .failed(let why): why
         }
     }
+
+    /// Settings' Plugin row: the copy this app starts and restarts, and where it is.
+    static func pluginLine(root: URL, version: String, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> String {
+        "version \(version), in \(shortPath(root, home: home))"
+    }
+
+    /// A folder as Settings says it: under the home folder with "~".
+    static func shortPath(_ url: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> String {
+        let path = url.standardizedFileURL.path, mine = home.standardizedFileURL.path
+        return path.hasPrefix(mine + "/") ? "~" + path.dropFirst(mine.count) : path
+    }
+
+    /// The folder the running Pointe started from: a checkout can run while the app would start the installed copy.
+    var runningFrom: String? { daemon == .running ? locator.runningRoot().map { Self.shortPath($0) } : nil }
 
     /// "Pointe on this Mac is 1.14.8; this app is 1.15.0", and how to bring the older side up; nil when they agree.
     var versionNote: (line: String, fix: String)? { VersionCheck.note(app: appVersion, daemon: session.daemonVersion) }
@@ -302,6 +360,7 @@ final class AppModel {
     var pageURL: URL { DaemonEndpoint(port: locator.paths.port, credential: .token("")).pageURL }
 
     /// The page, opened the way `bin/voice-open` does, so the browser has its own key; at `anchor` ("memory") when given.
+    /// A page that did not open says why.
     func openPage(anchor: String? = nil) {
         guard let plugin else {
             var url = URLComponents(url: pageURL, resolvingAgainstBaseURL: false)
@@ -310,7 +369,17 @@ final class AppModel {
             return
         }
         let locator = locator
-        Task.detached { try? await locator.openPage(plugin, anchor: anchor) }  // through the runner: started disclaimed
+        Task {
+            let opened: (ok: Bool, line: String)
+            do { opened = try await Task.detached { try await locator.openPage(plugin, anchor: anchor) }.value }  // through the runner: started disclaimed
+            catch { opened = (false, error.localizedDescription) }
+            guard !opened.ok else { return }
+            windows.activate()
+            let alert = NSAlert()
+            alert.messageText = MacCopy.pageNotOpened
+            alert.informativeText = opened.line
+            alert.runModal()
+        }
     }
 
     // MARK: installing Pointe (install.sh, built into the app)
@@ -332,8 +401,9 @@ final class AppModel {
     private(set) var claudeCodeNote: String?
     private(set) var claudeCodeBusy = false
 
-    /// A released app installs its own version, checked; a build between releases has no release to install.
-    var canInstall: Bool { Self.preview != nil || (!session.isDemo && installer.canInstall(appVersion: appVersion)) }
+    /// A released app installs its own version, checked; a build between releases, or one from a checkout, has no
+    /// release to install.
+    var canInstall: Bool { Self.preview != nil || (!session.isDemo && installer.canInstall(appVersion: appVersion, build: appBuild)) }
 
     /// `-PointeSetupPreview fresh|installing|setup|key`, Debug builds only: the setup guide in that state, for
     /// screenshots and apps/macos/e2e/smoke.py. Nothing is looked for, installed, started or read from the Keychain.
@@ -389,7 +459,7 @@ final class AppModel {
         }
         defer { creep.cancel() }
         do {
-            try await installer.install(appVersion: appVersion, environment: locator.scriptEnvironment(),
+            try await installer.install(appVersion: appVersion, build: appBuild, environment: locator.scriptEnvironment(),
                                         claudePlugin: installClaudePlugin) { step in
                 Task { @MainActor [weak self] in
                     guard let self, let run = self.installRun else { return }
@@ -471,6 +541,7 @@ final class AppModel {
         if Self.preview != nil { return nil }
         guard !session.isDemo else { keys = [.gemini: true, .anthropic: true, .soniox: true, .elevenlabs: false, .openai: false]; setupID = "two"; return nil }
         setupID = locator.chosenSetup()
+        refusedKeys = locator.refusedKeys()
         return Task {
             let found = await Task.detached { Dictionary(uniqueKeysWithValues: Vendor.allCases.map { ($0, KeychainPresence.has($0)) }) }.value
             keys = found
@@ -478,15 +549,29 @@ final class AppModel {
     }
 
     /// Which roles the Keychain's keys fill under the chosen setup; nil until the first look.
-    var keyPlan: KeyPlan? { keys.isEmpty ? nil : KeyPlan(present: Set(keys.filter(\.value).map(\.key)), setup: SetupChoice.named(setupID)) }
+    var keyPlan: KeyPlan? {
+        keys.isEmpty ? nil : KeyPlan(present: Set(keys.filter(\.value).map(\.key)), setup: SetupChoice.named(setupID), refused: refusedKeys)
+    }
 
     /// After Add…, one tiny live call says whether the saved key works (`pointe key check`): the app never sees the key.
     func addKey(_ vendor: Vendor) async {
         guard let plugin else { keyNote = MacCopy.noPlugin; return }
+        guard let duringCall = askToEndCall() else { return }
         keyNote = "Paste the key in the window that opened. Pointe checks it, saves it and \(daemon == .running ? "restarts" : "starts")."
         // `pointe key` checks the key with one tiny call, asks again when it is refused, and restarts a running Pointe on it.
-        keyNote = (try? await locator.addKey(vendor, plugin: plugin)) ?? "The key window did not open."
+        keyNote = await restartingAround {
+            do { return try await locator.addKey(vendor, plugin: plugin, duringCall: duringCall).line }
+            catch { return "The key window did not open: \(error.localizedDescription)" }
+        }
         await keysChanged()
+    }
+
+    /// A refused key's row: Fix the key, the call screen's own way out (Connect.fixKey), through the running Pointe, which
+    /// ends a live call for its restart once the person said so. With Pointe stopped, the app's own Add….
+    func fixKey(_ vendor: Vendor) async {
+        guard daemon == .running, !session.isDemo else { await addKey(vendor); return }
+        guard askToEndCall() != nil else { return }
+        keyNote = await session.fixKey(vendor: vendor.rawValue)
     }
 
     /// The keys are read again; once they are enough and Pointe is stopped it starts (`pointe key` and `pointe setup`
@@ -496,14 +581,73 @@ final class AppModel {
         if !session.isDemo, keyPlan?.ready == true, daemon == .stopped { await startDaemon() }
     }
 
-    /// `pointe setup <id>`: the daemon uses exactly that setup's vendors after a restart.
+    /// `pointe setup <id>`: the daemon uses exactly that setup's vendors. A running one restarts on it in the same
+    /// command (`--restart`), which keeps the setup before when the restart is refused.
     func chooseSetup(_ id: String) async {
         guard let plugin else { keyNote = MacCopy.noPlugin; return }
+        let restart = daemon == .running
+        guard let duringCall = restart ? askToEndCall() : false else { return }
         setupBusy = true
-        keyNote = (try? await locator.chooseSetup(id, plugin: plugin)) ?? "The setup could not be saved."
+        keyNote = Self.setupNote(id, restart: restart)
+        keyNote = await restartingAround {
+            do { return try await locator.chooseSetup(id, plugin: plugin, restart: restart, duringCall: duringCall).line }
+            catch { return "The setup could not be saved: \(error.localizedDescription)" }
+        }
         setupBusy = false
         setupID = locator.chosenSetup()
         await keysChanged()
+    }
+
+    /// What a setup switch is doing while it runs: a local setup downloads its models first, for minutes.
+    static func setupNote(_ id: String, restart: Bool) -> String {
+        let choice = SetupChoice.named(id)
+        let name = choice?.name ?? id
+        if choice?.local.isEmpty == false { return "Downloading the models \(name) runs on this Mac: this can take several minutes…" }
+        return restart ? "Switching to \(name): Pointe restarts on it…" : "Saving \(name)…"
+    }
+
+    // MARK: a live call
+
+    /// A key, a setup or Restart restarts Pointe, which ends a live call (this app's, the page's or a phone's): the person
+    /// is asked first. False with no call, true once they said Continue, nil when they said Cancel.
+    static func duringCall(callUp: Bool, ask: () -> Bool) -> Bool? {
+        guard callUp else { return false }
+        return ask() ? true : nil
+    }
+
+    private func askToEndCall() -> Bool? {
+        Self.duringCall(callUp: session.callUp) {
+            let alert = NSAlert()
+            alert.messageText = MacCopy.endsCall
+            alert.informativeText = MacCopy.endsCallWhy
+            alert.addButton(withTitle: "Continue")
+            alert.addButton(withTitle: "Cancel")
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+    }
+
+    /// Why Settings' Restart did not restart (pointe restart's own words); nil after one that did.
+    private(set) var restartNote: String?
+
+    /// Settings' Restart: `pointe restart`, which keeps a Pointe that could not start again running and says why. A live
+    /// call ends only once the person said so; one this app cannot see (another machine's screen is up) the command
+    /// refuses to end, in its own words.
+    func restartAsked() async {
+        guard let plugin, daemon != .starting, let duringCall = askToEndCall() else { return }
+        if duringCall { session.hangUp() }
+        restartNote = nil
+        let said = await restartingAround { try? await self.locator.restart(plugin, duringCall: duringCall) }
+        restartNote = said.map { $0.ok ? nil : $0.line } ?? "pointe restart did not run."
+        await locate()
+        await session.refresh()
+    }
+
+    /// While a command the person started here restarts Pointe: the call screen stays, with no "Pointe stopped" line.
+    private func restartingAround<T>(_ work: () async -> T) async -> T {
+        let was = restarting
+        restarting = daemon == .running || was
+        defer { restarting = was }
+        return await work()
     }
 
     // MARK: where a new session may start

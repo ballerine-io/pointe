@@ -27,19 +27,32 @@ final class SettingsUITests: XCTestCase {
                                          "micRing", "micModeSwitch")).firstMatch
     }
 
+    /// Opens a picker's choices. A tap while the sheet still settles opens nothing: tap again when they have not shown,
+    /// waiting on the choices themselves, never a fixed time. The words can be on screen already (the mic's own control
+    /// says "Hold to talk"), so the picker is always tapped first.
+    private func open(_ app: XCUIApplication, _ setting: String, showing choice: XCUIElement) -> Bool {
+        let picker = app.settingsItem(setting, .button)
+        for _ in 0..<3 {
+            guard app.waitUntil(picker, \.isHittable, timeout: 5) else { break }
+            picker.tap()
+            if app.waitUntil(choice, \.isHittable, timeout: 5) { return true }
+        }
+        return false
+    }
+
     private func pick(_ app: XCUIApplication, _ setting: String, _ option: String) {
-        app.settingsItem(setting, .button).tap()
         let choice = item(app, option)
-        XCTAssertTrue(choice.waitForExistence(timeout: 5), "\(setting) offers \(option)")
-        choice.tap()
+        XCTAssertTrue(open(app, setting, showing: choice), "\(setting) offers \(option)")
+        choice.pick()  // a tap while the menu still opens is dropped: until the menu has closed
         app.closeSettings()
     }
 
     /// The picker's choices mark the one it holds.
     private func holds(_ app: XCUIApplication, _ setting: String, _ option: String) -> Bool {
-        app.settingsItem(setting, .button).tap()
         let choice = item(app, option)
-        let chosen = choice.waitForExistence(timeout: 5) && choice.isSelected
+        let opened = open(app, setting, showing: choice)
+        XCTAssertTrue(opened, "\(setting) shows its choices")  // a picker that never opened holds nothing either way
+        let chosen = opened && choice.isSelected
         app.navigationBars["Settings"].staticTexts["Settings"].tap()  // a tap outside the choices closes them, choosing nothing
         _ = choice.waitForNonExistence(timeout: 3)
         closeSettings(app)
@@ -50,7 +63,6 @@ final class SettingsUITests: XCTestCase {
         let app = launch("call")
         XCTAssertTrue(holds(app, "patienceSetting", "Normal"), "the default")
         pick(app, "patienceSetting", "Patient")
-        sleep(1)
         XCTAssertTrue(holds(app, "patienceSetting", "Patient"), "the choice holds")
         XCTAssertFalse(holds(app, "patienceSetting", "Normal"))
     }
@@ -61,7 +73,6 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["talkStyleSetting"].exists, "always on: no talk button to choose")
         closeSettings(app)
         pick(app, "microphoneSetting", "Push to talk")
-        sleep(1)
         XCTAssertTrue(holds(app, "talkStyleSetting", "Hold to talk"), "push to talk: Hold to talk by default")
         pick(app, "talkStyleSetting", "Tap to talk")
         XCTAssertTrue(app.buttons["Tap to talk"].firstMatch.waitForExistence(timeout: 5), "the ring follows the choice")

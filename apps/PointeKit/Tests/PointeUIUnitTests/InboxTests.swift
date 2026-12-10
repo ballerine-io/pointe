@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import PointeUI
 import PointeKit
@@ -344,3 +345,20 @@ final class InboxTests: XCTestCase {
         XCTAssertEqual(item.actions, [.deny, .approve], "a tap still answers it")
     }
 }
+
+#if os(macOS)
+/// The Mac menu's inbox keys. ⌘↩ approved there and hung up everywhere else (the Call menu's Connect key): the menu takes
+/// the Call menu's own Approve and Deny keys, ⌘Y and ⌘D. An answer the Mac refused was said in a menu that had closed:
+/// the window opens on the request.
+final class InboxMenuKeyTests: XCTestCase {
+    func testTheMenuAnswersWithTheCallMenusKeys() throws {
+        XCTAssertEqual(InboxMenu.key(.approve), KeyboardShortcut("y", modifiers: .command))
+        XCTAssertEqual(InboxMenu.key(.deny), KeyboardShortcut("d", modifiers: .command))
+        XCTAssertNil(InboxMenu.key(.dismiss))
+        XCTAssertNotEqual(InboxMenu.key(.approve), KeyboardShortcut(.return, modifiers: .command), "⌘↩ is Connect and Hang up")
+        let menu = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/PointeUI/InboxMenu.swift").standardized, encoding: .utf8)
+        XCTAssertTrue(menu.contains("if session.inboxProblemLine != nil { open() }"), "a refused answer opens the window")
+    }
+}
+#endif

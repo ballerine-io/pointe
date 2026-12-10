@@ -255,21 +255,33 @@ public struct DaemonLocator: Sendable {
     }
 
     /// The page in the browser, as `bin/voice-open` opens it: the browser then holds its own key. `anchor`: a section of
-    /// the page ("memory"); an older script or page opens the top.
-    public func openPage(_ plugin: PluginInstall, anchor: String? = nil) async throws {
-        _ = try await runner.run(plugin.root.appendingPathComponent("bin/voice-open"), anchor.map { [$0] } ?? [],
-                                 environment: scriptEnvironment(), timeout: 30)
+    /// the page ("memory"); an older script or page opens the top. Its `python3` (it reads the default browser) is the
+    /// install's own: /usr/bin/python3 on a Mac without the developer tools asks to install them instead of running.
+    /// Returns whether it worked, and why not.
+    @discardableResult
+    public func openPage(_ plugin: PluginInstall, anchor: String? = nil) async throws -> (ok: Bool, line: String) {
+        var env = scriptEnvironment()
+        let own = plugin.root.appendingPathComponent(".venv/bin")
+        if FileManager.default.isExecutableFile(atPath: own.appendingPathComponent("python3").path) {
+            env["PATH"] = own.path + ":" + (env["PATH"] ?? "")
+        }
+        let result = try await runner.run(plugin.root.appendingPathComponent("bin/voice-open"), anchor.map { [$0] } ?? [],
+                                          environment: env, timeout: 30)
+        return (result.status == 0, Self.said(result, 1))
     }
 
     public func stop(_ plugin: PluginInstall) async throws {
         _ = try await runner.run(plugin.daemon, ["stop"], environment: scriptEnvironment(), timeout: 60)
     }
 
-    /// `pointe key <vendor>`: the plugin's hidden-input dialog, which saves the key through `security -i` and reads it back.
-    /// The key never passes through this app. Returns the script's one line ("Saved…", "Cancelled…").
-    public func addKey(_ vendor: Vendor, plugin: PluginInstall) async throws -> String {
-        let result = try await runner.run(plugin.cli, ["key", vendor.rawValue], environment: scriptEnvironment(), timeout: 300)
-        return Self.lastLines(result.output, 1)
+    /// `pointe key <vendor>`: the plugin's hidden-input dialog, which saves the key through `security -i` and reads it back,
+    /// then restarts a running Pointe on it. The key never passes through this app. The window waits for a person, who
+    /// may be making the key at the vendor's page. `duringCall`: the person said a live call may end for the restart.
+    /// Returns whether it worked, and what it said ("The Soniox key works…", "Cancelled…", or why it failed).
+    public func addKey(_ vendor: Vendor, plugin: PluginInstall, duringCall: Bool = false) async throws -> (ok: Bool, line: String) {
+        let result = try await runner.run(plugin.cli, ["key", vendor.rawValue] + (duringCall ? ["--during-call"] : []),
+                                          environment: scriptEnvironment(), timeout: 1800)
+        return (result.status == 0, Self.said(result, 1))
     }
 
     /// `pointe key check <vendor>`: one tiny live call with the saved key. Returns its one line ("The gemini key works.").
@@ -278,11 +290,33 @@ public struct DaemonLocator: Sendable {
         return Self.lastLines(result.output, 1)
     }
 
-    /// `pointe setup <id>`: from now on the daemon uses exactly that setup's vendors. The local setups download their
+    /// `pointe setup <id>`: from now on the daemon uses exactly that setup's vendors. `restart`: a running Pointe restarts
+    /// on it in the same command, which puts the setup before back when the restart is refused, so the running Pointe and
+    /// config.json never disagree. `duringCall`: the person said a live call may end. The local setups download their
     /// models first, so this can take minutes.
-    public func chooseSetup(_ id: String, plugin: PluginInstall) async throws -> String {
-        let result = try await runner.run(plugin.cli, ["setup", id], environment: scriptEnvironment(), timeout: 1200)
-        return Self.lastLines(result.output, 2)
+    public func chooseSetup(_ id: String, plugin: PluginInstall, restart: Bool, duringCall: Bool = false) async throws -> (ok: Bool, line: String) {
+        // bin/pointe hands the local setups to `pointe local`, which takes neither flag: their restart is its own command.
+        let local = SetupChoice.named(id)?.local.isEmpty == false
+        let arguments = ["setup", id] + (restart && !local ? ["--restart"] + (duringCall ? ["--during-call"] : []) : [])
+        let result = try await runner.run(plugin.cli, arguments, environment: scriptEnvironment(), timeout: 1200)
+        guard result.status == 0, restart, local else { return (result.status == 0, Self.said(result, 2)) }
+        return try await self.restart(plugin, duringCall: duringCall)
+    }
+
+    /// `pointe restart`: Pointe stopped and started again on the current keys, setup and code, only once the new start
+    /// can talk; a live call (any machine's) ends only with `duringCall`, which the person said yes to. Returns whether it
+    /// restarted, and why not.
+    public func restart(_ plugin: PluginInstall, duringCall: Bool = false) async throws -> (ok: Bool, line: String) {
+        let result = try await runner.run(plugin.cli, ["restart"] + (duringCall ? ["--during-call"] : []), environment: scriptEnvironment(), timeout: 1200)
+        return (result.status == 0, Self.said(result, 2))
+    }
+
+    /// What a script said: its last lines; on a failure its reason from stderr first, then its own last line, so the
+    /// words that say why are never lost to the other stream. A script that printed nothing gives its exit status.
+    static func said(_ result: CommandResult, _ n: Int) -> String {
+        guard result.status != 0 else { return lastLines(result.output, n) }
+        let lines = [lastLines(result.errors, 2), lastLines(result.output, 1)].filter { !$0.isEmpty }
+        return lines.isEmpty ? "It stopped with exit status \(result.status)." : lines.joined(separator: "\n")
     }
 
     /// `pointe uninstall`'s own script, run by the install's own Python: macOS's /usr/bin/python3 asks to install the
@@ -300,6 +334,23 @@ public struct DaemonLocator: Sendable {
         guard let data = try? Data(contentsOf: paths.stateDir.appendingPathComponent("config.json")),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         return json["setup"] as? String
+    }
+
+    /// The folder the running Pointe started from (`daemon.root`, written by bin/voice-daemon at each start, removed at a
+    /// stop): nil when none is recorded.
+    public func runningRoot() -> URL? {
+        guard let text = try? String(contentsOf: paths.stateDir.appendingPathComponent("daemon.root"), encoding: .utf8) else { return nil }
+        let path = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return path.isEmpty ? nil : URL(fileURLWithPath: path)
+    }
+
+
+    /// The saved keys their vendor refused, as the daemon remembers them (vendors.REFUSED_FILE: the vendor and a time, no
+    /// key material) until a new key is saved or a check finds it works.
+    public func refusedKeys() -> Set<Vendor> {
+        guard let data = try? Data(contentsOf: paths.stateDir.appendingPathComponent("refused.json")),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        return Set(json.compactMap { name, at in at is NSNumber ? Vendor(rawValue: name) : nil })
     }
 
     public static func lastLines(_ text: String, _ n: Int = 4) -> String {

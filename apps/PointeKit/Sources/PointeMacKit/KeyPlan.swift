@@ -11,6 +11,7 @@ public enum KeyCopy {
     public static let othersOptional = "The other keys are optional: not needed with your current keys."
     public static let noKey = "No model key yet."
     public static let inUse = "In use"
+    public static let refused = "Refused"
     public static let notUsed = "Saved, not used"
     public static let needed = "Needed"
     public static let optional = "Optional"
@@ -52,7 +53,7 @@ public struct SetupChoice: Identifiable, Equatable, Sendable {
 /// is needed and every other key optional. With none, a missing key is optional while every role is filled; only an
 /// empty role is a problem, and it names the one key that fills it.
 public struct KeyPlan: Equatable, Sendable {
-    public enum State: Equatable, Sendable { case inUse, notUsed, needed, optional }
+    public enum State: Equatable, Sendable { case inUse, notUsed, needed, optional, refused }
 
     static let roles: [(String, [Vendor])] = [
         ("brain", [.anthropic, .gemini, .openai]),
@@ -66,14 +67,18 @@ public struct KeyPlan: Equatable, Sendable {
 
     public let present: Set<Vendor>
     public let setup: SetupChoice?
+    /// Saved keys their vendor refused (vendors.refused): said so, and with no setup chosen passed over where another fills
+    /// the role, as the daemon's pick does.
+    public let refused: Set<Vendor>
     /// The roles no key fills, in the daemon's order.
     public let empty: [String]
     /// The keys to add: the chosen setup's missing ones, or with none chosen the one key that fills every empty role.
     public let needed: [Vendor]
 
-    public init(present: Set<Vendor>, setup: SetupChoice? = nil) {
+    public init(present: Set<Vendor>, setup: SetupChoice? = nil, refused: Set<Vendor> = []) {
         self.present = present
         self.setup = setup
+        self.refused = refused
         empty = Self.empty(present, setup)
         if let setup {
             needed = setup.keys.filter { !present.contains($0) }
@@ -87,10 +92,13 @@ public struct KeyPlan: Equatable, Sendable {
     }
 
     /// The vendor filling each role: nil where none, and none of the keyed vendors where the role runs on this Mac.
-    static func filler(_ present: Set<Vendor>, _ setup: SetupChoice?, _ role: String, _ order: [Vendor]) -> (Vendor?, Bool) {
+    static func filler(_ present: Set<Vendor>, _ setup: SetupChoice?, _ role: String, _ order: [Vendor],
+                       refused: Set<Vendor> = []) -> (Vendor?, Bool) {
         if setup?.local == "all" || (setup?.local == "voice" && (role == "ears" || role == "mouth")) { return (nil, true) }
         let allowed = setup.map { present.intersection($0.keys + $0.optional) } ?? present
-        return (order.first(where: allowed.contains), false)
+        let usable = order.filter(allowed.contains)
+        let working = usable.filter { setup != nil || !refused.contains($0) }
+        return (working.first ?? usable.first, false)
     }
 
     static func empty(_ present: Set<Vendor>, _ setup: SetupChoice?) -> [String] {
@@ -102,7 +110,8 @@ public struct KeyPlan: Equatable, Sendable {
 
     public func state(_ vendor: Vendor) -> State {
         if present.contains(vendor) {
-            return Self.roles.contains { Self.filler(present, setup, $0.0, $0.1).0 == vendor } ? .inUse : .notUsed
+            if refused.contains(vendor) { return .refused }
+            return Self.roles.contains { Self.filler(present, setup, $0.0, $0.1, refused: refused).0 == vendor } ? .inUse : .notUsed
         }
         return needed.contains(vendor) ? .needed : .optional
     }

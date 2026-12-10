@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import os
 import Security
 
 /// What `pointe pair` puts in its QR code: where the Mac listens, the certificate to trust, and the phone's key.
@@ -358,7 +359,7 @@ final class PinnedDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Se
               let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first,
               PinnedDelegate.fingerprint(of: leaf) == fingerprint else {
             if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust { lock.withLock { offeredOther = true } }
-            print("pointe: certificate does not match the pairing")
+            DaemonLink.log.error("certificate does not match the pairing")
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
@@ -378,7 +379,7 @@ final class PinnedDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Se
         SecTrustSetAnchorCertificatesOnly(trust, true)
         var error: CFError?
         guard SecTrustEvaluateWithError(trust, &error) else {
-            print("pointe: pinned certificate still refused: \(String(describing: error))")
+            DaemonLink.log.error("pinned certificate still refused: \(String(describing: error))")
             return false
         }
         return true

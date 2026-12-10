@@ -73,6 +73,22 @@ final class LinkMachineTests: XCTestCase {
                        "no limit unless one is set")
     }
 
+    /// The Mac's own loopback redialled a Pointe that had crashed for ever, with the microphone open: it gives up after
+    /// 30 s, in the Mac's words. A phone's link keeps its 2 minutes.
+    func testTheMacsLoopbackGivesUpAfterThirtySecondsInItsOwnWords() {
+        let mac = LinkMachine.giveUp(local: true), phone = LinkMachine.giveUp(local: false)
+        XCTAssertEqual(mac.after, 30)
+        XCTAssertEqual(mac.line, MacCopy.loopbackGaveUp)
+        XCTAssertEqual(phone.after, LinkMachine.phoneGivesUpAfter)
+        XCTAssertEqual(phone.line, ConnectCopy.gaveUp)
+        var m = live()
+        (m.giveUpAfter, m.gaveUpLine) = mac
+        _ = m.dropped(code: 1006, http: nil, reason: "", place: "this Mac", random: 0, at: 0)
+        XCTAssertEqual(m.dropped(code: 0, http: nil, reason: "", place: "this Mac", random: 0, at: 29), .dial(after: 0.25))
+        XCTAssertEqual(m.dropped(code: 0, http: nil, reason: "", place: "this Mac", random: 0, at: 30), .stop)
+        XCTAssertEqual(m.problem, MacCopy.loopbackGaveUp)
+    }
+
     /// The 2 minutes count from the drop; the Mac answering a redial starts them again, and so does a quiet link.
     func testTheTwoMinutesCountFromTheDropUntilTheMacAnswers() {
         var r = live()

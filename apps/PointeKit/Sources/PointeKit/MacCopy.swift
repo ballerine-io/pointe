@@ -57,6 +57,15 @@ public enum MacCopy {
     public static let squatter = "Another program is answering on Pointe's port, so this app sent it nothing."
     public static let node = "This Mac is a machine on another Mac's voice: the call is there. Open Pointe on that Mac, or use the phone app."
     public static let noPlugin = "Pointe is not installed on this Mac yet."
+    /// Pointe on this Mac stopped while the app had it running: the call screen stays, with this line over it.
+    public static let stopped = "Pointe stopped. Start starts it again; Show log says why it stopped."
+    public static let showLog = "Show log"
+    public static let pageNotOpened = "The page did not open."
+    /// The call's link to Pointe on this Mac stayed down: the call ends and the microphone is off.
+    public static let loopbackGaveUp = "Pointe on this Mac did not come back in 30 seconds, so the call ended and the microphone is off. Press Connect to call again."
+    /// A key, a setup or Restart while a call is up: Pointe restarts, which ends the call. Asked first, never done unasked.
+    public static let endsCall = "This ends the call. Continue?"
+    public static let endsCallWhy = "Pointe restarts to use the change, and the call that is up now ends. Cancel keeps the call: make the change once it is over."
     /// The daemon is coming up. It downloads nothing: the installer put the packages there first (Installer.swift).
     public static let starting = "Starting Pointe…"
     public static let installCommand = "claude plugin marketplace add https://github.com/ballerine-io/pointe.git && claude plugin install pointe@pointe"

@@ -138,8 +138,12 @@ struct DaemonLink: Hashable, Sendable {
         return ConnectionProblem(cause: cause, host: p.host, port: p.port)
     }
 
-    /// Failed requests' codes (ConnectionCause.trace), for the device check of what the phone reads from them.
+    /// Failed requests' codes (ConnectionCause.trace), for the device check of what the phone reads from them, and what
+    /// became of the call's link. Console.app shows it (subsystem io.ballerine.pointe; an error's own words read
+    /// <private> unless private data is shown, since they may name a host); a print reached no one.
     static let log = Logger(subsystem: "io.ballerine.pointe", category: "connection")
+    /// The call's audio: the microphone, the engine, the AirPods press.
+    static let audio = Logger(subsystem: "io.ballerine.pointe", category: "audio")
 
     /// A request found nobody there (not a refusal: the daemon answered those).
     func unreachable() {

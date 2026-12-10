@@ -2,6 +2,7 @@ import Foundation
 #if os(macOS)
 import AVFAudio
 import MediaPlayer
+import os
 #endif
 
 /// The Mac app's AirPods press (docs/features/mute.md, "AirPods and play/pause"). Two inputs, both Pointe's only while a
@@ -197,7 +198,7 @@ final class SystemInputMute: InputMuteSystem, @unchecked Sendable {
 
     func listen(_ handler: (@Sendable (Bool) -> Bool)?) {
         do { try AVAudioApplication.shared.setInputMuteStateChangeHandler(handler) } catch {
-            print("pointe: the AirPods press is not available: \(error.localizedDescription)")
+            DaemonLink.audio.error("the AirPods press is not available: \(error.localizedDescription, privacy: .public)")
         }
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = handler == nil ? nil : NotificationCenter.default.addObserver(

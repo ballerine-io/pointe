@@ -58,6 +58,26 @@ final class PointeMacTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(toggles, 5)
     }
 
+    /// The app's own diagnostics went to print, which no one reads in an app: they go to the unified log (Console.app,
+    /// subsystem io.ballerine.pointe). Settings, a failed start and a stopped Pointe have Show log, for the daemon's.
+    func testDiagnosticsGoToTheLogAndTheDaemonsLogIsOneClickAway() throws {
+        let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let sources = here.appendingPathComponent("../PointeKit/Sources").standardized
+        let files = ["PointeUI/Call.swift", "PointeUI/CallWire.swift", "PointeUI/MacShell.swift", "PointeUI/AirPods.swift", "PointeUI/Pairing.swift"]
+            .map { sources.appendingPathComponent($0) }
+            + (try FileManager.default.contentsOfDirectory(at: sources.appendingPathComponent("PointeMacKit"), includingPropertiesForKeys: nil))
+            + (try FileManager.default.contentsOfDirectory(at: here.appendingPathComponent("PointeMac"), includingPropertiesForKeys: nil))
+        for file in files where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            XCTAssertNil(text.range(of: #"(^|[^\w.])print\("#, options: .regularExpression), "\(file.lastPathComponent): print, not the log")
+        }
+        let settings = try String(contentsOf: here.appendingPathComponent("PointeMac/MacSettings.swift"), encoding: .utf8)
+        XCTAssertTrue(settings.contains(#"Button(MacCopy.showLog) { model.showLog() }.accessibilityIdentifier("settings.showLog")"#))
+        let panels = try String(contentsOf: here.appendingPathComponent("PointeMac/Panels.swift"), encoding: .utf8)
+        XCTAssertTrue(panels.contains(#"accessibilityIdentifier("setup.showLog")"#) && panels.contains(#"accessibilityIdentifier("stopped.showLog")"#))
+        XCTAssertEqual(MacCopy.showLog, "Show log")
+    }
+
     /// The box is what the shared screens ask for the daemon's address: empty until the locator verified a listener,
     /// and emptied by `lost`, so the page key waits for the next check.
     func testTheEndpointIsForgottenWhenNothingAnswers() {
@@ -128,13 +148,87 @@ final class PointeMacTests: XCTestCase {
         }
     }
 
-    /// A restart from Settings keeps the call screen; a daemon found stopped shows the guide, with Start.
+    /// A restart from Settings keeps the call screen; a daemon found stopped at launch shows the guide, with Start. Once
+    /// Pointe ran in this launch, a crash kept nothing: the window became "Set up Pointe" and the call redialled for ever
+    /// with the microphone open. It keeps the call screen, with a line over it that says what happened, Start and Show log.
     func testARestartKeepsTheCallScreen() {
         XCTAssertTrue(AppModel.showsCall(daemon: .starting, restarting: true, demo: false, live: false))
         XCTAssertTrue(AppModel.showsCall(daemon: .stopped, restarting: true, demo: false, live: false))
         XCTAssertFalse(AppModel.showsCall(daemon: .stopped, restarting: false, demo: false, live: false))
         XCTAssertFalse(AppModel.showsCall(daemon: .failed("no"), restarting: true, demo: false, live: false), "a failed start says why on the guide")
         XCTAssertTrue(AppModel.showsCall(daemon: .running, restarting: false, demo: false, live: false))
+        for phase in [AppModel.DaemonPhase.stopped, .checking, .starting, .failed("no")] {
+            XCTAssertTrue(AppModel.showsCall(daemon: phase, restarting: false, demo: false, live: false, ran: true), "\(phase): Pointe ran in this launch")
+        }
+        for phase in [AppModel.DaemonPhase.noPlugin, .node, .squatter] {
+            XCTAssertFalse(AppModel.showsCall(daemon: phase, restarting: false, demo: false, live: false, ran: true), "\(phase): the guide says what to do")
+        }
+    }
+
+    /// Pointe that ran in this launch and is down: the line over the call screen says so, with Start and Show log. The app
+    /// starts nothing by itself: it cannot tell a crash from pointe stop, a restart or an update in a terminal (launchd's
+    /// Keep Pointe running starts a crashed one again), and one it started on its own would undo the person's stop.
+    func testAPointeThatStoppedIsSaidAndStartedOnlyByThePerson() throws {
+        XCTAssertEqual(AppModel.stoppedLine(.stopped), MacCopy.stopped)
+        XCTAssertEqual(AppModel.stoppedLine(.starting), MacCopy.starting)
+        XCTAssertEqual(AppModel.stoppedLine(.checking), MacCopy.starting)
+        XCTAssertEqual(AppModel.stoppedLine(.failed("uv is missing.")), "Pointe did not start: uv is missing.")
+        XCTAssertNil(AppModel.stoppedLine(.running))
+        let model = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/AppModel.swift"), encoding: .utf8)
+        let from = model.range(of: "func locate() async {")!.lowerBound
+        let locate = String(model[from..<model.range(of: "\n    }\n", range: from..<model.endIndex)!.upperBound])
+        XCTAssertFalse(locate.contains("startDaemon"), "a look never starts Pointe")
+        for command in ["func addKey(", "func chooseSetup(", "func restartAsked("] {
+            let start = model.range(of: command)!.lowerBound
+            let body = String(model[start..<model.range(of: "\n    }\n", range: start..<model.endIndex)!.upperBound])
+            XCTAssertTrue(body.contains("restartingAround"), "\(command): a restart the person started here shows no stopped line")
+        }
+    }
+
+    /// Every build said 0.12.6: Settings and About name the build Pointe on this Mac runs ("0.12.6+gabc1234", from the
+    /// status's version and build), and the folder the app starts it from.
+    func testSettingsAndAboutNameTheRunningBuildAndItsFolder() throws {
+        XCTAssertEqual(AppModel.stateLine(.running, build: "0.12.6+gabc1234"), "Running, version 0.12.6+gabc1234")
+        XCTAssertEqual(AppModel.stateLine(.running, build: nil), "Running")
+        let home = URL(fileURLWithPath: "/Users/mira")
+        XCTAssertEqual(AppModel.pluginLine(root: URL(fileURLWithPath: "/Users/mira/.pointe/0.12.6"), version: "0.12.6", home: home),
+                       "version 0.12.6, in ~/.pointe/0.12.6")
+        XCTAssertEqual(AppModel.pluginLine(root: URL(fileURLWithPath: "/opt/pointe"), version: "0.12.6", home: home), "version 0.12.6, in /opt/pointe")
+        XCTAssertEqual(AppModel.shortPath(URL(fileURLWithPath: "/Users/mira/code/pointe"), home: home), "~/code/pointe", "the folder Pointe runs from")
+        let kit = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("../PointeKit/Sources/PointeUI").standardized
+        let call = try String(contentsOf: kit.appendingPathComponent("CallView.swift"), encoding: .utf8)
+        XCTAssertTrue(call.contains("AboutSheet(mac: status?.macBuild)"), "About names the Mac's build, as the header does")
+        let window = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/Panels.swift"), encoding: .utf8)
+        XCTAssertTrue(window.contains("MacSetupSheetView(sheet: sheet, version: model.session.daemonBuild)"), "the setup guide's About too")
+    }
+
+    /// A key, a setup or Restart restarts Pointe, and a restart ends a live call: the person is asked first ("This ends
+    /// the call. Continue?"), and only a Continue lets the command end it (--during-call). Cancel runs nothing.
+    func testAKeyASetupOrARestartEndsALiveCallOnlyWhenThePersonSaysSo() {
+        var asked = 0
+        XCTAssertEqual(AppModel.duringCall(callUp: false) { asked += 1; return true }, false, "no call: nothing to ask")
+        XCTAssertEqual(asked, 0)
+        XCTAssertEqual(AppModel.duringCall(callUp: true) { asked += 1; return true }, true)
+        XCTAssertEqual(asked, 1)
+        XCTAssertNil(AppModel.duringCall(callUp: true) { false }, "Cancel: nothing runs")
+        XCTAssertEqual(MacCopy.endsCall, "This ends the call. Continue?")
+    }
+
+    /// A setup switch said nothing while it ran, and a local one downloads its models for minutes.
+    func testASetupSwitchSaysWhatItIsDoing() {
+        XCTAssertEqual(AppModel.setupNote("local", restart: true), "Downloading the models Fully local runs on this Mac: this can take several minutes…")
+        XCTAssertEqual(AppModel.setupNote("two", restart: true), "Switching to Two keys: Pointe restarts on it…")
+        XCTAssertEqual(AppModel.setupNote("free", restart: false), "Saving Free start…")
+    }
+
+    /// A refused key's row says so, in the accent, and offers the call screen's own way out.
+    func testARefusedKeysRowSaysRefusedAndOffersFixTheKey() {
+        XCTAssertEqual(KeyRow.text(.refused), "Refused")
+        XCTAssertNotEqual(KeyRow.symbol(.refused), KeyRow.symbol(.inUse))
+        XCTAssertEqual(MacSession.fixKeyLabel, "Fix the key")
     }
 
     /// The setup guide's slash commands never wrap after their slash.
@@ -202,6 +296,47 @@ final class PointeMacTests: XCTestCase {
         XCTAssertEqual(BubbleRule.talkMode(pushToTalk: false, addressed: true, hold: true, shortcut: "⌥Space"), "Say “Pointe”",
                        "Only when I say Pointe: not Always on, as the window and the bubble said")
         XCTAssertNotEqual(BubbleRule.talkModeGlyph(pushToTalk: true), BubbleRule.talkModeGlyph(pushToTalk: false))
+    }
+
+    /// In Always on the talk key turns the microphone off and on: the bubble's line says so, with the key, where it said
+    /// "Always on" and the key's effect was a surprise (a press, words and a release left the microphone off).
+    func testInAlwaysOnTheBubbleSaysWhatTheTalkKeyDoes() {
+        XCTAssertEqual(BubbleRule.bubbleMode(pushToTalk: false, addressed: false, hold: true, shortcut: "⌃⌥Space"), "⌃⌥Space: mic on/off")
+        XCTAssertEqual(BubbleRule.bubbleMode(pushToTalk: false, addressed: false, hold: true, shortcut: nil), "Always on", "no key that works")
+        XCTAssertEqual(BubbleRule.bubbleMode(pushToTalk: false, addressed: true, hold: true, shortcut: "⌃⌥Space"), "Say “Pointe”")
+        XCTAssertEqual(BubbleRule.bubbleMode(pushToTalk: true, addressed: false, hold: true, shortcut: "⌃⌥Space"), "Hold ⌃⌥Space")
+    }
+
+    /// VoiceOver has one action and no held press. In Hold to talk the action was a press and its release at once, so
+    /// nothing was ever said: the first action now holds the button and the next lets go and sends. In Always on it is a
+    /// tap (the key's own up comes with it, or the press is left open), the microphone on or off.
+    func testVoiceOverCanTalkFromTheBubbleInEveryMode() {
+        XCTAssertEqual(BubbleRule.voiceOverSteps(off: true, pushToTalk: true, hold: true, talking: false), [.call])
+        XCTAssertEqual(BubbleRule.voiceOverSteps(off: false, pushToTalk: true, hold: true, talking: false), [.down], "the first action holds")
+        XCTAssertEqual(BubbleRule.voiceOverSteps(off: false, pushToTalk: true, hold: true, talking: true), [.up], "the next one sends")
+        XCTAssertEqual(BubbleRule.voiceOverSteps(off: false, pushToTalk: true, hold: false, talking: false), [.down], "Tap to talk: a tap")
+        XCTAssertEqual(BubbleRule.voiceOverSteps(off: false, pushToTalk: true, hold: false, talking: true), [.down])
+        for hold in [true, false] {
+            XCTAssertEqual(BubbleRule.voiceOverSteps(off: false, pushToTalk: false, hold: hold, talking: false), [.down, .up], "Always on: mic on/off")
+        }
+    }
+
+    /// The talk button sends one down per press and its up exactly once: from the gesture's end, or, when the bubble
+    /// went small mid-press and the button left the screen, from its leaving. The release never came then, and the
+    /// press stayed open.
+    func testABubblePressEndsOnceHoweverItEnds() throws {
+        var press = BubblePress()
+        XCTAssertTrue(press.press())
+        XCTAssertFalse(press.press(), "a drag's further changes are the same press")
+        XCTAssertTrue(press.release())
+        XCTAssertFalse(press.release(), "the button leaving after the release sends nothing")
+        XCTAssertFalse(press.release(), "no press: no release")
+        XCTAssertTrue(press.press())
+        XCTAssertTrue(press.release(), "the bubble went small mid-press: its leaving ends the press")
+        let bubble = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/Bubble.swift"), encoding: .utf8)
+        XCTAssertTrue(bubble.contains(".onDisappear(perform: letGo)"), "the talk button ends its press when it leaves the screen")
+        XCTAssertTrue(bubble.contains("@GestureState private var held"), "the press follows a GestureState, which ends however the gesture does")
     }
 
     /// Why a call did not start comes first; heard words keep their newest end; a session's name keeps its start, so

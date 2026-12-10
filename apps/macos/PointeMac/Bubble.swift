@@ -18,6 +18,25 @@ enum BubbleRule {
         return "\(hold ? "Hold" : "Tap") \(shortcut)"
     }
 
+    /// The bubble's talk line: in Always on, what the talk key does there ("⌃⌥Space: mic on/off", AlwaysOnKey); else the
+    /// talk mode. The window's microphone chip keeps the mode's name.
+    static func bubbleMode(pushToTalk: Bool, addressed: Bool, hold: Bool, shortcut: String?) -> String {
+        if !pushToTalk, !addressed, let shortcut { return AlwaysOnKey.hint(shortcut: shortcut) }
+        return talkMode(pushToTalk: pushToTalk, addressed: addressed, hold: hold, shortcut: shortcut)
+    }
+
+    enum TalkStep: Equatable { case call, down, up }
+
+    /// VoiceOver's one action on the talk button, which can hold nothing down: with no call it places one; in Hold to
+    /// talk the first action holds the button and the next lets go and sends (a press and its release at once sent
+    /// nothing); in Tap to talk it is a tap; in Always on a tap of the key, the microphone on or off.
+    static func voiceOverSteps(off: Bool, pushToTalk: Bool, hold: Bool, talking: Bool) -> [TalkStep] {
+        if off { return [.call] }
+        if !pushToTalk { return [.down, .up] }
+        if !hold { return [.down] }
+        return [talking ? .up : .down]
+    }
+
     static func talkModeGlyph(pushToTalk: Bool) -> String { pushToTalk ? "hand.tap" : "waveform" }
 
     /// "Skip ⌃⌥S": the key that skips what Pointe is saying, said the way the talk shortcut is. Nil with no working one.
@@ -110,6 +129,24 @@ enum BubbleRule {
     }
 }
 
+/// The bubble's talk button as presses sent: one down per press, and its up exactly once, from the gesture's end or, when
+/// the bubble went small mid-press and the button left the screen, from its leaving.
+struct BubblePress {
+    private(set) var down = false
+
+    /// True when this is a new press, to be sent.
+    mutating func press() -> Bool {
+        defer { down = true }
+        return !down
+    }
+
+    /// True when a press was sent and its release is now due.
+    mutating func release() -> Bool {
+        defer { down = false }
+        return down
+    }
+}
+
 /// The bubble's view host. The panel never becomes key and the app is usually not active, so AppKit hands a click to
 /// the view only if the view takes the first mouse; without this every click on the bubble was swallowed, Connect
 /// included.
@@ -144,7 +181,9 @@ final class BubbleHost<Content: View>: NSHostingView<Content> {
 /// other apps and never takes the keyboard from them.
 struct BubbleView: View {
     @Environment(AppModel.self) private var model
-    @State private var pressed = false
+    /// Down while the talk button is held: a GestureState goes back to false however the gesture ends.
+    @GestureState private var held = false
+    @State private var press = BubblePress()
 
     var body: some View {
         let small = model.bubbleSmall && !model.bubbleExpanded
@@ -196,7 +235,7 @@ struct BubbleView: View {
                 .help(detail.text)
                 .accessibilityLabel(detail.text)
                 .accessibilityIdentifier("bubble.detail")
-                let mode = BubbleRule.modeLine(talkMode: model.talkMode, speaking: session.speaking, skipHint: model.skipHint)
+                let mode = BubbleRule.modeLine(talkMode: model.bubbleMode, speaking: session.speaking, skipHint: model.skipHint)
                 HStack(spacing: 6) {
                     Label(mode.text, systemImage: mode.skip ? BubbleRule.skipGlyph : BubbleRule.talkModeGlyph(pushToTalk: session.pushToTalk))
                         .lineLimit(1)
@@ -287,24 +326,33 @@ struct BubbleView: View {
             .foregroundStyle(open ? PointeLook.onOrange : PointeLook.text)
             .background(open ? PointeLook.orange : PointeLook.raised, in: Circle())
             .contentShape(Circle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    guard !pressed else { return }
-                    pressed = true
-                    // Placing the call or dialling its link again: a press is not a hang-up (talkDown does nothing then).
-                    if off { Task { await model.toggleCall() } } else { session.talkDown() }
-                }
-                .onEnded { _ in
-                    pressed = false
-                    session.talkUp()
-                })
+            .gesture(DragGesture(minimumDistance: 0).updating($held) { _, state, _ in state = true })
+            .onChange(of: held) { _, now in now ? pressDown() : letGo() }
+            .onDisappear(perform: letGo)  // the bubble went small mid-press: the gesture's end never comes
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(off ? MacCopy.connect : ptt ? (open ? "Talking" : session.talkLabel) : (session.muted ? MicCopy.turnOn : MicCopy.turnOff))
+            .accessibilityHint(ptt && session.holdToTalk && open ? "Activate again to send" : "")
             .accessibilityAction {
-                if off { Task { await model.toggleCall() } } else { session.talkDown(); if session.holdToTalk { session.talkUp() } }
+                for step in BubbleRule.voiceOverSteps(off: off, pushToTalk: ptt, hold: session.holdToTalk, talking: open) {
+                    switch step {
+                    case .call: Task { await model.toggleCall() }
+                    case .down: session.talkDown()
+                    case .up: session.talkUp()
+                    }
+                }
             }
             .accessibilityIdentifier("bubble.talk")
+    }
+
+    /// Placing the call or dialling its link again: a press is not a hang-up (talkDown does nothing then).
+    private func pressDown() {
+        guard press.press() else { return }
+        if model.session.phase == .off { Task { await model.toggleCall() } } else { model.session.talkDown() }
+    }
+
+    private func letGo() {
+        if press.release() { model.session.talkUp() }
     }
 
     private func control(_ symbol: String, help: String, id: String, action: @escaping () -> Void) -> some View {

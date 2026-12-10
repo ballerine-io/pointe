@@ -57,7 +57,7 @@ def _local(path: str, port: int, state: Path, body: dict | None = None) -> dict 
             data=json.dumps(body).encode() if body is not None else None,
             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
                      skew.HEADER: skew.header("cli", _version())})
-        return json.loads(urllib.request.urlopen(request, timeout=5).read())
+        return json.loads(skew.local_open(request, timeout=5).read())  # never through a proxy
     except urllib.error.HTTPError as e:
         if e.code == skew.STATUS:  # the host running here is another version of Pointe: its sentence, not "not running"
             print(skew.sentence(e.code, e.read(1 << 16), port), file=sys.stderr)

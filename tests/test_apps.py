@@ -12,6 +12,7 @@ import json
 import os
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -316,6 +317,43 @@ def test_the_mac_app_is_built_without_get_task_allow(tmp_path, team):
     signature): any process of the user could then attach to Pointe.app and record under its microphone grant."""
     cmd = apps.mac_build_cmd(tmp_path, team, "io.example.pointe" if team else None)
     assert "CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO" in cmd
+
+
+def test_a_mac_build_from_a_checkout_names_its_commit_in_its_build_number(rig):
+    """Every build said 0.12.6: the release, main and any branch. The version stays; the build number carries the commit
+    ("<n>.dev.<sha7>"), which the app reads as the daemon's `build` says it (AppVersion.identity)."""
+    got = rig.run("mac", "--no-open", FAKE_IDENTITIES="find_identity_none.txt")
+    sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True).stdout.strip()
+    build = rig.builds()[0]
+    assert got.returncode == 0 and setting(build, "CURRENT_PROJECT_VERSION") == f"{apps.project_build_number()}.dev.{sha}"
+    assert setting(build, "MARKETING_VERSION") is None, "the version strings are compared by install.sh and the apps"
+
+
+@pytest.mark.parametrize("stamp, number", [("v0.12.6 abcdef1", None), ("v0.12.6-3-gabcdef1 abcdef1", "51.dev.abcdef1"),
+                                           ("$Format:%(describe:tags=true,match=v*) %h$", "51.dev")])
+def test_a_release_keeps_the_projects_build_number_and_an_untold_copy_says_dev(tmp_path, stamp, number):
+    (tmp_path / "pointe").mkdir()
+    (tmp_path / "pointe" / "BUILD").write_text(stamp + "\n")
+    project = tmp_path / "apps" / "macos" / "PointeMac.xcodeproj"
+    project.mkdir(parents=True)
+    (project / "project.pbxproj").write_text("\t\t\t\tCURRENT_PROJECT_VERSION = 51;\n")
+    assert apps.mac_build_number(tmp_path) == number
+
+
+def test_the_mac_build_script_passes_the_same_build_number(tmp_path):
+    """apps/macos/build.sh, a developer's own build, carries the commit as pointe apps mac does."""
+    copy = tmp_path / "apps" / "macos"
+    (copy / "PointeMac.xcodeproj").mkdir(parents=True)
+    shutil.copy(ROOT / "apps" / "macos" / "build.sh", copy / "build.sh")
+    shutil.copy(ROOT / "apps" / "macos" / "PointeMac.xcodeproj" / "project.pbxproj", copy / "PointeMac.xcodeproj")
+    shutil.copytree(ROOT / "pointe", tmp_path / "pointe", ignore=shutil.ignore_patterns("__pycache__", "*.html"))
+    (tmp_path / "rig").mkdir()
+    rig = Rig(tmp_path / "rig")
+    got = subprocess.run([str(copy / "build.sh")], env={**rig.env, "POINTE_TEAM_FILE": str(tmp_path / "none")}, capture_output=True,
+                         text=True, timeout=60)
+    assert got.returncode == 0, got.stderr
+    build = rig.builds()[0]
+    assert setting(build, "CURRENT_PROJECT_VERSION") == f"{apps.project_build_number()}.dev", "a copy with no history is +dev"
 
 
 def test_mac_falls_back_to_a_local_signature_when_the_team_cannot_sign(rig):

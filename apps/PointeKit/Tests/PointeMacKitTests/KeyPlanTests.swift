@@ -11,6 +11,20 @@ import Testing
         #expect(plan.line == "\(KeyCopy.noSetupHead)\(KeyCopy.allFilled) \(KeyCopy.othersOptional)")
     }
 
+    /// A saved key its vendor refused (vendors.refused, `refused.json`) read "In use" while the call could not hear: its row
+    /// says Refused, and with no setup chosen it gives way to another key that fills the role, as the daemon's pick does
+    /// (vendors.filled). A chosen setup still uses it: the row says why that setup fails.
+    @Test func aRefusedKeyIsSaidAndGivesWayAsTheDaemonDoes() {
+        let plan = KeyPlan(present: [.anthropic, .gemini, .soniox], refused: [.anthropic])
+        #expect(plan.state(.anthropic) == .refused && plan.state(.gemini) == .inUse && plan.state(.soniox) == .inUse)
+        #expect(plan.ready, "Gemini fills the brain, the reader and the checker")
+        let alone = KeyPlan(present: [.openai], refused: [.openai])
+        #expect(alone.state(.openai) == .refused && alone.empty.isEmpty, "a refused key still fills a role nothing else can")
+        let two = KeyPlan(present: [.anthropic, .soniox, .gemini], setup: SetupChoice.named("two"), refused: [.anthropic])
+        #expect(two.state(.anthropic) == .refused && two.state(.gemini) == .notUsed, "the setup does not use it")
+        #expect(KeyPlan(present: [.gemini]).state(.gemini) == .inUse, "nothing refused: as before")
+    }
+
     @Test func noKeyAsksForGemini() {
         let plan = KeyPlan(present: [])
         #expect(plan.fix == .gemini && !plan.ready && plan.state(.gemini) == .needed && plan.state(.anthropic) == .optional)

@@ -8,12 +8,14 @@ import Testing
 final class FakeRunner: CommandRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var log: [(URL, [String], [String: String]?)] = []
+    private var waits: [TimeInterval] = []
     var listening = "", children = "", script = CommandResult(status: 0, output: "http://127.0.0.1:7999\n")
 
     var ran: [(URL, [String], [String: String]?)] { lock.withLock { log } }
+    var timeouts: [TimeInterval] { lock.withLock { waits } }
 
     func run(_ executable: URL, _ arguments: [String], environment: [String: String]?, timeout: TimeInterval) async throws -> CommandResult {
-        lock.withLock { log.append((executable, arguments, environment)) }
+        lock.withLock { log.append((executable, arguments, environment)); waits.append(timeout) }
         switch executable.lastPathComponent {
         case "lsof": return CommandResult(status: listening.isEmpty ? 1 : 0, output: listening)
         case "pgrep": return CommandResult(status: children.isEmpty ? 1 : 0, output: children)
@@ -215,9 +217,111 @@ struct Sandbox {
         let runner = FakeRunner()
         runner.script = CommandResult(status: 0, output: "Saved your soniox key in the Keychain as soniox-api-key.\n")
         let said = try await box.locator(runner).addKey(.soniox, plugin: plugin)
-        #expect(said.hasPrefix("Saved your soniox key"))
+        #expect(said.ok && said.line.hasPrefix("Saved your soniox key"))
         #expect(runner.ran.last?.1 == ["key", "soniox"])
+        #expect(runner.timeouts.last ?? 0 >= 1800, "the key window waits for a person: it was killed at 300 s while the guide said five minutes")
     }
+
+    /// A key or a setup that failed said nothing (or a line from the wrong stream): its own reason, from stderr, comes
+    /// first, then the script's last line.
+    @Test func aKeyOrSetupThatFailsSaysWhy() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let plugin = try #require(PluginInstall(root: try box.plugin("src/pointe", version: "1.15.0")))
+        let runner = FakeRunner()
+        runner.script = CommandResult(status: 1, output: "Setup: Two keys. Pointe now uses Soniox and Anthropic.\nNot switched: Pointe keeps running as it was.\n",
+                                      errors: "ok   the ears\nfix  The Anthropic key was refused.\nNot restarted: Pointe keeps running as it was.\n")
+        let locator = box.locator(runner)
+        let setup = try await locator.chooseSetup("two", plugin: plugin, restart: true)
+        #expect(!setup.ok)
+        #expect(setup.line == "fix  The Anthropic key was refused.\nNot restarted: Pointe keeps running as it was.\nNot switched: Pointe keeps running as it was.")
+        runner.script = CommandResult(status: 2)
+        let failed = try await locator.addKey(.soniox, plugin: plugin)
+        #expect(!failed.ok && failed.line == "It stopped with exit status 2.", "nothing printed: the status at least")
+    }
+
+    /// `pointe setup <id> --restart`, one command, when Pointe runs: a restart it refuses puts the setup before back. A
+    /// live call ends only when the person said so (--during-call); a stopped Pointe gets the setup alone.
+    @Test func aSetupRestartsARunningPointeInOneCommandAndEndsACallOnlyWhenAsked() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let plugin = try #require(PluginInstall(root: try box.plugin("src/pointe", version: "1.15.0")))
+        let runner = FakeRunner()
+        runner.script = CommandResult(status: 0, output: "Pointe runs on Two keys now.\n")
+        let locator = box.locator(runner)
+        #expect(try await locator.chooseSetup("two", plugin: plugin, restart: true).line == "Pointe runs on Two keys now.")
+        #expect(runner.ran.last?.1 == ["setup", "two", "--restart"])
+        _ = try await locator.chooseSetup("two", plugin: plugin, restart: true, duringCall: true)
+        #expect(runner.ran.last?.1 == ["setup", "two", "--restart", "--during-call"])
+        _ = try await locator.chooseSetup("free", plugin: plugin, restart: false)
+        #expect(runner.ran.last?.1 == ["setup", "free"])
+        _ = try await locator.addKey(.gemini, plugin: plugin, duringCall: true)
+        #expect(runner.ran.last?.1 == ["key", "gemini", "--during-call"])
+    }
+
+    /// bin/pointe hands the local setups to `pointe local`, which takes neither flag: the restart is a command of its own
+    /// after it, as the page's switch does; a setup that failed restarts nothing.
+    @Test func aLocalSetupIsChosenThenRestartedInItsOwnCommand() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let plugin = try #require(PluginInstall(root: try box.plugin("src/pointe", version: "1.15.0")))
+        let runner = FakeRunner()
+        let locator = box.locator(runner)
+        _ = try await locator.chooseSetup("local", plugin: plugin, restart: true, duringCall: true)
+        #expect(runner.ran.suffix(2).map(\.1) == [["setup", "local"], ["restart", "--during-call"]])
+        runner.script = CommandResult(status: 1, errors: "The text model needs 32 GB.\n")
+        let failed = try await locator.chooseSetup("voice-local", plugin: plugin, restart: true)
+        #expect(!failed.ok && runner.ran.last?.1 == ["setup", "voice-local"])
+    }
+
+    /// Settings' Restart is `pointe restart`: it keeps a Pointe that could not start again running, says why, and ends a
+    /// live call (any machine's: the page's, a phone's) only with --during-call, which the person said yes to.
+    @Test func restartIsPointeRestartAndEndsACallOnlyWhenAsked() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let plugin = try #require(PluginInstall(root: try box.plugin("src/pointe", version: "1.15.0")))
+        let runner = FakeRunner()
+        runner.script = CommandResult(status: 3, errors: "A call from the iPhone is live: restarting Pointe now would end it.\n")
+        let refused = try await box.locator(runner).restart(plugin)
+        #expect(!refused.ok && refused.line.hasPrefix("A call from the iPhone is live"))
+        #expect(runner.ran.last?.1 == ["restart"])
+        _ = try await box.locator(runner).restart(plugin, duringCall: true)
+        #expect(runner.ran.last?.1 == ["restart", "--during-call"])
+    }
+
+    /// The keys a vendor refused, as the daemon remembers them in its state folder (vendors.REFUSED_FILE): the vendor and
+    /// a time, no key material. An unknown vendor or a broken file is nothing refused.
+    @Test func theRefusedKeysAreReadFromTheStateFolder() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let locator = box.locator(FakeRunner())
+        #expect(locator.refusedKeys().isEmpty)
+        try box.write(#"{"anthropic": 1765000000.5, "nobody": 1, "soniox": "yesterday"}"#, to: ".claude-voice/refused.json")
+        #expect(locator.refusedKeys() == [.anthropic])
+        try box.write("not json", to: ".claude-voice/refused.json")
+        #expect(locator.refusedKeys().isEmpty)
+    }
+
+    /// Open the page failed in silence. It says the script's reason, and the script's python3 is the install's own: the
+    /// Mac's /usr/bin/python3, on a Mac without the developer tools, asks to install them instead of running.
+    @Test func openingThePageSaysWhyItFailedAndRunsOnPointesOwnPython() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let root = try box.plugin("src/pointe", version: "1.15.0")
+        try box.write("#!/bin/sh\n", to: "src/pointe/.venv/bin/python3")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.appendingPathComponent(".venv/bin/python3").path)
+        let plugin = try #require(PluginInstall(root: root))
+        let runner = FakeRunner()
+        runner.script = CommandResult(status: 1, errors: "voice-open: no browser opener found; open the page by hand\n")
+        let got = try await box.locator(runner, environment: ["PATH": "/usr/bin:/bin", "HOME": box.home.path]).openPage(plugin)
+        #expect(!got.ok && got.line == "voice-open: no browser opener found; open the page by hand")
+        #expect(runner.ran.last?.2?["PATH"]?.hasPrefix(root.appendingPathComponent(".venv/bin").path + ":") == true)
+    }
+
+    /// The folder the running Pointe started from, as bin/voice-daemon records it (`daemon.root`, which pointe doctor reads
+    /// too): a checkout can run while the app would start the installed copy.
+    @Test func theRunningCopysFolderIsRead() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let locator = box.locator(FakeRunner())
+        #expect(locator.runningRoot() == nil)
+        try box.write("/Users/mira/code/pointe\n", to: ".claude-voice/daemon.root")
+        #expect(locator.runningRoot()?.path == "/Users/mira/code/pointe")
+    }
+
 
     /// Every script of the plugin goes through the runner, which starts it disclaimed (CommandRunnerTests).
     @Test func openingThePageRunsThePluginsOwnScriptThroughTheRunner() async throws {

@@ -112,16 +112,19 @@ newest() {  # the copy a start hands over to. Beside a standalone install, a plu
 }
 
 advise() {
-  local newest market version root
+  local newest market version root add
   newest="$(list | awk -F '\t' 'NR == 1 { print $2 }')"
+  # Beside a standalone install, the current plugin comes from the install (bin/pointe-claude-plugin add: the version
+  # installed, checked as the install was), not from GitHub
+  add="$(list | awk -F '\t' '$1 == "standalone" { print $3 "/bin/pointe-claude-plugin add"; exit }')"
   stale | while IFS=$'\t' read -r market version root; do
     echo "An older Pointe plugin for Claude Code is installed: $version, from the marketplace \"$market\" ($root)."
     echo "  Its /pointe:voice and hooks run in your Claude Code sessions and do not work with Pointe $newest."
     if [ "$market" = pointe ]; then
-      echo "  Update it:  claude plugin marketplace update pointe && claude plugin update pointe@pointe"
+      echo "  Update it:  ${add:-claude plugin marketplace update pointe && claude plugin update pointe@pointe}"
     else
       echo "  Remove it:  claude plugin uninstall pointe@$market"
-      echo "  Then, for /pointe:voice, the current plugin:  claude plugin marketplace add https://github.com/ballerine-io/pointe.git && claude plugin install pointe@pointe"
+      echo "  Then, for /pointe:voice, the current plugin:  ${add:-claude plugin marketplace add https://github.com/ballerine-io/pointe.git && claude plugin install pointe@pointe}"
       echo "  (claude plugin marketplace remove $market too, if Pointe was the only plugin you took from it.)"
     fi
     echo "  Restart your Claude Code sessions after it."
