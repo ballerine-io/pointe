@@ -146,7 +146,7 @@ def test_the_key_check_at_start_stops_the_tab_from_opening_on_a_refused_key(d, m
     monkeypatch.setattr(keys, "check", lambda vendor, secret=None: (False, d.vendors.refused_help(vendor)))
     assert doctor.preflight() == 1
     out = capsys.readouterr().out
-    assert "The gemini key was refused" in out and "pointe key gemini" in out
+    assert "The Gemini key was refused" in out and "pointe key gemini" in out
     monkeypatch.setattr(keys, "check", lambda vendor, secret=None: (None, "could not be checked: no connection"))
     assert doctor.preflight() == 0, "offline is not refused: the call may still work"
 
