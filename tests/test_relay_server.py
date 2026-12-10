@@ -548,7 +548,7 @@ def test_a_name_for_another_hubs_channel_never_reaches_the_one_hub_that_is_onlin
 
 def test_one_address_cannot_hold_every_device_slot_of_a_hub(tmp_path):
     limits = rs.Limits()
-    assert limits.per_source * 2 <= limits.clients_per_channel
+    assert limits.per_source * 2 <= limits.clients_per_channel and limits.per_source >= 16
 
 
 def test_the_hubs_own_address_is_not_held_to_a_strangers_limits(tmp_path):
@@ -606,3 +606,23 @@ def test_the_limiter_forgets_addresses_that_have_been_quiet(tmp_path):
     clock[0] += 3600
     relay._forget_quiet()
     assert relay._buckets == {}
+
+
+def test_the_hubs_own_address_has_a_cap_of_its_own_not_none(tmp_path):
+    """Strangers can share the hub's address (a carrier NAT, an office): it gets room for every device's dial back,
+    and no more."""
+    async def go():
+        relay = await rs.Relay(rs.Identity(tmp_path / "relay"), rs.Limits(**FAST), host="127.0.0.1", port=0).start()
+        try:
+            relay.channels["c" * 26] = rs._Channel("c" * 26, b"k" * 32, None, "198.51.100.7")
+            relay._per_source["198.51.100.7"] = relay.limits.clients_per_channel + rs.HUB_SPARE - 1
+            assert relay._admit_source("198.51.100.7")
+            relay._per_source["198.51.100.7"] += 1
+            assert not relay._admit_source("198.51.100.7")
+            admitted = sum(relay._admit_source("198.51.100.8") for _ in range(5000))
+            assert admitted <= relay.limits.new_per_minute
+        finally:
+            relay.channels.clear()
+            await relay.stop()
+
+    run(go())

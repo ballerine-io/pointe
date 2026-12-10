@@ -497,3 +497,7 @@ def test_who_waits_for_allow_is_shown_on_this_machine_only(d, monkeypatch):
     assert client.get("/voice/status", headers=headers).json()["link_waiting"] == waiting, "the Mac's own app and page"
     monkeypatch.setattr(remote, "TLS_PORT", 7860)  # the same request, now from a phone over the TLS listener
     assert client.get("/voice/status", headers=headers).json()["link_waiting"] == []
+
+
+def test_relay_clients_can_hold_at_most_half_the_machines_waiting_room():
+    assert hub_nodes.MAX_WAITING_THROUGH_DOOR * 2 <= hub_nodes.MAX_WAITING

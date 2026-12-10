@@ -119,7 +119,7 @@ connections).
 | A joined connection with no bytes either way | closed after 5 minutes (a call sends something every 2 seconds) |
 | Each direction of each connection | 2 Mbit/s (a call needs about 160 kbit/s) |
 | Devices per hub | 64 |
-| Connections from one address at once | 16 (not counted for the hub's own address) |
+| Connections from one address at once | 24 (the hub's own address: 72, for its dials back) |
 | New connections from one address | 240 a minute |
 | Hubs on one relay | 256 |
 | The hub's link | a ping every 20 seconds; dropped after 60 seconds without an answer |

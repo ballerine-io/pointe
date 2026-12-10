@@ -45,6 +45,7 @@ ALPN = "pointe-relay/1"
 LINE_VERSION = 1  # the `pointe://relay?v=` line's format
 MAX_LINE = 4096  # a control frame
 MAX_HELLO = 1 << 16  # a ClientHello, across records
+HUB_SPARE = 8  # a hub's own address: its control link and the dials back for its clients, plus these
 _CHANNEL = re.compile(r"[a-z2-7]{26}")  # channel_id's shape
 REGISTER = b"pointe-relay register\n"  # what each signature and the admission HMAC cover, before the nonce
 ATTACH = b"pointe-relay attach\n"
@@ -63,7 +64,7 @@ class Limits:
     dead_secs: float = 60.0  # a control link with no answer this long is dropped, with the clients still waiting on it
     clients_per_channel: int = 64
     connections: int = 1024  # every socket this relay holds
-    per_source: int = 16  # sockets from one address at once: well under a hub's share, so one address cannot fill it
+    per_source: int = 24  # sockets from one address at once (a household's devices): under half a hub's share
     new_per_minute: int = 240  # new connections from one address
     channels: int = 256
     bytes_per_sec: int = 2_000_000 // 8  # each direction of each stream
@@ -332,24 +333,25 @@ class Relay:
     # ---- admission of a socket ----
 
     def _admit_source(self, address: str) -> bool:
-        """A new socket from `address`: within the relay's whole limit, and a stranger's share. The address of a hub
-        registered here dials back once per client and is held only to the whole limit: strangers who share it (a NAT,
-        or anyone flooding the hub's clients) must not use up the hub's own connections."""
+        """A new socket from `address`: within the relay's whole limit, and its address's share. A hub dials back once
+        per client, so the address of a hub registered here gets room for all of them (and four times the rate); not
+        unlimited, since strangers can share it (a carrier NAT, an office)."""
         lim = self.limits
         if self.open >= lim.connections:
             return False
-        if any(c.address == address for c in self.channels.values()):
-            return True
-        if self._per_source.get(address, 0) >= lim.per_source:
+        hub = any(c.address == address for c in self.channels.values())
+        if self._per_source.get(address, 0) >= (lim.clients_per_channel + HUB_SPARE if hub else lim.per_source):
             return False
         now = self._clock()
-        rate = lim.new_per_minute / 60.0
-        tokens, then = self._buckets.get(address, (float(lim.new_per_minute), now))
-        tokens = min(float(lim.new_per_minute), tokens + (now - then) * rate)
+        most = float(lim.new_per_minute * (4 if hub else 1))
+        rate = most / 60.0
+        key = f"hub {address}" if hub else address  # a bucket of its own: not the one it had as a stranger
+        tokens, then = self._buckets.get(key, (most, now))
+        tokens = min(most, tokens + (now - then) * rate)
         if tokens < 1:
-            self._buckets[address] = (tokens, now)
+            self._buckets[key] = (tokens, now)
             return False
-        self._buckets[address] = (tokens - 1, now)
+        self._buckets[key] = (tokens - 1, now)
         if len(self._buckets) > 65536:
             self._forget_quiet()
         return True

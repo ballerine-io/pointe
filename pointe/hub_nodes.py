@@ -54,7 +54,7 @@ MAX_WAITING = 32
 # Through the door every machine arrives from the hub's own loopback (the relay link), so one address is everyone:
 # they share a larger allowance of their own, and the relay bounds each real address (relay_server.Limits.per_source).
 DOOR = "the relay"
-MAX_WAITING_THROUGH_DOOR = 24
+MAX_WAITING_THROUGH_DOOR = 16  # half the room: strangers through the relay leave the rest to direct routes
 REFUSED_LOG_SECS = 60.0  # a refused link is logged once per address in this: refusing takes no secret, so no bound
 STALE_PROBE_SECS = 3.0  # a new connection with a key already linked: the old link must answer a ping within this
 MAX_MIRROR_BYTES_PER_NODE = 4 << 30  # every mirror of one node together; past it, entries are counted, not written
