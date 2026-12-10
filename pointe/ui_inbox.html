@@ -521,10 +521,14 @@
   async function inboxFetchDone() {
     if (inboxDoneBusy) return;
     inboxDoneBusy = true; inboxDoneAt = monoMs();
+    const since = inboxSince;
     try {
-      const r = await fetch('/voice/inbox?since=' + encodeURIComponent(inboxSince));
-      if (r.ok) { inboxDone = await r.json(); render(); }
+      const r = await fetch('/voice/inbox?since=' + encodeURIComponent(since));
+      const got = r.ok ? await r.json() : null;
+      if (got && since === inboxSince) { inboxDone = got; render(); }
     } catch (e) {} finally { inboxDoneBusy = false; }
+    // The tab was left and come back to, or Clear pressed, while this ask was out: its answer counts from the old time.
+    if (since !== inboxSince) inboxFetchDone();
   }
 
   async function inboxAnswer(item, decision) {
