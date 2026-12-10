@@ -10,7 +10,7 @@ SIGN=(CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=)
 TEAM_FILE="${POINTE_TEAM_FILE:-../ios/.team}"
 if [ -s "$TEAM_FILE" ]; then SIGN=(DEVELOPMENT_TEAM="$(tr -d '[:space:]' < "$TEAM_FILE")" "CODE_SIGN_IDENTITY=Apple Development" -allowProvisioningUpdates); fi
 # The build number names the commit ("<n>.dev.<sha7>"), as pointe apps mac does; the version strings stay (apps.py).
-NUMBER="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import apps; print(apps.mac_build_number() or "")' ../../pointe)"
+NUMBER="$(python3 -I ../../pointe/apps.py build-number)"
 BUILD=(); [ -n "$NUMBER" ] && BUILD=("CURRENT_PROJECT_VERSION=$NUMBER")
 xcodebuild build -project PointeMac.xcodeproj -scheme PointeMac -configuration Debug -derivedDataPath build/dd \
   -destination 'platform=macOS,arch=arm64' "${SIGN[@]}" ${BUILD[@]+"${BUILD[@]}"} -quiet

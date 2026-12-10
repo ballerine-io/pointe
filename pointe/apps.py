@@ -881,6 +881,9 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if (sys.argv[1:] if argv is None else argv) == ["build-number"]:  # apps/macos/build.sh: this copy's, empty on a release
+        print(mac_build_number() or "")
+        return 0
     p = parser()
     args = p.parse_args(argv)
     if not args.command:
