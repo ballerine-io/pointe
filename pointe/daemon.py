@@ -14634,7 +14634,9 @@ def _call_failed(error: BaseException) -> str:
             vendors.note_refused(vendor)  # the next start passes over it, as a refusal heard on the call is
         why = (f"the {vendors.NAMES[vendor]} key was refused (pointe key {vendor})" if vendor else
                "a model key was refused (pointe doctor says which)")
-    elif isinstance(error, (ConnectionError, TimeoutError, socket.gaierror)):
+    elif isinstance(error, (ConnectionError, TimeoutError, aiohttp.ClientConnectionError)) or (
+            isinstance(error, OSError) and getattr(error, "filename", None) is None  # a socket's, not a file's
+            and not isinstance(error, (FileNotFoundError, PermissionError, IsADirectoryError, NotADirectoryError))):
         why = "a vendor could not be reached: check this computer's network"
     else:  # Python's own text can hold a path or a vendor's echo of the request: the log keeps it, the screen does not
         why = "an error in Pointe ended it (pointe log shows it)"
