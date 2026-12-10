@@ -293,8 +293,19 @@ public struct DaemonLocator: Sendable {
     /// config.json never disagree. `duringCall`: the person said a live call may end. The local setups download their
     /// models first, so this can take minutes.
     public func chooseSetup(_ id: String, plugin: PluginInstall, restart: Bool, duringCall: Bool = false) async throws -> (ok: Bool, line: String) {
-        let arguments = ["setup", id] + (restart ? ["--restart"] : []) + (duringCall ? ["--during-call"] : [])
+        // bin/pointe hands the local setups to `pointe local`, which takes neither flag: their restart is its own command.
+        let local = SetupChoice.named(id)?.local.isEmpty == false
+        let arguments = ["setup", id] + (restart && !local ? ["--restart"] + (duringCall ? ["--during-call"] : []) : [])
         let result = try await runner.run(plugin.cli, arguments, environment: scriptEnvironment(), timeout: 1200)
+        guard result.status == 0, restart, local else { return (result.status == 0, Self.said(result, 2)) }
+        return try await self.restart(plugin, duringCall: duringCall)
+    }
+
+    /// `pointe restart`: Pointe stopped and started again on the current keys, setup and code, only once the new start
+    /// can talk; a live call (any machine's) ends only with `duringCall`, which the person said yes to. Returns whether it
+    /// restarted, and why not.
+    public func restart(_ plugin: PluginInstall, duringCall: Bool = false) async throws -> (ok: Bool, line: String) {
+        let result = try await runner.run(plugin.cli, ["restart"] + (duringCall ? ["--during-call"] : []), environment: scriptEnvironment(), timeout: 1200)
         return (result.status == 0, Self.said(result, 2))
     }
 
@@ -331,10 +342,6 @@ public struct DaemonLocator: Sendable {
         return path.isEmpty ? nil : URL(fileURLWithPath: path)
     }
 
-    /// pointe stop wrote `stop.requested` (bin/voice-daemon) and no start has removed it: Pointe is down on purpose.
-    public func stoppedOnPurpose() -> Bool {
-        FileManager.default.fileExists(atPath: paths.stateDir.appendingPathComponent("stop.requested").path)
-    }
 
     /// The saved keys their vendor refused, as the daemon remembers them (vendors.REFUSED_FILE: the vendor and a time, no
     /// key material) until a new key is saved or a check finds it works.

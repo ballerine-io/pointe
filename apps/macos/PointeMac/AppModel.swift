@@ -132,10 +132,6 @@ final class AppModel {
 
     /// Pointe answered in this launch: from then on a stop keeps the call screen, with `stoppedLine` over it.
     private(set) var ran = false
-    /// When the app last started a Pointe that had stopped by itself: one that stops again soon is said, not restarted.
-    @ObservationIgnored private var startedAgainAt: Date?
-    /// The Pointe that is down was stopped with pointe stop.
-    private(set) var stoppedOnPurpose = false
 
     /// The call screen shows: Pointe runs on this Mac (or is being restarted from here, or stopped after it ran in this
     /// launch), or a demo is on. Otherwise the window is the setup guide. A restart that swapped in the whole checklist
@@ -151,29 +147,20 @@ final class AppModel {
         return daemon == .running || demo || live || (restarting && down) || (ran && down)
     }
 
-    enum AfterStop: Equatable { case none, startAgain, say }
-
-    /// Pointe that ran in this launch is down: started again when it stopped by itself, once a minute at most (one that
-    /// stops again is said, with Start and Show log); one stopped with pointe stop stays down.
-    static func afterStop(ran: Bool, onPurpose: Bool, startedAgainAt: Date?, now: Date) -> AfterStop {
-        guard ran else { return .none }
-        if onPurpose { return .say }
-        if let at = startedAgainAt, now.timeIntervalSince(at) < 60 { return .say }
-        return .startAgain
-    }
-
-    /// The line over the call screen while Pointe that ran in this launch is down; nil while it runs.
-    static func stoppedLine(_ phase: DaemonPhase, onPurpose: Bool) -> String? {
+    /// The line over the call screen while Pointe that ran in this launch is down; nil while it runs. The app starts nothing
+    /// by itself: it cannot tell a crash from pointe stop, a restart or an update in a terminal, and Keep Pointe running
+    /// (launchd) starts a crashed one again.
+    static func stoppedLine(_ phase: DaemonPhase) -> String? {
         switch phase {
         case .running, .noPlugin, .node, .squatter: nil
-        case .starting, .checking: MacCopy.startingAgain
-        case .stopped: onPurpose ? MacCopy.stoppedOnPurpose : MacCopy.stoppedAgain
+        case .starting, .checking: MacCopy.starting
+        case .stopped: MacCopy.stopped
         case .failed(let why): "Pointe did not start: \(why)"
         }
     }
 
     /// Over the call screen: what became of Pointe after it ran here, while it is down and not being restarted from here.
-    var stoppedNote: String? { ran && !restarting ? Self.stoppedLine(daemon, onPurpose: stoppedOnPurpose) : nil }
+    var stoppedNote: String? { ran && !restarting ? Self.stoppedLine(daemon) : nil }
 
     /// The daemon's log in Console (`daemon.log` in the state folder): why a start failed or Pointe stopped.
     func showLog() {
@@ -288,9 +275,9 @@ final class AppModel {
         guard daemon != .starting else { return }
         do {
             box.set(try await locator.endpoint())
+            if daemon != .running { refusedKeys = locator.refusedKeys() }  // a key fixed meanwhile is no longer said refused
             set(.running)
             ran = true
-            stoppedOnPurpose = false
         } catch LocatorError.node {
             box.set(nil); set(.node)
         } catch LocatorError.squatter {
@@ -299,12 +286,6 @@ final class AppModel {
             box.set(nil)
             if case .failed = daemon { return }  // keep the reason on screen until the next try
             set(plugin == nil ? .noPlugin : .stopped)
-            guard daemon == .stopped, !restarting else { return }
-            stoppedOnPurpose = locator.stoppedOnPurpose()
-            if Self.afterStop(ran: ran, onPurpose: stoppedOnPurpose, startedAgainAt: startedAgainAt, now: Date()) == .startAgain {
-                startedAgainAt = Date()
-                Task { await startDaemon() }
-            }
         }
     }
 
@@ -572,10 +553,9 @@ final class AppModel {
         guard let duringCall = askToEndCall() else { return }
         keyNote = "Paste the key in the window that opened. Pointe checks it, saves it and \(daemon == .running ? "restarts" : "starts")."
         // `pointe key` checks the key with one tiny call, asks again when it is refused, and restarts a running Pointe on it.
-        do {
-            keyNote = try await locator.addKey(vendor, plugin: plugin, duringCall: duringCall).line
-        } catch {
-            keyNote = "The key window did not open: \(error.localizedDescription)"
+        keyNote = await restartingAround {
+            do { return try await locator.addKey(vendor, plugin: plugin, duringCall: duringCall).line }
+            catch { return "The key window did not open: \(error.localizedDescription)" }
         }
         await keysChanged()
     }
@@ -603,10 +583,9 @@ final class AppModel {
         guard let duringCall = restart ? askToEndCall() : false else { return }
         setupBusy = true
         keyNote = Self.setupNote(id, restart: restart)
-        do {
-            keyNote = try await locator.chooseSetup(id, plugin: plugin, restart: restart, duringCall: duringCall).line
-        } catch {
-            keyNote = "The setup could not be saved: \(error.localizedDescription)"
+        keyNote = await restartingAround {
+            do { return try await locator.chooseSetup(id, plugin: plugin, restart: restart, duringCall: duringCall).line }
+            catch { return "The setup could not be saved: \(error.localizedDescription)" }
         }
         setupBusy = false
         setupID = locator.chosenSetup()
@@ -641,10 +620,28 @@ final class AppModel {
         }
     }
 
-    /// Settings' Restart: a live call ends only once the person said so.
+    /// Why Settings' Restart did not restart (pointe restart's own words); nil after one that did.
+    private(set) var restartNote: String?
+
+    /// Settings' Restart: `pointe restart`, which keeps a Pointe that could not start again running and says why. A live
+    /// call ends only once the person said so; one this app cannot see (another machine's screen is up) the command
+    /// refuses to end, in its own words.
     func restartAsked() async {
-        guard askToEndCall() != nil else { return }
-        await restartDaemon()
+        guard let plugin, daemon != .starting, let duringCall = askToEndCall() else { return }
+        if duringCall { session.hangUp() }
+        restartNote = nil
+        let said = await restartingAround { try? await self.locator.restart(plugin, duringCall: duringCall) }
+        restartNote = said.map { $0.ok ? nil : $0.line } ?? "pointe restart did not run."
+        await locate()
+        await session.refresh()
+    }
+
+    /// While a command the person started here restarts Pointe: the call screen stays, with no "Pointe stopped" line.
+    private func restartingAround<T>(_ work: () async -> T) async -> T {
+        let was = restarting
+        restarting = daemon == .running || was
+        defer { restarting = was }
+        return await work()
     }
 
     // MARK: where a new session may start

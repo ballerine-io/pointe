@@ -58,9 +58,7 @@ public enum MacCopy {
     public static let node = "This Mac is a machine on another Mac's voice: the call is there. Open Pointe on that Mac, or use the phone app."
     public static let noPlugin = "Pointe is not installed on this Mac yet."
     /// Pointe on this Mac stopped while the app had it running: the call screen stays, with this line over it.
-    public static let startingAgain = "Pointe stopped. Starting again…"
-    public static let stoppedAgain = "Pointe stopped again. Show log says why; Start tries once more."
-    public static let stoppedOnPurpose = "Pointe was stopped (pointe stop). Start it here when you want it."
+    public static let stopped = "Pointe stopped. Start starts it again; Show log says why it stopped."
     public static let showLog = "Show log"
     public static let pageNotOpened = "The page did not open."
     /// The call's link to Pointe on this Mac stayed down: the call ends and the microphone is off.

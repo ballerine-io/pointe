@@ -49,7 +49,9 @@ final class SettingsUITests: XCTestCase {
     /// The picker's choices mark the one it holds.
     private func holds(_ app: XCUIApplication, _ setting: String, _ option: String) -> Bool {
         let choice = item(app, option)
-        let chosen = open(app, setting, showing: choice) && choice.isSelected
+        let opened = open(app, setting, showing: choice)
+        XCTAssertTrue(opened, "\(setting) shows its choices")  // a picker that never opened holds nothing either way
+        let chosen = opened && choice.isSelected
         app.navigationBars["Settings"].staticTexts["Settings"].tap()  // a tap outside the choices closes them, choosing nothing
         _ = choice.waitForNonExistence(timeout: 3)
         closeSettings(app)

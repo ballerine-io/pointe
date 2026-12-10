@@ -257,6 +257,34 @@ struct Sandbox {
         #expect(runner.ran.last?.1 == ["key", "gemini", "--during-call"])
     }
 
+    /// bin/pointe hands the local setups to `pointe local`, which takes neither flag: the restart is a command of its own
+    /// after it, as the page's switch does; a setup that failed restarts nothing.
+    @Test func aLocalSetupIsChosenThenRestartedInItsOwnCommand() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let plugin = try #require(PluginInstall(root: try box.plugin("src/pointe", version: "1.15.0")))
+        let runner = FakeRunner()
+        let locator = box.locator(runner)
+        _ = try await locator.chooseSetup("local", plugin: plugin, restart: true, duringCall: true)
+        #expect(runner.ran.suffix(2).map(\.1) == [["setup", "local"], ["restart", "--during-call"]])
+        runner.script = CommandResult(status: 1, errors: "The text model needs 32 GB.\n")
+        let failed = try await locator.chooseSetup("voice-local", plugin: plugin, restart: true)
+        #expect(!failed.ok && runner.ran.last?.1 == ["setup", "voice-local"])
+    }
+
+    /// Settings' Restart is `pointe restart`: it keeps a Pointe that could not start again running, says why, and ends a
+    /// live call (any machine's: the page's, a phone's) only with --during-call, which the person said yes to.
+    @Test func restartIsPointeRestartAndEndsACallOnlyWhenAsked() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let plugin = try #require(PluginInstall(root: try box.plugin("src/pointe", version: "1.15.0")))
+        let runner = FakeRunner()
+        runner.script = CommandResult(status: 3, errors: "A call from the iPhone is live: restarting Pointe now would end it.\n")
+        let refused = try await box.locator(runner).restart(plugin)
+        #expect(!refused.ok && refused.line.hasPrefix("A call from the iPhone is live"))
+        #expect(runner.ran.last?.1 == ["restart"])
+        _ = try await box.locator(runner).restart(plugin, duringCall: true)
+        #expect(runner.ran.last?.1 == ["restart", "--during-call"])
+    }
+
     /// The keys a vendor refused, as the daemon remembers them in its state folder (vendors.REFUSED_FILE): the vendor and
     /// a time, no key material. An unknown vendor or a broken file is nothing refused.
     @Test func theRefusedKeysAreReadFromTheStateFolder() async throws {
@@ -294,15 +322,6 @@ struct Sandbox {
         #expect(locator.runningRoot()?.path == "/Users/mira/code/pointe")
     }
 
-    /// pointe stop writes stop.requested before it stops Pointe, and a start removes it: a Pointe gone without it stopped
-    /// by itself, and the app may start it again.
-    @Test func aStopOnPurposeIsToldFromACrash() async throws {
-        let box = try Sandbox(); defer { box.remove() }
-        let locator = box.locator(FakeRunner())
-        #expect(!locator.stoppedOnPurpose())
-        try box.write("", to: ".claude-voice/stop.requested")
-        #expect(locator.stoppedOnPurpose())
-    }
 
     /// Every script of the plugin goes through the runner, which starts it disclaimed (CommandRunnerTests).
     @Test func openingThePageRunsThePluginsOwnScriptThroughTheRunner() async throws {

@@ -53,6 +53,10 @@ struct MacSettingsSections: View {
         Section {
             LabeledContent("State") { Text(model.daemonLine).multilineTextAlignment(.trailing).textSelection(.enabled) }
                 .accessibilityIdentifier("settings.daemon")
+            if let note = model.restartNote {
+                Text(note).font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent).textSelection(.enabled)
+                    .accessibilityIdentifier("settings.restartNote")
+            }
             LabeledContent("This app", value: model.appVersion)
             LabeledContent("Plugin") {
                 Text(model.plugin.map { AppModel.pluginLine(root: $0.root, version: $0.version) } ?? "not found")
@@ -80,7 +84,7 @@ struct MacSettingsSections: View {
         } header: {
             Text("Pointe on this Mac")
         } footer: {
-            Text("Restart ends the call and starts Pointe again on the plugin's current code, as /pointe:stop and /pointe:voice do.")
+            Text("Restart starts Pointe again on the plugin's current code, as pointe restart does: a call that is up ends only after you say so, and a Pointe whose new start could not talk keeps running and says why.")
         }
 
         Section {

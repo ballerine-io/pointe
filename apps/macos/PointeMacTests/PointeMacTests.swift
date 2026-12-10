@@ -165,21 +165,23 @@ final class PointeMacTests: XCTestCase {
         }
     }
 
-    /// Pointe stopped by itself (no stop.requested, which pointe stop writes) is started again, once: one that stops again
-    /// within a minute is said, with Start and Show log, not started over and over. One stopped on purpose stays stopped.
-    func testAPointeThatStoppedByItselfIsStartedAgainOnceAndSaid() {
-        let now = Date()
-        XCTAssertEqual(AppModel.afterStop(ran: true, onPurpose: false, startedAgainAt: nil, now: now), .startAgain)
-        XCTAssertEqual(AppModel.afterStop(ran: true, onPurpose: false, startedAgainAt: now.addingTimeInterval(-30), now: now), .say)
-        XCTAssertEqual(AppModel.afterStop(ran: true, onPurpose: false, startedAgainAt: now.addingTimeInterval(-90), now: now), .startAgain)
-        XCTAssertEqual(AppModel.afterStop(ran: true, onPurpose: true, startedAgainAt: nil, now: now), .say, "pointe stop: it stays stopped")
-        XCTAssertEqual(AppModel.afterStop(ran: false, onPurpose: false, startedAgainAt: nil, now: now), .none, "never ran here: the guide")
-        XCTAssertEqual(AppModel.stoppedLine(.starting, onPurpose: false), MacCopy.startingAgain)
-        XCTAssertEqual(AppModel.stoppedLine(.stopped, onPurpose: false), MacCopy.stoppedAgain)
-        XCTAssertEqual(AppModel.stoppedLine(.stopped, onPurpose: true), MacCopy.stoppedOnPurpose)
-        XCTAssertEqual(AppModel.stoppedLine(.failed("uv is missing."), onPurpose: false), "Pointe did not start: uv is missing.")
-        XCTAssertNil(AppModel.stoppedLine(.running, onPurpose: false))
-        XCTAssertEqual(MacCopy.startingAgain, "Pointe stopped. Starting again…")
+    /// Pointe that ran in this launch and is down: the line over the call screen says so, with Start and Show log. The app
+    /// starts nothing by itself: it cannot tell a crash from pointe stop, a restart or an update in a terminal (launchd's
+    /// Keep Pointe running starts a crashed one again), and one it started on its own would undo the person's stop.
+    func testAPointeThatStoppedIsSaidAndStartedOnlyByThePerson() throws {
+        XCTAssertEqual(AppModel.stoppedLine(.stopped), MacCopy.stopped)
+        XCTAssertEqual(AppModel.stoppedLine(.starting), MacCopy.starting)
+        XCTAssertEqual(AppModel.stoppedLine(.checking), MacCopy.starting)
+        XCTAssertEqual(AppModel.stoppedLine(.failed("uv is missing.")), "Pointe did not start: uv is missing.")
+        XCTAssertNil(AppModel.stoppedLine(.running))
+        let model = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/AppModel.swift"), encoding: .utf8)
+        let locate = String(model[model.range(of: "func locate() async {")!.lowerBound...].prefix(1600))
+        XCTAssertFalse(locate.contains("startDaemon"), "a look never starts Pointe")
+        for command in ["func addKey(", "func chooseSetup(", "func restartAsked("] {
+            let body = String(model[model.range(of: command)!.lowerBound...].prefix(1400))
+            XCTAssertTrue(body.contains("restartingAround"), "\(command): a restart the person started here shows no stopped line")
+        }
     }
 
     /// Every build said 0.12.6: Settings and About name the build Pointe on this Mac runs ("0.12.6+gabc1234", from the
