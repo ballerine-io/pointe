@@ -129,6 +129,7 @@ def test_saving_a_key_ends_its_refusal(keyring, monkeypatch):
     import keys
 
     vendors.note_refused("anthropic")
+    monkeypatch.setattr(keys, "on_a_mac", lambda: True)  # on Linux with no terminal it stops before asking
     monkeypatch.setattr(keys, "ask", lambda *a: "a-new-key")
     monkeypatch.setattr(keys, "check", lambda *a: (True, "works"))
     monkeypatch.setattr(keys, "save", lambda *a: None)

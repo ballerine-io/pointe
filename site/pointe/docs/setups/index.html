@@ -181,6 +181,16 @@
 <td>the best ears with two accounts, on laptop speakers</td>
 </tr>
 <tr>
+<td><strong>Soniox ears, OpenAI brain</strong> (<code>soniox-openai</code>)</td>
+<td>Soniox + OpenAI (ElevenLabs optional)</td>
+<td>OpenAI: brain, reader, checker; Soniox: ears, mouth</td>
+<td>not run through the audio suite as a whole; ears 95.9% of intents, the highest measured (docs/benchmarks.md, ears table, Soniox v6)<br>brain 87.9% against Sonnet's 95.5% in the same run: the 95% intervals overlap (bench/results/brain_substance.md, gpt-6-sol (v7openai))</td>
+<td>whole replies not measured; the brain answers in 2.4 s at the median (bench/results/brain_substance.md, gpt-6-sol (v7openai))</td>
+<td>about $0.99 to $1.99</td>
+<td>Speech goes to Soniox; session text to OpenAI (and the replies' text to ElevenLabs, if set).</td>
+<td>Soniox's ears without an Anthropic key, on laptop speakers</td>
+</tr>
+<tr>
 <td><strong>Fastest and most accurate voice</strong> (<code>full</code>)</td>
 <td>Anthropic + Soniox + ElevenLabs + Gemini</td>
 <td>Anthropic: brain, reader; Gemini: checker; Soniox: ears; ElevenLabs: mouth</td>
@@ -222,6 +232,7 @@ more cases, Sonnet answered faster. Pick by what matters to you:</p>
 <li><strong>Best for trying Pointe at no cost</strong>: Free start (<code>pointe setup free</code>)</li>
 <li><strong>Best for people who already pay for OpenAI</strong>: One OpenAI key (<code>pointe setup openai</code>)</li>
 <li><strong>Best for the best ears with two accounts, on laptop speakers</strong>: Two keys (<code>pointe setup two</code>)</li>
+<li><strong>Best for Soniox's ears without an Anthropic key, on laptop speakers</strong>: Soniox ears, OpenAI brain (<code>pointe setup soniox-openai</code>)</li>
 <li><strong>Best for daily use</strong>: Fastest and most accurate voice (<code>pointe setup full</code>)</li>
 <li><strong>Best for confidential work where text may leave the Mac but your voice may not</strong>: Voice stays on your Mac (<code>pointe setup voice-local</code>)</li>
 <li><strong>Best for work where nothing may leave the Mac, on a 32 GB Mac</strong>: Fully local (<code>pointe setup local</code>)</li>
