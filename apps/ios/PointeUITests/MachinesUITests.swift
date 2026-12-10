@@ -82,9 +82,9 @@ final class MachinesUITests: XCTestCase {
         let confirm = app.buttons["confirmRemovePairedMachine"].firstMatch  // a button in a button, both named so
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Remove asks first")
         confirm.tap()
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: any(app, "machineRow-studio.invalid"))
-        waitForExpectations(timeout: 10)
+        // The row was gone in a run that still failed here: on a loaded runner one look at the app's whole tree took
+        // 9 s, so a 10 s wait got a single, late answer. The row is a button; the wait gives the looks room.
+        XCTAssertTrue(app.buttons["machineRow-studio.invalid"].waitForNonExistence(timeout: 30), "Remove takes the row off")
         XCTAssertTrue(any(app, "machineRow-kite.invalid").exists, "the other machine stays")
     }
 
