@@ -337,7 +337,7 @@ struct KeychainVault: PairingVault {
 /// Trusts exactly the certificate the QR code named, and nothing else: no CA is installed or consulted.
 final class PinnedDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
     let fingerprint: String
-    var onOpen: (@Sendable () -> Void)?
+    var onOpen: (@Sendable (_ socket: Int) -> Void)?
     private let lock = NSLock()
     private var offeredOther = false
     /// A certificate other than the paired one was offered and refused: the system reports only "cancelled".
@@ -345,7 +345,7 @@ final class PinnedDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Se
     init(fingerprint: String) { self.fingerprint = fingerprint }
 
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
-        onOpen?()
+        onOpen?(webSocketTask.taskIdentifier)
     }
 
     static func fingerprint(of certificate: SecCertificate) -> String {

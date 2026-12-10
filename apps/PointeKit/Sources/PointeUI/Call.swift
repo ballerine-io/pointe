@@ -112,8 +112,8 @@ final class Call {
         playout = Playout(player: player, format: playFormat) { [weak self] speaking in
             Task { @MainActor in if self?.botSpeaking != speaking { self?.botSpeaking = speaking } }
         }
-        session = link.session { [weak self] in
-            Task { @MainActor in self?.opened() }
+        session = link.session { [weak self] socket in
+            Task { @MainActor in self?.opened(socket: socket) }
         }
         #if os(macOS)
         gesture = MuteGesture(system: SystemInputMute()) { [weak self] press in
@@ -207,6 +207,7 @@ final class Call {
             Task { @MainActor in self?.wireEvent(event, from: wire) }
         }
         self.wire = wire
+        machine.dialling(socket: wire.socket.taskIdentifier)
         wire.start(hello: Wire.hello(device: link.device, resume: machine.token, machines: Self.handoffMachines(link)))
         dialTimer?.cancel()
         dialTimer = Task { @MainActor [weak self, weak wire] in
@@ -377,9 +378,8 @@ final class Call {
 
     /// A new link: the press starts closed. The hello went out with the socket; the Mac answers it with the call, and
     /// only then is the call live (`wireEvent`). The dial's timer runs until that answer.
-    private func opened() {
-        guard wanted, wire != nil else { return }
-        machine.opened()
+    private func opened(socket: Int) {
+        guard wanted, wire != nil, machine.opened(socket: socket) else { return }
         talk.reset()
         keepAlive?.cancel()
         keepAlive = Task { @MainActor [weak self] in

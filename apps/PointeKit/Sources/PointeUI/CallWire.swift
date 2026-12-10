@@ -26,6 +26,8 @@ struct LinkMachine: Equatable {
     private(set) var dialledByUser = false
     /// This dial's socket opened and the Mac has not answered its hello yet.
     private var open = false
+    /// The socket of the dial out now (its task's identifier): an earlier dial's socket that opens late is not this one.
+    private var socket: Int?
     /// How long a dropped call is dialled again before it ends, from the drop; nil keeps trying.
     var giveUpAfter: TimeInterval?
     /// What the call says when it gave up.
@@ -57,9 +59,19 @@ struct LinkMachine: Equatable {
         problem = nil
     }
 
-    /// The socket opened. Not live yet: the Mac answers the hello once the call can start (phone.py), or closes it
-    /// with 4500.
-    mutating func opened() { open = true }
+    /// A dial went out on this socket.
+    mutating func dialling(socket: Int) {
+        self.socket = socket
+        open = false
+    }
+
+    /// A socket opened. Not live yet: the Mac answers the hello once the call can start (phone.py), or closes it
+    /// with 4500. False for a socket other than the dial's own.
+    @discardableResult mutating func opened(socket: Int) -> Bool {
+        guard socket == self.socket else { return false }
+        open = true
+        return true
+    }
 
     /// The Mac answered the hello with its call (protocol 5): the call is live, and from here a drop is a redial, not
     /// a first dial.
@@ -119,6 +131,7 @@ struct LinkMachine: Equatable {
     mutating func hungUp() {
         state = .off
         open = false
+        socket = nil
         token = nil
         droppedAt = nil
         redial.reset()
@@ -127,6 +140,7 @@ struct LinkMachine: Equatable {
     mutating func end(_ why: String?) -> Action {
         state = .off
         open = false
+        socket = nil
         token = nil
         problem = why
         droppedAt = nil
