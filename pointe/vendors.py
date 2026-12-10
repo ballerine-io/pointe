@@ -329,6 +329,15 @@ def refused() -> dict[str, float]:
     return {v: float(t) for v, t in got.items() if v in KEYS and isinstance(t, (int, float))} if isinstance(got, dict) else {}
 
 
+def refused_stamp() -> tuple | None:
+    """When the refused keys last changed, from any process (pointe key check, a key saved): what a cache of them keys on."""
+    try:
+        st = _refused_path().stat()
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size, st.st_ino
+
+
 def _write_refused(found: dict[str, float]) -> None:
     path = _refused_path()
     try:

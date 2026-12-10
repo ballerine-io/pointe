@@ -347,3 +347,19 @@ def test_the_doctor_checks_a_remembered_refusal_again(keyring, monkeypatch, caps
     out = capsys.readouterr().out
     assert "anthropic" in checked and vendors.refused() == {}
     assert not any(line.split()[:2] == ["refused", "anthropic"] for line in out.splitlines()), out
+
+
+def test_settings_stop_saying_refused_once_a_check_in_another_process_forgets_it(d, monkeypatch, tmp_path):
+    """pointe key check runs in its own process: the daemon's Settings rows kept "refused" until a restart."""
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
+    for env in vendors.KEY_ENVS:
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-anthropic")
+    monkeypatch.setattr(d, "_keys_cache", None)
+    vendors.note_refused("anthropic")
+    assert d._keys_status()["keys"]["anthropic"] == "refused"
+    vendors.clear_refused("anthropic")
+    assert d._keys_status()["keys"]["anthropic"] != "refused"
+    vendors.note_refused("anthropic")
+    assert d._keys_status()["keys"]["anthropic"] == "refused"

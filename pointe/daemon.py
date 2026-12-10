@@ -4474,14 +4474,18 @@ def _local_status() -> dict:
 
 
 _keys_cache: dict | None = None
+_keys_refused: tuple | None = None  # vendors.refused_stamp() when _keys_cache was built
 
 
 def _keys_status() -> dict:
     """Settings → Model keys: the setup in use, which roles each key fills, "optional" for a key the setup does not
     need, and the setups to switch to. Whether a key is there, never its value. Read once: a new key or setup reaches
-    the daemon only on a restart."""
-    global _keys_cache
-    if _keys_cache is None:
+    the daemon only on a restart. A refusal remembered or forgotten (pointe key check, in its own process) is read
+    again at once."""
+    global _keys_cache, _keys_refused
+    stamp = vendors.refused_stamp()
+    if _keys_cache is None or _keys_refused != stamp:
+        _keys_refused = stamp
         chosen = setups.chosen(vendors.config())
         rows = [{"id": x.id, "name": x.name, "short": x.short, "pick_for": x.pick_for, "cost": x.cost, "keys": list(x.keys)}
                 for x in setups.SETUPS]
