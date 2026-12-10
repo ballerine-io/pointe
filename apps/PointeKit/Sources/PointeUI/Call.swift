@@ -3,6 +3,7 @@ import AudioToolbox
 import Foundation
 import Network
 import Observation
+import os
 import PointeKit
 #if os(iOS)
 import MediaPlayer
@@ -211,7 +212,7 @@ final class Call {
         dialTimer = Task { @MainActor [weak self, weak wire] in
             try? await Task.sleep(for: .seconds(LinkMachine.dialTimeout))
             guard let self, !Task.isCancelled, let wire, wire === self.wire, self.state != .live else { return }
-            print("pointe: the call's socket did not open in \(Int(LinkMachine.dialTimeout)) s")
+            DaemonLink.log.notice("the call's socket did not open in \(Int(LinkMachine.dialTimeout)) s")
             self.apply(self.machine.dialTimedOut(place: self.place, random: .random(in: 0..<1)), close: .goingAway)
         }
         trace()
@@ -610,7 +611,7 @@ final class Call {
         playout.flush()
         engine.stop()
         do { try startAudio() } catch {
-            print("pointe: the audio could not start again: \(error.localizedDescription)")
+            DaemonLink.audio.error("the audio could not start again: \(error.localizedDescription, privacy: .public)")
             #if os(macOS)
             wanted = false
             let token = machine.token
@@ -705,7 +706,7 @@ final class Call {
     func checkHealth() {
         let now = ProcessInfo.processInfo.systemUptime
         if mic.check(listening: wanted && state == .live && !muted, at: now) == .restart {
-            print("pointe: nothing from the microphone for \(Int(MicWatch.silentFor)) s: starting the audio again")
+            DaemonLink.audio.notice("nothing from the microphone for \(Int(MicWatch.silentFor)) s: starting the audio again")
             restartAudio()
         }
         let trouble = state != .live ? nil
@@ -723,7 +724,7 @@ final class Call {
         let quiet = wire.quiet
         if Int(quiet) != quietSecs { quietSecs = Int(quiet) }
         if quiet > Call.deadAfter {
-            print("pointe: nothing from the Mac for \(Int(Call.deadAfter)) s: dialling again")
+            DaemonLink.log.notice("nothing from the Mac for \(Int(Call.deadAfter)) s: dialling again")
             apply(machine.quiet(random: .random(in: 0..<1)), close: .goingAway)
         }
     }
@@ -763,7 +764,7 @@ final class Call {
     private func pathChanged(_ path: String) {
         defer { lastPath = path }
         guard let last = lastPath, last != path, path != "none", wanted else { return }
-        print("pointe: the network changed (\(last) to \(path)): moving the call to it")
+        DaemonLink.log.notice("the network changed (\(last, privacy: .public) to \(path, privacy: .public)): moving the call to it")
         apply(machine.networkChanged(), close: .goingAway)
     }
 

@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import LocalAuthentication
+import os
 import PointeKit
 import SwiftUI
 
@@ -96,7 +97,7 @@ public final class MacSession: CallShell {
                 opened = try await SSHTunnel.open(target: ssh, remote: p.port)
                 target = DaemonLink(p.through(port: opened!.port))
             } catch {
-                print("pointe: machines: \(error)")  // the call screen then says the machine cannot be reached
+                DaemonLink.log.error("machines: \(String(describing: error))")  // the call screen then says the machine cannot be reached
             }
         }
         // The notifications posted for the machine being left: Approve or Deny on one would go to the new machine.

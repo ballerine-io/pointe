@@ -185,9 +185,15 @@ struct SetupPanel: View {
                 step(done: model.daemon == .running, title: "Your first call", detail: [.stopped, .noPlugin].contains(model.daemon)
                      ? "Start Pointe, put on headphones, press Connect and say hello: Pointe answers that it hears you." : model.daemonLine) {
                     switch model.daemon {
-                    case .stopped, .failed:
+                    case .stopped:
                         Button("Start Pointe") { Task { await model.startDaemon() } }.buttonStyle(.borderedProminent).tint(PointeLook.primary)
                             .accessibilityIdentifier("startDaemon")
+                    case .failed:  // its last lines say why; the whole log says more
+                        HStack {
+                            Button("Start Pointe") { Task { await model.startDaemon() } }.buttonStyle(.borderedProminent).tint(PointeLook.primary)
+                                .accessibilityIdentifier("startDaemon")
+                            Button(MacCopy.showLog) { model.showLog() }.accessibilityIdentifier("setup.showLog")
+                        }
                     case .starting, .checking: ProgressView().controlSize(.small)
                     default: EmptyView()
                     }

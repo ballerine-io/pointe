@@ -1,5 +1,6 @@
 @preconcurrency import AVFAudio
 import Foundation
+import os
 import PointeKit
 import SwiftUI
 
@@ -285,7 +286,7 @@ final class CallWire: @unchecked Sendable {
                 }
                 self.receive()
             case .failure(let error):
-                print("pointe: call link ended: \(error) close=\(self.socket.closeCode.rawValue)")
+                DaemonLink.log.notice("call link ended: \(String(describing: error)) close=\(self.socket.closeCode.rawValue)")
                 let http = (self.socket.response as? HTTPURLResponse)?.statusCode
                 let reason = self.socket.closeReason.flatMap { String(data: $0, encoding: .utf8) } ?? ""
                 self.events(self, .ended(code: self.socket.closeCode.rawValue, http: http, reason: reason))

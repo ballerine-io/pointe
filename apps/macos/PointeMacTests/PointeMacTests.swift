@@ -58,6 +58,26 @@ final class PointeMacTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(toggles, 5)
     }
 
+    /// The app's own diagnostics went to print, which no one reads in an app: they go to the unified log (Console.app,
+    /// subsystem io.ballerine.pointe). Settings, a failed start and a stopped Pointe have Show log, for the daemon's.
+    func testDiagnosticsGoToTheLogAndTheDaemonsLogIsOneClickAway() throws {
+        let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let sources = here.appendingPathComponent("../PointeKit/Sources").standardized
+        let files = ["PointeUI/Call.swift", "PointeUI/CallWire.swift", "PointeUI/MacShell.swift", "PointeUI/AirPods.swift", "PointeUI/Pairing.swift"]
+            .map { sources.appendingPathComponent($0) }
+            + (try FileManager.default.contentsOfDirectory(at: sources.appendingPathComponent("PointeMacKit"), includingPropertiesForKeys: nil))
+            + (try FileManager.default.contentsOfDirectory(at: here.appendingPathComponent("PointeMac"), includingPropertiesForKeys: nil))
+        for file in files where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            XCTAssertNil(text.range(of: #"(^|[^\w.])print\("#, options: .regularExpression), "\(file.lastPathComponent): print, not the log")
+        }
+        let settings = try String(contentsOf: here.appendingPathComponent("PointeMac/MacSettings.swift"), encoding: .utf8)
+        XCTAssertTrue(settings.contains(#"Button(MacCopy.showLog) { model.showLog() }.accessibilityIdentifier("settings.showLog")"#))
+        let panels = try String(contentsOf: here.appendingPathComponent("PointeMac/Panels.swift"), encoding: .utf8)
+        XCTAssertTrue(panels.contains(#"accessibilityIdentifier("setup.showLog")"#) && panels.contains(#"accessibilityIdentifier("stopped.showLog")"#))
+        XCTAssertEqual(MacCopy.showLog, "Show log")
+    }
+
     /// The box is what the shared screens ask for the daemon's address: empty until the locator verified a listener,
     /// and emptied by `lost`, so the page key waits for the next check.
     func testTheEndpointIsForgottenWhenNothingAnswers() {

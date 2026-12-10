@@ -69,6 +69,7 @@ struct MacSettingsSections: View {
                     .disabled(model.plugin == nil || model.daemon == .starting || model.daemon == .node)
                 if model.daemon == .starting { ProgressView().controlSize(.small) }
                 Spacer()
+                Button(MacCopy.showLog) { model.showLog() }.accessibilityIdentifier("settings.showLog")
                 Button(MacCopy.openPage) { model.openPage() }.disabled(model.daemon != .running)
             }
             .buttonStyle(.bordered)
