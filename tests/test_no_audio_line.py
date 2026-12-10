@@ -86,3 +86,22 @@ def test_a_quiet_start_or_a_microphone_that_heard_is_not_called_silent(d, monkey
     _audio(d, "always", secs, loud=loud)
     _audio(d, "always", 0.0, loud=False)  # the latest chunk is quiet either way (the mic turned off after speaking)
     assert asyncio.run(d._check_audio("page", Zeros(), False)) is False and said == []
+
+
+@pytest.mark.parametrize("who, hello", [("page", {"device": "Mac"}), ("phone", {"device": "iPhone"})],
+                         ids=["mac app", "iphone"])
+def test_the_apps_check_their_own_microphone_level(d, monkeypatch, who, hello):
+    """The apps say a silent microphone themselves, with a button to the sound settings: not twice."""
+    said = _page_call(d, monkeypatch)
+    d.state.call_client = SimpleNamespace(client=hello)
+    _audio(d, "always", 6.0, loud=False)
+    assert asyncio.run(d._check_audio(who, Zeros(), False)) is False and said == []
+
+
+def test_the_silent_microphone_line_stays_while_the_microphone_stays_silent(d, monkeypatch):
+    said = _page_call(d, monkeypatch)
+    _audio(d, "always", 6.0, loud=False)
+    asyncio.run(d._check_audio("page", Zeros(), False))
+    _audio(d, "always", 1.0, loud=False)
+    asyncio.run(d._check_audio("page", Zeros(), True))
+    assert d.current_problem() == said[0]

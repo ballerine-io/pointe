@@ -141,8 +141,8 @@ def test_a_report_is_not_retried_after_the_user_spoke(monkeypatch):
     assert spoken == [] and left == []
 
 
-def note(d, text):
-    d._note_problem(SimpleNamespace(record={"message": text}))
+def note(d, text, name=""):
+    d._note_problem(SimpleNamespace(record={"message": text, "name": name}))
 
 
 def test_the_page_names_an_exhausted_quota_and_keeps_it_over_the_raw_errors_that_follow(d, monkeypatch):
@@ -559,3 +559,73 @@ def test_a_refusal_said_again_does_not_take_the_line_back_from_another_vendors_n
     note(d, "ElevenLabsHttpTTSService#0 error: ElevenLabs API error: HTTP 500 internal")
     d._note_problem(SimpleNamespace(record={"message": vendors.refused_help("gemini"), "name": "vendors"}))
     assert d.current_problem() == vendors.fault_help("down", "elevenlabs")
+
+
+def test_a_loss_whose_vendor_cannot_be_named_is_still_said(d, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d.state, "lost", {"vendor": "", "ears": True, "kind": "lost", "line": "I can't hear you."})
+    assert d.current_problem() == "I can't hear you." and d.vendor_fault()["kind"] == "lost"
+
+
+def test_a_loss_already_shown_gives_way_when_its_own_key_is_then_refused(d, monkeypatch, tmp_path):
+    """The ears dropped and were being brought back; then their vendor refused the key: the screen says the refusal
+    and Fix the key, not that the link dropped."""
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d.state, "lost", {"vendor": "soniox", "ears": True, "kind": "lost", "line": "I can't hear you."})
+    note(d, "SonioxSTTService#0 error: Invalid API key")
+    assert d.current_problem() == vendors.refused_help("soniox") and d.vendor_fault() is None
+    assert d.key_refused() == {"vendor": "soniox", "ears": True}
+
+
+def test_ears_whose_own_key_was_refused_are_not_called_dropped(d, monkeypatch, tmp_path):
+    from pipecat.services.stt_service import STTService
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "LOST_SETTLE_SECS", 0.0)
+    monkeypatch.setattr(d, "_lost_waiting", [])
+    said = []
+    monkeypatch.setattr(d, "_say_exactly", lambda line, tag: said.append(line) or asyncio.sleep(0))
+    note(d, "SonioxSTTService#0 error: Invalid API key")
+
+    class GaveUp(STTService):
+        is_usable = False
+
+        async def run_stt(self, audio):
+            yield None
+
+    ears = GaveUp.__new__(GaveUp)
+    ears._name = "SonioxSTTService#0"
+    asyncio.run(d._service_lost(ears))
+    assert said == [] and d.state.lost is None and d.current_problem() == vendors.refused_help("soniox")
+
+
+@pytest.mark.parametrize("line, name, vendor", [
+    ("WebsocketTTSService#0 exception: server rejected WebSocket connection: HTTP 401", "pipecat.services.elevenlabs.tts",
+     "elevenlabs"),  # only the module names the vendor
+    ("STTService#0 error: invalid api key", "pipecat.services.stt_service", "soniox"),  # the call's ears (the fixture's)
+    ("TTSService#0 error: invalid api key", "pipecat.services.tts_service", "elevenlabs"),  # the call's voice
+])
+def test_a_vendor_refusal_whose_line_names_no_vendor_is_its_services(d, monkeypatch, tmp_path, line, name, vendor):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    note(d, line, name=name)
+    assert set(vendors.refused()) == {vendor} and d.key_refused()["vendor"] == vendor
+
+
+def test_a_call_that_could_not_start_on_a_refused_key_remembers_it(d, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(vendors, "has", lambda v: True)
+    why = d._call_failed(RuntimeError("SonioxSTTService: Error: 401 - Incorrect API key provided"))
+    assert why == "the Soniox key was refused (pointe key soniox)" and set(vendors.refused()) == {"soniox"}
+
+
+def test_an_unreadable_key_and_a_local_file_error_are_not_called_the_network(d, monkeypatch):
+    monkeypatch.setattr(vendors, "has", lambda v: True)
+    locked = vendors.KeyUnreadable("Pointe: Soniox", "the Keychain is locked")
+    locked.vendor = "soniox"
+    assert d._call_failed(locked) == vendors.unreadable_voice(locked)["line"][:123]
+    assert "network" not in d._call_failed(FileNotFoundError(2, "No such file or directory", "/tmp/model.bin"))
+    assert "network" in d._call_failed(TimeoutError())
