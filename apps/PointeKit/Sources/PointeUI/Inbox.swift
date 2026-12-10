@@ -252,8 +252,12 @@ public struct InboxModel: Equatable, Sendable {
     private static func reportedItem(_ a: API.Attention, _ s: API.Session, _ state: String, _ machines: MachineView) -> InboxItem {
         let said = a.body ?? a.text ?? ""
         let talk: [InboxItem.Action] = s.isOffline ? [] : a.kind == "question" ? [.reply] : a.kind == "agent_reply" ? [.hearIt] : []
-        // Its own words may ask for approval: Pointe holds nothing here, and says so.
-        let note = said.range(of: "approv", options: .caseInsensitive) != nil ? InboxCopy.notHeld : nil
+        // Its own words may ask for approval: Pointe holds nothing here, and says so. A finished reply the page can send on
+        // to another session (its own button, as ui_handoffs.html offers it) says where that is.
+        let sendable = a.tell?.end == "done" && a.tell?.gate == "send" && !s.isOffline
+            && machines.sessions.contains { $0.name != s.name && !$0.isOffline }
+        let note = said.range(of: "approv", options: .caseInsensitive) != nil ? InboxCopy.notHeld
+            : sendable ? HandoffsCopy.sendOnPage(s.name) : nil
         return InboxItem(id: a.id, trust: .reported, kind: a.kind ?? "", session: s.name, label: machines.label(s), state: state,
                          detail: said, note: note, actions: talk + [.dismiss], requestId: nil, attentionId: a.id, digest: a.action_digest,
                          at: a.at ?? 0, waitsForYou: !s.isOffline)

@@ -40,6 +40,8 @@ enum HandoffsCopy {
     static let armed = "Watching"
     static let stop = "Stop watching"
     static let watchingUnnamed = "Watching a session"
+    /// A finished reply the page can send on: where, in the words of the page's own button ("Send billing's reply to…").
+    static func sendOnPage(_ session: String) -> String { "On the page: Send \(session)'s reply to…" }
     static let notStopped = "Still watching. Try again, or stop it on the page."
 
     /// The phone's line: how many sessions are watched, never which (the phone is not a screen for the list).

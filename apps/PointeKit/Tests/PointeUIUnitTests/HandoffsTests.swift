@@ -70,6 +70,25 @@ final class HandoffsTests: XCTestCase {
         XCTAssertEqual(HandoffsCopy.watchingCount(try status(#", "armed": 2"#)), "Watching 2 sessions", "an older Mac")
     }
 
+    /// The page's finished card offers "Send billing's reply to…"; the same card on the iPhone and in the Mac menu had
+    /// no such button and no word on why. They say where it is, in the page's words.
+    func testAFinishedReplyThatCanBeSentOnSaysWhereInThePagesWords() throws {
+        func status(gate: String, end: String = "done", others: Bool = true) throws -> API.Status {
+            let other = others ? #", {"name": "shop", "working": false, "waiting": false}"# : ""
+            let json = #"{"connected": false, "sessions": [{"name": "billing", "working": false, "waiting": false}\#(other)], "#
+                + #""attention": [{"id": "tell:o1", "kind": "agent_reply", "session": "billing", "text": "Done.", "body": "Done.", "#
+                + #""at": 10, "tell": {"end": "\#(end)", "handoff": "h1", "source": "s1", "name": "billing", "line": "x", "gate": "\#(gate)"}}]}"#
+            return try JSONDecoder().decode(API.Status.self, from: Data(json.utf8))
+        }
+        let item = try XCTUnwrap(InboxModel.make(try status(gate: "send")).needsYou.first)
+        XCTAssertEqual(item.note, "On the page: Send billing's reply to…")
+        XCTAssertNil(InboxModel.make(try status(gate: "tell_only")).needsYou.first?.note, "the page offers no Send either")
+        XCTAssertNil(InboxModel.make(try status(gate: "send", end: "failed")).needsYou.first?.note)
+        XCTAssertNil(InboxModel.make(try status(gate: "send", others: false)).needsYou.first?.note, "no other session to send it to")
+        let page = try Repo.text("pointe/ui_handoffs.html")
+        XCTAssertTrue(page.contains("sendThis: n => [`Send `, n, `'s reply to…`]"), "the page's button says the same")
+    }
+
     /// The phone is not a screen for /voice/handoffs: it shows how many watches there are, from /voice/status `armed`,
     /// and no name.
     func testThePhoneSaysHowManySessionsAreWatchedAndNoName() throws {

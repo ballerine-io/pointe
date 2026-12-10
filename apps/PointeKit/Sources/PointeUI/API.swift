@@ -443,6 +443,14 @@ struct API {
         var action_digest: String? = nil
         /// An agent's question or message through `pointe mcp` (asks.py): its words, quoted where shown. Never held.
         var ask: AgentAsk? = nil
+        /// What a watch told ("tell me when it's done", handoffs.py): how the session ended, and whether its reply may be
+        /// sent on (`gate` "send"). An older Mac, or any other item, sends none.
+        @Tolerant var tell: Tell? = nil
+    }
+
+    struct Tell: Decodable, Equatable {
+        var end: String? = nil
+        var gate: String? = nil
     }
 
     struct AgentAsk: Decodable, Equatable {
