@@ -362,3 +362,30 @@ final class InboxMenuKeyTests: XCTestCase {
     }
 }
 #endif
+
+/// Times followed no setting: "14:02" on a phone set to a 12-hour clock. They follow the device's 12- or 24-hour
+/// choice now, in English (the apps are English only).
+final class ClockTests: XCTestCase {
+    private let monday = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 14, minute: 2))!
+    private var t: Double { monday.timeIntervalSince1970 }
+
+    func testATimeFollowsTheDevicesTwelveOrTwentyFourHourClock() {
+        XCTAssertEqual(InboxModel.clock(t, twelveHour: false), "14:02")
+        XCTAssertEqual(InboxModel.clock(t, twelveHour: true), "2:02 PM")
+        XCTAssertEqual(MachinesCopy.since(t, now: monday, twelveHour: true), "2:02 PM")
+        XCTAssertEqual(MachinesCopy.since(t, now: monday, twelveHour: false), "14:02")
+        let later = monday.addingTimeInterval(2 * 86400)
+        XCTAssertEqual(MachinesCopy.since(t, now: later, twelveHour: true), "Mon 2:02 PM")
+        XCTAssertEqual(MachinesCopy.since(t, now: later, twelveHour: false), "Mon 14:02")
+        XCTAssertEqual(BriefingCopy.heading(at: t, since: "since 9:00", scheduled: false, twelveHour: true), "Mon 2:02 PM · since 9:00")
+        XCTAssertEqual(BriefingCopy.heading(at: t, since: "since 9:00", scheduled: true, twelveHour: false), "Mon 14:02 · since 9:00 · scheduled")
+        XCTAssertEqual(NightShiftSheet.when(t, twelveHour: true), "Mon 7 Dec 2:02 PM")
+        XCTAssertEqual(NightShiftSheet.when(t, twelveHour: false), "Mon 7 Dec 14:02")
+    }
+
+    func testTheDevicesChoiceIsReadFromItsHourCycle() {
+        XCTAssertTrue(ClockStyle.twelveHour(Locale(identifier: "en_US")))
+        XCTAssertFalse(ClockStyle.twelveHour(Locale(identifier: "en_GB")))
+        XCTAssertFalse(ClockStyle.twelveHour(Locale(identifier: "en_US@hours=h23")), "the 24-hour switch on a US phone")
+    }
+}

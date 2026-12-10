@@ -120,10 +120,10 @@ enum BriefingCopy {
         return nil
     }
 
-    static func heading(at: Double, since: String, scheduled: Bool) -> String {
+    static func heading(at: Double, since: String, scheduled: Bool, twelveHour: Bool = ClockStyle.twelveHour()) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "EEE HH:mm"
+        f.dateFormat = "EEE " + ClockStyle.time(twelveHour)
         return "\(f.string(from: Date(timeIntervalSince1970: at))) · \(since)" + (scheduled ? " · scheduled" : "")
     }
 }

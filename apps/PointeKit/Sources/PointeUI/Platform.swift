@@ -298,3 +298,13 @@ extension ToolbarItemPlacement {
         #endif
     }
 }
+
+/// A time as this device's clock is set, 12- or 24-hour (Settings, General, Date & Time), in English: the apps are
+/// English only, so the patterns keep en_US_POSIX's names and take only the hour cycle from the device.
+enum ClockStyle {
+    static func twelveHour(_ locale: Locale = .autoupdatingCurrent) -> Bool {
+        locale.hourCycle == .oneToTwelve || locale.hourCycle == .zeroToEleven
+    }
+
+    static func time(_ twelveHour: Bool) -> String { twelveHour ? "h:mm a" : "HH:mm" }
+}

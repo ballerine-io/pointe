@@ -149,10 +149,10 @@ struct NightShiftSheet: View {
     }
 
     /// When a shift began, as the briefings' history says a time.
-    static func when(_ at: Double) -> String {
+    static func when(_ at: Double, twelveHour: Bool = ClockStyle.twelveHour()) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "EEE d MMM HH:mm"
+        f.dateFormat = "EEE d MMM " + ClockStyle.time(twelveHour)
         return f.string(from: Date(timeIntervalSince1970: at))
     }
 
