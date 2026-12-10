@@ -170,6 +170,7 @@ struct PairedMachinesSheet: View {
                     // The last machine went: the call screen goes with it, so its call ends, as Unpair's does.
                     if flow.pairing == nil { PhoneTalk.shared.unpaired() }
                 }
+                .accessibilityIdentifier("confirmRemovePairedMachine")  // the row's swipe action is "Remove" too
             } message: {
                 Text("This phone stops talking to it until you scan its code again.")
             }
