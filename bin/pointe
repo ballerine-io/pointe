@@ -24,7 +24,7 @@ usage() {
     context)   echo "pointe context: what Pointe knows about a session." ;;
     stop)      echo "pointe stop: end the call and stop Pointe." ;;
     serve)     echo "pointe serve: run Pointe in the foreground until it stops. launchd runs it for the Mac app's Keep Pointe running." ;;
-    restart)   echo "pointe restart [--during-call]: start Pointe again, on new keys or a new setup. A running Pointe is stopped only once the new setup can start, and never over a live call unless --during-call." ;;
+    restart)   echo "pointe restart [--during-call]: start Pointe again, on new keys or a new setup. A running Pointe is stopped only once the new setup can start, and never over a live call unasked: at a terminal it asks, elsewhere it refuses unless --during-call." ;;
     uninstall) echo "pointe uninstall: remove Pointe, asking about your keys and settings first." ;;
     update)    echo "pointe update [--yes] [--during-call]: the standalone install: the newest release, checked against its SHA-256, and its Claude Code plugin with it. A plugin added from GitHub updates through Claude Code." ;;
     hub)       echo "pointe hub invite [--name NAME] | nodes | revoke NAME: the machines that join this one." ;;
@@ -80,10 +80,16 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
   restart) # after a key or setup change. A running Pointe with a voice is stopped only once the new setup can talk: a
            # missing or refused key keeps the call up, and the words say what to fix. One without a voice (no-voice, its
            # Add a voice line) has nothing to keep: it restarts, and a start without a key is a step.
+           # A restart ends the call in progress: never unasked (keys.py guard names the call). At a terminal it asks;
+           # elsewhere it refuses with exit 3, which install.sh reads, unless --during-call.
            STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
-           if "$BIN/voice-daemon" status | grep -q '^running'; then  # never ends a live call unasked (--during-call)
+           if "$BIN/voice-daemon" status | grep -q '^running'; then
              "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
-             uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2 || exit 1
+             if ! uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2; then
+               answer=""
+               [ -t 0 ] && [ -t 2 ] && { read -r -p "Restart now, ending the call? [y/N] " answer || answer=""; }
+               case "$answer" in y|Y|yes|Yes|YES) ;; *) exit 3 ;; esac
+             fi
            fi
            if "$BIN/voice-daemon" status | grep -q '^running' && [ ! -e "$STATE/no-voice" ]; then
              uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/doctor.py" --preflight --restart >&2 || {
@@ -154,8 +160,9 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
                "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
                uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2 || exit 1
              fi
-             ARGS=(); for a in "$@"; do case "$a" in --during-call|--force) ;; *) ARGS+=("$a") ;; esac; done
-             exec "$STANDALONE/install.sh" --update ${ARGS[@]+"${ARGS[@]}"}
+             DURING=""; ARGS=(); for a in "$@"; do case "$a" in --during-call|--force) DURING=1 ;; *) ARGS+=("$a") ;; esac; done
+             # install.sh's own restart is told through the environment: an older install.sh has no such option
+             POINTE_DURING_CALL="$DURING" exec "$STANDALONE/install.sh" --update ${ARGS[@]+"${ARGS[@]}"}
            fi
            if [ -z "$INSTALLED" ]; then
              FOLDER="$(cd "$BIN/.." && pwd -P)"

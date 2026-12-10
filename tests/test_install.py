@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -301,6 +302,51 @@ def test_pointe_update_installs_the_newer_release_checked_and_removes_the_older(
     older = install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]))  # an old install.sh, run again
     assert older.returncode == 0 and "Pointe 9.9.2 is installed already, newer than 9.9.1" in older.stdout
     assert sorted(p.name for p in mac.pointe_home.iterdir() if not p.name.startswith(".")) == ["9.9.2"]
+
+
+SERVE_A_CALL = """import http.server, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b'{"connected": true, "version": "9.9.1"}'
+        self.send_response(200); self.send_header("content-length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *a): pass
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+"""
+
+
+@pytest.mark.slow
+def test_an_update_during_a_call_never_ends_it(mac, releases):
+    """pointe update refuses while a call is live (keys.py guard), --yes or not. The installer run again with --yes
+    installs, and Pointe runs on from the old folder, which stays, until pointe restart: --yes is no one's answer to
+    ending a call."""
+    assert install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"])).returncode == 0
+    old = mac.pointe_home / "9.9.1"
+    state = Path(mac.env["CLAUDE_VOICE_STATE"])
+    state.mkdir(exist_ok=True)
+    # 9.9.1 running with a call up: its own process listens on the port, as bin/voice-ours checks
+    daemon = subprocess.Popen([sys.executable, "-I", "-c", SERVE_A_CALL, mac.env["CLAUDE_VOICE_DAEMON_PORT"]])
+    try:
+        for _ in range(100):
+            if subprocess.run(["curl", "--noproxy", "*", "-sf", "-m", "1", "-o", "/dev/null",
+                               f"http://127.0.0.1:{mac.env['CLAUDE_VOICE_DAEMON_PORT']}/voice/health"]).returncode == 0:
+                break
+            time.sleep(0.1)
+        (state / "daemon.pid").write_text(str(daemon.pid))
+        (state / "daemon.root").write_text(str(old))
+        (state / "token").write_text("synthetic-token-0123456789")
+        refused = mac.sh(mac.link, "update", "--yes", "--version", "9.9.2", "--url", releases["9.9.2"].as_uri())
+        assert refused.returncode == 1 and "A call is live" in refused.stderr, refused.stdout + refused.stderr
+        assert not (mac.pointe_home / "9.9.2").exists()
+        got = install(mac, releases["9.9.2"], "9.9.2", "--sha256", sha_of(releases["9.9.2"]))
+        assert daemon.poll() is None, "the call's Pointe was stopped"
+    finally:
+        daemon.kill()
+        daemon.wait()
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "unless a call is live" in got.stdout  # the plan says it first
+    assert "a call is live: Pointe 9.9.1 runs on until it is over. Then: pointe restart" in got.stdout, got.stdout
+    assert old.is_dir() and (mac.pointe_home / "9.9.2").is_dir()
+    assert "Pointe still runs from it" in got.stdout and "Pointe restarted" not in got.stdout
 
 
 def test_pointe_update_finds_the_newest_release_by_githubs_redirect(mac, releases):

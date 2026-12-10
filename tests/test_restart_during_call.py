@@ -111,7 +111,7 @@ def _bin(tmp_path):
 def test_pointe_restart_during_a_call_stops_nothing_and_says_the_call(tmp_path):
     pointe, calls, env = _bin(tmp_path)
     got = subprocess.run([str(pointe), "restart"], env=env, capture_output=True, text=True)
-    assert got.returncode == 1 and "A call from the iPhone is live" in got.stderr
+    assert got.returncode == 3 and "A call from the iPhone is live" in got.stderr  # 3: install.sh keeps the old folder
     assert "daemon stop" not in calls.read_text()
 
 

@@ -183,7 +183,8 @@ say "  - add       ~/.local/bin to a new terminal's PATH (uv tool update-shell: 
 [ "$MODE" = update ] || [ "$CLAUDE_PLUGIN" = no ] \
   || { say "  - add       Pointe to Claude Code, if it is here and lacks it (claude plugin install pointe@pointe, from this folder;"
        say "              --no-claude-plugin: not). New Claude Code sessions join the voice, and their permission prompts reach Pointe through a hook."; }
-[ -z "$RESTART" ] || say "  - restart   Pointe on $VERSION (a call in progress ends)"
+if [ -n "$RESTART" ] && [ -n "$YES" ]; then say "  - restart   Pointe on $VERSION, unless a call is live: then it runs on until pointe restart"
+elif [ -n "$RESTART" ]; then say "  - restart   Pointe on $VERSION (a restart ends a call: if one is live, you are asked first)"; fi
 while IFS= read -r dir; do [ -z "$dir" ] || say "  - remove    $(pretty "$dir") (Pointe $(version_in "$dir"))"; done <<<"$OLD"
 say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all but uv and its PATH line, which other tools use."
 ask "Go ahead?" || { say "Nothing changed."; exit 1; }
@@ -235,8 +236,18 @@ fi
 
 KEEP=""  # a refused restart leaves Pointe running from its old folder: that one stays
 if [ -n "$RESTART" ]; then
-  if "$DEST/$ENTRY" restart >/dev/null; then say "ok       Pointe restarted on $VERSION"
-  else say "note     Pointe did not restart on $VERSION: pointe doctor says why, then pointe restart"; KEEP="$RAN"; fi
+  # A restart ends a live call: at a terminal bin/pointe asks; --yes is no one's answer to that, so with it the restart
+  # has no terminal and is refused during a call (exit 3), and Pointe runs on from the old folder. pointe update
+  # --during-call says the person chose to end it (POINTE_DURING_CALL).
+  RC=0; DURING=(); [ -z "${POINTE_DURING_CALL:-}" ] || DURING=(--during-call)
+  if [ -n "$YES" ]; then "$DEST/$ENTRY" restart ${DURING[@]+"${DURING[@]}"} </dev/null >/dev/null 2>"$WORK/restart.err" || RC=$?
+  else "$DEST/$ENTRY" restart ${DURING[@]+"${DURING[@]}"} >/dev/null || RC=$?; fi
+  if [ "$RC" = 0 ]; then say "ok       Pointe restarted on $VERSION"
+  elif [ "$RC" = 3 ]; then say "note     a call is live: Pointe $(version_in "$RAN") runs on until it is over. Then: pointe restart"; KEEP="$RAN"
+  else
+    [ -s "$WORK/restart.err" ] && cat "$WORK/restart.err" >&2
+    say "note     Pointe did not restart on $VERSION: pointe doctor says why, then pointe restart"; KEEP="$RAN"
+  fi
 fi
 read_by_claude() {  # a Claude Code config folder's marketplace still names this folder (an older Pointe pointed it there)
   local real cfg

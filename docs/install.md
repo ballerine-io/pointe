@@ -140,8 +140,10 @@ nothing is piped into a shell. It runs as you, with no `sudo`, shows what it wil
    (GitHub, a clone) is left as it is.
 
 **Updates.** `pointe update` finds the newest release, checks it against the SHA-256 published with it, installs it
-beside the old one, restarts Pointe on it if Pointe ran from the old one (a call in progress ends), and then removes the
-old one. It asks first; `--yes` for a script. It moves `~/.pointe/.claude-marketplace` to the new version before the old
+beside the old one, restarts Pointe on it if Pointe ran from the old one, and then removes the old one. It asks first;
+`--yes` for a script. A restart ends a call, so during one it changes nothing and says so; `--during-call` ends the
+call. `bash install.sh` run again during a call installs, and Pointe runs on from the old folder, which stays, until
+`pointe restart`. It moves `~/.pointe/.claude-marketplace` to the new version before the old
 one goes, and updates the Claude Code plugin added from it. A plugin from your own marketplace (GitHub, a clone)
 updates through Claude Code: `claude plugin marketplace update pointe`, then `claude plugin update pointe@pointe`, then
 `pointe restart`.
