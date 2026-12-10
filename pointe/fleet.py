@@ -220,8 +220,10 @@ def peer_is_this_process(peer_port: int, listen_port: int) -> bool:
                     return True
         return False
     try:
+        import childenv
+
         got = subprocess.run(["lsof", "-nP", "-a", "-p", str(os.getpid()), f"-iTCP:{peer_port}", "-Fn"],
-                             capture_output=True, text=True, timeout=5)
+                             capture_output=True, text=True, timeout=5, env=childenv.child_env())
     except (OSError, subprocess.TimeoutExpired):
         return False
     # Each socket as n<local>-><remote>: this process's client end is 127.0.0.1:<peer>->127.0.0.1:<listen>.

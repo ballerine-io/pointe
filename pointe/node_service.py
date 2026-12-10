@@ -17,6 +17,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import childenv  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 LABEL = "io.ballerine.pointe.node"
 UNIT = "pointe-node.service"
@@ -36,14 +39,14 @@ def command() -> str:
     return str(link if link.exists() else ROOT / "bin" / "pointe")
 
 
-def _env() -> dict:
+def _service_env() -> dict:
     """What the node needs to find its state and port, as this shell has them."""
     keep = ("CLAUDE_VOICE_STATE", "CLAUDE_VOICE_DAEMON_PORT")
     return {k: os.environ[k] for k in keep if os.environ.get(k)}
 
 
 def unit_text() -> str:
-    env = "".join(f'Environment="{k}={v}"\n' for k, v in sorted(_env().items()))
+    env = "".join(f'Environment="{k}={v}"\n' for k, v in sorted(_service_env().items()))
     return ("[Unit]\nDescription=Pointe node: this machine's sessions on your Pointe hub\nAfter=network-online.target\n\n"
             f"[Service]\nExecStart={command()} node run\n{env}Restart=always\nRestartSec=5\n\n"
             "[Install]\nWantedBy=default.target\n")
@@ -51,7 +54,7 @@ def unit_text() -> str:
 
 def agent_plist() -> bytes:
     return plistlib.dumps({"Label": LABEL, "ProgramArguments": [command(), "node", "run"], "RunAtLoad": True,
-                           "KeepAlive": True, "EnvironmentVariables": _env(), "ThrottleInterval": 5})
+                           "KeepAlive": True, "EnvironmentVariables": _service_env(), "ThrottleInterval": 5})
 
 
 def _write(path: Path, data: bytes) -> None:
@@ -63,7 +66,7 @@ def _write(path: Path, data: bytes) -> None:
 
 def _ok(run, *args) -> bool:
     try:
-        return run(list(args), capture_output=True, text=True, timeout=30).returncode == 0
+        return run(list(args), capture_output=True, text=True, timeout=30, env=childenv.child_env()).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 
