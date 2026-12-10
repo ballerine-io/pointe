@@ -413,3 +413,30 @@ def test_a_vendor_out_of_quota_is_skipped_for_ten_minutes_then_asked_again(keyri
     monkeypatch.setitem(vendors._EXHAUSTED, "gemini", vendors.time.time() - vendors.EXHAUSTED_SECS - 1)
     assert asyncio.run(vendors.text("gemini:gemini-3.5-flash-lite", "ok?")) == "gemini"
     assert asked == ["anthropic", "gemini"]
+
+
+def test_several_remembered_refusals_checked_at_once_are_each_forgotten_when_they_work(keyring, monkeypatch):
+    """The checks run side by side, and each one read and wrote the remembered refusals: one check's write could put
+    back a refusal another had just forgotten."""
+    import time as clock
+
+    import doctor
+    import keys
+
+    monkeypatch.delenv("CLAUDE_VOICE_SKIP_KEY_CHECK", raising=False)
+    for env in ("GOOGLE_API_KEY", "SONIOX_API_KEY", "ELEVENLABS_API_KEY"):
+        monkeypatch.setenv(env, "synthetic")
+    read = vendors.refused
+
+    def slow_read():  # the checks' reads and writes interleave, as on a busy machine
+        got = read()
+        clock.sleep(0.02)
+        return got
+
+    monkeypatch.setattr(vendors, "refused", slow_read)
+    monkeypatch.setattr(keys, "_check", lambda *a: (True, "works"))
+    for _ in range(5):
+        for vendor in ("anthropic", "openai", "gemini", "soniox", "elevenlabs"):
+            vendors.note_refused(vendor)
+        doctor.recheck_refused()
+        assert read() == {}
