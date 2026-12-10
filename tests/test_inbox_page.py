@@ -596,3 +596,55 @@ def test_a_held_card_says_why_it_takes_a_tap_secret_or_change_not_shown():
     s["sessions"][1].update(voice_can_approve=False)
     got = run(unshown, s)
     assert any(line.startswith("Has a secret") for line in got) and TAP_ONLY not in got, got
+
+
+class LateInbox(InboxMac):
+    """The inbox's done list answers only once `release` is set, or with `fail` as its status."""
+
+    fail = 0
+
+    async def _inbox(self, request):
+        if self.fail:
+            return web.json_response({"detail": "no"}, status=self.fail)
+        await self.release.wait()
+        return await super()._inbox(request)
+
+
+def _late(test, fail=0):
+    async def go():
+        stub = LateInbox()
+        stub.release, stub.fail = asyncio.Event(), fail
+        await stub.start()
+        stub.status, stub.done = status(), [{"session": "s0-shop", "machine": "", "source": "session", "turns": 1,
+                                             "first_at": time.time() - 300, "last_at": time.time() - 300}]
+        browser = None
+        try:
+            browser, page = await _open(stub)
+            return await test(stub, page)
+        finally:
+            stub.release.set()
+            if browser:
+                await browser.__aexit__(None, None, None)
+            await stub.stop()
+    return asyncio.run(go())
+
+
+def test_done_since_is_not_drawn_empty_before_its_list_arrives():
+    """"Nothing has finished since then." showed before the list arrived, then the list replaced it."""
+    async def test(stub, page):
+        await stub.polled(2)  # well past the first draw's wait for the lists
+        before = await page.eval(SECTIONS)
+        stub.release.set()
+        rows = await until(page, "document.querySelectorAll('#inbox li.done').length")
+        return before, rows, await page.eval(SECTIONS)
+    before, rows, after = _late(test)
+    assert before == ["Needs you", "Working"], before
+    assert rows == 1 and after == ["Needs you", "Working", inbox.COPY["done_recent"]], after
+
+
+def test_done_since_that_could_not_be_read_says_so_and_never_nothing_finished():
+    async def test(stub, page):
+        return await until(page, "(s => s && s.innerText)([...document.querySelectorAll('#inbox section')].find(s => "
+                                 "s.querySelector('h3').textContent.startsWith('Done')))")
+    text = _late(test, fail=500)
+    assert "What finished could not be read: the Mac said 500." in text and "Nothing has finished" not in text, text

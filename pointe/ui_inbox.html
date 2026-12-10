@@ -102,6 +102,7 @@
 </style>
 <script>
   // The words, word for word inbox.COPY and InboxCopy in the apps (tests/test_inbox.py).
+  const INBOX_DONE_UNREAD = 'What finished could not be read';  // the page's own: the apps read the list another way
   const INBOX_COPY = {
     tagline: 'One voice for all your coding agents',
     needsYou: 'Needs you',
@@ -157,6 +158,7 @@
   inboxBox.append(inboxTop, inboxBody);
   document.querySelector('.stage').prepend(inboxBox);
   let inboxShown = '', inboxSumShown = '', inboxDone = null, inboxDoneAt = -Infinity, inboxDoneBusy = false;
+  let inboxDoneWhy = '';  // the last read of the done list failed, and none came before it: why, in words
   const inboxBusy = new Set();       // request ids and item ids an answer is on its way for
   const inboxNotes = new Map();      // session -> {text, until}: why the last answer did not land, kept through redraws
   // Approve waits ARM_MS after the request it answers was first drawn, and again after its card became the first one:
@@ -176,7 +178,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { inboxLeft(); return; }
     if (inboxStored()) { inboxSince = inboxStored(); inboxFirst = false; }
-    inboxDone = null; inboxDoneAt = -Infinity; refresh();
+    inboxDoneAt = -Infinity; refresh();  // the list as it was stays until the new answer: never drawn empty meanwhile
   });
 
   // The page's home while no call is up on it or anywhere, and the Mac answers this page's key.
@@ -466,7 +468,7 @@
     inboxSummary(s, inboxCount(s), working.length);
     const key = JSON.stringify([items.map(i => [i.key, i.x, i.a, i.digest, inboxBusy.has(i.x.request_id) || inboxBusy.has((i.a || {}).id)]),
                                 working.map(x => [x.name, x.machine, x.harness]), idle.map(x => x.name), away.map(x => x.name),
-                                inboxDone, hoKey(), sinceData, inboxSince, inboxFirst, badges, top && top.arm, Math.floor(now / 60000),
+                                inboxDone, inboxDoneWhy, hoKey(), sinceData, inboxSince, inboxFirst, badges, top && top.arm, Math.floor(now / 60000),
                                 [...inboxNotes].filter(([, n]) => now < n.until).map(([k, n]) => k + n.text)]);
     if (key === inboxShown) return;
     inboxShown = key;
@@ -512,8 +514,12 @@
                 el('span', 'what', g.turns > 1 ? `${g.turns} ${INBOX_COPY.turnsLast} ${hhmm(g.last_at)}` : `${INBOX_COPY.finishedAt} ${hhmm(g.last_at)}`));
       return li;
     }));
-    parts.push(inboxSection(inboxFirst ? INBOX_COPY.doneRecent : `${INBOX_COPY.doneSince} ${sinceText(inboxSince)}`, done.length,
-                            done.length ? [doneList] : [el('div', 'ib-none', INBOX_COPY.nothingDone)], done.length ? clear : null));
+    // Not drawn before the list's first answer ("Nothing has finished" was said before anything was read); a read that
+    // failed with no list before it says so.
+    if (inboxDone || inboxDoneWhy)
+      parts.push(inboxSection(inboxFirst ? INBOX_COPY.doneRecent : `${INBOX_COPY.doneSince} ${sinceText(inboxSince)}`, done.length,
+                              done.length ? [doneList] : [el('div', 'ib-none' + (inboxDone ? '' : ' err'), inboxDone ? INBOX_COPY.nothingDone : inboxDoneWhy)],
+                              done.length ? clear : null));
     // Drawn again as nodes: focus stays on the control it was on (each has an id), and nothing else is read out again.
     // A request box keeps where it was scrolled to (and inboxRead whether it was read to its end).
     const focused = inboxBox.contains(document.activeElement) ? document.activeElement.id : '';
@@ -534,8 +540,10 @@
     inboxDoneBusy = true; inboxDoneAt = monoMs();
     try {
       const r = await fetch('/voice/inbox?since=' + encodeURIComponent(inboxSince));
-      if (r.ok) { inboxDone = await r.json(); render(); }
-    } catch (e) {} finally { inboxDoneBusy = false; }
+      if (r.ok) { inboxDone = await r.json(); inboxDoneWhy = ''; }
+      else inboxDoneWhy = `${INBOX_DONE_UNREAD}: the Mac said ${r.status}.`;
+    } catch (e) { inboxDoneWhy = `${INBOX_DONE_UNREAD}: the Mac did not answer.`; } finally { inboxDoneBusy = false; }
+    render();
   }
 
   async function inboxAnswer(item, decision) {
