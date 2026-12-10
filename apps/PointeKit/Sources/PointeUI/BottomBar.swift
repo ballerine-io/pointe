@@ -70,7 +70,8 @@ struct BottomBar: View {
                     .disabled(!live)
                     .opacity(live ? 1 : 0)
                     .accessibilityHidden(!live)
-                    .accessibilityIdentifier("hangUp")  // the UI tests read "hangUp" as the call being up
+                    // The UI tests read "hangUp" as the call being up; a hidden element still answers to its identifier.
+                    .accessibilityIdentifier(live ? "hangUp" : "hangUpOff")
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity)
