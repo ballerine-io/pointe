@@ -266,3 +266,84 @@ def test_the_status_never_names_an_empty_vendor_as_refused(d, monkeypatch, tmp_p
     monkeypatch.setattr(d, "_problem", (0.0, ""))
     d._note_problem(SimpleNamespace(record={"message": "LLMService#0 error: invalid api key", "name": "pipecat.services.llm"}))
     assert d.key_refused() is None and vendors.refused() == {}
+
+
+# ---------- only a vendor's own answer marks a key refused: it is remembered, so a misread lasts ----------
+
+@pytest.mark.parametrize("line, name", [
+    ('channel openai-gateway/send -> 401: {"error": "Invalid API key"}', "daemon"),  # a session's own channel
+    ("inbox post to anthropic-billing failed: 401 invalid_auth", "sessions"),
+    ("dialing openai-box failed: server rejected WebSocket connection: HTTP 401", "machines"),  # a link to another machine
+    ("Codex message to gemini-notes failed: RuntimeError: invalid api key", "harnesses.codex"),
+    ("tool send_to_claude_code failed: ValueError: openai said: Incorrect API key provided", "brain"),
+])
+def test_pointes_own_failures_never_mark_a_working_key_refused(d, monkeypatch, tmp_path, line, name):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    d._note_problem(SimpleNamespace(record={"message": line, "name": name}))
+    assert vendors.refused() == {} and d.key_refused() is None
+
+
+def test_a_readers_refusal_said_by_vendors_own_line_is_remembered(d, monkeypatch, tmp_path):
+    """The reader and the checker log only the error's type; vendors._say_if_refused says which key, in its own line."""
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    d._note_problem(SimpleNamespace(record={"message": vendors.refused_help("gemini"), "name": "vendors"}))
+    assert set(vendors.refused()) == {"gemini"} and d.key_refused()["vendor"] == "gemini"
+
+
+def test_the_refused_line_names_the_check_that_forgets_it():
+    assert "pointe key check openai" in vendors.refused_help("openai")
+
+
+def _recheck(keyring, monkeypatch, works: bool):
+    import doctor
+    import keys
+
+    monkeypatch.delenv("CLAUDE_VOICE_SKIP_KEY_CHECK", raising=False)
+    checked = []
+
+    def real_check(vendor, secret=None):  # keys.check's own memory, with the vendor's answer faked
+        monkeypatch.setattr(keys, "_check", lambda *a: (True, "works") if works else (False, vendors.refused_help(vendor)))
+        checked.append(vendor)
+        return orig(vendor, secret)
+
+    orig = keys.check
+    monkeypatch.setattr(keys, "check", real_check)
+    return doctor, checked
+
+
+def test_a_refusal_of_a_key_not_in_use_is_checked_again_at_restart(keyring, monkeypatch):
+    """Anthropic was passed over for OpenAI, so no start checked it again: a misread refusal lasted for ever."""
+    doctor, checked = _recheck(keyring, monkeypatch, works=True)
+    vendors.note_refused("anthropic")
+    monkeypatch.setattr(doctor, "check_keys", lambda resolved: 0)
+    assert doctor.preflight(restart=True) == 0
+    assert checked == ["anthropic"] and vendors.refused() == {}
+    assert vendors.resolve().brain.startswith("anthropic:"), "the working key is used again"
+
+
+def test_a_key_still_refused_stays_remembered_after_the_check(keyring, monkeypatch):
+    doctor, checked = _recheck(keyring, monkeypatch, works=False)
+    vendors.note_refused("anthropic")
+    monkeypatch.setattr(doctor, "check_keys", lambda resolved: 0)
+    doctor.preflight(restart=True)
+    assert checked == ["anthropic"] and set(vendors.refused()) == {"anthropic"}
+
+
+def test_the_doctor_checks_a_remembered_refusal_again(keyring, monkeypatch, capsys):
+    doctor, checked = _recheck(keyring, monkeypatch, works=True)
+    vendors.note_refused("anthropic")
+    monkeypatch.setattr(doctor, "running_status", lambda: None)
+    for quiet in ("install_lines", "phone_lines", "footprint_lines"):
+        monkeypatch.setattr(doctor, quiet, lambda: [])
+    monkeypatch.setattr(doctor, "_refused", lambda v: False)  # the not-running start check: not this test's
+    monkeypatch.setattr(sys, "argv", ["doctor.py"])
+    doctor.main()
+    out = capsys.readouterr().out
+    assert "anthropic" in checked and vendors.refused() == {}
+    assert not any(line.split()[:2] == ["refused", "anthropic"] for line in out.splitlines()), out

@@ -132,6 +132,7 @@ def preflight(restart: bool = False) -> int:
     if vendors.local_only() and local.impostor():
         print(local.IMPOSTOR.format(url=local.url()))
         return 1
+    recheck_refused()
     try:
         resolved = vendors.resolve(os.environ.get("CLAUDE_VOICE_FRONT", "brain"))
         for note in resolved.notes:
@@ -167,6 +168,22 @@ def preflight(restart: bool = False) -> int:
               f"{textwrap.fill(vendors.WHAT_YOU_NEED, 100)}\n{textwrap.fill(vendors.WHY_KEYS, 118)}\n"
               "pointe doctor shows each role.")
     return 1 if restart else 0
+
+
+def recheck_refused() -> None:
+    """Each remembered refusal (vendors.refused) is checked again, one tiny call per key, before the setup is chosen: a
+    key passed over is never in use, so the start's own check never reached it, and a refusal lasted until the person
+    found pointe key check. keys.check forgets it when the key works; offline, it stays. CLAUDE_VOICE_SKIP_KEY_CHECK=1
+    (a start under launchd) skips it."""
+    if os.environ.get("CLAUDE_VOICE_SKIP_KEY_CHECK") == "1":
+        return
+    from concurrent.futures import ThreadPoolExecutor
+
+    import keys
+
+    if gone := [v for v in vendors.refused() if vendors.has(v)]:
+        with ThreadPoolExecutor(len(gone)) as pool:
+            list(pool.map(keys.check, gone))
 
 
 def check_keys(resolved) -> int:
@@ -425,6 +442,7 @@ def _details() -> tuple:
     print("\n".join(harnesses_here()))
     present = {v for v in vendors.KEYS if vendors.has(v)}
     setup = setups.chosen(vendors.config())
+    recheck_refused()
     remembered = set(vendors.refused()) & present  # refused before, by a check or a call: not a working key until saved again
     status = vendors.key_status(present, vendors.voice_local() and not vendors.local_only(), setup, remembered)
     print(f"\nSetup: {setup.name} ({setup.id}). Switch: pointe setup" if setup else

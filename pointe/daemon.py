@@ -403,9 +403,7 @@ def _note_problem(message) -> None:
     text = message.record["message"].split("\n")[0]
     shown = current_problem()
     ours = not str(message.record.get("name") or "").startswith("pipecat")
-    if (vendor := vendors.refused_key(text)) is not None:
-        if not vendor:  # the brain's SDK names no vendor ("Error code: 401 ... invalid x-api-key"); pipecat's module does
-            vendor = _brain_vendor() if text.startswith("brain failed") else vendors._named(str(message.record.get("name") or ""))
+    if (vendor := _refusal_of(text, str(message.record.get("name") or ""))) is not None:
         if not vendor:
             return  # no key to fix: a line with Fix the key and no vendor leads nowhere, and nothing is remembered
         if vendor not in vendors.refused():
@@ -430,6 +428,23 @@ def _note_problem(message) -> None:
     for value in vendors.known_keys():
         text = text.replace(value, "[key]")
     _problem = (time.time(), text[:200])
+
+
+_SERVICE_LINE = re.compile(r"\w+Service#\d+ ")  # pipecat's line for a vendor's service: "SonioxSTTService#0 error: ..."
+
+
+def _refusal_of(text: str, name: str) -> str | None:
+    """The vendor whose saved key this ERROR line says was refused ("" when it cannot be named), or None. Read only where
+    a vendor answered: a pipecat service's record, the brain's failure, or vendors' own sentence for a reader's or a
+    checker's refusal. Pointe's own channels, links and agents answer 401 and "invalid api key" too, about no key of
+    ours, and a refusal is remembered: a misread one passed over a working key at every start."""
+    if name.startswith("pipecat") or _SERVICE_LINE.match(text):
+        vendor = vendors.refused_key(text)
+        return vendor or vendors._named(name.lower()) if vendor is not None else None
+    if text.startswith("brain failed:"):  # the brain's SDK names no vendor ("Error code: 401 ... invalid x-api-key")
+        vendor = vendors.refused_key(text)
+        return vendor or _brain_vendor() if vendor is not None else None
+    return next((v for v in vendors.KEYS if text == vendors.refused_help(v)), None)
 
 
 def _kind_words(kind: str) -> str:
