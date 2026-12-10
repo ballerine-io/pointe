@@ -146,3 +146,17 @@ def test_one_spelling_of_stopped(monkeypatch, capsys):
     assert handoffs_cli.main(["watch", "stop", "billing"]) == 1
     err = capsys.readouterr().err
     assert err.startswith("Not stopped.") and "cancel" not in err.lower(), err
+
+
+def test_the_list_reads_watching_and_an_older_pointes_armed(monkeypatch, capsys):
+    """The daemon's one name is `watching` (since, how); a Pointe of an older version sends only `armed`."""
+    new = {"watching": [{"said": '"billing"', "since": 1796900000.0, "how": "voice", "expires_at": 1796943200.0}],
+           "proposals": [], "outcomes": []}
+    old = {"armed": [{"said": '"billing"', "armed_at": 1796900000.0, "armed_how": "voice", "expires_at": 1796943200.0}],
+           "proposals": [], "outcomes": []}
+    said = []
+    for view in (new, old):
+        monkeypatch.setattr(handoffs_cli, "_ask", lambda route, body=None, view=view: (view, ""))
+        assert handoffs_cli.main(["watch", "list"]) == 0
+        said.append(capsys.readouterr().out)
+    assert said[0] == said[1] and '"billing": since ' in said[0] and "(asked by voice)" in said[0], said

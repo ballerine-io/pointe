@@ -75,10 +75,13 @@ def show() -> int:
         print(why, file=sys.stderr)
         return 1
     out = ["Watching: Pointe tells you when each finishes, stops with an error, or gets stuck"]
-    for h in view.get("armed") or []:  # the route's key: one name, "watch", for what it holds
-        out.append(f"  {_clean(h.get('said'))}: since {_clock(h.get('armed_at'))} (asked by {_clean(h.get('armed_how'))}),"
+    # `watching` (since, how); a Pointe of an older version sends the same list only as `armed` (armed_at, armed_how)
+    watches = [{**h, "since": h.get("since", h.get("armed_at")), "how": h.get("how", h.get("armed_how"))}
+               for h in (view["watching"] if "watching" in view else view.get("armed") or [])]
+    for h in watches:
+        out.append(f"  {_clean(h.get('said'))}: since {_clock(h.get('since'))} (asked by {_clean(h.get('how'))}),"
                    f" until {_clock(h.get('expires_at'))}")
-    if not view.get("armed"):
+    if not watches:
         out.append("  No session.")
     if view.get("proposals"):
         out += ["", "Waiting for you to confirm on a screen (the page or the Mac app)"]
