@@ -156,7 +156,14 @@ jobs:
           CLAUDE_VOICE_DAEMON_PORT: "7873"
         run: |
           CLAUDE_VOICE_DAEMON_PORT=7871 ~/.pointe/9.9.9/bin/voice-daemon stop || true
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gnome-keyring libsecret-tools dbus >/dev/null
+          # "has no installation candidate" on and off: the index was read while a mirror moved. Read it again, then retry.
+          for attempt in 1 2 3; do
+            sudo apt-get -o Acquire::Retries=3 update -qq \
+              && sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends gnome-keyring libsecret-tools dbus >/dev/null \
+              && break
+            [ "$attempt" = 3 ] && { echo "apt-get failed three times"; exit 1; }
+            echo "apt-get failed (try $attempt of 3): reading the index again in 20 s"; sleep 20
+          done
           dbus-run-session -- bash -c 'printf "%s" "throwaway-ci-keyring" | gnome-keyring-daemon --unlock >/dev/null && \
             ~/.pointe/9.9.9/.venv/bin/python -I tests/e2e/linux_hub/keyring.py ~/.pointe/9.9.9'
       - name: Stop it
