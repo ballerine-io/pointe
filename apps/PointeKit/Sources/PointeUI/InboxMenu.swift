@@ -185,18 +185,20 @@ public struct InboxMenu: View {
         Section(InboxCopy.working) {
             if inbox.working.isEmpty { Text(InboxCopy.nothingWorking) }
             ForEach(inbox.working, id: \.self) { Text("\($0): \(InboxCopy.working)") }
-            if !inbox.idle.isEmpty { Text("\(InboxCopy.idle): \(inbox.idle.joined(separator: ", "))") }
-            if !inbox.offline.isEmpty { Text("\(InboxCopy.offline): \(inbox.offline.joined(separator: ", "))") }
-        }
-        let armed = session.armedWatches
-        if !armed.isEmpty {  // "tell me when it's done" (Handoffs.swift): what it told comes in as an item above
-            Section(HandoffsCopy.armed) {
-                ForEach(armed) { watch in
-                    Menu(HandoffsCopy.watching(watch)) {
-                        Button(HandoffsCopy.stop) { Task { await session.stopWatching(watch) } }
+            // The watches ("tell me when it's done", Handoffs.swift) sit with the work they wait on, as on the iPhone's
+            // home: how many, and in it each with Stop watching. What a watch told comes in as an item above.
+            let armed = session.armedWatches
+            if let watching = HandoffsCopy.watchingCount(armed.count) {
+                Menu(watching) {
+                    ForEach(armed) { watch in
+                        Menu(HandoffsCopy.watching(watch)) {
+                            Button(HandoffsCopy.stop) { Task { await session.stopWatching(watch) } }
+                        }
                     }
                 }
             }
+            if !inbox.idle.isEmpty { Text("\(InboxCopy.idle): \(inbox.idle.joined(separator: ", "))") }
+            if !inbox.offline.isEmpty { Text("\(InboxCopy.offline): \(inbox.offline.joined(separator: ", "))") }
         }
         Section(session.inboxDoneTitle) {
             let done = session.inboxDoneLines

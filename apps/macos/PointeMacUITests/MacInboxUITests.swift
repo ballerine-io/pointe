@@ -114,25 +114,30 @@ final class MacInboxUITests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
     }
 
-    /// "Tell me when it's done": Watching lists each watch by Pointe's own name, never a title, and Stop watching takes it
-    /// out. A Mac with nothing watched shows no Watching block.
-    @MainActor func testArmedWatchesAreListedByPointesOwnNameWithStopWatching() {
+    /// "Tell me when it's done": the watches sit under Working as one line, "Watching 2 sessions", not in a section
+    /// of their own. In it each watch is listed by Pointe's own name, never a title, and Stop watching takes it out. A
+    /// Mac with nothing watched shows no watch line.
+    @MainActor func testWatchesSitUnderWorkingByPointesOwnNameWithStopWatching() {
         launch(held: false, handoffs: Self.handoffs)
         let (menu, titles) = openMenu()
-        XCTAssertTrue(titles.contains("Watching"), "\(titles)")
-        XCTAssertFalse(titles.contains("Armed"), "one name for the feature: \(titles)")
-        XCTAssertTrue(titles.contains(#"Watching "shop""#) && titles.contains(#"Watching "billing" (started 14:02)"#), "\(titles)")
+        XCTAssertFalse(titles.contains("Watching") || titles.contains("Armed"), "no section of their own: \(titles)")
+        let working = titles.firstIndex(of: "Working"), count = titles.firstIndex(of: "Watching 2 sessions")
+        let done = titles.firstIndex { $0.hasPrefix("Done ") }
+        XCTAssertTrue(working != nil && count != nil && done != nil && working! < count! && count! < done!,
+                      "under Working, before Done: \(titles)")
         XCTAssertFalse(titles.contains { $0.contains("Fix the checkout flow") }, "never the session's title: \(titles)")
+        let watches = submenu("Watching 2 sessions")
+        XCTAssertTrue(watches.contains(#"Watching "shop""#) && watches.contains(#"Watching "billing" (started 14:02)"#), "\(watches)")
         XCTAssertEqual(submenu(#"Watching "shop""#), ["Stop watching"])
         shot("inbox-menu-armed-light")
         menu.menuItems["Stop watching"].firstMatch.click()
         let (_, after) = openMenu()
-        XCTAssertFalse(after.contains(#"Watching "shop""#), "stopped: out of the menu: \(after)")
-        XCTAssertTrue(after.contains(#"Watching "billing" (started 14:02)"#), "\(after)")
+        XCTAssertTrue(after.contains("Watching 1 session") && !after.contains("Watching 2 sessions"), "stopped: one left: \(after)")
+        XCTAssertEqual(submenu("Watching 1 session").filter { $0.hasPrefix("Watching ") }, [#"Watching "billing" (started 14:02)"#])
         app.typeKey(.escape, modifierFlags: [])
         launch(held: false)
         let (_, none) = openMenu()
-        XCTAssertFalse(none.contains("Watching"), "nothing watched, no block: \(none)")
+        XCTAssertFalse(none.contains { $0.hasPrefix("Watching") }, "nothing watched, no line: \(none)")
         app.typeKey(.escape, modifierFlags: [])
     }
 
