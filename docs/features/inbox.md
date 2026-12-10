@@ -80,8 +80,8 @@ during a call, on the page and in the iPhone and Mac windows.
 
 | Key | Page | Mac menu |
 |---|---|---|
-| ⌘↩ (Ctrl+Enter off a Mac) | Approves the request whose card has focus; with focus on no card, the first held request | Approves the first held request, while the menu is open, with no call up |
-| ⌘⌫ (Ctrl+Backspace off a Mac) | Denies it, the same way | Denies the first held request, the same way |
+| ⌘↩ (Ctrl+Enter off a Mac) | Approves the request whose card has focus; with focus on no card, the first held request | ⌘Y approves the first held request, while the menu is open, with no call up (⌘↩ is Connect and Hang up in the Call menu) |
+| ⌘⌫ (Ctrl+Backspace off a Mac) | Denies it, the same way | ⌘D denies the first held request, the same way |
 | Esc | Closes a sheet. Never answers | Closes the menu. Never answers |
 
 Esc is pressed by reflex to close things, so it never answers a request; ⌘⌫ is the Mac's chord for "delete" and needs
@@ -99,16 +99,17 @@ first one, so a hand meant for the card before it does not approve a request nob
   first line of what runs. After the check the request must still be the one the menu showed, by its action, or the
   menu says it changed. Deny never asks.
 - The first held request is shown inline: its session, then "Tool: Bash" (and its folder), then what runs, line by
-  line, then "Approve api's request" (⌘↩) and "Deny api's request" (⌘⌫). Every other item is a submenu with the same parts.
+  line, then "Approve api's request" (⌘Y) and "Deny api's request" (⌘D), the Call menu's keys. Every other item is a
+  submenu with the same parts.
 - Every line an agent wrote, a request's input included, starts with "│ ", so none reads as Pointe's words or as a
   button, even one that says "Approve". A held request's lines are at full contrast and open Pointe on it; what an
   agent reported is greyed. Text is broken at every line break a screen breaks at (U+2028 and U+2029 too), and the Mac
   writes those two as `\u2028`, `\u2029`, so no part of an agent's text starts a line without the mark.
-- ⌘↩ in the moment after a request appears or becomes the first says "Read it first." and approves nothing.
+- ⌘Y in the moment after a request appears or becomes the first says "Read it first." and approves nothing.
 - A menu cannot scroll a long request: past 8 lines, or a line over 120 characters, the menu offers Deny only and says
   "Too long for the menu. Open Pointe to read all of it before you approve." The window shows all of it.
-- When an answer from the menu is refused, the reason is the first line of the menu until the menu closes or the
-  item leaves. A Dismiss the Mac refused keeps the item, and says why.
+- When an answer from the menu is refused, the window opens on the request, and the reason is the first line of the
+  menu until the menu closes or the item leaves. A Dismiss the Mac refused keeps the item, and says why.
 - "Done since" is read when the menu opens, and every few seconds while it is open; never with the menu closed.
 
 ## On the command line

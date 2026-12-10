@@ -4,8 +4,9 @@ import LocalAuthentication
 import SwiftUI
 
 // The inbox in the Mac menu bar (docs/features/inbox.md): "Needs you", "Working" and "Done since", with Deny and
-// Approve on a held request. ⌘↩ approves the first held request and ⌘⌫ denies it, while the menu is open; Esc closes the
-// menu, as every Mac menu does, and never answers. Approve asks for Touch ID or the password, as the window's does.
+// Approve on a held request. ⌘Y approves the first held request and ⌘D denies it, while the menu is open: the Call menu's
+// own Approve and Deny keys (⌘↩ is Connect and Hang up there). Esc closes the menu, as every Mac menu does, and never
+// answers. An answer the Mac refused opens the window on the request: the menu that would say why has closed. Approve asks for Touch ID or the password, as the window's does.
 // A request too long to read whole in a menu offers Deny only: Approve is in the window, where all of it shows.
 
 /// Why the last answer from the menu did not land, and the item it was for: it goes when the menu closes or the item
@@ -210,16 +211,19 @@ public struct InboxMenu: View {
 
     static func key(_ action: InboxItem.Action) -> KeyboardShortcut? {
         switch action {
-        case .approve: KeyboardShortcut(.return, modifiers: .command)
-        case .deny: KeyboardShortcut(.delete, modifiers: .command)
+        case .approve: KeyboardShortcut("y", modifiers: .command)
+        case .deny: KeyboardShortcut("d", modifiers: .command)
         default: nil
         }
     }
 
     private func act(_ item: InboxItem, _ action: InboxItem.Action) {
         switch action {
-        case .approve: Task { await session.answer(item, allow: true) }
-        case .deny: Task { await session.answer(item, allow: false) }
+        case .approve, .deny:
+            Task {
+                await session.answer(item, allow: action == .approve)
+                if session.inboxProblemLine != nil { open() }
+            }
         case .dismiss: Task { await session.dismiss(item) }
         case .reply, .hearIt:
             open()

@@ -39,7 +39,7 @@ final class DemoTests: XCTestCase {
         }
     }
 
-    /// A held request comes with the permission entry a Mac sends: its answer names that digest, and ⌘↩ in the Mac's
+    /// A held request comes with the permission entry a Mac sends: its answer names that digest, and ⌘Y in the Mac's
     /// menu approves the first one, as in real use. A demo's answer still never leaves the device (CallView.answer,
     /// MacSession.answer).
     func testEveryDemoRequestHasItsPermissionEntry() throws {
@@ -52,7 +52,7 @@ final class DemoTests: XCTestCase {
             }
         }
         let request = try XCTUnwrap(Demo.make(.request)?.status)
-        XCTAssertNotNil(InboxModel.make(request, forMenu: true).keyed, "⌘↩ approves the demo's request")
+        XCTAssertNotNil(InboxModel.make(request, forMenu: true).keyed, "⌘Y approves the demo's request")
         let offline = try XCTUnwrap(Demo.make(.machinesOffline)?.status.attention?.first { $0.request_id == "r-lap-1" })
         XCTAssertEqual(offline.approvable, false, "its machine is offline: answered in its terminal")
         let devbox = try XCTUnwrap(Demo.make(.machines)?.status.attention?.first { $0.request_id == "r-dev-1" })
