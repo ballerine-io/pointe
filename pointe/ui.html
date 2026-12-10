@@ -998,6 +998,7 @@
   .settings #pref-setups .snote { font-size: 13px; color: var(--accent); } .settings #pref-setups .snote:empty { display: none; }
   .settings #pref-keys .r { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) auto; }  /* every state at one x */
   .settings #pref-keys .kstate { color: var(--muted); } .settings #pref-keys .kstate.inUse { color: var(--text); }
+  .settings #pref-keys .kstate.refused { color: var(--accent); }
   .settings #mach-invite { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; }
   .settings #mach-invite .note { padding: 0; }
   .settings #pref-consent .note { padding-bottom: 4px; } .settings #pref-consent .row { padding-top: 0; }
@@ -4910,11 +4911,12 @@
     how: 'Add… opens the vendor\'s key page and a window on this Mac; Pointe checks the key and restarts to use it.',
     howRemote: 'Add or replace a key on the Mac: its page or the Mac app\'s Settings, or pointe key <vendor>.',
     setups: 'Setups, with the cost of a busy hour of talk', switchTo: 'Switch on the Mac: pointe setup ', current: 'In use',
-    add: 'Add…', replace: 'Replace…', use: 'Use this setup', addKey: v => `Add the ${v} key…`,
+    add: 'Add…', replace: 'Replace…', fix: 'Fix the key…', use: 'Use this setup', addKey: v => `Add the ${v} key…`,
     missing: names => `Needs the ${names.join(' and the ')} key${names.length > 1 ? 's' : ''}: not saved yet.`,
     keyWindow: 'A window opened on this Mac: paste the key there.', switching: 'Switching. Pointe restarts in a moment.',
-    inUse: 'In use', notUsed: 'Saved, not used', needed: 'Needed', optional: 'Optional', notRead: 'Not read: the voice stays on this Mac'};
-  const KEY_STATE = {'in use': 'inUse', 'not used': 'notUsed', needed: 'needed', optional: 'optional', 'not read': 'notRead'};
+    inUse: 'In use', notUsed: 'Saved, not used', needed: 'Needed', optional: 'Optional', notRead: 'Not read: the voice stays on this Mac',
+    refused: 'Refused'};
+  const KEY_STATE = {'in use': 'inUse', 'not used': 'notUsed', needed: 'needed', optional: 'optional', 'not read': 'notRead', refused: 'refused'};
   text('pref-keys-title', KEYS_COPY.title); text('pref-keys-need', KEYS_COPY.need); text('pref-keys-sub', KEYS_COPY.why);
   text('pref-keys-how', remotePage ? KEYS_COPY.howRemote : KEYS_COPY.how); text('pref-setups-h', KEYS_COPY.setups);
   // An open sheet follows the Mac: after Use this setup, Pointe comes back on the other setup and the sheet says so.
@@ -4932,7 +4934,7 @@
       row.append(el('span', '', VENDOR[vendor] || vendor),
                  el('span', 'kstate ' + (KEY_STATE[st] || ''), (KEYS_COPY[KEY_STATE[st]] || st) + (uses.length ? ': ' + uses.join(', ') : '')));
       if (!remotePage && st !== 'not read') {  // the window opens on the Mac: a phone's page keeps the words only
-        const b = el('button', 'pill', st === 'needed' || st === 'optional' ? KEYS_COPY.add : KEYS_COPY.replace);
+        const b = el('button', 'pill', st === 'needed' || st === 'optional' ? KEYS_COPY.add : st === 'refused' ? KEYS_COPY.fix : KEYS_COPY.replace);
         b.onclick = () => keysPost('/voice/key', {vendor}, KEYS_COPY.keyWindow);
         row.append(b);
       }
