@@ -262,7 +262,7 @@ def test_a_saved_key_takes_the_add_a_voice_line_away(tmp_path, monkeypatch, caps
 
 def test_every_start_takes_a_stale_line_away():
     script = (ROOT / "bin" / "voice-daemon").read_text()
-    token = script.index('openssl rand -hex 24 >"$STATE/token"')
+    token = script.index('mv -f "$STATE/token.new" "$STATE/token"')
     assert 'rm -f "$STATE/no-voice"' in script[token:script.index('nohup uv run')], "after the preflight, before either start"
     assert script.index('rm -f "$STATE/no-voice"') < script.index('if [ "$MODE" = serve ]; then  # launchd\'s child')
 

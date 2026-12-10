@@ -12,9 +12,9 @@ import AppKit
 
 /// One call to the Mac: the device's voice processing (echo cancellation) in, the bot's voice out, over one WebSocket.
 /// A link that drops is dialled again at once and the Mac puts the phone back on the same call (LinkMachine, phone.py
-/// protocol 5), until the user hangs up. The voice and the socket run off the main thread (CallWire). The same call on
-/// the iPhone (to the Mac it paired with) and in the Mac app (to the daemon on its own Mac): what differs is the link
-/// and how each system gives a microphone.
+/// protocol 5), until the user hangs up or, on a phone's link, 2 minutes pass with no answer (LinkMachine). The voice
+/// and the socket run off the main thread (CallWire). The same call on the iPhone (to the Mac it paired with) and in
+/// the Mac app (to the daemon on its own Mac): what differs is the link and how each system gives a microphone.
 @MainActor @Observable
 final class Call {
     enum State: Equatable { case off, connecting, live, reconnecting }
@@ -50,6 +50,8 @@ final class Call {
     private var awaitingFirstFrame = false
     #endif
     private var talkNotes = 0
+    /// What became of the last press, from the Mac's status.
+    @ObservationIgnored private var report = PressReport()
     /// Drive mode is on (the Mac's word): an AirPods or lock-screen play/pause mutes, when iOS sends it as one.
     var driving = false { didSet { if driving != oldValue { remoteCommands(on: talk.ptt) } } }
 
@@ -64,6 +66,8 @@ final class Call {
     @ObservationIgnored private var sender = TalkSender()  // what of the microphone goes; while push to talk is closed, the last moments held
     @ObservationIgnored private var wanted = false
     @ObservationIgnored private var redialTask: Task<Void, Never>?
+    /// Gives up a socket that has not opened within LinkMachine.dialTimeout.
+    @ObservationIgnored private var dialTimer: Task<Void, Never>?
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
     @ObservationIgnored private var lastPath: String?
@@ -102,6 +106,7 @@ final class Call {
 
     init(link: DaemonLink) {
         self.link = link
+        machine.giveUpAfter = link.isLocal ? nil : LinkMachine.phoneGivesUpAfter  // the Mac's own loopback keeps trying
         engine.attach(player)  // wired when the call starts: asking for the mixer reaches the audio server, which may not be up yet
         playout = Playout(player: player, format: playFormat) { [weak self] speaking in
             Task { @MainActor in if self?.botSpeaking != speaking { self?.botSpeaking = speaking } }
@@ -202,6 +207,13 @@ final class Call {
         }
         self.wire = wire
         wire.start(hello: Wire.hello(device: link.device, resume: machine.token, machines: Self.handoffMachines(link)))
+        dialTimer?.cancel()
+        dialTimer = Task { @MainActor [weak self, weak wire] in
+            try? await Task.sleep(for: .seconds(LinkMachine.dialTimeout))
+            guard let self, !Task.isCancelled, let wire, wire === self.wire, self.state != .live else { return }
+            print("pointe: the call's socket did not open in \(Int(LinkMachine.dialTimeout)) s")
+            self.apply(self.machine.dialTimedOut(place: self.place, random: .random(in: 0..<1)), close: .goingAway)
+        }
         trace()
     }
 
@@ -238,7 +250,7 @@ final class Call {
         playout.flush()
     }
 
-    private func setMuted(_ value: Bool) {
+    func setMuted(_ value: Bool) {
         muted = value
         #if os(iOS)
         try? AVAudioApplication.shared.setInputMuted(value)
@@ -264,13 +276,28 @@ final class Call {
     }
 
     /// `touched`: when the finger came down, on the audio clock (`systemUptime`); nil when it is now.
-    func talkPress(_ input: TalkGate.Input, touched: TimeInterval? = nil) { changeTalk(touched: touched) { $0.press(input) } }
+    func talkPress(_ input: TalkGate.Input, touched: TimeInterval? = nil) {
+        if takesPress() { changeTalk(touched: touched) { $0.press(input) } }
+    }
     func talkRelease(_ input: TalkGate.Input) { changeTalk { $0.release(input) } }
-    func talkToggle(touched: TimeInterval? = nil) { changeTalk(touched: touched) { $0.toggle() } }
+    func talkToggle(touched: TimeInterval? = nil) {
+        if takesPress() { changeTalk(touched: touched) { $0.toggle() } }
+    }
+
+    /// A press while the call is placed or dialled again is said (TalkGate.notReady) and nothing opens. With no call
+    /// at all the screen has no talk button, except a demo's, which is drawn live on a call that is off.
+    private func takesPress() -> Bool {
+        guard let line = TalkGate.notReady(state) else { return true }
+        note(line, for: TalkGate.notReadyFor)
+        return false
+    }
 
     /// The Mac's status: a press it closed by itself closes here too, with a chime.
     func follow(_ status: API.PTTStatus?) {
         if let mode = status?.mode { setMicrophone(mode) }
+        if let last = report.follow(status) {
+            note(PressReport.line(last, style: talkStyle), for: last.sent == true ? TalkStyle.sentFor : PressReport.problemFor)
+        }
         if let why = talk.follow(status) {
             talkClosedWhy = why
             #if os(iOS)
@@ -288,6 +315,7 @@ final class Call {
         if talk.isOpen {
             talkClosedWhy = nil
             talkNote = nil
+            report.opened()
             talkOpenedAt = Date()
             #if DEBUG
             let now = ProcessInfo.processInfo.systemUptime
@@ -298,11 +326,18 @@ final class Call {
             #endif
         } else {
             let held = talkOpenedAt.map { Date().timeIntervalSince($0) } ?? 0
+            let now = ProcessInfo.processInfo.systemUptime
+            if held >= TalkStyle.shortPress, mic.pressEnded(openedAt: now - held, at: now) { checkHealth() }
             #if DEBUG
             talkTrace = "held \(Int(held * 1000)) ms · \(pressTrace)"
             #endif
-            let short = talkStyle == .hold && held < TalkStyle.shortPress
-            note(short ? TalkStyle.shortPressLine : TalkStyle.sentLine, for: short ? TalkStyle.shortPressFor : TalkStyle.sentFor)
+            if talkStyle == .hold && held < TalkStyle.shortPress {
+                note(TalkStyle.shortPressLine, for: TalkStyle.shortPressFor)
+            } else if report.closed() {
+                note(PressReport.sending, for: PressReport.waitAtMost)
+            } else {
+                note(TalkStyle.sentLine, for: TalkStyle.sentFor)
+            }
         }
         sendTalk(talk.isOpen)
         if talk.isOpen { sendHeld(touched: touched ?? ProcessInfo.processInfo.systemUptime) }
@@ -335,6 +370,8 @@ final class Call {
     /// A new link: the press starts closed. The hello went out with the socket; the Mac answers it with the call.
     private func opened() {
         guard wanted, wire != nil else { return }
+        dialTimer?.cancel()
+        dialTimer = nil
         machine.opened()
         sync()
         talk.reset()
@@ -593,7 +630,7 @@ final class Call {
     }
 
     private func send(_ samples: [Float], end: TimeInterval) {
-        mic.heard(at: ProcessInfo.processInfo.systemUptime)
+        mic.heard(at: ProcessInfo.processInfo.systemUptime, peak: samples.reduce(0) { max($0, abs($1)) })
         guard state == .live, !muted, let wire else {  // muted or no call: nothing is sent, and nothing is held
             sender.reset()
             return
@@ -673,6 +710,7 @@ final class Call {
         }
         let trouble = state != .live ? nil
             : mic.silent ? Call.micSilent
+            : mic.flat && !muted ? Call.micFlat(InputDevice.name())
             : wire?.upStuck == true ? Call.voiceNotReaching(link.pairing?.label ?? "Pointe on this Mac") : nil
         if trouble != audioTrouble {
             audioTrouble = trouble
@@ -729,8 +767,10 @@ final class Call {
         apply(machine.networkChanged(), close: .goingAway)
     }
 
-    /// The app came back to the foreground: dial now a call that dropped while it was away.
+    /// The app came back to the foreground: dial now a call that dropped while it was away, and start again a microphone
+    /// left silent by an interruption that never said it ended.
     func resume() async {
+        if state == .live, mic.silent { restartAudio() }
         guard wanted, state == .reconnecting else { return }
         dial()
     }
@@ -792,6 +832,12 @@ final class Call {
 
     nonisolated static let idleHangupNote = ConnectCopy.idleHangupHere
     nonisolated static let micSilent = "Pointe isn't getting audio from the microphone."
+    /// The tap delivers, and all of it is silence: the input device, named when the system names it.
+    nonisolated static func micFlat(_ device: String?) -> String {
+        "The microphone gives only silence\(device.map { " (\($0))" } ?? ""). Check the input and its volume\(Surface.isMac ? " in System Settings, Sound" : "")."
+    }
+    /// The call's problem is the microphone's silence: the screen offers the system's Sound settings.
+    var micGivesSilence: Bool { state == .live && !muted && mic.flat && !mic.silent }
     nonisolated static func voiceNotReaching(_ machine: String) -> String { "Your voice isn't reaching \(machine)." }
 
     /// Why a dropped link is not called back, in the words Connect shows; nil for a live call that dropped, which is
@@ -816,12 +862,15 @@ final class Call {
     private func stop(state: State, close: URLSessionWebSocketTask.CloseCode) {
         keepAlive?.cancel()
         keepAlive = nil
+        dialTimer?.cancel()
+        dialTimer = nil
         redialTask?.cancel()
         redialTask = nil
         wire?.close(close)
         wire = nil
         playout.flush()
         sender.reset()
+        if talk.isOpen, state == .reconnecting { note(TalkGate.droppedMidPress, for: PressReport.problemFor) }
         talk.reset()
         if quietSecs != 0 { quietSecs = 0 }
         mic = MicWatch()

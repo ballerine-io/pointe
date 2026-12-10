@@ -5,3 +5,5 @@
 /site/** export-ignore
 # dev/: what only people building Pointe use, such as a change's later hook into the daemon (dev/patches). Never shipped.
 /dev/** export-ignore
+# `git archive` writes `git describe` into it: a release archive, which has no .git, says which build it is (skew.build).
+/pointe/BUILD export-subst

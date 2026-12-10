@@ -69,6 +69,7 @@ class Item:
     env: tuple = ()  # (name, value) set for the command; value None: unset
     account: str | None = None  # with keychain: the item's account, when several items share that service name
     timeout: float = 120  # seconds the command may take
+    tell: bool = False  # the command's last line is shown beside "done": what it did is the person's next step
 
 
 def home() -> Path:
@@ -1057,6 +1058,9 @@ def report(keys: bool = True) -> list[str]:
             "processes the daemon starts (the local text model's server; claude -p, for a side question; git). "
             "docs/security/egress-allowlist.txt lists every host any part can reach."]
     out += ["", "Elsewhere, and left by pointe uninstall (the steps are yours):"] + [f"  {line}" for line in ELSEWHERE]
+    import skew  # standard library only too
+
+    out += ["", f"This copy: Pointe {skew.version()}{skew.build()}, in {ROOT}"]  # the build: a release and main share a version
     return out
 
 

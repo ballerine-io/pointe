@@ -535,6 +535,7 @@ struct CallView: View {
                     if !panelShown, let problem = Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem) {
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
                             .font(.brand(.footnote)).foregroundStyle(Brand.accent).padding(.bottom, 8)
+                        problemActions
                     }
                     // The dock's fade reaches 16 points up over the conversation (brandDock): the newest line ends above it.
                     Color.clear.frame(height: 17).id("end")
@@ -612,7 +613,7 @@ struct CallView: View {
     private var top: some View {
         AnyView(VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
-                BrandHeader(mac: status?.version)
+                BrandHeader(mac: status?.macBuild)
                 Spacer()
                 if demo?.tried == true { DemoBadge { call.hangUp(); unpair() } }
                 #if os(iOS)  // drive mode is for a phone in a car: the Mac shows it and stops it, as the page does, and never starts it
@@ -1053,6 +1054,7 @@ struct CallView: View {
     }
 
     private var subtitle: String {
+        if reach == .unreadable { return ConnectCopy.unreadable }
         if Surface.isMac, reach != .ok { return reach == .rejected ? MacCopy.keyRefused : MacCopy.daemonDown }
         if reach == .rejected { return ProblemCopy.pairAgainHow }
         if reach == .unreachable { return "Is Twingate, Tailscale or the same Wi-Fi on for this phone?" }
@@ -1078,6 +1080,22 @@ struct CallView: View {
     private var echoNote: String? { phase == .live && !call.cancelsEcho ? MacCopy.noEchoCancelling : nil }
 
     /// This screen's own problem first, then the call's, then the Mac's (a refused key, a vendor down), as the page does.
+    /// The way out of the problem shown, where there is one on this device.
+    @ViewBuilder private var problemActions: some View {
+        if let refused = status?.key_refused, demo == nil {
+            Button(ConnectCopy.fixKey) { Task { problem = await Connect.fixKey(vendor: refused.vendor, api: call.api) } }
+                .font(.brand(.subheadline, .semibold)).tint(Brand.accent).padding(.bottom, 8)
+                .accessibilityIdentifier("fixKey")
+        }
+        #if os(macOS)
+        if call.micGivesSilence {
+            Button("Open Sound settings…") { SystemSettings.openSoundInput() }
+                .font(.brand(.subheadline, .semibold)).tint(Brand.accent).padding(.bottom, 8)
+                .accessibilityIdentifier("openSoundSettings")
+        }
+        #endif
+    }
+
     static func shownProblem(screen: String?, call: String?, mac: String?) -> String? {
         [screen, call, mac].compactMap { $0 }.first { !$0.isEmpty }
     }
@@ -1134,7 +1152,7 @@ struct CallView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    BrandHeader(mac: status?.version)
+                    BrandHeader(mac: status?.macBuild)
                     Spacer()
                     if phase == .live { hangUpIcon } else { ConnectPill(phase: phase, face: face, tap: connectTap) }
                     menu
@@ -1410,8 +1428,17 @@ struct CallView: View {
     }
 
     /// Face ID or the passcode, as for Approve. Also in the demo: a lowering there must fail the same way.
+    /// Face ID or the passcode for a guarded action; when it did not pass, the problem line says why (not on a cancel).
     private func ownerCheck(_ reason: String) async -> Bool {
-        (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: Self.ownerReason(reason))) == true
+        let why: String?
+        do {
+            if try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: Self.ownerReason(reason)) { return true }
+            why = OwnerCopy.notDone(nil)
+        } catch {
+            why = OwnerCopy.notDone((error as? LAError)?.code)
+        }
+        if let why { problem = why }
+        return false
     }
 
     /// Turning it on lowers what an Approve needs, so it asks for Face ID first, like lowering the voice lock.
@@ -2253,6 +2280,10 @@ struct CallView: View {
             } catch API.Failure.status(let code, _) where code == 401 || code == 403 {
                 reach = .rejected  // the Mac answers, and refuses this phone's key: not the same as the Mac being away
                 trouble = link.problem(status: code)
+            } catch let error as DecodingError {
+                reach = .unreadable  // the Mac answers in a shape this app does not know: an update, not the network
+                trouble = nil
+                DaemonLink.log.error("status unreadable at \(API.codingPath(error) ?? "?", privacy: .public)")
             } catch {
                 if Task.isCancelled { return }  // the screen went (a switch of machine): not the Mac being away
                 reach = .unreachable

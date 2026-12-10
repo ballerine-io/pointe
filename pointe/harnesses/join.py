@@ -9,19 +9,46 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "pointe"))
+import skew  # noqa: E402
+
 STATE = Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
 PORT = os.environ.get("CLAUDE_VOICE_DAEMON_PORT", "7860")
 
 
 def daemon(path: str, body: dict) -> dict:
+    """The Pointe on this machine's JSON answer. Anything else ends the command with one sentence (skew.sentence); a
+    404 that names its reason ("no such session") is a LookupError."""
+    try:
+        token = (STATE / "token").read_text().strip()
+    except OSError:  # no Pointe has started here yet
+        raise SystemExit(skew.sentence(0, b"", PORT))
     request = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", data=json.dumps(body).encode(), headers={
-        "Authorization": f"Bearer {(STATE / 'token').read_text().strip()}", "Content-Type": "application/json"})
-    return json.loads(urllib.request.urlopen(request, timeout=30).read())
+        "Authorization": f"Bearer {token}", "Content-Type": "application/json",
+        skew.HEADER: skew.header("cli", skew.version())})
+    try:
+        with skew.local_open(request, timeout=30) as answer:  # never through http_proxy
+            raw = answer.read()
+    except urllib.error.HTTPError as e:
+        said = e.read()
+        try:
+            detail = json.loads(said).get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        if e.code == 404 and isinstance(detail, str) and detail not in ("", "Not Found"):
+            raise LookupError(detail)
+        raise SystemExit(skew.sentence(e.code, said, PORT))
+    except OSError:  # nothing listening, or no answer in time (URLError is an OSError)
+        raise SystemExit(skew.sentence(0, b"", PORT))
+    try:
+        return json.loads(raw)
+    except ValueError:
+        raise SystemExit(skew.sentence(200, raw, PORT))
 
 
 def main(argv: list[str], leave: bool = False) -> None:
@@ -39,10 +66,15 @@ def main(argv: list[str], leave: bool = False) -> None:
         try:
             daemon("/voice/disconnect", {"id": body["id"]})
             print(f"{harness.label} session {body['id']} left the voice.")
-        except urllib.error.HTTPError:
+        except LookupError:
             print("That session was not on the voice.")
         return
-    subprocess.run([str(ROOT / "bin" / "voice-daemon"), "ensure"], check=True, capture_output=True)
+    # Starts the daemon, which reads keys from the environment it is given: this one's (NEEDS_KEYS in test_child_env).
+    started = subprocess.run([str(ROOT / "bin" / "voice-daemon"), "ensure"], capture_output=True, text=True)
+    if started.returncode:  # the launcher's own last line, never a traceback
+        lines = [line.strip() for line in f"{started.stdout or ''}\n{started.stderr or ''}".splitlines() if line.strip()]
+        why = lines[-1].removeprefix("voice-daemon: ") if lines else "pointe doctor says why"
+        raise SystemExit(f"Pointe {why}" if why.startswith("did not start") else f"Pointe did not start: {why}")
     joined = daemon("/voice/register", {**body, "harness": harness.name})
     print(f"{harness.label} session \"{body.get('harness_data', {}).get('title') or body['id']}\" is on the voice as {joined['name']}.")
 

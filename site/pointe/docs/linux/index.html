@@ -236,16 +236,20 @@ programs it starts.</p>
 </li>
 </ul>
 <h2 id="your-sessions">Your sessions</h2>
-<p><strong>Claude Code.</strong> Install the current plugin, then run <code>/pointe:voice</code> in each session:</p>
-<div class="dx-code"><pre><code>claude plugin marketplace add https://github.com/ballerine-io/pointe.git &amp;&amp; claude plugin install pointe@pointe</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
-<p>The plugin also reads permission prompts out loud and takes a spoken yes. Without the plugin, use <strong>Add sessions</strong> on
+<p><strong>Claude Code.</strong> <code>install.sh</code> adds Pointe's plugin to Claude Code when Claude Code is on the machine
+(<code>--no-claude-plugin</code> skips it), from the installed folder: the plugin is the version installed, and <code>pointe update</code>
+updates both. Run <code>/pointe:voice</code> in each session. If Claude Code came after Pointe, or you skipped it, add it the
+same way:</p>
+<div class="dx-code"><pre><code>~/.pointe/.claude-marketplace/bin/pointe-claude-plugin add</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>Do not add the GitHub marketplace on top: it has the same name, <code>pointe</code>, and a plugin from it updates through Claude
+Code, not with <code>pointe update</code>. The plugin also reads permission prompts out loud and takes a spoken yes. Without the plugin, use <strong>Add sessions</strong> on
 the page, or say "connect to all open Claude Code sessions": Pointe joins the Claude Code sessions that are open, and their permission prompts
 stay in their terminals.</p>
 <p><strong>An older plugin.</strong> A Pointe plugin from an older marketplace (for example <code>pointe@ballerine</code>, a 0.1 release) next to a
 newer Pointe breaks <code>/pointe:voice</code>. <code>pointe doctor</code> and <code>install.sh</code> name it and print the commands to remove it. In
 short:</p>
 <div class="dx-code"><pre><code>claude plugin uninstall pointe@ballerine
-claude plugin marketplace add https://github.com/ballerine-io/pointe.git &amp;&amp; claude plugin install pointe@pointe</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+~/.pointe/.claude-marketplace/bin/pointe-claude-plugin add</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p>Then restart your Claude Code sessions.</p>
 <p><strong>OpenCode and Codex:</strong> <code>pointe join opencode</code> or <code>pointe join codex</code> in the session's folder.</p>
 <p><strong>New sessions from the voice.</strong> "Start a session in shop" opens Claude Code in a <strong>tmux</strong> window on the hub, in the

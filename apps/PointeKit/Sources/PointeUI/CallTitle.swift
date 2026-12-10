@@ -13,8 +13,8 @@ enum CallTitle {
                 return missing.locked ? ConnectCopy.cantRead : ConnectCopy.addVoice
             }
             return ConnectCopy.offTitle(reach: reach, macOnACall: status?.connected == true)
-        case .connecting: return ConnectCopy.connecting(macName)
-        case .reconnecting: return "Reconnecting…"
+        case .connecting: return pressBeforeLive(call) ?? ConnectCopy.connecting(macName)
+        case .reconnecting: return pressBeforeLive(call) ?? "Reconnecting…"
         case .live:
             let writing = MuteChoice.writing(status: status, stored: false)  // muted: shown where it would have spoken
             // The turn was taken and nothing is said yet, or a session has the request (Thinking.swift).
@@ -41,6 +41,10 @@ enum CallTitle {
             return AddressedCopy.line(status) ?? "Listening"
         }
     }
+
+    /// A press while the call is placed or dialled again says so ("Reconnecting: press again", TalkGate.notReady).
+    @MainActor
+    static func pressBeforeLive(_ call: Call) -> String? { call.talkNote }
 
     /// A press opened by a toggle (Talk to Pointe, an AirPods press) has no finger to lift: on the iPhone the line says how
     /// it is sent, whatever the talk button's style (a tap on the mic sends it either way).

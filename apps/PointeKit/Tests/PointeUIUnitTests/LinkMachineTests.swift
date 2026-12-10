@@ -48,15 +48,55 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertEqual(m.state, .off)
     }
 
-    func testAFirstDialThatNeverOpensSaysWhyButARedialThatCannotReachTheMacKeepsTrying() {
+    /// A redial keeps trying for about 2 minutes on a phone's link, then the call ends and the microphone stops: it
+    /// redialled for ever with the microphone running (the orange dot, the battery). The Mac's own loopback keeps trying.
+    func testAFirstDialThatNeverOpensSaysWhyButARedialThatCannotReachTheMacKeepsTryingForTwoMinutes() {
         var m = LinkMachine()
         m.start()
         XCTAssertEqual(m.dropped(code: 0, http: nil, reason: "", place: "mac:7443", random: 0), .stop)
         XCTAssertEqual(m.problem, ConnectCopy.unreachableHere("mac:7443"))
         var r = live()
-        _ = r.dropped(code: 1006, http: nil, reason: "", place: "mac:7443", random: 0)
-        XCTAssertEqual(r.dropped(code: 0, http: nil, reason: "", place: "mac:7443", random: 0), .dial(after: 0.25))
+        r.giveUpAfter = LinkMachine.phoneGivesUpAfter
+        _ = r.dropped(code: 1006, http: nil, reason: "", place: "mac:7443", random: 0, at: 1000)
+        XCTAssertEqual(r.dropped(code: 0, http: nil, reason: "", place: "mac:7443", random: 0, at: 1001), .dial(after: 0.25))
         XCTAssertNil(r.problem)
+        XCTAssertEqual(r.dropped(code: 0, http: nil, reason: "", place: "mac:7443", random: 0, at: 1119), .dial(after: 0.5),
+                       "still inside the 2 minutes")
+        XCTAssertEqual(r.dropped(code: 0, http: nil, reason: "", place: "mac:7443", random: 0, at: 1120), .stop)
+        XCTAssertEqual(r.state, .off)
+        XCTAssertEqual(r.problem, ConnectCopy.gaveUp)
+        XCTAssertNil(r.token)
+        XCTAssertEqual(LinkMachine.phoneGivesUpAfter, 120)
+        var mac = live()
+        _ = mac.dropped(code: 1006, http: nil, reason: "", place: "this Mac", random: 0, at: 0)
+        XCTAssertEqual(mac.dropped(code: 0, http: nil, reason: "", place: "this Mac", random: 0, at: 3600), .dial(after: 0.25),
+                       "no limit unless one is set")
+    }
+
+    /// The 2 minutes count from the drop; the Mac answering a redial starts them again, and so does a quiet link.
+    func testTheTwoMinutesCountFromTheDropUntilTheMacAnswers() {
+        var r = live()
+        r.giveUpAfter = 120
+        XCTAssertEqual(r.quiet(random: 1, at: 0), .dial(after: 0.25))
+        r.opened()
+        r.answered(token: "tok")
+        _ = r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1, at: 200)
+        XCTAssertEqual(r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1, at: 310), .dial(after: 0.5),
+                       "110 s since this drop, not since the first")
+        XCTAssertEqual(r.dropped(code: 1006, http: nil, reason: "", place: "h:1", random: 1, at: 321), .stop)
+    }
+
+    /// A dial whose socket never opens was left on "Connecting to …" for up to a minute against an asleep computer.
+    /// After 10 s it counts as a dial that never answered: the user's own Connect says why, a redial tries again.
+    func testADialThatDoesNotOpenIn10SecondsIsGivenUp() {
+        XCTAssertEqual(LinkMachine.dialTimeout, 10)
+        var m = LinkMachine()
+        m.start()
+        XCTAssertEqual(m.dialTimedOut(place: "mac:7443", random: 0), .stop)
+        XCTAssertEqual(m.problem, ConnectCopy.unreachableHere("mac:7443"))
+        var r = live()
+        _ = r.dropped(code: 1006, http: nil, reason: "", place: "mac:7443", random: 0)
+        XCTAssertEqual(r.dialTimedOut(place: "mac:7443", random: 0), .dial(after: 0.25))
     }
 
     func testUnpairingEndsTheCallWhateverTheState() {
@@ -110,6 +150,52 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertEqual(ConnectCopy.redialling, "The connection dropped. The call picks up where it was when it is back; Cancel ends it.")
     }
 
+    /// A microphone that delivers audio, all of it silence (the wrong input, its volume at 0, a dead device), showed
+    /// "Listening" for ever: 5 s of it on a live, unmuted call is said, and a sound clears it.
+    func testAMicrophoneThatGivesOnlySilenceIsSaid() {
+        var w = MicWatch()
+        for t in stride(from: 0.0, through: 5.0, by: 0.5) {
+            w.heard(at: t, peak: 0)
+            XCTAssertEqual(w.check(listening: true, at: t), .none, "audio arrives: nothing to restart")
+        }
+        XCTAssertFalse(w.flat, "not yet 5 s")
+        w.heard(at: 5.5, peak: 0)
+        _ = w.check(listening: true, at: 5.5)
+        XCTAssertTrue(w.flat)
+        XCTAssertFalse(w.silent, "the tap delivers: this is not a stopped engine")
+        w.heard(at: 6, peak: 0.02)
+        XCTAssertFalse(w.flat, "a sound: the microphone works")
+        _ = w.check(listening: false, at: 7)
+        w.heard(at: 8, peak: 0)
+        _ = w.check(listening: true, at: 8)
+        w.heard(at: 12, peak: 0)
+        _ = w.check(listening: true, at: 12)
+        XCTAssertFalse(w.flat, "muted meanwhile: the 5 s start again")
+        w.heard(at: 13.5, peak: 0.0000001)
+        _ = w.check(listening: true, at: 13.5)
+        XCTAssertTrue(w.flat, "under the floor is silence")
+        let sound = Surface.isMac ? " in System Settings, Sound" : ""
+        XCTAssertEqual(Call.micFlat("USB Audio"), "The microphone gives only silence (USB Audio). Check the input and its volume\(sound).")
+        XCTAssertEqual(Call.micFlat(nil), "The microphone gives only silence. Check the input and its volume\(sound).")
+    }
+
+    /// In push to talk a whole press of silence is enough: the press is what was meant to be heard.
+    func testAPressOfSilenceIsSaid() {
+        var w = MicWatch()
+        w.heard(at: 0, peak: 0)
+        _ = w.check(listening: true, at: 0)
+        w.heard(at: 1, peak: 0.3)
+        XCTAssertFalse(w.pressEnded(openedAt: 0.5, at: 2), "a sound inside the press")
+        XCTAssertFalse(w.flat)
+        w.heard(at: 3, peak: 0)
+        XCTAssertTrue(w.pressEnded(openedAt: 2.5, at: 3.5))
+        XCTAssertTrue(w.flat)
+        w.heard(at: 4, peak: 0.1)
+        XCTAssertFalse(w.flat)
+        var none = MicWatch()
+        XCTAssertFalse(none.pressEnded(openedAt: 0, at: 0.1), "nothing heard at all: the engine watch says that")
+    }
+
     /// A live, unmuted call whose microphone went silent is restarted once, then said; audio, or muting, clears it.
     func testASilentMicrophoneIsRestartedOnceThenSaid() {
         var w = MicWatch()
@@ -119,11 +205,26 @@ final class LinkMachineTests: XCTestCase {
         XCTAssertFalse(w.silent)
         XCTAssertEqual(w.check(listening: true, at: 5), .none)
         XCTAssertTrue(w.silent)
-        w.heard(at: 5.1)
+        w.heard(at: 5.1, peak: 0.1)
         XCTAssertFalse(w.silent)
         XCTAssertEqual(w.check(listening: true, at: 7.5), .restart)  // a later silence gets its own restart
         XCTAssertEqual(w.check(listening: false, at: 20), .none)  // muted: nothing is expected, and the count starts over
         XCTAssertEqual(w.check(listening: true, at: 21), .none)
         XCTAssertEqual(w.check(listening: true, at: 23.5), .restart)
+    }
+
+    /// An interruption that never sends its "ended" (Siri, a call, a route) left the microphone dead for the rest of
+    /// the call: one restart, then only words. While it stays silent it is tried again every 10 s.
+    func testASilentMicrophoneIsTriedAgainEvery10Seconds() {
+        var w = MicWatch()
+        _ = w.check(listening: true, at: 0)
+        XCTAssertEqual(w.check(listening: true, at: 2.5), .restart)
+        XCTAssertEqual(w.check(listening: true, at: 5), .none)
+        XCTAssertTrue(w.silent)
+        var restarts: [TimeInterval] = []
+        for t in stride(from: 5.5, through: 40, by: 0.5) where w.check(listening: true, at: t) == .restart { restarts.append(t) }
+        XCTAssertEqual(restarts, [12.5, 22.5, 32.5], "every 10 s")
+        XCTAssertTrue(w.silent, "said all along")
+        XCTAssertEqual(MicWatch.retryEvery, 10)
     }
 }

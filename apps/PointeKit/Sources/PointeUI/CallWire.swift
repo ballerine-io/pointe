@@ -23,6 +23,15 @@ struct LinkMachine: Equatable {
     private(set) var redial = Redial()
     /// This dial is the user's own Connect, not a redial: a refusal on it is said, not retried.
     private(set) var dialledByUser = false
+    /// How long a dropped call is dialled again before it ends, from the drop; nil keeps trying (the Mac's loopback).
+    var giveUpAfter: TimeInterval?
+    /// When the link last dropped with no answer from the Mac since, on the caller's clock.
+    private var droppedAt: TimeInterval?
+
+    /// A phone's call stops dialling a Mac that is away after this, and its microphone with it.
+    static let phoneGivesUpAfter: TimeInterval = 120
+    /// A socket that has not opened by then is given up: the system's own wait is a minute.
+    static let dialTimeout: TimeInterval = 10
 
     /// Connect was tapped.
     mutating func start() {
@@ -41,24 +50,38 @@ struct LinkMachine: Equatable {
     mutating func answered(token: String) {
         self.token = token
         dialledByUser = false
+        droppedAt = nil
         redial.reset()
     }
 
-    /// The link ended without a hang-up here. A refusal ends the call with its reason; anything else is dialled again.
-    mutating func dropped(code: Int, http: Int?, reason: String, place: String, random: Double) -> Action {
+    /// The link ended without a hang-up here. A refusal ends the call with its reason; anything else is dialled again,
+    /// until `giveUpAfter` since the drop. `now`: the caller's clock, in seconds.
+    mutating func dropped(code: Int, http: Int?, reason: String, place: String, random: Double,
+                          at now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Action {
         let first = dialledByUser && token == nil
         if let why = Call.refusal(code: code, http: http, reason: reason, firstDial: first, place: place) {
             return end(why)
         }
-        state = .reconnecting
-        dialledByUser = false
-        return .dial(after: redial.next(random: random))
+        return redialOrGiveUp(random: random, at: now)
+    }
+
+    /// The socket did not open within `dialTimeout`: a dial that never answered.
+    mutating func dialTimedOut(place: String, random: Double) -> Action {
+        dropped(code: 0, http: nil, reason: "", place: place, random: random)
     }
 
     /// Nothing from the Mac for Call.deadAfter: this link is given up and a new one dialled.
-    mutating func quiet(random: Double) -> Action {
+    mutating func quiet(random: Double, at now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Action {
         guard state == .live else { return .none }
+        return redialOrGiveUp(random: random, at: now)
+    }
+
+    private mutating func redialOrGiveUp(random: Double, at now: TimeInterval) -> Action {
+        let since = droppedAt ?? now
+        if let limit = giveUpAfter, now - since >= limit { return end(ConnectCopy.gaveUp) }
+        droppedAt = since
         state = .reconnecting
+        dialledByUser = false
         return .dial(after: redial.next(random: random))
     }
 
@@ -73,6 +96,7 @@ struct LinkMachine: Equatable {
     mutating func hungUp() {
         state = .off
         token = nil
+        droppedAt = nil
         redial.reset()
     }
 
@@ -80,6 +104,7 @@ struct LinkMachine: Equatable {
         state = .off
         token = nil
         problem = why
+        droppedAt = nil
         redial.reset()
         return .stop
     }
@@ -87,22 +112,39 @@ struct LinkMachine: Equatable {
 
 /// Whether the microphone feeds the call. A live, unmuted call whose tap delivered nothing for `silentFor` seconds
 /// (the engine stopped under it: Siri, a phone call, a route that changed) gets its audio restarted once; still nothing,
-/// and the screen says so, rather than show Listening to a dead microphone. Times are the caller's clock, in seconds.
+/// and the screen says so, rather than show Listening to a dead microphone. A tap that delivers only silence (the wrong
+/// input, its volume at 0, a dead device) for `flatFor` seconds, or for a whole press, is said too. Times are the
+/// caller's clock, in seconds.
 struct MicWatch: Equatable {
     enum Action: Equatable { case none, restart }
 
     static let silentFor: TimeInterval = 2
+    /// Still nothing after the restart: tried again this often, since an interruption may never say it ended.
+    static let retryEvery: TimeInterval = 10
+    static let flatFor: TimeInterval = 5
+    /// A buffer whose loudest sample is under this (-100 dBFS) is silence: a working microphone's own noise is far above.
+    static let floor: Float = 0.00001
 
     private var since: TimeInterval?
     private var restarted = false
+    private var restartedAt: TimeInterval = 0
     /// Nothing from the microphone even after a restart: shown until audio comes.
     private(set) var silent = false
+    /// When the tap last delivered a sound, and when this listening began: silence is counted from the later.
+    private var loudAt: TimeInterval?
+    private var listeningFrom: TimeInterval?
+    /// Audio arrives and all of it is silence: shown until a sound comes.
+    private(set) var flat = false
 
-    /// The tap delivered audio.
-    mutating func heard(at now: TimeInterval) {
+    /// The tap delivered audio; `peak` is its loudest sample.
+    mutating func heard(at now: TimeInterval, peak: Float) {
         since = now
         restarted = false
         silent = false
+        if peak >= Self.floor {
+            loudAt = now
+            flat = false
+        }
     }
 
     /// Checked twice a second. `listening`: the call is live and not muted; anything else starts the count again.
@@ -111,6 +153,9 @@ struct MicWatch: Equatable {
             self = MicWatch()
             return .none
         }
+        let from = listeningFrom ?? now
+        listeningFrom = from
+        if since != nil, now - max(loudAt ?? from, from) > Self.flatFor { flat = true }
         guard let from = since else {
             since = now
             return .none
@@ -119,10 +164,20 @@ struct MicWatch: Equatable {
         since = now
         if restarted {
             silent = true
-            return .none
+            guard now - restartedAt >= Self.retryEvery else { return .none }
         }
         restarted = true
+        restartedAt = now
         return .restart
+    }
+
+    /// A push-to-talk press opened at `openedAt` closed: true when the tap delivered audio and none of it since the
+    /// press was a sound.
+    mutating func pressEnded(openedAt: TimeInterval, at now: TimeInterval) -> Bool {
+        guard since != nil else { return false }
+        let quiet = (loudAt ?? -.infinity) < openedAt
+        if quiet { flat = true }
+        return quiet
     }
 }
 

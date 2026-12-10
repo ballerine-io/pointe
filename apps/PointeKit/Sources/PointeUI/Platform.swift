@@ -5,6 +5,10 @@ import UIKit
 import UniformTypeIdentifiers
 #else
 import AppKit
+import CoreAudio
+#endif
+#if os(iOS)
+import AVFAudio
 #endif
 
 // The few places where the iPhone and the Mac need a different call for the same thing. A screen is written once
@@ -47,6 +51,11 @@ enum OwnerCopy {
     static let noPasscode = Surface.isMac ? "Not approved: this Mac has no password to check that it is you."
                                           : "Not approved: this phone has no passcode, so Pointe cannot check that it is you. Set one in Settings."
     static let noMatch = "Not approved: that did not match. Try again."
+
+    /// The same for any other action the owner check guards (pairing, unpairing, starting a session).
+    static func notDone(_ code: LAError.Code?) -> String? {
+        refusal(code).map { "Not done" + $0.dropFirst("Not approved".count) }
+    }
 
     /// Nil when the person cancelled: they know why nothing happened.
     static func refusal(_ code: LAError.Code?) -> String? {
@@ -103,6 +112,35 @@ public enum SystemSettings {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") { NSWorkspace.shared.open(url) }
         #else
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        #endif
+    }
+
+    #if os(macOS)
+    /// System Settings, Sound, on its Input tab: the device and its volume.
+    @MainActor static func openSoundInput() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension?input") { NSWorkspace.shared.open(url) }
+    }
+    #endif
+}
+
+/// The microphone the system gives the call, by the name the system shows; nil when it names none.
+enum InputDevice {
+    static func name() -> String? {
+        #if os(macOS)
+        var device = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
+              device != kAudioObjectUnknown else { return nil }
+        var name: Unmanaged<CFString>?
+        size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        address.mSelector = kAudioObjectPropertyName
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &name) == noErr, let name else { return nil }
+        let text = name.takeRetainedValue() as String
+        return text.isEmpty ? nil : text
+        #else
+        return AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName
         #endif
     }
 }

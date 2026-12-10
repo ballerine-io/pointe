@@ -37,12 +37,23 @@ class FakeOpenCode:
         self.events: asyncio.Queue = asyncio.Queue()
         self.connections = 0
         self.drop_first = False
+        self.rules: dict[str, list] = {}  # session id -> its permission ruleset (PATCH /api/session/{id})
+        self.keeps_rules = True  # False: a service that takes the PATCH and drops the ruleset
+        self.order: list[str] = []
 
     async def get_session(self, request):
         sid = request.match_info["sid"]
-        if sid != "ses_live" or sid in self.deleted:
+        if sid not in ("ses_live", "ses_fork") or sid in self.deleted:
             return web.json_response({"error": "not found"}, status=404)
-        return web.json_response({"data": {"id": sid, "title": "Shop checkout"}})
+        return web.json_response({"data": {"id": sid, "title": "Shop checkout",
+                                           **({"permissions": self.rules[sid]} if sid in self.rules else {})}})
+
+    async def update(self, request):
+        body = await request.json()
+        self.order.append(f"patch {request.match_info['sid']}")
+        if "permissions" in body and self.keeps_rules:
+            self.rules[request.match_info["sid"]] = body["permissions"]
+        return web.Response(status=204)
 
     def app(self) -> web.Application:
         app = web.Application()
@@ -54,6 +65,7 @@ class FakeOpenCode:
         r.add_post("/api/session/{sid}/fork", self.fork)
         r.add_post("/api/session/{sid}/interrupt", self.interrupt)
         r.add_delete("/api/session/{sid}", self.delete)
+        r.add_patch("/api/session/{sid}", self.update)
         r.add_get("/api/session/{sid}", self.get_session)
         r.add_get("/api/event", self.event_stream)
         return app
@@ -76,6 +88,7 @@ class FakeOpenCode:
         return web.json_response({})
 
     async def prompt(self, request):
+        self.order.append(f"prompt {request.match_info['sid']}")
         self.prompts.append((request.match_info["sid"], await request.json()))
         return web.json_response({"data": {}})
 
@@ -286,6 +299,31 @@ def test_a_side_question_is_answered_by_a_fork_that_is_then_deleted(fake, tmp_pa
     assert fake.prompts[0][0] == "ses_fork" and fake.deleted == ["ses_fork"]
 
 
+@pytest.mark.parametrize("keeps", [True, False])
+def test_a_side_question_fork_may_run_no_tool(fake, tmp_path, monkeypatch, keeps):
+    """OpenCode v2.3.2's source: a fork copies the session's agent and its `permission` (session/projector.ts
+    projectFork), so the tools its configuration allows would run with no prompt. The fork is given a deny-all ruleset
+    first (PATCH /api/session/{id}; a session's rules are evaluated after the agent's, the last match wins); a service
+    that does not keep it gets no question at all, and its fork is deleted."""
+    monkeypatch.setattr(asyncio, "sleep", _fast_sleep)
+    fake.keeps_rules = keeps
+
+    async def scenario():
+        runner, oc = await _serve(fake)
+        answer = await oc.side_question(_session(tmp_path), "who owns the rollout?")
+        await oc.service.close()
+        await runner.cleanup()
+        return answer
+
+    answer = asyncio.run(scenario())
+    assert fake.deleted == ["ses_fork"]
+    if keeps:
+        assert answer == "The fork says hello." and fake.order[:2] == ["patch ses_fork", "prompt ses_fork"]
+        assert fake.rules["ses_fork"] == [{"action": "*", "resource": "*", "effect": "deny"}]
+    else:
+        assert answer is None and fake.prompts == []
+
+
 _real_sleep = asyncio.sleep
 
 
@@ -338,3 +376,75 @@ def test_a_v2_shell_request_is_read_out_like_a_bash_one():
     tool, tool_input = tool_request({"action": "shell", "resources": ["touch created.txt"]},
                                     _shell_call("touch created.txt"))
     assert tool == "Bash" and readable_request(tool, tool_input, "/repo") == "run: touch created.txt"
+
+
+def test_a_service_lookup_that_times_out_leaves_the_watcher_running(tmp_path, monkeypatch):
+    """`opencode service status` is given 10 s; past it subprocess raises TimeoutExpired, which no watcher caught: the
+    approvals watcher ended with no word and the session's requests stopped reaching the voice."""
+    import subprocess
+
+    import harnesses.opencode as oc_module
+
+    asked = []
+
+    def slow_status(argv, **kwargs):
+        asked.append(argv)
+        raise subprocess.TimeoutExpired(argv, kwargs.get("timeout"))
+
+    monkeypatch.setattr(oc_module.subprocess, "run", slow_status)
+    oc = OpenCode(Service(password="test-only"))
+
+    async def scenario():
+        watcher = asyncio.create_task(oc._events(_session(tmp_path), everything=False))
+        await asyncio.sleep(0.3)
+        alive = not watcher.done()
+        watcher.cancel()
+        return alive, None if alive else watcher.exception()
+
+    alive, died_of = asyncio.run(scenario())
+    assert alive, died_of
+    assert asked and asked[0][:3] == ["opencode", "service", "status"]
+    with pytest.raises(ConnectionError, match="not running"):
+        oc.service.url()  # the next lookup waits its back-off, as after any failed one
+
+
+@pytest.mark.parametrize("said,writes", [("2.3.2\n", True), ("1.14.2\n", False), ("", False)])
+def test_voice_is_added_only_to_an_opencode_whose_version_takes_it(tmp_path, monkeypatch, capsys, said, writes):
+    """The plugin Pointe writes uses OpenCode 2's plugin API (Plugin.define, ctx.command.transform: the same from
+    v2.0.0 to v2.3.2), and joining needs its local service. An older OpenCode would fail at every start on that file:
+    below 2.0, or when the version cannot be read, nothing is written, and the person is told why."""
+    import subprocess
+
+    import harnesses.opencode as oc_module
+
+    def opencode(argv, **kwargs):
+        assert argv == ["opencode", "--version"], argv  # the service is never asked first
+        return subprocess.CompletedProcess(argv, 0 if said else 1, stdout=said, stderr="")
+
+    monkeypatch.setattr(oc_module.subprocess, "run", opencode)
+    monkeypatch.setattr(oc_module, "PLUGIN", tmp_path / "plugins" / "pointe-voice.ts")
+    if writes:
+        assert OpenCode().join(["--install-command"]) == {}
+        assert "Plugin.define" in oc_module.PLUGIN.read_text()
+        return
+    with pytest.raises(SystemExit) as refused:
+        OpenCode().join(["--install-command"])
+    assert not oc_module.PLUGIN.exists() and "OpenCode 2.0 or newer" in str(refused.value)
+    assert ("1.14.2" in str(refused.value)) == bool(said)
+
+
+def test_joining_from_an_opencode_older_than_2_says_so_before_looking_for_its_service(monkeypatch):
+    import subprocess
+
+    import harnesses.opencode as oc_module
+
+    asked = []
+
+    def opencode(argv, **kwargs):
+        asked.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout="1.14.2\n", stderr="")
+
+    monkeypatch.setattr(oc_module.subprocess, "run", opencode)
+    with pytest.raises(SystemExit, match="OpenCode 2.0 or newer"):
+        OpenCode().join([])
+    assert asked == [["opencode", "--version"]]

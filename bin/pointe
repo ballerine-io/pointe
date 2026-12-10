@@ -5,6 +5,10 @@ set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
 PATH="$PATH:$HOME/.local/bin"  # where uv's installer puts uv: a session started before it ran does not have it on PATH
+# The commands below that need only the standard library run on Pointe's own Python when it has one: on a Mac without
+# the Command Line Tools, /usr/bin/python3 is Apple's placeholder, which opens an install dialog instead of running. The
+# system's python3 only before the first sync (a Claude Code plugin copy has no Python of its own).
+PY="$BIN/../.venv/bin/python"; [ -x "$PY" ] || PY=python3
 cmd="${1:-help}"; [ $# -gt 0 ] && shift
 # `pointe <command> --help` says what the command does and does nothing else: before this, `local --help` started the
 # 19 GB fully local install and `stop --help` ended the call. pair and node read their own --help.
@@ -29,7 +33,7 @@ usage() {
     stop)      echo "pointe stop: end the call and stop Pointe." ;;
     serve)     echo "pointe serve: run Pointe in the foreground until it stops. launchd runs it for the Mac app's Keep Pointe running, systemd for pointe service." ;;
     service)   echo "pointe service install | uninstall | status: keep Pointe running across log outs, crashes and reboots. Linux: a systemd user unit; a Mac: the Mac app's Keep Pointe running, which status shows." ;;
-    restart)   echo "pointe restart [--during-call]: start Pointe again, on new keys or a new setup. A running Pointe is stopped only once the new setup can start, and never over a live call unless --during-call." ;;
+    restart)   echo "pointe restart [--during-call]: start Pointe again, on new keys or a new setup. A running Pointe is stopped only once the new setup can start, and never over a live call unasked: at a terminal it asks, elsewhere it refuses unless --during-call." ;;
     uninstall) echo "pointe uninstall: remove Pointe, asking about your keys and settings first." ;;
     update)    echo "pointe update [--yes] [--during-call]: the standalone install: the newest release, checked against its SHA-256, and its Claude Code plugin with it. A plugin added from GitHub updates through Claude Code." ;;
     hub)       echo "pointe hub invite [--name NAME] | nodes | revoke NAME: the machines that join this one." ;;
@@ -62,27 +66,47 @@ case "$cmd" in
   open)    "$BIN/voice-daemon" ensure >/dev/null && exec "$BIN/voice-open" "$@" ;;
   talk)    exec "$BIN/voice-talk" "$@" ;;        # push to talk from any app: bind it to a system-wide shortcut
   doctor)  exec "$BIN/voice-doctor" "$@" ;;
-  footprint) exec python3 -I "$BIN/../pointe/footprint.py" "$@" ;;  # standard library only, like uninstall
-  status)  exec "$BIN/voice-daemon" status ;;
+  footprint) exec "$PY" -I "$BIN/../pointe/footprint.py" "$@" ;;  # standard library only, like uninstall
+  status)  "$BIN/voice-daemon" status
+           # Which build answers, and from which copy: the version alone is the same for a release, main and a branch.
+           STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+           RUNS="$({ "$BIN/voice-ask" cli /voice/status -m 3 2>/dev/null || true; } | "$PY" -I -c 'import json, sys
+try:
+    s = json.load(sys.stdin)
+except ValueError:
+    s = {}
+if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.get("build") or "", str):
+    print("Pointe " + s["version"] + (s.get("build") or ""))' 2>/dev/null || true)"
+           if [ -n "$RUNS" ]; then
+             FROM="$(head -1 "$STATE/daemon.root" 2>/dev/null || true)"
+             echo "$RUNS${FROM:+ runs from $FROM}"
+           fi
+           exit 0 ;;
   log)     exec "$BIN/voice-log" "$@" ;;
   context) exec "$BIN/voice-context" "$@" ;;
   stop)    exec "$BIN/voice-daemon" stop ;;
   serve)   exec "$BIN/voice-daemon" serve ;;  # the Mac app's launch agent (apps/macos/LaunchAgents), pointe service's unit
-  service) exec python3 -I "$BIN/../pointe/service.py" "$@" ;;  # standard library only: a systemd user unit, or the Mac app's agent
+  service) exec "$PY" -I "$BIN/../pointe/service.py" "$@" ;;  # standard library only: a systemd user unit, or the Mac app's agent
   restart) # after a key or setup change. A running Pointe with a voice is stopped only once the new setup can talk: a
            # missing or refused key keeps the call up, and the words say what to fix. One without a voice (no-voice, its
            # Add a voice line) has nothing to keep: it restarts, and a start without a key is a step.
+           # A restart ends the call in progress: never unasked (keys.py guard names the call). At a terminal it asks;
+           # elsewhere it refuses with exit 3, which install.sh reads, unless --during-call.
            STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
-           if "$BIN/voice-daemon" status | grep -q '^running'; then  # never ends a live call unasked (--during-call)
+           if "$BIN/voice-daemon" status | grep -q '^running'; then
              "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
-             uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2 || exit 1
+             if ! uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2; then
+               answer=""
+               [ -t 0 ] && [ -t 2 ] && { read -r -p "Restart now, ending the call? [y/N] " answer || answer=""; }
+               case "$answer" in y|Y|yes|Yes|YES) ;; *) exit 3 ;; esac
+             fi
            fi
            if "$BIN/voice-daemon" status | grep -q '^running' && [ ! -e "$STATE/no-voice" ]; then
              uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/doctor.py" --preflight --restart >&2 || {
                echo "Not restarted: Pointe keeps running as it was. Fix the above, then pointe restart again." >&2; exit 1; }
            fi
            "$BIN/voice-daemon" stop >/dev/null; exec "$BIN/voice-daemon" ensure ;;
-  uninstall) exec python3 -I "$BIN/../pointe/uninstall.py" "$@" ;;  # standard library only: runs whatever state uv is in
+  uninstall) exec "$PY" -I "$BIN/../pointe/uninstall.py" "$@" ;;  # standard library only: runs whatever state uv is in
   pair)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/pair.py "$@" ;;
   node)    ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # this machine as a node: no Pipecat, no keys
            exec env UV_PROJECT_ENVIRONMENT="$STATE/node-env" uv run -q --locked --only-group node --project "$ROOT" python "$ROOT/pointe/node_cli.py" "$@" ;;
@@ -93,11 +117,11 @@ case "$cmd" in
   agents)  exec "$0" agent list ;;
   mcp)     # standard library only: an agent starts it, fast. Apple's /usr/bin/python3 without the Command Line Tools is a
            # placeholder that opens an install dialog instead of running: say so on stderr, where the agent logs it
-           if [ "$(uname)" = Darwin ] && [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
+           if [ "$PY" = python3 ] && [ "$(uname)" = Darwin ] && [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
              echo "pointe mcp: python3 here is Apple's placeholder until the Command Line Tools are installed. Run: xcode-select --install" >&2
              exit 1
            fi
-           exec python3 -I "$BIN/../pointe/mcp_server.py" "$@" ;;
+           exec "$PY" -I "$BIN/../pointe/mcp_server.py" "$@" ;;
   people|share) cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/guests.py "$cmd" "$@" ;;  # people on this machine: invite, grant, remove; share a session or keep it private
   notify)  cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/sinks.py "$@" ;;  # a test message through each sink that is on
   labs)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/labs.py "$@" ;;  # Settings, Labs: meeting mode, people, challenge
@@ -124,10 +148,10 @@ case "$cmd" in
            esac
            "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I "$BIN/../pointe/local.py" "$@" ;;  # fully local: no keys
   apps)    exec "$BIN/pointe-apps" "$@" ;;       # the iPhone and Mac apps, built from source: doctor, mac, ios
-  auto-join) exec python3 -I "$BIN/../pointe/auto_join.py" "$@" ;;  # standard library only: a pref, set through a running Pointe
-  inbox|approve|deny|since) exec python3 -I "$BIN/../pointe/inbox_cli.py" "$cmd" "$@" ;;  # standard library only: through a running Pointe
-  when|handoffs) exec python3 -I "$BIN/../pointe/handoffs_cli.py" "$cmd" "$@" ;;  # the same; a proposal until a screen confirms it
-  alias)   exec python3 -I "$BIN/../pointe/shell_alias.py" "$@" ;;  # standard library only: one block in the shell's startup file
+  auto-join) exec "$PY" -I "$BIN/../pointe/auto_join.py" "$@" ;;  # standard library only: a pref, set through a running Pointe
+  inbox|approve|deny|since) exec "$PY" -I "$BIN/../pointe/inbox_cli.py" "$cmd" "$@" ;;  # standard library only: through a running Pointe
+  when|handoffs) exec "$PY" -I "$BIN/../pointe/handoffs_cli.py" "$cmd" "$@" ;;  # the same; a proposal until a screen confirms it
+  alias)   exec "$PY" -I "$BIN/../pointe/shell_alias.py" "$@" ;;  # standard library only: one block in the shell's startup file
   join|leave) # another harness: pointe join opencode. A node runs it in its own small environment (no Pipecat).
            STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
            if grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; then
@@ -148,8 +172,9 @@ case "$cmd" in
                "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
                uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2 || exit 1
              fi
-             ARGS=(); for a in "$@"; do case "$a" in --during-call|--force) ;; *) ARGS+=("$a") ;; esac; done
-             exec "$STANDALONE/install.sh" --update ${ARGS[@]+"${ARGS[@]}"}
+             DURING=""; ARGS=(); for a in "$@"; do case "$a" in --during-call|--force) DURING=1 ;; *) ARGS+=("$a") ;; esac; done
+             # install.sh's own restart is told through the environment: an older install.sh has no such option
+             POINTE_DURING_CALL="$DURING" exec "$STANDALONE/install.sh" --update ${ARGS[@]+"${ARGS[@]}"}
            fi
            if [ -z "$INSTALLED" ]; then
              FOLDER="$(cd "$BIN/.." && pwd -P)"
@@ -163,7 +188,7 @@ case "$cmd" in
              fi
            fi
            exit 0 ;;
-  version|--version|-V) echo "Pointe $(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$BIN/../.claude-plugin/plugin.json")" ;;
+  version|--version|-V) exec "$PY" -I "$BIN/../pointe/skew.py" version ;;  # the build beside it: a release, main and a branch share a version
   help|-h|--help) cat <<'HELP'
 Pointe: a voice layer for your coding agents.
 

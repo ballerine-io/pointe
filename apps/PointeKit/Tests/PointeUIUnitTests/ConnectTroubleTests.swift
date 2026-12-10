@@ -52,4 +52,23 @@ final class ConnectTroubleTests: XCTestCase {
         XCTAssertEqual(answering.trouble, old, "a Mac that answers and is too old is still a problem")
         XCTAssertEqual(answering.why, old.detail)
     }
+    /// A status this app cannot decode (a field it reads changed shape) read as "not reachable", with advice about the
+    /// network. It is said as what it is, the way out is an update, and the log names the field.
+    func testAStatusThisAppCannotReadAsksForAnUpdateNotTheNetwork() {
+        var thrown: Error?
+        do { _ = try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": true, "sessions": [], "ptt": {"open": "yes"}}"#.utf8)) }
+        catch { thrown = error }
+        XCTAssertEqual(Reach.of(thrown!), .unreadable)
+        XCTAssertEqual(API.codingPath(thrown!), "ptt.open")
+        XCTAssertEqual(Reach.of(URLError(.timedOut)), .unreachable)
+        XCTAssertEqual(Reach.of(API.Failure.status(403, "no")), .rejected)
+        XCTAssertEqual(Reach.of(API.Failure.status(401, "no")), .rejected)
+        XCTAssertEqual(Reach.of(API.Failure.status(500, "boom")), .unreachable)
+        XCTAssertEqual(ConnectCopy.offTitle(reach: .unreadable, macOnACall: false), ConnectCopy.unreadableTitle)
+        let face = ConnectFace.make(phase: .off, reach: .unreadable, host: "h:1", problem: nil, macOnACall: false)
+        XCTAssertEqual(face.why, ConnectCopy.unreadable)
+        XCTAssertTrue(face.bad)
+        XCTAssertFalse(face.why.contains("Tailscale"), "no network advice: the Mac answered")
+        XCTAssertEqual(ConnectCopy.unreadableTitle, "Update the app or Pointe")
+    }
 }

@@ -356,3 +356,40 @@ def test_pointes_own_lines_with_a_429_in_them_are_not_a_vendor_rate_limit(d, mon
     monkeypatch.setattr(d, "_fault", (0.0, "", ""))
     note(d, line)
     assert d.vendor_fault() is None and "limiting" not in (d.current_problem() or "")
+
+
+class BadRequestError(Exception):  # anthropic's SDK name for a 400, which its out-of-credit answer is
+    pass
+
+
+@pytest.mark.parametrize("error, want", [
+    (QUOTA, ("quota", "")),  # google-genai: "429 RESOURCE_EXHAUSTED. ... quota ... billing details"
+    ("GeminiSTTService#0 error: 429 RESOURCE_EXHAUSTED", ("quota", "gemini")),
+    (RateLimitError("Error code: 429 - {'error': {'message': 'You exceeded your current quota, please check your plan and "
+                    "billing details.', 'type': 'insufficient_quota', 'code': 'insufficient_quota'}}"), ("quota", "")),
+    (BadRequestError("Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your "
+                     "credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or "
+                     "purchase credits.'}}"), ("quota", "anthropic")),  # its own words name it
+    ('ElevenLabsHttpTTSService#0 error: ElevenLabs API error: {"detail":{"status":"quota_exceeded","message":"This request '
+     'exceeds your quota of 10000."}}', ("quota", "elevenlabs")),
+    ("HTTP 402 deepgram", ("quota", "deepgram")),  # keys.check's line for Payment Required
+], ids=["gemini-sdk", "gemini-ears", "openai", "anthropic-credit", "elevenlabs", "key-check-402"])
+def test_a_vendors_own_quota_or_credit_answer_is_a_fault(error, want):
+    assert vendors.fault(error) == want
+
+
+@pytest.mark.parametrize("line", [
+    "tool send_to_claude_code failed: OSError: [Errno 122] Disk quota exceeded",
+    "inbox post to billing-api failed: [Errno 61] Connection refused",  # a session named billing
+    "notes on credit-balance-report failed: TimeoutError",
+    "night shift: the report of harbor was not handled: RuntimeError: the GitHub billing plan has no seats left",
+    "inbox post to gemini-quota failed: 402",  # a session named after a vendor is still not the vendor
+])
+def test_pointes_own_lines_about_quota_or_billing_are_not_a_vendor_quota(d, monkeypatch, line):
+    """Any line with "quota", "billing" or "credit balance" in it was a vendor's quota used up: a session named billing,
+    or a tool's disk quota, made the page say to turn on billing for the key."""
+    assert vendors.fault(line) is None
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, line)
+    assert d.vendor_fault() is None and "turn on billing" not in (d.current_problem() or "")

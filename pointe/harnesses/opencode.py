@@ -12,7 +12,7 @@ daemon's permission flow (read-out, consent rules, Face ID taps); the answer is 
 {decision: "once" | "reject"}. If the user answers in OpenCode first (permission.replied), or the request leaves the
 service's pending list (an interrupt sends no event), the voice lets go. With no call up, `watch_approvals` follows only
 the requests, so they can wait for the user's screens (docs/features/inbox.md, hold without a call).
-Side questions: a fork of the session answers, and the fork is deleted.
+Side questions: a fork of the session answers with every tool refused, and the fork is deleted.
 
 Checked against OpenCode v2.3.2's source (anomalyco/opencode at c0ad18b4): permission.asked goes to every client of the
 event stream, so the TUI draws its own prompt while Pointe has the request, and permission.replied closes it in every client; a pending request has no timeout.
@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -36,6 +37,7 @@ import aiohttp
 from loguru import logger
 
 import childenv
+import skew
 
 from .base import HOST, Harness, StartError, refuse_bypass
 
@@ -45,6 +47,9 @@ RESYNC_SECS = 5.0  # a slow poll under the event stream: the stream drops a slow
 GONE_AFTER_SECS = 60.0  # the service unreachable this long, or the session deleted: it is off the voice
 # The first version whose reply route takes `decision` (v2.0.0 to v2.0.3 named it `reply`): held with no call from here.
 HOLDS_FROM = (2, 0, 4)
+# A session's rules are evaluated after its agent's, and the last match wins (v2.3.2 core/permission.ts): every tool
+# call in a side question's fork is refused, whatever the configuration allows.
+DENY_ALL = [{"action": "*", "resource": "*", "effect": "deny"}]
 TOOL_NAMES = {"bash": "Bash", "shell": "Bash", "edit": "Edit", "write": "Write", "read": "Read", "webfetch": "WebFetch", "glob": "Glob",
               "grep": "Grep", "list": "LS", "patch": "Edit", "multiedit": "MultiEdit", "task": "Task"}
 
@@ -63,10 +68,13 @@ class Service:
             down = ConnectionError("the OpenCode service is not running (start OpenCode, or `opencode service start`)")
             if time.monotonic() < self._next_lookup:  # every watcher and probe asks: one process, not one each
                 raise down
-            got = subprocess.run(["opencode", "service", "status"], capture_output=True, text=True, timeout=10,
-                                 env=childenv.child_env())
-            words = got.stdout.split()
-            if got.returncode or not words or not words[0].startswith("http"):
+            try:
+                got = subprocess.run(["opencode", "service", "status"], capture_output=True, text=True, timeout=10,
+                                     env=childenv.child_env())
+            except subprocess.SubprocessError:  # it took over 10 s: down, like any lookup that found nothing
+                got = None
+            words = got.stdout.split() if got else []
+            if not got or got.returncode or not words or not words[0].startswith("http"):
                 self._lookup_wait = min(max(self._lookup_wait * 2, 2.0), LOOKUP_BACKOFF_MAX)
                 self._next_lookup = time.monotonic() + self._lookup_wait
                 raise down
@@ -271,7 +279,14 @@ class OpenCode(Harness):
         parser.add_argument("--name")
         parser.add_argument("--install-command", action="store_true")
         args = parser.parse_args(argv)
+        have = cli_version()
+        if have is not None and have < NEEDS:
+            raise SystemExit(f"This OpenCode is {'.'.join(map(str, have))}. Pointe works with OpenCode 2.0 or newer: "
+                             "update OpenCode (opencode.ai), then try again.")
         if args.install_command:
+            if have is None:  # the file below would fail at every start of an OpenCode older than 2.0
+                raise SystemExit("/voice was not added: `opencode --version` did not say a version, and Pointe works "
+                                 "with OpenCode 2.0 or newer. Check that OpenCode runs, then try again.")
             install_command()
             return {}
         found = pick_session(os.getcwd(), args.session)
@@ -548,12 +563,19 @@ class OpenCode(Harness):
         return bool((got.get("data") if isinstance(got.get("data"), dict) else got).get("interrupted"))
 
     async def side_question(self, session, question: str) -> str | None:
-        """A fork answers, so the live session is never touched; the fork is deleted after."""
+        """A fork answers, so the live session is never touched; the fork is deleted after. A fork copies the session's
+        agent and permissions, so whatever the configuration allows would run in it unasked: it may run no tool at all
+        (DENY_ALL), and a service that does not keep that ruleset is asked nothing."""
         fork = (await self.service.call("POST", f"/api/session/{session.id}/fork", {}) or {}).get("data") or {}
         fork_id = fork.get("id")
         if not fork_id:
             return None
         try:
+            await self.service.call("PATCH", f"/api/session/{fork_id}", {"permissions": DENY_ALL})
+            kept = ((await self.service.call("GET", f"/api/session/{fork_id}") or {}).get("data") or {}).get("permissions")
+            if not (isinstance(kept, list) and kept and kept[-1] == DENY_ALL[-1]):
+                logger.info(f"OpenCode fork {fork_id[:12]} kept no deny-all ruleset: the side question is not asked")
+                return None
             await self.service.call("POST", f"/api/session/{fork_id}/prompt", {
                 "text": f"{question}\n\n(Answer from what you already know in this session. Do not use any tool.)"})
             deadline = time.time() + 110
@@ -579,6 +601,20 @@ def version_of(text) -> tuple[int, ...] | None:
     return tuple(int(x) for x in found.groups()) if found else None
 
 
+# The local service and the plugin API (Plugin.define, ctx.command.transform) that joining and /voice use: OpenCode 2.
+NEEDS = (2, 0, 0)
+
+
+def cli_version() -> tuple[int, ...] | None:
+    """`opencode --version` as (2, 3, 2); None when it does not run or says no version."""
+    try:
+        got = subprocess.run(["opencode", "--version"], capture_output=True, text=True, timeout=10,
+                             env=childenv.child_env())
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return None if got.returncode else version_of(got.stdout.strip().split()[-1] if got.stdout.strip() else "")
+
+
 # ---------- joining from the command line (pointe join opencode) ----------
 
 OPEN_SECS = 2 * 3600  # an OpenCode session touched this recently is listed as open: the service keeps them all
@@ -586,25 +622,59 @@ PLUGIN = Path.home() / ".config" / "opencode" / "plugins" / "pointe-voice.ts"
 ROOT = Path(__file__).resolve().parents[2]
 
 
+DOWN = "OpenCode's service is not running. Open OpenCode (or run `opencode service start`) and try again."
+
+
 def _service_get(path: str) -> dict:
-    url = subprocess.run(["opencode", "service", "status"], capture_output=True, text=True, timeout=10,
-                         env=childenv.child_env()).stdout.split()
+    """The service's JSON answer for `pointe join opencode`; anything else ends the command with one sentence. A 404
+    is a LookupError: the caller names what was not there."""
+    try:
+        url = subprocess.run(["opencode", "service", "status"], capture_output=True, text=True, timeout=10,
+                             env=childenv.child_env()).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        url = []
     if not url or not url[0].startswith("http"):
-        raise SystemExit("OpenCode's service is not running. Open OpenCode (or run `opencode service start`) and try again.")
-    password = json.loads(SERVICE_FILE.read_text())["password"]
+        raise SystemExit(DOWN)
+    try:
+        password = json.loads(SERVICE_FILE.read_text())["password"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise SystemExit(f"OpenCode's service password could not be read from {SERVICE_FILE}. Restart the service "
+                         "(opencode service restart) and try again.")
     request = urllib.request.Request(url[0] + path, headers={
         "Authorization": "Basic " + base64.b64encode(f"opencode:{password}".encode()).decode()})
-    return json.loads(urllib.request.urlopen(request, timeout=10).read())
+    try:
+        with skew.local_open(request, timeout=10) as answer:  # its password never goes to http_proxy
+            return json.loads(answer.read())
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise LookupError(path)
+        if e.code in (401, 403):
+            raise SystemExit(f"OpenCode's service refused Pointe ({e.code}): the password in {SERVICE_FILE} is not the "
+                             "one it runs with. Restart it (opencode service restart) and try again.")
+        raise SystemExit(f"OpenCode's service answered {e.code}. Try again, or restart it: opencode service restart")
+    except OSError:
+        raise SystemExit(DOWN)
+    except ValueError:
+        raise SystemExit("OpenCode's service answered in a form this Pointe does not read. Pointe works with OpenCode "
+                         "2.0 or newer.")
 
 
 def pick_session(cwd: str, wanted: str | None) -> dict:
     if wanted:
-        return _service_get(f"/api/session/{wanted}")["data"]
-    found = _service_get("/api/session?" + urllib.parse.urlencode({"directory": cwd, "limit": 20}))["data"]
-    found = [s for s in found if (s.get("location") or {}).get("directory") == cwd and not s.get("parentID")]
-    if not found:
-        raise SystemExit(f"No OpenCode session in {cwd}. Start one there first, or pass --session.")
-    running = set((_service_get("/api/session/active").get("data") or {}).keys())
+        try:
+            return _service_get(f"/api/session/{wanted}")["data"]
+        except LookupError:
+            raise SystemExit(f"There is no OpenCode session {wanted}. In the session's folder, pointe join opencode "
+                             "finds it.")
+    try:
+        found = _service_get("/api/session?" + urllib.parse.urlencode({"directory": cwd, "limit": 20}))["data"]
+        found = [s for s in found if (s.get("location") or {}).get("directory") == cwd and not s.get("parentID")]
+        if not found:
+            raise SystemExit(f"No OpenCode session in {cwd}. Start one there first, or pass --session.")
+        running = set((_service_get("/api/session/active").get("data") or {}).keys())
+    except LookupError:
+        raise SystemExit("OpenCode's service does not list its sessions where Pointe looks. Pointe works with OpenCode "
+                         "2.0 or newer.")
     return max(found, key=lambda s: (s["id"] in running, (s.get("time") or {}).get("updated") or 0))
 
 

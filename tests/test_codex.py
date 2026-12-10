@@ -88,6 +88,8 @@ class FakeCodex:
             return {"data": sorted(self.loaded)}, None
         if method == "thread/list":
             return {"data": [thread]}, None
+        if method == "thread/read" and params.get("threadId") != THREAD:
+            return {}, f"thread not found: {params.get('threadId')}"
         if method == "thread/read":
             return {"thread": thread}, None
         if method in ("turn/start", "turn/steer"):
@@ -342,6 +344,21 @@ def test_joining_picks_the_loaded_thread_here_or_explains_why_not(fake, tmp_path
     assert found["id"] == THREAD and "--remote unix://" in refused
 
 
+def test_joining_a_thread_codex_does_not_have_is_one_sentence(fake):
+    """`pointe join codex --session <id>` with an id the daemon does not know printed a traceback (RpcError)."""
+
+    async def scenario():
+        await fake.start()
+        try:
+            await pick_thread("/repo", "00000000-0000-4000-8000-0000000000ff", fake.path)
+        finally:
+            await fake.stop()
+
+    with pytest.raises(SystemExit) as said:
+        asyncio.run(scenario())
+    assert "00000000-0000-4000-8000-0000000000ff" in str(said.value) and "thread not found" in str(said.value)
+
+
 @pytest.mark.parametrize("slow_fork", [0, 0.6])
 def test_a_side_question_goes_to_an_ephemeral_read_only_fork(fake, tmp_path, slow_fork):
     """The fork answers once its turn has started, not after a fixed wait: on a loaded CI runner the answer pushed at
@@ -367,6 +384,37 @@ def test_a_side_question_goes_to_an_ephemeral_read_only_fork(fake, tmp_path, slo
     assert asyncio.run(scenario()) == "The fork says hello."
     fork = next(p for m, p in fake.calls if m == "thread/fork")
     assert fork["ephemeral"] is True and fork["sandbox"] == "read-only" and fork["approvalPolicy"] == "never"
+
+
+@pytest.mark.parametrize("summary", [[], [{"type": "agentMessage", "id": "a2", "text": "The fork says hello.",
+                                             "phase": "final_answer"}]])
+def test_a_side_question_reads_the_forks_answer_from_its_items_as_codex_sends_them(fake, tmp_path, summary):
+    """Codex 0.160's source (app-server bespoke_event_handling.rs): turn/completed carries only a summary, the last final
+    answer, since 0.146.0, and an empty `items` before it (0.131 to 0.145) and on a failed turn. Each message comes
+    first as its own item/completed: the answer is read from those, and a commentary line is not the answer."""
+
+    async def scenario():
+        await fake.start()
+        cx = Codex(Connection(fake.path))
+
+        async def answer_later():
+            while not any(m == "turn/start" and p.get("threadId") == "fork1" for m, p in fake.calls):
+                await asyncio.sleep(0.01)
+            for item in ({"type": "agentMessage", "id": "a1", "text": "Looking at the thread.", "phase": "commentary"},
+                         {"type": "agentMessage", "id": "a2", "text": "The fork says hello.", "phase": "final_answer"}):
+                await fake.push("item/completed", {"threadId": "fork1", "turnId": "t", "item": item, "completedAtMs": 1})
+            await fake.push("item/completed", {"threadId": THREAD, "turnId": "u", "completedAtMs": 1, "item": {
+                "type": "agentMessage", "id": "x", "text": "Another thread's words.", "phase": "final_answer"}})
+            await fake.push("turn/completed", {"threadId": "fork1", "turn": {
+                "id": "t", "items": summary, "itemsView": "summary" if summary else "notLoaded", "status": "completed"}})
+
+        asyncio.create_task(answer_later())
+        got = await asyncio.wait_for(cx.side_question(_session(tmp_path), "what changed?"), 10)
+        await cx.link.close()
+        await fake.stop()
+        return got
+
+    assert asyncio.run(scenario()) == "The fork says hello."
 
 
 def test_a_thread_is_found_however_its_folder_is_spelled(tmp_path):

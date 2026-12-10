@@ -62,7 +62,7 @@ def test_an_audio_vendor_answering_429_is_named_too(monkeypatch):
 
 def test_the_running_call_is_asked_only_when_this_state_dirs_daemon_runs(state, monkeypatch):
     asked = []
-    monkeypatch.setattr(doctor.urllib.request, "urlopen", lambda *a, **k: asked.append(a) or (_ for _ in ()).throw(OSError()))
+    monkeypatch.setattr(doctor.skew, "local_open", lambda *a, **k: asked.append(a) or (_ for _ in ()).throw(OSError()))
     assert doctor.running_status() is None and asked == []  # no daemon.pid: the port may be another state dir's Pointe
     (state / "daemon.pid").write_text(str(os.getpid()))
     assert doctor.running_status() is None and len(asked) == 1

@@ -143,4 +143,18 @@ final class NoVoiceTests: XCTestCase {
         XCTAssertEqual(MacSession.connectLabel(phase: .live, needsVoice: true, keyLocked: true), MacCopy.hangUp)
     }
     #endif
+    /// A refused key had "Fix the key" on the page and nothing in the apps. One entry point does it for the call screen
+    /// and for Settings: on this Mac its key window; on the phone, where to fix it. Never silent.
+    func testFixTheKeyOpensTheKeyWindowOnTheMacAndSaysWhereOnThePhone() async throws {
+        let page = try Repo.text("pointe/ui.html")
+        XCTAssertTrue(page.contains("keyWindow: '\(ConnectCopy.keyWindow)'"), "the page's words")
+        XCTAssertTrue(page.contains("fixOnMac: vendor => `Fix it on the Mac: Settings → Model keys there, or pointe key ${vendor}.`"))
+        XCTAssertEqual(ConnectCopy.fixOnMac("anthropic"), "Fix it on the Mac: Settings → Model keys there, or pointe key anthropic.")
+        let said = await Connect.fixKey(vendor: "anthropic", api: call.api)
+        if Surface.isMac {
+            XCTAssertEqual(said, ConnectCopy.voiceNoAnswer, "no Pointe answered on this Mac: said, not swallowed")
+        } else {
+            XCTAssertEqual(said, ConnectCopy.fixOnMac("anthropic"), "the key window opens on the Mac, not here")
+        }
+    }
 }

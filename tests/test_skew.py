@@ -5,6 +5,7 @@ link, in both directions. Never a traceback, a bare status or a hang."""
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -277,6 +278,91 @@ def test_no_script_builds_the_request_on_its_own():
         text = script.read_text(errors="replace")
         if script.name != "voice-ask":
             assert "Authorization: Bearer" not in text, f"bin/{script.name} sends the token without bin/voice-ask"
+
+
+# ---------- a proxy in the environment never gets the token meant for this machine ----------
+
+class Proxy:
+    """A stand-in for the proxy http_proxy names: it records each request it is handed and answers 200 with JSON, as a
+    real one passing the request on might."""
+
+    def __init__(self):
+        self.seen = []
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def _serve(self):
+                outer.seen.append((self.path, self.headers.get("authorization")))
+                body = b'{"ok": true}'
+                self.send_response(200)
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            do_GET = do_POST = _serve
+
+            def log_message(self, *a):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def env(self) -> dict:
+        return {"http_proxy": self.url, "HTTP_PROXY": self.url, "all_proxy": self.url, "ALL_PROXY": self.url}
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture
+def proxy(monkeypatch):
+    for name in ("no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    made = Proxy()
+    yield made
+    made.close()
+
+
+def test_local_open_never_hands_a_loopback_request_to_a_proxy(answering, proxy, monkeypatch):
+    import urllib.request
+
+    for name, value in proxy.env().items():
+        monkeypatch.setenv(name, value)
+    daemon = answering(200, '{"connected": false}')
+    request = urllib.request.Request(f"http://127.0.0.1:{daemon.port}/voice/status", headers={"Authorization": f"Bearer {TOKEN}"})
+    with skew.local_open(request, timeout=5) as got:
+        assert json.loads(got.read()) == {"connected": False}
+    assert proxy.seen == [] and [r["auth"] for r in daemon.requests] == [f"Bearer {TOKEN}"]
+
+
+@pytest.mark.parametrize("name", sorted(CALLERS))
+def test_no_script_sends_the_token_to_a_proxy(answering, proxy, name):
+    """With http_proxy set and no no_proxy, curl hands even a request to 127.0.0.1 to the proxy: the bearer token with it."""
+    argv, stdin, extra, _ = CALLERS[name]
+    daemon = answering(200, json.dumps({"open": True, "name": "api", "connected": True}))
+    daemon.run(argv, stdin, **extra, **proxy.env())
+    assert proxy.seen == [] and any(r["auth"] for r in daemon.requests), (proxy.seen, daemon.requests)
+
+
+def test_doctor_reads_the_running_status_without_a_proxy(answering, proxy, monkeypatch):
+    import doctor
+
+    daemon = answering(200, json.dumps({"version": "0.12.6", "connected": False}))
+    for name, value in {**daemon.env, **proxy.env()}.items():
+        monkeypatch.setenv(name, value)
+    assert doctor.running_status() == {"version": "0.12.6", "connected": False}
+    assert proxy.seen == []
+
+
+def test_every_curl_to_this_machine_bypasses_a_proxy():
+    """The scripts that do not go through bin/voice-ask (health checks while starting, the hook's) do the same."""
+    for script in sorted(BIN.iterdir()):
+        for n, line in enumerate(script.read_text(errors="replace").splitlines(), 1):
+            code = "" if line.lstrip().startswith("#") else line.split(" #")[0]
+            if re.search(r"(^|[\s(\"$])curl ", code) and "https" not in code:
+                assert "--noproxy '*'" in code, f"bin/{script.name}:{n} calls this machine through any proxy set: {line.strip()}"
 
 
 # ---------- the skew matrix: what each release's scripts send, replayed against this daemon ----------

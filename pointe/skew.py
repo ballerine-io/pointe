@@ -38,14 +38,15 @@ def version() -> str:
         return "0"
 
 
-_STAMPED = re.compile(r"v\d[\w.]*(?:-\d+-g([0-9a-f]{4,40}))?")
+# pointe/BUILD in an archive: `git describe` (absent when no release tag is behind the commit), then the commit itself
+_STAMPED = re.compile(r"(?:v\d[\w.]*?(?:-\d+-g([0-9a-f]{4,40}))?)?\s*([0-9a-f]{4,40})?")
 _BUILD: list = []  # this copy's build, once: it cannot change under a running process
 
 
 def build(root: Path | None = None) -> str:
     """Which build this copy is, beside its version: "" for a tagged release, "+g<commit>" for any other commit,
     "+dev" when that cannot be told (no history and no stamp). The version alone is the same for a release, main and a
-    branch. A release archive carries `git describe` in pointe/BUILD (export-subst); a checkout asks git."""
+    branch. An archive carries `git describe` and the commit in pointe/BUILD (export-subst); a checkout asks git."""
     if root is None and _BUILD:
         return _BUILD[0]
     where = Path(root) if root is not None else Path(__file__).resolve().parents[1]
@@ -55,7 +56,12 @@ def build(root: Path | None = None) -> str:
         stamped = ""
     if stamped and not stamped.startswith("$Format"):
         found = _STAMPED.fullmatch(stamped)
-        said = "+dev" if not found else f"+g{found.group(1)[:7]}" if found.group(1) else ""
+        if not found:
+            said = "+dev"
+        elif stamped.startswith("v"):  # described by a release tag: exactly the tag is the release itself
+            said = f"+g{found.group(1)[:7]}" if found.group(1) else ""
+        else:
+            said = f"+g{found.group(2)[:7]}"
     elif (where / ".git").exists():  # a file in a worktree, a folder in a clone
         said = _from_git(where)
     else:
@@ -81,6 +87,14 @@ def _from_git(where: Path) -> str:
     except (OSError, subprocess.SubprocessError):
         return "+dev"
     return f"+g{sha}" if re.fullmatch(r"[0-9a-f]{7,40}", sha) else "+dev"
+
+
+def local_open(request, timeout: float = 5):
+    """urllib's urlopen for the Pointe on this machine (127.0.0.1), never through a proxy: with http_proxy set and no
+    no_proxy, urlopen hands a loopback request, and the bearer token in it, to the proxy. bin/ uses curl --noproxy '*'."""
+    import urllib.request  # here, not at the top: bin/voice-ask runs this file for its sentence alone
+
+    return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=timeout)
 
 
 def header(part: str, version: str) -> str:
@@ -151,5 +165,8 @@ if __name__ == "__main__":  # bin/voice-ask: `skew.py sentence <status> [port]`,
         print(sentence(code, sys.stdin.buffer.read(1 << 20), sys.argv[3] if len(sys.argv) > 3 else ""))
     elif len(sys.argv) == 2 and sys.argv[1] == "api":
         print(API)
+    elif len(sys.argv) == 2 and sys.argv[1] == "version":  # `pointe version`
+        sys.path.insert(0, str(Path(__file__).resolve().parent))  # childenv, for git: python -I leaves this folder out
+        print(f"Pointe {version()}{build()}")
     else:
-        raise SystemExit("usage: skew.py sentence <status> [port] < body | skew.py api")
+        raise SystemExit("usage: skew.py sentence <status> [port] < body | skew.py api | skew.py version")

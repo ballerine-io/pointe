@@ -704,7 +704,12 @@ def refused_key(text: str) -> str | None:
     return None
 
 
-_QUOTA = ("resource_exhausted", "quota", "insufficient_quota", "billing", "credit balance")
+# A vendor's quota or credit used up, in its own words: google-genai's "429 RESOURCE_EXHAUSTED." (the status token in
+# capitals), OpenAI's insufficient_quota, ElevenLabs' quota_exceeded, Anthropic's "Your credit balance is too low", and a
+# 402 Payment Required from a speech service. Read only where the line names a vendor or carries an SDK's error type, as
+# _DOWN and _RATE are: a tool's "Disk quota exceeded" or a session named billing is no vendor's quota.
+_QUOTA_GOOGLE = re.compile(r"\bRESOURCE_EXHAUSTED\b")
+_QUOTA = re.compile(r"insufficient_quota|quota_exceeded|credit balance is too low|\bhttp 402\b|\(status 402\)|\berror: 402 \(")
 # A vendor limiting the key, in its client's shapes: the Anthropic and OpenAI SDKs' "Error code: 429 - {...}" with
 # rate_limit_error or rate_limit_exceeded, pipecat's speech services' "HTTP 429", "(status 429)" and Soniox's "Error: 429
 # (...)". Read, as _DOWN is, only where the line names a vendor or carries an SDK's error type: "GitHub API rate limit"
@@ -717,7 +722,7 @@ _RATE = re.compile(r"error code: 429\b|\bhttp 429\b|\(status 429\)|\berror: 429 
 _DOWN_GOOGLE = re.compile(r"\b50[0234] (?:INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|BAD_GATEWAY)\b")
 _DOWN = re.compile(r"error code: 5(?:0[0234]|29)\b|\bhttp 50[0234]\b|\(status 50[0234]\)|overloaded_error")
 _SDK_ERRORS = ("servererror", "internalservererror", "apistatuserror", "overloadederror", "serviceunavailableerror",
-               "ratelimiterror")
+               "ratelimiterror", "clienterror", "badrequesterror")  # google-genai's 4xx; Anthropic's out of credit is a 400
 
 
 def _named(low: str) -> str:
@@ -730,11 +735,12 @@ def fault(error) -> tuple[str, str] | None:
     the error or ""). None for anything else (a refused key is refused_key's; a timeout or a dropped link is not this)."""
     text = f"{type(error).__name__} {error}" if isinstance(error, BaseException) else str(error)
     low = text.lower()
-    if any(sign in low for sign in _QUOTA):
+    vendors_own = bool(_named(low)) or any(t in low for t in _SDK_ERRORS)
+    if (_QUOTA_GOOGLE.search(text) or _QUOTA.search(low)) and vendors_own:
         kind = "quota"
-    elif _RATE.search(low) and (_named(low) or any(t in low for t in _SDK_ERRORS)):
+    elif _RATE.search(low) and vendors_own:
         kind = "rate"
-    elif (_DOWN_GOOGLE.search(text) or _DOWN.search(low)) and (_named(low) or any(t in low for t in _SDK_ERRORS)):
+    elif (_DOWN_GOOGLE.search(text) or _DOWN.search(low)) and vendors_own:
         kind = "down"
     else:
         return None

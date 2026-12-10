@@ -116,13 +116,17 @@ Or on the hub's page: **Settings → Phone → Connect your phone**. It lists th
 
 ## Your sessions
 
-**Claude Code.** Install the current plugin, then run `/pointe:voice` in each session:
+**Claude Code.** `install.sh` adds Pointe's plugin to Claude Code when Claude Code is on the machine
+(`--no-claude-plugin` skips it), from the installed folder: the plugin is the version installed, and `pointe update`
+updates both. Run `/pointe:voice` in each session. If Claude Code came after Pointe, or you skipped it, add it the
+same way:
 
 ```
-claude plugin marketplace add https://github.com/ballerine-io/pointe.git && claude plugin install pointe@pointe
+~/.pointe/.claude-marketplace/bin/pointe-claude-plugin add
 ```
 
-The plugin also reads permission prompts out loud and takes a spoken yes. Without the plugin, use **Add sessions** on
+Do not add the GitHub marketplace on top: it has the same name, `pointe`, and a plugin from it updates through Claude
+Code, not with `pointe update`. The plugin also reads permission prompts out loud and takes a spoken yes. Without the plugin, use **Add sessions** on
 the page, or say "connect to all open Claude Code sessions": Pointe joins the Claude Code sessions that are open, and their permission prompts
 stay in their terminals.
 
@@ -132,7 +136,7 @@ short:
 
 ```
 claude plugin uninstall pointe@ballerine
-claude plugin marketplace add https://github.com/ballerine-io/pointe.git && claude plugin install pointe@pointe
+~/.pointe/.claude-marketplace/bin/pointe-claude-plugin add
 ```
 
 Then restart your Claude Code sessions.

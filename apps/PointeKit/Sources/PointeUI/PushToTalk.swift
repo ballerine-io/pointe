@@ -65,6 +65,20 @@ struct TalkGate: Equatable {
         isOpen || (macOpen && releasedAt == nil)
     }
 
+    /// A press while the call is placed or its link dialled again: nothing would reach the Mac, so it is said, not
+    /// opened. Nil when the press is taken (live) or there is no call.
+    static func notReady(_ state: Call.State) -> String? {
+        switch state {
+        case .connecting: "Connecting: press again"
+        case .reconnecting: "Reconnecting: press again"
+        case .live, .off: nil
+        }
+    }
+
+    /// The link dropped while a press was open: its words may not have reached the Mac.
+    static let droppedMidPress = "The connection dropped during the press: say it again"
+    static let notReadyFor: TimeInterval = 3
+
     /// The line when the Mac closed a press by itself, in the page's words (tests/test_ptt_modes.py holds both).
     static func closedLine(_ why: String, style: TalkStyle) -> String {
         why == "held too long" ? "Talk closed after 90 s: \(style == .tap ? "tap" : "press") again" : "Talk closed: no audio reached the Mac"
@@ -115,6 +129,77 @@ struct TalkGate: Equatable {
         let data = (try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])) ?? Data()
         return String(data: data, encoding: .utf8) ?? ""
     }
+}
+
+/// What became of a press, from the Mac's status (`ptt.last`): from the release the line says "Sending…" until the Mac
+/// says, then "Sent" or why nothing went. A press that heard nothing said "Sent" and then nothing at all. A Mac that
+/// does not tell (no `last` in its status) gets "Sent" at the release, as before.
+struct PressReport: Equatable {
+    static let sending = "Sending…"
+    /// The longest "Sending…" shows with no word from the Mac: its own wait for the last words is about 6 s.
+    static let waitAtMost: TimeInterval = 10
+    /// How long a line about a press that went nowhere stays.
+    static let problemFor: TimeInterval = 4
+
+    private var latest: API.PTTLast?
+    private var before: API.PTTLast?
+    private var tells = false
+    private(set) var waiting = false
+
+    /// The press closed: true when its outcome is to be waited for.
+    mutating func closed() -> Bool {
+        before = latest
+        waiting = tells
+        return waiting
+    }
+
+    /// A press opened: an earlier one's outcome no longer matters.
+    mutating func opened() { waiting = false }
+
+    /// The Mac's status: the awaited press's outcome, once, when it arrives.
+    mutating func follow(_ status: API.PTTStatus?) -> API.PTTLast? {
+        guard let status else { return nil }
+        tells = status.tellsLast
+        latest = status.last
+        guard waiting, let last = status.last, last != before else { return nil }
+        waiting = false
+        return last
+    }
+
+    static func line(_ last: API.PTTLast, style: TalkStyle) -> String {
+        if last.sent == true { return TalkStyle.sentLine }
+        switch last.why {
+        case "no_audio": return "No sound reached Pointe: check the microphone"
+        case "ears_reconnecting": return "The ears were reconnecting: say it again"
+        default: return style == .tap ? "Nothing heard: tap, speak, then tap again" : "Nothing heard: hold, speak, then let go"
+        }
+    }
+}
+
+/// The Mac's talk shortcut in Always on (the shortcut, the window's Space, the bubble): a tap turns the microphone off
+/// or on, and a hold talks and never ends muted. Muting at the press left the microphone off after press, speak, let
+/// go. A hold while muted turns it on at once, so its words are heard. Times are the audio clock, in seconds.
+struct AlwaysOnKey {
+    /// Shorter than this is a tap: the same line as Hold to talk's short press.
+    static let tap = TalkStyle.shortPress
+
+    private var pressed: (at: TimeInterval, muted: Bool)?
+
+    /// The key went down: the microphone's mute from now (always on: a hold may be words).
+    mutating func down(at now: TimeInterval, muted: Bool) -> Bool {
+        pressed = (now, muted)
+        return false
+    }
+
+    /// The key came up: the mute to set, nil with no press to end.
+    mutating func up(at now: TimeInterval) -> Bool? {
+        guard let p = pressed else { return nil }
+        pressed = nil
+        return now - p.at < Self.tap ? !p.muted : false
+    }
+
+    /// The bubble's mode line in Always on: what the key does.
+    static func hint(shortcut: String) -> String { "\(shortcut): mic on/off" }
 }
 
 /// A press is one message, as a voice message is: its words show as a draft until the press closes and the Mac sends

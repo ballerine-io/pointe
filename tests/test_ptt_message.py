@@ -465,7 +465,14 @@ CAPTION = ("(() => { const c = document.getElementById('caption'), l = document.
 
 @pytest.mark.skipif(not Path(CHROME).exists(), reason="headless Chrome is not installed here")
 def test_the_page_shows_a_press_s_words_as_a_draft_until_they_are_sent():
-    from page_rig import Browser, StubMac, fixture
+    """Each step waits for the caption it expects, not for refresh() to return: with the page's own poll in flight,
+    refresh() only asks for another one and returns at once, and the caption read then is the last status's."""
+    from page_rig import Browser, StubMac, fixture, until
+
+    async def shows(page, condition: str) -> dict:
+        await page.eval("refresh()")
+        await until(page, f"(c => {condition})({CAPTION})")
+        return await page.eval(CAPTION)
 
     async def run():
         status = fixture(connected=True)
@@ -473,23 +480,20 @@ def test_the_page_shows_a_press_s_words_as_a_draft_until_they_are_sent():
         status["hearing"] = "Let's look at the parser. And see why"
         stub = await StubMac().start()
         stub.status = status
+        stub.delay = 0.3  # a Mac that answers late: the page's own poll is often in flight when the test asks for one
         browser = Browser()
         await browser.__aenter__()
         out = {}
         try:
             page = await browser.open(stub.url)
             await page.eval("(() => { call.state = 'live'; pttFollow(status); return true; })()")
-            await page.eval("refresh()")
-            out["open"] = await page.eval(CAPTION)
+            out["open"] = await shows(page, "!c.hidden && c.label === 'Draft · not sent yet'")
             status["ptt"]["open"] = False  # released; the last words are being finalized
-            await page.eval("refresh()")
-            out["sending"] = await page.eval(CAPTION)
+            out["sending"] = await shows(page, "c.label === 'Sending'")
             status["ptt"]["draft"], status["hearing"] = False, ""  # sent: it is a turn in the conversation now
-            await page.eval("refresh()")
-            out["sent"] = await page.eval(CAPTION)
+            out["sent"] = await shows(page, "c.hidden")
             status["ptt"]["mode"], status["hearing"] = "always", "what time is it"  # always on: live words, no draft
-            await page.eval("refresh()")
-            out["always"] = await page.eval(CAPTION)
+            out["always"] = await shows(page, "!c.hidden && c.text === 'what time is it'")
         finally:
             await browser.__aexit__(None, None, None)
             await stub.stop()

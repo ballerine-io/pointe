@@ -44,6 +44,9 @@ struct API {
 
     struct Status: Decodable, Equatable {
         let version: String?   // the Mac's Pointe; the brand line shows it when it differs from this app
+        var build: String? = nil  // which build of it: "" on a release, "+g<sha7>" from a checkout, "+dev" otherwise
+        /// The Mac's version and build, as `AppVersion.identity` says this app's.
+        var macBuild: String? { version.map { $0 + (build ?? "") } }
         /// The call protocol the Mac speaks, and the oldest app protocol it still serves: either side can be too old
         /// for the other (ConnectionCause.of(macProtocol:oldestApp:)). Nil from a Mac before them.
         var phone_protocol: Int? = nil
@@ -312,6 +315,31 @@ struct API {
         let closed_why: String?  // "released", "held too long", "no audio", "switched to push to talk"
         let room_heard: Bool?    // a meeting is on: the room reaches the meeting without a press; talking to Pointe still needs one
         let draft: Bool?         // `hearing` is a press's words, sent as one message when it closes; nil from an older Mac
+        /// What became of the last press (PressReport); nil before the first.
+        let last: PTTLast?
+        /// The Mac says what became of each press: `last` is in its status, null before the first press.
+        let tellsLast: Bool
+
+        private enum CodingKeys: String, CodingKey { case mode, open, closed_why, room_heard, draft, last }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            mode = try c.decodeIfPresent(String.self, forKey: .mode)
+            open = try c.decodeIfPresent(Bool.self, forKey: .open)
+            closed_why = try c.decodeIfPresent(String.self, forKey: .closed_why)
+            room_heard = try c.decodeIfPresent(Bool.self, forKey: .room_heard)
+            draft = try c.decodeIfPresent(Bool.self, forKey: .draft)
+            last = try c.decodeIfPresent(PTTLast.self, forKey: .last)
+            tellsLast = c.contains(.last)
+        }
+    }
+
+    /// The Mac's word on the last press: sent, or why not ("nothing_heard", "no_audio", "ears_reconnecting", "timeout").
+    struct PTTLast: Decodable, Equatable {
+        let at: Double?    // when the Mac decided, its epoch seconds
+        let sent: Bool?
+        let why: String?
+        let bytes: Int?    // the press's audio that reached the Mac
     }
 
     // MARK: meeting mode (docs/features/meeting-mode.md). Every field optional: an older daemon
@@ -668,6 +696,18 @@ struct API {
 
     private func post(_ path: String, _ body: [String: Any] = [:]) async throws {
         _ = try await checked(request(path, method: "POST", body: body))
+    }
+
+    /// Where a status failed to decode ("ptt.open"), for the log: the field that changed shape.
+    static func codingPath(_ error: Error) -> String? {
+        guard let error = error as? DecodingError else { return nil }
+        let path: [CodingKey]
+        switch error {
+        case .typeMismatch(_, let c), .valueNotFound(_, let c), .dataCorrupted(let c): path = c.codingPath
+        case .keyNotFound(let key, let c): path = c.codingPath + [key]
+        @unknown default: return nil
+        }
+        return path.map(\.stringValue).joined(separator: ".")
     }
 
     func status() async throws -> Status {

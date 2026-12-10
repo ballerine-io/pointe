@@ -17,6 +17,9 @@ enum ConnectCopy {
     static let cannotHear = "Cannot hear you"
     static let cannotAnswer = "Cannot answer you"
     static let fixKey = "Fix the key"
+    /// After Fix the key: the page's CONNECT_COPY.keyWindow (on the Mac) and fixOnMac (anywhere else).
+    static let keyWindow = "A window opened on the Mac: paste the new key there. Pointe checks it and restarts."
+    static func fixOnMac(_ vendor: String) -> String { "Fix it on the Mac: Settings → Model keys there, or pointe key \(vendor)." }
     /// No key yet (status no_voice): the page's CONNECT_COPY.addVoice, addVoiceOnMac, voiceWindow and voiceNoAnswer.
     static let addVoice = "Add a voice"
     static let voiceWindow = "A window opened on the Mac: paste the key there. Pointe checks it and restarts."
@@ -34,6 +37,8 @@ enum ConnectCopy {
     static let busy = "A call is already up on another page or phone. Hang up there first."
     static let notPaired = "This phone is no longer paired. Pair again from the page: Settings → Phone → Connect your phone."
     static let idleHangup = "The Mac hung up after 30 minutes of quiet. Tap Connect to talk again."
+    /// A phone's call that could not get back to its Mac for LinkMachine.phoneGivesUpAfter: the microphone is off.
+    static let gaveUp = "The connection did not come back in 2 minutes, so the call ended. Tap Connect to call again."
     static let micDenied = "Pointe needs the microphone: allow it in Settings, then tap Try again."
     /// Under Connect: the type bar opens from the keyboard button, and typing needs the call (the page's typeLaterTap).
     static let typeLaterTap = "Once connected, tap the keyboard to type"
@@ -46,10 +51,18 @@ enum ConnectCopy {
             + " If so, its phone listener may be off: on the Mac, Settings → Phone → Connect your phone."
     }
 
+    /// Pointe answered with a status this app cannot read: one side is newer than the other.
+    static let unreadableTitle = "Update the app or Pointe"
+    static var unreadable: String {
+        Surface.isMac ? "Pointe on this Mac sent a status this app can't read. Update the app or Pointe."
+            : "Pointe on your Mac sent a status this app can't read. Update the app, or Pointe on the Mac."
+    }
+
     static func offTitle(reach: Reach, macOnACall: Bool) -> String {
         switch reach {
         case .rejected: return Surface.isMac ? MacCopy.notConnected : notPairedTitle
         case .unreachable: return Surface.isMac ? MacCopy.notAnswering : unreachableTitle
+        case .unreadable: return unreadableTitle
         case .ok: return macOnACall ? elsewhere : notConnected
         }
     }
@@ -72,8 +85,17 @@ extension ConnectCopy {
     static func unreachableHere(_ host: String) -> String { Surface.isMac ? MacCopy.daemonDown : unreachable(host) }
 }
 
-/// Whether /voice/status answers: the Mac away, or the Mac refusing this phone's key, are two different problems.
-enum Reach: Equatable { case ok, unreachable, rejected }
+/// Whether /voice/status answers: the Mac away, the Mac refusing this phone's key, and a status this app cannot read
+/// are different problems, each with its own way out.
+enum Reach: Equatable {
+    case ok, unreachable, rejected, unreadable
+
+    /// What a failed status request says.
+    static func of(_ error: Error) -> Reach {
+        if case API.Failure.status(let code, _) = error, code == 401 || code == 403 { return .rejected }
+        return error is DecodingError ? .unreadable : .unreachable
+    }
+}
 
 /// What the Connect control shows, from what the screen knows. Pure, so the parity tests can read every state.
 struct ConnectFace: Equatable {
@@ -97,6 +119,7 @@ struct ConnectFace: Equatable {
     static func make(phase: Call.State, reach: Reach, host: String, problem: String?, macOnACall: Bool,
                      trouble: ConnectionProblem? = nil, noVoice: API.NoVoice? = nil, note: String? = nil) -> ConnectFace {
         let issue: String? = trouble?.detail ?? (reach == .rejected ? ConnectCopy.notPairedHere : reach == .unreachable ? ConnectCopy.unreachableHere(host)
+            : reach == .unreadable ? ConnectCopy.unreadable
             : (problem?.isEmpty == false ? problem : nil))
         let dialling = phase == .connecting || phase == .reconnecting
         if let noVoice, issue == nil, phase == .off, !macOnACall, noVoice.locked {
@@ -203,6 +226,22 @@ struct ConnectPill: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("topConnect")
+    }
+}
+
+/// Fix the key: the one way out of a refused key, for the call screen's button and the Mac's Settings row. On the Mac,
+/// its key window for that vendor (`pointe key <vendor>`, through the daemon); on the phone, where to fix it, since a
+/// key is never typed there. Returns the line to show: what happened, or why not.
+@MainActor
+enum Connect {
+    static func fixKey(vendor: String, api: API) async -> String {
+        guard Surface.isMac else { return ConnectCopy.fixOnMac(vendor) }
+        do {
+            try await api.addVoice(vendor: vendor)
+            return ConnectCopy.keyWindow
+        } catch {
+            return VoiceNote.after(error)
+        }
     }
 }
 

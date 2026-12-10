@@ -2,6 +2,16 @@
 # SessionStart: until /pointe:setup has finished once, tell the user it is the next step. One file check, nothing else.
 # voice-first-run --needed: prints "needed" when setup has not run on this Mac (/pointe:voice then says to run /pointe:setup), else "done".
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+# A node's voice is its hub's (bin/voice-daemon reads the same two files): the hub's setup is never its next step.
+if grep -qs '"hub"' "$STATE/node.json"; then
+  [ "${1:-}" = "--needed" ] && echo "done"
+  exit 0
+fi
+if grep -qsx node "$STATE/role"; then
+  [ "${1:-}" = "--needed" ] && { echo "done"; exit 0; }  # /pointe:voice then says how to pair (bin/voice-node)
+  printf '%s\n' "{\"systemMessage\": \"Pointe is installed here as a node: pair it with your hub. On the hub: pointe hub invite. Then here: pointe node join '<the line it prints>'.\"}"
+  exit 0
+fi
 set_up() { [ -f "$STATE/setup-done" ] || [ -f "$STATE/token" ]; }  # the voice has run here before: set up already
 if [ "${1:-}" = "--needed" ]; then
   set_up && echo "done" || echo "needed"
