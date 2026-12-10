@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).parent))
 from test_scripts_token import FakeDaemon  # noqa: E402
 
-SCRIPT = re.compile(r'python3? -I "?(?:\$BIN/\.\./|\$ROOT/)?(pointe/[\w/]+\.py)"?((?: [^;|&#]*)?)')
+SCRIPT = re.compile(r'(?:python3?|"\$PY") -I "?(?:\$BIN/\.\./|\$ROOT/)?(pointe/[\w/]+\.py)"?((?: [^;|&#]*)?)')  # $PY: bin/pointe's own Python
 
 
 def _entry_points() -> dict[str, str]:
