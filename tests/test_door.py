@@ -344,3 +344,40 @@ def test_link_off_removes_the_relay_and_keeps_the_door_certificate(tmp_path, mon
     link_cli.main(["off"])
     assert not (tmp_path / "link.json").exists() and not (tmp_path / "door" / "relay_admit").exists()
     assert door.fingerprint(tmp_path) == fp and door.routes(tmp_path) == []
+
+
+# ---------- review: nothing but a phone's own key opens a phone route through the door ----------
+
+def test_through_the_door_the_browser_pairing_cookie_opens_no_phone_route(tmp_path, monkeypatch):
+    """The `pointe pair link` cookie works on the private listener only: through a relay it would let anyone who saw
+    that link approve and speak from the internet, with no Allow."""
+    from guards import LocalAuth
+
+    import pair
+
+    monkeypatch.setattr(pair, "STATE", tmp_path)
+    pair.setup("127.0.0.1", "127.0.0.1")
+    listener = remote.Remote(tmp_path)
+    phones = phone_pairing.Phones(tmp_path, clock=Clock())
+    app = FastAPI()
+
+    @app.get("/voice/status")
+    async def status():
+        return {"ok": True}
+
+    @app.post("/voice/approve")
+    async def approve():
+        return {"ok": True}
+
+    app.middleware("http")(listener.guard)
+    app.add_middleware(LocalAuth, token="t", page_key="p", remote=listener, phone=phones.allowed,
+                       phone_waiting=phones.waiting_for)
+    app.add_middleware(door.DoorGuard)
+    cookie = {"Cookie": f"{remote.COOKIE}={listener.token}", "Host": "127.0.0.1"}
+    client = TestClient(app, base_url="https://127.0.0.1")
+    monkeypatch.setattr(remote, "TLS_PORT", 443)  # the test client's port: the private listener
+    assert client.get("/voice/status", headers=cookie).status_code == 200, "on the private listener, as before"
+    monkeypatch.setattr(remote, "TLS_PORT", 7443)
+    monkeypatch.setattr(remote, "DOOR_PORT", 443)  # now the same requests come through the door
+    assert client.get("/voice/status", headers=cookie).status_code == 403
+    assert client.post("/voice/approve", headers=cookie, json={}).status_code == 403

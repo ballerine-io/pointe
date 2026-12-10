@@ -1021,6 +1021,12 @@ _PHONE_PATHS = {"/voice/phone", "/voice/approve", "/voice/status", "/voice/liste
 _PHONE_PATTERNS = (re.compile(r"/voice/agents/[^/]+(?:/replies|/profile)?"),)
 
 
+def _on_door(scope) -> bool:
+    from door import on_door  # not at the top: door.py imports remote, which imports this module
+
+    return on_door(scope)
+
+
 def phone_path(path: str) -> bool:
     """A route the phone app's key opens (tests/test_phone_paths.py reads the app's own calls against it)."""
     return path in _PHONE_PATHS or any(p.fullmatch(path) for p in _PHONE_PATTERNS)
@@ -1207,7 +1213,9 @@ class LocalAuth:
                 return await self.app(scope, receive, send)
             if self.phone_waiting and (waits := self.phone_waiting(connection.headers.get("authorization"))):
                 return await self._waiting(scope, receive, send, waits)
-            if scope["path"] == "/voice/phone":
+            if scope["path"] == "/voice/phone" or _on_door(scope):
+                # Through the door only a phone's own key opens its routes: never the browser pairing cookie, which
+                # Remote.guard would honour, and which was made for a private network.
                 return await self._refuse(scope, receive, send)
         if scope["path"] in _NODE_PATHS:
             on_tls = bool(self.remote and self.remote.on_tls_listener(scope))

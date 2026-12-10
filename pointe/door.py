@@ -23,6 +23,7 @@ from loguru import logger
 
 import relay_server
 from nodelink import decode_routes, encode_routes  # noqa: F401  (the join code's `r`: pair.py, node_cli.py)
+import remote
 from remote import DOOR_PORT, _bind_on
 
 LOOPBACK = "127.0.0.1"
@@ -70,7 +71,7 @@ def routes(state_dir: Path) -> list[dict]:
 
 def on_door(scope) -> bool:
     """By the port that accepted the connection, as remote.Remote.on_tls_listener: a header is the caller's to forge."""
-    return (scope.get("server") or (None, 0))[1] == DOOR_PORT
+    return (scope.get("server") or (None, 0))[1] == remote.DOOR_PORT
 
 
 def door_path(path: str) -> bool:

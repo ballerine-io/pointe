@@ -202,6 +202,8 @@ class Remote:
             return await call_next(request)
         if not self.on_tls_listener(request.scope):
             return await call_next(request) if is_local_request(request) else PlainTextResponse("forbidden", status_code=403)
+        if (request.scope.get("server") or (None, 0))[1] == DOOR_PORT:  # no cookie and no page through the door
+            return PlainTextResponse("forbidden", status_code=403)
         self._fresh_token()  # before the pairing link, the app key and the cookie are checked against it
         if not self._remote_request(request):
             return PlainTextResponse("forbidden", status_code=403)
