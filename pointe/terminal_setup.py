@@ -27,10 +27,24 @@ import shell_alias  # noqa: E402
 
 BIN = ROOT / "bin"
 RC_MARK = "# Pointe: codex runs on Codex's shared app-server, so pointe join codex reaches it (pointe uninstall removes this)"
-CODEX_ALIAS = """alias codex='command codex app-server daemon start >/dev/null 2>&1; command codex --remote unix:// -C "$PWD"'"""
+# Codex's subcommands that refuse --remote ("only supported for interactive TUI commands", codex-rs/cli main.rs at
+# rust-v0.160.0) run as typed. The TUI, with or without a prompt, and resume, fork, agents, archive, unarchive, queue
+# and delete go to the shared app-server. Still an alias (a function defined and run in one line): pointe uninstall
+# removes the `alias codex=` line under RC_MARK.
+CODEX_PLAIN = ("exec", "e", "review", "login", "logout", "mcp", "plugin", "app-server", "remote-control", "app",
+               "completion", "update", "doctor", "sandbox", "debug", "execpolicy", "apply", "a", "migrate-rollouts",
+               "cloud", "cloud-tasks", "responses-api-proxy", "stdio-to-uds", "exec-server", "features", "tcp-tunnel",
+               "help")
+CODEX_ALIAS = ("alias codex='_pointe_codex() { case \"${1-}\" in " + "|".join(CODEX_PLAIN) + ") command codex \"$@\" ;; "
+               "*) command codex app-server daemon start >/dev/null 2>&1; command codex --remote unix:// -C \"$PWD\" "
+               "\"$@\" ;; esac; }; _pointe_codex'")
 FREE_START = ("Pointe needs its own model key: your coding agent's subscription cannot be used by other apps. The quickest "
               "start is Free start: one Google key, no card, $0 until the free quota ends. Google may review what you "
               "send on the free tier, so try it on work that is not confidential.")
+
+
+def here() -> str:
+    return "Mac" if platform.system() == "Darwin" else "machine"
 
 
 def say(text: str = "") -> None:
@@ -181,7 +195,8 @@ def first_setup(no_open: bool) -> int:
 
     say(f"\nDone. Setup: {chosen.name}. pointe doctor shows what runs; pointe stop ends the call; pointe open opens the page.")
     for harness, there in (("codex", shutil.which("codex")), ("opencode", shutil.which("opencode"))):
-        if there and ask(f"\n{'Codex' if harness == 'codex' else 'OpenCode'} is on this Mac. Set it up for the voice?", default=True):
+        if there and ask(f"\n{'Codex' if harness == 'codex' else 'OpenCode'} is on this {here()}. Set it up for the voice?",
+                         default=True):
             (codex if harness == "codex" else opencode)()
     if not shutil.which("claude"):
         say("\nClaude Code sessions join with /pointe:voice once the Claude Code plugin is installed (docs/install.md).")
@@ -206,7 +221,7 @@ def offer_shortcut() -> bool:
 
 def codex() -> int:
     if not shutil.which("codex"):
-        say("Codex is not on this Mac. Install it (github.com/openai/codex), then pointe setup codex.")
+        say(f"Codex is not on this {here()}. Install it (github.com/openai/codex), then pointe setup codex.")
         return 1
     say("Pointe joins a Codex session through Codex's shared app-server: a codex started with --remote unix:// uses it, "
         "and Pointe can then see and send to the same thread you type in.")
@@ -215,10 +230,24 @@ def codex() -> int:
         say("It did not start: run codex app-server daemon start and read what it says.")
         return 1
     rc = shell_alias.rc_file()
-    say(f"\nSo every codex uses it, this line makes codex start it and connect (it also starts it after a restart):\n\n  {CODEX_ALIAS}\n")
+    say(f"\nSo every codex uses it, this line makes codex start it and connect (it also starts it after a restart); "
+        f"Codex's other commands, such as codex exec and codex login, run as typed:\n\n  {CODEX_ALIAS}\n")
+    text = rc.read_text() if rc is not None and rc.exists() else ""
+    lines = text.splitlines(keepends=True)
+    at = next((i for i, line in enumerate(lines) if line.startswith(RC_MARK)), None)
     if rc is None:
         say("Add it to your shell's startup file yourself.")
-    elif RC_MARK in (rc.read_text() if rc.exists() else ""):
+    elif at is not None and at + 1 < len(lines) and lines[at + 1].startswith("alias codex=") \
+            and lines[at + 1].rstrip("\n") != CODEX_ALIAS:
+        say(f"{rc} has an older codex line, which sends every codex command, codex exec and codex login among them, to "
+            "the app-server, where Codex refuses them.")
+        if ask("Replace it with the line above?", default=True):
+            lines[at + 1] = CODEX_ALIAS + "\n"
+            rc.write_text("".join(lines))
+            say(f"ok       replaced in {rc}. Open a new terminal for it to take effect.")
+        else:
+            say("Not replaced.")
+    elif at is not None:
         say(f"ok       {rc} has it already")
     elif ask(f"Add it to {rc}?"):
         with rc.open("a") as f:
@@ -233,7 +262,7 @@ def codex() -> int:
 
 def opencode() -> int:
     if not shutil.which("opencode"):
-        say("OpenCode is not on this Mac. Install it (opencode.ai), then pointe setup opencode.")
+        say(f"OpenCode is not on this {here()}. Install it (opencode.ai), then pointe setup opencode.")
         return 1
     if run("pointe", "join", "opencode", "--install-command"):
         return 1

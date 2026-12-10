@@ -1,0 +1,91 @@
+"""`pointe setup codex` and `pointe setup opencode`: the codex line it writes into the shell's startup file, and the
+words it says on a machine that is not a Mac."""
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+import terminal_setup  # noqa: E402
+import uninstall  # noqa: E402
+
+OLD_ALIAS = """alias codex='command codex app-server daemon start >/dev/null 2>&1; command codex --remote unix:// -C "$PWD"'"""
+SHELLS = [s for s in ("bash", "zsh") if shutil.which(s)]
+
+
+def _typed(tmp_path, shell: str, lines: list[str]) -> list[str]:
+    """Each line typed after the codex line, in `shell`; what the fake codex was run with, one entry per run."""
+    fake, work = tmp_path / "fake", tmp_path / "shop"
+    fake.mkdir()
+    work.mkdir()
+    log = tmp_path / "codex-runs"
+    (fake / "codex").write_text(f'#!/bin/sh\nprintf "%s|" "$@" >> "{log}"\necho >> "{log}"\n')
+    (fake / "codex").chmod(0o755)
+    script = tmp_path / "typed.sh"
+    script.write_text("\n".join(["shopt -s expand_aliases" if shell == "bash" else "", terminal_setup.CODEX_ALIAS,
+                                 f'cd "{work}"', *lines, ""]))
+    argv = [shell, "--norc", "--noprofile", str(script)] if shell == "bash" else [shell, "-f", str(script)]
+    got = subprocess.run(argv, env={"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path)}, capture_output=True,
+                         text=True, timeout=30)
+    assert got.returncode == 0, got.stderr
+    return [line.rstrip("|").replace(str(work.resolve()), "<here>").replace(str(work), "<here>")
+            for line in log.read_text().splitlines()]
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_the_codex_line_sends_the_tui_to_the_shared_app_server_and_leaves_other_commands_alone(tmp_path, shell):
+    """Codex 0.160 refuses --remote on every subcommand but the TUI's own (`--remote unix://` is only supported for
+    interactive TUI commands, not `codex exec`): the old alias broke codex exec, codex login and the rest."""
+    runs = _typed(tmp_path, shell, ["codex", 'codex "fix the failing test"', "codex resume --last", "codex exec hi",
+                                    "codex login", "codex mcp list", "codex review"])
+    start, remote = "app-server|daemon|start", "--remote|unix://|-C|<here>"
+    assert runs == [start, remote, start, f"{remote}|fix the failing test", start, f"{remote}|resume|--last",
+                    "exec|hi", "login", "mcp|list", "review"]
+
+
+def test_uninstall_still_finds_the_codex_line():
+    text = f"export EDITOR=vi\n\n{terminal_setup.RC_MARK}\n{terminal_setup.CODEX_ALIAS}\n"
+    assert uninstall._without_alias(text) == "export EDITOR=vi\n"
+
+
+@pytest.fixture
+def codex_here(tmp_path, monkeypatch):
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    (fake / "codex").write_text("#!/bin/sh\nexit 0\n")
+    (fake / "codex").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake}:/usr/bin:/bin")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("SHELL", "/bin/zsh")
+    monkeypatch.delenv("ZDOTDIR", raising=False)
+    return tmp_path / ".zshrc"
+
+
+@pytest.mark.parametrize("answer", ["y", "n"])
+def test_setup_codex_offers_to_replace_the_old_line(codex_here, monkeypatch, capsys, answer):
+    codex_here.write_text(f"export EDITOR=vi\n\n{terminal_setup.RC_MARK}\n{OLD_ALIAS}\n")
+    monkeypatch.setattr("builtins.input", lambda q: answer)
+    assert terminal_setup.codex() == 0
+    want = terminal_setup.CODEX_ALIAS if answer == "y" else OLD_ALIAS
+    assert codex_here.read_text() == f"export EDITOR=vi\n\n{terminal_setup.RC_MARK}\n{want}\n"
+    assert "older codex line" in capsys.readouterr().out
+
+
+def test_setup_codex_with_the_current_line_changes_nothing(codex_here, monkeypatch, capsys):
+    codex_here.write_text(f"{terminal_setup.RC_MARK}\n{terminal_setup.CODEX_ALIAS}\n")
+    monkeypatch.setattr("builtins.input", lambda q: pytest.fail(f"asked {q!r}"))
+    assert terminal_setup.codex() == 0 and "has it already" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("system,word", [("Linux", "machine"), ("Darwin", "Mac")])
+def test_setup_names_this_machine_as_it_is(tmp_path, monkeypatch, capsys, system, word):
+    monkeypatch.setattr(terminal_setup.platform, "system", lambda: system)
+    monkeypatch.setenv("PATH", str(tmp_path))  # neither codex nor opencode here
+    assert terminal_setup.codex() == 1 and terminal_setup.opencode() == 1
+    said = capsys.readouterr().out
+    assert f"Codex is not on this {word}" in said and f"OpenCode is not on this {word}" in said
+    assert ("Mac" in said) == (system == "Darwin")

@@ -86,10 +86,11 @@ Codex is on the Mac, it sets Codex up for the voice:
 - It starts Codex's shared app-server (`codex app-server daemon start`). Pointe joins a Codex session through it: a
   `codex` started with `--remote unix://` is its client, so Pointe sees and sends to the thread you type in.
 - It shows this line and asks before it adds it to `~/.zshrc` (or bash's `~/.bashrc`), so every `codex` starts the
-  app-server if it is not running and connects to it:
+  app-server if it is not running and connects to it. Codex's other commands (`codex exec`, `codex login` and the
+  like) refuse `--remote`, so they run as typed. An older line that sent them all there is offered a replacement:
 
   ```
-  alias codex='command codex app-server daemon start >/dev/null 2>&1; command codex --remote unix:// -C "$PWD"'
+  alias codex='_pointe_codex() { case "${1-}" in exec|e|review|login|logout|mcp|plugin|app-server|remote-control|app|completion|update|doctor|sandbox|debug|execpolicy|apply|a|migrate-rollouts|cloud|cloud-tasks|responses-api-proxy|stdio-to-uds|exec-server|features|tcp-tunnel|help) command codex "$@" ;; *) command codex app-server daemon start >/dev/null 2>&1; command codex --remote unix:// -C "$PWD" "$@" ;; esac; }; _pointe_codex'
   ```
 
 Then start `codex` in a project folder (in a new terminal, so the line takes effect), and join it to the voice from
