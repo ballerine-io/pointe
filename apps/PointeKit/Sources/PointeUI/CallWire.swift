@@ -88,7 +88,7 @@ struct LinkMachine: Equatable {
     /// redial tries again.
     mutating func dialTimedOut(place: String, random: Double) -> Action {
         guard state != .live else { return .none }
-        if dialledByUser && token == nil { return end(open || Surface.isMac ? ConnectCopy.unanswered : ConnectCopy.unreachable(place)) }
+        if dialledByUser && token == nil { return end(open || Surface.isMac ? ConnectCopy.unanswered : ConnectCopy.unreachableHere(place)) }
         return redialOrGiveUp(random: random, at: ProcessInfo.processInfo.systemUptime)
     }
 
