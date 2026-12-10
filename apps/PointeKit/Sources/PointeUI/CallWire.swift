@@ -73,6 +73,10 @@ struct LinkMachine: Equatable {
         return true
     }
 
+    /// Back in the foreground: a call that dropped is dialled now. A redial whose socket opened is waiting for the Mac
+    /// to build the call, which a new dial would throw away.
+    var dialsOnResume: Bool { state == .reconnecting && !open }
+
     /// The Mac answered the hello with its call (protocol 5): the call is live, and from here a drop is a redial, not
     /// a first dial.
     mutating func answered(token: String) {
@@ -124,6 +128,7 @@ struct LinkMachine: Equatable {
     mutating func networkChanged() -> Action {
         guard state == .live || state == .reconnecting else { return .none }
         state = .reconnecting
+        open = false
         redial.reset()
         return .dial(after: 0)
     }
