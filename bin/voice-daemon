@@ -77,7 +77,7 @@ ours() {
   kids="$(pgrep -P "$pid" | paste -sd'|' - || true)"
   [ -n "$pids" ] && grep -qxE "$pid${kids:+|$kids}" <<<"$pids"  # never "pid|": BSD grep refuses an empty branch
 }
-healthy() { curl -sf -m 2 -o /dev/null "$URL/voice/health" && ours; }
+healthy() { curl --noproxy '*' -sf -m 2 -o /dev/null "$URL/voice/health" && ours; }
 until_healthy() {  # while the pidfile's process lives, up to a minute
   for _ in $(seq 1 120); do
     healthy && return 0

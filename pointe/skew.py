@@ -83,6 +83,14 @@ def _from_git(where: Path) -> str:
     return f"+g{sha}" if re.fullmatch(r"[0-9a-f]{7,40}", sha) else "+dev"
 
 
+def local_open(request, timeout: float = 5):
+    """urllib's urlopen for the Pointe on this machine (127.0.0.1), never through a proxy: with http_proxy set and no
+    no_proxy, urlopen hands a loopback request, and the bearer token in it, to the proxy. bin/ uses curl --noproxy '*'."""
+    import urllib.request  # here, not at the top: bin/voice-ask runs this file for its sentence alone
+
+    return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=timeout)
+
+
 def header(part: str, version: str) -> str:
     """What a caller of this copy sends."""
     return f"{part}/{version} api={API}"

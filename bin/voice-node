@@ -18,7 +18,7 @@ mkdir -p "$STATE" && chmod 700 "$STATE"
 
 hub() { sed -n 's/.*"hub": *{[^}]*"name": *"\([^"]*\)".*/\1/p' "$STATE/node.json" 2>/dev/null | head -1; }
 running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
-health() { curl -sf -m 2 "$URL/voice/health" 2>/dev/null; }
+health() { curl --noproxy '*' -sf -m 2 "$URL/voice/health" 2>/dev/null; }
 is_node() { [[ "$(health)" =~ \"node\":\ *true ]]; }
 ours() {  # started below as the python process itself, so the listener is that pid
   local pids rc=0
