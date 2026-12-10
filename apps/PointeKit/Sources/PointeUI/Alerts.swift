@@ -245,7 +245,21 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     var enabled: Bool { Self.on }
     /// Whether notifications are on, without the notification center: a screen reads it while it draws, and in a test
     /// bundle `UNUserNotificationCenter.current()` raises.
-    nonisolated static var on: Bool { UserDefaults.standard.bool(forKey: "pointe.alerts") }
+    nonisolated static var on: Bool { isOn(stored: UserDefaults.standard.bool(forKey: "pointe.alerts"), system: systemStatus) }
+    /// iOS's own switch for Pointe (Settings, Notifications), as last read (`readSystem`); nil before the first read.
+    nonisolated(unsafe) static var systemStatus: UNAuthorizationStatus?
+
+    /// On in the app, and not turned off in the system's settings since: there, it is off whatever the app's switch.
+    nonisolated static func isOn(stored: Bool, system: UNAuthorizationStatus?) -> Bool {
+        guard stored else { return false }
+        guard let system else { return true }  // not read yet: the app's own switch stands
+        return system == .authorized || system == .provisional
+    }
+
+    /// At launch and each time the app comes forward: the system's switch may have changed while it was away.
+    func readSystem() async {
+        Self.systemStatus = await center.notificationSettings().authorizationStatus
+    }
 
     /// The Mac app's link to its daemon, and whether its window is the one in front: set by the app. The iPhone has its
     /// pairing in the Keychain and asks iOS whether it is on screen.
@@ -314,6 +328,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     func setEnabled(_ on: Bool) async -> Bool {
         let granted = on ? ((try? await center.requestAuthorization(options: [.alert, .sound])) ?? false) : false
         defaults.set(granted, forKey: "pointe.alerts")
+        await readSystem()
         if !granted { await sync([], api: nil) }
         return granted
     }

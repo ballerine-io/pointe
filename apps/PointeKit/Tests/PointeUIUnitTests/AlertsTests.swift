@@ -1,3 +1,4 @@
+import UserNotifications
 import XCTest
 @testable import PointeUI
 
@@ -88,6 +89,17 @@ final class AlertsTests: XCTestCase {
         [{"id": "permission:p1", "kind": "permission", "session": "pricing", "text": "Bash: tidy\\nrm -rf build"}]
         """)
         XCTAssertEqual(plan(old).post, [], "an older Mac sends the full text: it never reaches a lock screen")
+    }
+
+    /// Notifications turned off in iOS Settings still read as on: the inbox promised them, and the switch showed on.
+    /// iOS's own answer, read when the app comes forward, wins; not read yet, the app's own switch stands.
+    func testASystemDenialTurnsTheSwitchOff() {
+        XCTAssertFalse(AlertCenter.isOn(stored: true, system: .denied))
+        XCTAssertFalse(AlertCenter.isOn(stored: true, system: .notDetermined))
+        XCTAssertTrue(AlertCenter.isOn(stored: true, system: .authorized))
+        XCTAssertTrue(AlertCenter.isOn(stored: true, system: .provisional))
+        XCTAssertTrue(AlertCenter.isOn(stored: true, system: nil), "not read yet")
+        XCTAssertFalse(AlertCenter.isOn(stored: false, system: .authorized), "turned off in the app")
     }
 
     func testTurnedOffPostsNothingAndWithdrawsWhatIsShown() {

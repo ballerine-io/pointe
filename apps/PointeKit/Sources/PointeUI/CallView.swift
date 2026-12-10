@@ -351,10 +351,12 @@ struct CallView: View {
                 prefs = try? await call.api.prefs()
                 if let prefs { call.setMicrophone(prefs.microphone) }
             }
+            .task { if demo == nil { await AlertCenter.shared.readSystem() } }
             .task { if demo == nil { await poll() } }
             .task { if demo == nil { sensors.start() } }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active, demo == nil { Task { await call.resume() } }  // back from the background: redial if it dropped
+                if phase == .active, demo == nil { Task { await AlertCenter.shared.readSystem() } }  // its switch in iOS Settings may have changed
                 if phase == .active, demo == nil, Surface.isMac, status?.no_voice != nil { Task { await call.recheckVoice() } }
                 #if os(iOS)
                 if phase == .background, demo == nil, let body = beat.due(Date(), foreground: false) {  // held requests: not here now
