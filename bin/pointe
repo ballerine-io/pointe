@@ -5,10 +5,7 @@ set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
 BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
 PATH="$PATH:$HOME/.local/bin"  # where uv's installer puts uv: a session started before it ran does not have it on PATH
-# The commands below that need only the standard library run on Pointe's own Python when it has one: on a Mac without
-# the Command Line Tools, /usr/bin/python3 is Apple's placeholder, which opens an install dialog instead of running. The
-# system's python3 only before the first sync (a Claude Code plugin copy has no Python of its own).
-PY="$BIN/../.venv/bin/python"; [ -x "$PY" ] || PY=python3
+PY="$BIN/pointe-python"  # standard library only: Pointe's own Python when it has one, never Apple's placeholder
 cmd="${1:-help}"; [ $# -gt 0 ] && shift
 # `pointe <command> --help` says what the command does and does nothing else: before this, `local --help` started the
 # 19 GB fully local install and `stop --help` ended the call. pair and node read their own --help.
@@ -124,7 +121,7 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
   agents)  exec "$0" agent list ;;
   mcp)     # standard library only: an agent starts it, fast. Apple's /usr/bin/python3 without the Command Line Tools is a
            # placeholder that opens an install dialog instead of running: say so on stderr, where the agent logs it
-           if [ "$PY" = python3 ] && [ "$(uname)" = Darwin ] && [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
+           if [ ! -x "$BIN/../.venv/bin/python" ] && [ "$(uname)" = Darwin ] && [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
              echo "pointe mcp: python3 here is Apple's placeholder until the Command Line Tools are installed. Run: xcode-select --install" >&2
              exit 1
            fi

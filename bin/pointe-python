@@ -1,0 +1,7 @@
+#!/bin/sh
+# The Python every script here runs standard-library code on: Pointe's own when it has one, else the system's python3
+# (before the first sync; a Claude Code plugin copy has none). On a Mac without the Command Line Tools,
+# /usr/bin/python3 is Apple's placeholder, which opens an install dialog instead of running.
+OWN="$(dirname "$0")/../.venv/bin/python"
+[ -x "$OWN" ] && exec "$OWN" "$@"
+exec python3 "$@"

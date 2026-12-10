@@ -43,7 +43,7 @@ echo "this session joined Pointe: $RESULT"
 # version, a 426 or a 403) is said in one sentence (voice-ask) and the page still opens: never a traceback.
 WHY="$(mktemp)"
 CONNECTED="$({ "$BIN/voice-ask" plugin /voice/status 2>"$WHY" || true; } \
-  | python3 -I -c 'import json,sys
+  | "$BIN/pointe-python" -I -c 'import json,sys
 try: print(json.load(sys.stdin)["connected"])
 except Exception: pass' 2>/dev/null || true)"
 if [ "$CONNECTED" != True ] && [ "$CONNECTED" != False ]; then
