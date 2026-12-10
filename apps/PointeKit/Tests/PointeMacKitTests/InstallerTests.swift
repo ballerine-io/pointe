@@ -56,6 +56,22 @@ import Testing
         #expect(installer.canInstall(appVersion: pinned.version) == (pinned.sha256.count == 64))
     }
 
+    /// An app built from a checkout ("<n>.dev.<sha>", given on xcodebuild's line) is not the release its version names:
+    /// Install Pointe put the release tarball under a build of main or a branch. It installs nothing, whatever its script.
+    @Test func aDevBuildHasNoReleaseToInstall() async throws {
+        let pinned = Installer.pin(in: String(decoding: try Data(contentsOf: Self.repoScript), as: UTF8.self))
+        let runner = FakeRunner()
+        let installer = Installer(script: Self.repoScript, runner: runner)
+        #expect(throws: Installer.Problem.devBuild("51.dev.abc1234")) { try installer.checked(appVersion: pinned.version, build: "51.dev.abc1234") }
+        #expect(!installer.canInstall(appVersion: pinned.version, build: "51.dev"))
+        #expect(installer.canInstall(appVersion: pinned.version, build: "51") == installer.canInstall(appVersion: pinned.version))
+        await #expect(throws: Installer.Problem.devBuild("51.dev.abc1234")) {
+            try await installer.install(appVersion: pinned.version, build: "51.dev.abc1234", environment: [:]) { _ in }
+        }
+        #expect(runner.ran.isEmpty)
+        #expect(Installer.Problem.devBuild("51.dev.abc1234").line.contains("51.dev.abc1234"))
+    }
+
     @Test func progressFollowsInstallShsOwnLines() {
         let lines = [
             "Pointe 1.0.0, a conversational layer for your coding agents.", "Downloading Pointe 1.0.0...",

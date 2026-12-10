@@ -33,6 +33,8 @@ final class AppModel {
 
     let session: MacSession
     let appVersion: String
+    /// CFBundleVersion: "<n>.dev.<sha>" for a build from a checkout (apps.py, apps/macos/build.sh).
+    let appBuild: String?
 
     private(set) var daemon: DaemonPhase = .checking
     /// The first look for the daemon has answered. Before it the window shows neither the call screen nor the setup
@@ -111,6 +113,7 @@ final class AppModel {
 
     private init() {
         appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        appBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         let box = box
         session = MacSession(daemon: LocalDaemon(endpoint: { box.endpoint }, lost: { box.set(nil) }))
         shortcut = Shortcut.stored(in: defaults)
@@ -327,8 +330,9 @@ final class AppModel {
     private(set) var claudeCodeNote: String?
     private(set) var claudeCodeBusy = false
 
-    /// A released app installs its own version, checked; a build between releases has no release to install.
-    var canInstall: Bool { Self.preview != nil || (!session.isDemo && installer.canInstall(appVersion: appVersion)) }
+    /// A released app installs its own version, checked; a build between releases, or one from a checkout, has no
+    /// release to install.
+    var canInstall: Bool { Self.preview != nil || (!session.isDemo && installer.canInstall(appVersion: appVersion, build: appBuild)) }
 
     /// `-PointeSetupPreview fresh|installing|setup|key`, Debug builds only: the setup guide in that state, for
     /// screenshots and apps/macos/e2e/smoke.py. Nothing is looked for, installed, started or read from the Keychain.
@@ -384,7 +388,7 @@ final class AppModel {
         }
         defer { creep.cancel() }
         do {
-            try await installer.install(appVersion: appVersion, environment: locator.scriptEnvironment(),
+            try await installer.install(appVersion: appVersion, build: appBuild, environment: locator.scriptEnvironment(),
                                         claudePlugin: installClaudePlugin) { step in
                 Task { @MainActor [weak self] in
                     guard let self, let run = self.installRun else { return }
