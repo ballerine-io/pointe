@@ -34,14 +34,21 @@ final class VoiceLockUITests: XCTestCase {
 
     private func help() -> String { any("voiceLockHelp").label }
 
-    /// The system's "Enter iPhone Passcode" sheet, when this simulator has a passcode: closed, which fails the check.
-    private func cancelPasscode() {
+    /// Ends the owner check a tap started, which fails it. A simulator without a passcode fails it at once; one with a
+    /// passcode shows the system's "Enter iPhone Passcode" sheet, which with the hardware keyboard has no keypad and no
+    /// Cancel (a run found it so, a few seconds after the tap, and it stayed over the app). Sending the app to the
+    /// background cancels a check in flight whatever its sheet looks like, so it is done every time, after the sheet
+    /// had its chance to come up.
+    private func endOwnerCheck() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let prompt = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Passcode")).firstMatch
-        guard prompt.waitForExistence(timeout: 3) else { return }
-        let close = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
-        if close.exists { close.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.094, dy: 0.115)).tap() }
-        _ = prompt.waitForNonExistence(timeout: 5)
+        _ = prompt.waitForExistence(timeout: 8)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue).wait(for: app, timeout: 10),
+                      "Pointe went to the background")
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "and came back")
+        XCTAssertTrue(prompt.waitForNonExistence(timeout: 5), "no passcode sheet over Pointe")
     }
 
     func testNotEnrolledShowsTheEnrolmentCardAndOnlyOff() throws {
@@ -102,10 +109,10 @@ final class VoiceLockUITests: XCTestCase {
             .evaluate(with: any("voiceLockHelp")), "raised to Commands: \(help())")
 
         // Lowering needs the owner. A simulator without a passcode fails the check at once; one with a passcode asks, and
-        // the test cancels. Either way nothing changes.
+        // the test ends the check. Either way nothing changes.
         app.buttons["voiceLevel-off"].tap()
-        cancelPasscode()
-        sleep(1)
+        endOwnerCheck()
+        XCTAssertTrue(app.navigationBars["Voice lock"].waitForExistence(timeout: 5), "the sheet is still open")
         XCTAssertEqual(help(), "Only your voice reaches Pointe. Other voices are listed as ignored, with their words.")
 
         // Deleting asks once, then needs the owner too.
