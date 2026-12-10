@@ -34,6 +34,12 @@ ROSTER_TIMEOUT_SECS = 3.0
 MISS_RETRY_SECS = 60.0  # a moved transcript not found yet is looked for again no sooner: each look scans every project
 
 
+def _scan_failed(done) -> None:
+    """A moved transcript's scan, run in a thread: its failure is said in the log, not lost with the future."""
+    if not done.cancelled() and (e := done.exception()) is not None:
+        logger.info(f"a moved transcript could not be looked for: {type(e).__name__}")
+
+
 def home_of(session) -> Path:
     """The Claude config dir the session runs under: each account (CLAUDE_CONFIG_DIR) keeps its own transcripts."""
     return Path(getattr(session, "home", "") or DEFAULT_HOME)
@@ -279,9 +285,13 @@ class ClaudeCode(Harness):
         if found is None and time.time() - at >= MISS_RETRY_SECS:
             self._moved[known] = (None, time.time())  # asked: no second scan while this one runs
             try:
-                asyncio.get_running_loop().run_in_executor(None, self._scan, home, known, session_id)
+                loop = asyncio.get_running_loop()
             except RuntimeError:  # no loop in this thread (probe's own thread, a command): scan here
-                found = self._scan(home, known, session_id)
+                return self._scan(home, known, session_id) or session.transcript
+            try:
+                loop.run_in_executor(None, self._scan, home, known, session_id).add_done_callback(_scan_failed)
+            except RuntimeError:  # the loop is shutting down: no scan, and never one on the loop
+                pass
         return found or session.transcript
 
     def _scan(self, home: Path, known: tuple, session_id: str) -> str | None:

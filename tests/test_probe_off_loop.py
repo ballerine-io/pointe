@@ -135,3 +135,19 @@ def test_with_a_call_up_the_follower_never_scans_on_the_loop(tmp_path, monkeypat
     assert max(gaps) < 0.1, f"the loop stood still for {max(gaps):.2f} s"
     assert answers[0] == session.transcript  # the last answer, until the thread's scan is in
     assert answers[-1].endswith("new-id.jsonl") and len(scans) == 1
+
+
+def test_a_lookup_while_the_loop_shuts_down_never_scans_on_it(tmp_path, monkeypatch):
+    """With the thread pool already shut down, the lookup fell back to scanning on the loop itself."""
+    scans = _slow_glob(monkeypatch)
+    session = _moved_session(tmp_path)
+    harness = cc.ClaudeCode()
+
+    async def go():
+        await asyncio.get_running_loop().shutdown_default_executor()
+        started = time.monotonic()
+        got = harness.transcript_path(session)
+        return got, time.monotonic() - started
+
+    got, took = asyncio.run(go())
+    assert got == session.transcript and took < 0.1 and scans == []
