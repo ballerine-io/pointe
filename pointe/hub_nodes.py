@@ -634,6 +634,7 @@ class Hub:
         self.mirrors = Mirrors(state_dir / "harness" / "remote")
         self.links = nodelink.Links()
         self._waiting: dict[str, int] = {}  # address: sockets there still before their hello (serve)
+        self._through_door: set[str] = set()  # those of them that came through the relay: a share of their own
         self._refusals_told: dict[str, float] = {}  # address: when a refused link from it was last logged
         self.live: dict[str, Node] = {}
         for paired in self.nodes.nodes.values():
@@ -987,19 +988,24 @@ class Hub:
     async def serve(self, ws) -> None:
         """The /voice/node WebSocket: a nonce, the node's HMAC over it, then frames until the link drops."""
         door = _on_door(ws)
-        address = DOOR if door else _peer(ws)
-        cap = MAX_WAITING_THROUGH_DOOR if door else MAX_WAITING_PER_ADDRESS
-        if sum(self._waiting.values()) >= MAX_WAITING or self._waiting.get(address, 0) >= cap:
+        address = _door_client(ws) if door else _peer(ws)  # through the relay: the address the relay named
+        cap = MAX_WAITING_THROUGH_DOOR if address == DOOR else MAX_WAITING_PER_ADDRESS
+        through = sum(n for a, n in self._waiting.items() if a in self._through_door)
+        if (sum(self._waiting.values()) >= MAX_WAITING or self._waiting.get(address, 0) >= cap
+                or door and through >= MAX_WAITING_THROUGH_DOOR):
             if self._tell_refusal(address):
                 logger.warning(f"node link from {address or 'loopback'} refused before its hello: too many are waiting")
             return await _close(ws, 1013, "too many connections waiting")  # before accept: the node backs off, retries
         self._waiting[address] = self._waiting.get(address, 0) + 1
+        if door:
+            self._through_door.add(address)
         try:
             proven = await self._hello(ws, address, door)
         finally:
             self._waiting[address] -= 1
             if not self._waiting[address]:
                 del self._waiting[address]
+                self._through_door.discard(address)
         if proven is not None:
             await self._linked(ws, address, *proven)
 
@@ -1310,6 +1316,12 @@ class Hub:
         self.mirrors.prune(self._clock(), live)
 
 
+def _door_client(ws) -> str:
+    from door import client_of
+
+    return client_of(ws.scope)
+
+
 def _on_door(ws) -> bool:
     from door import on_door
 
@@ -1339,7 +1351,7 @@ def install(app, hub: Hub, link: Callable[[str], str] | None = None) -> None:
     from fastapi import Request, WebSocket
     from fastapi.responses import JSONResponse, PlainTextResponse
 
-    from door import on_door
+    from door import client_of, on_door
     from remote import Remote
 
     if link is None:
@@ -1367,8 +1379,8 @@ def install(app, hub: Hub, link: Callable[[str], str] | None = None) -> None:
         body = await pairing_body(request)
         if body is None:
             return PlainTextResponse("too large", status_code=413)
-        door = on_door(request.scope)  # every client of the relay arrives from loopback: one bucket, said as the relay
-        address = DOOR if door else request.client.host if request.client else ""
+        door = on_door(request.scope)
+        address = client_of(request.scope)  # through the relay: the client's own address, as the relay named it
         status, answer = hub.pair(body, address, door=door)
         return JSONResponse(answer) if status == 200 else PlainTextResponse(answer, status_code=status)
 

@@ -11338,7 +11338,7 @@ app.add_middleware(LocalAuth, token=TOKEN, page_key=PAGE_KEY, remote=REMOTE, pho
                    phone_waiting=PHONES.waiting_for)
 app.add_middleware(door.DoorGuard)  # outside LocalAuth: on the door, only the phone's, a node's and the pairing paths
 DOOR = door.Door(STATE_DIR)  # the listener a relay carries clients to (pointe link on)
-RELAY_LINK = relay_client.RelayLink(STATE_DIR, door.DOOR_PORT)
+RELAY_LINK = relay_client.RelayLink(STATE_DIR, door.DOOR_PORT, peers=door.PEERS)  # each client's address, for the door
 app.add_middleware(ClientSkew, version=VERSION, elsewhere=remote.Remote.on_tls_listener)  # a script of another version hears why (skew.py)
 app.add_middleware(ClientErrors)  # outermost: an answer the client made impossible is one log line, not a traceback
 

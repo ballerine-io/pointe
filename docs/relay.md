@@ -82,6 +82,8 @@ It sees:
   server name it asks for (none when it dials an address);
 - your hub's channel id: a hash of the hub's own relay key, the same at every connection.
 
+It tells your hub each device's address, so the hub's limits and its lines are per device.
+
 It does not see, and cannot change:
 
 - anything inside a device's TLS session with the hub: audio, transcripts, session names, keys, pairing codes, words
@@ -101,10 +103,10 @@ Who may do what on the relay:
 - A stranger who reaches your hub through the relay meets the hub's relay listener and its rules: a pairing request
   needs a live one-time code (single use, five minutes for a phone and ten for a machine, at most 20 wrong guesses per
   code), and a device paired that way still waits for your Allow.
-- The hub sees every device that comes through the relay from its own loopback address, so it cannot tell two of them
-  apart: wrong codes and unanswered connections through the relay share one allowance, kept apart from the hub's other
-  routes. A stranger can therefore use up that allowance and delay a pairing through the relay (never get one), or
-  hold the relay's route busy; the relay's own per-address limits are what bound one stranger.
+- The relay tells the hub each device's address on the hub's own authenticated link (never taken from what the device
+  sends), so the hub counts wrong codes and unanswered connections per device, as on its other routes, and its lines
+  name that address. Devices through the relay together hold at most half of the hub's room for unanswered machine
+  connections.
 
 The relay's log has the hub's address and the first characters of its channel id when a hub registers, and nothing a
 device sends. It never logs the admission secret. `GET /health` on its port answers counts only (hubs and joined

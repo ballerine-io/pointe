@@ -501,3 +501,27 @@ def test_who_waits_for_allow_is_shown_on_this_machine_only(d, monkeypatch):
 
 def test_relay_clients_can_hold_at_most_half_the_machines_waiting_room():
     assert hub_nodes.MAX_WAITING_THROUGH_DOOR * 2 <= hub_nodes.MAX_WAITING
+
+
+# ---------- through the relay, each client is counted by its own address ----------
+
+def test_the_door_names_a_client_by_the_address_the_relay_said_and_else_as_the_relay(monkeypatch):
+    monkeypatch.setitem(door.PEERS, 51234, "203.0.113.9")
+    scope = {**door_scope("/voice/phone/pair"), "client": ("127.0.0.1", 51234)}
+    assert door.client_of(scope) == "203.0.113.9"
+    assert door.client_of({**scope, "client": ("127.0.0.1", 40000)}) == hub_nodes.DOOR, "unknown: the relay as one"
+    assert door.client_of({**scope, "server": ("127.0.0.1", 7860)}) == "127.0.0.1", "off the door, as before"
+
+
+def test_wrong_codes_through_the_relay_are_counted_per_client(tmp_path, monkeypatch):
+    phones = phone_pairing.Phones(tmp_path, clock=Clock())
+    link = phone_pairing.PhoneLink(tmp_path, phones)
+    app = FastAPI()
+    phone_pairing.install(app, link, page_key="p", listener=None)
+    monkeypatch.setattr(remote, "DOOR_PORT", 80)
+    link.invites.make()
+    for port, address in ((50001, "203.0.113.9"), (50002, "198.51.100.4")):
+        monkeypatch.setitem(door.PEERS, port, address)
+        client = TestClient(app, client=("127.0.0.1", port))
+        assert client.post("/voice/phone/pair", json={"code": "AAAA-AAAA"}).status_code == 403
+    assert link.invites.guessers == {"203.0.113.9": 1, "198.51.100.4": 1}

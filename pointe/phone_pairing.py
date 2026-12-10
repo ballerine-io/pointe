@@ -286,7 +286,7 @@ def install(app, link: PhoneLink, page_key: str, listener,
 
     import phone_check
     from guards import LOCAL_COOKIE
-    from door import on_door
+    from door import client_of, on_door
     from remote import TLS_PORT, Remote
 
     refused = PlainTextResponse("forbidden", status_code=403)
@@ -313,8 +313,8 @@ def install(app, link: PhoneLink, page_key: str, listener,
         body = await hub_nodes.pairing_body(request)
         if body is None:
             return PlainTextResponse("too large", status_code=413)
-        door = on_door(request.scope)  # every client of the relay arrives from loopback: one bucket, said as the relay
-        address = hub_nodes.DOOR if door else request.client.host if request.client else ""
+        door = on_door(request.scope)
+        address = client_of(request.scope)  # through the relay: the client's own address, as the relay named it
         status, answer = link.redeem(body, address, door=door)
         return JSONResponse(answer) if status == 200 else PlainTextResponse(answer, status_code=status)
 

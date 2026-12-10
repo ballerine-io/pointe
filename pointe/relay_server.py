@@ -390,7 +390,7 @@ class Relay:
         if ALPN in protocols:
             await self._hub(raw, reader, writer, address)
         else:
-            await self._client(raw, name, reader, writer)
+            await self._client(raw, name, reader, writer, address)
 
     async def _plain(self, first: bytes, reader, writer) -> None:
         """`GET /health` on the same port; anything else that is not TLS is closed."""
@@ -418,7 +418,9 @@ class Relay:
             return None
         return next(iter(self.channels.values())) if len(self.channels) == 1 else None
 
-    async def _client(self, first: bytes, name: str | None, reader, writer) -> None:
+    async def _client(self, first: bytes, name: str | None, reader, writer, address: str = "") -> None:
+        """`address`: the client's, as this relay's socket saw it. It goes to the hub on its control link with `open`,
+        so the hub counts wrong codes and unfinished connections per client, not per relay."""
         channel = self._route(name)
         if channel is None or self._clients.get(channel.id, 0) >= self.limits.clients_per_channel:
             return
@@ -427,7 +429,7 @@ class Relay:
         self._clients[channel.id] = self._clients.get(channel.id, 0) + 1
         started = False
         try:
-            await _send(channel.writer, "open", sid=sid)
+            await _send(channel.writer, "open", sid=sid, peer=address)
             hub_side = await asyncio.wait_for(pending.attached, self.limits.attach_secs)
             started = True
             await self._splice((reader, writer), hub_side)

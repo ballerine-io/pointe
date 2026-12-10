@@ -91,6 +91,18 @@ REFUSALS = {"admission": "the relay refused this hub's admission secret: run poi
             "full": "the relay has no room for another hub"}
 
 
+def peer_address(value) -> str | None:
+    """The client's address as the relay named it on the control link, or None: only an IP address is taken."""
+    import ipaddress
+
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError:
+        return None
+
+
 def backoff(attempt: int) -> float:
     return min(BACKOFF_MAX_SECS, float(2 ** max(0, attempt - 1)))
 
@@ -99,8 +111,11 @@ class RelayLink:
     """The control link and the streams it opens. `state` is off (no relay set up), connecting, online or offline;
     `error` says why it is not online, in a sentence."""
 
-    def __init__(self, state_dir: Path, door_port: int, clock=time.time):
+    def __init__(self, state_dir: Path, door_port: int, clock=time.time, peers: dict[int, str] | None = None):
+        """`peers`: filled while a stream is joined: the local port of this hub's connection to its door -> the
+        client's address as the relay named it (door.PEERS in the daemon, where the door reads it)."""
         self.state_dir, self.door_port, self._clock = state_dir, door_port, clock
+        self.peers: dict[int, str] = {} if peers is None else peers
         self.state, self.since, self.error, self.channel = "off", clock(), "", None
         self.streams = 0  # joined client streams now
         self.rtt_ms: int | None = None
@@ -182,7 +197,7 @@ class RelayLink:
                     self._set("offline", "the link to the relay dropped; dialling again")
                     return True
                 if frame["t"] == "open" and isinstance(frame.get("sid"), str) and len(self._streams) < MAX_STREAMS:
-                    task = asyncio.create_task(self._stream(config, key, frame["sid"]))
+                    task = asyncio.create_task(self._stream(config, key, frame["sid"], peer_address(frame.get("peer"))))
                     self._streams.add(task)
                     task.add_done_callback(self._streams.discard)
                 elif frame["t"] == "ping":
@@ -190,7 +205,7 @@ class RelayLink:
         finally:
             rs._close(writer)
 
-    async def _stream(self, config: dict, key, sid: str) -> None:
+    async def _stream(self, config: dict, key, sid: str, peer: str | None = None) -> None:
         """One client: a connection back to the relay for it, joined to the door listener on loopback."""
         try:
             reader, writer = await dial(config["host"], config["port"], config["fp"])
@@ -207,11 +222,16 @@ class RelayLink:
             if not answer or answer["t"] != "attached":
                 return
             door = await asyncio.open_connection("127.0.0.1", self.door_port)
+            local = door[1].get_extra_info("sockname")[1]
+            if peer:  # before a byte goes to the door: its first request already knows whose it is
+                self.peers[local] = peer
             self.streams += 1
             try:
                 await _join((reader, writer), door)
             finally:
                 self.streams -= 1
+                if self.peers.get(local) == peer:
+                    self.peers.pop(local, None)
         except (OSError, ConnectionError, asyncio.TimeoutError, ValueError):
             pass
         finally:

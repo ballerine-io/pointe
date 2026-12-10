@@ -197,6 +197,7 @@ over the relay. A device paired on the Wi-Fi or a private network does not wait,
 <p>your hub's channel id: a hash of the hub's own relay key, the same at every connection.</p>
 </li>
 </ul>
+<p>It tells your hub each device's address, so the hub's limits and its lines are per device.</p>
 <p>It does not see, and cannot change:</p>
 <ul>
 <li>
@@ -222,10 +223,10 @@ work behind a company network that opens and re-signs TLS: those devices keep th
   code), and a device paired that way still waits for your Allow.</p>
 </li>
 <li>
-<p>The hub sees every device that comes through the relay from its own loopback address, so it cannot tell two of them
-  apart: wrong codes and unanswered connections through the relay share one allowance, kept apart from the hub's other
-  routes. A stranger can therefore use up that allowance and delay a pairing through the relay (never get one), or
-  hold the relay's route busy; the relay's own per-address limits are what bound one stranger.</p>
+<p>The relay tells the hub each device's address on the hub's own authenticated link (never taken from what the device
+  sends), so the hub counts wrong codes and unanswered connections per device, as on its other routes, and its lines
+  name that address. Devices through the relay together hold at most half of the hub's room for unanswered machine
+  connections.</p>
 </li>
 </ul>
 <p>The relay's log has the hub's address and the first characters of its channel id when a hub registers, and nothing a

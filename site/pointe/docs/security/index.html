@@ -1330,9 +1330,8 @@ comparing four words derived from the key's hash on both screens; Allow and Deny
 key not allowed in ten minutes is deleted. The relay sees addresses, times and sizes, never content; it can drop
 traffic, not read, change, pair or approve. Its admission secret decides who may register a hub, and a hub's channel
 belongs to its Ed25519 key. Limits: anyone with the relay's line can use the relay's bandwidth for a hub of their own;
-a relay can always deny service; the hub cannot tell clients of the relay apart, so one can use up their shared
-pairing and connection allowance (delay, never pair); behind a network that re-signs TLS the relay's route fails,
-by design.</p>
+a relay can always deny service, and a hub trusts the client addresses its relay names (on the hub's authenticated
+link) for its per-address limits; behind a network that re-signs TLS the relay's route fails, by design.</p>
 <h3 id="the-iphone-app">The iPhone app</h3>
 <ul>
 <li>

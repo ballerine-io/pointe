@@ -72,6 +72,14 @@ def phone_invite(box: Box) -> str:
         return json.loads(reply.read())["link"]
 
 
+def page_get(box: Box, path: str) -> dict:
+    """A GET the page makes, with its cookie, on this machine."""
+    page_key = (box.hub / "page_key").read_text().strip()
+    request = urllib.request.Request(f"http://127.0.0.1:{box.hub_port}{path}", headers={"Cookie": f"pointe_local={page_key}"})
+    with urllib.request.urlopen(request, timeout=30) as reply:
+        return json.loads(reply.read())
+
+
 def node_join(box: Box, invite: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(ROOT / "pointe" / "node_cli.py"), "join", invite, "--name", MACHINE,
                            "--no-start"], env=box.env(box.node, box.node_port), capture_output=True, text=True, timeout=60)
@@ -229,6 +237,8 @@ async def relayed(box: DoorBox) -> None:
     status, paired = await asyncio.to_thread(phone.ask, "/voice/phone/pair", {"code": phone.code, "device": "Test iPhone"})
     assert status == 200 and paired["waiting"] is True and paired["words"] == nodelink.words(paired["key"]), paired
     phone.key = paired["key"]
+    seen = await asyncio.to_thread(page_get, box, "/voice/phone/invite")
+    assert seen["paired"]["address"] == "127.0.0.1", "counted by the address the relay saw, not as the relay"
 
     # ---- waiting: the key opens nothing yet, and the hub shows the same words
     status, said = await asyncio.to_thread(phone.ask, "/voice/status")

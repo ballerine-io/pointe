@@ -55,6 +55,7 @@ class Door:
         if self.tls:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             context.load_cert_chain(self.cert, self.key)
+        self.server_ssl = context
         self.server = await asyncio.start_server(self._echo, "127.0.0.1", 0, ssl=context)
         self.port = self.server.sockets[0].getsockname()[1]
         return self
@@ -577,7 +578,7 @@ def test_the_hub_opens_no_more_streams_than_a_hub_may_have(tmp_path):
         link.backoff = lambda attempt: 0.05
         dials = []
 
-        async def counted(config, key, sid):
+        async def counted(config, key, sid, peer=None):
             dials.append(sid)
             await asyncio.sleep(5)
 
@@ -626,3 +627,40 @@ def test_the_hubs_own_address_has_a_cap_of_its_own_not_none(tmp_path):
             await relay.stop()
 
     run(go())
+
+
+# ---------- each client's own address reaches the hub ----------
+
+def test_the_relay_names_each_clients_address_to_the_hub_on_its_own_link(tmp_path):
+    """Said by the relay on the hub's authenticated control link, never taken from the client: the hub learns which
+    address each joined stream came from, by the loopback port of its own connection to the door."""
+    async def go():
+        relay, door, link = await world(tmp_path)
+        seen = []
+        original = door._echo
+
+        async def echo(reader, writer):
+            seen.append(link.peers.get(writer.get_extra_info("peername")[1]))
+            await original(reader, writer)
+
+        door.server.close()
+        door.server = await asyncio.start_server(echo, "127.0.0.1", door.port, ssl=door.server_ssl)
+        try:
+            await until("the hub registers", lambda: link.state == "online")
+            reader, writer = await tls_client(relay.port)
+            writer.write(b"x")
+            await reader.readexactly(1)
+            assert seen == ["127.0.0.1"]
+            writer.close()
+            await until("the mapping goes with the stream", lambda: link.peers == {})
+        finally:
+            await teardown(relay, door, link)
+
+    run(go())
+
+
+def test_an_address_the_relay_names_must_be_an_address(tmp_path):
+    assert relay_client.peer_address("203.0.113.9") == "203.0.113.9"
+    assert relay_client.peer_address("2001:db8::7") == "2001:db8::7"
+    for bad in ("evil.example", "", None, 7, "203.0.113.9; drop"):
+        assert relay_client.peer_address(bad) is None

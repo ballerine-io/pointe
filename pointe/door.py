@@ -28,6 +28,10 @@ from remote import DOOR_PORT, _bind_on
 
 LOOPBACK = "127.0.0.1"
 CERT_NAME = "pointe"
+# The local port of the relay link's connection to this listener -> the client's address, as the relay named it on the
+# hub's authenticated control link (relay_client.RelayLink.peers). Never read from anything the client sends.
+PEERS: dict[int, str] = {}
+
 # What a stranger may reach through the door. The phone's own routes are guards.phone_path's, opened by its key.
 DOOR_PATHS = {"/voice/node", "/voice/node/pair", "/voice/phone/pair"}
 
@@ -76,6 +80,17 @@ def routes(state_dir: Path) -> list[dict]:
 def on_door(scope) -> bool:
     """By the port that accepted the connection, as remote.Remote.on_tls_listener: a header is the caller's to forge."""
     return (scope.get("server") or (None, 0))[1] == remote.DOOR_PORT
+
+
+def client_of(scope) -> str:
+    """Whose request this is, for limits and the owner's lines: off the door, the socket's address as before; through
+    the relay, the client's own address the relay named, else the relay as one client."""
+    client = (scope.get("client") or ("", 0))
+    if not on_door(scope):
+        return str(client[0] or "")
+    from hub_nodes import DOOR
+
+    return PEERS.get(client[1], DOOR)
 
 
 def door_path(path: str) -> bool:
