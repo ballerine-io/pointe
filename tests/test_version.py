@@ -1,11 +1,18 @@
 """The version the page and the app show comes from the plugin manifest, and the three places that carry a version agree."""
 
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe")]
+import skew  # noqa: E402
+from test_footprint import box  # noqa: E402,F401  (a fixture)
 from test_orchestrator import client_for, d  # noqa: E402,F401  (d is a fixture)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,3 +71,94 @@ def test_status_says_beta_exactly_while_the_major_version_is_0(d):
 def test_page_shows_the_version_from_status():
     page = (ROOT / "pointe" / "ui.html").read_text()
     assert 'id="ver"' in page and "status.version + (status.build || '') + (status.beta ? ' beta' : '')" in page and "text('ver', ver)" in page
+
+
+# ---------- which build: pointe/BUILD, stamped by git archive, and the lines that say it ----------
+
+GIT = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+       "-c", "tag.gpgsign=false"]
+
+
+def _archive(repo: Path, out: Path) -> Path:
+    """`git archive` of HEAD, unpacked, as tools/release_tarball.py builds a release: no .git in it."""
+    out.mkdir()
+    tar = out / "release.tar"
+    subprocess.run(["git", "-C", str(repo), "archive", "-o", str(tar), "HEAD"], check=True)
+    with tarfile.open(tar) as t:
+        t.extractall(out / "x", filter="data")
+    return out / "x"
+
+
+def test_a_release_archive_says_its_own_build_not_dev(tmp_path):
+    """The release tarball install.sh unpacks has no .git: pointe/BUILD, stamped by `git archive` (export-subst in
+    .gitattributes), says it is the release itself, or which commit it was built from."""
+    repo = tmp_path / "repo"
+    (repo / "pointe").mkdir(parents=True)
+    shutil.copy(ROOT / ".gitattributes", repo / ".gitattributes")
+    shutil.copy(ROOT / "pointe" / "BUILD", repo / "pointe" / "BUILD")
+    subprocess.run([*GIT, "init", "-q", str(repo)], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", "one"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "tag", "v9.9.9"], check=True)
+    assert skew.build(_archive(repo, tmp_path / "tagged")) == ""
+    (repo / "README").write_text("x")
+    subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", "two"], check=True)
+    sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True,
+                         check=True).stdout.strip()
+    assert skew.build(_archive(repo, tmp_path / "after")) == f"+g{sha}"
+
+
+def test_pointe_version_says_the_build_beside_the_version(tmp_path):
+    manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
+    for word in ("version", "--version", "-V"):
+        got = subprocess.run([str(ROOT / "bin" / "pointe"), word], capture_output=True, text=True, timeout=30,
+                             env={"PATH": os.environ["PATH"], "HOME": str(tmp_path)})
+        assert got.returncode == 0 and got.stdout == f"Pointe {manifest}{skew.build()}\n", got
+
+
+def test_pointe_status_says_which_build_runs_and_from_where(tmp_path):
+    from test_skew import Answering
+
+    daemon = Answering(tmp_path / "state", 200, json.dumps({"version": "0.12.6", "build": "+gabcdef1", "connected": False}))
+    try:
+        (tmp_path / "state" / "daemon.root").write_text("/opt/pointe-copy\n")
+        got = subprocess.run([str(ROOT / "bin" / "pointe"), "status"], capture_output=True, text=True, timeout=30,
+                             env=daemon.env)
+    finally:
+        daemon.close()
+    lines = got.stdout.splitlines()
+    assert got.returncode == 0 and lines[0].startswith("running (pid ") and len(lines) == 2, got
+    assert lines[1] == "Pointe 0.12.6+gabcdef1 runs from /opt/pointe-copy"
+
+
+def test_pointe_status_of_a_stopped_pointe_is_one_line(tmp_path):
+    got = subprocess.run([str(ROOT / "bin" / "pointe"), "status"], capture_output=True, text=True, timeout=30,
+                         env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "CLAUDE_VOICE_STATE": str(tmp_path / "s"),
+                              "CLAUDE_VOICE_DAEMON_PORT": "7987"})
+    assert got.returncode == 0 and got.stdout == "stopped\n" and got.stderr == ""
+
+
+def test_doctor_says_the_build_that_runs(tmp_path, monkeypatch):
+    import doctor
+
+    assert doctor.running_line({"version": "0.12.6", "build": "+gabcdef1"}).startswith("Running Pointe 0.12.6+gabcdef1: ")
+    assert doctor.running_line({"version": "0.12.6", "build": ""}).startswith("Running Pointe 0.12.6: ")
+    copy = tmp_path / "copy"
+    (copy / "pointe").mkdir(parents=True)
+    (copy / "pointe" / "BUILD").write_text("v0.12.6-3-gabcdef1\n")
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "daemon.pid").write_text(str(os.getpid()))
+    (state / "daemon.root").write_text(str(copy))
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(state))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("POINTE_HOME", str(tmp_path / "no-pointe-home"))
+    monkeypatch.setattr(doctor, "state_dir", lambda: state)
+    assert f"  running: {copy.resolve()}, build +gabcdef1" in doctor.install_lines()
+
+
+def test_footprint_names_this_copy_and_its_build(box):
+    import footprint
+
+    assert footprint.report()[-1] == f"This copy: Pointe {skew.version()}{skew.build()}, in {ROOT}"

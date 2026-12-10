@@ -58,7 +58,21 @@ case "$cmd" in
   talk)    exec "$BIN/voice-talk" "$@" ;;        # push to talk from any app: bind it to a system-wide shortcut
   doctor)  exec "$BIN/voice-doctor" "$@" ;;
   footprint) exec python3 -I "$BIN/../pointe/footprint.py" "$@" ;;  # standard library only, like uninstall
-  status)  exec "$BIN/voice-daemon" status ;;
+  status)  "$BIN/voice-daemon" status
+           # Which build answers, and from which copy: the version alone is the same for a release, main and a branch.
+           STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+           RUNS="$({ "$BIN/voice-ask" cli /voice/status -m 3 2>/dev/null || true; } | python3 -I -c 'import json, sys
+try:
+    s = json.load(sys.stdin)
+except ValueError:
+    s = {}
+if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.get("build") or "", str):
+    print("Pointe " + s["version"] + (s.get("build") or ""))' 2>/dev/null || true)"
+           if [ -n "$RUNS" ]; then
+             FROM="$(head -1 "$STATE/daemon.root" 2>/dev/null || true)"
+             echo "$RUNS${FROM:+ runs from $FROM}"
+           fi
+           exit 0 ;;
   log)     exec "$BIN/voice-log" "$@" ;;
   context) exec "$BIN/voice-context" "$@" ;;
   stop)    exec "$BIN/voice-daemon" stop ;;
@@ -155,7 +169,7 @@ case "$cmd" in
              fi
            fi
            exit 0 ;;
-  version|--version|-V) echo "Pointe $(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$BIN/../.claude-plugin/plugin.json")" ;;
+  version|--version|-V) exec python3 -I "$BIN/../pointe/skew.py" version ;;  # the build beside it: a release, main and a branch share a version
   help|-h|--help) cat <<'HELP'
 Pointe: a voice layer for your coding agents.
 

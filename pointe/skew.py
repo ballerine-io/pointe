@@ -159,5 +159,8 @@ if __name__ == "__main__":  # bin/voice-ask: `skew.py sentence <status> [port]`,
         print(sentence(code, sys.stdin.buffer.read(1 << 20), sys.argv[3] if len(sys.argv) > 3 else ""))
     elif len(sys.argv) == 2 and sys.argv[1] == "api":
         print(API)
+    elif len(sys.argv) == 2 and sys.argv[1] == "version":  # `pointe version`
+        sys.path.insert(0, str(Path(__file__).resolve().parent))  # childenv, for git: python -I leaves this folder out
+        print(f"Pointe {version()}{build()}")
     else:
-        raise SystemExit("usage: skew.py sentence <status> [port] < body | skew.py api")
+        raise SystemExit("usage: skew.py sentence <status> [port] < body | skew.py api | skew.py version")

@@ -242,7 +242,8 @@ def install_lines() -> list[str]:
     except (OSError, ValueError):
         return lines
     which = next(((kind, version) for kind, version, path in rows if Path(path).resolve() == ran), None)
-    lines.append(f"  running: {f'the {names[which[0]]}, {which[1]}' if which else ran}")
+    build = skew.build(ran)  # "" for a release: the version alone is the same for a release, main and a branch
+    lines.append(f"  running: {f'the {names[which[0]]}, {which[1]}{build}' if which else f'{ran}, build {build}' if build else ran}")
     if rows and Path(rows[0][2]).resolve() != ran:
         lines.append(f"  The {names[rows[0][0]]} is newer ({rows[0][1]}): pointe restart runs it.")
     return lines
@@ -281,7 +282,7 @@ def running_status() -> dict | None:
 
 def running_line(running: dict) -> str:
     said = running.get("problem") or ("no voice yet" if running.get("no_voice") else "no problem reported")
-    return f"Running Pointe {running.get('version') or ''}".rstrip() + f": {said}"
+    return f"Running Pointe {running.get('version') or ''}{running.get('build') or ''}".rstrip() + f": {said}"
 
 
 def phone_port() -> int:

@@ -1028,6 +1028,9 @@ def report(keys: bool = True) -> list[str]:
             "processes the daemon starts (the local text model's server; claude -p, for a side question; git). "
             "docs/security/egress-allowlist.txt lists every host any part can reach."]
     out += ["", "Elsewhere, and left by pointe uninstall (the steps are yours):"] + [f"  {line}" for line in ELSEWHERE]
+    import skew  # standard library only too
+
+    out += ["", f"This copy: Pointe {skew.version()}{skew.build()}, in {ROOT}"]  # the build: a release and main share a version
     return out
 
 

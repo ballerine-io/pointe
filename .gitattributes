@@ -3,3 +3,5 @@
 /bench/** export-ignore
 /evals/** export-ignore
 /site/** export-ignore
+# `git archive` writes `git describe` into it: a release archive, which has no .git, says which build it is (skew.build).
+/pointe/BUILD export-subst
