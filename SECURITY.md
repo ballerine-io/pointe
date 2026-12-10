@@ -934,9 +934,10 @@ it), and carries the hub's connections only to the targets its own ConfigMap lis
 has no service account token, no root, a read-only root filesystem, no capabilities and nothing listening, and a
 NetworkPolicy with no ingress. On the hub each target is a loopback port that answers only the daemon's own process.
 Limits: a stolen token can enrol a connector and answer as an agent, and the hub would send it that agent's token (at
-most 4 instances, a notice for each, the linked instance enrolled first is used, `pointe fleet rotate`; this holds
-only while the real pod lives, since a replaced pod enrols after the thief's instance, and no Allow for a new
-instance is built); the
+most 4 instances, a notice for each, the linked instance enrolled first is used, `pointe fleet rotate`, which
+revokes every instance; by default this holds only while the real pod lives, since a replaced pod enrols after the
+thief's instance; with `--allow-each-instance` each new instance waits for Allow on the hub and carries no agent
+traffic until then, which closes it); the
 connector sees agent traffic in the clear inside the cluster; the NetworkPolicy limits ports, not addresses.
 
 ### The iPhone app

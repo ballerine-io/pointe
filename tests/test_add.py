@@ -155,7 +155,8 @@ def test_add_fleet_writes_a_private_manifest_whose_line_and_targets_are_the_hubs
     add_cli.main(["fleet", "prod", "--target", "ace=openclaw-ace.agents.svc:18789", "--out", str(out),
                   "--proxy", "http://proxy.example.com:3128"])
     assert calls == [("POST", "/voice/fleets", {"add": "prod", "targets": ["ace=openclaw-ace.agents.svc:18789"],
-                                                "options": {"namespace": "agents", "image": "", "proxy": "http://proxy.example.com:3128"}})]
+                                                "options": {"namespace": "agents", "image": "", "proxy": "http://proxy.example.com:3128"},
+                                                "strict": False})]
     assert oct(out.stat().st_mode)[-3:] == "600"
     secret, config, deployment, _ = yaml.safe_load_all(out.read_text())
     line = nodelink.parse_fleet_line(secret["stringData"]["POINTE_JOIN"])
@@ -213,3 +214,22 @@ def test_rotate_checks_its_options_and_its_output_before_it_cuts_the_connectors_
         add_cli.main(["fleets", "rotate", "prod", "--proxy", "https://proxy.example.com"])
     with pytest.raises(SystemExit, match="cannot write"):
         add_cli.main(["fleets", "rotate", "prod", "--out", str(tmp_path / "no-such-folder" / "x.yaml")])
+
+
+def test_add_fleet_can_ask_for_an_allow_for_each_instance_and_fleet_strict_turns_it_on_and_off(hub, monkeypatch, tmp_path):
+    calls = []
+
+    def daemon(method, path, body=None):
+        calls.append(body)
+        return {"name": "prod", "token": "cd" * 32, "targets": {"ace": {"host": "a.svc", "port": 1, "local": 2}},
+                "ok": True, "strict": bool(body.get("on"))}
+
+    monkeypatch.setattr(add_cli, "_daemon", daemon)
+    add_cli.main(["fleet", "prod", "--target", "ace=a.svc:1", "--allow-each-instance", "--out", str(tmp_path / "m.yaml")])
+    assert calls[-1]["strict"] is True
+    add_cli.main(["fleets", "strict", "prod", "on"])
+    assert calls[-1] == {"strict": "prod", "on": True}
+    add_cli.main(["fleets", "strict", "prod", "off"])
+    assert calls[-1] == {"strict": "prod", "on": False}
+    with pytest.raises(SystemExit):
+        add_cli.main(["fleets", "strict", "prod", "maybe"])

@@ -637,3 +637,93 @@ def test_a_close_is_remembered_only_for_a_dial_on_its_way():
         assert c.closing == {6}
 
     run(go())
+
+
+# ---------- a fleet that allows each instance on the hub (--allow-each-instance) ----------
+
+def test_in_a_strict_fleet_a_new_instance_waits_for_allow_and_carries_nothing_until_then(tmp_path):
+    async def go():
+        hub, agents, conns, token = await cluster(tmp_path, "ace")
+        try:
+            hub.fleets.fleets.set_strict("prod", True)
+            assert hub.fleets.fleets.fleets["prod"]["strict"] is True
+            assert await through(hub, "ace") == b"ace:hello", "an instance from before strict stays allowed"
+            for c in conns:  # the first pod goes; a new one enrols
+                c.task.cancel()
+            await asyncio.gather(*[c.task for c in conns], return_exceptions=True)
+            await until("the hub sees it go", lambda: not hub.fleets.links)
+            new = connector_module.Connector(hub.line(token), {"ace": ("127.0.0.1", agents["ace"].port)}, "pod-new",
+                                             backoff=lambda a: 0.05)
+            new.task = asyncio.create_task(new.run())
+            await asyncio.wait_for(new.linked.wait(), 10)
+            [waits] = hub.fleets.fleets.waiting()
+            assert waits["kind"] == "connector" and waits["name"] == "prod/pod-new"
+            assert waits["words"] == nodelink.words(new.identity["key"])
+            assert await through(hub, "ace") == b"", "no agent connection, and so no agent token, goes to it"
+            assert agents["ace"].connections == 1
+            assert hub.fleets.fleets.allow(waits["id"]) and hub.fleets.fleets.waiting() == []
+            assert await through(hub, "ace") == b"ace:hello"
+            conns.append(new)
+        finally:
+            await teardown(hub, conns)
+
+    run(go())
+
+
+def test_deny_removes_the_waiting_instance_and_turning_strict_off_allows_those_waiting(tmp_path):
+    clock = Clock()
+    fleets = fleet.Fleets(tmp_path, clock)
+    token = fleets.add("prod", fleet.parse_targets(TARGETS), strict=True)
+    _, one = fleets.enroll({"token": token, "name": "pod-a"}, "10.0.3.7", set())
+    _, two = fleets.enroll({"token": token, "name": "pod-b"}, "10.0.3.8", set())
+    assert {w["id"] for w in fleets.waiting()} == {one["id"], two["id"]}
+    assert "waits for Allow" in fleets.notices[-1]
+    assert fleets.deny(one["id"]) and one["id"] not in fleets.instances
+    fleets.set_strict("prod", False)
+    assert fleets.waiting() == [] and "waiting" not in fleets.instances[two["id"]]
+    assert not fleets.deny(two["id"]), "deny is for one that waits"
+
+
+def test_a_waiting_instance_not_allowed_in_ten_minutes_is_removed(tmp_path):
+    clock = Clock()
+    fleets = fleet.Fleets(tmp_path, clock)
+    token = fleets.add("prod", fleet.parse_targets(TARGETS), strict=True)
+    _, one = fleets.enroll({"token": token, "name": "pod-a"}, "", set())
+    clock.now += nodelink.WAIT_SECS + 1
+    assert fleets.expire() == ["prod/pod-a"] and one["id"] not in fleets.instances
+
+
+def test_the_hubs_allow_routes_list_and_allow_a_waiting_connector(tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import door
+
+    hub = fleet.FleetHub(tmp_path, lambda: "1" * 16)
+    token = hub.fleets.add("prod", fleet.parse_targets(TARGETS), strict=True)
+    _, one = hub.fleets.enroll({"token": token, "name": "pod-a"}, "", set())
+
+    class Nobody:
+        def waiting(self):
+            return []
+
+    app = FastAPI()
+    door.install_routes(app, door.Door(tmp_path), type("L", (), {"status": lambda self: {}})(), Nobody(), Nobody(),
+                        fleets=hub.fleets)
+    client = TestClient(app)
+    [waits] = client.get("/voice/link").json()["waiting"]
+    assert waits["kind"] == "connector" and waits["what"] == "connector"
+    assert client.post("/voice/link/allow", json={"kind": "connector", "id": one["id"]}).json()["ok"]
+    assert hub.fleets.waiting() == []
+
+
+def test_rotate_on_suspicion_ends_the_token_and_every_instance_allowed_or_not(tmp_path):
+    fleets = fleet.Fleets(tmp_path)
+    token = fleets.add("prod", fleet.parse_targets(TARGETS), strict=True)
+    fleets.enroll({"token": token, "name": "pod-a"}, "", set())
+    fleets.set_strict("prod", False)
+    fleets.enroll({"token": token, "name": "pod-b"}, "", set())
+    new = fleets.rotate("prod")
+    assert fleets.instances == {} and fleets.fleets["prod"]["strict"] is False
+    assert fleets.enroll({"token": token, "name": "x"}, "", set())[0] == 403
+    assert fleets.enroll({"token": new, "name": "x"}, "", set())[0] == 200

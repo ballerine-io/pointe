@@ -6,11 +6,17 @@
                          one line to paste on the other computer: it installs Pointe there, joins this hub, and keeps
                          the node running as a service
   pointe add fleet NAME --target NAME=HOST:PORT [--target ...] [--namespace NS] [--proxy URL] [--image IMAGE]
-                   [--out FILE]
+                   [--out FILE] [--allow-each-instance]
                          one Kubernetes manifest for a cluster of agents: a connector that dials out to this hub and
                          reaches only the targets listed (docs/fleets.md)
-  pointe fleet list | rotate NAME [--out FILE ...] | remove NAME
-                         the fleets, a new token for one (its connectors enrol again), or one taken out
+  pointe fleet list | rotate NAME [--out FILE ...] | strict NAME on|off | remove NAME
+                         the fleets; a new token for one, which revokes every instance (its connectors enrol again
+                         with the new manifest: the step when its token may have been seen); whether each new
+                         instance waits for Allow on this hub; or one taken out
+
+By default a fleet's token enrols a new instance with a notice only. --allow-each-instance (or pointe fleet strict NAME
+on) makes each new instance wait until you allow it here, with no agent traffic before: a stolen token then gets
+nothing without your Allow.
 
 Each holds a one-time code (five minutes for a phone, ten for a computer). A device that pairs through the relay
 waits until you allow it: the words show here, and you are asked.
@@ -171,14 +177,16 @@ def add_fleet(argv: list[str]) -> None:
 
     if not argv or argv[0].startswith("-"):
         raise SystemExit("pointe add fleet NAME --target NAME=HOST:PORT ...: name the fleet first, such as prod")
-    name, opts = argv[0], _options(argv[1:], FLEET_OPTIONS)
+    strict = "--allow-each-instance" in argv
+    name, opts = argv[0], _options([a for a in argv[1:] if a != "--allow-each-instance"], FLEET_OPTIONS)
     try:
         fleet.parse_targets(opts["--target"])
     except ValueError as e:
         raise SystemExit(f"{e}. Nothing was changed.")
     options, where, out = _manifest_options(opts), _hub_where(), _out(name, opts)
     _writable(out)
-    made = _daemon("POST", "/voice/fleets", {"add": name, "targets": opts["--target"], "options": options})
+    made = _daemon("POST", "/voice/fleets", {"add": name, "targets": opts["--target"], "options": options,
+                                             "strict": strict})
     out = _write_manifest(name, made["token"], made["targets"], options, where, out)
     print(f"Wrote {out} (private: its Secret holds the fleet's enrolment token). In the cluster: kubectl apply -f {out}")
     if not opts["--image"]:
@@ -205,6 +213,10 @@ def fleet_command(argv: list[str]) -> None:
         for line in got.get("notices") or []:
             print(f"notice: {line}")
         return None
+    if what == "strict" and len(argv) == 3 and argv[2] in ("on", "off"):
+        _daemon("POST", "/voice/fleets", {"strict": argv[1], "on": argv[2] == "on"})
+        return print(f"{argv[1]}: each new instance waits for Allow on this computer (pointe link allow)." if argv[2] == "on"
+                     else f"{argv[1]}: a new instance joins with a notice only; those waiting are allowed.")
     if what in ("rotate", "remove") and len(argv) > 1:
         if what == "remove":
             _daemon("POST", "/voice/fleets", {"remove": argv[1]})

@@ -194,8 +194,43 @@ a connection from any other program on the hub is closed before anything reaches
 </tr>
 </tbody>
 </table></div>
-<p><code>pointe fleet rotate prod</code> makes a new token and writes a new manifest: the old token enrols nothing more, and the
-connectors linked with it are cut off until the new Secret is applied. <code>pointe fleet remove prod</code> ends the fleet.</p>
+<p><code>pointe fleet rotate prod</code> makes a new token and writes a new manifest: the old token enrols nothing more, every
+instance is revoked (its key deleted, its link closed), and the connectors enrol again once the new Secret is applied.
+It is the step to take when the token may have been seen. <code>pointe fleet remove prod</code> ends the fleet.</p>
+<h2 id="two-modes">Two modes</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Default: a notice per new instance</th>
+<th><code>--allow-each-instance</code> (or <code>pointe fleet strict prod on</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A new pod</td>
+<td>joins at once; <code>pointe fleet list</code> shows a notice</td>
+<td>waits for Allow on the hub, with the four words of its key: one line on the page, an alert in the Mac app, or <code>pointe link allow</code>; not allowed within ten minutes, its key is deleted and it enrols again</td>
+</tr>
+<tr>
+<td>Before it is allowed</td>
+<td>used when it is the linked instance enrolled first</td>
+<td>carries nothing: no agent connection, so no agent's token, goes to it</td>
+</tr>
+<tr>
+<td>A stolen token</td>
+<td>can enrol an instance that receives agent traffic once the real pod is replaced (a node drain, a new image), or hold all 4 places</td>
+<td>enrols an instance that gets nothing until you allow it; you see the request, and Deny deletes its key</td>
+</tr>
+<tr>
+<td>What it costs</td>
+<td>nothing</td>
+<td>an Allow on the hub each time a pod is replaced</td>
+</tr>
+</tbody>
+</table></div>
+<p>In both modes, <code>pointe fleet rotate</code> ends a token that may have been seen, and every instance with it. Turning strict
+off allows the instances that wait.</p>
 <h2 id="what-each-side-can-do">What each side can do</h2>
 <ul>
 <li>
@@ -206,10 +241,10 @@ connectors linked with it are cut off until the new Secret is applied. <code>poi
 <li>
 <p><strong>A stolen fleet token</strong> can enrol a connector and answer as an agent, and the hub would send that agent's token to
   it. Against it: the token lives in a Secret; at most 4 instances; a notice for each new one; the hub uses the linked
-  instance enrolled first, never a newer one while it is linked; <code>pointe fleet rotate</code>. This protects only while the
-  real pod lives: once it is replaced (a node drain, a new image), a thief's instance enrolled before the new pod is
-  the one used, and a thief holding 4 linked instances keeps the real pod out. Watch the notices; a notice you did not
-  expect means rotate now. An Allow for each new instance is not built.</p>
+  instance enrolled first, never a newer one while it is linked; <code>pointe fleet rotate</code>. By default this protects only
+  while the real pod lives: once it is replaced, a thief's instance enrolled before the new pod is the one used, and a
+  thief holding 4 linked instances keeps the real pod out. Watch the notices; one you did not expect means rotate now.
+  <code>--allow-each-instance</code> closes this: a thief's instance gets nothing until you allow it.</p>
 </li>
 <li>
 <p><strong>The hub</strong> can reach only the targets the cluster's own ConfigMap lists. The connector is not a general proxy.</p>
@@ -221,7 +256,6 @@ connectors linked with it are cut off until the new Secret is applied. <code>poi
 <ul>
 <li>A Helm chart or an operator: one manifest file is the whole install.</li>
 <li>Finding agents by itself: the connector never reads the Kubernetes API, and you list each target and add each agent.</li>
-<li>Allow for a new instance: a new instance is a notice. Rotate the token when a notice is not one of yours.</li>
 <li>Coding sessions in pods (a node as a pod's entry process) are not part of the connector.</li>
 </ul>
 </article>
@@ -233,6 +267,7 @@ connectors linked with it are cut off until the new Secret is applied. <code>poi
 <ul>
 <li class="dx-l2"><a href="#set-it-up">Set it up</a></li>
 <li class="dx-l2"><a href="#what-runs-where">What runs where</a></li>
+<li class="dx-l2"><a href="#two-modes">Two modes</a></li>
 <li class="dx-l2"><a href="#what-each-side-can-do">What each side can do</a></li>
 <li class="dx-l2"><a href="#not-covered">Not covered</a></li>
 </ul>

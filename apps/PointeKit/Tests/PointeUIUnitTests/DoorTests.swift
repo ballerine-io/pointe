@@ -127,4 +127,10 @@ final class DoorTests: XCTestCase {
         XCTAssertEqual(said, ProblemCopy.waiting("plum grape beach puffin"))
         XCTAssertEqual(Call.refusal(code: 4401, http: nil, reason: "", firstDial: true, place: "x"), ConnectCopy.notPairedHere)
     }
+
+    func testAConnectorThatWaitsIsAskedForAsOneThatCameWithItsFleetsToken() throws {
+        let json = #"{"kind": "connector", "id": "i1", "name": "prod/pod-7", "what": "connector", "words": "acorn alder alpha amber", "since": 1.0}"#
+        let w = try JSONDecoder().decode(API.LinkWaiting.self, from: Data(json.utf8))
+        XCTAssertEqual(DoorCopy.asks(w), "A connector named prod/pod-7 asks to join with its fleet's token")
+    }
 }

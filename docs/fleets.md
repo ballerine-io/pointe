@@ -57,8 +57,21 @@ a connection from any other program on the hub is closed before anything reaches
 | Streams | the hub opens one per connection, through the linked instance enrolled first; at most 64 per instance (past that the connection is refused, never moved to a newer instance), and one whose far side stops reading is closed past 1 MB: a reply larger than that, arriving faster than it is read, is cut. |
 | Targets | checked every 30 seconds; `pointe fleet list` says which answer. |
 
-`pointe fleet rotate prod` makes a new token and writes a new manifest: the old token enrols nothing more, and the
-connectors linked with it are cut off until the new Secret is applied. `pointe fleet remove prod` ends the fleet.
+`pointe fleet rotate prod` makes a new token and writes a new manifest: the old token enrols nothing more, every
+instance is revoked (its key deleted, its link closed), and the connectors enrol again once the new Secret is applied.
+It is the step to take when the token may have been seen. `pointe fleet remove prod` ends the fleet.
+
+## Two modes
+
+| | Default: a notice per new instance | `--allow-each-instance` (or `pointe fleet strict prod on`) |
+|---|---|---|
+| A new pod | joins at once; `pointe fleet list` shows a notice | waits for Allow on the hub, with the four words of its key: one line on the page, an alert in the Mac app, or `pointe link allow`; not allowed within ten minutes, its key is deleted and it enrols again |
+| Before it is allowed | used when it is the linked instance enrolled first | carries nothing: no agent connection, so no agent's token, goes to it |
+| A stolen token | can enrol an instance that receives agent traffic once the real pod is replaced (a node drain, a new image), or hold all 4 places | enrols an instance that gets nothing until you allow it; you see the request, and Deny deletes its key |
+| What it costs | nothing | an Allow on the hub each time a pod is replaced |
+
+In both modes, `pointe fleet rotate` ends a token that may have been seen, and every instance with it. Turning strict
+off allows the instances that wait.
 
 ## What each side can do
 
@@ -67,10 +80,10 @@ connectors linked with it are cut off until the new Secret is applied. `pointe f
   targets in its ConfigMap, whatever the hub asks; its NetworkPolicy limits the ports it may reach.
 - **A stolen fleet token** can enrol a connector and answer as an agent, and the hub would send that agent's token to
   it. Against it: the token lives in a Secret; at most 4 instances; a notice for each new one; the hub uses the linked
-  instance enrolled first, never a newer one while it is linked; `pointe fleet rotate`. This protects only while the
-  real pod lives: once it is replaced (a node drain, a new image), a thief's instance enrolled before the new pod is
-  the one used, and a thief holding 4 linked instances keeps the real pod out. Watch the notices; a notice you did not
-  expect means rotate now. An Allow for each new instance is not built.
+  instance enrolled first, never a newer one while it is linked; `pointe fleet rotate`. By default this protects only
+  while the real pod lives: once it is replaced, a thief's instance enrolled before the new pod is the one used, and a
+  thief holding 4 linked instances keeps the real pod out. Watch the notices; one you did not expect means rotate now.
+  `--allow-each-instance` closes this: a thief's instance gets nothing until you allow it.
 - **The hub** can reach only the targets the cluster's own ConfigMap lists. The connector is not a general proxy.
 - **What leaves the cluster**: the agents' replies go to the hub and to the hub's speech and model vendors, as for any
   agent you add. Agree to that with the cluster's owner first.
@@ -79,5 +92,4 @@ connectors linked with it are cut off until the new Secret is applied. `pointe f
 
 - A Helm chart or an operator: one manifest file is the whole install.
 - Finding agents by itself: the connector never reads the Kubernetes API, and you list each target and add each agent.
-- Allow for a new instance: a new instance is a notice. Rotate the token when a notice is not one of yours.
 - Coding sessions in pods (a node as a pod's entry process) are not part of the connector.

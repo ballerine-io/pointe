@@ -108,7 +108,7 @@ class Fleets:
         finally:
             os.umask(old)
 
-    def add(self, name: str, targets: dict[str, dict], options: dict | None = None) -> str:
+    def add(self, name: str, targets: dict[str, dict], options: dict | None = None, strict: bool = False) -> str:
         """A new fleet and its enrolment token, returned once. ValueError for a bad or taken name."""
         if not NAME.fullmatch(name or ""):
             raise ValueError("a fleet's name is lowercase letters, digits and hyphens, such as prod")
@@ -117,6 +117,7 @@ class Fleets:
                              f"pointe fleet remove {name}")
         token = secrets.token_hex(32)
         self.fleets[name] = {"token": _digest(token), "created": self._clock(), "options": _options(options),
+                             "strict": bool(strict),
                              "targets": {t: {**where, "local": _free_port()} for t, where in targets.items()}}
         self.save()
         return token
@@ -170,12 +171,59 @@ class Fleets:
             del mine[oldest], self.instances[oldest]
         instance, key = secrets.token_hex(8), nodelink.new_key()
         now = self._clock()
-        self.instances[instance] = {"fleet": name, "name": pod, "key": key, "enrolled": now, "seen": now, "address": address}
+        strict = bool(self.fleets[name].get("strict"))
+        self.instances[instance] = {"fleet": name, "name": pod, "key": key, "enrolled": now, "seen": now, "address": address,
+                                    **({"waiting": now} if strict else {})}
         self.save()
-        line = f"{name}: a new connector joined, {pod}, from {address or 'an unknown address'}"
+        line = (f"{name}: a new connector joined, {pod}, from {address or 'an unknown address'}"
+                + (", and waits for Allow on the hub" if strict else ""))
         self.notices.append(line)
         logger.info(f"fleet {line}")
         return 200, {"id": instance, "key": key, "fleet": name}
+
+    def set_strict(self, name: str, on: bool) -> None:
+        """--allow-each-instance: each new instance waits for Allow on the hub and carries nothing until then. Turned
+        off, those waiting are allowed. KeyError for no such fleet."""
+        self.fleets[name]["strict"] = bool(on)
+        if not on:
+            for v in self.instances.values():
+                if v["fleet"] == name:
+                    v.pop("waiting", None)
+        self.save()
+
+    def waiting(self) -> list[dict]:
+        """Instances of a strict fleet that wait for Allow, as the hub's Allow lists them (door.install_routes)."""
+        return [{"kind": "connector", "id": i, "name": f"{v['fleet']}/{v['name']}", "what": "connector",
+                 "words": nodelink.words(v["key"]), "since": v["waiting"]}
+                for i, v in self.instances.items() if v.get("waiting")]
+
+    def allow(self, instance: str) -> bool:
+        v = self.instances.get(instance)
+        if not v or not v.get("waiting"):
+            return False
+        del v["waiting"]
+        self.save()
+        logger.info(f"fleet {v['fleet']}: {v['name']} allowed")
+        return True
+
+    def deny(self, instance: str) -> bool:
+        """Its key is deleted: its link carries nothing and is closed at the next minute (FleetHub.close_removed)."""
+        v = self.instances.get(instance)
+        if not v or not v.get("waiting"):
+            return False
+        del self.instances[instance]
+        self.save()
+        return True
+
+    def expire(self) -> list[str]:
+        now = self._clock()
+        gone = [i for i, v in self.instances.items() if v.get("waiting") and now - v["waiting"] > nodelink.WAIT_SECS]
+        names = [f"{self.instances[i]['fleet']}/{self.instances[i]['name']}" for i in gone]
+        for i in gone:
+            del self.instances[i]
+        if gone:
+            self.save()
+        return names
 
     def seen(self, instance: str) -> None:
         """In memory at each frame; saved each minute for the linked ones (keep_seen), not at every frame."""
@@ -370,7 +418,9 @@ class FleetHub:
     def _instance_for(self, fleet: str) -> Link | None:
         """The live instance enrolled first: a newer one (perhaps with a stolen token) only when it is the only one
         linked. One at its stream limit is not passed over for a newer one: the connection is refused instead."""
-        links = [l for l in self.links.values() if l.fleet == fleet]
+        # Never one that waits for Allow, nor one whose key was deleted (denied, rotated): no agent token goes to it.
+        links = [l for l in self.links.values() if l.fleet == fleet and l.instance in self.fleets.instances
+                 and not self.fleets.instances[l.instance].get("waiting")]
         if not links:
             return None
         first = min(links, key=lambda l: (self.fleets.instances.get(l.instance, {}).get("enrolled", l.since), l.since))
@@ -433,15 +483,21 @@ class FleetHub:
             with contextlib.suppress(Exception):
                 await link.ws.close(code=1001)
 
+    async def close_removed(self) -> None:
+        """Links whose instance is gone (denied, removed after a day unseen) are closed: their connector enrols again."""
+        for link in [l for l in self.links.values() if l.instance not in self.fleets.instances]:
+            await _close(link.ws, CLOSE_UNAUTHORIZED)
+
     def status(self) -> list[dict]:
         out = []
         for name, fleet in self.fleets.fleets.items():
             mine = [(i, v) for i, v in self.fleets.instances.items() if v["fleet"] == name]
             up = {t for i, _ in mine if i in self.links for t, ok in self.links[i].targets.items() if ok}
-            out.append({"name": name, "targets": [{"name": t, "address": f"fleet://{name}/{t}", "local": w["local"],
+            out.append({"name": name, "strict": bool(fleet.get("strict")), "targets": [{"name": t, "address": f"fleet://{name}/{t}", "local": w["local"],
                                                    "up": t in up} for t, w in fleet["targets"].items()],
                         "instances": [{"name": v["name"], "online": i in self.links, "seen": v.get("seen"),
-                                       "address": v.get("address")} for i, v in mine]})
+                                       "address": v.get("address"), **({"waiting": True} if v.get("waiting") else {})}
+                                      for i, v in mine]})
         return out
 
 
@@ -595,10 +651,14 @@ def install(app, hub: FleetHub) -> None:
         body = await request.json()
         try:
             if body.get("add"):
-                token = hub.fleets.add(str(body["add"]), parse_targets(list(body.get("targets") or [])), body.get("options"))
+                token = hub.fleets.add(str(body["add"]), parse_targets(list(body.get("targets") or [])), body.get("options"),
+                                       strict=body.get("strict") is True)
                 name = body["add"]
             elif body.get("rotate"):
                 name, token = body["rotate"], hub.fleets.rotate(str(body["rotate"]), body.get("options"))
+            elif body.get("strict"):
+                hub.fleets.set_strict(str(body["strict"]), body.get("on") is True)
+                return {"ok": True, "strict": body.get("on") is True}
             elif body.get("remove"):
                 if not hub.fleets.remove(str(body["remove"])):
                     return PlainTextResponse("no such fleet", status_code=404)
@@ -624,6 +684,9 @@ def install(app, hub: FleetHub) -> None:
             with contextlib.suppress(Exception):
                 await hub.listen()
                 hub.fleets.keep_seen(hub.live())  # a link up for days is seen, on disk too
+                for gone in hub.fleets.expire():
+                    logger.info(f"fleet: {gone} was not allowed within ten minutes: its key is deleted")
+                await hub.close_removed()
                 for gone in hub.fleets.prune(hub.live()):
                     logger.info(f"fleet: instance {gone} not seen for a day, removed")
             await asyncio.sleep(60)

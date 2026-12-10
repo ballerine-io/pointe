@@ -5227,7 +5227,8 @@
     doorShown = sig;
     $('doorwait').hidden = !waiting.length;
     $('doorwait').replaceChildren(...waiting.map(w => {
-      const line = el('div', 'dw', `A ${w.what} named ${w.name} asks to join through the relay. Allow it only if it shows the words ${w.words}.`);
+      const how = w.kind === 'connector' ? "with its fleet's token" : 'through the relay';
+      const line = el('div', 'dw', `A ${w.what} named ${w.name} asks to join ${how}. Allow it only if it shows the words ${w.words}.`);
       for (const [verdict, label] of [['allow', 'Allow'], ['deny', 'Deny']]) {
         const b = el('button', 'pill', label);
         b.type = 'button';

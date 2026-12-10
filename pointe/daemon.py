@@ -11656,7 +11656,7 @@ async def _end_phone_call(ids: set[str] | None) -> None:
 
 phone_pairing.install(app, phone_pairing.PhoneLink(STATE_DIR, PHONES, machine_id=lambda: HUB.nodes.hub_id), page_key=PAGE_KEY, listener=REMOTE,
                       on_unpair=_end_phone_call, call_live=lambda: state.call_from_elsewhere)
-door.install_routes(app, DOOR, RELAY_LINK, PHONES, HUB)  # /voice/link: the door, the relay, and Allow
+door.install_routes(app, DOOR, RELAY_LINK, PHONES, HUB, fleets=FLEET.fleets)  # /voice/link: the door, the relay, and Allow
 
 
 @app.post("/voice/register")
@@ -13629,7 +13629,8 @@ async def _status(request: Request) -> dict:
             "link": _link_status() if _shows_invite(request) else None,
             # Phones and machines that paired through the door and wait for Allow: the page and the Mac app ask.
             # This machine's own page and app only: Allow answers nowhere else, so another device would only be asked.
-            "link_waiting": [*PHONES.waiting(), *HUB.waiting()] if not remote.Remote.on_tls_listener(request.scope) else [],
+            "link_waiting": [*PHONES.waiting(), *HUB.waiting(), *FLEET.fleets.waiting()]
+                            if not remote.Remote.on_tls_listener(request.scope) else [],
             "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
                           "working": _working(s), "waiting": bool(s.permission_id),
                           # An agent framework's session: a tap on it opens a direct conversation (direct.py).

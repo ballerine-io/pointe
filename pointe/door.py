@@ -228,7 +228,7 @@ def install(door: Door, link, app) -> None:
     app.router.lifespan_context = lifespan
 
 
-def install_routes(app, door: Door, link, phones, hub) -> None:
+def install_routes(app, door: Door, link, phones, hub, fleets=None) -> None:
     """The owner's routes for the door: what it and the relay link are doing, and Allow or Deny for a phone or machine
     that paired through it. On this machine only (the page, the Mac app, `pointe link`): never over a TLS listener,
     where a stranger could be the one asking."""
@@ -242,8 +242,13 @@ def install_routes(app, door: Door, link, phones, hub) -> None:
     def owner(request: Request) -> bool:
         return not Remote.on_tls_listener(request.scope)
 
-    def waiting() -> list[dict]:
-        return sorted([*phones.waiting(), *hub.waiting()], key=lambda w: w["since"])
+    def waiting() -> list[dict]:  # fleets: the connectors of a fleet that allows each instance (agent_fleet.py)
+        return sorted([*phones.waiting(), *hub.waiting(), *(fleets.waiting() if fleets else [])], key=lambda w: w["since"])
+
+    def decide(kind: str, which: str, allow: bool):
+        if kind == "connector" and fleets is not None:
+            return fleets.allow(which) if allow else fleets.deny(which)
+        return None
 
     async def chosen(request: Request) -> tuple[str, str]:
         try:
@@ -264,7 +269,7 @@ def install_routes(app, door: Door, link, phones, hub) -> None:
         if not owner(request):
             return refused
         kind, which = await chosen(request)
-        done = phones.allow(which) if kind == "phone" else hub.allow(which) if kind == "node" else False
+        done = phones.allow(which) if kind == "phone" else hub.allow(which) if kind == "node" else bool(decide(kind, which, True))
         if not done:
             return PlainTextResponse("nothing with that id waits for Allow", status_code=404)
         logger.info(f"door: {kind} {which} allowed")
@@ -276,7 +281,8 @@ def install_routes(app, door: Door, link, phones, hub) -> None:
             return refused
         kind, which = await chosen(request)
         waits = any(w["kind"] == kind and w["id"] == which for w in waiting())
-        done = waits and (phones.unpair(which) if kind == "phone" else await hub.deny(which))
+        done = waits and (phones.unpair(which) if kind == "phone" else await hub.deny(which) if kind == "node"
+                          else bool(decide(kind, which, False)))
         if not done:
             return PlainTextResponse("nothing with that id waits for Allow", status_code=404)
         logger.info(f"door: {kind} {which} denied, and its key deleted")

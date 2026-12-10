@@ -636,6 +636,9 @@
     "add": {
      "required": false
     },
+    "on": {
+     "required": false
+    },
     "options": {
      "required": false
     },
@@ -643,6 +646,9 @@
      "required": false
     },
     "rotate": {
+     "required": false
+    },
+    "strict": {
      "required": false
     },
     "targets": {

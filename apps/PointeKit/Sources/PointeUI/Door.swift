@@ -5,7 +5,7 @@ import SwiftUI
 /// app asks with the words the device's own screen shows; the Mac answers this only from its own app and page.
 extension API {
     struct LinkWaiting: Decodable, Equatable, Hashable, Sendable {
-        let kind: String  // "phone" or "node"
+        let kind: String  // "phone", "node", or "connector" (an agent fleet's, agent_fleet.py)
         let id: String
         let name: String
         let what: String  // "phone" or "machine", as said
@@ -23,7 +23,9 @@ extension API {
 }
 
 enum DoorCopy {
-    static func asks(_ w: API.LinkWaiting) -> String { "A \(w.what) named \(w.name) asks to join through the relay" }
+    static func asks(_ w: API.LinkWaiting) -> String {
+        "A \(w.what) named \(w.name) asks to join \(w.kind == "connector" ? "with its fleet's token" : "through the relay")"
+    }
     static func check(_ w: API.LinkWaiting) -> String { "Allow it only if it shows the words \(w.words)." }
     static let allow = "Allow"
     static let deny = "Deny"
