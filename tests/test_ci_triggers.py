@@ -114,6 +114,8 @@ def test_every_apt_install_reads_a_fresh_index_and_tries_again():
     found = 0
     for workflow in sorted(WORKFLOWS.glob("*.yml")):
         for where, run in _runs(workflow):
+            for name, words in re.findall(r"^\s*(\w+)=\(([^)\n]*apt-get[^)\n]*)\)", run, re.M):  # a command kept in an array
+                run = run.replace(f'"${{{name}[@]}}"', words)
             if not re.search(r"apt-get [^\n]*\binstall\b", run):
                 continue
             found += 1
@@ -123,6 +125,10 @@ def test_every_apt_install_reads_a_fresh_index_and_tries_again():
             update, install = (re.search(rf"apt-get [^\n]*\b{word}\b", body) for word in ("update", "install"))
             assert update and install and update.start() < install.start(), f"{where}: update first, in each try"
             assert "Acquire::Retries" in body, f"{where}: apt's own download retries"
+            # An index file that failed to download is only a warning to apt-get update, which then exits 0 with the
+            # package missing ("Unable to locate package" on all three tries, 20 s apart): an error, and fresh lists.
+            assert "APT::Update::Error-Mode=any" in update.group(0), f"{where}: a partial index must fail the try"
+            assert "rm -rf /var/lib/apt/lists/" in body and "No-Cache=true" in body, f"{where}: each try reads it anew"
     assert found, "the keyring step installs gnome-keyring"
 
 
