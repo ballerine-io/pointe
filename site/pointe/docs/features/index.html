@@ -102,6 +102,7 @@
 <li><a href="session-tones/">Session tones</a></li>
 <li><a href="inbox/">Inbox</a></li>
 <li><a href="memory/">Memory</a></li>
+<li><a href="handoffs/">Watch a session</a></li>
 <li><a href="approvals-record/">Approvals record</a></li>
 <li><a href="accessibility/">Accessibility</a></li>
 <li><a href="conflict-alarm/">Conflict alarm</a></li>
@@ -115,7 +116,6 @@
 <li><a href="voice-stays-local/">Voice stays on your Mac</a></li>
 <li><a href="local/">Fully local</a></li>
 <li><a href="openai-url/">OpenAI models from another host</a></li>
-<li><a href="handoffs/">Tell me when it is done</a></li>
 </ul>
 <p class="dx-nav-h">Contributing</p>
 <ul>
@@ -217,6 +217,14 @@ from any voice denies a pending request, in every mode.</p>
 <tr>
 <td><a href="memory/">Memory</a></td>
 <td>Up to 19 short lines in your own words: your focus today, your goals, how you want to be told things; kept at once only when Pointe knows it is you, never written by a model</td>
+</tr>
+<tr>
+<td><a href="handoffs/">Watch a session</a></td>
+<td>"Tell me when billing is done": Pointe tells you once when it finishes, stops with an error, or gets stuck, in its own words; Stop watching ends it</td>
+</tr>
+<tr>
+<td><a href="inbox/#since-you-were-last-here">Since you were last here</a></td>
+<td>What you sent and approved, what your sessions did, and what you said you would do, since your last call or your last look at a screen; built from Pointe's records, never by a model</td>
 </tr>
 <tr>
 <td><a href="approvals-record/">Approvals record</a></td>
@@ -400,13 +408,27 @@ from any voice denies a pending request, in every mode.</p>
 <td><a href="inbox/#use-it">Inbox</a></td>
 <td>no: a list to read and answer</td>
 <td>the home, with no call up</td>
-<td>not yet</td>
+<td>the home, with no call up</td>
 <td>the menu bar item</td>
 </tr>
 <tr>
 <td><a href="memory/#use-it">Memory</a></td>
 <td>"remember that ...", "my focus today is ...", "forget that ...", "undo"</td>
-<td>not yet: <code>pointe memory</code> in a terminal</td>
+<td>Settings → Memory → Memory…; <code>pointe memory</code> in a terminal</td>
+<td>not yet: a Memory paused chip says Memory is on your Mac's page</td>
+<td>the Memory paused chip opens the page's Memory</td>
+</tr>
+<tr>
+<td><a href="handoffs/#use-it">Watch a session</a></td>
+<td>"tell me when billing is done", "stop watching billing"</td>
+<td>Tell me when done on a Working row; each watch on the home, with Stop watching</td>
+<td>how many sessions Pointe watches, never their names</td>
+<td>the menu bar item lists each watch, with Stop watching</td>
+</tr>
+<tr>
+<td><a href="inbox/#since-you-were-last-here">Since you were last here</a></td>
+<td>"what happened?", "what did I promise?"</td>
+<td>the top of the home, with no call up</td>
 <td>not yet</td>
 <td>not yet</td>
 </tr>

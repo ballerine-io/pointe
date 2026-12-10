@@ -11,7 +11,7 @@ With no call up, Pointe follows a session for three reasons:
 |---|---|---|
 | A night shift front | The harness's full watcher: the record and the feed, so reports arrive | `_night_watchers` in `daemon.py` |
 | A request that may wait for your screens | The adapter's approvals-only watcher | `_approval_watchers` in `daemon.py` |
-| An armed handoff | A light watcher that only says when a turn ends | New |
+| A watch on a session (a handoff) | A light watcher that only says when a turn ends | New |
 
 A night shift beats a hold, because its watcher brings the requests too. A call stops both: the call's own workers
 follow from there and are not touched. A handoff's light watcher keeps running during a call, because it only reads.
@@ -26,7 +26,7 @@ each turn it gives one event:
 `gate` is `send` only on a `done_candidate` whose end the harness itself said: Claude Code's `turn_duration`, Codex's
 `turn/completed`, OpenCode's `session.execution.succeeded`. It is `tell_only` on every other event, and on a
 `done_candidate` from Claude Code's fallback (`end_turn` and a wait, in a record with no `turn_duration`). A caller fires
-a `send` only on `gate: send`. Before arming, `follow.gate(session)` says the same for the session: `send`,
+a `send` only on `gate: send`. Before a watch starts, `follow.gate(session)` says the same for the session: `send`,
 `tell_only`, or `None` when it cannot be followed (`followable` says why). For Claude Code it is `send` when the record
 has written a `turn_duration`, or when its first entry names interactive Claude Code (`entrypoint: cli`) from 2.1.205,
 which in every local record writes them; `tell_only` for a non-interactive run (`sdk-cli`, the desktop app) that has
@@ -37,9 +37,9 @@ unchanged.
 | kind | Means | A `send` fires? |
 |---|---|---|
 | `done_candidate` | The agent finished its turn. A reader still judges the report. | Only this one, and only after the reader says done |
-| `interrupted` | You stopped it. | No. The handoff stays armed. |
+| `interrupted` | You stopped it. | No. The watch stays. |
 | `failed` | An error ended the turn, or the session exited before its turn ended. | No |
-| `partial` | The turn ended, but work it started still runs in the background, or it ended with no final answer. | No. The handoff stays armed. |
+| `partial` | The turn ended, but work it started still runs in the background, or it ended with no final answer. | No. The watch stays. |
 
 `partial` is a fourth kind beside the three of the frozen turn-end interface. A turn that
 ends while background work runs is not `done_candidate`, and none of the three other kinds is true of it.
@@ -51,7 +51,7 @@ Read in each agent's source and, for Claude Code, in the structure of local reco
 | Agent | The end | Not an end | Failed | Background work |
 |---|---|---|---|---|
 | Claude Code | A `system` entry with `subtype: turn_duration`, written after the turn's Stop hooks ran. A record with none falls back to `stop_reason: end_turn`, settled for 5 s. A new record is not known to write them or not: its first `end_turn` ends the turn at the next prompt, or after 60 s, so a Stop hook slower than 5 s still gives one end. The next prompt after an end with no `turn_duration` between (also one the 60 s gave) shows the record writes none, and 5 s applies from then. | `end_turn` where the record writes `turn_duration`: one message is split in several entries that each carry it, and a Stop hook can send the agent back to work after it. A subagent's own entries (`isSidechain`). A slash command Claude Code runs itself (`/model`, `/cost`): its `<command-name>` entry opens a turn as any command's does (a skill or prompt command such as `/review` runs as a turn, so a crash after its `end_turn` is failed), and its `<local-command-stdout>` or `system` `local_command` entry closes that turn with no end; its `<local-command-caveat>` is not a turn. Text or tool output that looks like an end. | An API error message (`isApiErrorMessage`); the process gone mid-turn | `pendingBackgroundAgentCount` on `turn_duration`, and launches with `run_in_background` until Claude Code's own `task-notification` says they are over: a user entry with `origin.kind: task-notification`, or (2.1.28 and later, into the running turn) an `attachment` entry of type `queued_command` with `commandMode: task-notification`. A task the agent stopped with `TaskStop` (`KillShell` before) is over once that tool's result is not an error: Claude Code often writes no notification for it. A launch from before the running Claude Code process began is over: background work dies with its process |
-| Codex 0.131.0+ | `turn/completed`, its turn's `status`: `completed`, `interrupted` or `failed`. Turn ids are kept per connection: an app server that restarted may give an id again. After a reconnect the turn followed before is read from `thread/turns/list`, also when the thread already runs another. A thread a plain `codex` holds ("active writer") cannot be followed: arming says so in words, and a lock found later drops the handoff and says why (`Follower.refused`), with no retry each round. | Every other notification; a server request (it has an id); another thread | `status: failed`; the thread closed mid-turn | Not read (see below) |
+| Codex 0.131.0+ | `turn/completed`, its turn's `status`: `completed`, `interrupted` or `failed`. Turn ids are kept per connection: an app server that restarted may give an id again. After a reconnect the turn followed before is read from `thread/turns/list`, also when the thread already runs another. A thread a plain `codex` holds ("active writer") cannot be followed: starting the watch says so in words, and a lock found later drops the handoff and says why (`Follower.refused`), with no retry each round. | Every other notification; a server request (it has an id); another thread | `status: failed`; the thread closed mid-turn | Not read (see below) |
 | OpenCode v2.0.4+ | `session.execution.succeeded`, `failed` or `interrupted`: one per run. After the event stream drops, the session's `time.idle` and `outcome` say whether a run ended while it was down; not when `time.busy` is later (a run is on), and not the end the stream already gave. | `session.step.ended` (also with `finish: stop`), `session.tool.called`, the deprecated `session.idle` (v2.3.2 never sends it), an interrupt with `reason: shutdown` (the run resumes when the service is back) | `session.execution.failed`; the session deleted mid-turn | From v2.3.0, `GET /api/experimental/job?status=running` for the session and its subagents. Cannot be read: not done. |
 
 Two facts the plan did not have:
