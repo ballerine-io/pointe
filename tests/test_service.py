@@ -1,6 +1,7 @@
 """bin/voice-daemon's own start: what it leaves in the state folder for the next start and for a person reading it.
 The daemon here is a tiny server behind a fake uv (tests/test_start_race.py's rig): nothing calls a vendor."""
 
+import re
 import shutil
 import subprocess
 import sys
@@ -38,3 +39,27 @@ def test_a_start_keeps_the_last_runs_log_beside_the_new_one(plugin):
     subprocess.run([str(script), "stop"], env=env, capture_output=True, timeout=60)
     assert _start(script, env).returncode == 0
     assert "the run before" not in (state / "daemon.log.1").read_text(), "one run kept, not every run"
+
+
+def test_the_token_is_made_without_openssl(plugin):
+    """A Linux box may have no openssl: the token comes from Pointe's own Python, and a start never leaves an empty one."""
+    script, env, port, state, fake, _ = plugin
+    (fake / "openssl").write_text("#!/bin/sh\nexit 127\n")
+    (fake / "openssl").chmod(0o755)
+    venv = script.parents[1] / ".venv" / "bin"
+    venv.mkdir(parents=True)
+    (venv / "python").write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')  # a wrapper, never a link to a real binary
+    (venv / "python").chmod(0o755)
+    got = _start(script, env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert re.fullmatch(r"[0-9a-f]{48}", (state / "token").read_text().strip())
+    assert oct((state / "token").stat().st_mode & 0o777) == "0o600"
+
+
+def test_a_start_that_cannot_make_a_token_says_so_and_leaves_none(plugin):
+    script, env, port, state, fake, _ = plugin
+    (fake / "openssl").write_text("#!/bin/sh\nexit 127\n")
+    (fake / "openssl").chmod(0o755)
+    got = _start(script, env)  # no .venv in this copy, and no openssl
+    assert got.returncode == 1 and "token" in got.stderr, got.stdout + got.stderr
+    assert not (state / "token").exists()

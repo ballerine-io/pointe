@@ -176,8 +176,16 @@ else
   uv run --no-sync --project "$ROOT" python "$ROOT/pointe/doctor.py" --preflight >&2
 fi
 
-# Per-daemon secret for registration, hooks and channels; 0600 so only this user can read it.
-( umask 077; openssl rand -hex 24 >"$STATE/token" )
+# Per-daemon secret for registration, hooks and channels; 0600 so only this user can read it. From Pointe's own Python
+# (a Linux box may have no openssl), else openssl; written whole or not at all: an empty token reads as set up.
+( umask 077
+  { "$ROOT/.venv/bin/python" -I -c 'import secrets; print(secrets.token_hex(24))' 2>/dev/null || openssl rand -hex 24 2>/dev/null; } >"$STATE/token.new" ) || true
+if ! grep -qxE '[0-9a-f]{48}' "$STATE/token.new" 2>/dev/null; then
+  rm -f "$STATE/token.new"
+  echo "voice-daemon: could not make this start's token: neither Pointe's Python ($ROOT/.venv) nor openssl answered. Run pointe doctor" >&2
+  [ "$MODE" = serve ] && exit 0; exit 1
+fi
+mv -f "$STATE/token.new" "$STATE/token"
 rm -f "$STATE/no-voice"  # a stale Add a voice from the last run: the daemon writes it again if it starts without one
 
 # Keys are read by the daemon itself (vendors.py): only those its setup needs, from the environment or the Keychain.
