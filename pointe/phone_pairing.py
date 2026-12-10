@@ -246,6 +246,26 @@ class PhoneLink:
         self.state_dir, self.phones, self.machine_id = state_dir, phones, machine_id
         self.invites = hub_nodes.Invites(monotonic, secs=PHONE_INVITE_SECS)
 
+    def take_terminal_code(self) -> None:
+        """`pointe add phone` made a code in a terminal and left its SHA-256 here (add_cli.CODE_FILE): it becomes the
+        invite, once; one already ended is dropped."""
+        path = self.state_dir / "phone-code.json"
+        try:
+            text = path.read_text()
+        except OSError:
+            return
+        path.unlink(missing_ok=True)  # read once, whatever it holds
+        try:
+            got = json.loads(text)
+        except ValueError:
+            return
+        try:
+            digest, left = bytes.fromhex(str(got["hash"])), float(got["until"]) - time.time()
+        except (KeyError, TypeError, ValueError):
+            return
+        if len(digest) == 32 and 0 < left <= PHONE_INVITE_SECS:
+            self.invites.adopt(digest, left)
+
     def redeem(self, body, address: str, door: bool = False) -> tuple[int, dict | str]:
         """POST /voice/phone/pair: (status, the phone key and this Mac's name, or why not). `door`: it came through the
         door (door.py), so the key waits for Allow, and the answer carries the words both screens show."""
@@ -308,6 +328,7 @@ def install(app, link: PhoneLink, page_key: str, listener,
 
     @app.post("/voice/phone/pair")
     async def phone_pair(request: Request):
+        link.take_terminal_code()
         if not link.invites.outstanding:  # answered before a byte of the body is read
             return PlainTextResponse(link.redeem({}, "")[1], status_code=403)
         body = await hub_nodes.pairing_body(request)

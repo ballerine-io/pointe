@@ -1,0 +1,138 @@
+"""`pointe add phone` and `pointe add computer` (pointe/add_cli.py): one code each, every route in it, and the Allow
+asked right there for a device that paired through the relay. The phone's code is made in the terminal and handed to
+the running Pointe as its SHA-256 only (phone_pairing.PhoneLink.take_terminal_code)."""
+
+import json
+import sys
+import time
+from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
+
+import pytest
+
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe")]
+import add_cli  # noqa: E402
+import nodelink  # noqa: E402
+import phone_pairing  # noqa: E402
+
+WAITS = {"kind": "phone", "id": "p9", "name": "Dana's iPhone", "what": "phone", "words": "plum grape beach puffin", "since": 1}
+
+
+class Daemon:
+    """The running Pointe, as the CLI asks it: a status whose phones change after `after` polls, and Allow recorded."""
+
+    def __init__(self, new_phone=None, after=1, invite=None):
+        self.polls, self.posts, self.new_phone, self.after, self.invite = 0, [], new_phone, after, invite or []
+
+    def __call__(self, method, path, body=None):
+        if method == "POST":
+            self.posts.append((path, body))
+            return {"link": "pointe://hub?v=1&host=studio.example.internal&port=7443&fp=" + "ab" * 32 + "&code=ABCD-EFGH"} \
+                if path == "/voice/hub/invite" else {"ok": True}
+        if path == "/voice/status":
+            self.polls += 1
+            phones = [{"id": "old", "name": "Old iPhone"}]
+            if self.new_phone and self.polls > self.after:
+                phones.append(self.new_phone)
+            return {"phones": {"paired": phones}}
+        if path == "/voice/link":
+            return {"waiting": [WAITS] if self.new_phone and self.new_phone.get("waiting") else []}
+        if path == "/voice/hub/invite":
+            return self.invite.pop(0) if self.invite else {"code": "ABCD-EFGH"}
+        return {"ok": True}
+
+
+@pytest.fixture
+def hub(tmp_path, monkeypatch):
+    import pair
+
+    monkeypatch.setattr(pair, "STATE", tmp_path)
+    monkeypatch.setattr(add_cli, "STATE", tmp_path)
+    pair.setup("studio.example.internal", "127.0.0.1")
+    return tmp_path
+
+
+def test_add_phone_draws_its_code_in_a_terminal_only(hub, monkeypatch):
+    monkeypatch.setattr(add_cli.sys.stdout, "isatty", lambda: False)
+    with pytest.raises(SystemExit, match="terminal only"):
+        add_cli.main(["phone"])
+    assert not (hub / add_cli.CODE_FILE).exists()
+
+
+def test_add_phone_hands_the_running_pointe_a_code_it_can_redeem_and_asks_allow_for_one_through_the_relay(hub, monkeypatch, capsys):
+    import pair
+
+    daemon = Daemon(new_phone={"id": "p9", "name": "Dana's iPhone", "waiting": True})
+    monkeypatch.setattr(add_cli, "_daemon", daemon)
+    monkeypatch.setattr(add_cli.sys.stdout, "isatty", lambda: True)
+    monkeypatch.setattr(add_cli.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: "y")
+    links = []
+    real = pair.invite_pairing_link
+    monkeypatch.setattr(pair, "invite_pairing_link", lambda code: links.append(real(code)) or links[-1])
+    add_cli.phone(wait_secs=5, every=0)
+    handed = {"file": json.loads((hub / add_cli.CODE_FILE).read_text())}  # a running Pointe would have taken it
+    out = capsys.readouterr().out
+    assert "Paired: Dana's iPhone." in out and WAITS["words"] in out
+    assert daemon.posts == [("/voice/link/allow", {"kind": "phone", "id": "p9"})]
+    code = dict(parse_qsl(urlsplit(links[0]).query))["code"]
+    assert code not in json.dumps(handed["file"]), "the file holds the code's hash, never the code"
+    (hub / add_cli.CODE_FILE).write_text(json.dumps(handed["file"]))
+    link = phone_pairing.PhoneLink(hub, phone_pairing.Phones(hub))
+    link.take_terminal_code()
+    assert not (hub / add_cli.CODE_FILE).exists(), "taken once"
+    assert link.redeem({"code": code, "device": "Dana's iPhone"}, "127.0.0.1")[0] == 200
+
+
+def test_a_terminal_code_that_ended_or_is_damaged_is_dropped(hub):
+    link = phone_pairing.PhoneLink(hub, phone_pairing.Phones(hub))
+    for written in ({"hash": "ab" * 32, "until": time.time() - 1}, {"hash": "zz", "until": time.time() + 60}, "not json"):
+        (hub / add_cli.CODE_FILE).write_text(written if isinstance(written, str) else json.dumps(written))
+        link.take_terminal_code()
+        assert not link.invites.outstanding and not (hub / add_cli.CODE_FILE).exists()
+
+
+def test_add_computer_prints_one_line_that_installs_joins_and_keeps_it_running(hub, monkeypatch, capsys):
+    daemon = Daemon(invite=[{"code": "ABCD-EFGH"}, {"paired": {"name": "devbox", "key_fp": "1234"}}])
+    monkeypatch.setattr(add_cli, "_daemon", daemon)
+    add_cli.computer("devbox", wait_secs=5, every=0)
+    out = capsys.readouterr().out
+    assert "curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh --join 'pointe://hub?" in out
+    assert "| sh" not in out and "| bash" not in out, "a download is never piped into a shell"
+    assert "--service" in out and "Joined: devbox" in out
+    assert daemon.posts == [("/voice/hub/invite", {"name": "devbox"})]
+
+
+def test_a_computer_that_joined_through_the_relay_is_allowed_only_when_the_owner_says_so(hub, monkeypatch, capsys):
+    node = {"kind": "node", "id": "n1", "name": "devbox", "what": "machine", "words": "acorn alder alpha amber", "since": 1}
+    daemon = Daemon(invite=[{"paired": {"name": "devbox", "waiting": True}}])
+    daemon_get = daemon.__call__
+    monkeypatch.setattr(add_cli, "_daemon", lambda m, p, b=None: {"waiting": [node]} if p == "/voice/link" else daemon_get(m, p, b))
+    monkeypatch.setattr(add_cli.sys.stdin, "isatty", lambda: False)
+    add_cli.computer(None, wait_secs=5, every=0)
+    out = capsys.readouterr().out
+    assert node["words"] in out and "pointe link allow" in out
+    assert not [p for p in daemon.posts if p[0] == "/voice/link/allow"], "with nobody to ask, nothing is allowed"
+
+
+def test_the_codes_route_list_decodes_with_the_one_parser(hub):
+    import pair
+
+    q = dict(parse_qsl(urlsplit(pair.invite_pairing_link("K7PQ-2MXD")).query))
+    assert "r" not in q or nodelink.decode_routes(q["r"])
+
+
+def test_the_phones_pairing_route_takes_the_terminals_code(hub):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import hub_nodes
+
+    link = phone_pairing.PhoneLink(hub, phone_pairing.Phones(hub))
+    app = FastAPI()
+    phone_pairing.install(app, link, page_key="p", listener=None)
+    made = hub_nodes.Invites(time.monotonic, secs=phone_pairing.PHONE_INVITE_SECS)
+    code = made.make()
+    (hub / add_cli.CODE_FILE).write_text(json.dumps({"hash": made._hash.hex(), "until": time.time() + 60}))
+    got = TestClient(app).post("/voice/phone/pair", json={"code": code, "device": "Dana's iPhone"})
+    assert got.status_code == 200 and len(got.json()["key"]) >= 32

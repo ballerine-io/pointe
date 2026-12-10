@@ -163,8 +163,10 @@ certificate, named <code>pointe</code> and nothing else, and before a key is pro
 Pointe's version. It speaks TLS 1.3 only, and answers only the phone's routes (to the phone's own key, never a browser's
 pairing cookie), the machine link and the two pairing requests: everything else, the page included, is "not found".</p>
 <h2 id="pair-a-phone-or-a-machine-through-the-relay">Pair a phone or a machine through the relay</h2>
-<p>With the relay on, the codes Pointe makes carry the relay's route beside the direct one: the phone's code (Settings,
-Phone on the page) and the line <code>pointe hub invite</code> prints. A device tries the direct route first and the relay's when
+<p>With the relay on, the codes Pointe makes carry the relay's route beside the direct ones: the phone's code (Settings,
+Phone on the page, or <code>pointe add phone</code> in a terminal) and the line for a computer (<code>pointe add computer</code>, or
+<code>pointe hub invite</code>). Each code carries every route to the hub, so one code works on the Wi-Fi, on a private network
+and through the relay. A device tries the direct route first and the relay's when
 nothing answers there. On the relay's route it checks the certificate of the hub's relay listener, which the code
 names, so a device paired before the relay was on needs a new code to use it.</p>
 <p>A device that pairs through the relay waits for you:</p>

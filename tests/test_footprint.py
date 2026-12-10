@@ -980,6 +980,9 @@ READ_ONLY = {
 }
 # Written outside the folder, and listed: tests above make each and check footprint names it.
 WRITTEN = {".local/bin/pointe", ".zshrc", ".bashrc", ".bash_profile", ".config/opencode/plugins/pointe-voice.ts",
+           # pointe node service install: footprint.node_service_items (tests/test_node_service.py makes each)
+           ".config/systemd/user/pointe-node.service", "Library/LaunchAgents/io.ballerine.pointe.node.plist",
+           ".config/systemd/user",
            ".pointe", ".cache/huggingface", "Applications/Pointe.app", ".local/bin/uv",
            # Xcode writes a profile there when pointe apps signs for your team: footprint.profiles()
            "Library/Developer/Xcode/UserData/Provisioning Profiles", "Library/MobileDevice/Provisioning Profiles"}

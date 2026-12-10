@@ -54,8 +54,10 @@ pairing cookie), the machine link and the two pairing requests: everything else,
 
 ## Pair a phone or a machine through the relay
 
-With the relay on, the codes Pointe makes carry the relay's route beside the direct one: the phone's code (Settings,
-Phone on the page) and the line `pointe hub invite` prints. A device tries the direct route first and the relay's when
+With the relay on, the codes Pointe makes carry the relay's route beside the direct ones: the phone's code (Settings,
+Phone on the page, or `pointe add phone` in a terminal) and the line for a computer (`pointe add computer`, or
+`pointe hub invite`). Each code carries every route to the hub, so one code works on the Wi-Fi, on a private network
+and through the relay. A device tries the direct route first and the relay's when
 nothing answers there. On the relay's route it checks the certificate of the hub's relay listener, which the code
 names, so a device paired before the relay was on needs a new code to use it.
 

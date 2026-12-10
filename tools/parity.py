@@ -666,6 +666,10 @@ SETUP_ONLY = "not a feature row: the terminal setup and uninstall, run once"
 # function. tests/test_parity_matrix.py fails on a branch missing here and on an entry whose branch is gone: a new
 # Mac-only branch needs its Linux decision written down.
 LINUX_BRANCHES: dict[str, Branch] = {
+    "node_service.py:install": B("path", "the node service is a systemd user unit (Restart=always; at boot with "
+                                 "lingering), not a launch agent; with no systemd user session it says so"),
+    "node_service.py:remove": B("path", "the node service's systemd user unit is disabled and its file removed"),
+    "node_service.py:status": B("path", "the node service's state is systemd's: running or not"),
     "keys.py:on_a_mac": B("path", "`pointe key` asks in the terminal with hidden typing and saves the key in the login "
                           "keyring (Secret Service), not the Keychain", "keys.status"),
     "agents.py:_ask_secret": B("path", "`pointe agent add` asks for the agent's credential in the terminal with hidden typing, "

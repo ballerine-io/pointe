@@ -611,3 +611,20 @@ def test_the_release_tarball_leaves_out_only_what_no_one_runs(releases):
                    "pyproject.toml", ".claude-plugin/plugin.json", "hooks/hooks.json", "apps/macos/tools/make_project.py"):
         assert needed in names, needed
     assert not [n for n in names if n.startswith(("bench/", "site/", "evals/"))]
+
+
+# ---------- one pasted line joins a hub ----------
+
+def test_join_with_a_line_that_is_not_an_invite_installs_nothing(linux, releases):
+    got = install(linux, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]), "--join", "https://example.com/x")
+    assert got.returncode == 1 and "pointe://hub?" in got.stderr and not linux.pointe_home.exists()
+
+
+def test_join_installs_a_node_and_joins_and_says_what_to_do_when_the_hub_does_not_answer(linux, releases):
+    line = "pointe://hub?v=1&host=127.0.0.1&port=1&fp=" + "ab" * 32 + "&code=ABCD-EFGH"
+    got = install(linux, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]), "--join", line)
+    out = got.stdout + got.stderr
+    assert "join      the hub that printed the line" in out and "skip      the voice packages" in out
+    assert "Joining the hub..." in out and "cannot reach the hub" in out, out[-2000:]
+    assert got.returncode == 1 and "pointe add computer" in out and "--service" in out
+    assert (linux.pointe_home / "9.9.1" / ".pointe-install").exists(), "the install itself stays"

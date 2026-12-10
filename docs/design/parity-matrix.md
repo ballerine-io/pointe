@@ -429,6 +429,9 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `local.py:supported_voice` | limit | `local-mode` | Voice stays local needs an Apple-silicon Mac (MLX); on Linux ears and mouth are set to local by hand |
 | `mac.py:<module>` | path | none | a call from another device keeps the machine awake through `systemd-inhibit` (when installed), on mains power or with no battery, read from /sys/class/power_supply |
 | `node.py:_os` | path | `machines.list` | a node tells the hub its system, linux, for the machines list |
+| `node_service.py:install` | path | none | the node service is a systemd user unit (Restart=always; at boot with lingering), not a launch agent; with no systemd user session it says so |
+| `node_service.py:remove` | path | none | the node service's systemd user unit is disabled and its file removed |
+| `node_service.py:status` | path | none | the node service's state is systemd's: running or not |
 | `pair.py:_open_picture` | path | `pair.show` | the pairing QR is printed in the terminal; no picture opens |
 | `pair.py:_wifi` | path | `pair.show` | Same network listens on the private address of the default route (wired or Wi-Fi) |
 | `pair.py:main` | path | `pair.show` | Twingate through a Docker-bridged connector gets the --listen docker hint |

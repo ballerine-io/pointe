@@ -179,6 +179,15 @@
 the same voice. Each other machine runs a small Pointe (<code>pointe node ...</code>) with no microphone, no speaker, no models and
 no keys. It watches its own sessions, types your requests into them and holds their permission prompts.</p>
 <h3 id="set-it-up">Set it up</h3>
+<p>The short way: on the machine with your voice, <code>pointe add computer</code> prints one line. Paste it on the other machine:</p>
+<div class="dx-code"><pre><code>curl -fsSLO https://eng.ballerine.com/pointe/install.sh &amp;&amp; bash install.sh --join &#x27;pointe://hub?v=1&amp;…&#x27;</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It installs Pointe there (checked against its SHA-256, as always), joins your voice, and keeps the node running as a
+service: a systemd user unit on Linux, a launch agent on a Mac. <code>pointe add computer</code> waits until it has joined; if it
+joined through your relay (<a href="../relay/">The Pointe relay</a>), it shows the four words the other machine printed and asks
+whether to allow it. With Pointe already there: <code>pointe node join '&lt;line&gt;' --service</code>. <code>pointe node service remove</code>
+takes the service out, and <code>pointe node leave</code> does too. On Linux the service starts at login; for it to start at boot
+with nobody logged in, <code>sudo loginctl enable-linger $USER</code>.</p>
+<p>The steps it takes, one by one:</p>
 <ol>
 <li>
 <p><strong>On the machine with your voice</strong>, make it reachable, as for the phone: <code>pointe pair tailscale</code>, <code>pointe pair wifi</code>

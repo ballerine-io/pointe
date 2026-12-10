@@ -2,7 +2,10 @@
 
     node_cli.py join '<invite>' [--name NAME]   pair with a hub (preflight, certificate pin, then the invite code)
     node_cli.py status                          the hub, the link, sessions here, the key fingerprint
-    node_cli.py leave                           forget the hub
+    node_cli.py leave                           forget the hub (and take the node service out, if there is one)
+    node_cli.py service install|remove|status   keep the node running (node_service.py)
+
+`join --service` starts it as a service: again after a crash, and at login (at boot with lingering on Linux).
 """
 
 import argparse
@@ -71,7 +74,8 @@ def can_tell_who_listens() -> bool:
     return bool(shutil.which("lsof") or shutil.which("ss") or Path("/proc/net/tcp").exists())
 
 
-def join(invite: str, name: str | None, state: Path = STATE, port: int = PORT, start: bool = True) -> None:
+def join(invite: str, name: str | None, state: Path = STATE, port: int = PORT, start: bool = True,
+         service: bool = False) -> None:
     if pairing(state) or (state / "node.json").exists():
         hub = (_read_json(state / "node.json").get("hub") or {}).get("name") or "a hub"
         raise SystemExit(f"this machine is paired with {hub}: leave {hub} first: pointe node leave")
@@ -100,7 +104,15 @@ def join(invite: str, name: str | None, state: Path = STATE, port: int = PORT, s
         # The door's routes (door.py) beside the hub, never inside its object: the scripts' sed reads that one.
         **({"routes": invited["routes"]} if invited["routes"] else {})}) + "\n")  # one line: bin/voice-node and bin/voice-open read it with sed
     vendors = ", ".join(got.get("vendors") or []) or "none (fully local)"
-    if start:
+    if start and service:
+        import node_service
+
+        try:
+            print(node_service.install())
+        except RuntimeError as e:  # no service manager here: the node runs once, as without --service
+            print(f"No node service: {e}")
+            subprocess.run([str(ROOT / "bin" / "voice-node"), "ensure"], check=False, env=childenv.child_env())
+    elif start:
         subprocess.run([str(ROOT / "bin" / "voice-node"), "ensure"], check=False, env=childenv.child_env())
     if got.get("waiting"):
         print(f"Paired through {hub['name']}'s relay. Allow this machine on {hub['name']} (pointe link allow, the page, "
@@ -201,6 +213,10 @@ def leave(state: Path = STATE, port: int = PORT) -> None:
     hub = (config.get("hub") or {}).get("name") or "the hub"
     told = _local("/voice/node/leave", port, state, {})  # the running node says `bye`, so the hub forgets it too
     forget(state)
+    import node_service
+
+    if node_service.unit_path().exists() or node_service.agent_path().exists():  # it would start an unpaired node again
+        print(node_service.remove())
     if told is not None:
         subprocess.run([str(ROOT / "bin" / "voice-node"), "stop"], check=False, capture_output=True, env=childenv.child_env())
     if told is None:
@@ -220,12 +236,19 @@ def main(argv: list[str]) -> None:
     joining.add_argument("invite")
     joining.add_argument("--name")
     joining.add_argument("--no-start", action="store_true", help=argparse.SUPPRESS)
+    joining.add_argument("--service", action="store_true", help="run it as a service: again after a crash and at login")
     sub.add_parser("status")
     sub.add_parser("leave")
+    servicing = sub.add_parser("service", help="keep the node running: install, remove, status")
+    servicing.add_argument("what", choices=["install", "remove", "status"], nargs="?", default="status")
     args = parser.parse_args(argv)
+    if args.command == "service":
+        import node_service
+
+        return node_service.main([args.what])
     if args.command == "join":
         try:
-            join(args.invite, args.name, start=not args.no_start)
+            join(args.invite, args.name, start=not args.no_start, service=args.service)
         except ValueError as e:
             raise SystemExit(str(e))
     elif args.command == "status":

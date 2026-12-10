@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# This machine's node: its sessions on another machine's voice (docs/design/multi-machine.md). Usage: voice-node ensure|stop|status
+# This machine's node: its sessions on another machine's voice (docs/design/multi-machine.md). Usage: voice-node ensure|run|stop|status
+# run: in the foreground, for a service manager (pointe node service): it replaces a node `ensure` started.
 # It listens where the daemon would (127.0.0.1:$CLAUDE_VOICE_DAEMON_PORT) with the same token and daemon.pid files, so
 # /pointe:voice, the permission hook and `pointe join` work here unchanged. bin/voice-daemon hands over to it once
 # `pointe node join` has paired this machine.
@@ -48,11 +49,16 @@ case "${1:-ensure}" in
       rm -f "$PIDFILE" "$STATE/daemon.root"
     fi
     echo "stopped"; exit 0 ;;
-  ensure) ;;
-  *) echo "usage: voice-node ensure|stop|status" >&2; exit 2 ;;
+  ensure|run) ;;
+  *) echo "usage: voice-node ensure|run|stop|status" >&2; exit 2 ;;
 esac
 
 [ -f "$STATE/node.json" ] || { echo "voice-node: this machine is not paired with a hub. Pair it: pointe node join '<invite>'" >&2; exit 1; }
+FOREGROUND=""; [ "${1:-}" = run ] && FOREGROUND=1
+if [ -n "$FOREGROUND" ] && running && is_node && ours; then  # one node only: the service's takes over from ensure's
+  kill "$(cat "$PIDFILE")" 2>/dev/null || true
+  for _ in $(seq 1 40); do running || break; sleep 0.25; done
+fi
 if running; then
   for _ in $(seq 1 40); do
     if health >/dev/null; then is_node || refuse_daemon; ours && { echo "$URL"; exit 0; }; fi
@@ -85,6 +91,11 @@ umask 077  # the log holds session content
 mv -f "$STATE/daemon.log" "$STATE/daemon.log.1" 2>/dev/null && chmod 600 "$STATE/daemon.log.1" || true
 UNSET=(-u CLAUDE_CONFIG_DIR -u CLAUDECODE -u CLAUDE_PID)
 for var in $(env | sed -n 's/^\(CLAUDE_CODE_[A-Z_]*\)=.*/\1/p'); do UNSET+=(-u "$var"); done
+if [ -n "$FOREGROUND" ]; then  # this process becomes the node: its pid is the one the hook and status check
+  echo $$ >"$PIDFILE"
+  echo "$ROOT" >"$STATE/daemon.root"
+  exec env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" "$PY" "$ROOT/pointe/node.py" serve --port "$PORT"
+fi
 env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" nohup "$PY" "$ROOT/pointe/node.py" serve --port "$PORT" \
   >"$STATE/daemon.log" 2>&1 </dev/null &
 echo $! >"$PIDFILE"

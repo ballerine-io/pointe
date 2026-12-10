@@ -374,6 +374,11 @@ class Invites:
         self._buckets, self.guessers, self._told_over_rate = {}, {}, set()
         return self.code
 
+    def adopt(self, digest: bytes, secs: float) -> None:
+        """A code made elsewhere (`pointe add phone`, add_cli.py), by its SHA-256 only: from now as if made here."""
+        self.make()
+        self.code, self._hash, self._until = None, digest, self._clock() + secs
+
     def cancel(self) -> None:
         self.code = self._hash = self.name = self.link = None
 
