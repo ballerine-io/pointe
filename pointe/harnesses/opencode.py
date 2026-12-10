@@ -598,9 +598,11 @@ class OpenCode(Harness):
 
 
 def version_of(text) -> tuple[int, ...] | None:
-    """"2.3.2" or "v2.3.2" as (2, 3, 2); None for anything else."""
+    """"2.3.2" or "v2.3.2" as (2, 3, 2); None for anything else, and for 0.0.0, which a snapshot build prints for no
+    version at all."""
     found = re.match(r"v?(\d+)\.(\d+)\.(\d+)", str(text or "").strip())
-    return tuple(int(x) for x in found.groups()) if found else None
+    version = tuple(int(x) for x in found.groups()) if found else None
+    return version if version and any(version) else None
 
 
 # The local service and the plugin API (Plugin.define, ctx.command.transform) that joining and /voice use: OpenCode 2.
