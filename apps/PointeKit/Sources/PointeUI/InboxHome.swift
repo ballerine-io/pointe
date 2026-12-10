@@ -29,6 +29,9 @@ struct InboxHome: View {
     let done: [InboxDone]?
     /// The call screen's problem: with no call the inbox is the whole screen, and the conversation under it is not seen.
     let screenProblem: String?
+    /// That problem's way out (`problemAction`), drawn under it: the Connect panel that has it is not on screen.
+    var problemAction: ProblemAction? = nil
+    var act: (ProblemAction) -> Void = { _ in }
     let alertsOn: Bool
     /// Settings, Notifications.
     let openAlerts: () -> Void
@@ -54,6 +57,28 @@ struct InboxHome: View {
         [own, screen].compactMap { $0 }.first { !$0.isEmpty }
     }
 
+    /// What finished, before its first read: unread, so no section. Starting at "none finished" flashed "Nothing has
+    /// finished since then." before the list arrived.
+    static let doneBeforeFirstRead: [InboxDone]? = nil
+
+    /// The way out of the problem shown: Fix the key for a refused key, Open Settings for a microphone the system denied.
+    enum ProblemAction: Equatable {
+        case fixKey(String)
+        case openSettings
+
+        var label: String {
+            switch self {
+            case .fixKey: ConnectCopy.fixKey
+            case .openSettings: "Open Settings"
+            }
+        }
+    }
+
+    static func problemAction(problem: String?, keyRefused: API.KeyRefused?) -> ProblemAction? {
+        if let keyRefused { return .fixKey(keyRefused.vendor) }
+        return problem == ConnectCopy.micDeniedHere ? .openSettings : nil
+    }
+
     /// Reply and Hear it dial only with no call: Connect is a toggle, and on a call being placed a second tap hung it up.
     static func dials(phase: Call.State) -> Bool { phase == .off }
 
@@ -74,6 +99,11 @@ struct InboxHome: View {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
                         .font(.brand(.footnote)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("inboxProblem")
+                    if let problemAction {
+                        Button(problemAction.label) { act(problemAction) }
+                            .font(.brand(.subheadline, .semibold)).tint(Brand.accent)
+                            .accessibilityIdentifier("inboxProblemAction")
+                    }
                 }
                 needsYou
                 working
@@ -115,6 +145,12 @@ struct InboxHome: View {
         section(InboxCopy.working, id: "inboxWorking") {
             if inbox.working.isEmpty { quiet(InboxCopy.nothingWorking) }
             ForEach(inbox.working, id: \.self) { quiet("\($0): \(InboxCopy.working)") }
+            // The watches ("tell me when it's done") belong with the work they wait on; the phone says how many, not which.
+            if let watching = HandoffsCopy.watchingCount(status) {
+                Label(watching, systemImage: "eye").font(.brand(.subheadline)).foregroundStyle(Brand.text)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(watching)
+                    .accessibilityIdentifier("armedCount")
+            }
             if !inbox.idle.isEmpty { quiet("\(InboxCopy.idle): \(inbox.idle.joined(separator: ", "))") }
             if !inbox.offline.isEmpty { quiet("\(InboxCopy.offline): \(inbox.offline.joined(separator: ", "))") }
         }

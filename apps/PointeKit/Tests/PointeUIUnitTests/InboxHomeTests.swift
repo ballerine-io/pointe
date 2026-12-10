@@ -54,6 +54,26 @@ final class InboxHomeTests: XCTestCase {
         XCTAssertEqual(InboxHome.buttonLabel(.reply, asked), "Reply, \(asked.label)")
     }
 
+    /// "Nothing has finished since then." flashed before the done list was first read: the list starts unread, with no
+    /// section, as one that could not be read.
+    func testBeforeTheFirstReadThereIsNoSection() {
+        XCTAssertNil(InboxHome.finished(InboxHome.doneBeforeFirstRead))
+        XCTAssertEqual(InboxHome.finished([]), [InboxCopy.nothingDone], "read, and empty: said")
+    }
+
+    /// A first-run user who tapped Don't Allow read "allow it in Settings, then tap Try again" on the inbox with nothing
+    /// to tap: Open Settings lived on the Connect panel, which the inbox covers. The inbox offers the problem's way out:
+    /// Open Settings for the microphone, Fix the key for a refused key.
+    func testADeniedMicrophoneOffersSettingsOnTheInbox() throws {
+        XCTAssertEqual(InboxHome.problemAction(problem: ConnectCopy.micDeniedHere, keyRefused: nil), .openSettings)
+        XCTAssertEqual(InboxHome.ProblemAction.openSettings.label, "Open Settings")
+        let refused = try JSONDecoder().decode(API.KeyRefused.self, from: Data(#"{"vendor": "anthropic", "ears": false}"#.utf8))
+        XCTAssertEqual(InboxHome.problemAction(problem: "The model key was refused.", keyRefused: refused), .fixKey("anthropic"))
+        XCTAssertEqual(InboxHome.ProblemAction.fixKey("anthropic").label, ConnectCopy.fixKey)
+        XCTAssertNil(InboxHome.problemAction(problem: "Something else.", keyRefused: nil))
+        XCTAssertNil(InboxHome.problemAction(problem: nil, keyRefused: nil))
+    }
+
     func testThePairingScreenSaysWhereToInstallPointeFirst() {
         XCTAssertEqual(PairCopy.install, "Install Pointe on your Mac")
         XCTAssertEqual(PairCopy.installURL.absoluteString, "https://github.com/ballerine-io/pointe#install",

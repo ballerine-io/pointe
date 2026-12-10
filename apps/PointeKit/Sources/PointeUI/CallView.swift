@@ -18,7 +18,7 @@ struct CallView: View {
     /// Why the phone can't get through to its Mac, from the last status poll; nil while it answers (ConnectionProblem).
     @State private var trouble: ConnectionProblem?
     /// The iPhone's home with no call: what finished in the last 12 hours (GET /voice/inbox), read while it shows.
-    @State private var inboxDone: [InboxDone]? = []
+    @State private var inboxDone: [InboxDone]? = InboxHome.doneBeforeFirstRead
     @State private var helping: ConnectionProblem?  // "How to fix" open on this problem
     @State private var problem: String?
     @State private var showSessions = false
@@ -676,8 +676,8 @@ struct CallView: View {
                             .accessibilityIdentifier("keepAwake")
                     }
                     #endif
-                    #if os(iOS)  // the Mac's menu lists each watch; the phone, not a screen for that list, has the count
-                    if let watching = HandoffsCopy.watchingCount(status) {
+                    #if os(iOS)  // the Mac's menu lists each watch; the phone, not a screen for that list, has the count (on its home, under Working)
+                    if !inboxHome, let watching = HandoffsCopy.watchingCount(status) {
                         Label(watching, systemImage: "eye").font(.brand(.caption)).foregroundStyle(Brand.dim).lineLimit(1)
                             .padding(.leading, 18)
                             .accessibilityElement(children: .ignore).accessibilityLabel(watching)
@@ -2303,8 +2303,17 @@ struct CallView: View {
     private var inboxScreen: some View {
         InboxHome(status: status, done: inboxDone,
                   screenProblem: Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem),
+                  problemAction: InboxHome.problemAction(problem: call.problem, keyRefused: demo == nil ? status?.key_refused : nil),
+                  act: inboxProblemAct,
                   alertsOn: AlertCenter.on, openAlerts: { showAlerts = true },
                   answer: inboxAnswer, dismiss: inboxDismiss, talk: inboxTalk)
+    }
+
+    private func inboxProblemAct(_ action: InboxHome.ProblemAction) {
+        switch action {
+        case .fixKey(let vendor): Task { problem = await Connect.fixKey(vendor: vendor, api: call.api) }
+        case .openSettings: SystemSettings.openMicrophone()
+        }
     }
 
     /// "Done in the last 12 hours", read while the inbox shows: every 10 seconds, as the Mac menu reads its own.

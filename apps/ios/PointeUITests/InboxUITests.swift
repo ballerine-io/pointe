@@ -54,6 +54,9 @@ final class InboxUITests: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT (label CONTAINS %@)", "Approve", "api")).firstMatch.exists,
                        "a reported item never says approve")
         XCTAssertEqual(any("armedCount").label, "Watching 2 sessions")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "armedCount").count, 1, "said once")
+        XCTAssertGreaterThan(any("armedCount").frame.minY, any("inboxWorking").frame.minY,
+                             "the watches sit under Working, with the work they wait on, not in the header")
         shot("inbox-light")
         reach(any("inboxDone"))
         XCTAssertTrue(app.staticTexts["billing/main: Working"].exists)
