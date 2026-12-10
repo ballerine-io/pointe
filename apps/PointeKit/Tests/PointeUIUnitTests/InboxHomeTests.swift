@@ -65,13 +65,17 @@ final class InboxHomeTests: XCTestCase {
     /// to tap: Open Settings lived on the Connect panel, which the inbox covers. The inbox offers the problem's way out:
     /// Open Settings for the microphone, Fix the key for a refused key.
     func testADeniedMicrophoneOffersSettingsOnTheInbox() throws {
-        XCTAssertEqual(InboxHome.problemAction(problem: ConnectCopy.micDeniedHere, keyRefused: nil), .openSettings)
+        let refusedLine = "The model key was refused."
+        XCTAssertEqual(InboxHome.problemAction(shown: ConnectCopy.micDeniedHere, mac: nil, keyRefused: nil), .openSettings)
         XCTAssertEqual(InboxHome.ProblemAction.openSettings.label, "Open Settings")
         let refused = try JSONDecoder().decode(API.KeyRefused.self, from: Data(#"{"vendor": "anthropic", "ears": false}"#.utf8))
-        XCTAssertEqual(InboxHome.problemAction(problem: "The model key was refused.", keyRefused: refused), .fixKey("anthropic"))
+        XCTAssertEqual(InboxHome.problemAction(shown: refusedLine, mac: refusedLine, keyRefused: refused), .fixKey("anthropic"))
         XCTAssertEqual(InboxHome.ProblemAction.fixKey("anthropic").label, ConnectCopy.fixKey)
-        XCTAssertNil(InboxHome.problemAction(problem: "Something else.", keyRefused: nil))
-        XCTAssertNil(InboxHome.problemAction(problem: nil, keyRefused: nil))
+        XCTAssertEqual(InboxHome.problemAction(shown: ConnectCopy.micDeniedHere, mac: refusedLine, keyRefused: refused), .openSettings,
+                       "the action of the line shown, not of another problem behind it")
+        XCTAssertNil(InboxHome.problemAction(shown: "Not switched to docs.", mac: refusedLine, keyRefused: refused),
+                     "a line of the screen's own: no Fix the key under it")
+        XCTAssertNil(InboxHome.problemAction(shown: nil, mac: nil, keyRefused: nil))
     }
 
     func testThePairingScreenSaysWhereToInstallPointeFirst() {

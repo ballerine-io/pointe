@@ -2303,7 +2303,8 @@ struct CallView: View {
     private var inboxScreen: some View {
         InboxHome(status: status, done: inboxDone,
                   screenProblem: Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem),
-                  problemAction: InboxHome.problemAction(problem: call.problem, keyRefused: demo == nil ? status?.key_refused : nil),
+                  problemAction: InboxHome.problemAction(shown: Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem),
+                                                         mac: status?.problem, keyRefused: demo == nil ? status?.key_refused : nil),
                   act: inboxProblemAct,
                   alertsOn: AlertCenter.on, openAlerts: { showAlerts = true },
                   answer: inboxAnswer, dismiss: inboxDismiss, talk: inboxTalk)

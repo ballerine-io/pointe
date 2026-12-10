@@ -74,9 +74,12 @@ struct InboxHome: View {
         }
     }
 
-    static func problemAction(problem: String?, keyRefused: API.KeyRefused?) -> ProblemAction? {
-        if let keyRefused { return .fixKey(keyRefused.vendor) }
-        return problem == ConnectCopy.micDeniedHere ? .openSettings : nil
+    /// The action of the line shown: `mac` is the Mac's own problem line, which a refused key's is.
+    static func problemAction(shown: String?, mac: String?, keyRefused: API.KeyRefused?) -> ProblemAction? {
+        guard let shown else { return nil }
+        if shown == ConnectCopy.micDeniedHere { return .openSettings }
+        if let keyRefused, shown == mac { return .fixKey(keyRefused.vendor) }
+        return nil
     }
 
     /// Reply and Hear it dial only with no call: Connect is a toggle, and on a call being placed a second tap hung it up.
@@ -99,7 +102,7 @@ struct InboxHome: View {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
                         .font(.brand(.footnote)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("inboxProblem")
-                    if let problemAction {
+                    if let problemAction, self.problem == nil {  // its own answer's line has no such action
                         Button(problemAction.label) { act(problemAction) }
                             .font(.brand(.subheadline, .semibold)).tint(Brand.accent)
                             .accessibilityIdentifier("inboxProblemAction")
