@@ -501,6 +501,7 @@
   #problem.note { color: var(--muted); }
   #updated { font-size: 13px; color: var(--muted); } #updated button { margin-left: 6px; }
   #whatsnew { font-size: 13px; color: var(--muted); } #whatsnew a, #whatsnew button { margin-left: 6px; }
+  #updated-whatsnew { margin-left: 8px; font-size: 13px; }
 
   .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   /* A wide screen: the call keeps a column of about 1,100 px in the middle (a 750 px Approve, a 2,000 px text box read
@@ -1923,7 +1924,7 @@
       <div id="focusheld" role="status"></div>
       <ul id="voicelines" role="status" aria-label="What Pointe did with your spoken words"></ul>
       <div id="problem" role="alert" dir="auto" data-announce></div>
-      <div id="updated" role="status" data-announce hidden><span id="updated-line"></span><button type="button" class="pill" id="updated-reload" onclick="location.reload()">Reload</button></div>
+      <div id="updated" role="status" data-announce hidden><span id="updated-line"></span><button type="button" class="pill" id="updated-reload" onclick="location.reload()">Reload</button><a id="updated-whatsnew" target="_blank" rel="noopener noreferrer" hidden>What's new</a></div>
       <div id="whatsnew" role="status" hidden><span id="whatsnew-line"></span><a id="whatsnew-link" target="_blank" rel="noopener noreferrer">What's new</a><button type="button" class="pill" id="whatsnew-dismiss" onclick="dismissWhatsNew()">Dismiss</button></div>
       <button class="pill" id="fixkey" hidden onclick="fixKey()">Fix the key</button>
       <div id="vlproblem" role="alert"></div>
@@ -2195,7 +2196,10 @@
     if (!ver) return;
     servedBy = servedBy || ver;
     $('updated').hidden = ver === servedBy;
-    if (ver !== servedBy) text('updated-line', `Pointe was updated. Reload this page to use the new version.${call.state === 'off' ? '' : ' Reloading ends the call.'}`);
+    if (ver === servedBy) return;
+    const line = status && status.changelog, now = line && line.version === status.version ? line : null;  // noteWhatsNew folds into this
+    text('updated-line', (now ? `Pointe was updated to ${now.version}: ${now.subject}. Reload to use it.` : 'Pointe was updated. Reload this page to use the new version.')
+                         + (call.state === 'off' ? '' : ' Reloading ends the call.'));
   }
   // Once after Pointe was updated: "Pointe was updated to 0.13.0: <subject>", the version's line from CHANGELOG.md (the
   // status's changelog), with What's new on its section. This browser keeps the version it was last said for; a first
@@ -2209,6 +2213,15 @@
   function noteWhatsNew(s) {
     const ver = s && s.version, line = s && s.changelog;
     if (!ver || ver === 'dev') return;
+    // Updated under this open tab: one line says both, with Reload and What's new, and counts as said (the reload that
+    // follows says nothing again). Two lines that each began "Pointe was updated" read as two events.
+    const fold = !$('updated').hidden && !!line && line.version === ver;
+    $('updated-whatsnew').hidden = !fold;
+    if (fold) {
+      $('updated-whatsnew').href = `${ABOUT_COPY.repoURL}/blob/main/CHANGELOG.md#${encodeURIComponent(line.anchor || '')}`;
+      seenVersion(ver); $('whatsnew').hidden = true;
+      return;
+    }
     const seen = seenVersion();
     if (seen === null || (seen !== ver && !(line && line.version === ver))) { seenVersion(ver); }
     const show = seen !== null && seen !== ver && !!line && line.version === ver;

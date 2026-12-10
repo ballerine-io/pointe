@@ -80,3 +80,28 @@ def test_a_mac_with_no_line_for_its_version_says_nothing_and_remembers_it():
         await stub.polled(2)
         return await page.eval(LINE), await page.eval(SEEN)
     assert _run(script, "0.12.6", line=False) == ("", "0.13.0")
+
+
+UPDATED = "(e => e && !e.hidden && e.getClientRects().length ? e.textContent.trim() : '')(document.getElementById('updated'))"
+
+
+def test_an_update_under_an_open_tab_is_one_line_with_reload_and_whats_new_said_once():
+    """Pointe updated under an open tab drew two lines that each began "Pointe was updated": one with Reload, one with
+    What's new and Dismiss. One line now says both, and the reload that follows does not say it again."""
+    async def script(stub, page):
+        await until(page, "servedBy === '0.13.0'")
+        stub.status["version"] = "0.13.1"
+        stub.status["changelog"] = {"version": "0.13.1", "subject": "Send this to names whose reply it sends", "anchor": "0131"}
+        updated = await until(page, UPDATED)
+        whats_new = await page.eval(LINE)
+        link = await page.eval("(a => a && !a.hidden && a.href)(document.getElementById('updated-whatsnew'))")
+        await page.eval("location.reload(); true")
+        await asyncio.sleep(0.5)
+        await page.wait_for_page()
+        await stub.polled(2)
+        return updated, whats_new, link, await page.eval(LINE), await page.eval(UPDATED)
+    updated, whats_new, link, after, after_updated = _run(script, "0.13.0")
+    assert updated.startswith("Pointe was updated to 0.13.1: Send this to names whose reply it sends. Reload to use it."), updated
+    assert "Reload" in updated and "What's new" in updated and whats_new == "", (updated, whats_new)
+    assert link == "https://github.com/ballerine-io/pointe/blob/main/CHANGELOG.md#0131"
+    assert after == "" and after_updated == "", (after, after_updated)
