@@ -398,6 +398,17 @@ CONNECT_SEEN = """(() => [...document.querySelectorAll('#topconnect, #connectbtn
   return !!at && b.contains(at); })
   .map(b => b.id + ': ' + b.textContent.trim()))()"""
 CARDS_WIDE = "[...document.querySelectorAll('#inbox .ib-card')].map(c => Math.round(c.getBoundingClientRect().width))"
+# Each card's heading (name, state, time) on one line, and no action button over any of the card's text: a card's width
+# alone passed a layout whose heading wrapped a word a line, or whose buttons sat on its words.
+CARDS_LAID = """[...document.querySelectorAll('#inbox .ib-card')].map(c => {
+  const head = c.querySelector('.ib-head'), name = head.querySelector('.nm'), actions = c.querySelector('.ib-actions');
+  const line = parseFloat(getComputedStyle(name).lineHeight), hit = (p, q) => p.left < q.right - 0.5 && p.right > q.left + 0.5
+    && p.top < q.bottom - 0.5 && p.bottom > q.top + 0.5;
+  const words = [...c.children].filter(e => e !== actions).flatMap(e => [e, ...e.querySelectorAll('*')]).map(e => e.getBoundingClientRect())
+    .filter(r => r.width && r.height);
+  const buttons = actions ? [...actions.querySelectorAll('button')].map(b => b.getBoundingClientRect()) : [];
+  return {name: name.textContent, oneLine: head.getBoundingClientRect().height < line * 1.5,
+          over: buttons.some(b => words.some(w => hit(b, w)))}; })"""
 
 
 @pytest.mark.parametrize("width,scale", [(1266, 2), (390, 2), (2532, 1)])
@@ -421,13 +432,16 @@ def test_with_agent_replies_in_the_inbox_and_no_call_connect_is_on_screen_and_th
                 await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 800 if width > 500 else 844,
                                                                        "deviceScaleFactor": scale, "mobile": False})
                 await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark"}]})
-                await asyncio.sleep(1.5)
-                return await page.eval(CONNECT_SEEN), await page.eval(CARDS_WIDE), await page.eval("document.getElementById('sub').textContent")
+                await until(page, "document.documentElement.classList.contains('ready') && document.querySelectorAll('#inbox .ib-card').length === 2")
+                await stub.polled(2)  # drawn at this size, from the status as it is
+                return (await page.eval(CONNECT_SEEN), await page.eval(CARDS_WIDE), await page.eval("document.getElementById('sub').textContent"),
+                        await page.eval(CARDS_LAID))
         finally:
             await stub.stop()
-    seen, cards, sub = asyncio.run(run())
+    seen, cards, sub, laid = asyncio.run(run())
     assert "press Connect" in sub and seen, (sub, seen)
     assert len(cards) == 2 and min(cards) >= 280, cards
+    assert all(c["oneLine"] and not c["over"] for c in laid), laid
 
 
 # ---------- Memory, Tell, Since you were last here, the voice invite, the update line ----------

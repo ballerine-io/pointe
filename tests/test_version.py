@@ -63,4 +63,4 @@ def test_status_says_beta_exactly_while_the_major_version_is_0(d):
 
 def test_page_shows_the_version_from_status():
     page = (ROOT / "pointe" / "ui.html").read_text()
-    assert 'id="ver"' in page and "status.version + (status.beta ? ' beta' : '')" in page and "text('ver', ver)" in page
+    assert 'id="ver"' in page and "status.version + (status.build || '') + (status.beta ? ' beta' : '')" in page and "text('ver', ver)" in page

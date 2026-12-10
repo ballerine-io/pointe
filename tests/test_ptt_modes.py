@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from page_rig import CHROME, ROOT, Browser, StubMac, fixture  # noqa: E402
+from page_rig import CHROME, ROOT, Browser, StubMac, fixture, until  # noqa: E402
 
 PAGE = (ROOT / "pointe" / "ui.html").read_text()
 SWIFT = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "PushToTalk.swift").read_text()
@@ -300,3 +300,119 @@ def test_always_on_a_lone_media_key_mutes_and_a_burst_does_not():
 
 def test_the_call_connecting_opens_the_media_key_quiet_window():
     assert re.search(r"ws\.onopen = \(\) => \{[^}]*mediaQuiet\(\)", PAGE)
+
+
+# ---------- what became of a press (the status's ptt.last) ----------
+
+def _last(at: float, why: str) -> dict:
+    return {"at": at, "sent": why == "sent", "why": why, "bytes": 0 if why == "no_audio" else 32000}
+
+
+@needs_chrome
+@pytest.mark.parametrize("style", ["hold", "tap"])
+def test_a_press_says_sending_until_the_mac_says_what_became_of_it(style):
+    """The page said "Sent" at the release, before the ears answered, so a press that heard nothing said "Sent" and
+    then nothing. With a Mac that tells (`last` in its ptt status) the line says "Sending…" until the outcome comes."""
+    async def run():
+        stub, browser, page = await _page(style)
+        stub.status["ptt"]["last"] = _last(100.0, "sent")  # an earlier press: never this one's outcome
+        await stub.polled(2)
+        out = []
+        try:
+            for at, why in ((101.0, "nothing_heard"), (102.0, "no_audio"), (103.0, "ears_reconnecting"), (104.0, "sent")):
+                await mouse(page, "mousePressed")
+                if style == "hold":
+                    await until(page, "pttOpen()")
+                    await asyncio.sleep(0.3)  # longer than a tap, which points at Tap to talk instead
+                    await mouse(page, "mouseReleased")
+                else:
+                    await mouse(page, "mouseReleased")
+                    await until(page, "pttOpen()")
+                    await mouse(page, "mousePressed")
+                    await mouse(page, "mouseReleased")
+                sending = await until(page, f"!pttOpen() && {STATE}")
+                await stub.polled(2)
+                still = await page.eval(STATE)  # the Mac's last is the earlier press's: still sending
+                stub.status["ptt"]["last"] = _last(at, why)
+                said = await until(page, f"(t => t !== 'Sending…' && t)({STATE})")
+                out.append((sending, still, said))
+                await until(page, f"{STATE} === '{'Tap to talk' if style == 'tap' else 'Hold to talk'}'")
+            return out
+        finally:
+            await _close(stub, browser)
+
+    heard = "Nothing heard: tap, speak, then tap again" if style == "tap" else "Nothing heard: hold, speak, then let go"
+    assert asyncio.run(run()) == [("Sending…", "Sending…", heard),
+                                  ("Sending…", "Sending…", "No sound reached Pointe: check the microphone"),
+                                  ("Sending…", "Sending…", "The ears were reconnecting: say it again"),
+                                  ("Sending…", "Sending…", "Sent")]
+
+
+def test_the_press_lines_are_the_apps():
+    for line in ("Nothing heard: hold, speak, then let go", "Nothing heard: tap, speak, then tap again",
+                 "No sound reached Pointe: check the microphone", "The ears were reconnecting: say it again", "Sending…"):
+        assert line in PAGE, line
+
+
+# ---------- a press before the call's link is up, and one the link dropped ----------
+
+@needs_chrome
+@pytest.mark.parametrize("dialling", ["connecting", "reconnecting"])
+def test_a_press_while_the_call_is_dialled_is_said_not_lost(dialling):
+    """A press while the call was placed or its link dialled again did nothing and said nothing: no word reached Pointe."""
+    async def run():
+        stub, browser, page = await _page("hold")
+        try:
+            # the first dial is `connecting` with no call wanted yet; a redial wants the call it lost
+            await page.eval(f"call.state = '{'connecting' if dialling == 'connecting' else 'off'}'; wantCall = {str(dialling == 'reconnecting').lower()};"
+                            " showState(); true")
+            idle = await page.eval(STATE)
+            await mouse(page, "mousePressed")
+            ring = (await page.eval("pttOpen()"), await page.eval(STATE))
+            await mouse(page, "mouseReleased")
+            await until(page, f"{STATE} === {idle!r}", timeout=6)  # the line is a moment's, then the state again
+            await key(page, "keyDown")
+            space = (await page.eval("pttOpen()"), await page.eval(STATE))
+            await key(page, "keyUp")
+            return idle, ring, space, [p for p, _, _ in stub.posts]
+        finally:
+            await _close(stub, browser)
+
+    idle, ring, space, posts = asyncio.run(run())
+    said = "Connecting: press again" if dialling == "connecting" else "Reconnecting: press again"
+    assert idle.startswith("Connecting to") if dialling == "connecting" else idle == "Reconnecting…", idle
+    assert ring == (False, said) and space == (False, said), (ring, space)
+
+
+@needs_chrome
+def test_a_press_the_link_dropped_says_to_say_it_again():
+    """The link dropped with a press open: the page let go of it without a word, and what was said may never have reached
+    Pointe."""
+    async def run():
+        stub, browser, page = await _page("hold")
+        try:
+            await page.eval("call.state = 'off'; startCall(); true")
+            await until(page, "call.state === 'live'")
+            await mouse(page, "mousePressed")
+            await until(page, "pttOpen()")
+            stub.call_answer = None  # the redial reaches the Mac, which has not answered yet
+            lost = stub.call_ws
+            await lost.close(code=1011)
+            dropped = await until(page, f"!pttOpen() && wantCall && call.state !== 'live' && {STATE}")
+            await mouse(page, "mouseReleased")
+            while stub.call_ws is lost:  # the redial's socket
+                await asyncio.sleep(0.02)
+            await stub.call_ws.send_str('{"type": "call", "resume": "call-2", "resumed": true, "codec": "pcm16", "grace": 30}')
+            back = await until(page, f"call.state === 'live' && {STATE}")
+            return dropped, back
+        finally:
+            await _close(stub, browser)
+
+    dropped, back = asyncio.run(run())
+    assert dropped == "The connection dropped during the press: say it again", dropped
+    assert back == "The connection dropped during the press: say it again", back  # still said once the call is back
+
+
+def test_the_not_ready_lines_are_the_apps():
+    for line in ("Connecting: press again", "Reconnecting: press again", "The connection dropped during the press: say it again"):
+        assert line in PAGE, line

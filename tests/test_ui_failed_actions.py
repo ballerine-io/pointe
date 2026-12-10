@@ -144,3 +144,71 @@ def test_a_start_that_never_reached_the_mac_gives_its_button_back():
         return got
     disabled, problem = _run(script)
     assert disabled is False and ("did not answer" in problem or "not answering" in problem), (disabled, problem)  # the poll may say it first
+
+
+PROBLEM = "document.getElementById('problem').textContent"
+
+
+def test_a_refused_session_switch_says_why_and_reply_does_not_dial_the_session_in_focus():
+    """A switch the Mac refused went back without a word, and Reply or Hear it in the inbox then dialled the call to the
+    session that was still in focus."""
+    async def script(stub, page):
+        stub.refuse = {"/voice/switch": (404, "no such session")}
+        await page.eval("switchTo('s2-mobile'); true")
+        said = await until(page, f"(t => t.includes('no such session') && t)({PROBLEM})")
+        await stub.polled(2)
+        mode = await page.eval("[status.mode, document.getElementById('m-session').getAttribute('aria-pressed')]")
+        await page.eval("call.state = 'off'; wantCall = false; inboxTalk('s2-mobile'); true")
+        await stub.posted("/voice/switch", 2)
+        await stub.polled(2)
+        return said, mode, list(stub.calls)
+    said, mode, calls = _run(script)
+    assert said == "Not switched: no such session.", said
+    assert mode == ["orchestrator", "false"], mode
+    assert calls == [], calls
+
+
+def test_a_switch_that_never_reached_the_mac_says_so_and_one_that_did_is_dialled():
+    async def script(stub, page):
+        await page.eval("call.state = 'off'; wantCall = false; true")
+        await _offline(page, True)
+        await page.eval("inboxTalk('s2-mobile'); true")
+        offline = await until(page, f"(t => t.includes('did not answer') && t)({PROBLEM})")
+        await _offline(page, False)
+        await stub.polled(2)
+        unreached = list(stub.calls)
+        await page.eval("inboxTalk('s2-mobile'); true")
+        await stub.posted("/voice/switch", 1)
+        for _ in range(500):  # the dial's socket reaches the Mac after the microphone starts
+            if stub.calls:
+                break
+            await asyncio.sleep(0.02)
+        return offline, unreached, list(stub.calls)
+    offline, unreached, calls = _run(script)
+    assert offline.startswith("The Mac did not answer, so nothing changed."), offline
+    assert unreached == [] and len(calls) == 1, (unreached, calls)
+
+
+DICT = """(() => ({err: document.getElementById('dict-err').textContent, learn: document.getElementById('dict-learn').checked,
+  problem: document.getElementById('problem').textContent, rejections: window.__rejections}))()"""
+
+
+def test_the_dictionary_says_a_mac_that_did_not_answer_in_words_and_never_swallows_it():
+    """The dictionary sheet showed the browser's "Failed to fetch", the Learn switch threw where nobody saw it, and Undo
+    on the Learned toast dropped a failure without a word."""
+    async def script(stub, page):
+        await page.eval("window.__rejections = 0; addEventListener('unhandledrejection', () => window.__rejections++); true")
+        await _offline(page, True)
+        await page.eval("openDictionary(); true")
+        opened = await until(page, f"(d => d.err && d)({DICT})")
+        await page.eval("const b = document.getElementById('dict-learn'); b.checked = true; dictLearn(b); true")
+        learned = await until(page, f"(d => !d.learn && d.err.includes('did not answer') && d)({DICT})")
+        await page.eval("closeSheet('dictsheet'); dict.toast = ['Acme']; dictUndo(); true")
+        undone = await until(page, f"(d => d.problem && d)({DICT})")
+        await _offline(page, False)
+        return opened, learned, undone
+    opened, learned, undone = _run(script)
+    reached = "The Mac did not answer, so nothing changed."
+    assert opened["err"].startswith(reached) and opened["rejections"] == 0, opened
+    assert learned["err"].startswith(reached) and learned["rejections"] == 0, learned
+    assert undone["problem"].startswith(reached) and undone["rejections"] == 0, undone

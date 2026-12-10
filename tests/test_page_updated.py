@@ -65,3 +65,29 @@ def test_during_a_call_the_line_says_reloading_ends_it_and_nothing_reloads_by_it
         return said, await page.eval("window.__kept === true")
     said, kept = _run(script)
     assert "Reloading ends the call." in said and kept
+
+
+LABEL = "[document.getElementById('ver').textContent, document.getElementById('about-ver').textContent]"
+
+
+def test_the_label_names_the_build_and_another_build_of_the_same_version_is_an_update():
+    """Every build of one version said the same: the release, main and a branch. The status's `build` ("" on a release,
+    "+g<sha7>" from a checkout) follows the version on the label, and a status from another build is an update."""
+    async def script(stub, page):
+        released = await until(page, f"(l => l[0] === '0.13.0' && l)({LABEL})")
+        stub.status["build"] = "+gabc1234"  # the same version, from a checkout: the page was served by the release
+        said = await until(page, LINE)
+        labelled = await until(page, f"(l => l[0] === '0.13.0+gabc1234' && l)({LABEL})")
+        return released, said, labelled
+    released, said, labelled = _run(script)
+    assert released == ["0.13.0", "0.13.0"]
+    assert said.startswith("Pointe was updated.")
+    assert labelled == ["0.13.0+gabc1234", "0.13.0+gabc1234"]
+
+
+def test_a_build_that_stays_the_same_says_nothing():
+    async def script(stub, page):
+        stub.status["build"] = ""
+        await stub.polled(3)
+        return await page.eval(LINE)
+    assert _run(script) == ""

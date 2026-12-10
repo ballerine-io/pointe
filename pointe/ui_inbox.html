@@ -561,8 +561,8 @@
     if (!r.ok) sayProblem(r.status ? r.detail || 'Not dismissed.' : NOT_REACHED);
     inboxShown = ''; refresh();
   }
-  function inboxTalk(name) {  // Reply, Hear it: the session in focus, then the call
-    switchTo(name);
+  async function inboxTalk(name) {  // Reply, Hear it: the session in focus, then the call; never a call to another one
+    if (!await switchTo(name)) return;
     if (call.state === 'off' && !wantCall) connectTap();
   }
 

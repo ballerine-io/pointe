@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
+from aiohttp import web  # noqa: E402
+from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 
@@ -130,3 +131,135 @@ def test_a_refused_key_does_not_look_like_a_live_mic_and_its_fix_is_a_button_and
     assert got["fix"][1] >= 36, got
     # both read-backs are sentences, alike, as the app's StartCard: no monospace, no code box (QA round 5)
     assert got["readbacks"] == [[False, "rgba(0, 0, 0, 0)"]] * 2, got
+
+
+class Hanging(StubMac):
+    """The stub Mac, whose next status answer (after `hang_next` is set) waits until `release` is set: a Mac whose
+    event loop stalled, or a network that holds the request without failing it."""
+
+    hang_next = False
+
+    async def _status(self, request):
+        if self.hang_next:
+            self.hang_next = False
+            self.status_hits += 1
+            await self.release.wait()
+            return web.json_response(self.status)
+        return await super()._status(request)
+
+
+def test_a_status_poll_that_hangs_is_given_up_and_the_next_one_draws_the_mac_as_it_is():
+    """One poll at a time: a request that never came back held every later poll, and the page stayed on its last state
+    for as long as the request hung."""
+    async def run():
+        stub = Hanging()
+        stub.release = asyncio.Event()
+        await stub.start()
+        stub.status = fixture(sessions=2, connected=True)
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await until(page, "document.getElementById('sub').textContent.includes('2 sessions')")
+                hits = stub.status_hits
+                stub.hang_next = True
+                while stub.status_hits == hits:  # the hung request has reached the Mac
+                    await asyncio.sleep(0.02)
+                stub.status = fixture(sessions=3, connected=True)
+                return await until(page, "document.getElementById('sub').textContent.includes('3 sessions')", timeout=12)
+        finally:
+            stub.release.set()
+            await stub.stop()
+    assert asyncio.run(run())
+
+
+CALL = """(() => ({state: call.state, want: wantCall, retry: !!retry, title: document.getElementById('state').textContent,
+  why: document.getElementById('connect-why').textContent + ' ' + document.getElementById('problem').textContent}))()"""
+
+
+async def _dial(answer):
+    stub = await StubMac().start()
+    stub.status = fixture(sessions=2)
+    stub.call_answer = answer
+    browser = Browser()
+    await browser.__aenter__()
+    page = await browser.open(stub.url)
+    await page.eval("startCall(); true")
+    return stub, browser, page
+
+
+def test_a_call_the_mac_cannot_start_says_its_reason_and_is_not_dialled_again():
+    """The Mac closes a call it cannot start with 4500 and the reason (phone.py). The page went live when the socket
+    opened, so the close read as a dropped call: "Reconnecting…", dialled again for ever, the reason never shown."""
+    async def run():
+        stub, browser, page = await _dial("the ears refused the Soniox key")
+        try:
+            said = await until(page, f"(c => c.why.includes('the ears refused the Soniox key') && c)({CALL})")
+            await stub.polled(4)  # time for a redial, had one been due
+            return said, await page.eval(CALL), list(stub.calls)
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    said, later, calls = asyncio.run(run())
+    assert "The call did not connect: the ears refused the Soniox key." in said["why"], said
+    assert later["state"] == "off" and not later["want"] and not later["retry"] and "Reconnecting" not in later["title"], later
+    assert len(calls) == 1, calls
+
+
+def test_the_call_is_live_when_the_mac_answers_not_when_the_socket_opens():
+    async def run():
+        stub, browser, page = await _dial(None)  # the socket opens; the Mac has not answered yet
+        try:
+            while not stub.calls:
+                await asyncio.sleep(0.02)
+            await stub.polled(2)
+            waiting = await page.eval(CALL)
+            await stub.call_ws.send_str('{"type": "call", "resume": "call-1", "resumed": false, "codec": "pcm16", "grace": 30}')
+            live = await until(page, f"(c => c.state === 'live' && c)({CALL})")
+            return waiting, live
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    waiting, live = asyncio.run(run())
+    assert waiting["state"] == "connecting" and waiting["title"].startswith("Connecting to"), waiting
+    assert live["want"], live
+
+
+def test_a_dial_the_mac_never_answers_ends_after_15_s_and_says_so():
+    """"Connecting…" had no end: a Mac that took the socket and never answered left the page dialling for ever."""
+    async def run():
+        stub, browser, page = await _dial(None)
+        try:
+            said = await until(page, f"(c => c.state === 'off' && c)({CALL})", timeout=25)
+            await stub.polled(3)
+            return said, list(stub.calls)
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    said, calls = asyncio.run(run())
+    assert "The call did not connect: Pointe did not answer in 15 s." in said["why"] and not said["want"], said
+    assert len(calls) == 1, calls
+
+
+SOUND = "document.getElementById('problem').textContent"
+
+
+def test_sound_the_browser_stopped_during_a_call_is_said_and_a_tap_starts_it_again():
+    """An AudioContext the browser suspends or interrupts (another app took the audio, a phone call on iOS) left the
+    call looking live with no sound either way."""
+    async def run():
+        stub, browser, page = await _dial("call")
+        try:
+            await until(page, "call.state === 'live' && call.ctx.state === 'running'")
+            await page.eval("call.ctx.resume = () => Promise.resolve(); call.ctx.suspend(); true")  # it stays stopped
+            stopped = await until(page, f"(t => t.includes('stopped the call') && t)({SOUND})")
+            await page.eval("delete call.ctx.resume; true")
+            await page.cdp("Input.dispatchMouseEvent", {"type": "mousePressed", "x": 5, "y": 300, "button": "left", "clickCount": 1})
+            await page.cdp("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": 5, "y": 300, "button": "left", "clickCount": 1})
+            back = await until(page, f"call.ctx.state === 'running' && !{SOUND}.includes('stopped the call') && 'running'")
+            return stopped, back
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    stopped, back = asyncio.run(run())
+    assert stopped == "The browser stopped the call's sound: tap or click the page to start it again.", stopped
+    assert back == "running"
