@@ -52,6 +52,18 @@ usage() {
     *)         return 1 ;;
   esac
 }
+# keys.py guard, before a restart or an update: exit 0, no live call to end; 3, a call is live, its line on stdout. Any
+# other exit is the check itself failing (uv, an import error): never read as a call, and nothing goes ahead on it.
+live_call() {  # live_call "<what was not done>" [args]: returns 0, the call's line in CALL, while a call is live
+  local undone="$1" rc=0; shift
+  CALL="$(uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" 2>/dev/null)" || rc=$?
+  case "$rc" in
+    0) return 1 ;;
+    3) return 0 ;;
+    *) echo "Pointe could not tell whether a call is live (its check ended with exit $rc), so $undone. pointe doctor says more." >&2
+       exit 1 ;;
+  esac
+}
 for arg in "$@"; do
   case "$arg" in -h|--help) case "$cmd" in pair|node|help|-h|--help) ;; *) usage "$cmd" && exit 0 ;; esac ;; esac
 done
@@ -89,7 +101,8 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
            STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
            if "$BIN/voice-daemon" status | grep -q '^running'; then
              "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
-             if ! uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2; then
+             if live_call "nothing was restarted" "$@"; then
+               echo "$CALL" >&2
                answer=""
                [ -t 0 ] && [ -t 2 ] && { read -r -p "Restart now, ending the call? [y/N] " answer || answer=""; }
                case "$answer" in y|Y|yes|Yes|YES) ;; *) exit 3 ;; esac
@@ -162,7 +175,10 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
            if [ -n "$STANDALONE" ]; then  # the update restarts Pointe: never over a live call unasked (--during-call)
              if "$BIN/voice-daemon" status | grep -q '^running'; then
                "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
-               uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" >&2 || exit 1
+               if live_call "nothing was updated" "$@"; then  # the guard's own line names pointe restart, which updates nothing
+                 echo "${CALL%%: *}: an update restarts Pointe, which would end it, so nothing was updated. Update after the call, or now, ending the call: pointe update --during-call." >&2
+                 exit 1
+               fi
              fi
              DURING=""; ARGS=(); for a in "$@"; do case "$a" in --during-call|--force) DURING=1 ;; *) ARGS+=("$a") ;; esac; done
              # install.sh's own restart is told through the environment: an older install.sh has no such option
