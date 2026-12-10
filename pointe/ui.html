@@ -5004,14 +5004,14 @@
   }
   // With a call up, the first click asks (the line by the button says the call ends, the button reads Continue) and a
   // second within 5 s sends, telling the Mac the call may end; it restarts during a call only then.
-  let keysSure = null;  // {id, until}
+  let keysSure = null;  // {id, until, where}
   function keysAsk(b, id, where, path, body, done) {
     const sure = () => !!keysSure && keysSure.id === id && monoMs() < keysSure.until, label = b.textContent;
-    if (sure()) { b.textContent = KEYS_COPY.goOn; where.textContent = KEYS_COPY.endsCall; }  // drawn again while asking
+    if (sure()) { b.textContent = KEYS_COPY.goOn; where.textContent = KEYS_COPY.endsCall; keysSure.where = where; }  // drawn again while asking
     b.onclick = () => {
       if (!(status && status.connected)) return keysPost(path, body, done, where);
       if (!sure()) {
-        keysSure = {id, until: monoMs() + 5000}; b.textContent = KEYS_COPY.goOn; where.textContent = KEYS_COPY.endsCall;
+        keysSure = {id, until: monoMs() + 5000, where}; b.textContent = KEYS_COPY.goOn; where.textContent = KEYS_COPY.endsCall;
         setTimeout(() => { if (keysSure && keysSure.id === id && !sure()) { keysSure = null; showKeys(); } }, 5100);
         return;
       }
@@ -5021,8 +5021,10 @@
   }
   async function keysPost(path, body, done, where = $('pref-keys-line')) {  // a refusal shows by the click that met it
     const r = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
-    if (r.ok) { $('pref-keys-line').textContent = done; if (where !== $('pref-keys-line')) where.textContent = ''; return; }
-    where.textContent = (await r.json().catch(() => ({}))).detail || 'Not done: the Mac did not answer.';
+    // An answer that lands after another change asked "This ends the call" leaves that question where it is.
+    const put = (e, words) => { if (!(keysSure && monoMs() < keysSure.until && keysSure.where === e)) e.textContent = words; };
+    if (r.ok) { put($('pref-keys-line'), done); if (where !== $('pref-keys-line')) put(where, ''); return; }
+    put(where, (await r.json().catch(() => ({}))).detail || 'Not done: the Mac did not answer.');
   }
   async function openSettings() {
     // The sheet opens on the click, with the values it last had; the Mac's answers fill it in as they land.
