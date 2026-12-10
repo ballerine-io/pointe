@@ -182,6 +182,9 @@ final class TalkNotReadyTests: XCTestCase {
         XCTAssertNil(TalkGate.notReady(.live), "taken")
         XCTAssertNil(TalkGate.notReady(.off), "no call: the caller offers Connect")
         XCTAssertEqual(TalkGate.droppedMidPress, "The connection dropped during the press: say it again")
+        let page = try! Repo.text("pointe/ui.html")  // the page's EARLY_COPY says the same
+        XCTAssertTrue(page.contains("connecting: '\(TalkGate.notReady(.connecting)!)', reconnecting: '\(TalkGate.notReady(.reconnecting)!)'"))
+        XCTAssertTrue(page.contains("dropped: '\(TalkGate.droppedMidPress)'"))
     }
 
     /// A demo draws a live call on a Call that is off: its presses still open the gate there (PushToTalkUITests).
@@ -243,6 +246,18 @@ final class PressReportTests: XCTestCase {
         XCTAssertEqual(PressReport.line(last(false, "timeout"), style: .hold), "Nothing heard: hold, speak, then let go")
         XCTAssertEqual(PressReport.line(last(false, "something new"), style: .hold), "Nothing heard: hold, speak, then let go")
         XCTAssertFalse(PressReport.line(last(true, "sent"), style: .hold).contains("\u{2014}"))
+    }
+
+    /// The page says the same lines (PRESS_COPY in ui.html).
+    func testTheLinesAreThePages() throws {
+        let page = try Repo.text("pointe/ui.html")
+        func last(_ why: String) -> API.PTTLast {
+            try! JSONDecoder().decode(API.PTTLast.self, from: Data(#"{"at":1,"sent":false,"why":"\#(why)","bytes":0}"#.utf8))
+        }
+        XCTAssertTrue(page.contains("sending: '\(PressReport.sending)'"))
+        XCTAssertTrue(page.contains("noAudio: '\(PressReport.line(last("no_audio"), style: .hold))'"))
+        XCTAssertTrue(page.contains("earsReconnecting: '\(PressReport.line(last("ears_reconnecting"), style: .hold))'"))
+        XCTAssertTrue(page.contains("tap ? '\(PressReport.line(last("nothing_heard"), style: .tap))' : '\(PressReport.line(last("nothing_heard"), style: .hold))'"))
     }
 }
 
