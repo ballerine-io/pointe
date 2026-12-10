@@ -143,7 +143,9 @@ def test_hebrew_and_arabic_run_right_to_left_and_pointes_sentences_stay_left_to_
     sentence of Pointe's that carries one ("<name> needs approval") stays left to right, the name isolated in it."""
     async def run():
         extra = SCREENS.get(name, (None, {}))[1]
-        stub, browser, page = await _open(width, False, _rtl(inbox_status(connected=bool(extra.get("connected")))))
+        s = _rtl(inbox_status(connected=bool(extra.get("connected"))))
+        s.update({k: extra[k] for k in ("keys",) if k in extra})  # as the sweep: Model keys has its rows to ask from
+        stub, browser, page = await _open(width, False, s)
         try:
             await _show(page, stub, name)
             if width < 500 and name in ("home", "call"):
