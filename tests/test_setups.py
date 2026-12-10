@@ -364,3 +364,19 @@ def test_a_switch_with_no_config_before_removes_the_new_one_when_refused(state, 
     monkeypatch.setattr(setups, "_restart", lambda during_call=False: 1)
     assert setups.main(["two", "--restart"]) == 1
     assert not (state / "config.json").exists()
+
+
+def test_a_refused_optional_key_gives_way_inside_its_setup(state, monkeypatch):
+    """Soniox and OpenAI with ElevenLabs refused: the page said the switch was fine, the restart's key check refused
+    ElevenLabs, and the switch rolled back, though Soniox can speak. An optional key is used only while it works."""
+    _every_key(monkeypatch)
+    setups.choose("soniox-openai")
+    vendors.note_refused("elevenlabs")
+    assert _running(vendors.resolve()) == EXPECTED["soniox-openai"]  # Soniox speaks
+
+
+def test_a_refused_key_the_setup_needs_is_still_picked_so_its_refusal_is_said(state, monkeypatch):
+    _every_key(monkeypatch)
+    setups.choose("soniox-openai")
+    vendors.note_refused("soniox")
+    assert vendors.resolve().ears == "soniox"

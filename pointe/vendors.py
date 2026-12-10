@@ -408,9 +408,12 @@ def pick(env: str, order: list[str]) -> str:
     if chosen is not None and chosen.local != "all":
         allowed = {*chosen.keys, *chosen.optional}
         order = [c for c in order if c.split(":")[0] in allowed]
-        for choice in order:
-            if has(choice.split(":")[0]):
-                return choice
+        gone = set(refused()) & set(chosen.optional)
+        # A refused optional key gives way to the setup's own (ElevenLabs refused: Soniox speaks); a refused key the
+        # setup needs is still picked, so its refusal is said where it fails.
+        present = [c for c in order if has(c.split(":")[0])]
+        if usable := [c for c in present if c.split(":")[0] not in gone] or present:
+            return usable[0]
         need = next(c.split(":")[0] for c in order if c.split(":")[0] in chosen.keys)
         raise MissingKey(f"{env}: the setup {chosen.name} needs its {NAMES[need]} key: {missing_key_help(need)}. "
                          "Another setup: pointe setup")
