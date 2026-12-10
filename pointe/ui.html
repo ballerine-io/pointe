@@ -1454,7 +1454,7 @@
             </div>
             <div id="vl-devices"></div>
             <div class="row" style="justify-content:flex-start" id="vl-actions">
-              <button class="go" id="vl-enrolbtn" onclick="enrolVoice()">Enrol my voice</button>
+              <button class="go" id="vl-enrolbtn" onclick="enrolVoice()">Teach my voice</button>
               <button id="vl-deleteall" onclick="deleteVoice()">Delete my voiceprint</button>
             </div>
             <div class="note" id="vl-needcall"></div>
@@ -4801,7 +4801,7 @@
     }));
     text('vl-needcall', !live && !e ? 'Connect a call first: enrolment listens on the call.' : '');
     $('vl-actions').hidden = !!e;
-    text('vl-enrolbtn', v.enrolled ? 'Add this device' : 'Enrol my voice');
+    text('vl-enrolbtn', v.enrolled ? 'Add this device' : 'Teach my voice');
     $('vl-enrolbtn').disabled = !live;
     $('vl-deleteall').hidden = !v.enrolled;
     if (deleting && monoMs() > deleting.until) { deleting = null; $('vl-confirm').textContent = ''; }

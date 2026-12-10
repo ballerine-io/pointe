@@ -339,6 +339,7 @@
     "voiceprint",
     "enrol my voice",
     "enroll my voice",
+    "teach my voice",
     "other voices",
     "someone else approving",
     "other people approve",
@@ -354,7 +355,7 @@
     "Settings (••• at the top) → Voice lock"
    ],
    "page": [
-    "Settings → Voice lock → Enrol my voice"
+    "Settings → Voice lock → Teach my voice"
    ],
    "mac": [
     "Settings (••• at the top, or ⌘,) → Voice lock"
@@ -2230,7 +2231,7 @@
    "settings": {
     "Voice lock": [
      "Cancel",
-     "Enrol my voice",
+     "Teach my voice",
      "Delete my voiceprint",
      "Off",
      "Approvals",

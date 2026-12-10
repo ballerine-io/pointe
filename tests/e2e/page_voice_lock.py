@@ -160,8 +160,8 @@ async def main() -> None:
               levels: [...document.querySelectorAll('#vl-levels button')].map(b => b.disabled),
               help: document.getElementById('vl-levelhelp').textContent}))()""")
             await page.shot("ovl-0-card")
-            check("Settings shows Voice lock: Enrol my voice needs a call, only Off is selectable before enrolment",
-                  before["shown"] and before["enrol"] == "Enrol my voice" and before["disabled"]
+            check("Settings shows Voice lock: Teach my voice needs a call, only Off is selectable before enrolment",
+                  before["shown"] and before["enrol"] == "Teach my voice" and before["disabled"]
                   and "Connect a call first" in before["need"] and before["levels"] == [False, True, True, True]
                   and before["help"] == "Any voice works, as before.", **before)
             check("before enrolment starts, the read-this-line panel is off screen (not just marked hidden)",
@@ -276,7 +276,7 @@ async def main() -> None:
             check("Delete my voiceprint asks once, then removes the file and turns the lock off",
                   "Delete your voiceprint" in asked and len(still) == 1 and bool(gone) and lock()["level"] == "off"
                   and not list((STATE / "voiceprint").glob("*.npz"))
-                  and await page.js("document.getElementById('vl-enrolbtn').textContent") == "Enrol my voice", asked=asked)
+                  and await page.js("document.getElementById('vl-enrolbtn').textContent") == "Teach my voice", asked=asked)
             errors = await page.js("window.__errors")
             check("no page errors", not errors, errors=errors)
             await page.js("endCall()")
