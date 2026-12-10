@@ -341,3 +341,47 @@ def test_the_give_up_lines_are_the_apps():
                  "Press Connect to call again."):
         assert line in page, line
     assert "LINK_GIVE_UP = {here: 30, away: 120}" in page
+
+
+SILENT = """(() => { const dst = call.ctx.createMediaStreamDestination();  // a source that delivers only zeros
+  call.source.disconnect(); call.source = call.ctx.createMediaStreamSource(dst.stream); call.source.connect(call.capture); return true; })()"""
+LOUD = """(() => { call.source.disconnect(); call.source = call.ctx.createMediaStreamSource(call.stream); call.source.connect(call.capture);
+  return true; })()"""
+PROBLEM = "document.getElementById('problem').textContent"
+
+
+def test_a_microphone_that_gives_only_silence_is_said_in_always_on_and_the_line_goes_with_sound():
+    """The apps say a microphone whose every sample is silence (the wrong input, its volume at 0); the page, where most
+    first calls start in Always on, said nothing and showed Listening to a dead microphone."""
+    async def run():
+        stub, browser, page = await _dial("call")
+        try:
+            await until(page, "call.state === 'live'")
+            await page.eval("MIC_FLAT.secs = 1; true")  # the 5 s, shortened for the test
+            await page.eval(SILENT)
+            said = await until(page, f"(t => t.includes('only silence') && t)({PROBLEM})")
+            await page.eval(LOUD)  # the fake device's beeps
+            gone = await until(page, f"!{PROBLEM}.includes('only silence')")
+            return said, gone
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    said, gone = asyncio.run(run())
+    assert said.startswith("The microphone gives only silence") and said.endswith("Check the input and its volume."), said
+    assert gone
+
+
+def test_silence_between_presses_in_push_to_talk_is_not_a_silent_microphone():
+    async def run():
+        stub, browser, page = await _dial("call")
+        stub.status["ptt"]["mode"] = "ptt"
+        try:
+            await until(page, "call.state === 'live' && pttMode()")
+            await page.eval("MIC_FLAT.secs = 1; true")
+            await page.eval(SILENT)
+            await stub.polled(3)  # well past the shortened wait
+            return await page.eval(PROBLEM)
+        finally:
+            await browser.__aexit__(None, None, None)
+            await stub.stop()
+    assert "only silence" not in asyncio.run(run())

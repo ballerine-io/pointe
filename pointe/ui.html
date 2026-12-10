@@ -3075,13 +3075,14 @@
   // that empties the moment the user cuts the bot off.
   const CAPTURE = `
     class Capture extends AudioWorkletProcessor {
-      constructor() { super(); this.step = sampleRate / 16000; this.pos = 0; this.out = []; }
+      constructor() { super(); this.step = sampleRate / 16000; this.pos = 0; this.out = []; this.peak = 0; }
       process(inputs) {
         const x = inputs[0][0]; if (!x) return true;
+        for (let i = 0; i < x.length; i++) this.peak = Math.max(this.peak, Math.abs(x[i]));  // before rounding: -100 dBFS is not 0
         for (; this.pos < x.length; this.pos += this.step) {
           const i = Math.floor(this.pos), f = this.pos - i, v = x[i] + ((x[i + 1] ?? x[i]) - x[i]) * f;
           this.out.push(Math.max(-1, Math.min(1, v)) * 0x7fff);
-          if (this.out.length === 320) { this.port.postMessage(Int16Array.from(this.out)); this.out = []; }
+          if (this.out.length === 320) { this.port.postMessage({pcm: Int16Array.from(this.out), peak: this.peak}); this.out = []; this.peak = 0; }
         }
         this.pos -= x.length; return true;
       }
@@ -3144,6 +3145,8 @@
     micDenied: 'The browser blocked the microphone. Allow it for this page, then press Connect.',
     noMic: 'No microphone found. Plug one in, then press Connect.',
     micFailed: why => `The microphone could not start: ${why}`,
+    // every sample silence for MIC_FLAT.secs while the call listens: the apps' micFlat, the device named when known
+    micFlat: device => `The microphone gives only silence${device ? ` (${device})` : ''}. Check the input and its volume.`,
     busy: 'A call is already up on another page or phone. Hang up there first.',
     elsewhereWhy: 'The call is on the phone or another page. Hang up there to talk here.',
     idleHangup: 'The Mac hung up after 30 minutes of quiet. Press Connect to talk again.',
@@ -3197,7 +3200,10 @@
         await call.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([CAPTURE], {type: 'text/javascript'})));
         if (dial !== call.dial) return;
         const capture = call.capture = new AudioWorkletNode(call.ctx, 'capture');
-        capture.port.onmessage = e => { if (call.ws && call.ws.readyState === 1 && micSends()) { call.ws.send(e.data.buffer); call.sent = (call.sent || 0) + 1; } };
+        capture.port.onmessage = e => {
+          micLevel(e.data.peak);
+          if (call.ws && call.ws.readyState === 1 && micSends()) { call.ws.send(e.data.pcm.buffer); call.sent = (call.sent || 0) + 1; }
+        };
         const sink = call.ctx.createGain(); sink.gain.value = 0;  // a worklet with no path to the speakers may never run
         capture.connect(sink).connect(call.ctx.destination);
         call.player = new AudioWorkletNode(call.ctx, 'player', {outputChannelCount: [1]});
@@ -3564,6 +3570,24 @@
   for (const ev of ['pointerdown', 'keydown'])
     document.addEventListener(ev, () => { if (['suspended', 'interrupted'].includes(call.ctx?.state)) call.ctx.resume().catch(() => {}); }, true);
   const micTracks = () => call.stream ? call.stream.getAudioTracks() : [];
+  // A microphone that delivers only silence (the wrong input, its volume at 0, a dead device) looks like a quiet room:
+  // said once the call has listened MIC_FLAT.secs to nothing above the floor, as the apps' MicWatch. Not muted, and
+  // not in push to talk, where silence between presses is the rule. The line goes with the first sound.
+  const MIC_FLAT = {floor: 0.00001, secs: 5};  // -100 dBFS: a working microphone's own noise is far above it
+  let micLoudAt = 0, micFlatLine = '';
+  function micLevel(peak) {
+    const now = monoMs(), listening = call.state === 'live' && !pttMode() && !muted;
+    if (!listening || peak >= MIC_FLAT.floor) {
+      micLoudAt = now;
+      if (micFlatLine && pageProblem === micFlatLine) { pageProblemUntil = 0; showState(); }
+      micFlatLine = '';
+      return;
+    }
+    if (micFlatLine || now - (micLoudAt || now) < MIC_FLAT.secs * 1000) { micLoudAt = micLoudAt || now; return; }
+    micFlatLine = CONNECT_COPY.micFlat((micTracks()[0] || {}).label || '');
+    pageEvent('the microphone gives only silence');
+    sayProblem(micFlatLine, 3600); showState();
+  }
   // micError: what the permission and the device list say, re-read every 2 s. micStartError: why the last dial could
   // not start the microphone, kept until the next dial (no permission state shows it).
   let micError = '', micStartError = '';
