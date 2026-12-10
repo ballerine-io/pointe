@@ -96,7 +96,7 @@ def test_the_first_invite_says_what_it_unlocks_how_long_where_it_stays_and_skip(
     for words in (COPY["title"], COPY["body"], COPY["how"]):
         assert words in shown
     # two buttons a new user can tell apart, and a quiet way to never be asked (Not now and Skip read as one)
-    assert names == ["Teach my voice", "Not now", "Don't ask again"] and fits
+    assert names == ["Teach my voice", "Not now", "Don’t ask again"] and fits
     assert posts == [{"action": "seen", "kind": "first"}], "seen once, however often the status is drawn"
 
 

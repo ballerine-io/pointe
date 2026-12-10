@@ -53,7 +53,7 @@ def test_the_voice_invite_says_the_same_on_the_page_and_in_the_apps():
     html = (ROOT / "pointe" / "ui_voice_invite.html").read_text()
     block = html[html.index("const INVITE_COPY = {"):]
     page = {k: v.replace("\\'", "'") for k, v in re.findall(r"(\w+): '((?:[^'\\]|\\.)*)'", block[:block.index("};")])}
-    assert page == _app("VoiceInvite.swift", "VoiceInviteCopy") and page["skip"] == "Don't ask again"
+    assert page == _app("VoiceInvite.swift", "VoiceInviteCopy") and page["skip"] == "Don’t ask again"
 
 SHOWN = """(() => ({hint: document.getElementById('connect-hint').textContent, lede: document.getElementById('meet-lede').textContent,
   why: document.getElementById('vl-levelwhy').textContent, whyShown: document.getElementById('vl-levelwhy').offsetHeight > 0}))()"""
