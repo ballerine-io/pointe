@@ -620,7 +620,7 @@ def test_the_hubs_own_address_has_a_cap_of_its_own_not_none(tmp_path):
             relay._per_source["198.51.100.7"] += 1
             assert not relay._admit_source("198.51.100.7")
             admitted = sum(relay._admit_source("198.51.100.8") for _ in range(5000))
-            assert admitted <= relay.limits.new_per_minute
+            assert admitted <= relay.limits.new_per_minute, "a stranger's address keeps its rate"
         finally:
             relay.channels.clear()
             await relay.stop()

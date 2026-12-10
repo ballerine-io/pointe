@@ -334,24 +334,23 @@ class Relay:
 
     def _admit_source(self, address: str) -> bool:
         """A new socket from `address`: within the relay's whole limit, and its address's share. A hub dials back once
-        per client, so the address of a hub registered here gets room for all of them (and four times the rate); not
-        unlimited, since strangers can share it (a carrier NAT, an office)."""
+        per client, at whatever rate strangers make it, so the address of a hub registered here has no rate limit and a
+        socket cap with room for all of them; not unlimited, since strangers can share it (a carrier NAT, an office)."""
         lim = self.limits
         if self.open >= lim.connections:
             return False
-        hub = any(c.address == address for c in self.channels.values())
-        if self._per_source.get(address, 0) >= (lim.clients_per_channel + HUB_SPARE if hub else lim.per_source):
+        if any(c.address == address for c in self.channels.values()):
+            return self._per_source.get(address, 0) < lim.clients_per_channel + HUB_SPARE
+        if self._per_source.get(address, 0) >= lim.per_source:
             return False
         now = self._clock()
-        most = float(lim.new_per_minute * (4 if hub else 1))
-        rate = most / 60.0
-        key = f"hub {address}" if hub else address  # a bucket of its own: not the one it had as a stranger
-        tokens, then = self._buckets.get(key, (most, now))
-        tokens = min(most, tokens + (now - then) * rate)
+        most = float(lim.new_per_minute)
+        tokens, then = self._buckets.get(address, (most, now))
+        tokens = min(most, tokens + (now - then) * most / 60.0)
         if tokens < 1:
-            self._buckets[key] = (tokens, now)
+            self._buckets[address] = (tokens, now)
             return False
-        self._buckets[key] = (tokens - 1, now)
+        self._buckets[address] = (tokens - 1, now)
         if len(self._buckets) > 65536:
             self._forget_quiet()
         return True
