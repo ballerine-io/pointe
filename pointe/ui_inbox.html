@@ -178,8 +178,12 @@
   addEventListener('pagehide', inboxLeft);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { inboxLeft(); return; }
+    const was = inboxSince;
     if (inboxStored()) { inboxSince = inboxStored(); inboxFirst = false; }
-    inboxDoneAt = -Infinity; refresh();  // the list as it was stays until the new answer: never drawn empty meanwhile
+    // The list as it was stays until the new answer, never drawn empty; one asked for another time is not this one: the
+    // section waits for its own answer rather than show what finished before under "Done since <now>".
+    if (inboxSince !== was) inboxDone = null;
+    inboxDoneAt = -Infinity; refresh();
   });
 
   // The page's home while no call is up on it or anywhere, and the Mac answers this page's key.
