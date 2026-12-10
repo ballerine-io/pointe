@@ -264,7 +264,9 @@ class ClaudeCode(Harness):
 
     def transcript_path(self, session) -> str:
         """Claude Code's record of the process wins: the id a hook reported can name a file that never appears (launch
-        mode), and /clear or /resume moves a running session to a new file."""
+        mode), and /clear or /resume moves a running session to a new file. The scan for a moved file reads every
+        project: asked on the event loop (a call's follower), it runs in a thread and this answers with what it knows
+        until the scan is in, so the call's audio never waits on it."""
         home = home_of(session)
         try:
             session_id = json.loads((home / "sessions" / f"{session.pid}.json").read_text()).get("sessionId")
@@ -275,10 +277,18 @@ class ClaudeCode(Harness):
         known = (str(home), session.pid, session_id)
         found, at = self._moved.get(known, (None, 0.0))
         if found is None and time.time() - at >= MISS_RETRY_SECS:
-            hit = next((home / "projects").glob(f"*/{session_id}.jsonl"), None)
-            found = str(hit) if hit else None
-            self._moved[known] = (found, time.time())
+            self._moved[known] = (None, time.time())  # asked: no second scan while this one runs
+            try:
+                asyncio.get_running_loop().run_in_executor(None, self._scan, home, known, session_id)
+            except RuntimeError:  # no loop in this thread (probe's own thread, a command): scan here
+                found = self._scan(home, known, session_id)
         return found or session.transcript
+
+    def _scan(self, home: Path, known: tuple, session_id: str) -> str | None:
+        hit = next((home / "projects").glob(f"*/{session_id}.jsonl"), None)
+        found = str(hit) if hit else None
+        self._moved[known] = (found, time.time())
+        return found
 
     def title(self, session) -> str | None:
         from sessions import session_title
