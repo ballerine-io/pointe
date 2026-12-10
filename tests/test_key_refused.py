@@ -336,8 +336,14 @@ def test_a_key_still_refused_stays_remembered_after_the_check(keyring, monkeypat
 
 
 def test_the_doctor_checks_a_remembered_refusal_again(keyring, monkeypatch, capsys):
+    import socket
+
     doctor, checked = _recheck(keyring, monkeypatch, works=True)
     vendors.note_refused("anthropic")
+    with socket.socket() as free:  # a port nothing listens on: no running Pointe, whatever runs on this machine
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    monkeypatch.setenv("CLAUDE_VOICE_DAEMON_PORT", str(port))
     monkeypatch.setattr(doctor, "running_status", lambda: None)
     for quiet in ("install_lines", "phone_lines", "footprint_lines"):
         monkeypatch.setattr(doctor, quiet, lambda: [])
