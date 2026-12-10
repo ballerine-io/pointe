@@ -369,6 +369,37 @@ def test_a_side_question_goes_to_an_ephemeral_read_only_fork(fake, tmp_path, slo
     assert fork["ephemeral"] is True and fork["sandbox"] == "read-only" and fork["approvalPolicy"] == "never"
 
 
+@pytest.mark.parametrize("summary", [[], [{"type": "agentMessage", "id": "a2", "text": "The fork says hello.",
+                                             "phase": "final_answer"}]])
+def test_a_side_question_reads_the_forks_answer_from_its_items_as_codex_sends_them(fake, tmp_path, summary):
+    """Codex 0.160's source (app-server bespoke_event_handling.rs): turn/completed carries only a summary, the last final
+    answer, since 0.146.0, and an empty `items` before it (0.131 to 0.145) and on a failed turn. Each message comes
+    first as its own item/completed: the answer is read from those, and a commentary line is not the answer."""
+
+    async def scenario():
+        await fake.start()
+        cx = Codex(Connection(fake.path))
+
+        async def answer_later():
+            while not any(m == "turn/start" and p.get("threadId") == "fork1" for m, p in fake.calls):
+                await asyncio.sleep(0.01)
+            for item in ({"type": "agentMessage", "id": "a1", "text": "Looking at the thread.", "phase": "commentary"},
+                         {"type": "agentMessage", "id": "a2", "text": "The fork says hello.", "phase": "final_answer"}):
+                await fake.push("item/completed", {"threadId": "fork1", "turnId": "t", "item": item, "completedAtMs": 1})
+            await fake.push("item/completed", {"threadId": THREAD, "turnId": "u", "completedAtMs": 1, "item": {
+                "type": "agentMessage", "id": "x", "text": "Another thread's words.", "phase": "final_answer"}})
+            await fake.push("turn/completed", {"threadId": "fork1", "turn": {
+                "id": "t", "items": summary, "itemsView": "summary" if summary else "notLoaded", "status": "completed"}})
+
+        asyncio.create_task(answer_later())
+        got = await asyncio.wait_for(cx.side_question(_session(tmp_path), "what changed?"), 10)
+        await cx.link.close()
+        await fake.stop()
+        return got
+
+    assert asyncio.run(scenario()) == "The fork says hello."
+
+
 def test_a_thread_is_found_however_its_folder_is_spelled(tmp_path):
     """From a live run: Codex kept /tmp/mx/harbor, `pointe join` looked for /private/tmp/mx/harbor, and found nothing."""
     import os as _os

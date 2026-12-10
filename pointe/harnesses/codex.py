@@ -684,9 +684,16 @@ class Codex(Harness):
         if not fork_id:
             return None
         done = asyncio.get_running_loop().create_future()
+        said: list[str] = []  # the fork's answers, as each item/completed brings one
 
         async def finished(method, params, _request_id):
-            if method == "turn/completed" and params.get("threadId") == fork_id and not done.done():
+            if params.get("threadId") != fork_id or done.done():
+                return
+            if method == "item/completed":
+                item = params.get("item") or {}
+                if item.get("type") == "agentMessage" and item.get("phase") != "commentary" and str(item.get("text") or "").strip():
+                    said.append(str(item["text"]).strip())
+            elif method == "turn/completed":
                 done.set_result(params.get("turn") or {})
 
         self.link.listeners.append(finished)
@@ -694,8 +701,10 @@ class Codex(Harness):
             await self.link.request("turn/start", {"threadId": fork_id, "input": [{"type": "text", "text":
                                     f"{question}\n\n(Answer from what you already know in this thread. Do not run anything.)"}]})
             turn = await asyncio.wait_for(done, 110)
-            texts = [str(i.get("text") or "") for i in turn.get("items") or [] if i.get("type") == "agentMessage"]
-            return texts[-1].strip() if texts and texts[-1].strip() else None
+            # turn/completed carries the last answer as a summary from Codex 0.146.0, and an empty `items` before it.
+            texts = [str(i.get("text") or "").strip() for i in turn.get("items") or [] if i.get("type") == "agentMessage"]
+            texts = [t for t in texts if t] or said
+            return texts[-1] if texts else None
         finally:
             self.link.listeners.remove(finished)
 
