@@ -1,6 +1,6 @@
 ---
 description: Set Pointe up on this Mac, start to finish, for someone who does not use a terminal
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe setup:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe key:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe apps doctor:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe apps mac:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe apps ios:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/voice-doctor:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/claude-voice-attach:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/install-uv:*), Bash(ls /Applications:*), Bash(sw_vers:*), Bash(mkdir -p ~/.claude-voice), Bash(touch ~/.claude-voice/setup-done)
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe setup:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe key:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe apps doctor:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe apps mac:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe apps ios:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/voice-doctor:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/claude-voice-attach:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/install-uv:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/voice-open --browser), Bash(ls /Applications:*), Bash(sw_vers:*), Bash(mkdir -p ~/.claude-voice), Bash(touch ~/.claude-voice/setup-done)
 ---
 
 Set Pointe up for the user, start to finish: about 5 minutes, free with one Google key. They may not be a developer.
@@ -11,8 +11,10 @@ up in the transcript). Keys go only through the Mac window that `pointe key` ope
 If the arguments say `apps` or `phone`, go straight to that optional extra at the end. Otherwise there are four steps;
 say which one you are on ("Step 2 of 4"). The optional extras come after, and are not steps.
 
-**Step 1 of 4: this Mac.** `sw_vers` (macOS needed). Check Chrome: `ls /Applications ~/Applications 2>/dev/null | grep -i
-"google chrome"`. If Chrome is missing, ask them to install it from google.com/chrome and come back. Then uv, which runs
+**Step 1 of 4: this Mac.** `sw_vers` (macOS needed). Check the browser: `${CLAUDE_PLUGIN_ROOT}/bin/voice-open --browser`
+says where Pointe's page would open, and opens nothing. If it prints `none`, ask them to install Chrome from
+google.com/chrome and come back; `default` (their default browser is Chrome, Brave, Edge, Arc or another Chromium
+browser) and `chrome` are both fine. Then uv, which runs
 Pointe's Python: run `${CLAUDE_PLUGIN_ROOT}/bin/install-uv`. If uv is missing, say first that it installs one pinned version with Astral's
 installer, checked against a known checksum. It also makes `pointe` a command in the terminal (`~/.local/bin/pointe`):
 say so in one line.

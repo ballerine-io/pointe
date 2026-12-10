@@ -58,9 +58,13 @@ def missing(s: setups.Setup) -> list[str]:
 
 
 def chrome() -> bool:
-    if platform.system() != "Darwin":
-        return any(shutil.which(b) for b in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser"))
-    return any((d / "Google Chrome.app").exists() for d in (Path("/Applications"), Path.home() / "Applications"))
+    """A browser the page opens in: Chrome or Chromium, or a default browser that is another Chromium browser (Brave,
+    Edge, Arc). bin/voice-open's own check, so setup never refuses a browser the opener uses, nor accepts one it skips."""
+    try:
+        return subprocess.run([str(BIN / "voice-open"), "--browser"], capture_output=True, text=True,
+                              timeout=30).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def desktop() -> bool:
@@ -102,10 +106,11 @@ def first_setup(no_open: bool) -> int:
     mac = platform.system() == "Darwin"
     say(f"Step 1 of 4: this {'Mac' if mac else 'machine'}.")
     if mac and not chrome():
-        say("Pointe's page needs Google Chrome. Install it from google.com/chrome, then run pointe setup again.")
+        say("Pointe's page needs Google Chrome, or another Chromium browser (Brave, Edge, Arc) as the default browser. "
+            "Install Chrome from google.com/chrome, then run pointe setup again.")
         return 1
     if mac:
-        say("ok       macOS, Chrome")
+        say("ok       macOS, a Chromium browser for the page")
     elif chrome() and desktop():
         say("ok       Linux, Chrome (a hub: docs/linux.md)")
     else:
