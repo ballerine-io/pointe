@@ -379,3 +379,31 @@ def test_a_chosen_setup_leads_the_list_not_the_recommended_one(d, monkeypatch, t
     monkeypatch.setattr(d, "_keys_cache", None)
     got = d._keys_status()
     assert got["setups"][0]["id"] == "soniox-openai" and got["recommended"] == "two"
+
+
+# ---------- a text model out of quota hands over to the next one with a working key ----------
+
+def test_the_quota_stand_in_passes_over_a_refused_key(keyring, monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "synthetic-gemini")
+    assert vendors._stand_in("gemini:gemini-3.5-flash-lite") == "anthropic:claude-haiku-5-5"
+    vendors.note_refused("anthropic")
+    assert vendors._stand_in("gemini:gemini-3.5-flash-lite") == "openai:gpt-5.6-luna"
+
+
+def test_a_vendor_out_of_quota_is_skipped_for_ten_minutes_then_asked_again(keyring, monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "synthetic-gemini")
+    asked = []
+
+    def answering(vendor):
+        async def text(model, *_a):
+            asked.append(vendor)
+            return vendor
+        return text
+
+    for vendor in ("gemini", "anthropic", "openai"):
+        monkeypatch.setitem(vendors._TEXT, vendor, answering(vendor))
+    monkeypatch.setitem(vendors._EXHAUSTED, "gemini", vendors.time.time())
+    assert asyncio.run(vendors.text("gemini:gemini-3.5-flash-lite", "ok?")) == "anthropic"
+    monkeypatch.setitem(vendors._EXHAUSTED, "gemini", vendors.time.time() - vendors.EXHAUSTED_SECS - 1)
+    assert asyncio.run(vendors.text("gemini:gemini-3.5-flash-lite", "ok?")) == "gemini"
+    assert asked == ["anthropic", "gemini"]

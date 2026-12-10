@@ -8,6 +8,7 @@ import asyncio
 import json
 import sys
 import time
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -468,3 +469,56 @@ def test_an_empty_press_through_the_call_sets_its_outcome_on_the_status(d, monke
     asyncio.run(go())
     last = d.state.ptt.status("ptt")["last"]
     assert last["sent"] is False and last["why"] == want and last["bytes"] == 3 * 640
+
+
+def _a_press_with_sound_and_no_words(d, monkeypatch, trouble):
+    """A press that heard sound and got no words back, with `trouble` happening to the ears before it is sent."""
+    gate, _, _ = _gate(d, monkeypatch, stt=object())
+    ears = d.SonioxEars()
+
+    async def go():
+        await _feed(d, gate, phone.PttFrame(open=True))
+        for _ in range(3):
+            await _feed(d, gate, _audio(d))
+        await trouble()
+        await _feed(d, gate, phone.PttFrame(open=False))
+        await gate.tick(time.time() + ptt.TAIL_SECS + ptt.LINK_SLACK_SECS + 0.05)
+        await d.SonioxEars._send_press(ears, "finalized")
+    asyncio.run(go())
+    return d.state.ptt.status("ptt")["last"]
+
+
+def test_ears_that_error_during_a_press_make_its_outcome_ears_reconnecting(d, monkeypatch):
+    """The call's pipeline error handler marks the press: without it the outcome was "nothing heard: hold, speak, then
+    let go", which blames the person for words the ears lost."""
+    from pipecat.services.stt_service import STTService
+
+    class Ears(STTService):
+        is_usable = True  # still reconnecting: no loss to say yet
+
+        async def run_stt(self, audio):
+            yield None
+
+    async def error():
+        await d._on_pipeline_error(SimpleNamespace(processor=Ears.__new__(Ears)))
+    assert _a_press_with_sound_and_no_words(d, monkeypatch, error)["why"] == "ears_reconnecting"
+
+
+def test_ears_lost_when_the_press_is_sent_make_its_outcome_ears_reconnecting(d, monkeypatch):
+    async def lost():
+        d.state.lost = {"vendor": "soniox", "ears": True, "kind": "lost", "line": "I can't hear you"}
+    assert _a_press_with_sound_and_no_words(d, monkeypatch, lost)["why"] == "ears_reconnecting"
+
+
+def test_a_voice_that_errors_during_a_press_is_not_the_ears(d, monkeypatch):
+    from pipecat.services.tts_service import TTSService
+
+    class Voice(TTSService):
+        is_usable = True
+
+        async def run_tts(self, text, context_id=None):
+            yield None
+
+    async def error():
+        await d._on_pipeline_error(SimpleNamespace(processor=Voice.__new__(Voice)))
+    assert _a_press_with_sound_and_no_words(d, monkeypatch, error)["why"] == "nothing_heard"

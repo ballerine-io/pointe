@@ -14891,11 +14891,7 @@ async def run_call(transport) -> None:
 
     @voice.event_handler("on_pipeline_error")
     async def on_pipeline_error(_worker, frame):
-        from pipecat.services.stt_service import STTService
-
-        if isinstance(frame.processor, STTService):
-            state.ptt.ears_trouble()  # a press under way may lose its words: its outcome says why
-        await _service_lost(frame.processor)
+        await _on_pipeline_error(frame)
     runner = WorkerRunner(handle_sigint=False)  # uvicorn owns Ctrl-C
     await runner.add_workers(voice)
     if state.call_link is not None:
@@ -14942,6 +14938,14 @@ LOST_SETTLE_SECS = 0.5  # the error that names the cause is logged around the "c
 REVIVE_WAITS = (2.0, 4.0, 8.0, 15.0, 30.0)  # seconds between tries to bring a service back; then every 30 s
 REVIVE_SETTLE_SECS = 3.0  # a reconnect that holds this long is back; one that fails gives up again within it
 _lost_waiting: list = []  # services that gave up while another loss held state.lost
+
+
+async def _on_pipeline_error(frame) -> None:
+    from pipecat.services.stt_service import STTService
+
+    if isinstance(frame.processor, STTService):
+        state.ptt.ears_trouble()  # a press under way may lose its words: its outcome says why
+    await _service_lost(frame.processor)
 
 
 async def _service_lost(processor) -> None:
