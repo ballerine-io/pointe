@@ -63,12 +63,12 @@
   }
   async function openDictionary() {
     $('dict-err').textContent = '';
-    try { dictShow(await dictCall('GET')); } catch (e) { $('dict-err').textContent = e.message; }
+    try { dictShow(await dictCall('GET')); } catch (e) { $('dict-err').textContent = plain(e); }
     openSheet('dictsheet', 'dict-new');
   }
   async function dictDo(method, body, query) {
     $('dict-err').textContent = '';
-    try { dictShow(await dictCall(method, body, query)); return true; } catch (e) { $('dict-err').textContent = e.message; return false; }
+    try { dictShow(await dictCall(method, body, query)); return true; } catch (e) { $('dict-err').textContent = plain(e); return false; }
   }
   function dictShow(p) {
     dict.page = p;
@@ -121,9 +121,9 @@
     if (term && await dictDo('POST', {action: 'add', term})) $('dict-new').value = '';
   }
   async function dictLearn(box) {
-    const r = await fetch('/voice/prefs', {method: 'POST', headers: {'content-type': 'application/json'},
-                                          body: JSON.stringify({'dictionary.learn': box.checked})});
-    if (!r.ok) { box.checked = !box.checked; $('dict-err').textContent = 'Not saved'; return; }
+    $('dict-err').textContent = '';
+    const r = await postSafe('/voice/prefs', {'dictionary.learn': box.checked});
+    if (!r.ok) { box.checked = !box.checked; $('dict-err').textContent = r.status ? r.detail || 'Not saved' : NOT_REACHED; return; }
     dictDo('GET');
   }
   // The toast: each term learned in this call is shown once, from the status the page polls anyway.
@@ -145,7 +145,9 @@
   async function dictUndo() {
     const terms = dict.toast || [];
     $('dicttoast').classList.remove('on');
-    for (const term of terms) await dictCall('DELETE', null, {term}).catch(() => {});
+    for (const term of terms) {
+      try { await dictCall('DELETE', null, {term}); } catch (e) { sayProblem(plain(e)); break; }
+    }
     if ($('dictsheet').classList.contains('open')) dictDo('GET');
   }
 </script>

@@ -187,3 +187,28 @@ def test_a_switch_that_never_reached_the_mac_says_so_and_one_that_did_is_dialled
     offline, unreached, calls = _run(script)
     assert offline.startswith("The Mac did not answer, so nothing changed."), offline
     assert unreached == [] and len(calls) == 1, (unreached, calls)
+
+
+DICT = """(() => ({err: document.getElementById('dict-err').textContent, learn: document.getElementById('dict-learn').checked,
+  problem: document.getElementById('problem').textContent, rejections: window.__rejections}))()"""
+
+
+def test_the_dictionary_says_a_mac_that_did_not_answer_in_words_and_never_swallows_it():
+    """The dictionary sheet showed the browser's "Failed to fetch", the Learn switch threw where nobody saw it, and Undo
+    on the Learned toast dropped a failure without a word."""
+    async def script(stub, page):
+        await page.eval("window.__rejections = 0; addEventListener('unhandledrejection', () => window.__rejections++); true")
+        await _offline(page, True)
+        await page.eval("openDictionary(); true")
+        opened = await until(page, f"(d => d.err && d)({DICT})")
+        await page.eval("const b = document.getElementById('dict-learn'); b.checked = true; dictLearn(b); true")
+        learned = await until(page, f"(d => !d.learn && d.err.includes('did not answer') && d)({DICT})")
+        await page.eval("closeSheet('dictsheet'); dict.toast = ['Acme']; dictUndo(); true")
+        undone = await until(page, f"(d => d.problem && d)({DICT})")
+        await _offline(page, False)
+        return opened, learned, undone
+    opened, learned, undone = _run(script)
+    reached = "The Mac did not answer, so nothing changed."
+    assert opened["err"].startswith(reached) and opened["rejections"] == 0, opened
+    assert learned["err"].startswith(reached) and learned["rejections"] == 0, learned
+    assert undone["problem"].startswith(reached) and undone["rejections"] == 0, undone
