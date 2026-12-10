@@ -794,6 +794,9 @@
    "headers": {},
    "body": {},
    "body_keys": {
+    "during_call": {
+     "required": false
+    },
     "vendor": {
      "required": false
     }
@@ -1728,6 +1731,9 @@
    "headers": {},
    "body": {},
    "body_keys": {
+    "during_call": {
+     "required": false
+    },
     "id": {
      "required": false
     }

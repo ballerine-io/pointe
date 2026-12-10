@@ -13846,9 +13846,22 @@ async def add_key(request: Request):
     if sys.platform != "darwin":  # no key window off a Mac: the terminal asks, with hidden typing (keys.py)
         raise HTTPException(status_code=409, detail=f"In a terminal on this machine: pointe key {vendor}. It asks for "
                                                     "the key with hidden typing and saves it in your login keyring.")
-    _run_on_the_mac([str(POINTE_CLI), "key", vendor, "--during-call"])  # pressed on this Mac: the person asked
+    _run_on_the_mac([str(POINTE_CLI), "key", vendor, *_during_call(body)])
     logger.info(f"key window opened for {vendor}")
     return {"ok": True}
+
+
+def _during_call(body) -> list[str]:
+    """["--during-call"] when the page said the person agreed to end the live call (it asks first); [] with no call.
+    A live call the person did not agree to end is refused here, in the CLI's words, before anything runs."""
+    if isinstance(body, dict) and body.get("during_call") is True:
+        return ["--during-call"]
+    if state.conn is not None:
+        import keys  # the CLI's guard: one sentence for a live call, wherever the restart was asked
+
+        call = keys.call_words(_surface(), REGISTRY.active.name if REGISTRY.active else None)
+        raise HTTPException(status_code=409, detail=keys.during_call_line(call))
+    return []
 
 
 def _setup_refused(chosen: str) -> str | None:
@@ -13879,13 +13892,14 @@ async def use_setup(request: Request):
     chosen = body.get("id") if isinstance(body, dict) else None
     if chosen not in setups.BY_ID:
         raise HTTPException(status_code=400, detail=f"id must be one of {', '.join(setups.BY_ID)}")
+    during = _during_call(body)
     if why := await asyncio.to_thread(_setup_refused, chosen):
         logger.info(f"setup {chosen} refused on the page: {why}")
         raise HTTPException(status_code=409, detail=why)
     if setups.BY_ID[chosen].local:  # `pointe local` writes these, and downloads their models first
-        _run_on_the_mac([str(POINTE_CLI), "setup", chosen], [str(POINTE_CLI), "restart", "--during-call"])
+        _run_on_the_mac([str(POINTE_CLI), "setup", chosen], [str(POINTE_CLI), "restart", *during])
     else:  # one command: a restart that is refused puts the setup before back, so config.json and Pointe agree
-        _run_on_the_mac([str(POINTE_CLI), "setup", chosen, "--restart", "--during-call"])
+        _run_on_the_mac([str(POINTE_CLI), "setup", chosen, "--restart", *during])
     logger.info(f"setup {chosen} chosen on the page")
     return {"ok": True}
 
