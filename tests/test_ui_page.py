@@ -507,3 +507,9 @@ def test_beside_the_phone_code_the_page_shows_the_certificate_the_iphone_confirm
     qr = PAGE[PAGE.index('<div id="ph-qr"'):PAGE.index('id="ph-actions"')]
     assert 'id="ph-fp"' in qr
 
+
+def test_voice_lock_teaches_a_voice_with_the_invites_verb():
+    """The first call's invite says "Teach my voice"; Settings said "Enrol my voice" for the same act, under "Voice lock"."""
+    page = (ROOT / "pointe" / "ui.html").read_text()
+    assert "Enrol my voice" not in page and 'onclick="enrolVoice()">Teach my voice</button>' in page
+    assert "'Add this device' : 'Teach my voice'" in page
