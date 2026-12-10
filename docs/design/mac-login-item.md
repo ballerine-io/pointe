@@ -81,7 +81,8 @@ and be restarted every 30 s.
 
 ## Logs
 
-- The daemon's own log: `~/.claude-voice/daemon.log`, as before (each start writes it anew).
+- The daemon's own log: `~/.claude-voice/daemon.log`, as before (each start writes it anew, and keeps the run before
+  as `daemon.log.1`).
 - `serve`'s lines (when it started, waited, took over, why it ended): `~/.claude-voice/keep-running.log`, moved to
   `keep-running.log.1` past 256 KB. launchd keeps no output of its own here, as the plist cannot name a path in the
   home folder.

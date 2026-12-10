@@ -183,7 +183,8 @@ rm -f "$STATE/no-voice"  # a stale Add a voice from the last run: the daemon wri
 # Keys are read by the daemon itself (vendors.py): only those its setup needs, from the environment or the Keychain.
 # Detached so it outlives whichever session started it.
 umask 077  # daemon.log holds session content
-rm -f "$STATE/daemon.log"
+# The last run's log is kept beside the new one: after a crash, it is the evidence, and this start is often the fix.
+mv -f "$STATE/daemon.log" "$STATE/daemon.log.1" 2>/dev/null && chmod 600 "$STATE/daemon.log.1" || true
 # Not the starting session's Claude identity: the daemon serves sessions of several accounts and harnesses, each with
 # its own config dir, sent at registration.
 UNSET=(-u CLAUDE_CONFIG_DIR -u CLAUDECODE -u CLAUDE_PID)
