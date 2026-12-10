@@ -160,8 +160,8 @@ resolves the dependencies again instead of installing the hashes in `uv.lock`.
 ## Which keys
 
 **What do I need?** Any one of these is enough to start: (a) one Gemini key (free tier; about $0.70 to $0.95 a busy
-hour with billing on), (b) one OpenAI key (about $0.95 a busy hour), (c) Soniox + Anthropic API keys (about $1.20).
-Fastest and most accurate voice: Anthropic + Soniox + ElevenLabs (+ Gemini for the checker), about $1 a busy hour.
+hour with billing on), (b) one OpenAI key (about $0.95 a busy hour), (c) Soniox + Anthropic API keys (about $1.20),
+(d) Soniox + OpenAI API keys (about $0.99 to $1.99). Fastest and most accurate voice: Anthropic + Soniox + ElevenLabs (+ Gemini for the checker), about $1 a busy hour.
 
 Why its own keys? Pointe runs its own models next to Claude Code: the brain, the reader and the checker, the ears and
 the voice. Your Claude subscription (Pro or Max) runs Claude Code, but has no interface other apps can use, so

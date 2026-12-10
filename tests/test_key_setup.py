@@ -559,3 +559,12 @@ def test_the_key_check_never_follows_a_redirect_with_the_key(keys, monkeypatch):
             s.server_close()
     assert not seen, f"the key followed the redirect: {seen}"
     assert ok is None and "302" in said
+
+
+def test_what_you_need_names_soniox_with_an_openai_brain():
+    """The Soniox and OpenAI setup runs on two keys of its own, with no Anthropic key, and "What do I need?" left it out:
+    a person with those two keys read that they lacked one."""
+    import setups
+
+    assert set(setups.BY_ID["soniox-openai"].keys) == {"soniox", "openai"}
+    assert "Soniox + OpenAI API keys" in vendors.WHAT_YOU_NEED

@@ -478,7 +478,7 @@ ROLE_ORDERS = {"brain": BRAIN_ORDER, "reader": READER_ORDER, "checker": CHECKER_
 START_KEYS = (("gemini",), ("openai",), ("soniox", "anthropic"))
 WHAT_YOU_NEED = ("Any one of these is enough to start: (a) one Gemini key (free tier; about $0.70 to $0.95 a busy hour "
                  "with billing on), (b) one OpenAI key (about $0.95 a busy hour), (c) Soniox + Anthropic API keys (about "
-                 "$1.20). Fastest and most accurate voice: Anthropic + Soniox + ElevenLabs (+ Gemini for the checker), "
+                 "$1.20), (d) Soniox + OpenAI API keys (about $0.99 to $1.99). Fastest and most accurate voice: Anthropic + Soniox + ElevenLabs (+ Gemini for the checker), "
                  "about $1 a busy hour.")
 # Pointe calls the vendors' APIs with its own key: a Claude.ai login is not one (key() reads ANTHROPIC_API_KEY only).
 WHY_KEYS = setups.WHY_KEYS
