@@ -59,6 +59,8 @@
       return {ok: r.ok, status: r.status, data, detail: r.ok ? '' : String(data.detail || '')};
     } catch (e) { return {ok: false, status: 0, data: {}, detail: ''}; }
   }
+  // A refusal says the Mac's reason; with none, that it answered and refused, never that it did not answer.
+  const hoWhy = r => r.status ? r.detail || `Not done: the Mac said ${r.status}.` : NOT_REACHED;
   async function hoFetch() {
     hoAt = monoMs();
     const got = await hoGet('/voice/handoffs');
@@ -195,7 +197,7 @@
     hoBusy.delete('relay');
     if (r.ok) { hoOpen = null; sayProblem(r.data.say || 'Sent.', 8, true); }
     else o.note = r.status === 409 && r.detail.startsWith('That reply changed') ? HANDOFFS_COPY.changed
-                  : (r.detail || NOT_REACHED);
+                  : hoWhy(r);
     hoRedraw();
   }
 
@@ -222,7 +224,7 @@
     const r = yes ? await hoPost('/voice/handoffs/confirm', {id: p.id, code: hoCodes[p.id] || ''})
                   : await hoPost('/voice/handoffs/drop', {id: p.id});
     hoBusy.delete(p.id);
-    hoNote = r.ok ? null : {id: p.id, text: r.detail || NOT_REACHED};
+    hoNote = r.ok ? null : {id: p.id, text: hoWhy(r)};
     if (r.ok && yes && r.data.say) sayProblem(r.data.say, 8, true);
     hoFetch();
   }
@@ -241,14 +243,14 @@
     hoBusy.add('arm:' + id); hoRedraw();
     const r = await hoPost('/voice/handoffs/tell', {id});
     hoBusy.delete('arm:' + id);
-    if (r.ok) sayProblem(r.data.say, 8, true); else sayProblem(r.detail || NOT_REACHED);
+    if (r.ok) sayProblem(r.data.say, 8, true); else sayProblem(hoWhy(r));
     hoFetch();
   }
   async function hoStop(h) {
     hoBusy.add(h.id); hoRedraw();
     const r = await hoPost('/voice/handoffs/cancel', {id: h.id});
     hoBusy.delete(h.id);
-    if (!r.ok) sayProblem(r.detail || NOT_REACHED);
+    if (!r.ok) sayProblem(hoWhy(r));
     hoFetch();
   }
 

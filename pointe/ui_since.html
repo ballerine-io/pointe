@@ -28,7 +28,7 @@
 
   async function sinceClose(id, close) {
     const r = await postSafe('/voice/since/loops', {id, close});
-    if (r.ok) sinceFetch();
+    if (r.ok) sinceFetch(); else sayProblem(r.status ? r.detail || `Not done: the Mac said ${r.status}.` : NOT_REACHED);
   }
 
   // A record's words can be Hebrew and English in one row: each value is isolated (<bdi>) and the row picks its own

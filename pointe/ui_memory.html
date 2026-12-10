@@ -144,12 +144,18 @@
       mem.left = hist.left || [];
       mem.codes = view.waiting && view.waiting.length ? await memCall('/codes').catch(() => ({})) : {};
       memShow(view);
-    } catch (e) { $('mem-err').textContent = e.message; }
+    } catch (e) { $('mem-err').textContent = plain(e); }
+  }
+  async function memTurnOn() {
+    $('mem-err').textContent = '';
+    const r = await postSafe('/voice/prefs', {'memory.on': true});
+    if (!r.ok) { $('mem-err').textContent = r.status ? r.detail || 'Not saved' : NOT_REACHED; return; }
+    memLoad();
   }
   async function memDo(path, body, after) {
     $('mem-err').textContent = '';
     try { const got = await memCall(path, body); if (after) after(got); await memLoad(); return got; }
-    catch (e) { $('mem-err').textContent = e.message; return null; }
+    catch (e) { $('mem-err').textContent = plain(e); return null; }
   }
 
   function memWhen(at) {  // "6 Dec", or "today 14:02"
@@ -236,8 +242,7 @@
     }
     if (!v.on) {
       cards.push(card('', el('div', '', 'Memory is off. Lines are not kept, and none is sent to a model.'),
-        row(btn('Turn memory on', async () => { await fetch('/voice/prefs', {method: 'POST', headers: {'content-type': 'application/json'},
-                                                                          body: JSON.stringify({'memory.on': true})}); memLoad(); }, true))));
+        row(btn('Turn memory on', memTurnOn, true))));
       return cards;
     }
     if (v.paused) cards.push(card('', el('div', '', v.paused === 'call'
