@@ -346,6 +346,16 @@ def test_no_script_sends_the_token_to_a_proxy(answering, proxy, name):
     assert proxy.seen == [] and any(r["auth"] for r in daemon.requests), (proxy.seen, daemon.requests)
 
 
+def test_doctor_reads_the_running_status_without_a_proxy(answering, proxy, monkeypatch):
+    import doctor
+
+    daemon = answering(200, json.dumps({"version": "0.12.6", "connected": False}))
+    for name, value in {**daemon.env, **proxy.env()}.items():
+        monkeypatch.setenv(name, value)
+    assert doctor.running_status() == {"version": "0.12.6", "connected": False}
+    assert proxy.seen == []
+
+
 def test_every_curl_to_this_machine_bypasses_a_proxy():
     """The scripts that do not go through bin/voice-ask (health checks while starting, the hook's) do the same."""
     for script in sorted(BIN.iterdir()):

@@ -272,7 +272,7 @@ def running_status() -> dict | None:
         token = (state_dir() / "token").read_text().strip()
         request = urllib.request.Request(f"http://127.0.0.1:{port}/voice/status", headers={
             "Authorization": f"Bearer {token}", skew.HEADER: skew.header("cli", skew.version())})
-        got = json.loads(urllib.request.urlopen(request, timeout=3).read())
+        got = json.loads(skew.local_open(request, timeout=3).read())  # never through a proxy: the request holds the token
     except urllib.error.HTTPError as e:  # a Pointe of another version says so (skew.py): doctor repeats its sentence
         return {"problem": skew.sentence(e.code, e.read(1 << 16), port)} if e.code == skew.STATUS else None
     except (OSError, ValueError):
