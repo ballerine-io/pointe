@@ -300,9 +300,13 @@ def live_call() -> str | None:
     status = doctor.running_status()
     if not isinstance(status, dict) or not status.get("connected") or status.get("node"):
         return None  # a node's "connected" is its hub's call, which a node's restart does not end
-    where = CALL_FROM.get(str(status.get("call_from") or ""))
-    on = status.get("active")
-    return "A call" + (f" from {where}" if where else "") + " is live" + (f", on {on}" if on else "")
+    return call_words(status.get("call_from"), status.get("active"))
+
+
+def call_words(call_from, active) -> str:
+    """"A call from the iPhone is live, on lantern": the CLI's guard and the daemon's routes say a live call alike."""
+    where = CALL_FROM.get(str(call_from or ""))
+    return "A call" + (f" from {where}" if where else "") + " is live" + (f", on {active}" if active else "")
 
 
 def during_call_line(call: str) -> str:

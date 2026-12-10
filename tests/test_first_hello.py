@@ -167,14 +167,14 @@ def test_add_a_key_from_the_page_runs_pointe_key_on_the_mac(d, client, monkeypat
     c, ran = client
     monkeypatch.setattr(d.sys, "platform", "darwin")  # on Linux the page names the command instead: test_linux_keys.py
     assert c.post("/voice/key", json={"vendor": "gemini"}).json() == {"ok": True}
-    assert ran == [([str(d.POINTE_CLI), "key", "gemini", "--during-call"],)]  # pressed on this Mac: the person asked
+    assert ran == [([str(d.POINTE_CLI), "key", "gemini"],)]  # no call: nothing to end (tests/test_restart_during_call.py)
     assert c.post("/voice/key", json={"vendor": "nope"}).status_code == 400
 
 
 def test_use_a_setup_from_the_page_switches_and_restarts(d, client):
     c, ran = client
     assert c.post("/voice/setup", json={"id": "two"}).json() == {"ok": True}
-    assert ran == [([str(d.POINTE_CLI), "setup", "two", "--restart", "--during-call"],)]  # one command; pressed on this Mac
+    assert ran == [([str(d.POINTE_CLI), "setup", "two", "--restart"],)]  # one command; no call to end
     assert c.post("/voice/setup", json={"id": "best"}).status_code == 400
 
 

@@ -134,3 +134,45 @@ def test_a_node_is_restarted_while_its_hubs_call_is_up(daemon_answers, stops):
     assert keys.live_call() is None
     assert keys.restart()
     assert [Path(argv[0]).name for argv in stops] == ["voice-daemon", "voice-daemon"]
+
+
+# ---------- the page's Add key and Use this setup: they end a live call only when the person said yes ----------
+
+@pytest.fixture
+def page(d, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    ran = []
+    monkeypatch.setattr(d, "_run_on_the_mac", lambda *commands: ran.append(commands))
+    monkeypatch.setattr(d.vendors, "saved", lambda vendor: True)
+    monkeypatch.setattr(d.sys, "platform", "darwin")
+    return TestClient(d.app, base_url="http://127.0.0.1:7860", cookies={"pointe_local": d.PAGE_KEY}), ran
+
+
+def _on_a_call(d, monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(d.state, "conn", SimpleNamespace())
+    monkeypatch.setattr(d.state, "phone_socket", object())  # the call is the iPhone's
+
+
+@pytest.mark.parametrize("path, body", [("/voice/key", {"vendor": "gemini"}), ("/voice/setup", {"id": "two"})])
+def test_a_page_change_during_a_call_the_person_did_not_confirm_is_refused_with_the_call(d, page, monkeypatch, path, body):
+    c, ran = page
+    _on_a_call(d, monkeypatch)
+    got = c.post(path, json=body)
+    assert got.status_code == 409 and ran == []
+    assert got.json()["detail"].startswith("A call from the iPhone is live") and "--during-call" in got.json()["detail"]
+
+
+@pytest.mark.parametrize("path, body, command", [
+    ("/voice/key", {"vendor": "gemini"}, ["key", "gemini"]),
+    ("/voice/setup", {"id": "two"}, ["setup", "two", "--restart"]),
+])
+def test_a_page_change_ends_a_call_only_when_told_during_call(d, page, monkeypatch, path, body, command):
+    c, ran = page
+    assert c.post(path, json=body).json() == {"ok": True}  # no call: nothing to end, and nothing said may end one
+    assert ran[-1] == ([str(d.POINTE_CLI), *command],)
+    _on_a_call(d, monkeypatch)
+    assert c.post(path, json={**body, "during_call": True}).json() == {"ok": True}
+    assert ran[-1] == ([str(d.POINTE_CLI), *command, "--during-call"],)

@@ -71,4 +71,4 @@ def test_the_page_switch_restarts_through_the_setup_command_so_a_refusal_restore
     c, ran = client
     _saved(d, monkeypatch, "openai")
     c.post("/voice/setup", json={"id": "openai"})
-    assert ran == [([str(d.POINTE_CLI), "setup", "openai", "--restart", "--during-call"],)]
+    assert ran == [([str(d.POINTE_CLI), "setup", "openai", "--restart"],)]
