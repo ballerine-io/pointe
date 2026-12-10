@@ -18,7 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "pointe" / "ui.html").read_text()
-from page_rig import CHROME  # noqa: E402
+from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
 
 # Every id the page tests (tests/e2e/page_*.py) and the iPhone parity tests look up. Renaming one breaks them silently
 # until the e2e runs; here it fails at once.
@@ -170,7 +170,7 @@ def test_enrol_panel_is_off_screen_until_enrolment_starts():
                            pct: document.getElementById('vl-pct').textContent};
         return {idle, enrolling};
     })()"""))
-    assert got["idle"] == {"panel": False, "actions": True, "button": True, "need": "Connect a call first: enrolment listens on the call.", "section": True}
+    assert got["idle"] == {"panel": False, "actions": True, "button": True, "need": "Connect a call first: teaching listens on the call.", "section": True}
     assert got["enrolling"] == {"panel": True, "actions": False, "line": "Read me", "pct": "50%"}
 
 
@@ -187,7 +187,7 @@ def test_settings_reopens_at_the_top_with_the_first_section_marked():
         return {jumped, reopened: {top: document.getElementById('set-panel').scrollTop, marked: marked()}};
     })()"""))
     assert got["jumped"]["top"] > 0 and got["jumped"]["marked"] == "phone"
-    assert got["reopened"] == {"top": 0, "marked": "g-mic"}
+    assert got["reopened"] == {"top": 0, "marked": "voicelock"}
 
 
 @pytest.mark.skipif(sys.platform == "linux", reason="headless Chrome on Linux lists no microphone")
@@ -513,3 +513,44 @@ def test_voice_lock_teaches_a_voice_with_the_invites_verb():
     page = (ROOT / "pointe" / "ui.html").read_text()
     assert "Enrol my voice" not in page and 'onclick="enrolVoice()">Teach my voice</button>' in page
     assert "'Add this device' : 'Teach my voice'" in page
+
+
+SAID = """(() => { const out = [];
+  for (const e of document.querySelectorAll('body *')) {
+    if (e.closest('script, style, [hidden]') || !e.getClientRects().length) continue;
+    for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent.trim()) out.push(n.textContent.trim());
+    for (const a of ['aria-label', 'title', 'placeholder']) if (e.getAttribute(a)) out.push(e.getAttribute(a));
+  }
+  return out.filter(t => /enrol/i.test(t)); })()"""
+
+
+@needs_chrome
+def test_voice_lock_says_teach_never_enrol_in_anything_a_person_reads():
+    """The button said "Teach my voice" while the rest of Voice lock still said enrol: "Enrol your voice to use the
+    other levels.", "enrolment listens on the call", "Enrolled on:", the progress bar's "Enrolment" and the approval
+    card's "re-enrol". The API keeps its names (action enrol, voice_lock.enrolled)."""
+    async def run():
+        stub = await StubMac().start()
+        stub.status = fixture(sessions=3, approval=True)
+        found = []
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await until(page, "!!status")
+                await page.eval("openSettings().then(() => settingsJump('voicelock')); true")
+                await until(page, "!document.getElementById('voicelock').hidden && !!document.getElementById('vl-needcall').textContent")
+                found += await page.eval(SAID)
+                stub.status = fixture(sessions=3, approval=True, connected=True)
+                stub.status["voice_lock"].update(enrolled=True, level="approvals", unsure_streak=3, devices=[{"device": "Studio Mic"}],
+                                                 enrolling={"device": "Studio Mic", "progress": 0.5, "line": 0, "text": "Read me",
+                                                            "seconds": 4, "segments": 2, "rejected": 0, "last_reason": None})
+                await page.eval("call.state = 'live'; true")
+                await until(page, "!document.getElementById('vl-enrol').hidden && document.getElementById('vl-devices').textContent.includes('Studio Mic')")
+                found += await page.eval(SAID)
+                await page.eval("closeSheet('settingssheet'); true")
+                await until(page, "!!document.querySelector('#attention .ask')")
+                found += await page.eval(SAID)
+                return found
+        finally:
+            await stub.stop()
+    assert asyncio.run(run()) == []

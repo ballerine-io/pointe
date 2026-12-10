@@ -1446,7 +1446,7 @@
             <div id="vl-enrol" hidden>
               <div class="help">Read this line aloud</div>
               <div class="line" id="vl-line" lang="und"></div>
-              <div class="bar" role="progressbar" aria-label="Enrolment" aria-valuemin="0" aria-valuemax="100" id="vl-bar"><i id="vl-fill" style="width:0"></i></div>
+              <div class="bar" role="progressbar" aria-label="Your voice" aria-valuemin="0" aria-valuemax="100" id="vl-bar"><i id="vl-fill" style="width:0"></i></div>
               <div class="help" id="vl-pct"></div>
               <div class="note" id="vl-why" role="status"></div>
               <div class="note" id="vl-model"></div>
@@ -3129,7 +3129,7 @@
     }
     b.append(row);
     const lock = s.voice_lock;
-    if (lock && lock.level !== 'off' && lock.unsure_streak >= 3) b.append(el('div', 'need', 'Tap to approve, or re-enrol.'));
+    if (lock && lock.level !== 'off' && lock.unsure_streak >= 3) b.append(el('div', 'need', 'Tap to approve, or teach it again.'));
     if (more > 0) b.append(el('div', 'more', `${more} more waiting`));
     return b;
   }
@@ -4732,7 +4732,7 @@
   };
   const LEVEL_ORDER = ['off', 'approvals', 'commands', 'everything'];
   // Shared with the app (VoiceLockCopy in VoiceLock.swift; tests/test_copy_parity.py).
-  const LOCK_COPY = {needsVoice: 'Enrol your voice to use the other levels.'};
+  const LOCK_COPY = {needsVoice: 'Teach Pointe your voice to use the other levels.'};
   let deleting = null;  // {device, until}: the one confirmation a delete asks for
   async function voicePrint(body) {
     $('vl-err').textContent = '';
@@ -4793,13 +4793,13 @@
     }
     $('vl-devices').replaceChildren(...v.devices.map(d => {
       const row = el('div', 'dev');
-      row.append(el('span', '', `Enrolled on: ${d.device}`));
+      row.append(el('span', '', `Learned on: ${d.device}`));
       const b = el('button', '', 'Delete'); b.onclick = () => deleteVoice(d.device);
       b.setAttribute('aria-label', `Delete the voiceprint for ${d.device}`);
       row.append(b);
       return row;
     }));
-    text('vl-needcall', !live && !e ? 'Connect a call first: enrolment listens on the call.' : '');
+    text('vl-needcall', !live && !e ? 'Connect a call first: teaching listens on the call.' : '');
     $('vl-actions').hidden = !!e;
     text('vl-enrolbtn', v.enrolled ? 'Add this device' : 'Teach my voice');
     $('vl-enrolbtn').disabled = !live;

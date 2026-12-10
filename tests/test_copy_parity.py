@@ -38,7 +38,7 @@ def test_the_page_and_the_app_share_these_words():
     assert _page("CONNECT_COPY")["typeLaterTap"] == _app("Connect.swift", "ConnectCopy")["typeLaterTap"] \
         == "Once connected, tap the keyboard to type"
     assert _page("LOCK_COPY")["needsVoice"] == _app("VoiceLock.swift", "VoiceLockCopy")["needsVoice"] \
-        == "Enrol your voice to use the other levels."
+        == "Teach Pointe your voice to use the other levels."
     assert "never answers every remark" not in PAGE
     # the link: what a dropped connection says while the call goes on, and a typed line on its way (calllink.py)
     assert _page("CONNECT_COPY")["redialling"] == _app("Connect.swift", "ConnectCopy")["redialling"] \
@@ -94,7 +94,7 @@ def test_the_page_shows_them_where_they_apply():
     assert got[(390, False)]["hint"] == "Once connected, tap the keyboard to type"
     assert got[(390, True)]["hint"] == "Or tap the keyboard to type"
     assert got[(1440, False)]["lede"] == "Pointe sits in and takes notes for you. It stays quiet unless you let it speak."
-    assert got["none"]["why"] == "Enrol your voice to use the other levels." and got["none"]["whyShown"], got["none"]
+    assert got["none"]["why"] == "Teach Pointe your voice to use the other levels." and got["none"]["whyShown"], got["none"]
     assert got["enrolled"]["why"] == "" and not got["enrolled"]["whyShown"], got["enrolled"]
 
 

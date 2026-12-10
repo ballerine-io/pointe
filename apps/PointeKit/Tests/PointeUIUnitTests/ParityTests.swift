@@ -213,7 +213,7 @@ final class SharedWordsTests: XCTestCase {
     }
 
     func testADisabledLockLevelSaysWhy() throws {
-        XCTAssertEqual(VoiceLockCopy.needsVoice, "Enrol your voice to use the other levels.")
+        XCTAssertEqual(VoiceLockCopy.needsVoice, "Teach Pointe your voice to use the other levels.")
         XCTAssertTrue(try page().contains("needsVoice: '\(VoiceLockCopy.needsVoice)'"))
     }
 

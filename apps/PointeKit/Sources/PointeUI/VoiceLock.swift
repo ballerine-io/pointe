@@ -35,7 +35,7 @@ enum VoiceLockCopy {
     static let title = "Voice lock"
     static let intro = "Pointe can learn your voice so other voices in the room can't approve or command. Your voiceprint stays on your Mac."
     static let enrol = "Teach my voice"  // the invite's verb for the same act
-    static let connectFirst = "Connect a call first: enrolment listens on the call."
+    static let connectFirst = "Connect a call first: teaching listens on the call."
     static let readAloud = "Read this line aloud"
     static let downloading = "Downloading the voice model (40 MB, once)…"
     static let pushToTalk = "Push to talk is on: hold talk while you read each line."
@@ -43,11 +43,11 @@ enum VoiceLockCopy {
     static let addDevice = "Add this device"
     static let deleteAll = "Delete my voiceprint"
     static let deleteAllConfirm = "Delete your voiceprint from this Mac? The lock turns off."
-    static let unsure = "Tap to approve, or re-enrol."
+    static let unsure = "Tap to approve, or teach it again."
     static let ignoredTitle = "Ignored"
-    static let needsVoice = "Enrol your voice to use the other levels."  // beside the levels a voiceprint unlocks
+    static let needsVoice = "Teach Pointe your voice to use the other levels."  // beside the levels a voiceprint unlocks
 
-    static func enrolledOn(_ device: String) -> String { "Enrolled on: \(device)" }
+    static func enrolledOn(_ device: String) -> String { "Learned on: \(device)" }
     static func didntCount(_ reason: String) -> String { "Didn't count: \(reason)" }
     static func percent(_ progress: Double) -> String { "\(Int((max(0, min(1, progress)) * 100).rounded()))%" }
     static func problem(_ problem: String) -> String { "Voice lock can't check voices: \(problem). Until it can, only a tap approves." }
