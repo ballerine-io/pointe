@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -620,25 +621,61 @@ PLUGIN = Path.home() / ".config" / "opencode" / "plugins" / "pointe-voice.ts"
 ROOT = Path(__file__).resolve().parents[2]
 
 
+DOWN = "OpenCode's service is not running. Open OpenCode (or run `opencode service start`) and try again."
+# Never through http_proxy: urlopen would hand the request, and the service's password in it, to the proxy.
+LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _service_get(path: str) -> dict:
-    url = subprocess.run(["opencode", "service", "status"], capture_output=True, text=True, timeout=10,
-                         env=childenv.child_env()).stdout.split()
+    """The service's JSON answer for `pointe join opencode`; anything else ends the command with one sentence. A 404
+    is a LookupError: the caller names what was not there."""
+    try:
+        url = subprocess.run(["opencode", "service", "status"], capture_output=True, text=True, timeout=10,
+                             env=childenv.child_env()).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        url = []
     if not url or not url[0].startswith("http"):
-        raise SystemExit("OpenCode's service is not running. Open OpenCode (or run `opencode service start`) and try again.")
-    password = json.loads(SERVICE_FILE.read_text())["password"]
+        raise SystemExit(DOWN)
+    try:
+        password = json.loads(SERVICE_FILE.read_text())["password"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise SystemExit(f"OpenCode's service password could not be read from {SERVICE_FILE}. Restart the service "
+                         "(opencode service restart) and try again.")
     request = urllib.request.Request(url[0] + path, headers={
         "Authorization": "Basic " + base64.b64encode(f"opencode:{password}".encode()).decode()})
-    return json.loads(urllib.request.urlopen(request, timeout=10).read())
+    try:
+        with LOCAL.open(request, timeout=10) as answer:
+            return json.loads(answer.read())
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise LookupError(path)
+        if e.code in (401, 403):
+            raise SystemExit(f"OpenCode's service refused Pointe ({e.code}): the password in {SERVICE_FILE} is not the "
+                             "one it runs with. Restart it (opencode service restart) and try again.")
+        raise SystemExit(f"OpenCode's service answered {e.code}. Try again, or restart it: opencode service restart")
+    except OSError:
+        raise SystemExit(DOWN)
+    except ValueError:
+        raise SystemExit("OpenCode's service answered in a form this Pointe does not read. Pointe works with OpenCode "
+                         "2.0 or newer.")
 
 
 def pick_session(cwd: str, wanted: str | None) -> dict:
     if wanted:
-        return _service_get(f"/api/session/{wanted}")["data"]
-    found = _service_get("/api/session?" + urllib.parse.urlencode({"directory": cwd, "limit": 20}))["data"]
-    found = [s for s in found if (s.get("location") or {}).get("directory") == cwd and not s.get("parentID")]
-    if not found:
-        raise SystemExit(f"No OpenCode session in {cwd}. Start one there first, or pass --session.")
-    running = set((_service_get("/api/session/active").get("data") or {}).keys())
+        try:
+            return _service_get(f"/api/session/{wanted}")["data"]
+        except LookupError:
+            raise SystemExit(f"There is no OpenCode session {wanted}. In the session's folder, pointe join opencode "
+                             "finds it.")
+    try:
+        found = _service_get("/api/session?" + urllib.parse.urlencode({"directory": cwd, "limit": 20}))["data"]
+        found = [s for s in found if (s.get("location") or {}).get("directory") == cwd and not s.get("parentID")]
+        if not found:
+            raise SystemExit(f"No OpenCode session in {cwd}. Start one there first, or pass --session.")
+        running = set((_service_get("/api/session/active").get("data") or {}).keys())
+    except LookupError:
+        raise SystemExit("OpenCode's service does not list its sessions where Pointe looks. Pointe works with OpenCode "
+                         "2.0 or newer.")
     return max(found, key=lambda s: (s["id"] in running, (s.get("time") or {}).get("updated") or 0))
 
 

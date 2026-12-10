@@ -88,6 +88,8 @@ class FakeCodex:
             return {"data": sorted(self.loaded)}, None
         if method == "thread/list":
             return {"data": [thread]}, None
+        if method == "thread/read" and params.get("threadId") != THREAD:
+            return {}, f"thread not found: {params.get('threadId')}"
         if method == "thread/read":
             return {"thread": thread}, None
         if method in ("turn/start", "turn/steer"):
@@ -340,6 +342,21 @@ def test_joining_picks_the_loaded_thread_here_or_explains_why_not(fake, tmp_path
 
     found, refused = asyncio.run(scenario())
     assert found["id"] == THREAD and "--remote unix://" in refused
+
+
+def test_joining_a_thread_codex_does_not_have_is_one_sentence(fake):
+    """`pointe join codex --session <id>` with an id the daemon does not know printed a traceback (RpcError)."""
+
+    async def scenario():
+        await fake.start()
+        try:
+            await pick_thread("/repo", "00000000-0000-4000-8000-0000000000ff", fake.path)
+        finally:
+            await fake.stop()
+
+    with pytest.raises(SystemExit) as said:
+        asyncio.run(scenario())
+    assert "00000000-0000-4000-8000-0000000000ff" in str(said.value) and "thread not found" in str(said.value)
 
 
 @pytest.mark.parametrize("slow_fork", [0, 0.6])

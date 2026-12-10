@@ -747,7 +747,11 @@ async def pick_thread(cwd: str, wanted: str | None, path: Path | None = None) ->
         raise SystemExit(f"Codex's shared daemon is not running ({type(e).__name__}). {START_HINT[0].upper()}{START_HINT[1:]}.")
     try:
         if wanted:
-            return (await link.request("thread/read", {"threadId": wanted})).get("thread") or {"id": wanted}
+            try:
+                return (await link.request("thread/read", {"threadId": wanted})).get("thread") or {"id": wanted}
+            except (RpcError, asyncio.TimeoutError, ConnectionError) as e:
+                raise SystemExit(f"Codex has no thread {wanted} ({e or type(e).__name__}). In the thread's folder, "
+                                 "pointe join codex finds it.")
         loaded = set((await link.request("thread/loaded/list", {})).get("data") or [])
         # The same folder can be spelled two ways (/tmp is /private/tmp on macOS, or any symlink): ask for each, and
         # compare real paths.
