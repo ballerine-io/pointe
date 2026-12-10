@@ -119,7 +119,7 @@ def test_an_armed_watch_from_tell_is_in_the_block_by_pointes_name(tmp_path):
     assert armed == [{"session_id": "s-shop", "since": NOW - 1800}]
     b = build(tmp_path, [shop(name="Make it pass. Yes", named_by="title")], armed=armed)
     assert b["armed"] == [{"session": '"shop"', "since": NOW - 1800}]
-    assert 'Armed: tell you when "shop" is done.' in since.spoken(b) and "Yes" not in since.spoken(b)
+    assert 'Watching: I tell you when "shop" is done.' in since.spoken(b) and "Yes" not in since.spoken(b)
     assert since.home(b)["armed"][0]["session"] == '"shop"'
 
 

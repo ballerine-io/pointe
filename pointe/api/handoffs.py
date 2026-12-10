@@ -2,7 +2,8 @@
 
     api.handoffs.install(app, api.handoffs.Host(handoffs=HANDOFFS, page_key=PAGE_KEY, ...))
 
-    GET  /voice/handoffs           what is armed, what a command line proposed, the outcomes not dismissed
+    GET  /voice/handoffs           what is watched (`watching`; `armed` for older apps), what a command line proposed, the
+                                   outcomes not dismissed
     GET  /voice/handoffs/codes     each proposal's one-time code: a screen only
     POST /voice/handoffs/tell      {id} or {session}: a screen arms at once; the daemon's token alone only proposes
     POST /voice/handoffs/confirm   {id, code}: a screen confirms a proposal

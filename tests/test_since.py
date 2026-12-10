@@ -226,3 +226,11 @@ def test_closed_loops_stay_closed(tmp_path):
     assert (tmp_path / "loops-closed.json").stat().st_mode & 0o777 == 0o600
     with pytest.raises(ValueError):
         store.close(first, "approve", NOW)
+
+
+def test_a_watch_is_said_as_watching_and_the_home_carries_both_names():
+    block = build(armed=[{"session_id": "billing", "since": NOW - 600}])
+    assert block["watching"] == block["armed"] and block["watching"]
+    said = since.spoken(block)
+    assert "Watching" in said and "Armed" not in said
+    assert since.home(block)["watching"] == since.home(block)["armed"]

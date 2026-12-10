@@ -52,7 +52,7 @@ def card(block: dict, focus=(), ended=(), goals=(), now: float = 0.0) -> dict:
     nudges += [f"Yesterday's focus has ended: {f}" for f in ended]
     return {"since_label": block["since_label"], "focus": focus, "loops": block["loops"], "finished": block["finished"],
             "failed": block["failed"], "stuck": block["stuck"], "sent": block["sent"], "approved": block["approved"],
-            "armed": block["armed"], "night": block["night"], "nudges": nudges}
+            "watching": block["watching"], "armed": block["armed"], "night": block["night"], "nudges": nudges}
 
 
 def hear(c: dict) -> str:
@@ -92,7 +92,7 @@ def share(c: dict) -> dict:
     """Counts only."""
     return {"sent": len(c["sent"]), "approved": sum(a["allow"] for a in c["approved"]),
             "denied": sum(a["deny"] for a in c["approved"]), "finished": len(c["finished"]), "failed": len(c["failed"]),
-            "stuck": len(c["stuck"]), "open_loops": len(c["loops"]), "armed": len(c["armed"]),
+            "stuck": len(c["stuck"]), "open_loops": len(c["loops"]), "watching": len(c["armed"]), "armed": len(c["armed"]),
             "night_decided": (c["night"] or {}).get("decided") or 0}
 
 

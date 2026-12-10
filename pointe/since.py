@@ -643,9 +643,10 @@ def build(*, calls: Path, events: list[dict], notes: dict, sessions: list[Seen],
         "stuck": _stuck(sessions, who.made, now),
         "loops": _loops(notes, _owner_lines(owner_turns or {}, now), session_names, now, closed,
                         notes_at or {}, by_live_name),
-        "armed": [{"session": who.of_id(a["session_id"]) if a.get("session_id") else
-                   at_time(str(a.get("session")), a.get("since") or now), "since": a.get("since")}
-                  for a in armed if isinstance(a, dict)],
+        "watching": (watching := [{"session": who.of_id(a["session_id"]) if a.get("session_id") else
+                                   at_time(str(a.get("session")), a.get("since") or now), "since": a.get("since")}
+                                  for a in armed if isinstance(a, dict)]),
+        "armed": watching,  # the same, for apps of an older version: the feature's one name is "watch"
         "night": night if isinstance(night, dict) and (night.get("decided") or night.get("blocked")) else None,
     }
 
@@ -704,7 +705,7 @@ def _sentences(block: dict, spoken_loops: list[dict]) -> list[tuple[str, str | N
     out += [(_approval_sentence(a), None) for a in block["approved"]]
     if block["finished"]:
         out.append((f"Finished: {', '.join(block['finished'])}.", None))
-    out += [(f"Armed: tell you when {a['session']} is done.", None) for a in block["armed"]]
+    out += [(f"Watching: I tell you when {a['session']} is done.", None) for a in block["watching"]]
     if night := block["night"]:
         out.append((f"The night shift decided {_plural(night.get('decided') or 0, 'thing')} and left "
                     f"{night.get('blocked') or 0} blocked.", None))
@@ -780,7 +781,7 @@ def tool_text(block: dict) -> str:
 def home(block: dict) -> dict:
     """The home block's JSON, for the page and the Mac menu."""
     keys = ("since_at", "since_label", "sent", "meeting_sends", "approved", "finished", "failed", "stuck", "loops",
-            "armed", "night")
+            "watching", "armed", "night")
     return {k: block[k] for k in keys}
 
 

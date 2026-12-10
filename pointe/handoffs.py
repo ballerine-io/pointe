@@ -107,8 +107,8 @@ WORDS = {
     "title_set_aside": "Watches set aside",
     "voice_not_owner": "I only take that from your voice. Tap Tell me on its row instead.",
     "voice_over_speech": "I heard that while I was talking. Say it again when I am quiet.",
-    "cancel_needs_owner": "I stop a watch only for your own voice. Nothing changed: tap Stop watching under Armed on "
-                          "a Pointe screen instead.",
+    "cancel_needs_owner": "I stop a watch only for your own voice. Nothing changed: tap Stop watching on its row on a "
+                          "Pointe screen instead.",
 }
 # An outcome's body on the page: the same as what is said, so a screen and a call agree word for word.
 BODIES = {"sink": "Open Pointe to read it."}  # attention.BODIES["agent_reply"]: what a reported item's file keeps
@@ -608,9 +608,13 @@ class Handoffs:
     def view(self) -> dict:
         self._prune(self.clock())
         shown = [self._shown(o) for o in self.outcomes if not o.get("dismissed")]
-        # `name`: the sidebar's, for the page; `said`, `title` and `say`: Pointe's own, for a terminal
-        return {"armed": [{**{k: h[k] for k in ("id", "source", "name", "harness", "armed_at", "armed_how", "expires_at")},
-                           "said": self._made(h)} for h in self.armed()],
+        # `name`: the sidebar's, for the page; `said`, `title` and `say`: Pointe's own, for a terminal. The feature's
+        # one name is "watch": `watching`, with `since` and `how`; `armed` is the same list for apps of an older version.
+        watches = self.armed()
+        return {"watching": [{**{k: h[k] for k in ("id", "source", "name", "harness", "expires_at")}, "since": h["armed_at"],
+                              "how": h["armed_how"], "said": self._made(h)} for h in watches],
+                "armed": [{**{k: h[k] for k in ("id", "source", "name", "harness", "armed_at", "armed_how", "expires_at")},
+                           "said": self._made(h)} for h in watches],
                 "proposals": [{**{k: p[k] for k in ("id", "source", "name", "harness", "at", "by")}, "said": self._made(p)}
                               for p in self.proposals],
                 "outcomes": [{k: o[k] for k in ("id", "handoff", "source", "name", "said", "line", "end", "gate", "title",

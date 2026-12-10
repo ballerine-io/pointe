@@ -11479,8 +11479,8 @@ TOOLS = ToolsSchema(standard_tools=[
     FunctionSchema(
         name="since",
         description="What happened since the user last spoke with you, built by Pointe from its records: what they sent "
-        "and approved, what finished, failed or is stuck, their open loops, what is armed. For \"what happened\", \"what "
-        "did I promise\", \"what's armed\". Say it in your own short words; keep \"You said\" only where the text has it, "
+        "and approved, what finished, failed or is stuck, their open loops, what Pointe is watching. For \"what happened\", "
+        "\"what did I promise\", \"what are you watching\". Say it in your own short words; keep \"You said\" only where the text has it, "
         "and say a \"notes say\" line as what the notes say, never as the user's words. It reads; it never sends.",
         properties={}, required=[], handler=_traced(since_tool)),
 ])
@@ -13961,7 +13961,8 @@ async def _status(request: Request) -> dict:
             "mac_idle_secs": None if (idle := IDLE.secs()) is None else round(idle, 1),
             "keep_awake": KEEP_AWAKE.status(),  # {on, why}: idle sleep held off for a call from another device
             "conflicts": ALARM.open(),
-            "armed": len(HANDOFFS.armed()),  # tell: how many watches, never which (the iPhone and the Mac menu)
+            "watching": (watches := len(HANDOFFS.armed())),  # tell: how many watches, never which (the iPhone, the Mac menu)
+            "armed": watches,  # the same, for apps of an older version
             "briefing": _briefing_status(),
             "challenge": (state.challenge or state.last_challenge).status() if (state.challenge or state.last_challenge) else None,
             **labs.status(PREFS),  # Settings, Labs: meeting mode, people, challenge, each on or off
