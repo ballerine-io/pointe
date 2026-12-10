@@ -3778,7 +3778,16 @@
   // A scroll a script asks for glides only when motion is allowed: the CSS rule for reduced motion does not reach it.
   const glide = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   const setMode = mode => want('mode', s => { s.mode = mode; }, post('/voice/mode', {mode}));
-  const switchTo = name => want('mode', s => { s.mode = 'session'; s.active = name; }, post('/voice/switch', {name}));
+  // True once the Mac switched; a refusal or a Mac that did not answer is said, and the row goes back.
+  function switchTo(name) {
+    const done = postSafe('/voice/switch', {name}).then(r => {
+      refresh();
+      if (!r.ok) sayProblem(r.status ? `Not switched: ${r.detail || `the Mac said ${r.status}`}`.replace(/[.!?]?$/, m => m || '.') : NOT_REACHED);
+      return r.ok;
+    });
+    want('mode', s => { s.mode = 'session'; s.active = name; }, done);
+    return done;
+  }
 
   // Mute: an AirPods tap reaches Chrome as a play/pause media key, sent to the page that owns the active media
   // session; a silent loop keeps this page that session. A muted track sends silence.
