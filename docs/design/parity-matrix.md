@@ -55,7 +55,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Microphone: Always on or Push to talk <br>`talk.mode` | yes `ui.html:1679` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:147` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:147` | yes (the page) |
 | The microphone at hand: the switch over the mic, or on the Mac a chip in the quick row <br>`talk.switch` | yes `ui.html:2028` | yes `apps/PointeKit/Sources/PointeUI/BottomBar.swift:148` | yes `apps/macos/PointeMac/Panels.swift:126` | yes (the page) |
 | Talk button: Hold to talk or Tap to talk <br>`talk.style` | yes `ui.html:1681` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:156` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:156` | yes (the page) |
-| The mic is the talk button: hold it, or tap it <br>`talk.ring` | yes `ui.html:1934` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:280` | yes `apps/macos/PointeMac/AppModel.swift:728` | yes (the page) |
+| The mic is the talk button: hold it, or tap it <br>`talk.ring` | yes `ui.html:1934` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:280` | yes `apps/macos/PointeMac/AppModel.swift:735` | yes (the page) |
 | A draft of what a press has heard so far <br>`talk.draft` | yes `ui.html:2008` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:525` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:525` | yes (the page) |
 | Why the Mac closed a press by itself (held too long, no audio) <br>`talk.closed-why` | yes `ui.html:5935` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:33` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:33` | yes (the page) |
 | Talk without touching the screen: a key, a system-wide shortcut, or the Action button <br>`talk.key` | yes `ui.html:1682` | yes `apps/ios/PointeShared/TalkIntents.swift:13` | yes `apps/macos/PointeMac/HotKey.swift:5` | yes (the page) |
@@ -90,7 +90,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | The read-back card of a session asked for by voice: Start or Cancel <br>`sessions.new.readback` | yes `ui.html:2000` | yes `apps/PointeKit/Sources/PointeUI/NewSession.swift:220` | yes `apps/PointeKit/Sources/PointeUI/NewSession.swift:220` | yes (the page) |
 | Add sessions already open, or reopen one from this week: search, by machine and agent <br>`sessions.add` | yes `ui.html:1848` | yes `apps/PointeKit/Sources/PointeUI/AddSessions.swift:14` | yes `apps/PointeKit/Sources/PointeUI/AddSessions.swift:14` | yes (the page) |
 | The read-back card of sessions asked for by voice: Join, Reopen or Cancel <br>`sessions.add.readback` | yes `ui.html:2001` | yes `apps/PointeKit/Sources/PointeUI/AddSessions.swift:130` | yes `apps/PointeKit/Sources/PointeUI/AddSessions.swift:130` | yes (the page) |
-| Which folders a new session may start in <br>`sessions.new.folders` | yes `ui.html:1734` | n/a | yes `apps/macos/PointeMac/MacSettings.swift:101` | yes (the page) |
+| Which folders a new session may start in <br>`sessions.new.folders` | yes `ui.html:1734` | n/a | yes `apps/macos/PointeMac/MacSettings.swift:105` | yes (the page) |
 | Permissions for new sessions: Skip permission prompts (default) or Ask before actions <br>`sessions.new.permissions` | yes `ui.html:1730` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:240` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:240` | yes (the page) |
 | Join every Claude Code session: Settings → New sessions, on by default, so each session joins as it starts and stays itself after a resume, /clear or compaction <br>`sessions.auto_join.setting` | yes `ui.html:1726` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:230` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:230` | yes (the page) |
 | The risk line under a start, the first time a session skips permission prompts <br>`sessions.new.notice` | yes `ui.html:2582` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:153` | yes `apps/PointeKit/Sources/PointeKit/NewSession.swift:153` | yes (the page) |
@@ -250,7 +250,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Pair with the Mac: scan or paste the code in the app, then confirm; unpair this phone <br>`pair.read` | n/a | yes `apps/PointeKit/Sources/PointeUI/PairView.swift:6` | n/a | n/a |
 | Appearance: System, Light or Dark <br>`appearance` | yes `ui.html:1778` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:327` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:327` | yes (the page) |
 | About: what Pointe is, the version, the repository <br>`about` | yes `ui.html:1786` | yes `apps/PointeKit/Sources/PointeUI/About.swift:54` | yes `apps/PointeKit/Sources/PointeUI/About.swift:54` | yes (the page) |
-| The app's version beside the daemon's when they differ <br>`about.version` | yes `ui.html:1275` | yes `apps/PointeKit/Sources/PointeUI/Brand.swift:613` | yes `apps/macos/PointeMac/AppModel.swift:370` | yes (the page) |
+| The app's version beside the daemon's when they differ <br>`about.version` | yes `ui.html:1275` | yes `apps/PointeKit/Sources/PointeUI/Brand.swift:613` | yes `apps/macos/PointeMac/AppModel.swift:377` | yes (the page) |
 | Local mode, as one read-only line <br>`local-mode` | yes `ui.html:1657` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:72` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:72` | yes (the page) |
 | The voice knows where this surface keeps each control (product_help.json) <br>`help` | yes `product_help.json (56 topics)` | yes `product_help.json (59 topics)` | yes `product_help.json (58 topics)` | yes (the page) |
 | A demo with invented sessions, no Mac needed <br>`demo` | n/a | yes `apps/PointeKit/Sources/PointeUI/Demo.swift:7` | yes `apps/PointeKit/Sources/PointeUI/Demo.swift:7` | n/a |
@@ -268,8 +268,8 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Open at login <br>`mac.login` | n/a | n/a | yes `apps/macos/PointeMac/Platform.swift:5` | n/a |
 | Keep Pointe running: launchd starts it at login and again if it dies, on by default, with a switch and macOS's approval <br>`mac.keep` | n/a | n/a | yes `apps/macos/PointeMac/Platform.swift:25` | n/a |
 | Find, start and restart Pointe on this Mac; say when versions differ <br>`mac.daemon` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:316` | n/a |
-| Which roles the keys fill: a key no role needs is Optional, an empty role names the one key to add <br>`keys.status` | yes `ui.html:1661` | n/a | yes `apps/macos/PointeMac/AppModel.swift:559` | yes (the page) |
-| Which vendor keys are in the Keychain, and Add… <br>`mac.keys` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:552` | n/a |
+| Which roles the keys fill: a key no role needs is Optional, an empty role names the one key to add <br>`keys.status` | yes `ui.html:1661` | n/a | yes `apps/macos/PointeMac/AppModel.swift:566` | yes (the page) |
+| Which vendor keys are in the Keychain, and Add… <br>`mac.keys` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:559` | n/a |
 
 ## The phone alone
 
