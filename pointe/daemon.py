@@ -14636,17 +14636,21 @@ def _busy_reason() -> str:
 async def _check_audio(who: str, heartbeat, told: bool) -> bool:
     """Said and shown once a call: the pipeline reads the client's link and no audio comes (a microphone the app never
     started, one muted on the device). Not in push to talk, where silence between presses is the rule. The line goes
-    when audio arrives. True once told."""
+    when audio arrives. True once told. On the page also a microphone whose audio is all zeros: the apps check its level
+    themselves (with a button to the system's sound settings), the page cannot."""
     global _problem
     mac_app = (getattr(state.call_client, "client", None) or {}).get("device") == "Mac"  # its hello says so
     line = NO_AUDIO_LINE.format(device="your phone" if who == "phone" else "the Mac app" if mac_app else "the page")
+    zeros = state.ptt.only_zeros_for(time.time()) if who == "page" and not mac_app else 0.0
     if told:
-        if heartbeat.heard_secs and _problem[1] == line:
+        if heartbeat.heard_secs and not zeros and _problem[1] == line:
             _problem = (0.0, "")
         return True
-    if heartbeat.deaf_for() < NO_AUDIO_SECS or PREFS.get("microphone") == "ptt" or state.conn is None:
+    if (heartbeat.deaf_for() < NO_AUDIO_SECS and zeros < NO_AUDIO_SECS) or PREFS.get("microphone") == "ptt" \
+            or state.conn is None:
         return False
-    logger.warning(f"{who}: no audio {heartbeat.deaf_for():.0f} s into the call")
+    logger.warning(f"{who}: no audio {heartbeat.deaf_for():.0f} s into the call" if not zeros else
+                   f"{who}: the microphone sent only silence for {zeros:.0f} s")
     _problem = (time.time(), line)
     await _say_exactly(line, "no audio from the client")
     return True
