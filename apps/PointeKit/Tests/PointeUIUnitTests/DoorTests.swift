@@ -40,7 +40,7 @@ final class DoorTests: XCTestCase {
 
     func testOneBadRouteRefusesTheWholeCode() {
         for bad: [String: Any] in [["kind": "relay", "host": "relay.example.net", "port": 443],  // no certificate
-                                   ["kind": "wifi", "host": "192.168.1.2", "port": 7443, "fp": doorFp],
+                                   ["kind": "ssh", "host": "192.168.1.2", "port": 7443, "fp": doorFp],
                                    ["kind": "relay", "host": "relay.example.net", "port": 0, "fp": doorFp],
                                    ["kind": "relay", "host": "relay.example.net", "port": 443, "fp": "zz"],
                                    ["kind": "relay", "host": "evil host", "port": 443, "fp": doorFp]] {

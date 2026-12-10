@@ -40,7 +40,7 @@ def test_a_route_list_round_trips_and_one_bad_route_refuses_the_whole_list():
     for bad in (routes + routes[:1],  # seven
                 [],
                 [*routes[:2], {**routes[0], "fp": "zz" * 32}],
-                [*routes[:2], {**routes[0], "kind": "wifi"}],
+                [*routes[:2], {**routes[0], "kind": "ssh"}],
                 [*routes[:2], {**routes[0], "port": 0}],
                 [*routes[:2], {**routes[0], "port": True}],
                 [*routes[:2], {**routes[0], "host": "evil host"}],
@@ -525,3 +525,22 @@ def test_wrong_codes_through_the_relay_are_counted_per_client(tmp_path, monkeypa
         client = TestClient(app, client=("127.0.0.1", port))
         assert client.post("/voice/phone/pair", json={"code": "AAAA-AAAA"}).status_code == 403
     assert link.invites.guessers == {"203.0.113.9": 1, "198.51.100.4": 1}
+
+
+
+def test_one_code_carries_every_route_the_direct_ones_first_then_the_relays(tmp_path, monkeypatch):
+    import pair
+
+    monkeypatch.setattr(pair, "STATE", tmp_path)
+    pair.setup("192.168.1.20", "192.168.1.20", kind="wifi")
+    pair.setup("studio.tail1234.ts.net", "100.64.0.9", kind="tailscale", add=True)
+    door_fp = relay_on(tmp_path)
+    expected = [{"kind": "tailscale", "host": "studio.tail1234.ts.net", "port": remote.TLS_PORT, "fp": pair.fingerprint()},
+                {"kind": "relay", "host": "relay.example.net", "port": 443, "fp": door_fp}]
+    phone = dict(parse_qsl(urlsplit(pair.invite_pairing_link("K7PQ-2MXD")).query))
+    assert phone["host"] == "192.168.1.20" and nodelink.decode_routes(phone["r"]) == expected
+    invite = nodelink.parse_invite(pair.invite_link("K7PQ-2MXD"))
+    assert invite["host"] == "192.168.1.20" and invite["routes"] == expected
+    config = {"hub": {"id": "1" * 16, "name": "studio", "host": invite["host"], "port": invite["port"], "fp": invite["fp"]},
+              "routes": invite["routes"]}
+    assert [r["kind"] for r in node_module.hub_routes(config)] == ["direct", "tailscale", "relay"]

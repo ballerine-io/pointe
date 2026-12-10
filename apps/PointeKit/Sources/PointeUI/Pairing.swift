@@ -84,14 +84,14 @@ struct Pairing: Codable, Hashable {
 
     static func isFingerprint(_ fp: String?) -> Bool { fp?.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil }
 
-    /// A code's `r`: the routes through the Mac's door, base64url JSON, each with its own certificate (door.py). Nil
-    /// when one of them is not a route Pointe makes: a damaged list is refused whole.
+    /// A code's `r`: the Mac's other routes, base64url JSON, each with the certificate it pins: its other direct ones,
+    /// then its relay's (door.py). Nil when one of them is not a route Pointe makes: a damaged list is refused whole.
     static func doorRoutes(_ r: String) -> [Route]? {
         var text = r.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         text += String(repeating: "=", count: (4 - text.count % 4) % 4)
         guard let data = Data(base64Encoded: text), let routes = try? JSONDecoder().decode([Route].self, from: data),
               (1...6).contains(routes.count),
-              routes.allSatisfy({ ["relay", "public"].contains($0.kind) && Pairing.isHost($0.host) && (1...65535).contains($0.port)
+              routes.allSatisfy({ ["wifi", "tailscale", "host", "public", "relay"].contains($0.kind) && Pairing.isHost($0.host) && (1...65535).contains($0.port)
                   && isFingerprint($0.fp) }) else { return nil }
         return routes
     }

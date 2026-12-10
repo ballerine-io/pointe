@@ -326,7 +326,9 @@ def parse_invite(line: str) -> dict:
 
 
 MAX_ROUTES = 6
-ROUTE_KINDS = ("relay", "public")  # a door's routes (door.py): a relay, or a public name whose port passes TCP through
+# A code's other routes: this machine's direct ones (pair.py), then a door's (door.py): a relay, or a public name whose
+# port passes TCP through. Never ssh: that one is the client's own tunnel, not a name to dial.
+ROUTE_KINDS = ("wifi", "tailscale", "host", "public", "relay")
 _ROUTE_HOST = re.compile(r"(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*")
 
 

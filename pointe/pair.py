@@ -344,13 +344,20 @@ def invite_pairing_link(code: str) -> str:
     # An SSH route: the client's tunnel arrives at this machine's loopback; `ssh` is the target it runs ssh to.
     where = {"host": "127.0.0.1", "ssh": config["host"]} if kind == "ssh" else {"host": config["host"]}
     return "pointe://pair?" + urlencode({"v": CODE_PAIRING_VERSION, **where, "port": TLS_PORT, "fp": fingerprint(),
-                                         "code": code, "via": kind, **_door_routes()})
+                                         "code": code, "via": kind, **_more_routes(where["host"])})
 
 
-def _door_routes() -> dict:
-    """`r`: the routes through the door (door.py), each with its own fingerprint, tried after the direct one. Absent
-    while no relay is on, so a code is as it was."""
-    found = door.routes(STATE)
+def _more_routes(first: str) -> dict:
+    """`r`: every other way to this machine, so one code reaches it from wherever the device is: the other direct
+    routes (this listener's certificate), then the relay's (the door's own, door.py). The device tries them in this
+    order after the code's own. Absent when there is no other route, so a code is as it was."""
+    try:
+        fp = fingerprint()
+    except (OSError, ValueError):
+        return {}
+    direct = [{"kind": r["kind"], "host": r["host"], "port": TLS_PORT, "fp": fp} for r in route_list()
+              if r["kind"] in nodelink.ROUTE_KINDS and r["host"] != first]
+    found = direct[:nodelink.MAX_ROUTES - 1] + door.routes(STATE)[:1]
     return {"r": door.encode_routes(found)} if found else {}
 
 
@@ -462,7 +469,7 @@ def invite_link(code: str) -> str:
     """The line `pointe node join` takes: the listener the phone uses, its certificate's fingerprint, a one-time code.
     No lasting secret: the code is single use and dies in ten minutes."""
     return "pointe://hub?" + urlencode({"v": nodelink.INVITE_VERSION, "host": invite_host(), "port": TLS_PORT,
-                                        "fp": fingerprint(), "code": code, **_door_routes()})
+                                        "fp": fingerprint(), "code": code, **_more_routes(invite_host())})
 
 
 def _to_terminal() -> bool:
