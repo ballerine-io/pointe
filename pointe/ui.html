@@ -5908,6 +5908,7 @@
   // gets "Sent" at the release, as before. The apps' PressReport says the same words (PushToTalk.swift).
   const PRESS_COPY = {sending: 'Sending…', noAudio: 'No sound reached Pointe: check the microphone',
                       earsReconnecting: 'The ears were reconnecting: say it again',
+                      callEnded: 'The call ended during the press: say it again',  // why call_ended: the call ended first
                       noAnswer: 'No answer about that press: say it again',  // "Sending…" for PRESS_WAIT_MS, and no outcome
                       nothingHeard: tap => tap ? 'Nothing heard: tap, speak, then tap again' : 'Nothing heard: hold, speak, then let go'};
   let PRESS_WAIT_MS = 10000;  // the Mac's own wait for the last words is about 6 s
@@ -5916,7 +5917,8 @@
   const pressAt = () => String(((status && status.ptt && status.ptt.last) || {}).at ?? '');
   function pressLine(last) {
     if (last.sent) return 'Sent';
-    return last.why === 'no_audio' ? PRESS_COPY.noAudio : last.why === 'ears_reconnecting' ? PRESS_COPY.earsReconnecting : PRESS_COPY.nothingHeard(pttTap());
+    return last.why === 'no_audio' ? PRESS_COPY.noAudio : last.why === 'ears_reconnecting' ? PRESS_COPY.earsReconnecting
+      : last.why === 'call_ended' ? PRESS_COPY.callEnded : PRESS_COPY.nothingHeard(pttTap());
   }
   // A press while the call is placed or its link dialled again reaches nobody: said, not opened. The apps' TalkGate
   // says the same words (PushToTalk.swift).
@@ -5933,7 +5935,9 @@
     if (monoMs() > ptt.awaitUntil) return pressUnanswered();
     if (!p.last || String(p.last.at) === ptt.awaiting) return;
     ptt.awaiting = null;
-    pttNote(pressLine(p.last), p.last.sent ? 600 : PRESS_PROBLEM_MS);
+    const line = pressLine(p.last);
+    if (call.state === 'live') pttNote(line, p.last.sent ? 600 : PRESS_PROBLEM_MS);
+    else if (!p.last.sent) { sayProblem(line, PRESS_PROBLEM_MS / 1000); showState(); }  // no call: the stage has no press line
   }
   function pressUnanswered() {  // "Sending…" ran out with no word from the Mac: never nothing
     if (ptt.awaiting === null) return;

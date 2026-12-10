@@ -457,6 +457,33 @@ def test_a_press_the_mac_never_answers_about_says_so_once_sending_gives_up():
     assert asyncio.run(run()) == ("Sending…", "No answer about that press: say it again")
 
 
+@needs_chrome
+def test_a_press_the_call_ended_during_says_to_say_it_again():
+    """The Mac settles a press the call's end cut off with why `call_ended` (ptt.py); the page read it as nothing heard,
+    and with the call gone it showed no press line at all."""
+    async def run():
+        stub, browser, page = await _page("hold")
+        stub.status["ptt"]["last"] = _last(100.0, "sent")
+        try:
+            await page.eval("call.state = 'off'; startCall(); true")
+            await until(page, "call.state === 'live'")
+            await stub.polled(2)
+            await mouse(page, "mousePressed")
+            await until(page, "pttOpen()")
+            await asyncio.sleep(0.3)  # longer than a tap
+            await mouse(page, "mouseReleased")
+            await until(page, f"!pttOpen() && {STATE} === 'Sending…'")
+            stub.call_answer = None
+            stub.status["connected"] = False
+            await page.eval("endCall(); true")  # hung up while the Mac still waits for the press's last words
+            stub.status["ptt"]["last"] = {"at": 101.0, "sent": False, "why": "call_ended", "bytes": 32000}
+            return await until(page, f"(t => t.includes('during the press') && t)({STATE} + ' ' + document.getElementById('problem').textContent"
+                                     " + ' ' + document.getElementById('connect-why').textContent)")
+        finally:
+            await _close(stub, browser)
+    assert "The call ended during the press: say it again" in asyncio.run(run())
+
+
 def test_the_new_press_lines_are_said_where_the_apps_will_say_them():
-    for line in ("No answer about that press: say it again",):
+    for line in ("The call ended during the press: say it again", "No answer about that press: say it again"):
         assert line in PAGE, line

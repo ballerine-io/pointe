@@ -57,7 +57,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Talk button: Hold to talk or Tap to talk <br>`talk.style` | yes `ui.html:1682` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:156` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:156` | yes (the page) |
 | The mic is the talk button: hold it, or tap it <br>`talk.ring` | yes `ui.html:1935` | yes `apps/PointeKit/Sources/PointeUI/Call.swift:280` | yes `apps/macos/PointeMac/AppModel.swift:732` | yes (the page) |
 | A draft of what a press has heard so far <br>`talk.draft` | yes `ui.html:2009` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:525` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:525` | yes (the page) |
-| Why the Mac closed a press by itself (held too long, no audio) <br>`talk.closed-why` | yes `ui.html:5988` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:33` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:33` | yes (the page) |
+| Why the Mac closed a press by itself (held too long, no audio) <br>`talk.closed-why` | yes `ui.html:5992` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:33` | yes `apps/PointeKit/Sources/PointeUI/CallTitle.swift:33` | yes (the page) |
 | Talk without touching the screen: a key, a system-wide shortcut, or the Action button <br>`talk.key` | yes `ui.html:1683` | yes `apps/ios/PointeShared/TalkIntents.swift:13` | yes `apps/macos/PointeMac/HotKey.swift:5` | yes (the page) |
 | Skip from any app: a system-wide shortcut, set in Settings <br>`skip.key` | n/a | n/a | yes `apps/macos/PointeMac/AppModel.swift:109` | n/a |
 | Wait before answering: Quick, Normal or Patient <br>`talk.patience` | yes `ui.html:1703` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:162` | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:162` | yes (the page) |
@@ -71,7 +71,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Speaking speed, 0.8× to 1.5×, this device's own, on every voice: Pointe makes it itself, with the pitch kept <br>`quick.speed` | yes `ui_quick.html:117` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:254` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:406` | yes (the page) |
 | Clean up my words and Whisper as switches in the row, their state never colour alone <br>`quick.toggles` | yes `ui_quick.html:125` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:264` | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:410` | yes (the page) |
 | A change by voice glows on its chip <br>`quick.glow` | yes `ui_quick.html:187` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:345` | yes (the page) |
-| On a narrow screen the row keeps its values: the page moves it to More, the Mac drops the words <br>`quick.narrow` | yes `ui.html:6167` | n/a | yes `apps/macos/PointeMac/Bubble.swift:226` | yes (the page) |
+| On a narrow screen the row keeps its values: the page moves it to More, the Mac drops the words <br>`quick.narrow` | yes `ui.html:6171` | n/a | yes `apps/macos/PointeMac/Bubble.swift:226` | yes (the page) |
 | A Quick button in the iPhone's header, with a dot while a quick setting is off its default <br>`quick.button` | n/a | yes `apps/PointeKit/Sources/PointeUI/QuickSettings.swift:217` | n/a | n/a |
 | The Voice menu: ⌘1 to ⌘4 reply length, ⌥⌘1 to ⌥⌘8 speed, ⇧⌘K clean up my words <br>`quick.keys` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:95` | n/a |
 
@@ -150,10 +150,10 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | Approve asks that it is you: Face ID on the phone, Touch ID or the password on the Mac <br>`approve.owner` | n/a | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:1366` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:1366` | n/a |
 | How many more requests wait <br>`approve.more` | yes `ui.html:3029` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:839` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:839` | yes (the page) |
 | A request whose machine went offline says it is back in its terminal <br>`approve.offline` | yes `ui.html:2288` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2440` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2440` | yes (the page) |
-| A notification when a session needs you and you are not looking <br>`alerts.notify` | yes `ui.html:6204` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:237` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:237` | yes (the page) |
+| A notification when a session needs you and you are not looking <br>`alerts.notify` | yes `ui.html:6208` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:237` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:237` | yes (the page) |
 | Approve from notifications, as a setting <br>`alerts.approve` | yes `ui.html:1753` | yes `apps/PointeKit/Sources/PointeUI/API.swift:499` | yes `apps/PointeKit/Sources/PointeUI/API.swift:499` | yes (the page) |
 | Deny and Approve on the notification itself <br>`alerts.actions` | n/a | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:301` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:301` | n/a |
-| An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:6206` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:415` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:415` | yes (the page) |
+| An agent replied with no call up: one notification, and a tap opens its replies <br>`alerts.agent-reply` | yes `ui.html:6210` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:415` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:415` | yes (the page) |
 | ntfy, Telegram and webhook messages while you are away from the computer <br>`alerts.sinks` | yes `ui_sinks.html:14` | n/a | n/a | yes (the page) |
 | Alerts keep arriving while the app is in the background <br>`alerts.background` | n/a | yes `apps/ios/Pointe/PointeApp.swift:17` | yes `apps/macos/PointeMac/PointeMacApp.swift:24` | n/a |
 
