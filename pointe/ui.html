@@ -4915,7 +4915,10 @@
     missing: names => `Needs the ${names.join(' and the ')} key${names.length > 1 ? 's' : ''}: not saved yet.`,
     keyWindow: 'A window opened on this Mac: paste the key there.', switching: 'Switching. Pointe restarts in a moment.',
     inUse: 'In use', notUsed: 'Saved, not used', needed: 'Needed', optional: 'Optional', notRead: 'Not read: the voice stays on this Mac',
-    refused: 'Refused'};
+    refused: 'Refused',
+    // A key or a setup restarts Pointe, which ends a live call: asked first (the Mac app's MacCopy.endsCall), the same
+    // button a second time goes on.
+    endsCall: 'This ends the call. Continue?', goOn: 'Continue'};
   const KEY_STATE = {'in use': 'inUse', 'not used': 'notUsed', needed: 'needed', optional: 'optional', 'not read': 'notRead', refused: 'refused'};
   text('pref-keys-title', KEYS_COPY.title); text('pref-keys-need', KEYS_COPY.need); text('pref-keys-sub', KEYS_COPY.why);
   text('pref-keys-how', remotePage ? KEYS_COPY.howRemote : KEYS_COPY.how); text('pref-setups-h', KEYS_COPY.setups);
@@ -4935,7 +4938,7 @@
                  el('span', 'kstate ' + (KEY_STATE[st] || ''), (KEYS_COPY[KEY_STATE[st]] || st) + (uses.length ? ': ' + uses.join(', ') : '')));
       if (!remotePage && st !== 'not read') {  // the window opens on the Mac: a phone's page keeps the words only
         const b = el('button', 'pill', st === 'needed' || st === 'optional' ? KEYS_COPY.add : st === 'refused' ? KEYS_COPY.fix : KEYS_COPY.replace);
-        b.onclick = () => keysPost('/voice/key', {vendor}, KEYS_COPY.keyWindow);
+        keysAsk(b, 'key:' + vendor, $('pref-keys-line'), '/voice/key', {vendor}, KEYS_COPY.keyWindow);
         row.append(b);
       }
       return row;
@@ -4955,17 +4958,34 @@
       else if (!current && missing.length) {
         for (const v of missing) {
           const b = el('button', 'pill', KEYS_COPY.addKey(VENDOR[v] || v));
-          b.onclick = () => keysPost('/voice/key', {vendor: v}, KEYS_COPY.keyWindow, note);
+          keysAsk(b, 'key:' + v, note, '/voice/key', {vendor: v}, KEYS_COPY.keyWindow);
           row.append(b);
         }
       } else if (!current) {
         const b = el('button', 'pill', KEYS_COPY.use);
-        b.onclick = () => keysPost('/voice/setup', {id: x.id}, KEYS_COPY.switching, note);
+        keysAsk(b, 'setup:' + x.id, note, '/voice/setup', {id: x.id}, KEYS_COPY.switching);
         row.append(b);
       }
       return row;
     }));
     $('pref-setups-h').hidden = !(k && k.setups && k.setups.length);
+  }
+  // With a call up, the first click asks (the line by the button says the call ends, the button reads Continue) and a
+  // second within 5 s sends, telling the Mac the call may end; it restarts during a call only then.
+  let keysSure = null;  // {id, until}
+  function keysAsk(b, id, where, path, body, done) {
+    const sure = () => !!keysSure && keysSure.id === id && monoMs() < keysSure.until;
+    if (sure()) { b.textContent = KEYS_COPY.goOn; where.textContent = KEYS_COPY.endsCall; }  // drawn again while asking
+    b.onclick = () => {
+      if (!(status && status.connected)) return keysPost(path, body, done, where);
+      if (!sure()) {
+        keysSure = {id, until: monoMs() + 5000}; b.textContent = KEYS_COPY.goOn; where.textContent = KEYS_COPY.endsCall;
+        setTimeout(() => { if (keysSure && keysSure.id === id && !sure()) { keysSure = null; showKeys(); } }, 5100);
+        return;
+      }
+      keysSure = null;
+      keysPost(path, {...body, during_call: true}, done, where);
+    };
   }
   async function keysPost(path, body, done, where = $('pref-keys-line')) {  // a refusal shows by the click that met it
     const r = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
