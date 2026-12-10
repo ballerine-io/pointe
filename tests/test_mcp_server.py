@@ -10,6 +10,7 @@ uv run pytest -q tests/test_mcp_server.py
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -327,7 +328,10 @@ def test_python3_as_apples_placeholder_is_named_not_run(tmp_path):
         (fake / name).chmod(0o755)
     if not Path("/usr/bin/python3").exists():
         pytest.skip("no /usr/bin/python3 here")
-    got = subprocess.run([str(ROOT / "bin" / "pointe"), "mcp"], capture_output=True, text=True, timeout=30,
+    copy = tmp_path / "copy" / "bin"  # a copy with no Python of its own yet: with one, the placeholder is never run
+    copy.mkdir(parents=True)
+    shutil.copy(ROOT / "bin" / "pointe", copy / "pointe")
+    got = subprocess.run([str(copy / "pointe"), "mcp"], capture_output=True, text=True, timeout=30,
                          env={"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path)}, stdin=subprocess.DEVNULL)
     assert got.returncode == 1 and got.stdout == "" and "xcode-select --install" in got.stderr
 
