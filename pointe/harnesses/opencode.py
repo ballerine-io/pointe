@@ -37,6 +37,7 @@ import aiohttp
 from loguru import logger
 
 import childenv
+import skew
 
 from .base import HOST, Harness, StartError, refuse_bypass
 
@@ -622,8 +623,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 DOWN = "OpenCode's service is not running. Open OpenCode (or run `opencode service start`) and try again."
-# Never through http_proxy: urlopen would hand the request, and the service's password in it, to the proxy.
-LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def _service_get(path: str) -> dict:
@@ -644,7 +643,7 @@ def _service_get(path: str) -> dict:
     request = urllib.request.Request(url[0] + path, headers={
         "Authorization": "Basic " + base64.b64encode(f"opencode:{password}".encode()).decode()})
     try:
-        with LOCAL.open(request, timeout=10) as answer:
+        with skew.local_open(request, timeout=10) as answer:  # its password never goes to http_proxy
             return json.loads(answer.read())
     except urllib.error.HTTPError as e:
         if e.code == 404:

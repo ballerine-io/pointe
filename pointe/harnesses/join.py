@@ -19,8 +19,6 @@ import skew  # noqa: E402
 
 STATE = Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
 PORT = os.environ.get("CLAUDE_VOICE_DAEMON_PORT", "7860")
-# Never through http_proxy: urlopen would hand the request, and the bearer token in it, to the proxy.
-LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def daemon(path: str, body: dict) -> dict:
@@ -34,7 +32,7 @@ def daemon(path: str, body: dict) -> dict:
         "Authorization": f"Bearer {token}", "Content-Type": "application/json",
         skew.HEADER: skew.header("cli", skew.version())})
     try:
-        with LOCAL.open(request, timeout=30) as answer:
+        with skew.local_open(request, timeout=30) as answer:  # never through http_proxy
             raw = answer.read()
     except urllib.error.HTTPError as e:
         said = e.read()
