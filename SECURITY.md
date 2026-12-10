@@ -922,7 +922,8 @@ key not allowed in ten minutes is deleted. The relay sees addresses, times and s
 traffic, not read, change, pair or approve. Its admission secret decides who may register a hub, and a hub's channel
 belongs to its Ed25519 key. Limits: anyone with the relay's line can use the relay's bandwidth for a hub of their own;
 a relay can always deny service, and a hub trusts the client addresses its relay names (on the hub's authenticated
-link) for its per-address limits; behind a network that re-signs TLS the relay's route fails, by design.
+link) for its per-address limits, with one wrong-code allowance shared by every relay client so that together they
+can delay a pairing, never cancel it; behind a network that re-signs TLS the relay's route fails, by design.
 
 ### Agents in a cluster (`pointe add fleet`)
 
@@ -932,8 +933,8 @@ it), and carries the hub's connections only to the targets its own ConfigMap lis
 has no service account token, no root, a read-only root filesystem, no capabilities and nothing listening, and a
 NetworkPolicy with no ingress. On the hub each target is a loopback port that answers only the daemon's own process.
 Limits: a stolen token can enrol a connector and answer as an agent, and the hub would send it that agent's token (at
-most 4 instances, a notice for each, the oldest live one is used, `pointe fleet rotate`); the connector sees agent
-traffic in the clear inside the cluster.
+most 4 instances, a notice for each, the linked instance enrolled first is used, `pointe fleet rotate`); the
+connector sees agent traffic in the clear inside the cluster; the NetworkPolicy limits ports, not addresses.
 
 ### The iPhone app
 

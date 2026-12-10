@@ -108,7 +108,8 @@ Who may do what on the relay:
 - The relay tells the hub each device's address on the hub's own authenticated link (never taken from what the device
   sends), so the hub counts wrong codes and unanswered connections per device, as on its other routes, and its lines
   name that address. Devices through the relay together hold at most half of the hub's room for unanswered machine
-  connections.
+  connections, and share one allowance of wrong codes on top of their own: together they can delay a pairing through
+  the relay, never use up a code's 20 wrong guesses and cancel it.
 
 The relay's log has the hub's address and the first characters of its channel id when a hub registers, and nothing a
 device sends. It never logs the admission secret. `GET /health` on its port answers counts only (hubs and joined

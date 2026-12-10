@@ -36,7 +36,7 @@ import aiohttp
 from loguru import logger
 
 from . import agent as base
-from .agent import AgentError, AgentHarness, Blocked, NotAllowed, Reply
+from .agent import AgentError, AgentHarness, Blocked, NotAllowed, Reply, dial_url
 from .openclaw_device import Identity
 
 PROTOCOL = 4
@@ -193,7 +193,7 @@ class Link:
             raise AgentError(f"Pointe could not read {self.agent.name}'s credential from the Keychain")
         if self.http is None or self.http.closed:
             self.http = aiohttp.ClientSession()
-        async with self.http.ws_connect(ws_url(self.agent.url), max_msg_size=0, heartbeat=30,
+        async with self.http.ws_connect(ws_url(dial_url(self.agent.url)), max_msg_size=0, heartbeat=30,
                                         timeout=aiohttp.ClientWSTimeout(ws_close=5)) as ws:
             payload, identity = await hello(ws, self.agent, secret, CAPS, f"{self.agent.name} is not an OpenClaw gateway")
             secret = None
@@ -294,7 +294,7 @@ class OpenClaw(AgentHarness):
         """The credential works: a full handshake on a socket of its own, then closed. Returns what the agent's owner
         still has to do on its server before it takes a message (approve this machine), or None."""
         async with aiohttp.ClientSession() as http:
-            async with http.ws_connect(ws_url(agent.url), max_msg_size=0) as ws:
+            async with http.ws_connect(ws_url(dial_url(agent.url)), max_msg_size=0) as ws:
                 try:
                     payload, identity = await hello(ws, agent, secret, [], "That address is not an OpenClaw gateway.")
                 except NotAllowed as e:

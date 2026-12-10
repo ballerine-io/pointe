@@ -84,14 +84,14 @@ struct Pairing: Codable, Hashable {
 
     static func isFingerprint(_ fp: String?) -> Bool { fp?.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil }
 
-    /// A code's `r`: the Mac's other routes, base64url JSON, each with the certificate it pins: its other direct ones,
-    /// then its relay's (door.py). Nil when one of them is not a route Pointe makes: a damaged list is refused whole.
-    static func doorRoutes(_ r: String) -> [Route]? {
+    /// A code's `r` (the Mac's relay, door.py) or `d` (its other direct routes, kinds wifi, tailscale, host): base64url
+    /// JSON, each route with the certificate it pins. Nil when one of them is not a route Pointe makes: refused whole.
+    static func doorRoutes(_ r: String, kinds: Set<String> = ["relay", "public"]) -> [Route]? {
         var text = r.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         text += String(repeating: "=", count: (4 - text.count % 4) % 4)
         guard let data = Data(base64Encoded: text), let routes = try? JSONDecoder().decode([Route].self, from: data),
               (1...6).contains(routes.count),
-              routes.allSatisfy({ ["wifi", "tailscale", "host", "public", "relay"].contains($0.kind) && Pairing.isHost($0.host) && (1...65535).contains($0.port)
+              routes.allSatisfy({ kinds.contains($0.kind) && Pairing.isHost($0.host) && (1...65535).contains($0.port)
                   && isFingerprint($0.fp) }) else { return nil }
         return routes
     }
@@ -172,10 +172,14 @@ struct PairingInvite: Hashable {
         guard let (q, host, port, fp) = Pairing.place(link, version: PairingInvite.version),
               let code = q["code"], code.range(of: "^[0-9A-Za-z]{4}-?[0-9A-Za-z]{4}$", options: .regularExpression) != nil
         else { return nil }
-        var routes: [Pairing.Route] = []
+        var routes: [Pairing.Route] = []  // the direct ones first, then the relay's
+        if let d = q["d"] {
+            guard let found = Pairing.doorRoutes(d, kinds: ["wifi", "tailscale", "host", "public"]) else { return nil }
+            routes = found
+        }
         if let r = q["r"] {
             guard let found = Pairing.doorRoutes(r) else { return nil }
-            routes = found
+            routes += found
         }
         self.init(host: host, port: port, fingerprint: fp, code: code, via: Pairing.route(q["via"]),
                   ssh: q["via"] == "ssh" ? q["ssh"].flatMap { SSHRoute.valid($0) ? $0 : nil } : nil, routes: routes)

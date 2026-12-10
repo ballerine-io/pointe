@@ -321,15 +321,31 @@ def parse_invite(line: str) -> dict:
     if not (query.get("host") and query.get("code") and port.isdigit() and 0 < int(port) < 65536
             and len(fp) == 64 and all(c in "0123456789abcdef" for c in fp)):
         raise ValueError("the invite is incomplete: copy the whole line `pointe hub invite` printed")
-    routes = decode_routes(query["r"]) if "r" in query else []
+    routes = both_routes(query)
     return {"host": query["host"], "port": int(port), "fp": fp, "code": query["code"], "routes": routes}
 
 
 MAX_ROUTES = 6
-# A code's other routes: this machine's direct ones (pair.py), then a door's (door.py): a relay, or a public name whose
-# port passes TCP through. Never ssh: that one is the client's own tunnel, not a name to dial.
-ROUTE_KINDS = ("wifi", "tailscale", "host", "public", "relay")
+# A code's other routes. `r`: a door's (door.py), a relay or a public name whose port passes TCP through, the kinds
+# every client that reads `r` accepts. `d`: this machine's other direct routes (pair.py), in a key of their own, which
+# a client from before it ignores (one that met a kind it does not know in `r` refused the whole code). Never ssh: that
+# one is the client's own tunnel, not a name to dial.
+ROUTE_KINDS = ("relay", "public")
+DIRECT_KINDS = ("wifi", "tailscale", "host", "public")
 _ROUTE_HOST = re.compile(r"(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*")
+
+
+def both_routes(query: dict) -> list[dict]:
+    """A code's other routes in the order tried: its direct ones (`d`), then its door's (`r`). ValueError for either damaged."""
+    return ([*decode_routes(query["d"], DIRECT_KINDS)] if "d" in query else []) + \
+        (decode_routes(query["r"]) if "r" in query else [])
+
+
+def split_routes(found: list[dict]) -> dict:
+    """The query fields for these routes: `d` for the direct ones, `r` for a door's, each only when there is one."""
+    direct = [r for r in found if r["kind"] in DIRECT_KINDS and r["kind"] != "public"]
+    door = [r for r in found if r not in direct]
+    return {**({"d": encode_routes(direct)} if direct else {}), **({"r": encode_routes(door)} if door else {})}
 
 
 def encode_routes(found: list[dict]) -> str:
@@ -337,7 +353,7 @@ def encode_routes(found: list[dict]) -> str:
     return base64.urlsafe_b64encode(json.dumps(found, separators=(",", ":")).encode()).decode().rstrip("=")
 
 
-def decode_routes(text: str) -> list[dict]:
+def decode_routes(text: str, kinds: tuple = ROUTE_KINDS) -> list[dict]:
     """`r` back to routes. One bad route refuses the whole list (ValueError), so a damaged code never half works."""
     try:
         found = json.loads(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)))
@@ -349,7 +365,7 @@ def decode_routes(text: str) -> list[dict]:
     for r in found:
         fp = r.get("fp") if isinstance(r, dict) else None
         port = r.get("port") if isinstance(r, dict) else None
-        if not (isinstance(r, dict) and r.get("kind") in ROUTE_KINDS and isinstance(r.get("host"), str) and _ROUTE_HOST.fullmatch(r["host"])
+        if not (isinstance(r, dict) and r.get("kind") in kinds and isinstance(r.get("host"), str) and _ROUTE_HOST.fullmatch(r["host"])
                 and isinstance(port, int) and not isinstance(port, bool) and 0 < port < 65536
                 and isinstance(fp, str) and re.fullmatch(r"[0-9a-f]{64}", fp)):
             raise ValueError("a route in the code is not one Pointe makes")
@@ -366,7 +382,7 @@ def fleet_line(host: str, port: int, fp: str, token: str, routes: list[dict]) ->
     from urllib.parse import urlencode
 
     return "pointe://fleet?" + urlencode({"v": FLEET_VERSION, "host": host, "port": port, "fp": fp, "t": token,
-                                          **({"r": encode_routes(routes)} if routes else {})})
+                                          **split_routes(routes)})
 
 
 def parse_fleet_line(line: str) -> dict:
@@ -380,7 +396,7 @@ def parse_fleet_line(line: str) -> dict:
             and re.fullmatch(r"[0-9a-f]{64}", token)):
         raise ValueError("the fleet line is incomplete")
     return {"host": query["host"], "port": int(port), "fp": fp, "token": token,
-            "routes": decode_routes(query["r"]) if "r" in query else []}
+            "routes": both_routes(query)}
 
 
 def common(theirs_max: int, theirs_min: int | None = None, mine_min: int | None = None,

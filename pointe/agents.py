@@ -181,16 +181,8 @@ def _private(host: str) -> bool:
 
 def normalized(url) -> str:
     """An address typed without a scheme ("127.0.0.1:18789") is http: what a local gateway serves. fleet://<fleet>/
-    <target> is that target's loopback port on this hub (agent_fleet.py), where a connector in the cluster carries it; one
-    this hub does not have is left as typed, and url_problem says why."""
+    <target> stays as it is: dialled at that target's loopback port on this hub (harnesses/agent.py dial_url)."""
     url = str(url or "").strip()
-    if url.startswith("fleet://"):
-        import agent_fleet as fleet
-
-        try:
-            return fleet.resolve(url, Path(os.environ.get("CLAUDE_VOICE_STATE") or Path.home() / ".claude-voice"))
-        except ValueError:
-            return url
     return url if "://" in url or not url else "http://" + url
 
 
@@ -199,6 +191,14 @@ def url_problem(url) -> str | None:
     the credential goes with every request, and over plain http on the internet anyone on the path could read it."""
     if not isinstance(url, str) or len(url) > 300:
         return "The address must be an http or https URL."
+    if url.startswith("fleet://"):  # kept as typed: dialled at that target's port on this hub (harnesses/agent.py)
+        import agent_fleet as fleet
+
+        try:
+            fleet.resolve(url, Path(os.environ.get("CLAUDE_VOICE_STATE") or Path.home() / ".claude-voice"))
+        except ValueError as e:
+            return str(e)
+        return None
     parsed = urlparse(url.strip())
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         return "The address must be an http or https URL."

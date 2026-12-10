@@ -22,7 +22,8 @@ It writes `pointe-connector-prod.yaml` (private: its Secret holds the fleet's to
 - a **ConfigMap** with the targets, `name=host:port` each: the only places the connector ever dials;
 - a **Deployment** of one connector: no service account token, not root, a read-only root filesystem, every
   capability dropped, no port it listens on;
-- a **NetworkPolicy**: nothing in; out only to DNS, the targets' ports, and the hub (or the proxy).
+- a **NetworkPolicy**: nothing in; out only on DNS's port, the targets' ports and the hub's (or the proxy's). It
+  limits ports, not addresses: add `to` rules with your targets' and proxy's addresses where you know them.
 
 Apply it (or put it in your GitOps repository, with the Secret in your secret store):
 
@@ -51,9 +52,9 @@ a connection from any other program on the hub is closed before anything reaches
 
 | | |
 |---|---|
-| Connector pods | one per cluster (two for cover during a node drain). Each enrols with the fleet's token and gets a key of its own; at most 4 per fleet. |
+| Connector pods | one per cluster (two for cover during a node drain). Each enrols with the fleet's token and gets a key of its own; at most 4 per fleet: a fifth makes room by removing the unlinked one seen longest ago, or waits while all 4 are linked. |
 | A new pod | a notice in `pointe fleet list`: "prod: a new connector joined, pod-…, from 10.0.3.7". A restarted pod is a new instance; one not seen for a day is removed. |
-| Streams | the hub opens one per connection, through the oldest live instance; at most 64 per instance, and one whose far side stops reading is closed past 1 MB. |
+| Streams | the hub opens one per connection, through the linked instance enrolled first; at most 64 per instance (past that the connection is refused, never moved to a newer instance), and one whose far side stops reading is closed past 1 MB: a reply larger than that, arriving faster than it is read, is cut. |
 | Targets | checked every 30 seconds; `pointe fleet list` says which answer. |
 
 `pointe fleet rotate prod` makes a new token and writes a new manifest: the old token enrols nothing more, and the
@@ -62,11 +63,11 @@ connectors linked with it are cut off until the new Secret is applied. `pointe f
 ## What each side can do
 
 - **The connector** holds no agent token and no vendor key. It sees the hub's traffic to the agents in the clear, as
-  any pod on that path could; use https targets where the agent offers them. It dials only the targets in its
-  ConfigMap, whatever the hub asks, and its NetworkPolicy holds the same line from the cluster's side.
+  any pod on that path could (a target is plain TCP to the agent's port, as the hub would dial it). It dials only the
+  targets in its ConfigMap, whatever the hub asks; its NetworkPolicy limits the ports it may reach.
 - **A stolen fleet token** can enrol a connector and answer as an agent, and the hub would send that agent's token to
-  it. Against it: the token lives in a Secret; at most 4 instances; a notice for each new one; the hub uses the oldest
-  live instance, never a brand-new one while an older one is linked; `pointe fleet rotate`.
+  it. Against it: the token lives in a Secret; at most 4 instances; a notice for each new one; the hub uses the linked
+  instance enrolled first, never a newer one while it is linked; `pointe fleet rotate`.
 - **The hub** can reach only the targets the cluster's own ConfigMap lists. The connector is not a general proxy.
 - **What leaves the cluster**: the agents' replies go to the hub and to the hub's speech and model vendors, as for any
   agent you add. Agree to that with the cluster's owner first.

@@ -24,6 +24,12 @@ import relay_server  # noqa: E402
 TARGETS = ["ace=openclaw-ace.agents.svc.cluster.local:18789", "hermes=hermes.agents.svc.cluster.local:8642"]
 
 
+@pytest.fixture(autouse=True)
+def alive_file(tmp_path, monkeypatch):
+    """Each test's connector keeps its liveness file in the test's own folder, never /tmp's shared one."""
+    monkeypatch.setattr(connector_module, "ALIVE", tmp_path / "alive")
+
+
 class Clock:
     def __init__(self, now=1_000_000.0):
         self.now = now
@@ -65,20 +71,26 @@ def test_each_pod_enrols_with_the_shared_token_and_gets_a_key_of_its_own_up_to_t
         assert status == 200 and got["fleet"] == "prod"
         keys.append(got["key"])
     assert len(set(keys)) == fleet.MAX_INSTANCES
-    status, why = fleets.enroll({"token": token, "name": "pod-extra"}, "10.0.3.7", live=set())
-    assert status == 403 and "instances already" in why
+    linked = set(fleets.instances)
+    status, why = fleets.enroll({"token": token, "name": "pod-extra"}, "10.0.3.7", live=linked)
+    assert status == 429 and "linked" in why, "with every instance linked, a fifth waits: not refused as revoked"
+    clock.now += 1
+    fleets.seen(sorted(linked)[1])
+    status, got = fleets.enroll({"token": token, "name": "pod-replacement"}, "10.0.3.7", live=set())
+    assert status == 200 and len([i for i in fleets.instances.values() if i["fleet"] == "prod"]) == fleet.MAX_INSTANCES
+    assert sorted(linked)[1] in fleets.instances, "the unlinked one seen longest ago made room, not this one"
     assert "prod: a new connector joined, pod-0, from 10.0.3.7" in fleets.notices
     assert fleets.enroll({"token": "ab" * 32, "name": "x"}, "", set())[0] == 403
     assert fleets.enroll({"token": "not hex", "name": "x"}, "", set())[0] == 403
 
 
-def test_a_name_in_use_by_a_live_instance_is_refused_and_a_restarted_pod_replaces_its_old_self(tmp_path):
+def test_a_name_in_use_by_a_live_instance_is_refused_and_no_instance_is_ever_replaced_by_its_name(tmp_path):
     fleets = fleet.Fleets(tmp_path)
     token = fleets.add("prod", fleet.parse_targets(TARGETS))
     _, first = fleets.enroll({"token": token, "name": "pod-a"}, "", set())
     assert fleets.enroll({"token": token, "name": "pod-a"}, "", live={first["id"]})[0] == 409
     status, again = fleets.enroll({"token": token, "name": "pod-a"}, "", live=set())
-    assert status == 200 and first["id"] not in fleets.instances and again["id"] in fleets.instances
+    assert status == 200 and {first["id"], again["id"]} <= set(fleets.instances), "the first keeps its key: it ages out"
 
 
 def test_rotate_ends_the_old_token_and_every_instance_and_dead_instances_go_after_a_day(tmp_path):
@@ -484,7 +496,8 @@ def test_through_a_connect_proxy_the_connector_enrols_links_and_pins_the_hub(tmp
         monkeypatch.delenv("no_proxy", raising=False)
         hub, agents, conns, token = await cluster(tmp_path, "ace")
         try:
-            assert proxy.tunnels and all(t == f"127.0.0.1:{hub.port}" for t in proxy.tunnels)
+            assert len(proxy.tunnels) >= 2 and all(t == f"127.0.0.1:{hub.port}" for t in proxy.tunnels), \
+                "the enrolment and the link both go through the proxy"
             assert await through(hub, "ace") == b"ace:hello"
             wrong = connector_module.Connector(nodelink.fleet_line("127.0.0.1", hub.port, "0" * 64, token, []),
                                                {"ace": ("127.0.0.1", agents["ace"].port)}, "pod-wrong")
@@ -516,3 +529,91 @@ def test_no_fleet_source_or_test_starts_a_cluster_tool():
         [ROOT / "tests" / n for n in ("test_agent_fleet_proof.py", "test_add.py", "test_connector_image.py")]
     pattern = re.compile(r"""\[\s*["'](kubectl|helm|aws|gcloud|eksctl)["']""")
     assert not [str(p) for p in sources if pattern.search(p.read_text())]
+
+
+
+def test_an_https_proxy_is_refused_rather_than_dialled_around(monkeypatch):
+    monkeypatch.setenv("HTTPS_PROXY", "https://proxy.example.com:3128")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    with pytest.raises(ValueError, match="only an http:// proxy"):
+        connector_module.Connector.proxy("hub.example.net")
+
+
+def test_a_dial_that_lands_after_its_link_went_is_never_wired_into_the_new_link(tmp_path, monkeypatch):
+    async def go():
+        line = nodelink.fleet_line("127.0.0.1", 1, "ab" * 32, "cd" * 32, [])
+        c = connector_module.Connector(line, {"ace": ("127.0.0.1", 9)}, "pod-a")
+        closed, sent = [], []
+
+        class Ws:
+            async def send_str(self, text):
+                sent.append(text)
+
+        old, new = Ws(), Ws()
+
+        class Writer:
+            def close(self):
+                closed.append(True)
+
+        async def dial(host, port):
+            c.ws = new  # the link was replaced while this dial was on its way
+            return object(), Writer()
+
+        monkeypatch.setattr(connector_module.asyncio, "open_connection", dial)
+        c.ws = old
+        await c._open(7, "ace")
+        assert closed == [True] and 7 not in c.streams and sent == []
+
+    run(go())
+
+
+def test_the_liveness_file_is_kept_while_the_hub_cannot_be_reached(tmp_path, monkeypatch):
+    alive = tmp_path / "alive"
+    monkeypatch.setattr(connector_module, "ALIVE", alive)
+
+    async def go():
+        line = nodelink.fleet_line("127.0.0.1", 1, "ab" * 32, "cd" * 32, [])  # nothing listens on port 1
+        c = connector_module.Connector(line, {"ace": ("127.0.0.1", 9)}, "pod-a", backoff=lambda a: 0.05)
+        task = asyncio.create_task(c.run())
+        await until("the alive file is written", alive.exists, 5)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    run(go())
+    assert connector_module.main(["alive"]) == 0
+
+
+def test_a_full_fleet_is_waited_for_and_only_a_refused_token_ends_the_connector(tmp_path):
+    async def go():
+        hub, agents, conns, token = await cluster(tmp_path, "ace", connectors=fleet.MAX_INSTANCES)
+        try:
+            await until("every instance is linked", lambda: len(hub.fleets.links) == fleet.MAX_INSTANCES)
+            extra = connector_module.Connector(hub.line(token), {"ace": ("127.0.0.1", agents["ace"].port)}, "pod-extra")
+            with pytest.raises(connector_module.Refused, match="linked"):
+                await extra.enroll()  # 429: tried again later, not Revoked
+        finally:
+            await teardown(hub, conns)
+
+    run(go())
+
+
+def test_a_fleet_address_is_dialled_only_while_this_process_serves_its_port(monkeypatch):
+    from harnesses.agent import dial_url
+
+    monkeypatch.setattr(fleet, "SERVING", {})
+    with pytest.raises(ConnectionRefusedError):
+        dial_url("fleet://prod/ace")
+    monkeypatch.setitem(fleet.SERVING, "prod/ace", 41234)
+    assert dial_url("fleet://prod/ace/v1") == "http://127.0.0.1:41234/v1"
+    assert dial_url("https://agent.example.com") == "https://agent.example.com"
+
+
+def test_the_policy_opens_every_port_the_line_dials_and_an_empty_dir_is_an_empty_map():
+    targets = fleet.parse_targets(TARGETS)
+    line = nodelink.fleet_line("hub.example.net", 7443, "ab" * 32, "cd" * 32,
+                               [{"kind": "relay", "host": "relay.example.com", "port": 8443, "fp": "ef" * 32}])
+    docs = list(yaml.safe_load_all(fleet.manifest("prod", line, targets)))
+    ports = {p["port"] for rule in docs[3]["spec"]["egress"] for p in rule["ports"]}
+    assert {7443, 8443} <= ports and 443 not in ports
+    volumes = {v["name"]: v for v in docs[2]["spec"]["template"]["spec"]["volumes"]}
+    assert volumes["tmp"]["emptyDir"] == {}

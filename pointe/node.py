@@ -1132,7 +1132,7 @@ def hub_routes(config: dict) -> list[dict]:
     direct = {"kind": "direct", "host": hub["host"], "port": int(hub.get("port") or 7443), "fp": hub["fp"]}
     doors = config.get("routes")
     try:
-        doors = nodelink.decode_routes(nodelink.encode_routes(doors)) if doors else []
+        doors = nodelink.decode_routes(nodelink.encode_routes(doors), nodelink.DIRECT_KINDS + nodelink.ROUTE_KINDS) if doors else []
     except (ValueError, TypeError):
         doors = []
     return [direct, *doors]

@@ -23,6 +23,8 @@ import sys
 import time
 from pathlib import Path
 
+import urllib.request
+
 import aiohttp
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -46,6 +48,10 @@ def read_targets(path: Path) -> dict[str, tuple[str, int]]:
     return {name: (t["host"], t["port"]) for name, t in parse_targets(lines).items()}
 
 
+class Refused(Exception):
+    """The hub answered and said no for now (a full fleet, a name in use): tried again later, not as unreachable."""
+
+
 class Revoked(Exception):
     """The hub refused the fleet's token: it was rotated, or the fleet removed. A new manifest is needed."""
 
@@ -58,14 +64,27 @@ class Connector:
         self.streams: dict[int, asyncio.StreamWriter] = {}
         self.up: dict[str, bool] = {}
         self.linked = asyncio.Event()
+        self.route = 0  # which of routes() the link dials: the next one after a failed link
+        self.closing: set[int] = set()  # streams the hub closed while their dial was still on its way
 
     def routes(self) -> list[dict]:
         j = self.join
         return [{"kind": "direct", "host": j["host"], "port": j["port"], "fp": j["fp"]}, *j["routes"]]
 
     def _session(self) -> aiohttp.ClientSession:
-        # trust_env: HTTPS_PROXY and NO_PROXY, as the cluster sets them; the pin applies to the TLS inside the tunnel
-        return aiohttp.ClientSession(trust_env=True, timeout=aiohttp.ClientTimeout(total=None, sock_connect=10))
+        return aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None, sock_connect=10))
+
+    @staticmethod
+    def proxy(host: str) -> str | None:
+        """The forward proxy for the hub at `host`, from HTTPS_PROXY and NO_PROXY as the cluster sets them, given to the
+        enrolment and to the link alike (aiohttp would look up none for a wss:// address). An https:// proxy is not
+        supported: the connector says so instead of dialling around it."""
+        found = urllib.request.getproxies().get("https")
+        if not found or urllib.request.proxy_bypass(host):
+            return None
+        if not found.startswith("http://"):
+            raise ValueError(f"HTTPS_PROXY {found.split('@')[-1]}: only an http:// proxy is supported (CONNECT)")
+        return found
 
     async def enroll(self) -> None:
         body = {"token": self.join["token"], "name": self.name, "meta": {"targets": sorted(self.targets)}}
@@ -74,14 +93,16 @@ class Connector:
             try:
                 async with self._session() as http, http.post(
                         f"https://{_netloc(route['host'], route['port'])}/voice/enroll", json=body,
+                        proxy=self.proxy(route["host"]),
                         ssl=aiohttp.Fingerprint(bytes.fromhex(route["fp"])), timeout=aiohttp.ClientTimeout(total=20)) as r:
                     text = await r.text()
-                    if r.status == 403:
+                    if r.status == 403:  # the token itself is refused; a full fleet (429) is tried again later
                         raise Revoked(text.strip())
                     if r.status != 200:
-                        raise ConnectionError(f"the hub refused: {text.strip()[:200]}")
+                        raise Refused(f"the hub refused: {text.strip()[:200]}")
                     got = json.loads(text)
-                    self.identity = {"id": got["id"], "key": got["key"], "hub": got["hub"], "route": route}
+                    self.identity = {"id": got["id"], "key": got["key"], "hub": got["hub"]}
+                    self.route = self.routes().index(route)
                     log(f"enrolled in {got['fleet']} as {self.name}")
                     return
             except aiohttp.ServerFingerprintMismatch:
@@ -91,6 +112,20 @@ class Connector:
         raise ConnectionError(f"cannot reach the hub ({type(last).__name__})")
 
     async def run(self) -> None:
+        keeper = asyncio.create_task(self._keep_alive())
+        try:
+            await self._run()
+        finally:
+            keeper.cancel()
+
+    async def _keep_alive(self) -> None:
+        """The liveness file says the process runs its loop, linked or not: a hub that sleeps is not a reason for the
+        cluster to kill and replace the pod (each replacement is a new instance, and a notice on the hub)."""
+        while True:
+            _alive()
+            await asyncio.sleep(10)
+
+    async def _run(self) -> None:
         attempt = 0
         while True:
             try:
@@ -100,19 +135,23 @@ class Connector:
             except Revoked as e:
                 log(f"the hub refused this fleet's token ({e}): a new manifest from pointe add fleet is needed")
                 raise
-            except (ConnectionError, OSError, aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
-                log(f"{e}; trying again")
+            except (Refused, ConnectionError, OSError, aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError) as e:
+                log(f"{e or type(e).__name__}; trying again")
                 welcomed = False
+                self.route = (self.route + 1) % len(self.routes())  # the next route, the next time
             attempt = 0 if welcomed else attempt + 1
             await asyncio.sleep(self.backoff(attempt))
 
     async def _link(self) -> bool:
         ident = self.identity
-        route = ident["route"]
+        route = self.routes()[self.route % len(self.routes())]
         async with self._session() as http, http.ws_connect(
-                f"wss://{_netloc(route['host'], route['port'])}/voice/connector",
+                f"wss://{_netloc(route['host'], route['port'])}/voice/connector", proxy=self.proxy(route["host"]),
                 ssl=aiohttp.Fingerprint(bytes.fromhex(route["fp"])), max_msg_size=CHUNK + 1024, heartbeat=20) as ws:
-            challenge = json.loads((await ws.receive(timeout=10)).data)
+            first = await ws.receive(timeout=10)
+            if first.type != aiohttp.WSMsgType.TEXT:
+                raise ConnectionError(f"the hub closed the link before its challenge ({ws.close_code})")
+            challenge = json.loads(first.data)
             if challenge.get("hub") != ident["hub"]:
                 raise ConnectionError("another hub answers at that address")
             await ws.send_str(json.dumps({"t": "hello", "id": ident["id"],
@@ -136,6 +175,7 @@ class Connector:
             finally:
                 checker.cancel()
                 self.ws = None
+                self.closing = set()
                 self.linked.clear()
                 for writer in self.streams.values():
                     writer.close()
@@ -146,16 +186,18 @@ class Connector:
             return True
 
     async def _check_targets(self) -> None:
-        """Each listed target, reached or not, told to the hub at the link and every CHECK_SECS."""
+        """Each listed target, reached or not, told to the hub at the link and every CHECK_SECS; all at once, so many
+        targets that do not answer take 5 seconds, not 5 each."""
+        async def reach(name: str, host: str, port: int) -> None:
+            try:
+                _, w = await asyncio.wait_for(asyncio.open_connection(host, port), 5)
+                w.close()
+                self.up[name] = True
+            except (OSError, asyncio.TimeoutError):
+                self.up[name] = False
+
         while True:
-            _alive()
-            for name, (host, port) in self.targets.items():
-                try:
-                    _, w = await asyncio.wait_for(asyncio.open_connection(host, port), 5)
-                    w.close()
-                    self.up[name] = True
-                except (OSError, asyncio.TimeoutError):
-                    self.up[name] = False
+            await asyncio.gather(*(reach(n, h, p) for n, (h, p) in self.targets.items()))
             if self.ws is not None:
                 await self.ws.send_str(json.dumps({"t": "targets", "targets": [{"name": n, "up": u} for n, u in self.up.items()]}))
             await asyncio.sleep(CHECK_SECS)
@@ -166,6 +208,8 @@ class Connector:
             asyncio.create_task(self._open(sid, str(frame.get("target"))))
         elif t == "close" and sid in self.streams:
             self.streams.pop(sid).close()
+        elif t == "close" and isinstance(sid, int):
+            self.closing.add(sid)  # its dial is still on its way: it is dropped when it lands
 
     async def _open(self, sid: int, target: str) -> None:
         ws = self.ws
@@ -178,11 +222,19 @@ class Connector:
         try:
             reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), 10)
         except (OSError, asyncio.TimeoutError) as e:
-            return await ws.send_str(json.dumps({"t": "failed", "sid": sid, "why": f"{target} does not answer ({type(e).__name__})"}))
-        self.streams[sid] = writer
-        await ws.send_str(json.dumps({"t": "opened", "sid": sid}))
+            with contextlib.suppress(Exception):
+                await ws.send_str(json.dumps({"t": "failed", "sid": sid, "why": f"{target} does not answer ({type(e).__name__})"}))
+            return
+        # Stream ids start again on each link: a dial that lands after its link went, or after the hub closed it, is
+        # never wired into the new link's stream of the same id.
+        if self.ws is not ws or sid in self.closing:
+            self.closing.discard(sid)
+            writer.close()
+            return
         sent = 0
         try:
+            self.streams[sid] = writer
+            await ws.send_str(json.dumps({"t": "opened", "sid": sid}))
             while data := await reader.read(CHUNK):
                 sent += len(data)
                 await ws.send_bytes(sid.to_bytes(4, "big") + data)

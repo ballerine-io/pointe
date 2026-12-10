@@ -97,7 +97,7 @@ def test_add_computer_prints_one_line_that_installs_joins_and_keeps_it_running(h
     monkeypatch.setattr(add_cli, "_daemon", daemon)
     add_cli.computer("devbox", wait_secs=5, every=0)
     out = capsys.readouterr().out
-    assert "curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh --join 'pointe://hub?" in out
+    assert 'cd "$(mktemp -d)" && curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh --join \'pointe://hub?' in out
     assert "| sh" not in out and "| bash" not in out, "a download is never piped into a shell"
     assert "--service" in out and "Joined: devbox" in out
     assert daemon.posts == [("/voice/hub/invite", {"name": "devbox"})]
@@ -154,7 +154,8 @@ def test_add_fleet_writes_a_private_manifest_whose_line_and_targets_are_the_hubs
     out = tmp_path / "out.yaml"
     add_cli.main(["fleet", "prod", "--target", "ace=openclaw-ace.agents.svc:18789", "--out", str(out),
                   "--proxy", "http://proxy.example.com:3128"])
-    assert calls == [("POST", "/voice/fleets", {"add": "prod", "targets": ["ace=openclaw-ace.agents.svc:18789"]})]
+    assert calls == [("POST", "/voice/fleets", {"add": "prod", "targets": ["ace=openclaw-ace.agents.svc:18789"],
+                                                "options": {"namespace": "agents", "image": "", "proxy": "http://proxy.example.com:3128"}})]
     assert oct(out.stat().st_mode)[-3:] == "600"
     secret, config, deployment, _ = yaml.safe_load_all(out.read_text())
     line = nodelink.parse_fleet_line(secret["stringData"]["POINTE_JOIN"])
@@ -181,3 +182,26 @@ def test_fleet_rotate_writes_a_new_manifest_with_the_new_token(hub, monkeypatch,
     add_cli.main(["fleets", "rotate", "prod", "--out", str(out)])
     secret = next(yaml.safe_load_all(out.read_text()))
     assert nodelink.parse_fleet_line(secret["stringData"]["POINTE_JOIN"])["token"] == "ef" * 32
+
+
+
+def test_a_relative_manifest_path_is_where_the_command_was_run(hub, monkeypatch, tmp_path):
+    monkeypatch.setenv("POINTE_CALLER_DIR", str(tmp_path))
+    assert add_cli._out("prod", {"--out": []}) == tmp_path / "pointe-connector-prod.yaml"
+    assert add_cli._out("prod", {"--out": ["/abs/x.yaml"]}) == Path("/abs/x.yaml")
+
+
+def test_rotate_keeps_the_fleets_options_and_checks_everything_before_the_hub_changes(hub, monkeypatch, tmp_path):
+    import yaml
+
+    stored = {"namespace": "agents-prod", "image": "registry.example.com/c:1", "proxy": "http://proxy.example.com:3128"}
+    monkeypatch.setattr(add_cli, "_daemon", lambda m, p, b=None: {
+        "name": "prod", "token": "ef" * 32, "targets": {"ace": {"host": "a.svc", "port": 1, "local": 2}}, "options": stored})
+    out = tmp_path / "rotated.yaml"
+    add_cli.main(["fleets", "rotate", "prod", "--out", str(out)])
+    _, _, deployment, _ = yaml.safe_load_all(out.read_text())
+    assert deployment["metadata"]["namespace"] == "agents-prod"
+    assert deployment["spec"]["template"]["spec"]["containers"][0]["image"] == "registry.example.com/c:1"
+    monkeypatch.setattr(add_cli, "_daemon", lambda *a, **k: pytest.fail("the hub was changed"))
+    with pytest.raises(SystemExit, match="http://"):
+        add_cli.main(["fleet", "prod", "--target", "ace=a.svc:1", "--proxy", "https://proxy.example.com"])

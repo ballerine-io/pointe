@@ -112,10 +112,10 @@ class RelayLink:
     `error` says why it is not online, in a sentence."""
 
     def __init__(self, state_dir: Path, door_port: int, clock=time.time, peers: dict[int, str] | None = None):
-        """`peers`: filled while a stream is joined: the local port of this hub's connection to its door -> the
-        client's address as the relay named it (door.PEERS in the daemon, where the door reads it)."""
+        """`peers`: filled while a stream is joined: (host, port) of this hub's own end of its connection to the door
+        -> the client's address as the relay named it (door.PEERS in the daemon, where the door reads it)."""
         self.state_dir, self.door_port, self._clock = state_dir, door_port, clock
-        self.peers: dict[int, str] = {} if peers is None else peers
+        self.peers: dict[tuple, str] = {} if peers is None else peers
         self.state, self.since, self.error, self.channel = "off", clock(), "", None
         self.streams = 0  # joined client streams now
         self.rtt_ms: int | None = None
@@ -222,7 +222,7 @@ class RelayLink:
             if not answer or answer["t"] != "attached":
                 return
             door = await asyncio.open_connection("127.0.0.1", self.door_port)
-            local = door[1].get_extra_info("sockname")[1]
+            local = tuple(door[1].get_extra_info("sockname")[:2])
             if peer:  # before a byte goes to the door: its first request already knows whose it is
                 self.peers[local] = peer
             self.streams += 1

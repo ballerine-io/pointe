@@ -28,9 +28,10 @@ from remote import DOOR_PORT, _bind_on
 
 LOOPBACK = "127.0.0.1"
 CERT_NAME = "pointe"
-# The local port of the relay link's connection to this listener -> the client's address, as the relay named it on the
-# hub's authenticated control link (relay_client.RelayLink.peers). Never read from anything the client sends.
-PEERS: dict[int, str] = {}
+# (host, port) of the relay link's own end of its connection to this listener -> the client's address, as the relay
+# named it on the hub's authenticated control link (relay_client.RelayLink.peers). Never read from anything the client
+# sends; a connection from another loopback address (127.0.0.2, bound by a local program) never matches.
+PEERS: dict[tuple, str] = {}
 
 # What a stranger may reach through the door. The phone's own routes are guards.phone_path's, opened by its key.
 DOOR_PATHS = {"/voice/node", "/voice/node/pair", "/voice/phone/pair", "/voice/connector", "/voice/enroll"}
@@ -90,7 +91,7 @@ def client_of(scope) -> str:
         return str(client[0] or "")
     from hub_nodes import DOOR
 
-    return PEERS.get(client[1], DOOR)
+    return PEERS.get((client[0], client[1]), DOOR)
 
 
 def door_path(path: str) -> bool:

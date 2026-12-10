@@ -506,10 +506,11 @@ def test_relay_clients_can_hold_at_most_half_the_machines_waiting_room():
 # ---------- through the relay, each client is counted by its own address ----------
 
 def test_the_door_names_a_client_by_the_address_the_relay_said_and_else_as_the_relay(monkeypatch):
-    monkeypatch.setitem(door.PEERS, 51234, "203.0.113.9")
+    monkeypatch.setitem(door.PEERS, ("127.0.0.1", 51234), "203.0.113.9")
     scope = {**door_scope("/voice/phone/pair"), "client": ("127.0.0.1", 51234)}
     assert door.client_of(scope) == "203.0.113.9"
     assert door.client_of({**scope, "client": ("127.0.0.1", 40000)}) == hub_nodes.DOOR, "unknown: the relay as one"
+    assert door.client_of({**scope, "client": ("127.0.0.2", 51234)}) == hub_nodes.DOOR, "another loopback address: never"
     assert door.client_of({**scope, "server": ("127.0.0.1", 7860)}) == "127.0.0.1", "off the door, as before"
 
 
@@ -521,7 +522,7 @@ def test_wrong_codes_through_the_relay_are_counted_per_client(tmp_path, monkeypa
     monkeypatch.setattr(remote, "DOOR_PORT", 80)
     link.invites.make()
     for port, address in ((50001, "203.0.113.9"), (50002, "198.51.100.4")):
-        monkeypatch.setitem(door.PEERS, port, address)
+        monkeypatch.setitem(door.PEERS, ("127.0.0.1", port), address)
         client = TestClient(app, client=("127.0.0.1", port))
         assert client.post("/voice/phone/pair", json={"code": "AAAA-AAAA"}).status_code == 403
     assert link.invites.guessers == {"203.0.113.9": 1, "198.51.100.4": 1}
@@ -538,9 +539,29 @@ def test_one_code_carries_every_route_the_direct_ones_first_then_the_relays(tmp_
     expected = [{"kind": "tailscale", "host": "studio.tail1234.ts.net", "port": remote.TLS_PORT, "fp": pair.fingerprint()},
                 {"kind": "relay", "host": "relay.example.net", "port": 443, "fp": door_fp}]
     phone = dict(parse_qsl(urlsplit(pair.invite_pairing_link("K7PQ-2MXD")).query))
-    assert phone["host"] == "192.168.1.20" and nodelink.decode_routes(phone["r"]) == expected
+    assert phone["host"] == "192.168.1.20" and nodelink.both_routes(phone) == expected
+    assert nodelink.decode_routes(phone["r"]) == expected[1:], "r holds the relay's only: what every client reads there"
     invite = nodelink.parse_invite(pair.invite_link("K7PQ-2MXD"))
     assert invite["host"] == "192.168.1.20" and invite["routes"] == expected
     config = {"hub": {"id": "1" * 16, "name": "studio", "host": invite["host"], "port": invite["port"], "fp": invite["fp"]},
               "routes": invite["routes"]}
     assert [r["kind"] for r in node_module.hub_routes(config)] == ["direct", "tailscale", "relay"]
+
+
+
+def test_strangers_through_the_relay_from_many_addresses_can_delay_an_invite_never_cancel_it(tmp_path, monkeypatch):
+    phones = phone_pairing.Phones(tmp_path, clock=Clock())
+    link = phone_pairing.PhoneLink(tmp_path, phones)
+    app = FastAPI()
+    phone_pairing.install(app, link, page_key="p", listener=None)
+    monkeypatch.setattr(remote, "DOOR_PORT", 80)
+    code = link.invites.make()
+    answers = []
+    for n in range(12):  # twelve addresses, five guesses each: sixty wrong codes, were each to count
+        monkeypatch.setitem(door.PEERS, ("127.0.0.1", 50000 + n), f"203.0.113.{n}")
+        client = TestClient(app, client=("127.0.0.1", 50000 + n))
+        answers += [client.post("/voice/phone/pair", json={"code": "AAAA-AAAA"}).status_code for _ in range(5)]
+    assert 429 in answers and link.invites.outstanding, "delayed, and the invite still stands"
+    assert link.invites.wrong < hub_nodes.PAIR_WRONG_PER_INVITE
+    monkeypatch.setattr(remote, "DOOR_PORT", 7442)  # the owner's own phone, on the Wi-Fi: not through the relay
+    assert TestClient(app, client=("192.168.1.30", 1)).post("/voice/phone/pair", json={"code": code}).status_code == 200

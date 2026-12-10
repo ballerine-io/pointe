@@ -392,14 +392,16 @@ class Invites:
         return {"code": self.code, "expires_in": max(0, round(self._until - self._clock())), "wrong_codes": self.wrong,
                 **({"link": self.link} if self.link else {})}  # an invite made in a terminal shows on the page whole
 
-    def check(self, code, address: str) -> tuple[int, str] | None:
+    def check(self, code, address: str, shared: str | None = None) -> tuple[int, str] | None:
         """None when `code` is this invite's, else (status, why) for the caller to answer. Each address has a token
         bucket, taken from BEFORE the code is compared: a guess over its rate is not tried at all, so it cannot burn the
         invite either. It holds PAIR_BURST and refills at a rate that keeps one address under PAIR_WRONG_PER_INVITE for
         the invite's whole life, so only guesses from several addresses together can end it (the backstop). The cost:
         a guesser sharing the real node's address (127.0.0.1 behind bin/voice-connector) delays it until a token is
         back, about a minute at most; it cannot lock it out for good."""
-        if not self._take(address):
+        # `shared`: every client of the relay also takes from one bucket of the relay's, so together they can delay a
+        # pairing, never use up PAIR_WRONG_PER_INVITE and cancel it (each alone is held by its own address's bucket).
+        if not self._take(address) or shared is not None and not self._take(shared):
             return 429, "too many attempts: wait a minute"
         if self.matches(code):
             return None
@@ -940,7 +942,7 @@ class Hub:
         if not invites.outstanding:
             return 403, NO_SUCH_INVITE
         body = body if isinstance(body, dict) else {}
-        refused = invites.check(body.get("code", ""), address)
+        refused = invites.check(body.get("code", ""), address, DOOR if door else None)
         if refused:
             if invites.worth_logging(refused, address):
                 logger.warning(f"node pairing from {address}: {refused[1]}")

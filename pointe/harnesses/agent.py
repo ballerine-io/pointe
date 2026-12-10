@@ -45,6 +45,22 @@ def _state_dir() -> Path:
     return Path(HOST.state_dir or os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
 
 
+def dial_url(url: str) -> str:
+    """Where to dial an agent's address now. fleet://<fleet>/<target> is that target's loopback port on this hub, and only
+    while this process serves it (agent_fleet.SERVING): with no listener of ours there, another program could hold the
+    port, so the dial is refused as offline and the agent's credential goes nowhere."""
+    if not url.startswith("fleet://"):
+        return url
+    import agent_fleet
+
+    fleet, _, more = url[len("fleet://"):].partition("/")
+    target, _, path = more.partition("/")
+    port = agent_fleet.SERVING.get(f"{fleet}/{target}")
+    if port is None:
+        raise ConnectionRefusedError(f"{fleet}/{target} has no connector port up on this hub")
+    return f"http://127.0.0.1:{port}" + (f"/{path}" if path else "")
+
+
 class AgentError(Exception):
     """A turn that could not be handed over or did not finish. Its text is fixed words for the user."""
 

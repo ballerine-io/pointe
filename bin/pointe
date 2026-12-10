@@ -122,8 +122,10 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
            ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # this machine as a node: no Pipecat, no keys
            exec env UV_PROJECT_ENVIRONMENT="$STATE/node-env" uv run -q --locked --only-group node --project "$ROOT" python "$ROOT/pointe/node_cli.py" "$@" ;;
   hub)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/hub_nodes.py "$@" ;;  # machines: invite, nodes, revoke
-  add)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/add_cli.py "$@" ;;  # a phone, a computer or a fleet, one code each
-  fleet)   cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/add_cli.py fleets "$@" ;;
+  add|fleet) # a phone, a computer or a fleet; a manifest is written where the command was run, not in Pointe's folder
+           CALLER="$PWD"; [ "$cmd" = fleet ] && set -- fleets "$@"
+           cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." \
+             && exec env POINTE_CALLER_DIR="$CALLER" uv run --no-sync --project "$BIN/.." python -I pointe/add_cli.py "$@" ;;
   link)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/link_cli.py "$@" ;;  # a relay: on, off, status, allow, deny
   relay)   ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # the relay itself: Python and cryptography only
            exec env UV_PROJECT_ENVIRONMENT="$STATE/relay-env" uv run -q --locked --only-group relay --project "$ROOT" python -I "$ROOT/pointe/relay_server.py" "$@" ;;

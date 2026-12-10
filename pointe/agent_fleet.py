@@ -42,6 +42,8 @@ OPEN_SECS = 10.0
 ENROLL_PATH = "/voice/enroll"
 CONNECTOR_PATH = "/voice/connector"
 CLOSE_UNAUTHORIZED, CLOSE_ALREADY, CLOSE_BAD_HELLO = 4401, 4409, 4400
+MAX_WAITING, MAX_WAITING_PER_ADDRESS, HELLO_BYTES = 32, 8, 4096  # before a connector's key is proven
+SERVING: dict[str, int] = {}  # "fleet/target" -> the loopback port this process serves it on now (dial_url)
 NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?")  # a fleet's or a target's name: a DNS label
 TARGET = re.compile(r"(?P<name>[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?)=(?P<host>[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252}))"
                     r":(?P<port>\d{1,5})")
@@ -60,6 +62,12 @@ def parse_targets(items: list[str]) -> dict[str, dict]:
     if not out or len(out) > 32:
         raise ValueError("a fleet needs one target at least, and at most 32")
     return out
+
+
+def _options(options) -> dict:
+    """The manifest's options a fleet keeps, so a rotate writes the same manifest: namespace, image, proxy."""
+    options = options if isinstance(options, dict) else {}
+    return {k: str(options[k])[:200] for k in ("namespace", "image", "proxy") if isinstance(options.get(k), str)}
 
 
 def _digest(token: str) -> str:
@@ -100,7 +108,7 @@ class Fleets:
         finally:
             os.umask(old)
 
-    def add(self, name: str, targets: dict[str, dict]) -> str:
+    def add(self, name: str, targets: dict[str, dict], options: dict | None = None) -> str:
         """A new fleet and its enrolment token, returned once. ValueError for a bad or taken name."""
         if not NAME.fullmatch(name or ""):
             raise ValueError("a fleet's name is lowercase letters, digits and hyphens, such as prod")
@@ -108,7 +116,7 @@ class Fleets:
             raise ValueError(f"a fleet called {name} exists: pointe fleet rotate {name} for a new token, or "
                              f"pointe fleet remove {name}")
         token = secrets.token_hex(32)
-        self.fleets[name] = {"token": _digest(token), "created": self._clock(),
+        self.fleets[name] = {"token": _digest(token), "created": self._clock(), "options": _options(options),
                              "targets": {t: {**where, "local": _free_port()} for t, where in targets.items()}}
         self.save()
         return token
@@ -149,10 +157,15 @@ class Fleets:
         mine = {i: v for i, v in self.instances.items() if v["fleet"] == name}
         if any(v["name"] == pod and i in live for i, v in mine.items()):
             return 409, f"a live instance of {name} is called {pod}"
-        mine = {i: v for i, v in mine.items() if not (v["name"] == pod and i not in live)}  # the same pod, back
-        self.instances = {i: v for i, v in self.instances.items() if v["fleet"] != name or i in mine}
-        if len(mine) >= MAX_INSTANCES:
-            return 403, f"the fleet {name} has {MAX_INSTANCES} instances already: remove one, or wait a day for a dead one to go"
+        # Full: the unlinked instance seen longest ago makes room (a Deployment names each new pod anew, so pods that
+        # were replaced would otherwise lock the fleet out for a day). An instance is never replaced by its name: a
+        # token holder could take a real pod's place while it reconnects.
+        while len(mine) >= MAX_INSTANCES:
+            idle = [i for i in mine if i not in live]
+            if not idle:
+                return 429, f"the fleet {name} has {MAX_INSTANCES} instances linked: try again later"
+            oldest = min(idle, key=lambda i: mine[i].get("seen", 0))
+            del mine[oldest], self.instances[oldest]
         instance, key = secrets.token_hex(8), nodelink.new_key()
         now = self._clock()
         self.instances[instance] = {"fleet": name, "name": pod, "key": key, "enrolled": now, "seen": now, "address": address}
@@ -163,8 +176,15 @@ class Fleets:
         return 200, {"id": instance, "key": key, "fleet": name}
 
     def seen(self, instance: str) -> None:
+        """In memory at each frame; saved each minute for the linked ones (keep_seen), not at every frame."""
         if instance in self.instances:
             self.instances[instance]["seen"] = self._clock()
+
+    def keep_seen(self, live: set[str]) -> None:
+        for i in live:
+            self.seen(i)
+        if live:
+            self.save()
 
     def prune(self, live: set[str]) -> list[str]:
         """Instances not seen for a day are removed, so dead pods do not pile up: their names."""
@@ -238,6 +258,7 @@ class FleetHub:
         self.fleets = Fleets(state_dir, clock)
         self.hub_id, self._clock, self.peer_check = hub_id, clock, peer_check  # hub_id: () -> str
         self.links: dict[str, Link] = {}
+        self._waiting: dict[str, int] = {}  # address -> sockets there not yet proven
         self._servers: dict[tuple[str, str], asyncio.base_events.Server] = {}
 
     def live(self) -> set[str]:
@@ -246,16 +267,38 @@ class FleetHub:
     # ---- the connector's link ----
 
     async def serve(self, ws, address: str = "") -> None:
+        """Before a key is proven, a socket is one of at most MAX_WAITING, MAX_WAITING_PER_ADDRESS from one address
+        (the relay names each client's), and has 10 s for a hello of at most HELLO_BYTES: as the node link's."""
+        if sum(self._waiting.values()) >= MAX_WAITING or self._waiting.get(address, 0) >= MAX_WAITING_PER_ADDRESS:
+            return await _close(ws, 1013)
+        self._waiting[address] = self._waiting.get(address, 0) + 1
+        try:
+            proven = await self._hello(ws)
+        finally:
+            self._waiting[address] -= 1
+            if not self._waiting[address]:
+                del self._waiting[address]
+        if proven is not None:
+            await self._linked(ws, *proven)
+
+    async def _hello(self, ws):
         await ws.accept()
         nonce = nodelink.new_nonce()
         await ws.send_text(json.dumps({"t": "challenge", "nonce": nonce, "hub": self.hub_id()}))
         try:
-            hello = json.loads(await asyncio.wait_for(ws.receive_text(), 10))
+            text = await asyncio.wait_for(ws.receive_text(), 10)
+            hello = json.loads(text) if len(text) <= HELLO_BYTES else None
         except Exception:  # silence, or not JSON
             return await _close(ws, CLOSE_BAD_HELLO)
-        instance = self.fleets.instances.get(hello.get("id")) if isinstance(hello, dict) else None
-        if instance is None or not nodelink.check(instance["key"], nonce, self.hub_id(), hello.get("auth")):
+        ident, auth = (hello.get("id"), hello.get("auth")) if isinstance(hello, dict) else (None, None)
+        if not (isinstance(ident, str) and isinstance(auth, str)):
+            return await _close(ws, CLOSE_BAD_HELLO)
+        instance = self.fleets.instances.get(ident)
+        if instance is None or not nodelink.check(instance["key"], nonce, self.hub_id(), auth):
             return await _close(ws, CLOSE_UNAUTHORIZED)
+        return instance, hello
+
+    async def _linked(self, ws, instance: dict, hello: dict) -> None:
         if hello["id"] in self.links:
             return await _close(ws, CLOSE_ALREADY)
         link = Link(hello["id"], instance["fleet"], ws, self._clock())
@@ -323,15 +366,19 @@ class FleetHub:
             asyncio.ensure_future(_send(link.ws, {"t": "close", "sid": stream.sid}))
 
     def _instance_for(self, fleet: str) -> Link | None:
-        """The oldest live instance: a brand-new one (perhaps with a stolen token) is used only when it is the last."""
-        links = [l for l in self.links.values() if l.fleet == fleet and len(l.streams) < MAX_STREAMS]
-        return min(links, key=lambda l: l.since) if links else None
+        """The live instance enrolled first: a newer one (perhaps with a stolen token) only when it is the only one
+        linked. One at its stream limit is not passed over for a newer one: the connection is refused instead."""
+        links = [l for l in self.links.values() if l.fleet == fleet]
+        if not links:
+            return None
+        first = min(links, key=lambda l: (self.fleets.instances.get(l.instance, {}).get("enrolled", l.since), l.since))
+        return first if len(first.streams) < MAX_STREAMS else None
 
     # ---- a target's loopback port ----
 
     async def _accepted(self, fleet: str, target: str, reader, writer) -> None:
         peer = writer.get_extra_info("peername") or ("", 0)
-        if not self.peer_check(peer[1], writer.get_extra_info("sockname")[1]):
+        if not await asyncio.to_thread(self.peer_check, peer[1], writer.get_extra_info("sockname")[1]):
             logger.warning(f"fleet {fleet}/{target}: a connection from another program on this machine refused")
             writer.close()
             return
@@ -359,8 +406,8 @@ class FleetHub:
                 self._end(link, stream, tell=True)
 
     async def listen(self) -> None:
-        """A loopback listener per fleet target, at the port fleets.json gave it; one that is gone is closed."""
-        self.fleets.load()
+        """A loopback listener per fleet target, at the port fleets.json gave it; one that is gone is closed. The
+        registry is this process's own (every change comes through its routes): never read back over it."""
         wanted = {(f, t): where["local"] for f, fleet in self.fleets.fleets.items() for t, where in fleet["targets"].items()}
         for key in [k for k in self._servers if k not in wanted]:
             self._servers.pop(key).close()
@@ -372,11 +419,14 @@ class FleetHub:
                     lambda r, w, f=f, t=t: self._accepted(f, t, r, w), "127.0.0.1", port)
             except OSError as e:
                 logger.warning(f"fleet {f}/{t}: cannot listen on 127.0.0.1:{port} ({e.strerror or e})")
+        SERVING.clear()
+        SERVING.update({f"{f}/{t}": wanted[(f, t)] for f, t in self._servers})
 
     async def stop(self) -> None:
         for server in self._servers.values():
             server.close()
         self._servers = {}
+        SERVING.clear()
         for link in list(self.links.values()):
             with contextlib.suppress(Exception):
                 await link.ws.close(code=1001)
@@ -421,6 +471,8 @@ def resolve(url: str, state_dir: Path) -> str:
 def _yaml(value, indent: int = 0) -> str:
     """Block-style YAML for dicts, lists and scalars; every string JSON-quoted, which YAML reads as the same string."""
     pad = "  " * indent
+    if value == {}:
+        return "{}"
     if isinstance(value, dict):
         lines = []
         for k, v in value.items():
@@ -437,13 +489,11 @@ def _yaml(value, indent: int = 0) -> str:
             inner = _yaml(v, indent + 1).lstrip() if isinstance(v, (dict, list)) and v else _yaml(v)
             out.append(f"{pad}- {inner}")
         return "\n".join(out)
-    if value == {}:
-        return "{}"
     return json.dumps(value)
 
 
 def manifest(fleet: str, line: str, targets: dict[str, dict], namespace: str = "agents", image: str = "",
-             proxy: str = "", hub_port: int = 443) -> str:
+             proxy: str = "") -> str:
     """The Kubernetes objects for one connector Deployment: the join line in a Secret, the targets in a ConfigMap, the
     Deployment (outbound only, no service account token, read-only, every capability dropped), and a NetworkPolicy:
     no ingress; egress to DNS, the listed targets' ports and the hub or the proxy. Names are the fleet's."""
@@ -474,7 +524,8 @@ def manifest(fleet: str, line: str, targets: dict[str, dict], namespace: str = "
     ports = sorted({w["port"] for w in targets.values()})
     egress = [{"ports": [{"protocol": "UDP", "port": 53}, {"protocol": "TCP", "port": 53}]},
               {"ports": [{"protocol": "TCP", "port": p} for p in ports]},
-              {"ports": [{"protocol": "TCP", "port": _proxy_port(proxy) if proxy else hub_port}]}]
+              # every port of every route in the line (the hub's own, the relay's), or the proxy's
+              {"ports": [{"protocol": "TCP", "port": p} for p in ([_proxy_port(proxy)] if proxy else _line_ports(line))]}]
     policy = {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": meta, "spec": {
         "podSelector": {"matchLabels": {"app": app}}, "policyTypes": ["Ingress", "Egress"], "ingress": [],
         "egress": egress}}
@@ -486,6 +537,11 @@ def manifest(fleet: str, line: str, targets: dict[str, dict], namespace: str = "
             "# enrolment token: keep this file private, or put the Secret in your secret store instead.\n"
             "# Tighten the NetworkPolicy's egress to your targets' and proxy's addresses where you know them.\n")
     return head + "\n---\n".join(_yaml(doc) + "\n" for doc in (secret, config, deployment, policy))
+
+
+def _line_ports(line: str) -> list[int]:
+    joined = nodelink.parse_fleet_line(line)
+    return sorted({joined["port"], *(r["port"] for r in joined["routes"])})
 
 
 def _proxy_port(proxy: str) -> int:
@@ -506,10 +562,11 @@ def install(app, hub: FleetHub) -> None:
 
     @app.post(ENROLL_PATH)
     async def enroll(request: Request):
-        try:
-            body = await request.json()
-        except ValueError:
-            body = {}
+        from hub_nodes import pairing_body
+
+        body = await pairing_body(request)  # at most a few kilobytes, read before the token is checked
+        if body is None:
+            return PlainTextResponse("too large", status_code=413)
         status, answer = hub.fleets.enroll(body, door.client_of(request.scope), hub.live())
         if status != 200:
             return PlainTextResponse(answer, status_code=status)
@@ -536,7 +593,7 @@ def install(app, hub: FleetHub) -> None:
         body = await request.json()
         try:
             if body.get("add"):
-                token = hub.fleets.add(str(body["add"]), parse_targets(list(body.get("targets") or [])))
+                token = hub.fleets.add(str(body["add"]), parse_targets(list(body.get("targets") or [])), body.get("options"))
                 name = body["add"]
             elif body.get("rotate"):
                 name, token = body["rotate"], hub.fleets.rotate(str(body["rotate"]))
@@ -556,7 +613,7 @@ def install(app, hub: FleetHub) -> None:
                 await _close(link.ws, CLOSE_UNAUTHORIZED)
         await hub.listen()
         fleet = hub.fleets.fleets[name]
-        return {"name": name, "token": token, "targets": fleet["targets"]}
+        return {"name": name, "token": token, "targets": fleet["targets"], "options": fleet.get("options") or {}}
 
     previous = app.router.lifespan_context
 
@@ -564,6 +621,7 @@ def install(app, hub: FleetHub) -> None:
         while True:
             with contextlib.suppress(Exception):
                 await hub.listen()
+                hub.fleets.keep_seen(hub.live())  # a link up for days is seen, on disk too
                 for gone in hub.fleets.prune(hub.live()):
                     logger.info(f"fleet: instance {gone} not seen for a day, removed")
             await asyncio.sleep(60)

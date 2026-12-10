@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 
 import aiohttp
 
-from .agent import AgentError, AgentHarness, Reply, poll_again
+from .agent import AgentError, AgentHarness, Reply, dial_url, poll_again
 
 DONE = {"TASK_STATE_COMPLETED", "completed"}
 FAILED = {"TASK_STATE_FAILED", "failed", "TASK_STATE_REJECTED", "rejected", "TASK_STATE_CANCELED", "canceled", "cancelled"}
@@ -59,7 +59,7 @@ class A2A(AgentHarness):
         return self._http
 
     async def _card(self, agent) -> dict:
-        base = agent.url.rstrip("/")
+        base = dial_url(agent.url).rstrip("/")
         for path in ("/.well-known/agent-card.json", "/.well-known/agent.json"):
             async with self.http().get(base + path, timeout=aiohttp.ClientTimeout(total=10)) as r:
                 if r.status == 200:
@@ -75,7 +75,7 @@ class A2A(AgentHarness):
         card = await self._card(agent)
         rpc = next((i.get("url") for i in card.get("supportedInterfaces") or []
                     if isinstance(i, dict) and str(i.get("protocolBinding") or "").upper() in ("JSONRPC", "JSON-RPC")), None)
-        rpc = _at_agent(agent.url, str(rpc or card.get("url") or agent.url))
+        rpc = _at_agent(dial_url(agent.url), str(rpc or card.get("url") or dial_url(agent.url)))
         old = not card.get("supportedInterfaces") and str(card.get("protocolVersion") or "").startswith("0.")
         self._endpoint[agent.url] = (rpc, old)
         if not old and isinstance(card.get("capabilities"), dict) and card["capabilities"].get("streaming") is True:
@@ -84,6 +84,7 @@ class A2A(AgentHarness):
 
     async def rpc(self, agent, secret: str, method: str, params: dict, timeout: float = 60) -> dict:
         url, old = await self.endpoint(agent)
+        url = _at_agent(dial_url(agent.url), url)  # a fleet's port is checked at each call, not only when first found
         for attempt in ((OLD[method],) if old else (method, OLD[method])):
             body = {"jsonrpc": "2.0", "id": uuid.uuid4().hex, "method": attempt,
                     "params": _old_params(params) if attempt != method else params}

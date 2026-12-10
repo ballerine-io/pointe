@@ -640,7 +640,7 @@ def test_the_relay_names_each_clients_address_to_the_hub_on_its_own_link(tmp_pat
         original = door._echo
 
         async def echo(reader, writer):
-            seen.append(link.peers.get(writer.get_extra_info("peername")[1]))
+            seen.append(link.peers.get(tuple(writer.get_extra_info("peername")[:2])))
             await original(reader, writer)
 
         door.server.close()

@@ -25,7 +25,8 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
 
 STATE = Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
-INSTALL = "curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh --join"
+# In a folder of its own: never over an install.sh that is where the line is pasted, and nothing left there.
+INSTALL = 'cd "$(mktemp -d)" && curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh --join'
 CODE_FILE = "phone-code.json"  # phone_pairing.PhoneLink takes it: the code's SHA-256 and when it ends, never the code
 
 
@@ -123,20 +124,39 @@ def _options(argv: list[str], names: tuple[str, ...]) -> dict[str, list[str]]:
 FLEET_OPTIONS = ("--target", "--namespace", "--proxy", "--image", "--out")
 
 
-def _write_manifest(name: str, token: str, targets: dict, opts: dict) -> Path:
-    import agent_fleet as fleet
-    import nodelink
+def _manifest_options(opts: dict, stored: dict | None = None) -> dict:
+    """namespace, image and proxy: those given now, else those the fleet was made with. Checked before the hub changes."""
+    stored = stored or {}
+    got = {"namespace": (opts["--namespace"] or [stored.get("namespace") or "agents"])[-1],
+           "image": (opts["--image"] or [stored.get("image") or ""])[-1],
+           "proxy": (opts["--proxy"] or [stored.get("proxy") or ""])[-1]}
+    if got["proxy"] and not got["proxy"].startswith("http://"):
+        raise SystemExit(f"--proxy {got['proxy']}: the connector speaks to its proxy in http:// (CONNECT). Nothing was changed.")
+    return got
+
+
+def _out(name: str, opts: dict) -> Path:
+    out = Path((opts["--out"] or [f"pointe-connector-{name}.yaml"])[-1])
+    return out if out.is_absolute() else Path(os.environ.get("POINTE_CALLER_DIR") or ".") / out
+
+
+def _hub_where() -> tuple[str, int, str, list[dict]]:
+    """Where the connector finds this hub, checked before the hub is changed: SystemExit with the fix when no route."""
     import pair
-    import relay_server
     from remote import TLS_PORT
 
-    first = pair.invite_host()  # SystemExit with the fix when this computer has no route set up
-    line = nodelink.fleet_line(first, TLS_PORT, pair.fingerprint(), token, pair.more_routes(first))
-    proxy = (opts["--proxy"] or [""])[-1]
-    text = fleet.manifest(name, line, {t: {"host": w["host"], "port": w["port"]} for t, w in targets.items()},
-                          namespace=(opts["--namespace"] or ["agents"])[-1], image=(opts["--image"] or [""])[-1],
-                          proxy=proxy)
-    out = Path((opts["--out"] or [f"pointe-connector-{name}.yaml"])[-1])
+    first = pair.invite_host()
+    return first, TLS_PORT, pair.fingerprint(), pair.more_routes(first)
+
+
+def _write_manifest(name: str, token: str, targets: dict, options: dict, where: tuple, out: Path) -> Path:
+    import agent_fleet as fleet
+    import nodelink
+    import relay_server
+
+    host, port, fp, routes = where
+    line = nodelink.fleet_line(host, port, fp, token, routes)
+    text = fleet.manifest(name, line, {t: {"host": w["host"], "port": w["port"]} for t, w in targets.items()}, **options)
     relay_server._write_private(out, text.encode())  # 0600: its Secret holds the fleet's token
     return out
 
@@ -151,8 +171,9 @@ def add_fleet(argv: list[str]) -> None:
         fleet.parse_targets(opts["--target"])
     except ValueError as e:
         raise SystemExit(f"{e}. Nothing was changed.")
-    made = _daemon("POST", "/voice/fleets", {"add": name, "targets": opts["--target"]})
-    out = _write_manifest(name, made["token"], made["targets"], opts)
+    options, where, out = _manifest_options(opts), _hub_where(), _out(name, opts)
+    made = _daemon("POST", "/voice/fleets", {"add": name, "targets": opts["--target"], "options": options})
+    out = _write_manifest(name, made["token"], made["targets"], options, where, out)
     print(f"Wrote {out} (private: its Secret holds the fleet's enrolment token). In the cluster: kubectl apply -f {out}")
     if not opts["--image"]:
         print("The connector's image: docker build -f deploy/connector/Dockerfile -t <your registry>/pointe-connector . "
@@ -182,8 +203,10 @@ def fleet_command(argv: list[str]) -> None:
         if what == "remove":
             _daemon("POST", "/voice/fleets", {"remove": argv[1]})
             return print(f"The fleet {argv[1]} is removed: its connectors are refused from now on.")
+        opts = _options(argv[2:], FLEET_OPTIONS)
+        where, out = _hub_where(), _out(argv[1], opts)  # before the rotate: a failure here leaves the old token working
         made = _daemon("POST", "/voice/fleets", {"rotate": argv[1]})
-        out = _write_manifest(argv[1], made["token"], made["targets"], _options(argv[2:], FLEET_OPTIONS))
+        out = _write_manifest(argv[1], made["token"], made["targets"], _manifest_options(opts, made.get("options")), where, out)
         return print(f"New token: the old one enrols nothing more, and its connectors are unlinked. Apply {out} "
                      f"(kubectl apply -f {out}) and restart the connector.")
     raise SystemExit(__doc__.strip())

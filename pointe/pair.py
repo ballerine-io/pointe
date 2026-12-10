@@ -348,11 +348,10 @@ def invite_pairing_link(code: str) -> str:
 
 
 def _more_routes(first: str) -> dict:
-    """`r`: every other way to this machine, so one code reaches it from wherever the device is: the other direct
-    routes (this listener's certificate), then the relay's (the door's own, door.py). The device tries them in this
+    """Every other way to this machine, so one code reaches it from wherever the device is: `d`, the other direct
+    routes (this listener's certificate), then `r`, the relay's (the door's own, door.py). The device tries them in this
     order after the code's own. Absent when there is no other route, so a code is as it was."""
-    found = more_routes(first)
-    return {"r": door.encode_routes(found)} if found else {}
+    return nodelink.split_routes(more_routes(first))
 
 
 def more_routes(first: str) -> list[dict]:
@@ -362,7 +361,7 @@ def more_routes(first: str) -> list[dict]:
     except (OSError, ValueError):
         return []
     direct = [{"kind": r["kind"], "host": r["host"], "port": TLS_PORT, "fp": fp} for r in route_list()
-              if r["kind"] in nodelink.ROUTE_KINDS and r["host"] != first]
+              if r["kind"] in nodelink.DIRECT_KINDS and r["host"] != first]
     return direct[:nodelink.MAX_ROUTES - 1] + door.routes(STATE)[:1]
 
 

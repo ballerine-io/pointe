@@ -32,6 +32,13 @@ final class DoorTests: XCTestCase {
         XCTAssertNil(pairing.waiting)
     }
 
+    func testOtherDirectRoutesComeInTheirOwnKeyBeforeTheRelays() throws {
+        let tailnet: [String: Any] = ["kind": "tailscale", "host": "studio.tail1234.ts.net", "port": 7443, "fp": fp]
+        let invite = try XCTUnwrap(PairingInvite(link: code("&d=\(r([tailnet]))&r=\(r([relay]))")))
+        XCTAssertEqual(invite.routes.map(\.kind), ["tailscale", "relay"])
+        XCTAssertNil(PairingInvite(link: code("&r=\(r([tailnet]))")), "a direct kind in r is not one Pointe writes there")
+    }
+
     func testACodeWithoutRoutesReadsAsBefore() throws {
         let invite = try XCTUnwrap(PairingInvite(link: code("")))
         XCTAssertEqual(invite.routes, [])

@@ -636,6 +636,9 @@
     "add": {
      "required": false
     },
+    "options": {
+     "required": false
+    },
     "remove": {
      "required": false
     },

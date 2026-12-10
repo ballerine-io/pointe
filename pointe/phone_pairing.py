@@ -273,7 +273,7 @@ class PhoneLink:
         if not invites.outstanding:
             return 403, hub_nodes.NO_SUCH_INVITE
         body = body if isinstance(body, dict) else {}
-        refused = invites.check(body.get("code", ""), address)  # the rate limit, then the code (hub_nodes.Invites)
+        refused = invites.check(body.get("code", ""), address, hub_nodes.DOOR if door else None)  # rate, then the code
         if refused:
             if invites.worth_logging(refused, address):
                 logger.warning(f"phone pairing from {address}: {refused[1]}")
