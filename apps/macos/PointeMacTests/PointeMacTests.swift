@@ -169,7 +169,8 @@ final class PointeMacTests: XCTestCase {
     /// starts nothing by itself: it cannot tell a crash from pointe stop, a restart or an update in a terminal (launchd's
     /// Keep Pointe running starts a crashed one again), and one it started on its own would undo the person's stop.
     func testAPointeThatStoppedIsSaidAndStartedOnlyByThePerson() throws {
-        XCTAssertEqual(AppModel.stoppedLine(.stopped), MacCopy.stopped)
+        XCTAssertEqual(AppModel.stoppedLine(.stopped), MacCopy.daemonDown, "one sentence for Pointe down, wherever the Mac says it")
+        XCTAssertEqual(AppModel.stateLine(.stopped, build: nil), MacCopy.daemonDown)
         XCTAssertEqual(AppModel.stoppedLine(.starting), MacCopy.starting)
         XCTAssertEqual(AppModel.stoppedLine(.checking), MacCopy.starting)
         XCTAssertEqual(AppModel.stoppedLine(.failed("uv is missing.")), "Pointe did not start: uv is missing.")

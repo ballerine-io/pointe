@@ -154,7 +154,7 @@ final class AppModel {
         switch phase {
         case .running, .noPlugin, .node, .squatter: nil
         case .starting, .checking: MacCopy.starting
-        case .stopped: MacCopy.stopped
+        case .stopped: MacCopy.daemonDown
         case .failed(let why): "Pointe did not start: \(why)"
         }
     }
