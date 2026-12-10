@@ -118,7 +118,7 @@ final class TalkOutsideUITests: XCTestCase {
         app.buttons["micRing"].firstMatch.press(forDuration: 0.3)
         XCTAssertTrue(talking.waitForNonExistence(timeout: 5), "the mic sent the press")
         app.buttons["hangUp"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["hangUpOff"].waitForExistence(timeout: 10), "hung up")
+        XCTAssertTrue(app.buttons["hangUp"].waitForNonExistence(timeout: 10), "hung up: Hang up goes with the call")
     }
 
     /// The side button. XCUIDevice has no public name for it; the simulator honours the private one.

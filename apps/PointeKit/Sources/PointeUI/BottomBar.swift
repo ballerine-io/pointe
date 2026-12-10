@@ -64,10 +64,13 @@ struct BottomBar: View {
                     side("Sessions", "rectangle.stack", action: sessions).accessibilityIdentifier("sessionsButton")
                 }
                 Spacer(minLength: 0)
-                // With no call Hang up shows, dimmed, as the mic does: hidden, it left the bar lopsided beside Brain dump and Type.
-                side("Hang up", "phone.down.fill", tint: live ? Brand.dangerText : .primary, action: hangUp)
+                // With no call there is nothing to hang up: its slot stays, empty, as Type's does while driving (removed, it
+                // left the bar lopsided beside Brain dump and Type), and a dimmed one read as a second way to end a call.
+                side("Hang up", "phone.down.fill", tint: Brand.dangerText, action: hangUp)
                     .disabled(!live)
-                    .accessibilityIdentifier(live ? "hangUp" : "hangUpOff")  // the UI tests read "hangUp" as the call being up
+                    .opacity(live ? 1 : 0)
+                    .accessibilityHidden(!live)
+                    .accessibilityIdentifier("hangUp")  // the UI tests read "hangUp" as the call being up
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity)
