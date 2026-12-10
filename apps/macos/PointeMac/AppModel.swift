@@ -311,18 +311,6 @@ final class AppModel {
         await session.refresh()
     }
 
-    func restartDaemon() async {
-        guard let plugin, daemon != .starting else { return }
-        restarting = true
-        defer { restarting = false }
-        session.hangUp()
-        daemon = .starting
-        box.set(nil)
-        try? await locator.stop(plugin)
-        daemon = .stopped
-        await startDaemon()
-    }
-
     var daemonLine: String { Self.stateLine(daemon, build: session.daemonBuild) }
 
     /// Settings' State: a running Pointe by its build ("Running, version 0.12.6+gabc1234"), so a checkout, main and the
@@ -548,24 +536,21 @@ final class AppModel {
     }
 
     /// After Add…, one tiny live call says whether the saved key works (`pointe key check`): the app never sees the key.
+    /// Fix the key on a refused key's row is this too: `pointe key` says whether the key was saved, so the call is hung up
+    /// only when Pointe did restart on it.
     func addKey(_ vendor: Vendor) async {
         guard let plugin else { keyNote = MacCopy.noPlugin; return }
-        guard let duringCall = askToEndCall() else { return }
-        keyNote = "Paste the key in the window that opened. Pointe checks it, saves it and \(daemon == .running ? "restarts" : "starts")."
-        // `pointe key` checks the key with one tiny call, asks again when it is refused, and restarts a running Pointe on it.
-        keyNote = await restartingAround {
-            do { return try await locator.addKey(vendor, plugin: plugin, duringCall: duringCall).line }
-            catch { return "The key window did not open: \(error.localizedDescription)" }
-        }
+        let said = await Self.restarting(callUp: session.callUp, ask: confirmEndingCall, run: { duringCall in
+            self.keyNote = "Paste the key in the window that opened. Pointe checks it, saves it and \(self.daemon == .running ? "restarts" : "starts")."
+            // `pointe key` checks the key with one tiny call, asks again when it is refused, and restarts a running Pointe on it.
+            return await self.restartingAround {
+                do { return try await self.locator.addKey(vendor, plugin: plugin, duringCall: duringCall) }
+                catch { return (false, "The key window did not open: \(error.localizedDescription)") }
+            }
+        }, hangUp: session.hangUp)
+        guard let said else { return }
+        keyNote = said.line
         await keysChanged()
-    }
-
-    /// A refused key's row: Fix the key, the call screen's own way out (Connect.fixKey), through the running Pointe, which
-    /// ends a live call for its restart once the person said so. With Pointe stopped, the app's own Add….
-    func fixKey(_ vendor: Vendor) async {
-        guard daemon == .running, !session.isDemo else { await addKey(vendor); return }
-        guard askToEndCall() != nil else { return }
-        keyNote = await session.fixKey(vendor: vendor.rawValue)
     }
 
     /// The keys are read again; once they are enough and Pointe is stopped it starts (`pointe key` and `pointe setup`
@@ -580,14 +565,17 @@ final class AppModel {
     func chooseSetup(_ id: String) async {
         guard let plugin else { keyNote = MacCopy.noPlugin; return }
         let restart = daemon == .running
-        guard let duringCall = restart ? askToEndCall() : false else { return }
-        setupBusy = true
-        keyNote = Self.setupNote(id, restart: restart)
-        keyNote = await restartingAround {
-            do { return try await locator.chooseSetup(id, plugin: plugin, restart: restart, duringCall: duringCall).line }
-            catch { return "The setup could not be saved: \(error.localizedDescription)" }
-        }
+        let said = await Self.restarting(callUp: restart && session.callUp, ask: confirmEndingCall, run: { duringCall in
+            self.setupBusy = true
+            self.keyNote = Self.setupNote(id, restart: restart)
+            return await self.restartingAround {
+                do { return try await self.locator.chooseSetup(id, plugin: plugin, restart: restart, duringCall: duringCall) }
+                catch { return (false, "The setup could not be saved: \(error.localizedDescription)") }
+            }
+        }, hangUp: session.hangUp)
         setupBusy = false
+        guard let said else { return }
+        keyNote = said.line
         setupID = locator.chosenSetup()
         await keysChanged()
     }
@@ -609,31 +597,51 @@ final class AppModel {
         return ask() ? true : nil
     }
 
-    private func askToEndCall() -> Bool? {
-        Self.duringCall(callUp: session.callUp) {
-            let alert = NSAlert()
-            alert.messageText = MacCopy.endsCall
-            alert.informativeText = MacCopy.endsCallWhy
-            alert.addButton(withTitle: "Continue")
-            alert.addButton(withTitle: "Cancel")
-            return alert.runModal() == .alertFirstButtonReturn
-        }
+    /// Every command that restarts Pointe (a key, a setup, Restart, Keep Pointe running off) goes through here: asked
+    /// first while a call is up, nothing on Cancel (nil). The call this app holds is hung up after a restart that worked,
+    /// and only then, as the question said: its link would dial the new Pointe and begin a new call, while a refused
+    /// restart leaves the call as it was.
+    static func restarting(callUp: Bool, ask: () -> Bool, run: (Bool) async -> (ok: Bool, line: String),
+                           hangUp: () -> Void) async -> (ok: Bool, line: String)? {
+        guard let duringCall = duringCall(callUp: callUp, ask: ask) else { return nil }
+        let done = await run(duringCall)
+        if duringCall, done.ok { hangUp() }
+        return done
     }
 
-    /// Why Settings' Restart did not restart (pointe restart's own words); nil after one that did.
+    private func confirmEndingCall() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = MacCopy.endsCall
+        alert.informativeText = MacCopy.endsCallWhy
+        alert.addButton(withTitle: "Continue")
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    /// Why Settings' Restart, or Keep Pointe running turned off, did not restart (pointe restart's own words); nil after
+    /// one that did.
     private(set) var restartNote: String?
 
     /// Settings' Restart: `pointe restart`, which keeps a Pointe that could not start again running and says why. A live
     /// call ends only once the person said so; one this app cannot see (another machine's screen is up) the command
     /// refuses to end, in its own words.
     func restartAsked() async {
-        guard let plugin, daemon != .starting, let duringCall = askToEndCall() else { return }
-        if duringCall { session.hangUp() }
-        restartNote = nil
-        let said = await restartingAround { try? await self.locator.restart(plugin, duringCall: duringCall) }
-        restartNote = said.map { $0.ok ? nil : $0.line } ?? "pointe restart did not run."
+        guard let plugin, daemon != .starting else { return }
+        let said = await Self.restarting(callUp: session.callUp, ask: confirmEndingCall, run: { duringCall in
+            await self.pointeRestart(plugin, duringCall: duringCall)
+        }, hangUp: session.hangUp)
+        guard said != nil else { return }
         await locate()
         await session.refresh()
+    }
+
+    private func pointeRestart(_ plugin: PluginInstall, duringCall: Bool) async -> (ok: Bool, line: String) {
+        restartNote = nil
+        let said: (ok: Bool, line: String) = await restartingAround {
+            (try? await self.locator.restart(plugin, duringCall: duringCall)) ?? (false, "pointe restart did not run.")
+        }
+        restartNote = said.ok ? nil : said.line
+        return said
     }
 
     /// While a command the person started here restarts Pointe: the call screen stays, with no "Pointe stopped" line.
@@ -756,15 +764,24 @@ final class AppModel {
     }
 
     /// Settings → This Mac → Keep Pointe running. Off unregisters the agent, and launchd stops the Pointe it ran: it is
-    /// started again here, outside launchd, so the switch never leaves Pointe down (a call in progress ends).
+    /// started again here, outside launchd (pointe restart), so the switch never leaves Pointe down. That ends a call in
+    /// progress: asked first, and Cancel keeps the switch on.
     func setKeepRunning(_ on: Bool) async {
         if session.isDemo { demoKeepRunning = on; return }
+        guard !on, daemon == .running, let plugin else { applyKeepRunning(on); return }
+        let said = await Self.restarting(callUp: session.callUp, ask: confirmEndingCall, run: { duringCall in
+            self.applyKeepRunning(false)
+            return await self.pointeRestart(plugin, duringCall: duringCall)
+        }, hangUp: session.hangUp)
+        if said == nil { keepRunning = DaemonAgent.status }  // Cancel: nothing changed
+        await locate()
+    }
+
+    private func applyKeepRunning(_ on: Bool) {
         defaults.set(true, forKey: KeepRunning.decidedKey)
         dismissKeepRunningNotice()
-        let wasRunning = daemon == .running
         keepRunningNote = DaemonAgent.set(on)
         keepRunning = DaemonAgent.status
-        if !on, wasRunning { await restartDaemon() }
     }
 
     func dismissKeepRunningNotice() {

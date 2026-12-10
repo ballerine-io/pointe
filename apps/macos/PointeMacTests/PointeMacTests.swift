@@ -179,7 +179,7 @@ final class PointeMacTests: XCTestCase {
         let from = model.range(of: "func locate() async {")!.lowerBound
         let locate = String(model[from..<model.range(of: "\n    }\n", range: from..<model.endIndex)!.upperBound])
         XCTAssertFalse(locate.contains("startDaemon"), "a look never starts Pointe")
-        for command in ["func addKey(", "func chooseSetup(", "func restartAsked("] {
+        for command in ["func addKey(", "func chooseSetup(", "private func pointeRestart("] {
             let start = model.range(of: command)!.lowerBound
             let body = String(model[start..<model.range(of: "\n    }\n", range: start..<model.endIndex)!.upperBound])
             XCTAssertTrue(body.contains("restartingAround"), "\(command): a restart the person started here shows no stopped line")
@@ -215,6 +215,40 @@ final class PointeMacTests: XCTestCase {
         XCTAssertEqual(asked, 1)
         XCTAssertNil(AppModel.duringCall(callUp: true) { false }, "Cancel: nothing runs")
         XCTAssertEqual(MacCopy.endsCall, "This ends the call. Continue?")
+    }
+
+    /// "This ends the call" must be what happens. Turning Keep Pointe running off restarted Pointe with no question; and
+    /// after a key, setup or restart the app hung up before the command ran (a refused restart still cut the call), or
+    /// not at all after one that worked (its link redialled the new Pointe and a new call began). Every command that
+    /// restarts Pointe goes through one path: asked first, nothing on Cancel, the call hung up after a restart that
+    /// worked and only then.
+    func testAChangeThatRestartsPointeEndsTheCallItSaidItWould() async throws {
+        var log: [String] = []
+        let cancelled = await AppModel.restarting(callUp: true, ask: { log.append("ask"); return false },
+                                                  run: { _ in log.append("run"); return (true, "") }, hangUp: { log.append("hang up") })
+        XCTAssertNil(cancelled)
+        XCTAssertEqual(log, ["ask"], "Cancel runs nothing")
+        log = []
+        let done = await AppModel.restarting(callUp: true, ask: { log.append("ask"); return true },
+                                             run: { during in log.append("run \(during)"); return (true, "Pointe restarted.") }, hangUp: { log.append("hang up") })
+        XCTAssertEqual(done?.line, "Pointe restarted.")
+        XCTAssertEqual(log, ["ask", "run true", "hang up"], "hung up after the restart worked, as it said")
+        log = []
+        _ = await AppModel.restarting(callUp: true, ask: { true }, run: { _ in log.append("run"); return (false, "Not restarted.") },
+                                      hangUp: { log.append("hang up") })
+        XCTAssertEqual(log, ["run"], "a refused restart leaves the call up")
+        log = []
+        _ = await AppModel.restarting(callUp: false, ask: { log.append("ask"); return true },
+                                      run: { during in log.append("run \(during)"); return (true, "") }, hangUp: { log.append("hang up") })
+        XCTAssertEqual(log, ["run false"], "no call: no question, nothing to hang up")
+        let model = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("PointeMac/AppModel.swift"), encoding: .utf8)
+        XCTAssertFalse(model.contains("locator.stop("), "no restart outside the asked path")
+        for command in ["func addKey(", "func chooseSetup(", "func restartAsked(", "func setKeepRunning("] {
+            let start = model.range(of: command)!.lowerBound
+            let body = String(model[start..<model.range(of: "\n    }\n", range: start..<model.endIndex)!.upperBound])
+            XCTAssertTrue(body.contains("Self.restarting("), "\(command) restarts Pointe through the asked path")
+        }
     }
 
     /// A setup switch said nothing while it ran, and a local one downloads its models for minutes.
