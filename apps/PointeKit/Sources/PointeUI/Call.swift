@@ -284,10 +284,11 @@ final class Call {
         if takesPress() { changeTalk(touched: touched) { $0.toggle() } }
     }
 
-    /// Only a live link takes a press: before it, the press is said (TalkGate.notReady) and nothing opens.
+    /// A press while the call is placed or dialled again is said (TalkGate.notReady) and nothing opens. With no call
+    /// at all the screen has no talk button, except a demo's, which is drawn live on a call that is off.
     private func takesPress() -> Bool {
-        guard state != .live else { return true }
-        if let line = TalkGate.notReady(state) { note(line, for: TalkGate.notReadyFor) }
+        guard let line = TalkGate.notReady(state) else { return true }
+        note(line, for: TalkGate.notReadyFor)
         return false
     }
 

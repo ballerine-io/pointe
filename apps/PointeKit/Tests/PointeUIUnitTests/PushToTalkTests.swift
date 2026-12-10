@@ -184,13 +184,14 @@ final class TalkNotReadyTests: XCTestCase {
         XCTAssertEqual(TalkGate.droppedMidPress, "The connection dropped during the press: say it again")
     }
 
-    func testWithNoCallAPressOpensNothing() {
+    /// A demo draws a live call on a Call that is off: its presses still open the gate there (PushToTalkUITests).
+    func testWithNoCallThePressIsTheDemosAndSaysNothing() {
         let call = Call(link: DaemonLink(local: LocalDaemon(endpoint: { nil })))
         call.setMicrophone("ptt")
         call.talkPress(.ring)
-        XCTAssertFalse(call.talk.isOpen, "no link: nothing would be sent")
-        XCTAssertNil(call.talkNote)
-        call.talkToggle()
+        XCTAssertTrue(call.talk.isOpen)
+        XCTAssertNil(call.talkNote, "nothing to say: no call is being placed")
+        call.talkRelease(.ring)
         XCTAssertFalse(call.talk.isOpen)
     }
 }
