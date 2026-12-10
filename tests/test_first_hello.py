@@ -174,7 +174,7 @@ def test_add_a_key_from_the_page_runs_pointe_key_on_the_mac(d, client, monkeypat
 def test_use_a_setup_from_the_page_switches_and_restarts(d, client):
     c, ran = client
     assert c.post("/voice/setup", json={"id": "two"}).json() == {"ok": True}
-    assert ran == [([str(d.POINTE_CLI), "setup", "two"], [str(d.POINTE_CLI), "restart"])]
+    assert ran == [([str(d.POINTE_CLI), "setup", "two", "--restart"],)]  # one command: a refused restart puts it back
     assert c.post("/voice/setup", json={"id": "best"}).status_code == 400
 
 
