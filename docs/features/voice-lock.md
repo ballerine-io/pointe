@@ -33,7 +33,8 @@ The score of each spoken answer to a request is kept in the [approvals record](a
 
 "You said" and keeping a line by voice need a voice Pointe can verify: your voiceprint, push to talk on a device, or
 typing on a screen. With the default open microphone and no voiceprint they go to a screen instead. So the page (and the
-iPhone and Mac apps, which host enrolment too) offers to learn your voice, at most twice and each time on one call:
+iPhone and Mac apps, which can teach it your voice too) offers to learn your voice, at most twice and each time on one
+call:
 
 - **First:** on the first call after setup, once Pointe has answered your hello. "Teach Pointe your voice?": Pointe can
   then quote you back and keep what you ask it to remember, by voice, and a spoken yes counts only in your voice. You
@@ -42,12 +43,12 @@ iPhone and Mac apps, which host enrolment too) offers to learn your voice, at mo
   "that's me" in a meeting; with memory, a line that waits on the screen). One line: "That went to the screen: Pointe
   does not know your voice yet."
 
-Teach my voice starts enrolment on the call and opens Settings → Voice lock with the line to read. **Skip** ends the
-invite for good; **Not now** leaves only the second offer, so Not now twice ends it too. An offer a screen showed and
-nobody answered is over when its call ends. It never shows with a voiceprint stored (a damaged one counts), in a
-meeting, or without a call. It costs no vendor call: it is a card on the screen, never spoken, and enrolment is the
-same as from Settings. The answers are kept in
-`~/.claude-voice/voice-invite.json` (0600).
+Teach my voice starts teaching it your voice on the call and opens Settings → Voice lock with the line to read. **Don’t
+ask again** ends the invite for good; **Not now** leaves only the second offer, so Not now twice ends it too. An offer a
+screen showed and nobody answered is over when its call ends. It never shows with a voiceprint stored (a damaged one
+counts), in a meeting, or without a call. It costs no vendor call: it is a card on the screen, never spoken, and
+teaching your voice there is the same as from Settings, where it stays ("Teaching your voice stays in Settings, Voice
+lock."). The answers are kept in `~/.claude-voice/voice-invite.json` (0600).
 
 ## Rules
 

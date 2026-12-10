@@ -10,7 +10,8 @@ an agent only told Pointe about is answered in its session or on a call.
     pointe inbox [--since HH:MM]
     pointe approve <n>
     pointe deny <n>
-    pointe since          what happened since you were last here (GET /voice/since, since.py)
+    pointe since          Since you were last here: what you sent and approved, and what your sessions did
+                          (GET /voice/since, since.py)
 """
 
 from __future__ import annotations  # run by macOS's own python3 (3.9): no `X | None` at run time

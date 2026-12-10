@@ -191,3 +191,32 @@ def test_since_with_a_time_says_it_takes_none_and_where_a_time_goes(monkeypatch,
     assert inbox_cli.main(["since", "14:00"]) == 2
     err = capsys.readouterr().err
     assert "takes no time" in err and "pointe inbox --since 14:00" in err and "usage" not in err, err
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _since_copy() -> tuple[str, str]:
+    """The page's title and lede for Since (ui_since.html SINCE_COPY): the words every other surface uses."""
+    import re
+
+    page = (ROOT / "pointe" / "ui_since.html").read_text()
+    return tuple(re.search(rf"{key}: '([^']+)'", page).group(1) for key in ("title", "lede"))
+
+
+def test_since_reads_the_same_in_the_cli_and_the_docs_as_on_the_page():
+    """One title and one lede: the CLI and the docs said "what happened since you were last here", the page "What you
+    sent and approved, and what your sessions did."."""
+    import subprocess
+
+    title, lede = _since_copy()
+    usage = subprocess.run([str(ROOT / "bin" / "pointe"), "since", "--help"], capture_output=True, text=True,
+                           timeout=30).stdout
+    help_ = subprocess.run([str(ROOT / "bin" / "pointe"), "help"], capture_output=True, text=True, timeout=30).stdout
+    since_help = next(line for line in help_.splitlines() if "pointe since" in line)
+    docs = ROOT / "docs" / "features"
+    section = (docs / "inbox.md").read_text().split(f"## {title}\n", 1)[1].split("\n## ", 1)[0]
+    row = next(line for line in (docs / "README.md").read_text().splitlines() if line.startswith(f"| [{title}]("))
+    for where, text in (("pointe since --help", usage), ("pointe help", since_help), ("inbox.md", section),
+                        ("the features table", row), ("inbox_cli", inbox_cli.__doc__)):
+        assert title.lower() in text.lower() and lede.rstrip(".").lower() in text.lower(), (where, text)

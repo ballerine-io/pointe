@@ -29,7 +29,7 @@ from any voice denies a pending request, in every mode.
 | [Inbox](inbox.md) | The home when no call is up, on the page and in the Mac menu bar: what needs you, what is working, what finished since you last looked; Approve only on a request Pointe holds; `pointe inbox` and `pointe approve <n>` on the command line; with no call, a Claude Code request waits while one of your screens is live |
 | [Memory](memory.md) | Up to 19 short lines in your own words: your focus today, your goals, how you want to be told things; kept at once only when Pointe knows it is you, never written by a model |
 | [Watch a session](handoffs.md) | "Tell me when billing is done": Pointe tells you once when it finishes, stops with an error, or gets stuck, in its own words; Stop watching ends it |
-| [Since you were last here](inbox.md#since-you-were-last-here) | What you sent and approved, what your sessions did, and what you said you would do, since your last call or your last look at a screen; built from Pointe's records, never by a model |
+| [Since you were last here](inbox.md#since-you-were-last-here) | What you sent and approved, and what your sessions did, and what you said you would do, since your last call or your last look at a screen; built from Pointe's records, never by a model |
 | [Approvals record](approvals-record.md) | Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score; and "yes for this session", which approves the exact same request again |
 | [Accessibility](accessibility.md) | A name for every control, nothing told by sound, motion or colour alone, Reduce Motion, large text |
 | [Conflict alarm](conflict-alarm.md) | Two sessions claim opposite things about the same work: you hear it at once |

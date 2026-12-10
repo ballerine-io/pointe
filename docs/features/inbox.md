@@ -41,9 +41,9 @@ coding agents" shows only on an empty home.
 
 ## Since you were last here
 
-Above the inbox, the page shows what happened since you were last here: since the later of the end of your last call
-and your last look at a Pointe screen. It lists what you sent and approved on that call, which sessions finished,
-failed or are stuck, your open loops (what you said you would do, each with Done and Not mine), and the sessions Pointe
+Above the inbox, the page shows Since you were last here: what you sent and approved, and what your sessions did. It
+starts at the later of the end of your last call and your last look at a Pointe screen. It lists what you sent and
+approved on that call, which sessions finished, failed or are stuck, your open loops (what you said you would do, each with Done and Not mine), and the sessions Pointe
 watches ([Watch a session](handoffs.md)). Pointe builds it in code from its own records; no model writes it
 (`pointe/since.py`, `GET /voice/since`).
 

@@ -175,7 +175,8 @@ password, before it lowers the level or deletes a voiceprint.</p>
 <h2 id="the-invite">The invite</h2>
 <p>"You said" and keeping a line by voice need a voice Pointe can verify: your voiceprint, push to talk on a device, or
 typing on a screen. With the default open microphone and no voiceprint they go to a screen instead. So the page (and the
-iPhone and Mac apps, which host enrolment too) offers to learn your voice, at most twice and each time on one call:</p>
+iPhone and Mac apps, which can teach it your voice too) offers to learn your voice, at most twice and each time on one
+call:</p>
 <ul>
 <li>
 <p><strong>First:</strong> on the first call after setup, once Pointe has answered your hello. "Teach Pointe your voice?": Pointe can
@@ -188,12 +189,12 @@ iPhone and Mac apps, which host enrolment too) offers to learn your voice, at mo
   does not know your voice yet."</p>
 </li>
 </ul>
-<p>Teach my voice starts enrolment on the call and opens Settings → Voice lock with the line to read. <strong>Skip</strong> ends the
-invite for good; <strong>Not now</strong> leaves only the second offer, so Not now twice ends it too. An offer a screen showed and
-nobody answered is over when its call ends. It never shows with a voiceprint stored (a damaged one counts), in a
-meeting, or without a call. It costs no vendor call: it is a card on the screen, never spoken, and enrolment is the
-same as from Settings. The answers are kept in
-<code>~/.claude-voice/voice-invite.json</code> (0600).</p>
+<p>Teach my voice starts teaching it your voice on the call and opens Settings → Voice lock with the line to read. <strong>Don’t
+ask again</strong> ends the invite for good; <strong>Not now</strong> leaves only the second offer, so Not now twice ends it too. An offer a
+screen showed and nobody answered is over when its call ends. It never shows with a voiceprint stored (a damaged one
+counts), in a meeting, or without a call. It costs no vendor call: it is a card on the screen, never spoken, and
+teaching your voice there is the same as from Settings, where it stays ("Teaching your voice stays in Settings, Voice
+lock."). The answers are kept in <code>~/.claude-voice/voice-invite.json</code> (0600).</p>
 <h2 id="rules">Rules</h2>
 <ul>
 <li>

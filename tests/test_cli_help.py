@@ -163,4 +163,4 @@ def test_no_usage_says_since_you_last_spoke(pointe):
                               capture_output=True, text=True).stdout
         assert "last spoke" not in said and "armed" not in said.lower(), said
     assert "since you were last here" in subprocess.run([str(script), "since", "--help"], env=env, capture_output=True,
-                                                        text=True).stdout
+                                                        text=True).stdout.lower()
