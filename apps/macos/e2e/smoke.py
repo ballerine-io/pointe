@@ -13,6 +13,7 @@ screen. The app's own settings are untouched: a demo keeps nothing. Never the in
 
 import os
 import plistlib
+import re
 import runpy
 import subprocess
 import sys
@@ -480,7 +481,9 @@ def main() -> int:
                 check("the approvals record shows every approval, newest first", shown and rows == [f"approval.p{n}" for n in (5, 4, 3, 2, 1)], str(rows))
                 said = app.ax("label", "approval.p1").stdout.strip()
                 check("a row says how, when, the exact request and the score",
-                      said.startswith("Approved by voice, bluebell/dev, 20 Nov, 09:14, Bash") and "git push --force-with-lease origin retry-fix" in said
+                      # the time follows the Mac's 12- or 24-hour setting (Approvals.swift)
+                      re.match(r"Approved by voice, bluebell/dev, 20 Nov, (09:14|9:14\sAM), Bash", said) is not None
+                      and "git push --force-with-lease origin retry-fix" in said
                       and said.endswith("Voice lock approvals: score 0.71"), said)
                 tap = app.ax("label", "approval.p2").stdout.strip()
                 check("a tap has no score", tap.startswith("Denied by a tap") and "Voice lock" not in tap, tap)
