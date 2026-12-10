@@ -402,6 +402,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 
 | Branch | Kind | Features | On a Linux hub |
 |---|---|---|---|
+| `agent_fleet.py:peer_is_this_process` | path | none | a fleet target's port tells the daemon's own connections from another program's by /proc (the socket's inode among this process's), not lsof |
 | `agents.py:_absent` | path | `agents.add` | an OpenClaw agent's device key is made when the Secret Service has none (secret-tool cannot tell a missing item from a locked keyring; saving fails while it is locked) |
 | `agents.py:_ask_secret` | path | `agents.add` | `pointe agent add` asks for the agent's credential in the terminal with hidden typing, not in a Mac dialog |
 | `agents.py:delete_secret` | path | `agents.remove` | removing an agent deletes its credential from the Secret Service (secret-tool), not the Keychain |
@@ -411,7 +412,6 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `daemon.py:add_sessions_options` | limit | `sessions.add` | a Linux hub joins its open sessions and its machines' sessions, and does not offer to reopen its own recent ones (reopen_here is false) |
 | `doctor.py:key_how` | path | `keys.status` | doctor's Fix lines say `pointe key` asks in the terminal with hidden typing and keeps the key in the login keyring, not a Mac window and the Keychain |
 | `doctor.py:no_key` | path | `keys.status` | with no key, `pointe open` and doctor say the terminal and the login keyring, not a Mac window and the Keychain |
-| `fleet.py:peer_is_this_process` | path | none | a fleet target's port tells the daemon's own connections from another program's by /proc (the socket's inode among this process's), not lsof |
 | `footprint.py:_in_keychain` | path | none | not a feature row: the terminal setup and uninstall, run once; keys are looked up in the login keyring |
 | `footprint.py:key_items` | path | none | not a feature row: the terminal setup and uninstall, run once; they are called keyring items |
 | `footprint.py:keychain_entries` | path | none | not a feature row: the terminal setup and uninstall, run once; the login keyring is searched for application=pointe (secret-tool hands over the values too; only the names are kept) |

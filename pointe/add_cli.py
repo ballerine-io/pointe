@@ -124,7 +124,7 @@ FLEET_OPTIONS = ("--target", "--namespace", "--proxy", "--image", "--out")
 
 
 def _write_manifest(name: str, token: str, targets: dict, opts: dict) -> Path:
-    import fleet
+    import agent_fleet as fleet
     import nodelink
     import pair
     import relay_server
@@ -142,7 +142,7 @@ def _write_manifest(name: str, token: str, targets: dict, opts: dict) -> Path:
 
 
 def add_fleet(argv: list[str]) -> None:
-    import fleet
+    import agent_fleet as fleet
 
     if not argv or argv[0].startswith("-"):
         raise SystemExit("pointe add fleet NAME --target NAME=HOST:PORT ...: name the fleet first, such as prod")

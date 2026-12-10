@@ -666,7 +666,7 @@ SETUP_ONLY = "not a feature row: the terminal setup and uninstall, run once"
 # function. tests/test_parity_matrix.py fails on a branch missing here and on an entry whose branch is gone: a new
 # Mac-only branch needs its Linux decision written down.
 LINUX_BRANCHES: dict[str, Branch] = {
-    "fleet.py:peer_is_this_process": B("path", "a fleet target's port tells the daemon's own connections from another "
+    "agent_fleet.py:peer_is_this_process": B("path", "a fleet target's port tells the daemon's own connections from another "
                                        "program's by /proc (the socket's inode among this process's), not lsof"),
     "node_service.py:install": B("path", "the node service is a systemd user unit (Restart=always; at boot with "
                                  "lingering), not a launch agent; with no systemd user session it says so"),

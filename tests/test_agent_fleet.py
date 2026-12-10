@@ -1,5 +1,5 @@
-"""Agent fleets (pointe/fleet.py) and their connector (pointe/connector.py), with a fake cluster: agent Services are
-TCP servers on loopback, the hub is fleet.py's routes on a TLS listener of this test's own, and the connector is the
+"""Agent fleets (pointe/agent_fleet.py) and their connector (pointe/connector.py), with a fake cluster: agent Services are
+TCP servers on loopback, the hub is agent_fleet.py's routes on a TLS listener of this test's own, and the connector is the
 real one. The manifest `pointe add fleet` writes is checked against a schema of the Kubernetes fields it uses."""
 
 import asyncio
@@ -17,7 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT / "tests")]
 import connector as connector_module  # noqa: E402
-import fleet  # noqa: E402
+import agent_fleet as fleet  # noqa: E402
 import nodelink  # noqa: E402
 import relay_server  # noqa: E402
 
@@ -245,7 +245,7 @@ class Agent:
 
 
 class Hub:
-    """fleet.py's routes on a TLS listener of their own: the hub, for the connector."""
+    """agent_fleet.py's routes on a TLS listener of their own: the hub, for the connector."""
 
     def __init__(self, state: Path):
         self.state = state
@@ -494,3 +494,25 @@ def test_through_a_connect_proxy_the_connector_enrols_links_and_pins_the_hub(tmp
             await teardown(hub, conns)
 
     run(go())
+
+
+# ---------- no test reaches a real cluster ----------
+
+def test_no_test_can_reach_a_cluster_through_this_machines_configuration(no_cluster_tools):
+    for name in ("KUBECONFIG", "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE"):
+        assert os.environ[name] == os.devnull, name
+    import shutil
+
+    assert Path(shutil.which("kubectl")).parent == no_cluster_tools.parent, "kubectl here is the stand-in"
+    got = subprocess.run(["kubectl", "version"], capture_output=True, text=True)
+    assert got.returncode == 97 and no_cluster_tools.read_text() == "kubectl version\n"
+    no_cluster_tools.unlink()  # this test ran it on purpose; any other test that does fails at its teardown
+
+
+def test_no_fleet_source_or_test_starts_a_cluster_tool():
+    import re
+
+    sources = [ROOT / "pointe" / n for n in ("agent_fleet.py", "connector.py", "add_cli.py")] + \
+        [ROOT / "tests" / n for n in ("test_agent_fleet_proof.py", "test_add.py", "test_connector_image.py")]
+    pattern = re.compile(r"""\[\s*["'](kubectl|helm|aws|gcloud|eksctl)["']""")
+    assert not [str(p) for p in sources if pattern.search(p.read_text())]

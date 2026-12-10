@@ -204,10 +204,10 @@ def peer_is_this_process(peer_port: int, listen_port: int) -> bool:
     of this process: only the daemon's own adapters may use a fleet's target ports, never another program here. The
     accepted end, which this process holds too, has those ports the other way round, and does not count."""
     if sys.platform.startswith("linux"):
-        try:
-            mine = {os.readlink(f"/proc/self/fd/{fd}") for fd in os.listdir("/proc/self/fd")}
-        except OSError:
-            return False
+        mine = set()
+        for fd in os.listdir("/proc/self/fd"):  # one at a time: the listing's own descriptor is gone by its read
+            with contextlib.suppress(OSError):
+                mine.add(os.readlink(f"/proc/self/fd/{fd}"))
         for table in ("/proc/net/tcp", "/proc/net/tcp6"):
             try:
                 rows = Path(table).read_text().splitlines()[1:]

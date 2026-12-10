@@ -15,6 +15,10 @@ os.environ["POINTE_LINK_DIR"] = str(_STATE / "link")  # a daemon a test starts n
 os.environ["POINTE_SYSTEM_APPLICATIONS"] = str(_STATE / "Applications")  # an uninstall a test runs never reaches /Applications
 os.environ["CLAUDE_VOICE_SKIP_KEY_CHECK"] = "1"  # no test reaches a vendor with its synthetic keys (doctor.check_keys)
 os.environ["POINTE_CERT_NAMES_HERE"] = "0"  # a certificate a test makes never names this machine's real Wi-Fi or Tailscale
+# No test reaches a cluster or a cloud account through this machine's own configuration, even by accident: kubectl,
+# helm and the cloud tools find no config (the fleet tests also stand in for them and fail if one runs: no_cluster_tools).
+for _name in ("KUBECONFIG", "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "CLOUDSDK_CONFIG"):
+    os.environ[_name] = os.devnull
 
 import faulthandler  # noqa: E402
 import signal  # noqa: E402
@@ -253,3 +257,24 @@ def _harness_host_ends_with_its_test():
     owner = getattr(HOST.hold_permission, "__self__", None)
     if type(owner).__name__ == "Node":
         owner.put_host_back()
+
+
+CLUSTER_TOOLS = ("kubectl", "helm", "aws", "gcloud", "eksctl")
+CLUSTER_TESTS = {"test_agent_fleet", "test_agent_fleet_proof", "test_add", "test_connector_image"}
+
+
+@pytest.fixture(autouse=True)
+def no_cluster_tools(request, tmp_path_factory, monkeypatch):
+    """The fleet tests: kubectl, helm and the cloud tools first on PATH are stand-ins that record a call and fail, so a
+    test that would reach a real cluster fails instead, here and in every program it starts."""
+    if request.module.__name__.rsplit(".", 1)[-1] not in CLUSTER_TESTS:
+        yield None
+        return
+    fake = tmp_path_factory.mktemp("no-cluster-tools")
+    called = fake / "called"
+    for tool in CLUSTER_TOOLS:
+        (fake / tool).write_text(f'#!/bin/sh\necho "{tool} $*" >> "{called}"\necho "{tool}: not in tests" >&2\nexit 97\n')
+        (fake / tool).chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake}{os.pathsep}{os.environ.get('PATH', '')}")
+    yield called
+    assert not called.exists(), f"a test ran a cluster tool: {called.read_text()}"

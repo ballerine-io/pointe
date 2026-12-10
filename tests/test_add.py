@@ -141,7 +141,7 @@ def test_the_phones_pairing_route_takes_the_terminals_code(hub):
 def test_add_fleet_writes_a_private_manifest_whose_line_and_targets_are_the_hubs(hub, monkeypatch, capsys, tmp_path):
     import yaml
 
-    import fleet
+    import agent_fleet as fleet
 
     calls = []
 

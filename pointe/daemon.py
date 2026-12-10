@@ -58,7 +58,7 @@ import drive as drives
 import scale
 import remote
 import door
-import fleet
+import agent_fleet as fleet
 import relay_client
 import harnesses
 import relay

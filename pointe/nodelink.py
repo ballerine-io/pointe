@@ -357,7 +357,7 @@ def decode_routes(text: str) -> list[dict]:
     return out
 
 
-FLEET_VERSION = 1  # the `pointe://fleet?v=` line's format (fleet.py): a connector's join line
+FLEET_VERSION = 1  # the `pointe://fleet?v=` line's format (agent_fleet.py): a connector's join line
 
 
 def fleet_line(host: str, port: int, fp: str, token: str, routes: list[dict]) -> str:

@@ -1034,7 +1034,7 @@ def phone_path(path: str) -> bool:
 # one-time code), so no page, phone or daemon secret is asked for. On loopback they still need local headers, and a page
 # never reaches them.
 _NODE_PATHS = {"/voice/node": "websocket", "/voice/node/pair": "http", "/voice/phone/pair": "http",
-               "/voice/connector": "websocket", "/voice/enroll": "http",  # a fleet's connector (fleet.py): a token, a key
+               "/voice/connector": "websocket", "/voice/enroll": "http",  # a fleet's connector (agent_fleet.py): a token, a key
                "/voice/host": "websocket", "/voice/host/pair": "http"}  # a person's voice, on a machine it was invited to
 _NEEDS_KEY = "Open this page with bin/voice-open, or run /pointe:voice in a Claude Code session (pointe join for other agents). It carries the key this address needs."
 _NO_FRAMING = (b"content-security-policy", b"frame-ancestors 'self'")

@@ -926,7 +926,7 @@ link) for its per-address limits; behind a network that re-signs TLS the relay's
 
 ### Agents in a cluster (`pointe add fleet`)
 
-A connector pod in a cluster dials out to the hub (docs/fleets.md, `fleet.py`, `connector.py`): it enrols with the
+A connector pod in a cluster dials out to the hub (docs/fleets.md, `agent_fleet.py`, `connector.py`): it enrols with the
 fleet's reusable token (kept on the hub as its SHA-256 only), gets a key of its own (the node's HMAC handshake proves
 it), and carries the hub's connections only to the targets its own ConfigMap lists, whatever the hub asks. Its manifest
 has no service account token, no root, a read-only root filesystem, no capabilities and nothing listening, and a

@@ -1,5 +1,5 @@
 """The Pointe connector: runs where agents live (a Kubernetes cluster, a VM), dials out to a Pointe hub, and carries the
-hub's connections to the agent addresses its owner lists, and to nothing else (fleet.py, docs/fleets.md). Usage:
+hub's connections to the agent addresses its owner lists, and to nothing else (agent_fleet.py, docs/fleets.md). Usage:
 
   pointe-connector serve    run: enrol, link, carry streams, until stopped
   pointe-connector alive    exit 0 while the link has been heard from in the last minute (a liveness probe)
@@ -40,7 +40,7 @@ def log(line: str) -> None:
 
 
 def read_targets(path: Path) -> dict[str, tuple[str, int]]:
-    from fleet import parse_targets  # the one parser the hub and `pointe add fleet` use
+    from agent_fleet import parse_targets  # the one parser the hub and `pointe add fleet` use
 
     lines = [l for l in path.read_text().splitlines() if l.strip() and not l.lstrip().startswith("#")]
     return {name: (t["host"], t["port"]) for name, t in parse_targets(lines).items()}
