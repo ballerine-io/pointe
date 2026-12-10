@@ -14642,15 +14642,18 @@ ELEVENLABS_ANSWERS = {"session_started", "partial_transcript", "committed_transc
 
 def _track_commits(stt) -> Commits | None:
     """For OpenAI's realtime transcription and ElevenLabs, as pipecat runs them in Pointe (local voice detector, manual
-    commits): counts each commit until its answer, and once none is left pushes PressEnd behind the words, so a
-    push-to-talk press is sent with its last words (ptt.COMMIT_WAIT_SECS if they never come). None for other ears."""
+    commits), and local Whisper (a segment per voice-detector stop): counts each commit or segment until its answer,
+    and once none is left pushes PressEnd behind the words, so a push-to-talk press is sent with its last words
+    (ptt.COMMIT_WAIT_SECS if they never come). None for other ears."""
     from pipecat.frames.frames import VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame
     from pipecat.services.elevenlabs.stt import CommitStrategy, ElevenLabsRealtimeSTTService
     from pipecat.services.openai.stt import OpenAIRealtimeSTTService
+    from pipecat.services.stt_service import SegmentedSTTService
 
     openai = isinstance(stt, OpenAIRealtimeSTTService) and not stt._server_vad_enabled
     elevenlabs = isinstance(stt, ElevenLabsRealtimeSTTService) and stt._commit_strategy == CommitStrategy.MANUAL
-    if not (openai or elevenlabs):
+    segmented = isinstance(stt, SegmentedSTTService)
+    if not (openai or elevenlabs or segmented):
         return None
     commits = Commits()
     process = stt.process_frame
@@ -14669,7 +14672,19 @@ def _track_commits(stt) -> Commits | None:
             await stt.push_frame(PressEnd(why="transcribed"))
 
     stt.process_frame = process_frame
-    if openai:
+    if segmented:
+        transcribe = stt.run_stt
+
+        async def run_stt(audio: bytes):
+            try:
+                async for frame in transcribe(audio):
+                    yield frame  # pushed before the next is asked for: the words are ahead of the PressEnd below
+            except Exception:
+                commits.pending = 0  # pipecat logs it; no words come for this segment
+                raise
+            await answered()
+        stt.run_stt = run_stt
+    elif openai:
         def after(handler):
             async def handle(evt):
                 await handler(evt)
