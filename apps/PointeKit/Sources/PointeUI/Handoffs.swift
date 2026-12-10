@@ -31,10 +31,11 @@ extension API {
     }
 }
 
-/// The words of the Armed block: the page's ("Armed", "Stop watching"), and Pointe's own name for each session, never a
-/// title.
+/// The words of the watches ("tell me when it's done"): one name for the feature, watch, Watching and Stop watching, as
+/// the page says it; and Pointe's own name for each session, never a title.
 enum HandoffsCopy {
-    static let armed = "Armed"
+    /// The title over the list of watches (the Mac menu's).
+    static let armed = "Watching"
     static let stop = "Stop watching"
     static let watchingUnnamed = "Watching a session"
     static let notStopped = "Still watching. Try again, or stop it on the page."

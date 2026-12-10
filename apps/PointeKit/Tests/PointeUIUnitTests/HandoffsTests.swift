@@ -44,7 +44,7 @@ final class HandoffsTests: XCTestCase {
     func testStopWatchingIsTheScreensAndNamesTheWatchById() throws {
         XCTAssertEqual(API.Handoffs.cancelBody(try view(Self.view).armed[1]), ["id": "h2"])
         XCTAssertEqual(HandoffsCopy.stop, "Stop watching", "one word for one action, as the page says it")
-        XCTAssertEqual(HandoffsCopy.armed, "Armed")
+        XCTAssertEqual(HandoffsCopy.armed, "Watching", "one name for the feature: watch, Watching, Stop watching; never Armed")
     }
 
     func testTheDemoShowsWatchesAndNeedsNoNetwork() throws {

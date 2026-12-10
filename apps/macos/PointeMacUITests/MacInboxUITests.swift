@@ -114,12 +114,13 @@ final class MacInboxUITests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
     }
 
-    /// "Tell me when it's done": Armed lists each watch by Pointe's own name, never a title, and Stop watching takes it out.
-    /// A Mac with nothing armed shows no Armed block.
+    /// "Tell me when it's done": Watching lists each watch by Pointe's own name, never a title, and Stop watching takes it
+    /// out. A Mac with nothing watched shows no Watching block.
     @MainActor func testArmedWatchesAreListedByPointesOwnNameWithStopWatching() {
         launch(held: false, handoffs: Self.handoffs)
         let (menu, titles) = openMenu()
-        XCTAssertTrue(titles.contains("Armed"), "\(titles)")
+        XCTAssertTrue(titles.contains("Watching"), "\(titles)")
+        XCTAssertFalse(titles.contains("Armed"), "one name for the feature: \(titles)")
         XCTAssertTrue(titles.contains(#"Watching "shop""#) && titles.contains(#"Watching "billing" (started 14:02)"#), "\(titles)")
         XCTAssertFalse(titles.contains { $0.contains("Fix the checkout flow") }, "never the session's title: \(titles)")
         XCTAssertEqual(submenu(#"Watching "shop""#), ["Stop watching"])
@@ -131,7 +132,7 @@ final class MacInboxUITests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         launch(held: false)
         let (_, none) = openMenu()
-        XCTAssertFalse(none.contains("Armed"), "nothing armed, no block: \(none)")
+        XCTAssertFalse(none.contains("Watching"), "nothing watched, no block: \(none)")
         app.typeKey(.escape, modifierFlags: [])
     }
 
