@@ -10,6 +10,7 @@ POINTE_TELL_SHOTS=<folder> also writes the screenshots (390 and 1440 wide, light
 
 import asyncio
 import base64
+import copy
 import os
 import sys
 import time
@@ -73,7 +74,7 @@ CARDS = """(() => [...document.querySelectorAll('#inbox .ib-card')].map(c => ({t
 async def _home(size=(1440, 900), look="light", stub_setup=None, act=None, shot=None, ready=4):
     stub = await StubMac().start()
     stub.status = status()
-    stub.handoffs = HANDOFFS
+    stub.handoffs = copy.deepcopy(HANDOFFS)  # its own: a stub_setup that renames rows (test_page_a11y) never reaches the next test
     stub.handoff_codes = {"p-1": "code-one-time"}
     stub.relay_card = {"source": "billing", "source_id": "s-billing", "text": REPLY, "cut": 0, "hidden": 0,
                        "depth": 0, "digest": "d" * 64,
