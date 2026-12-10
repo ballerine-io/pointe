@@ -120,8 +120,8 @@ def test_a_refused_ears_key_is_reported_as_cannot_hear(d, monkeypatch):
 
 
 def test_a_refused_brain_key_is_reported_but_not_as_the_ears(d, monkeypatch):
-    _refused(d, monkeypatch, "Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', "
-                             "'message': 'invalid x-api-key'}} anthropic")
+    _refused(d, monkeypatch, "brain failed: AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': "
+                             "'authentication_error', 'message': 'invalid x-api-key'}} anthropic")
     assert d.key_refused() == {"vendor": "anthropic", "ears": False}  # the fixture's ears are Soniox
 
 

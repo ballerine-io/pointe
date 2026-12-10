@@ -678,8 +678,10 @@ def fault_spoken(kind: str, vendor: str, default: str = "") -> str:
 
 
 def refused_help(vendor: str) -> str:
-    return (f"The {vendor or 'model'} key was refused: it is wrong, revoked or out of credit. Save the right one with "
-            f"pointe key {vendor or '<vendor>'}, or run /pointe:setup again.")
+    """A refusal is remembered (refused()): the check is how a key that works after all is used again."""
+    v = vendor or "<vendor>"
+    return (f"The {vendor or 'model'} key was refused: it is wrong or revoked. Save the right one with pointe key {v}, "
+            f"or check it again with pointe key check {v}.")
 
 
 def refused_spoken(vendor: str, hebrew: bool = False) -> str:
