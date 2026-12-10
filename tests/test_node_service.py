@@ -122,3 +122,20 @@ def test_run_ends_cleanly_on_what_a_restart_cannot_fix_and_ensure_says_it_failed
     ensure = subprocess.run([str(root / "bin" / "voice-node"), "ensure"], env=env, capture_output=True, text=True, timeout=30)
     assert run.returncode == 0 and "not paired" in run.stderr
     assert ensure.returncode == 1 and "not paired" in ensure.stderr
+
+
+def test_with_the_service_installed_stop_goes_through_systemd(tmp_path):
+    """A stop, a restart or an update must not leave a node outside the service: stop asks systemd, not only kill."""
+    root = Path(__file__).resolve().parents[1]
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    calls = tmp_path / "calls"
+    (fake / "systemctl").write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\nexit 0\n')
+    (fake / "systemctl").chmod(0o755)
+    unit = tmp_path / ".config" / "systemd" / "user" / "pointe-node.service"
+    unit.parent.mkdir(parents=True)
+    unit.write_text("[Service]\n")
+    env = {"HOME": str(tmp_path), "PATH": f"{fake}:/usr/bin:/bin", "CLAUDE_VOICE_STATE": str(tmp_path / "state"),
+           "CLAUDE_VOICE_DAEMON_PORT": "7966"}
+    got = subprocess.run([str(root / "bin" / "voice-node"), "stop"], env=env, capture_output=True, text=True, timeout=30)
+    assert got.returncode == 0 and "--user stop pointe-node.service" in calls.read_text()

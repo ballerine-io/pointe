@@ -205,3 +205,11 @@ def test_rotate_keeps_the_fleets_options_and_checks_everything_before_the_hub_ch
     monkeypatch.setattr(add_cli, "_daemon", lambda *a, **k: pytest.fail("the hub was changed"))
     with pytest.raises(SystemExit, match="http://"):
         add_cli.main(["fleet", "prod", "--target", "ace=a.svc:1", "--proxy", "https://proxy.example.com"])
+
+
+def test_rotate_checks_its_options_and_its_output_before_it_cuts_the_connectors_off(hub, monkeypatch, tmp_path):
+    monkeypatch.setattr(add_cli, "_daemon", lambda *a, **k: pytest.fail("the fleet was rotated"))
+    with pytest.raises(SystemExit, match="http://"):
+        add_cli.main(["fleets", "rotate", "prod", "--proxy", "https://proxy.example.com"])
+    with pytest.raises(SystemExit, match="cannot write"):
+        add_cli.main(["fleets", "rotate", "prod", "--out", str(tmp_path / "no-such-folder" / "x.yaml")])

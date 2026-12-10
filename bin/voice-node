@@ -34,21 +34,30 @@ refuse_daemon() {
 # `run` (under the node service) ends with 0 on what starting again cannot fix (not paired, revoked, the port taken),
 # so the service, which restarts only a failure, stops instead of trying every few seconds; ensure says it with 1.
 FOR_GOOD=1; [ "${1:-}" = run ] && FOR_GOOD=0
+# The node service (pointe node service): when it is installed, stop and start go through it, so a stop, a restart or an
+# update never leaves a node running outside it, unsupervised.
+UNIT="$HOME/.config/systemd/user/pointe-node.service"
+AGENT="$HOME/Library/LaunchAgents/io.ballerine.pointe.node.plist"
+service() {
+  if [ -e "$UNIT" ] && command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then echo systemd
+  elif [ -e "$AGENT" ] && command -v launchctl >/dev/null 2>&1; then echo launchd; fi
+}
 
 case "${1:-ensure}" in
   status)
     if running && is_node; then echo "node running (pid $(cat "$PIDFILE")), paired with $(hub)"; else echo "node stopped, paired with $(hub)"; fi
     exit 0 ;;
   stop)
+    case "$(service)" in
+      systemd) systemctl --user stop pointe-node.service >/dev/null 2>&1 || true ;;
+      launchd) launchctl bootout "gui/$(id -u)/io.ballerine.pointe.node" >/dev/null 2>&1 || true ;;  # loaded again by ensure
+    esac
     if running && is_node; then
       PID="$(cat "$PIDFILE")"
       kill "$PID" 2>/dev/null || true
       for _ in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 0.25; done
       kill -9 "$PID" 2>/dev/null || true
       rm -f "$PIDFILE" "$STATE/daemon.root"
-      if [ -e "$HOME/.config/systemd/user/pointe-node.service" ] || [ -e "$HOME/Library/LaunchAgents/io.ballerine.pointe.node.plist" ]; then
-        echo "voice-node: the node service may start it again (on a Mac it does); to stop it for good: pointe node service remove" >&2
-      fi
     elif running; then
       echo "voice-node: what runs on port $PORT is not the node; leaving it (bin/voice-daemon stop stops a daemon)" >&2
     else
@@ -66,6 +75,18 @@ FOREGROUND=""; [ "${1:-}" = run ] && FOREGROUND=1
 if [ -n "$FOREGROUND" ] && running && is_node && "$ROOT/bin/voice-listeners" pids "$PORT" 2>/dev/null | grep -qxF "$(cat "$PIDFILE")"; then
   kill "$(cat "$PIDFILE")" 2>/dev/null || true
   for _ in $(seq 1 40); do running || break; sleep 0.25; done
+  running && { echo "voice-node: the node started before did not stop; the service tries again" >&2; exit 1; }
+fi
+if [ -z "$FOREGROUND" ] && [ -n "$(service)" ] && ! { running && is_node; }; then  # ensure: through the service
+  case "$(service)" in
+    systemd) systemctl --user start pointe-node.service ;;
+    launchd) launchctl bootstrap "gui/$(id -u)" "$AGENT" 2>/dev/null || launchctl kickstart "gui/$(id -u)/io.ballerine.pointe.node" ;;
+  esac
+  for _ in $(seq 1 240); do
+    running && is_node && { echo "$URL"; exit 0; }
+    sleep 0.25
+  done
+  echo "voice-node: the node service did not start the node; see $STATE/daemon.log" >&2; exit 1
 fi
 if running; then
   for _ in $(seq 1 40); do

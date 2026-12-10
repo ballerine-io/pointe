@@ -2,7 +2,7 @@
 hub's connections to the agent addresses its owner lists, and to nothing else (agent_fleet.py, docs/fleets.md). Usage:
 
   pointe-connector serve    run: enrol, link, carry streams, until stopped
-  pointe-connector alive    exit 0 while the link has been heard from in the last minute (a liveness probe)
+  pointe-connector alive    exit 0 while the process runs its loop, linked or not (a liveness probe)
 
 Configured by its environment:
   POINTE_JOIN         the fleet line `pointe add fleet` wrote into the Secret (pointe://fleet?...), a lasting secret
@@ -66,6 +66,7 @@ class Connector:
         self.linked = asyncio.Event()
         self.route = 0  # which of routes() the link dials: the next one after a failed link
         self.closing: set[int] = set()  # streams the hub closed while their dial was still on its way
+        self.dialing: set[int] = set()
 
     def routes(self) -> list[dict]:
         j = self.join
@@ -208,7 +209,7 @@ class Connector:
             asyncio.create_task(self._open(sid, str(frame.get("target"))))
         elif t == "close" and sid in self.streams:
             self.streams.pop(sid).close()
-        elif t == "close" and isinstance(sid, int):
+        elif t == "close" and sid in self.dialing:
             self.closing.add(sid)  # its dial is still on its way: it is dropped when it lands
 
     async def _open(self, sid: int, target: str) -> None:
@@ -219,14 +220,18 @@ class Connector:
         if len(self.streams) >= MAX_STREAMS:
             return await ws.send_str(json.dumps({"t": "failed", "sid": sid, "why": "too many streams"}))
         host, port = self.targets[target]
+        self.dialing.add(sid)
         try:
             reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), 10)
         except (OSError, asyncio.TimeoutError) as e:
+            self.dialing.discard(sid)
+            self.closing.discard(sid)
             with contextlib.suppress(Exception):
                 await ws.send_str(json.dumps({"t": "failed", "sid": sid, "why": f"{target} does not answer ({type(e).__name__})"}))
             return
         # Stream ids start again on each link: a dial that lands after its link went, or after the hub closed it, is
         # never wired into the new link's stream of the same id.
+        self.dialing.discard(sid)
         if self.ws is not ws or sid in self.closing:
             self.closing.discard(sid)
             writer.close()

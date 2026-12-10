@@ -67,7 +67,10 @@ connectors linked with it are cut off until the new Secret is applied. `pointe f
   targets in its ConfigMap, whatever the hub asks; its NetworkPolicy limits the ports it may reach.
 - **A stolen fleet token** can enrol a connector and answer as an agent, and the hub would send that agent's token to
   it. Against it: the token lives in a Secret; at most 4 instances; a notice for each new one; the hub uses the linked
-  instance enrolled first, never a newer one while it is linked; `pointe fleet rotate`.
+  instance enrolled first, never a newer one while it is linked; `pointe fleet rotate`. This protects only while the
+  real pod lives: once it is replaced (a node drain, a new image), a thief's instance enrolled before the new pod is
+  the one used, and a thief holding 4 linked instances keeps the real pod out. Watch the notices; a notice you did not
+  expect means rotate now. An Allow for each new instance is not built.
 - **The hub** can reach only the targets the cluster's own ConfigMap lists. The connector is not a general proxy.
 - **What leaves the cluster**: the agents' replies go to the hub and to the hub's speech and model vendors, as for any
   agent you add. Agree to that with the cluster's owner first.

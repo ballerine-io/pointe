@@ -118,6 +118,7 @@ class A2A(AgentHarness):
                               "parts": [{"text": message}], **({"metadata": metadata} if metadata else {})},
                   "configuration": {"returnImmediately": True}}
         url, old = await self.endpoint(agent)
+        url = _at_agent(dial_url(agent.url), url)  # as rpc: a fleet's port checked at each call
         if agent.url in self._streaming and not old:
             try:
                 return await self._open_stream(agent, secret, url, params, turn)

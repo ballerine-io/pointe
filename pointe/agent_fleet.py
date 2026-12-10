@@ -121,12 +121,14 @@ class Fleets:
         self.save()
         return token
 
-    def rotate(self, name: str) -> str:
-        """A new token for the fleet: the old one enrols nothing more, and every instance enrols again."""
+    def rotate(self, name: str, options: dict | None = None) -> str:
+        """A new token for the fleet: the old one enrols nothing more, and every instance enrols again. `options`:
+        manifest options given with the rotate, kept for the next one."""
         if name not in self.fleets:
             raise KeyError(name)
         token = secrets.token_hex(32)
         self.fleets[name]["token"] = _digest(token)
+        self.fleets[name]["options"] = {**self.fleets[name].get("options", {}), **_options(options)}
         self.instances = {i: v for i, v in self.instances.items() if v["fleet"] != name}
         self.save()
         return token
@@ -596,7 +598,7 @@ def install(app, hub: FleetHub) -> None:
                 token = hub.fleets.add(str(body["add"]), parse_targets(list(body.get("targets") or [])), body.get("options"))
                 name = body["add"]
             elif body.get("rotate"):
-                name, token = body["rotate"], hub.fleets.rotate(str(body["rotate"]))
+                name, token = body["rotate"], hub.fleets.rotate(str(body["rotate"]), body.get("options"))
             elif body.get("remove"):
                 if not hub.fleets.remove(str(body["remove"])):
                     return PlainTextResponse("no such fleet", status_code=404)

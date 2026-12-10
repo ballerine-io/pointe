@@ -130,7 +130,7 @@ class Store:
                 continue
             if isinstance(raw.get("profile"), dict):
                 a.profile = raw["profile"]
-            if a.kind in KINDS and not name_problem(a.name) and not url_problem(a.url):
+            if a.kind in KINDS and not name_problem(a.name) and not url_problem(a.url, fleets=False):
                 self.agents[a.name.lower()] = a
 
     def save(self) -> None:
@@ -186,12 +186,14 @@ def normalized(url) -> str:
     return url if "://" in url or not url else "http://" + url
 
 
-def url_problem(url) -> str | None:
+def url_problem(url, fleets: bool = True) -> str | None:
     """Why `url` cannot be an agent's address, or None. https anywhere; http only to this machine or a private network:
     the credential goes with every request, and over plain http on the internet anyone on the path could read it."""
     if not isinstance(url, str) or len(url) > 300:
         return "The address must be an http or https URL."
     if url.startswith("fleet://"):  # kept as typed: dialled at that target's port on this hub (harnesses/agent.py)
+        if not fleets:  # an agent already added stays listed when its fleet goes: offline, never dropped unseen
+            return None
         import agent_fleet as fleet
 
         try:

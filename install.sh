@@ -108,9 +108,10 @@ for tool in curl tar; do command -v "$tool" >/dev/null 2>&1 || die "$tool is mis
 if [ -n "$JOIN" ]; then  # checked before anything changes: a line cut short installs nothing
   case "$JOIN" in "pointe://hub?"*) ;; *) die "--join takes the line pointe add computer printed (pointe://hub?...)" ;; esac
   # A computer that holds a voice stays one: joining would turn it into a node and leave its voice unreachable.
-  # Its own files say so (a hub that ever answered has first-hello; one with a phone, remote.json and phones.json).
-  if ! grep -qsx node "$STATE/role" && { [ -e "$STATE/remote.json" ] || [ -e "$STATE/phones.json" ] \
-       || [ -e "$STATE/first-hello" ]; }; then
+  # Its own files say so: a hub that ever started has page_key; one that answered, first-hello; one with a phone,
+  # remote.json and phones.json. A node has none of them.
+  if ! grep -qsx node "$STATE/role" && { [ -e "$STATE/page_key" ] || [ -e "$STATE/remote.json" ] \
+       || [ -e "$STATE/phones.json" ] || [ -e "$STATE/first-hello" ]; }; then
     die "this computer runs Pointe with a voice (a hub): --join is for a computer that joins one. Nothing was changed."
   fi
 elif [ "$(uname -s)" = Darwin ]; then

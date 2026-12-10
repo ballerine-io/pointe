@@ -565,3 +565,19 @@ def test_strangers_through_the_relay_from_many_addresses_can_delay_an_invite_nev
     assert link.invites.wrong < hub_nodes.PAIR_WRONG_PER_INVITE
     monkeypatch.setattr(remote, "DOOR_PORT", 7442)  # the owner's own phone, on the Wi-Fi: not through the relay
     assert TestClient(app, client=("192.168.1.30", 1)).post("/voice/phone/pair", json={"code": code}).status_code == 200
+
+
+def test_wrong_codes_through_the_relay_stop_at_half_and_a_relay_that_names_no_client_counts_once():
+    clock = Clock()
+    invites = hub_nodes.Invites(clock, secs=600)
+    invites.make()
+    for n in range(hub_nodes.PAIR_WRONG_PER_INVITE // 2):  # a new address each time; the shared bucket refills
+        assert invites.check("AAAA-AAAA", f"203.0.113.{n}", hub_nodes.DOOR) == (403, "wrong code")
+        clock.now += 45
+    assert invites.through_relay == hub_nodes.PAIR_WRONG_PER_INVITE // 2 and invites.outstanding
+    assert "make a new one" in invites.check("AAAA-AAAA", "203.0.113.99", hub_nodes.DOOR)[1]
+    assert invites.check("AAAA-AAAA", "192.168.1.30") == (403, "wrong code"), "on the Wi-Fi it is still tried"
+    fresh = hub_nodes.Invites(Clock(), secs=300)
+    fresh.make()
+    answers = [fresh.check("AAAA-AAAA", hub_nodes.DOOR, hub_nodes.DOOR)[0] for _ in range(hub_nodes.PAIR_BURST)]
+    assert 429 not in answers, "one bucket, taken once per try"

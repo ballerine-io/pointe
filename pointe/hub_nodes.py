@@ -363,6 +363,7 @@ class Invites:
         self._buckets: dict[str, tuple[float, float]] = {}  # address -> (tokens, when counted)
         self._told_over_rate: set[str] = set()  # addresses whose 429 is in the log for this invite
         self.wrong = 0  # wrong codes against this invite
+        self.through_relay = 0
         self.guessers: dict[str, int] = {}  # address -> wrong codes from it, against this invite
         self.ended: str | None = None  # why the last invite ended early, for the owner
         self.link: str | None = None  # the join line for this code: a code alone is "not a Pointe hub invite"
@@ -372,6 +373,7 @@ class Invites:
         self.code, self._hash, self.name = f"{letters[:4]}-{letters[4:]}", _digest(letters), name
         self._until, self.paired, self.wrong, self.ended, self.link = self._clock() + self._secs, None, 0, None, None
         self._buckets, self.guessers, self._told_over_rate = {}, {}, set()
+        self.through_relay = 0  # wrong codes through the relay: at most half the ending count, so they never end it
         return self.code
 
     def adopt(self, digest: bytes, secs: float) -> None:
@@ -401,11 +403,17 @@ class Invites:
         back, about a minute at most; it cannot lock it out for good."""
         # `shared`: every client of the relay also takes from one bucket of the relay's, so together they can delay a
         # pairing, never use up PAIR_WRONG_PER_INVITE and cancel it (each alone is held by its own address's bucket).
+        if shared == address:
+            shared = None  # the relay named no client: its own bucket is the shared one already
+        if shared is not None and self.through_relay >= PAIR_WRONG_PER_INVITE // 2:
+            return 429, "too many wrong codes through the relay for this code: make a new one (on the Wi-Fi it still works)"
         if not self._take(address) or shared is not None and not self._take(shared):
             return 429, "too many attempts: wait a minute"
         if self.matches(code):
             return None
         self.wrong += 1
+        if shared is not None:
+            self.through_relay += 1
         self.guessers[address] = self.guessers.get(address, 0) + 1
         if self.wrong < PAIR_WRONG_PER_INVITE:
             return 403, "wrong code"

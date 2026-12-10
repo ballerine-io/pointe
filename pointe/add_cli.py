@@ -140,6 +140,11 @@ def _out(name: str, opts: dict) -> Path:
     return out if out.is_absolute() else Path(os.environ.get("POINTE_CALLER_DIR") or ".") / out
 
 
+def _writable(out: Path) -> None:
+    if not os.access(out.parent if out.parent != Path("") else Path("."), os.W_OK):
+        raise SystemExit(f"{out.parent}: cannot write the manifest there. Nothing was changed.")
+
+
 def _hub_where() -> tuple[str, int, str, list[dict]]:
     """Where the connector finds this hub, checked before the hub is changed: SystemExit with the fix when no route."""
     import pair
@@ -172,6 +177,7 @@ def add_fleet(argv: list[str]) -> None:
     except ValueError as e:
         raise SystemExit(f"{e}. Nothing was changed.")
     options, where, out = _manifest_options(opts), _hub_where(), _out(name, opts)
+    _writable(out)
     made = _daemon("POST", "/voice/fleets", {"add": name, "targets": opts["--target"], "options": options})
     out = _write_manifest(name, made["token"], made["targets"], options, where, out)
     print(f"Wrote {out} (private: its Secret holds the fleet's enrolment token). In the cluster: kubectl apply -f {out}")
@@ -204,8 +210,13 @@ def fleet_command(argv: list[str]) -> None:
             _daemon("POST", "/voice/fleets", {"remove": argv[1]})
             return print(f"The fleet {argv[1]} is removed: its connectors are refused from now on.")
         opts = _options(argv[2:], FLEET_OPTIONS)
-        where, out = _hub_where(), _out(argv[1], opts)  # before the rotate: a failure here leaves the old token working
-        made = _daemon("POST", "/voice/fleets", {"rotate": argv[1]})
+        # Everything that can fail is checked before the rotate, which cuts the fleet's connectors off: the options
+        # given now, where the hub is, and that the manifest can be written.
+        given = {k: v for k, v in _manifest_options(opts, {"namespace": "-", "image": "-", "proxy": ""}).items()
+                 if opts[f"--{k}"]}
+        where, out = _hub_where(), _out(argv[1], opts)
+        _writable(out)
+        made = _daemon("POST", "/voice/fleets", {"rotate": argv[1], "options": given})
         out = _write_manifest(argv[1], made["token"], made["targets"], _manifest_options(opts, made.get("options")), where, out)
         return print(f"New token: the old one enrols nothing more, and its connectors are unlinked. Apply {out} "
                      f"(kubectl apply -f {out}) and restart the connector.")

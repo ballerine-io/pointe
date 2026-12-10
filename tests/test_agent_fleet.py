@@ -617,3 +617,23 @@ def test_the_policy_opens_every_port_the_line_dials_and_an_empty_dir_is_an_empty
     assert {7443, 8443} <= ports and 443 not in ports
     volumes = {v["name"]: v for v in docs[2]["spec"]["template"]["spec"]["volumes"]}
     assert volumes["tmp"]["emptyDir"] == {}
+
+
+def test_an_agent_of_a_removed_fleet_stays_listed_offline_not_dropped_unseen(tmp_path, monkeypatch):
+    import agents
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    assert agents.url_problem("fleet://gone/ace") is not None, "not added for a fleet this hub does not have"
+    assert agents.url_problem("fleet://gone/ace", fleets=False) is None, "but kept when loaded"
+
+
+def test_a_close_is_remembered_only_for_a_dial_on_its_way():
+    async def go():
+        c = connector_module.Connector(nodelink.fleet_line("127.0.0.1", 1, "ab" * 32, "cd" * 32, []), {}, "pod-a")
+        await c._control({"t": "close", "sid": 5})
+        assert c.closing == set()
+        c.dialing.add(6)
+        await c._control({"t": "close", "sid": 6})
+        assert c.closing == {6}
+
+    run(go())
