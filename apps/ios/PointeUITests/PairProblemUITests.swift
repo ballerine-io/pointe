@@ -78,6 +78,10 @@ final class PairProblemUITests: XCTestCase {
         let app = XCUIApplication()  // paired before the Mac went away: a pairing is kept only once its Mac answered
         app.launchEnvironment["POINTE_PAIR"] = "pointe://pair?v=1&host=\(host)&port=7443&fp=\(fingerprint)&key=\(key)"
         app.launch()
+        // The poll's answer is timed from the call screen, not from the launch: on a loaded runner the app once drew its
+        // first frame over 30 s after launch (a keychain read took 4 s, the camera-permission check 11 s), and the problem
+        // came a second after the call screen, past a wait that had started at launch.
+        XCTAssertTrue(app.buttons["micRing"].waitForExistence(timeout: 60), "the call screen")
         let title = app.staticTexts["problemTitle"]
         XCTAssertTrue(NSPredicate(format: "label == %@", "Can't find your Mac").wait(for: title, timeout: 30),
                       "the status poll finds no Mac, and the stage says why")
