@@ -238,8 +238,8 @@ def test_the_code_comes_with_the_macs_own_check_of_the_route(world, monkeypatch)
     check = make(world)["check"]
     assert tried == [("127.0.0.1", TLS_PORT), (HOST, TLS_PORT)]
     assert check["ok"] is False and check["kind"] == "name" and check["host"] == HOST
-    assert check["said"] == f"{HOST} does not reach this Mac." and "colima start" in check["fix"]
-    assert check["help"].startswith("https://github.com/ballerine-io/pointe/blob/main/docs/")
+    assert check["said"] == f"{HOST} does not reach this Mac." and check["fix"] == phone_check.HINTS["name"]
+    assert check["help"].startswith("https://github.com/ballerine-io/pointe/blob/main/docs/"), "its guide has `colima start`"
     monkeypatch.setattr(phone_check, "probe", lambda *a, **k: "ok")
     assert make(world)["check"]["ok"] is True
 

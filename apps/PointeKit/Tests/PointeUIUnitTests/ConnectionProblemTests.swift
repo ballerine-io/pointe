@@ -131,7 +131,9 @@ final class ConnectionProblemTests: XCTestCase {
         XCTAssertEqual(p.title, "Can't find your Mac")
         XCTAssertEqual(p.detail, "This phone can't look up pointe.example.internal.")
         XCTAssertEqual(p.tried, "Tried pointe.example.internal:7443 · a name you route yourself (Twingate, a VPN or a tunnel)")
-        XCTAssertEqual(p.fix, "Is your VPN app on, on both devices? Is the connector on the Mac running? With Docker or Colima it stops after a restart: run `colima start`.")
+        XCTAssertEqual(p.fix, "Is your VPN app on, on both devices? Is the connector on the Mac running?")
+        XCTAssertEqual(p.route.more, "With Docker or Colima the connector stops after a restart: run `colima start`.",
+                       "How to fix adds the Colima line; the card, read by everyone on this route, does not")
         XCTAssertEqual(p.actions, [.tryAgain, .pairAgain, .howToFix])
         XCTAssertEqual(p.route.help.host, "github.com")
     }
@@ -300,8 +302,8 @@ final class PairCopyTests: XCTestCase {
 final class ProblemCardTests: XCTestCase {
     /// The command in a fix shows as code: the two backticks were drawn as marks around "colima start".
     func testACommandInAFixIsDrawnAsCodeWithoutItsBackticks() {
-        let line = ProblemCard.rich(RouteCopy.nameHint)
-        XCTAssertEqual(String(line.characters), "Is your VPN app on, on both devices? Is the connector on the Mac running? With Docker or Colima it stops after a restart: run colima start.")
+        let line = ProblemCard.rich(RouteCopy.nameMore)
+        XCTAssertEqual(String(line.characters), "With Docker or Colima the connector stops after a restart: run colima start.")
         XCTAssertTrue(line.runs.contains { $0.inlinePresentationIntent?.contains(.code) == true })
     }
 }

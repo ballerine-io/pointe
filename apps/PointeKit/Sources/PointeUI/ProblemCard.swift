@@ -102,6 +102,10 @@ struct ConnectionHelpSheet: View {
                             Text(ProblemCard.rich(problem.route.hint)).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("helpRouteHint")
                         }
+                        if let more = problem.route.more {
+                            Text(ProblemCard.rich(more)).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("helpRouteMore")
+                        }
                     }
                     .font(.brand(.callout))
                     .padding(14)
