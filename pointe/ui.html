@@ -3583,7 +3583,9 @@
       micFlatLine = '';
       return;
     }
-    if (micFlatLine || now - (micLoudAt || now) < MIC_FLAT.secs * 1000) { micLoudAt = micLoudAt || now; return; }
+    // said again once another line it gave way to has gone, while the microphone is still silent
+    if (micFlatLine) { if (pageProblem !== micFlatLine && now >= pageProblemUntil) { sayProblem(micFlatLine, 3600); showState(); } return; }
+    if (now - (micLoudAt || now) < MIC_FLAT.secs * 1000) { micLoudAt = micLoudAt || now; return; }
     micFlatLine = CONNECT_COPY.micFlat((micTracks()[0] || {}).label || '');
     pageEvent('the microphone gives only silence');
     sayProblem(micFlatLine, 3600); showState();
@@ -4003,7 +4005,7 @@
   async function sendTyped(ev) {
     ev.preventDefault();
     const box = $('typed'), text = box.value.trim();
-    if (!text) return;
+    if (!text || $('typed-send').disabled) return;  // Enter while the call is dialled again: kept in the box
     box.value = ''; typedGrow();
     if (meetOn) {  // in a meeting the box asks Pointe: a note in listening, spoken to the room in participating
       try { await meetPost({action: 'ask', text}); } catch (e) { box.value = text; sayProblem(plain(e)); }
@@ -4079,9 +4081,10 @@
     $('heldnews').replaceChildren(chip, list);
   }
   function showCompose(s) {
-    // any call, the phone's too; not while this page's own call is being dialled again: nothing would answer here
-    const live = !!(s && s.connected) && !(wantCall && call.state !== 'live');
-    $('typed').disabled = $('typed-send').disabled = !live;
+    // any call, the phone's too. While this page's own call is dialled again nothing would answer here: Send waits,
+    // the box keeps its words and the focus.
+    const live = !!(s && s.connected), redialling = wantCall && call.state !== 'live';
+    $('typed').disabled = !live; $('typed-send').disabled = !live || redialling;
     const want = !meetOn ? 'Type to the voice…' : (meetingOf(s) || {}).mode === 'participating' ? 'Ask Pointe (it answers the room)…' : 'Ask Pointe (the answer is a note)…';
     const placeholder = live ? want : 'Type to the voice… (connect first)';  // a placeholder set again lays the page out
     if ($('typed').placeholder !== placeholder && (!live || !$('typed').value)) $('typed').placeholder = placeholder;
@@ -4987,7 +4990,7 @@
       else if (!current && missing.length) {
         for (const v of missing) {
           const b = el('button', 'pill', KEYS_COPY.addKey(VENDOR[v] || v));
-          keysAsk(b, 'key:' + v, note, '/voice/key', {vendor: v}, KEYS_COPY.keyWindow);
+          keysAsk(b, `setup:${x.id}:key:${v}`, note, '/voice/key', {vendor: v}, KEYS_COPY.keyWindow);
           row.append(b);
         }
       } else if (!current) {
@@ -5003,7 +5006,7 @@
   // second within 5 s sends, telling the Mac the call may end; it restarts during a call only then.
   let keysSure = null;  // {id, until}
   function keysAsk(b, id, where, path, body, done) {
-    const sure = () => !!keysSure && keysSure.id === id && monoMs() < keysSure.until;
+    const sure = () => !!keysSure && keysSure.id === id && monoMs() < keysSure.until, label = b.textContent;
     if (sure()) { b.textContent = KEYS_COPY.goOn; where.textContent = KEYS_COPY.endsCall; }  // drawn again while asking
     b.onclick = () => {
       if (!(status && status.connected)) return keysPost(path, body, done, where);
@@ -5012,7 +5015,7 @@
         setTimeout(() => { if (keysSure && keysSure.id === id && !sure()) { keysSure = null; showKeys(); } }, 5100);
         return;
       }
-      keysSure = null;
+      keysSure = null; b.textContent = label;
       keysPost(path, {...body, during_call: true}, done, where);
     };
   }
@@ -5969,7 +5972,8 @@
   function pressUnanswered() {  // "Sending…" ran out with no word from the Mac: never nothing
     if (ptt.awaiting === null) return;
     ptt.awaiting = null;
-    pttNote(PRESS_COPY.noAnswer, PRESS_PROBLEM_MS);
+    if (call.state === 'live') pttNote(PRESS_COPY.noAnswer, PRESS_PROBLEM_MS);
+    else { sayProblem(PRESS_COPY.noAnswer, PRESS_PROBLEM_MS / 1000); showState(); }  // no call: the stage has no press line
   }
   const pttOpen = () => ptt.held.size > 0 || ptt.toggled;
   const roomHeard = () => !!(status && status.ptt && status.ptt.room_heard);  // a meeting takes the room without a press

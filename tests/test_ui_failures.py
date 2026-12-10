@@ -301,9 +301,9 @@ class Unreachable(StubMac):
         return await super()._call(request)
 
 
-GAVE_UP = """(() => ({state: call.state, want: wantCall, retry: !!retry, mic: !!call.stream,
+GAVE_UP = """(() => ({state: call.state, want: wantCall, retry: !!retry, mic: !!call.stream && window.__track.readyState,
   why: document.getElementById('connect-why').textContent + ' ' + document.getElementById('problem').textContent,
-  typed: document.getElementById('typed').disabled}))()"""
+  box: document.getElementById('typed').disabled, send: document.getElementById('typed-send').disabled}))()"""
 
 
 def test_a_link_that_stays_down_ends_the_call_stops_the_microphone_and_says_so():
@@ -317,20 +317,23 @@ def test_a_link_that_stays_down_ends_the_call_stops_the_microphone_and_says_so()
                 page = await browser.open(stub.url)
                 await page.eval("LINK_GIVE_UP.here = 3; startCall(); true")  # the 30 s, shortened for the test
                 await until(page, "call.state === 'live'")
+                await page.eval("window.__track = call.stream.getAudioTracks()[0]; true")
                 stub.down = True
                 await stub.call_ws.close(code=1011)
                 redialling = await until(page, f"(c => c.want && c.state !== 'live' && c)({GAVE_UP})")
                 gave_up = await until(page, f"(c => !c.want && c)({GAVE_UP})", timeout=20)
+                gave_up["track"] = await page.eval("window.__track.readyState")
                 dials = len(stub.calls)
                 await stub.polled(4)
                 return redialling, gave_up, dials, len(stub.calls)
         finally:
             await stub.stop()
     redialling, gave_up, dials, later = asyncio.run(run())
-    assert redialling["typed"], redialling  # nothing typed goes to a call this page is not on
+    # nothing typed goes to a call this page is not on; the box keeps its words and the focus
+    assert redialling["send"] and not redialling["box"], redialling
     assert "Pointe on this Mac did not come back in 30 seconds, so the call ended and the microphone is off. " \
            "Press Connect to call again." in gave_up["why"], gave_up
-    assert gave_up["state"] == "off" and not gave_up["retry"] and not gave_up["mic"], gave_up
+    assert gave_up["state"] == "off" and not gave_up["retry"] and not gave_up["mic"] and gave_up["track"] == "ended", gave_up
     assert later == dials, (dials, later)
 
 
