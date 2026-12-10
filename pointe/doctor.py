@@ -401,7 +401,7 @@ def verdict(problems: int, status: dict, setup, refused: list[str], faults: list
         return [f"Pointe is ready.{name} Start a call: {start}."]
     if refused:
         vendor = refused[0]
-        return [f"Pointe is not ready: the {NAMES.get(vendor, vendor)} key was refused.",
+        return [f"Pointe is not ready: the {vendors.NAMES.get(vendor, vendor)} key was refused.",
                 f"Fix: pointe key {vendor}   ({key_how(vendor)})"]
     if faults:
         kind, vendor = faults[0]
@@ -464,7 +464,7 @@ def _details() -> tuple:
         if vendor in vendors.AUDIO_ONLY and vendors.voice_local() and not vendors.local_only():
             print(f"  not read {vendor} (audio only: the voice stays on this Mac)")
         elif vendor in remembered:
-            print(f"  refused  {vendor} (its vendor refused the saved key: pointe key {vendor} saves a new one"
+            print(f"  refused  {vendor} (the {vendors.NAMES.get(vendor, vendor)} key was refused: pointe key {vendor} saves a new one"
                   + (f"; {', '.join(uses)} use{'s' if len(uses) == 1 else ''} it" if uses else "") + ")")
         elif vendor in present:
             unused = (f"not used: the {setup.name} setup does not use it" if setup and vendor not in setup.keys

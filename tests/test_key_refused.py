@@ -29,7 +29,7 @@ def test_a_refused_brain_key_is_said_once_per_call(monkeypatch):
     asyncio.run(b.turn("what is lantern doing"))
     asyncio.run(b.turn("hello?"))
     assert len(spoken) == 1
-    assert "gemini key was refused" in spoken[0] and "pointe key gemini" in spoken[0]
+    assert "Gemini key was refused" in spoken[0] and "pointe key gemini" in spoken[0]
 
 
 def test_the_line_is_silent_when_the_mouth_uses_the_refused_key(d, monkeypatch):
@@ -43,7 +43,7 @@ def test_the_line_follows_the_users_language(d, monkeypatch):
     monkeypatch.setattr(d.state, "last_utterance", "what is going on")
     en = d._key_refused_line("gemini")
     assert "pointe key gemini" in he and any("֐" <= c <= "׿" for c in he)
-    assert en.startswith("My gemini key was refused")
+    assert en.startswith("My Gemini key was refused")
 
 
 def test_the_daemon_brain_uses_the_daemon_line(d, monkeypatch):

@@ -13443,8 +13443,8 @@ def _setup_refused(chosen: str) -> str | None:
         gone = [v for v in s.keys if v in vendors.refused()]
         why = (f"{s.name} needs the {' and the '.join(setups.NAMES[v] for v in missing)} key, and it is not saved: "
                "Add… beside it, then Use this setup again." if missing else
-               f"{s.name} uses the {setups.NAMES[gone[0]]} key, and {setups.NAMES[gone[0]]} refused it: Fix the key "
-               f"(pointe key {gone[0]}), then Use this setup again." if gone else None)
+               f"{s.name} uses the {setups.NAMES[gone[0]]} key, and the {setups.NAMES[gone[0]]} key was refused: Fix "
+               f"the key (pointe key {gone[0]}), then Use this setup again." if gone else None)
     return f"Not switched, Pointe keeps running as it is. {why}" if why else None
 
 

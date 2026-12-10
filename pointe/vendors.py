@@ -689,15 +689,16 @@ def fault_spoken(kind: str, vendor: str, default: str = "") -> str:
 def refused_help(vendor: str) -> str:
     """A refusal is remembered (refused()): the check is how a key that works after all is used again."""
     v = vendor or "<vendor>"
-    return (f"The {vendor or 'model'} key was refused: it is wrong or revoked. Save the right one with pointe key {v}, "
-            f"or check it again with pointe key check {v}.")
+    return (f"The {NAMES.get(vendor, vendor or 'model')} key was refused: it is wrong or revoked. Save the right one with "
+            f"pointe key {v}, or check it again with pointe key check {v}.")
 
 
 def refused_spoken(vendor: str, hebrew: bool = False) -> str:
     """The refused key, short enough to say aloud."""
+    name = NAMES.get(vendor, vendor)
     if hebrew:
-        return f"המפתח של {vendor} נדחה. בדוק אותו עם pointe key {vendor}."
-    return f"My {vendor} key was refused. Check it with pointe key {vendor}."
+        return f"המפתח של {name} נדחה. בדוק אותו עם pointe key {vendor}."
+    return f"My {name} key was refused. Check it with pointe key {vendor}."
 
 
 def _say_if_refused(vendor: str, error: Exception) -> None:

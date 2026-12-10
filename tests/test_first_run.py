@@ -116,7 +116,7 @@ def test_the_page_names_the_refused_key_and_keeps_it_over_what_follows(monkeypat
     note("voice: GeminiSTTService#1 can no longer do its job")
     note("ElevenLabsHttpTTSService#0 error: TTS context 1b3e completed with no audio")
     shown = daemon.current_problem()
-    assert "gemini key was refused" in shown and "pointe key gemini" in shown
+    assert "Gemini key was refused" in shown and "pointe key gemini" in shown
 
 
 def test_a_text_model_refusal_reaches_the_page(monkeypatch):
@@ -124,7 +124,7 @@ def test_a_text_model_refusal_reaches_the_page(monkeypatch):
     monkeypatch.setattr(daemon, "_refusal", (0.0, ""))
     note(vendors.refused_help("anthropic"))
     note("notes on demo-app failed: AuthenticationError")
-    assert "anthropic key was refused" in daemon.current_problem()
+    assert "Anthropic key was refused" in daemon.current_problem()
 
 
 def test_other_problems_still_show(monkeypatch):
@@ -198,7 +198,7 @@ def test_a_refusal_that_names_no_vendor_keeps_the_one_that_did(monkeypatch):
     note(vendors.refused_help("anthropic"))
     note("brain failed: AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': "
          "'authentication_error', 'message': 'Invalid bearer token'}}")
-    assert "anthropic key was refused" in daemon.current_problem()
+    assert "Anthropic key was refused" in daemon.current_problem()
 
 
 # ---------- a node: its voice is the hub's, so the hub's setup is never its next step ----------
