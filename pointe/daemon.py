@@ -393,33 +393,37 @@ HAD_CALLS = JOURNAL.exists()  # before this start writes to it: a Mac used with 
 PROBLEM_SHOWN_SECS = 90.0
 _problem: tuple[float, str] = (0.0, "")
 _fault: tuple[float, str, str] = (0.0, "", "")  # when, kind, vendor: the vendor fault behind the line shown
+_refusal: tuple[float, str] = (0.0, "")  # when, vendor: a key this call heard refused, said until saved again or the call ends
 
 
 def _note_problem(message) -> None:
     """A wrong key or a vendor outage otherwise shows only in a log, while the page says Listening. A refused key, or a
     vendor out of quota or failing, is said in words, and stays over the errors it causes next ("can no longer do its
-    job", "completed with no audio")."""
-    global _problem, _fault, _keys_cache
+    job", "completed with no audio"). Another vendor's fault is said over a refusal for its time, then the refusal
+    again: one refused key must not hide that the ears dropped."""
+    global _problem, _fault, _keys_cache, _refusal
     text = message.record["message"].split("\n")[0]
     shown = current_problem()
     ours = not str(message.record.get("name") or "").startswith("pipecat")
+    gone = _refused_now()
     if (vendor := _refusal_of(text, str(message.record.get("name") or ""))) is not None:
         if not vendor:
             return  # no key to fix: a line with Fix the key and no vendor leads nowhere, and nothing is remembered
         if vendor not in vendors.refused():
             vendors.note_refused(vendor)  # the next start passes over it, and Settings says "refused"
             _keys_cache = None
-        text = vendors.refused_help(vendor)
-    elif shown and vendors.refused_key(shown) is not None:
+        _refusal = (time.time(), vendor)
         return
     elif (found := vendors.fault(text)) is not None:
         kind, vendor = found
         if not vendor and text.startswith("brain failed"):
             vendor = _brain_vendor()
+        if gone and vendor == gone:
+            return  # follows from its refused key, which its line already says
         _fault = (time.time(), kind, vendor)
         text = vendors.fault_help(kind, vendor)
-    elif shown and vendor_fault():
-        return
+    elif shown and (vendor_fault() or gone):
+        return  # "notes on lantern failed" after a refusal or a fault is what they cause next
     elif not ours or (text := _in_words(text)) is None:
         # A library's own error ("SonioxTTSService#0 exception (/Users/.../websocket_service.py:260): ...") is no line for
         # a person, and status carries the line to paired phones: what it means reaches them through _service_lost. Nor
@@ -507,22 +511,32 @@ def _brain_answered() -> None:
         _fault = (0.0, "", "")
 
 
-def current_problem() -> str | None:
+def _refused_now() -> str:
+    """The vendor whose key this call heard refused, while it is still remembered (a new key saved ends it), or ""."""
+    return _refusal[1] if _refusal[0] and _refusal[1] in vendors.refused() else ""
+
+
+def _lost_now() -> dict | None:
+    """The service that gave up reconnecting, unless its own key is the refused one: that is the refusal's to say."""
     lost = state.lost
-    refused = vendors.refused_key(_problem[1])
-    if lost is not None and refused is None:
+    return lost if lost is not None and lost["vendor"] != _refused_now() else None
+
+
+def current_problem() -> str | None:
+    if (lost := _lost_now()) is not None:
         return lost["line"]
-    if refused is not None and _problem[0] and (not refused or refused in vendors.refused()):
-        return _problem[1]  # no reconnect renews a refusal: it stays until a new key is saved or the call ends
-    return _problem[1] if time.time() - _problem[0] < PROBLEM_SHOWN_SECS else None
+    fresh = _problem[1] if time.time() - _problem[0] < PROBLEM_SHOWN_SECS else None
+    if gone := _refused_now():  # no reconnect renews a refusal: it stays until a new key is saved or the call ends
+        return fresh if fresh and _problem[0] > _refusal[0] else vendors.refused_help(gone)
+    return fresh
 
 
 def vendor_fault() -> dict | None:
     """A vendor that cannot do its part now, while its line is shown: out of quota, failing, or a service that gave up
     reconnecting for the rest of the call (state.lost). The page then says Cannot hear you or Cannot answer you, with a
     red dot, never Listening with a green one. A refused key is key_refused's."""
-    if state.lost is not None:
-        return {k: state.lost[k] for k in ("vendor", "ears", "kind")}
+    if (lost := _lost_now()) is not None:
+        return {k: lost[k] for k in ("vendor", "ears", "kind")}
     when, kind, vendor = _fault
     if kind and time.time() - when < PROBLEM_SHOWN_SECS:
         return {"vendor": vendor, "ears": bool(vendor) and vendor == _ears_vendor(), "kind": kind}
@@ -531,12 +545,11 @@ def vendor_fault() -> dict | None:
 
 def key_refused() -> dict | None:
     """A refused key, while its line is shown: which vendor, and whether the ears run on it. The page then says Cannot
-    hear you (or Cannot answer you) with a red dot and Fix the key, never Listening with a green one."""
-    shown = current_problem()
-    vendor = vendors.refused_key(shown) if shown else None
-    if vendor is None:
-        return None
-    return {"vendor": vendor, "ears": bool(vendor) and vendor == _ears_vendor()}
+    hear you (or Cannot answer you) with a red dot and Fix the key, never Listening with a green one. Never vendor ""."""
+    gone = _refused_now()
+    if not gone or current_problem() != vendors.refused_help(gone):
+        return None  # another vendor's dropped ears or outage is said meanwhile, and is what the screen must show
+    return {"vendor": gone, "ears": gone == _ears_vendor()}
 
 
 def _journal(message) -> None:
@@ -4550,9 +4563,8 @@ async def _briefing_scheduler() -> None:
 def _call_ended() -> None:
     """"The night" starts here; a briefing does not outlive its call, nor a refused key's line (the next call says it
     again if the key is still refused)."""
-    global _problem
-    if vendors.refused_key(_problem[1]) is not None:
-        _problem = (0.0, "")
+    global _refusal
+    _refusal = (0.0, "")
     state.call_break = True
     CALL_RECORD.end()
     SCOPES.clear()  # a scoped yes ends with its call: the next call may be anyone's
@@ -14927,7 +14939,7 @@ async def _service_lost(processor) -> None:
     vendor = (getattr(setup(), role) or "").split(":")[0]
     state.lost = {"vendor": vendor, "ears": role == "ears", "kind": "lost", "line": ""}  # claimed
     await asyncio.sleep(LOST_SETTLE_SECS)
-    if vendors.refused_key(_problem[1]) is not None:
+    if _refused_now() == vendor:
         state.lost = None
         logger.warning(f"{role} stopped: its key was refused")
         await _next_lost()
@@ -14953,7 +14965,11 @@ async def _revive(processor, role: str, conn) -> None:
     while True:
         await asyncio.sleep(REVIVE_WAITS[min(attempt, len(REVIVE_WAITS) - 1)])
         attempt += 1
-        if state.conn is not conn or state.lost is None or vendors.refused_key(_problem[1]) is not None:
+        if state.conn is not conn or state.lost is None:
+            return
+        if _refused_now() == state.lost["vendor"]:  # its key was refused meanwhile: no reconnect can fix that
+            state.lost = None
+            await _next_lost()
             return
         try:
             if hasattr(processor, "_consecutive_failures"):
@@ -14976,8 +14992,7 @@ async def _revive(processor, role: str, conn) -> None:
             return
         if not processor.is_usable:
             continue  # it gave up again
-        if vendors.refused_key(_problem[1]) is None:
-            _problem = (0.0, "")
+        _problem = (0.0, "")
         state.lost = None
         logger.info(f"{role} back after {attempt} tries: {processor}")
         if role == "ears":
