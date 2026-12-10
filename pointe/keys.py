@@ -5,6 +5,7 @@
                                   live call (asks again when it is refused), saves it, and restarts Pointe if it runs
         --no-open                 without opening the vendor's page
         --no-restart              without restarting Pointe (the caller does it)
+        --during-call             restart even while a call is live, which ends it (otherwise Pointe is left running)
     pointe key check <vendor>     one tiny live call with the saved key: works, refused, or unreachable
 
 
@@ -283,22 +284,56 @@ def running() -> bool:
     return got.stdout.startswith("running")
 
 
-def restart() -> bool:
-    """Stop Pointe and start it again on the new key: the joined sessions and the page's key outlast it."""
+DURING_CALL = ("--during-call", "--force")  # the person asked for the call to end
+CALL_FROM = {"iphone": "the iPhone", "mac": "the Mac app", "page": "the page"}
+
+
+class CallLive(RuntimeError):
+    """A restart would end a live call nobody asked to end: its words say which call, and how to go ahead."""
+
+
+def live_call() -> str | None:
+    """The call a restart would end, in words ("A call from the iPhone is live, on lantern"), or None: asked of the
+    Pointe running from this state folder (none running, or one that does not answer, has no call to end)."""
+    import doctor
+
+    status = doctor.running_status()
+    if not isinstance(status, dict) or not status.get("connected"):
+        return None
+    where = CALL_FROM.get(str(status.get("call_from") or ""))
+    on = status.get("active")
+    return "A call" + (f" from {where}" if where else "") + " is live" + (f", on {on}" if on else "")
+
+
+def during_call_line(call: str) -> str:
+    return (f"{call}: restarting Pointe now would end it, so Pointe keeps running as it is. It uses the change once "
+            "restarted after the call (pointe restart), or now, ending the call: pointe restart --during-call.")
+
+
+def restart(during_call: bool = False) -> bool:
+    """Stop Pointe and start it again on the new key: the joined sessions and the page's key outlast it. Never ends a
+    live call unasked: CallLive says which, unless `during_call`."""
+    if not during_call and (call := live_call()):
+        raise CallLive(during_call_line(call))
     daemon = os.path.join(BIN, "voice-daemon")
     subprocess.run([daemon, "stop"], capture_output=True)
     return subprocess.run([daemon, "ensure"], capture_output=True).returncode == 0
 
 
 def main(argv: list[str]) -> int:
+    if argv and argv[0] == "guard":  # bin/pointe restart and update: exit 1, saying the call, while one is live
+        call = None if set(argv[1:]) & set(DURING_CALL) else live_call()
+        if call:
+            print(during_call_line(call))
+        return 1 if call else 0
     if len(argv) == 2 and argv[0] == "check" and argv[1] in KEYS:
         ok, said = check(argv[1])
         print(said)
         return 0 if ok else 1
     flags = [a for a in argv if a.startswith("--")]
     names = [a for a in argv if not a.startswith("--")]
-    if len(names) != 1 or names[0] not in KEYS or not set(flags) <= {"--no-open", "--no-restart"}:
-        print(f"usage: pointe key {'|'.join(KEYS)} [--no-open] [--no-restart], or pointe key check <vendor>")
+    if len(names) != 1 or names[0] not in KEYS or not set(flags) <= {"--no-open", "--no-restart", *DURING_CALL}:
+        print(f"usage: pointe key {'|'.join(KEYS)} [--no-open] [--no-restart] [--during-call], or pointe key check <vendor>")
         return 2
     vendor = names[0]
     if "--no-open" not in flags:
@@ -339,7 +374,12 @@ def main(argv: list[str]) -> int:
     if "--no-restart" in flags or not running():
         print(f"{works}. It is saved in {where}.")
         return 0
-    if restart():
+    try:
+        restarted = restart(during_call=bool(set(flags) & set(DURING_CALL)))
+    except CallLive as e:
+        print(f"{works}. It is saved in {where}. {e}")
+        return 0
+    if restarted:
         print(f"{works}. It is saved in {where}, and Pointe restarted to use it.")
         return 0
     print(f"{works}. It is saved in {where}, but Pointe did not start again: run /pointe:doctor.")

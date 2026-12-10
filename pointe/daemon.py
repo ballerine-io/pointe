@@ -13392,7 +13392,7 @@ async def add_key(request: Request):
     if sys.platform != "darwin":  # no key window off a Mac: the terminal asks, with hidden typing (keys.py)
         raise HTTPException(status_code=409, detail=f"In a terminal on this machine: pointe key {vendor}. It asks for "
                                                     "the key with hidden typing and saves it in your login keyring.")
-    _run_on_the_mac([str(POINTE_CLI), "key", vendor])
+    _run_on_the_mac([str(POINTE_CLI), "key", vendor, "--during-call"])  # pressed on this Mac: the person asked
     logger.info(f"key window opened for {vendor}")
     return {"ok": True}
 
@@ -13429,9 +13429,9 @@ async def use_setup(request: Request):
         logger.info(f"setup {chosen} refused on the page: {why}")
         raise HTTPException(status_code=409, detail=why)
     if setups.BY_ID[chosen].local:  # `pointe local` writes these, and downloads their models first
-        _run_on_the_mac([str(POINTE_CLI), "setup", chosen], [str(POINTE_CLI), "restart"])
+        _run_on_the_mac([str(POINTE_CLI), "setup", chosen], [str(POINTE_CLI), "restart", "--during-call"])
     else:  # one command: a restart that is refused puts the setup before back, so config.json and Pointe agree
-        _run_on_the_mac([str(POINTE_CLI), "setup", chosen, "--restart"])
+        _run_on_the_mac([str(POINTE_CLI), "setup", chosen, "--restart", "--during-call"])
     logger.info(f"setup {chosen} chosen on the page")
     return {"ok": True}
 
@@ -13464,6 +13464,7 @@ async def _status(request: Request) -> dict:
     show = _may_show(request)
     return {"active": REGISTRY.active.name if REGISTRY.active else None,
             "connected": state.conn is not None,
+            "call_from": _surface() if state.conn is not None else None,  # iphone, mac or page: who a restart would cut off
             "problem": current_problem(),
             "key_refused": key_refused(),
             "vendor_fault": vendor_fault(),

@@ -6,6 +6,7 @@ tests/test_setups.py). Every number names the file and row it comes from; nothin
     pointe setup              the table, and the setup in use
     pointe setup <id>         use that setup from now on: exactly its vendors (config.json "setup")
     pointe setup <id> --restart   and restart Pointe on it; a restart that is refused puts the setup before back
+                                  (a live call refuses it too, unless --during-call)
 
 Standard library only: tools/write_setups.py imports it without the project's packages.
 """
@@ -238,7 +239,8 @@ def main(argv: list[str]) -> int:
               f"key. Recommended to start: pointe setup {recommended(*_saved_and_refused())}.")
         return 0
     restart = "--restart" in argv
-    argv = [a for a in argv if a != "--restart"]
+    during_call = "--during-call" in argv  # passed on to pointe restart: the person asked to end a live call
+    argv = [a for a in argv if a not in ("--restart", "--during-call")]
     if len(argv) != 1 or argv[0] not in BY_ID:
         print(f"usage: pointe setup [{'|'.join(BY_ID)}] [--restart]")
         return 2
@@ -258,7 +260,7 @@ def main(argv: list[str]) -> int:
         print("If Pointe is running, restart it to use the setup: pointe restart.")
     if not restart:
         return 0
-    if _restart() == 0:
+    if _restart(during_call) == 0:
         print(f"Pointe runs on {s.name} now.")
         return 0
     _put_back(before)  # the running Pointe and config.json must not disagree: the next start would take an untried setup
@@ -291,12 +293,13 @@ def _put_back(snapshot: dict) -> None:
             path.write_text(text)
 
 
-def _restart() -> int:
-    """`pointe restart`: it stops the running Pointe only once the new setup can talk (doctor --preflight --restart),
-    and prints why not."""
+def _restart(during_call: bool = False) -> int:
+    """`pointe restart`: it stops the running Pointe only once the new setup can talk (doctor --preflight --restart)
+    and no call is live unless asked, and prints why not."""
     import subprocess
 
-    return subprocess.run([str(Path(__file__).resolve().parents[1] / "bin" / "pointe"), "restart"]).returncode
+    return subprocess.run([str(Path(__file__).resolve().parents[1] / "bin" / "pointe"), "restart",
+                           *(["--during-call"] if during_call else [])]).returncode
 
 
 def _saved_and_refused() -> tuple[set, set]:

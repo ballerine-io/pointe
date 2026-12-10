@@ -12,6 +12,7 @@
   "briefing": "object",
   "build": "string",
   "call": "object",
+  "call_from": "null",
   "can_invite": "bool",
   "challenge": "null",
   "conflicts": "list",

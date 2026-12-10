@@ -350,7 +350,7 @@ def test_a_switch_whose_restart_is_refused_puts_the_old_setup_back(state, monkey
     Pointe and config.json disagreed, and the next start took a setup nobody had seen work."""
     before = json.dumps({"setup": "free", "machine": "desk"}, indent=2) + "\n"
     (state / "config.json").write_text(before)
-    monkeypatch.setattr(setups, "_restart", lambda: 0 if restarted else 1)
+    monkeypatch.setattr(setups, "_restart", lambda during_call=False: 0 if restarted else 1)
     assert setups.main(["two", "--restart"]) == (0 if restarted else 1)
     now = (state / "config.json").read_text()
     if restarted:
@@ -361,6 +361,6 @@ def test_a_switch_whose_restart_is_refused_puts_the_old_setup_back(state, monkey
 
 
 def test_a_switch_with_no_config_before_removes_the_new_one_when_refused(state, monkeypatch):
-    monkeypatch.setattr(setups, "_restart", lambda: 1)
+    monkeypatch.setattr(setups, "_restart", lambda during_call=False: 1)
     assert setups.main(["two", "--restart"]) == 1
     assert not (state / "config.json").exists()
