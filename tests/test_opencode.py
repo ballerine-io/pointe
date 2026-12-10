@@ -448,3 +448,16 @@ def test_joining_from_an_opencode_older_than_2_says_so_before_looking_for_its_se
     with pytest.raises(SystemExit, match="OpenCode 2.0 or newer"):
         OpenCode().join([])
     assert asked == [["opencode", "--version"]]
+
+
+@pytest.mark.parametrize("said", ["0.0.0-dev-202612101200", "0.0.0", "v0.0.0-snapshot"])
+def test_an_opencode_dev_build_with_no_version_is_unknown_not_too_old(monkeypatch, said):
+    """A snapshot build prints 0.0.0-...: that is no version, not OpenCode 0.0.0, so joining is not refused for it."""
+    import subprocess
+
+    import harnesses.opencode as oc_module
+
+    assert oc_module.version_of(said) is None
+    monkeypatch.setattr(oc_module.subprocess, "run", lambda argv, **k: subprocess.CompletedProcess(argv, 0, f"{said}\n", ""))
+    monkeypatch.setattr(oc_module, "pick_session", lambda cwd, wanted: {"id": "ses_abc", "location": {"directory": "/r"}})
+    assert OpenCode().join([])["id"] == "ses_abc"
