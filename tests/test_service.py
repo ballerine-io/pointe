@@ -179,6 +179,22 @@ def test_install_without_pointes_command_says_to_install_pointe_first(box, capsy
     assert "Install Pointe first" in capsys.readouterr().out and not box.unit.exists()
 
 
+
+@pytest.mark.parametrize("how", ["role", "paired"])
+def test_on_a_node_install_refuses_in_one_sentence_and_writes_nothing(box, capsys, how):
+    """A node's `pointe serve` exits 0 at once (a node is not the voice), so the unit "ran Pointe now" and nothing ran."""
+    state = Path(box.env["CLAUDE_VOICE_STATE"])
+    state.mkdir()
+    if how == "role":
+        (state / "role").write_text("node\n")
+    else:
+        (state / "node.json").write_text('{"hub": {"name": "studio"}}')
+    before = _tree(box.home)
+    assert service.main(["install"]) == 1
+    said = capsys.readouterr().out
+    assert said.startswith("Not installed: this computer is a node") and said.count("\n") == 1, said
+    assert _tree(box.home) == before and not any("enable" in c for c in _calls(box))
+
 def test_without_a_user_manager_install_says_why_and_writes_nothing(box, capsys):
     (box.sd / "down").touch()
     box.monkeypatch.delenv("XDG_RUNTIME_DIR")  # a shell from su

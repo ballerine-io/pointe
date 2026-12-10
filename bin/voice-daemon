@@ -29,7 +29,7 @@ fi
 # A node (paired with a hub by `pointe node join`, or installed as one) runs the node in the daemon's place: no call,
 # no keys, no models. Unpaired, voice-node says how to pair rather than a hub starting here.
 if { grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; }; then
-  [ "$MODE" = serve ] && { echo "a node is not kept running by launchd: /pointe:voice or pointe restart starts it"; exit 0; }
+  [ "$MODE" = serve ] && { echo "a node is not kept running as a service: /pointe:voice or pointe restart starts it"; exit 0; }
   exec "$ROOT/bin/voice-node" "$@"
 fi
 LISTENERS="$ROOT/bin/voice-listeners"  # lsof, else ss, else /proc: a Linux box often lacks lsof

@@ -12,6 +12,10 @@ and a Mac at home](lid-and-home.md#a-voice-that-stays-up-the-always-on-path)) yo
 
 `pointe service status` says, on both, whether it is on and running.
 
+This is for a hub, the computer that holds the voice. A node (a computer whose sessions join a hub, `pointe node join`)
+is not a service: `pointe service install` refuses there and changes nothing, and `/pointe:voice` or `pointe restart`
+starts the node.
+
 ## Linux: `pointe service`
 
 ```
