@@ -3256,7 +3256,7 @@
       clearTimeout(dialTimer);
       if (call.ws && call.ws !== ws) return;  // an old link closing after the redial started: not this call
       clearInterval(call.alive);
-      const was = call.state; call.state = 'off'; call.ws = null; call.player?.port.postMessage('flush'); pttReset();
+      const was = call.state, pressed = ptt.sent || pttOpen(); call.state = 'off'; call.ws = null; call.player?.port.postMessage('flush'); pttReset();
       // While redialling, "already up" is the dead call the Mac has not closed yet (it does within 12 s): keep trying.
       if (e.code === 4409 && !again) { wantCall = false; callNote = CONNECT_COPY.busy; }
       // the Mac could not start the call (a refused key, a setup it cannot build): a redial would fail the same way
@@ -3266,6 +3266,7 @@
       // more (the Mac not answering, the key refused), and the panel shows that first.
       else if (was === 'connecting') callNote = CONNECT_COPY.failed(unanswered ? CONNECT_COPY.unanswered(DIAL_SECS)
                                                                    : e.reason || (e.code && e.code !== 1006 ? `code ${e.code}` : ''));
+      pttLinkLost(pressed);
       showState();
     };
   }
@@ -3508,9 +3509,9 @@
     }
   }, 1000);
   function dropLink() {  // the link is closed here and redialled: the Mac holds the call meanwhile (calllink.py)
-    const ws = call.ws; call.ws = null; call.state = 'off'; call.player?.port.postMessage('flush');
+    const ws = call.ws, pressed = ptt.sent || pttOpen(); call.ws = null; call.state = 'off'; call.player?.port.postMessage('flush');
     try { ws?.close(4000); } catch (e) {}
-    keepCallUp(); showState();
+    pttReset(); keepCallUp(); pttLinkLost(pressed); showState();
   }
   document.addEventListener('visibilitychange', () => {  // back to the tab: redial a call that dropped meanwhile
     if (document.visibilityState === 'visible' && wantCall && call.state !== 'live' && !retry) { retries = 0; startCall(true); }
@@ -3586,8 +3587,8 @@
     $('problem').classList.toggle('note', !!ownLine && pageProblemNote);
     if (denied) [st, title] = ['off', CONNECT_COPY.notPairedTitle];
     else if (fails >= 3) [st, title] = ['reconnecting', remotePage ? 'Mac not reachable' : 'Pointe is not answering'];
-    else if (wantCall && !mine) [st, title] = ['reconnecting', 'Reconnecting…'];
-    else if (call.state === 'connecting') [st, title] = ['connecting', CONNECT_COPY.connecting(macName())];
+    else if (wantCall && !mine) [st, title] = ['reconnecting', earlyLine() || 'Reconnecting…'];
+    else if (call.state === 'connecting') [st, title] = ['connecting', earlyLine() || CONNECT_COPY.connecting(macName())];
     else if (noVoice() && !s.connected) [st, title] = ['off', keyLocked() ? CONNECT_COPY.cantRead : CONNECT_COPY.addVoice];
     else if (!s || !s.connected || !mine) [st, title] = ['off', s && s.connected ? CONNECT_COPY.elsewhere : CONNECT_COPY.notConnected];
     else if (micError) [st, title] = ['off', 'Cannot hear you'];
@@ -3603,8 +3604,8 @@
     // the turn was taken and nothing is said yet (ui_thinking.html): before "Hearing you", whose last words are that turn's
     else if (typeof phaseIs === 'function' && phaseIs(s, 'thinking')) [st, title] = ['thinking', phaseLine(s)];
     else if (s.speaking === 'user') [st, title] = ['user', 'Hearing you'];
-    else if (pttMode()) [st, title] = ['ptt', monoMs() < ptt.whyUntil ? ptt.why
-                                       : roomHeard() ? `Meeting: room is heard · ${pttStyleLabel().toLowerCase()}` : pttStyleLabel()];
+    else if (pttMode()) [st, title] = ['ptt', earlyLine() || (monoMs() < ptt.whyUntil ? ptt.why
+                                       : roomHeard() ? `Meeting: room is heard · ${pttStyleLabel().toLowerCase()}` : pttStyleLabel())];
     else if (typeof phaseIs === 'function' && phaseIs(s, 'working')) [st, title] = ['working', phaseLine(s)];
     // "Only when I say Pointe" (ui_addressed.html): the line says how to talk
     else [st, title] = ['live', 'Listening'];
@@ -3769,6 +3770,7 @@
   }
   function ringTap(e) {  // the mic: mute or unmute when live; with no call it points at Connect instead of dialling
     if (call.state === 'live' && pttMode()) { if (e && e.detail === 0) pttToggle(); return; }  // a mouse holds it; a keyboard toggles it
+    if (pttMode() && pttDialling()) { if (e && e.detail === 0) pttTooEarly(); return; }  // said at the press; Connect is Cancel now
     if (call.state === 'live') toggleMute();
     else nudgeConnect();
   }
@@ -5842,6 +5844,7 @@
   const PTT_STYLES = {hold: 'Hold to talk', tap: 'Tap to talk'};
   const ptt = {held: new Set(), toggled: false, sent: false, seenOpen: false, tailUntil: 0, why: '', whyUntil: 0, capsAt: -Infinity, openedAt: -Infinity,
                awaiting: null, awaitUntil: 0,  // awaiting: the `at` of the Mac's last press outcome at the release, or null
+               early: '', earlyUntil: 0,  // a press before the link was up, or one the link dropped: said for a moment
                key: localStorage.getItem('pointe.pttKey') || 'Space', style: PTT_STYLES[localStorage.getItem('pointe.pttStyle')] ? localStorage.getItem('pointe.pttStyle') : 'hold'};
   const pttMode = () => !!(status && status.ptt && status.ptt.mode === 'ptt');
   const pttTap = () => ptt.style === 'tap';
@@ -5861,6 +5864,16 @@
     if (last.sent) return 'Sent';
     return last.why === 'no_audio' ? PRESS_COPY.noAudio : last.why === 'ears_reconnecting' ? PRESS_COPY.earsReconnecting : PRESS_COPY.nothingHeard(pttTap());
   }
+  // A press while the call is placed or its link dialled again reaches nobody: said, not opened. The apps' TalkGate
+  // says the same words (PushToTalk.swift).
+  const EARLY_COPY = {connecting: 'Connecting: press again', reconnecting: 'Reconnecting: press again',
+                      dropped: 'The connection dropped during the press: say it again'};
+  const pttDialling = () => call.state === 'connecting' || (wantCall && call.state !== 'live');
+  const earlyLine = () => monoMs() < ptt.earlyUntil ? ptt.early : '';
+  function pttEarly(line, ms) { ptt.early = line; ptt.earlyUntil = monoMs() + ms; showState(); setTimeout(showState, ms + 50); }
+  const pttTooEarly = () => pttEarly(wantCall ? EARLY_COPY.reconnecting : EARLY_COPY.connecting, 3000);
+  // The link went with a press open: the page lets go of it, and what was said may not have reached Pointe.
+  function pttLinkLost(pressed) { if (pressed && wantCall) pttEarly(EARLY_COPY.dropped, 4000); }
   function pressFollow(p) {  // the awaited press's outcome, once, when a status with a newer `last` arrives
     if (ptt.awaiting === null) return;
     if (monoMs() > ptt.awaitUntil) { ptt.awaiting = null; return; }
@@ -5876,7 +5889,7 @@
     const open = pttMode() && pttOpen();
     if (open !== ptt.sent) {
       ptt.sent = open; ptt.seenOpen = false; ptt.whyUntil = 0;
-      if (open) { ptt.openedAt = monoMs(); ptt.awaiting = null; }
+      if (open) { ptt.openedAt = monoMs(); ptt.awaiting = null; ptt.earlyUntil = 0; }
       else {
         ptt.tailUntil = monoMs() + PTT_TAIL_MS;
         const short = !pttTap() && monoMs() - ptt.openedAt < PTT_SHORT_MS;  // a tap in Hold mode heard no word: say where Tap to talk is
@@ -5917,12 +5930,16 @@
   }
   const typingNow = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
   document.addEventListener('keydown', e => {
-    if (!pttMode() || call.state !== 'live' || capturing) return;
-    if (e.code === 'CapsLock') { if (!e.repeat) { ptt.capsAt = monoMs(); pttToggle(); } return; }
+    if (!pttMode() || capturing) return;
+    const early = call.state !== 'live';
+    if (early && !pttDialling()) return;
+    if (e.code === 'CapsLock') { if (!e.repeat) { if (early) pttTooEarly(); else { ptt.capsAt = monoMs(); pttToggle(); } } return; }
     if (e.code !== ptt.key || typingNow() || openSheetId() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (document.activeElement.closest('button, [role=button]') && document.activeElement.id !== 'mic') return;  // it presses the focused control
     e.preventDefault();
-    if (!e.repeat) { if (pttTap()) pttToggle(); else pttHold('key', true); }  // tapped: the key-up is nothing
+    if (e.repeat) return;
+    if (early) pttTooEarly();
+    else if (pttTap()) pttToggle(); else pttHold('key', true);  // tapped: the key-up is nothing
   });
   document.addEventListener('keyup', e => {
     if (e.code === 'CapsLock') {  // a toggle: macOS sends a keydown when it turns on and a keyup when it turns off
@@ -5933,7 +5950,8 @@
   });
   addEventListener('blur', () => { if (ptt.held.size) { ptt.held.clear(); pttSync(); } });  // a key let go elsewhere never comes back up here
   $('mic').addEventListener('pointerdown', e => {
-    if (!pttMode() || call.state !== 'live' || e.button !== 0) return;
+    if (!pttMode() || e.button !== 0) return;
+    if (call.state !== 'live') { if (pttDialling()) { e.preventDefault(); pttTooEarly(); } return; }
     e.preventDefault(); $('mic').setPointerCapture(e.pointerId);
     if (pttTap()) pttToggle(); else pttHold('ring', true);  // either way at the press, before any word from the Mac
   });
