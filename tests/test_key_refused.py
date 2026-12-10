@@ -236,3 +236,33 @@ def test_each_vendors_refusal_is_known_as_a_refused_key(line, vendor):
 ])
 def test_other_failures_are_not_a_refused_key(line):
     assert vendors.refused_key(line) is None
+
+
+# ---------- a brain refusal during a call is remembered, and named: the usual case under launchd, whose start skips the
+# key check. The brain's SDK error names no vendor ("Error code: 401 ... invalid x-api-key"). ----------
+
+BRAIN_401 = ("brain failed: AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': "
+             "'authentication_error', 'message': 'invalid x-api-key'}}")
+
+
+def test_a_brain_refusal_that_names_no_vendor_is_the_brains_vendors(d, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_setup", vendors.Setup(brain="anthropic:b", reader="anthropic:r", checker="anthropic:c",
+                                                   ears="soniox", mouth="elevenlabs:m"))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    d._note_problem(SimpleNamespace(record={"message": BRAIN_401, "name": "brain"}))
+    assert set(vendors.refused()) == {"anthropic"}, "the next start passes over it"
+    assert d.key_refused() == {"vendor": "anthropic", "ears": False}
+    assert "pointe key anthropic" in d.current_problem()
+
+
+def test_the_status_never_names_an_empty_vendor_as_refused(d, monkeypatch, tmp_path):
+    """A refusal Pointe cannot pin to a vendor has no key to fix: Fix the key with no vendor led nowhere."""
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    d._note_problem(SimpleNamespace(record={"message": "LLMService#0 error: invalid api key", "name": "pipecat.services.llm"}))
+    assert d.key_refused() is None and vendors.refused() == {}

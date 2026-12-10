@@ -497,9 +497,12 @@ def _details() -> tuple:
     used = {c.split(":")[0] for c in chosen.values()} & set(vendors.KEYS)
     refused += sorted(used & remembered)  # a refusal outlives its line on the page and the start that saw it
     if running is not None:  # what the running call sees: a key refused after the start check, a quota that ran out
-        if (seen := running.get("key_refused")) and seen.get("vendor") and seen["vendor"] not in refused:
-            refused.append(seen["vendor"])
-        elif (seen := running.get("vendor_fault")) and seen.get("kind") in ("quota", "rate", "down", "lost"):
+        if seen := running.get("key_refused"):
+            # An older Pointe could say vendor "": only the brain refuses without naming its vendor.
+            vendor = seen.get("vendor") or chosen.get("brain", "").split(":")[0]
+            if vendor and vendor not in refused:
+                refused.append(vendor)
+        if (seen := running.get("vendor_fault")) and seen.get("kind") in ("quota", "rate", "down", "lost"):
             faults.append((seen["kind"], seen.get("vendor") or ""))
         print(running_line(running))
     elif not live and not vendors.local_only() and chosen:
