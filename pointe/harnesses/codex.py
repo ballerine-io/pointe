@@ -320,10 +320,14 @@ class Codex(Harness):
     def join(self, argv: list[str]) -> dict:
         import argparse
 
-        parser = argparse.ArgumentParser(prog="pointe join codex")
-        parser.add_argument("--thread")
-        parser.add_argument("--name")
+        parser = argparse.ArgumentParser(prog="pointe join codex", description="Add a Codex thread to the voice: by "
+                                         "default the newest one in this folder that Codex's shared daemon has loaded.")
+        parser.add_argument("--thread", help="the thread's id, to join another one")
+        parser.add_argument("--name", help="the name Pointe calls it by (default: the folder's name)")
         args = parser.parse_args(argv)
+        if not shutil.which("codex"):
+            raise SystemExit("Codex is not installed here (no codex command on the PATH). Install Codex, then join "
+                             "again.")
         found = asyncio.run(pick_thread(os.getcwd(), args.thread, self.link.path))
         cwd = thread_cwd(found) or os.getcwd()
         return {"id": found["id"], "name": args.name or Path(cwd).name, "name_given": bool(args.name), "cwd": cwd,
@@ -744,7 +748,7 @@ async def pick_thread(cwd: str, wanted: str | None, path: Path | None = None) ->
     try:
         await link.ensure()
     except (ConnectionError, OSError) as e:
-        raise SystemExit(f"Codex's shared daemon is not running ({type(e).__name__}). {START_HINT[0].upper()}{START_HINT[1:]}.")
+        raise SystemExit(f"Codex's shared daemon is not running. {START_HINT[0].upper()}{START_HINT[1:]}.") from e
     try:
         if wanted:
             try:
