@@ -124,3 +124,44 @@ def test_every_apt_install_reads_a_fresh_index_and_tries_again():
             assert update and install and update.start() < install.start(), f"{where}: update first, in each try"
             assert "Acquire::Retries" in body, f"{where}: apt's own download retries"
     assert found, "the keyring step installs gnome-keyring"
+
+
+def _ios_ui_step() -> str:
+    steps = yaml.safe_load((WORKFLOWS / "ui.yml").read_text())["jobs"]["ios-ui"]["steps"]
+    return next(s["run"] for s in steps if s.get("name") == "PointeUITests, in the simulator")
+
+
+def _run_ios_ui_step(tmp_path, log: str, status: int, pictured: list[str]):
+    """The step as CI runs it (bash -e), with xcodebuild and xcrun stand-ins: xcodebuild writes `log`, leaves a
+    FailureShots picture for each name in `pictured`, and exits `status`. Returns (stdout, the job summary)."""
+    import subprocess
+
+    out, fake, summary = tmp_path / "out", tmp_path / "fake", tmp_path / "summary.md"
+    fake.mkdir()
+    (tmp_path / "log").write_text(log)
+    shots = " ".join(f'"$OUT/failures/{n}.png"' for n in pictured)
+    (fake / "xcodebuild").write_text(f'#!/bin/bash\nlog=""; for a in "$@"; do :; done\ncat "{tmp_path}/log"\n'
+                                     f'[ -z "{shots}" ] || touch {shots}\nexit {status}\n')
+    (fake / "xcrun").write_text("#!/bin/sh\nexit 0\n")
+    for f in fake.iterdir():
+        f.chmod(0o755)
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "OUT": str(out), "DD": str(tmp_path / "dd"), "SIM": "SIM-ID",
+           "FULL": "true", "FAST_IOS": "", "ONLY": "", "GITHUB_STEP_SUMMARY": str(summary), "HOME": str(tmp_path)}
+    got = subprocess.run(["bash", "-e", "-c", _ios_ui_step()], cwd=ROOT / "apps" / "ios", env=env, capture_output=True,
+                         text=True, timeout=60)
+    return got, summary.read_text() if summary.exists() else ""
+
+
+def test_a_ui_test_that_failed_once_in_a_green_run_is_a_warning_in_the_summary(tmp_path):
+    """A green run uploaded ios-ui-failures for two tests that failed and then passed, and its summary said nothing:
+    a retried failure reads as a pass unless it is named."""
+    passed = ("Test Case '-[PointeUITests.MachinesUITests testATapMovesCalls]' passed (3.1 seconds).\n"
+              "Executed 2 tests, with 0 failures (0 unexpected) in 9.0 seconds\n** TEST SUCCEEDED **\n")
+    got, summary = _run_ios_ui_step(tmp_path, passed, 0, ["PointeUITests-MachinesUITests-testATapMovesCalls"])
+    assert got.returncode == 0, got.stderr
+    assert "Failed once, then passed" in summary and "MachinesUITests testATapMovesCalls" in summary, summary
+    assert "::warning" in got.stdout and "MachinesUITests testATapMovesCalls" in got.stdout, got.stdout
+    (tmp_path / "clean").mkdir()
+    got, summary = _run_ios_ui_step(tmp_path / "clean", passed, 0, [])
+    assert got.returncode == 0 and "Failed once" not in summary and "::warning" not in got.stdout, summary
+    assert "Failed:\n- none" in summary, summary  # the list's own empty case
