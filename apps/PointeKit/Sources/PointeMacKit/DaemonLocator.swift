@@ -314,6 +314,11 @@ public struct DaemonLocator: Sendable {
         return json["setup"] as? String
     }
 
+    /// pointe stop wrote `stop.requested` (bin/voice-daemon) and no start has removed it: Pointe is down on purpose.
+    public func stoppedOnPurpose() -> Bool {
+        FileManager.default.fileExists(atPath: paths.stateDir.appendingPathComponent("stop.requested").path)
+    }
+
     /// The saved keys their vendor refused, as the daemon remembers them (vendors.REFUSED_FILE: the vendor and a time, no
     /// key material) until a new key is saved or a check finds it works.
     public func refusedKeys() -> Set<Vendor> {

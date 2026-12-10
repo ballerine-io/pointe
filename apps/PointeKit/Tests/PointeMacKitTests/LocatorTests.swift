@@ -269,6 +269,16 @@ struct Sandbox {
         #expect(locator.refusedKeys().isEmpty)
     }
 
+    /// pointe stop writes stop.requested before it stops Pointe, and a start removes it: a Pointe gone without it stopped
+    /// by itself, and the app may start it again.
+    @Test func aStopOnPurposeIsToldFromACrash() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let locator = box.locator(FakeRunner())
+        #expect(!locator.stoppedOnPurpose())
+        try box.write("", to: ".claude-voice/stop.requested")
+        #expect(locator.stoppedOnPurpose())
+    }
+
     /// Every script of the plugin goes through the runner, which starts it disclaimed (CommandRunnerTests).
     @Test func openingThePageRunsThePluginsOwnScriptThroughTheRunner() async throws {
         let box = try Sandbox(); defer { box.remove() }

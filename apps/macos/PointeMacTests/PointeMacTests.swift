@@ -128,13 +128,38 @@ final class PointeMacTests: XCTestCase {
         }
     }
 
-    /// A restart from Settings keeps the call screen; a daemon found stopped shows the guide, with Start.
+    /// A restart from Settings keeps the call screen; a daemon found stopped at launch shows the guide, with Start. Once
+    /// Pointe ran in this launch, a crash kept nothing: the window became "Set up Pointe" and the call redialled for ever
+    /// with the microphone open. It keeps the call screen, with a line over it that says what happened, Start and Show log.
     func testARestartKeepsTheCallScreen() {
         XCTAssertTrue(AppModel.showsCall(daemon: .starting, restarting: true, demo: false, live: false))
         XCTAssertTrue(AppModel.showsCall(daemon: .stopped, restarting: true, demo: false, live: false))
         XCTAssertFalse(AppModel.showsCall(daemon: .stopped, restarting: false, demo: false, live: false))
         XCTAssertFalse(AppModel.showsCall(daemon: .failed("no"), restarting: true, demo: false, live: false), "a failed start says why on the guide")
         XCTAssertTrue(AppModel.showsCall(daemon: .running, restarting: false, demo: false, live: false))
+        for phase in [AppModel.DaemonPhase.stopped, .checking, .starting, .failed("no")] {
+            XCTAssertTrue(AppModel.showsCall(daemon: phase, restarting: false, demo: false, live: false, ran: true), "\(phase): Pointe ran in this launch")
+        }
+        for phase in [AppModel.DaemonPhase.noPlugin, .node, .squatter] {
+            XCTAssertFalse(AppModel.showsCall(daemon: phase, restarting: false, demo: false, live: false, ran: true), "\(phase): the guide says what to do")
+        }
+    }
+
+    /// Pointe stopped by itself (no stop.requested, which pointe stop writes) is started again, once: one that stops again
+    /// within a minute is said, with Start and Show log, not started over and over. One stopped on purpose stays stopped.
+    func testAPointeThatStoppedByItselfIsStartedAgainOnceAndSaid() {
+        let now = Date()
+        XCTAssertEqual(AppModel.afterStop(ran: true, onPurpose: false, startedAgainAt: nil, now: now), .startAgain)
+        XCTAssertEqual(AppModel.afterStop(ran: true, onPurpose: false, startedAgainAt: now.addingTimeInterval(-30), now: now), .say)
+        XCTAssertEqual(AppModel.afterStop(ran: true, onPurpose: false, startedAgainAt: now.addingTimeInterval(-90), now: now), .startAgain)
+        XCTAssertEqual(AppModel.afterStop(ran: true, onPurpose: true, startedAgainAt: nil, now: now), .say, "pointe stop: it stays stopped")
+        XCTAssertEqual(AppModel.afterStop(ran: false, onPurpose: false, startedAgainAt: nil, now: now), .none, "never ran here: the guide")
+        XCTAssertEqual(AppModel.stoppedLine(.starting, onPurpose: false), MacCopy.startingAgain)
+        XCTAssertEqual(AppModel.stoppedLine(.stopped, onPurpose: false), MacCopy.stoppedAgain)
+        XCTAssertEqual(AppModel.stoppedLine(.stopped, onPurpose: true), MacCopy.stoppedOnPurpose)
+        XCTAssertEqual(AppModel.stoppedLine(.failed("uv is missing."), onPurpose: false), "Pointe did not start: uv is missing.")
+        XCTAssertNil(AppModel.stoppedLine(.running, onPurpose: false))
+        XCTAssertEqual(MacCopy.startingAgain, "Pointe stopped. Starting again…")
     }
 
     /// Every build said 0.12.6: Settings and About name the build Pointe on this Mac runs ("0.12.6+gabc1234", from the

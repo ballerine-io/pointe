@@ -23,13 +23,22 @@ struct LinkMachine: Equatable {
     private(set) var redial = Redial()
     /// This dial is the user's own Connect, not a redial: a refusal on it is said, not retried.
     private(set) var dialledByUser = false
-    /// How long a dropped call is dialled again before it ends, from the drop; nil keeps trying (the Mac's loopback).
+    /// How long a dropped call is dialled again before it ends, from the drop; nil keeps trying.
     var giveUpAfter: TimeInterval?
+    /// What the call says when it gave up.
+    var gaveUpLine = ConnectCopy.gaveUp
     /// When the link last dropped with no answer from the Mac since, on the caller's clock.
     private var droppedAt: TimeInterval?
 
     /// A phone's call stops dialling a Mac that is away after this, and its microphone with it.
     static let phoneGivesUpAfter: TimeInterval = 120
+    /// The Mac's own loopback: Pointe on this Mac that does not come back by then has stopped (a crash, a failed start).
+    static let macGivesUpAfter: TimeInterval = 30
+
+    /// When a dropped call ends, and its words: the Mac's own loopback sooner, said as the Mac says it.
+    static func giveUp(local: Bool) -> (after: TimeInterval, line: String) {
+        local ? (macGivesUpAfter, MacCopy.loopbackGaveUp) : (phoneGivesUpAfter, ConnectCopy.gaveUp)
+    }
     /// A socket that has not opened by then is given up: the system's own wait is a minute.
     static let dialTimeout: TimeInterval = 10
 
@@ -78,7 +87,7 @@ struct LinkMachine: Equatable {
 
     private mutating func redialOrGiveUp(random: Double, at now: TimeInterval) -> Action {
         let since = droppedAt ?? now
-        if let limit = giveUpAfter, now - since >= limit { return end(ConnectCopy.gaveUp) }
+        if let limit = giveUpAfter, now - since >= limit { return end(gaveUpLine) }
         droppedAt = since
         state = .reconnecting
         dialledByUser = false

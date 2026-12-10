@@ -43,6 +43,23 @@ struct MainWindow: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.horizontal, 18)
                 }
+                if model.ready, let stopped = model.stoppedNote {  // Pointe ran here and is down: what happened, and the way back
+                    HStack(spacing: 10) {
+                        Label(stopped, systemImage: "exclamationmark.triangle").textSelection(.enabled)
+                        if model.daemon == .starting || model.daemon == .checking {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Button("Start") { Task { await model.startDaemon() } }.accessibilityIdentifier("stopped.start")
+                        }
+                        Button(MacCopy.showLog) { model.showLog() }.accessibilityIdentifier("stopped.showLog")
+                    }
+                    .font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.accent)
+                    .padding(.vertical, 6)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("stoppedNote")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 18)
+                }
                 if model.ready, let note = model.versionNote {
                     HStack(spacing: 10) {
                         if model.canUpdate {  // the standalone install, older than this app: the app brings it up itself

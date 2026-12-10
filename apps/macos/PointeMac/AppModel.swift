@@ -130,15 +130,56 @@ final class AppModel {
     /// Restart, from Settings: the daemon is down for a moment, by the person's own hand.
     private(set) var restarting = false
 
-    /// The call screen shows: Pointe runs on this Mac (or is being restarted from here), or a demo is on. Otherwise the
-    /// window is the setup guide. A restart that swapped in the whole checklist read as if setup had been lost.
-    var ready: Bool { Self.showsCall(daemon: daemon, restarting: restarting, demo: session.isDemo, live: session.live) }
+    /// Pointe answered in this launch: from then on a stop keeps the call screen, with `stoppedLine` over it.
+    private(set) var ran = false
+    /// When the app last started a Pointe that had stopped by itself: one that stops again soon is said, not restarted.
+    @ObservationIgnored private var startedAgainAt: Date?
+    /// The Pointe that is down was stopped with pointe stop.
+    private(set) var stoppedOnPurpose = false
+
+    /// The call screen shows: Pointe runs on this Mac (or is being restarted from here, or stopped after it ran in this
+    /// launch), or a demo is on. Otherwise the window is the setup guide. A restart that swapped in the whole checklist
+    /// read as if setup had been lost; a crash did the same, with the call still redialling.
+    var ready: Bool { Self.showsCall(daemon: daemon, restarting: restarting, demo: session.isDemo, live: session.live, ran: ran) }
 
     /// Launched, and the first look has not answered yet: the window is the brand's empty stage.
     var undecided: Bool { !ready && daemon == .checking && !located }
 
-    static func showsCall(daemon: DaemonPhase, restarting: Bool, demo: Bool, live: Bool) -> Bool {
-        daemon == .running || demo || live || (restarting && (daemon == .starting || daemon == .stopped || daemon == .checking))
+    static func showsCall(daemon: DaemonPhase, restarting: Bool, demo: Bool, live: Bool, ran: Bool = false) -> Bool {
+        let down = daemon == .starting || daemon == .stopped || daemon == .checking
+        if case .failed = daemon, ran { return true }
+        return daemon == .running || demo || live || (restarting && down) || (ran && down)
+    }
+
+    enum AfterStop: Equatable { case none, startAgain, say }
+
+    /// Pointe that ran in this launch is down: started again when it stopped by itself, once a minute at most (one that
+    /// stops again is said, with Start and Show log); one stopped with pointe stop stays down.
+    static func afterStop(ran: Bool, onPurpose: Bool, startedAgainAt: Date?, now: Date) -> AfterStop {
+        guard ran else { return .none }
+        if onPurpose { return .say }
+        if let at = startedAgainAt, now.timeIntervalSince(at) < 60 { return .say }
+        return .startAgain
+    }
+
+    /// The line over the call screen while Pointe that ran in this launch is down; nil while it runs.
+    static func stoppedLine(_ phase: DaemonPhase, onPurpose: Bool) -> String? {
+        switch phase {
+        case .running, .noPlugin, .node, .squatter: nil
+        case .starting, .checking: MacCopy.startingAgain
+        case .stopped: onPurpose ? MacCopy.stoppedOnPurpose : MacCopy.stoppedAgain
+        case .failed(let why): "Pointe did not start: \(why)"
+        }
+    }
+
+    /// Over the call screen: what became of Pointe after it ran here, while it is down and not being restarted from here.
+    var stoppedNote: String? { ran && !restarting ? Self.stoppedLine(daemon, onPurpose: stoppedOnPurpose) : nil }
+
+    /// The daemon's log in Console (`daemon.log` in the state folder): why a start failed or Pointe stopped.
+    func showLog() {
+        let log = locator.paths.log
+        if FileManager.default.fileExists(atPath: log.path) { NSWorkspace.shared.open(log) }
+        else { NSWorkspace.shared.activateFileViewerSelecting([locator.paths.stateDir]) }
     }
 
     // MARK: launch
@@ -248,6 +289,8 @@ final class AppModel {
         do {
             box.set(try await locator.endpoint())
             set(.running)
+            ran = true
+            stoppedOnPurpose = false
         } catch LocatorError.node {
             box.set(nil); set(.node)
         } catch LocatorError.squatter {
@@ -256,6 +299,12 @@ final class AppModel {
             box.set(nil)
             if case .failed = daemon { return }  // keep the reason on screen until the next try
             set(plugin == nil ? .noPlugin : .stopped)
+            guard daemon == .stopped, !restarting else { return }
+            stoppedOnPurpose = locator.stoppedOnPurpose()
+            if Self.afterStop(ran: ran, onPurpose: stoppedOnPurpose, startedAgainAt: startedAgainAt, now: Date()) == .startAgain {
+                startedAgainAt = Date()
+                Task { await startDaemon() }
+            }
         }
     }
 

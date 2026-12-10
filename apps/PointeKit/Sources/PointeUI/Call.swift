@@ -106,7 +106,7 @@ final class Call {
 
     init(link: DaemonLink) {
         self.link = link
-        machine.giveUpAfter = link.isLocal ? nil : LinkMachine.phoneGivesUpAfter  // the Mac's own loopback keeps trying
+        (machine.giveUpAfter, machine.gaveUpLine) = LinkMachine.giveUp(local: link.isLocal)
         engine.attach(player)  // wired when the call starts: asking for the mixer reaches the audio server, which may not be up yet
         playout = Playout(player: player, format: playFormat) { [weak self] speaking in
             Task { @MainActor in if self?.botSpeaking != speaking { self?.botSpeaking = speaking } }
