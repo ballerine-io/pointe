@@ -31,6 +31,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import socket
 import ssl
@@ -44,6 +45,7 @@ ALPN = "pointe-relay/1"
 LINE_VERSION = 1  # the `pointe://relay?v=` line's format
 MAX_LINE = 4096  # a control frame
 MAX_HELLO = 1 << 16  # a ClientHello, across records
+_CHANNEL = re.compile(r"[a-z2-7]{26}")  # channel_id's shape
 REGISTER = b"pointe-relay register\n"  # what each signature and the admission HMAC cover, before the nonce
 ATTACH = b"pointe-relay attach\n"
 ADMIT = b"pointe-relay admit\n"
@@ -58,10 +60,10 @@ class Limits:
     attach_secs: float = 10.0  # the hub dials back for a client within this
     idle_secs: float = 300.0  # a joined stream with no byte either way is closed (calls ping every 2 s)
     ping_secs: float = 20.0  # on each control link
-    dead_secs: float = 60.0  # a control link with no answer this long is dropped, and its clients with it
+    dead_secs: float = 60.0  # a control link with no answer this long is dropped, with the clients still waiting on it
     clients_per_channel: int = 64
     connections: int = 1024  # every socket this relay holds
-    per_source: int = 64  # sockets from one address at once
+    per_source: int = 16  # sockets from one address at once: well under a hub's share, so one address cannot fill it
     new_per_minute: int = 240  # new connections from one address
     channels: int = 256
     bytes_per_sec: int = 2_000_000 // 8  # each direction of each stream
@@ -330,8 +332,15 @@ class Relay:
     # ---- admission of a socket ----
 
     def _admit_source(self, address: str) -> bool:
+        """A new socket from `address`: within the relay's whole limit, and a stranger's share. The address of a hub
+        registered here dials back once per client and is held only to the whole limit: strangers who share it (a NAT,
+        or anyone flooding the hub's clients) must not use up the hub's own connections."""
         lim = self.limits
-        if self.open >= lim.connections or self._per_source.get(address, 0) >= lim.per_source:
+        if self.open >= lim.connections:
+            return False
+        if any(c.address == address for c in self.channels.values()):
+            return True
+        if self._per_source.get(address, 0) >= lim.per_source:
             return False
         now = self._clock()
         rate = lim.new_per_minute / 60.0
@@ -341,9 +350,14 @@ class Relay:
             self._buckets[address] = (tokens, now)
             return False
         self._buckets[address] = (tokens - 1, now)
-        if len(self._buckets) > 65536:  # many addresses: forget the full ones rather than grow
-            self._buckets = {a: b for a, b in self._buckets.items() if b[0] < lim.new_per_minute - 1}
+        if len(self._buckets) > 65536:
+            self._forget_quiet()
         return True
+
+    def _forget_quiet(self) -> None:
+        """An address quiet for a minute has its whole allowance back: its bucket is forgotten, not kept."""
+        now = self._clock()
+        self._buckets = {a: b for a, b in self._buckets.items() if now - b[1] < 60.0}
 
     async def _accepted(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer = writer.get_extra_info("peername") or ("", 0)
@@ -394,9 +408,13 @@ class Relay:
     # ---- a client ----
 
     def _route(self, name: str | None) -> _Channel | None:
+        """The hub a server name picks. A relay with one hub sends any other name there, but never a name that is a
+        channel id: that device is another hub's, and would meet a certificate its pin refuses."""
         label = (name or "").split(".", 1)[0]
         if label in self.channels:
             return self.channels[label]
+        if _CHANNEL.fullmatch(label):
+            return None
         return next(iter(self.channels.values())) if len(self.channels) == 1 else None
 
     async def _client(self, first: bytes, name: str | None, reader, writer) -> None:
@@ -406,13 +424,17 @@ class Relay:
         sid = secrets.token_hex(16)
         pending = self.pending[sid] = _Pending(channel.id, first, reader, writer)
         self._clients[channel.id] = self._clients.get(channel.id, 0) + 1
+        started = False
         try:
             await _send(channel.writer, "open", sid=sid)
             hub_side = await asyncio.wait_for(pending.attached, self.limits.attach_secs)
+            started = True
             await self._splice((reader, writer), hub_side)
         except (asyncio.TimeoutError, ConnectionError, OSError, RuntimeError):
             return
         finally:
+            if not started and pending.attached.done() and not pending.attached.cancelled():
+                pending.attached.result()[1].close()  # the hub attached as the wait ended: its side is let go
             self.pending.pop(sid, None)
             self._clients[channel.id] -= 1
             if not self._clients[channel.id]:
@@ -572,8 +594,10 @@ class Relay:
                 if self._clock() - channel.heard > self.limits.dead_secs:
                     _close(channel.writer)
                     continue
+                # Not waited on: a hub whose link is stuck must not hold up the pings to the others.
                 with contextlib.suppress(ConnectionError, OSError, RuntimeError):
-                    await _send(channel.writer, "ping")
+                    channel.writer.write(b'{"t":"ping"}\n')
+            self._forget_quiet()
 
 
 class _Watched:

@@ -522,3 +522,87 @@ def test_the_client_hello_parser_reads_the_name_and_the_alpn_list():
     assert rs.parse_client_hello(record[5:]) == ("abc.relay.example", ["h2", rs.ALPN])
     with pytest.raises((ValueError, IndexError)):
         rs.parse_client_hello(b"\x02\x00\x00\x01\x00")
+
+
+# ---------- review ----------
+
+def test_a_name_for_another_hubs_channel_never_reaches_the_one_hub_that_is_online(tmp_path):
+    """Hub A is down and hub B is the only one on the relay: A's phone must not be handed B's certificate (its pin
+    would refuse it, and the app would say the certificate changed). Any other name still reaches the one hub."""
+    async def go():
+        relay, door, link = await world(tmp_path)
+        try:
+            await until("the hub registers", lambda: link.state == "online")
+            other = rs.channel_id(b"\x01" * 32)
+            reader, writer = await asyncio.open_connection("127.0.0.1", relay.port)
+            writer.write(client_hello(f"{other}.relay.example"))
+            assert await closed(reader), "a channel id that is not here goes nowhere"
+            _, writer = await tls_client(relay.port, "relay.example")
+            assert peer_fp(writer) == door.fp
+            writer.close()
+        finally:
+            await teardown(relay, door, link)
+
+    run(go())
+
+
+def test_one_address_cannot_hold_every_device_slot_of_a_hub(tmp_path):
+    limits = rs.Limits()
+    assert limits.per_source * 2 <= limits.clients_per_channel
+
+
+def test_the_hubs_own_address_is_not_held_to_a_strangers_limits(tmp_path):
+    """The hub dials the relay once per client: strangers from the same address as the hub (here, loopback) must not
+    use up its budget, or its attaches and its next register are refused."""
+    async def go():
+        relay, door, link = await world(tmp_path, rs.Limits(**{**FAST, "new_per_minute": 4, "per_source": 3}))
+        try:
+            await until("the hub registers", lambda: link.state == "online")
+            for _ in range(3):  # the hub's own address now has more clients than a stranger may open
+                reader, writer = await tls_client(relay.port)
+                writer.write(b"y")
+                assert await reader.readexactly(1) == b"y"
+                writer.close()
+        finally:
+            await teardown(relay, door, link)
+
+    run(go())
+
+
+def test_the_hub_opens_no_more_streams_than_a_hub_may_have(tmp_path):
+    """A relay that sends open after open gets at most the relay's device limit of dials back."""
+    async def go():
+        relay = await rs.Relay(rs.Identity(tmp_path / "relay"), rs.Limits(**FAST), host="127.0.0.1", port=0).start()
+        link = relay_client.RelayLink(hub_state(tmp_path / "hub", relay), 1)
+        link.backoff = lambda attempt: 0.05
+        dials = []
+
+        async def counted(config, key, sid):
+            dials.append(sid)
+            await asyncio.sleep(5)
+
+        link._stream = counted
+        link.start()
+        try:
+            await until("the hub registers", lambda: link.state == "online")
+            channel = relay.channels[link.channel]
+            for n in range(relay_client.MAX_STREAMS + 10):
+                await rs._send(channel.writer, "open", sid=f"{n:032x}")
+            await until("the opens are read", lambda: len(dials) >= relay_client.MAX_STREAMS)
+            await asyncio.sleep(0.2)
+            assert len(dials) == relay_client.MAX_STREAMS
+        finally:
+            await link.stop()
+            await relay.stop()
+
+    run(go())
+
+
+def test_the_limiter_forgets_addresses_that_have_been_quiet(tmp_path):
+    clock = [0.0]
+    relay = rs.Relay(rs.Identity(tmp_path / "relay"), rs.Limits(), clock=lambda: clock[0])
+    for n in range(10):
+        assert relay._admit_source(f"203.0.113.{n}")
+    clock[0] += 3600
+    relay._forget_quiet()
+    assert relay._buckets == {}

@@ -26,6 +26,7 @@ import relay_server as rs
 BACKOFF_MAX_SECS = 30.0
 DIAL_SECS = 10.0
 QUIET_SECS = 60.0  # the relay pings every 20 s: this long without a frame, the link is dead
+MAX_STREAMS = rs.Limits().clients_per_channel  # opens past this are dropped: a relay cannot make the hub dial without end
 
 
 class Mismatch(Exception):
@@ -180,7 +181,7 @@ class RelayLink:
                 if frame is None:
                     self._set("offline", "the link to the relay dropped; dialling again")
                     return True
-                if frame["t"] == "open" and isinstance(frame.get("sid"), str):
+                if frame["t"] == "open" and isinstance(frame.get("sid"), str) and len(self._streams) < MAX_STREAMS:
                     task = asyncio.create_task(self._stream(config, key, frame["sid"]))
                     self._streams.add(task)
                     task.add_done_callback(self._streams.discard)
