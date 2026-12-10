@@ -13625,7 +13625,8 @@ async def _status(request: Request) -> dict:
             "doors": door.routes(STATE_DIR) if _shows_invite(request) else [],
             "link": _link_status() if _shows_invite(request) else None,
             # Phones and machines that paired through the door and wait for Allow: the page and the Mac app ask.
-            "link_waiting": [*PHONES.waiting(), *HUB.waiting()] if _shows_invite(request) else [],
+            # This machine's own page and app only: Allow answers nowhere else, so another device would only be asked.
+            "link_waiting": [*PHONES.waiting(), *HUB.waiting()] if not remote.Remote.on_tls_listener(request.scope) else [],
             "sessions": [{"name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
                           "working": _working(s), "waiting": bool(s.permission_id),
                           # An agent framework's session: a tap on it opens a direct conversation (direct.py).
@@ -13669,7 +13670,11 @@ def _routes() -> list[dict]:
         config = json.loads((STATE_DIR / "remote.json").read_text())
     except (OSError, ValueError):
         return []
-    return [{"kind": r["kind"], "host": r["host"], "port": remote.TLS_PORT} for r in pair.route_list(config)]
+    try:  # each route names the certificate it pins: an app on the relay's route pins the door's, not this one
+        fp = {"fp": pair.fingerprint()}
+    except (OSError, ValueError):
+        fp = {}
+    return [{"kind": r["kind"], "host": r["host"], "port": remote.TLS_PORT, **fp} for r in pair.route_list(config)]
 
 
 def _origin(s: Session) -> str:

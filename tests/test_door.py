@@ -413,3 +413,87 @@ def test_wrong_codes_through_the_door_are_counted_as_the_relays_not_loopbacks(tm
     client = TestClient(app)
     assert client.post("/voice/phone/pair", json={"code": "AAAA-AAAA"}).status_code == 403
     assert link.invites.guessers == {hub_nodes.DOOR: 1}
+
+
+def test_link_on_refuses_a_relay_address_no_code_could_carry_and_changes_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(link_cli, "STATE", tmp_path)
+    identity = relay_server.Identity(tmp_path / "relay")
+    for host in ("2001:db8::1", "relay_example.net", "-relay.example.net"):
+        with pytest.raises(SystemExit) as stop:
+            link_cli.main(["on", "--relay", identity.line(None, 443), "--host", host])
+        assert "not a name or an IPv4 address" in str(stop.value) and "Nothing was changed" in str(stop.value)
+    assert not (tmp_path / "link.json").exists()
+
+
+def test_a_route_the_codes_could_not_carry_is_left_out_rather_than_breaking_every_code(tmp_path, monkeypatch):
+    import pair
+
+    monkeypatch.setattr(pair, "STATE", tmp_path)
+    pair.setup("studio.example.internal", "127.0.0.1")
+    relay_on(tmp_path, host="relay.example.net.")  # written by hand or by an older link on
+    assert door.routes(tmp_path) == []
+    assert nodelink.parse_invite(pair.invite_link("K7PQ-2MXD"))["routes"] == [], "the direct route still pairs"
+
+
+def test_link_on_takes_a_trailing_dot_off_the_host(tmp_path, monkeypatch):
+    seen = {}
+
+    async def check(relay):
+        seen.update(relay)
+        return "c" * 26
+
+    monkeypatch.setattr(link_cli, "STATE", tmp_path)
+    monkeypatch.setattr(link_cli, "_check", check)
+    link_cli.main(["on", "--relay", relay_server.Identity(tmp_path / "relay").line("relay.example.net.", 443)])
+    assert seen["host"] == "relay.example.net" and door.routes(tmp_path)[0]["host"] == "relay.example.net"
+
+
+def test_link_allow_shows_the_words_and_asks_before_it_allows(monkeypatch, capsys):
+    waiting = [{"kind": "phone", "id": "p1", "name": "Dana's iPhone", "what": "phone", "words": "plum grape beach puffin",
+                "since": 0}]
+    posted = []
+
+    def daemon(method, path, body=None):
+        if method == "POST":
+            posted.append((path, body))
+            return {"ok": True}
+        return {"waiting": waiting}
+
+    monkeypatch.setattr(link_cli, "_daemon", daemon)
+    monkeypatch.setattr(link_cli.sys.stdin, "isatty", lambda: False)
+    with pytest.raises(SystemExit) as stop:
+        link_cli.main(["allow"])
+    assert "--yes" in str(stop.value) and posted == [], "with nobody at a terminal to confirm, nothing is allowed"
+    assert "plum grape beach puffin" in capsys.readouterr().out
+    link_cli.main(["allow", "1", "--yes"])
+    assert posted == [("/voice/link/allow", {"kind": "phone", "id": "p1"})]
+    monkeypatch.setattr(link_cli.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+    link_cli.main(["deny", "1"])
+    assert len(posted) == 1, "a no at the prompt sends nothing"
+
+
+from test_orchestrator import d  # noqa: E402,F401  (a fixture: the daemon)
+
+
+def test_the_status_routes_name_the_certificate_each_pins(d, tmp_path, monkeypatch):
+    """An app that is on the relay's route pins the door: a direct route it learns from the status must carry the
+    listener's own certificate, or the app would pin the door's on it."""
+    import pair
+
+    monkeypatch.setattr(pair, "STATE", tmp_path)
+    monkeypatch.setattr(d, "STATE_DIR", tmp_path)
+    pair.setup("studio.example.internal", "127.0.0.1")
+    assert d._routes() == [{"kind": "host", "host": "studio.example.internal", "port": remote.TLS_PORT,
+                            "fp": pair.fingerprint()}]
+
+
+def test_who_waits_for_allow_is_shown_on_this_machine_only(d, monkeypatch):
+    waiting = [{"kind": "phone", "id": "p1", "name": "iPhone", "what": "phone", "words": "a b c d", "since": 1.0}]
+    monkeypatch.setattr(d.PHONES, "waiting", lambda: waiting)
+    key = d.phone.phone_key(d.STATE_DIR)
+    client = TestClient(d.app, base_url="http://127.0.0.1:7860")
+    headers = {"authorization": f"Bearer {key}"}
+    assert client.get("/voice/status", headers=headers).json()["link_waiting"] == waiting, "the Mac's own app and page"
+    monkeypatch.setattr(remote, "TLS_PORT", 7860)  # the same request, now from a phone over the TLS listener
+    assert client.get("/voice/status", headers=headers).json()["link_waiting"] == []

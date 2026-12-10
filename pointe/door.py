@@ -66,7 +66,11 @@ def routes(state_dir: Path) -> list[dict]:
     fp, relay = fingerprint(state_dir), config(state_dir).get("relay")
     if not fp or not isinstance(relay, dict) or not isinstance(relay.get("host"), str):
         return []
-    return [{"kind": "relay", "host": relay["host"], "port": int(relay.get("port") or 443), "fp": fp}]
+    found = [{"kind": "relay", "host": relay["host"], "port": int(relay.get("port") or 443), "fp": fp}]
+    try:  # one the codes could not carry is left out: a code that every client refuses would break direct pairing too
+        return decode_routes(encode_routes(found))
+    except (ValueError, TypeError):
+        return []
 
 
 def on_door(scope) -> bool:

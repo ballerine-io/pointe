@@ -4,8 +4,9 @@
                                                     address is the relay's, if the line has none
   pointe link off                                   stop using it; routes on Wi-Fi and private networks stay as they are
   pointe link status                                the relay link and the door listener, and who waits for Allow
-  pointe link allow [N]                             let in the device or machine that paired through the relay
-  pointe link deny [N]                              turn it away (its key is deleted)
+  pointe link allow [N] [--yes]                     let in the device or machine that paired through the relay, once
+                                                    its words match the ones it shows
+  pointe link deny [N] [--yes]                      turn it away (its key is deleted)
 
 A phone or machine paired from now on gets the relay's route beside the direct ones, and tries the direct ones first.
 One paired through the relay waits until you allow it here, on the page, or in the Mac app. The relay passes encrypted
@@ -21,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
 import door  # noqa: E402
+import nodelink  # noqa: E402
 import relay_client  # noqa: E402
 import relay_server  # noqa: E402
 
@@ -60,9 +62,12 @@ def on(line: str, host: str | None) -> None:
         relay = relay_server.parse_line(line)
     except ValueError as e:
         raise SystemExit(f"{e}. Nothing was changed.")
-    relay["host"] = host or relay["host"]
+    relay["host"] = (host or relay["host"] or "").strip().rstrip(".").lower()
     if not relay["host"]:
         raise SystemExit("The line names no address for the relay: add --host <its public address or name>. "
+                         "Nothing was changed.")
+    if not nodelink._ROUTE_HOST.fullmatch(relay["host"]):  # what every code must carry, and the apps can dial
+        raise SystemExit(f"{relay['host']}: not a name or an IPv4 address that phones and machines can dial. "
                          "Nothing was changed.")
     channel = asyncio.run(_check(relay))
     fp = door.ensure_certificate(STATE)
@@ -121,6 +126,9 @@ def _waiting(waiting: list[dict]) -> None:
 
 
 def decide(verdict: str, argv: list[str]) -> None:
+    """The one chosen is named with its words before anything is sent: the list may have changed since `status`."""
+    sure = "--yes" in argv
+    argv = [a for a in argv if a != "--yes"]
     waiting = _daemon("GET", "/voice/link").get("waiting") or []
     if not waiting:
         raise SystemExit("Nobody waits for Allow.")
@@ -131,6 +139,13 @@ def decide(verdict: str, argv: list[str]) -> None:
     if not n.isdigit() or not 1 <= int(n) <= len(waiting):
         raise SystemExit(f"No {n} in the list: pointe link status shows it.")
     chosen = waiting[int(n) - 1]
+    print(f"{chosen['what'].capitalize()} {chosen['name']!r}: its words are {chosen['words']}.")
+    if not sure:
+        if not sys.stdin.isatty():
+            raise SystemExit(f"Check that the device shows those words, then run pointe link {verdict} {n} --yes. "
+                             "Nothing was changed.")
+        if input(f"{verdict.capitalize()} it? [y/N] ").strip().lower() not in ("y", "yes"):
+            return print("Nothing was changed.")
     _daemon("POST", f"/voice/link/{verdict}", {"kind": chosen["kind"], "id": chosen["id"]})
     print(f"{'Allowed' if verdict == 'allow' else 'Denied'}: {chosen['what']} {chosen['name']!r}.")
 
