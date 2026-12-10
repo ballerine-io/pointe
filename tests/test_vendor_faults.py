@@ -282,3 +282,42 @@ def test_an_internal_error_is_not_a_line_for_a_person(d, monkeypatch, logged):
     monkeypatch.setattr(d, "_fault", (0.0, "", ""))
     note(d, logged)
     assert d.current_problem() is None
+
+
+class InternalServerError(Exception):  # anthropic's and openai's SDK name for a 500
+    pass
+
+
+class OverloadedError(Exception):  # anthropic's for a 529
+    pass
+
+
+@pytest.mark.parametrize("error, want", [
+    (DOWN, ("down", "")),  # google-genai: "{code} {STATUS}. {...}"
+    (InternalServerError("Error code: 500 - {'type': 'error', 'error': {'type': 'api_error', 'message': 'Internal server "
+                         "error'}}"), ("down", "")),
+    (OverloadedError("Error code: 529 - {'type': 'error', 'error': {'type': 'overloaded_error', 'message': 'Overloaded'}}"),
+     ("down", "")),
+    ("GeminiSTTService#0 error: 503 UNAVAILABLE. The model is overloaded.", ("down", "gemini")),
+    ('DeepgramHttpTTSService#0 error: Error getting audio: HTTP 500: {"err_code":"INTERNAL"}', ("down", "deepgram")),
+    ("CartesiaHttpTTSService#0 error: Cartesia API error (status 502): bad gateway", ("down", "cartesia")),
+    ("HTTP 503 soniox", ("down", "soniox")),  # keys.check's own line for an audio vendor's answer
+], ids=["gemini-sdk", "anthropic-500", "anthropic-529", "gemini-ears", "deepgram", "cartesia", "key-check"])
+def test_a_vendors_own_server_error_is_a_fault(error, want):
+    assert vendors.fault(error) == want
+
+
+@pytest.mark.parametrize("line", [
+    "channel lantern/send -> 500: <html><title>500 Internal Server Error</title></html>",  # a session's own channel
+    "inbox post to gemini-docs failed: 500",  # a session named after a vendor is still not the vendor
+    "tool send_to_claude_code failed: ValueError: expected 503 items",
+    "night shift: the report of harbor was not handled: RuntimeError: exit status 500",
+])
+def test_pointes_own_lines_with_a_5xx_in_them_are_not_a_vendor_outage(d, monkeypatch, line):
+    """Any line with "500" in it was called a vendor outage: a session's channel answering 500 showed "The model is not
+    answering (an error on its side)" on the page."""
+    assert vendors.fault(line) is None
+    monkeypatch.setattr(d, "_problem", (0.0, ""))
+    monkeypatch.setattr(d, "_fault", (0.0, "", ""))
+    note(d, line)
+    assert d.vendor_fault() is None and "not answering" not in (d.current_problem() or "")
