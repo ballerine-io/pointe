@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from page_rig import CHROME, ROOT, Browser, StubMac, fixture  # noqa: E402
+from page_rig import CHROME, ROOT, Browser, StubMac, fixture, until  # noqa: E402
 
 PAGE = (ROOT / "pointe" / "ui.html").read_text()
 SWIFT = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "PushToTalk.swift").read_text()
@@ -300,3 +300,55 @@ def test_always_on_a_lone_media_key_mutes_and_a_burst_does_not():
 
 def test_the_call_connecting_opens_the_media_key_quiet_window():
     assert re.search(r"ws\.onopen = \(\) => \{[^}]*mediaQuiet\(\)", PAGE)
+
+
+# ---------- what became of a press (the status's ptt.last) ----------
+
+def _last(at: float, why: str) -> dict:
+    return {"at": at, "sent": why == "sent", "why": why, "bytes": 0 if why == "no_audio" else 32000}
+
+
+@needs_chrome
+@pytest.mark.parametrize("style", ["hold", "tap"])
+def test_a_press_says_sending_until_the_mac_says_what_became_of_it(style):
+    """The page said "Sent" at the release, before the ears answered, so a press that heard nothing said "Sent" and
+    then nothing. With a Mac that tells (`last` in its ptt status) the line says "Sending…" until the outcome comes."""
+    async def run():
+        stub, browser, page = await _page(style)
+        stub.status["ptt"]["last"] = _last(100.0, "sent")  # an earlier press: never this one's outcome
+        await stub.polled(2)
+        out = []
+        try:
+            for at, why in ((101.0, "nothing_heard"), (102.0, "no_audio"), (103.0, "ears_reconnecting"), (104.0, "sent")):
+                await mouse(page, "mousePressed")
+                if style == "hold":
+                    await until(page, "pttOpen()")
+                    await asyncio.sleep(0.3)  # longer than a tap, which points at Tap to talk instead
+                    await mouse(page, "mouseReleased")
+                else:
+                    await mouse(page, "mouseReleased")
+                    await until(page, "pttOpen()")
+                    await mouse(page, "mousePressed")
+                    await mouse(page, "mouseReleased")
+                sending = await until(page, f"!pttOpen() && {STATE}")
+                await stub.polled(2)
+                still = await page.eval(STATE)  # the Mac's last is the earlier press's: still sending
+                stub.status["ptt"]["last"] = _last(at, why)
+                said = await until(page, f"(t => t !== 'Sending…' && t)({STATE})")
+                out.append((sending, still, said))
+                await until(page, f"{STATE} === '{'Tap to talk' if style == 'tap' else 'Hold to talk'}'")
+            return out
+        finally:
+            await _close(stub, browser)
+
+    heard = "Nothing heard: tap, speak, then tap again" if style == "tap" else "Nothing heard: hold, speak, then let go"
+    assert asyncio.run(run()) == [("Sending…", "Sending…", heard),
+                                  ("Sending…", "Sending…", "No sound reached Pointe: check the microphone"),
+                                  ("Sending…", "Sending…", "The ears were reconnecting: say it again"),
+                                  ("Sending…", "Sending…", "Sent")]
+
+
+def test_the_press_lines_are_the_apps():
+    for line in ("Nothing heard: hold, speak, then let go", "Nothing heard: tap, speak, then tap again",
+                 "No sound reached Pointe: check the microphone", "The ears were reconnecting: say it again", "Sending…"):
+        assert line in PAGE, line

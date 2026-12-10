@@ -5841,12 +5841,33 @@
   const PTT_TAIL_MS = 400, PTT_SHORT_MS = 250;
   const PTT_STYLES = {hold: 'Hold to talk', tap: 'Tap to talk'};
   const ptt = {held: new Set(), toggled: false, sent: false, seenOpen: false, tailUntil: 0, why: '', whyUntil: 0, capsAt: -Infinity, openedAt: -Infinity,
+               awaiting: null, awaitUntil: 0,  // awaiting: the `at` of the Mac's last press outcome at the release, or null
                key: localStorage.getItem('pointe.pttKey') || 'Space', style: PTT_STYLES[localStorage.getItem('pointe.pttStyle')] ? localStorage.getItem('pointe.pttStyle') : 'hold'};
   const pttMode = () => !!(status && status.ptt && status.ptt.mode === 'ptt');
   const pttTap = () => ptt.style === 'tap';
   const pttStyleLabel = () => PTT_STYLES[ptt.style];
   function pttSetStyle(style) { if (!PTT_STYLES[style]) return; ptt.style = style; localStorage.setItem('pointe.pttStyle', style); }
   function pttNote(why, ms) { ptt.why = why; ptt.whyUntil = monoMs() + ms; setTimeout(showState, ms + 50); }
+  // What became of a press, from the Mac's status (ptt.last: {at, sent, why, bytes}, set once its message went or was
+  // found empty): "Sending…" from the release until it comes, then "Sent" or why nothing went. A Mac without `last`
+  // gets "Sent" at the release, as before. The apps' PressReport says the same words (PushToTalk.swift).
+  const PRESS_COPY = {sending: 'Sending…', noAudio: 'No sound reached Pointe: check the microphone',
+                      earsReconnecting: 'The ears were reconnecting: say it again',
+                      nothingHeard: tap => tap ? 'Nothing heard: tap, speak, then tap again' : 'Nothing heard: hold, speak, then let go'};
+  const PRESS_WAIT_MS = 10000, PRESS_PROBLEM_MS = 4000;  // the Mac's own wait for the last words is about 6 s
+  const pressTells = () => !!(status && status.ptt && 'last' in status.ptt);
+  const pressAt = () => String(((status && status.ptt && status.ptt.last) || {}).at ?? '');
+  function pressLine(last) {
+    if (last.sent) return 'Sent';
+    return last.why === 'no_audio' ? PRESS_COPY.noAudio : last.why === 'ears_reconnecting' ? PRESS_COPY.earsReconnecting : PRESS_COPY.nothingHeard(pttTap());
+  }
+  function pressFollow(p) {  // the awaited press's outcome, once, when a status with a newer `last` arrives
+    if (ptt.awaiting === null) return;
+    if (monoMs() > ptt.awaitUntil) { ptt.awaiting = null; return; }
+    if (!p.last || String(p.last.at) === ptt.awaiting) return;
+    ptt.awaiting = null;
+    pttNote(pressLine(p.last), p.last.sent ? 600 : PRESS_PROBLEM_MS);
+  }
   const pttOpen = () => ptt.held.size > 0 || ptt.toggled;
   const roomHeard = () => !!(status && status.ptt && status.ptt.room_heard);  // a meeting takes the room without a press
   const micSends = () => !pttMode() || roomHeard() || pttOpen() || monoMs() < ptt.tailUntil;
@@ -5855,11 +5876,13 @@
     const open = pttMode() && pttOpen();
     if (open !== ptt.sent) {
       ptt.sent = open; ptt.seenOpen = false; ptt.whyUntil = 0;
-      if (open) ptt.openedAt = monoMs();
+      if (open) { ptt.openedAt = monoMs(); ptt.awaiting = null; }
       else {
         ptt.tailUntil = monoMs() + PTT_TAIL_MS;
         const short = !pttTap() && monoMs() - ptt.openedAt < PTT_SHORT_MS;  // a tap in Hold mode heard no word: say where Tap to talk is
-        if (short) pttNote('Hold to talk · or choose Tap to talk in Settings', 2000); else pttNote('Sent', 600);
+        if (short) pttNote('Hold to talk · or choose Tap to talk in Settings', 2000);
+        else if (pressTells()) { ptt.awaiting = pressAt(); ptt.awaitUntil = monoMs() + PRESS_WAIT_MS; pttNote(PRESS_COPY.sending, PRESS_WAIT_MS); }
+        else pttNote('Sent', 600);
       }
       if (call.ws && call.ws.readyState === 1) call.ws.send(JSON.stringify({type: 'ptt', open, at: Date.now()}));
     }
@@ -5883,6 +5906,7 @@
     if (!p) return;
     if (p.mode !== pttWas) { pttWas = p.mode; applyMute(); if (p.mode !== 'ptt') { pttReset(); } }
     if (p.mode !== 'ptt') return;
+    pressFollow(p);
     if (p.open) ptt.seenOpen = true;
     else if (ptt.sent && ptt.seenOpen) {  // closed by the daemon while this page still holds it
       pttReset();
