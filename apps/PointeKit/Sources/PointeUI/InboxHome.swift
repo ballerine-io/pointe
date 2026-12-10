@@ -104,20 +104,7 @@ struct InboxHome: View {
     @ViewBuilder private var needsYou: some View {
         section(InboxCopy.needsYou, id: "inboxNeedsYou") {
             if inbox.needsYou.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Image(systemName: "tray").font(.system(size: 28)).foregroundStyle(Brand.dim).accessibilityHidden(true)
-                    Text(PhoneInboxCopy.empty).font(.brand(.title3, .semibold))
-                    Text(PhoneInboxCopy.emptyWhere(alertsOn: alertsOn)).font(.brand(.subheadline)).foregroundStyle(Brand.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, 8)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("inboxEmpty")
-                if !alertsOn {
-                    Button(PhoneInboxCopy.turnOnAlerts, action: openAlerts)
-                        .font(.brand(.subheadline, .semibold)).tint(Brand.accent)
-                        .accessibilityIdentifier("inboxTurnOnAlerts")
-                }
+                InboxEmpty(alertsOn: alertsOn, openAlerts: openAlerts)
             } else {
                 ForEach(inbox.needsYou) { item in card(item) }
             }
@@ -134,11 +121,7 @@ struct InboxHome: View {
     }
 
     @ViewBuilder private var finished: some View {
-        if let lines = Self.finished(done) {
-            section(InboxCopy.doneRecent, id: "inboxDone") {
-                ForEach(Array(lines.enumerated()), id: \.offset) { quiet($0.element) }
-            }
-        }
+        if let lines = Self.finished(done) { InboxFinished(lines: lines) }
     }
 
     private func section<Content: View>(_ title: String, id: String, @ViewBuilder content: () -> Content) -> some View {
@@ -239,5 +222,45 @@ struct InboxHome: View {
     /// Approve and Deny name the request, as the Mac menu does; the others say whose item they act on.
     static func buttonLabel(_ action: InboxItem.Action, _ item: InboxItem) -> String {
         action == .approve || action == .deny ? item.button(action) : "\(InboxItem.label(action)), \(item.label)"
+    }
+}
+
+/// Nothing needs you: where news will come, and the way to turn notifications on when they are off. A view of its own,
+/// so the inbox's body stays shallow (ViewStackTests).
+private struct InboxEmpty: View {
+    let alertsOn: Bool
+    let openAlerts: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: "tray").font(.system(size: 28)).foregroundStyle(Brand.dim).accessibilityHidden(true)
+            Text(PhoneInboxCopy.empty).font(.brand(.title3, .semibold))
+            Text(PhoneInboxCopy.emptyWhere(alertsOn: alertsOn)).font(.brand(.subheadline)).foregroundStyle(Brand.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("inboxEmpty")
+        if !alertsOn {
+            Button(PhoneInboxCopy.turnOnAlerts, action: openAlerts)
+                .font(.brand(.subheadline, .semibold)).tint(Brand.accent)
+                .accessibilityIdentifier("inboxTurnOnAlerts")
+        }
+    }
+}
+
+/// "Done in the last 12 hours", drawn only when it was read.
+private struct InboxFinished: View {
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(InboxCopy.doneRecent).font(.brand(.footnote, .semibold)).foregroundStyle(Brand.muted).textCase(.uppercase)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("inboxDone")
+            ForEach(Array(lines.enumerated()), id: \.offset) {
+                Text($0.element).font(.brand(.subheadline)).foregroundStyle(Brand.text).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }

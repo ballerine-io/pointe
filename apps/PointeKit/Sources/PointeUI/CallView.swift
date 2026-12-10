@@ -548,10 +548,7 @@ struct CallView: View {
             .overlay {  // the empty stage: Connect in the middle, where the conversation will be
                 // In a scroll of its own: taller than the stage (large type, a long reason), it was drawn over the header.
                 if inboxHome {
-                    InboxHome(status: status, done: inboxDone,
-                              screenProblem: Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem),
-                              alertsOn: AlertCenter.shared.enabled, openAlerts: { showAlerts = true },
-                              answer: inboxAnswer, dismiss: inboxDismiss, talk: inboxTalk)
+                    inboxScreen
                         .transition(.opacity)
                 } else if panelShown {
                     StageScroll { ConnectPanel(title: title, face: face, tap: connectTap, act: troubleAct) }.transition(.opacity)
@@ -2268,6 +2265,14 @@ struct CallView: View {
     }
 
     // MARK: the inbox, the iPhone's home with no call (InboxHome.swift)
+
+    /// Off CallView.body's own chain: built only when the inbox shows (ViewStackTests).
+    private var inboxScreen: some View {
+        InboxHome(status: status, done: inboxDone,
+                  screenProblem: Self.shownProblem(screen: problem, call: call.problem ?? echoNote, mac: status?.problem),
+                  alertsOn: AlertCenter.shared.enabled, openAlerts: { showAlerts = true },
+                  answer: inboxAnswer, dismiss: inboxDismiss, talk: inboxTalk)
+    }
 
     /// "Done in the last 12 hours", read while the inbox shows: every 10 seconds, as the Mac menu reads its own.
     private func readInboxDone() async {
