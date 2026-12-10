@@ -349,6 +349,16 @@ public final class MacSession: CallShell {
         phase != .off ? MacCopy.hangUp : needsVoice ? (keyLocked ? MacCopy.tryAgain : MacCopy.addVoice) : MacCopy.connect
     }
 
+    /// Fix the key, as the call screen says it: Settings' row for a refused key.
+    public static let fixKeyLabel = ConnectCopy.fixKey
+
+    /// Fix the key from Settings: the call screen's one way out of a refused key (`Connect.fixKey`), the key window on
+    /// this Mac through Pointe, which checks the new key and restarts on it. Returns the line to show.
+    public func fixKey(vendor: String) async -> String {
+        let api = remote == nil ? call.api : API(link: local, session: local.session(onOpen: {}))  // this Mac's key, whichever machine the call is on
+        return await Connect.fixKey(vendor: vendor, api: api)
+    }
+
     /// The key window on the Mac (`pointe key`, through the daemon, as the window's Add a voice does).
     func addVoice(_ missing: API.NoVoice) async {
         guard demo == nil else { return }

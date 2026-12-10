@@ -42,6 +42,8 @@ final class AppModel {
     private(set) var located = false
     private(set) var plugin: PluginInstall?
     private(set) var keys: [Vendor: Bool] = [:]
+    /// Saved keys their vendor refused, as Pointe remembers them (`refused.json`).
+    private(set) var refusedKeys: Set<Vendor> = []
     private(set) var keyNote: String?
     private(set) var setupID: String?
     private(set) var setupBusy = false
@@ -486,6 +488,7 @@ final class AppModel {
         if Self.preview != nil { return nil }
         guard !session.isDemo else { keys = [.gemini: true, .anthropic: true, .soniox: true, .elevenlabs: false, .openai: false]; setupID = "two"; return nil }
         setupID = locator.chosenSetup()
+        refusedKeys = locator.refusedKeys()
         return Task {
             let found = await Task.detached { Dictionary(uniqueKeysWithValues: Vendor.allCases.map { ($0, KeychainPresence.has($0)) }) }.value
             keys = found
@@ -493,7 +496,9 @@ final class AppModel {
     }
 
     /// Which roles the Keychain's keys fill under the chosen setup; nil until the first look.
-    var keyPlan: KeyPlan? { keys.isEmpty ? nil : KeyPlan(present: Set(keys.filter(\.value).map(\.key)), setup: SetupChoice.named(setupID)) }
+    var keyPlan: KeyPlan? {
+        keys.isEmpty ? nil : KeyPlan(present: Set(keys.filter(\.value).map(\.key)), setup: SetupChoice.named(setupID), refused: refusedKeys)
+    }
 
     /// After Add…, one tiny live call says whether the saved key works (`pointe key check`): the app never sees the key.
     func addKey(_ vendor: Vendor) async {
@@ -507,6 +512,14 @@ final class AppModel {
             keyNote = "The key window did not open: \(error.localizedDescription)"
         }
         await keysChanged()
+    }
+
+    /// A refused key's row: Fix the key, the call screen's own way out (Connect.fixKey), through the running Pointe, which
+    /// ends a live call for its restart once the person said so. With Pointe stopped, the app's own Add….
+    func fixKey(_ vendor: Vendor) async {
+        guard daemon == .running, !session.isDemo else { await addKey(vendor); return }
+        guard askToEndCall() != nil else { return }
+        keyNote = await session.fixKey(vendor: vendor.rawValue)
     }
 
     /// The keys are read again; once they are enough and Pointe is stopped it starts (`pointe key` and `pointe setup`

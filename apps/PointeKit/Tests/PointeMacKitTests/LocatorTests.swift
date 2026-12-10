@@ -257,6 +257,18 @@ struct Sandbox {
         #expect(runner.ran.last?.1 == ["key", "gemini", "--during-call"])
     }
 
+    /// The keys a vendor refused, as the daemon remembers them in its state folder (vendors.REFUSED_FILE): the vendor and
+    /// a time, no key material. An unknown vendor or a broken file is nothing refused.
+    @Test func theRefusedKeysAreReadFromTheStateFolder() async throws {
+        let box = try Sandbox(); defer { box.remove() }
+        let locator = box.locator(FakeRunner())
+        #expect(locator.refusedKeys().isEmpty)
+        try box.write(#"{"anthropic": 1765000000.5, "nobody": 1, "soniox": "yesterday"}"#, to: ".claude-voice/refused.json")
+        #expect(locator.refusedKeys() == [.anthropic])
+        try box.write("not json", to: ".claude-voice/refused.json")
+        #expect(locator.refusedKeys().isEmpty)
+    }
+
     /// Every script of the plugin goes through the runner, which starts it disclaimed (CommandRunnerTests).
     @Test func openingThePageRunsThePluginsOwnScriptThroughTheRunner() async throws {
         let box = try Sandbox(); defer { box.remove() }

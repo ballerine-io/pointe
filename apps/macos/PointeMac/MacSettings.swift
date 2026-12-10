@@ -119,11 +119,19 @@ struct MacSettingsSections: View {
                         let has = model.keys[vendor] == true
                         let state = model.keyPlan?.state(vendor) ?? .optional
                         Label(KeyRow.text(state), systemImage: KeyRow.symbol(state))
-                            .foregroundStyle(state == .inUse ? PointeLook.successText : state == .needed ? PointeLook.accent : PointeLook.muted)
-                        Button(has ? "Replace…" : "Add…") { Task { await model.addKey(vendor) } }
-                            .buttonStyle(.bordered)
-                            .disabled(model.plugin == nil)
-                            .accessibilityLabel("\(has ? "Replace" : "Add") the \(vendor.label) key")
+                            .foregroundStyle(state == .inUse ? PointeLook.successText : [.needed, .refused].contains(state) ? PointeLook.accent : PointeLook.muted)
+                        if state == .refused {
+                            Button(MacSession.fixKeyLabel) { Task { await model.fixKey(vendor) } }
+                                .buttonStyle(.bordered)
+                                .disabled(model.plugin == nil)
+                                .accessibilityLabel("Fix the \(vendor.label) key")
+                                .accessibilityIdentifier("settings.key.\(vendor.rawValue).fix")
+                        } else {
+                            Button(has ? "Replace…" : "Add…") { Task { await model.addKey(vendor) } }
+                                .buttonStyle(.bordered)
+                                .disabled(model.plugin == nil)
+                                .accessibilityLabel("\(has ? "Replace" : "Add") the \(vendor.label) key")
+                        }
                     }
                 }
                 .accessibilityIdentifier("settings.key.\(vendor.rawValue)")
@@ -206,6 +214,7 @@ enum KeyRow {
         case .notUsed: KeyCopy.notUsed
         case .needed: KeyCopy.needed
         case .optional: KeyCopy.optional
+        case .refused: KeyCopy.refused
         }
     }
 
@@ -215,6 +224,7 @@ enum KeyRow {
         case .notUsed: "checkmark.circle"
         case .needed: "exclamationmark.circle"
         case .optional: "circle.dashed"
+        case .refused: "xmark.octagon"
         }
     }
 }

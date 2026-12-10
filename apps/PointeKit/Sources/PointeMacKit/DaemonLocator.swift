@@ -314,6 +314,14 @@ public struct DaemonLocator: Sendable {
         return json["setup"] as? String
     }
 
+    /// The saved keys their vendor refused, as the daemon remembers them (vendors.REFUSED_FILE: the vendor and a time, no
+    /// key material) until a new key is saved or a check finds it works.
+    public func refusedKeys() -> Set<Vendor> {
+        guard let data = try? Data(contentsOf: paths.stateDir.appendingPathComponent("refused.json")),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        return Set(json.compactMap { name, at in at is NSNumber ? Vendor(rawValue: name) : nil })
+    }
+
     public static func lastLines(_ text: String, _ n: Int = 4) -> String {
         text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             .suffix(n).joined(separator: "\n")

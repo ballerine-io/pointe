@@ -174,6 +174,13 @@ final class PointeMacTests: XCTestCase {
         XCTAssertEqual(AppModel.setupNote("free", restart: false), "Saving Free start…")
     }
 
+    /// A refused key's row says so, in the accent, and offers the call screen's own way out.
+    func testARefusedKeysRowSaysRefusedAndOffersFixTheKey() {
+        XCTAssertEqual(KeyRow.text(.refused), "Refused")
+        XCTAssertNotEqual(KeyRow.symbol(.refused), KeyRow.symbol(.inUse))
+        XCTAssertEqual(MacSession.fixKeyLabel, "Fix the key")
+    }
+
     /// The setup guide's slash commands never wrap after their slash.
     func testASlashCommandStaysWhole() {
         let line = SetupPanel.unbroken("Start it here, or run /pointe:voice in a session. See docs/setups.md.")

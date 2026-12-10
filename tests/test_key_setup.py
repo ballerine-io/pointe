@@ -364,6 +364,13 @@ def test_the_mac_app_fills_roles_in_the_daemons_order():
     assert names == vendors.NAMES
 
 
+def test_the_mac_app_reads_the_refusals_the_daemon_remembers():
+    """Settings on the Mac says Refused from the file vendors.refused writes, and a refused key gives way as filled's does."""
+    locator = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeMacKit" / "DaemonLocator.swift").read_text()
+    assert f'"{vendors.REFUSED_FILE}"' in locator
+    assert "setup != nil || !refused.contains($0)" in SWIFT, "with no setup, a refused key gives way (vendors.filled)"
+
+
 def test_with_no_setup_chosen_the_mac_says_what_fills_the_roles():
     # Beside "Every role is filled", the setup guide's "None chosen" alone read as a contradiction: it says what the
     # doctor says.
