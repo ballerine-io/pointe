@@ -99,6 +99,9 @@ def test_a_release_archive_says_its_own_build_not_dev(tmp_path):
     subprocess.run([*GIT, "init", "-q", str(repo)], check=True)
     subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
     subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", "one"], check=True)
+    first = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True,
+                           check=True).stdout.strip()
+    assert skew.build(_archive(repo, tmp_path / "untagged")) == f"+g{first}"  # no tag behind it: still its commit
     subprocess.run([*GIT, "-C", str(repo), "tag", "v9.9.9"], check=True)
     assert skew.build(_archive(repo, tmp_path / "tagged")) == ""
     (repo / "README").write_text("x")

@@ -38,14 +38,15 @@ def version() -> str:
         return "0"
 
 
-_STAMPED = re.compile(r"v\d[\w.]*(?:-\d+-g([0-9a-f]{4,40}))?")
+# pointe/BUILD in an archive: `git describe` (absent when no release tag is behind the commit), then the commit itself
+_STAMPED = re.compile(r"(?:v\d[\w.]*?(?:-\d+-g([0-9a-f]{4,40}))?)?\s*([0-9a-f]{4,40})?")
 _BUILD: list = []  # this copy's build, once: it cannot change under a running process
 
 
 def build(root: Path | None = None) -> str:
     """Which build this copy is, beside its version: "" for a tagged release, "+g<commit>" for any other commit,
     "+dev" when that cannot be told (no history and no stamp). The version alone is the same for a release, main and a
-    branch. A release archive carries `git describe` in pointe/BUILD (export-subst); a checkout asks git."""
+    branch. An archive carries `git describe` and the commit in pointe/BUILD (export-subst); a checkout asks git."""
     if root is None and _BUILD:
         return _BUILD[0]
     where = Path(root) if root is not None else Path(__file__).resolve().parents[1]
@@ -55,7 +56,12 @@ def build(root: Path | None = None) -> str:
         stamped = ""
     if stamped and not stamped.startswith("$Format"):
         found = _STAMPED.fullmatch(stamped)
-        said = "+dev" if not found else f"+g{found.group(1)[:7]}" if found.group(1) else ""
+        if not found:
+            said = "+dev"
+        elif stamped.startswith("v"):  # described by a release tag: exactly the tag is the release itself
+            said = f"+g{found.group(1)[:7]}" if found.group(1) else ""
+        else:
+            said = f"+g{found.group(2)[:7]}"
     elif (where / ".git").exists():  # a file in a worktree, a folder in a clone
         said = _from_git(where)
     else:

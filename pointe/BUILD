@@ -1,1 +1,1 @@
-$Format:%(describe:tags=true,match=v*)$
+$Format:%(describe:tags=true,match=v*) %h$
