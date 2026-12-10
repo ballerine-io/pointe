@@ -433,7 +433,7 @@ def key_cli(keys, monkeypatch, on_a_mac):
     monkeypatch.setattr(keys_cli, "save", lambda item, secret: seen["saved"].append((item, secret)))  # None: saved
     monkeypatch.setattr(keys_cli, "running", lambda: True)
 
-    def restart():
+    def restart(during_call=False):
         seen["restarted"] += 1
         return True
     monkeypatch.setattr(keys_cli, "restart", restart)
