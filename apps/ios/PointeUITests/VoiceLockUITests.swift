@@ -54,7 +54,7 @@ final class VoiceLockUITests: XCTestCase {
             XCTAssertFalse(app.buttons["voiceLevel-\(level)"].isEnabled, "\(level) needs a voiceprint")
         }
         XCTAssertEqual(help(), "Any voice works, as before.")
-        XCTAssertEqual(any("voiceLockNeedsVoice").label, "Enrol your voice to use the other levels.", "why the others are off")
+        XCTAssertEqual(any("voiceLockNeedsVoice").label, "Teach Pointe your voice to use the other levels.", "why the others are off")
         XCTAssertFalse(any("voiceIgnored").exists, "nothing ignored, no counter")
         shot("voice-lock-new")
     }
@@ -74,7 +74,7 @@ final class VoiceLockUITests: XCTestCase {
     func testEnrolledLevelsIgnoredAndUnsure() throws {
         launch("voiceLockEnrolled")
         XCTAssertTrue(any("voiceUnsure").waitForExistence(timeout: 15), "three unsure yeses beside the request card")
-        XCTAssertEqual(any("voiceUnsure").label, "Tap to approve, or re-enrol.")
+        XCTAssertEqual(any("voiceUnsure").label, "Tap to approve, or teach it again.")
 
         let ignored = app.buttons["voiceIgnored"]
         XCTAssertEqual(ignored.label, "2 ignored (not your voice)")
@@ -88,7 +88,7 @@ final class VoiceLockUITests: XCTestCase {
         app.navigationBars["Ignored"].buttons["Done"].tap()
 
         openSheet()
-        XCTAssertTrue(text("Enrolled on: iPhone · AirPods Pro").exists)
+        XCTAssertTrue(text("Learned on: iPhone · AirPods Pro").exists)
         XCTAssertTrue(app.buttons["deleteVoiceprint-iPhone"].exists)
         XCTAssertTrue(app.buttons["Add this device"].exists)
         XCTAssertTrue(app.buttons["Delete my voiceprint"].exists)
