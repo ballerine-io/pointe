@@ -31,6 +31,8 @@ BUILDERS = {"child_env", "_env", "git_env"}  # _env: claude_code's; git_env: chi
 NEEDS_KEYS = {("keys.py", "restart"), ("harnesses/join.py", "main"),
               # `pointe setup <id> --restart`: the same restart as `pointe restart`, from the person's own shell
               ("setups.py", "_restart"),
+              # and, when that restart stopped Pointe and the new setup did not start, voice-daemon ensure on the setup before
+              ("setups.py", "_daemon"),
               # `pointe setup` in the person's own terminal: its environment holds no Keychain key (vendors keeps those in memory), and
               # starts Pointe's own scripts (the daemon reads keys from the environment) and the person's own Codex
               # server, which may sign in with their OPENAI_API_KEY.

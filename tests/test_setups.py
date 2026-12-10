@@ -354,6 +354,8 @@ def test_a_switch_whose_restart_is_refused_puts_the_old_setup_back(state, monkey
     before = json.dumps({"setup": "free", "machine": "desk"}, indent=2) + "\n"
     (state / "config.json").write_text(before)
     monkeypatch.setattr(setups, "_restart", lambda during_call=False: 0 if restarted else 1)
+    monkeypatch.setattr(setups, "_running", lambda: True)  # refused before the stop, or started on the new setup
+    monkeypatch.setattr(setups, "_start", lambda: pytest.fail("Pointe still runs: nothing to start"))
     assert setups.main(["two", "--restart"]) == (0 if restarted else 1)
     now = (state / "config.json").read_text()
     if restarted:
@@ -365,6 +367,7 @@ def test_a_switch_whose_restart_is_refused_puts_the_old_setup_back(state, monkey
 
 def test_a_switch_with_no_config_before_removes_the_new_one_when_refused(state, monkeypatch):
     monkeypatch.setattr(setups, "_restart", lambda during_call=False: 1)
+    monkeypatch.setattr(setups, "_running", lambda: True)
     assert setups.main(["two", "--restart"]) == 1
     assert not (state / "config.json").exists()
 
@@ -384,3 +387,43 @@ def test_a_refused_key_the_setup_needs_is_still_picked_so_its_refusal_is_said(st
     vendors.note_refused("soniox")
     assert vendors.resolve().ears == "soniox"
 
+
+
+@pytest.mark.parametrize("restart_code, restarted_old, said", [
+    (1, True, "Pointe stopped and the new setup did not start, so Pointe started again on the setup before"),
+    (1, False, "Pointe is not running"),
+    (0, True, "Pointe stopped and the new setup did not start, so Pointe started again on the setup before"),
+], ids=["stopped-then-failed", "nothing-starts", "exit-0-but-not-started"])
+def test_a_switch_that_stopped_pointe_and_failed_says_what_runs(state, monkeypatch, capsys, restart_code, restarted_old, said):
+    """pointe restart stops Pointe, then starts it on the new setup: a failure after the stop restored config.json but
+    nothing ran, while the line said "Pointe keeps running as it was". And voice-daemon's "not started" exits 0, which
+    read as "Pointe runs on <setup> now"."""
+    before = json.dumps({"setup": "free"}, indent=2) + "\n"
+    (state / "config.json").write_text(before)
+    running = [True]
+
+    def restart(during_call=False):
+        running[0] = False  # stopped; the new setup did not come up
+        return restart_code
+
+    def start():
+        assert (state / "config.json").read_text() == before, "the setup before is back first"
+        running[0] = restarted_old
+        return restarted_old
+
+    monkeypatch.setattr(setups, "_restart", restart)
+    monkeypatch.setattr(setups, "_running", lambda: running[0], raising=False)
+    monkeypatch.setattr(setups, "_start", start, raising=False)
+    assert setups.main(["two", "--restart"]) == 1
+    out = capsys.readouterr().out
+    assert said in out and "keeps running as it was" not in out and "runs on Two keys now" not in out
+    assert (state / "config.json").read_text() == before
+
+
+def test_a_switch_refused_before_the_stop_keeps_pointe_running_as_it_was(state, monkeypatch, capsys):
+    (state / "config.json").write_text(json.dumps({"setup": "free"}))
+    monkeypatch.setattr(setups, "_restart", lambda during_call=False: 1)  # a live call, or the new setup's key is refused
+    monkeypatch.setattr(setups, "_running", lambda: True, raising=False)
+    monkeypatch.setattr(setups, "_start", lambda: pytest.fail("Pointe still runs: nothing to start"), raising=False)
+    assert setups.main(["two", "--restart"]) == 1
+    assert "Not switched: Pointe keeps running as it was" in capsys.readouterr().out
