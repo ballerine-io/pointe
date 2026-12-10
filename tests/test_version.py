@@ -112,6 +112,28 @@ def test_a_release_archive_says_its_own_build_not_dev(tmp_path):
     assert skew.build(_archive(repo, tmp_path / "after")) == f"+g{sha}"
 
 
+
+def test_the_archive_stamp_carries_whole_commit_ids(tmp_path):
+    """`%h` and describe's `-g<abbrev>` grow with the clone's object count, so one tag archived from two clones gave two
+    different tarballs, and a release's assets must never change. The stamp holds 40-hex ids; skew.build cuts to 7."""
+    repo = tmp_path / "repo"
+    (repo / "pointe").mkdir(parents=True)
+    shutil.copy(ROOT / ".gitattributes", repo / ".gitattributes")
+    shutil.copy(ROOT / "pointe" / "BUILD", repo / "pointe" / "BUILD")
+    subprocess.run([*GIT, "init", "-q", str(repo)], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", "one"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "tag", "v9.9.9"], check=True)
+    (repo / "README").write_text("x")
+    subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", "two"], check=True)
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+    archived = _archive(repo, tmp_path / "after")
+    stamp = (archived / "pointe" / "BUILD").read_text().strip()
+    assert stamp == f"v9.9.9-1-g{head} {head}", stamp
+    assert skew.build(archived) == f"+g{head[:7]}"
+
 def test_pointe_version_says_the_build_beside_the_version(tmp_path):
     manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
     for word in ("version", "--version", "-V"):
