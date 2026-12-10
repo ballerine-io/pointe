@@ -183,6 +183,31 @@ def test_doctor_says_the_build_that_runs(tmp_path, monkeypatch):
     assert f"  running: {copy.resolve()}, build +gabcdef1" in doctor.install_lines()
 
 
+
+def test_doctor_names_the_build_the_process_runs_not_the_files_on_disk(tmp_path, monkeypatch):
+    """After a git pull with no restart the folder holds a newer commit than the running Pointe: the doctor said the
+    files' build as the one running."""
+    import doctor
+
+    copy = tmp_path / "copy"
+    (copy / "pointe").mkdir(parents=True)
+    (copy / "pointe" / "BUILD").write_text("v0.12.6-3-gabcdef1\n")
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "daemon.pid").write_text(str(os.getpid()))
+    (state / "daemon.root").write_text(str(copy))
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(state))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("POINTE_HOME", str(tmp_path / "no-pointe-home"))
+    monkeypatch.setattr(doctor, "state_dir", lambda: state)
+    monkeypatch.setattr(doctor, "running_status", lambda: {"version": "0.12.6", "build": "+g1111111"})
+    lines = doctor.install_lines()
+    assert f"  running: {copy.resolve()}, build +g1111111" in lines, lines
+    assert any("+gabcdef1" in line and "pointe restart" in line for line in lines), lines
+    monkeypatch.setattr(doctor, "running_status", lambda: {"version": "0.12.6", "build": "+gabcdef1"})
+    lines = doctor.install_lines()
+    assert f"  running: {copy.resolve()}, build +gabcdef1" in lines and not any("pointe restart" in x for x in lines)
+
 def test_footprint_names_this_copy_and_its_build(box):
     import footprint
 
