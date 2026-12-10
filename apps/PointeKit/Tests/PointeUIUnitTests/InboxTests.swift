@@ -364,17 +364,22 @@ final class InboxMenuKeyTests: XCTestCase {
     }
 
     /// Reply or Hear it from the menu: a session switch that failed was swallowed and the call dialled anyway, on the session
-    /// that was in focus before. The failure is said, and nothing is dialled. (MacSession reads paired machines from the
-    /// Keychain: this test runs in CI only.)
-    @MainActor func testTheMenusReplySaysAFailedSwitch() async throws {
-        try XCTSkipIf(ProcessInfo.processInfo.environment["CI"] == nil, "reads the Keychain: CI only")
-        let session = MacSession(daemon: LocalDaemon(endpoint: { nil }))
-        let item = InboxItem(id: "r1", trust: .reported, kind: "done", session: "billing", label: "billing", state: "Replied",
-                             detail: "finished", note: nil, actions: [.reply], requestId: nil, attentionId: "a1", digest: nil)
-        let said = await session.talk(about: item)
-        XCTAssertEqual(said, InboxMenu.notSwitched("billing"))
-        XCTAssertEqual(session.phase, .off, "nothing dialled")
-        XCTAssertEqual(session.inboxProblemLine, said)
+    /// that was in focus before. The failure is said, in the Mac's words when it gave some, and nothing is dialled.
+    func testTheMenusReplySaysAFailedSwitch() async {
+        var dialled = 0
+        let refused = await InboxMenu.talk(session: "billing", switchTo: { _ in throw API.Failure.status(404, "No session named billing.") },
+                                           dial: { dialled += 1 })
+        XCTAssertEqual(refused, "Not switched to billing: No session named billing. Nothing was dialled.")
+        let silent = await InboxMenu.talk(session: "billing", switchTo: { _ in throw URLError(.timedOut) }, dial: { dialled += 1 })
+        XCTAssertEqual(silent, InboxMenu.notSwitched("billing"))
+        XCTAssertEqual(dialled, 0, "nothing dialled")
+        var switched: [String] = []
+        let placed = await InboxMenu.talk(session: "billing", switchTo: { switched.append($0) }, dial: { dialled += 1 })
+        let asked = await InboxMenu.talk(session: "", switchTo: { switched.append($0) }, dial: { dialled += 1 })
+        XCTAssertNil(placed)
+        XCTAssertNil(asked, "an agent's question has no session")
+        XCTAssertEqual(switched, ["billing"])
+        XCTAssertEqual(dialled, 2)
     }
 }
 #endif

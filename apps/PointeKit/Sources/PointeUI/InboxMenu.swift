@@ -115,15 +115,10 @@ extension MacSession {
     @discardableResult
     public func talk(about item: InboxItem) async -> String? {
         guard item.trust == .reported, !isDemo else { return nil }
-        if !item.session.isEmpty {  // an agent's question has none
-            do { try await call.api.switchTo(item.session) } catch {
-                let detail: String? = if case API.Failure.status(_, let said) = error, !said.isEmpty { said } else { nil }
-                inboxProblem = InboxProblem(text: InboxMenu.notSwitched(item.session, detail), item: item.id)
-                return inboxProblem?.text
-            }
-        }
-        await connect()
-        return nil
+        let api = call.api
+        let said = await InboxMenu.talk(session: item.session, switchTo: { try await api.switchTo($0) }, dial: { await self.connect() })
+        if let said { inboxProblem = InboxProblem(text: said, item: item.id) }
+        return said
     }
 }
 
@@ -218,6 +213,19 @@ public struct InboxMenu: View {
                 .keyboardShortcut(keys ? Self.key(action) : nil)
         }
         if !answers && item.trust == .held { Button(InboxCopy.openToAnswer) { open(nil) } }
+    }
+
+    /// Reply or Hear it: the session in focus (an agent's question has none), then the call. A switch the Mac did not make
+    /// dials nothing and returns why.
+    static func talk(session: String, switchTo: (String) async throws -> Void, dial: () async -> Void) async -> String? {
+        if !session.isEmpty {
+            do { try await switchTo(session) } catch {
+                let detail: String? = if case API.Failure.status(_, let said) = error, !said.isEmpty { said } else { nil }
+                return notSwitched(session, detail)
+            }
+        }
+        await dial()
+        return nil
     }
 
     /// Reply or Hear it, when the Mac did not put the session in focus.
