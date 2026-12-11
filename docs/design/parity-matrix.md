@@ -460,4 +460,5 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `vendors.py:_local_ears` | path | `local-mode` | local ears are faster-whisper instead of MLX Whisper |
 | `vendors.py:_stored` | path | `keys.status` | only Pointe's own key names are read: the pre-release names are a Mac Keychain history |
 | `vendors.py:from_store` | path | `keys.status` | keys are read from the Secret Service (secret-tool), not the Keychain |
+| `vendors.py:missing_key_help` | path | `keys.status` | the no-key line says pointe key puts the key in the login keyring, or with --file in the key file, not a Keychain item |
 | `vendors.py:store_name` | path | `keys.status` | a key the login keyring will not give is said as the login keyring's, not the Keychain's |

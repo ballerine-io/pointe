@@ -689,6 +689,8 @@ LINUX_BRANCHES: dict[str, Branch] = {
                                  "lingering), not a launch agent; with no systemd user session it says so"),
     "node_service.py:remove": B("path", "the node service's systemd user unit is disabled and its file removed"),
     "node_service.py:status": B("path", "the node service's state is systemd's: running or not"),
+    "vendors.py:missing_key_help": B("path", "the no-key line says pointe key puts the key in the login keyring, or with "
+                                     "--file in the key file, not a Keychain item", "keys.status"),
     "keys.py:on_a_mac": B("path", "`pointe key` asks in the terminal with hidden typing and saves the key in the login "
                           "keyring (Secret Service), not the Keychain", "keys.status"),
     "agents.py:_ask_secret": B("path", "`pointe agent add` asks for the agent's credential in the terminal with hidden typing, "
