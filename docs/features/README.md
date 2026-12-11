@@ -98,7 +98,8 @@ opened from elsewhere (over the private network) shows them without the switch.
 - **Turning people off** signs out every person already invited, as `pointe people remove` does (their links close and
   their keys are deleted), and ends an invite code that is out, so it cannot add anybody later. Turning it on again
   brings nobody back: invite each again. Your own linked machines stay linked and listed under People whatever the
-  switch says; with no person invited, the warning about people and their settings go.
+  switch says; with no person invited, the warning about people and their settings go. On a machine where People was
+  already off before this version, the people invited then stay until removed, or until the switch goes on and off.
 - Linking another machine of your own (`pointe people invite <name> --mine`) is never refused.
 
 The rule and its tests: `pointe/labs.py`, `tests/test_labs.py`, `tests/test_labs_page.py`; the apps: `Labs.swift`,

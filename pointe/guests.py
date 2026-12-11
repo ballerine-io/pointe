@@ -587,7 +587,10 @@ class HostSide:
         # goodbye then holds up only its own removal, never another's nor the switch.
         removals = [self._spawn(self.remove(name)) for name in names]
         if removals:
-            await asyncio.wait(removals, timeout=PEOPLE_OFF_WAIT_SECS)
+            done, _ = await asyncio.wait(removals, timeout=PEOPLE_OFF_WAIT_SECS)
+            for task in done:  # a key that could not be deleted fails the switch, as one removal fails its route
+                if task.exception() is not None:
+                    raise task.exception()
 
     def invite_status(self) -> dict | None:
         status = self.invites.status()
