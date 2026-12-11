@@ -1,11 +1,8 @@
 # Conversation flow: short answers, and the user's turn is the user's
 
-Feedback from live use: "The voice agent should be more concise unless asked to elaborate, and keep the turns more
-strictly. A lot of the time he asks me a question, I start answering, and then he gets some other update and interferes,
-which breaks the flow of the conversation. The conversation experience is critical: it must be pleasant and human-like
-to talk with."
+Problem: the voice answered too long and talked over the user's answer.
 
-This document measures both complaints on real calls, finds each cause in the code, sets the rules a good human
+This document measures both problems on real calls, finds each cause in the code, sets the rules a good human
 assistant on a call follows, and lists what shipped. `turn-taking.md` covers the other half (when the user's turn ends);
 this one covers when Pointe may speak and how much.
 
