@@ -754,3 +754,26 @@ def test_the_view_lists_the_watches_as_watching_and_keeps_armed_for_older_apps(s
 
 def test_no_line_of_pointes_names_a_section_called_armed():
     assert not [k for k, line in handoffs.WORDS.items() if "Armed" in line or " armed" in line.lower()]
+
+
+def test_a_proposal_whose_session_left_goes_after_a_minute(store, clock):
+    """It stayed on the screen for hours, with a Watch it that could only be refused."""
+    store.propose(billing(), by="voice")
+    assert store.tick([], live_ids={"s-billing"}) == [] and len(store.view()["proposals"]) == 1
+    store.tick([], live_ids=set())
+    clock.at += 50
+    store.tick([], live_ids=set())
+    assert len(store.view()["proposals"]) == 1  # a rescan can bring it back
+    store.tick([], live_ids={"s-billing"})  # it did: the minute starts again
+    clock.at += 20
+    store.tick([], live_ids=set())
+    clock.at += 61
+    assert store.tick([], live_ids=set()) == []  # nothing was watched, so nothing is told
+    assert store.view()["proposals"] == [] and store.codes() == {}
+    assert Handoffs(store.path.parent, clock=clock).view()["proposals"] == []  # nor after a restart
+
+
+def test_confirming_one_whose_session_left_says_so(store):
+    asked = store.propose(billing(), by="voice")
+    got = store.confirm(asked.id, store.codes()[asked.id], "page", None)
+    assert got.kind == "refused" and got.say == '"billing" has left, so there is nothing to watch.'

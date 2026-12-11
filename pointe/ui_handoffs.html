@@ -247,7 +247,8 @@
     hoBusy.delete(p.id);
     hoNote = r.ok ? null : {id: p.id, text: hoWhy(r)};
     if (r.ok && yes && r.data.say) sayProblem(r.data.say, 8, true);
-    hoFetch();
+    await hoFetch();
+    if (!r.ok && !(hoData.proposals || []).some(x => x.id === p.id)) sayProblem(hoWhy(r), 8, true);  // its card went: said above
   }
 
   // A working session's row: watched, "· Watching" and Stop watching; otherwise Tell me when done, which watches it.

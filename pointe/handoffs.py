@@ -81,6 +81,7 @@ WORDS = {
     "confirm_cli": "Asked. Confirm it on Pointe's page.",
     "too_many": "Six watch requests came from a command line in the last hour. Ask on a screen or by voice instead.",
     "not_armed": "I am not watching {n}.",
+    "gone": "{n} has left, so there is nothing to watch.",
     "done": "{n} finished.",
     "failed": "{n} stopped with an error.",
     "stuck_permission": "{n} is stuck: it has waited for your approval for {m} minutes.",
@@ -411,7 +412,7 @@ class Handoffs:
         self._codes.pop(proposal_id, None)
         if src is None:
             self._save()
-            return Result("refused", words("not_armed", p["name"]), why="gone")
+            return Result("refused", words("gone", p["name"]), why="gone")
         return self.arm(src, where, why_not)
 
     def drop(self, proposal_id: str) -> bool:
@@ -477,7 +478,7 @@ class Handoffs:
         now = self.clock()
         by_id = {s.id: s for s in sources}
         out = []
-        moved = False
+        moved, dropped = False, self._drop_left(live_ids, now)
         for h in self.armed():
             if now >= h["expires_at"]:
                 out.append(self._outcome(h, "expired", "expired", now, sink=False))
@@ -514,7 +515,7 @@ class Handoffs:
                 for sid in gone:
                     self.owner_names.pop(sid, None)
                 self._save()
-        if out or self._prune(now) or (moved and now - self._seen_saved >= 60.0):
+        if out or dropped or self._prune(now) or (moved and now - self._seen_saved >= 60.0):
             self._seen_saved = now
             self._save()
         return out
@@ -623,6 +624,20 @@ class Handoffs:
                 "changed_outside": self.changed_outside}
 
     # ---------- the file ----------
+
+    def _drop_left(self, live_ids: set[str] | None, now: float) -> bool:
+        """A proposal whose session left goes too, after the same minute: its Watch it could only be refused."""
+        gone = []
+        for p in self.proposals if live_ids is not None else []:
+            if p["source"] in live_ids:
+                self._missing.pop(p["id"], None)
+            elif now - self._missing.setdefault(p["id"], now) >= LEFT_SECS:
+                gone.append(p)
+        for p in gone:
+            self.proposals.remove(p)
+            self._codes.pop(p["id"], None)
+            self._missing.pop(p["id"], None)
+        return bool(gone)
 
     def _prune(self, now: float) -> bool:
         before = (len(self.proposals), len(self.outcomes), len(self.handoffs), len(self.asks))
