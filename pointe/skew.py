@@ -46,7 +46,8 @@ _BUILD: list = []  # this copy's build, once: it cannot change under a running p
 def build(root: Path | None = None) -> str:
     """Which build this copy is, beside its version: "" for a tagged release, "+g<commit>" for any other commit,
     "+dev" when that cannot be told (no history and no stamp). The version alone is the same for a release, main and a
-    branch. An archive carries `git describe` and the commit in pointe/BUILD (export-subst); a checkout asks git."""
+    branch. An archive carries `git describe` and the commit in pointe/BUILD (export-subst); a checkout asks git; a
+    copy Claude Code made from a git marketplace has neither, and its install record names the commit."""
     if root is None and _BUILD:
         return _BUILD[0]
     where = Path(root) if root is not None else Path(__file__).resolve().parents[1]
@@ -65,10 +66,29 @@ def build(root: Path | None = None) -> str:
     elif (where / ".git").exists():  # a file in a worktree, a folder in a clone
         said = _from_git(where)
     else:
-        said = "+dev"
+        said = _from_claude_code(where)
     if root is None:
         _BUILD.append(said)
     return said
+
+
+def _from_claude_code(where: Path) -> str:
+    """The commit Claude Code recorded for this copy: a plugin installed from a git marketplace is copied to
+    `<plugins root>/cache/<marketplace>/<plugin>/<version>`, with no .git and an unexpanded stamp, and the root's
+    installed_plugins.json lists each install's installPath with the gitCommitSha it was copied from. That field is
+    not in Claude Code's documented schema, so any other shape, or two commits for this one path, says "+dev"."""
+    try:
+        where = where.resolve()
+        if where.parents[2].name != "cache":
+            return "+dev"
+        record = json.loads((where.parents[3] / "installed_plugins.json").read_text())
+        found = {entry.get("gitCommitSha") for installs in record["plugins"].values() for entry in installs
+                 if isinstance(entry, dict) and isinstance(entry.get("installPath"), str)
+                 and Path(entry["installPath"]).resolve() == where}
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return "+dev"
+    sha = found.pop() if len(found) == 1 else None
+    return f"+g{sha[:7]}" if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) else "+dev"
 
 
 def _from_git(where: Path) -> str:

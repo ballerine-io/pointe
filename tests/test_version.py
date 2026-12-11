@@ -214,13 +214,42 @@ def test_footprint_names_this_copy_and_its_build(box):
     assert footprint.report()[-1] == f"This copy: Pointe {skew.version()}{skew.build()}, in {ROOT}"
 
 
-def test_a_test_release_says_it_is_the_release_it_stands_for(tmp_path):
-    """tools/release_tarball.py worktree(): this tree as a release of `version` would hold it, so its pointe/BUILD is
-    stamped as `git archive` stamps the release's tag, and `pointe version` there says the version alone."""
+def _test_release_stamp(repo: Path, tmp_path: Path, name: str) -> str:
     sys.path.insert(0, str(ROOT / "tools"))
     import release_tarball
 
-    archive = release_tarball.worktree(tmp_path / "rel", "9.9.1")
+    archive = release_tarball.worktree(tmp_path / name, "9.9.1", root=repo)
     with tarfile.open(archive) as t:
-        t.extractall(tmp_path / "x", filter="data")
-    assert skew.build(tmp_path / "x" / "pointe-9.9.1") == ""
+        return t.extractfile("pointe-9.9.1/pointe/BUILD").read().decode()
+
+
+def test_a_test_release_is_stamped_as_git_archive_stamps_its_commit(tmp_path):
+    """tools/release_tarball.py worktree(): pointe/BUILD as `git archive` of the commit writes it (export-subst), never
+    the version it was asked for. A test build of an untagged commit said "v9.9.1" and read as that release."""
+    repo = tmp_path / "repo"
+    (repo / "pointe").mkdir(parents=True)
+    (repo / ".claude-plugin").mkdir()
+    shutil.copy(ROOT / ".gitattributes", repo / ".gitattributes")
+    shutil.copy(ROOT / "pointe" / "BUILD", repo / "pointe" / "BUILD")
+    (repo / ".claude-plugin" / "plugin.json").write_text('{"name": "pointe", "version": "9.9.0"}')
+    subprocess.run([*GIT, "init", "-q", str(repo)], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", "one"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "tag", "v9.9.0"], check=True)
+    (repo / "README").write_text("x")
+    subprocess.run([*GIT, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(repo), "commit", "-q", "-m", "two"], check=True)
+    sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+
+    untagged = _test_release_stamp(repo, tmp_path, "untagged")
+    assert untagged == (_archive(repo, tmp_path / "a1") / "pointe" / "BUILD").read_text()
+    assert untagged.strip() == f"v9.9.0-1-g{sha} {sha}"
+    (tmp_path / "x1").mkdir()
+    (tmp_path / "x1" / "pointe").mkdir()
+    (tmp_path / "x1" / "pointe" / "BUILD").write_text(untagged)
+    assert skew.build(tmp_path / "x1") == f"+g{sha[:7]}", "a test build of an untagged commit names its commit"
+
+    subprocess.run([*GIT, "-C", str(repo), "tag", "v9.9.1"], check=True)
+    tagged = _test_release_stamp(repo, tmp_path, "tagged")
+    assert tagged == (_archive(repo, tmp_path / "a2") / "pointe" / "BUILD").read_text()
+    assert tagged.strip() == f"v9.9.1 {sha}"

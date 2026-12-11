@@ -57,29 +57,34 @@ def build(tag: str, out: Path) -> Path:
     return archive
 
 
-def worktree(out: Path, version: str) -> Path:
+def worktree(out: Path, version: str, root: Path = ROOT) -> Path:
     """The working tree as a release of `version` would hold it (tracked and new files, less export-ignore), with that
-    version in its manifest and its tag in pointe/BUILD: a test release, never published."""
-    listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    version in its manifest: a test release, never published. Its pointe/BUILD is what `git archive` of HEAD stamps
+    (export-subst), so a build of an untagged commit names that commit and never reads as the release."""
+    listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                             check=True, capture_output=True).stdout.decode().split("\0")
-    paths = [p for p in listed if p and (ROOT / p).is_file()]
-    attrs = subprocess.run(["git", "-C", str(ROOT), "check-attr", "-z", "--stdin", "export-ignore"], input="\0".join(paths).encode(),
+    paths = [p for p in listed if p and (root / p).is_file()]
+    attrs = subprocess.run(["git", "-C", str(root), "check-attr", "-z", "--stdin", "export-ignore"], input="\0".join(paths).encode(),
                            check=True, capture_output=True).stdout.decode().split("\0")
     ignored = {attrs[i] for i in range(0, len(attrs) - 2, 3) if attrs[i + 2] == "set"}
+    stamped = subprocess.run(["git", "-C", str(root), "archive", "--format=tar", "HEAD", "pointe/BUILD"], check=True,
+                             capture_output=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(stamped)) as t:
+        build_stamp = t.extractfile("pointe/BUILD").read()
     out.mkdir(parents=True, exist_ok=True)
     archive = out / name(version)
     with tarfile.open(archive, "w:gz") as tar:
         for path in paths:
             if path in ignored:
                 continue
-            info = tar.gettarinfo(str(ROOT / path), f"pointe-{version}/{path}")
+            info = tar.gettarinfo(str(root / path), f"pointe-{version}/{path}")
             if path in (".claude-plugin/plugin.json", "pointe/BUILD"):
-                data = (f"v{version}\n" if path == "pointe/BUILD" else  # as `git archive` stamps the release's tag
-                        re.sub(r'"version": *"[^"]*"', f'"version": "{version}"', (ROOT / path).read_text())).encode()
+                data = build_stamp if path == "pointe/BUILD" else re.sub(
+                    r'"version": *"[^"]*"', f'"version": "{version}"', (root / path).read_text()).encode()
                 info.size = len(data)
                 tar.addfile(info, io.BytesIO(data))
             else:
-                with open(ROOT / path, "rb") as f:
+                with open(root / path, "rb") as f:
                     tar.addfile(info, f)
     write_sum(archive)
     return archive

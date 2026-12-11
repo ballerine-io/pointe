@@ -425,6 +425,12 @@ async def devtools_port(profile: Path, proc: subprocess.Popen, timeout: float = 
     raise RuntimeError(f"Chrome did not listen within {timeout:.0f} s")
 
 
+# What DevTools answers a probe sent while the page's document is replaced. /voice?key= loads twice: a 303 to the page's
+# own host, then a page that moves itself to /voice to take the key out of the address (guards.LocalAuth). A probe sent
+# as that second load replaces the document gets one of these; the page is still loading, not gone.
+REPLACED = ("Inspected target navigated or closed", "Cannot find context with specified id", "Execution context was destroyed")
+
+
 class Chrome:
     """Headless Chrome over the DevTools protocol: `cdp` for commands, `on` for events."""
 
@@ -476,7 +482,13 @@ class Chrome:
     async def wait_for_page(self) -> None:
         # `status` is a `let` in the page: not window.status (the status-bar string). The list is drawn by the first poll.
         for _ in range(80):
-            if await self.eval("typeof poll === 'function' && document.getElementById('list').children.length > 0"):
+            try:
+                ready = await self.eval("typeof poll === 'function' && document.getElementById('list').children.length > 0")
+            except RuntimeError as e:
+                if not any(said in str(e) for said in REPLACED):
+                    raise
+                ready = False
+            if ready:
                 return
             await asyncio.sleep(0.25)
         raise RuntimeError("the page did not get its first status")

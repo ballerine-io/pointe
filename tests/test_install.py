@@ -10,6 +10,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 import time
 from pathlib import Path
 
@@ -19,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
 sys.path.insert(0, str(ROOT / "tools"))
 import release_tarball  # noqa: E402
+import skew  # noqa: E402
 import terminal_setup  # noqa: E402
 import uninstall  # noqa: E402
 
@@ -34,6 +37,14 @@ def releases(tmp_path_factory):
     """Two test releases, 9.9.1 and 9.9.2, each with the .sha256 a GitHub Release carries."""
     out = tmp_path_factory.mktemp("releases")
     return {v: release_tarball.worktree(out, v) for v in ("9.9.1", "9.9.2")}
+
+
+def said(releases, version: str) -> str:
+    """What `pointe version` prints in that test release: its version and the build its pointe/BUILD names, the commit
+    it was made from (release_tarball.worktree stamps it as `git archive` does)."""
+    with tarfile.open(releases[version]) as t, tempfile.TemporaryDirectory() as unpacked:
+        t.extract(f"pointe-{version}/pointe/BUILD", unpacked, filter="data")
+        return f"Pointe {version}{skew.build(Path(unpacked) / f'pointe-{version}')}\n"
 
 
 def uv_dir(*args: str) -> str:
@@ -80,7 +91,7 @@ def test_the_installer_installs_a_checked_release_end_to_end(mac, releases):
     assert (root / ".pointe-install").read_text().startswith("standalone 9.9.1 sha256 ")
     assert (root / ".venv").is_dir() and not (root / "bench").exists()  # the release leaves out what a person never runs
     assert f"exec {root.resolve() / 'bin' / 'pointe'}" in mac.link.read_text()
-    assert mac.sh(mac.link, "version").stdout == "Pointe 9.9.1\n"
+    assert mac.sh(mac.link, "version").stdout == said(releases, "9.9.1")
     assert "SHA-256 matches" in got.stdout and "Next: ~/.local/bin/pointe setup" in got.stdout
     listed = mac.sh(root / "bin" / "pointe-installs", "list").stdout.split("\t")
     assert listed[:2] == ["standalone", "9.9.1"]
@@ -269,7 +280,7 @@ def test_on_linux_a_node_skips_the_voice_packages_and_says_how_to_join(linux, re
     assert (root / ".pointe-install").exists() and not (root / ".venv").exists()
     assert "skip      the voice packages" in got.stdout and "pointe hub invite" in got.stdout
     assert "node join" in got.stdout and "pointe setup" not in got.stdout
-    assert linux.sh(linux.link, "version").stdout == "Pointe 9.9.1\n"
+    assert linux.sh(linux.link, "version").stdout == said(releases, "9.9.1")
 
 
 def test_on_linux_with_no_terminal_to_ask_on_nothing_changes(linux, releases):
@@ -288,12 +299,12 @@ def test_pointe_update_installs_the_newer_release_checked_and_removes_the_older(
     shutil.copy(releases["9.9.2"].with_name("pointe-9.9.2.tar.gz.sha256"), tmp_path / "pointe-9.9.2.tar.gz.sha256")
     refused = mac.sh(mac.link, "update", "--yes", "--version", "9.9.2", "--url", bad.as_uri())
     assert refused.returncode == 1 and "does not match the SHA-256 published with the release" in refused.stderr
-    assert mac.sh(mac.link, "version").stdout == "Pointe 9.9.1\n"
+    assert mac.sh(mac.link, "version").stdout == said(releases, "9.9.1")
 
     got = mac.sh(mac.link, "update", "--yes", "--version", "9.9.2", "--url", releases["9.9.2"].as_uri())
     assert got.returncode == 0, got.stdout + got.stderr
     assert "This updates Pointe 9.9.1 to 9.9.2" in got.stdout and "Pointe is updated to 9.9.2." in got.stdout
-    assert mac.sh(mac.link, "version").stdout == "Pointe 9.9.2\n"
+    assert mac.sh(mac.link, "version").stdout == said(releases, "9.9.2")
     assert sorted(p.name for p in mac.pointe_home.iterdir() if not p.name.startswith(".")) == ["9.9.2"]
     assert sorted(p.name for p in (mac.pointe_home / ".venvs").iterdir()) == ["9.9.2"], "its Python went with it"
 
