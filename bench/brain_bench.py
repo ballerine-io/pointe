@@ -1029,7 +1029,7 @@ def report(args) -> None:
     if agreement:
         out += [f"Primary judge {short(JUDGE)}, second judge {short(SECOND_JUDGE)} on a random {SECOND_JUDGE_SHARE:.0%} of distinct replies (n = {agreement[2]}): Spearman {agreement[0]:.2f}, mean absolute difference {agreement[1]:.2f} points.", ""]
     out += ["## Spend", "", "| Phase | USD |", "|---|---|"] + [f"| {k} | ${v:.2f} |" for k, v in sorted(spend.items())] + [f"| total | ${sum(spend.values()):.2f} |", ""]
-    out += ["## Reproduce", "", f"Prompts frozen {frozen['frozen_at']} at commit {frozen['git_head']} with uncommitted changes. SHA-256 prefixes: "
+    out += ["## Reproduce", "", f"Prompts frozen {frozen['frozen_at']} with uncommitted changes. SHA-256 prefixes: "
             + ", ".join(f"{k} {v}" for k, v in frozen["file_sha256"].items()) + ". Cases as scored: bench/brain_cases.py "
             + hashlib.sha256((ROOT / "bench/brain_cases.py").read_bytes()).hexdigest()[:16] + ".", "",
             "`.venv/bin/python bench/brain_bench.py validate`, then `run --role brain`, `run --role reader`, `judge`, `report`. Raw replies are in `bench/results/brain_raw.jsonl`, scores in `brain_judged.jsonl`, the prompts in `brain_prompts.json`.", ""]
