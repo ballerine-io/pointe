@@ -3,7 +3,7 @@ library only, through a running Pointe, as `pointe inbox`.
 
 `pointe watch` asks Pointe to tell you when a session finishes, stops with an error, or gets stuck. It is refused when
 its input is not a terminal (an agent's shell tool has none), and from a terminal it is a proposal: Pointe watches only
-once you confirm it on a screen (the page or the Mac app). `pointe watch stop` is refused without a terminal too, and a
+once you confirm it on Pointe's page. `pointe watch stop` is refused without a terminal too, and a
 watch it takes away leaves an inbox item that says so. All of these are speed bumps against code running as you, not
 proof (SECURITY.md).
 `pointe watch list` (or `pointe watch`) lists what Pointe watches, what waits for a screen, and what it told you.
@@ -84,8 +84,8 @@ def show() -> int:
     if not watches:
         out.append("  No session.")
     if view.get("proposals"):
-        out += ["", "Waiting for you to confirm on a screen (the page or the Mac app)"]
-        out += [f"  {_clean(p.get('said'))}: asked from a command line at {_clock(p.get('at'))}" for p in view["proposals"]]
+        out += ["", "Waiting for you to confirm on Pointe's page"]
+        out += [f"  {_clean(p.get('said'))}: asked {'by voice' if p.get('by') == 'voice' else 'from a command line'} at {_clock(p.get('at'))}" for p in view["proposals"]]
     if view.get("outcomes"):
         out += ["", "Told you"]
         out += [f"  {_clean(o.get('title'))}, {_clock(o.get('at'))}" for o in view["outcomes"]]

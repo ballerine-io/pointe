@@ -79,7 +79,7 @@ on Pointe's page, where the card also shows during a call: "I will watch "billin
 agent's `ask_human` never start a watch; an agent that wants a watch proposes it in its question, and you start it.
 
 A request with only the daemon's token (`pointe watch`, `curl`, an agent's shell tool) only proposes. The proposal shows
-on the page as "A command line asks Pointe to watch docs" with Watch it and No; Watch it sends the proposal's one-time
+on the page as "A command line asks Pointe to watch docs" (one by voice, "A voice on the call") with Watch it and No; Watch it sends the proposal's one-time
 code, which only a screen can read. `pointe watch` is refused outright when its input is not a terminal. At most 6
 proposals an hour from one client (its `x-pointe-client` header) and 20 from all; an ask refused for another reason
 does not count, and neither does a proposal by your own voice. Dismissing a watch's outcome needs a screen or the phone, not the token.
