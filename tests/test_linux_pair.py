@@ -184,22 +184,20 @@ def test_voice_connector_reads_the_command_without_pbpaste_and_shares_the_host_n
     assert (tmp_path / "state" / "twingate-connector.env").stat().st_mode & 0o077 == 0
 
 
-def _connector_with(tmp_path, labelled: bool):
-    """bin/voice-connector beside a fake docker that already has a container named twingate-test-cobra: Pointe's (its
-    label) or another program's. Every docker call is written down."""
+
+def _connector_with(tmp_path, there: str):
+    """bin/voice-connector beside a fake docker that already has a container named twingate-test-cobra (`there`: the
+    line `docker ps --format` gives for it: id, image, Pointe's label). Every docker call is written down."""
     import subprocess
 
     fake = tmp_path / "fakebin"
     fake.mkdir()
     log = tmp_path / "docker.log"
-    ours = "echo 0f1e2d" if labelled else ":"
-    scripts = {"uname": "echo Linux", "hostname": "echo avibox",
+    scripts = {"uname": "echo Linux", "hostname": "echo devbox",
                "docker": f"""printf "%s\\n" "$*" >> {log}
 case "$1 $2" in
-  "ps -aq") case "$*" in
-              *"label=io.ballerine.pointe=voice-connector"*"name=^/twingate-test-cobra$"*) {ours} ;;
-              *"name=^/twingate-test-cobra$"*) echo 9a8b7c ;;
-            esac ;;
+  "ps -a") case "$*" in *"name=^/twingate-test-cobra$"*) echo "{there}" ;; esac ;;
+  "context show") echo default ;;
 esac"""}
     for name, body in scripts.items():
         (fake / name).write_text(f"#!/bin/sh\n{body}\n")
@@ -211,17 +209,21 @@ esac"""}
     return got, log.read_text().splitlines()
 
 
-def test_voice_connector_never_removes_a_container_of_that_name_that_pointe_did_not_start(tmp_path):
+def test_voice_connector_never_removes_a_container_of_that_name_that_is_not_a_connector(tmp_path):
     """It ran `docker rm -f <name>` before each start: a container of another program that had the name the Twingate
-    console chose was removed with it. Only the one with Pointe's label is replaced."""
-    got, calls = _connector_with(tmp_path, labelled=False)
+    console chose was removed with it. Now it is left, and nothing of the connector's is written."""
+    got, calls = _connector_with(tmp_path, "9a8b7c postgres:16 ")
     assert got.returncode != 0 and not [c for c in calls if c.startswith(("rm", "run"))], calls
-    assert "twingate-test-cobra" in got.stderr and "docker rm -f twingate-test-cobra" in got.stderr, got.stderr
+    assert "twingate-test-cobra" in got.stderr and "nothing was changed" in got.stderr, got.stderr
+    assert not list((tmp_path / "state").iterdir()), "no tokens, name or context written for a refused start"
     assert "synthetic" not in got.stdout + got.stderr
 
 
-def test_voice_connector_replaces_its_own_container_by_its_id(tmp_path):
-    got, calls = _connector_with(tmp_path, labelled=True)
+@pytest.mark.parametrize("there", ["0f1e2d twingate/connector:1 voice-connector", "0f1e2d twingate/connector:1 "])
+def test_voice_connector_replaces_its_own_container_and_an_older_unlabelled_one_by_id(tmp_path, there):
+    """Every Pointe up to 0.12.6 started the connector without the label: a run again still replaces it."""
+    got, calls = _connector_with(tmp_path, there)
     assert got.returncode == 0, got.stderr
     assert "rm -f 0f1e2d" in calls and "rm -f twingate-test-cobra" not in calls, calls
     assert [c for c in calls if c.startswith("run")], calls
+    assert (tmp_path / "state" / "twingate-connector.name").read_text() == "twingate-test-cobra\n"
