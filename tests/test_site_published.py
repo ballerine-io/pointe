@@ -47,3 +47,32 @@ def test_no_shell_script_is_published():
                and (p.suffix == ".sh" or p.read_bytes()[:2] == b"#!")]
     assert not scripts, scripts
     assert (ROOT / "tools" / "deploy_site.sh").is_file()
+
+
+def test_an_unknown_address_gets_a_page_not_found():
+    """Pages answers 404 with site/404.html for a path it has no file for, at any depth: its links and styles are
+    absolute, and it loads nothing from another host."""
+    page = (SITE / "404.html").read_text()
+    assert "<title>Page not found</title>" in page and "This page does not exist." in page
+    assert 'href="/pointe/"' in page and 'href="/pointe/docs/"' in page
+    for ref in re.findall(r'\b(?:href|src|srcset)="([^"#]+)"', page):
+        assert ref.startswith("/"), ref
+        target = SITE / ref.lstrip("/")
+        assert (target / "index.html" if ref.endswith("/") else target).is_file(), ref
+
+
+def test_robots_allows_every_page_and_names_the_sitemap():
+    assert (SITE / "robots.txt").read_text() == ("User-agent: *\nAllow: /\n"
+                                                 "Sitemap: https://eng.ballerine.com/sitemap.xml\n")
+
+
+def test_the_sitemap_lists_every_page_and_is_what_the_generator_writes():
+    files = build_docs.build()
+    sitemap = SITE / "sitemap.xml"
+    assert sitemap in files and sitemap.read_bytes() == files[sitemap], "run: uv run --locked python tools/build_docs.py"
+    urls = re.findall(r"<loc>([^<]+)</loc>", sitemap.read_text())
+    assert len(urls) == len(set(urls))
+    host = "https://eng.ballerine.com/"
+    want = {host} | {host + str(p.parent.relative_to(SITE)) + "/" for p in SITE.rglob("index.html") if p.parent != SITE}
+    assert set(urls) == want
+    assert host + "pointe/docs/releases/" in urls and host + "pointe/" in urls

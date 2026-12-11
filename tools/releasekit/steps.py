@@ -677,7 +677,7 @@ def dry_apps_json(ctx: Ctx) -> str:
     return f"dry run: apps.json and the hero would say {line!r}; restored"
 
 
-GENERATED_SITE = ("site/pointe/docs/", "site/pointe/roadmap/", "site/pointe/apps.json", "site/pointe/bench")
+GENERATED_SITE = ("site/pointe/docs/", "site/sitemap.xml", "site/pointe/roadmap/", "site/pointe/apps.json", "site/pointe/bench")
 
 
 NO_SITE_RECORD = "(no record of the site's last production deploy on this clone)"
