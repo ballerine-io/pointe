@@ -53,6 +53,14 @@ def test_on_linux_a_user_unit_runs_the_node_through_the_pointe_command_and_resta
     assert "enable-linger" not in node_service.install(run=Manager(lingers=True), platform="linux")
 
 
+def test_on_linux_a_node_ended_by_a_plain_kill_starts_again(home):
+    """systemd counts SIGTERM as a clean end, so under on-failure alone `kill <pid>` left the machine off the voice until
+    the next login. `systemctl stop` (pointe stop, node leave, a logout) still stops it."""
+    node_service.install(run=Manager(), platform="linux")
+    service = node_service.unit_path().read_text().split("[Service]")[1].split("[Install]")[0]
+    assert "RestartForceExitStatus=SIGTERM" in service.splitlines()
+
+
 def test_with_no_systemd_user_session_it_says_so_and_writes_nothing(home):
     with pytest.raises(RuntimeError, match="no systemd user session"):
         node_service.install(run=Manager(fails={"systemctl --user show-environment"}), platform="linux")
