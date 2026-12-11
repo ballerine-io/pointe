@@ -42,8 +42,7 @@ What Install Pointe does:
   sessions, **Join every Claude Code session** turns this off). Untick the box to leave Claude Code alone; the setup
   window then offers **Add to Claude Code** later. No git and no network: the plugin is the version installed.
 
-The disk image and the app are signed by Ballerine with Developer ID and notarized by Apple: macOS opens them without
-a warning.
+The app and the disk image are signed with Developer ID and notarized by Apple: macOS opens them without a warning.
 `Pointe.dmg` has its SHA-256 beside it on the release page.
 
 **Updates.** The app has no updater of its own; how each install updates is in [Updating](#updating).

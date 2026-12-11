@@ -279,3 +279,16 @@ def test_the_install_page_names_the_image_the_readme_links_and_sends_linux_reade
     assert "releases/latest/download/Pointe.dmg" in (ROOT / "README.md").read_text()
     assert "Download `Pointe.dmg`" in install and "Pointe-<version>.dmg" not in install
     assert "(linux.md)" in (ROOT / "docs" / "install.md").read_text() and "Linux" in install
+
+
+def test_the_mac_app_docs_name_no_signer():
+    """macOS shows the Developer ID's own name (Gatekeeper, `codesign -dv`), so the docs say only what is checkable:
+    Developer ID, and notarized by Apple. They match docs/limits.md."""
+    said = "The app and the disk image are signed with Developer ID and notarized by Apple"
+    for doc in ("mac-app.md", "install.md"):
+        text = " ".join((ROOT / "docs" / doc).read_text().split())
+        assert said in text, doc
+    stale = re.compile(r"signed (?:by|with) Ballerine|Ballerine's Developer ID", re.I)
+    pages = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md"), *(ROOT / "site" / "pointe").rglob("*.html")]
+    found = sorted(str(p.relative_to(ROOT)) for p in pages if stale.search(" ".join(p.read_text().split())))
+    assert not found, found
