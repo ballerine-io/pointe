@@ -15,7 +15,7 @@
 A session is named by its id (what the screens send) or by its registered name, which is unique (sessions.Registry.add):
 never by the name Pointe says it by, which two sessions in one folder can share.
 
-Who may do what (SECURITY.md, "Handoffs"). A request with only the daemon's token (`pointe when`, `curl`, an agent's
+Who may do what (SECURITY.md, "Handoffs"). A request with only the daemon's token (`pointe watch`, `curl`, an agent's
 shell) may read, propose, drop and cancel: none of those makes Pointe watch or send anything. Arming, confirming and
 sending need a screen: the page on this machine (its cookie) or the Mac app (its per-request proof, which LocalAuth
 checked). Both are speed bumps against code running as the user, which can read the page key; the Mac app and the page

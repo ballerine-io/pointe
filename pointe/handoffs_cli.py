@@ -9,8 +9,6 @@ proof (SECURITY.md).
 `pointe watch list` (or `pointe watch`) lists what Pointe watches, what waits for a screen, and what it told you.
 
     pointe watch <session> | watch list | watch stop <session>
-The names before `watch` still work, each saying its new name once: `pointe when <session> [--tell-me]`,
-`pointe handoffs`, `pointe handoffs cancel <session>`.
 """
 
 from __future__ import annotations  # run by macOS's own python3 (3.9): no `X | None` at run time
@@ -48,10 +46,6 @@ def _refused_without_a_terminal(what: str) -> bool:
     print(f"pointe {what} needs a terminal. Type it in a terminal yourself, or use the page, the Mac app or your voice.",
           file=sys.stderr)
     return True
-
-
-def _renamed(old: str, new: str) -> None:
-    print(f"(pointe {old} is now {new}.)", file=sys.stderr)
 
 
 def watch(argv: list[str]) -> int:
@@ -116,19 +110,6 @@ def main(argv: list[str]) -> int:
         if rest[0] == "stop":
             return stop(rest[1:])
         return watch(rest)
-    if what == "when":  # the old names: each still works, and says its new one
-        session = [a for a in rest if a != "--tell-me"]
-        if not session or any(a.startswith("--") for a in session):
-            print(USAGE, file=sys.stderr)
-            return 2
-        _renamed("when", f"pointe watch {' '.join(session)}")
-        return watch(session)
-    if what == "handoffs" and not rest:
-        _renamed("handoffs", "pointe watch list")
-        return show()
-    if what == "handoffs" and rest[0] == "cancel":
-        _renamed("handoffs cancel", f"pointe watch stop {' '.join(rest[1:])}".rstrip())
-        return stop(rest[1:])
     print(USAGE, file=sys.stderr)
     return 2
 

@@ -4,7 +4,7 @@ outcome for each end of its turn: finished, stopped with an error, or stuck. It 
 The rules, each in code with a test (tests/test_handoffs*.py):
 - Only the user arms one. `arm` takes a proof of where the words came from: a live voice turn of the owner ("voice"),
   or a screen ("page", "mac", which pointe/api/handoffs.py checks). A request with only the daemon's token (`pointe
-  when`, `curl`, an agent's shell) can only `propose`: nothing is armed until a screen confirms it with the proposal's
+  watch`, `curl`, an agent's shell) can only `propose`: nothing is armed until a screen confirms it with the proposal's
   one-time code. At most CLI_PER_HOUR proposals an hour. The screen is a speed bump against code running as the user,
   as for memory (SECURITY.md).
 - The ends come from the follower's `turn_end` events (pointe/follow.py). Only `done_candidate` is "finished".
@@ -449,7 +449,7 @@ class Handoffs:
 
     def cancel(self, which: str, screen: bool = True, said: str | None = None) -> Result:
         """By the arm's id or its source's id. Taking a watch away needs no proof, but one not taken on a screen (the
-        daemon's token: `pointe handoffs cancel`, or any program running as the user) leaves an inbox item that says
+        daemon's token: `pointe watch stop`, or any program running as the user) leaves an inbox item that says
         so: a watch never goes quietly."""
         h = next((h for h in self.armed() if which in (h["id"], h["source"])), None)
         if h is None:

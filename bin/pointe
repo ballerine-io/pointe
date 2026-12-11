@@ -20,8 +20,6 @@ usage() {
     status)    echo "pointe status: whether Pointe is running and its address, which build answers, and the sessions on the voice by machine." ;;
     inbox)     echo "pointe inbox [--since HH:MM]: what needs you, which sessions are working, and which finished since a time (the last 8 hours)." ;;
     watch)     echo "pointe watch <session> | watch list | watch stop <session>: Pointe tells you when a session finishes, stops with an error, or gets stuck. From a terminal only, and you confirm a watch on a Pointe screen. list (or no word) shows what Pointe watches, what waits for a screen, and what it told you." ;;
-    when)      echo "pointe when <session>: the old name of pointe watch <session>, and still works." ;;
-    handoffs)  echo "pointe handoffs [cancel <session>]: the old name of pointe watch list (and pointe watch stop <session>), and still works." ;;
     approve)   echo "pointe approve <n>: approve request n of the list pointe inbox showed last, if it has not changed since." ;;
     since)     echo "pointe since: Since you were last here. What you sent and approved, and what your sessions did; with your open loops and what Pointe watches, from its records. It starts at your last call or your last look at a Pointe screen; for another time: pointe inbox --since HH:MM." ;;
     deny)      echo "pointe deny <n>: deny request n of the list pointe inbox showed last, if it has not changed since." ;;
@@ -174,7 +172,7 @@ case "$cmd" in
   apps)    exec "$BIN/pointe-apps" "$@" ;;       # the iPhone and Mac apps, built from source: doctor, mac, ios
   auto-join) exec "$PY" -I "$BIN/../pointe/auto_join.py" "$@" ;;  # standard library only: a pref, set through a running Pointe
   inbox|approve|deny|since) exec "$PY" -I "$BIN/../pointe/inbox_cli.py" "$cmd" "$@" ;;  # standard library only: through a running Pointe
-  watch|when|handoffs) exec "$PY" -I "$BIN/../pointe/handoffs_cli.py" "$cmd" "$@" ;;  # the same; a watch is a proposal until a screen confirms it; when and handoffs are its old names
+  watch)   exec "$PY" -I "$BIN/../pointe/handoffs_cli.py" "$cmd" "$@" ;;  # the same; a watch is a proposal until a screen confirms it
   alias)   exec "$PY" -I "$BIN/../pointe/shell_alias.py" "$@" ;;  # standard library only: one block in the shell's startup file
   join|leave) # another harness: pointe join opencode. A node runs it in its own small environment (no Pipecat).
            STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"

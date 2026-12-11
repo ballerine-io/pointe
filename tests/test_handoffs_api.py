@@ -84,7 +84,7 @@ def test_a_screen_arms_at_once(client, world):
 
 
 def test_the_token_alone_only_proposes(client, world):
-    """An agent's shell runs `pointe when billing --tell-me`, or `curl` with the daemon's token: nothing is armed."""
+    """An agent's shell runs `pointe watch billing`, or `curl` with the daemon's token: nothing is armed."""
     got = token(client).post("/voice/handoffs/tell", json={"session": "billing"})
     assert got.status_code == 200 and got.json()["kind"] == "proposed"
     assert got.json()["say"] == 'A command line asked me to watch "billing". Confirm it on Pointe\'s page.'
