@@ -210,6 +210,7 @@ struct InboxHome: View {
                     HStack(spacing: 10) { buttons(item) }
                     VStack(alignment: .leading, spacing: 10) { buttons(item) }
                 }
+                .modifier(HeldTaps(needed: item.trust == .held))
             }
         }
         .padding(14)

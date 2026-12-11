@@ -31,6 +31,7 @@ struct TapHold: Equatable {
 
 /// The buttons it is on take no tap while they wait (TapHold).
 struct HeldTaps: ViewModifier {
+    var needed = true
     @State private var hold = TapHold()
     @State private var live = false
     @State private var probe = ShownProbe()
@@ -40,7 +41,7 @@ struct HeldTaps: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .disabled(!live)
+            .disabled(needed && !live)
             .background(ShownProbeView(probe: probe).accessibilityHidden(true).allowsHitTesting(false))
             .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place in
                 hold.seen(at: place, now: Date())
