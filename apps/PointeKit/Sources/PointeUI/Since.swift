@@ -77,3 +77,37 @@ extension API {
     }
 }
 
+/// When the Mac menu reads Since you were last here, and what it keeps: read only while the menu is open, never in the
+/// demo, and only for this Mac (a paired machine refuses it). Closing the menu clears it, and a read that left before a
+/// close lands on nothing. A read that failed keeps what was shown, as "Done since" does; an older Mac (404) has none.
+struct SinceMenu {
+    private(set) var block: API.Since?
+    private var open = false
+    private var closes = 0  // names a read: one started before the last close is dropped
+
+    var title: String { block?.title ?? SinceCopy.title }
+    var rows: [String] { block?.rows ?? [] }
+
+    mutating func opened() { open = true }
+
+    mutating func closed() {
+        open = false
+        block = nil
+        closes += 1
+    }
+
+    /// The read to start now, if one is due. Another machine in use clears what this Mac said.
+    mutating func due(demo: Bool, paired: Bool) -> Int? {
+        if paired { block = nil }
+        return open && !demo && !paired ? closes : nil
+    }
+
+    mutating func landed(_ answer: Result<API.Since, Error>, read: Int) {
+        guard read == closes else { return }
+        switch answer {
+        case .success(let since): block = since
+        case .failure(API.Failure.status(404, _)): block = nil
+        case .failure: break
+        }
+    }
+}

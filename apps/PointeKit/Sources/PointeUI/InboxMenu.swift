@@ -48,13 +48,18 @@ extension MacSession {
         guard inboxOpen, !isDemo, Date().timeIntervalSince(inboxFetched) > 5 else { return }
         inboxFetched = Date()
         if let list = try? await call.api.inboxDone(since: inboxSince) { inboxDone = list.done }
-        since = remote == nil ? try? await call.api.since() : nil  // a paired machine refuses it
+        if let read = since.due(demo: isDemo, paired: remote != nil) {
+            let answer: Result<API.Since, Error>
+            do { answer = .success(try await call.api.since()) } catch { answer = .failure(error) }
+            since.landed(answer, read: read)
+        }
         await handoffsTick()
     }
 
     /// The menu opened: "Done since" is read now, and while it stays open.
     public func inboxOpened() {
         inboxOpen = true
+        since.opened()
         inboxFetched = .distantPast
         Task { await inboxTick() }
     }
@@ -66,7 +71,7 @@ extension MacSession {
         inboxFirstLook = false
         InboxLook.store(inboxSince)
         inboxDone = []
-        since = nil
+        since.closed()
         inboxProblem = nil
         inboxFetched = .distantPast
     }
@@ -186,9 +191,10 @@ public struct InboxMenu: View {
         let keyed = inbox.keyed?.id
         if let problem = session.inboxProblemLine { Text(problem) }
         // The page's Since you were last here, as text: its Done and Not mine stay on the page.
-        if let since = session.since, case let rows = since.rows, !rows.isEmpty {
+        let since = session.since
+        if !since.rows.isEmpty {
             Section(since.title) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { Text($0.element) }
+                ForEach(Array(since.rows.enumerated()), id: \.offset) { Text($0.element) }
             }
         }
         Section(InboxCopy.needsYou) {

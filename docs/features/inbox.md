@@ -129,7 +129,8 @@ first one, so a hand meant for the card before it does not approve a request nob
   menu until the menu closes or the item leaves. A Dismiss the Mac refused keeps the item, and says why.
 - "Done since" and Since you were last here are read when the menu opens, and every few seconds while it is open;
   never with the menu closed. Since you were last here shows only when it has something, and only for this Mac: a
-  paired machine does not serve it. When it comes or goes, the list below it moves, so Approve waits again.
+  paired machine does not serve it. A read that fails keeps what it showed. A line too long for the menu is cut, as an
+  agent's line is. When it comes or goes, the list below it moves, so Approve waits again.
 
 ## On the command line
 

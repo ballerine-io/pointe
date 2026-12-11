@@ -65,8 +65,8 @@ public final class MacSession: CallShell {
     var watchesCanceled: Set<String> = []
     // Since you were last here (Since.swift), read with "Done since" while the menu is open. A section that comes or goes
     // above "Needs you" moves the list, as the problem line does.
-    var since: API.Since? {
-        didSet { if (oldValue?.rows.isEmpty ?? true) != (since?.rows.isEmpty ?? true) { inboxArming.again(now: Date()) } }
+    var since = SinceMenu() {
+        didSet { if oldValue.rows.isEmpty != since.rows.isEmpty { inboxArming.again(now: Date()) } }
     }
 
     /// `daemon`: where the app verified Pointe to be on this Mac. A demo given at launch (`-demo call`) needs none.

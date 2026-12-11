@@ -86,4 +86,57 @@ final class SinceTests: XCTestCase {
         let odd = try since(#"{"sent": [{"words": "no target"}, {"to": ["docs"]}], "stuck": [{"session": "x"}], "loops": null}"#)
         XCTAssertEqual(odd.rows, ["You sent: \u{2068}docs\u{2069}"])
     }
+
+    // MARK: when the menu reads it (SinceMenu)
+
+    private var shown: API.Since { get throws { try since(#"{"since_label": "since 09:40", "finished": ["docs"]}"#) } }
+
+    func testItIsReadOnlyWithTheMenuOpenNeverInTheDemoAndOnlyForThisMac() {
+        var m = SinceMenu()
+        XCTAssertNil(m.due(demo: false, paired: false), "the menu is closed: never read")
+        m.opened()
+        XCTAssertNotNil(m.due(demo: false, paired: false))
+        XCTAssertNil(m.due(demo: true, paired: false), "the demo reads nothing from the Mac")
+        XCTAssertNil(m.due(demo: false, paired: true), "a paired machine refuses it")
+    }
+
+    func testAPairedMachineShowsNoneOfThisMacsBlock() throws {
+        var m = SinceMenu()
+        m.opened()
+        m.landed(.success(try shown), read: try XCTUnwrap(m.due(demo: false, paired: false)))
+        XCTAssertEqual(m.rows, ["Finished: \u{2068}docs\u{2069}"])
+        _ = m.due(demo: false, paired: true)
+        XCTAssertEqual(m.rows, [], "what this Mac said is not shown while another machine is the one in use")
+    }
+
+    func testClosingTheMenuClearsIt() throws {
+        var m = SinceMenu()
+        m.opened()
+        m.landed(.success(try shown), read: try XCTUnwrap(m.due(demo: false, paired: false)))
+        m.closed()
+        XCTAssertEqual(m.rows, [])
+        XCTAssertNil(m.due(demo: false, paired: false))
+    }
+
+    func testAReadThatLandsAfterTheMenuClosedIsDropped() throws {
+        var m = SinceMenu()
+        m.opened()
+        let read = try XCTUnwrap(m.due(demo: false, paired: false))
+        m.closed()
+        m.landed(.success(try shown), read: read)
+        XCTAssertEqual(m.rows, [], "closed during the read: it stays cleared")
+        m.opened()
+        m.landed(.success(try shown), read: read)
+        XCTAssertEqual(m.rows, [], "opened again: a read from before the close is still not shown")
+    }
+
+    func testAFailedReadKeepsTheLastBlockAndAnOlderMacsAnswerHasNone() throws {
+        var m = SinceMenu()
+        m.opened()
+        m.landed(.success(try shown), read: try XCTUnwrap(m.due(demo: false, paired: false)))
+        m.landed(.failure(URLError(.timedOut)), read: try XCTUnwrap(m.due(demo: false, paired: false)))
+        XCTAssertEqual(m.rows, ["Finished: \u{2068}docs\u{2069}"], "a read that failed keeps what was shown, as Done since does")
+        m.landed(.failure(API.Failure.status(404, "Not Found")), read: try XCTUnwrap(m.due(demo: false, paired: false)))
+        XCTAssertEqual(m.rows, [], "an older Mac has no such route: no section")
+    }
 }
