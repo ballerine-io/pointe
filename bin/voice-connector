@@ -37,8 +37,14 @@ print(name.group(1))
 # as every Pointe up to 0.12.6 did; pointe footprint calls it probably Pointe's), is replaced. Another program's
 # container with the name the console chose is never removed, and nothing here changes until that is known.
 NAMED="name=^/${NAME//./\\.}\$"
-FOUND="$(docker ps -a --filter "$NAMED" --format '{{.ID}} {{.Image}} {{.Label "io.ballerine.pointe"}}' 2>/dev/null || true)"
-OURS="$(awk '$3 == "voice-connector" || $2 == "twingate/connector:1" { print $1 }' <<<"$FOUND")"
+FOUND="$(docker ps -a --filter "$NAMED" --format '{{.ID}} {{.Label "io.ballerine.pointe"}}' 2>/dev/null || true)"
+OURS=""
+while read -r ID LABEL; do  # the image as started (.Config.Image): ps shows an id once the tag moved to a newer image
+  [ -n "$ID" ] || continue
+  if [ "$LABEL" = voice-connector ] || [ "$(docker inspect --format '{{.Config.Image}}' "$ID" 2>/dev/null)" = twingate/connector:1 ]; then
+    OURS="$OURS $ID"
+  fi
+done <<<"$FOUND"
 if [ -n "$FOUND" ] && [ -z "$OURS" ]; then
   rm -f "$ENVF.new"
   echo "A Docker container named $NAME is there, and it is not a Twingate connector: nothing was changed. Name the connector differently in the Twingate console, or remove that container (docker rm -f $NAME) if it is not needed." >&2

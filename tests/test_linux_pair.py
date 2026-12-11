@@ -186,8 +186,8 @@ def test_voice_connector_reads_the_command_without_pbpaste_and_shares_the_host_n
 
 
 def _connector_with(tmp_path, there: str):
-    """bin/voice-connector beside a fake docker that already has a container named twingate-test-cobra (`there`: the
-    line `docker ps --format` gives for it: id, image, Pointe's label). Every docker call is written down."""
+    """bin/voice-connector beside a fake docker that already has a container named twingate-test-cobra (`there`: its
+    id, the image it was started from, Pointe's label). Every docker call is written down."""
     import subprocess
 
     fake = tmp_path / "fakebin"
@@ -196,7 +196,8 @@ def _connector_with(tmp_path, there: str):
     scripts = {"uname": "echo Linux", "hostname": "echo devbox",
                "docker": f"""printf "%s\\n" "$*" >> {log}
 case "$1 $2" in
-  "ps -a") case "$*" in *"name=^/twingate-test-cobra$"*) echo "{there}" ;; esac ;;
+  "ps -a") case "$*" in *"name=^/twingate-test-cobra$"*) echo "{there}" | cut -d' ' -f1,3 ;; esac ;;
+  "inspect --format") [ "$4" = 0f1e2d ] || [ "$4" = 9a8b7c ] && echo "{there}" | cut -d' ' -f2 ;;
   "context show") echo default ;;
 esac"""}
     for name, body in scripts.items():
