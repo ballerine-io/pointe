@@ -73,6 +73,20 @@ def test_a_watch_the_voice_proposed_reads_the_same_on_the_page_and_in_the_apps()
     assert page["watchIt"] == "Watch it" and page["no"] == "No" and page["aVoice"] == "A voice on the call"
 
 
+def test_since_you_were_last_here_reads_the_same_on_the_page_and_in_the_mac_menu():
+    """The Mac menu's section (Since.swift SinceCopy) says each word sinceSection() in ui_since.html says, and every one
+    of them: a word the page adds to the section fails here until the menu has it too. The menu is text only, so the
+    loops' Done and Not mine stay on the page, and a menu section has no lede."""
+    html = (ROOT / "pointe" / "ui_since.html").read_text()
+    block = html[html.index("const SINCE_COPY = {"):]
+    page = {k: v.replace("\\'", "'") for k, v in re.findall(r"(\w+): '((?:[^'\\]|\\.)*)'", block[:block.index("};")])}
+    section = html[html.index("function sinceSection()"):]
+    section = section[:section.index("\n  }\n")]
+    used = set(re.findall(r"SINCE_COPY\.(\w+)", section)) - {"done", "notMine", "lede"}
+    assert used >= {"title", "sent", "approved", "denied", "finished", "failed", "stuck", "loops", "meeting"}
+    assert _app("Since.swift", "SinceCopy") == {k: page[k] for k in used}
+
+
 SHOWN = """(() => ({hint: document.getElementById('connect-hint').textContent, lede: document.getElementById('meet-lede').textContent,
   why: document.getElementById('vl-levelwhy').textContent, whyShown: document.getElementById('vl-levelwhy').offsetHeight > 0}))()"""
 
