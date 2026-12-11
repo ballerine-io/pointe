@@ -157,3 +157,10 @@ def test_the_landing_privacy_table_covers_a_linux_hub_and_google_free_tier():
     assert "What leaves your computer, and where it goes." in privacy
     assert "your Mac" not in privacy and "leaves the Mac" not in privacy
     assert "Google may use and review" in privacy and "Use a paid key for private work." in privacy
+
+
+def test_the_landing_machines_caption_says_it_is_experimental():
+    """docs/multi-machine.md labels machines experimental; the landing's caption says the same."""
+    page = _landing()
+    head = page[page.index('<section id="machines"'):page.index("<!-- orchestra:begin")]
+    assert "Experimental: not yet tested on real networks." in head
