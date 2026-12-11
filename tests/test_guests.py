@@ -31,6 +31,7 @@ from harnesses.base import Harness  # noqa: E402
 from nodelink import HUB_FRAMES, NODE_FRAMES, decode, encode  # noqa: E402
 from remote import TLS_PORT, Remote  # noqa: E402
 from sessions import Registry, Session  # noqa: E402
+from listener import ClosedOnce  # noqa: E402
 from test_hub_nodes import Clock, Pipe, run, settle  # noqa: E402
 
 HOST_ID = "0123456789abcdef"
@@ -1395,7 +1396,7 @@ def test_a_voice_pairs_and_links_over_tls_checking_the_certificate_first(world):
             return contextlib.nullcontext()
 
     async def go():
-        server = Quiet(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning", lifespan="off",
+        server = Quiet(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning", lifespan="off", ws=ClosedOnce,
                                       ssl_certfile=str(cert), ssl_keyfile=str(keyfile), ws_max_size=nodelink.MAX_FRAME_BYTES))
         serving = asyncio.create_task(server.serve())
         while not server.started:
@@ -1499,7 +1500,7 @@ def test_a_real_voice_adds_this_machine_and_the_machine_holds_it_to_its_grant(vo
             return contextlib.nullcontext()
 
     async def go():
-        server = Quiet(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning", lifespan="off",
+        server = Quiet(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning", lifespan="off", ws=ClosedOnce,
                                       ssl_certfile=str(cert), ssl_keyfile=str(keyfile), ws_max_size=nodelink.MAX_FRAME_BYTES))
         serving = asyncio.create_task(server.serve())
         while not server.started:
