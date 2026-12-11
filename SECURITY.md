@@ -1111,4 +1111,6 @@ connector sees agent traffic in the clear inside the cluster; the NetworkPolicy 
   It also removes every person invited to this machine and prints who must be invited again. `pointe pair off` signs
   out the same and stops listening. A running daemon refuses the old keys at their next request, because it reads these files at each check;
   within about five seconds it restarts the listener on what is on disk and closes the calls and links that were up.
+  Neither signs out an agent fleet: both say so and print the command for each fleet (`pointe fleet rotate <fleet>`
+  after a rotate, `pointe fleet remove <fleet>` after off).
 - Tested on a real iPhone over Twingate, and in the simulator against a real host name.

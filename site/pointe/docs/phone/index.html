@@ -320,8 +320,8 @@ listener within a few seconds (otherwise at its next start).</p>
 <li>
 <p><strong>Stop the listener:</strong> <code>pointe pair off</code> signs out every phone, browser and machine the same way, and removes the
   certificate and the pairing secret. A Twingate connector started with <code>voice-connector</code> keeps running; stop it in
-  Docker. Agent fleets stay signed in here too; the command prints <code>pointe fleet rotate &lt;fleet&gt;</code> for each, to sign it
-  out.</p>
+  Docker. Agent fleets stay signed in here too; the command prints <code>pointe fleet remove &lt;fleet&gt;</code> for each, to sign it
+  out (<code>pointe fleet rotate</code> needs an address paired again).</p>
 </li>
 <li>
 <p><strong>Deleting the app does not unpair it:</strong> the pairing stays in the iPhone's Keychain and the Mac still takes its key.

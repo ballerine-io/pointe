@@ -580,19 +580,24 @@ def _say_nodes_pair_again(names: list[str], revoke: bool = False) -> None:
         print(f"{name} must pair again: here, {here}; on {name}, pointe node leave, then pointe node join '<the invite>'.")
 
 
-def _say_fleets_stay(new_certificate: bool = False) -> None:
+def _say_fleets_stay(listener_off: bool = False) -> None:
     """An agent fleet's connector holds a token and a key of its own, not a pairing's: it stays signed in. The command
-    that signs each out, when any fleet exists. After a new certificate it is also the one that writes a manifest a
-    connector can reach this machine with directly: its line checks the certificate (the relay's route does not
-    change)."""
+    that signs each out, when any fleet exists. After a rotate it is also the one that writes a manifest a connector can
+    reach this machine with directly, since its line checks the certificate. With the listener off a rotate cannot
+    write a manifest (no address), so it is the command that removes the fleet."""
     try:
         fleets = json.loads((STATE / "fleets.json").read_text()).get("fleets")
     except (OSError, ValueError, AttributeError):
         fleets = None
-    if isinstance(fleets, dict) and fleets:
+    if not isinstance(fleets, dict) or not fleets:
+        return
+    if listener_off:
+        removes = "; ".join(f"pointe fleet remove {name}" for name in sorted(fleets))
+        print(f"Agent fleets stay signed in; to sign one out too: {removes} (pointe fleet rotate needs an address "
+              "paired again).")
+    else:
         rotates = "; ".join(f"pointe fleet rotate {name}" for name in sorted(fleets))
-        how = "to sign one out, with a new manifest that has the new certificate" if new_certificate else "to sign one out too"
-        print(f"Agent fleets stay signed in; {how}: {rotates}.")
+        print(f"Agent fleets stay signed in; to sign one out, with a new manifest that has the new certificate: {rotates}.")
 
 
 def _home_path(path: Path) -> str:
@@ -615,7 +620,7 @@ def rotate() -> None:
         print(f"No node (another machine) is paired with this {_here()}, so none has to pair again.")
     _say_nodes_pair_again(nodes)
     _say_people_invited_again(people)
-    _say_fleets_stay(new_certificate=True)
+    _say_fleets_stay()
 
 
 def off() -> None:
@@ -626,7 +631,7 @@ def off() -> None:
     print(f"The phone listener stops within a few seconds, and every phone, browser and machine paired with this {_here()} "
           "is signed out. A network connector (bin/voice-connector) and its tokens are left as they are.")
     _say_people_invited_again(people)
-    _say_fleets_stay()
+    _say_fleets_stay(listener_off=True)
 
 
 def show() -> None:

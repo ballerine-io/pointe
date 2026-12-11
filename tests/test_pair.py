@@ -265,8 +265,11 @@ def test_rotate_and_off_say_in_one_line_that_agent_fleets_stay_and_how_to_sign_e
         pair.setup("pointe.example.internal", "127.0.0.1")
     pair.main([command])
     said = [line for line in capsys.readouterr().out.splitlines() if "fleet" in line]
-    how = "to sign one out, with a new manifest that has the new certificate" if command == "rotate" else "to sign one out too"
-    assert said == [f"Agent fleets stay signed in; {how}: pointe fleet rotate prod; pointe fleet rotate staging."]
+    assert said == [{
+        "rotate": "Agent fleets stay signed in; to sign one out, with a new manifest that has the new certificate: "
+                  "pointe fleet rotate prod; pointe fleet rotate staging.",
+        "off": "Agent fleets stay signed in; to sign one out too: pointe fleet remove prod; pointe fleet remove staging "
+               "(pointe fleet rotate needs an address paired again)."}[command]]
     assert set(agent_fleet.Fleets(tmp_path).fleets) == {"prod", "staging"}, "their tokens are left as they are"
 
 
