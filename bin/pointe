@@ -120,7 +120,8 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
   pair)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/pair.py "$@" ;;
   node)    [ "${1:-}" = run ] && exec "$BIN/voice-node" run  # the node in the foreground: what the node service runs
            ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # this machine as a node: no Pipecat, no keys
-           exec env UV_PROJECT_ENVIRONMENT="$STATE/node-env" uv run -q --locked --only-group node --project "$ROOT" python "$ROOT/pointe/node_cli.py" "$@" ;;
+           export UV_PROJECT_ENVIRONMENT="$STATE/node-env"
+           "$BIN/uv-sync" --quiet --only-group node --project "$ROOT" && exec uv run -q --no-sync --project "$ROOT" python "$ROOT/pointe/node_cli.py" "$@" ;;
   hub)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/hub_nodes.py "$@" ;;  # machines: invite, nodes, revoke
   add|fleet) # a phone, a computer or a fleet; a manifest is written where the command was run, not in Pointe's folder
            CALLER="$PWD"; [ "$cmd" = fleet ] && set -- fleets "$@"
@@ -128,7 +129,8 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
              && exec env POINTE_CALLER_DIR="$CALLER" uv run --no-sync --project "$BIN/.." python -I pointe/add_cli.py "$@" ;;
   link)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/link_cli.py "$@" ;;  # a relay: on, off, status, allow, deny
   relay)   ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # the relay itself: Python and cryptography only
-           exec env UV_PROJECT_ENVIRONMENT="$STATE/relay-env" uv run -q --locked --only-group relay --project "$ROOT" python -I "$ROOT/pointe/relay_server.py" "$@" ;;
+           export UV_PROJECT_ENVIRONMENT="$STATE/relay-env"
+           "$BIN/uv-sync" --quiet --only-group relay --project "$ROOT" && exec uv run -q --no-sync --project "$ROOT" python -I "$ROOT/pointe/relay_server.py" "$@" ;;
   machine) cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/machines.py "$@" ;;  # a machine somebody invited you to: add, list, remove
   machines) if [ "${1:-}" = "link" ]; then shift; exec "$0" people invite "$@" --mine; fi; exec "$0" machine list ;;
   agent)   cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/agents.py "$@" ;;  # agent frameworks: add, list, remove
@@ -171,7 +173,8 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
   join|leave) # another harness: pointe join opencode. A node runs it in its own small environment (no Pipecat).
            STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
            if grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; then
-             RUN=(env UV_PROJECT_ENVIRONMENT="$STATE/node-env" uv run -q --locked --only-group node --project "$BIN/..")
+             export UV_PROJECT_ENVIRONMENT="$STATE/node-env"
+             "$BIN/uv-sync" --quiet --only-group node --project "$BIN/.."; RUN=(uv run -q --no-sync --project "$BIN/..")
            else
              "$BIN/uv-sync" --inexact --quiet --project "$BIN/.."; RUN=(uv run --no-sync --project "$BIN/..")
            fi

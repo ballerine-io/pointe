@@ -14,7 +14,9 @@ fi
 command -v node >/dev/null 2>&1 && echo "ok       node" || echo "optional node     only for pointe start; /pointe:voice does not need it"
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
 if grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; then  # a node: its own small environment
-  exec env UV_PROJECT_ENVIRONMENT="$STATE/node-env" uv run -q --locked --only-group node --project "$ROOT" python "$ROOT/pointe/doctor.py" "$@"
+  export UV_PROJECT_ENVIRONMENT="$STATE/node-env"
+  "$ROOT/bin/uv-sync" --quiet --only-group node --project "$ROOT" || exit 1
+  exec uv run -q --no-sync --project "$ROOT" python "$ROOT/pointe/doctor.py" "$@"
 fi
 [ -d "$ROOT/.venv" ] || echo "First run: downloading Pointe's Python packages, about 180 MB..." >&2
 "$ROOT/bin/uv-sync" --inexact --quiet --project "$ROOT" || exit 1

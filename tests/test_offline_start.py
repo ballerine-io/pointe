@@ -36,14 +36,14 @@ def test_a_sync_the_cache_cannot_satisfy_goes_out_with_the_same_lockfile(tmp_pat
 
 
 def test_no_command_pointe_runs_syncs_online_first():
-    """`uv run --locked` and `uv sync --locked` sync online; every one in bin/ goes through bin/uv-sync instead. The node's
-    own environment (bin/voice-node, `pointe node`) and the relay's (`pointe relay`, cryptography alone) have no
-    direct-URL package and are left as they are."""
+    """`uv run --locked` and `uv sync --locked` sync online; every one in bin/ goes through bin/uv-sync instead, the
+    node's own environment and the relay's too: they install no direct-URL package, but --locked checks the whole
+    lockfile, so on a machine that cannot reach GitHub a node did not start again after a crash or a reboot."""
     found = []
     for path in sorted((ROOT / "bin").iterdir()):
-        if path.name in ("uv-sync", "voice-node"):
+        if path.name == "uv-sync":
             continue
         for n, line in enumerate(path.read_text().splitlines(), 1):
-            if re.search(r"\buv (run|sync)\b[^#]*--locked", line) and not re.search(r"--only-group (node|relay)\b", line):
+            if re.search(r"\buv (run|sync)\b[^#]*--locked", line):
                 found.append(f"{path.name}:{n}: {line.strip()}")
     assert not found, found
