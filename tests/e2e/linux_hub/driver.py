@@ -354,6 +354,7 @@ def exact(command: str) -> str:
 CARD = "document.querySelector('.ask:not(.done) .need.exact')"
 CARD_TOOL = "document.querySelector('.ask:not(.done) .need.tool')"
 APPROVE = "document.querySelector('.ask:not(.done) .answer button.allow')"
+DENY = APPROVE.replace("allow", "deny")
 SCOPED = "document.querySelector('.ask.scoped')"
 
 
@@ -463,6 +464,7 @@ async def approvals(run: Run, shop: StandIn) -> None:
     await run.page_has("the scoped line is gone", f"!{SCOPED}")
     task = hook(run, shop, command)
     await run.page_has("after Stop the same request is asked again", f"({CARD}?.textContent || '') === {json.dumps(command)}")
+    await run.page_has("Deny takes a tap", f"{DENY} && !{DENY}.disabled")
     await run.click(".ask:not(.done) .answer button.deny")
     done = await task
     run.check(decision(done) == "deny", "Deny on the page answers the hook: deny", decision(done))
