@@ -15,6 +15,7 @@ sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(_
 sys.path.insert(0, str(Path(__file__).parent))
 
 import memory  # noqa: E402
+import names  # noqa: E402
 import quiet_open  # noqa: E402
 import since  # noqa: E402
 from test_orchestrator import add, client_for, d  # noqa: E402,F401  (d is the daemon fixture)
@@ -180,7 +181,8 @@ def test_a_title_change_keeps_one_row_and_a_freed_name_does_not_pass_on(d, state
     other = add(d, "s2", "Fix the flaky tests", cwd=str(state_dir / "docs"))
     d.SINCE_NAMES.joined_now(other.id, time.time())
     block = asyncio.run(d._since_block(at=time.time() - 3600))
-    assert block["finished"] == ['"billing" (started ' + time.strftime("%H:%M", time.localtime(d.SINCE_NAMES.joined_at(s.id))) + ")"]
+    # names.started: just after local midnight a join 10 minutes back is yesterday's, and the label carries its day.
+    assert block["finished"] == ['"billing" (started ' + names.started(d.SINCE_NAMES.joined_at(s.id), time.time()) + ")"]
 
 
 def test_a_send_records_who_had_the_name(d, state_dir):  # noqa: F811
