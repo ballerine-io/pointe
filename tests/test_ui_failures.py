@@ -337,6 +337,31 @@ def test_a_link_that_stays_down_ends_the_call_stops_the_microphone_and_says_so()
     assert later == dials, (dials, later)
 
 
+def test_send_is_off_in_the_same_draw_that_says_the_link_dropped():
+    """The state line and the type bar change together when this page's own link drops: Send off while the call is
+    dialled again, not at the next status. Read inside showState, so a later poll cannot do the work for it."""
+    async def run():
+        stub = await Unreachable().start()
+        stub.status = fixture(sessions=2, connected=True)
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.eval("startCall(); true")
+                await until(page, "call.state === 'live'")
+                assert not await page.eval("document.getElementById('typed-send').disabled"), "Send is on during the call"
+                await page.eval("""(() => { const drawn = showState; window.__first = null;
+                  showState = function () { drawn(); if (!window.__first && wantCall && call.state !== 'live')
+                    window.__first = {state: call.state, send: document.getElementById('typed-send').disabled}; };
+                  return true; })()""")
+                stub.down = True
+                await stub.call_ws.close(code=1011)
+                return await until(page, "window.__first")
+        finally:
+            await stub.stop()
+    first = asyncio.run(run())
+    assert first["send"], first
+
+
 def test_the_give_up_lines_are_the_apps():
     page = (Path(__file__).resolve().parents[1] / "pointe" / "ui.html").read_text()
     for line in ("The connection did not come back in 2 minutes, so the call ended. Tap Connect to call again.",
