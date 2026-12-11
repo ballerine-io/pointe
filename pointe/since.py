@@ -246,7 +246,8 @@ def _names_a_target(text, to: list) -> bool:
 
 
 def _sent_as_said(said, sent) -> bool:
-    """Every word of the message that went is in the user's line: it went as they said it, not as the model wrote it."""
+    """Every word of the message that went is in the user's line, in any order: the model passed on the user's words
+    and added none of its own. What is quoted is still the user's line, never the message."""
     if not isinstance(said, str) or not isinstance(sent, str):
         return False
     words = lambda text: set(re.findall(r"[^\W_]+", normalised(text).casefold()))  # noqa: E731

@@ -130,11 +130,11 @@ class RateLimit:
             return await self.app(scope, receive, send)
         if kind == "old":
             if BUCKETS.first_in_a_minute(("old", *key), at):
-                logger.warning(f"rate: {client} sent more than {BACKSTOP} {scope['method']} {path} in a minute "
+                logger.warning(f"rate: {client} sent more than {BACKSTOP} {scope['method']} {key[2]} in a minute "
                                "(not refused: old routes are only counted)")
             return await self.app(scope, receive, send)
         if BUCKETS.first_in_a_minute(("new", *key), at):
-            logger.warning(f"rate: {client} sent more than {CAPACITY} {scope['method']} {path} in a minute: 429")
+            logger.warning(f"rate: {client} sent more than {CAPACITY} {scope['method']} {key[2]} in a minute: 429")
         secs, words = refusal(wait)
         body = json.dumps({"detail": words}).encode()
         await send({"type": "http.response.start", "status": 429,
