@@ -89,7 +89,7 @@ jobs:
           xcodebuild build-for-testing -project Pointe.xcodeproj -scheme Pointe -destination "id=$SIM" \
             -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO -quiet
       # A first launch on a simulator still booting aborted in Call.init: AVAudioEngine's mainMixerNode waits on the
-      # simulator's audio server, which was not up yet (an RPC timeout, SIGABRT; the fast tier's first run at 3037f1a9 lost
+      # simulator's audio server, which was not up yet (an RPC timeout, SIGABRT; the fast tier's first run, on 2026-12-01, lost
       # its first two tests so). The full boot, then one launch of the app that is thrown away, before any test.
       - name: The simulator booted, and its audio up
         run: |

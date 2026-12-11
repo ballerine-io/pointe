@@ -376,7 +376,7 @@ def test_a_description_narrows_to_its_session_and_the_models_pick_of_it_is_sent(
 
 @pytest.mark.parametrize("size", ["5x20", "10x30"])
 def test_a_send_routed_by_its_description_is_acknowledged_in_code_on_a_big_fleet(d, node, monkeypatch, size):  # noqa: F811
-    """The paid rows at 58af2eb7: clear_description took a second brain step 36 times at 5x20 against 12 at 1x4. On a
+    """The paid rows of 2026-11-26 (0.10.2): clear_description took a second brain step 36 times at 5x20 against 12 at 1x4. On a
     big fleet the brain is not shown the sessions, so it sends with no name and the daemon picks by the words ("auto");
     the result then asked the brain to "tell the user it went to X", a whole model step for the words "Sent to X.".
     The quick acknowledgement says that name in code. With the rules off the result is as it was."""

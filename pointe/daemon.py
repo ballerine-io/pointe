@@ -9273,7 +9273,7 @@ _TAKE_BACK = re.compile(r"\b(?:disregard|ignore|never ?mind|cancel|drop|scratch)
 
 def _take_back_refusal(message: str, asked: Asked) -> dict | None:
     """The model's own "Disregard the earlier request" to the session a correction moves the request away from: refused,
-    and the request itself goes to the named one, which takes it back from the first (_withdraw). r14 at bb36fafb: the
+    and the request itself goes to the named one, which takes it back from the first (_withdraw). r14 on 2026-11-26 (0.10.0): the
     disregard was routed to the right session, and the request was then refused as a second send."""
     first = state.last_sent[1]
     if not _TAKE_BACK.search(message) or not first or not state.brain_target or state.last_sent[0] >= asked.at \

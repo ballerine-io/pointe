@@ -98,7 +98,7 @@ def test_a_red_main_stops_the_line(monkeypatch):
 
 
 def test_a_failed_full_ui_run_since_the_last_release_stops_the_line_until_a_newer_full_run_is_green(monkeypatch):
-    """0.12.5: the nightly full ui run on 4857eb99, an ancestor of the cut, failed mac-smoke; the push runs on main (the
+    """0.12.5: the nightly full ui run of 2026-12-02, on an ancestor of the cut, failed mac-smoke; the push runs on main (the
     fast tier, which skips mac-smoke) were green, so the cut went ahead and the tag's own ui run failed the same way."""
     def full(sha, at, conclusion, smoke="success", event="schedule", ref="main"):
         r = run("ui", conclusion=conclusion, sha=sha, ref=ref, event=event, at=at)

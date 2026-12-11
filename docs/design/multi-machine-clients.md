@@ -1,6 +1,6 @@
 # Several machines from every client: each machine a full voice, the client holds the list
 
-Status: design; phase 1's iPhone part is built behind a Labs flag (see "As built" at the end) (2026-11). Line numbers are from `main` at `1b6e55b2`. This revises one property
+Status: design; phase 1's iPhone part is built behind a Labs flag (see "As built" at the end) (2026-11). Line numbers are from `main` on 2026-11-27, after 0.10.2. This revises one property
 of [multi-machine.md](multi-machine.md) and [people-and-machines.md](people-and-machines.md): a client no longer pairs
 with one voice. Everything else in those two documents still holds, and this design reuses their link, pairing and
 people machinery.

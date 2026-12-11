@@ -79,7 +79,7 @@ def test_the_same_request_for_another_session_after_the_first_reported_takes_not
 
 
 def test_the_models_own_disregard_to_the_wrong_session_is_refused_and_the_request_goes(d, monkeypatch):  # noqa: F811
-    """r14 sample b at bb36fafb: the model sent "Disregard the earlier request..." aimed at billing first; routing took
+    """r14 sample b on 2026-11-26 (0.10.0): the model sent "Disregard the earlier request..." aimed at billing first; routing took
     it to lantern, the session the user named, and the request itself was then refused as a second send."""
     billing, lantern, sent, posts = _misrouted(d, monkeypatch)
     open_gates(d, monkeypatch, "No, sorry, I meant lantern, not billing.")
