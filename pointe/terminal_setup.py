@@ -3,6 +3,7 @@ Pointe without it (install.sh), then Codex and OpenCode.
 
     pointe setup [--no-open]     this Mac, one question (Start with Free start?), your key, your first call; then Codex
                                  and OpenCode, if this Mac has them, and the cc shortcut for Claude Code (asked)
+    pointe setup --yes           the same, each question taking the answer in capitals ([Y/n] yes, [y/N] no)
     pointe setup codex           Codex's shared app-server, the `codex` alias (asked; the exact line is shown first)
     pointe setup opencode        /voice in OpenCode (pointe join opencode --install-command)
 
@@ -52,7 +53,13 @@ def say(text: str = "") -> None:
     print(text, flush=True)
 
 
+YES = False  # --yes: each question takes its default, said beside it, and nothing is read from the terminal
+
+
 def ask(question: str, default: bool = False) -> bool:
+    if YES:
+        say(f"{question} {'[Y/n] yes' if default else '[y/N] no'} (--yes)")
+        return default
     try:
         answer = input(f"{question} {'[Y/n]' if default else '[y/N]'} ").strip().lower()
     except EOFError:
@@ -216,7 +223,7 @@ def offer_shortcut() -> bool:
     if there is not None or not ask("\nEvery Claude Code session joins Pointe by itself. Add a cc shortcut that starts "
                                     "Claude Code?", default=True):
         return False
-    shell_alias.install(ask=input)  # says what it added, and asks cc or cl when cc is the C compiler here
+    shell_alias.install(ask=None if YES else input)  # says what it added; asks cc or cl when cc is the C compiler here
     return True
 
 
@@ -272,6 +279,9 @@ def opencode() -> int:
 
 
 def main(argv: list[str]) -> int:
+    global YES
+    YES = "--yes" in argv
+    argv = [a for a in argv if a != "--yes"]
     if argv[:1] == ["codex"]:
         return codex()
     if argv[:1] == ["opencode"]:
