@@ -230,9 +230,19 @@ _PROMISE_CLOSER = re.compile(
     r"(?:אני )?(?:אעדכן|אודיע|אקריא|אחזור אליך)[^.!?]*|(?:אני )?(?:מחכה|ממתין) ל[^.!?]*)[.!…]*\s*$", re.I)
 
 
+# Flattery that opens or closes a reply: a colleague on a call does not grade the question. Only a whole phrase that
+# ends in its own punctuation, with more of the reply around it: "Absolutely." alone, or "absolutely not", is an answer.
+_FLATTERY_OPENER = re.compile(
+    r"^\s*(?:(?:what an? |that's an? |such an? )?(?:great|good|excellent|fantastic|wonderful) (?:question|point|catch|idea)|"
+    r"absolutely|of course|certainly|sure thing|happy to help|you(?:'re| are) (?:absolutely |so |totally )?right|"
+    r"שאלה (?:מצוינת|טובה|מעולה)|נקודה (?:מצוינת|טובה))\s*[!.,]+\s+(?=\S)", re.I)
+_FLATTERY_CLOSER = re.compile(r"(?<=[.!?…])\s+(?:(?:i'm |i am )?(?:happy|glad) to help|hope (?:that|this) helps|"
+                              r"שמח לעזור|מקווה שזה עוזר)[.!…]*\s*$", re.I)
+
+
 def without_closer(said: str) -> str:
-    said = _EMPTY_CLOSER.sub("", said).strip()
-    return _PROMISE_CLOSER.sub("", said).strip()
+    said = _EMPTY_CLOSER.sub("", _FLATTERY_CLOSER.sub("", said).strip()).strip()
+    return _FLATTERY_OPENER.sub("", _PROMISE_CLOSER.sub("", said).strip())  # last: only with more words after it
 
 
 class Reply:

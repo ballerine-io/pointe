@@ -37,6 +37,28 @@ def test_a_question_that_needs_an_answer_stays(said):
     assert without_closer(said) == said
 
 
+@pytest.mark.parametrize("said,kept", [
+    ("Great question! Billing has three failing tests.", "Billing has three failing tests."),
+    ("Good question. The flag defaults to off.", "The flag defaults to off."),
+    ("Great question, billing is still running.", "billing is still running."),
+    ("Absolutely! I sent it to billing.", "I sent it to billing."),
+    ("You're absolutely right! The docs build passed.", "The docs build passed."),
+    ("Good catch. Docs left the link out.", "Docs left the link out."),
+    ("Billing finished. Happy to help!", "Billing finished."),
+    ("Billing finished. Hope that helps!", "Billing finished."),
+    ("שאלה מצוינת! בילינג עדיין רץ.", "בילינג עדיין רץ."),
+])
+def test_flattery_at_either_end_of_a_reply_is_not_said(said, kept):
+    assert without_closer(said) == kept
+
+
+@pytest.mark.parametrize("said", ["Absolutely.", "Good question for the docs session: it owns that page.",
+                                  "Absolutely not: it would drop the table.", "The test is right: it caught a real bug.",
+                                  "It said great question in its reply, and nothing else."])
+def test_words_that_carry_the_answer_stay(said):
+    assert without_closer(said) == said
+
+
 def test_a_session_is_called_by_its_plain_name_however_the_model_wrote_it(d):  # noqa: F811
     add(d, "b", "billing/main"), add(d, "s", "search-reindex/dev")
     assert d._spoken_names("Billing/main is connected and idle.") == "billing is connected and idle."
