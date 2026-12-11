@@ -267,12 +267,12 @@ if [ -n "$RESTART" ]; then
   fi
 fi
 read_by_claude() {  # a Claude Code config folder's marketplace still names this folder (an older Pointe pointed it there)
-  local real cfg
+  local real
   real="$(cd "$1" && pwd -P)"
-  for cfg in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR"} "$HOME/.claude"; do
-    grep -qsF -e "\"$1\"" -e "\"$real\"" "$cfg/plugins/known_marketplaces.json" && return 0
-  done
-  return 1
+  # CLAUDE_CONFIG_DIR, ~/.claude, and another account's folder: its CLAUDE_CONFIG_DIR is set only in the shell that
+  # starts that Claude Code, so any ~/.<name> or ~/.config/<name> that holds a marketplace list is read too
+  grep -qsF -e "\"$1\"" -e "\"$real\"" ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/known_marketplaces.json"} \
+    "$HOME"/.[!.]*/plugins/known_marketplaces.json "$HOME"/.config/*/plugins/known_marketplaces.json
 }
 while IFS= read -r dir; do
   [ -n "$dir" ] || continue
