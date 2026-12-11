@@ -276,6 +276,15 @@ def test_a_send_the_model_aimed_at_the_session_the_user_named_keeps_the_users_wo
                    {"to": ['"billing"'], "words": None}, {"to": ['"billing"'], "words": None}]
 
 
+def test_a_message_the_model_wrote_is_not_quoted_as_the_users_words(tmp_path):
+    """The user's line named the session, but what went is the model's own message: listed with no words."""
+    t = NOW - 600
+    got = _sends(tmp_path, {"t": t, "kind": "user", "text": "docs looks stuck, what do you think?"},
+                 {"t": t + 1, "kind": "send", "to": ["docs"], "how": "brain",
+                  "text": "Say where you are stuck and what you need to go on."})
+    assert got == [{"to": ['"docs"'], "words": None}]
+
+
 def test_two_user_lines_before_a_send_are_counted_not_quoted(tmp_path):
     t = NOW - 600
     got = _sends(tmp_path, {"t": t, "kind": "user", "text": "tell billing"},

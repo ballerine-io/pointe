@@ -5,7 +5,8 @@ No model writes any of it. The sources:
 - What you sent: the last call's record (callrecord.py). The target comes from the `send` line; the words come from the
   user's own `user` line before it, never from the `send` line, which holds the message the brain wrote (REVIEW C2).
   Words are quoted only for a send routed from the user's words (ROUTED), or aimed by the model at a session that
-  line names, when exactly one user line came in the PAIR_SECS before it; otherwise the send is listed with no words. A meeting's sends are a count. A send with no
+  line names with every word of the message in it (sent as said), when exactly one user line came in the PAIR_SECS
+  before it; otherwise the send is listed with no words. A meeting's sends are a count. A send with no
   target did not go.
 - What you approved or denied: the attention store's answers whose principal is "owner", counted per session. The tool
   name only when it passes attention._TOOL (an MCP server chooses its tool names); never the request text.
@@ -220,7 +221,9 @@ def _sends(rows: list[dict]) -> tuple[list[dict], int]:
             continue
         window = [u for u in users if 0 <= line["t"] - u["t"] <= PAIR_SECS]
         how = str(line.get("how") or "").split(";")[0].strip()
-        routed = how in ROUTED or (how == "brain" and len(window) == 1 and _names_a_target(window[0].get("text"), line["to"]))
+        said = window[0].get("text") if len(window) == 1 else None
+        routed = how in ROUTED or (how == "brain" and _names_a_target(said, line["to"])
+                                   and _sent_as_said(said, line.get("text")))
         text = window[0].get("text") if routed and len(window) == 1 else None
         sent.append({"to": [str(n) for n in line["to"]], "at": line["t"],
                      "words": fragment(text, words=QUOTE_WORDS) if isinstance(text, str) else None})
@@ -240,6 +243,14 @@ def _names_a_target(text, to: list) -> bool:
             if words and re.search(rf"(?<!\S){re.escape(words)}(?!\S)", said):
                 return True
     return False
+
+
+def _sent_as_said(said, sent) -> bool:
+    """Every word of the message that went is in the user's line: it went as they said it, not as the model wrote it."""
+    if not isinstance(said, str) or not isinstance(sent, str):
+        return False
+    words = lambda text: set(re.findall(r"[^\W_]+", normalised(text).casefold()))  # noqa: E731
+    return bool(words(sent)) and words(sent) <= words(said)
 
 
 def _approvals(events: list[dict], start: float) -> list[dict]:
