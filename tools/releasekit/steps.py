@@ -734,7 +734,7 @@ def site(ctx: Ctx) -> str:
         ctx.args.site_approved = approved = False
     if (hand or held or moved) and not approved:
         if not ctx.state.fact("preview"):
-            sh(["site/deploy.sh", branch], cwd=ctx.tree, timeout=900)
+            sh(["tools/deploy_site.sh", branch], cwd=ctx.tree, timeout=900)
             ctx.state.set(preview=PREVIEW.format(branch=branch), preview_from=git(ctx, "rev-parse", "HEAD"))
         why = (f"{len(moved)} hand-written site file(s) changed on main since the approved preview: " + ", ".join(moved[:6])
                if moved else f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}): " + ", ".join(hand[:6])
@@ -747,7 +747,7 @@ def site(ctx: Ctx) -> str:
         git(ctx, "add", "ROADMAP.md", "site/pointe/roadmap")
         git(ctx, "commit", "-q", "-s", "-m", f"The roadmap's votes at {ctx.version}")
         push_to_main(ctx, git(ctx, "rev-parse", "HEAD"), "the roadmap")
-    sh(["site/deploy.sh"], cwd=ctx.tree, timeout=900)
+    sh(["tools/deploy_site.sh"], cwd=ctx.tree, timeout=900)
     ctx.state.set(site_deployed_from=git(ctx, "rev-parse", "HEAD"))
     seen = f"a maintainer's look at {ctx.state.fact('preview')}" if ctx.state.fact("preview") else "a maintainer's approval (--site-approved)"
     return "site deployed to production" + (f" ({len(hand)} hand-written page(s), after {seen})" if hand else f" (only generated changes, after {seen})" if held else " (only generated changes)")

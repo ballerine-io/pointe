@@ -37,3 +37,13 @@ def test_how_releases_are_made_names_no_signing_or_hosting_detail():
     for word in ("pages.dev", "Route 53", "Cloudflare", "keychain", "secrets.", "_P12", "notary profile"):
         assert word.lower() not in text.lower(), word
     assert not re.search(r"\([A-Z0-9]{10}\)", text), "an Apple team id"
+
+
+def test_no_shell_script_is_published():
+    """The deploy script and any other tool live outside site/: the upload would serve them. One exception: the deploy
+    copies the repository's install.sh to site/pointe/install.sh (gitignored), served on purpose."""
+    served = {SITE / "pointe" / "install.sh"}
+    scripts = [p.relative_to(ROOT) for p in SITE.rglob("*") if p.is_file() and p not in served
+               and (p.suffix == ".sh" or p.read_bytes()[:2] == b"#!")]
+    assert not scripts, scripts
+    assert (ROOT / "tools" / "deploy_site.sh").is_file()

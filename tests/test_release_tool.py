@@ -233,7 +233,7 @@ def test_the_site_waits_for_the_owner_when_hand_written_pages_changed_since_its_
     deploys = []
     real_sh = steps.sh
     monkeypatch.setattr(steps, "sh", lambda cmd, *a, **k: deploys.append(cmd[1:]) or subprocess.CompletedProcess(cmd, 0, "", "")
-                        if cmd[0] in ("site/deploy.sh", "python3") else real_sh(cmd, *a, **k))
+                        if cmd[0] in ("tools/deploy_site.sh", "python3") else real_sh(cmd, *a, **k))
     monkeypatch.setattr(steps, "fetch", lambda ctx: None)
     monkeypatch.setattr(steps.creds, "wrangler", lambda: steps.creds.Probe("wrangler", True, "signed in"))
 
@@ -277,7 +277,7 @@ def test_hold_site_and_suite_from_ci_are_kept_for_resume_and_a_held_site_waits_w
     deploys = []
     real_sh = steps.sh
     monkeypatch.setattr(steps, "sh", lambda cmd, *a, **k: deploys.append(cmd[1:]) or subprocess.CompletedProcess(cmd, 0, "", "")
-                        if cmd[0] in ("site/deploy.sh", "python3") else real_sh(cmd, *a, **k))
+                        if cmd[0] in ("tools/deploy_site.sh", "python3") else real_sh(cmd, *a, **k))
     monkeypatch.setattr(steps, "fetch", lambda ctx: None)
     monkeypatch.setattr(steps.creds, "wrangler", lambda: steps.creds.Probe("wrangler", True, "signed in"))
     assert steps.site_changes(later, steps.site_baseline(later)) == []
@@ -358,7 +358,8 @@ def test_an_approval_the_release_waits_for_is_asked_of_a_maintainer():
 def test_the_release_material_names_who_acts_as_a_maintainer():
     """Every instruction the release tool prints, and the release doc, says a maintainer does it, on the maintainer's
     Mac or iPhone: the word "owner" is not in them."""
-    files = [ROOT / "tools" / "release", ROOT / "tools" / "release_secrets.sh", ROOT / "docs" / "releases.md",
+    files = [ROOT / "tools" / "release", ROOT / "tools" / "release_secrets.sh", ROOT / "tools" / "deploy_site.sh",
+             ROOT / "docs" / "releases.md",
              *sorted((ROOT / "tools" / "releasekit").glob("*.py"))]
     said = [f"{p.relative_to(ROOT)}:{n}" for p in files for n, line in enumerate(p.read_text().splitlines(), 1)
             if re.search(r"\bowner", line, re.I)]

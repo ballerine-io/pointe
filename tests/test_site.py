@@ -13,7 +13,7 @@ spec.loader.exec_module(site_version)
 
 
 def test_every_version_on_the_site_is_the_manifest_version():
-    assert site_version.stale() == [], "run python3 tools/site_version.py (site/deploy.sh does, before a deploy)"
+    assert site_version.stale() == [], "run python3 tools/site_version.py (tools/deploy_site.sh does, before a deploy)"
     for page in ("index.html", "pointe/index.html", "pointe/features/index.html"):
         assert site_version.SPAN.search((SITE / page).read_text()), f"{page}: its version is a <span data-version>"
 
@@ -76,7 +76,7 @@ def test_the_site_is_in_english_only():
 
 
 def test_the_deploy_script_writes_the_version_first():
-    script = (SITE / "deploy.sh").read_text()
+    script = (ROOT / "tools" / "deploy_site.sh").read_text()
     assert script.index("python3 tools/site_version.py") < script.index("exec npx")
 
 
