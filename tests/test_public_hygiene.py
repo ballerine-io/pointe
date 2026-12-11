@@ -142,6 +142,19 @@ def test_a_commit_trailer_may_name_its_author_but_not_with_a_work_email(repo, ca
     assert hygiene.scan_text("docs/x.md", trailers.splitlines()[1]), "a file is not a commit's trailer"
 
 
+@pytest.mark.parametrize("key", ["Signed-off-by", "Co-Authored-By", "Reviewed-by", "Reported-by", "Tested-by"])
+def test_any_by_trailer_may_name_a_person_but_not_with_a_work_email(key):
+    named = f"{key}: Alon Peretz <8467965+alonp99@users.noreply.github.com>"
+    assert hygiene.scan_text("commit x", named, message=True) == []
+    hits = hygiene.scan_text("commit x", f"{key}: Someone <someone@ballerine.com>", message=True)
+    assert len(hits) == 1 and "work email" in hits[0], hits
+
+
+@pytest.mark.parametrize("line", ["reviewed-by: Alon", "Thanks to: Alon", "Reviewed by: Alon", "Reviewed-by:Alon"])
+def test_a_line_that_is_not_a_trailer_may_not_name_a_person(line):
+    assert hygiene.scan_text("commit x", line, message=True), line
+
+
 # Lines git itself writes into a message: `git cherry-pick -x` and `git revert` name the commit they came from.
 GIT_WRITES = [
     "(cherry picked from commit b1c6199557eeeae4d4e959dfca8c7bf06b721c90)",

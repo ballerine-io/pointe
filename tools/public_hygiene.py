@@ -50,8 +50,9 @@ RULES = {
     "commit hash": re.compile(r"(?i:\b(?:" + HASH_LEADS + r"))\s+`?" + HASH + r"|\(`?" + HASH + r"`?\)"),
 }
 
-# A commit message's trailers name its author: the personal-name rule skips them there (the work-email rule does not).
-TRAILER = re.compile(r"(?:Signed-off-by|Co-Authored-By):", re.I)
+# A commit message's "<Key>-by: " trailers (Signed-off-by, Co-Authored-By, Reviewed-by...) name a person: the
+# personal-name rule skips them there (the work-email rule does not).
+TRAILER = re.compile(r"[A-Z][A-Za-z-]*-[Bb]y: ")
 # Whole lines git writes into a message (`git cherry-pick -x`, `git revert`): the commit-hash rule skips them there.
 GIT_WRITES = re.compile(r"\(cherry picked from commit [0-9a-f]{40}\)|This reverts commit [0-9a-f]{40}\.")
 
