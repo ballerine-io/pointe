@@ -149,6 +149,7 @@ from brief import (
     report_prompt,
 )
 from brief import parse as parse_reply
+from brief import prune_notes as prune_session_notes
 from echo import AudioClock, EchoGuard, LevelGate, lone_stop, spoken_form, words as echo_words
 import calllink
 import phone
@@ -14763,6 +14764,21 @@ async def _recheck_local() -> None:
         await asyncio.to_thread(local.recheck)
 
 
+NOTES_PRUNE_SECS = 3600.0
+_NOTES_PRUNED_AT = 0.0
+
+
+def _prune_briefs() -> None:
+    """The notes on sessions not seen for 30 days go (brief.prune_notes): at most once an hour."""
+    global _NOTES_PRUNED_AT
+    now = time.time()
+    if now - _NOTES_PRUNED_AT < NOTES_PRUNE_SECS:
+        return
+    _NOTES_PRUNED_AT = now
+    if gone := prune_session_notes(STATE_DIR / "briefs", set(REGISTRY.sessions), now):
+        logger.info(f"notes on {gone} session(s) not seen for 30 days deleted")
+
+
 async def _liveness_round() -> None:
     """Each step on its own: one that raises is logged and tried again next round, and the others still run. An
     exception out of this loop once ended reaping, title following, pairing changes and keep-awake for good."""
@@ -14772,7 +14788,8 @@ async def _liveness_round() -> None:
              ("following requests with no call", _approval_watchers),
              ("telling the call", _notify_call),  # also catches a change of the approvals setting in config.json
              # unplugged mid-call: released within one round
-             ("keeping awake", lambda: KEEP_AWAKE.update(state.call_from_elsewhere)))
+             ("keeping awake", lambda: KEEP_AWAKE.update(state.call_from_elsewhere)),
+             ("forgetting old session notes", _prune_briefs))
     for what, step in steps:
         try:
             done = step()

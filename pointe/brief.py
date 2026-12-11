@@ -5,7 +5,9 @@ reading model does that here. Prompts and parsing only: the daemon owns the mode
 """
 
 import json
+import os
 import re
+from pathlib import Path
 
 FINAL_MARK = "Its final message:\n"
 NOISE_PREFIXES = ("<system-reminder>", "<task-notification>", "<command-name>", "<command-message>", "<command-args>",
@@ -270,3 +272,26 @@ def for_agent(system: str, agent: str) -> str:
     if agent == "Claude":
         return system
     return system.replace("Claude Code", agent).replace("Claude's", f"{agent}'s").replace("Claude", agent)
+
+
+NOTES_KEEP_SECS = 30 * 86400.0  # the notes on a session that left go this long after it was last seen
+
+
+def prune_notes(folder: Path, live: set[str], now: float) -> int:
+    """The notes on each session, `<folder>/<session id>.json`: a live session's are marked seen now (the file's time),
+    and those of a session not seen for NOTES_KEEP_SECS are deleted. Returns how many were deleted."""
+    try:
+        files = [p for p in Path(folder).iterdir() if p.suffix == ".json" and p.is_file()]
+    except OSError:
+        return 0
+    gone = 0
+    for path in files:
+        try:
+            if path.stem in live:
+                os.utime(path, (now, now))
+            elif now - path.stat().st_mtime > NOTES_KEEP_SECS:
+                path.unlink()
+                gone += 1
+        except OSError:
+            continue
+    return gone
