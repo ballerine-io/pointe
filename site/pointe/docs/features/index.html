@@ -559,14 +559,18 @@ opened from elsewhere (over the private network) shows them without the switch.<
   which any start writes) has all three on, so nobody loses a button they had.</p>
 </li>
 <li>
-<p><strong>Turning one off</strong> ends nothing that runs: a meeting or a challenge still ends from its own button, and people
-  already invited stay listed, can still talk and approve, and can be removed. Turning people off also ends an invite
-  code that is out, so it cannot add anybody later. Your own linked machines stay listed under People whatever the
-  switch says; with no person invited, only the warning about people and their settings go.</p>
+<p><strong>Turning meeting mode or challenge off</strong> ends nothing that runs: a meeting or a challenge still ends from its own
+  button.</p>
 </li>
 <li>
-<p>Linking another machine of your own (<code>pointe people invite &lt;name&gt; --mine</code>) and adding a second machine for a person
-  already invited (<code>--another-voice</code>) are never refused.</p>
+<p><strong>Turning people off</strong> signs out every person already invited, as <code>pointe people remove</code> does (their links close and
+  their keys are deleted), and ends an invite code that is out, so it cannot add anybody later. Turning it on again
+  brings nobody back: invite each again. Your own linked machines stay linked and listed under People whatever the
+  switch says; with no person invited, the warning about people and their settings go. On a machine where People was
+  already off before this version, the people invited then stay until removed, or until the switch goes on and off.</p>
+</li>
+<li>
+<p>Linking another machine of your own (<code>pointe people invite &lt;name&gt; --mine</code>) is never refused.</p>
 </li>
 </ul>
 <p>The rule and its tests: <code>pointe/labs.py</code>, <code>tests/test_labs.py</code>, <code>tests/test_labs_page.py</code>; the apps: <code>Labs.swift</code>,

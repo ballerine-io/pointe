@@ -99,12 +99,14 @@ opened from elsewhere (over the private network) shows them without the switch.
   script or from an older app gets one sentence that says where to turn it on.
 - **An install where this Pointe has run before** (it answered someone there, or it has its record, `journal.jsonl`,
   which any start writes) has all three on, so nobody loses a button they had.
-- **Turning one off** ends nothing that runs: a meeting or a challenge still ends from its own button, and people
-  already invited stay listed, can still talk and approve, and can be removed. Turning people off also ends an invite
-  code that is out, so it cannot add anybody later. Your own linked machines stay listed under People whatever the
-  switch says; with no person invited, only the warning about people and their settings go.
-- Linking another machine of your own (`pointe people invite <name> --mine`) and adding a second machine for a person
-  already invited (`--another-voice`) are never refused.
+- **Turning meeting mode or challenge off** ends nothing that runs: a meeting or a challenge still ends from its own
+  button.
+- **Turning people off** signs out every person already invited, as `pointe people remove` does (their links close and
+  their keys are deleted), and ends an invite code that is out, so it cannot add anybody later. Turning it on again
+  brings nobody back: invite each again. Your own linked machines stay linked and listed under People whatever the
+  switch says; with no person invited, the warning about people and their settings go. On a machine where People was
+  already off before this version, the people invited then stay until removed, or until the switch goes on and off.
+- Linking another machine of your own (`pointe people invite <name> --mine`) is never refused.
 
 The rule and its tests: `pointe/labs.py`, `tests/test_labs.py`, `tests/test_labs_page.py`; the apps: `Labs.swift`,
 `LabsTests`, `LabsUITests` and the Mac's `MacFlowsUITests`; the Linux hub end to end turns one off and on with `pointe labs`.

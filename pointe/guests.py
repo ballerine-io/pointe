@@ -67,6 +67,7 @@ OWNER_FIRST_MAX_SECS = 120.0
 PEOPLE_HOLD_SECS = 45.0
 PEOPLE_HOLD_RANGE = (10.0, 280.0)
 OFFER_POLL_SECS = 0.25
+PEOPLE_OFF_WAIT_SECS = 5.0  # People turned off waits this long for the links to close, then returns
 GONE_SECS = 1.0  # a prompt no longer pending is "answered in the terminal" this long after, unless the owner's voice says it answered
 MAX_STARTS = 3  # starts people asked for that have not joined or failed yet
 START_WAIT_SECS = 150.0  # a start's adapter (45 s) and the wait for a session that registers itself (90 s)
@@ -574,10 +575,22 @@ class HostSide:
         person already invited, always may."""
         return None if self.invite_grant == "mine" or of is not None else self.labs_refusal()
 
-    def end_person_invite(self) -> None:
-        """People turned off: a code shown for a person stops working; one for a machine of one's own stays."""
-        if self.invites.outstanding and self.person_refusal(self.invite_of) is not None:
+    async def people_off(self) -> None:
+        """People turned off (Settings, Labs): a code shown for a person, or for another voice of theirs, stops
+        working, and every person invited is signed out as a removal signs one out. A machine of one's own (grant
+        "mine") stays. Turning People on again brings nobody back."""
+        if self.invites.outstanding and self.invite_grant != "mine":
             self.invites.cancel()
+        self.people.refresh()
+        names = {p["name"] for p in list(self.people.people.values()) if p["grant"] != "mine"}
+        # Each removal deletes its keys before its first await, so every key is gone at once; a link that takes no
+        # goodbye then holds up only its own removal, never another's nor the switch.
+        removals = [self._spawn(self.remove(name)) for name in names]
+        if removals:
+            done, _ = await asyncio.wait(removals, timeout=PEOPLE_OFF_WAIT_SECS)
+            for task in done:  # a key that could not be deleted fails the switch, as one removal fails its route
+                if task.exception() is not None:
+                    raise task.exception()
 
     def invite_status(self) -> dict | None:
         status = self.invites.status()

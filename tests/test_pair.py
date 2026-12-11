@@ -250,6 +250,29 @@ def test_rotate_and_off_delete_every_persons_key_and_say_how_many_must_be_invite
 
 
 
+@pytest.mark.parametrize("command", ["rotate", "off"])
+def test_rotate_and_off_say_in_one_line_that_agent_fleets_stay_and_how_to_sign_each_out(pair, tmp_path, capsys, command):
+    import agent_fleet
+
+    pair.setup("pointe.example.internal", "127.0.0.1")
+    capsys.readouterr()
+    pair.main([command])
+    assert "fleet" not in capsys.readouterr().out, "no fleet, no line about fleets"
+    fleets = agent_fleet.Fleets(tmp_path)
+    for name in ("staging", "prod"):
+        fleets.add(name, {"claw": {"host": "claw.agents", "port": 18789}})
+    if command == "rotate":
+        pair.setup("pointe.example.internal", "127.0.0.1")
+    pair.main([command])
+    said = [line for line in capsys.readouterr().out.splitlines() if "fleet" in line]
+    assert said == [{
+        "rotate": "Agent fleets stay signed in; to sign one out, with a new manifest that has the new certificate: "
+                  "pointe fleet rotate prod; pointe fleet rotate staging.",
+        "off": "Agent fleets stay signed in; to sign one out too: pointe fleet remove prod; pointe fleet remove staging "
+               "(pointe fleet rotate needs an address paired again)."}[command]]
+    assert set(agent_fleet.Fleets(tmp_path).fleets) == {"prod", "staging"}, "their tokens are left as they are"
+
+
 @pytest.mark.parametrize("add", [False, True])
 def test_choosing_another_route_signs_no_person_out(pair, tmp_path, add):
     """SECURITY.md: a new route chosen with `pointe pair tailscale`, `wifi` or `host` does not sign people out; only

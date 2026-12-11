@@ -1,8 +1,8 @@
 <!-- Labs (labs.py, Settings, Labs): meeting mode, people on a shared machine and challenge, each off until turned on.
      While one is off its way in is hidden: the Meeting and Challenge buttons, "Challenge it" in a brain dump, the
      Meetings settings, and Invite a person. What is already on screen stays: a meeting or a challenge that runs ends
-     from its own button, people already invited are listed until removed, and a machine of one's own (grant "mine",
-     the owner's powers) is always listed; with no person, the people warning and their settings go. A Mac that sends no `labs` shows
+     from its own button, turning people off signs out everyone invited (an older Mac kept them: listed until removed),
+     and a machine of one's own (grant "mine", the owner's powers) is always listed; with no person, the people warning and their settings go. A Mac that sends no `labs` shows
      everything, as before. The first screen offers "Connect an agent" while none is connected.
      Served inside ui.html at {{LABS}}; the apps say the same words (LabsCopy in Labs.swift; tests/test_labs.py). -->
 <style>
@@ -22,7 +22,7 @@
     meetingHint: 'Pointe sits in on a meeting, takes notes, and speaks only when you let it.',
     meetingOff: 'Meeting mode is off. Turn it on in Settings, Labs, on your computer\'s Pointe page or in an updated app.',
     people: 'People on this machine',
-    peopleHint: 'Invite someone to talk to the sessions on this machine, or only to watch them. Turning it off keeps the people already invited.',
+    peopleHint: 'Invite someone to talk to the sessions on this machine, or only to watch them. Turning it off signs out everyone you invited, and turning it on again brings nobody back.',
     peopleOff: 'People on this machine is off. To invite a person, turn it on in Settings, Labs, on your computer\'s Pointe page or in an updated app.',
     challenge: 'Challenge me',
     challengeHint: 'The voice argues against your plan, one objection at a time. Nothing is sent while it is on.',
@@ -64,7 +64,7 @@
     body.toggle('nolab-meeting', off('meeting') && !meeting);  // a meeting that runs ends from its own button
     body.toggle('nolab-challenge', off('challenge') && !challenge);
     body.toggle('nolab-people', off('people') && !invite);
-    body.toggle('nolab-nopeople', off('people') && !invited && !invite);  // invited before: listed, and removable, until removed
+    body.toggle('nolab-nopeople', off('people') && !invited && !invite);  // one an older Mac kept: listed, and removable, until removed
     body.toggle('nolab-nobody', off('people') && !listed.length && !invite);  // one's own machine: listed, to see and remove
     const meetings = off('meeting') && !meeting;  // a meeting that runs keeps its settings, as in the apps
     if ($('g-meetings').hidden !== meetings) $('g-meetings').hidden = meetings;
