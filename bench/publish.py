@@ -356,9 +356,9 @@ def sections(S, M, H) -> list:
                    "Routing, Barge-in) were withdrawn on 2026-11-25 after an integrity audit: they measured a Pointe "
                    "build that is not public, the reruns heard different audio from the reference arms, the arms ran "
                    "hours apart, and each had scorer faults (one passed tasks that never reached the agent; one scored "
-                   "a false \"approved\" as correct; one left unanswered items out of its median). The audit's fixes "
-                   f"are in the harness, and the pages are [kept, marked withdrawn]({GH}/tree/main/docs/benchmarks/withdrawn/2026-11-23). "
-                   "HLK was run again for this release."))
+                   "a false \"approved\" as correct; one left unanswered items out of its median). Their pages and "
+                   f"rows were removed: [what was withdrawn and why]({GH}/blob/main/docs/benchmarks/withdrawn/2026-11-23/README.md). "
+                   "HLK's harness was fixed and run again for this release."))
     B.append(("h2", "Raw results and how to run them", "raw"))
     B.append(("p", f"Everything above comes from [the release folder]({GH}/tree/main/bench/results/{S['dir']}) in the "
                    f"repository: the manifest (commits, versions, machine, load, commands), the summary, every row and "

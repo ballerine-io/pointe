@@ -20,7 +20,7 @@ core/stats.py         Wilson intervals, flip rate
 core/scrub.py         refuses home paths, key-shaped text and absolute paths outside /tmp in anything committed
 core/report.py        rows -> results.json and the generated results page
 adapters/             keyboard, null, naive, llm_router (+ its public prompt), pointe, echo (offline tests)
-actions/              items.toml, fixture/, check.py, protocol.py, README.md, RESULTS.md (generated)
+actions/              items.toml, fixture/, check.py, protocol.py, README.md; `run.py report` writes RESULTS.md here
 prices.json           list prices used for computed spend, with the date read and the source
 voices.toml           the voice panel and its license
 CANARY                one GUID line, repeated in every item file

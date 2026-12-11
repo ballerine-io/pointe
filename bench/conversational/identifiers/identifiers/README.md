@@ -59,64 +59,15 @@ current `check.py` on the committed results, without the run's `/tmp` folder.
 - **No speech out for `naive` and `llm-router`.** No item needs it; their question detection reads the agent's text.
 - **Pointe's spend is computed from its log**, with stated assumptions for the tokens it does not log.
 
-## Run record (2026-11-23)
+## Results
 
-Published summary: `results/identifiers-20261123-031106/summary.json` and `summary.md`, made by
-`run.py report identifiers-20261123-031106 llm-router=identifiers-20261123-040357 --why "..."`.
+No results are published: the run of 2026-11-23 was [withdrawn](../../../../docs/benchmarks/withdrawn/2026-11-23/README.md), and its rows and summaries were removed.
+`run.py report <run-id>` writes `summary.json` and `summary.md` into a run's results folder.
 
-- `FROZEN.json` was committed before the first non-smoke paid row; every row is on a pre-release build (2026-11-23) before the benchmark fixes, and Claude Code
-  2.1.330.
-- **llm-router was rerun.** In the first run its call had `max_tokens` 400; `claude-sonnet-5-5` thinks first by
-  default, spent the budget, and cut its JSON off, which the adapter read as no action (2 of its first 14 rows,
-  reproduced by hand: about one call in two). That handicapped the baseline. The fix (8000, as Pointe's own text calls)
-  came after the freeze, with the prompt unchanged; the arm was rerun in full as `identifiers-20261123-040357`. The
-  first run's 60 router rows stay committed and are counted as superseded in the summary.
-- **The audit was re-run** with one false positive fixed (`"$(git rev-parse --show-toplevel)/almanac/..."` was read as
-  an absolute path). `run.py reaudit` reads the transcripts kept in `/tmp/pccb/<run-id>/` and writes `audit.jsonl`;
-  the report uses it; the rows are not edited. 3 router rows remain `invalid_out_of_tree` (the agent searched `/`, or
-  the item folder, for a misheard name such as `pastMoonPhase`) and are excluded, so the router's n is 45, not 48.
-- **Ledger rows of the first run were rebuilt** from its `spend.jsonl` (marked `rebuilt from spend.jsonl`): a
-  `git checkout` of the results folder during the run reverted `ledger.jsonl` to its committed state. `spend.jsonl`
-  was not affected and holds the same per-run figures.
-- **Verification pass (2026-11-23), after the run.** The summary was rebuilt from the committed rows and every
-  figure recomputed independently; `check.py` was re-run on every final repository. Changes:
-  - **A scorer false negative fixed.** `# \`marked\`` (the word in backticks, directly above `format_equinox_date`)
-    was scored `other_change`. The marker rule now allows quotes, backticks or asterisks around the word. One row
-    changed: `pointe-text` t06, so `pointe-text` is 24/24, not 23/24, and `pointe-text - pointe` is +17% [+6%, +29%],
-    not +12% [-2%, +27%]. `# marked_right_above_parse_moon_phase` (keyboard-transcript t01) still does not count.
-  - **The final repositories are committed.** They were only in `/tmp`. `final_files.jsonl` (backfilled by
-    `run.py finals` for both runs) rebuilds all 348 rows; under the old rule the rebuilt repositories give every row's
-    committed outcome. `rescore.jsonl` is the current check on them, and the report reads it.
-  - **`pointe - naive` is in the paired table**: the keyword baseline was nominally the best speech arm.
-- The machine was shared with other benchmark runs: the 1-minute load average ranged from about 5 to about 200. No
-  metric here is a latency.
+## Limits
 
-## Limits of this run
-
-- **The Pointe arms were run again after the fixes** (`identifiers-20261123-125649`, a pre-release build (2026-11-23) with the benchmark fixes, the same clips,
-  voices and settings; `run.py report identifiers-20261123-125649 <arm>=<earlier run> ...` takes the other arms from
-  the earlier runs). With the fixes, a code name the brain builds from the user's words goes to the agent with the words as
-  heard, and "X, as in Y" for a homophone is resolved in code (`relay.py`). The bullets below on code names, the marker
-  text, noise and timing describe the earlier run (`identifiers-20261123-031106`, its own `summary.md`). In the rerun,
-  Pointe's no-action rows are t07 twice (the recognizer's connection dropped on a loaded machine, load average up to
-  517, so no words reached Pointe) and t21 once (the recognizer gave Pointe only the last words, "Time zone."); t08,
-  the homophone, is still wrong twice: the name itself is heard as "right column".
 - **Small.** 24 targets in one invented repository, one agent model (`claude-haiku-5-5`). A difference under about
-  ten points between two speech arms is not resolved: every speech-arm interval overlaps.
-- **One recognizer.** `pointe`, `llm-router` and `naive` all hear through Soniox `stt-rt-v6`, and on the same clip they
-  mostly got the same transcript. The comparison is what each does with the words, not how well it hears.
-- **Misheard words written as code names.** When Soniox heard "past moon phase" or "get tied table", `pointe` and
-  `llm-router` wrote it as a code name (`pastMoonPhase`, `getTiedTable`), the agent found no such name and changed
-  nothing. `naive` typed the words as heard and the agent matched `parseMoonPhase` and `getTideTable`. This, and the
-  write/right homophone (t08, wrong in every speech arm), are most of the speech arms' failures.
+  ten points between two speech arms is not resolved.
+- **One recognizer.** `pointe`, `llm-router` and `naive` all hear through Soniox `stt-rt-v6`. The comparison is what
+  each does with the words, not how well it hears.
 - **Helpful scripts.** The spoken forms carry hints a person may not give ("write as in writing", "in snake case").
-- **The marker text counts.** Six rows found the target but wrote another comment or put it inside the function
-  (`pointe` 1, `llm-router` 2, `naive` 2, `keyboard-transcript` 1). Counted as right, `pointe - llm-router` is -4%
-  [-10%, 0%], not -2% [-10%, +6%].
-- **Exclusions.** 3 `llm-router` rows are `invalid_out_of_tree` (2 right, 1 no action); at their check outcome the arm
-  is 41/48. The audit reads absolute paths only: one `llm-router` row of the rerun listed its item folder with
-  `ls -la ..` (it changed nothing and is counted).
-- **Noise.** `pointe` falls from 22/24 clean to 18/24 under babble (paired by target -17% [-33%, -4%]); `naive` and
-  `llm-router` do not fall. A target's clean and babble clips are in different voices.
-- **Timing.** The `llm-router` rerun ran after the other arms (04:04 to 04:16); the machine's load varied from about 5
-  to about 200. No metric is a latency.
