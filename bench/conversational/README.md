@@ -15,7 +15,8 @@ tagged release at a time: [docs/benchmarks/README.md](../../docs/benchmarks/READ
 
 The four withdrawn benchmarks ran on 2026-11-23 on a Pointe build that is not public, and an integrity audit found
 faults in each (listed in [docs/benchmarks/withdrawn/2026-11-23/](../../docs/benchmarks/withdrawn/2026-11-23/README.md)).
-Their harnesses and rows stay here as they were; their scorers are not fixed, so do not cite numbers they print.
+Their rows and result pages were removed; their harnesses stay here, with their scorers not fixed, so do not cite
+numbers they print.
 
 - To measure your own harness, write an adapter in a benchmark's `adapters/` and run that benchmark; its README gives
   the commands. The budget gate counts that benchmark's whole ledger, so pass the ledger's total plus your run.

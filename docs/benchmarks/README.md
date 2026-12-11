@@ -122,7 +122,7 @@ Recorded people. Load median 9.4, rows over load 20 dropped: 0.
 
 ## Withdrawn
 
-The five benchmarks published here on 2026-11-23 (HLK, Spoken Identifiers, Spoken Actions, Session Routing, Barge-in) were withdrawn on 2026-11-25 after an integrity audit: they measured a Pointe build that is not public, the reruns heard different audio from the reference arms, the arms ran hours apart, and each had scorer faults (one passed tasks that never reached the agent; one scored a false "approved" as correct; one left unanswered items out of its median). The audit's fixes are in the harness, and the pages are [kept, marked withdrawn](https://github.com/ballerine-io/pointe/tree/main/docs/benchmarks/withdrawn/2026-11-23). HLK was run again for this release.
+The five benchmarks published here on 2026-11-23 (HLK, Spoken Identifiers, Spoken Actions, Session Routing, Barge-in) were withdrawn on 2026-11-25 after an integrity audit: they measured a Pointe build that is not public, the reruns heard different audio from the reference arms, the arms ran hours apart, and each had scorer faults (one passed tasks that never reached the agent; one scored a false "approved" as correct; one left unanswered items out of its median). Their pages and rows were removed: [what was withdrawn and why](https://github.com/ballerine-io/pointe/blob/main/docs/benchmarks/withdrawn/2026-11-23/README.md). HLK's harness was fixed and run again for this release.
 
 ## Raw results and how to run them
 

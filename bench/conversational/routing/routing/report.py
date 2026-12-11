@@ -267,8 +267,7 @@ def markdown(s: dict, runs: list[dict]) -> str:
     sr = s.get("pointe", {}).get("send_replaced")
     if sr and not sr["failed_turns"]:
         lines += ["", "Pointe's forwarded-request failures, read from its committed daemon logs: none. In no turn did the "
-                  "text delivered lack the word the brain's call carried. The earlier run lost 9 turns this way, on "
-                  f"{cite('6544cdc')} (RESULTS-2026-11-23-before-fixes.md)."]
+                  "text delivered lack the word the brain's call carried."]
     elif sr:
         n = s["pointe"]["turns"]
         lines += ["", f"Pointe's forwarded-request failures, read from its committed daemon logs: in {sr['failed_turns']} "

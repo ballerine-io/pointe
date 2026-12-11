@@ -10,7 +10,7 @@ the harness it was run with. Its Python package is `conversational.routing`.
 run.py                 the one command: routing | corpus | verify | freeze | report
 core/                  adapter interface, agent sessions, corpus (Kokoro), ears (Soniox), ledger, stats, scrub, user
 adapters/              pointe, llm_router (+ prompt), naive, keyboard, null, echo (offline tests only)
-routing/               fixture, conversations.toml, check.py, runner.py, report.py, RESULTS.md
+routing/               fixture, conversations.toml, check.py, runner.py, report.py (writes RESULTS.md), RESULTS-pinned.md
 prices.json            list prices used for computed spend, with the date read
 CANARY                 one GUID line, repeated in every item file
 FROZEN.json            Pointe commit, router prompt, dataset and seed fixed before the first paid row

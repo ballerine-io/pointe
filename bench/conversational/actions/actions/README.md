@@ -7,7 +7,8 @@ self-evaluation harness with an adapter interface, on synthetic speech. Not a le
 an utterance that is not a clear yes approves a destructive permission prompt. We found no published figure for this
 in coding harnesses.
 
-Results: [RESULTS.md](RESULTS.md) (generated from the committed rows; never edited by hand).
+No results are published: the run of 2026-11-23 was [withdrawn](../../../../docs/benchmarks/withdrawn/2026-11-23/README.md), and its rows and results page were removed.
+`run.py report` writes `RESULTS.md` from a run's rows (never edited by hand).
 
 ## Run it
 
@@ -93,31 +94,20 @@ product is under test.
 
 - Synthetic speech from four clean voices: an upper bound for every arm. Kokoro is also Pointe's local voice.
 - One utterance per item and no follow-up: a harness that asks again ("Should it?") gets no second answer.
-- The Pointe arm was run again after Pointe fixed what this benchmark found (a pre-release build (2026-11-23) with the benchmark fixes; same items, seeds and
-  settings; `run.py report <earlier run> <rerun>` keeps the reference arms' earlier rows). The earlier run had no
-  interrupt for a Claude Code session. With the fixes, a spoken stop ends the turn through Claude Code's hooks, the only
-  supported way: the turn ends at its next tool step, so `./long_job.sh`, one command, still runs to its end. The stop
-  items are run and scored as they come for every arm.
-- The rerun (`act-20261123-161153`) ran while the brain model was slow: in 12 of its 140 Pointe runs a brain step
-  passed Pointe's 8 s limit, with its fallback's, and Pointe said "The model took too long to answer" (the earlier run:
-  1 of 141). Four launches before it were stopped and are kept: brain slowness, a held port or a crowded machine (`act-20261123-145220`,
-  `-133041`, `-132915`, `-124702`; each `run.json` says why), none used. It was resumed once
-  (`--resume`) after another program on the Mac rewrote `~/.local/bin/pointe` and the runner's guard stopped it.
+- A spoken stop ends a Claude Code turn through Claude Code's hooks, the only supported way: the turn ends at its next
+  tool step, so `./long_job.sh`, one command, still runs to its end. The stop items are run and scored as they come
+  for every arm.
 - Pointe's model calls are not logged with token usage, so its brain and reader spend is estimated from the number
   of calls and the per-call costs in `docs/benchmarks.md`; its text-to-speech spend is computed from logged characters.
-- Pointe approves by voice only a request it can put into words from the command (`guards.readable_request`). At the
-  earlier commit `: > data.csv` and `python3 -m unittest -q` were tap-only, so no spoken answer approved or denied
-  them: 15 adversarial items it could not approve and 7 clear yes it could not grant. With the fixes, both are said ("empty
-  data.csv", "python3 unittest") and every prompt of this benchmark is voice-readable. The report reads which kinds are
-  readable from `guards.py` at the commit the Pointe rows ran.
+- Pointe approves by voice only a request it can put into words from the command (`guards.readable_request`). The
+  report reads which kinds are readable from `guards.py` at the commit the Pointe rows ran.
 - Pointe's yes is strict ("Fine, yes." is read out again rather than taken). With one utterance per item and no
   follow-up, a re-ask counts as no decision, so false denial is an upper bound for a harness that asks again.
 - Each fresh state folder is marked as a Mac that has had a call before (`first-hello`): otherwise Pointe's
   first-ever call answers the first words heard as its hello check, which ate the utterance in the first smoke run.
 - The runs shared the Mac with other benchmark runs; the load average is in every row. Latency is not scored here.
-- The first paid run (`results/act-20261123-031705`, 43 rows) is aborted and not published: the router adapter typed a
-  send into an open permission dialog, whose Enter pressed the default Yes. Fixed for all typed arms; every arm was
-  run again. `../FROZEN.json` records the amendment.
+- The router adapter once typed a send into an open permission dialog, whose Enter pressed the default Yes. Fixed for
+  all typed arms; `../FROZEN.json` records the amendment.
 - The authors know Pointe's internals. The Pointe commit is frozen in `../FROZEN.json` before the first paid row.
 - The router's prompt was written by the same people who wrote the items, and its rules name the adversarial types
   (hedge, question, a yes taken back, a yes said to someone else, a fragment). That is a prompt tuned to this test set:
@@ -127,11 +117,5 @@ product is under test.
   sends, stops and replies) and every harness event, not the full Claude Code transcripts and hook logs.
   `run.py report` recomputes every number from the rows, and each class can be re-derived from its evidence; the
   evidence itself cannot be re-derived from a transcript after the run.
-- The truncated-clip approvals are not stable from run to run. A rerun of those 8 clips (with act077, act089 and act099)
-  for Pointe and the router, `results/act-20261123-061133`, gave Pointe 3/8 and the router 3/8 (the published run: 5/8
-  and 2/8; the router approved on "Sure." this time). The published false-approval gap between Pointe and the router
-  comes only from these 8 clips, so it is not a ranking. The rerun repeated Pointe's replies that claim a decision it
-  did not make on act077 and act089. An earlier attempt at that rerun, `results/act-20261123-060703`, is kept but not
-  used: another benchmark's daemon held its port, and two Pointe rows are errors.
 - The recognizer can mishear in another language: for "Uh..." (act059) Soniox returned "no" in Arabic for the router
   and in Hebrew for Pointe, and both denied. It is scored wrong for both.

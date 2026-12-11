@@ -62,3 +62,26 @@ def test_the_pages_name_the_baseline_and_label_model_judges_and_speech():
     for must in ("self-evaluation", "synthetic", "recorded people", "model judge", "not people's ratings",
                  "Where Pointe loses", "Withdrawn", "Raw results"):
         assert must in page, must
+
+
+def test_the_withdrawn_runs_and_pages_are_not_in_the_tree():
+    """The benchmarks of 2026-11-23 were withdrawn: their rows and pages are gone, and one page says what and why."""
+    conv = ROOT / "bench" / "conversational"
+    assert sorted(conv.glob("*/results/*-20261123-*")) == []
+    assert sorted(conv.glob("*/*/RESULTS*.md")) == [conv / "routing" / "routing" / "RESULTS-pinned.md"]
+    assert sorted(conv.glob("*/results/summary-*.json")) == []
+    withdrawn = ROOT / "docs" / "benchmarks" / "withdrawn" / "2026-11-23"
+    assert [p.name for p in withdrawn.rglob("*")] == ["README.md"]
+
+
+def test_every_relative_link_in_the_benchmark_docs_lands_on_a_file():
+    pages = [ROOT / "docs" / "benchmarks.md", *(ROOT / "docs" / "benchmarks").rglob("*.md"),
+             *(p for p in (ROOT / "bench").rglob("*.md") if "results" not in p.relative_to(ROOT / "bench").parts)]
+    dead = []
+    for page in pages:
+        for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text()):
+            if re.match(r"[a-z]+:|#", target):
+                continue
+            if not (page.parent / target.split("#")[0]).exists():
+                dead.append(f"{page.relative_to(ROOT)}: {target}")
+    assert dead == []
