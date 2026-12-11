@@ -54,7 +54,7 @@ STUCK_STILL_SECS = 900.0
 KEEP_OUTCOMES = 50
 OUTCOME_SECS = 7 * 86400.0
 KEEP_CLOSED = 50
-HOWS = ("voice", "page", "mac", "phone")  # what proves an arm was the user's (phone: only a proposal its call heard)
+HOWS = ("voice", "page", "mac", "phone")  # what proves an arm was the user's (phone: a paired phone's key, only for a voice's proposal)
 # Each end: the keys of its spoken line (the first is the default) and of its title. An outcome keeps only its end, the
 # line's key, a number and the name; the words are made from these each time they are read, never read from the file.
 ENDS = {
@@ -351,7 +351,8 @@ class Handoffs:
 
     def arm(self, src: Source, how: str, why_not: str | None = None, said: str | None = None) -> Result:
         """Arm a tell on `src`. `how` is the proof the user asked: "voice" (a live turn of the owner, taken in the
-        daemon), "page" or "mac" (a screen, checked by the route). `why_not`: follow.followable's words when the
+        daemon), "page" or "mac" (a screen, checked by the route), or "phone" (a paired phone's key confirming a
+        voice's proposal). `why_not`: follow.followable's words when the
         session cannot be followed with no call."""
         if how not in HOWS:
             raise ValueError(f"an arm needs a proof it was the user ({', '.join(HOWS)}), not {how!r}")
@@ -393,6 +394,8 @@ class Handoffs:
                     "at": now, "by": by, "base": self.base(src), "joined_at": float(self.joined(src.id))}
             self.proposals.append(same)
             self._codes[same["id"]] = secrets.token_urlsafe(16)
+        elif by == "voice":  # asked on a call too: the voice's from now, so the apps show it and the phone may confirm it
+            same["by"] = "voice"
         self._save()
         return Result("proposed", _line("proposed_voice" if by == "voice" else "proposed", src.shown, said), id=same["id"])
 
@@ -414,7 +417,8 @@ class Handoffs:
                 if p["by"] == "voice" and p["id"] in self._codes and now - p["at"] < PROPOSAL_SECS]
 
     def confirm(self, proposal_id: str, code: str, where: str, src: Source | None, why_not: str | None = None) -> Result:
-        """A screen confirms a proposal: `code` must be the one `codes` gave for it. Then it is armed as from `where`."""
+        """A screen, or for a voice's proposal a paired phone, confirms a proposal: `code` must be the one `codes` gave
+        for it. Then it is armed as from `where`."""
         self._prune(self.clock())
         p = next((p for p in self.proposals if p["id"] == proposal_id), None)
         want = self._codes.get(proposal_id, "")
