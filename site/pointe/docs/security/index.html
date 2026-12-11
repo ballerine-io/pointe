@@ -1782,7 +1782,9 @@ uses.</p>
   browser and every machine of yours (<code>nodes.json</code> keeps only the hub's id and the machines this voice was invited to).
   It also removes every person invited to this machine and prints who must be invited again. <code>pointe pair off</code> signs
   out the same and stops listening. A running daemon refuses the old keys at their next request, because it reads these files at each check;
-  within about five seconds it restarts the listener on what is on disk and closes the calls and links that were up.</p>
+  within about five seconds it restarts the listener on what is on disk and closes the calls and links that were up.
+  Neither signs out an agent fleet: both say so and print the command for each fleet (<code>pointe fleet rotate &lt;fleet&gt;</code>
+  after a rotate, <code>pointe fleet remove &lt;fleet&gt;</code> after off).</p>
 </li>
 <li>
 <p>Tested on a real iPhone over Twingate, and in the simulator against a real host name.</p>
