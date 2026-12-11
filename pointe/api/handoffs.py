@@ -68,6 +68,8 @@ class Host:
     # The voice's line for a session on another machine (source() gives None for one), or None: relays stay on one
     # machine until relays across machines are designed, and say so rather than "No such session."
     elsewhere: Callable[[str], "str | None"] = lambda ref: None
+    # A session to watch, on any machine (follow.followable says which can be followed); None: `source`
+    watch_source: "Callable[[str], store.Source | None] | None" = None
 
 
 def install(app, host: Host) -> None:
@@ -91,6 +93,9 @@ def install(app, host: Host) -> None:
         except ValueError:
             body = {}
         return body if isinstance(body, dict) else {}
+
+    def watched(ref: str) -> "store.Source | None":
+        return (host.watch_source or host.source)(ref)
 
     def text_of(body: dict, key: str) -> str:
         value = body.get(key)
@@ -121,7 +126,7 @@ def install(app, host: Host) -> None:
         name = ref(await body_of(request))
         if not name:
             return refused("session is required", 400)
-        src = host.source(name)
+        src = watched(name)
         if src is None and host.elsewhere(name):
             return refused(follow.CANNOT_FOLLOW, 409)
         if src is None:
@@ -142,7 +147,7 @@ def install(app, host: Host) -> None:
             return refused()
         body = await body_of(request)
         proposal = next((p for p in host.handoffs.proposals if p["id"] == text_of(body, "id")), None)
-        src = host.source(proposal["source"]) if proposal else None
+        src = watched(proposal["source"]) if proposal else None
         try:
             got = host.handoffs.confirm(text_of(body, "id"), text_of(body, "code"), where, src,
                                         host.followable(src.id) if src else None)
@@ -165,7 +170,7 @@ def install(app, host: Host) -> None:
             return refused()
         body = await body_of(request)
         which = text_of(body, "id")
-        src = host.source(which or text_of(body, "session"))
+        src = watched(which or text_of(body, "session"))
         which = which or (src.id if src is not None else "")
         on_screen = screen(request) is not None
         said = host.made(src) if src is not None else None  # its answer is Pointe's own name, wherever it is read

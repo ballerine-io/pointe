@@ -76,8 +76,12 @@ passes on its real adapter. On recorded shapes with fakes:
 | Codex | Passes | Yes, with two notes: following names Pointe as the thread's client for hooks and plugin gating, and background terminals (`thread/backgroundTerminals/list`) are not read. Whether Codex starts a turn by itself when one ends is unverified. |
 | OpenCode | Passes, on `session.execution.*` | Yes |
 
-An old or unknown version is not followed, for any reason: "I can only watch that one during a call." A session on
-another machine and the agent frameworks (OpenClaw, Hermes, A2A, OpenAI-compatible) are not followed either.
+An old or unknown version is not followed, for any reason: "I can only watch that one during a call." The agent
+frameworks (OpenClaw, Hermes, A2A, OpenAI-compatible) are not followed either. On another machine only Claude Code is:
+its node ships the record to the hub's mirror whenever the link is up, and the hub reads the ends there. While the link
+is down nothing is known of the turn, so no end is given; an exit counts only when the node, online, stops listing the
+session. A node's pid is never read as a process on the hub. Codex and OpenCode on a node are not followed: their ends
+come on a local link to the agent, which the node does not carry.
 
 ## Background work keeps a turn partial
 

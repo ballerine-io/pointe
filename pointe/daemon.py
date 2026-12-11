@@ -5166,7 +5166,7 @@ async def _tell_words(heard: str) -> bool:
     to the voice as ordinary speech."""
     asked = handoffs.intent(heard)
     session = handoffs.pick(asked[1], list(REGISTRY.sessions.values()), named_sessions) if asked else None
-    if session is None or session.machine:
+    if session is None:
         return False
     _remember("user", heard)
     state.last_utterance = heard  # its language; never fresh speech for a send
@@ -11953,9 +11953,15 @@ def _tell_session(ref: str) -> Session | None:
 
 
 def _tell_source(ref: str) -> handoffs.Source | None:
-    """A session of this machine (_tell_session)."""
+    """A session of this machine (_tell_session): a relay's source or target."""
     found = _tell_session(ref)
     return handoffs.source_of(found) if found is not None and not found.machine else None
+
+
+def _watch_source(ref: str) -> handoffs.Source | None:
+    """A session to watch, on this machine or another (_tell_session); follow.followable says which can be."""
+    found = _tell_session(ref)
+    return handoffs.source_of(found) if found is not None else None
 
 
 def _relay_elsewhere(ref: str) -> str | None:
@@ -12011,7 +12017,7 @@ handoffs_api.install(app, handoffs_api.Host(
     handoffs=HANDOFFS, page_key=PAGE_KEY, source=_tell_source, followable=_tell_followable, made=_tell_made,
     sendable=HANDOFFS.sendable,
     changed=lambda: asyncio.get_running_loop().create_task(_tell_follow()), reply=_card_reply, relay=_card_relay,
-    elsewhere=_relay_elsewhere))
+    elsewhere=_relay_elsewhere, watch_source=_watch_source))
 
 
 def _voice_mouth() -> str:

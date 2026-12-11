@@ -72,13 +72,16 @@ def turn_end(session_id: str, turn_id: str, harness: str, kind: str, at: float, 
 
 
 def followable(session) -> str | None:
-    """None when this session's turn ends can be followed with no call; else the words that say why not. A session on
-    another machine, an agent framework, or a Codex or OpenCode whose version is old or unknown is not followed."""
+    """None when this session's turn ends can be followed with no call; else the words that say why not. An agent
+    framework, or a Codex or OpenCode whose version is old or unknown, is not followed. On another machine only Claude
+    Code is: its node ships the record to this hub's mirror whenever the link is up, and the ends are read there;
+    Codex and OpenCode give theirs on a local link to the agent, which a node does not carry."""
     import harnesses
+    from harnesses.remote import RemoteHarness
 
-    if getattr(session, "machine", None):
-        return CANNOT_FOLLOW
     adapter = harnesses.of(session)
+    if getattr(session, "machine", None):
+        return None if isinstance(adapter, RemoteHarness) and adapter.name == "claude-code" else CANNOT_FOLLOW
     if adapter.name == "claude-code":
         return None
     if adapter.name == "codex":
@@ -600,6 +603,8 @@ class Follower:
                 if body.done() or ends is None:
                     continue
                 if not adapter.alive(session) or ends.closed:
+                    if _link_down(session):
+                        continue  # a node offline: nothing is known of its turn until the link is back
                     if ends.open is not False:
                         turn = getattr(ends, "turn", None) or f"exit-{int(self.clock() * 1000)}"
                         self._emit(session, adapter.name, turn, "failed")
@@ -627,7 +632,9 @@ class Follower:
                         await asyncio.sleep(POLL_SECS)
                         continue
                     f = open(path, "rb")
-                    ends.history(await asyncio.to_thread(_whole_lines, f), alive_since=_began(session.pid))
+                    # A node's pid is a process there: one here with that number says nothing of when it began
+                    began = None if getattr(session, "machine", None) else _began(session.pid)
+                    ends.history(await asyncio.to_thread(_whole_lines, f), alive_since=began)
                 start = f.tell()
                 raw = f.readline()
                 if not raw.endswith(b"\n"):  # nothing new, or a line still being written
@@ -772,6 +779,15 @@ async def _locked(session) -> str | None:
     except (ConnectionError, OSError, asyncio.TimeoutError):
         return None  # not reachable now: the watcher keeps trying
     return None
+
+
+def _link_down(session) -> bool:
+    """A session on another machine whose node's link is down: its record stops moving, and its end is not known."""
+    if not getattr(session, "machine", None):
+        return False
+    import sessions
+
+    return not sessions.online(session)
 
 
 async def _stop(store: dict, session_id: str) -> None:

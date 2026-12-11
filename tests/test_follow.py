@@ -850,10 +850,11 @@ def test_opencode_old_or_unknown_is_not_followed(state, monkeypatch, version):
     assert said == follow.CANNOT_FOLLOW and not following and streams == 0
 
 
-def test_other_kinds_and_other_machines_are_not_followed(state):
+def test_other_kinds_and_other_machines_are_not_followed(state, monkeypatch):
+    monkeypatch.setattr(harnesses, "_REMOTE", None)
     s = _cc_session(state)
     s.machine = "studio"
-    assert follow.followable(s) == follow.CANNOT_FOLLOW
+    assert follow.followable(s) == follow.CANNOT_FOLLOW  # no link wired: a stand-in that reads nothing
     for kind in ("openclaw", "hermes", "a2a", "openai-chat", "who-knows"):
         assert follow.followable(Session(id="x", name="x", cwd="/", pid=0, transcript="", harness=kind)) == follow.CANNOT_FOLLOW
     assert follow.followable(_cc_session(state)) is None
@@ -1079,3 +1080,136 @@ def test_a_session_that_leaves_is_no_longer_followed_and_gives_no_end(state):
         return f.following(s.id), events
 
     assert asyncio.run(go()) == (False, [])
+
+
+# ---------- a Claude Code session on another machine: the hub's mirror of its record ----------
+
+class FakeHub:
+    """What RemoteHarness asks the link for: whether the node still lists the session, and the mirror of its record."""
+
+    def __init__(self, mirror):
+        self.mirror, self.listed = str(mirror), True
+
+    def alive(self, session):
+        return self.listed
+
+    def transcript_path(self, session):
+        return self.mirror
+
+
+@pytest.fixture
+def remote(state, monkeypatch):
+    """A Claude Code session on node "studio", its record mirrored on this hub, the link wired as the daemon wires it."""
+    import sessions
+    from harnesses.remote import RemoteHarness
+
+    mirror = state / "mirrors" / "studio" / "cc-1.jsonl"
+    mirror.parent.mkdir(parents=True)
+    mirror.touch()
+    hub = FakeHub(mirror)
+    monkeypatch.setattr(harnesses, "_REMOTE", lambda session, inner: RemoteHarness(hub, inner))
+    monkeypatch.setitem(sessions.MACHINES, "studio", sessions.Machine(name="studio", id="n1", online=True))
+    s = Session(id="n1:cc-1", name="billing", cwd="/srv/billing", pid=4242, transcript=str(mirror),
+                harness="claude-code", machine="studio")
+    return s, hub, sessions.MACHINES["studio"]
+
+
+def test_a_claude_code_session_on_a_node_is_followed_through_the_hubs_mirror(remote):
+    s, hub, _ = remote
+    assert follow.followable(s) is None and follow.gate(s) == "tell_only"  # nothing written yet: not certain
+
+    async def go():
+        f, events = _follower()
+        assert await f.want(s, "handoff") is None
+        await asyncio.sleep(0.1)
+        await _write_turns(hub.mirror, [_ASKED, _ANSWERED, _ENDED])  # the node shipped the turn into the mirror
+        assert await until(lambda: len(events) == 1)
+        await f.drop(s.id, "handoff")
+        return events
+
+    events = asyncio.run(go())
+    assert [(e["kind"], e["gate"], e["session_id"]) for e in events] == [("done_candidate", "send", "n1:cc-1")]
+
+
+@pytest.mark.parametrize("kind", ["codex", "opencode", "hermes"])
+def test_other_kinds_on_a_node_are_still_not_followed(remote, kind):
+    s, _, _ = remote
+    s.harness = kind
+    assert follow.followable(s) == follow.CANNOT_FOLLOW and follow.gate(s) is None
+
+
+def test_a_node_whose_link_dropped_mid_turn_is_no_failed_end(remote):
+    """The link is down, so nothing is known about the turn: the hub says nothing until the node is back (or tell's
+    own rounds say the session left)."""
+    s, hub, machine = remote
+
+    async def go():
+        f, events = _follower()
+        await f.want(s, "handoff")
+        await asyncio.sleep(0.1)
+        await _write_turns(hub.mirror, [_ASKED])
+        await asyncio.sleep(0.2)
+        machine.online, hub.listed = False, False  # offline past its grace: alive() gives up on it
+        await asyncio.sleep(0.5)
+        quiet = list(events)
+        machine.online, hub.listed = True, True  # back: the turn it ran meanwhile ends
+        await _write_turns(hub.mirror, [_ANSWERED, _ENDED])
+        assert await until(lambda: len(events) == 1)
+        await f.drop(s.id, "handoff")
+        return quiet, events
+
+    quiet, events = asyncio.run(go())
+    assert quiet == [] and [e["kind"] for e in events] == ["done_candidate"]
+
+
+def test_a_session_that_left_its_node_mid_turn_gives_failed(remote):
+    s, hub, _ = remote
+
+    async def go():
+        f, events = _follower()
+        await f.want(s, "handoff")
+        await asyncio.sleep(0.1)
+        await _write_turns(hub.mirror, [_ASKED])
+        await asyncio.sleep(0.1)
+        hub.listed = False  # the node is online and no longer lists it: it exited there
+        assert await until(lambda: len(events) == 1, 3)
+        await f.drop(s.id, "handoff")
+        return events
+
+    assert [e["kind"] for e in asyncio.run(go())] == ["failed"]
+
+
+def test_a_node_sessions_pid_is_never_read_as_a_process_here(remote):
+    """Its pid is the node's: a process here with that number says nothing about when the session's Claude Code began,
+    so background work launched earlier in its record still holds the next end."""
+    s, hub, _ = remote
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    s.pid = child.pid  # a process on this machine, begun just now
+    past = [{"type": "user", "uuid": "p", "message": {"content": "start the dev server"}},
+            {"type": "assistant", "uuid": "l1", "timestamp": "2026-01-01T09:00:00Z", "message": {"id": "m0", "stop_reason": "tool_use",
+             "content": [{"type": "tool_use", "id": "toolu_old", "name": "Bash", "input": {"command": "npm run dev", "run_in_background": True}}]}},
+            {"type": "user", "uuid": "l2", "timestamp": "2026-01-01T09:00:01Z", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "toolu_old", "content": "Command running in background with ID: b9."}]},
+             "toolUseResult": {"backgroundTaskId": "b9"}},
+            {"type": "assistant", "uuid": "s", "message": {"id": "m1", "stop_reason": "end_turn", "content": [{"type": "text", "text": "Up."}]}},
+            {"type": "system", "subtype": "turn_duration", "uuid": "d1", "durationMs": 1}]
+    Path(hub.mirror).write_text("".join(json.dumps(e) + "\n" for e in past))
+
+    async def go():
+        f, events = _follower()
+        await f.want(s, "handoff")
+        await asyncio.sleep(0.2)
+        await _write_turns(hub.mirror, [{"type": "user", "uuid": "n", "message": {"content": "now the docs"}},
+                                        {"type": "assistant", "uuid": "t", "message": {"id": "m2", "stop_reason": "end_turn",
+                                                                                       "content": [{"type": "text", "text": "Done."}]}},
+                                        {"type": "system", "subtype": "turn_duration", "uuid": "d2", "durationMs": 1}])
+        assert await until(lambda: len(events) == 1)
+        await f.drop(s.id, "handoff")
+        return events
+
+    try:
+        events = asyncio.run(go())
+    finally:
+        child.kill()
+        child.wait()
+    assert [e["kind"] for e in events] == ["partial"]

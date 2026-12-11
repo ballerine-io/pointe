@@ -120,10 +120,10 @@ Following is the follower's (`docs/design/follower.md`). In short:
 
 | Agent | Tell |
 |---|---|
-| Claude Code | Yes. On a record with no `turn_duration`, a slow Stop hook can make one turn look like two: tell only, never `send` |
+| Claude Code | Yes, also on another machine (read from the hub's copy of its record while the link is up). On a record with no `turn_duration`, a slow Stop hook can make one turn look like two: tell only, never `send` |
 | Codex | Yes. Watching names Pointe as the thread's client for hooks and plugin gating; the line that starts the watch says so |
 | OpenCode | Yes |
-| Older versions, other machines, agent frameworks | "I can only watch that one during a call." |
+| Older versions, Codex or OpenCode on another machine, agent frameworks | "I can only watch that one during a call." |
 
 ## Not yet
 

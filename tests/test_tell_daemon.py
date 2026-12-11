@@ -12,11 +12,22 @@ import pytest
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
+import follow  # noqa: E402
 import handoffs  # noqa: E402
 from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401  (d is the daemon fixture)
 from test_mixed_harnesses import node  # noqa: E402,F401  (a fixture: a paired node)
 
 TOKEN_ONLY = {"authorization": "Bearer secret"}
+FOLLOWABLE = follow.followable  # the real rule: the tell fixture puts a yes in its place
+
+
+def _on_node(d, monkeypatch, sid="s1", harness="claude-code"):  # noqa: F811
+    """The session runs on node "devbox", driven over a link wired as the daemon wires it (harnesses.set_remote)."""
+    from harnesses.remote import RemoteHarness
+
+    monkeypatch.setattr(d.follow, "followable", FOLLOWABLE)
+    monkeypatch.setattr(d.harnesses, "_REMOTE", lambda session, inner: RemoteHarness(d.HUB, inner))
+    d.REGISTRY.sessions[sid].machine, d.REGISTRY.sessions[sid].harness = "devbox", harness
 
 
 class FakeFollower:
@@ -633,17 +644,54 @@ def test_send_this_to_refuses_a_reply_that_speaks_for_the_users_yes(d, tell, mon
 
 
 @pytest.mark.parametrize("ref", ["billing", "s1"], ids=["by name", "by id"])
-def test_watching_a_session_on_another_machine_says_it_is_only_watched_during_a_call(d, tell, ref):  # noqa: F811
-    """`pointe watch billing` said "No session called billing" about one on the sidebar: it is on another machine."""
+def test_watching_a_codex_session_on_another_machine_says_it_is_only_watched_during_a_call(d, tell, monkeypatch, ref):  # noqa: F811
+    """`pointe watch billing` said "No session called billing" about one on the sidebar: it is on another machine, and
+    a Codex there gives its ends on a link to the agent that the node does not carry."""
     from fastapi.testclient import TestClient
 
-    d.REGISTRY.sessions["s1"].machine = "devbox"
+    _on_node(d, monkeypatch, harness="codex")
     shell = TestClient(d.app, base_url="http://127.0.0.1:7860", headers=TOKEN_ONLY)
     got = shell.post("/voice/handoffs/tell", json={"session": ref})
     assert got.status_code == 409 and got.json()["detail"] == d.follow.CANNOT_FOLLOW, got.text
     assert not d.HANDOFFS.proposals
     gone = shell.post("/voice/handoffs/tell", json={"session": "nobody"})
     assert gone.status_code == 404 and gone.json()["detail"] == 'No session called "nobody".'
+
+
+def test_a_claude_code_session_on_another_machine_is_watched_from_a_screen_or_proposed_from_a_shell(d, tell, monkeypatch):  # noqa: F811
+    """Its node ships the record to this hub's mirror, which the follower reads (follow.followable)."""
+    from fastapi.testclient import TestClient
+
+    store, follower = tell
+    _on_node(d, monkeypatch)
+    shell = TestClient(d.app, base_url="http://127.0.0.1:7860", headers=TOKEN_ONLY)
+    assert shell.post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "proposed"
+    got = client_for(d).post("/voice/handoffs/tell", json={"session": "billing"})
+    assert got.json()["kind"] == "armed" and [h["source"] for h in store.armed()] == ["s1"], got.text
+    asyncio.run(d._tell_follow())
+    assert follower.wanted == ["s1"]
+    assert client_for(d).post("/voice/handoffs/cancel", json={"session": "billing"}).json()["kind"] == "canceled"
+
+
+def test_the_owners_voice_arms_a_watch_on_a_session_on_another_machine(d, tell, monkeypatch):  # noqa: F811
+    """By voice, "tell me when billing is done" went on to the model as ordinary speech for a node's session."""
+    store, _ = tell
+    _on_node(d, monkeypatch)
+    monkeypatch.setattr(d, "lock_level", lambda: "on")
+    monkeypatch.setattr(d, "_start_owner_refusal", lambda *a, **k: None)
+    said = _voice(d, monkeypatch, "tell me when billing is done", heard_own_words=False)
+    assert said == [handoffs.words("armed", "billing")] and [h["source"] for h in store.armed()] == ["s1"]
+    assert _voice(d, monkeypatch, "stop watching billing", heard_own_words=False) == [handoffs.words("canceled", "billing")]
+
+
+def test_the_voice_says_why_a_codex_on_another_machine_cannot_be_watched(d, tell, monkeypatch):  # noqa: F811
+    """Pointe's fixed words, as a screen gets them: not the model's guess."""
+    store, _ = tell
+    _on_node(d, monkeypatch, harness="codex")
+    monkeypatch.setattr(d, "lock_level", lambda: "on")
+    monkeypatch.setattr(d, "_start_owner_refusal", lambda *a, **k: None)
+    said = _voice(d, monkeypatch, "tell me when billing is done", heard_own_words=False)
+    assert said == [d.follow.CANNOT_FOLLOW] and store.armed() == [] and store.proposals == []
 
 
 @pytest.mark.parametrize("remote", ["target", "source"])
