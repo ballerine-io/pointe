@@ -111,3 +111,22 @@ def test_with_pointe_holds_only_the_film():
     page = (SITE / "pointe" / "index.html").read_text()
     section = page[page.index('<section id="with"'):page.index("</section>", page.index('<section id="with"'))]
     assert section.count("data-film") == 1 and "workout" not in section and 'class="beat' not in section
+
+
+def _landing() -> str:
+    return " ".join((SITE / "pointe" / "index.html").read_text().split())
+
+
+def test_the_landing_says_what_free_means_and_who_pays_whom():
+    """docs/install.md: a free Google key has a small quota and that tier may be reviewed; fully local needs a 32 GB
+    Apple-silicon Mac (docs/features/local.md). The $1 is list prices, and Pointe takes no money and no data."""
+    page = _landing()
+    cost = re.search(r'<dt class="kicker">Cost</dt><dd>(.*?)</dd>', page).group(1)
+    assert "Free on one Gemini key" not in cost
+    for said in ("One free Google key is enough to try it", "the quota is small", "Google may review what you send",
+                 "$0 with local models on a 32 GB Apple-silicon Mac"):
+        assert said in cost, said
+    for said in ("Pointe is free and MIT.", "You pay the model vendors you choose, on your own keys.",
+                 "Ballerine receives no money and no data.", "List prices read in November 2026.",
+                 "Google has announced higher Gemini prices from 2027-01-01."):
+        assert said in page, said
