@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import Awaitable, Callable
 
 import agent_relay
+import follow
 import handoffs as store
 
 MAX_NAME = 200
@@ -121,6 +122,8 @@ def install(app, host: Host) -> None:
         if not name:
             return refused("session is required", 400)
         src = host.source(name)
+        if src is None and host.elsewhere(name):
+            return refused(follow.CANNOT_FOLLOW, 409)
         if src is None:
             return refused(f"No session called {store.quote(store.shown_name(name))}.", 404)
         where = screen(request)

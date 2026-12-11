@@ -632,6 +632,20 @@ def test_send_this_to_refuses_a_reply_that_speaks_for_the_users_yes(d, tell, mon
     assert sent == []
 
 
+@pytest.mark.parametrize("ref", ["billing", "s1"], ids=["by name", "by id"])
+def test_watching_a_session_on_another_machine_says_it_is_only_watched_during_a_call(d, tell, ref):  # noqa: F811
+    """`pointe watch billing` said "No session called billing" about one on the sidebar: it is on another machine."""
+    from fastapi.testclient import TestClient
+
+    d.REGISTRY.sessions["s1"].machine = "devbox"
+    shell = TestClient(d.app, base_url="http://127.0.0.1:7860", headers=TOKEN_ONLY)
+    got = shell.post("/voice/handoffs/tell", json={"session": ref})
+    assert got.status_code == 409 and got.json()["detail"] == d.follow.CANNOT_FOLLOW, got.text
+    assert not d.HANDOFFS.proposals
+    gone = shell.post("/voice/handoffs/tell", json={"session": "nobody"})
+    assert gone.status_code == 404 and gone.json()["detail"] == 'No session called "nobody".'
+
+
 @pytest.mark.parametrize("remote", ["target", "source"])
 def test_send_this_to_a_session_on_another_machine_says_the_voices_line(d, tell, monkeypatch, remote):  # noqa: F811
     """Not "No such session.": the session exists, on another machine, and relays across machines are not supported
