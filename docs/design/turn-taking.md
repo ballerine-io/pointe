@@ -1,9 +1,9 @@
 # Turn taking: when the voice may answer
 
-Feedback from live use: "the voice agent cuts me off too often, even after a very small pause, before I've
-finished a sentence." This document maps how a turn ends today, why short pauses end it, and the change: a settle time
-after every final transcript that depends on whether the sentence reads finished, a "hold" the user can ask for, and a
-Settings choice (Quick / Normal / Patient) on the page and the phone.
+Problem: the voice cut the user off too often, after a short pause and before the sentence was finished. This document
+maps how a turn ends today, why short pauses end it, and the change: a settle time after every final transcript that
+depends on whether the sentence reads finished, a "hold" the user can ask for, and a Settings choice (Quick / Normal /
+Patient) on the page and the phone.
 
 ## 1. How a turn ends today
 
