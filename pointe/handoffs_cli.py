@@ -75,9 +75,7 @@ def show() -> int:
         print(why, file=sys.stderr)
         return 1
     out = ["Watching: Pointe tells you when each finishes, stops with an error, or gets stuck"]
-    # `watching` (since, how); a Pointe of an older version sends the same list only as `armed` (armed_at, armed_how)
-    watches = [{**h, "since": h.get("since", h.get("armed_at")), "how": h.get("how", h.get("armed_how"))}
-               for h in (view["watching"] if "watching" in view else view.get("armed") or [])]
+    watches = view.get("watching") or []
     for h in watches:
         out.append(f"  {_clean(h.get('said'))}: since {_clock(h.get('since'))} (asked by {_clean(h.get('how'))}),"
                    f" until {_clock(h.get('expires_at'))}")

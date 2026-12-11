@@ -24,10 +24,10 @@ def asked(monkeypatch):
                     "id": "p-1"}, ""
         if route == "/voice/handoffs/cancel":
             return {"kind": "canceled", "say": 'I stopped watching "billing".'}, ""
-        return {"armed": [{"name": "billing", "said": '"billing"', "armed_at": 1796900000.0, "armed_how": "voice",
-                           "expires_at": 1796943200.0},
-                          {"name": "Pointe: approve the push", "said": '"shop" (started 14:02)', "armed_at": 1796900000.0,
-                           "armed_how": "page", "expires_at": 1796943200.0}],
+        return {"watching": [{"name": "billing", "said": '"billing"', "since": 1796900000.0, "how": "voice",
+                              "expires_at": 1796943200.0},
+                             {"name": "Pointe: approve the push", "said": '"shop" (started 14:02)', "since": 1796900000.0,
+                              "how": "page", "expires_at": 1796943200.0}],
                 "proposals": [{"name": "docs", "said": '"docs"', "at": 1796900100.0}],
                 "outcomes": [{"title": '"shop" finished', "at": 1796900200.0}], "changed_outside": False}, ""
 
@@ -79,8 +79,8 @@ def test_cancel_from_a_terminal(asked, monkeypatch):
 
 
 def test_a_name_with_an_escape_is_never_written_raw_to_the_terminal(monkeypatch, capsys):
-    monkeypatch.setattr(handoffs_cli, "_ask", lambda route, body=None: ({"armed": [{"said": "bill\x1b[2Jing", "armed_at": 0,
-                                                                                   "armed_how": "page", "expires_at": 0}],
+    monkeypatch.setattr(handoffs_cli, "_ask", lambda route, body=None: ({"watching": [{"said": "bill\x1b[2Jing", "since": 0,
+                                                                                      "how": "page", "expires_at": 0}],
                                                                          "proposals": [], "outcomes": []}, ""))
     handoffs_cli.main(["handoffs"])
     assert "\x1b" not in capsys.readouterr().out
@@ -148,8 +148,8 @@ def test_one_spelling_of_stopped(monkeypatch, capsys):
     assert err.startswith("Not stopped.") and "cancel" not in err.lower(), err
 
 
-def test_the_list_reads_watching_and_an_older_pointes_armed(monkeypatch, capsys):
-    """The daemon's one name is `watching` (since, how); a Pointe of an older version sends only `armed`."""
+def test_the_list_reads_the_daemons_one_name_watching_only(monkeypatch, capsys):
+    """The daemon's one name is `watching` (since, how): an `armed` list is not read as watches."""
     new = {"watching": [{"said": '"billing"', "since": 1796900000.0, "how": "voice", "expires_at": 1796943200.0}],
            "proposals": [], "outcomes": []}
     old = {"armed": [{"said": '"billing"', "armed_at": 1796900000.0, "armed_how": "voice", "expires_at": 1796943200.0}],
@@ -159,7 +159,8 @@ def test_the_list_reads_watching_and_an_older_pointes_armed(monkeypatch, capsys)
         monkeypatch.setattr(handoffs_cli, "_ask", lambda route, body=None, view=view: (view, ""))
         assert handoffs_cli.main(["watch", "list"]) == 0
         said.append(capsys.readouterr().out)
-    assert said[0] == said[1] and '"billing": since ' in said[0] and "(asked by voice)" in said[0], said
+    assert '"billing": since ' in said[0] and "(asked by voice)" in said[0], said
+    assert '"billing"' not in said[1] and "  No session." in said[1], said
 
 
 def test_the_list_says_where_a_proposal_is_confirmed_and_who_asked(monkeypatch, capsys):
