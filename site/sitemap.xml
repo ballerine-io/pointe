@@ -14,7 +14,6 @@
   <url><loc>https://eng.ballerine.com/pointe/docs/install/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/mac-app/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/linux/</loc></url>
-  <url><loc>https://eng.ballerine.com/pointe/docs/keep-running/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/phone/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/phone/wifi/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/phone/tailscale/</loc></url>
@@ -51,8 +50,6 @@
   <url><loc>https://eng.ballerine.com/pointe/docs/features/direct-conversation/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/session-tones/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/inbox/</loc></url>
-  <url><loc>https://eng.ballerine.com/pointe/docs/features/memory/</loc></url>
-  <url><loc>https://eng.ballerine.com/pointe/docs/features/handoffs/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/approvals-record/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/accessibility/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/conflict-alarm/</loc></url>
