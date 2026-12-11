@@ -290,3 +290,20 @@ def test_a_test_release_is_stamped_as_git_archive_stamps_its_commit(tmp_path):
     tagged = _test_release_stamp(repo, tmp_path, "tagged")
     assert tagged == (_archive(repo, tmp_path / "a2") / "pointe" / "BUILD").read_text()
     assert tagged.strip() == f"v9.9.1 {sha}"
+
+
+def test_pointe_status_says_the_build_whatever_the_rest_of_the_answer_holds():
+    """A name with a newline would forge a line; an odd field must not cost the build line."""
+    import status_cli
+
+    odd = {"version": "0.13.0", "build": "", "sessions": [
+        {"name": "a\nPointe is not running", "machine": ["x"]}, {"name": "b‮exe.txt", "machine": "devbox"}],
+        "machines": [{"name": "studio", "here": True}, {"name": "devbox", "online": False, "since": 1e30},
+                     {"name": "devbox"}, {"name": ["x"]}, {"name": "box", "online": False, "since": True}]}
+    said = status_cli.lines(odd, "/opt/p\nx")
+    assert said[0] == "Pointe 0.13.0 runs from /opt/p\\x0ax"
+    assert all("\n" not in line and "‮" not in line for line in said), said
+    assert said.count("  devbox (offline)") == 1 and "  box (offline): no sessions" in said, said
+    assert "    a\\x0aPointe is not running" in said and said[said.index("    a\\x0aPointe is not running") - 1] == "  studio (this machine)"
+    assert status_cli.lines({"version": "0.13.0", "sessions": [{"name": "s"}]})[1:] == [
+        "Sessions, by machine:", "  this machine", "    s"]
