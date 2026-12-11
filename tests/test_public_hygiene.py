@@ -131,7 +131,7 @@ def test_a_commit_trailer_may_name_its_author_but_not_with_a_work_email(repo, ca
     body = f"Fix the read-out\n\nA yes counts after the read-out.\n\n{trailers}"
     git(repo, "commit", "-q", "--allow-empty", "-m", body)
     assert hygiene.main(["--messages", "HEAD~1..HEAD"]) == 0, capsys.readouterr().out
-    body = "Fix the read-out\n\nSigned-off-by: Alon Peretz <alon@ballerine.com>"
+    body = "Fix the read-out\n\nSigned-off-by: Someone <someone@ballerine.com>"
     git(repo, "commit", "-q", "--allow-empty", "-m", body)
     assert hygiene.main(["--messages", "HEAD~1..HEAD"]) == 1
     out = capsys.readouterr().out
