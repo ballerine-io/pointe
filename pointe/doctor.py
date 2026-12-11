@@ -281,7 +281,6 @@ def install_lines() -> list[str]:
     return lines
 
 
-
 RELEASES = "https://github.com/ballerine-io/pointe/releases/latest"  # answered with a redirect to the newest tag
 
 
@@ -296,16 +295,20 @@ def _open_unredirected(request, timeout):
 
 def release_lines() -> list[str]:
     """The newest release, from the redirect pointe update reads too (install.sh), and whether it is newer than this
-    copy: only `pointe update` looked, so an old build never heard of one. POINTE_SKIP_RELEASE_CHECK=1 skips it."""
+    copy: only `pointe update` looked, so an old build never heard of one. POINTE_SKIP_RELEASE_CHECK=1 skips it, and
+    the fully local setup never asks."""
     if os.environ.get("POINTE_SKIP_RELEASE_CHECK") == "1":
         return []
+    if vendors.local_only():
+        return ["  newest release: not asked (fully local: pointe update looks)"]
     import re
 
     try:
-        _open_unredirected(urllib.request.Request(RELEASES), timeout=3)
+        _open_unredirected(urllib.request.Request(RELEASES), timeout=3).close()
         location = ""
     except urllib.error.HTTPError as e:
         location = (e.headers.get("Location") or "") if e.code in (301, 302, 303, 307, 308) else ""
+        e.close()
     except (OSError, ValueError):
         location = ""
     newest = re.fullmatch(re.escape(RELEASES.rsplit("/", 1)[0]) + r"/tag/v(\d+\.\d+\.\d+)", location)
@@ -319,6 +322,7 @@ def release_lines() -> list[str]:
     if re.fullmatch(r"\d+\.\d+\.\d+", here) and parts(newest[1]) > parts(here):
         return [f"  newest release: {newest[1]}, newer than this {here}. pointe update says how to update."]
     return [f"  newest release: {newest[1]}"]
+
 
 def footprint_lines() -> list[str]:
     """What Pointe placed outside its folder: the list `pointe footprint` shows and `pointe uninstall` removes."""

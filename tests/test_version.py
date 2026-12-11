@@ -157,7 +157,6 @@ def test_pointe_status_says_which_build_runs_and_from_where(tmp_path):
     assert lines[1] == "Pointe 0.12.6+gabcdef1 runs from /opt/pointe-copy"
 
 
-
 def test_pointe_status_lists_the_sessions_by_machine(tmp_path):
     """Multi-machine run: no command on the hub listed its sessions by machine; pointe status said only that it ran."""
     from test_skew import Answering
@@ -193,6 +192,7 @@ def test_pointe_status_with_no_session_says_how_one_joins(tmp_path):
     finally:
         daemon.close()
     assert got.stdout.splitlines()[2].startswith("No sessions on the voice: /pointe:voice"), got.stdout
+
 
 def test_pointe_status_of_a_stopped_pointe_is_one_line(tmp_path):
     got = subprocess.run([str(ROOT / "bin" / "pointe"), "status"], capture_output=True, text=True, timeout=30,
