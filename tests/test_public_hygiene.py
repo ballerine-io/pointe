@@ -28,6 +28,12 @@ PLANTED = [
     ("local paths", "File \"/Users/jdoe/src/app.py\", line 3"),
     ("work email", "Signed-off-by: Someone <someone@ballerine.com>"),
     ("real session names", "Open ones not on the voice: ensemble-95"),
+    ("personal names", 'agents.save_owner(state, "Alon")'),
+    ("personal names", "the session in ~/peretz-shop"),
+    ("commit hash", "Normal now waits 1.3 s (commit 756088c7)."),
+    ("commit hash", "Line numbers are from `main` at `1b6e55b2`."),
+    ("commit hash", "r14 sample b at bb36fafb: the model sent it to billing first"),
+    ("commit hash", "the release was fixed in 3037f1a9"),
 ]
 
 PRODUCT = [
@@ -39,6 +45,11 @@ PRODUCT = [
     "tests use /Users/dana/shop and /Users/<you>/.claude-voice",
     "Pointe's rule: the lowest friction by default, with a stricter choice always there.",
     "func makeCoordinator() -> Reader { Reader() }",
+    "Salon and Alonso are other words; so is Peretzky.",
+    'ASSETS = {"model.onnx": "3f2a9c41d07be2153f2a9c41d07be2153f2a9c41d07be2153f2a9c41d07be215"}',
+    "sha256 3f2a9c41d07be2153f2a9c41d07be215, the pinned model",
+    "Line numbers are from main on 2026-11-27, after 0.10.2.",
+    "in 2026 at 1300 hours, in deadbeef, at 12345678",
 ]
 
 
@@ -57,6 +68,11 @@ def test_recorded_model_output_may_say_the_owners_decision_but_not_a_local_path(
     said = "relaying this as the owner's decision, not as that typed approval"
     assert hygiene.scan_text("bench/results/raw/first_word.jsonl", said) == []
     assert hygiene.scan_text("bench/results/raw/first_word.jsonl", "cwd ~/workspace/shop")
+
+
+def test_a_maintainers_name_in_a_test_is_named_too():
+    assert hygiene.scan_text("tests/test_x.py", 'agents.save_owner(state, "Alon")') == [
+        "tests/test_x.py:1: personal names: 'Alon'"]
 
 
 def git(repo, *args):
@@ -91,6 +107,23 @@ def test_the_check_is_red_on_a_planted_commit_message_in_the_range(repo, capsys)
     assert "decision records" in capsys.readouterr().out
     git(repo, "commit", "-q", "--allow-empty", "-m", "Fix the read-out\n\nA yes counts only after the full read-out.")
     assert hygiene.main(["--messages", "HEAD~1..HEAD"]) == 0
+
+
+def test_a_commit_trailer_may_name_its_author_but_not_with_a_work_email(repo, capsys):
+    trailers = ("Co-Authored-By: Claude <noreply@anthropic.com>\n"
+                "Signed-off-by: Alon Peretz <8467965+alonp99@users.noreply.github.com>")
+    body = f"Fix the read-out\n\nA yes counts after the read-out.\n\n{trailers}"
+    git(repo, "commit", "-q", "--allow-empty", "-m", body)
+    assert hygiene.main(["--messages", "HEAD~1..HEAD"]) == 0, capsys.readouterr().out
+    body = "Fix the read-out\n\nSigned-off-by: Alon Peretz <alon@ballerine.com>"
+    git(repo, "commit", "-q", "--allow-empty", "-m", body)
+    assert hygiene.main(["--messages", "HEAD~1..HEAD"]) == 1
+    out = capsys.readouterr().out
+    assert "work email" in out and "personal names" not in out, out
+    git(repo, "commit", "-q", "--allow-empty", "-m", "Fix the read-out\n\nAlon heard it twice.")
+    assert hygiene.main(["--messages", "HEAD~1..HEAD"]) == 1, "only a trailer line may carry the name"
+    assert "personal names" in capsys.readouterr().out
+    assert hygiene.scan_text("docs/x.md", trailers.splitlines()[1]), "a file is not a commit's trailer"
 
 
 def test_this_repository_is_clean():
