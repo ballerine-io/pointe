@@ -15587,6 +15587,8 @@ def main(record_hosts: bool = False) -> None:
 
     import uvicorn
 
+    from listener import ClosedOnce
+
     parser = argparse.ArgumentParser(description="Pointe voice daemon")
     parser.add_argument("--port", type=int, default=7860)
     port = parser.parse_args().port
@@ -15605,7 +15607,7 @@ def main(record_hosts: bool = False) -> None:
         footprint.record_hosts(STATE_DIR)
     claude_code.clear_stops(STATE_DIR)  # a stop the last run left must not end a turn of this one
     # proxy_headers off: uvicorn trusts X-Forwarded-For from loopback, where another account can send it
-    SERVER = uvicorn.Server(uvicorn.Config(app, port=port, log_level="info", proxy_headers=False, access_log=False))
+    SERVER = uvicorn.Server(uvicorn.Config(app, port=port, log_level="info", ws=ClosedOnce, proxy_headers=False, access_log=False))
     try:
         SERVER.run(sockets=sockets)
     finally:
