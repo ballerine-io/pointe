@@ -14,11 +14,11 @@ file adds what an agent editing the repository must do.
   the full suite. Push without waiting for CI; CI runs every test (`--runslow`, all cores) on each push. If `main` is
   red, stop and fix it before anything else lands. The full gate runs at a release (`tools/release`).
   `tests/e2e/` calls paid vendors and starts real sessions: only when asked.
-- Never run a test that opens windows on this Mac: the Mac smoke, the XCUITests, the iPhone UI tests in the Simulator,
-  or `xcodebuild test` on a UI test target. A person is working at it. They refuse without `POINTE_UI_LOCAL=1`
-  (`tools/ui_guard.py`), which only the owner sets. Push and read the `ui` workflow's run and artifacts instead.
-- Never start, stop or talk to the live daemon (port 7860) and never read or write `~/.claude-voice`. Tests get a
-  throwaway state dir from `tests/conftest.py` and use other ports; keep it so.
+- Never run a test that opens windows on a machine a person is using: the Mac smoke, the XCUITests, the iPhone UI tests
+  in the Simulator, or `xcodebuild test` on a UI test target. They refuse without `POINTE_UI_LOCAL=1`
+  (`tools/ui_guard.py`), which a maintainer sets on purpose. Push and read the `ui` workflow's run and artifacts instead.
+- Never touch a running Pointe or its state folder: do not start, stop or talk to it. Tests get a throwaway state dir
+  from `tests/conftest.py` and use other ports; keep it so.
 - Commits: `git commit -s` (DCO; `dco.yml` fails a pull request without it). Subjects in plain prose, like the log.
 - `tests/`, `bench/`, `evals/` and docs hold synthetic data only: invented names, companies, paths, transcripts, keys.
   Nothing from a real session, no personal data, nothing Ballerine-internal.
@@ -58,7 +58,7 @@ file adds what an agent editing the repository must do.
   person is a `link` line. The test greps every URL literal in the source, and checks the hosts a dependency was seen
   to contact at runtime (`tests/fixtures/dependency_hosts.txt`): add one there when a new dependency's log shows it.
 - **GitHub Actions by 40-hex commit**, with a `# vX.Y.Z` comment, `permissions: contents: read`, and only the actions
-  already in use unless the owner agrees. The SHA is the commit that tag points to, never the tag object's own: after
+  already in use unless a maintainer agrees. The SHA is the commit that tag points to, never the tag object's own: after
   changing a `uses:` line run `python3 tools/check_action_pins.py --write` and commit `tests/fixtures/action_pins.json`. uv's version is pinned in `bin/install-uv`, CI and the e2e images together;
   move all three at once.
 - **Never pipe a download into a shell** (`curl … | sh`, `wget … | sh`), `eval` fetched text, or run a script by URL.

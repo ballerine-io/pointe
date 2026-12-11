@@ -549,3 +549,11 @@ def test_claude_md_states_the_supply_chain_rules_and_agents_md_is_its_mirror():
     assert "## Supply chain" in claude.read_text()
     agents = ROOT / "AGENTS.md"
     assert agents.is_symlink() and os.readlink(agents) == "CLAUDE.md"
+
+
+def test_claude_md_speaks_to_any_contributor():
+    """The file ships in the public repository: it asks a maintainer, not one person, and names no one's machine."""
+    text = " ".join((ROOT / "CLAUDE.md").read_text().split())
+    assert "the owner" not in text and "this Mac" not in text and "A person is working at it" not in text
+    assert "which a maintainer sets on purpose" in text and "unless a maintainer agrees" in text
+    assert "Never touch a running Pointe or its state folder" in text
