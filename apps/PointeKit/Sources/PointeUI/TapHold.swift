@@ -58,10 +58,17 @@ struct HeldTaps: ViewModifier {
                 hold.again(now: Date())
                 live = false
             }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in  // another over it gone
+                hold.again(now: Date())
+                live = false
+            }
             #endif
             .task {  // under a sheet, or in a window nobody sees, they are not on screen
+                var was = false
                 while !Task.isCancelled {
-                    if probe.shown { hold.back(now: Date()) } else { hold.left() }
+                    let shown = probe.shown
+                    if !shown { hold.left() } else if !was { hold.again(now: Date()); live = false }
+                    was = shown
                     try? await Task.sleep(for: .milliseconds(150))
                 }
             }
@@ -99,7 +106,7 @@ struct HeldTaps: ViewModifier {
 }
 
 #if os(iOS)
-private struct ShownProbeView: UIViewRepresentable {
+struct ShownProbeView: UIViewRepresentable {
     let probe: ShownProbe
 
     func makeUIView(context: Context) -> UIView {
@@ -112,7 +119,7 @@ private struct ShownProbeView: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) { probe.view = view }
 }
 #else
-private struct ShownProbeView: NSViewRepresentable {
+struct ShownProbeView: NSViewRepresentable {
     let probe: ShownProbe
 
     func makeNSView(context: Context) -> NSView {

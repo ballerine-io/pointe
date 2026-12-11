@@ -421,7 +421,10 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         let tooSoon = AlertAnswer.tooSoon(posted: response.notification.date, now: Date())
         Task { @MainActor in
             if let decision {
-                if tooSoon { try? await self.center.add(request) }  // the action took it away: shown again, and its wait anew
+                if tooSoon {  // the action took it away: shown again, and its wait anew
+                    do { try await self.center.add(request) }
+                    catch { self.posted = self.posted.filter { AlertPlan.id(ofKey: $0) != id } }  // on the next check, then
+                }
                 else { await self.answer(decision, id: id, title: title) }
             }
             if clicked { self.opened() }

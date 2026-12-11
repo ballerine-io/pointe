@@ -48,7 +48,7 @@ final class TapHoldTests: XCTestCase {
         let card = try XCTUnwrap(call.range(of: "ViewThatFits(in: .horizontal) {  // side by side while both words fit whole"))
         XCTAssertTrue(call[card.lowerBound...].prefix(400).contains(".modifier(HeldTaps())"), "Deny and Approve, together")
         let keys = try XCTUnwrap(call.range(of: "case .approve, .deny:"))
-        XCTAssertTrue(call[keys.lowerBound...].prefix(400).contains("keysHold.ready(Date())"))
+        XCTAssertTrue(call[keys.lowerBound...].prefix(400).contains("keysProbe.shown, keysHold.ready(Date())"))
         let screen = try XCTUnwrap(call.range(of: "private var screen: some View {")), after = try XCTUnwrap(call.range(of: "onChange(of: keysAnswer"))
         XCTAssertFalse(call[screen.upperBound..<after.lowerBound].contains("private var "), "on every screen: a meeting's card has them too")
     }
@@ -81,13 +81,13 @@ final class TapHoldTests: XCTestCase {
 
     func testUnderASheetOrInAWindowNobodySeesTheyAreNotOnScreen() throws {
         let hold = try Repo.source("TapHold.swift"), call = try Repo.source("CallView.swift")
-        XCTAssertTrue(hold.contains("if probe.shown { hold.back(now: Date()) } else { hold.left() }"))
+        XCTAssertTrue(hold.contains("if !shown { hold.left() } else if !was { hold.again(now: Date()); live = false }"))
         XCTAssertTrue(hold.contains("screen.presentedViewController == nil") && hold.contains("occlusionState.contains(.visible) && window.attachedSheet == nil"))
         XCTAssertTrue(call.contains("NSWindow.didBecomeKeyNotification"), "the Mac's keys, when its window is opened again")
     }
 
     func testAnActionTakenTooSoonPutsItsNotificationBack() throws {
-        XCTAssertTrue(try Repo.source("Alerts.swift").contains("if tooSoon { try? await self.center.add(request) }"))
+        XCTAssertTrue(try Repo.source("Alerts.swift").contains("do { try await self.center.add(request) }"))
     }
 
     #if os(macOS)
