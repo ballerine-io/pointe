@@ -285,7 +285,7 @@ Primary judge claude-sonnet-5-5, second judge gemini-3.8-flash on a random 15% o
 
 ## Reproduce
 
-Prompts frozen 2026-11-06 00:15:49 IST at commit a54421d with uncommitted changes. SHA-256 prefixes: brain.py de460d1df1c8b239, vendors.py f5e14c09ecacd7db, brief.py d589b9f8ab196a71, daemon.py 08ac2b7c6079382f, bench/brain_cases.py 85777da07b713172. Cases as scored: bench/brain_cases.py e6012b6e2d6abc3a.
+Prompts frozen 2026-11-06 00:15:49 IST with uncommitted changes. SHA-256 prefixes: brain.py de460d1df1c8b239, vendors.py f5e14c09ecacd7db, brief.py d589b9f8ab196a71, daemon.py 08ac2b7c6079382f, bench/brain_cases.py 85777da07b713172. Cases as scored: bench/brain_cases.py e6012b6e2d6abc3a.
 
 `.venv/bin/python bench/brain_bench.py validate`, then `run --role brain`, `run --role reader`, `judge`, `report`. Raw replies are in `bench/results/brain_raw.jsonl`, scores in `brain_judged.jsonl`, the prompts in `brain_prompts.json`.
 
