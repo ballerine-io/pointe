@@ -109,7 +109,7 @@ def test_watch_list_says_what_each_part_is_and_never_armed(asked, capsys):
         lines = out.splitlines()
         assert lines[0].startswith("Watching: Pointe tells you when"), out
         assert '  "billing": since ' in out and '"shop" (started 14:02): since ' in out, out
-        assert any(line.startswith("Waiting for you to confirm on a screen") for line in lines), out
+        assert any(line.startswith("Waiting for you to confirm on Pointe's page") for line in lines), out
         assert any(line.startswith("Told you") for line in lines) and '"shop" finished' in out, out
 
 
@@ -160,3 +160,13 @@ def test_the_list_reads_watching_and_an_older_pointes_armed(monkeypatch, capsys)
         assert handoffs_cli.main(["watch", "list"]) == 0
         said.append(capsys.readouterr().out)
     assert said[0] == said[1] and '"billing": since ' in said[0] and "(asked by voice)" in said[0], said
+
+
+def test_the_list_says_where_a_proposal_is_confirmed_and_who_asked(monkeypatch, capsys):
+    view = {"watching": [], "outcomes": [], "proposals": [{"said": '"docs"', "at": 1796900100.0, "by": "voice"},
+                                                          {"said": '"api"', "at": 1796900100.0, "by": "cli"}]}
+    monkeypatch.setattr(handoffs_cli, "_ask", lambda route, body=None: (view, ""))
+    assert handoffs_cli.main(["watch", "list"]) == 0
+    out = capsys.readouterr().out
+    assert "confirm on Pointe's page" in out and "Mac app" not in out
+    assert '"docs": asked by voice' in out and '"api": asked from a command line' in out
