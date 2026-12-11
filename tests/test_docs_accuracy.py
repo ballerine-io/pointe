@@ -335,6 +335,15 @@ def test_the_privacy_policy_says_what_the_mac_app_downloads_when_it_installs_poi
     assert 'REPO="https://github.com/ballerine-io/pointe"' in (ROOT / "install.sh").read_text()
 
 
+def test_where_the_linux_key_is_kept_the_key_file_is_named_beside_the_login_keyring():
+    """Where no keyring answers, `pointe key --file` keeps the key in ~/.config/pointe/keys.env, mode 0600 (keys.py):
+    the policy and the landing page name that file, not only the login keyring."""
+    assert "~/.config/pointe/keys.env (0600)" in (ROOT / "pointe" / "keys.py").read_text()
+    for page in ("PRIVACY.md", "site/pointe/index.html"):
+        text = " ".join((ROOT / page).read_text().split())
+        assert "the login keyring or a key file only you can read" in text, page
+
+
 PRE_RELEASE = re.compile(r"(?<![\w.])v?1\.(?:1[3-9]|2\d|30)\.\d+\b|\b(?:[Ss]ince|[Ff]rom|for) v?1\.(?:1[3-9]|2\d|30)\b")
 
 
