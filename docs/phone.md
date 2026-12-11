@@ -240,7 +240,8 @@ Start with the route's own guide, which has the checks for that network. These h
 
 Every surface names the link's state in the same words: **Connected**, **Mac asleep**, **Wrong network**, **Needs
 pairing**, **Pointe stopped** or **Needs an update** (the app's problem card and its machines list, the page's check of
-a route, and `pointe doctor` under "Phone"). When the app can't reach the Mac, it says why, from what the phone saw, with the address and route it tried
+a route, and `pointe doctor` under "Phone"). With a Linux hub, the app and the page say "computer" where this section
+says "Mac" (**Computer asleep**, "Can't find your computer"), and start Pointe with `pointe open`. When the app can't reach the Mac, it says why, from what the phone saw, with the address and route it tried
 ("Tried pointe.example.internal:7443 · a name you route yourself"). The message stays until you press Try again,
 Pair again or How to fix; How to fix opens the route's guide. On the Mac, the page and the Mac app check the chosen
 route before they show the code, and `pointe doctor` checks the route paired now, under "Phone".
