@@ -49,8 +49,8 @@ final class TapHoldTests: XCTestCase {
         XCTAssertTrue(call[card.lowerBound...].prefix(400).contains(".modifier(HeldTaps())"), "Deny and Approve, together")
         let keys = try XCTUnwrap(call.range(of: "case .approve, .deny:"))
         XCTAssertTrue(call[keys.lowerBound...].prefix(400).contains("keysProbe.shown, keysHold.ready(Date())"))
-        let screen = try XCTUnwrap(call.range(of: "private var screen: some View {")), after = try XCTUnwrap(call.range(of: ".background(KeysWatch(answer: keysAnswer"))
-        XCTAssertFalse(call[screen.upperBound..<after.lowerBound].contains("private var "), "on every screen: a meeting's card has them too")
+        let body = try XCTUnwrap(call.range(of: "    var body: some View {\n        framed.background {"))
+        XCTAssertTrue(call[body.lowerBound...].prefix(200).contains("KeysWatch(answer: keysAnswer"), "on every screen: a meeting's card has them too")
     }
 
     func testComeBackToItWaitsAgainThoughItWasOnScreenAllAlong() {
