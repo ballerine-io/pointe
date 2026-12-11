@@ -323,6 +323,18 @@ def test_the_privacy_policy_says_which_machines_the_iphone_app_contacts():
     assert "the personal Apple developer account of a Ballerine engineer" in text
 
 
+def test_the_privacy_policy_says_what_the_mac_app_downloads_when_it_installs_pointe():
+    """The Mac app installs and updates Pointe by running the install.sh built into it (Installer.swift), and that
+    script downloads the release from github.com, then uv and the Python packages: the policy says so."""
+    text = " ".join((ROOT / "PRIVACY.md").read_text().split())
+    mac = text[text.index("## The Mac app"):text.index("## The daemon on your computer")]
+    assert "When it installs or updates Pointe, it downloads the release from github.com" in mac
+    assert "(docs/security/egress-allowlist.txt)" in mac
+    installer = (ROOT / "apps/PointeKit/Sources/PointeMacKit/Installer.swift").read_text()
+    assert '[copy.path, "--yes", "--version", appVersion]' in installer
+    assert 'REPO="https://github.com/ballerine-io/pointe"' in (ROOT / "install.sh").read_text()
+
+
 PRE_RELEASE = re.compile(r"(?<![\w.])v?1\.(?:1[3-9]|2\d|30)\.\d+\b|\b(?:[Ss]ince|[Ff]rom|for) v?1\.(?:1[3-9]|2\d|30)\b")
 
 

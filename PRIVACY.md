@@ -36,8 +36,10 @@ well, unpair it from your computer's page (Settings → Phone).
 
 **The Mac app collects nothing** either: no analytics, no crash reporting, no accounts, no update check. It connects to
 Pointe on the same Mac (`127.0.0.1`), and to any other computer you add in its Settings → Machines, over TLS pinned to
-that computer's certificate or through an SSH tunnel to it; to nothing else. Your voice goes from its microphone to the
-Pointe it calls only while a call is up, and from there as the next section says. On the Mac it keeps your settings
+that computer's certificate or through an SSH tunnel to it. When it installs or updates Pointe, it downloads the release
+from github.com, and uv and the Python packages from the hosts in
+[docs/security/egress-allowlist.txt](docs/security/egress-allowlist.txt). It connects to nothing else. Your voice goes
+from its microphone to the Pointe it calls only while a call is up, and from there as the next section says. On the Mac it keeps your settings
 (appearance, shortcut, talk style); the page's key is read from the daemon's own file when it connects and is not stored
 by the app. Touch ID is checked by macOS; the app learns only whether it passed.
 
