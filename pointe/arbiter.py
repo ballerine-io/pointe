@@ -1,7 +1,7 @@
 """The speech arbiter: what Pointe says on its own, in which order, and a record of why it held something
 back. Pure: no daemon state, no clock of its own, no model, no file. The daemon puts what waits to be said in a Queue,
 describes the moment in a Moment, and asks `decide` at each gap; it says the one Turn that comes back, or nothing
-(dev/patches/arbiter.patch). The rules it applies are the ones that exist: conversation.py's queue, priority and batch, and
+(daemon._arbiter_item, FeedInjector._deliver_if_free). The rules it applies are the ones that exist: conversation.py's queue, priority and batch, and
 scale.py's speech plan. With no Focus a decision is the one `FeedInjector._deliver_if_free` takes today
 (tests/test_arbiter_golden.py).
 

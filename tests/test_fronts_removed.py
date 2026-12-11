@@ -53,7 +53,7 @@ def test_nothing_but_the_refusal_names_a_realtime_front_setting():
     tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     found = []
     for path in filter(None, tracked.split("\0")):
-        if path in REFUSAL or path.startswith("dev/") or not (ROOT / path).is_file():  # dev/: unapplied patches, never shipped
+        if path in REFUSAL or not (ROOT / path).is_file():
             continue
         text = (ROOT / path).read_text(errors="ignore")
         found += [f"{path}: {word}" for word in FRONT_ONLY if word in text]
