@@ -335,6 +335,26 @@ def test_a_request_promoted_to_the_top_is_not_approved_by_a_key_until_it_has_bee
     assert run(test, two_held())
 
 
+def test_a_request_that_becomes_the_keys_own_waits_even_where_it_stood():
+    async def test(stub, page):
+        await asyncio.sleep(0.9)
+        s = two_held()
+        s["sessions"][1]["can_answer"] = False  # perm-1 is somebody else's to answer first: perm-9 is the keys' now
+        stub.status = s
+        await page.eval("__fresh()")
+        await until(page, "inboxTopHeld(status).x.request_id === 'perm-9'")
+        await page.eval("for (const t of taps.values()) t.until = 0; holdTaps(); true")  # as if its card had not moved
+        await _press(page, "Enter", "Enter", 13)
+        await asyncio.sleep(0.2)
+        early = await stub.posted("/voice/approve", 0)
+        await asyncio.sleep(0.8)
+        await _press(page, "Enter", "Enter", 13)
+        (body,) = await stub.posted("/voice/approve", 1)
+        assert early == [] and body["request_id"] == "perm-9"
+        return True
+    assert run(test, two_held())
+
+
 def test_a_held_key_repeating_approves_nothing():
     async def test(stub, page):
         await asyncio.sleep(0.9)
