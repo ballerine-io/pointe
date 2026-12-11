@@ -299,6 +299,21 @@ def test_a_request_that_comes_in_the_wait_still_has_approves_own_wait():
     assert asyncio.run(_home(stub_setup=_on_a_call, ready=0, act=act))["live"] >= 650
 
 
+
+def test_a_watch_card_that_goes_when_tapped_says_why():
+    """Its session had left: the reason was written on the card, which went with it."""
+    async def act(page, stub):
+        await until(page, "[...document.querySelectorAll('#attention .ho-proposal button')].some(b => !b.disabled)")
+        await page.eval("""(() => { const real = window.fetch; window.fetch = async (u, o) => {
+            if (!String(u).startsWith('/voice/handoffs/confirm')) return real(u, o);
+            return new Response(JSON.stringify({detail: '"docs" has left, so there is nothing to watch.'}), {status: 404}); }; return true; })()""")
+        stub.handoffs["proposals"] = []
+        await page.eval("document.querySelector('#attention .ho-proposal button').click(); true")
+        return {"said": await until(page, "document.getElementById('problem').textContent")}
+
+    assert asyncio.run(_home(stub_setup=_on_a_call, ready=0, act=act))["said"] == '"docs" has left, so there is nothing to watch.'
+
+
 HEADS = "[...document.querySelectorAll('#inbox section h3')].map(h => h.firstChild.textContent)"
 ROWS = """[...document.querySelectorAll('#inbox .ib-rows li')].map(li => ({cls: li.className, text: li.innerText.replace(/\\s+/g, ' '),
   buttons: [...li.querySelectorAll('button')].map(b => [b.id, b.textContent])}))"""
