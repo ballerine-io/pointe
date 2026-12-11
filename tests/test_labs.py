@@ -234,6 +234,17 @@ def test_a_person_whose_link_takes_nothing_holds_up_nobody_else_when_people_goes
     run(go())
 
 
+def test_a_removal_that_fails_fails_the_switch(world, monkeypatch):
+    """A key that could not be deleted is said, never answered as done."""
+    async def go():
+        await linked(world, "Ann")
+        monkeypatch.setattr(world.host.people, "save", lambda: (_ for _ in ()).throw(OSError("disk full")))
+        with pytest.raises(OSError):
+            await world.host.people_off()
+
+    run(go())
+
+
 def test_switching_people_off_ends_the_invite_out_and_signs_out_the_people_invited(d):
     d.PEOPLE.invites.make(name="Dana")
     assert d.PEOPLE.invites.outstanding
