@@ -4,7 +4,7 @@ A native menu-bar app for macOS: the call, the transcript, approvals, sessions a
 tab. It is another client of the daemon on this Mac, as the page and the iPhone app are. The daemon stays the engine:
 the app holds no model key, decides nothing about approvals, and opens no port.
 
-Status: built (`apps/macos/`, `apps/PointeKit/`). Since 1.17.0 its window draws the iPhone app's screens and has every
+Status: built (`apps/macos/`, `apps/PointeKit/`). Its window draws the iPhone app's screens and has every
 feature the page and the phone have: [parity.md](parity.md) is the audit, the architecture and the component spec, and
 supersedes "Code sharing", "Mac-native UX" (the window), "Parity", "Testing" and "Not in version 1" below, which are
 kept as the record of version 1 (the store, the stub daemon and `CallLink` they name are gone: the shared call and
@@ -163,7 +163,7 @@ alerts on or off.
 
 ## Code sharing: a Swift package, not Mac Catalyst
 
-`apps/PointeKit` is a local Swift package (Swift 6 language mode, iOS 18 and macOS 14; macOS 15 since 1.17.0) with two libraries:
+`apps/PointeKit` is a local Swift package (Swift 6 language mode, iOS 18 and macOS 15) with two libraries:
 
 | Library | Holds | Used by |
 |---|---|---|
@@ -291,7 +291,7 @@ was rejected: it needs Input Monitoring and sees every key.
   not count it as the app and it gets none of the app's microphone permission (SECURITY.md, "The Mac app").
 - **A node.** If `node.json` names a hub, this machine has no call: the app says so, as `bin/voice-open` does.
 - **Versions.** The app's version is the plugin's (`tests/test_version.py` holds them together). Status carries the
-  daemon's. When they differ the window and Settings say "Pointe on this Mac is 1.14.8; this app is 1.15.0" and how to
+  daemon's. When they differ the window and Settings say "Pointe on this Mac is 0.12.4; this app is 0.12.6" and how to
   bring the older side up: the plugin with `claude plugin marketplace update pointe`, `claude plugin update
   pointe@pointe`, then Restart; the app from the release page. The app makes no network request to look for updates:
   it compares against the daemon and the installed plugin only.

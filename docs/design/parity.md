@@ -95,7 +95,7 @@ Now there is one of each:
   segmented control, "click" for "tap", Touch ID for Face ID.
 - **One `Call`.** The iPhone's call class is the Mac's too: the same socket protocol, redial and refusal rules, the same
   push-to-talk sender (so the Mac got the "first word is not lost" fix the day the phone did). Only the audio session
-  differs: `AVAudioSession` on the phone; on the Mac the three engine wirings found for 1.15.0, the restart on a device
+  differs: `AVAudioSession` on the phone; on the Mac the three engine wirings found earlier, the restart on a device
   change, and mute by sending nothing.
 - **A wide Mac window is the page's layout**: the sessions list docked as the left column (the same `SessionsSheet`,
   with New session and Settings at its foot), the conversation and the dock beside it. Under 780 points it is the
@@ -132,9 +132,9 @@ One spec for three renderers. Values are points on the apps and CSS pixels on th
 | Motion | a card arrives from the bottom edge with opacity (snappy, about 0.25 s); a panel swap is opacity with a 0.98 scale (smooth, 0.3 s); nothing else moves | CSS transitions | `.transition`, `.animation(.snappy/.smooth)` |
 | Words | one dictionary per feature; the page's is the source, the apps' are held to it. "tap" on the phone is "click" on the Mac and the page's own wording there | `*_COPY` | `*Copy` enums, `…Here` where the Mac differs |
 
-## What "not smooth" measured as (the 1.16.0 Mac app)
+## What "not smooth" measured as (the Mac app before shared screens)
 
-Measured on the 1.16.0 build on its stub daemon (`-PointeStub busy`), a MacBook Pro, macOS 27, with Instruments' Time
+Measured on that build on its stub daemon (`-PointeStub busy`), a MacBook Pro, macOS 27, with Instruments' Time
 Profiler attached (`xctrace record --template 'Time Profiler' --attach`) while the Accessibility API resized the window
 480 times and switched session six times:
 
@@ -156,7 +156,7 @@ scroll-follow rule and New pill, their type and their cards, instead of a second
 Same Mac, a Debug build on the demo fixtures (`-demo request`, `-demo longTalk`), the iPhone UI suite running in the
 simulator beside it:
 
-| | 1.16.0 window | shared screens |
+| | own window | shared screens |
 |---|---|---|
 | Idle on a call, nothing heard | 0.2% CPU | 0.0 to 0.1% |
 | While your words show (the caption's wave animates) | no animation | 6 to 13% |

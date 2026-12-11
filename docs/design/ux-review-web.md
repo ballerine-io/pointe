@@ -1,4 +1,4 @@
-# UX review of the page (version 1.13.0)
+# UX review of the page
 
 A review of `ui.html` after the Brand Guidelines V6 restyle (`docs/design/brand-v6.md`): every screen and state, at
 three widths (1440×900, 1024×768, 390×844), in light and dark. This document lists what was found, what was changed,
@@ -95,7 +95,7 @@ sheet on a phone; the seven day chips on one row at 44 px.
   its reason line is the one thing a person needs to read there; a quieter colour instead of opacity would be better.
 - **Hover and active states** were read from the stylesheet, not rendered: a headless page has no pointer.
 
-## Closed after the review (1.13.8)
+## Closed after the review
 
 - **Rename and Disconnect on touch.** On a touch screen, or where the sessions column is a sheet (900 px and under), a
   row has a ⋯ button, 44 px square, that opens a sheet with Rename and Disconnect. Disconnect takes two taps there, as on
@@ -120,7 +120,7 @@ sheet on a phone; the seven day chips on one row at 44 px.
 
 ## Tests
 
-`tests/test_ui_layout.py`, in a headless Chrome on the stub Mac. Six of the seven fail on 1.13.0.
+`tests/test_ui_layout.py`, in a headless Chrome on the stub Mac. Six of the seven fail on the reviewed build.
 
 - a session name up to 28 characters is whole at 1440, 1024 and 390 px, its state word is one line, and a two-line
   name does not run into the reason under it;

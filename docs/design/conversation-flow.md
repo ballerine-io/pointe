@@ -125,7 +125,7 @@ that cannot wait, after you finish your sentence.
   sentence too long on its own cut at a clause. A closing question of four words or fewer that leans on the sentence
   before it ("Should it?") goes when that sentence was cut. Until 0.8.6 a cut reply ended "There's more if you want
   it."; three testers called it padding, and it is no longer said ("tell me more" works without it). One retry, not two: a second costs another model
-  step (about 2 s) with the user waiting. Since 1.13.6 a reply over only on sentences, within the words, skips the
+  step (about 2 s) with the user waiting. Now a reply over only on sentences, within the words, skips the
   retry and is cut at once (§6).
 - **Lists.** Three items, then how many more ("billing, docs, lantern, and 2 more"). The model is sent back for a list
   of four or more. The code cut applies from five: "and 1 more" is no shorter than the fourth name. Never cut: the
@@ -270,7 +270,7 @@ How often a reply needs the retry or the cut on real calls is not measured yet: 
 - Not measured yet: the live rate of length retries after the new prompt, and whether 5 s and 20 s feel right in use.
   The simulator and the log scripts' counts are the baseline to compare the next calls against.
 
-## 6. After a live pass (1.13.3)
+## 6. After a live pass
 
 `tests/e2e/page_conversation.py` now runs these rules on a real call (a stand-in user's synthetic speech, two synthetic
 sessions, the page in a headless Chrome). Its first runs, and the other live suites run beside it, found ten ways the
@@ -317,14 +317,14 @@ Also from that pass: a yes is timed by its own words (Soniox times each word; `s
 detector's last start, which also fires on the bot's echo and does not fire on a whisper; and a call start lists the
 sessions' repositories off the loop.
 
-Then changed, because latency matters more than the retry (1.13.6): a reply over its limit cost
+Then changed, because latency matters more than the retry: a reply over its limit cost
 one more model step, about a second before the first word. In the logs of this pass 61 replies were sent back for
 length, 39 of them over only on sentences and within the words. Such a reply is now cut in code at once
 (`conversation.retry_problem`; `trim` keeps the closing question); the retry stays for a reply over on words and for a
 list of more than three. `tests/e2e/turn_taking.py` judges when the turn is taken, and prints the time to the first
 sound.
 
-## 7. A faster first word (1.14.0)
+## 7. A faster first word
 
 The goal: from the user's last word to the first sound, 2.0 s at the median and 3.0 s at p90 for a plain answer, with
 every rule above kept. Each turn's path is now stamped stage by stage (`latency.py`) and written as one
@@ -385,18 +385,18 @@ Measured and left alone:
   Sonnet's 2.6 s with a lower pass rate with length (88.9% against 92.9%): 0.2 s is not worth it.
 - **Soniox's endpoint** (0.4 s after the last word). A quicker one would start the model sooner and would also end
   more sentences in their middle; it needs the audio corpus of `bench/` to judge, not a latency run.
-- **Soniox stt-rt-v6 (1.14.5)**, which replaced v5 when Soniox removed it. The same 12 questions twice on 2026-11-20:
+- **Soniox stt-rt-v6**, which replaced v5 when Soniox removed it. The same 12 questions twice on 2026-11-20:
   ears 0.47 s median, 0.60 s p90 (v5 that day: 0.40, 0.49), last word to first sound 2.11, 2.50 (v5: 2.02, 2.66).
   The benchmark finds a tail the run did not meet: on 35 of 560 clips v6 ends the turn about 3.2 s after the speech
-  ([bench/results/soniox-v6.md](../../bench/results/soniox-v6.md)). 1.14.6 asks Soniox for held words after a silence
+  ([bench/results/soniox-v6.md](../../bench/results/soniox-v6.md)). The call now asks Soniox for held words after a silence
   (`turn-taking.md` §3.5): bench p90 0.76 s.
 
 Still costing a second or two: a reply sent back before any sound, 2 of 24 turns in each run. One kind was the check
 for facts nobody gave the model (`brief.unsupported_in`) refusing general knowledge ("1,024 bytes", "late March to
-late October"); 1.14.2 changes that rule (below). The other is a reply the model starts with plain text before its
+late October"); that rule has changed (below). The other is a reply the model starts with plain text before its
 speak call: it cannot be read as it is written, so a long one waits for its retry as before.
 
-**General knowledge passes the check for made-up facts (1.14.2).** The check exists for invented facts about the user's
+**General knowledge passes the check for made-up facts.** The check exists for invented facts about the user's
 work: what a session did, its files, numbers, results and decisions. It now lets a number or a month through when two
 things hold, and checks it exactly as before otherwise:
 

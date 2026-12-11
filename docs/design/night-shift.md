@@ -1,6 +1,6 @@
 # Night shift
 
-Decided 2026-11-22, for 1.19.0. In the evening the user gives Pointe tasks for their sessions; Pointe reads the plan
+In the evening the user gives Pointe tasks for their sessions; Pointe reads the plan
 back, starts on a yes, keeps the sessions moving while the user sleeps, and the morning briefing leads with what was
 decided without them and what waits on them.
 
