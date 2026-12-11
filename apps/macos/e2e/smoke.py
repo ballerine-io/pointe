@@ -170,6 +170,9 @@ def main() -> int:
             if look == "dark":
                 check("a request's card has the exact command, Deny and Approve", shown and app.has("requestDeny") and app.has("requestApprove")
                       and "git push" in app.ax("texts", "requestCommand").stdout)
+                check("Deny takes a press a moment after it shows (TapHold)",
+                      wait_for(lambda: "enabled=1" in app.ax("state", "requestDeny").stdout.split(), 5),
+                      app.ax("state", "requestDeny").stdout)
                 app.press("requestDeny")
                 check("Deny answers at once (no Touch ID) and the card goes", app.wait("requestCommand", 6, gone=True))
         finally:
