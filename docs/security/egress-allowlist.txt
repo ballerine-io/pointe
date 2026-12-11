@@ -46,7 +46,7 @@ release-assets.githubusercontent.com where github.com release downloads redirect
 eng.ballerine.com          the site: tools/release reads its live page and /pointe/install.sh after a deploy (release checks only); also the site's own address in link previews and where a person downloads install.sh
 api.appstoreconnect.apple.com  App Store Connect's API, read with the team's key from the keychain: build processing and TestFlight state (tools/release, release checks only)
 archive.ubuntu.com         CI only: gnome-keyring for the Linux hub job when the runner's own mirror has none (tools/ci_apt_install.sh); never the plugin
-api.github.com             the roadmap issues and their 👍 counts, through `gh api` (tools/roadmap.py, site/deploy.sh --roadmap)
+api.github.com             the roadmap issues and their 👍 counts, through `gh api` (tools/roadmap.py, tools/deploy_site.sh --roadmap)
 
 # installers
 astral.sh                  the pinned uv installer (bin/install-uv)

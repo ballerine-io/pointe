@@ -145,7 +145,7 @@ def test_the_page_no_longer_says_in_review_with_apple():
 
 
 def test_the_deploy_script_writes_the_cards_before_it_deploys():
-    script = (ROOT / "site" / "deploy.sh").read_text()
+    script = (ROOT / "tools" / "deploy_site.sh").read_text()
     assert script.index("python3 tools/apps_status.py") < script.index("exec npx")
 
 
@@ -154,7 +154,7 @@ SYSTEM_PYTHON = Path("/usr/bin/python3")
 
 @pytest.mark.skipif(not SYSTEM_PYTHON.exists() or sys.platform != "darwin", reason="macOS's own python3 is not here")
 def test_the_generator_runs_on_the_python_macos_ships():
-    """site/deploy.sh runs `python3 tools/apps_status.py`: on a Mac with no newer Python that is macOS's 3.9."""
+    """tools/deploy_site.sh runs `python3 tools/apps_status.py`: on a Mac with no newer Python that is macOS's 3.9."""
     got = subprocess.run([str(SYSTEM_PYTHON), "-I", str(ROOT / "tools" / "apps_status.py"), "--check"], cwd=ROOT,
                          capture_output=True, text=True, timeout=60)
     assert got.returncode == 0, got.stderr[-400:]
@@ -231,10 +231,10 @@ def test_a_platform_link_must_be_https_and_the_lines_must_be_there(key, value, w
 
 
 def test_the_linux_line_is_the_installer_this_site_serves_as_a_hub():
-    """site/deploy.sh serves install.sh at /pointe/install.sh on eng.ballerine.com, and --hub answers its one question."""
+    """tools/deploy_site.sh serves install.sh at /pointe/install.sh on eng.ballerine.com, and --hub answers its one question."""
     line = DATA["linux"]["install"]
     assert line == "curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh --hub"
-    assert "cp install.sh site/pointe/install.sh" in (ROOT / "site" / "deploy.sh").read_text()
+    assert "cp install.sh site/pointe/install.sh" in (ROOT / "tools" / "deploy_site.sh").read_text()
     assert "--hub)" in (ROOT / "install.sh").read_text()
     assert "curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh" in (ROOT / "docs" / "linux.md").read_text()
     assert (ROOT / "site" / "pointe" / DATA["linux"]["docs_url"] / "index.html").exists()

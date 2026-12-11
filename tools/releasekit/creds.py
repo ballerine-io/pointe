@@ -17,7 +17,7 @@ from .core import sh
 
 TEAM = os.environ.get("POINTE_TEAM", "PP445E78PD")  # the team that publishes Pointe (tools/build_dmg.sh's default)
 NOTARY_PROFILE = os.environ.get("POINTE_NOTARY_PROFILE", "pointe-notary")
-WRANGLER = "wrangler@4.166.0"  # site/deploy.sh's pin
+WRANGLER = "wrangler@4.166.0"  # tools/deploy_site.sh's pin
 IPHONE = os.environ.get("POINTE_IPHONE", "")  # the maintainer's iPhone, by its device identifier, when Xcode knows several
 
 

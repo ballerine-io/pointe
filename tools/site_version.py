@@ -1,5 +1,5 @@
 """Write the plugin's version into the site: every `<span data-version>…</span>` in site/**/*.html gets the version in
-.claude-plugin/plugin.json, and every `<span data-beta>…</span>` says "Beta" while the major version is 0 (empty after). site/deploy.sh runs this before a deploy, and tests/test_site.py fails while a page is
+.claude-plugin/plugin.json, and every `<span data-beta>…</span>` says "Beta" while the major version is 0 (empty after). tools/deploy_site.sh runs this before a deploy, and tests/test_site.py fails while a page is
 stale, so the site cannot show an old version.
 
     python3 tools/site_version.py           write
