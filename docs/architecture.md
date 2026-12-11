@@ -89,7 +89,7 @@ transcripts to that person's own vendors ([A shared machine](multi-machine.md#a-
 
 | What | Where |
 |---|---|
-| Settings, the daemon's token and page key, joined sessions, session notes, the call journal and log, phone and machine pairings, the voice lock's voiceprints, the dictionary, briefings, night shifts | `~/.claude-voice` (0700). A test or a second daemon sets `CLAUDE_VOICE_STATE` to use another folder. Every file and what it holds: [SECURITY.md](../SECURITY.md#files). |
+| Settings, the daemon's token and page key, joined sessions, session notes, the call journal and log, phone and machine pairings, the voice lock's voiceprints, the dictionary, briefings, night shifts | `~/.claude-voice` (0700). A test or a second daemon sets `CLAUDE_VOICE_STATE` to use another folder. The folder and the variables keep the project's first name, claude-voice. Every file and what it holds: [SECURITY.md](../SECURITY.md#files). |
 | Model keys | The macOS Keychain, `pointe.<vendor>-api-key`, or the environment ([Keys](models.md#keys)) |
 | Pointe's code and its Python packages | Claude Code's plugin folder; `~/.local/bin/pointe` runs the plugin's `pointe` command ([Install](install.md#what-it-installs)) |
 | Local models | `~/.cache/huggingface`, `~/.cache/pipecat`; the local text-model server in `~/.claude-voice/local` |
