@@ -1,8 +1,8 @@
 """Labs on the page (ui_labs.html, labs.py): a new state folder shows none of meeting mode, people and challenge outside
 Settings, Labs; a folder that uses them, and an older Mac that sends no `labs`, show them as before; a meeting or a
-challenge that runs keeps the button that ends it, and people already invited stay listed. Settings, Labs switches each
-on the Mac, and the first screen offers "Connect an agent" while none is connected. Headless Chrome against a stub Mac
-(tests/page_rig.py); skipped where that Chrome is not installed. Every name is made up.
+challenge that runs keeps the button that ends it, and a person a Mac still lists (an older Mac kept them) stays listed.
+Settings, Labs switches each on the Mac, and the first screen offers "Connect an agent" while none is connected.
+Headless Chrome against a stub Mac (tests/page_rig.py); skipped where that Chrome is not installed. Every name is made up.
 
 uv run --locked --group test-tools pytest -q tests/test_labs_page.py
 """

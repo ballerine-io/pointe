@@ -3,8 +3,8 @@ import SwiftUI
 // Settings → Labs (pointe/labs.py): meeting mode, people on a shared machine and challenge, each off until turned on.
 // While one is off its way in is hidden: Start a meeting (the top bar, Settings, the Mac's Call menu), Meeting settings,
 // Challenge in Settings and in a brain dump's review, People in Machines and its Invite. What is already on screen
-// stays: a meeting or a challenge that runs ends from its own button, and people already invited are listed until
-// removed. A Mac that sends no `labs` (an older one) shows everything, as before.
+// stays: a meeting or a challenge that runs ends from its own button. Turning people off signs out everyone invited;
+// an older Mac kept them, listed until removed. A Mac that sends no `labs` (an older one) shows everything, as before.
 
 extension API {
     /// Each one on or off, as the Mac decided (labs.py). Nil from an older Mac.
@@ -33,7 +33,7 @@ enum LabsCopy {
     static let meetingHint = "Pointe sits in on a meeting, takes notes, and speaks only when you let it."
     static let meetingOff = "Meeting mode is off. Turn it on in Settings, Labs, on your computer's Pointe page or in an updated app."
     static let people = "People on this machine"
-    static let peopleHint = "Invite someone to talk to the sessions on this machine, or only to watch them. Turning it off keeps the people already invited."
+    static let peopleHint = "Invite someone to talk to the sessions on this machine, or only to watch them. Turning it off signs out everyone you invited, and turning it on again brings nobody back."
     static let peopleOff = "People on this machine is off. To invite a person, turn it on in Settings, Labs, on your computer's Pointe page or in an updated app."
     static let challenge = "Challenge me"
     static let challengeHint = "The voice argues against your plan, one objection at a time. Nothing is sent while it is on."
@@ -61,7 +61,7 @@ enum LabsRule {
     static func people(_ status: API.Status?) -> Bool { invite(status) || !(status?.people ?? []).isEmpty }
 
     /// What is about people, not one's own machines: the warning and what people can do. While one may be invited, or
-    /// a person is (they still talk and approve while People is off).
+    /// a person is (an older Mac keeps them while People is off).
     static func persons(_ status: API.Status?) -> Bool {
         invite(status) || (status?.people ?? []).contains { $0.grant != "mine" }
     }

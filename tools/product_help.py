@@ -563,7 +563,8 @@ TOPICS = (
            "no start a meeting button", "no invite a person", "enable meeting mode", "מעבדה", "להפעיל מצב פגישה"),
           "Settings, Labs has three switches, each off on a new install: Meeting mode, People on this machine and "
           "Challenge me. Turn one on there, on the computer's own Pointe page or in the app, or with pointe labs on and "
-          "its name. Turning one off ends nothing that runs and keeps the people already invited.",
+          "its name. Turning meeting mode or challenge off ends nothing that runs. Turning people off signs out everyone "
+          "invited; turning it on again brings nobody back.",
           iphone=(("menu", "Meeting mode"), ("menu", "People on this machine"), ("menu", "Challenge me")),
           page=(("settings", "Labs"),), iphone_note="In the Labs section.", mac_note="In the Labs section.",
           page_note="On the computer's own page; a page opened from elsewhere shows them without the switch."),

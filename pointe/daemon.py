@@ -14029,7 +14029,7 @@ async def prefs_set(request: Request):
     if body.get(scoped_yes.PREF) is True:
         SCOPES.clear()  # "Never approve for the whole session": what was approved again ends now
     if body.get("labs.people") is False:
-        PEOPLE.end_person_invite()  # Settings, Labs: a code already shown for a person stops working
+        await PEOPLE.people_off()  # Settings, Labs: the codes out for people end, and everyone invited is signed out
     return prefs if sinks.owner(request) else sinks.private(prefs)
 
 
