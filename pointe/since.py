@@ -4,8 +4,8 @@ No model writes any of it. The sources:
 
 - What you sent: the last call's record (callrecord.py). The target comes from the `send` line; the words come from the
   user's own `user` line before it, never from the `send` line, which holds the message the brain wrote (REVIEW C2).
-  Words are quoted only for a send routed from the user's words (ROUTED), when exactly one user line came in the
-  PAIR_SECS before it; otherwise the send is listed with no words. A meeting's sends are a count. A send with no
+  Words are quoted only for a send routed from the user's words (ROUTED), or aimed by the model at a session that
+  line names, when exactly one user line came in the PAIR_SECS before it; otherwise the send is listed with no words. A meeting's sends are a count. A send with no
   target did not go.
 - What you approved or denied: the attention store's answers whose principal is "owner", counted per session. The tool
   name only when it passes attention._TOOL (an MCP server chooses its tool names); never the request text.
@@ -219,12 +219,27 @@ def _sends(rows: list[dict]) -> tuple[list[dict], int]:
             meeting, users = meeting + 1, []
             continue
         window = [u for u in users if 0 <= line["t"] - u["t"] <= PAIR_SECS]
-        routed = str(line.get("how") or "").split(";")[0].strip() in ROUTED
+        how = str(line.get("how") or "").split(";")[0].strip()
+        routed = how in ROUTED or (how == "brain" and len(window) == 1 and _names_a_target(window[0].get("text"), line["to"]))
         text = window[0].get("text") if routed and len(window) == 1 else None
         sent.append({"to": [str(n) for n in line["to"]], "at": line["t"],
                      "words": fragment(text, words=QUOTE_WORDS) if isinstance(text, str) else None})
         users = []
     return sent, meeting
+
+
+def _names_a_target(text, to: list) -> bool:
+    """The user's line names a target of the send: its registered name, or the last part of one ("checkout" for
+    "shop/checkout"), as whole words. Then a send the model aimed ("brain") was aimed where the user said."""
+    if not isinstance(text, str):
+        return False
+    said = " ".join(re.findall(r"[^\W_]+", normalised(text).casefold()))
+    for name in to:
+        for part in {str(name), str(name).rsplit("/", 1)[-1]}:
+            words = " ".join(re.findall(r"[^\W_]+", normalised(part).casefold()))
+            if words and re.search(rf"(?<!\S){re.escape(words)}(?!\S)", said):
+                return True
+    return False
 
 
 def _approvals(events: list[dict], start: float) -> list[dict]:

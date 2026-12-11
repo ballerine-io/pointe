@@ -259,6 +259,23 @@ def test_a_send_routed_from_the_users_words_is_quoted_and_others_are_not(tmp_pat
     assert got == [{"to": ['"billing"'], "words": "tell billing to run the tests"}, {"to": ['"docs"'], "words": None}]
 
 
+def test_a_send_the_model_aimed_at_the_session_the_user_named_keeps_the_users_words(tmp_path):
+    # "tell billing to fix the invoice export" goes out as said (daemon._send_fast) with the model's routing, "brain":
+    # the user's one line named the target, so it is the line that sent it. A line that names no target still is not.
+    t = NOW - 600
+    got = _sends(tmp_path, {"t": t, "kind": "user", "text": "tell billing to fix the invoice export"},
+                 {"t": t + 1, "kind": "send", "to": ["billing"], "how": "brain", "text": "Fix the invoice export."},
+                 {"t": t + 10, "kind": "user", "text": "Tell Docs to update the readme"},
+                 {"t": t + 11, "kind": "send", "to": ["docs"], "how": "brain", "text": "Update the readme."},
+                 {"t": t + 20, "kind": "user", "text": "and run the tests there too"},
+                 {"t": t + 21, "kind": "send", "to": ["billing"], "how": "brain", "text": "Run the tests."},
+                 {"t": t + 30, "kind": "user", "text": "tell billings to push"},
+                 {"t": t + 31, "kind": "send", "to": ["billing"], "how": "brain", "text": "Push."})
+    assert got == [{"to": ['"billing"'], "words": "tell billing to fix the invoice export"},
+                   {"to": ['"docs"'], "words": "Tell Docs to update the readme"},
+                   {"to": ['"billing"'], "words": None}, {"to": ['"billing"'], "words": None}]
+
+
 def test_two_user_lines_before_a_send_are_counted_not_quoted(tmp_path):
     t = NOW - 600
     got = _sends(tmp_path, {"t": t, "kind": "user", "text": "tell billing"},
