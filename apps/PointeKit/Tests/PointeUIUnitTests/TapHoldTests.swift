@@ -99,6 +99,9 @@ final class TapHoldTests: XCTestCase {
         let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 10, height: 10), styleMask: [], backing: .buffered, defer: true)
         window.contentView = view
         XCTAssertFalse(probe.shown, "made, never ordered in")
+        XCTAssertTrue(probe.isIn(window))
+        XCTAssertFalse(probe.isIn(NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)), "a menu's, say")
+        XCTAssertFalse(probe.isIn(nil))
     }
     #endif
 }
