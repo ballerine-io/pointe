@@ -344,6 +344,19 @@ def test_where_the_linux_key_is_kept_the_key_file_is_named_beside_the_login_keyr
         assert "the login keyring or a key file only you can read" in text, page
 
 
+def test_the_release_page_names_the_tools_the_tarball_leaves_out():
+    """.gitattributes leaves the release tool, its secrets script and the recording tools out of the tarball, but the
+    other maintainers' scripts (the site deploy, the disk image, the signing) still ship in it."""
+    text = " ".join((ROOT / "docs" / "releases.md").read_text().split())
+    assert "the release tool, its secrets script and the recording tools" in text
+    assert "the maintainers' release and recording tools" not in text
+    attrs = (ROOT / ".gitattributes").read_text().splitlines()
+    for left_out in ("/tools/release", "/tools/release_secrets.sh", "/tools/demo-video/**"):
+        assert f"{left_out} export-ignore" in attrs, left_out
+    for kept in ("deploy_site.sh", "build_dmg.sh", "ci_signing.sh", "export_identity.swift"):
+        assert (ROOT / "tools" / kept).exists() and not any(line.startswith(f"/tools/{kept}") for line in attrs), kept
+
+
 PRE_RELEASE = re.compile(r"(?<![\w.])v?1\.(?:1[3-9]|2\d|30)\.\d+\b|\b(?:[Ss]ince|[Ff]rom|for) v?1\.(?:1[3-9]|2\d|30)\b")
 
 
