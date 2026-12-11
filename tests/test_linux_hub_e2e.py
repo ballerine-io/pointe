@@ -90,7 +90,7 @@ def _logged(at: float, what: str) -> str:
 
 
 def test_a_read_out_handed_to_the_mouth_before_its_start_is_logged_is_not_silence():
-    """CI on d022011c: the read-out reached the mouth 12 ms before "Bot started speaking" was logged; the old check
+    """CI on 2026-11-30 (0.12.0): the read-out reached the mouth 12 ms before "Bot started speaking" was logged; the old check
     (the last stop after the last start) read the previous line's stop as silence, the test's "yes for this session"
     landed over the read-out, and the daemon rightly asked again."""
     quiet_now, t0 = _driver().quiet_now, 1_800_000_000.0

@@ -199,7 +199,7 @@ def test_the_burst_bar_counts_report_lines_and_not_approvals_or_their_reminders(
 
 
 def test_the_reader_scenario_has_every_session_end_turns_and_the_user_keep_eighty_percent_quiet():
-    """The reader bar at 58af2eb7 measured 20% because 80% of the sessions did nothing (reader_skipped 0): it did not
+    """The reader bar on 2026-11-26 (0.10.2) measured 20% because 80% of the sessions did nothing (reader_skipped 0): it did not
     exercise the quiet tier. Now both scenarios have every session end its turns on the same schedule, and in
     quiet_80 the user's own words ("keep tide harbor quiet") mark 80% of them quiet first."""
     import importlib.util

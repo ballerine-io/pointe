@@ -91,7 +91,7 @@ def test_the_folder_above_the_project_is_said_as_that(cwd):
 
 
 def test_a_dollar_inside_single_quotes_is_a_pattern_not_a_variable(cwd):
-    """lat-04 at bc4c05b0: "git ls-files | grep -i -E 'hero|\\.png$|\\.webp$'" was read word for word, symbol by
+    """lat-04 on 2026-11-26 (0.9.0): "git ls-files | grep -i -E 'hero|\\.png$|\\.webp$'" was read word for word, symbol by
     symbol ("pipe, backslash, dot, png, dollar sign..."), because the regex's end anchor looked like a variable. The
     shell does not expand anything inside single quotes."""
     assert said("git ls-files | grep -i -E 'hero|\\.png$|\\.webp$'", cwd) == "look around, read only: git ls-files and grep"

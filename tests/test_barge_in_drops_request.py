@@ -270,7 +270,7 @@ def test_words_that_redirect_drop_the_send(d, monkeypatch, words):  # noqa: F811
 
 
 def test_a_new_question_after_the_request_does_not_drop_it(d, monkeypatch):  # noqa: F811
-    """t3-02 at cb3fb9ac: "Tell it to add a docstring" took 7 s to clear its checks; "Going back to the import, who
+    """t3-02 on 2026-11-26 (0.10.0): "Tell it to add a docstring" took 7 s to clear its checks; "Going back to the import, who
     reviews that change?" came after it, and the docstring was dropped as if the user had taken it back."""
     assert _abandoned_after(d, monkeypatch, "Going back to the import, who reviews that change?") is False
 

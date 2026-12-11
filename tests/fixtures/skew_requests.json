@@ -1,5 +1,5 @@
 {
- "what": "The requests each release's scripts send to the voice on the same machine (bin/, hooks/), transcribed from the scripts at each tag: 0.1.6 is commit 99966ac9, the others their v tags. tests/test_skew.py replays every one against this tree's daemon: a 200, or a refusal whose body is a sentence, never a 5xx or a bare status. `client` and `api` build the X-Pointe-Client header of releases that send one. Synthetic bodies only.",
+ "what": "The requests each release's scripts send to the voice on the same machine (bin/, hooks/), transcribed from the scripts at each tag: 0.1.6 as of 2026-11-03, the others their v tags. tests/test_skew.py replays every one against this tree's daemon: a 200, or a refusal whose body is a sentence, never a 5xx or a bare status. `client` and `api` build the X-Pointe-Client header of releases that send one. Synthetic bodies only.",
  "releases": [
   {
    "release": "0.1.6",
