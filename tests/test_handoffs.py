@@ -46,7 +46,7 @@ def end(kind: str, at: float, turn: str = "t1", sid: str = "s-billing", gate: st
 
 def armed(store: Handoffs, clock: Clock, how: str = "voice", src: Source | None = None):
     got = store.arm(src or billing(), how)
-    assert got.kind == "armed", got
+    assert got.kind == "watching", got
     return got
 
 

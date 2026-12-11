@@ -256,7 +256,7 @@ def voice_verdict(*, lock_on: bool, owner: bool, clean: bool, echo: bool) -> str
 
 @dataclass
 class Result:
-    kind: str  # armed | already | proposed | refused | canceled
+    kind: str  # watching | already | proposed | refused | canceled
     say: str
     id: str = ""
     why: str = ""
@@ -377,7 +377,7 @@ class Handoffs:
         self.proposals = [p for p in self.proposals if p["source"] != src.id]
         self._save()
         logger.info(f"tell armed on {name} ({how})")
-        return Result("armed", _line("armed_codex" if src.harness == "codex" else "armed", name, said), id=h["id"])
+        return Result("watching", _line("armed_codex" if src.harness == "codex" else "armed", name, said), id=h["id"])
 
     def propose(self, src: Source, why_not: str | None = None, client: str = "token", by: str = "cli",
                 said: str | None = None) -> Result:

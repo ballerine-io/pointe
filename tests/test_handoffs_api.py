@@ -78,7 +78,7 @@ def token(client):
 
 def test_a_screen_arms_at_once(client, world):
     got = page(client).post("/voice/handoffs/tell", json={"session": "billing"})
-    assert got.status_code == 200 and got.json()["kind"] == "armed"
+    assert got.status_code == 200 and got.json()["kind"] == "watching"
     assert world.store.watched() == {"s-billing"} and world.changes == 1
     assert world.store.armed()[0]["armed_how"] == "page"
 
@@ -109,7 +109,7 @@ def test_a_screen_confirms_a_proposal_only_with_its_code(client, world):
     assert client.post("/voice/handoffs/confirm", json={"id": pid}).status_code == 403
     assert client.post("/voice/handoffs/confirm", json={"id": pid, "code": "guess"}).status_code == 403
     got = client.post("/voice/handoffs/confirm", json={"id": pid, "code": codes[pid]})
-    assert got.status_code == 200 and got.json()["kind"] == "armed"
+    assert got.status_code == 200 and got.json()["kind"] == "watching"
     assert world.store.watched() == {"s-billing"} and world.store.armed()[0]["armed_how"] == "page"
     assert client.post("/voice/handoffs/confirm", json={"id": pid, "code": codes[pid]}).status_code == 403  # used once
 
@@ -335,7 +335,7 @@ def test_the_card_takes_session_ids(client, world):
     card = page(client).get("/voice/relay/card", params={"source": "s-billing"}).json()
     got = client.post("/voice/relay/send", json={"source": "s-billing", "target": "s-docs", "digest": card["digest"]})
     assert got.status_code == 200 and world.relayed[0][:2] == ("s-billing", "s-docs")
-    assert page(client).post("/voice/handoffs/tell", json={"id": "s-docs"}).json()["kind"] == "armed"
+    assert page(client).post("/voice/handoffs/tell", json={"id": "s-docs"}).json()["kind"] == "watching"
     assert world.store.watched() == {"s-docs"}
 
 

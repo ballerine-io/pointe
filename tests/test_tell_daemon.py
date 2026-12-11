@@ -102,7 +102,7 @@ def test_the_token_alone_proposes_and_a_screen_arms(d, tell):  # noqa: F811
     assert got.status_code == 200 and got.json()["kind"] == "proposed"
     assert store.armed() == [] and shell.get("/voice/handoffs/codes").status_code == 403
     page = client_for(d)
-    assert page.post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "armed"
+    assert page.post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "watching"
     assert [h["source"] for h in store.armed()] == ["s1"]
     asyncio.run(d._tell_follow())
     assert follower.wanted == ["s1"]
@@ -187,7 +187,7 @@ def test_two_sessions_in_one_folder_each_get_their_own_tell_card_and_send(d, tel
     page = client_for(d)
     rows = {r["name"]: r["id"] for r in page.get("/voice/status").json()["sessions"]}
     assert rows == {"Fix login": "sA", "shop": "sB"}
-    assert page.post("/voice/handoffs/tell", json={"id": "sB"}).json()["kind"] == "armed"
+    assert page.post("/voice/handoffs/tell", json={"id": "sB"}).json()["kind"] == "watching"
     assert [h["source"] for h in store.armed()] == ["sB"]
     monkeypatch.setattr(d, "_last_reply", lambda s: (f"the reply of {s.id}", 0))
     card = page.get("/voice/relay/card", params={"source": "sB"}).json()

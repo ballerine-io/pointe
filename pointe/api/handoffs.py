@@ -144,7 +144,7 @@ def install(app, host: Host) -> None:
             client = str(request.headers.get("x-pointe-client") or "token")
             return answer(host.handoffs.propose(src, host.followable(src.id), client=client, said=host.made(src)))
         got = host.handoffs.arm(src, where, host.followable(src.id))
-        if got.kind == "armed":
+        if got.kind == "watching":
             host.changed()
         return answer(got)
 
@@ -161,7 +161,7 @@ def install(app, host: Host) -> None:
                                         host.followable(src.id) if src else None)
         except store.Refused:
             return refused()
-        if got.kind == "armed":
+        if got.kind == "watching":
             host.changed()
         return answer(got)
 
