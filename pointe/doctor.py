@@ -281,6 +281,45 @@ def install_lines() -> list[str]:
     return lines
 
 
+
+RELEASES = "https://github.com/ballerine-io/pointe/releases/latest"  # answered with a redirect to the newest tag
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_a, **_k):
+        return None  # the redirect is raised as an HTTPError: its Location is the answer, and nothing more is fetched
+
+
+def _open_unredirected(request, timeout):
+    return urllib.request.build_opener(_NoRedirect).open(request, timeout=timeout)
+
+
+def release_lines() -> list[str]:
+    """The newest release, from the redirect pointe update reads too (install.sh), and whether it is newer than this
+    copy: only `pointe update` looked, so an old build never heard of one. POINTE_SKIP_RELEASE_CHECK=1 skips it."""
+    if os.environ.get("POINTE_SKIP_RELEASE_CHECK") == "1":
+        return []
+    import re
+
+    try:
+        _open_unredirected(urllib.request.Request(RELEASES), timeout=3)
+        location = ""
+    except urllib.error.HTTPError as e:
+        location = (e.headers.get("Location") or "") if e.code in (301, 302, 303, 307, 308) else ""
+    except (OSError, ValueError):
+        location = ""
+    newest = re.fullmatch(re.escape(RELEASES.rsplit("/", 1)[0]) + r"/tag/v(\d+\.\d+\.\d+)", location)
+    if not newest:
+        return ["  newest release: not known (github.com did not answer)"]
+    here = skew.version()
+
+    def parts(v: str) -> tuple:
+        return tuple(int(n) for n in v.split("."))
+
+    if re.fullmatch(r"\d+\.\d+\.\d+", here) and parts(newest[1]) > parts(here):
+        return [f"  newest release: {newest[1]}, newer than this {here}. pointe update says how to update."]
+    return [f"  newest release: {newest[1]}"]
+
 def footprint_lines() -> list[str]:
     """What Pointe placed outside its folder: the list `pointe footprint` shows and `pointe uninstall` removes."""
     import footprint
@@ -455,7 +494,7 @@ def main() -> int:
 def _details() -> tuple:
     live, problems, refused, faults = "--live" in sys.argv, 0, [], []
     print("\nInstalled:")
-    print("\n".join(install_lines()))
+    print("\n".join(install_lines() + release_lines()))
     print("\nFootprint:")
     print("\n".join(footprint_lines()))
     print("\nCoding agents:")
