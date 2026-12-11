@@ -60,9 +60,19 @@ async def _offline(page, off: bool):
     await page.cdp("Network.emulateNetworkConditions", {"offline": off, "latency": 0, "downloadThroughput": -1, "uploadThroughput": -1})
 
 
+async def _live(page):
+    """Approve takes a tap: a moment after its card shows."""
+    for _ in range(60):
+        if await page.eval("!document.querySelector('#attention .ask .allow').disabled"):
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError("Approve never took a tap")
+
+
 def test_a_refused_approve_says_why_after_the_refresh():
     async def script(stub, page):
         stub.refuse = {"/voice/approve": (409, "that request is no longer pending")}
+        await _live(page)
         await page.eval("document.querySelector('#attention .ask .allow').click()")
         await asyncio.sleep(1.5)  # a poll or two later: the refresh after the click must not have wiped it
         return await page.eval(STATE)
@@ -73,6 +83,7 @@ def test_a_refused_approve_says_why_after_the_refresh():
 
 def test_an_approve_that_never_reached_the_mac_can_be_tried_again():
     async def script(stub, page):
+        await _live(page)
         await _offline(page, True)
         await page.eval("document.querySelector('#attention .ask .allow').click()")
         await asyncio.sleep(1.0)
