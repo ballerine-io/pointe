@@ -146,15 +146,17 @@ case "$cmd" in
   labs)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/labs.py "$@" ;;  # Settings, Labs: meeting mode, people, challenge
   memory)  cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/memory.py "$@" ;;  # your own lines: list, why, propose, forget, pause, export
   key)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/keys.py "$@" ;;
-  setup)   case "${1:-}" in  # which vendors Pointe uses (setups.py); the two local setups download their models first
+  setup)   YES=(); ARGS=()  # --yes in any place: each question's default (terminal_setup.py); setups.py asks nothing
+           for a in "$@"; do if [ "$a" = --yes ]; then YES=(--yes); else ARGS+=("$a"); fi; done
+           set -- ${ARGS[@]+"${ARGS[@]}"} ${YES[@]+"${YES[@]}"}
+           case "${ARGS[0]:-}" in  # which vendors Pointe uses (setups.py); the two local setups download their models first
              voice-local) exec "$0" local voice ;;
              local)       exec "$0" local ;;
              codex|opencode|--no-open) TERMINAL=1 ;;
-             --yes) # at a terminal, the guided setup with each question's default; elsewhere (a script, Claude's Bash
-                    # tool), or with a setup named, the list or that setup, as without --yes
-                    [ -t 0 ] && { [ $# -eq 1 ] || [ "$*" = "--yes --no-open" ]; } && TERMINAL=1 ;;
-             "") # a person at a terminal who has not set up yet gets the guided flow; Claude's Bash tool gets the list
-                 [ -t 0 ] && [ -t 1 ] && [ "$("$BIN/voice-first-run" --needed)" = needed ] && TERMINAL=1 ;;
+             "") # a person at a terminal who has not set up yet gets the guided flow, and with --yes a person at a
+                 # terminal gets it anyway; Claude's Bash tool and a script get the list
+                 [ -t 0 ] && { [ ${#YES[@]} -gt 0 ] || { [ -t 1 ] && [ "$("$BIN/voice-first-run" --needed)" = needed ]; }; } \
+                   && TERMINAL=1 ;;
            esac
            if [ -n "${TERMINAL:-}" ]; then
              "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I "$BIN/../pointe/terminal_setup.py" "$@"
