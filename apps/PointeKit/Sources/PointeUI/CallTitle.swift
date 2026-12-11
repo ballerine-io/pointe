@@ -12,7 +12,7 @@ enum CallTitle {
             if reach == .ok, status?.connected != true, let missing = status?.no_voice {  // no key yet, or none the Keychain gives
                 return missing.locked ? ConnectCopy.cantRead : ConnectCopy.addVoice
             }
-            return ConnectCopy.offTitle(reach: reach, macOnACall: status?.connected == true)
+            return ConnectCopy.offTitle(reach: reach, macOnACall: status?.connected == true, hub: HubKind(status))
         case .connecting: return pressBeforeLive(call) ?? ConnectCopy.connecting(macName)
         case .reconnecting: return pressBeforeLive(call) ?? "Reconnecting…"
         case .live:

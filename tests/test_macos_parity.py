@@ -69,7 +69,8 @@ def test_the_mac_says_the_pages_lines_where_the_phones_would_be_wrong():
                       ("idleHangupHere", "MacCopy.idleHangup"), ("micDeniedHere", "MacCopy.micDenied"), ("elsewhereWhyHere", "MacCopy.elsewhereWhy"),
                       ("typeLaterHere", "MacCopy.typeLater")):
         assert re.search(rf"static var {here}: String \{{ Surface\.isMac \? {re.escape(mac)} : \w+ \}}", connect), here
-    assert "static func unreachableHere(_ host: String) -> String { Surface.isMac ? MacCopy.daemonDown : unreachable(host) }" in connect
+    assert re.search(r"static func unreachableHere\(_ host: String, hub: HubKind = \.mac\) -> String \{\s+"
+                     r"Surface\.isMac \? MacCopy\.daemonDown : hub\.says\(unreachable\(host\)\)", connect)
     assert MAC_COPY["pressConnect"] == "Press Connect to start talking" and "Press Connect" in PAGE
     shown = re.compile(r"ConnectCopy\.(does|tapConnect|notPaired|idleHangup|micDenied|elsewhereWhy|typeLaterTap|unreachable\()(?!Here)\b")
     for source in UI.glob("*.swift"):

@@ -96,6 +96,34 @@ enum LinkState: Equatable, Sendable {
     }
 }
 
+/// What the paired hub runs on, from its status (`machines`, the entry `here`, its `os`): a Mac, or a computer (Linux).
+/// The connection lines name it so, as the page does (ui.html onHub, held to this by tests/test_phone_check.py); with no
+/// status yet they keep the Mac's words.
+enum HubKind: Equatable, Sendable {
+    case mac, computer
+
+    init(_ status: API.Status?) {
+        self = status?.machines?.first(where: \.isHere)?.os == "linux" ? .computer : .mac
+    }
+
+    /// A connection line as it names this hub. "this Mac" is left: in the apps it is the Mac app's own device.
+    func says(_ line: String) -> String {
+        guard self == .computer else { return line }
+        let words = Self.linux.reduce(line) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+        return words.replacingOccurrences(of: #"\b(the|your|Your) Mac\b"#, with: "$1 computer", options: .regularExpression)
+    }
+
+    /// The Mac's words that change whole on Linux, before "your Mac" becomes "your computer": there is no Pointe app or
+    /// Mac app there, and a state or title starts with the hub.
+    private static let linux = [
+        (", or open the Pointe app.", ", or pointe open."),
+        ("open the Pointe app and press Start Pointe, or run pointe open", "run pointe open"),
+        (" or in the Mac app,", ","),
+        ("Mac not reachable", "Computer not reachable"),
+        ("Mac asleep", "Computer asleep"),
+    ]
+}
+
 /// Why the phone did not get through, from what it can see: the system's error, the HTTP answer, the certificate the
 /// pinned connection was offered, and whether this phone is on the Mac's Wi-Fi.
 enum ConnectionCause: Equatable, Sendable {
@@ -207,6 +235,8 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     let cause: ConnectionCause
     let host: String
     let port: Int
+    /// The hub the lines name: a computer once its status says it runs Linux.
+    var hub: HubKind = .mac
     var route: PhoneRoute { PhoneRoute(host: host) }
 
     /// Nothing answered on that route (no name, no network, a timeout, a refused port): another route may. Never a
@@ -233,7 +263,12 @@ struct ConnectionProblem: Equatable, Sendable, Error {
         }
     }
 
-    var title: String {
+    /// The state's words, as they name this hub.
+    var stateLine: String? { state.map { hub.says($0.label) } }
+
+    var title: String { hub.says(macTitle) }
+
+    private var macTitle: String {
         switch cause {
         case .nameNotFound: ProblemCopy.nameNotFoundTitle
         case .waitingForAllow: ProblemCopy.waitingTitle
@@ -254,7 +289,9 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     }
 
     /// The cause in one sentence, naming the address.
-    var detail: String {
+    var detail: String { hub.says(macDetail) }
+
+    private var macDetail: String {
         switch cause {
         case .nameNotFound: ProblemCopy.nameNotFound(host)
         case .waitingForAllow(let words): ProblemCopy.waiting(words)
@@ -275,7 +312,12 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     }
 
     /// What to do: the route's own hint for a road that did not get through, the one fix for the rest.
-    var fix: String {
+    var fix: String { hub.says(macFix) }
+
+    /// The route's own hint, as it names this hub (How to fix).
+    var hint: String { hub.says(route.hint) }
+
+    private var macFix: String {
         switch cause {
         case .timedOut: ProblemCopy.wake(route.hint)
         case .waitingForAllow: ProblemCopy.allowOnTheMac
