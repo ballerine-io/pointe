@@ -490,7 +490,7 @@ is not tested.
   joins, its approvals capability shows as that machine's adapter reports it.
 - **"By the way" questions** about a session on another machine are answered from its transcript, not from a forked
   copy.
-- **No relay to or from a session on another machine yet.** "Send billing's reply to shop" with either on another
+- **Pointe does not yet pass a reply from a session on one machine to a session on another.** "Send billing's reply to shop" with either on another
   machine is refused before any read-back, and the voice says and shows: "Not sent: shop is on devbox, and relays to
   or from another machine aren't supported yet." Tell that session in your own words.
 - **Show while it says** does not show files from another machine yet, and **Challenge me** leaves another machine's

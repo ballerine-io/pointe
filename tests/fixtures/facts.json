@@ -89,7 +89,7 @@
  },
  "F69": {
   "source": "docs/phone.md",
-  "says": "We run no relay or server for it, so away from home you need Tailscale (or your own VPN), or a"
+  "says": "Ballerine hosts no relay or server, so away from home you need Tailscale (or your own VPN)."
  },
  "F70": {
   "source": "ROADMAP.md",
