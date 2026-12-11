@@ -194,7 +194,10 @@ struct CallView: View {
     /// each modifier of a chain holds a copy of everything under it on the stack. 0.12.0's chain of sixty, over a call
     /// screen of 20 KB, took more than an iPhone's whole 1 MB main thread and the app died at launch (ViewStackTests).
     var body: some View {
-        framed.background { callSheets }
+        framed.background {
+            callSheets
+            KeysWatch(answer: keysAnswer, hold: $keysHold, probe: keysProbe)
+        }
     }
 
     /// Settings, the Mac's menu sheets and the demo's growing conversation.
@@ -302,7 +305,6 @@ struct CallView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stageHeight = $0 }  // less the keyboard, when it is up
-        .background(KeysWatch(answer: keysAnswer, hold: $keysHold, probe: keysProbe))
         .motion(.smooth(duration: 0.3), value: dumping)
         .motion(.smooth(duration: 0.3), value: driving)
         .motion(.smooth(duration: 0.3), value: challengeShown?.id)
@@ -2636,12 +2638,7 @@ struct RequestCard: View {
                     Text(DirectCopy.yesForSession).font(.brand(.caption)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("requestScoped")
                 }
-                ViewThatFits(in: .horizontal) {  // side by side while both words fit whole, else one over the other
-                    HStack(spacing: 10) { deny; approve }
-                    VStack(spacing: 10) { approve; deny }
-                }
-                .modifier(HeldTaps())
-                .disabled(busy)
+                RequestAnswers(asked: asks != nil, act: act).disabled(busy)
                 if let refusal {
                     Text(refusal).font(.brand(.caption)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("requestRefusal")
@@ -2654,28 +2651,6 @@ struct RequestCard: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Brand.orangeLine))
         .sensoryFeedback(.warning, trigger: session.request_id)
         .sensoryFeedback(.success, trigger: answered)
-    }
-
-    private var deny: some View {
-        Group {
-            if asks != nil {  // in a conversation: No
-                Button { act(false) } label: { Text(DirectCopy.no).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
-            } else {
-                Button { act(false) } label: { Text("Deny").lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
-            }
-        }
-        .buttonStyle(.brandQuiet).controlSize(.large).accessibilityIdentifier("requestDeny")
-    }
-
-    private var approve: some View {
-        Group {
-            if asks != nil {  // in a conversation: Yes, once
-                Button { act(true) } label: { Label(DirectCopy.yesOnce, systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
-            } else {
-                Button { act(true) } label: { Label("Approve", systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
-            }
-        }
-        .buttonStyle(.brandPrimary).controlSize(.large).accessibilityIdentifier("requestApprove")
     }
 
     /// The command box's height: up to 150 points, less when the dock leaves the card less than its whole height (the
@@ -2697,6 +2672,43 @@ struct RequestCard: View {
             busy = false
             if refusal == nil { answered += 1 }
         }
+    }
+}
+
+/// A request's Deny and Approve: a view of its own, so the card's is the smaller (ViewStackTests).
+struct RequestAnswers: View {
+    /// In a direct conversation: No, and Yes, once.
+    let asked: Bool
+    let act: (Bool) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {  // side by side while both words fit whole, else one over the other
+            HStack(spacing: 10) { deny; approve }
+            VStack(spacing: 10) { approve; deny }
+        }
+        .modifier(HeldTaps())
+    }
+
+    private var deny: some View {
+        Group {
+            if asked {  // in a conversation: No
+                Button { act(false) } label: { Text(DirectCopy.no).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            } else {
+                Button { act(false) } label: { Text("Deny").lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            }
+        }
+        .buttonStyle(.brandQuiet).controlSize(.large).accessibilityIdentifier("requestDeny")
+    }
+
+    private var approve: some View {
+        Group {
+            if asked {  // in a conversation: Yes, once
+                Button { act(true) } label: { Label(DirectCopy.yesOnce, systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            } else {
+                Button { act(true) } label: { Label("Approve", systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            }
+        }
+        .buttonStyle(.brandPrimary).controlSize(.large).accessibilityIdentifier("requestApprove")
     }
 }
 
