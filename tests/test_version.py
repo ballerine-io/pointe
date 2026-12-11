@@ -26,7 +26,7 @@ def test_manifest_pyproject_and_lock_agree():
 
 
 def test_the_apps_carry_the_manifest_version():
-    """The iPhone app and the Mac app are released with the plugin and show its version (docs/releasing.md)."""
+    """The iPhone app and the Mac app are released with the plugin and show its version (tools/releasekit/bump.py)."""
     manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
     for project in ("apps/ios/Pointe.xcodeproj", "apps/macos/PointeMac.xcodeproj"):
         text = (ROOT / project / "project.pbxproj").read_text()
@@ -40,7 +40,7 @@ def test_the_apps_carry_the_manifest_version():
 
 def test_the_changelog_has_a_line_for_the_manifest_version():
     manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
-    assert f"- **{manifest}** (" in (ROOT / "CHANGELOG.md").read_text(), f"CHANGELOG.md: add a line for {manifest} (docs/releasing.md)"
+    assert f"- **{manifest}** (" in (ROOT / "CHANGELOG.md").read_text(), f"CHANGELOG.md: add a line for {manifest} (tools/releasekit/bump.py)"
 
 
 def test_status_carries_the_manifest_version(d):

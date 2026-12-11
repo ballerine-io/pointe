@@ -392,7 +392,7 @@ def test_every_released_request_gets_a_200_or_a_refusal_with_a_sentence(served, 
 
 
 def test_the_matrix_covers_this_release():
-    """The version bump of a release adds that release's requests (docs/releasing.md), so the next one replays them."""
+    """The version bump of a release adds that release's requests (tools/releasekit/bump.py), so the next one replays them."""
     version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
     assert version in [r["release"] for r in MATRIX["releases"]], (
         f"tests/fixtures/skew_requests.json has no entry for {version}: add what this release's scripts send")

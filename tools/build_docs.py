@@ -50,7 +50,7 @@ NAV = [
     ("Models and setups", ["models.md", "setups.md", "benchmarks.md"]),
     ("Architecture", ["architecture.md", "how-it-works.md", "harnesses.md", "multi-machine.md", "fleets.md", "cloud-sessions.md"]),
     ("Features", FEATURES),
-    ("Contributing", ["/CONTRIBUTING.md", "releasing.md", "/SECURITY.md", "security/bypasses.md"]),
+    ("Contributing", ["/CONTRIBUTING.md", "releases.md", "/SECURITY.md", "security/bypasses.md"]),
 ]
 # Docs with a page of their own elsewhere on the site.
 ELSEWHERE = {"docs/benchmarks/README.md": "benchmarks/", "docs/benchmarks/hlk.md": "benchmarks/hlk/"}

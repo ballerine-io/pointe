@@ -119,7 +119,7 @@
 <p class="dx-nav-h">Contributing</p>
 <ul>
 <li><a href="./" aria-current="page">Contributing</a></li>
-<li><a href="../releasing/">Releasing</a></li>
+<li><a href="../releases/">How releases are made</a></li>
 <li><a href="../security/">Security</a></li>
 <li><a href="../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
@@ -352,7 +352,7 @@ update it here.</p>
 <p><strong>If <code>main</code> goes red, everyone stops and fixes it first.</strong> Nothing else lands on a red <code>main</code>.</p>
 </li>
 <li><strong>A release runs the full gate</strong>: every test with <code>--runslow</code>, <code>test</code> and <code>apps</code> green on the version commit, and the tag's <code>ui</code> run before it is promoted, at most
-   once a day (<a href="../releasing/">docs/releasing.md</a>).</li>
+   once a day (<code>tools/release</code>).</li>
 </ol>
 <p>Which jobs a push to <code>main</code> starts (<code>tests/test_ci_triggers.py</code> holds the filters to the Swift tests' reads):</p>
 <div class="dx-table"><table>
@@ -638,7 +638,7 @@ to anything a user runs (the Python, <code>bin/</code>, <code>hooks/</code>, <co
 version, because Claude Code installs the plugin from <code>main</code> and keeps one copy per version. Docs, tests, <code>bench/</code> and
 the site's copy alone need none. Ask in your pull request whether it needs one; a maintainer cuts it. The version
 commit moves the plugin manifest, <code>pyproject.toml</code> and <code>uv.lock</code>, both apps' projects, the changelog and the site
-together, and <code>tests/test_version.py</code> fails when they disagree. The whole process: <a href="../releasing/">docs/releasing.md</a>.</p>
+together, and <code>tests/test_version.py</code> fails when they disagree. What a release carries: <a href="../releases/">docs/releases.md</a>.</p>
 <h2 id="security-reviews">Security reviews</h2>
 <p>Pointe holds your keys, hears your microphone and can approve your agents' permission prompts. A change to a security
 boundary (the listeners and their authentication, pairing, what a spoken word or a tap can approve, how keys reach
@@ -657,7 +657,7 @@ so write nothing there you would not publish.</p>
 <p>Please follow the <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> in the repository.</p>
-<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../features/openai-url/"><span class="pg-small">Previous</span>OpenAI models from another host</a><a class="dx-next" href="../releasing/"><span class="pg-small">Next</span>Releasing</a></nav>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../features/openai-url/"><span class="pg-small">Previous</span>OpenAI models from another host</a><a class="dx-next" href="../releases/"><span class="pg-small">Next</span>How releases are made</a></nav>
 </main>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>

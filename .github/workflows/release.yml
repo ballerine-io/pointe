@@ -1,5 +1,5 @@
 name: release
-# A release's signed builds, dispatched by tools/release cut on the release tag (docs/releasing.md, step 4): the Mac app
+# A release's signed builds, dispatched by tools/release cut on the release tag (docs/releases.md): the Mac app
 # and Pointe-X.Y.Z.dmg signed with Developer ID, notarized and stapled (tools/build_dmg.sh --ci), and the iPhone app
 # exported with Apple Distribution and, when asked, uploaded to App Store Connect. Both build the tag plus the install.sh
 # pin (tools/ci_signing.sh pin). The token stays read-only, so the job attaches nothing: tools/release downloads the
@@ -8,7 +8,7 @@ name: release
 #   gh workflow run release.yml -R ballerine-io/pointe --ref vX.Y.Z -f install_sha256=<pinned install.sh> -f upload=true
 #
 # The secrets live in the environment "release", whose deployment rule admits only tags matching v*: a branch, a pull
-# request or a fork cannot reach them. tools/release_secrets.sh writes them; docs/releasing.md says how to rotate them.
+# request or a fork cannot reach them. tools/release_secrets.sh writes them, and rotates them when run again.
 on:
   workflow_dispatch:
     inputs:

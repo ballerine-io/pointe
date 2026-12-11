@@ -2,8 +2,8 @@
 
 One entry per version, newest first. Each line is the subject of that version's commit; the commits before it, back to
 the previous version, hold the detail. Versions are tagged (`git log v0.8.0..v0.8.1`). The version is the one in
-`.claude-plugin/plugin.json`, which the page, the site and the apps show. How a version is cut:
-[docs/releasing.md](docs/releasing.md).
+`.claude-plugin/plugin.json`, which the page, the site and the apps show. How a version is made:
+[docs/releases.md](docs/releases.md).
 
 Pointe is in beta while its major version is 0: it works, it is used every day, and it is still changing. Report what
 breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).

@@ -1,7 +1,7 @@
 # Install verification
 
 A record of the documented install path, followed word for word in an environment with nothing of Pointe's in it.
-Repeat it before a release and add a section on top ([docs/releasing.md](releasing.md)).
+Repeat it before a release and add a section on top ([docs/releases.md](releases.md)).
 
 No run yet for 0.10.x; the newest is 0.9.0. The runs numbered 1.x below it are pre-release builds, from before the
 public 0.8.0; their versions are those builds' own numbers.

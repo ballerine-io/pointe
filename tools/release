@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I
-"""One release of Pointe, end to end, to every platform (docs/releasing.md).
+"""One release of Pointe, end to end, to every platform (docs/releases.md says what it carries).
 
     tools/release plan                          what the next release would carry, and whether it is ready
     tools/release cut X.Y.Z --summary "…"       cut it: preflight, version commit, tag, artifacts, verify, publish, distribution
@@ -165,7 +165,7 @@ def cmd_plan(args) -> int:
             print(f"  {r['tagName']} is a prerelease, never promoted" + (f" (no {', '.join(sorted(missing))})" if missing else "")
                   + f": the next release supersedes it, and its notes cover everything since {since}.")
     print(f"Next version: {suggested}" + (" (the skew matrix's pre-added entry)" if pending and not args.version else "")
-          + " (patch for fixes; minor when a user can newly do something or a protocol changes; docs/releasing.md, step 1).")
+          + " (patch for fixes; minor when a user can newly do something or a protocol changes).")
     print("Batch: " + ("about a day since the last release: a batch is due if it carries something worth it." if hours >= 20 else
                        f"{hours:.0f} h since the last release: wait for the batch unless a maintainer-reported bug needs a fix out now."))
 

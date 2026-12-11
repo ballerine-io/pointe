@@ -52,7 +52,7 @@ def ui_runs_with_jobs(keep, limit: int = 40) -> list[dict]:
 def verdict(found: list[dict], workflow: str, *, sha: str | None = None, ref: str | None = None,
             skip_cancelled: bool = False, finished: bool = False) -> tuple[str, dict | None]:
     """The state of one workflow: success, failure, pending or missing. Newest run first; on main a `ui` run cancelled by a
-    newer push says nothing about the code, so `skip_cancelled` looks past it (docs/releasing.md, step 2). Only push runs
+    newer push says nothing about the code, so `skip_cancelled` looks past it (the checks step). Only push runs
     count: a dispatch may run a subset."""
     mine = [r for r in found if r["workflowName"] == workflow and r["event"] == "push"
             and (sha is None or r["headSha"] == sha) and (ref is None or r["headBranch"] == ref)]

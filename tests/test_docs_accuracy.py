@@ -126,7 +126,7 @@ def test_install_names_every_claude_code_hook_the_plugin_adds():
 
 
 def test_the_iphone_app_is_not_described_as_built_from_source_only():
-    for path in ("docs/README.md", "docs/comparison.md", "docs/releasing.md"):
+    for path in ("docs/README.md", "docs/comparison.md", "docs/releases.md"):
         text = _flat(path)
         assert "until it is in the App Store" not in text and "built from source for now" not in text, path
         assert "Until the iPhone app has a download" not in text, path
@@ -273,7 +273,7 @@ def test_install_says_where_the_plugin_and_the_python_of_a_standalone_install_li
 
 
 def test_the_install_page_names_the_image_the_readme_links_and_sends_linux_readers_on():
-    """Every release carries `Pointe.dmg` (docs/releasing.md), the name the README and the site link; the README sends
+    """Every release carries `Pointe.dmg` (docs/releases.md), the name the README and the site link; the README sends
     Linux readers here, so the page names Linux and links its page."""
     install = _flat("docs/install.md")
     assert "releases/latest/download/Pointe.dmg" in (ROOT / "README.md").read_text()
