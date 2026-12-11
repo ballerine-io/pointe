@@ -542,7 +542,8 @@ def current_problem() -> str | None:
     fresh = _problem[1] if time.time() - _problem[0] < PROBLEM_SHOWN_SECS else None
     if gone := _refused_now():  # no reconnect renews a refusal: it stays until a new key is saved or the call ends
         return fresh if fresh and _problem[0] > _refusal[0] else vendors.refused_help(gone)
-    return fresh
+    # last: a key passed over at start, while still refused. Never resolves the setup here (a Keychain read)
+    return fresh or (vendors.passed_over_line(_setup) if isinstance(_setup, vendors.Setup) else None)
 
 
 def vendor_fault() -> dict | None:

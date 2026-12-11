@@ -369,6 +369,9 @@ def clear_refused(vendor: str) -> None:
             _write_refused(found)
 
 
+_passed: dict[str, str] = {}  # env -> the refused vendor pick passed over for it, in the resolve under way
+
+
 def _working_first(choices: list[str], env: str) -> str:
     """The first choice whose key was not refused, said in one line when a refused one is passed over. With every key
     refused, the first: its refusal is then said where it fails, never "no key"."""
@@ -376,6 +379,7 @@ def _working_first(choices: list[str], env: str) -> str:
     for choice in choices:
         if choice.split(":")[0] not in gone:
             if choice != choices[0]:
+                _passed[env] = choices[0].split(":")[0]
                 passed = NAMES.get(choices[0].split(":")[0], choices[0])
                 logger.warning(f"{env}: the {passed} key was refused (pointe key {choices[0].split(':')[0]} saves a new "
                                f"one), so {choice} runs instead")
@@ -390,6 +394,7 @@ class MissingKey(SystemExit):
 
 def pick(env: str, order: list[str]) -> str:
     """The environment wins, then config.json, then the first vendor in the order that has a key."""
+    _passed.pop(env, None)
     wanted = os.environ.get(env) or config().get(env.removeprefix("CLAUDE_VOICE_").lower())
     if env in ("CLAUDE_VOICE_EARS", "CLAUDE_VOICE_MOUTH") and voice_local():
         if wanted and wanted != "auto" and wanted.split(":")[0] != LOCAL:
@@ -419,6 +424,8 @@ def pick(env: str, order: list[str]) -> str:
         # setup needs is still picked, so its refusal is said where it fails.
         present = [c for c in order if has(c.split(":")[0])]
         if usable := [c for c in present if c.split(":")[0] not in gone] or present:
+            if usable[0] != present[0]:
+                _passed[env] = present[0].split(":")[0]
             return usable[0]
         need = next(c.split(":")[0] for c in order if c.split(":")[0] in chosen.keys)
         raise MissingKey(f"{env}: the setup {chosen.name} needs its {NAMES[need]} key: {missing_key_help(need)}. "
@@ -441,6 +448,7 @@ class Setup:
     ears: str = ""
     mouth: str = ""
     notes: list[str] = field(default_factory=list)
+    passed: dict[str, str] = field(default_factory=dict)  # role -> the refused vendor passed over for it at start
 
 
 def resolve(front: str = "brain") -> Setup:
@@ -464,6 +472,8 @@ def resolve(front: str = "brain") -> Setup:
         s.ears = role("CLAUDE_VOICE_EARS", EARS_ORDER)
     if missing:
         raise missing[0]
+    s.passed = {env.removeprefix("CLAUDE_VOICE_").lower(): v for env, v in _passed.items()
+                if getattr(s, env.removeprefix("CLAUDE_VOICE_").lower(), "")}
     if s.ears != "soniox":
         s.notes.append("Use headphones: on speakers Pointe can hear itself.")  # no Soniox, so no echo guard (docs/benchmarks.md)
     if voice_local() and not local_only():
@@ -700,6 +710,22 @@ def refused_help(vendor: str) -> str:
     v = vendor or "<vendor>"
     return (f"The {NAMES.get(vendor, vendor or 'model')} key was refused: it is wrong or revoked. Save the right one with "
             f"pointe key {v}, or check it again with pointe key check {v}.")
+
+
+def passed_over_line(s: Setup) -> str | None:
+    """The refused keys this setup passed over at start, while each is still refused: one line for the call screen, the
+    vendor that runs in its place and what it does. A key saved, or found working, ends it."""
+    gone, said = refused(), []
+    for vendor in dict.fromkeys(s.passed.values()):
+        if vendor not in gone:
+            continue
+        roles = [r for r in ROLE_WORDS if s.passed.get(r) == vendor]
+        instead = NAMES.get(getattr(s, roles[0]).split(":")[0], getattr(s, roles[0]).split(":")[0])
+        does = [ROLE_WORDS[r] for r in roles]
+        does = does[0] if len(does) == 1 else f"{', '.join(does[:-1])} and {does[-1]}"
+        said.append(f"The {NAMES.get(vendor, vendor)} key was refused, so {instead} is used to {does} instead. Fix the "
+                    f"key in Settings, Model keys, or with pointe key {vendor}.")
+    return " ".join(said) or None
 
 
 def refused_spoken(vendor: str, hebrew: bool = False) -> str:
