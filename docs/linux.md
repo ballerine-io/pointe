@@ -146,7 +146,7 @@ a terminal closes. Without tmux, Pointe says so: start `claude` yourself and run
 Code session skips permission prompts by default ([New session](features/new-session.md)).
 
 **Session names.** A session that joins with `/pointe:voice` is named after its folder, with the git branch when it
-has one: a session in `~/alon-pointe` with no branch is `alon-pointe`. Rename it by voice ("rename it to shop").
+has one: a session in `~/my-project` with no branch is `my-project`. Rename it by voice ("rename it to shop").
 
 ## Other machines, and other people
 

@@ -510,16 +510,16 @@ def test_a_pointe_item_saved_twice_under_two_accounts_is_deleted_once_per_accoun
     import uninstall
 
     dump = "".join(f'keychain: "/Users/a/Library/Keychains/login.keychain-db"\nclass: "genp"\nattributes:\n    "acct"<blob>="{a}"\n    "svce"<blob>="pointe.openai-api-key"\n'
-                   for a in ("alon", "work"))
+                   for a in ("sam", "work"))
     box.monkeypatch.setattr(footprint, "keychain_entries", lambda: footprint.entries(dump))
     box.monkeypatch.setattr(footprint, "_in_keychain", lambda name: name == "pointe.openai-api-key")
     assert [(i.keychain, i.account) for i in uninstall.plan()["keys"]] == [
-        ("pointe.openai-api-key", "alon"), ("pointe.openai-api-key", "work")]
+        ("pointe.openai-api-key", "sam"), ("pointe.openai-api-key", "work")]
     log = _logging(box, "security", "secret-tool")
     box.monkeypatch.setattr(uninstall.sys, "platform", "darwin")
     assert uninstall.main(["--yes", "--delete-keys"]) == 0, capsys.readouterr().out
     assert [c.rsplit(" ", 1)[0] for c in log.read_text().splitlines()] == [
-        "delete-generic-password -s pointe.openai-api-key -a alon", "delete-generic-password -s pointe.openai-api-key -a work"]
+        "delete-generic-password -s pointe.openai-api-key -a sam", "delete-generic-password -s pointe.openai-api-key -a work"]
 
 
 @pytest.mark.keychain  # runs `security delete-generic-password`, the box's fake first on PATH (tests/test_keychain_guard.py)

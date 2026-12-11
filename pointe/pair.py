@@ -662,7 +662,7 @@ def main(argv: list[str]) -> None:
     elif argv[0] == "ssh" and len(argv) > 1:
         host, listen = argv[1].strip().lower(), "127.0.0.1"
         if not _SSH_TARGET.fullmatch(host):
-            raise SystemExit(f"{argv[1]!r} is not an SSH target: a user and a host name, such as alon@kite.example.com. "
+            raise SystemExit(f"{argv[1]!r} is not an SSH target: a user and a host name, such as sam@kite.example.com. "
                              "Nothing was changed.")
     elif argv[0] == "host" and len(argv) > 1:
         host, listen = argv[1].strip().lower(), "127.0.0.1"

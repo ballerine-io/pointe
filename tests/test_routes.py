@@ -74,18 +74,18 @@ def test_a_remote_json_from_before_routes_is_one_route(pair, tmp_path):
 def test_a_public_host_and_an_ssh_route(pair, tmp_path):
     pair.main(["host", "pointe.example.com", "--public"])
     assert pair.route_list()[0]["kind"] == "public"
-    pair.main(["ssh", "alon@kite.example.com", "--add"])
+    pair.main(["ssh", "sam@kite.example.com", "--add"])
     ssh = pair.route_list()[-1]
-    assert ssh == {"kind": "ssh", "host": "alon@kite.example.com", "listen": ["127.0.0.1"]}, "the tunnel ends on this machine's loopback"
+    assert ssh == {"kind": "ssh", "host": "sam@kite.example.com", "listen": ["127.0.0.1"]}, "the tunnel ends on this machine's loopback"
     with pytest.raises(SystemExit):
-        pair.main(["ssh", "alon@kite; rm -rf /"])  # a target is a user and a host, nothing a shell would read
+        pair.main(["ssh", "sam@kite; rm -rf /"])  # a target is a user and a host, nothing a shell would read
 
 
 def test_the_status_lists_the_routes_and_a_client_line_names_an_ssh_target(pair, tmp_path):
     pair.setup("pointe.example.com", "127.0.0.1", kind="public")
-    pair.setup("alon@kite.example.com", "127.0.0.1", kind="ssh", add=True)
+    pair.setup("sam@kite.example.com", "127.0.0.1", kind="ssh", add=True)
     assert pair.routes_status() == [{"kind": "public", "host": "pointe.example.com", "port": pair.TLS_PORT},
-                                    {"kind": "ssh", "host": "alon@kite.example.com", "port": pair.TLS_PORT}]
+                                    {"kind": "ssh", "host": "sam@kite.example.com", "port": pair.TLS_PORT}]
     q = parse_qs(urlparse(pair.invite_pairing_link("ABCD-EFGH")).query)
     assert q["via"] == ["public"] and q["host"] == ["pointe.example.com"]
 
@@ -100,7 +100,7 @@ def test_the_listener_answers_every_route_name_and_no_other(pair, tmp_path):
     port = pair.TLS_PORT  # a browser on the second route: its POSTs and the call's WebSocket carry that origin
     assert r._own_origin(f"https://kite.example.internal:{port}") and r._own_origin(f"https://mac.tail1234.ts.net:{port}")
     assert not r._own_origin(f"https://evil.example:{port}")
-    pair.setup("alon@kite.example.com", "127.0.0.1", kind="ssh", add=True)
+    pair.setup("sam@kite.example.com", "127.0.0.1", kind="ssh", add=True)
     assert Remote(tmp_path)._own_host({"host": "127.0.0.1:17443"}), "through a tunnel the name is this machine's loopback"
 
 
@@ -118,9 +118,9 @@ def test_the_daemons_status_lists_this_machines_routes(d):
 
 
 def test_a_line_for_an_ssh_route_points_at_the_tunnels_end_and_names_its_target(pair, tmp_path):
-    pair.main(["ssh", "alon@kite.example.com"])
+    pair.main(["ssh", "sam@kite.example.com"])
     q = parse_qs(urlparse(pair.invite_pairing_link("ABCD-EFGH")).query)
-    assert q["host"] == ["127.0.0.1"] and q["ssh"] == ["alon@kite.example.com"] and q["via"] == ["ssh"]
+    assert q["host"] == ["127.0.0.1"] and q["ssh"] == ["sam@kite.example.com"] and q["via"] == ["ssh"]
 
 
 def test_an_invite_and_the_route_check_never_take_an_ssh_target_for_a_host_name(pair, tmp_path, monkeypatch):
@@ -129,7 +129,7 @@ def test_an_invite_and_the_route_check_never_take_an_ssh_target_for_a_host_name(
     import guests
     import phone_check
 
-    pair.setup("alon@kite.example.com", "127.0.0.1", kind="ssh")
+    pair.setup("sam@kite.example.com", "127.0.0.1", kind="ssh")
     with pytest.raises(SystemExit, match="SSH route"):
         pair.invite_link("ABCD-EFGH")
     pair.setup("kite.example.internal", "127.0.0.1", kind="host", add=True)
@@ -138,7 +138,7 @@ def test_an_invite_and_the_route_check_never_take_an_ssh_target_for_a_host_name(
     looked_up = []
     monkeypatch.setattr(phone_check, "probe", lambda host, *a, **k: looked_up.append(host) or "ok")
     found = phone_check.check(tmp_path, pair.TLS_PORT)
-    assert found["ok"] is True and looked_up == ["127.0.0.1"] and found["host"] == "alon@kite.example.com"
+    assert found["ok"] is True and looked_up == ["127.0.0.1"] and found["host"] == "sam@kite.example.com"
 
 
 def test_a_public_name_is_never_added_under_a_certificate_that_names_this_macs_own_addresses(pair):

@@ -206,7 +206,7 @@ not worth it. The page gains a Machines menu: the owner's machines this voice kn
 
 ## 2. Orchestration among the owner's own machines (phase 2)
 
-Today the owner's Mac could add `kite` as a shared machine (`pointe people invite alon` on kite,
+Today the owner's Mac could add `kite` as a shared machine (`pointe people invite sam` on kite,
 `pointe machine add` on the Mac). It would work, but as a guest: requests stamped "a person invited to this machine",
 agents invisible (an agent is private until shared, `agent_routes.py:44`), reports held as "the others'"
 (`daemon.py:3220`, `_others_machine` at `daemon.py:3540-3543`). The fix is one more grant.
@@ -248,8 +248,8 @@ a `wifi`-kind route at that address (the pin, not the name, is checked); else a 
 - **Across voices** the same session is seen by every voice that links its machine. Only the voice with the call
   speaks; voices with no call follow nothing (`daemon.py:4423`). The client dedupes alerts by `origin` (1.6).
 - **One person, several voices on a shared machine.** If the owner's Mac and kite both link Avi's box, today they are
-  two people there ("alon" and "alon-kite"), so a turn the Mac started is "somebody else's" to kite. A person
-  becomes `keys: [{voice, key, added}]` (`guests.py:236-246`): `pointe people invite alon --another-voice` adds a key
+  two people there ("sam" and "sam-kite"), so a turn the Mac started is "somebody else's" to kite. A person
+  becomes `keys: [{voice, key, added}]` (`guests.py:236-246`): `pointe people invite sam --another-voice` adds a key
   to the existing person. Busy, "the turn you started", owner-first and attribution then treat them as one person.
 
 ### 2.4 An approval answered once
@@ -282,7 +282,7 @@ voice acts as its owner"): it sees every session, private ones included, Avi's n
 stamped as Avi's. Under Pointe's rule that people with access are legitimate this is usable, but it is Avi's
 decision, and the client says so when the pairing is added: "You will act as Avi on avi-box."
 
-**Phase 4: a call scoped to a person.** `pointe people invite alon --phone` makes a phone code bound to the person.
+**Phase 4: a call scoped to a person.** `pointe people invite sam --phone` makes a phone code bound to the person.
 A call with that key is a guest call: the status, `list_sessions`, the brain's context, notes and "what needs me"
 cover the sessions shared with that person; sends carry the person's tag and the people refusals; prompts follow the
 people rules; the conversation, journal, dictionary, settings, voiceprint, private sessions and Avi's own agents are
