@@ -104,3 +104,10 @@ def test_the_redirect_is_read_not_followed():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_the_fully_local_setup_never_asks(monkeypatch):
+    monkeypatch.delenv("POINTE_SKIP_RELEASE_CHECK", raising=False)
+    monkeypatch.setattr(doctor.vendors, "local_only", lambda: True)
+    monkeypatch.setattr(doctor, "_open_unredirected", lambda *a, **k: (_ for _ in ()).throw(AssertionError("asked")))
+    assert doctor.release_lines() == ["  newest release: not asked (fully local: pointe update looks)"]

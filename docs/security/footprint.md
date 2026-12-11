@@ -101,7 +101,8 @@ their secrets (`pointe.sink.*`) are listed and deleted with Pointe's keys.
 **What the record cannot see.** Connections made by native code inside a library that does not go through Python's
 sockets (hf-xet's Rust downloader for a model), the processes the daemon starts (the local text model's server;
 `claude -p`, for a side question; git), the installers (uv, `install.sh`, `pointe update`), `pointe doctor`'s look at
-the newest release on github.com, and the iPhone and Mac apps. Every host any of them can reach is in
+the newest release on github.com (not in the fully local setup, nor with `POINTE_SKIP_RELEASE_CHECK=1`), and the iPhone
+and Mac apps. Every host any of them can reach is in
 [`egress-allowlist.txt`](egress-allowlist.txt), which `tests/test_supply_chain.py` checks against every URL in the
 source.
 
