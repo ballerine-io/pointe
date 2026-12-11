@@ -34,6 +34,15 @@ PLANTED = [
     ("commit hash", "Line numbers are from `main` at `1b6e55b2`."),
     ("commit hash", "r14 sample b at bb36fafb: the model sent it to billing first"),
     ("commit hash", "the release was fixed in 3037f1a9"),
+    ("commit hash", "the barge-in was fixed by 756088c7"),
+    ("commit hash", "taken from 1b6e55b2 on main"),
+    ("commit hash", "see bb36fafb for the first try"),
+    ("commit hash", "build 4dea0b72 of the app"),
+    ("commit hash", "SHA 3037f1a9, the fix"),
+    ("commit hash", "rev c01fce6c of the page"),
+    ("commit hash", "Commit: 756088c7"),
+    ("commit hash", "The barge-in fix (3037f1a9) made it quieter."),
+    ("commit hash", "since b1c6199557eeeae4d4e959dfca8c7bf06b721c90"),
 ]
 
 PRODUCT = [
@@ -50,6 +59,13 @@ PRODUCT = [
     "sha256 3f2a9c41d07be2153f2a9c41d07be215, the pinned model",
     "Line numbers are from main on 2026-11-27, after 0.10.2.",
     "in 2026 at 1300 hours, in deadbeef, at 12345678",
+    "the key's fingerprint at 3f2a9c41d07be215",
+    "from 3f2a9c41d07be2153f2a9c41, a 24-letter id",
+    "a budget in 1e100000 steps, and (1e100000)",
+    "they met in face2face, and in decade1",
+    "sha 3f2a9c41d07be2153f2a9c41d07be2153f2a9c41d07be2153f2a9c41d07be215, the pin",
+    "(3f2a9c41d07be2153f2a9c41d07be2153f2a9c41d07be2153f2a9c41d07be215)",
+    "stored in 3f2a9c41-d07b-4e21-9c41-d07be2153f2a, the key (3f2a9c41-d07b-4e21-9c41-d07be2153f2a)",
 ]
 
 

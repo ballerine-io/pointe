@@ -23,6 +23,14 @@ ROOT = Path(__file__).resolve().parents[1]
 INVENTED_HOMES = ("mira", "sam", "dana", "me", "u", "x", "someone", "other", "you", "alice", "bob", "test", "runner",
                   "dev", "user", "a")
 
+# The words that cite a commit before its hash.
+HASH_LEADS = r"commits?:?|at|in|since|by|from|see|build|sha|rev"
+# A short hash (7 to 12) or a full one (40), the whole token: a 16- or 64-letter fingerprint or pin, or a uuid's first
+# part, is not one. It needs two digits and a letter ("in deadbeef", "at 12345678", "in face2face" pass), and a number
+# such as 1e100000 is not one either.
+HASH = (r"(?=(?:[a-f]*[0-9]){2})(?=[0-9]*[a-f])(?![0-9]+e[0-9]+(?![\w-]))"
+        r"(?:[0-9a-f]{40}|[0-9a-f]{7,12})(?![\w-])")
+
 RULES = {
     "planning notes": re.compile(r"(?i:launch[- ]kit|\blaunch (?:film|release item)\b|\bShow HN\b|\bgo/no-go\b"
                                  r"|\b12-15 tag\b|\bpre-launch\b)|(?<![\w-])(?:NEXT|PLAN|LEDGER)\.md\b|COMMON-RULES"
@@ -38,9 +46,8 @@ RULES = {
     "real session names": re.compile(r"\bensemble-[0-9a-f]{2}\b", re.I),
     "personal names": re.compile(r"\balon\b|\bperetz\b", re.I),
     # A commit cited by its hash: the history before this repository went public is not in it, so such a hash opens
-    # nothing. Say the version or the date. The token needs a digit and a letter: "in deadbeef", "at 12345678" pass.
-    "commit hash": re.compile(r"(?i:\b(?:commits?|at|in|since))\s+`?"
-                              r"(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b"),
+    # nothing. Say the version or the date. The rule is HASH_LEADS then a hash, or a hash in parentheses.
+    "commit hash": re.compile(r"(?i:\b(?:" + HASH_LEADS + r"))\s+`?" + HASH + r"|\(`?" + HASH + r"`?\)"),
 }
 
 # A commit message's trailers name its author: the personal-name rule skips them there (the work-email rule does not).
@@ -60,6 +67,8 @@ ALLOW = [
     ("pointe/harnesses/opencode.py", "commit hash", "the OpenCode source the harness was checked against"),
     ("docs/design/turn-taking.md", "commit hash", "the turn model's upstream commit"),
     ("bench/conversational/actions/voices.toml", "commit hash", "the Kokoro MLX revision on Hugging Face"),
+    # Not a commit: the git tree of the pointe/ folder each run measured, as the rows record it (bench/fleet/report.py).
+    ("bench/fleet/RESULTS.md", "commit hash", "the fleet benchmark's key for the code each run measured"),
     # Invented commits in made-up material.
     ("evals/scenarios/long-reports-1.md", "commit hash", "a scenario's invented team and repository"),
     ("tests/test_night_shift.py", "commit hash", "an invented agent's DONE line"),

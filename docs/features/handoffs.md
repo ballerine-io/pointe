@@ -109,7 +109,7 @@ removed 20." You pick the target; Send waits until the start and the end of the 
 screen, not merely scrolled to. A second tap while the first send is on its way is refused. The send names the
 reply's digest: a record entry written after the card opened changes it, and the send is refused with "That reply
 changed since it was shown." It goes through the relay's own frame, hop limit (3) and same-text guard. By voice, the
-live-screen rule on `main` (038c82ea) already keeps a long reply from going on a spoken yes.
+live-screen rule already keeps a long reply from going on a spoken yes.
 
 The rules of a spoken relay hold for the card too. A key, token or password in the reply is masked (`readout.mask`) on
 the card and in what goes. A reply that vouches for your yes, or carries the approval the target accepts only typed in
