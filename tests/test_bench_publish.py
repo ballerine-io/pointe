@@ -85,3 +85,11 @@ def test_every_relative_link_in_the_benchmark_docs_lands_on_a_file():
             if not (page.parent / target.split("#")[0]).exists():
                 dead.append(f"{page.relative_to(ROOT)}: {target}")
     assert dead == []
+
+
+def test_the_benchmark_pages_name_the_release_not_a_commit_hash():
+    """The tag's commit is in the manifest; a page names the release, which a reader can find."""
+    pages = [*(ROOT / "docs" / "benchmarks").rglob("*.md"), *(ROOT / "site" / "pointe" / "benchmarks").rglob("*.html")]
+    for page in pages:
+        hashes = [h for h in re.findall(r"\b[0-9a-f]{7,40}\b", page.read_text()) if re.search(r"[a-f]", h)]
+        assert hashes == [], f"{page.relative_to(ROOT)}: {hashes}"

@@ -2,7 +2,7 @@
 
 # Pointe 0.8.5, measured
 
-Four benchmarks of Pointe 0.8.5 (commit 756088c7), run on 2026-11-25 against a plain router we wrote as the baseline. Every number on this page is computed from raw rows in the repository; the rows, the commands and the manifest are linked at the end.
+Four benchmarks of Pointe 0.8.5, run on 2026-11-25 against a plain router we wrote as the baseline. Every number on this page is computed from raw rows in the repository; the rows, the commands and the manifest are linked at the end.
 
 - **A self-evaluation.** Pointe's team wrote the benchmarks, the scripted users and the baseline. Nobody outside the team has run them yet.
 - **Synthetic or recorded, per row.** Most speech is synthetic (Kokoro and OpenAI voices). Two benchmarks use recorded people: one-word yes and no answers (Speech Commands) and pauses in meetings (AMI).
