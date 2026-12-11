@@ -276,8 +276,9 @@ struct CallView: View {
         #endif
     }
 
-    private var screen: some View {
-        Group {
+    /// What the call shows now; erased, as `top` is: each modifier on `screen` would hold a copy of all of them.
+    private var stage: AnyView {
+        AnyView(Group {
             if let meeting, meeting.isOn {
                 meetingScreen(meeting)
             } else if let c = challengeShown, c.on || !driving {  // an ended one waits until you stop driving
@@ -303,7 +304,11 @@ struct CallView: View {
             } else {
                 chat
             }
-        }
+        })
+    }
+
+    private var screen: some View {
+        stage
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stageHeight = $0 }  // less the keyboard, when it is up
         .motion(.smooth(duration: 0.3), value: dumping)
         .motion(.smooth(duration: 0.3), value: driving)
