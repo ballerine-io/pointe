@@ -14,7 +14,7 @@ struct Demo {
                        newSession, startPending, longTalk,
                        nightShiftStart, nightShift, nightShiftLedger, nightShiftPending, writing, held, thinking, working, addressed,
                        direct, directRTL, directWorking,
-                       scopedYes, attachPending, attachChoose, memoryPaused, armed, inbox, inboxEmpty, updated, appOlder }
+                       scopedYes, attachPending, attachChoose, memoryPaused, armed, watchProposal, inbox, inboxEmpty, updated, appOlder }
     let screen: Screen
     let status: API.Status
     var notes: [API.Note] = []
@@ -178,6 +178,7 @@ struct Demo {
         case .inboxEmpty: inboxEmptyJSON
         case .updated: withVersion("0.13.0", line: true)  // UpdateLine.swift
         case .appOlder: withVersion("0.99.0", line: false)
+        case .watchProposal: #"{"watch_proposals": [{"id": "demo-p1", "name": "docs"}], "# + String(callJSON.drop { $0 != "{" }.dropFirst())  // Handoffs.swift
         default: callJSON
         }
     }

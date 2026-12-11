@@ -123,6 +123,8 @@ struct API {
         /// Mac that names the feature so, `armed` (kept beside it) from an older one; nil from one before the feature.
         @Tolerant var watching: Int? = nil
         @Tolerant var armed: Int? = nil
+        /// What a voice on the call asked Pointe to watch, with the voice lock off (Handoffs.swift `watchProposals`).
+        @Tolerant var watch_proposals: [Tolerant<WatchProposal>]? = nil
         /// The running version's line from CHANGELOG.md (UpdateLine.swift); nil from an older Mac or a checkout.
         @Tolerant var changelog: ChangelogLine? = nil
         var night_shift: NightShift.Summary?    // the running or the last night shift; nil when there was none, or from an older Mac
@@ -1023,6 +1025,14 @@ struct API {
 
     func cancelHandoff(_ watch: Handoffs.Armed) async throws {
         try await post("voice/handoffs/cancel", Handoffs.cancelBody(watch))
+    }
+
+    /// Watch it: the proposal's one-time code, then the page's confirm with it. No takes the proposal away. On the phone
+    /// the Mac answers both only for a proposal a voice made (api/handoffs.py).
+    func answerWatch(_ proposal: WatchProposal, watch: Bool) async throws {
+        guard watch else { return try await post("voice/handoffs/drop", ["id": proposal.id]) }
+        let codes = try JSONDecoder().decode([String: String].self, from: try await checked(request("voice/handoffs/codes")))
+        try await post("voice/handoffs/confirm", ["id": proposal.id, "code": codes[proposal.id] ?? ""])
     }
 
     // MARK: challenge me
