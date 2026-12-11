@@ -4,7 +4,7 @@ A release is a list of steps (steps.py). Each step records its outcome in a stat
 git folder so every worktree of the clone sees it: done steps are never run again, so `tools/release resume` picks up
 after an outage, an expired sign-in or a person's step. A step that changes something outside this Mac first asks the
 outside what is already there (the tag on origin, the assets on the release, the pin on main), so a second run, or a
-run after another agent's, does not do it twice.
+run after another run, does not do it twice.
 """
 
 from __future__ import annotations
