@@ -284,7 +284,7 @@ and, like an approval's buttons, they take a tap only 0.7 s after the card came 
 agent's <code>ask_human</code> never start a watch; an agent that wants a watch proposes it in its question, and you start it.</p>
 <p>A request with only the daemon's token (<code>pointe watch</code>, <code>curl</code>, an agent's shell tool) only proposes. The proposal shows
 on the page as "A command line asks Pointe to watch docs" (one by voice, "A voice on the call") with Watch it and No; Watch it sends the proposal's one-time
-code, which only a screen can read. <code>pointe watch</code> is refused outright when its input is not a terminal. At most 6
+code, which only a screen can read; a paired phone's key can read it only for a proposal by voice. <code>pointe watch</code> is refused outright when its input is not a terminal. At most 6
 proposals an hour from one client (its <code>x-pointe-client</code> header) and 20 from all; an ask refused for another reason
 does not count, and neither does a proposal by your own voice. Dismissing a watch's outcome needs a screen or the phone, not the token.</p>
 <p>These are speed bumps, not proof. Code running as you can read the page key and the file's key; the screens (the page on
