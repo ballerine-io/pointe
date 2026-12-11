@@ -2325,6 +2325,7 @@
     agentOf = x => (HARNESSES[x.harness || 'claude-code'] || {name: x.harness}).name;
     const waiting = s.sessions.filter(x => x.waiting && x.request_id && (x.capabilities || {}).approvals !== false && grantOf(s, x) !== 'watch').sort((a, b) => (a.online === false) - (b.online === false) || (b.name === s.active) - (a.name === s.active));
     const first = waiting[0];
+    const answerable = !!first && first.online !== false && first.can_answer !== false;  // its card has buttons
     const answered = s.sessions.filter(answeredNow);  // a person answered a request: one line says who, for a moment
     const again = s.sessions.flatMap(x => (x.approving_again || []).map(v => [x, v]));  // what a scoped yes approves again
     const key = (first ? first.request_id + waiting.length + ((s.voice_lock || {}).unsure_streak >= 3) + !!(s.drive && s.drive.on)
@@ -2332,12 +2333,18 @@
                          + ((s.direct || {}).agent || '') + !!first.scope_allowed  // in a conversation the card is worded Pointe's way
                          + '|' + (first.request || '') + '|' + (actionDigest(first).action_digest || '') : '')  // a changed action redraws it
                 + answered.map(x => `|${x.name}|${x.resolved_by.name}|${x.resolved_by.verdict}|${x.resolved_by.at}`).join('')
-                + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('') + (window.hoCallKey ? hoCallKey(s, !!first) : '');
+                + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('') + (window.hoCallKey ? hoCallKey(s, answerable) : '');
     if (armed.id === undefined) armed = {id: first ? cardArm(first) : null, until: 0};
     if (key !== attentionShown) {
       attentionShown = key;
+      const watched = !!document.querySelector('#attention .ho-proposal');
       $('attention').replaceChildren(...(first ? [approvalCard(first, s, waiting.length - 1)] : []), ...answered.map(x => answeredLine(x, s)),
-                                     ...again.map(([x, v]) => scopedLine(x, v, s)), ...(window.hoCallCards ? hoCallCards(s, !!first) : []));
+                                     ...again.map(([x, v]) => scopedLine(x, v, s)), ...(window.hoCallCards ? hoCallCards(s, answerable) : []));
+      const deny = watched && document.querySelector('#attention .ask button.deny');
+      if (deny) {  // it stands where a watch card's buttons were: a tap meant for them is not a no
+        deny.disabled = true;
+        setTimeout(() => { if (!deny.parentElement.dataset.answering) deny.disabled = false; }, ARM_MS);
+      }
     }
     const blocked = s.sessions.filter(needsYou);
     const counted = window.inboxCount ? inboxCount(s) : blocked.length;  // items, as the inbox counts them (ui_inbox.html)

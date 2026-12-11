@@ -208,6 +208,37 @@ def test_a_watch_card_never_takes_a_tap_meant_for_an_approval():
     assert got["first"] == [True, True]
 
 
+def test_an_approval_that_replaces_a_watch_card_takes_no_tap_meant_for_it():
+    """Deny stood where Watch it and No had been, and answered at once."""
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ho-proposal')")
+        await page.eval("window.__deny = null; new MutationObserver(() => { const b = document.querySelector('#attention .ask button.deny');"
+                        " if (b && window.__deny === null) window.__deny = b.disabled; })"
+                        ".observe(document.getElementById('attention'), {childList: true, subtree: true}); true")
+        stub.status["sessions"][1].update(waiting=True, request_id="r1", request='Bash\n{"command": "make"}', voice_can_approve=True)
+        await until(page, "window.__deny !== null")
+        first = await page.eval("window.__deny")
+        await until(page, "!document.querySelector('#attention .ask button.deny').disabled")
+        return {"first": first, "watch": await page.eval(ON_CALL)}
+
+    got = asyncio.run(_home(stub_setup=_on_a_call, ready=0, act=act))
+    assert got["first"] is True and got["watch"] == []
+
+
+def test_a_watch_card_stays_beside_an_approval_nobody_here_can_answer():
+    """Such a card has no buttons to tap by mistake, and it can wait for long."""
+    def setup(stub):
+        _on_a_call(stub)
+        stub.status["sessions"][1].update(waiting=True, request_id="r1", request='Bash\n{"command": "make"}', can_answer=False)
+
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ask')")
+        await until(page, "!!document.querySelector('#attention .ho-proposal')", 5)
+        return {"buttons": await page.eval("document.querySelectorAll('#attention .ask button').length")}
+
+    assert asyncio.run(_home(stub_setup=setup, ready=0, act=act))["buttons"] == 0
+
+
 HEADS = "[...document.querySelectorAll('#inbox section h3')].map(h => h.firstChild.textContent)"
 ROWS = """[...document.querySelectorAll('#inbox .ib-rows li')].map(li => ({cls: li.className, text: li.innerText.replace(/\\s+/g, ' '),
   buttons: [...li.querySelectorAll('button')].map(b => [b.id, b.textContent])}))"""
