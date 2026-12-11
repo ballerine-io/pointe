@@ -217,6 +217,15 @@ def end_daemon_threads(before: set) -> list[str]:
 
 
 @pytest.fixture(autouse=True)
+def _write_limits_start_empty():
+    """The daemon's write buckets (ratelimit.py) are one per process: a test's writes never count against the next's."""
+    limits = sys.modules.get("ratelimit")
+    if limits is not None:
+        limits.BUCKETS.clear()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _daemon_threads_end_with_their_test():
     """A background thread of Pointe's own that a test started ends with it, and the test fails: one left running stays
     in the xdist worker for every later test. A loop watchdog left by the daemon's lifespan once spun beside a test that

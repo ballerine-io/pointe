@@ -58,6 +58,7 @@ import discovery
 import matching
 import drive as drives
 import scale
+import ratelimit
 import remote
 import door
 import agent_fleet as fleet
@@ -11607,6 +11608,7 @@ async def _needs_a_voice(_request: Request, e: vendors.NoVoice):
     """A route that needs the voice, on a Pointe with no key: the words every screen says, not a 500."""
     return JSONResponse({"detail": e.missing["line"] if e.missing else str(e)}, status_code=409)
 app.add_middleware(JsonPosts)  # inside the guards: the guards below answer a caller without a secret before it
+app.add_middleware(ratelimit.RateLimit)  # inside the guards, outside JsonPosts: a 429 reads no body (ratelimit.py)
 REMOTE = remote.Remote(STATE_DIR)
 remote.install(REMOTE, app)  # localhost as before; a paired phone over HTTPS through the private network
 PHONES = phone_pairing.Phones(STATE_DIR)  # each phone's key (hashed), name and last seen (Settings → Phone)

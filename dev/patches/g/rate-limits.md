@@ -1,6 +1,6 @@
 # Rate limits for old and new routes: design
 
-Status: design only. Nothing here is built. [U] marks a number or claim not checked in code or by a run.
+Status: built in `pointe/ratelimit.py` (`tests/test_ratelimit.py`): the buckets, the three classes and the client key. Not built: a confirm code's own 5-wrong-codes rule (Invites), and enforcing the old routes' backstop (it only logs). [U] marks a number or claim not checked in code or by a run.
 
 ## What it must do
 

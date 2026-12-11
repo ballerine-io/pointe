@@ -1166,6 +1166,7 @@ class LocalAuth:
         if not hmac.compare_digest(hashlib.sha256(body).hexdigest(), body_hash):
             return await self._refuse(scope, receive, send)
         scope.setdefault("state", {})["pointe_page"] = True  # phone_pairing's owner-only routes honour it
+        scope["state"]["pointe_client"] = "mac"  # ratelimit.py's key: which secret passed
         await self.app(scope, receive, send)
 
     async def _not_utf8(self, scope, receive, send) -> None:
@@ -1212,6 +1213,7 @@ class LocalAuth:
                 scope.setdefault("state", {})["pointe_phone"] = True  # the pairing check on the TLS listener honours it
                 if isinstance(who, str):
                     scope["state"]["pointe_phone_id"] = who  # which phone: Unpair ends only its call
+                scope["state"]["pointe_client"] = f"phone:{who}" if isinstance(who, str) else "phone"
                 return await self.app(scope, receive, send)
             if self.phone_waiting and (waits := self.phone_waiting(connection.headers.get("authorization"))):
                 return await self._waiting(scope, receive, send, waits)
@@ -1224,11 +1226,13 @@ class LocalAuth:
             if (scope["type"] == _NODE_PATHS[scope["path"]] and "origin" not in connection.headers
                     and (on_tls or _local_headers(connection.headers))):
                 scope.setdefault("state", {})["pointe_node"] = True  # Remote.guard leaves the check to the handler
+                scope["state"]["pointe_client"] = f"node:{(scope.get('client') or ('',))[0]}"
                 return await self.app(scope, receive, framed if scope["type"] == "http" else send)
             return await self._refuse(scope, receive, send)
         if self.remote and self.remote.on_tls_listener(scope):
             if scope["type"] == "websocket" and not (self.remote.websocket_allowed(connection)):
                 return await self._refuse(scope, receive, send)
+            scope.setdefault("state", {})["pointe_client"] = "remote"  # a paired browser, once Remote.guard lets it in
             return await self.app(scope, receive, framed)  # http: Remote.guard decides
         if not _local_headers(connection.headers):
             return await self._refuse(scope, receive, send)
@@ -1258,6 +1262,9 @@ class LocalAuth:
                 # beside a newer install): it gets a sentence it can print, never a bare status (skew.py).
                 return await JSONResponse(NO_KEY, status_code=403)(scope, receive, send)
             return await self._refuse(scope, receive, send, _NEEDS_KEY if path == "/voice" else "forbidden")
+        bearer = connection.headers.get("authorization", "")
+        scope.setdefault("state", {})["pointe_client"] = (
+            "token" if hmac.compare_digest(bearer.encode(), f"Bearer {self.token}".encode()) else "page")
         await self.app(scope, receive, framed)
 
 
