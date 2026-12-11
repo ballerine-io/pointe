@@ -68,6 +68,17 @@ def test_three_ends_within_two_seconds_are_said_urgent_then_focus_then_one_batch
     assert said[2] == "Outside your focus, docs finished."  # a line of names; the result waits for "what did docs say?"
 
 
+@pytest.mark.parametrize("names,line", [
+    (("docs",), "מחוץ למיקוד, docs סיים."),
+    (("docs", "atlas"), "מחוץ למיקוד: docs ו-atlas סיימו."),
+    (("docs", "atlas", "tide", "harbor", "skiff"), "מחוץ למיקוד: docs, atlas, tide ועוד 2 סיימו."),
+])
+def test_in_a_hebrew_call_the_line_outside_the_focus_is_hebrew(names, line):
+    """The line is said word for word by the daemon (no model writes it), so its language is chosen here."""
+    said, _ = gaps([report(n) for n in names], focus=BILLING_FOCUS, hebrew=True)
+    assert said == [line]
+
+
 def test_the_batched_line_names_each_outside_the_focus_and_counts_past_three():
     items = [report(n) for n in ("docs", "atlas", "tide", "harbor", "skiff")]
     whys = arbiter.WhyLog()

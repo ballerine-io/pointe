@@ -487,12 +487,28 @@ class Line:
 _COUNT = "zero one two three four five six seven eight nine ten eleven twelve".split()
 
 
-def coalesced(machine: str, reports: list[Report], several: bool) -> Line:
+_COUNT_HE = "אפס אחד שניים שלושה ארבעה חמישה שישה שבעה שמונה תשעה עשרה אחד-עשר שנים-עשר".split()
+
+
+def _listed_he(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} ו-{names[-1]}"
+
+
+def coalesced(machine: str, reports: list[Report], several: bool, hebrew: bool = False) -> Line:
     """"Three on avi-box finished: tide, harbor and ferry; ferry has a question". Three names at most, those with a
-    question first, and a count of the rest."""
+    question first, and a count of the rest. `hebrew`: the same line in Hebrew, for a call in Hebrew (it is said word
+    for word, so no model translates it)."""
     order = sorted(reports, key=lambda r: not r.question)
     named = order[:NAMES_IN_A_LINE]
     n = len(reports)
+    if hebrew:
+        count = _COUNT_HE[n] if n < len(_COUNT_HE) else str(n)
+        where = f" ב-{machine}" if machine else " כאן" if several else ""
+        names = ", ".join(r.session for r in named) + f" ועוד {n - len(named)}" if n > len(named) else \
+            _listed_he([r.session for r in named])
+        asks = [r.session for r in named if r.question]
+        asked = "" if not asks else f"; ל-{_listed_he(asks)} {'יש שאלה' if len(asks) == 1 else 'יש שאלות'}"
+        return Line(f"{count}{where} סיימו: {names}{asked}.", tuple(r.session for r in named))
     count = _COUNT[n] if n < len(_COUNT) else str(n)
     where = f" on {machine}" if machine else " here" if several else ""
     more = f" and {n - len(named)} more" if n > len(named) else ""
@@ -502,7 +518,8 @@ def coalesced(machine: str, reports: list[Report], several: bool) -> Line:
     return Line(f"{count.capitalize()}{where} finished: {names}{asked}.", tuple(r.session for r in named))
 
 
-def plan_speech(reports: list[Report], spoken_lately: int, several: bool = True) -> tuple[list[Line], list[Report]]:
+def plan_speech(reports: list[Report], spoken_lately: int, several: bool = True,
+                hebrew: bool = False) -> tuple[list[Line], list[Report]]:
     """What is said and what is held, of the background reports that wait: (lines, held). One or two: each as it came.
     More: one line per machine. Past REPORTS_PER_MIN lines in the minute (`spoken_lately` of them already said), the
     rest are held for the screen and the next "anything else?". A report with a question for the user is never held:
@@ -522,7 +539,7 @@ def plan_speech(reports: list[Report], spoken_lately: int, several: bool = True)
             lines.append(Line("", (group[0].session,)))
             room -= 0 if group[0].question else 1
         elif len(group) > 1 and room > 0:
-            line = coalesced(group[0].machine, group, several)
+            line = coalesced(group[0].machine, group, several, hebrew)
             lines.append(line)
             left = [r for r in group if r.session not in line.sessions]  # counted in the line, named on the screen
             lines += [Line("", (r.session,)) for r in left if r.question]  # past the three it names: said as it came

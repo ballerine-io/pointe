@@ -773,6 +773,15 @@ def test_the_speech_plan_coalesces_per_machine_names_a_question_and_never_holds_
     assert scale.coalesced("", [r("a"), r("b"), r("c")], several=False).text == "Three finished: a, b and c."
 
 
+def test_in_a_hebrew_call_a_coalesced_line_is_hebrew():
+    r = scale.Report
+    lines, _ = scale.plan_speech([r("tide", "avi-box"), r("harbor", "avi-box"), r("skiff", "avi-box", True)], 0,
+                                 hebrew=True)
+    assert [x.text for x in lines] == ["שלושה ב-avi-box סיימו: skiff, tide ו-harbor; ל-skiff יש שאלה."]
+    assert scale.coalesced("", [r("a"), r("b"), r("c"), r("d")], several=True, hebrew=True).text == \
+        "ארבעה כאן סיימו: a, b, c ועוד 1."
+
+
 
 @pytest.mark.parametrize("room", [0, 3])
 def test_no_report_with_a_question_is_held_however_many_one_machine_has(room):
