@@ -161,6 +161,17 @@ terminal for it to take effect. `pointe alias remove` takes it out; both are saf
 | `pointe local voice` | voice stays on your Mac: local ears and mouth, the brain in the cloud gets text only ([details](features/voice-stays-local.md)) |
 | `/pointe:voice-review` | ask a session what happened in the last call |
 | `pointe update` | the standalone install: the newest release, checked against its SHA-256 ([details](install.md#the-standalone-install)) |
+| `pointe status` | whether Pointe runs, which build answers, and the sessions on the voice by machine |
+| `pointe inbox` | what needs you, which sessions are working, and which finished; `pointe approve <n>` or `pointe deny <n>` answers request n of its list ([Inbox](features/inbox.md#on-the-command-line)) |
+| `pointe since` | since you were last here: what you sent and approved, and what your sessions did ([details](features/inbox.md#since-you-were-last-here)) |
+| `pointe watch <session>` | Pointe tells you when that session finishes, stops with an error, or gets stuck; you confirm the watch on a Pointe screen ([Watch a session](features/handoffs.md)) |
+| `pointe memory` | the lines Pointe keeps in your own words; `pointe memory add "<text>"` proposes one, confirmed on a Pointe screen ([Memory](features/memory.md)) |
+| `pointe mcp` | an MCP server for any agent: it asks you a question through Pointe and waits for your answer ([details](agents.md#let-any-agent-ask-you-pointe-mcp)) |
+| `pointe service install` | on Linux, keeps Pointe running across log outs, crashes and reboots; on a Mac the Mac app's Keep Pointe running does that, and `pointe service status` says whether it is on ([Keep it running](keep-running.md)) |
+| `pointe add phone`, `pointe add computer` | one QR with every route for the Pointe app, or one line that installs Pointe on another computer and joins it. Experimental ([Machines](multi-machine.md#set-it-up)) |
+| `pointe link on --relay '<line>'` | reach this computer from any network through a relay you run. Experimental ([Relay](relay.md#use-it-from-your-hub)) |
+| `pointe footprint` | every file and hook Pointe placed outside its folder, and every host it reached since it started ([details](security/footprint.md)) |
+| `pointe uninstall` | removes Pointe: it lists what Pointe added and asks about your keys and settings first ([details](install.md#what-this-does-to-your-computer)) |
 
 ## Next
 

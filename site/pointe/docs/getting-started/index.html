@@ -333,6 +333,50 @@ terminal for it to take effect. <code>pointe alias remove</code> takes it out; b
 <td><code>pointe update</code></td>
 <td>the standalone install: the newest release, checked against its SHA-256 (<a href="../install/#the-standalone-install">details</a>)</td>
 </tr>
+<tr>
+<td><code>pointe status</code></td>
+<td>whether Pointe runs, which build answers, and the sessions on the voice by machine</td>
+</tr>
+<tr>
+<td><code>pointe inbox</code></td>
+<td>what needs you, which sessions are working, and which finished; <code>pointe approve &lt;n&gt;</code> or <code>pointe deny &lt;n&gt;</code> answers request n of its list (<a href="../features/inbox/#on-the-command-line">Inbox</a>)</td>
+</tr>
+<tr>
+<td><code>pointe since</code></td>
+<td>since you were last here: what you sent and approved, and what your sessions did (<a href="../features/inbox/#since-you-were-last-here">details</a>)</td>
+</tr>
+<tr>
+<td><code>pointe watch &lt;session&gt;</code></td>
+<td>Pointe tells you when that session finishes, stops with an error, or gets stuck; you confirm the watch on a Pointe screen (<a href="../features/handoffs/">Watch a session</a>)</td>
+</tr>
+<tr>
+<td><code>pointe memory</code></td>
+<td>the lines Pointe keeps in your own words; <code>pointe memory add "&lt;text&gt;"</code> proposes one, confirmed on a Pointe screen (<a href="../features/memory/">Memory</a>)</td>
+</tr>
+<tr>
+<td><code>pointe mcp</code></td>
+<td>an MCP server for any agent: it asks you a question through Pointe and waits for your answer (<a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md#let-any-agent-ask-you-pointe-mcp">details</a>)</td>
+</tr>
+<tr>
+<td><code>pointe service install</code></td>
+<td>on Linux, keeps Pointe running across log outs, crashes and reboots; on a Mac the Mac app's Keep Pointe running does that, and <code>pointe service status</code> says whether it is on (<a href="../keep-running/">Keep it running</a>)</td>
+</tr>
+<tr>
+<td><code>pointe add phone</code>, <code>pointe add computer</code></td>
+<td>one QR with every route for the Pointe app, or one line that installs Pointe on another computer and joins it. Experimental (<a href="../multi-machine/#set-it-up">Machines</a>)</td>
+</tr>
+<tr>
+<td><code>pointe link on --relay '&lt;line&gt;'</code></td>
+<td>reach this computer from any network through a relay you run. Experimental (<a href="../relay/#use-it-from-your-hub">Relay</a>)</td>
+</tr>
+<tr>
+<td><code>pointe footprint</code></td>
+<td>every file and hook Pointe placed outside its folder, and every host it reached since it started (<a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/footprint.md">details</a>)</td>
+</tr>
+<tr>
+<td><code>pointe uninstall</code></td>
+<td>removes Pointe: it lists what Pointe added and asks about your keys and settings first (<a href="../install/#what-this-does-to-your-computer">details</a>)</td>
+</tr>
 </tbody>
 </table></div>
 <h2 id="next">Next</h2>
