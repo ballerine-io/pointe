@@ -202,6 +202,23 @@ def test_a_folder_a_claude_code_marketplace_still_reads_is_kept(mac, releases, t
     assert old.is_dir() and "Claude Code's marketplace" in got.stdout and "pointe-claude-plugin add" in got.stdout, got.stdout
 
 
+
+@pytest.mark.parametrize("folder", [".claude-work", ".config/claude-work"])
+def test_a_folder_a_claude_code_account_reads_is_kept_with_its_config_folder_unset(mac, releases, folder):
+    """A second account's folder (CLAUDE_CONFIG_DIR set only in the shell that starts that Claude Code) was not seen
+    from any other shell, so the update removed a folder its marketplace still read."""
+    assert install(mac, releases["9.9.1"], "9.9.1", "--sha256", sha_of(releases["9.9.1"]), "--no-claude-plugin").returncode == 0
+    other = mac.home / folder
+    (other / "plugins").mkdir(parents=True)
+    old = (mac.pointe_home / "9.9.1").resolve()
+    (other / "plugins" / "known_marketplaces.json").write_text(json.dumps(
+        {"pointe": {"source": {"source": "directory", "path": str(old)}, "installLocation": str(old)}}))
+    env = {k: v for k, v in mac.env.items() if k != "CLAUDE_CONFIG_DIR"}
+    got = subprocess.run(["bash", str(INSTALL), "--update", "--yes", "--version", "9.9.2", "--url", releases["9.9.2"].as_uri(),
+                          "--sha256", sha_of(releases["9.9.2"])], env=env, capture_output=True, text=True, timeout=600)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert old.is_dir() and "Claude Code's marketplace" in got.stdout, got.stdout
+
 def test_an_older_install_over_a_removed_newer_one_brings_claude_code_back_to_it(mac, releases):
     """The newer folder went (removed by hand): Claude Code still has its 9.9.2 copy, which has no Python. The install
     moves Claude Code back to 9.9.1, and a start never hands over to that copy."""
