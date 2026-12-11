@@ -48,7 +48,7 @@ import transports  # noqa: E402
 # hole planted in (or slipped into) the guards an allowed route.
 OPEN_HTTP = frozenset({"/voice/health"})  # guards._OPEN_PATHS
 OPEN_METHODS = frozenset({"GET", "HEAD"})
-IN_BAND_WS = frozenset({"/voice/node", "/voice/host"})  # guards._NODE_PATHS' websockets: accepted, then an HMAC decides
+IN_BAND_WS = frozenset({"/voice/node", "/voice/host", "/voice/connector"})  # guards._NODE_PATHS' websockets: accepted, then an HMAC decides
 POINTE_COOKIES = (b"pointe_local", b"pointe_pair")  # guards.LOCAL_COOKIE, remote.COOKIE
 LIVE_PORTS = {7860, 7443}
 
