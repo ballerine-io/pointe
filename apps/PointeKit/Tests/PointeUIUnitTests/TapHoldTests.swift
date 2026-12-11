@@ -49,5 +49,7 @@ final class TapHoldTests: XCTestCase {
         XCTAssertTrue(call[card.lowerBound...].prefix(400).contains(".modifier(HeldTaps())"), "Deny and Approve, together")
         let keys = try XCTUnwrap(call.range(of: "case .approve, .deny:"))
         XCTAssertTrue(call[keys.lowerBound...].prefix(400).contains("keysHold.ready(Date())"))
+        let screen = try XCTUnwrap(call.range(of: "private var screen: some View {")), after = try XCTUnwrap(call.range(of: "onChange(of: keysAnswer"))
+        XCTAssertFalse(call[screen.upperBound..<after.lowerBound].contains("private var "), "on every screen: a meeting's card has them too")
     }
 }
