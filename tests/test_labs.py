@@ -15,6 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import guests  # noqa: E402
 import labs  # noqa: E402
 from hub_nodes import NO_SUCH_INVITE  # noqa: E402
 from prefs import Prefs  # noqa: E402
@@ -210,6 +211,26 @@ def test_turning_people_off_signs_out_everyone_invited_and_keeps_ones_own_machin
         again = FakeVoice(world.host, dana.person, dana.key)  # People on again: the old key opens nothing
         assert await again.connect() is None and again.pipe.closed[0] == nodelink.CLOSE_UNAUTHORIZED
         await studio.drop()
+
+    run(go())
+
+
+def test_a_person_whose_link_takes_nothing_holds_up_nobody_else_when_people_goes_off(world, monkeypatch):
+    """Every key goes at once; a link that reads nothing neither keeps another person in nor holds the switch."""
+    monkeypatch.setattr(guests, "PEOPLE_OFF_WAIT_SECS", 0.2)
+
+    async def go():
+        voices = [await linked(world, name) for name in ("Ann", "Bob", "Cat")]
+        stuck = asyncio.Event()
+
+        async def never(text):
+            await stuck.wait()
+        voices[1].pipe.send_text = never
+        await asyncio.wait_for(world.host.people_off(), 2)
+        assert world.host.people.people == {}, "every key is gone, the stuck one's too"
+        for voice in (voices[0], voices[2]):
+            assert await voice.recv("unpaired") is not None and await voice.recv() is None
+        stuck.set()
 
     run(go())
 

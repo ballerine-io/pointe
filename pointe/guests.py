@@ -67,6 +67,7 @@ OWNER_FIRST_MAX_SECS = 120.0
 PEOPLE_HOLD_SECS = 45.0
 PEOPLE_HOLD_RANGE = (10.0, 280.0)
 OFFER_POLL_SECS = 0.25
+PEOPLE_OFF_WAIT_SECS = 5.0  # People turned off waits this long for the links to close, then returns
 GONE_SECS = 1.0  # a prompt no longer pending is "answered in the terminal" this long after, unless the owner's voice says it answered
 MAX_STARTS = 3  # starts people asked for that have not joined or failed yet
 START_WAIT_SECS = 150.0  # a start's adapter (45 s) and the wait for a session that registers itself (90 s)
@@ -581,8 +582,12 @@ class HostSide:
         if self.invites.outstanding and self.invite_grant != "mine":
             self.invites.cancel()
         self.people.refresh()
-        for name in {p["name"] for p in list(self.people.people.values()) if p["grant"] != "mine"}:
-            await self.remove(name)
+        names = {p["name"] for p in list(self.people.people.values()) if p["grant"] != "mine"}
+        # Each removal deletes its keys before its first await, so every key is gone at once; a link that takes no
+        # goodbye then holds up only its own removal, never another's nor the switch.
+        removals = [self._spawn(self.remove(name)) for name in names]
+        if removals:
+            await asyncio.wait(removals, timeout=PEOPLE_OFF_WAIT_SECS)
 
     def invite_status(self) -> dict | None:
         status = self.invites.status()

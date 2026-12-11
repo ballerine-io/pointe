@@ -183,7 +183,7 @@ struct PeopleSheet: View {
                         Group { Text(PeopleCopy.trust(account: status?.account)).accessibilityIdentifier("peopleTrust") }.brandFootnote()
                     }
                 }
-                if LabsRule.invite(status) { Section { inviteSection } }  // Settings, Labs: off, those invited stay listed
+                if LabsRule.invite(status) { Section { inviteSection } }  // Settings, Labs: off signs out those invited; one an older Mac still lists stays
                 if let settings = model.settings, LabsRule.persons(status) { canDo(settings) }
             }
             .scrollContentBackground(.hidden)
