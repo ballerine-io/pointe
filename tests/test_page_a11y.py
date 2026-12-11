@@ -221,7 +221,7 @@ def _tell_names(stub):
                     a[k] = a[k].replace(en, he)
             if a.get("tell", {}).get("name") == en:
                 a["tell"]["name"] = he
-    for x in stub.handoffs["armed"] + stub.handoffs["proposals"]:
+    for x in stub.handoffs["watching"] + stub.handoffs["proposals"]:
         x["name"] = HE_NAMES.get(x["name"], x["name"])
     stub.relay_card = {**stub.relay_card, "source": HE_NAMES["billing"], "text": "התיקון נכנס והבדיקות עוברות ב-staging."}
 
@@ -285,7 +285,7 @@ def test_since_you_were_last_here_reads_by_keyboard_screen_reader_and_eye(width,
             "failed": ["web"], "stuck": [{"why": "shop waits for your approval (12 min)"}],
             "loops": [{"id": "l1", "label": "לבדוק את המיגרציה", "session": "billing", "by": "דנה", "said": True},
                       {"id": "l2", "label": "تحديث الوثائق", "session": "docs", "said": False}],
-            "armed": [{"session": "web"}]}
+            "watching": [{"session": "web"}]}
 
     class SinceMac(StubMac):
         def routes(self, app):

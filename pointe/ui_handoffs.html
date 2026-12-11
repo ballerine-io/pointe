@@ -2,7 +2,7 @@
      words (a line, never quoted as the session's own words), and a command line's proposal with Watch it and No (only a
      screen arms one: its one-time code goes with the yes). A working session's row has Tell me when done, or, watched,
      "Watching" and Stop watching; a section named Watching lists the watches on sessions that are not working. The
-     feature is "watch" everywhere a person reads it; the Mac's fields keep their older names (armed, armed_at). A finished session's card has Send this to: the whole reply as it would go, what code found in
+     feature is "watch" everywhere, the Mac's fields too (`watching`, each with `since`). A finished session's card has Send this to: the whole reply as it would go, what code found in
      it, the target, and Send only once all of it was on screen; the send names the digest the card showed. Every word
      from a session or a record goes in as text (el sets textContent), never as markup. A session is always named to
      the Mac by its id (the status's `id`), never by its name: two sessions in one folder can be said by one name.
@@ -74,7 +74,7 @@
     inboxShown = ''; render();
   }
   const hoRedraw = () => { inboxShown = ''; render(); };
-  const hoWatchesOn = id => ((hoData && hoData.armed) || []).filter(h => h.source === id);
+  const hoWatchesOn = id => ((hoData && hoData.watching) || []).filter(h => h.source === id);
 
   // A command line's proposals, as Needs you items: nothing is armed until Watch it.
   const hoItems = () => ((hoData && hoData.proposals) || []).filter(p => hoCodes[p.id])
@@ -257,7 +257,7 @@
     const hs = hoWatchesOn(x.id);
     if (hs.length) {  // each watch on it has its own Stop watching
       const on = el('span', 'ho-watching', ` · ${HANDOFFS_COPY.watching}`);
-      on.title = `${HANDOFFS_COPY.since} ${hhmm(hs[0].armed_at)} · ${HANDOFFS_COPY.until} ${hhmm(hs[0].expires_at)}`;
+      on.title = `${HANDOFFS_COPY.since} ${hhmm(hs[0].since)} · ${HANDOFFS_COPY.until} ${hhmm(hs[0].expires_at)}`;
       return [on, ...hs.map(hoStopButton)];
     }
     const b = el('button', 'ho-act', HANDOFFS_COPY.tellMeWhenDone); b.type = 'button'; b.disabled = hoBusy.has('arm:' + x.id);
@@ -289,13 +289,13 @@
 
   // Watching: the watches on sessions not on a Working row (idle, away, gone), since when and until when, and Stop.
   function hoWatchingSection(workingIds) {
-    const rest = ((hoData && hoData.armed) || []).filter(h => !workingIds.has(h.source));
+    const rest = ((hoData && hoData.watching) || []).filter(h => !workingIds.has(h.source));
     if (!rest.length) return null;
     const list = el('ul', 'ib-rows');
     list.append(...rest.map(h => {
       const li = el('li', 'ho-armed');
       li.append(el('span', 'nm', h.name),
-                el('span', 'what', `${HANDOFFS_COPY.watching} ${HANDOFFS_COPY.since} ${hhmm(h.armed_at)} · ${HANDOFFS_COPY.until} ${hhmm(h.expires_at)}`),
+                el('span', 'what', `${HANDOFFS_COPY.watching} ${HANDOFFS_COPY.since} ${hhmm(h.since)} · ${HANDOFFS_COPY.until} ${hhmm(h.expires_at)}`),
                 hoStopButton(h));
       return li;
     }));

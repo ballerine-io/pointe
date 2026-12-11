@@ -504,7 +504,7 @@ def _screen_setup(name: str, tmp: Path):
                 "approved": [{"allow": "git push", "session": "s1-api", "deny": "rm -rf build"}], "finished": ["s0-shop"],
                 "failed": ["s2-mobile"], "stuck": [{"why": "s1-api waits for your approval (12 min)"}],
                 "loops": [{"id": "l1", "label": "check the migration", "session": "s0-shop", "by": "Dana", "said": True}],
-                "armed": [{"session": "s2-mobile"}]}
+                "watching": [{"session": "s2-mobile"}]}
 
         class SinceMac(StubMac):
             def routes(self, app):
