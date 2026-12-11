@@ -231,11 +231,27 @@ def test_the_phone_docs_lead_with_wifi_and_tailscale_and_say_there_is_no_relay()
     phone = " ".join((ROOT / "docs" / "phone.md").read_text().split())
     pick = phone[phone.index("## Which should I pick?"):]
     assert pick.index("Wi-Fi") < pick.index("Tailscale") < pick.index("Twingate")
-    assert "no relay or server" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500] and "relay.md" in pick[:1500]
+    assert "Ballerine hosts no relay or server" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500]
+    assert "relay.md" in pick[:1500]
     wifi = " ".join((ROOT / "docs" / "phone" / "wifi.md").read_text().split())
     assert "pointe pair tailscale --add" in wifi, "pair.add_tailnet, said where the Wi-Fi reader looks"
     readme = " ".join((ROOT / "README.md").read_text().split())
-    assert "no relay or server for it, so away from home you need Tailscale (or your own VPN)" in readme
+    assert "Ballerine hosts no relay or server, so away from home you need Tailscale (or your own VPN)" in readme
+
+
+def test_the_relay_wording_says_who_hosts_none_and_that_yours_is_experimental():
+    """"We run no relay" left open who "we" is, while a relay the person runs exists (docs/relay.md). Each page that
+    says it names Ballerine and the relay you run yourself, and "relay" means only that relay, never a send between
+    sessions."""
+    pages = [ROOT / "README.md", ROOT / "docs" / "limits.md", ROOT / "docs" / "phone.md", ROOT / "docs" / "comparison.md",
+             ROOT / "site" / "pointe" / "index.html"]
+    for page in pages:
+        text = " ".join(page.read_text().split())
+        assert "Ballerine hosts no relay or server" in text, page.name
+        assert "We run no relay" not in text and "relay or server of ours" not in text, page.name
+    multi = " ".join((ROOT / "docs" / "multi-machine.md").read_text().split())
+    assert "No relay to or from a session" not in multi
+    assert "Pointe does not yet pass a reply from a session on one machine to a session on another" in multi
 
 
 def test_the_linux_page_says_a_hub_is_kept_awake_during_a_call():

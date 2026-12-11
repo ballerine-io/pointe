@@ -257,7 +257,7 @@ def test_every_link_to_a_readme_section_lands():
 
 def test_no_surface_says_pointe_runs_no_relay():
     """A relay the person runs exists (docs/relay.md, `pointe link on --relay`), so no page, screen or hint may say
-    Pointe has none. What stays true, and may be said: no relay or server of ours."""
+    Pointe has none. What stays true, and may be said: Ballerine hosts no relay or server."""
     assert (ROOT / "docs" / "relay.md").is_file()
     # case counts: Herdr's own row in the comparison says "no relay and no account", and that is true of Herdr
     stale = re.compile(r"Pointe runs no relay|No relay and no account|No relay, no account")

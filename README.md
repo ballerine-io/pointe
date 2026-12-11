@@ -86,8 +86,8 @@ that already runs as you: such code could approve a prompt. <!-- fact: F58 -->
 ## Four limits
 
 - **The phone reaches your computer only over a network you set up**: the same Wi-Fi, Tailscale, Twingate or a
-  Cloudflare tunnel. We run no relay or server for it, so away from home you need Tailscale (or your own VPN), or a
-  [relay you run yourself](docs/relay.md) (experimental: not yet tested on real networks). A sleeping computer is out
+  Cloudflare tunnel. Ballerine hosts no relay or server, so away from home you need Tailscale (or your own VPN). You
+  can run [your own relay](docs/relay.md), which is experimental: not yet tested on real networks. A sleeping computer is out
   of reach. <!-- fact: F69 F81 -->
 - **macOS, or Linux as a hub.** The Linux hub is tested in Ubuntu containers with stand-in vendors; a real spoken call
   there was not tested. No Windows, and no Android app. <!-- fact: F5 F70 F93 -->

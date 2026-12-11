@@ -10,8 +10,8 @@ phone needs a private way to reach that port.
 - **[Tailscale](phone/tailscale.md):** the easiest for personal use. Works anywhere both have internet.
 - **[Twingate](phone/twingate.md):** if your company already uses it.
 
-We run no relay or server for it, so away from home you need Tailscale (or your own VPN), or a
-[relay you run yourself](relay.md) (experimental: not yet tested on real networks). The page asks "Where will you use your
+Ballerine hosts no relay or server, so away from home you need Tailscale (or your own VPN). You can run
+[your own relay](relay.md), which is experimental: not yet tested on real networks. The page asks "Where will you use your
 phone?" before it shows the code, and gives the steps for your answer. **At home, on this Wi-Fi** pairs over the Wi-Fi
 only. **Anywhere** pairs over the Wi-Fi and adds your computer's Tailscale route beside it (the computer signed in to
 Tailscale), so the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
