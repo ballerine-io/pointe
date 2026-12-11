@@ -437,6 +437,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `pair.py:_wifi` | path | `pair.show` | Same network listens on the private address of the default route (wired or Wi-Fi) |
 | `pair.py:main` | path | `pair.show` | Twingate through a Docker-bridged connector gets the --listen docker hint |
 | `phone_check.py:<module>` | path | `pair.show` | the route check and `pointe doctor` say "this computer", not "this Mac", and the connector hint is `docker start` or Twingate's Linux package, not `colima start` |
+| `setups.py:main` | path | none | not a feature row: the terminal setup and uninstall, run once; `pointe setup <id>` says pointe key asks in the terminal with hidden typing, not that it opens a Mac window |
 | `sinks.py:Keychain.forget` | path | none | a sink's secret taken off is deleted from the Secret Service (secret-tool), not the Keychain |
 | `sinks.py:Sinks.view` | limit | `alerts.sinks` | a Linux hub cannot read its idle time, so it sends even while you are at it, and the card says so; secrets are in the login keyring |
 | `sinks.py:_lookup` | path | none | a sink's secret is read with secret-tool; a failure with nothing on stderr is "not there", any other failure is tried again |
@@ -444,7 +445,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `terminal_setup.py:first_setup` | path | none | not a feature row: the terminal setup and uninstall, run once; it says "this machine" and does not require Chrome first |
 | `terminal_setup.py:here` | path | none | not a feature row: the terminal setup and uninstall, run once; codex and opencode setup say "this machine", not "this Mac" |
 | `uninstall.py:_store` | path | none | not a feature row: the terminal setup and uninstall, run once; the keys are in the login keyring, and the words say so |
-| `uninstall.py:main` | path | none | not a feature row: the terminal setup and uninstall, run once; no Mac app, so no login items to unregister and no System Settings step |
+| `uninstall.py:main` | path | none | not a feature row: the terminal setup and uninstall, run once; no Mac app, so no login items to unregister and no System Settings step, and its list is of what Pointe added to "this computer" |
 | `uninstall.py:remove` | path | none | not a feature row: the terminal setup and uninstall, run once; keyring items are removed with secret-tool |
 | `vendors.py:_local_ears` | path | `local-mode` | local ears are faster-whisper instead of MLX Whisper |
 | `vendors.py:_stored` | path | `keys.status` | only Pointe's own key names are read: the pre-release names are a Mac Keychain history |

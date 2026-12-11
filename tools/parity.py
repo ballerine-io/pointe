@@ -741,7 +741,10 @@ LINUX_BRANCHES: dict[str, Branch] = {
     "uninstall.py:_store": B("path", SETUP_ONLY + "; the keys are in the login keyring, and the words say so"),
     "footprint.py:key_items": B("path", SETUP_ONLY + "; they are called keyring items"),
     "footprint.py:launch_agent_loaded": B("path", SETUP_ONLY + "; there is no launchd agent to list (mac.keep)"),
-    "uninstall.py:main": B("path", SETUP_ONLY + "; no Mac app, so no login items to unregister and no System Settings step"),
+    "uninstall.py:main": B("path", SETUP_ONLY + "; no Mac app, so no login items to unregister and no System Settings step, "
+                           "and its list is of what Pointe added to \"this computer\""),
+    "setups.py:main": B("path", SETUP_ONLY + "; `pointe setup <id>` says pointe key asks in the terminal with hidden typing, "
+                        "not that it opens a Mac window"),
 }
 
 

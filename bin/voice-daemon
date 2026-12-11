@@ -35,7 +35,7 @@ LISTENERS="$ROOT/bin/voice-listeners"  # lsof, else ss, else /proc: a Linux box 
 
 running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
 # A process's children, one pid a line. Without procps (Debian's container images) from /proc, every thread's list:
-# `uv run` starts Python from a thread of its own.
+# uv starts Python from a thread of its own.
 children() { pgrep -P "$1" 2>/dev/null || cat /proc/"$1"/task/*/children 2>/dev/null | tr ' ' '\n' | grep -x '[0-9][0-9]*'; }
 
 case "$MODE" in

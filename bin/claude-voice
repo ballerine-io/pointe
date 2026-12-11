@@ -20,7 +20,7 @@ PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
 
 # Said before Pointe starts: pointe start is a Claude Code session, and Pointe alone is pointe open.
 command -v claude >/dev/null 2>&1 || { echo "pointe start: Claude Code is not installed (https://code.claude.com). pointe start opens a Claude Code session that joins the voice. To start Pointe and open its page: pointe open" >&2; exit 1; }
-command -v node >/dev/null 2>&1 || { echo "pointe start: Node.js is missing (https://nodejs.org): the session's voice channel runs on it. Without it, /pointe:voice in a Claude Code session joins it to the voice. To start Pointe and open its page: pointe open" >&2; exit 1; }
+command -v node >/dev/null 2>&1 || { echo "pointe start: Node.js is missing: the session's voice channel runs on it. Without it, /pointe:voice in a Claude Code session joins it to the voice. To start Pointe and open its page: pointe open" >&2; exit 1; }
 [ -d "$ROOT/channel/node_modules/@modelcontextprotocol" ] || npm ci --prefix "$ROOT/channel" --ignore-scripts --silent
 URL="$("$ROOT/bin/voice-daemon" ensure)"
 
