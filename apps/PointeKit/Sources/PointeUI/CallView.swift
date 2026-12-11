@@ -985,7 +985,7 @@ struct CallView: View {
     /// What Connect shows: the reason the last attempt failed, or what a tap does.
     private var face: ConnectFace {
         ConnectFace.make(phase: phase, reach: reach, host: call.place, problem: call.problem, macOnACall: status?.connected == true,
-                         trouble: trouble, noVoice: status?.no_voice, note: call.voiceNote)
+                         trouble: trouble, noVoice: status?.no_voice, note: call.voiceNote, hub: HubKind(status))
     }
 
     /// The empty stage: no call up here and nothing said yet. Its Connect is the only one on screen; the header's pill
@@ -999,7 +999,7 @@ struct CallView: View {
         switch action {
         case .tryAgain: connectTap()
         case .pairAgain: pairAgain?()
-        case .howToFix: helping = trouble
+        case .howToFix: helping = face.trouble
         }
     }
 
@@ -1013,11 +1013,7 @@ struct CallView: View {
     }
 
     private var subtitle: String {
-        if reach == .unreadable { return ConnectCopy.unreadable }
-        if reach == .waiting { return ProblemCopy.allowOnTheMac }
-        if Surface.isMac, reach != .ok { return reach == .rejected ? MacCopy.keyRefused : MacCopy.daemonDown }
-        if reach == .rejected { return ProblemCopy.pairAgainHow }
-        if reach == .unreachable { return "Is Twingate, Tailscale or the same Wi-Fi on for this phone?" }
+        if let line = ConnectCopy.linkLine(reach: reach, hub: HubKind(status)) { return line }
         guard let status else { return Surface.isMac ? "Reaching Pointe on this Mac…" : "Reaching your Mac…" }
         if phase == .off { return ConnectCopy.tapConnectHere }
         if title == TurnsCopy.holding { return TurnsCopy.holdingHow }
@@ -1995,7 +1991,7 @@ struct CallView: View {
             let until = Date().addingTimeInterval(TalkLaunch.dialFor)
             while call.state == .connecting || call.state == .reconnecting, Date() < until { try? await Task.sleep(for: .milliseconds(50)) }
             guard call.state == .live else {
-                problem = DirectTalkCopy.notEntered(name, call.problem ?? ConnectCopy.unreachableHere(call.place))
+                problem = DirectTalkCopy.notEntered(name, call.problem ?? ConnectCopy.unreachableHere(call.place, hub: HubKind(status)))
                 return
             }
             focus(name)

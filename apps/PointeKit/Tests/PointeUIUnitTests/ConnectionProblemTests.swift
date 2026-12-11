@@ -1,4 +1,5 @@
 import XCTest
+import PointeKit
 @testable import PointeUI
 
 /// What the phone says when it can't reach its Mac (docs/phone.md): the route read from the paired address, the cause
@@ -305,5 +306,119 @@ final class ProblemCardTests: XCTestCase {
         let line = ProblemCard.rich(RouteCopy.nameMore)
         XCTAssertEqual(String(line.characters), "With Docker or Colima the connector stops after a restart: run colima start.")
         XCTAssertTrue(line.runs.contains { $0.inlinePresentationIntent?.contains(.code) == true })
+    }
+}
+
+/// A Linux hub is a computer, not a Mac: the connection lines name the hub by what its status says it runs on, as the
+/// page does (ui.html onHub). Before any status, and on a Mac, the words are the Mac's, unchanged.
+final class HubKindTests: XCTestCase {
+    private let causes: [ConnectionCause] = [
+        .nameNotFound, .timedOut, .refused, .offline, .wrongNetwork, .localNetworkOff, .tailnetOff, .certificateChanged,
+        .notPaired, .macTooOld, .appTooOld, .codeSpent, .tooManyTries, .waitingForAllow("blue otter"), .other("The request timed out."),
+    ]
+    private let hosts = ["192.168.1.20", "studio.tail1234.ts.net", "pointe.example.internal"]
+
+    private func status(_ machines: String) throws -> API.Status {
+        try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": false, "sessions": [], "machines": \#(machines)}"#.utf8))
+    }
+
+    func testTheHubIsTheMachineHereAndWithNoStatusItIsAMac() throws {
+        XCTAssertEqual(HubKind(nil), .mac)
+        XCTAssertEqual(HubKind(try status(#"[{"id": "hub", "name": "box", "here": true, "os": "linux"}]"#)), .computer)
+        XCTAssertEqual(HubKind(try status(#"[{"id": "hub", "name": "studio", "here": true, "os": "macos"}]"#)), .mac)
+        XCTAssertEqual(HubKind(try status(#"[{"id": "hub", "name": "studio", "here": true, "os": "macos"}, {"id": "n1", "name": "box", "here": false, "os": "linux"}]"#)),
+                       .mac, "a Linux node is not the hub")
+        XCTAssertEqual(HubKind(try status(#"[{"id": "hub", "name": "box", "here": true}]"#)), .mac, "a hub that names no OS")
+        XCTAssertEqual(HubKind(try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": false, "sessions": []}"#.utf8))), .mac)
+    }
+
+    func testOnAMacEveryLineIsTheOneItWasByteForByte() {
+        for host in hosts {
+            for cause in causes {
+                let before = ConnectionProblem(cause: cause, host: host, port: 7443)
+                let mac = ConnectionProblem(cause: cause, host: host, port: 7443, hub: .mac)
+                XCTAssertEqual([mac.title, mac.detail, mac.fix, mac.hint, mac.stateLine ?? ""],
+                               [before.title, before.detail, before.fix, before.route.hint, before.state?.label ?? ""], "\(cause)")
+            }
+        }
+        let asleep = ConnectionProblem(cause: .timedOut, host: "192.168.1.20", port: 7443)
+        XCTAssertEqual(asleep.stateLine, "Mac asleep")
+        XCTAssertEqual(asleep.title, "Your Mac did not answer")
+        XCTAssertEqual(asleep.fix, "Wake your Mac (open the lid, or press a key), then try again. Still nothing? "
+                       + "Both must be on the same Wi-Fi. Away from that Wi-Fi, use Tailscale on both.")
+        XCTAssertEqual(ConnectionProblem(cause: .refused, host: "h", port: 1).fix,
+                       "On the Mac, open the Pointe app and press Start Pointe, or run pointe open in a terminal. Then try again.")
+        XCTAssertEqual(ConnectionProblem(cause: .waitingForAllow("w"), host: "h", port: 1).fix,
+                       "On your Mac: Allow on the page or in the Mac app, or run pointe link allow.")
+        XCTAssertEqual(HubKind.mac.says(ConnectCopy.unreachableTitle), "Mac not reachable")
+        XCTAssertEqual(ConnectCopy.unreachable("192.168.1.20:7443"), HubKind.mac.says(ConnectCopy.unreachable("192.168.1.20:7443")))
+    }
+
+    func testOnLinuxNoConnectionLineNamesAMacOrThePointeApp() {
+        for host in hosts {
+            for cause in causes {
+                let p = ConnectionProblem(cause: cause, host: host, port: 7443, hub: .computer)
+                for line in [p.title, p.detail, p.fix, p.hint, p.stateLine ?? ""] {
+                    XCTAssertFalse(line.replacingOccurrences(of: Surface.thisDevice, with: "").contains("Mac"), "\(cause): \(line)")
+                    XCTAssertFalse(line.contains("Pointe app"), "\(cause): \(line)")
+                }
+            }
+        }
+        for line in [ConnectCopy.unreachable("h"), ConnectCopy.unreachableTitle, ProblemCopy.pairAgainHow, LinkCopy.asleep] {
+            XCTAssertFalse(HubKind.computer.says(line).contains("Mac"), line)
+        }
+    }
+
+    func testOnLinuxTheLinesSayComputerAsThePageDoes() {
+        let asleep = ConnectionProblem(cause: .timedOut, host: "192.168.1.20", port: 7443, hub: .computer)
+        XCTAssertEqual(asleep.stateLine, "Computer asleep")
+        XCTAssertEqual(asleep.title, "Your computer did not answer")
+        XCTAssertEqual(asleep.fix, "Wake your computer (open the lid, or press a key), then try again. Still nothing? "
+                       + "Both must be on the same Wi-Fi. Away from that Wi-Fi, use Tailscale on both.")
+        func line(_ cause: ConnectionCause, _ host: String = "pointe.example.internal") -> ConnectionProblem {
+            ConnectionProblem(cause: cause, host: host, port: 7443, hub: .computer)
+        }
+        XCTAssertEqual(line(.nameNotFound).title, "Can't find your computer")
+        XCTAssertEqual(line(.nameNotFound).fix, "Is your VPN app on, on both devices? Is the connector on the computer running?")
+        XCTAssertEqual(line(.wrongNetwork, "192.168.1.20").title, "Not on your computer's Wi-Fi")
+        XCTAssertEqual(line(.wrongNetwork, "192.168.1.20").detail, "Your computer is at 192.168.1.20 on its Wi-Fi, and this phone is not on that network.")
+        XCTAssertEqual(line(.certificateChanged).title, "Your computer's certificate changed")
+        XCTAssertEqual(line(.certificateChanged).fix, "Pair again: on the computer, Settings → Phone → Connect your phone, then scan the new code.")
+        XCTAssertEqual(line(.notPaired).detail, "This phone is no longer paired with your computer.")
+        XCTAssertEqual(line(.macTooOld).title, "Pointe on your computer is too old")
+        XCTAssertEqual(line(.other("x")).title, "Your computer is not answering")
+        // there is no Pointe app on Linux: Pointe starts with pointe open (the page's ", or pointe open.")
+        XCTAssertEqual(line(.refused).fix, "On the computer, run pointe open in a terminal. Then try again.")
+        XCTAssertEqual(line(.waitingForAllow("w")).fix, "On your computer: Allow on the page, or run pointe link allow.")
+        XCTAssertEqual(line(.offline).detail, "This phone has no network connection.", "the device keeps its own name")
+        // the page's own Linux title, and its unreachable line's words where the sentence is the same
+        XCTAssertEqual(HubKind.computer.says(ConnectCopy.unreachableTitle), "Computer not reachable")
+        let away = HubKind.computer.says(ConnectCopy.unreachable("192.168.1.20:7443"))
+        XCTAssertTrue(away.hasPrefix("Can't reach your computer at 192.168.1.20:7443."), away)
+        XCTAssertTrue(away.contains("Is the computer awake?") && away.hasSuffix("on the computer, Settings → Phone → Connect your phone."), away)
+        XCTAssertEqual(HubKind.computer.says("Pointe on this Mac is not running. Start it again: /pointe:voice in a Claude Code session, or open the Pointe app."),
+                       "Pointe on this Mac is not running. Start it again: /pointe:voice in a Claude Code session, or pointe open.",
+                       "this Mac is the device itself in the apps: only the page, served by the hub, makes it the computer")
+    }
+
+    /// The call screen's lines: its title, the reason under Connect and the line under the title say computer too.
+    func testTheCallScreensLinkLinesSayComputerOnLinux() {
+        XCTAssertEqual(ConnectCopy.offTitle(reach: .unreachable, macOnACall: false, hub: .computer),
+                       Surface.isMac ? MacCopy.notAnswering : "Computer not reachable")
+        XCTAssertEqual(ConnectCopy.offTitle(reach: .unreachable, macOnACall: false), Surface.isMac ? MacCopy.notAnswering : "Mac not reachable")
+        let away = ConnectFace.make(phase: .off, reach: .unreachable, host: "192.168.1.20:7443", problem: nil, macOnACall: false, hub: .computer)
+        XCTAssertEqual(away.why, Surface.isMac ? MacCopy.daemonDown : HubKind.computer.says(ConnectCopy.unreachable("192.168.1.20:7443")))
+        let trouble = ConnectionProblem(cause: .timedOut, host: "192.168.1.20", port: 7443)
+        let face = ConnectFace.make(phase: .off, reach: .unreachable, host: "192.168.1.20:7443", problem: nil, macOnACall: false,
+                                    trouble: trouble, hub: .computer)
+        XCTAssertEqual(face.trouble?.hub, .computer, "the problem card names the hub as the face does")
+        XCTAssertEqual(face.why, "Nothing answered at 192.168.1.20:7443.")
+        XCTAssertEqual(ConnectCopy.linkLine(reach: .waiting, hub: .computer), "On your computer: Allow on the page, or run pointe link allow.")
+        XCTAssertEqual(ConnectCopy.linkLine(reach: .waiting, hub: .mac), ProblemCopy.allowOnTheMac)
+        XCTAssertEqual(ConnectCopy.linkLine(reach: .rejected, hub: .computer), Surface.isMac ? MacCopy.keyRefused
+                       : "Pair again: on the computer, Settings → Phone → Connect your phone, then scan the new code.")
+        XCTAssertEqual(ConnectCopy.linkLine(reach: .unreadable, hub: .computer), Surface.isMac ? ConnectCopy.unreadable
+                       : "Pointe on your computer sent a status this app can't read. Update the app, or Pointe on the computer.")
+        XCTAssertNil(ConnectCopy.linkLine(reach: .ok, hub: .computer))
     }
 }

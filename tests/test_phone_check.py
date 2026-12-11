@@ -416,6 +416,25 @@ def test_the_phone_the_page_and_doctor_name_each_link_state_in_the_same_words():
     assert {camel[k]: v for k, v in phone_check.STATES.items()} == app
 
 
+def test_a_linux_hub_is_a_computer_in_the_phones_words_as_on_the_page():
+    """The page (ui.html onHub) and the apps (HubKind) name a Linux hub a computer with the same changes. On the page,
+    served by the hub, "this Mac" is the hub; in the apps it is the Mac app's own device, so their pattern leaves "this"
+    out. The apps' asleep state on Linux is STATES' Mac form with the hub named a computer."""
+    page = (ROOT / "pointe" / "ui.html").read_text()
+    on_hub = page[page.index("const onHub"):]
+    on_hub = on_hub[:on_hub.index(";\n")]
+    page_pairs = re.findall(r"\.replace\('([^']*)', '([^']*)'\)", on_hub)
+    page_pattern = re.search(r"\.replace\(/(.+?)/g, '\$1 computer'\)", on_hub)[1]
+    swift = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "ConnectionProblem.swift").read_text()
+    block = swift[swift.index("enum HubKind"):]
+    block = block[:block.index("\n}\n")]
+    app_pairs = re.findall(r'\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"\)', block)
+    app_pattern = re.search(r'#"(.+?)"#, with: "\$1 computer"', block)[1]
+    assert len(page_pairs) == 2 and set(page_pairs) <= set(app_pairs), (page_pairs, app_pairs)
+    assert app_pattern == page_pattern.replace("this|", ""), (app_pattern, page_pattern)
+    assert (phone_check.STATES["asleep"], "Computer asleep") in app_pairs
+
+
 def test_each_routes_guide_link_is_a_page_and_a_section_in_the_repository():
     for kind, link in phone_check.HELP.items():
         path, anchor = link.removeprefix("https://github.com/ballerine-io/pointe/blob/main/").split("#")
