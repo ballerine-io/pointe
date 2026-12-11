@@ -9,7 +9,7 @@ On with no agent configured is inert: nothing is registered, and the brain gets 
 nobody brain input.
 
 On by default, because an empty agent list does nothing and the setting was lost at every reboot when it lived in the
-environment. Evidence: a live run on the finished build 2f62a68b (every step passed, the setting turned on without a
+environment. Evidence: a live run on the finished build of 2026-11-28, released in 0.11.0 (every step passed, the setting turned on without a
 restart, the Hebrew switch and back, no brain failure; judges natural from both vendors), the tests in `tests/test_agents_daemon.py` (on and off without a restart, inert with
 none). If that is wrong for a user, Settings, Agents turns it off, or `POINTE_AGENTS=off`.
 
