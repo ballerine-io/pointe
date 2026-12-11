@@ -568,3 +568,15 @@ def test_what_you_need_names_soniox_with_an_openai_brain():
 
     assert set(setups.BY_ID["soniox-openai"].keys) == {"soniox", "openai"}
     assert "Soniox + OpenAI API keys" in vendors.WHAT_YOU_NEED
+
+
+@pytest.mark.parametrize("platform", ["linux", "darwin"])
+def test_the_no_key_line_names_where_pointe_key_puts_the_key_on_this_system(monkeypatch, tmp_path, platform):
+    """The daemon's log said "it goes to the Keychain item pointe.gemini-api-key" on a Linux hub, which keeps keys in
+    the login keyring, or with --file in the key file (keyfile.py)."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.setattr(vendors.sys, "platform", platform)
+    store = ("it goes to the Keychain item pointe.gemini-api-key" if platform == "darwin" else
+             f"it goes to your login keyring, or with --file to the key file {tmp_path}/.config/pointe/keys.env")
+    assert vendors.missing_key_help("gemini") == f"save one with pointe key gemini ({store}), or set GOOGLE_API_KEY"
