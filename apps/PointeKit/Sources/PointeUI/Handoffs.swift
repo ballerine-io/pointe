@@ -135,8 +135,7 @@ struct WatchProposalSlot: View {
                 do { try await call.api.answerWatch(proposal, watch: watch) } catch { return HandoffsCopy.refusal(error) }
                 return nil
             }
-                .id(proposal.id)  // a new proposal gets a new card: never the last one's busy buttons or refusal
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }
@@ -147,12 +146,13 @@ struct WatchProposalCard: View {
     let proposal: API.WatchProposal
     /// Nil, or the words of a refusal.
     let answer: (API.WatchProposal, Bool) async -> String?
-    @State private var busy = false
-    @State private var refusal: String?
-    @State private var answered = false  // gone at once; the next status has it no more
+    // Each by the proposal it is about: another in this one's place starts with none of them, whatever SwiftUI keeps.
+    @State private var busy: String?
+    @State private var refusal: (id: String, text: String)?
+    @State private var answered: String?  // gone at once; the next status has it no more
 
     var body: some View {
-        if !answered { card }
+        if answered != proposal.id { card }
     }
 
     private var card: some View {
@@ -170,10 +170,10 @@ struct WatchProposalCard: View {
                     .buttonStyle(.brandPrimary).controlSize(.large)
                     .accessibilityLabel("\(HandoffsCopy.watchIt): \(proposal.name)").accessibilityIdentifier("watchProposalWatch")
             }
-            .disabled(busy)
-            .modifier(HeldTaps())
-            if let refusal {
-                Text(refusal).font(.brand(.caption)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
+            .disabled(busy == proposal.id)
+            .modifier(HeldTaps(key: proposal.id))
+            if let refusal, refusal.id == proposal.id {
+                Text(refusal.text).font(.brand(.caption)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("watchProposalRefusal")
             }
         }
@@ -183,12 +183,13 @@ struct WatchProposalCard: View {
     }
 
     private func act(_ watch: Bool) {
-        busy = true
+        let asked = proposal
+        busy = asked.id
         refusal = nil
         Task {
-            refusal = await answer(proposal, watch)
-            busy = false
-            if refusal == nil { answered = true }
+            let why = await answer(asked, watch)
+            if busy == asked.id { busy = nil }
+            if let why { refusal = (asked.id, why) } else { answered = asked.id }
         }
     }
 }

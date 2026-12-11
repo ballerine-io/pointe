@@ -7,8 +7,19 @@ struct TapHold: Equatable {
     static let wait: TimeInterval = 0.7
     static let slack: CGFloat = 10
     private var place: CGPoint?
+    /// What the buttons answer (a proposal's id), when they say: another in its place waits anew.
+    private var key: String?
     /// When taps count again; nil while the buttons are not on screen.
     private(set) var until: Date?
+
+    /// The buttons answer `key` now. Another thing than before waits anew, though it stands where the last one stood
+    /// and never left the screen; the same one drawn again does not; nil answers nothing, so nothing is live.
+    mutating func answers(_ key: String?, now: Date) {
+        guard key != self.key else { return }
+        self.key = key
+        left()
+        if key != nil { back(now: now) }
+    }
 
     mutating func seen(at now: CGPoint, now time: Date) {
         if until != nil, let place, abs(place.x - now.x) <= Self.slack, abs(place.y - now.y) <= Self.slack { return }
@@ -32,13 +43,15 @@ struct TapHold: Equatable {
 /// The buttons it is on take no tap while they wait (TapHold).
 struct HeldTaps: ViewModifier {
     var needed = true
+    /// What the buttons answer, when another can take its place under them (a voice's proposals): TapHold.answers.
+    var key: String? = nil
     @State private var hold = TapHold()
     @State private var live = false
 
     func body(content: Content) -> some View {
         content
             .disabled(needed && !live)
-            .background(HoldWatch(hold: $hold, live: $live))
+            .background(HoldWatch(hold: $hold, live: $live, key: key))
     }
 }
 
@@ -46,6 +59,7 @@ struct HeldTaps: ViewModifier {
 private struct HoldWatch: View {
     @Binding var hold: TapHold
     @Binding var live: Bool
+    let key: String?
     @State private var probe = ShownProbe()
     #if os(iOS)
     @Environment(\.scenePhase) private var scene
@@ -60,6 +74,10 @@ private struct HoldWatch: View {
                 live = hold.ready(Date())
             }
             .onAppear { hold.back(now: Date()) }
+            .onChange(of: key, initial: true) { _, now in
+                hold.answers(now, now: Date())
+                live = hold.ready(Date())
+            }
             #if os(iOS)
             .onChange(of: scene) { _, now in
                 guard now == .active else { return }
