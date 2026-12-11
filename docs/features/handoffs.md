@@ -75,7 +75,7 @@ Stopping a watch by voice ("stop watching billing") needs the same: anything les
 it needs your own voice or a screen.
 
 With the voice lock off, Pointe cannot tell your voice from another, so a spoken "tell me when" only proposes, and you confirm it
-on a screen: "I will watch "billing" once you confirm it on a Pointe screen." A session's reply, a relayed text and an
+on Pointe's page, where the card also shows during a call: "I will watch "billing" once you confirm it on Pointe's page." A session's reply, a relayed text and an
 agent's `ask_human` never start a watch; an agent that wants a watch proposes it in its question, and you start it.
 
 A request with only the daemon's token (`pointe watch`, `curl`, an agent's shell tool) only proposes. The proposal shows

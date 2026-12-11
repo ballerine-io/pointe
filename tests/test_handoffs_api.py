@@ -87,7 +87,7 @@ def test_the_token_alone_only_proposes(client, world):
     """An agent's shell runs `pointe when billing --tell-me`, or `curl` with the daemon's token: nothing is armed."""
     got = token(client).post("/voice/handoffs/tell", json={"session": "billing"})
     assert got.status_code == 200 and got.json()["kind"] == "proposed"
-    assert got.json()["say"] == 'A command line asked me to watch "billing". Confirm it on a Pointe screen.'
+    assert got.json()["say"] == 'A command line asked me to watch "billing". Confirm it on Pointe\'s page.'
     assert world.store.watched() == set() and world.changes == 0
     view = client.get("/voice/handoffs").json()
     assert [p["name"] for p in view["proposals"]] == ["billing"] and view["armed"] == []
