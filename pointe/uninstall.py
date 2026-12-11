@@ -155,7 +155,7 @@ def main(argv: list[str]) -> int:
     titles = {"own": "Pointe's own files, the plugin and the standalone install", "keys": f"Pointe's keys and credentials in the {_store()}",
               "shared": "Things another tool may share (asked separately; kept unless you say yes)",
               "by_hand": "Nothing here can remove these: how to do it yourself"}
-    print("Pointe added these to this Mac:\n")
+    print(f"Pointe added these to this {'Mac' if sys.platform == 'darwin' else 'computer'}:\n")
     for name, items in groups.items():
         if items:
             print(f"{titles[name]}:")

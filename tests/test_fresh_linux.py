@@ -117,3 +117,37 @@ def test_without_ps_a_stop_from_the_running_daemon_still_ends_the_turn(tmp_path)
         daemon.kill()
         daemon.wait()
 
+
+def _trimmed_path(tmp: Path, *tools: str) -> str:
+    """A PATH with only these tools: a machine without Claude Code or Node.js, whatever this one has."""
+    bindir = tmp / "path"
+    bindir.mkdir(exist_ok=True)
+    for tool in ("bash", "tr", "dirname", *tools):
+        (bindir / tool).symlink_to(shutil.which(tool) or f"/nonexistent/{tool}")
+    return str(bindir)
+
+
+@pytest.mark.parametrize("has, missing", [((), "Claude Code is not installed"), (("claude",), "Node.js is missing")])
+def test_pointe_start_without_claude_code_or_node_says_what_it_needs_and_how_to_start_pointe(tmp_path, has, missing):
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    for tool in has:
+        (fake / tool).write_text("#!/bin/sh\nexit 0\n")
+        (fake / tool).chmod(0o755)
+    env = {"HOME": str(tmp_path), "PATH": f"{fake}:{_trimmed_path(tmp_path)}", "CLAUDE_VOICE_STATE": str(tmp_path / "state")}
+    got = subprocess.run([str(ROOT / "bin" / "claude-voice")], env=env, capture_output=True, text=True, timeout=30)
+    assert got.returncode == 1 and got.stderr.startswith(f"pointe start: {missing}"), got.stderr
+    assert "To start Pointe and open its page: pointe open" in got.stderr
+    assert not (tmp_path / "state").exists(), "nothing started"
+
+
+def test_pointe_uninstall_on_linux_names_this_computer_not_a_mac(monkeypatch, capsys):
+    sys.path.insert(0, str(ROOT / "pointe"))
+    import uninstall
+
+    monkeypatch.setattr(uninstall, "plan", lambda: {"own": [], "keys": [], "shared": [], "by_hand": []})
+    monkeypatch.setattr(uninstall, "plugin_left", lambda: False)
+    monkeypatch.setattr(uninstall.sys, "platform", "linux")
+    assert uninstall.main(["--dry-run"]) == 0
+    said = capsys.readouterr().out
+    assert said.startswith("Pointe added these to this computer:") and "Mac" not in said
