@@ -138,3 +138,12 @@ def test_the_landing_says_the_install_paths_can_differ():
     assert "This installs the repository's current `main`, not a release." in (ROOT / "docs" / "install.md").read_text()
     assert ("The Mac app and install.sh install the newest release. The Claude Code plugin follows the main branch, so "
             "it can be a few commits newer.") in page
+
+
+def test_the_landing_privacy_table_covers_a_linux_hub_and_google_free_tier():
+    """A hub can be Linux (docs/linux.md), and Google may review free-tier traffic (docs/install.md)."""
+    page = _landing()
+    privacy = page[page.index('<section id="privacy"'):page.index("</section>", page.index('<section id="privacy"'))]
+    assert "What leaves your computer, and where it goes." in privacy
+    assert "your Mac" not in privacy and "leaves the Mac" not in privacy
+    assert "Google may use and review" in privacy and "Use a paid key for private work." in privacy
