@@ -33,15 +33,27 @@ struct TapHold: Equatable {
 struct HeldTaps: ViewModifier {
     @State private var hold = TapHold()
     @State private var live = false
+
+    func body(content: Content) -> some View {
+        content
+            .disabled(!live)
+            .background(HoldWatch(hold: $hold, live: $live))
+    }
+}
+
+/// Where the buttons it is behind are, and whether they can be seen: what their wait goes by.
+private struct HoldWatch: View {
+    @Binding var hold: TapHold
+    @Binding var live: Bool
     @State private var probe = ShownProbe()
     #if os(iOS)
     @Environment(\.scenePhase) private var scene
     #endif
 
-    func body(content: Content) -> some View {
-        content
-            .disabled(!live)
-            .background(ShownProbeView(probe: probe).accessibilityHidden(true).allowsHitTesting(false))
+    var body: some View {
+        ShownProbeView(probe: probe)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
             .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place in
                 hold.seen(at: place, now: Date())
                 live = hold.ready(Date())
