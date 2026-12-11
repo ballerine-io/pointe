@@ -159,6 +159,7 @@ enum MachineCopy {
         case "wifi": "Wi-Fi"
         case "host": "Twingate or VPN"
         case "public": "Public address"
+        case "relay": "Relay"
         case "ssh": "SSH tunnel"
         default: ""
         }

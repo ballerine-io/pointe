@@ -20,12 +20,17 @@ struct Pairing: Codable, Hashable {
     var routes: [Route]? = nil
     /// An SSH route's target (`user@host`): the Mac app runs its own ssh to it, and `host` is the tunnel's local end.
     var ssh: String? = nil
+    /// Paired through a relay, the four words the Mac shows while it waits for Allow there. Never stored.
+    var waiting: String? = nil
 
     /// One way to reach a machine (docs/design/multi-machine-clients.md, 1.2). For `ssh`, `host` is the SSH target.
     struct Route: Codable, Hashable, Sendable {
         let kind: String
         let host: String
         let port: Int
+        /// The certificate this route pins, when it is not the pairing's own: a relay's route ends at the Mac's door,
+        /// whose certificate names nothing (door.py). Nil: the pairing's `fingerprint`.
+        var fp: String? = nil
     }
 
     /// The route in use first, then the others it learnt, each once.
@@ -39,19 +44,25 @@ struct Pairing: Codable, Hashable {
     func learning(_ found: [Route]) -> Pairing {
         var p = self
         let known = found.filter { Pairing.route($0.kind) != nil && (1...65535).contains($0.port)
-            && ($0.kind == "ssh" ? $0.host.range(of: #"^[A-Za-z0-9_.-]+@?[A-Za-z0-9.-]+$"#, options: .regularExpression) != nil : Pairing.isHost($0.host)) }
+            && ($0.kind == "ssh" ? $0.host.range(of: #"^[A-Za-z0-9_.-]+@?[A-Za-z0-9.-]+$"#, options: .regularExpression) != nil : Pairing.isHost($0.host))
+            // A relay's route pins the door's own certificate: one without it would be refused as a stranger's.
+            && ($0.kind == "relay" ? Pairing.isFingerprint($0.fp) : $0.fp == nil || Pairing.isFingerprint($0.fp)) }
         p.routes = Array(Pairing(host: host, port: port, fingerprint: fingerprint, key: key, via: via, routes: (routes ?? []) + known).allRoutes.dropFirst())
         return p
     }
 
-    /// The same machine over another of its routes: same certificate, same key.
+    /// The same machine over another of its routes: the same key, and that route's certificate (the pairing's own, or a
+    /// relay's door). The others keep the certificate each had.
     func using(_ route: Route) -> Pairing {
-        let others = allRoutes.filter { $0 != route }
+        let pin = route.fp ?? fingerprint
+        let others = allRoutes.filter { $0 != route }.map { r in
+            pin == fingerprint || r.fp != nil ? r : Route(kind: r.kind, host: r.host, port: r.port, fp: fingerprint)
+        }
         if route.kind == "ssh" {
-            return Pairing(host: "127.0.0.1", port: route.port, fingerprint: fingerprint, key: key, id: id, name: name, via: "ssh",
+            return Pairing(host: "127.0.0.1", port: route.port, fingerprint: pin, key: key, id: id, name: name, via: "ssh",
                            routes: others, ssh: route.host)
         }
-        return Pairing(host: route.host, port: route.port, fingerprint: fingerprint, key: key, id: id, name: name, via: route.kind, routes: others)
+        return Pairing(host: route.host, port: route.port, fingerprint: pin, key: key, id: id, name: name, via: route.kind, routes: others)
     }
 
     /// Dialled through a tunnel's local end: the same pinned certificate, another port on this Mac.
@@ -69,7 +80,21 @@ struct Pairing: Codable, Hashable {
     }
 
     /// A route kind a line may name; anything else is not shown.
-    static func route(_ raw: String?) -> String? { raw.flatMap { ["tailscale", "wifi", "host", "public", "ssh"].contains($0) ? $0 : nil } }
+    static func route(_ raw: String?) -> String? { raw.flatMap { ["tailscale", "wifi", "host", "public", "ssh", "relay"].contains($0) ? $0 : nil } }
+
+    static func isFingerprint(_ fp: String?) -> Bool { fp?.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil }
+
+    /// A code's `r` (the Mac's relay, door.py) or `d` (its other direct routes, kinds wifi, tailscale, host): base64url
+    /// JSON, each route with the certificate it pins. Nil when one of them is not a route Pointe makes: refused whole.
+    static func doorRoutes(_ r: String, kinds: Set<String> = ["relay", "public"]) -> [Route]? {
+        var text = r.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        text += String(repeating: "=", count: (4 - text.count % 4) % 4)
+        guard let data = Data(base64Encoded: text), let routes = try? JSONDecoder().decode([Route].self, from: data),
+              (1...6).contains(routes.count),
+              routes.allSatisfy({ kinds.contains($0.kind) && Pairing.isHost($0.host) && (1...65535).contains($0.port)
+                  && isFingerprint($0.fp) }) else { return nil }
+        return routes
+    }
 
     /// Where this machine is kept among several (docs/design/multi-machine-clients.md, 1.1): its own id, else its
     /// certificate. The same machine paired again lands on the same entry.
@@ -137,28 +162,45 @@ struct PairingInvite: Hashable {
     let code: String
     var via: String? = nil
     var ssh: String? = nil
+    /// The routes through the Mac's relay (`r`), tried after this one, each pinned by its own certificate.
+    var routes: [Pairing.Route] = []
 
     static let version = 2
 
-    /// `pointe://pair?v=2&host=...&port=7443&fp=...&code=ABCD-EFGH`; nil for anything else.
+    /// `pointe://pair?v=2&host=...&port=7443&fp=...&code=ABCD-EFGH[&r=...]`; nil for anything else.
     init?(link: String) {
         guard let (q, host, port, fp) = Pairing.place(link, version: PairingInvite.version),
               let code = q["code"], code.range(of: "^[0-9A-Za-z]{4}-?[0-9A-Za-z]{4}$", options: .regularExpression) != nil
         else { return nil }
+        var routes: [Pairing.Route] = []  // the direct ones first, then the relay's
+        if let d = q["d"] {
+            guard let found = Pairing.doorRoutes(d, kinds: ["wifi", "tailscale", "host", "public"]) else { return nil }
+            routes = found
+        }
+        if let r = q["r"] {
+            guard let found = Pairing.doorRoutes(r) else { return nil }
+            routes += found
+        }
         self.init(host: host, port: port, fingerprint: fp, code: code, via: Pairing.route(q["via"]),
-                  ssh: q["via"] == "ssh" ? q["ssh"].flatMap { SSHRoute.valid($0) ? $0 : nil } : nil)
+                  ssh: q["via"] == "ssh" ? q["ssh"].flatMap { SSHRoute.valid($0) ? $0 : nil } : nil, routes: routes)
     }
 
-    init(host: String, port: Int, fingerprint: String, code: String, via: String? = nil, ssh: String? = nil) {
+    init(host: String, port: Int, fingerprint: String, code: String, via: String? = nil, ssh: String? = nil,
+         routes: [Pairing.Route] = []) {
         self.host = host; self.port = port; self.fingerprint = fingerprint; self.code = code; self.via = via; self.ssh = ssh
+        self.routes = routes
     }
 
-    /// The pairing from the machine's answer: its key, and its id and name when it sends them.
+    /// The pairing from the machine's answer: its key, and its id and name when it sends them. Its first route is the
+    /// code's own, whichever route the code was traded on, so the phone tries the direct one first; the relay's follow.
     func pairing(from body: [String: Any]) -> Pairing? {
         guard let key = body["key"] as? String, key.count >= 32 else { return nil }
         let id = (body["id"] as? String).flatMap { $0.range(of: "^[\\w-]{1,64}$", options: .regularExpression) != nil ? $0 : nil }
         let name = (body["name"] as? String ?? body["mac"] as? String).map { String($0.prefix(60)) }
-        return Pairing(host: host, port: port, fingerprint: fingerprint, key: key, id: id, name: name, via: via, ssh: ssh)
+        var p = Pairing(host: host, port: port, fingerprint: fingerprint, key: key, id: id, name: name, via: via,
+                        routes: routes.isEmpty ? nil : routes, ssh: ssh)
+        if body["waiting"] as? Bool == true, let words = body["words"] as? String { p.waiting = String(words.prefix(80)) }
+        return p
     }
 
     var pairURL: URL { URL(string: "https://\(host):\(port)/voice/phone/pair") ?? URL(fileURLWithPath: "/") }
@@ -173,7 +215,26 @@ struct PairingInvite: Hashable {
     }
 
     /// The pairing, and the Mac's name. Throws a `ConnectionProblem`: why it failed, read from what the phone saw.
+    /// The code's own route first; when nothing answers there, each route through the Mac's relay. A refusal (another
+    /// certificate, a spent code) is never "try the next route".
     func redeem(device: String, id: String) async throws -> (Pairing, String) {
+        var tried: [PairingInvite] = [self]
+        tried += routes.map { PairingInvite(host: $0.host, port: $0.port, fingerprint: $0.fp ?? fingerprint, code: code, via: $0.kind) }
+        var first: ConnectionProblem?
+        for invite in tried {
+            do {
+                let body = try await invite.trade(device: device, id: id)
+                guard let pairing = pairing(from: body) else { throw ConnectionProblem(cause: .other("HTTP 200"), host: host, port: port) }
+                return (pairing, (body["mac"] as? String) ?? "your Mac")
+            } catch let why as ConnectionProblem where why.unanswered {
+                first = first ?? why
+            }
+        }
+        throw first ?? ConnectionProblem(cause: .other("no route"), host: host, port: port)
+    }
+
+    /// The code traded on this invite's own route: the Mac's answer.
+    private func trade(device: String, id: String) async throws -> [String: Any] {
         let pin = PinnedDelegate(fingerprint: fingerprint)
         let session = URLSession(configuration: .ephemeral, delegate: pin, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
@@ -187,11 +248,10 @@ struct PairingInvite: Hashable {
                                                tunnelUp: tunnel), host: host, port: port)
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let pairing = pairing(from: body) else {
+        guard status == 200, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw ConnectionProblem(cause: ConnectionCause.of(status: status, pairing: true) ?? .other("HTTP \(status)"), host: host, port: port)
         }
-        return (pairing, (body["mac"] as? String) ?? "your Mac")
+        return body
     }
 }
 

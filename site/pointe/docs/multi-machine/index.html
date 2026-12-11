@@ -65,6 +65,7 @@
 <li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
 <li><a href="../iphone-app/">The iPhone app</a></li>
 <li><a href="../lid-and-home/">Lid closed, and a Mac at home</a></li>
+<li><a href="../relay/">Reach your computer from any network: the Pointe relay</a></li>
 </ul>
 <p class="dx-nav-h">Models and setups</p>
 <ul>
@@ -78,6 +79,7 @@
 <li><a href="../how-it-works/">How it works</a></li>
 <li><a href="../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
 <li><a href="./" aria-current="page">Machines and people</a></li>
+<li><a href="../fleets/">Agents in a cluster: the Pointe connector</a></li>
 <li><a href="../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
 </ul>
 <p class="dx-nav-h">Features</p>
@@ -181,6 +183,16 @@
 the same voice. Each other machine runs a small Pointe (<code>pointe node ...</code>) with no microphone, no speaker, no models and
 no keys. It watches its own sessions, types your requests into them and holds their permission prompts.</p>
 <h3 id="set-it-up">Set it up</h3>
+<p><strong>Experimental:</strong> not yet tested on real networks; <a href="https://github.com/ballerine-io/pointe/issues">feedback welcome</a>.</p>
+<p>The short way: on the machine with your voice, <code>pointe add computer</code> prints one line. Paste it on the other machine:</p>
+<div class="dx-code"><pre><code>cd &quot;$(mktemp -d)&quot; &amp;&amp; curl -fsSLO https://eng.ballerine.com/pointe/install.sh &amp;&amp; bash install.sh --join &#x27;pointe://hub?v=1&amp;…&#x27;</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It installs Pointe there (checked against its SHA-256, as always), joins your voice, and keeps the node running as a
+service: a systemd user unit on Linux, a launch agent on a Mac. <code>pointe add computer</code> waits until it has joined; if it
+joined through your relay (<a href="../relay/">The Pointe relay</a>), it shows the four words the other machine printed and asks
+whether to allow it. With Pointe already there: <code>pointe node join '&lt;line&gt;' --service</code>. <code>pointe node service remove</code>
+takes the service out, and <code>pointe node leave</code> does too. On Linux the service starts at login; for it to start at boot
+with nobody logged in, <code>sudo loginctl enable-linger $USER</code>.</p>
+<p>The steps it takes, one by one:</p>
 <ol>
 <li>
 <p><strong>On the machine with your voice</strong>, make it reachable, as for the phone: <code>pointe pair tailscale</code>, <code>pointe pair wifi</code>
@@ -943,7 +955,7 @@ the status's <code>voice_lines</code>):</p>
 <p>A line is a record. Nothing on a screen acts on it, and no tap stands in for the spoken words.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/multi-machine.md">docs/multi-machine.md</a> in the repository.</p>
-<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../harnesses/"><span class="pg-small">Previous</span>Harnesses: Claude Code, OpenCode, Codex, and how to add another</a><a class="dx-next" href="../cloud-sessions/"><span class="pg-small">Next</span>Cloud sessions: what Pointe can and cannot control</a></nav>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../harnesses/"><span class="pg-small">Previous</span>Harnesses: Claude Code, OpenCode, Codex, and how to add another</a><a class="dx-next" href="../fleets/"><span class="pg-small">Next</span>Agents in a cluster: the Pointe connector</a></nav>
 </main>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>

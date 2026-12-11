@@ -502,6 +502,7 @@
   #updated { font-size: 13px; color: var(--muted); } #updated button { margin-left: 6px; }
   #whatsnew { font-size: 13px; color: var(--muted); } #whatsnew a, #whatsnew button { margin-left: 6px; }
   #updated-whatsnew { margin-left: 8px; font-size: 13px; }
+  #doorwait { font-size: 13px; } #doorwait .dw { margin-top: 4px; } #doorwait button { margin-left: 6px; }
 
   .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   /* A wide screen: the call keeps a column of about 1,100 px in the middle (a 750 px Approve, a 2,000 px text box read
@@ -1927,6 +1928,7 @@
       <div id="problem" role="alert" dir="auto" data-announce></div>
       <div id="updated" role="status" data-announce hidden><span id="updated-line"></span><button type="button" class="pill" id="updated-reload" onclick="location.reload()">Reload</button><a id="updated-whatsnew" target="_blank" rel="noopener noreferrer" hidden>What's new</a></div>
       <div id="whatsnew" role="status" hidden><span id="whatsnew-line"></span><a id="whatsnew-link" target="_blank" rel="noopener noreferrer">What's new</a><button type="button" class="pill" id="whatsnew-dismiss" onclick="dismissWhatsNew()">Dismiss</button></div>
+      <div id="doorwait" role="alert" hidden></div>
       <button class="pill" id="fixkey" hidden onclick="fixKey()">Fix the key</button>
       <div id="vlproblem" role="alert"></div>
       <button id="vlignored" onclick="openIgnored()"></button>
@@ -2481,6 +2483,7 @@
     showDisclosure(s);
     showAgents(s);
     showPhones(s);
+    showDoorWait(s);
     syncSettingsNav();
     document.body.classList.toggle('nosessions', false);
 
@@ -5291,6 +5294,35 @@
     if (!r || !r.ok) $('agents-err').textContent = r ? await refusal(r) : 'The Mac did not answer.';
     else $('agents-done').textContent = `${name} is no longer in your voice.`;
     agentsStale = true; agentsShown = '';
+    refresh();
+  }
+
+  // A phone or machine that paired through the relay waits until it is allowed here: one line each, with the words
+  // its own screen shows, and Allow or Deny (door.py, /voice/link).
+  let doorShown = '';
+  function showDoorWait(s) {
+    const waiting = Array.isArray(s.link_waiting) ? s.link_waiting : [];
+    const sig = JSON.stringify(waiting.map(w => [w.kind, w.id, w.words]));
+    if (sig === doorShown) return;
+    doorShown = sig;
+    $('doorwait').hidden = !waiting.length;
+    $('doorwait').replaceChildren(...waiting.map(w => {
+      const how = w.kind === 'connector' ? "with its fleet's token" : 'through the relay';
+      const line = el('div', 'dw', `A ${w.what} named ${w.name} asks to join ${how}. Allow it only if it shows the words ${w.words}.`);
+      for (const [verdict, label] of [['allow', 'Allow'], ['deny', 'Deny']]) {
+        const b = el('button', 'pill', label);
+        b.type = 'button';
+        b.onclick = () => decideDoor(verdict, w);
+        line.append(b);
+      }
+      return line;
+    }));
+  }
+  async function decideDoor(verdict, w) {
+    const r = await fetch('/voice/link/' + verdict, {method: 'POST', headers: {'content-type': 'application/json'},
+                                                     body: JSON.stringify({kind: w.kind, id: w.id})}).catch(() => null);
+    if (!r || !r.ok) $('problem').textContent = r ? await refusal(r) : 'The Mac did not answer.';
+    doorShown = '';
     refresh();
   }
 

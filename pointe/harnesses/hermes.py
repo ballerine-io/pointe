@@ -21,7 +21,7 @@ import time
 
 import aiohttp
 
-from .agent import AgentError, AgentHarness, Reply, poll_again
+from .agent import AgentError, AgentHarness, Reply, dial_url, poll_again
 
 TERMINAL = {"completed", "failed", "cancelled", "interrupted", "unknown"}
 POLL_SECS = (1.0, 3.0, 10.0)  # under a minute, under ten, then: an agent's turn may take hours
@@ -48,7 +48,7 @@ class Hermes(AgentHarness):
 
     async def _call(self, method: str, agent, secret: str, path: str, body: dict | None = None,
                     headers: dict | None = None) -> dict:
-        async with self.http().request(method, agent.url.rstrip("/") + path, json=body,
+        async with self.http().request(method, dial_url(agent.url).rstrip("/") + path, json=body,
                                        headers={"Authorization": f"Bearer {secret}", **(headers or {})}) as r:
             if r.status == 404:
                 raise LookupError(path)
@@ -61,7 +61,7 @@ class Hermes(AgentHarness):
         return f"pointe-{session.id.removeprefix('agent-')}"
 
     async def health(self, session, agent) -> str:
-        async with self.http().get(agent.url.rstrip("/") + "/health", timeout=aiohttp.ClientTimeout(total=3)) as r:
+        async with self.http().get(dial_url(agent.url).rstrip("/") + "/health", timeout=aiohttp.ClientTimeout(total=3)) as r:
             return "" if r.status == 200 else f"{session.name} answered with an error ({r.status})"
 
     async def check(self, agent, secret: str) -> None:
@@ -93,7 +93,7 @@ class Hermes(AgentHarness):
         text = ""
         try:
             timeout = aiohttp.ClientTimeout(total=None, sock_connect=5, sock_read=600)
-            async with self.http().get(agent.url.rstrip("/") + f"/v1/runs/{handle['run']}/events", timeout=timeout,
+            async with self.http().get(dial_url(agent.url).rstrip("/") + f"/v1/runs/{handle['run']}/events", timeout=timeout,
                                        headers={"Authorization": f"Bearer {secret}", "Accept": "text/event-stream"}) as r:
                 if r.status != 200:
                     return

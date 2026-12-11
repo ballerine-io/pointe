@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# This machine's node: its sessions on another machine's voice (docs/design/multi-machine.md). Usage: voice-node ensure|stop|status
+# This machine's node: its sessions on another machine's voice (docs/design/multi-machine.md). Usage: voice-node ensure|run|stop|status
+# run: in the foreground, for a service manager (pointe node service): it replaces a node `ensure` started.
 # It listens where the daemon would (127.0.0.1:$CLAUDE_VOICE_DAEMON_PORT) with the same token and daemon.pid files, so
 # /pointe:voice, the permission hook and `pointe join` work here unchanged. bin/voice-daemon hands over to it once
 # `pointe node join` has paired this machine.
@@ -28,7 +29,18 @@ ours() {  # started below as the python process itself, so the listener is that 
 }
 refuse_daemon() {
   echo "voice-node: a Pointe daemon (a hub, with the call) is running on port $PORT. A machine is the hub or a node, not both: stop it first with bin/voice-daemon stop, or use another port with CLAUDE_VOICE_DAEMON_PORT" >&2
-  exit 1
+  exit "$FOR_GOOD"
+}
+# `run` (under the node service) ends with 0 on what starting again cannot fix (not paired, revoked, the port taken),
+# so the service, which restarts only a failure, stops instead of trying every few seconds; ensure says it with 1.
+FOR_GOOD=1; [ "${1:-}" = run ] && FOR_GOOD=0
+# The node service (pointe node service): when it is installed, stop and start go through it, so a stop, a restart or an
+# update never leaves a node running outside it, unsupervised.
+UNIT="$HOME/.config/systemd/user/pointe-node.service"
+AGENT="$HOME/Library/LaunchAgents/io.ballerine.pointe.node.plist"
+service() {
+  if [ -e "$UNIT" ] && command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then echo systemd
+  elif [ -e "$AGENT" ] && command -v launchctl >/dev/null 2>&1; then echo launchd; fi
 }
 
 case "${1:-ensure}" in
@@ -36,6 +48,10 @@ case "${1:-ensure}" in
     if running && is_node; then echo "node running (pid $(cat "$PIDFILE")), paired with $(hub)"; else echo "node stopped, paired with $(hub)"; fi
     exit 0 ;;
   stop)
+    case "$(service)" in
+      systemd) systemctl --user stop pointe-node.service >/dev/null 2>&1 || true ;;
+      launchd) launchctl bootout "gui/$(id -u)/io.ballerine.pointe.node" >/dev/null 2>&1 || true ;;  # loaded again by ensure
+    esac
     if running && is_node; then
       PID="$(cat "$PIDFILE")"
       kill "$PID" 2>/dev/null || true
@@ -48,11 +64,34 @@ case "${1:-ensure}" in
       rm -f "$PIDFILE" "$STATE/daemon.root"
     fi
     echo "stopped"; exit 0 ;;
-  ensure) ;;
-  *) echo "usage: voice-node ensure|stop|status" >&2; exit 2 ;;
+  ensure|run) ;;
+  *) echo "usage: voice-node ensure|run|stop|status" >&2; exit 2 ;;
 esac
 
-[ -f "$STATE/node.json" ] || { echo "voice-node: this machine is not paired with a hub. Pair it: pointe node join '<invite>'" >&2; exit 1; }
+[ -f "$STATE/node.json" ] || { echo "voice-node: this machine is not paired with a hub. Pair it: pointe node join '<invite>'" >&2; exit "$FOR_GOOD"; }
+FOREGROUND=""; [ "${1:-}" = run ] && FOREGROUND=1
+# One node only: the service's takes over from one `ensure` started, but only a process proven to be that node is
+# stopped (its pid among those that listen on the port): a stale pid file may name another program now.
+if [ -n "$FOREGROUND" ] && running && is_node && "$ROOT/bin/voice-listeners" pids "$PORT" 2>/dev/null | grep -qxF "$(cat "$PIDFILE")"; then
+  kill "$(cat "$PIDFILE")" 2>/dev/null || true
+  for _ in $(seq 1 40); do running || break; sleep 0.25; done
+  running && { echo "voice-node: the node started before did not stop; the service tries again" >&2; exit 1; }
+fi
+if [ -z "$FOREGROUND" ] && [ -n "$(service)" ] && ! { running && is_node; }; then  # ensure: through the service
+  if ! running && "$ROOT/bin/voice-listeners" taken "$PORT"; then  # said now, as without the service; never our own node
+    health >/dev/null && ! is_node && refuse_daemon
+    echo "voice-node: port $PORT is taken by another process. Use another: CLAUDE_VOICE_DAEMON_PORT=7870" >&2; exit 1
+  fi
+  case "$(service)" in
+    systemd) systemctl --user start pointe-node.service ;;
+    launchd) launchctl bootstrap "gui/$(id -u)" "$AGENT" 2>/dev/null || launchctl kickstart "gui/$(id -u)/io.ballerine.pointe.node" ;;
+  esac
+  for _ in $(seq 1 240); do
+    running && is_node && { echo "$URL"; exit 0; }
+    sleep 0.25
+  done
+  echo "voice-node: the node service did not start the node; see $STATE/daemon.log" >&2; exit 1
+fi
 if running; then
   for _ in $(seq 1 40); do
     if health >/dev/null; then is_node || refuse_daemon; ours && { echo "$URL"; exit 0; }; fi
@@ -63,7 +102,7 @@ fi
 rm -f "$PIDFILE"
 if "$ROOT/bin/voice-listeners" taken "$PORT"; then
   health >/dev/null && ! is_node && refuse_daemon
-  echo "voice-node: port $PORT is taken by another process. Use another: CLAUDE_VOICE_DAEMON_PORT=7870" >&2; exit 1
+  echo "voice-node: port $PORT is taken by another process. Use another: CLAUDE_VOICE_DAEMON_PORT=7870" >&2; exit "$FOR_GOOD"
 fi
 
 command -v uv >/dev/null 2>&1 || { echo "voice-node: uv is missing. Install it: https://docs.astral.sh/uv/" >&2; exit 1; }
@@ -85,6 +124,12 @@ umask 077  # the log holds session content
 mv -f "$STATE/daemon.log" "$STATE/daemon.log.1" 2>/dev/null && chmod 600 "$STATE/daemon.log.1" || true
 UNSET=(-u CLAUDE_CONFIG_DIR -u CLAUDECODE -u CLAUDE_PID)
 for var in $(env | sed -n 's/^\(CLAUDE_CODE_[A-Z_]*\)=.*/\1/p'); do UNSET+=(-u "$var"); done
+if [ -n "$FOREGROUND" ]; then  # this process becomes the node: its pid is the one the hook and status check
+  echo $$ >"$PIDFILE"
+  echo "$ROOT" >"$STATE/daemon.root"
+  umask 077  # the log holds session content: the same 0600 daemon.log as ensure's, not the service manager's log
+  exec env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" "$PY" "$ROOT/pointe/node.py" serve --port "$PORT" >"$STATE/daemon.log" 2>&1
+fi
 env "${UNSET[@]}" CLAUDE_VOICE_STATE="$STATE" nohup "$PY" "$ROOT/pointe/node.py" serve --port "$PORT" \
   >"$STATE/daemon.log" 2>&1 </dev/null &
 echo $! >"$PIDFILE"

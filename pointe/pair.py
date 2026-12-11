@@ -40,6 +40,7 @@ from urllib.parse import urlencode
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
 import childenv  # noqa: E402
+import door  # noqa: E402
 import nodelink  # noqa: E402
 from phone_check import _here  # noqa: E402  ("Mac" on a Mac, "computer" on Linux)
 from remote import TLS_PORT  # noqa: E402
@@ -343,7 +344,25 @@ def invite_pairing_link(code: str) -> str:
     # An SSH route: the client's tunnel arrives at this machine's loopback; `ssh` is the target it runs ssh to.
     where = {"host": "127.0.0.1", "ssh": config["host"]} if kind == "ssh" else {"host": config["host"]}
     return "pointe://pair?" + urlencode({"v": CODE_PAIRING_VERSION, **where, "port": TLS_PORT, "fp": fingerprint(),
-                                         "code": code, "via": kind})
+                                         "code": code, "via": kind, **_more_routes(where["host"])})
+
+
+def _more_routes(first: str) -> dict:
+    """Every other way to this machine, so one code reaches it from wherever the device is: `d`, the other direct
+    routes (this listener's certificate), then `r`, the relay's (the door's own, door.py). The device tries them in this
+    order after the code's own. Absent when there is no other route, so a code is as it was."""
+    return nodelink.split_routes(more_routes(first))
+
+
+def more_routes(first: str) -> list[dict]:
+    """The routes `_more_routes` encodes, as a list (a fleet's line carries the same)."""
+    try:
+        fp = fingerprint()
+    except (OSError, ValueError):
+        return []
+    direct = [{"kind": r["kind"], "host": r["host"], "port": TLS_PORT, "fp": fp} for r in route_list()
+              if r["kind"] in nodelink.DIRECT_KINDS and r["host"] != first]
+    return direct[:nodelink.MAX_ROUTES - 1] + door.routes(STATE)[:1]
 
 
 _HOST_NAME = re.compile(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*")
@@ -454,7 +473,7 @@ def invite_link(code: str) -> str:
     """The line `pointe node join` takes: the listener the phone uses, its certificate's fingerprint, a one-time code.
     No lasting secret: the code is single use and dies in ten minutes."""
     return "pointe://hub?" + urlencode({"v": nodelink.INVITE_VERSION, "host": invite_host(), "port": TLS_PORT,
-                                        "fp": fingerprint(), "code": code})
+                                        "fp": fingerprint(), "code": code, **_more_routes(invite_host())})
 
 
 def _to_terminal() -> bool:

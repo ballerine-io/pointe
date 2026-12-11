@@ -21,6 +21,7 @@
   "connected": "bool",
   "dictionary": "object",
   "direct": "null",
+  "doors": "list",
   "drive": "object",
   "first_call": "bool",
   "hearing": "string",
@@ -35,6 +36,8 @@
   "key_refused": "null",
   "keys": "object",
   "labs": "object",
+  "link": "null",
+  "link_waiting": "list",
   "local": "object",
   "mac_idle_secs": "null",
   "machines": "list",
@@ -469,6 +472,12 @@
    }
   },
   {
+   "method": "WEBSOCKET",
+   "path": "/voice/connector",
+   "path_params": [],
+   "query": {}
+  },
+  {
    "method": "GET",
    "path": "/voice/context",
    "path_params": [],
@@ -600,6 +609,55 @@
      "required": false
     },
     "to": {
+     "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/enroll",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "GET",
+   "path": "/voice/fleets",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/fleets",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "add": {
+     "required": false
+    },
+    "on": {
+     "required": false
+    },
+    "options": {
+     "required": false
+    },
+    "remove": {
+     "required": false
+    },
+    "rotate": {
+     "required": false
+    },
+    "strict": {
+     "required": false
+    },
+    "targets": {
      "required": false
     }
    }
@@ -801,6 +859,33 @@
      "required": false
     }
    }
+  },
+  {
+   "method": "GET",
+   "path": "/voice/link",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/link/allow",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
+  },
+  {
+   "method": "POST",
+   "path": "/voice/link/deny",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {}
   },
   {
    "method": "POST",

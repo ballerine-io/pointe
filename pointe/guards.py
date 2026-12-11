@@ -1021,6 +1021,12 @@ _PHONE_PATHS = {"/voice/phone", "/voice/approve", "/voice/status", "/voice/liste
 _PHONE_PATTERNS = (re.compile(r"/voice/agents/[^/]+(?:/replies|/profile)?"),)
 
 
+def _on_door(scope) -> bool:
+    from door import on_door  # not at the top: door.py imports remote, which imports this module
+
+    return on_door(scope)
+
+
 def phone_path(path: str) -> bool:
     """A route the phone app's key opens (tests/test_phone_paths.py reads the app's own calls against it)."""
     return path in _PHONE_PATHS or any(p.fullmatch(path) for p in _PHONE_PATTERNS)
@@ -1028,6 +1034,7 @@ def phone_path(path: str) -> bool:
 # one-time code), so no page, phone or daemon secret is asked for. On loopback they still need local headers, and a page
 # never reaches them.
 _NODE_PATHS = {"/voice/node": "websocket", "/voice/node/pair": "http", "/voice/phone/pair": "http",
+               "/voice/connector": "websocket", "/voice/enroll": "http",  # a fleet's connector (agent_fleet.py): a token, a key
                "/voice/host": "websocket", "/voice/host/pair": "http"}  # a person's voice, on a machine it was invited to
 _NEEDS_KEY = "Open this page with bin/voice-open, or run /pointe:voice in a Claude Code session (pointe join for other agents). It carries the key this address needs."
 _NO_FRAMING = (b"content-security-policy", b"frame-ancestors 'self'")
@@ -1130,8 +1137,11 @@ class LocalAuth:
     """ASGI, so WebSockets are covered too. On the main listener every route needs a secret: a container or another user
     can reach loopback with any Host header it likes, and a voice call is a microphone into the user's sessions."""
 
-    def __init__(self, app, token: str, page_key: str, remote=None, phone=None):
+    def __init__(self, app, token: str, page_key: str, remote=None, phone=None, phone_waiting=None):
+        """`phone(authorization)`: which paired phone holds this key. `phone_waiting(authorization)`: the phone it
+        belongs to when it paired through the door and waits for Allow (phone_pairing.Phones.waiting_for)."""
         self.app, self.token, self.page_key, self.remote, self.phone = app, token, page_key, remote, phone
+        self.phone_waiting = phone_waiting
         self.proofs = local_proof.Proofs(page_key, token)
 
     def _authorized(self, connection: HTTPConnection) -> bool:
@@ -1165,6 +1175,15 @@ class LocalAuth:
         else:
             await PlainTextResponse("bad request: the query string is not UTF-8", status_code=400)(scope, receive, send)
 
+    async def _waiting(self, scope, receive, send, waits: dict) -> None:
+        """A phone that paired through the door and is not allowed yet: the words to check, and where to allow it."""
+        if scope["type"] == "websocket":  # opened and closed, so the app reads 4403 and the words, not a bare 403
+            await send({"type": "websocket.accept"})
+            return await send({"type": "websocket.close", "code": 4403, "reason": waits["words"]})
+        detail = (f"Waiting for Allow: on the computer with Pointe, allow {waits['name']} (pointe link allow, the page, "
+                  f"or the Mac app) if it shows the words {waits['words']}.")
+        await JSONResponse({"detail": detail, "waiting": True, "words": waits["words"]}, status_code=403)(scope, receive, send)
+
     async def _refuse(self, scope, receive, send, text: str = "forbidden") -> None:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
@@ -1194,7 +1213,11 @@ class LocalAuth:
                 if isinstance(who, str):
                     scope["state"]["pointe_phone_id"] = who  # which phone: Unpair ends only its call
                 return await self.app(scope, receive, send)
-            if scope["path"] == "/voice/phone":
+            if self.phone_waiting and (waits := self.phone_waiting(connection.headers.get("authorization"))):
+                return await self._waiting(scope, receive, send, waits)
+            if scope["path"] == "/voice/phone" or _on_door(scope):
+                # Through the door only a phone's own key opens its routes: never the browser pairing cookie, which
+                # Remote.guard would honour, and which was made for a private network.
                 return await self._refuse(scope, receive, send)
         if scope["path"] in _NODE_PATHS:
             on_tls = bool(self.remote and self.remote.on_tls_listener(scope))

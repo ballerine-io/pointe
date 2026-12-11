@@ -13,6 +13,7 @@ struct CallView: View {
     private let shell: CallShell?
     @State private var call: Call
     @State private var status: API.Status?
+    @State private var linkDecided: Set<String> = []  // allowed or denied here: not asked again while the status catches up
     @State private var outbox = Outbox()  // typed lines on their way to the Mac
     @State private var reach = Reach.ok
     /// Why the phone can't get through to its Mac, from the last status poll; nil while it answers (ConnectionProblem).
@@ -1059,6 +1060,7 @@ struct CallView: View {
 
     private var subtitle: String {
         if reach == .unreadable { return ConnectCopy.unreadable }
+        if reach == .waiting { return ProblemCopy.allowOnTheMac }
         if Surface.isMac, reach != .ok { return reach == .rejected ? MacCopy.keyRefused : MacCopy.daemonDown }
         if reach == .rejected { return ProblemCopy.pairAgainHow }
         if reach == .unreachable { return "Is Twingate, Tailscale or the same Wi-Fi on for this phone?" }
@@ -1898,6 +1900,18 @@ struct CallView: View {
                presenting: disclosures.pending(status)) { d in
             Button(PeopleCopy.ok) { disclosureOK(d) }.accessibilityIdentifier("disclosureOK")
         } message: { d in Text(PeopleCopy.disclosure(d, owner: MachineView(status).info(d.machine)?.owner)) }
+        .modifier(LinkAllowAlert(asking: linkAsking) { decideLink($0, $1) })
+    }
+
+    /// The first phone or machine that paired through the relay and waits for Allow: the Mac app asks (Door.swift).
+    private var linkAsking: API.LinkWaiting? {
+        guard Surface.isMac, demo == nil else { return nil }
+        return status?.link_waiting?.first { !linkDecided.contains($0.kind + ":" + $0.id) }
+    }
+
+    private func decideLink(_ allow: Bool, _ w: API.LinkWaiting) {
+        linkDecided.insert(w.kind + ":" + w.id)
+        Task { try? await call.api.decideLink(allow: allow, w); await refreshStatus() }
     }
 
 
@@ -2281,6 +2295,9 @@ struct CallView: View {
                 #endif
                 reach = .ok
                 trouble = link.problem(version: fresh)
+            } catch API.Failure.waiting(let words) {
+                reach = .waiting  // paired through the relay: the Mac answers and asks its owner first
+                trouble = ConnectionProblem(cause: .waitingForAllow(words), host: link.host, port: link.pairing?.port ?? 0)
             } catch API.Failure.status(let code, _) where code == 401 || code == 403 {
                 reach = .rejected  // the Mac answers, and refuses this phone's key: not the same as the Mac being away
                 trouble = link.problem(status: code)

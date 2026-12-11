@@ -16,7 +16,7 @@ import json
 
 import aiohttp
 
-from .agent import AgentError, AgentHarness, Reply, _final_text
+from .agent import AgentError, AgentHarness, Reply, _final_text, dial_url
 
 HISTORY_TURNS = 20
 HISTORY_CHARS = 60_000
@@ -43,7 +43,7 @@ class OpenAIChat(AgentHarness):
     def base(agent) -> str:
         from urllib.parse import urlparse
 
-        url = agent.url.rstrip("/")
+        url = dial_url(agent.url).rstrip("/")
         return url + "/v1" if urlparse(url).path in ("", "/") else url
 
     async def models(self, agent, secret: str) -> list[str]:

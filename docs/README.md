@@ -19,6 +19,8 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
 
 - [Connect your phone](phone.md): which route to use, pairing, the phone's browser, and troubleshooting.
 - [Lid closed, and a Mac at home](lid-and-home.md): what sleep does to the phone's call, and a voice that stays up.
+- [The Pointe relay](relay.md) (experimental): reach your computer from any network through one small server you run, and what that
+  server can and cannot see.
 - Step by step: [Wi-Fi](phone/wifi.md), [Tailscale](phone/tailscale.md), [Twingate](phone/twingate.md),
   [Cloudflare Tunnel with Access](phone/cloudflare.md).
 - [The iPhone app](iphone-app.md): the App Store, TestFlight or a build from source, alerts and the Apple Watch.
@@ -38,6 +40,7 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
   Agents).
 - [Machines and people](multi-machine.md): sessions on your other Macs and Linux machines in the same call, and a
   machine several people share, each from their own voice.
+- [Agents in a cluster](fleets.md) (experimental): one connector pod that dials out to your hub and reaches only the agents you list.
 - [Cloud sessions](cloud-sessions.md): what Pointe can and cannot reach in vendor-hosted sessions.
 
 ## Features

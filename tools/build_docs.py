@@ -46,9 +46,9 @@ NAV = [
     ("Overview", ["README.md", "comparison.md", "limits.md"]),
     ("Getting started", ["getting-started.md", "install.md", "mac-app.md", "linux.md", "keep-running.md"]),
     ("Connect your phone", ["phone.md", "phone/wifi.md", "phone/tailscale.md", "phone/twingate.md", "phone/cloudflare.md",
-                            "iphone-app.md", "lid-and-home.md"]),
+                            "iphone-app.md", "lid-and-home.md", "relay.md"]),
     ("Models and setups", ["models.md", "setups.md", "benchmarks.md"]),
-    ("Architecture", ["architecture.md", "how-it-works.md", "harnesses.md", "multi-machine.md", "cloud-sessions.md"]),
+    ("Architecture", ["architecture.md", "how-it-works.md", "harnesses.md", "multi-machine.md", "fleets.md", "cloud-sessions.md"]),
     ("Features", FEATURES),
     ("Contributing", ["/CONTRIBUTING.md", "releasing.md", "/SECURITY.md", "security/bypasses.md"]),
 ]

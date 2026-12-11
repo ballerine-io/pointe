@@ -255,6 +255,9 @@ class Node:
         self.vendors: list[str] = []
         self.rtt_ms: int | None = None
         self.link_error = ""
+        self.route_kind: str | None = None  # the route the link is up on now
+        self._no_answer = False  # the last route tried did not answer: the next one is tried
+        self.waiting = False  # the hub said this machine waits for Allow (it paired through the door)
         self.poll = POLL_SECS
         self.holding_wait = nodelink.HOLDING_WAIT_SECS
         self.grace = GRACE_SECS
@@ -446,6 +449,7 @@ class Node:
         hub = (paired[0]["hub"] if paired else {}).get("name")
         return {"node": True, "hub": hub, "link": "up" if self.linked and self.linked.is_set() else "down",
                 "link_error": self.link_error, "connected": bool(self.linked and self.linked.is_set() and self.call_up),
+                "route": self.route_kind,  # "direct", or a door's ("relay") while the hub is reached through it
                 "approvals_terminal": self.approvals_terminal, "rtt_ms": self.rtt_ms, "vendors": self.vendors,
                 "remote_taps": _config(self.state).get("remote_taps") or "trusted",
                 "key_fp": nodelink.fingerprint(paired[1]) if paired else None,
@@ -523,25 +527,36 @@ class Node:
                 self.link_error = "not paired"
                 self.finished.set()
                 return
-            try:
-                welcomed = await self._link_once(*paired)
-            except Exception as e:  # a bug in one frame's handling drops this link, never the node's link for good
-                logger.exception("link: dropped on an unexpected error")
-                self.link_error, welcomed = f"the link dropped on an unexpected error ({type(e).__name__}); reconnecting", False
+            welcomed = False
+            for route in hub_routes(paired[0]):  # the direct route first, then the door's; a refusal ends the round
+                self._no_answer = False
+                try:
+                    welcomed = await self._link_once(*paired, route)
+                except Exception as e:  # a bug in one frame's handling drops this link, never the node's link for good
+                    logger.exception("link: dropped on an unexpected error")
+                    self.link_error, welcomed = f"the link dropped on an unexpected error ({type(e).__name__}); reconnecting", False
+                if welcomed or not self._no_answer or self.finished.is_set():
+                    break
             if self.finished.is_set():
                 return
             attempt = 0 if welcomed else attempt + 1
-            await asyncio.sleep(self.backoff(attempt))
+            # Waiting for Allow is the owner's next tap, not a fault: asked again every 2 s, not backed off to 30.
+            await asyncio.sleep(2.0 if self.waiting else self.backoff(attempt))
+            self.waiting = False
 
-    async def _link_once(self, config: dict, key: str) -> bool:
-        """One connection: True if the hub welcomed it."""
+    async def _link_once(self, config: dict, key: str, route: dict | None = None) -> bool:
+        """One connection over `route` (hub_routes; the hub's own address when None): True if the hub welcomed it.
+        `_no_answer` is set when nothing answered there, so the next route is tried."""
         hub = config["hub"]
-        url = f"wss://{_netloc(hub['host'], int(hub.get('port') or 7443))}{nodelink.PATH}"
+        route = route or hub_routes(config)[0]
+        url = f"wss://{_netloc(route['host'], route['port'])}{nodelink.PATH}"
         welcomed = False
+        several = len(hub_routes(config)) > 1
         try:
-            # aiohttp checks the DER SHA-256 right after the TLS handshake, before the HTTP upgrade is written
-            async with aiohttp.ClientSession() as http, http.ws_connect(
-                    url, ssl=aiohttp.Fingerprint(bytes.fromhex(hub["fp"])), max_msg_size=nodelink.MAX_FRAME_BYTES,
+            # aiohttp checks the DER SHA-256 right after the TLS handshake, before the HTTP upgrade is written. With a
+            # door's route after it, the direct one gets 3 s to answer, as the apps give each route.
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None, sock_connect=3 if several else None)) as http, http.ws_connect(
+                    url, ssl=aiohttp.Fingerprint(bytes.fromhex(route["fp"])), max_msg_size=nodelink.MAX_FRAME_BYTES,
                     autoping=True, timeout=aiohttp.ClientWSTimeout(ws_close=5)) as ws:
                 challenge = await self._receive(ws, 10)
                 if not challenge or challenge["t"] != "challenge":
@@ -570,7 +585,7 @@ class Node:
                     await ws.close(code=nodelink.CLOSE_TOO_OLD)
                     return False
                 self.protocol, self.features = welcome["protocol"], nodelink.shared(welcome.get("features"))
-                welcomed = True
+                welcomed, self.route_kind = True, route["kind"]
                 self._hub_named(config, challenge["hub"].get("name"))
                 await self._welcomed(ws, welcome)
                 watchdog = asyncio.create_task(self._watchdog(ws))
@@ -589,8 +604,10 @@ class Node:
             self.link_error = ("the hub's certificate is not the one paired. If the hub re-paired or rotated its "
                                "certificate (pointe pair rotate), pair again: pointe node leave, then a new invite")
         except (aiohttp.ClientError, OSError, asyncio.TimeoutError, ValueError) as e:
-            self.link_error = f"cannot reach {hub.get('name')} at {hub['host']}: {_unreachable(e)}"
+            self.link_error = f"cannot reach {hub.get('name')} at {route['host']}: {_unreachable(e)}"
+            self._no_answer = not welcomed and isinstance(e, (OSError, asyncio.TimeoutError, aiohttp.ServerTimeoutError))
         finally:
+            self.route_kind = None
             self._unlinked()
         if self.link_error:
             logger.info(f"link: {self.link_error}")
@@ -624,6 +641,12 @@ class Node:
             self.finished.set()
         elif code == nodelink.CLOSE_BAD_HELLO:
             self.link_error = "the hub did not get this machine's hello in time; it reconnects"
+        elif code == nodelink.CLOSE_WAITING:
+            paired = pairing(self.state)
+            words = f" if it shows the words {nodelink.words(paired[1])}" if paired else ""
+            self.link_error = (f"waiting for Allow on {hub}: allow this machine there (pointe link allow, the page, or "
+                               f"the Mac app){words}")
+            self.waiting = True
         elif code == nodelink.CLOSE_ALREADY_CONNECTED:
             self.link_error = "already connected: another process with this machine's key is linked to the hub"
         elif code == nodelink.CLOSE_TOO_OLD:
@@ -1099,6 +1122,20 @@ def recheck(config: dict, held, frame: dict) -> str | None:
             return "unreadable"
         return None
     return "unknown"
+
+
+def hub_routes(config: dict) -> list[dict]:
+    """How this node reaches its hub, in the order tried: the hub's own address, then the routes through its door
+    (node.json's top-level `routes`, from the invite), each pinned by its own fingerprint. A route that is not one
+    Pointe makes is left out."""
+    hub = config["hub"]
+    direct = {"kind": "direct", "host": hub["host"], "port": int(hub.get("port") or 7443), "fp": hub["fp"]}
+    doors = config.get("routes")
+    try:
+        doors = nodelink.decode_routes(nodelink.encode_routes(doors), nodelink.DIRECT_KINDS + nodelink.ROUTE_KINDS) if doors else []
+    except (ValueError, TypeError):
+        doors = []
+    return [direct, *doors]
 
 
 def _netloc(host: str, port: int) -> str:

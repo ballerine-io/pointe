@@ -1096,7 +1096,7 @@ def _invite(hub: FakeHub, code: str = "K7PQ-2MXD", fp: str | None = None) -> str
 def test_join_reads_the_invite_with_the_one_parser_the_hub_writes_for():
     assert not hasattr(node_cli, "parse_invite")  # one parser: nodelink's, beside the line's format
     got = nodelink.parse_invite("pointe://hub?v=1&host=studio.ts.net&port=7443&fp=" + "AB" * 32 + "&code=K7PQ-2MXD")
-    assert got == {"host": "studio.ts.net", "port": 7443, "fp": "ab" * 32, "code": "K7PQ-2MXD"}  # a pasted fp in caps pins
+    assert got == {"host": "studio.ts.net", "port": 7443, "fp": "ab" * 32, "code": "K7PQ-2MXD", "routes": []}  # a pasted fp in caps pins
     for bad in ("https://x", "pointe://pair?v=1&host=a&port=1&fp=ab&code=x", "pointe://hub?v=1&host=a&port=x&fp=ab&code=c"):
         with pytest.raises(ValueError):
             nodelink.parse_invite(bad)

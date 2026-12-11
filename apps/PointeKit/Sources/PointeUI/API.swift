@@ -93,6 +93,10 @@ struct API {
         var machines: [Machine]?    // every machine with sessions on this voice, this Mac included; nil from a Mac without them
         /// Every way to reach this machine, for a client that holds several (an older machine sends none).
         @Tolerant var routes: [Pairing.Route]? = nil
+        /// The routes through this machine's relay, each with its door's certificate (door.py); nil from an older Mac.
+        @Tolerant var doors: [Pairing.Route]? = nil
+        /// Phones and machines that paired through the relay and wait for Allow (the Mac app asks; Door.swift).
+        @Tolerant var link_waiting: [LinkWaiting]? = nil
         var invite: Invite?         // the one-time code to pair another machine, while one is outstanding
         var invite_ended: String?   // why the last invite ended early: wrong codes, and the addresses they came from
         var starting: [NewSession.Starting]?    // sessions Pointe is starting, or that just failed to; nil from an older Mac
@@ -669,7 +673,9 @@ struct API {
         let spawn: Bool?
     }
 
-    enum Failure: Error { case status(Int, String) }
+    /// `waiting`: the Mac refused this device's key because it paired through the relay and is not allowed yet; the
+    /// words the Mac shows beside it (door.py).
+    enum Failure: Error { case status(Int, String), waiting(String) }
 
     /// This phone's name for the Mac's list, percent-encoded: a header is ASCII, and a name is often "Mira’s iPhone".
     static func header(for name: String) -> String {
@@ -698,8 +704,9 @@ struct API {
         let (data, response) = try await send(r)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {
-            let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
-            throw Failure.status(code, detail ?? "HTTP \(code)")
+            let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if code == 403, body?["waiting"] as? Bool == true { throw Failure.waiting(String((body?["words"] as? String ?? "").prefix(80))) }
+            throw Failure.status(code, body?["detail"] as? String ?? "HTTP \(code)")
         }
         return data
     }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|since|watch|memory|log|context|pair|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|service|update|uninstall [args]
+# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|since|watch|memory|log|context|pair|add|fleet|link|relay|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|restart|stop|serve|service|update|uninstall [args]
 unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
 set -euo pipefail
 export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
@@ -35,6 +35,10 @@ usage() {
     uninstall) echo "pointe uninstall: remove Pointe, asking about your keys and settings first." ;;
     update)    echo "pointe update [--yes] [--during-call]: the standalone install: the newest release, checked against its SHA-256, and its Claude Code plugin with it. A plugin added from GitHub updates through Claude Code." ;;
     hub)       echo "pointe hub invite [--name NAME] | nodes | revoke NAME: the machines that join this one." ;;
+    add)       echo "pointe add phone | computer [--name NAME] | fleet NAME --target NAME=HOST:PORT ...: one QR with every route for the Pointe app, one line to paste on another computer that installs Pointe, joins and keeps running, or one Kubernetes manifest for a cluster of agents. Experimental: not yet tested on real networks; feedback welcome." ;;
+    fleet)     echo "pointe fleet list | rotate NAME | remove NAME: agent fleets in a cluster, reached through their connector (pointe add fleet). Experimental: not yet tested on real networks; feedback welcome." ;;
+    link)      echo "pointe link on --relay '<line>' [--host ADDRESS] | off | status | allow [N] | deny [N]: reach this computer from any network through a relay you run; a device that pairs through it waits for Allow here. Experimental: not yet tested on real networks; feedback welcome." ;;
+    relay)     echo "pointe relay serve [--port 443] [--state DIR] | line [--host ADDRESS] | health: run a Pointe relay on a server with a public address (docs/relay.md); line prints what pointe link on --relay takes. Experimental: not yet tested on real networks; feedback welcome." ;;
     machine)   echo "pointe machine add '<line>' [--name NAME] | list | remove NAME: the machines in your voice; add takes the line a machine's owner gave you." ;;
     machines)  echo "pointe machines: the machines in your voice, and whose each one is. pointe machines link <name>: a one-time line that links another machine of your own to this one (pointe machine add '<line>' there)." ;;
     agent)     echo "pointe agent add <openclaw|hermes|a2a|openai> <url> [--name NAME] [--agent ID] | agent remove NAME: talk to agents built on agent frameworks (Settings, Agents)." ;;
@@ -121,9 +125,17 @@ if isinstance(s, dict) and isinstance(s.get("version"), str) and isinstance(s.ge
            "$BIN/voice-daemon" stop >/dev/null; exec "$BIN/voice-daemon" ensure ;;
   uninstall) exec "$PY" -I "$BIN/../pointe/uninstall.py" "$@" ;;  # standard library only: runs whatever state uv is in
   pair)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/pair.py "$@" ;;
-  node)    ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # this machine as a node: no Pipecat, no keys
+  node)    [ "${1:-}" = run ] && exec "$BIN/voice-node" run  # the node in the foreground: what the node service runs
+           ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # this machine as a node: no Pipecat, no keys
            exec env UV_PROJECT_ENVIRONMENT="$STATE/node-env" uv run -q --locked --only-group node --project "$ROOT" python "$ROOT/pointe/node_cli.py" "$@" ;;
   hub)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/hub_nodes.py "$@" ;;  # machines: invite, nodes, revoke
+  add|fleet) # a phone, a computer or a fleet; a manifest is written where the command was run, not in Pointe's folder
+           CALLER="$PWD"; [ "$cmd" = fleet ] && set -- fleets "$@"
+           cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." \
+             && exec env POINTE_CALLER_DIR="$CALLER" uv run --no-sync --project "$BIN/.." python -I pointe/add_cli.py "$@" ;;
+  link)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/link_cli.py "$@" ;;  # a relay: on, off, status, allow, deny
+  relay)   ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # the relay itself: Python and cryptography only
+           exec env UV_PROJECT_ENVIRONMENT="$STATE/relay-env" uv run -q --locked --only-group relay --project "$ROOT" python -I "$ROOT/pointe/relay_server.py" "$@" ;;
   machine) cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/machines.py "$@" ;;  # a machine somebody invited you to: add, list, remove
   machines) if [ "${1:-}" = "link" ]; then shift; exec "$0" people invite "$@" --mine; fi; exec "$0" machine list ;;
   agent)   cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/agents.py "$@" ;;  # agent frameworks: add, list, remove

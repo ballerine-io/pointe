@@ -108,7 +108,10 @@ def test_the_daemons_status_lists_this_machines_routes(d):
     """The status's `routes` (shown to the phone and the page on the machine) come from this state's remote.json."""
     (d.STATE_DIR / "remote.json").write_text(json.dumps({"host": "mac.ts.net", "listen": ["100.64.0.1"], "kind": "tailscale"}))
     try:
-        assert d._routes() == [{"kind": "tailscale", "host": "mac.ts.net", "port": d.remote.TLS_PORT}]
+        [route] = d._routes()
+        # `fp` is there once the listener has a certificate (tests/test_door.py checks it is that certificate's)
+        assert {k: v for k, v in route.items() if k != "fp"} == {"kind": "tailscale", "host": "mac.ts.net",
+                                                                "port": d.remote.TLS_PORT}
     finally:
         (d.STATE_DIR / "remote.json").unlink()
     assert d._routes() == []

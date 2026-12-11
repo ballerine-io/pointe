@@ -1069,6 +1069,38 @@ saves the address and a Home Screen app does not share Safari's cookies: that ke
 tabs and screenshots, and opens the page to anyone who can also reach the listener, until `pointe pair rotate` or Unpair all. `pointe pair off` (and `bin/voice-remote off`) leaves the connector and its tokens in place. And `bin/voice-connector` pulls
 `twingate/connector:1`, a moving tag. Call audio over this path is one TCP connection.
 
+### Through a relay (`pointe link`)
+
+A hub with no public address can use a Pointe relay its owner runs (docs/relay.md). The hub dials out to the relay;
+devices dial the relay; the relay joins the two TCP streams and never ends the devices' TLS, which runs to a second
+listener on the hub's loopback (`door.py`, port 7442): its own certificate, named `pointe` and nothing else, TLS 1.3
+only, and 404 for everything but the phone's routes (its own key only: never the browser pairing cookie), the machine
+link and the two pairing requests; the machine link names nothing before a key is proven. Codes pin that
+certificate on the relay's route, so a relay that ends TLS is refused before a byte is sent (tests/test_door_proof.py).
+A phone or machine that pairs through it gets a key that opens nothing until the owner allows it on the hub, after
+comparing four words derived from the key's hash on both screens; Allow and Deny answer only on the hub itself, and a
+key not allowed in ten minutes is deleted. The relay sees addresses, times and sizes, never content; it can drop
+traffic, not read, change, pair or approve. Its admission secret decides who may register a hub, and a hub's channel
+belongs to its Ed25519 key. Limits: anyone with the relay's line can use the relay's bandwidth for a hub of their own;
+a relay can always deny service, and a hub trusts the client addresses its relay names (on the hub's authenticated
+link) for its per-address limits, with one wrong-code allowance shared by every relay client and at most 10 of a
+code's wrong guesses counted from the relay, so that a flood through the relay can delay pairing through it and
+never cancel a code; behind a network that re-signs TLS the relay's route fails, by design.
+
+### Agents in a cluster (`pointe add fleet`)
+
+A connector pod in a cluster dials out to the hub (docs/fleets.md, `agent_fleet.py`, `connector.py`): it enrols with the
+fleet's reusable token (kept on the hub as its SHA-256 only), gets a key of its own (the node's HMAC handshake proves
+it), and carries the hub's connections only to the targets its own ConfigMap lists, whatever the hub asks. Its manifest
+has no service account token, no root, a read-only root filesystem, no capabilities and nothing listening, and a
+NetworkPolicy with no ingress. On the hub each target is a loopback port that answers only the daemon's own process.
+Limits: a stolen token can enrol a connector and answer as an agent, and the hub would send it that agent's token (at
+most 4 instances, a notice for each, the linked instance enrolled first is used, `pointe fleet rotate`, which
+revokes every instance; by default this holds only while the real pod lives, since a replaced pod enrols after the
+thief's instance; with `--allow-each-instance` each new instance waits for Allow on the hub and carries no agent
+traffic until then, which closes it); the
+connector sees agent traffic in the clear inside the cluster; the NetworkPolicy limits ports, not addresses.
+
 ### The iPhone app
 
 - **Pairing.** `pointe pair tailscale|wifi|host <name>` makes a TLS certificate for that one name, and a QR code with its

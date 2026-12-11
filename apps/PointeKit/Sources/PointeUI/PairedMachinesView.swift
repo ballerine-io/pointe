@@ -50,6 +50,7 @@ final class MachinesWatch {
                     do { return (p, .success(try await API.standalone(DaemonLink(p)).status()), (nil, nil)) }
                     catch {
                         if case API.Failure.status = error { return (p, .failure(error), (nil, nil)) }  // it answered, and refused
+                        if case API.Failure.waiting = error { return (p, .failure(error), (nil, nil)) }  // it answered: waits for Allow
                         return (p, .failure(error), await Self.answering(p))
                     }
                 }
@@ -62,7 +63,8 @@ final class MachinesWatch {
                     reach[p.storeKey] = .answering(sessions: status.sessions.count, need: here?.need ?? 0)
                     trace.kept += 1
                     flow.learned(p, id: here?.machine_id, name: here?.name)
-                    if let routes = status.routes, !routes.isEmpty { flow.learned(p, routes: routes) }
+                    let routes = (status.routes ?? []) + (status.doors ?? [])  // a relay's last: tried after the direct ones
+                    if !routes.isEmpty { flow.learned(p, routes: routes) }
                     if p.storeKey != current {  // the current machine's alerts come from the call's own poll
                         await AlertCenter.shared.sync(status.attention, api: nil, machines: MachineView(status), from: p)
                     }
@@ -75,6 +77,7 @@ final class MachinesWatch {
                     }
                     let link = DaemonLink(p)
                     let problem: ConnectionProblem? = if case API.Failure.status(let code, _) = error { link.problem(status: code) }
+                        else if case API.Failure.waiting(let words) = error { ConnectionProblem(cause: .waitingForAllow(words), host: p.host, port: p.port) }
                         else { link.problem(error, pinRefused: false) }
                     let since = downSince[p.storeKey] ?? Date()
                     downSince[p.storeKey] = since

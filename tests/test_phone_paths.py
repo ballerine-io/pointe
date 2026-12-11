@@ -17,8 +17,9 @@ SOURCES = [ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI", ROOT / "apps" /
 # to the front: only the Mac app calls them; the phone's stage only says where to add the key.
 # "Tell me when it's done" (Handoffs.swift): the menu's list of watches and its Stop watching are a screen's, and the phone
 # is not a screen for them (api/handoffs.py answers only on loopback); the phone shows /voice/status `armed`, a count.
+# Allow for what paired through the relay (door.py): on the Mac only.
 MAC_ONLY = {"/voice/phone/invite", "/voice/phone/routes", "/voice/phone/unpair", "/voice/key", "/voice/recheck",
-            "/voice/handoffs", "/voice/handoffs/cancel"}
+            "/voice/handoffs", "/voice/handoffs/cancel", "/voice/link/allow", "/voice/link/deny"}
 
 
 def app_paths() -> set[str]:

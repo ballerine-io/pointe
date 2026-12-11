@@ -28,6 +28,7 @@ from typing import Awaitable, Callable
 from loguru import logger
 
 import hub_nodes
+import nodelink
 import pair
 
 PHONE_INVITE_SECS = 300
@@ -101,10 +102,12 @@ class Phones:
             return None
         offered = authorization[7:]
         digest = hashlib.sha256(offered.encode()).digest()
-        found = None
+        found, waiting = None, False
         for p in self.paired:
             if hmac.compare_digest(digest, bytes.fromhex(p["hash"])) and found is None:
-                found = p["id"]
+                found, waiting = p["id"], bool(p.get("waiting"))
+        if waiting:  # paired through the door, not allowed yet: opens nothing (waiting_for says so)
+            return None
         legacy = self._legacy_key()
         if legacy is not None and hmac.compare_digest(offered.encode(), legacy.encode()) and found is None:
             found = LEGACY
@@ -116,15 +119,55 @@ class Phones:
                 self._save()
         return found
 
-    def mint(self, name: str, device_id: str, address: str) -> str:
-        """A new phone's key, returned once. Pairing the same phone again (its id) replaces its entry and old key."""
+    def waiting_for(self, authorization: str | None) -> dict | None:
+        """The phone this key belongs to, when it paired through the door and waits for Allow: {id, name, words}."""
+        self.refresh()
+        if not authorization or not authorization.startswith("Bearer ") or not authorization[7:].strip():
+            return None
+        digest = hashlib.sha256(authorization[7:].encode()).digest()
+        found = None
+        for p in self.paired:
+            if hmac.compare_digest(digest, bytes.fromhex(p["hash"])) and found is None and p.get("waiting"):
+                found = {"id": p["id"], "name": p.get("name") or "iPhone", "words": nodelink.words_of(p["hash"])}
+        return found
+
+    def waiting(self) -> list[dict]:
+        """Phones that paired through the door and wait for Allow, for the page, the Mac app and `pointe link`."""
+        self.refresh()
+        return [{"kind": "phone", "id": p["id"], "name": p.get("name") or "iPhone", "what": "phone",
+                 "words": nodelink.words_of(p["hash"]), "since": p["waiting"]} for p in self.paired if p.get("waiting")]
+
+    def allow(self, phone_id: str) -> bool:
+        """The owner allowed it: its key opens the phone's routes from now on."""
+        self.refresh()
+        for p in self.paired:
+            if p["id"] == phone_id and p.get("waiting"):
+                del p["waiting"]
+                self._save()
+                return True
+        return False
+
+    def expire(self) -> list[str]:
+        """Keys that waited longer than nodelink.WAIT_SECS for Allow are deleted: the names of their phones."""
+        self.refresh()
+        now = self._clock()
+        gone = [p for p in self.paired if p.get("waiting") and now - p["waiting"] > nodelink.WAIT_SECS]
+        if gone:
+            self.paired = [p for p in self.paired if p not in gone]
+            self._save()
+        return [p.get("name") or "iPhone" for p in gone]
+
+    def mint(self, name: str, device_id: str, address: str, door: bool = False) -> str:
+        """A new phone's key, returned once. Pairing the same phone again (its id) replaces its entry and old key.
+        `door`: it paired through the door, so the key waits for Allow before it opens anything."""
         self.refresh()
         for p in [p for p in self.paired if device_id and p.get("device") == device_id]:
             self.seen.pop(p["id"], None)
         self.paired = [p for p in self.paired if not (device_id and p.get("device") == device_id)]
         key = secrets.token_urlsafe(32)
         self.paired.append({"id": secrets.token_hex(6), "name": name, "device": device_id, "paired_at": self._clock(),
-                            "address": address, "hash": hashlib.sha256(key.encode()).hexdigest()})
+                            "address": address, "hash": hashlib.sha256(key.encode()).hexdigest(),
+                            **({"waiting": self._clock()} if door else {})})
         self._save()
         return key
 
@@ -181,12 +224,13 @@ class Phones:
         self.refresh()
         now = self._clock()
 
-        def entry(phone_id: str, name: str, paired_at, legacy: bool) -> dict:
+        def entry(phone_id: str, name: str, paired_at, legacy: bool, waiting: bool = False) -> dict:
             seen = self.seen.get(phone_id)
             return {"id": phone_id, "name": name, "paired_at": paired_at, "last_seen": seen, "legacy": legacy,
-                    "online": bool(seen and now - seen < ONLINE_SECS)}
+                    "online": bool(seen and now - seen < ONLINE_SECS), **({"waiting": True} if waiting else {})}
 
-        out = [entry(p["id"], p.get("name") or "iPhone", p.get("paired_at"), False) for p in self.paired]
+        out = [entry(p["id"], p.get("name") or "iPhone", p.get("paired_at"), False, bool(p.get("waiting")))
+               for p in self.paired]
         # A key `pointe pair` made for a QR that no phone has used is not a paired phone; one from before per-phone keys is.
         if self._legacy_key() is not None and (LEGACY in self.seen or not (self.state_dir / pair.UNUSED).exists()):
             out.append(entry(LEGACY, self.legacy_name or "Paired phone", None, True))
@@ -202,24 +246,46 @@ class PhoneLink:
         self.state_dir, self.phones, self.machine_id = state_dir, phones, machine_id
         self.invites = hub_nodes.Invites(monotonic, secs=PHONE_INVITE_SECS)
 
-    def redeem(self, body, address: str) -> tuple[int, dict | str]:
-        """POST /voice/phone/pair: (status, the phone key and this Mac's name, or why not)."""
+    def take_terminal_code(self) -> None:
+        """`pointe add phone` made a code in a terminal and left its SHA-256 here (add_cli.CODE_FILE): it becomes the
+        invite, once; one already ended is dropped."""
+        path = self.state_dir / "phone-code.json"
+        try:
+            text = path.read_text()
+        except OSError:
+            return
+        path.unlink(missing_ok=True)  # read once, whatever it holds
+        try:
+            got = json.loads(text)
+        except ValueError:
+            return
+        try:
+            digest, left = bytes.fromhex(str(got["hash"])), float(got["until"]) - time.time()
+        except (KeyError, TypeError, ValueError):
+            return
+        if len(digest) == 32 and 0 < left <= PHONE_INVITE_SECS:
+            self.invites.adopt(digest, left)
+
+    def redeem(self, body, address: str, door: bool = False) -> tuple[int, dict | str]:
+        """POST /voice/phone/pair: (status, the phone key and this Mac's name, or why not). `door`: it came through the
+        door (door.py), so the key waits for Allow, and the answer carries the words both screens show."""
         invites = self.invites
         if not invites.outstanding:
             return 403, hub_nodes.NO_SUCH_INVITE
         body = body if isinstance(body, dict) else {}
-        refused = invites.check(body.get("code", ""), address)  # the rate limit, then the code (hub_nodes.Invites)
+        refused = invites.check(body.get("code", ""), address, hub_nodes.DOOR if door else None)  # rate, then the code
         if refused:
             if invites.worth_logging(refused, address):
                 logger.warning(f"phone pairing from {address}: {refused[1]}")
             return refused if refused[0] == 429 else (403, hub_nodes.NO_SUCH_INVITE)
         invites.cancel()
         name = _clean(body.get("device"), MAX_DEVICE_CHARS) or "iPhone"
-        key = self.phones.mint(name, _clean(body.get("id"), 80), address)
-        invites.paired = {"name": name, "address": address, "at": time.time()}
-        logger.info(f"phone paired: {name} from {address}")
+        key = self.phones.mint(name, _clean(body.get("id"), 80), address, door=door)
+        invites.paired = {"name": name, "address": address, "at": time.time(), **({"waiting": True} if door else {})}
+        logger.info(f"phone paired: {name} from {address}" + (" through the door: it waits for Allow" if door else ""))
         here = hub_nodes._here(self.state_dir)
-        return 200, {"key": key, "mac": here, "name": here, **({"id": got} if (got := self.machine_id()) else {})}
+        waits = {"waiting": True, "words": nodelink.words(key)} if door else {}
+        return 200, {"key": key, "mac": here, "name": here, **({"id": got} if (got := self.machine_id()) else {}), **waits}
 
 
 def _svg(link: str) -> str:
@@ -240,6 +306,7 @@ def install(app, link: PhoneLink, page_key: str, listener,
 
     import phone_check
     from guards import LOCAL_COOKIE
+    from door import client_of, on_door
     from remote import TLS_PORT, Remote
 
     refused = PlainTextResponse("forbidden", status_code=403)
@@ -261,12 +328,15 @@ def install(app, link: PhoneLink, page_key: str, listener,
 
     @app.post("/voice/phone/pair")
     async def phone_pair(request: Request):
+        link.take_terminal_code()
         if not link.invites.outstanding:  # answered before a byte of the body is read
             return PlainTextResponse(link.redeem({}, "")[1], status_code=403)
         body = await hub_nodes.pairing_body(request)
         if body is None:
             return PlainTextResponse("too large", status_code=413)
-        status, answer = link.redeem(body, request.client.host if request.client else "")
+        door = on_door(request.scope)
+        address = client_of(request.scope)  # through the relay: the client's own address, as the relay named it
+        status, answer = link.redeem(body, address, door=door)
         return JSONResponse(answer) if status == 200 else PlainTextResponse(answer, status_code=status)
 
     @app.get("/voice/phone/routes")

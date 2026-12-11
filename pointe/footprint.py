@@ -312,6 +312,23 @@ LOGIN_ITEMS_STEP = ("in Pointe, Settings, This Mac, turn off Open at login and K
                     "app; or, after, in System Settings, General, Login Items & Extensions, turn Pointe off")
 
 
+def node_service_items() -> list[Item]:
+    """`pointe node service install` (node_service.py): a systemd user unit on Linux, a launch agent on a Mac. Each is
+    stopped, then its file deleted, in one command: a service left running would start the node again."""
+    items = []
+    unit = home() / ".config" / "systemd" / "user" / "pointe-node.service"
+    if unit.exists():
+        items.append(Item(f"{unit} (the node service: keeps this machine's node running)", command=(
+            "/bin/sh", "-c", 'systemctl --user disable --now pointe-node.service 2>/dev/null; rm -f "$1"; '
+            'systemctl --user daemon-reload 2>/dev/null; ! [ -e "$1" ]', "sh", str(unit)), timeout=30))
+    agent = home() / "Library" / "LaunchAgents" / "io.ballerine.pointe.node.plist"
+    if agent.exists():
+        items.append(Item(f"{agent} (the node's launch agent: keeps this machine's node running)", command=(
+            "/bin/sh", "-c", 'launchctl bootout "$2" 2>/dev/null; rm -f "$1"; ! [ -e "$1" ]', "sh", str(agent),
+            f"gui/{os.getuid()}/io.ballerine.pointe.node"), timeout=30))
+    return items
+
+
 def login_items(apps: list[Path]) -> list[Item]:
     """What the Mac app registers with macOS when you turn it on (Settings, This Mac): Open at login
     (SMAppService.mainApp) and Keep Pointe running (the launch agent io.ballerine.pointe.daemon, SMAppService.agent).
@@ -590,6 +607,7 @@ def plan(keys: bool = True) -> dict[str, list[Item]]:
         own.append(Item(f"{link} (the pointe command)", path=link))
     container, image = connector_items()
     own += container  # before the folder that names it
+    own += node_service_items()  # stopped before the folders it runs from
     if state().is_symlink():  # a dotfiles setup: the link goes; the folder it points to is never deleted from here
         target = Path(os.path.realpath(state()))
         own.append(Item(f"{state()} (a link to {target})", path=state()))

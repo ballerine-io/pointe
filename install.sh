@@ -9,6 +9,8 @@
 #   bash install.sh [--yes]                   the pinned release below
 #   bash install.sh --hub | --node            on Linux: this machine holds the voice (hub), or only its sessions join
 #                                             a hub on another machine (node); asked when not given
+#   bash install.sh --join '<line>'           a node of the hub that printed the line (pointe add computer), joined at
+#                                             once and kept running as a service (Linux or Mac)
 #   bash install.sh --version X.Y.Z           another release, checked against the SHA-256 published with it
 #   bash install.sh --no-claude-plugin        leave Claude Code as it is (by default its Pointe plugin is added when
 #                                             Claude Code is here: /pointe:voice, sessions join by themselves, and
@@ -45,7 +47,7 @@ standalone() {  # the folders an earlier run of this installer finished, newest 
   return 0
 }
 
-YES=""; VERSION=""; URL=""; SHA=""; MODE=install; ROOT=""; ROLE="${POINTE_ROLE:-}"; CLAUDE_PLUGIN=add
+YES=""; VERSION=""; URL=""; SHA=""; MODE=install; ROOT=""; ROLE="${POINTE_ROLE:-}"; CLAUDE_PLUGIN=add; JOIN=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes)   YES=1 ;;
@@ -55,9 +57,10 @@ while [ $# -gt 0 ]; do
     --update)   MODE=update ;;
     --hub)      ROLE=hub ;;
     --node)     ROLE=node ;;
+    --join)     JOIN="${2:?--join needs the line pointe add computer printed}"; ROLE=node; shift ;;
     --no-claude-plugin) CLAUDE_PLUGIN=no ;;
     --activate) MODE=activate; ROOT="${2:?--activate needs a folder}"; shift ;;
-    -h|--help)  sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)  sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *)          die "no option $1 (bash install.sh --help lists them)" ;;
   esac
   shift
@@ -102,7 +105,16 @@ fi
 
 [ "$(id -u)" != 0 ] || die "run it as yourself, not with sudo: everything goes into your home folder"
 for tool in curl tar; do command -v "$tool" >/dev/null 2>&1 || die "$tool is missing"; done
-if [ "$(uname -s)" = Darwin ]; then
+if [ -n "$JOIN" ]; then  # checked before anything changes: a line cut short installs nothing
+  case "$JOIN" in "pointe://hub?"*) ;; *) die "--join takes the line pointe add computer printed (pointe://hub?...)" ;; esac
+  # A computer that holds a voice stays one: joining would turn it into a node and leave its voice unreachable.
+  # Its own files say so: a hub that ever started has page_key; one that answered, first-hello; one with a phone,
+  # remote.json and phones.json. A node has none of them.
+  if ! grep -qsx node "$STATE/role" && { [ -e "$STATE/page_key" ] || [ -e "$STATE/remote.json" ] \
+       || [ -e "$STATE/phones.json" ] || [ -e "$STATE/first-hello" ]; }; then
+    die "this computer runs Pointe with a voice (a hub): --join is for a computer that joins one. Nothing was changed. To make it a node instead: pointe uninstall (keep or remove its keys), then this line again."
+  fi
+elif [ "$(uname -s)" = Darwin ]; then
   ROLE=hub
 elif [ -z "$ROLE" ] && [ "$MODE" = install ]; then  # an update keeps what is there: a node has a node.json
   say "On Linux, Pointe runs one of two ways (docs/linux.md):"
@@ -175,6 +187,7 @@ say "  - unpack    it into $(pretty "$DEST")"
 say "  - install   uv into ~/.local/bin if it is missing (one pinned version, its installer checked against a SHA-256)"
 if [ "$ROLE" = node ]; then
   say "  - skip      the voice packages: a node needs none"
+  [ -z "$JOIN" ] || say "  - join      the hub that printed the line, and keep this node running as a service"
 else
   say "  - install   Pointe's Python packages into $(pretty "$POINTE_HOME")/.venvs/$VERSION (about 180 MB to download, 530 MB on disk)"
 fi
@@ -186,7 +199,11 @@ say "  - add       ~/.local/bin to a new terminal's PATH (uv tool update-shell: 
 if [ -n "$RESTART" ] && [ -n "$YES" ]; then say "  - restart   Pointe on $VERSION, unless a call is live: then it runs on until pointe restart"
 elif [ -n "$RESTART" ]; then say "  - restart   Pointe on $VERSION (a restart ends a call: if one is live, you are asked first)"; fi
 while IFS= read -r dir; do [ -z "$dir" ] || say "  - remove    $(pretty "$dir") (Pointe $(version_in "$dir"))"; done <<<"$OLD"
-say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all but uv and its PATH line, which other tools use."
+if [ -n "$JOIN" ]; then
+  say "Nothing needs sudo. The node starts at login, as a service (pointe node service remove stops that). pointe uninstall removes it all but uv and its PATH line, which other tools use."
+else
+  say "Nothing needs sudo, and nothing starts at login. pointe uninstall removes it all but uv and its PATH line, which other tools use."
+fi
 ask "Go ahead?" || { say "Nothing changed."; exit 1; }
 
 mkdir -p "$POINTE_HOME"
@@ -279,6 +296,13 @@ fi
 
 say ""
 case "$ON_PATH" in *":$HOME/.local/bin:"*) CMD="pointe" ;; *) CMD="~/.local/bin/pointe" ;; esac
+if [ "$ROLE" = node ] && [ -n "$JOIN" ]; then
+  say "Joining the hub..."
+  "$DEST/bin/pointe" node join "$JOIN" --service && exit 0
+  say "Pointe is installed, and this machine did not join: on the hub, pointe add computer for a new line, then here:"
+  say "  $CMD node join '<the line>' --service"
+  exit 1
+fi
 if [ "$ROLE" = node ]; then
   say "Next, on the hub: pointe hub invite. Then here: $CMD node join '<the line it prints>'"
   say "  This machine's sessions then join the hub's voice: /pointe:voice in Claude Code, pointe join opencode or codex."

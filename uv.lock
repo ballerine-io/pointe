@@ -2483,6 +2483,10 @@ local = [
 ]
 
 [package.dev-dependencies]
+connector = [
+    { name = "aiohttp" },
+    { name = "loguru" },
+]
 dev = [
     { name = "httpx" },
     { name = "pytest" },
@@ -2498,6 +2502,9 @@ node = [
     { name = "loguru" },
     { name = "uvicorn" },
     { name = "websockets" },
+]
+relay = [
+    { name = "cryptography" },
 ]
 test-tools = [
     { name = "pytest-testmon" },
@@ -2522,6 +2529,10 @@ requires-dist = [
 provides-extras = ["local"]
 
 [package.metadata.requires-dev]
+connector = [
+    { name = "aiohttp", specifier = ">=3.14.5" },
+    { name = "loguru", specifier = ">=0.7.3" },
+]
 dev = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "pytest", specifier = ">=9.2.0" },
@@ -2536,6 +2547,7 @@ node = [
     { name = "uvicorn", specifier = "==0.54.0" },
     { name = "websockets", specifier = ">=17.4" },
 ]
+relay = [{ name = "cryptography", specifier = ">=50.0.2" }]
 test-tools = [
     { name = "pytest-testmon", specifier = "==2.3.1" },
     { name = "pytest-xdist", specifier = "==3.8.0" },

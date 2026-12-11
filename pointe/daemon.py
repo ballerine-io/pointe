@@ -59,6 +59,9 @@ import matching
 import drive as drives
 import scale
 import remote
+import door
+import agent_fleet as fleet
+import relay_client
 import harnesses
 import relay
 import howto
@@ -11586,7 +11589,11 @@ app.add_middleware(JsonPosts)  # inside the guards: the guards below answer a ca
 REMOTE = remote.Remote(STATE_DIR)
 remote.install(REMOTE, app)  # localhost as before; a paired phone over HTTPS through the private network
 PHONES = phone_pairing.Phones(STATE_DIR)  # each phone's key (hashed), name and last seen (Settings → Phone)
-app.add_middleware(LocalAuth, token=TOKEN, page_key=PAGE_KEY, remote=REMOTE, phone=PHONES.allowed)
+app.add_middleware(LocalAuth, token=TOKEN, page_key=PAGE_KEY, remote=REMOTE, phone=PHONES.allowed,
+                   phone_waiting=PHONES.waiting_for)
+app.add_middleware(door.DoorGuard)  # outside LocalAuth: on the door, only the phone's, a node's and the pairing paths
+DOOR = door.Door(STATE_DIR)  # the listener a relay carries clients to (pointe link on)
+RELAY_LINK = relay_client.RelayLink(STATE_DIR, door.DOOR_PORT, peers=door.PEERS)  # each client's address, for the door
 app.add_middleware(ClientSkew, version=VERSION, elsewhere=remote.Remote.on_tls_listener)  # a script of another version hears why (skew.py)
 app.add_middleware(ClientErrors)  # outermost: an answer the client made impossible is one log line, not a traceback
 
@@ -11646,6 +11653,9 @@ app.router.lifespan_context = _with_housekeeping
 HUB = hub_nodes.Hub(STATE_DIR, REGISTRY)  # the machines paired with this Mac: their links, invites and mirrors
 hub_nodes.install(app, HUB)  # wraps the lifespan just set
 DIALER = machines.install(app, HUB)  # the machines somebody invited this voice to: added, then dialed
+door.install(DOOR, RELAY_LINK, app)  # wraps the lifespan just set: the door and the relay link run inside it
+FLEET = fleet.FleetHub(STATE_DIR, lambda: HUB.nodes.hub_id)  # agent fleets' connectors, and a port per target
+fleet.install(app, FLEET)
 
 
 def _people_event(line: str) -> None:
@@ -12040,6 +12050,7 @@ memory_api.install(app, memory_api.Host(
 
 phone_pairing.install(app, phone_pairing.PhoneLink(STATE_DIR, PHONES, machine_id=lambda: HUB.nodes.hub_id), page_key=PAGE_KEY, listener=REMOTE,
                       on_unpair=_end_phone_call, call_live=lambda: state.call_from_elsewhere)
+door.install_routes(app, DOOR, RELAY_LINK, PHONES, HUB, fleets=FLEET.fleets)  # /voice/link: the door, the relay, and Allow
 
 
 @app.post("/voice/register")
@@ -14027,6 +14038,14 @@ async def _status(request: Request) -> dict:
             **({"phone_listener_problems": list(REMOTE.problems.values())} if REMOTE.problems else {}),
             # Every way to reach this machine, for a paired client to learn (pair.routes_status); never to a page over TLS.
             "routes": _routes() if _shows_invite(request) else [],
+            # Routes through the door (door.py), each with the door's own fingerprint: a separate list, because an app
+            # that pins one certificate for every route would read the door's as a stranger's.
+            "doors": door.routes(STATE_DIR) if _shows_invite(request) else [],
+            "link": _link_status() if _shows_invite(request) else None,
+            # Phones and machines that paired through the door and wait for Allow: the page and the Mac app ask.
+            # This machine's own page and app only: Allow answers nowhere else, so another device would only be asked.
+            "link_waiting": [*PHONES.waiting(), *HUB.waiting(), *FLEET.fleets.waiting()]
+                            if not remote.Remote.on_tls_listener(request.scope) else [],
             "sessions": [{"id": s.id, "name": s.name, "harness": s.harness, "capabilities": _capabilities(s),
                           "working": _working(s), "waiting": bool(s.permission_id),
                           # An agent framework's session: a tap on it opens a direct conversation (direct.py).
@@ -14057,13 +14076,24 @@ async def _status(request: Request) -> dict:
                          for s in REGISTRY.sessions.values()]}
 
 
+def _link_status() -> dict | None:
+    """`pointe link`: the door listener and the relay link, for the page and `pointe link status`. None when off."""
+    if not DOOR.enabled and RELAY_LINK.state == "off":
+        return None
+    return {"door": DOOR.status(), "relay": RELAY_LINK.status()}
+
+
 def _routes() -> list[dict]:
     """Every way to reach this machine (pair.route_list over this state's remote.json), for a paired client to learn."""
     try:
         config = json.loads((STATE_DIR / "remote.json").read_text())
     except (OSError, ValueError):
         return []
-    return [{"kind": r["kind"], "host": r["host"], "port": remote.TLS_PORT} for r in pair.route_list(config)]
+    try:  # each route names the certificate it pins: an app on the relay's route pins the door's, not this one
+        fp = {"fp": pair.fingerprint()}
+    except (OSError, ValueError):
+        fp = {}
+    return [{"kind": r["kind"], "host": r["host"], "port": remote.TLS_PORT, **fp} for r in pair.route_list(config)]
 
 
 def _origin(s: Session) -> str:
@@ -14724,6 +14754,9 @@ async def _follow_pairing() -> None:
         await _end_phone_call(None)
     await HUB.drop_unpaired()
     await PEOPLE.drop_removed()
+    await door.follow(DOOR, RELAY_LINK)  # `pointe link on` or `off` ran
+    for name in [*PHONES.expire(), *await HUB.expire()]:  # paired through the door, never allowed: the key goes
+        logger.info(f"door: {name} was not allowed within {round(nodelink.WAIT_SECS / 60)} minutes: its key is deleted")
 
 
 def _follow_titles() -> None:

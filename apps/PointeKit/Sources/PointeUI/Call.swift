@@ -857,6 +857,7 @@ final class Call {
     /// whatever the socket did: a redial that opened and then met the Mac's 4409 (its dead call, or a moment before it
     /// knows this phone is back) keeps trying, where 1.23 counted the open as a first try and ended the call as busy.
     nonisolated static func refusal(code: Int, http: Int?, reason: String, firstDial: Bool, place: String) -> String? {
+        if code == 4403 { return ProblemCopy.waiting(String(reason.prefix(80))) }  // paired through the relay, not allowed yet: the words
         if code == 4401 || code == 1008 || http == 401 || http == 403 { return ConnectCopy.notPairedHere }
         // The Mac could not start the call (a refused key, a setup it cannot build): a redial would fail the same way.
         if code == Call.failedCode { return ConnectCopy.failed(reason) }

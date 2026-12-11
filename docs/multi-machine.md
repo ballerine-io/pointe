@@ -30,6 +30,23 @@ no keys. It watches its own sessions, types your requests into them and holds th
 
 ### Set it up
 
+**Experimental:** not yet tested on real networks; [feedback welcome](https://github.com/ballerine-io/pointe/issues).
+
+The short way: on the machine with your voice, `pointe add computer` prints one line. Paste it on the other machine:
+
+```
+cd "$(mktemp -d)" && curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh --join 'pointe://hub?v=1&…'
+```
+
+It installs Pointe there (checked against its SHA-256, as always), joins your voice, and keeps the node running as a
+service: a systemd user unit on Linux, a launch agent on a Mac. `pointe add computer` waits until it has joined; if it
+joined through your relay ([The Pointe relay](relay.md)), it shows the four words the other machine printed and asks
+whether to allow it. With Pointe already there: `pointe node join '<line>' --service`. `pointe node service remove`
+takes the service out, and `pointe node leave` does too. On Linux the service starts at login; for it to start at boot
+with nobody logged in, `sudo loginctl enable-linger $USER`.
+
+The steps it takes, one by one:
+
 1. **On the machine with your voice**, make it reachable, as for the phone: `pointe pair tailscale`, `pointe pair wifi`
    or `pointe pair host <name>`. The other machine reaches the same listener the phone does.
 2. **Make a one-time code** there, in any of three places:
