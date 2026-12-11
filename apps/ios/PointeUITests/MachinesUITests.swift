@@ -67,7 +67,7 @@ final class MachinesUITests: XCTestCase {
         shot(app, "machines-switched")
 
         any(app, "machineBar").tap()
-        let studio = any(app, "machineRow-studio.invalid")
+        let studio = app.buttons["machineRow-studio.invalid"]  // the query the removal's wait below asks, seen to match
         XCTAssertTrue(studio.waitForExistence(timeout: 10))
         // swipeLeft is a quick flick, and on a loaded runner the row once took it for a tap: the calls moved back to
         // studio and the list closed. A drag that holds before it lets go is never a tap.
@@ -84,7 +84,7 @@ final class MachinesUITests: XCTestCase {
         confirm.tap()
         // The row was gone in a run that still failed here: on a loaded runner one look at the app's whole tree took
         // 9 s, so a 10 s wait got a single, late answer. The row is a button; the wait gives the looks room.
-        XCTAssertTrue(app.buttons["machineRow-studio.invalid"].waitForNonExistence(timeout: 30), "Remove takes the row off")
+        XCTAssertTrue(studio.waitForNonExistence(timeout: 30), "Remove takes the row off")
         XCTAssertTrue(any(app, "machineRow-kite.invalid").exists, "the other machine stays")
     }
 
