@@ -140,11 +140,15 @@ def test_the_landing_says_what_free_means_and_who_pays_whom():
 
 
 def test_the_landing_says_the_install_paths_can_differ():
-    """The Mac app and install.sh install a release; the plugin installs the repository's main (docs/install.md)."""
+    """The Mac app installs its own version and install.sh the release pinned in it (docs/mac-app.md, install.sh); the
+    plugin installs the repository's main (docs/install.md). Neither of the first two is "the newest release"."""
     page = _landing()
     assert "This installs the repository's current `main`, not a release." in (ROOT / "docs" / "install.md").read_text()
-    assert ("The Mac app and install.sh install the newest release. The Claude Code plugin follows the main branch, so "
-            "it can be a few commits newer.") in page
+    assert "it runs the app's `install.sh` for its own version" in (ROOT / "docs" / "mac-app.md").read_text()
+    assert "bash install.sh [--yes]                   the pinned release below" in (ROOT / "install.sh").read_text()
+    assert ("The Mac app and install.sh install a release: the app its own version, install.sh the one pinned in it. "
+            "The Claude Code plugin follows the main branch, so it can be a few commits newer.") in page
+    assert "install the newest release" not in page
 
 
 def test_where_the_iphone_app_is_on_the_app_store_the_store_lag_is_said():
