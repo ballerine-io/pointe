@@ -68,13 +68,14 @@ extension MacSession {
         inboxFetched = .distantPast
     }
 
-    /// Deny, or Approve after Touch ID or the password. Approve waits a moment after the request appeared or became
-    /// the first one, and after the check it must still be the request the menu showed. The answer names the action
+    /// Deny, or Approve after Touch ID or the password. Both wait a moment after the request appeared, moved or
+    /// became the first one, and after the check it must still be the request the menu showed. The answer names the action
     /// digest the menu showed; a request replaced since is refused by the Mac, and the menu says so.
     public func answer(_ item: InboxItem, allow: Bool) async {
         guard item.trust == .held, item.actions.contains(allow ? .approve : .deny) else { return }
+        inboxArming.saw(inbox, now: Date())  // the list as it is now: one that has just moved waits
+        if let wait = inboxArming.refusal(item, now: Date()) { inboxProblem = InboxProblem(text: wait, item: item.id); return }
         if allow {
-            if let wait = inboxArming.refusal(item, now: Date()) { inboxProblem = InboxProblem(text: wait, item: item.id); return }
             let first = item.lines.first.map { $0.count > 60 ? String($0.prefix(60)) + "…" : $0 } ?? ""
             do {
                 guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,

@@ -323,22 +323,26 @@ extension API.Status {
 /// became the first one. A click or a key meant for the item before it must not approve one nobody read.
 struct InboxArming {
     static let wait: TimeInterval = 0.7
-    private var seen: [String: Date] = [:]
+    private var seen: [String: (at: Date, place: Int)] = [:]
     private var top: (key: String, at: Date)?
 
     mutating func saw(_ inbox: InboxModel, now: Date) {
-        let held = inbox.needsYou.filter { $0.trust == .held }
-        let keys = Set(held.map(\.armKey))
+        // Those that can be answered now: one that could not be, and can again, is as new. So is one at another place.
+        let held = inbox.needsYou.enumerated().filter { $0.element.trust == .held && !$0.element.actions.isEmpty }
+        let keys = Set(held.map(\.element.armKey))
         seen = seen.filter { keys.contains($0.key) }
-        for item in held where seen[item.armKey] == nil { seen[item.armKey] = now }
+        for (place, item) in held where seen[item.armKey]?.place != place { seen[item.armKey] = (now, place) }
         if let first = inbox.topHeld?.armKey, top?.key != first { top = (first, now) }
     }
 
-    /// What a key or click before Approve is armed says: nothing happened, and why.
+    /// The list moved with nothing in it changed (a line above it came or went).
+    mutating func again(now: Date) { seen = seen.mapValues { (now, $0.place) } }
+
+    /// What a key or click before an answer is armed says: nothing happened, and why.
     func refusal(_ item: InboxItem, now: Date) -> String? { ready(item, now: now) ? nil : InboxCopy.readFirst }
 
     func ready(_ item: InboxItem, now: Date) -> Bool {
-        guard let at = seen[item.armKey] else { return false }
+        guard let at = seen[item.armKey]?.at else { return false }
         let since = top?.key == item.armKey ? max(at, top!.at) : at
         return now.timeIntervalSince(since) >= Self.wait
     }

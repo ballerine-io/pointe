@@ -191,6 +191,9 @@ enum AlertAnswer {
                         digest: userInfo["action_digest"] as? String)
     }
 
+    /// An action this soon after its notification came was meant for what it took the place of (TapHold).
+    static func tooSoon(posted: Date, now: Date) -> Bool { now.timeIntervalSince(posted) < TapHold.wait }
+
     /// What /voice/approve is sent for an action on a notification.
     static func body(session: String, requestId: String, digest: String?, allow: Bool) -> [String: String] {
         var body = ["session": session, "request_id": requestId, "decision": allow ? "allow" : "deny", "via": "notification"]
@@ -414,8 +417,16 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         let clicked = response.actionIdentifier == UNNotificationDefaultActionIdentifier
         let reply = AlertOpen.agentReply(action: response.actionIdentifier, userInfo: content.userInfo)
         let replyMachine = content.userInfo["machine"] as? String
+        nonisolated(unsafe) let request = response.notification.request
+        let tooSoon = AlertAnswer.tooSoon(posted: response.notification.date, now: Date())
         Task { @MainActor in
-            if let decision { await self.answer(decision, id: id, title: title) }
+            if let decision {
+                if tooSoon {  // the action took it away: shown again, and its wait anew
+                    do { try await self.center.add(request) }
+                    catch { self.posted = self.posted.filter { AlertPlan.id(ofKey: $0) != id } }  // on the next check, then
+                }
+                else { await self.answer(decision, id: id, title: title) }
+            }
             if clicked { self.opened() }
             // On a call the conversation with it opens, and the reply that waited is played in its own voice; with no
             // call its replies are shown to read (DirectEntry: a notification never starts a call).

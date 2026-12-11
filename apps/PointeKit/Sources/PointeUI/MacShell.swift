@@ -50,7 +50,9 @@ public final class MacSession: CallShell {
     // The inbox in the menu (InboxMenu.swift): what finished since the menu last closed, why the last answer from it
     // did not land, and what was answered from it and is not yet gone from the status.
     var inboxDone: [InboxDone] = []
-    var inboxProblem: InboxProblem?
+    var inboxProblem: InboxProblem? {  // a line over the menu's list: the list moves as it comes and goes
+        didSet { if (oldValue == nil) != (inboxProblem == nil) { inboxArming.again(now: Date()) } }
+    }
     var inboxHidden: Set<String> = []
     var inboxSince: Double = InboxLook.stored()
     var inboxFirstLook = InboxLook.isFirst()
@@ -256,12 +258,13 @@ public final class MacSession: CallShell {
 
     /// Begins the status check that runs while the window is closed. The window's own check feeds this while it is open.
     public func start() {
-        guard demo == nil, poller == nil else { return }
+        guard poller == nil else { return }
+        let asks = demo == nil  // the demo asks no Mac: only its menu is kept up
         poller = Task { [weak self] in
             while !Task.isCancelled {
-                await self?.check()
+                if asks { await self?.check() }
                 await self?.inboxTick()
-                await self?.report()
+                if asks { await self?.report() }
                 try? await Task.sleep(for: .milliseconds(700))
             }
         }

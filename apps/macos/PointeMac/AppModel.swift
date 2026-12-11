@@ -205,8 +205,8 @@ final class AppModel {
         registerSkipShortcut()
         if Self.preview != nil {
             showPreview()
-        } else if !launchedForDemo {
-            watcher = Task { [weak self] in await self?.watch() }
+        } else {
+            if !launchedForDemo { watcher = Task { [weak self] in await self?.watch() } }
             session.start()
         }
         launched = true

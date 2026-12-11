@@ -22,9 +22,18 @@ final class PointeUITests: XCTestCase {
         XCTAssertTrue(deny.waitForExistence(timeout: 90), "the pending request shows, with Deny")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "touch phone-check.txt")).firstMatch.exists,
                       "the exact command is on screen")
+        XCTAssertTrue(deny.waitToBeLive(), "it takes a tap a moment after it shows (TapHold)")
         deny.tap()
         XCTAssertTrue(deny.waitForNonExistence(timeout: 15), "the request is answered")
         app.buttons["hangUp"].tap()
         XCTAssertTrue(connect.waitForExistence(timeout: 15))
+    }
+}
+
+extension XCUIElement {
+    /// A request's Deny and Approve take a tap a moment after they show (TapHold).
+    func waitToBeLive(_ timeout: TimeInterval = 5) -> Bool {
+        let live = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: self)
+        return XCTWaiter.wait(for: [live], timeout: timeout) == .completed
     }
 }
