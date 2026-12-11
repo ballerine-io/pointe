@@ -2,9 +2,9 @@
 # Run Pointe's five focused security reviews with Claude Code, read-only, and write one report per area.
 #
 #   tools/security_review.sh                      # all five areas, against HEAD
-#   tools/security_review.sh --ref v1.23.1        # against a tag or commit
+#   tools/security_review.sh --ref v0.12.6        # against a tag or commit
 #   tools/security_review.sh --model <id> network-pairing web-page
-#   tools/security_review.sh --since v1.23.1      # the week's review: only what changed since a tag or commit
+#   tools/security_review.sh --since v0.12.6      # the week's review: only what changed since a tag or commit
 #
 # Each review runs `claude -p` in a clean, detached checkout of the commit (so uncommitted work is not reviewed), with
 # only read tools allowed: Read, Grep, Glob, and `git log`, `git show`, `rg`, `ls` through Bash. The model cannot edit,

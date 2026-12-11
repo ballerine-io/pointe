@@ -131,7 +131,7 @@ Store build (`apps/ios/release.sh`) and the Simulator always have it. Without it
 press, and hangs up (`tests/test_widget.py` holds the code to that). Approve still needs Face ID; a spoken yes still
 passes every rule of the voice lock and the read-back.
 
-**Why it opens the app.** 1.24.0 recorded from the background (an audio recording intent under a Live Activity),
+**Why it opens the app.** An earlier build recorded from the background (an audio recording intent under a Live Activity),
 without opening Pointe. In use it was not good enough: the first press waited for iOS to launch the app in the
 background with nothing on screen (about 9 s in the simulator before the app's first request), Send lived in the Dynamic
 Island or on the Lock Screen, Live Activities had to be allowed first, and a locked phone needed the voice lock on

@@ -49,7 +49,7 @@ against the guidelines or the brand and visible in normal use; **low** is an inc
 | M3 | Whisper card with the keyboard up | Lines cut ("… A wh…"). | The lines are never cut. When the keyboard leaves less room than the card needs, the card scrolls inside the dock. |
 | M4 | Meeting | Notes showed as ghost text under and below the bar (a 92% fade). | The same opaque dock as the call. |
 | M5 | Touch targets | Header buttons 36 points, Connect pill 32, Demo badge 26, Send 38, session chips 34, machine filter 26, voice-lock levels and briefing days about 30. | Each takes a 44-point touch without growing what is drawn (`touchTarget`); the pill is 36 high. |
-| M6 | Header with the Drive button | The version was cut to "1.13…". | As H3: the build number goes first. |
+| M6 | Header with the Drive button | The version was cut off after its first two parts. | As H3: the build number goes first. |
 | M7 | Voice lock levels | The chosen level was a black block with the labels touching, unlike the app's segmented controls. | A card on the raised track with a hairline, footnote size. |
 | M8 | No call, Mac not reachable (`pro/*/connect-unreachable`) | "Mac not reachable" twice (header and stage), and "No sessions" claimed before the Mac had answered. | The stage alone says it; the chips say nothing about sessions until there is a status. |
 | M9 | Pairing (`pro/*/pair`) | A blank hole where the camera shows (before it starts, when it is denied, on a simulator), the system's bordered field, a small left-aligned Pair. | A framed viewfinder with one line under the camera, a brand field, Pair as the full-width primary button. |
@@ -79,7 +79,7 @@ against the guidelines or the brand and visible in normal use; **low** is an inc
 | C2 | Typing | The type bar is over the control bar, not against the keyboard. | The mic's place is fixed by design ("the mic never moves"). Swapping them moves it. For the owner to decide. |
 | C6 | Sheets | The space under a sheet's title is partly the system's bar (iOS 27). | Not the app's to change. |
 
-### Closed after the review (1.13.8)
+### Closed after the review
 
 | # | Where | What was wrong | Fix |
 |---|---|---|---|

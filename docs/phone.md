@@ -179,7 +179,7 @@ for a private one use your own server, Telegram or a webhook ([ntfy, Telegram an
 ## On a weak network
 
 The call is one WebSocket over TCP, so a weak cellular or VPN path shows up as delay, stalls and cut connections, not
-as lost words. Since 1.26 the phone, the page and the Mac app handle that:
+as lost words. The phone, the page and the Mac app handle that:
 
 - **A dropped connection does not end the call.** The Mac holds the call for 30 seconds after its connection drops
   without a hang-up, and the app dials again at once (then backing off to 8 seconds, with jitter). The new connection

@@ -321,3 +321,17 @@ def test_the_privacy_policy_says_which_machines_the_iphone_app_contacts():
         assert said in app, said
     assert "your Mac" not in app, "the hub can be Linux: your computer"
     assert "the personal Apple developer account of a Ballerine engineer" in text
+
+
+PRE_RELEASE = re.compile(r"(?<![\w.])v?1\.(?:1[3-9]|2\d|30)\.\d+\b|\b(?:[Ss]ince|[Ff]rom|for) v?1\.(?:1[3-9]|2\d|30)\b")
+
+
+def test_the_docs_name_no_pre_release_version():
+    """Public versions start at 0.8; builds numbered 1.13 to 1.30 came before and were never released, so a reader
+    finds no such release. Dated review records say "a pre-release build", and the benchmark pages quote their runs."""
+    skip = ("docs/benchmarks/", "docs/security/reviews/", "docs/design/multi-machine-clients.md", "docs/releasing.md")
+    pages = [*(ROOT / "docs").rglob("*.md"), ROOT / "tools" / "security_review.sh"]
+    found = [f"{p.relative_to(ROOT)}:{n}: {line.strip()[:80]}" for p in pages
+             if not str(p.relative_to(ROOT)).startswith(skip)
+             for n, line in enumerate(p.read_text().splitlines(), 1) if PRE_RELEASE.search(line)]
+    assert not found, "\n".join(found)
