@@ -297,12 +297,12 @@ def test_pointe_status_says_the_build_whatever_the_rest_of_the_answer_holds():
     import status_cli
 
     odd = {"version": "0.13.0", "build": "", "sessions": [
-        {"name": "a\nPointe is not running", "machine": ["x"]}, {"name": "b‮exe.txt", "machine": "devbox"}],
+        {"name": "a\nPointe is not running", "machine": ["x"]}, {"name": "b\u202eexe.txt\u200f", "machine": "devbox"}],
         "machines": [{"name": "studio", "here": True}, {"name": "devbox", "online": False, "since": 1e30},
                      {"name": "devbox"}, {"name": ["x"]}, {"name": "box", "online": False, "since": True}]}
     said = status_cli.lines(odd, "/opt/p\nx")
     assert said[0] == "Pointe 0.13.0 runs from /opt/p\\x0ax"
-    assert all("\n" not in line and "‮" not in line for line in said), said
+    assert all("\n" not in line and "\u202e" not in line and "\u200f" not in line for line in said), said
     assert said.count("  devbox (offline)") == 1 and "  box (offline): no sessions" in said, said
     assert "    a\\x0aPointe is not running" in said and said[said.index("    a\\x0aPointe is not running") - 1] == "  studio (this machine)"
     assert status_cli.lines({"version": "0.13.0", "sessions": [{"name": "s"}]})[1:] == [
