@@ -54,7 +54,7 @@ STUCK_STILL_SECS = 900.0
 KEEP_OUTCOMES = 50
 OUTCOME_SECS = 7 * 86400.0
 KEEP_CLOSED = 50
-HOWS = ("voice", "page", "mac")  # what proves an arm was the user's
+HOWS = ("voice", "page", "mac", "phone")  # what proves an arm was the user's (phone: only a proposal its call heard)
 # Each end: the keys of its spoken line (the first is the default) and of its title. An outcome keeps only its end, the
 # line's key, a number and the name; the words are made from these each time they are read, never read from the file.
 ENDS = {
@@ -94,7 +94,7 @@ WORDS = {
     "left": "{n} left before it finished.",
     "canceled_outside": "A program on this Mac stopped your watch on {n}.",
     "set_aside": "Pointe set its list of watches aside: it was changed outside Pointe, so nothing in it is watched.",
-    "proposed_voice": "I will watch {n} once you confirm it on Pointe's page: with the voice lock off, I cannot tell "
+    "proposed_voice": "I will watch {n} once you confirm it on Pointe's page or in the app: with the voice lock off, I cannot tell "
                       "your voice from another.",
     "title_done": "{n} finished",
     "title_failed": "{n} stopped with an error",
@@ -396,10 +396,22 @@ class Handoffs:
         self._save()
         return Result("proposed", _line("proposed_voice" if by == "voice" else "proposed", src.shown, said), id=same["id"])
 
-    def codes(self) -> dict[str, str]:
-        """Each waiting proposal's one-time code: only for a screen, which shows the proposal beside it."""
+    def codes(self, voice_only: bool = False) -> dict[str, str]:
+        """Each waiting proposal's one-time code: for a screen, which shows the proposal beside it. `voice_only`: the
+        phone's, which confirms only what a voice on a call proposed (voice_proposals)."""
         self._prune(self.clock())
-        return {p["id"]: self._codes[p["id"]] for p in self.proposals if p["id"] in self._codes}
+        return {p["id"]: self._codes[p["id"]] for p in self.proposals
+                if p["id"] in self._codes and (p["by"] == "voice" or not voice_only)}
+
+    def by_voice(self, proposal_id: str) -> bool:
+        return any(p["id"] == proposal_id and p["by"] == "voice" for p in self.proposals)
+
+    def voice_proposals(self) -> list[dict]:
+        """What a voice on a call proposed and waits for a yes, for the apps' card (/voice/status): its id and the
+        sidebar's name, as the page's card shows it. Never its code, nor a command line's proposal."""
+        now = self.clock()
+        return [{"id": p["id"], "name": p["name"]} for p in self.proposals
+                if p["by"] == "voice" and p["id"] in self._codes and now - p["at"] < PROPOSAL_SECS]
 
     def confirm(self, proposal_id: str, code: str, where: str, src: Source | None, why_not: str | None = None) -> Result:
         """A screen confirms a proposal: `code` must be the one `codes` gave for it. Then it is armed as from `where`."""

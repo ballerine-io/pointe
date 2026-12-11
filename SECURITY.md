@@ -1208,7 +1208,11 @@ connector sees agent traffic in the clear inside the cluster; the NetworkPolicy 
     favourite; `/voice/voices/all`, the vendor's own list of voices; `/voice/voices/preview`, one voice saying the
     sample line, at most 300 letters, kept after the first time). The last two spend the owner's vendor key: a
     leaked phone key could make previews at the owner's cost, a fraction of a cent each, and nothing more. None
-    approves anything, and changing the vendor is refused off the machine.
+    approves anything, and changing the vendor is refused off the machine;
+  - a watch a voice on the call proposed with the voice lock off (`/voice/handoffs/codes`, that proposal's one-time
+    code; `/voice/handoffs/confirm`, Watch it; `/voice/handoffs/drop`, No). Each answers the phone only for a proposal
+    a voice made, which a program with the daemon's token cannot make; a command line's proposal and the list of
+    watches stay the screens'. A watch sends nothing to any session: it only tells the owner when one ends.
 
   Not the model's whole context, the page's own routes (phone pairing, keys, setup), or anything a Claude Code session
   uses.
