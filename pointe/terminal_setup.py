@@ -3,7 +3,9 @@ Pointe without it (install.sh), then Codex and OpenCode.
 
     pointe setup [--no-open]     this Mac, one question (Start with Free start?), your key, your first call; then Codex
                                  and OpenCode, if this Mac has them, and the cc shortcut for Claude Code (asked)
-    pointe setup --yes           the same, each question taking the answer in capitals ([Y/n] yes, [y/N] no)
+    pointe setup --yes           the same at a terminal, each question taking the answer in capitals ([Y/n] yes, [y/N]
+                                 no), except that nothing is added to a shell's startup file. The key step still opens
+                                 its window, or asks in the terminal on Linux
     pointe setup codex           Codex's shared app-server, the `codex` alias (asked; the exact line is shown first)
     pointe setup opencode        /voice in OpenCode (pointe join opencode --install-command)
 
@@ -56,10 +58,12 @@ def say(text: str = "") -> None:
 YES = False  # --yes: each question takes its default, said beside it, and nothing is read from the terminal
 
 
-def ask(question: str, default: bool = False) -> bool:
+def ask(question: str, default: bool = False, startup_file: bool = False) -> bool:
+    """startup_file: a yes edits a shell's startup file, which --yes never does unasked."""
     if YES:
-        say(f"{question} {'[Y/n] yes' if default else '[y/N] no'} (--yes)")
-        return default
+        said = "no (--yes leaves your shell's startup file alone)" if startup_file else "yes (--yes)" if default else "no (--yes)"
+        say(f"{question} {'[Y/n]' if default else '[y/N]'} {said}")
+        return default and not startup_file
     try:
         answer = input(f"{question} {'[Y/n]' if default else '[y/N]'} ").strip().lower()
     except EOFError:
@@ -221,9 +225,9 @@ def offer_shortcut() -> bool:
     except OSError:
         there = None
     if there is not None or not ask("\nEvery Claude Code session joins Pointe by itself. Add a cc shortcut that starts "
-                                    "Claude Code?", default=True):
+                                    "Claude Code?", default=True, startup_file=True):
         return False
-    shell_alias.install(ask=None if YES else input)  # says what it added; asks cc or cl when cc is the C compiler here
+    shell_alias.install(ask=input)  # says what it added, and asks cc or cl when cc is the C compiler here
     return True
 
 
@@ -249,7 +253,7 @@ def codex() -> int:
             and lines[at + 1].rstrip("\n") != CODEX_ALIAS:
         say(f"{rc} has an older codex line, which sends every codex command, codex exec and codex login among them, to "
             "the app-server, where Codex refuses them.")
-        if ask("Replace it with the line above?", default=True):
+        if ask("Replace it with the line above?", default=True, startup_file=True):
             lines[at + 1] = CODEX_ALIAS + "\n"
             rc.write_text("".join(lines))
             say(f"ok       replaced in {rc}. Open a new terminal for it to take effect.")
@@ -257,7 +261,7 @@ def codex() -> int:
             say("Not replaced.")
     elif at is not None:
         say(f"ok       {rc} has it already")
-    elif ask(f"Add it to {rc}?"):
+    elif ask(f"Add it to {rc}?", startup_file=True):
         with rc.open("a") as f:
             f.write(f"\n{RC_MARK}\n{CODEX_ALIAS}\n")
         say(f"ok       added to {rc}. Open a new terminal for it to take effect.")
