@@ -314,6 +314,45 @@ final class InboxTests: XCTestCase {
         XCTAssertTrue(arming.ready(deploy, now: t0.addingTimeInterval(5.8)))
     }
 
+    func testARequestThatBecomesYoursToAnswerWaitsAMoment() {
+        func held(_ online: Bool) -> InboxModel {
+            let json: [String: Any] = ["active": "api", "connected": false, "sessions": [
+                ["name": "api", "working": true, "waiting": true, "request": "Bash: A\n{\"command\": \"ls\"}", "request_id": "r-1",
+                 "voice_can_approve": true, "online": online, "machine": "devbox"]],
+                "attention": [["id": "permission:r-1", "kind": "permission", "session": "api", "request_id": "r-1", "at": 1000,
+                               "trust": "held", "action_digest": Self.held]]]
+            return InboxModel.make(try! JSONDecoder().decode(API.Status.self, from: JSONSerialization.data(withJSONObject: json)), forMenu: true)
+        }
+        var arming = InboxArming()
+        let t0 = Date(timeIntervalSince1970: 1000)
+        XCTAssertTrue(held(false).needsYou[0].actions.isEmpty)
+        arming.saw(held(true), now: t0)
+        arming.saw(held(false), now: t0.addingTimeInterval(5))
+        arming.saw(held(true), now: t0.addingTimeInterval(10))
+        arming.saw(held(true), now: t0.addingTimeInterval(10.5))  // the next status check changes nothing
+        let api = held(true).needsYou[0]
+        XCTAssertFalse(arming.ready(api, now: t0.addingTimeInterval(10.6)))
+        XCTAssertTrue(arming.ready(api, now: t0.addingTimeInterval(10.8)))
+    }
+
+    func testARequestThatMovesInTheListWaitsAMoment() {
+        var arming = InboxArming()
+        let t0 = Date(timeIntervalSince1970: 1000)
+        arming.saw(InboxModel.make(twoHeld(firstGone: true), forMenu: true), now: t0)
+        let both = InboxModel.make(twoHeld(firstGone: false), forMenu: true)
+        arming.saw(both, now: t0.addingTimeInterval(5))
+        XCTAssertFalse(arming.ready(both.needsYou[1], now: t0.addingTimeInterval(5.3)), "on screen for 5 s, here only now")
+        XCTAssertTrue(arming.ready(both.needsYou[1], now: t0.addingTimeInterval(5.8)))
+    }
+
+    func testDenyWaitsAsApproveDoes() throws {
+        let menu = try Repo.source("InboxMenu.swift")
+        let answer = try XCTUnwrap(menu.range(of: "public func answer(_ item: InboxItem, allow: Bool) async {"))
+        let body = menu[answer.lowerBound...]
+        let wait = try XCTUnwrap(body.range(of: "inboxArming.refusal(item")), asks = try XCTUnwrap(body.range(of: "if allow {"))
+        XCTAssertLessThan(wait.lowerBound, asks.lowerBound, "before either answer, not Approve's alone")
+    }
+
     func testApproveFromTheMenuWaitsAMomentAfterARequestAppearsOrBecomesFirst() {
         var arming = InboxArming()
         let t0 = Date(timeIntervalSince1970: 1000)
