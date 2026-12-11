@@ -45,6 +45,8 @@ RULES = {
 
 # A commit message's trailers name its author: the personal-name rule skips them there (the work-email rule does not).
 TRAILER = re.compile(r"(?:Signed-off-by|Co-Authored-By):", re.I)
+# Whole lines git writes into a message (`git cherry-pick -x`, `git revert`): the commit-hash rule skips them there.
+GIT_WRITES = re.compile(r"\(cherry picked from commit [0-9a-f]{40}\)|This reverts commit [0-9a-f]{40}\.")
 
 # (path or folder/, rule, why): exempt from that rule.
 ALLOW = [
@@ -72,8 +74,9 @@ def scan_text(name: str, text: str, message: bool = False) -> list[str]:
     hits = []
     for n, line in enumerate(text.splitlines(), 1):
         trailer = message and TRAILER.match(line)
+        git_wrote = message and GIT_WRITES.fullmatch(line)
         for rule, rx in RULES.items():
-            m = not (trailer and rule == "personal names") and rx.search(line)
+            m = not (trailer and rule == "personal names" or git_wrote and rule == "commit hash") and rx.search(line)
             if m and not allowed(name, rule):
                 hits.append(f"{name}:{n}: {rule}: {m.group(0)!r}")
     return hits

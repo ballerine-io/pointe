@@ -126,5 +126,28 @@ def test_a_commit_trailer_may_name_its_author_but_not_with_a_work_email(repo, ca
     assert hygiene.scan_text("docs/x.md", trailers.splitlines()[1]), "a file is not a commit's trailer"
 
 
+# Lines git itself writes into a message: `git cherry-pick -x` and `git revert` name the commit they came from.
+GIT_WRITES = [
+    "(cherry picked from commit b1c6199557eeeae4d4e959dfca8c7bf06b721c90)",
+    "This reverts commit 4dea0b7292d321d396ded9f39574f3ee06bdcf50.",
+]
+
+
+@pytest.mark.parametrize("line", GIT_WRITES)
+def test_a_line_git_writes_into_a_commit_message_passes_there_and_only_whole(line):
+    assert hygiene.scan_text("commit x", line, message=True) == []
+    assert hygiene.scan_text("docs/x.md", line), "in a file it is a hash cited by hand"
+    assert hygiene.scan_text("commit x", f"See {line}", message=True), "only the whole line git writes"
+
+
+def test_a_revert_and_a_cherry_pick_with_x_pass_the_message_check(repo, capsys):
+    (repo / "a.md").write_text("Pointe reads the command twice.\n")
+    git(repo, "commit", "-q", "-am", "Read the command twice")
+    change = git(repo, "rev-parse", "HEAD").strip()
+    git(repo, "revert", "--no-edit", "HEAD")
+    git(repo, "cherry-pick", "-x", change)
+    assert hygiene.main(["--messages", "HEAD~3..HEAD"]) == 0, capsys.readouterr().out
+
+
 def test_this_repository_is_clean():
     assert hygiene.scan_tree() == []
