@@ -247,7 +247,8 @@
     hoBusy.delete(p.id);
     hoNote = r.ok ? null : {id: p.id, text: hoWhy(r)};
     if (r.ok && yes && r.data.say) sayProblem(r.data.say, 8, true);
-    hoFetch();
+    await hoFetch();
+    if (!r.ok && !(hoData.proposals || []).some(x => x.id === p.id)) sayProblem(hoWhy(r), 8, true);  // its card went: said above
   }
 
   // A working session's row: watched, "· Watching" and Stop watching; otherwise Tell me when done, which watches it.
@@ -301,22 +302,19 @@
     return inboxSection(HANDOFFS_COPY.watching, rest.length, [list]);
   }
   // On a call, where the home is hidden: the proposals' cards above the bar, so a watch asked for on the call is
-  // confirmed on it. Their own keys, so no id is in the page twice. Never beside an approval (`asking`): a card that
-  // came under it would move Approve, and a tap meant for it would land here. And no tap counts for ARM_MS after the
-  // cards change, as with Approve: it was meant for what stood there before.
-  let hoCallArm = {ids: '', until: 0};
+  // confirmed on it. Their own keys, so no id is in the page twice. Never beside an approval (`asking`), and their
+  // buttons wait as an approval's do (holdTaps in ui.html).
   const hoOnCall = (s, asking) => s.connected && !asking ? hoItems() : [];
   function hoCallKey(s, asking) {
-    const items = hoOnCall(s, asking), ids = items.map(i => i.key).join();
-    if (ids !== hoCallArm.ids) hoCallArm = {ids, until: monoMs() + ARM_MS};
-    return items.length ? JSON.stringify([ids, [...hoBusy], hoNote]) : '';
+    const items = hoOnCall(s, asking);
+    return items.length ? JSON.stringify([items.map(i => i.key), [...hoBusy], hoNote]) : '';
   }
   function hoCallCards(s, asking) {
     return hoOnCall(s, asking).map(i => {
-      const card = hoProposalCard({...i, key: 'c' + i.key}), wait = hoCallArm.until - monoMs();
-      const buttons = [...card.querySelectorAll('button')].filter(b => wait > 0 && !b.disabled);
-      for (const b of buttons) b.disabled = true;
-      setTimeout(() => { if (!hoBusy.has(i.p.id)) for (const b of buttons) b.disabled = false; }, Math.max(0, wait));
+      const card = hoProposalCard({...i, key: 'c' + i.key});
+      for (const b of card.querySelectorAll('button')) {
+        b.dataset.tap = `${b.className} ${i.key}`; b.ready = () => { b.disabled = hoBusy.has(i.p.id); };
+      }
       return card;
     });
   }

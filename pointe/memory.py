@@ -71,6 +71,7 @@ COPY = {
     "kept": ("Kept: {text}. Say undo to drop it.", "שמרתי: {text}. אפשר להגיד בטל כדי להסיר."),
     "kept_screen": ("Kept: {text}.", "נשמר: {text}."),
     "same": ("That is already there: {text}. Replace it?", "זה כבר שמור: {text}. להחליף?"),
+    "there": ("That is already there: {text}.", "זה כבר שמור: {text}."),
     "full": ("{Section} is full. Which one goes? {a}, or {b}. Or say never mind.",
              "{section_he} מלאה. מה יוצא? {a}, או {b}. או להגיד לא משנה."),
     "readback": ("Keep this: {text}? Say yes to keep it.", "לשמור את זה: {text}? אפשר להגיד כן כדי לשמור."),
@@ -403,6 +404,15 @@ def _write_private(path: Path, text: str) -> None:
     finally:
         os.close(fd)
     os.replace(tmp, path)
+
+
+def _copy(a: str, b: str) -> bool:
+    """The same words, not words alike: "in the morning" and "in the evening" are two lines."""
+    return _bare(a) == _bare(b)
+
+
+def _bare(text: str) -> str:
+    return " ".join(text.lower().split()).strip(" .!?,")
 
 
 class Memory:
@@ -791,14 +801,21 @@ class Memory:
             return self._refused(why, hebrew)
         if section == "focus" and self._focus_until(scope, until, now) is None:
             return self._refused("far", hebrew)
-        if sum(1 for p in self.proposals if p.get("from") == by) >= MAX_WAITING:
+        ends = self._focus_until(scope, until, now) if section == "focus" else 0.0
+        kept = next((x for x in self.live(now) if x.section == section and _copy(x.text, text) and x.until == ends), None)
+        if kept is not None:  # nothing to confirm: a second one would wait on the screen
+            return Result("same", words("there", hebrew, text=kept.text), line=kept)
+        waits = next((p for p in self.proposals if p.get("from") == by and p["section"] == section and p["scope"] == scope
+                      and p["until"] == until and _copy(p["text"], text)), None)
+        if waits is None and sum(1 for p in self.proposals if p.get("from") == by) >= MAX_WAITING:
             return self._refused("waiting", hebrew)
         approval = about_approvals(text, names)  # the card says memory never approves anything
-        proposal = {"id": _new_id("p"), "text": text, "section": section, "scope": scope, "until": until, "at": now,
+        proposal = waits or {"id": _new_id("p"), "text": text, "section": section, "scope": scope, "until": until, "at": now,
                     "from": by, "approval": approval}
-        self.proposals.append(proposal)
-        self._log("proposed", now, id=proposal["id"], text=text, section=section, **{"from": by})
-        self._save(now)
+        if waits is None:
+            self.proposals.append(proposal)
+            self._log("proposed", now, id=proposal["id"], text=text, section=section, **{"from": by})
+            self._save(now)
         say = ("approval_card" if approval else "card") if by == "voice" else \
             ("proposed_preference" if approval else "proposed")
         return Result("proposed", words(say, hebrew), proposal=dict(proposal))

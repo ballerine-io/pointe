@@ -337,3 +337,37 @@ def test_a_guest_turn_is_marked_and_the_list_keeps_recent_calls_only():
     for n in range(memory.CALLS_KEPT + 1):
         memory.record_turn(f"old-{n}", turn("x"), at=WED)
     assert memory.owner_turns("old-0") == []
+
+
+@pytest.mark.parametrize("ears", [{}, {"echo_guard": True}])
+def test_a_kept_line_said_again_proposes_no_duplicate(store, ears):
+    """On open mic it asked to be confirmed, and a second copy waited on the screen."""
+    store.on_turn(turn("remember that I prefer short answers", voiceprint=True), now=WED)
+    reply = store.on_turn(turn("Remember that I prefer short answers.", **ears), now=WED + 60)
+    assert reply.consumed and reply.say == "That is already there: I prefer short answers."
+    assert store.view(WED + 60)["waiting"] == [] and texts(store, WED + 60) == ["I prefer short answers"]
+
+
+def test_a_line_that_waits_said_again_waits_once(store):
+    for n in range(3):
+        assert "Settings, then Memory" in store.on_turn(turn("remember that release notes go last"), now=WED + n).say
+    assert [p["text"] for p in store.view(WED + 3)["waiting"]] == ["release notes go last"]
+
+
+def test_a_line_like_a_kept_one_still_waits_for_the_screen(store):
+    """A change to a kept line is not a copy of it: without proof of who spoke, it waits."""
+    store.on_turn(turn("remember that I prefer short answers in the morning", voiceprint=True), now=WED)
+    store.on_turn(turn("remember that I prefer short answers in the evening", echo_guard=True), now=WED + 60)
+    assert [p["text"] for p in store.view(WED + 60)["waiting"]] == ["I prefer short answers in the evening"]
+
+
+def test_a_focus_kept_for_today_can_still_be_asked_for_the_week(store):
+    store.on_turn(turn("my focus today is the billing work", voiceprint=True), now=WED)
+    store.on_turn(turn("my focus this week is the billing work"), now=WED + 60)
+    assert [p["scope"] for p in store.view(WED + 60)["waiting"]] == ["week"]
+
+
+def test_a_programs_copy_never_takes_the_place_of_the_voices(store):
+    store.propose("release notes go last", by="cli", now=WED)
+    store.on_turn(turn("remember that release notes go last"), now=WED + 1)
+    assert [p["from"] for p in store.view(WED + 1)["waiting"]] == ["cli", "voice"]

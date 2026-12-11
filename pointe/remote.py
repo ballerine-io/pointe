@@ -250,13 +250,15 @@ class Remote:
 
         import uvicorn
 
+        from listener import ClosedOnce
+
         class Quiet(uvicorn.Server):
             def capture_signals(self):  # the main server owns Ctrl-C and SIGTERM
                 return contextlib.nullcontext()
 
         # lifespan off: the main server already ran the app's startup, and running it again would recurse here
         config = uvicorn.Config(self._app, host=address, port=TLS_PORT, log_level="warning", lifespan="off",
-                                proxy_headers=False, access_log=False, ssl_certfile=str(self.cert), ssl_keyfile=str(self.key),
+                                ws=ClosedOnce, proxy_headers=False, access_log=False, ssl_certfile=str(self.cert), ssl_keyfile=str(self.key),
                                 # buffered whole before any handler; /voice/node reads one before any proof
                                 ws_max_size=nodelink.MAX_FRAME_BYTES)
         try:

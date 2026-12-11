@@ -270,12 +270,14 @@ class Hub:
         import uvicorn
         from fastapi import FastAPI
 
+        from listener import ClosedOnce
+
         app = FastAPI()
         fleet.install(app, self.fleets)
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
-        self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning",
+        self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning", ws=ClosedOnce,
                                                     ssl_certfile=str(self.cert), ssl_keyfile=str(self.key)))
         self.task = asyncio.create_task(self.server.serve())
         await until("the hub listens", lambda: self.server.started)

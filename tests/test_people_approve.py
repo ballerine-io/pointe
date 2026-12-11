@@ -20,6 +20,7 @@ import guards  # noqa: E402
 import guests  # noqa: E402
 import harnesses  # noqa: E402
 import hub_nodes  # noqa: E402
+from listener import ClosedOnce  # noqa: E402
 import machines  # noqa: E402
 import node  # noqa: E402
 import nodelink  # noqa: E402
@@ -1216,7 +1217,7 @@ def test_a_real_voice_is_offered_a_prompt_owner_first_then_approves_by_tap_and_b
             return contextlib.nullcontext()
 
     async def go():
-        server = Quiet(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning", lifespan="off",
+        server = Quiet(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning", lifespan="off", ws=ClosedOnce,
                                       ssl_certfile=str(cert), ssl_keyfile=str(keyfile), ws_max_size=nodelink.MAX_FRAME_BYTES))
         serving = asyncio.create_task(server.serve())
         while not server.started:

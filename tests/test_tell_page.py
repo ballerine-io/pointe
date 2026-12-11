@@ -260,6 +260,45 @@ def test_an_approval_that_becomes_answerable_over_a_watch_card_approves_nothing_
     assert asyncio.run(_home(stub_setup=setup, ready=0, act=act))["first"] == [True, True]
 
 
+
+def test_a_second_redraw_does_not_end_the_wait_early():
+    """Anything that redrew the approval card inside the wait, such as a second request, gave its buttons back at once."""
+    def setup(stub):
+        _on_a_call(stub)
+        stub.status["sessions"][1].update(waiting=True, request_id="r1", request='Bash\\n{"command": "make"}',
+                                          voice_can_approve=True, can_answer=False)
+
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ho-proposal')")
+        await page.eval("""(() => { const buttons = () => [...document.querySelectorAll('#attention .ask .answer button')];
+            window.__after = null; let at = 0;
+            new MutationObserver(() => { if (!at && buttons().length) { at = monoMs(); setTimeout(() => {
+                status.sessions[2] = {...status.sessions[2], waiting: true, request_id: 'r2', request: 'Bash\\n{}'};
+                attentionShown = ''; render(); window.__after = [monoMs() - at, buttons().map(b => b.disabled)]; }, 150); } })
+              .observe(document.getElementById('attention'), {childList: true, subtree: true}); return true; })()""")
+        stub.status["sessions"][1].update(can_answer=True)
+        waited, held = await until(page, "window.__after")
+        await until(page, "[...document.querySelectorAll('#attention .ask .answer button')].every(b => !b.disabled)")
+        return {"waited": waited, "held": held}
+
+    got = asyncio.run(_home(stub_setup=setup, ready=0, act=act))
+    assert got["waited"] < 600 and got["held"] == [True, True]
+
+
+def test_a_request_that_comes_in_the_wait_still_has_approves_own_wait():
+    """The wait that a watch card began ended, and gave Approve back on a request that had only just come."""
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ho-proposal')")
+        await page.eval("""(() => { window.__live = null; const waits = id => { status = {...status, sessions: status.sessions.map((x, i) => i === 1
+              ? {...x, waiting: true, request_id: id, request: 'Bash\\n{"command": "make ' + id + '"}', voice_can_approve: true} : x)}; attentionShown = ''; render(); };
+            waits('r1'); setTimeout(() => { waits('r2'); const at = monoMs(), look = setInterval(() => {
+              const b = document.querySelector('#attention .ask button.allow'); if (b && !b.disabled) { clearInterval(look); window.__live = monoMs() - at; } }, 20); }, 450); return true; })()""")
+        stub.status["sessions"][1].update(waiting=True, request_id="r2", request='Bash\\n{"command": "make r2"}', voice_can_approve=True)
+        return {"live": await until(page, "window.__live")}
+
+    assert asyncio.run(_home(stub_setup=_on_a_call, ready=0, act=act))["live"] >= 650
+
+
 HEADS = "[...document.querySelectorAll('#inbox section h3')].map(h => h.firstChild.textContent)"
 ROWS = """[...document.querySelectorAll('#inbox .ib-rows li')].map(li => ({cls: li.className, text: li.innerText.replace(/\\s+/g, ' '),
   buttons: [...li.querySelectorAll('button')].map(b => [b.id, b.textContent])}))"""

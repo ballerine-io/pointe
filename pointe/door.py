@@ -167,10 +167,11 @@ class Door:
                 return contextlib.nullcontext()
 
         import nodelink
+        from listener import ClosedOnce
 
         cert, key = cert_paths(self.state_dir)
         settings = uvicorn.Config(app, host=LOOPBACK, port=DOOR_PORT, log_level="warning", lifespan="off",
-                                  proxy_headers=False, access_log=False, ssl_certfile=str(cert), ssl_keyfile=str(key),
+                                  ws=ClosedOnce, proxy_headers=False, access_log=False, ssl_certfile=str(cert), ssl_keyfile=str(key),
                                   ws_max_size=nodelink.MAX_FRAME_BYTES)
         try:
             settings.load()
