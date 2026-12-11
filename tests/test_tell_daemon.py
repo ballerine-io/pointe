@@ -684,6 +684,24 @@ def test_the_owners_voice_arms_a_watch_on_a_session_on_another_machine(d, tell, 
     assert _voice(d, monkeypatch, "stop watching billing", heard_own_words=False) == [handoffs.words("canceled", "billing")]
 
 
+def test_a_watch_on_a_session_whose_machine_stayed_offline_ends_unsure_not_left(d, tell, monkeypatch):  # noqa: F811
+    """Its node's link stayed down past its grace, so Pointe took the session off: it may still run there, and whether
+    it finished is not known. "Left before it finished" would say more than Pointe knows."""
+    store, _ = tell
+    _on_node(d, monkeypatch)
+    now = [time.time()]
+    monkeypatch.setattr(store, "clock", lambda: now[0])
+    assert client_for(d).post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "armed"
+    monkeypatch.setitem(d.sessions_module.MACHINES, "devbox", d.sessions_module.Machine(name="devbox", online=False))
+    monkeypatch.setattr(d.REGISTRY.sessions["s1"], "alive", lambda: False, raising=False)
+    asyncio.run(d._reap_dead())
+    assert "s1" not in d.REGISTRY.sessions
+    store.tick([], live_ids=set(d.REGISTRY.sessions))
+    now[0] += handoffs.LEFT_SECS + 1
+    [told] = store.tick([], live_ids=set(d.REGISTRY.sessions))
+    assert told["end"] == "unsure", told
+
+
 def test_the_voice_says_why_a_codex_on_another_machine_cannot_be_watched(d, tell, monkeypatch):  # noqa: F811
     """Pointe's fixed words, as a screen gets them: not the model's guess."""
     store, _ = tell

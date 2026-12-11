@@ -14874,6 +14874,8 @@ async def _reap_dead() -> None:
     for session in [s for s in REGISTRY.sessions.values() if not s.alive()]:
         was_active = session is REGISTRY.active
         offline = bool(session.machine) and not online(session)  # its machine never came back: it may still run there
+        if offline:
+            HANDOFFS.lost_sight(session.id)  # a watch on it ends "can't tell", not "left before it finished"
         pinned = await _drop(session)
         logger.info(f"{session.name} {f'went offline with {session.machine}' if offline else 'exited'}; removed")
         if state.conn is None:

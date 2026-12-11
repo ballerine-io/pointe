@@ -346,6 +346,13 @@ class Handoffs:
         """The sessions whose turn ends the follower must follow for tell (follow.Follower.want / drop)."""
         return {h["source"] for h in self.armed()}
 
+    def lost_sight(self, source_id: str) -> None:
+        """Pointe stopped seeing the source without learning how its turn went (its machine's link stayed down): if it
+        leaves now, whether it finished is not known, so the arm ends unsure, not left."""
+        if (h := self._armed_for(source_id)) is not None and not h.get("gap"):
+            h["gap"] = True
+            self._save()
+
     def _armed_for(self, source_id: str) -> dict | None:
         return next((h for h in self.armed() if h["source"] == source_id), None)
 
