@@ -31,8 +31,6 @@ extension API {
         struct Stuck: Decodable, Equatable { let why: String }
         struct Loop: Decodable, Equatable { let session: String; let label: String; var by: String? = nil }
 
-        init() {}
-
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
             func list<T: Decodable & Equatable>(_ key: Keys) -> [T] {
@@ -54,21 +52,28 @@ extension API {
         var title: String { since_label.isEmpty ? SinceCopy.title : "\(SinceCopy.title) (\(since_label))" }
 
         /// The page's lines, in its order and words. Empty when there is nothing to show: the section is not drawn. An
-        /// empty value is left out, as the page leaves out one that is falsy.
+        /// empty value is left out, as the page leaves out one that is falsy. Each value is isolated, as the page's <bdi>
+        /// isolates it, and cut as the menu's other lines are: a menu neither wraps nor scrolls a line.
         var rows: [String] {
             func given(_ s: String?) -> String? { s?.isEmpty == false ? s : nil }
+            func row(_ label: String?, _ value: String) -> String {
+                let head = label.map { "\($0): " } ?? ""
+                let room = InboxModel.menuLineChars - head.count
+                return head + TextDirection.isolated(value.count > room ? String(value.prefix(room)) + "…" : value)
+            }
             var rows: [String] = []
             var sent = self.sent.map { x in given(x.words).map { "\(x.to.joined(separator: ", ")) \"\($0)\"" } ?? x.to.joined(separator: ", ") }
             if meeting_sends > 0 { sent.append("\(meeting_sends) \(SinceCopy.meeting)") }
-            if !sent.isEmpty { rows.append("\(SinceCopy.sent): \(sent.joined(separator: "; "))") }
+            if !sent.isEmpty { rows.append(row(SinceCopy.sent, sent.joined(separator: "; "))) }
             let approved = self.approved.map { a in "\(a.allow) (\(a.session))" + (a.deny.flatMap { $0 != 0 ? ", \(SinceCopy.denied) \($0)" : nil } ?? "") }
-            if !approved.isEmpty { rows.append("\(SinceCopy.approved): \(approved.joined(separator: "; "))") }
-            if !finished.isEmpty { rows.append("\(SinceCopy.finished): \(finished.joined(separator: ", "))") }
-            if !failed.isEmpty { rows.append("\(SinceCopy.failed): \(failed.joined(separator: ", "))") }
-            rows += stuck.map { "\(SinceCopy.stuck): \($0.why)" }
+            if !approved.isEmpty { rows.append(row(SinceCopy.approved, approved.joined(separator: "; "))) }
+            if !finished.isEmpty { rows.append(row(SinceCopy.finished, finished.joined(separator: ", "))) }
+            if !failed.isEmpty { rows.append(row(SinceCopy.failed, failed.joined(separator: ", "))) }
+            rows += stuck.map { row(SinceCopy.stuck, $0.why) }
             if !loops.isEmpty { rows.append("\(SinceCopy.loops):") }
-            rows += loops.map { "\($0.label) about \($0.session)" + (given($0.by).map { ", by \($0)" } ?? "") }
+            rows += loops.map { row(nil, "\($0.label) about \($0.session)" + (given($0.by).map { ", by \($0)" } ?? "")) }
             return rows
         }
     }
 }
+

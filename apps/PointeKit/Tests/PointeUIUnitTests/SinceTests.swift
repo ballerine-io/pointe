@@ -35,24 +35,44 @@ final class SinceTests: XCTestCase {
         XCTAssertEqual(s.loops.map(\.by), ["2026-12-14", nil])
     }
 
-    func testTheRowsAreThePagesWords() throws {
-        let s = try since(Self.block)
-        XCTAssertEqual(s.title, "Since you were last here (since 09:40)")
-        XCTAssertEqual(s.rows, [
-            #"You sent: billing "the plan"; docs, shop; 2 from a meeting"#,
-            "You approved: 2 (billing), denied 1; 1 (docs)",
-            "Finished: docs, shop",
-            "Failed: api",
-            "Stuck: Billing has waited for your approval for 12 minutes.",
-            "Stuck: Api waits at a prompt in its terminal.",
-            "Things you said you would do:",
-            #"You said "send the invoice" about billing, by 2026-12-14"#,
-            #"The notes of docs say you would "fix the link" about docs"#,
-        ])
+    /// The cases the page's test draws too (Fixtures/since-rows.json; tests/test_copy_parity.py): the same title and
+    /// rows, separators and quotes included. The isolates around a record's words are the menu's <bdi>.
+    func testTheRowsAreThePagesForEachSharedCase() throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "since-rows", withExtension: "json", subdirectory: "Fixtures"))
+        let file = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        let cases = try XCTUnwrap(file?["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 4)
+        for c in cases {
+            let name = c["name"] as? String ?? ""
+            let s = try JSONDecoder().decode(API.Since.self, from: JSONSerialization.data(withJSONObject: c["block"] as Any))
+            XCTAssertEqual(s.rows.map(Self.plain), c["rows"] as? [String], name)
+            if let title = c["title"] as? String { XCTAssertEqual(s.title, title, name) }
+        }
+    }
+
+    private static func plain(_ row: String) -> String { row.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "") }
+
+    /// Each record's value keeps its own direction, as the page's <bdi> does: a Hebrew line does not reorder the label.
+    func testEachValueIsIsolatedAsThePageIsolatesIt() throws {
+        let s = try since(#"{"sent": [{"to": ["billing"], "words": "שלח את החשבונית"}], "finished": ["docs"],"#
+                          + #" "loops": [{"session": "shop", "label": "You said \"ship it\"", "by": null}]}"#)
+        XCTAssertEqual(s.rows, ["You sent: \u{2068}billing \"שלח את החשבונית\"\u{2069}", "Finished: \u{2068}docs\u{2069}",
+                                "Things you said you would do:", "\u{2068}You said \"ship it\" about shop\u{2069}"])
+    }
+
+    /// A row is cut as the menu cuts an agent's line (InboxModel.menuLineChars): a menu cannot wrap or scroll it.
+    func testALongRowIsCutAsTheMenusOtherLines() throws {
+        let names = (1...40).map { "\"session-\($0)\"" }.joined(separator: ", ")
+        let s = try since(#"{"finished": ["# + names + #"]}"#)
+        let row = try XCTUnwrap(s.rows.first)
+        XCTAssertEqual(Self.plain(row).count, InboxModel.menuLineChars + 1, "the line, then …")
+        XCTAssertTrue(row.hasPrefix("Finished: \u{2068}session-1, session-2"))
+        XCTAssertTrue(row.hasSuffix("…\u{2069}"), "the cut is inside the isolate, which still closes")
+        XCTAssertEqual(try since(#"{"finished": ["docs"]}"#).rows, ["Finished: \u{2068}docs\u{2069}"], "a short row is whole")
     }
 
     func testOnlyAMeetingsSendsStillMakeTheSentRow() throws {
-        XCTAssertEqual(try since(#"{"since_label": "since 09:40", "meeting_sends": 1}"#).rows, ["You sent: 1 from a meeting"])
+        XCTAssertEqual(try since(#"{"since_label": "since 09:40", "meeting_sends": 1}"#).rows, ["You sent: \u{2068}1 from a meeting\u{2069}"])
     }
 
     func testAnEmptyBlockOrAnOlderMacsHasNoSection() throws {
@@ -64,11 +84,6 @@ final class SinceTests: XCTestCase {
 
     func testAnEntryThisAppCannotReadIsLeftOut() throws {
         let odd = try since(#"{"sent": [{"words": "no target"}, {"to": ["docs"]}], "stuck": [{"session": "x"}], "loops": null}"#)
-        XCTAssertEqual(odd.rows, ["You sent: docs"])
-    }
-
-    func testTheCopyIsThePagesSinceCopy() {
-        XCTAssertEqual(SinceCopy.title, "Since you were last here")
-        XCTAssertEqual(SinceCopy.loops, "Things you said you would do")
+        XCTAssertEqual(odd.rows, ["You sent: \u{2068}docs\u{2069}"])
     }
 }

@@ -5,6 +5,7 @@ the app's MeetingCopy, ConnectCopy, VoiceLockCopy and AboutCopy. The hold's word
 """
 
 import asyncio
+import json
 import os
 import re
 import sys
@@ -85,6 +86,32 @@ def test_since_you_were_last_here_reads_the_same_on_the_page_and_in_the_mac_menu
     used = set(re.findall(r"SINCE_COPY\.(\w+)", section)) - {"done", "notMine", "lede"}
     assert used >= {"title", "sent", "approved", "denied", "finished", "failed", "stuck", "loops", "meeting"}
     assert _app("Since.swift", "SinceCopy") == {k: page[k] for k in used}
+
+
+SINCE_ROWS = """(c => { sinceData = c; const s = sinceSection(); if (!s) return {title: null, rows: []};
+  return {title: s.querySelector('h3').firstChild.textContent,
+          rows: [...s.querySelectorAll('.sn-line')].map(d => d.classList.contains('sn-loop') ? d.querySelector('bdi').textContent : d.textContent)};
+})"""
+
+
+@pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
+def test_since_you_were_last_here_draws_the_rows_the_mac_menu_draws():
+    """The separators, quotes and parentheses are no SINCE_COPY word, so the format is held by cases both sides read:
+    Fixtures/since-rows.json, drawn here by the page's sinceSection() and in SinceTests.swift by the Mac's rows."""
+    cases = json.loads((ROOT / "apps" / "PointeKit" / "Tests" / "PointeUIUnitTests" / "Fixtures" / "since-rows.json").read_text())["cases"]
+
+    async def run():
+        stub = await StubMac().start()
+        stub.status = fixture(sessions=1)
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                return [await page.eval(f"{SINCE_ROWS}({json.dumps(c['block'])})") for c in cases]
+        finally:
+            await stub.stop()
+
+    for case, drawn in zip(cases, asyncio.run(run())):
+        assert drawn == {"title": case["title"], "rows": case["rows"]}, case["name"]
 
 
 SHOWN = """(() => ({hint: document.getElementById('connect-hint').textContent, lede: document.getElementById('meet-lede').textContent,
