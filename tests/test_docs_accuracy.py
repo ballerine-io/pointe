@@ -292,3 +292,16 @@ def test_the_mac_app_docs_name_no_signer():
     pages = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md"), *(ROOT / "site" / "pointe").rglob("*.html")]
     found = sorted(str(p.relative_to(ROOT)) for p in pages if stale.search(" ".join(p.read_text().split())))
     assert not found, found
+
+
+def test_the_privacy_policy_says_which_machines_the_iphone_app_contacts():
+    """The app pairs with several computers, a hub can be Linux (docs/linux.md), and a relay the person runs passes the
+    TLS session without reading it (docs/relay.md): the policy the App Store links says so, and who publishes the app."""
+    text = " ".join((ROOT / "PRIVACY.md").read_text().split())
+    assert "exactly one machine" not in text
+    app = text[text.index("## The iPhone app"):text.index("## The Mac app")]
+    for said in ("only the computers you paired it with", "a Mac or a Linux machine", "pinned to that computer's certificate",
+                 "your own relay", "cannot read"):
+        assert said in app, said
+    assert "your Mac" not in app, "the hub can be Linux: your computer"
+    assert "the personal Apple developer account of a Ballerine engineer" in text
