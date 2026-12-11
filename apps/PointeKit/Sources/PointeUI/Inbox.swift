@@ -46,9 +46,10 @@ public enum InboxCopy {
 }
 
 extension InboxCopy {
-    /// Why a request takes a tap when no voice can approve it: its change is not on the card, or it holds a secret.
+    /// Why a request takes a tap when no voice can approve it: its change is not on the card, it has no words
+    /// that say it whole, or it holds a secret.
     static func tapReason(_ s: API.Session) -> String {
-        s.request_unshown == true ? tapOnly : "Has a secret, never said aloud: check it, then \(Surface.tap)."
+        s.request_unshown == true ? tapOnly : "Can't be read out in full, or holds a secret: check it, then \(Surface.tap)."
     }
 }
 
