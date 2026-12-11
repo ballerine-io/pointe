@@ -68,7 +68,7 @@ def test_the_share_and_sink_forms_hold_no_memory_line_and_no_name():
         for word in secret:
             assert word.lower() not in form.lower(), (word, form)
     assert receipt.share(card) == {"sent": 1, "approved": 2, "denied": 1, "finished": 2, "failed": 1, "stuck": 2,
-                                   "open_loops": 2, "watching": 1, "armed": 1,
+                                   "open_loops": 2, "watching": 1,
                                    "night_decided": 3}
     assert receipt.sink(card) == ("Pointe receipt: 2 finished, 1 failed, 2 stuck, 2 open loops. "
                                   "Open Pointe to see them.")

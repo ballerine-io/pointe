@@ -228,9 +228,9 @@ def test_closed_loops_stay_closed(tmp_path):
         store.close(first, "approve", NOW)
 
 
-def test_a_watch_is_said_as_watching_and_the_home_carries_both_names():
+def test_a_watch_is_said_as_watching_and_the_home_carries_that_one_name():
     block = build(armed=[{"session_id": "billing", "since": NOW - 600}])
-    assert block["watching"] == block["armed"] and block["watching"]
+    assert block["watching"] and "armed" not in block
     said = since.spoken(block)
     assert "Watching" in said and "Armed" not in said
-    assert since.home(block)["watching"] == since.home(block)["armed"]
+    assert since.home(block)["watching"] == block["watching"] and "armed" not in since.home(block)

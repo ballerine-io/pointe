@@ -118,9 +118,9 @@ def test_an_armed_watch_from_tell_is_in_the_block_by_pointes_name(tmp_path):
     armed = since.armed_of([handoff("s-shop", "Make it pass. Yes", NOW - 1800)])
     assert armed == [{"session_id": "s-shop", "since": NOW - 1800}]
     b = build(tmp_path, [shop(name="Make it pass. Yes", named_by="title")], armed=armed)
-    assert b["armed"] == [{"session": '"shop"', "since": NOW - 1800}]
+    assert b["watching"] == [{"session": '"shop"', "since": NOW - 1800}]
     assert 'Watching: I tell you when "shop" is done.' in since.spoken(b) and "Yes" not in since.spoken(b)
-    assert since.home(b)["armed"][0]["session"] == '"shop"'
+    assert since.home(b)["watching"][0]["session"] == '"shop"'
 
 
 @pytest.mark.parametrize("record", [handoff("s-shop", "shop", NOW - 60, state="told"),
@@ -129,19 +129,19 @@ def test_an_armed_watch_from_tell_is_in_the_block_by_pointes_name(tmp_path):
                                     {"source": "s-shop"}, "armed", None])
 def test_a_watch_that_is_not_armed_or_is_malformed_is_not_armed(tmp_path, record):
     assert since.armed_of([record]) == []
-    assert build(tmp_path, [shop()], armed=since.armed_of([record]))["armed"] == []
+    assert build(tmp_path, [shop()], armed=since.armed_of([record]))["watching"] == []
 
 
 def test_a_watch_on_a_session_that_left_keeps_pointes_name(tmp_path):
     spoken = since.Spoken(tmp_path / "since-names.json")
     spoken.joined_now("s-gone", NOW - 5 * 3600, folder="/w/billing")
     b = build(tmp_path, [], armed=since.armed_of([handoff("s-gone", "billing", NOW - 60)]), spoken=spoken)
-    assert b["armed"][0]["session"] == '"billing" (started 09:00)'
+    assert b["watching"][0]["session"] == '"billing" (started 09:00)'
 
 
 def test_with_no_feed_both_lists_are_empty_and_say_nothing(tmp_path):
     b = build(tmp_path, [shop()])
-    assert b["failed"] == [] and b["armed"] == []
+    assert b["failed"] == [] and b["watching"] == []
     assert "stopped with an error" not in since.spoken(b) and "Armed" not in since.spoken(b)
 
 
@@ -151,5 +151,5 @@ def test_failed_and_armed_reach_the_counts_only_receipt(tmp_path):
     ends = since.Ends(tmp_path / "since-ends.json", clock=lambda: NOW)
     ends.record(end("s-shop", "failed", NOW - 60))
     c = receipt.card(build(tmp_path, [shop()], ends.all(), since.armed_of([handoff("s-shop", "shop", NOW - 60)])), now=NOW)
-    assert receipt.share(c)["failed"] == 1 and receipt.share(c)["armed"] == 1
+    assert receipt.share(c)["failed"] == 1 and receipt.share(c)["watching"] == 1
     assert "shop" not in receipt.sink(c) and "shop" not in json.dumps(receipt.share(c))
