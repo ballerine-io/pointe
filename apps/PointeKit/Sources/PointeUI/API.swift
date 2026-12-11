@@ -765,6 +765,11 @@ struct API {
         try JSONDecoder().decode(InboxDoneList.self, from: try await checked(request("voice/inbox", query: [URLQueryItem(name: "since", value: String(since))])))
     }
 
+    /// Since you were last here (Since.swift). A Mac without it answers 404, and the menu has no section.
+    func since() async throws -> Since {
+        try JSONDecoder().decode(Since.self, from: try await checked(request("voice/since")))
+    }
+
     /// An action on a notification, bound to the request and the action digest it was posted for. The Mac refuses an
     /// Approve (403) unless the request could be read out, "Approve from notifications" is on and the digest is named,
     /// and an answer for a request no longer pending, or for another action (409).

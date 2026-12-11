@@ -622,7 +622,7 @@ GROUPS: list[tuple[str, list[Feature]]] = [
         F("since", "Since you were last here: what you sent and approved, what your sessions did, your open loops",
           web=[r"fetch\('/voice/since'\)"],
           ios="not yet: the call reads it to you, and the page shows it (docs/features/inbox.md)",
-          mac="not yet: the call reads it to you, and the page shows it (docs/features/inbox.md)"),
+          mac=[r'"voice/since"', r"var rows: \[String\]", r"Section\(since\.title\)"]),
         F("mac.bubble", "A small call bubble that floats over other apps while a call is up: click to open, drag, small or full, ×",
           mac=[r"struct BubbleView\b", r"func acceptsFirstMouse\b", r"\"bubble\.close\"", r"func resetBubblePosition\("],
           web=MAC_SHELL, ios=MAC_SHELL),

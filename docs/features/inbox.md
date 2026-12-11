@@ -51,7 +51,8 @@ watches ([Watch a session](handoffs.md)). Pointe builds it in code from its own 
 |---|---|
 | Voice | "What happened?", "What did I promise?": the call reads it in short words |
 | The page | The top of the home, with no call up |
-| iPhone, Mac | Not yet: the call reads it to you, and the page shows it |
+| Mac | The top of the menu bar item's menu, with the page's words, as text: Done and Not mine are on the page |
+| iPhone | Not yet: the call reads it to you, and the page shows it |
 | Command line | `pointe since`. It takes no time: for what finished since a time, `pointe inbox --since HH:MM` |
 
 ## Held and reported never share a card
@@ -126,7 +127,9 @@ first one, so a hand meant for the card before it does not approve a request nob
   "Too long for the menu. Open Pointe to read all of it before you approve." The window shows all of it.
 - When an answer from the menu is refused, the window opens on the request, and the reason is the first line of the
   menu until the menu closes or the item leaves. A Dismiss the Mac refused keeps the item, and says why.
-- "Done since" is read when the menu opens, and every few seconds while it is open; never with the menu closed.
+- "Done since" and Since you were last here are read when the menu opens, and every few seconds while it is open;
+  never with the menu closed. Since you were last here shows only when it has something, and only for this Mac: a
+  paired machine does not serve it. When it comes or goes, the list below it moves, so Approve waits again.
 
 ## On the command line
 

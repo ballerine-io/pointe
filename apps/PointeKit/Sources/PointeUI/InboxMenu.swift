@@ -3,9 +3,9 @@ import AppKit
 import LocalAuthentication
 import SwiftUI
 
-// The inbox in the Mac menu bar (docs/features/inbox.md): "Needs you", "Working" and "Done since", with Deny and
-// Approve on a held request. ⌘Y approves the first held request and ⌘D denies it, while the menu is open: the Call menu's
-// own Approve and Deny keys (⌘↩ is Connect and Hang up there). Esc closes the menu, as every Mac menu does, and never
+// The inbox in the Mac menu bar (docs/features/inbox.md): "Since you were last here", "Needs you", "Working" and
+// "Done since", with Deny and Approve on a held request. ⌘Y approves the first held request and ⌘D denies it, while the
+// menu is open: the Call menu's own Approve and Deny keys (⌘↩ is Connect and Hang up there). Esc closes the menu, as every Mac menu does, and never
 // answers. An answer the Mac refused opens the window on the request: the menu that would say why has closed. Approve asks for Touch ID or the password, as the window's does.
 // A request too long to read whole in a menu offers Deny only: Approve is in the window, where all of it shows.
 
@@ -48,6 +48,7 @@ extension MacSession {
         guard inboxOpen, !isDemo, Date().timeIntervalSince(inboxFetched) > 5 else { return }
         inboxFetched = Date()
         if let list = try? await call.api.inboxDone(since: inboxSince) { inboxDone = list.done }
+        since = remote == nil ? try? await call.api.since() : nil  // a paired machine refuses it
         await handoffsTick()
     }
 
@@ -65,6 +66,7 @@ extension MacSession {
         inboxFirstLook = false
         InboxLook.store(inboxSince)
         inboxDone = []
+        since = nil
         inboxProblem = nil
         inboxFetched = .distantPast
     }
@@ -183,6 +185,12 @@ public struct InboxMenu: View {
         let top = inbox.topHeld?.id
         let keyed = inbox.keyed?.id
         if let problem = session.inboxProblemLine { Text(problem) }
+        // The page's Since you were last here, as text: its Done and Not mine stay on the page.
+        if let since = session.since, case let rows = since.rows, !rows.isEmpty {
+            Section(since.title) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { Text($0.element) }
+            }
+        }
         Section(InboxCopy.needsYou) {
             if inbox.needsYou.isEmpty { Text(InboxCopy.nothingNeeds) }
             ForEach(inbox.needsYou) { item in
