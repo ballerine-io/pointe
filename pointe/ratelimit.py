@@ -29,6 +29,7 @@ CAPACITY = 30
 WINDOW = 60.0
 BACKSTOP = 120
 MAX_KEYS = 4096
+MAX_PATH = 200  # of a path in a key: a long made-up path costs no more memory than a real one
 WRITES = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 NEW_PREFIXES = ("/voice/memory/", "/voice/handoffs/", "/api/v1/")
@@ -37,7 +38,8 @@ NEVER = frozenset({"/voice/permission-hook", "/voice/permission", "/voice/approv
                    "/voice/hung-up", "/voice/disconnect", "/voice/skip",
                    "/voice/node/pair", "/voice/phone/pair", "/voice/host/pair", "/voice/enroll"})
 OLD = frozenset({
-    "/voice/dictionary", "/voice/add-sessions", "/voice/agents", "/voice/agents/{name}", "/voice/agents/seen", "/voice/agents/{name}/profile",
+    "/voice/dictionary", "/voice/add-sessions", "/voice/agents", "/voice/agents/{name}", "/voice/agents/seen",
+    "/voice/agents/{name}/profile",
     "/voice/agents/{name}/replies", "/voice/ask", "/voice/ask/answer", "/voice/ask/{ask_id}/cancel", "/voice/attention",
     "/voice/briefings", "/voice/briefings/schedule", "/voice/challenge", "/voice/conflicts", "/voice/correct",
     "/voice/direct", "/voice/drive", "/voice/dump", "/voice/fleets", "/voice/held", "/voice/hub/invite",
@@ -122,7 +124,7 @@ class RateLimit:
         kind = route_class(path)
         if not client or kind == "never":
             return await self.app(scope, receive, send)
-        key, at = (client, scope["method"], path), now()
+        key, at = (client, scope["method"], path[:MAX_PATH]), now()
         wait = BUCKETS.take((kind, *key), CAPACITY if kind == "new" else BACKSTOP, at)
         if not wait:
             return await self.app(scope, receive, send)

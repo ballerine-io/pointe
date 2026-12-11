@@ -102,10 +102,19 @@ def test_the_daemons_stack_refuses_the_31st_write_and_still_answers_an_approval(
     assert token.post("/voice/memory/add", json={}).status_code != 429  # another route: its own bucket
 
 
-def test_a_write_with_no_json_body_is_still_refused_by_json_posts_first_in_its_own_bucket(stack):
-    """The limit sits outside JsonPosts: a 429 reads no body. A 415 still counts as a write that reached the route."""
+def test_a_refused_write_reads_no_body_and_runs_no_check_after_the_limit(stack):
+    """The limit sits outside JsonPosts: past the 30th write even a body JsonPosts would refuse (415) gets the 429."""
     token = TestClient(stack.app, base_url="http://127.0.0.1:7860", headers=TOKEN)
-    assert token.post("/voice/since/loops", content=b"x", headers={"content-type": "text/plain"}).status_code == 415
+    plain = {"content-type": "text/plain"}
+    codes = [token.post("/voice/since/loops", content=b"x", headers=plain).status_code for _ in range(31)]
+    assert codes == [415] * 30 + [429], codes
+
+
+def test_a_long_path_is_kept_short_in_the_key(clock):
+    c = _app()
+    long_path = "/voice/memory/" + "x" * 5000
+    assert c.post(long_path, json={}, headers={"x-client": "token"}).status_code == 404
+    assert all(len(k[-1]) <= ratelimit.MAX_PATH for k in ratelimit.BUCKETS._held)
 
 
 def test_every_write_route_of_the_daemon_is_in_exactly_one_class(stack):
