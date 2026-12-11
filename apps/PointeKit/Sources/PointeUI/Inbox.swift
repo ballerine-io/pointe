@@ -335,6 +335,9 @@ struct InboxArming {
         if let first = inbox.topHeld?.armKey, top?.key != first { top = (first, now) }
     }
 
+    /// The list moved with nothing in it changed (a line above it came or went).
+    mutating func again(now: Date) { seen = seen.mapValues { (now, $0.place) } }
+
     /// What a key or click before an answer is armed says: nothing happened, and why.
     func refusal(_ item: InboxItem, now: Date) -> String? { ready(item, now: now) ? nil : InboxCopy.readFirst }
 
