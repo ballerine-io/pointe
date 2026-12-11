@@ -73,7 +73,7 @@ def tree(ctx: Ctx) -> str:
     taken = github.remote_tag(ctx.tag)
     if taken and not ctx.state.fact("tagged") and not getattr(ctx.args, "adopt", False):
         raise Stop(f"{ctx.tag} already exists on github.com (at {taken[:10]}), and this clone did not make it: another run "
-                   "is cutting it (0.8.7 was tagged and published by a duplicate agent).",
+                   "is cutting it (a second release run tagged 0.8.7 and published it).",
                    "If that run is yours, resume it where it runs. To take it over here: tools/release resume --adopt")
     latest = github.latest() or {}
     ctx.state.set(base=base, previous=latest.get("tagName", highest), last_tag=highest)

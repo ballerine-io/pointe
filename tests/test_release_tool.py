@@ -318,7 +318,7 @@ def test_never_latest_before_the_disk_image_and_never_with_draft_notes(tmp_path,
 
 
 def test_a_release_found_latest_without_its_image_is_set_back(tmp_path, monkeypatch):
-    """0.8.7: a duplicate agent published it Latest with the tarball only; releases/latest/download/Pointe.dmg was a 404."""
+    """0.8.7: a second release run published it Latest with the tarball only; releases/latest/download/Pointe.dmg was a 404."""
     ctx = ctx_for(tmp_path)
     ctx.state.set(previous="v9.9.8", notes=str(tmp_path / "n.md"))
     (ctx.tree / "dist").mkdir(parents=True)
@@ -362,6 +362,14 @@ def test_the_release_material_names_who_acts_as_a_maintainer():
              *sorted((ROOT / "tools" / "releasekit").glob("*.py"))]
     said = [f"{p.relative_to(ROOT)}:{n}" for p in files for n, line in enumerate(p.read_text().splitlines(), 1)
             if re.search(r"\bowner", line, re.I)]
+    assert not said, said
+
+
+def test_the_release_material_speaks_of_runs_not_agents():
+    """Two release runs of one version are runs: the tool's messages and docstrings name no agent."""
+    files = [ROOT / "tools" / "release", *sorted((ROOT / "tools" / "releasekit").glob("*.py"))]
+    said = [f"{p.relative_to(ROOT)}:{n}" for p in files for n, line in enumerate(p.read_text().splitlines(), 1)
+            if re.search(r"\bagent", line, re.I) and "User-Agent" not in line]
     assert not said, said
 
 # ---------- resuming ----------
