@@ -745,6 +745,8 @@ LINUX_BRANCHES: dict[str, Branch] = {
                            "and its list is of what Pointe added to \"this computer\""),
     "setups.py:text_table": B("limit", "`pointe setup` and the doctor name the two local setups once, as Mac only, and "
                               "never recommend them", "local-mode"),
+    "vendors.py:missing_key_help": B("path", "the no-key line says pointe key puts the key in the login keyring, not a "
+                                     "Keychain item", "keys.status"),
     "doctor.py:no_key_about": B("limit", "no \"no key at all: pointe local\" line: the local mode is Mac only", "local-mode"),
     "setups.py:main": B("path", SETUP_ONLY + "; `pointe setup <id>` says pointe key asks in the terminal with hidden typing, "
                         "not that it opens a Mac window"),

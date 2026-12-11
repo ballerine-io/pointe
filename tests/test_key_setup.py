@@ -580,3 +580,10 @@ def test_off_a_mac_the_doctor_names_the_local_setups_once_as_mac_only(keys, caps
         assert "pointe local" not in out and "32 GB Mac" not in out and out.count("Apple-silicon") == 1, \
             [line for line in out.splitlines() if "local" in line or "Apple" in line]
 
+
+@pytest.mark.parametrize("platform, store", [("linux", "it goes to your login keyring"),
+                                             ("darwin", "it goes to the Keychain item pointe.gemini-api-key")])
+def test_the_no_key_line_names_where_pointe_key_puts_the_key_on_this_system(monkeypatch, platform, store):
+    """The daemon's log said "it goes to the Keychain item pointe.gemini-api-key" on a Linux hub."""
+    monkeypatch.setattr(vendors.sys, "platform", platform)
+    assert vendors.missing_key_help("gemini") == f"save one with pointe key gemini ({store}), or set GOOGLE_API_KEY"

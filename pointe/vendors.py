@@ -437,7 +437,8 @@ def pick(env: str, order: list[str]) -> str:
 
 def missing_key_help(vendor: str) -> str:
     env, item = KEYS[vendor]
-    return f"save one with pointe key {vendor} (it goes to the Keychain item {item}), or set {env}"
+    store = f"the Keychain item {item}" if sys.platform == "darwin" else "your login keyring"
+    return f"save one with pointe key {vendor} (it goes to {store}), or set {env}"
 
 
 @dataclass
