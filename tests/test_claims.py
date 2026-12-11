@@ -222,19 +222,36 @@ def _anchors(path: Path) -> set[str]:
     return {slug(h, seen) for h in heads} | set(re.findall(r'id="([^"]+)"', text))
 
 
-def test_every_link_in_the_readme_lands():
-    readme = (ROOT / "README.md").read_text()
+@pytest.mark.parametrize("page", ["README.md", "SECURITY.md"])
+def test_every_link_in_the_readme_lands(page):
+    readme = (ROOT / page).read_text()
     broken = []
     for target in re.findall(r"\]\(([^)\s]+)\)|(?:src|href|srcset)=\"([^\"]+)\"", readme):
         link = next(t for t in target if t)
         parts = urlsplit(link)
         if parts.scheme or link.startswith("//"):
             continue
-        path = (ROOT / unquote(parts.path)) if parts.path else ROOT / "README.md"
+        path = (ROOT / unquote(parts.path)) if parts.path else ROOT / page
         if not path.exists():
             broken.append(f"{link} (no such file)")
         elif parts.fragment and path.suffix == ".md" and parts.fragment not in _anchors(path):
             broken.append(f"{link} (no #{parts.fragment} there)")
+    assert not broken, "\n".join(broken)
+
+
+def test_every_link_to_a_readme_section_lands():
+    """A README heading renamed leaves links to it in the other pages dead: GitHub then opens the README's top."""
+    readme = ROOT / "README.md"
+    sections = _anchors(readme)
+    broken = []
+    for page in [ROOT / "THIRD_PARTY.md", *DOCS]:
+        text = re.sub(r"```.*?```", "", page.read_text(), flags=re.S)
+        for link in re.findall(r"\]\(([^)\s]+)\)", text):
+            parts = urlsplit(link)
+            if parts.scheme or not parts.fragment or not parts.path:
+                continue
+            if (page.parent / unquote(parts.path)).resolve() == readme and parts.fragment not in sections:
+                broken.append(f"{page.relative_to(ROOT)}: {link}")
     assert not broken, "\n".join(broken)
 
 

@@ -843,7 +843,7 @@ review; `--since` limits it to the week's changes.
 - **A scoped yes approves a command, not its effect.** "Yes for this session" approves the exact same request again, and
   that request can do something else the second time (the script it runs changed). It ends with the session or the
   call; Settings → Permissions → Never approve for the whole session turns it off.
-- **A spoken yes in conversation is not an approval.** See the [safety model](README.md#safety-model) in the README. Permission prompts are different: they are answered through Claude Code's `PermissionRequest` hook, and its deny rules still apply.
+- **A spoken yes in conversation is not an approval.** See the [what a spoken yes can do](README.md#why-you-can-trust-a-spoken-yes) in the README. Permission prompts are different: they are answered through Claude Code's `PermissionRequest` hook, and its deny rules still apply.
 - **Voice is not authentication.** Anyone your microphone can hear can answer a prompt, unless the voice lock is on; even
   then, a recording of your voice can pass it.
 - **The page key does not rotate by itself.** It lasts until you delete `~/.claude-voice/page_key`. It also passes through a
