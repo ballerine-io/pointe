@@ -325,7 +325,7 @@ final class PairedMachinesTests: XCTestCase {
     func testAMachineLearnsItsOtherRoutesAndTriesThemInOrderNeverSSHOnThePhone() {
         var p = kite
         p = p.learning([.init(kind: "host", host: "kite.example.internal", port: 7443), .init(kind: "wifi", host: "192.168.1.20", port: 7443),
-                        .init(kind: "ssh", host: "alon@kite.example.com", port: 7443), .init(kind: "carrier", host: "x", port: 1)])
+                        .init(kind: "ssh", host: "sam@kite.example.com", port: 7443), .init(kind: "carrier", host: "x", port: 1)])
         XCTAssertEqual(p.allRoutes.map(\.kind), ["host", "wifi", "ssh"], "its own route first, once; an unknown kind is dropped")
         XCTAssertEqual(RouteOrder.alternatives(p, ssh: false).map(\.host), ["192.168.1.20"])
         XCTAssertEqual(RouteOrder.alternatives(p, ssh: true).map(\.kind), ["wifi", "ssh"])
@@ -375,22 +375,22 @@ final class PairedMachinesTests: XCTestCase {
     // MARK: SSH (the Mac app's)
 
     func testAnSSHLineKeepsItsTargetAndTheTunnelsArgumentsCarryNoOptionFromIt() {
-        let invite = PairingInvite(link: "pointe://pair?v=2&host=127.0.0.1&port=7443&fp=\(fp("b"))&code=ABCD-EFGH&via=ssh&ssh=alon@kite.example.com")
-        XCTAssertEqual(invite?.ssh, "alon@kite.example.com")
+        let invite = PairingInvite(link: "pointe://pair?v=2&host=127.0.0.1&port=7443&fp=\(fp("b"))&code=ABCD-EFGH&via=ssh&ssh=sam@kite.example.com")
+        XCTAssertEqual(invite?.ssh, "sam@kite.example.com")
         XCTAssertNil(PairingInvite(link: "pointe://pair?v=2&host=127.0.0.1&port=7443&fp=\(fp("b"))&code=ABCD-EFGH&via=ssh&ssh=-oProxyCommand=evil")?.ssh,
                      "a target that starts like an option is no target")
         let p = invite?.pairing(from: ["key": key, "id": "m2", "name": "kite"])
-        XCTAssertEqual(p?.ssh, "alon@kite.example.com")
-        XCTAssertEqual(p?.allRoutes.first, .init(kind: "ssh", host: "alon@kite.example.com", port: 7443))
-        let ssh = kite.using(.init(kind: "ssh", host: "alon@kite.example.com", port: 7443))
+        XCTAssertEqual(p?.ssh, "sam@kite.example.com")
+        XCTAssertEqual(p?.allRoutes.first, .init(kind: "ssh", host: "sam@kite.example.com", port: 7443))
+        let ssh = kite.using(.init(kind: "ssh", host: "sam@kite.example.com", port: 7443))
         XCTAssertEqual(ssh.host, "127.0.0.1")
-        XCTAssertEqual(ssh.ssh, "alon@kite.example.com")
+        XCTAssertEqual(ssh.ssh, "sam@kite.example.com")
         XCTAssertEqual(ssh.through(port: 50123).base.absoluteString, "https://127.0.0.1:50123")
-        XCTAssertEqual(SSHRoute.arguments(target: "alon@kite.example.com", local: 50123, remote: 7443),
+        XCTAssertEqual(SSHRoute.arguments(target: "sam@kite.example.com", local: 50123, remote: 7443),
                        ["-N", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15",
-                        "-o", "LogLevel=ERROR", "-L", "127.0.0.1:50123:127.0.0.1:7443", "--", "alon@kite.example.com"])
+                        "-o", "LogLevel=ERROR", "-L", "127.0.0.1:50123:127.0.0.1:7443", "--", "sam@kite.example.com"])
         XCTAssertFalse(SSHRoute.valid("-oProxyCommand=x"))
-        XCTAssertFalse(SSHRoute.valid("alon@kite;rm"))
+        XCTAssertFalse(SSHRoute.valid("sam@kite;rm"))
         XCTAssertTrue(SSHRoute.valid("kite.example.com"))
     }
 }

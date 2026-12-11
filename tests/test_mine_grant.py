@@ -116,7 +116,7 @@ def test_on_the_voice_that_dialed_a_mine_machines_sessions_are_its_own(d):
     try:
         s = Session(id="n9aaaa-s1", name="shop kite", cwd="/", machine="kite", harness_data={"remote_id": "s1"})
         assert not daemon._others_machine(s), "its reports are spoken, as for the user's own sessions"
-        assert sessions.owner_of("kite", "alon") == ""
+        assert sessions.owner_of("kite", "sam") == ""
     finally:
         del MACHINES["kite"]
 
@@ -140,34 +140,34 @@ def test_a_second_voice_of_the_same_person_is_that_person_and_never_busy_against
     shop = add(box, "s1", "shop")
 
     async def go():
-        alon = await on(box, "Alon")
-        first = box.host.people.by_name("Alon")
-        status, body = box.host.pair({"code": box.host.invite("Alon", "send", lambda c, h: f"x{c}", of=first["id"])["code"],
+        sam = await on(box, "Sam")
+        first = box.host.people.by_name("Sam")
+        status, body = box.host.pair({"code": box.host.invite("Sam", "send", lambda c, h: f"x{c}", of=first["id"])["code"],
                                       "voice": {"name": "kite", "version": "0.11.0"}, "vendors": []}, "10.0.0.8")
         assert status == 200, body
-        assert body["person"]["name"] == "Alon" and box.host._who(body["person"]["id"]) == first["id"]
+        assert body["person"]["name"] == "Sam" and box.host._who(body["person"]["id"]) == first["id"]
         from test_guests import FakeVoice
         kite = FakeVoice(box.host, body["person"], body["key"])
         assert (await kite.connect())["t"] == "host.welcome"
         await kite.recv("sessions")
-        await alon.send("send", req="a", id="s1", text="run the tests")
-        assert (await alon.recv("send.result", req="a"))["ok"] is True
+        await sam.send("send", req="a", id="s1", text="run the tests")
+        assert (await sam.recv("send.result", req="a"))["ok"] is True
         await kite.send("send", req="b", id="s1", text="and lint")
         assert (await kite.recv("send.result", req="b"))["ok"] is True, "the same person: not busy against themselves"
         sent = [f for f in kite.seen if f["t"] == "sent"]
-        assert sent and sent[0]["by"] == "Alon", "the other voice is told, by the person's one name"
+        assert sent and sent[0]["by"] == "Sam", "the other voice is told, by the person's one name"
         box.host.started(shop, first)
         await box.host.share(shop, True)
         assert box.host._shared("s1", body["person"]["id"]) is shop, "their own private session, seen from either voice"
         await kite.send("share", req="c", id="s1", private=False)
         assert (await kite.recv("share.result", req="c"))["ok"] is True, "and theirs to share again"
-        assert await box.host.grant("Alon", "watch")
-        assert (await alon.recv("you"))["grant"] == "watch" and (await kite.recv("you"))["grant"] == "watch"
+        assert await box.host.grant("Sam", "watch")
+        assert (await sam.recv("you"))["grant"] == "watch" and (await kite.recv("you"))["grant"] == "watch"
         assert {p["grant"] for p in box.host.people.people.values()} == {"watch"}, "one person, one grant"
-        assert await box.host.remove("Alon")
-        assert await kite.recv("unpaired") == {"t": "unpaired"} and await alon.recv("unpaired") == {"t": "unpaired"}
+        assert await box.host.remove("Sam")
+        assert await kite.recv("unpaired") == {"t": "unpaired"} and await sam.recv("unpaired") == {"t": "unpaired"}
         assert box.host.people.people == {}, "removing the person deletes every key of theirs"
-        await alon.drop()
+        await sam.drop()
         await kite.drop()
 
     run(go())
@@ -176,11 +176,11 @@ def test_a_second_voice_of_the_same_person_is_that_person_and_never_busy_against
 def test_a_report_of_a_turn_the_user_started_from_another_voice_is_the_users(d):
     import asyncio as aio
     import daemon
-    MACHINES["avi-box"] = Machine(name="avi-box", id="n5", dialed=True, grant="send", owner="Avi", me="Alon", host_id="a1")
+    MACHINES["avi-box"] = Machine(name="avi-box", id="n5", dialed=True, grant="send", owner="Avi", me="Sam", host_id="a1")
     try:
         s = Session(id="n5aaaa-s1", name="shop", cwd="/", machine="avi-box", harness_data={"remote_id": "s1"})
         daemon.REGISTRY.add(s)
-        aio.run(daemon.remote_sent(s, "Alon", "and lint", 0.0))
+        aio.run(daemon.remote_sent(s, "Sam", "and lint", 0.0))
         assert s.turn_mine is True, "the user's own turn, sent from another of their voices: its report is spoken"
         other = Session(id="n5aaaa-s2", name="api", cwd="/", machine="avi-box", harness_data={"remote_id": "s2"})
         daemon.REGISTRY.add(other)
