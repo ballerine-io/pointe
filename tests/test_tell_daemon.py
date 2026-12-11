@@ -278,6 +278,20 @@ def test_with_the_voice_lock_off_a_spoken_tell_only_proposes(d, tell, monkeypatc
     assert said == [handoffs.words("proposed_voice", "billing")]
 
 
+def test_the_status_carries_what_the_voice_proposed_for_the_apps_card(d, tell, monkeypatch):  # noqa: F811
+    """The apps show a voice's proposal on the call screen, as the page does: from the status, with no code in it. A
+    command line's proposal is a screen's to show (the page and its /voice/handoffs)."""
+    store, _ = tell
+    monkeypatch.setattr(d, "lock_level", lambda: "off")
+    _voice(d, monkeypatch, "tell me when billing is done", heard_own_words=False)
+    store.propose(d.handoffs.source_of(d.REGISTRY.sessions["s2"]), client="pointe-cli")
+    [voice] = [p for p in store.proposals if p["by"] == "voice"]
+    got = client_for(d).get("/voice/status").json()
+    assert got["watch_proposals"] == [{"id": voice["id"], "name": "billing"}]
+    assert store.codes()[voice["id"]] not in str(got)
+    assert "Pointe's page or in the app" in handoffs.words("proposed_voice", "billing")  # the card is on both
+
+
 def p_by(store):
     return store.proposals[0]["by"]
 

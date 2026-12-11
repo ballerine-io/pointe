@@ -14002,6 +14002,7 @@ async def _status(request: Request) -> dict:
             "conflicts": ALARM.open(),
             "watching": (watches := len(HANDOFFS.armed())),  # tell: how many watches, never which (the iPhone, the Mac menu)
             "armed": watches,  # the same, for apps of an older version
+            "watch_proposals": HANDOFFS.voice_proposals(),  # a voice's ask to watch, for the apps' card on the call
             "briefing": _briefing_status(),
             "challenge": (state.challenge or state.last_challenge).status() if (state.challenge or state.last_challenge) else None,
             **labs.status(PREFS),  # Settings, Labs: meeting mode, people, challenge, each on or off
