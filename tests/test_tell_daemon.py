@@ -585,19 +585,19 @@ def test_a_session_from_another_machine_is_known_from_when_it_joined(d, tell, no
     assert s is not None and d.HANDOFFS.joined(s.id) == 1796900000.0
 
 
-def test_status_says_how_many_watches_are_armed_and_nothing_else_of_them(d, tell):  # noqa: F811
-    """`armed`: a count for the iPhone and the Mac menu, no names: safe on the phone's connection."""
+def test_status_says_how_many_sessions_are_watched_and_nothing_else_of_them(d, tell):  # noqa: F811
+    """`watching`: a count for the iPhone and the Mac menu, no names: safe on the phone's connection."""
     import json
 
     page = client_for(d)
-    assert page.get("/voice/status").json()["armed"] == 0
+    assert page.get("/voice/status").json()["watching"] == 0
     for sid in ("s1", "s2"):
         page.post("/voice/handoffs/tell", json={"id": sid})
     status = page.get("/voice/status").json()
-    assert status["armed"] == 2 and isinstance(status["armed"], int)
+    assert status["watching"] == 2 and isinstance(status["watching"], int)
     page.post("/voice/handoffs/cancel", json={"id": "s1"})
-    assert page.get("/voice/status").json()["armed"] == 1
-    assert "h-" not in json.dumps(status.get("armed"))
+    assert page.get("/voice/status").json()["watching"] == 1
+    assert "h-" not in json.dumps(status.get("watching"))
 
 
 

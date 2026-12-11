@@ -90,7 +90,7 @@ def test_the_token_alone_only_proposes(client, world):
     assert got.json()["say"] == 'A command line asked me to watch "billing". Confirm it on Pointe\'s page.'
     assert world.store.watched() == set() and world.changes == 0
     view = client.get("/voice/handoffs").json()
-    assert [p["name"] for p in view["proposals"]] == ["billing"] and view["armed"] == []
+    assert [p["name"] for p in view["proposals"]] == ["billing"] and view["watching"] == []
 
 
 def test_the_token_cannot_read_the_codes_or_confirm(client, world):

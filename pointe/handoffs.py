@@ -633,12 +633,9 @@ class Handoffs:
         self._prune(self.clock())
         shown = [self._shown(o) for o in self.outcomes if not o.get("dismissed")]
         # `name`: the sidebar's, for the page; `said`, `title` and `say`: Pointe's own, for a terminal. The feature's
-        # one name is "watch": `watching`, with `since` and `how`; `armed` is the same list for apps of an older version.
-        watches = self.armed()
+        # one name is "watch": `watching`, with `since` and `how`.
         return {"watching": [{**{k: h[k] for k in ("id", "source", "name", "harness", "expires_at")}, "since": h["armed_at"],
-                              "how": h["armed_how"], "said": self._made(h)} for h in watches],
-                "armed": [{**{k: h[k] for k in ("id", "source", "name", "harness", "armed_at", "armed_how", "expires_at")},
-                           "said": self._made(h)} for h in watches],
+                              "how": h["armed_how"], "said": self._made(h)} for h in self.armed()],
                 "proposals": [{**{k: p[k] for k in ("id", "source", "name", "harness", "at", "by")}, "said": self._made(p)}
                               for p in self.proposals],
                 "outcomes": [{k: o[k] for k in ("id", "handoff", "source", "name", "said", "line", "end", "gate", "title",

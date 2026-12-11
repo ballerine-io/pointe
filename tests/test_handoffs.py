@@ -741,15 +741,15 @@ def test_tell_names_a_session_by_the_same_rule_as_continuity(store, folder):
     assert store.made(src, [src]) == want
 
 
-# ---------- one name for the feature: "watch". The API says watching; "armed" stays for apps of an older version ----------
+# ---------- one name for the feature: "watch". The API says watching, and only watching ----------
 
-def test_the_view_lists_the_watches_as_watching_and_keeps_armed_for_older_apps(store, clock):
+def test_the_view_lists_the_watches_as_watching_only(store, clock):
     armed(store, clock, how="page")
     view = store.view()
     assert [h["source"] for h in view["watching"]] == ["s-billing"]
     w = view["watching"][0]
     assert w["since"] == T0 and w["how"] == "page" and w["expires_at"] > T0 and w["said"]
-    assert view["armed"][0]["armed_at"] == T0 and view["armed"][0]["armed_how"] == "page"  # an older app reads these
+    assert "armed" not in view and not {"armed_at", "armed_how"} & set(w)
 
 
 def test_no_line_of_pointes_names_a_section_called_armed():

@@ -5,7 +5,6 @@
   "addressed": "null",
   "agents": "object",
   "agents_setting": "object",
-  "armed": "number",
   "attach_pending": "null",
   "attention": "list",
   "beta": "bool",
