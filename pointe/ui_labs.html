@@ -64,7 +64,7 @@
     body.toggle('nolab-meeting', off('meeting') && !meeting);  // a meeting that runs ends from its own button
     body.toggle('nolab-challenge', off('challenge') && !challenge);
     body.toggle('nolab-people', off('people') && !invite);
-    body.toggle('nolab-nopeople', off('people') && !invited && !invite);  // invited before: listed, and removable, until removed
+    body.toggle('nolab-nopeople', off('people') && !invited && !invite);  // one an older Mac kept: listed, and removable, until removed
     body.toggle('nolab-nobody', off('people') && !listed.length && !invite);  // one's own machine: listed, to see and remove
     const meetings = off('meeting') && !meeting;  // a meeting that runs keeps its settings, as in the apps
     if ($('g-meetings').hidden !== meetings) $('g-meetings').hidden = meetings;

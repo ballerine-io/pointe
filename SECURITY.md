@@ -951,6 +951,8 @@ What Pointe adds on top of the shared account:
 - **Removing.** `pointe people remove <name>`, or Remove on the screens, deletes that person's key first, then closes
   their link with 4401; their voice deletes its copy and stops connecting. A person who removes the machine from
   their own voice deletes only their copy: their key stays valid on the machine until the owner removes them.
+  Turning off People on this machine (Settings, Labs, or `pointe labs off people`) removes every person the same way,
+  and ends a code out for one; a machine of your own stays. Turning it on again brings nobody back.
 - **`pointe pair rotate` and `pointe pair off` remove every person.** Both delete each person's key from
   `people.json`, as they sign out every phone, browser and node, and print who must be invited again. A person
   linked at that moment is closed with 4401. The list of private sessions and your settings for people

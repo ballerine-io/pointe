@@ -2,7 +2,7 @@ import XCTest
 @testable import PointeUI
 
 /// Settings → Labs (pointe/labs.py, Labs.swift): what a new Mac, a Mac that uses them and an older Mac show, and that
-/// a meeting or a challenge that runs, or a person already invited, keeps its way out. No screen: the rules and the
+/// a meeting or a challenge that runs, or a person an older Mac still lists, keeps its way out. No screen: the rules and the
 /// Settings model, from the status a Mac sends.
 @MainActor
 final class LabsTests: XCTestCase {
