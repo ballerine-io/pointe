@@ -12,6 +12,7 @@ struct CallView: View {
     /// iPhone has none: this screen is the whole app there.
     private let shell: CallShell?
     @State private var keysHold = TapHold()  // the Call menu's Approve and Deny
+    @State private var keysProbe = ShownProbe()
     @State private var call: Call
     @State private var status: API.Status?
     @State private var linkDecided: Set<String> = []  // allowed or denied here: not asked again while the status catches up
@@ -301,6 +302,7 @@ struct CallView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stageHeight = $0 }  // less the keyboard, when it is up
+        .background(ShownProbeView(probe: keysProbe).accessibilityHidden(true).allowsHitTesting(false))
         .onChange(of: keysAnswer, initial: true) { _, now in
             keysHold.left()
             if now != nil { keysHold.back(now: Date()) }
@@ -310,6 +312,9 @@ struct CallView: View {
             if keysAnswer != nil { keysHold.again(now: Date()) }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in  // reopened, or its sheet gone
+            if keysAnswer != nil { keysHold.again(now: Date()) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in
             if keysAnswer != nil { keysHold.again(now: Date()) }
         }
         #endif
@@ -803,7 +808,7 @@ struct CallView: View {
         case .phone: if demo == nil { showPhone = true }
         case .nightShift: showNightShift = true
         case .approve, .deny:  // the shown card's buttons, from the Call menu: Approve asks for the owner as its button does
-            guard let request = shownRequest, machines.mayAnswer(request), !driving, keysHold.ready(Date()) else { return }
+            guard let request = shownRequest, machines.mayAnswer(request), !driving, keysProbe.shown, keysHold.ready(Date()) else { return }
             Task { if let why = await answer(request, status?.digest(for: request), command == .approve) { problem = why } }
         }
     }
