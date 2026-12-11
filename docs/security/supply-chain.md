@@ -33,7 +33,9 @@ Not on a user's machine, development only: `tests/e2e/linux_node/*.Dockerfile` s
 `ghcr.io/astral-sh/uv:0.12.21` (a version tag), and `claude.Dockerfile` installs the latest `@anthropic-ai/claude-code`
 on purpose, to test against current Claude Code. `bench/` and `tools/demo-video/` call the vendors and `ffmpeg`/`xcodebuild` already
 on the machine; `bench/local_tts_bench.py` downloads two Chatterbox models unpinned, for a measurement that is already
-recorded in `bench/results/local.md`.
+recorded in `bench/results/local.md`. CI's secret scan downloads the gitleaks 8.30.1 release binary for Linux from
+`github.com/gitleaks/gitleaks/releases` and checks it against the SHA-256 in that release's checksums file before it
+runs (`.github/workflows/test.yml`, job `hygiene`).
 
 ## Outbound hosts
 
@@ -59,7 +61,7 @@ allowlist.
 | `ntfy.sh` | the ntfy sink's default server: one message per item that needs you, in fixed words unless you add the read-out form | only while the ntfy sink is on (Settings, Alerts; off by default). A self-hosted ntfy server is yours to choose and not listed |
 | `api.telegram.org` | the Telegram sink: one `sendMessage` to your own bot per item that needs you | only while the Telegram sink is on (Settings, Alerts; off by default) |
 | `huggingface.co`, `us.aws.cdn.hf.co`, `cas-server.xethub.hf.co` | model downloads at the pinned revisions (`huggingface_hub`, `hf-xet`), and the voice lock's ERes2Net file at one commit; the second and third are where Hugging Face redirects a file | `pointe local`, `pointe local voice`, first use of `ears: local`, the voice lock |
-| `github.com`, `release-assets.githubusercontent.com` | Kokoro v1.0 release assets; the `en-core-web-sm` wheel; uv's binaries; Pointe's release tarball and its `.sha256`, and the `/releases/latest` redirect | first use of `mouth: local`; `uv sync --extra local`; `bin/install-uv`; the standalone installer (install.sh) and `pointe update` |
+| `github.com`, `release-assets.githubusercontent.com` | Kokoro v1.0 release assets; the `en-core-web-sm` wheel; uv's binaries; Pointe's release tarball and its `.sha256`, and the `/releases/latest` redirect; the gitleaks release binary (CI only) | first use of `mouth: local`; `uv sync --extra local`; `bin/install-uv`; the standalone installer (install.sh) and `pointe update` |
 | `download.tensorflow.org`, `groups.inf.ed.ac.uk` | recorded human speech for the benchmarks: the Speech Commands test set and the AMI corpus annotations, each checked against a pinned SHA-256 | `bench/conversational/dialogues/run.py human`, `bench/human_turns.py fetch`, run by a maintainer; never by the plugin |
 | `api.github.com` | the roadmap issues and their 👍 counts, through `gh api` | `tools/roadmap.py` (`tools/deploy_site.sh --roadmap`), run by a maintainer; never by the plugin |
 | `api.appstoreconnect.apple.com` | the iPhone build's processing and TestFlight state, with a token signed in memory from the team's API key in the login keychain (Developer role: reads only) | `tools/release`, run by a maintainer at a release; never by the plugin |
@@ -94,11 +96,13 @@ listed in the allowlist as `link` and are never contacted by the software.
 
 ## CI
 
-`.github/workflows/test.yml` runs on every push and has four jobs. `offline` runs the whole suite but the page's
+`.github/workflows/test.yml` runs on every push. `offline` runs the whole suite but the page's
 tests, the slow ones too, in parallel (`-n auto`), with no keys and no network beyond PyPI; `page` runs the page's tests
 in the runner's headless Chrome the same way. `linux-hub` installs the checkout as a Linux hub with
-`install.sh` and checks that it answers. `.github/workflows/apps.yml` runs `ios` and `macos`
-when `apps/` or a file the Swift tests read changes, and on a tag push.
+`install.sh` and checks that it answers. `hygiene` refuses planning notes and local paths in tracked files and new
+commit messages (`tools/public_hygiene.py`) and runs `gitleaks dir .` with `.gitleaks.toml`.
+`.github/workflows/apps.yml` runs `ios` and `macos` when `apps/` or a file the Swift tests read changes, and on a tag
+push.
 `ios` builds the iPhone app for the simulator, unsigned, on `macos-26` with the newest Xcode there, and runs its unit
 tests (`PointeTests`); it pulls no packages from outside the repository.
 `macos` runs `swift test` for `apps/PointeKit` and builds the Mac app, signed ad hoc, with its unit tests.

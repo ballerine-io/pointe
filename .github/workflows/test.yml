@@ -50,6 +50,18 @@ jobs:
           elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then span="$BEFORE..$HEAD"
           else span="origin/main..$HEAD"; fi
           python3 -I tools/public_hygiene.py --messages "$span"
+      # gitleaks-action needs a license for an organisation, so the release binary: one version, checked against the
+      # SHA-256 in its release's checksums file before it runs. The tests' synthetic tokens are allowlisted (.gitleaks.toml).
+      - name: No secret in the tree
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          tgz="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/$tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$tgz"
+          (cd "$RUNNER_TEMP" && echo "$GITLEAKS_SHA256  $tgz" | sha256sum -c -)
+          tar -xzf "$RUNNER_TEMP/$tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" dir . --config .gitleaks.toml --redact --no-banner
   # The page (pointe/ui.html) in the runner's headless Chrome (tests/page_rig.py), beside offline: each test starts a
   # browser, and together they take longer than the rest of the suite.
   page:
