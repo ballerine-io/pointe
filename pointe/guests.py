@@ -574,10 +574,15 @@ class HostSide:
         person already invited, always may."""
         return None if self.invite_grant == "mine" or of is not None else self.labs_refusal()
 
-    def end_person_invite(self) -> None:
-        """People turned off: a code shown for a person stops working; one for a machine of one's own stays."""
-        if self.invites.outstanding and self.person_refusal(self.invite_of) is not None:
+    async def people_off(self) -> None:
+        """People turned off (Settings, Labs): a code shown for a person, or for another voice of theirs, stops
+        working, and every person invited is signed out as a removal signs one out. A machine of one's own (grant
+        "mine") stays. Turning People on again brings nobody back."""
+        if self.invites.outstanding and self.invite_grant != "mine":
             self.invites.cancel()
+        self.people.refresh()
+        for name in {p["name"] for p in list(self.people.people.values()) if p["grant"] != "mine"}:
+            await self.remove(name)
 
     def invite_status(self) -> dict | None:
         status = self.invites.status()

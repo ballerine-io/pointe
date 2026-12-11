@@ -828,7 +828,7 @@
     "מעבדה",
     "להפעיל מצב פגישה"
    ],
-   "how": "Settings, Labs has three switches, each off on a new install: Meeting mode, People on this machine and Challenge me. Turn one on there, on the computer's own Pointe page or in the app, or with pointe labs on and its name. Turning one off ends nothing that runs and keeps the people already invited.",
+   "how": "Settings, Labs has three switches, each off on a new install: Meeting mode, People on this machine and Challenge me. Turn one on there, on the computer's own Pointe page or in the app, or with pointe labs on and its name. Turning meeting mode or challenge off ends nothing that runs. Turning people off signs out everyone invited; turning it on again brings nobody back.",
    "iphone": [
     "Settings (••• at the top) → Meeting mode",
     "Settings (••• at the top) → People on this machine",

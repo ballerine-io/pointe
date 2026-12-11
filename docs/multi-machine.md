@@ -177,8 +177,9 @@ trust model: [SECURITY.md](../SECURITY.md#people-on-a-machine).
 
 Inviting a person is in Settings → Labs (**People on this machine**), or `pointe labs on people`: off on a new install,
 on where this Pointe has run before ([Labs](features/README.md#labs)). While it is off, Invite a person is hidden,
-`pointe people invite` says where to turn it on, and a code already out stops working; people already invited stay
-listed, talk and approve as before, until removed. Your own linked machines stay listed under People either way.
+`pointe people invite` says where to turn it on, and a code already out stops working. Turning it off signs out
+every person already invited, as `pointe people remove` does: their links close and their keys are deleted. Turning it
+on again brings nobody back; invite each again. Your own linked machines stay linked and listed under People either way.
 
 The examples use Avi, who owns the machine `avi-box`, and Dana, whom he invites.
 

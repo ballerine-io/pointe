@@ -18,9 +18,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import labs  # noqa: E402
 from hub_nodes import NO_SUCH_INVITE  # noqa: E402
 from prefs import Prefs  # noqa: E402
-from test_guests import add, invite, linked, served, world  # noqa: E402,F401  (fixtures)
+import nodelink  # noqa: E402
+from test_guests import FakeVoice, add, invite, linked, served, world  # noqa: E402,F401  (fixtures)
 from test_hub_nodes import run  # noqa: E402
-from test_people_approve import answer, box, on, prompt  # noqa: E402,F401  (box: a fixture)
 from test_meeting_daemon import FakeEars, _meeting_ready, _record  # noqa: E402
 from test_orchestrator import client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
@@ -191,27 +191,39 @@ def test_a_machine_of_ones_own_and_a_second_voice_still_pair_while_people_is_off
     assert world.host.pair({"code": again["code"]}, "10.0.0.10")[0] == 200, "Dana's laptop: one person already invited"
 
 
-def test_an_invited_person_still_talks_and_approves_while_people_is_off(box):
-    shop = add(box, "s1", "shop")
+def test_turning_people_off_signs_out_everyone_invited_and_keeps_ones_own_machines(world):
+    """Each person's key goes and their link closes, as a removal closes one; a code out for another voice of theirs
+    ends too. Turning it on again brings nobody back: each is invited again."""
 
     async def go():
-        dana = await on(box)
-        box.host.labs_refusal = lambda: labs.REFUSALS["people"]
-        assert (await dana.ask("s1", "run the tests"))["ok"] is True
-        wait, _ = await prompt(box, shop)
-        assert (await answer(dana))["ok"] is True
-        assert await wait == "allow"
-        await dana.drop()
+        dana, sam = await linked(world, "Dana"), await linked(world, "Sam", "watch")
+        studio = await linked(world, "studio", "mine")
+        world.host.invite("Dana", "send", lambda code, here: "pointe://machine?code=" + code, of=dana.person["id"])
+        await world.host.people_off()
+        for voice in (dana, sam):
+            assert await voice.recv("unpaired") is not None and await voice.recv() is None
+            assert voice.pipe.closed[0] == nodelink.CLOSE_UNAUTHORIZED
+        assert [p["name"] for p in world.host.people.people.values()] == ["studio"]
+        assert world.host.invite_status() is None, "the code for Dana's other voice ended"
+        assert await studio.quiet("unpaired") and studio.person["id"] in world.host.live
+        again = FakeVoice(world.host, dana.person, dana.key)  # People on again: the old key opens nothing
+        assert await again.connect() is None and again.pipe.closed[0] == nodelink.CLOSE_UNAUTHORIZED
+        await studio.drop()
 
     run(go())
 
 
-def test_switching_people_off_ends_the_invite_out(d):
+def test_switching_people_off_ends_the_invite_out_and_signs_out_the_people_invited(d):
     d.PEOPLE.invites.make(name="Dana")
     assert d.PEOPLE.invites.outstanding
+    d.PEOPLE.people.add("Dana", "send", "10.0.0.9", [], 0.0)
+    d.PEOPLE.people.add("studio", "mine", "10.0.0.8", [], 0.0)
     d.PREFS.update({"labs.people": True})
     assert client_for(d).post("/voice/prefs", json={"labs.people": False}).status_code == 200
     assert not d.PEOPLE.invites.outstanding, "a code shown before stops working"
+    assert d.PEOPLE.people.names() == ["studio"], "Dana is signed out; a machine of one's own stays"
+    assert client_for(d).post("/voice/prefs", json={"labs.people": True}).status_code == 200
+    assert d.PEOPLE.people.names() == ["studio"], "turning it on again brings nobody back"
 
 
 def test_only_the_owners_screens_switch_labs(d, monkeypatch):
