@@ -99,7 +99,7 @@ def blocks(S: dict, M: dict, H: dict | None) -> list:
     B.append(("h1", f"Pointe {rel[1:]}, measured"))
     count = sum(1 for x in (D, H, Hu, T) if x)
     words = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five"}
-    B.append(("lead", f"{words[count]} benchmarks of Pointe {rel[1:]} (commit {M['commit'][:8]}), run on {M['date']} against a plain "
+    B.append(("lead", f"{words[count]} benchmarks of Pointe {rel[1:]}, run on {M['date']} against a plain "
                       "router we wrote as the baseline. Every number on this page is computed from raw rows in the "
                       "repository; the rows, the commands and the manifest are linked at the end."))
     B.append(("ul", [

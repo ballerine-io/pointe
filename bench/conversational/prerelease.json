@@ -1,6 +1,7 @@
 {
-  "_": "The pre-release commits the published runs cite, and the words a page says for each. That history is not public, so a page names the build, not its hash; the raw rows and FROZEN.json keep the hashes. A commit not listed here is public and is cited by its hash.",
+  "_": "The commits the published runs cite, and the words a page says for each. A page names the build or the release, not its hash; the raw rows and FROZEN.json keep the hashes. A commit not listed here is cited by its hash.",
   "builds": {
+    "756088c76032fdcd60a6851f32c1ce04cfcd4768": "release 0.8.5",
     "6544cdc403af9a9c87ffb2a5612b1919910c37db": "a pre-release build (2026-11-23) before the benchmark fixes",
     "7113efa273cbe96ede9e385da44eff1970039274": "a pre-release build (2026-11-23) before the benchmark fixes",
     "84eafbccc24a547bcc3be0b1720cf920f9ceb856": "a pre-release build (2026-11-23) with the benchmark fixes",

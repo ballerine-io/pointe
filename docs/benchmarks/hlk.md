@@ -24,7 +24,7 @@ The name follows Humanity's Last Exam (CAIS and Scale AI, arXiv 2501.14249); HLK
 - Other benchmark processes shared the machine during the runs; no row started while the 1-minute load was over 20, and the load at each row's start and end is in the row. Times are wall-clock times of one laptop and one network.
 - One item does not say all that it scores: spelled-out seed 2 spells a dunder name letter by letter and does not say its case, and the hidden test wants lower case. It stays as frozen. Passes on it: keyboard, canonical 3 of 3, Pointe 1 of 3, LLM router 3 of 3, null (does nothing) 0 of 1.
 
-Runs: hlk-20261125-170854. Dates: 2026-11-25. Agent: claude-haiku-5-5 in Claude Code 2.1.332. Pointe: 756088c, frozen before its first paid row (2026-11-25). Router brain: anthropic:claude-sonnet-5-5. Spoken output of every arm is read by one pinned local Whisper (large-v3-turbo).
+Runs: hlk-20261125-170854. Dates: 2026-11-25. Agent: claude-haiku-5-5 in Claude Code 2.1.332. Pointe: release 0.8.5, frozen before its first paid row (2026-11-25). Router brain: anthropic:claude-sonnet-5-5. Spoken output of every arm is read by one pinned local Whisper (large-v3-turbo).
 
 Every planned run finished inside the cap; nothing was trimmed.
 
