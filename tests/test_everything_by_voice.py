@@ -56,6 +56,15 @@ def test_a_command_with_a_secret_is_sent_back_to_pass_it_by_reference(d, monkeyp
     assert "environment variable" in out["hookSpecificOutput"]["decision"]["message"]
 
 
+@pytest.mark.parametrize("extra", [{"dangerouslyDisableSandbox": True}, {"permissions": {"network": True}}])
+def test_a_command_that_asks_for_more_than_it_runs_is_not_sent_back_as_a_secret(d, monkeypatch, extra):  # noqa: F811
+    """With the sandbox off it has no read-out, so a tap answers it. It was denied instead, twice, as "a secret
+    written in it", and the session was told to move a secret that was not there."""
+    active, posts, said = _read_out_setup(d, monkeypatch)
+    assert d._rephrase_first(active, "Bash", {"command": "make test", **extra}, None) is None
+    assert d._rephrase_first(active, "Bash", {"command": SECRET, **extra}, None)  # with one in it, sent back as ever
+
+
 def test_a_short_unusual_command_is_read_word_for_word_not_sent_back(d, monkeypatch):  # noqa: F811
     active, posts, said = _read_out_setup(d, monkeypatch)
     assert d._rephrase_first(active, "Bash", {"command": "for f in *.py; do wc -l $f; done"}, None) is None

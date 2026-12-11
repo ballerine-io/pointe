@@ -12472,6 +12472,8 @@ def _rephrase_first(session: Session, tool_name: str, tool_input: dict, run_in: 
             or readable_request(tool_name, tool_input, session.cwd, run_in)):
         return None
     verbatim = verbatim_request(tool_name, tool_input)
+    if verbatim is None and readout.redact(str(tool_input.get("command") or "")) is not None:
+        return None  # no words for another reason (the sandbox off, a grant beside the command): no secret to move, a tap answers
     # Long by the ear, not by the eye: "--exclude-dir=.git" is one word on the page and eight said aloud.
     if verbatim and len(verbatim.split()) <= REPHRASE_WORDS and len(str(tool_input.get("command") or "")) <= REPHRASE_CHARS:
         return None
