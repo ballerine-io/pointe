@@ -34,6 +34,8 @@ def served(d, monkeypatch):  # noqa: F811
     for module in (pair, remote):
         monkeypatch.setattr(module, "TLS_PORT", free_port() if module is pair else pair.TLS_PORT)
     monkeypatch.setattr(pair, "STATE", d.STATE_DIR)
+    for name, fresh in (("_servers", {}), ("_tasks", {}), ("problems", {}), ("_task", None), ("_restarting", None)):
+        monkeypatch.setattr(d.REMOTE, name, fresh)  # a test before this one left its own, of a loop now closed
     monkeypatch.setattr(listener, "ClosedOnce", StopFails)
     monkeypatch.setenv("POINTE_CERT_NAMES_HERE", "0")
 
