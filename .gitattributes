@@ -1,7 +1,23 @@
-# Left out of the release tarball (tools/release_tarball.py, install.sh): what a person never runs. The Claude Code
-# plugin is a clone of the repository and still has them.
+# Left out of the release tarball (tools/release_tarball.py, install.sh): what no installed copy runs or reads
+# (tests/test_release_tarball.py). The Claude Code plugin is a clone of the repository and still has them.
 /bench/** export-ignore
 /evals/** export-ignore
 /site/** export-ignore
+# The tests and CI.
+/tests/** export-ignore
+/.github/** export-ignore
+# Instructions for coding assistants, design records, the App Store material, withdrawn benchmark pages.
+/CLAUDE.md export-ignore
+/AGENTS.md export-ignore
+/docs/design/** export-ignore
+/docs/ios/** export-ignore
+/docs/benchmarks/withdrawn/** export-ignore
+# The maintainers' release, recording and security-review scripts, run from a clone.
+/tools/release export-ignore
+/tools/release_secrets.sh export-ignore
+/tools/releasekit/** export-ignore
+/tools/demo-video/** export-ignore
+/tools/stop_gap.py export-ignore
+/tools/security_review.sh export-ignore
 # `git archive` writes `git describe` into it: a release archive, which has no .git, says which build it is (skew.build).
 /pointe/BUILD export-subst
