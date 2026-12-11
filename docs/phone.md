@@ -120,9 +120,13 @@ listener within a few seconds (otherwise at its next start).
   running Pointe ends their calls and links within seconds), and makes a new pairing secret. Each must pair again, and
   a browser that trusted the old certificate must trust the new one. The command prints the steps for each paired
   machine. Use it when a phone is lost or a pairing code or link was seen by someone else.
+  [Agent fleets](fleets.md) stay signed in, and the command says so in one line with `pointe fleet rotate <fleet>` for
+  each: that signs the fleet out, and writes the new manifest a connector needs to reach this Mac directly, since its
+  line checks the old certificate.
 - **Stop the listener:** `pointe pair off` signs out every phone, browser and machine the same way, and removes the
   certificate and the pairing secret. A Twingate connector started with `voice-connector` keeps running; stop it in
-  Docker.
+  Docker. Agent fleets stay signed in here too; the command prints `pointe fleet rotate <fleet>` for each, to sign it
+  out.
 - **Deleting the app does not unpair it:** the pairing stays in the iPhone's Keychain and the Mac still takes its key.
   Unpair it on the Mac.
 
