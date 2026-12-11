@@ -39,7 +39,6 @@ class CallLink:
         self.grace = GRACE_SECS if grace is None else grace
         self.token = secrets.token_urlsafe(18)
         self.headers = getattr(socket, "headers", {})
-        self.scope = getattr(socket, "scope", {})
         self.socket = None
         self.ended = False
         self.resumable = False  # the client's hello listed "resume": until then a drop ends the call, as before
@@ -173,6 +172,7 @@ class CallLink:
             self._detach()
             asyncio.ensure_future(_close(old, 4410, "the call went on another link"))
         self.socket = socket
+        self.scope = getattr(socket, "scope", {})  # how the client on the call now came in (daemon._end_unpaired_page_call)
         self.stats["sockets"] += 1
         self.serializer.up = phone.PCM16  # a new socket starts in PCM until the client says otherwise
         self.heartbeat.attached()
