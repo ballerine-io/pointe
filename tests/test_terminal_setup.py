@@ -89,3 +89,46 @@ def test_setup_names_this_machine_as_it_is(tmp_path, monkeypatch, capsys, system
     said = capsys.readouterr().out
     assert f"Codex is not on this {word}" in said and f"OpenCode is not on this {word}" in said
     assert ("Mac" in said) == (system == "Darwin")
+
+
+def test_setup_yes_takes_each_questions_default_and_reads_no_answer(tmp_path, monkeypatch, capsys):
+    """`pointe setup --yes` was a usage error. It runs the guided setup with each question's default answer, said
+    beside the question, and reads nothing from the terminal."""
+    import json
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(terminal_setup, "YES", False, raising=False)
+    monkeypatch.setattr(terminal_setup.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(terminal_setup, "chrome", lambda: True)
+    monkeypatch.setattr(terminal_setup, "run", lambda *a: 0)
+    monkeypatch.setattr(terminal_setup.shutil, "which", lambda name: None)
+    monkeypatch.setattr(terminal_setup, "missing", lambda s: list(s.keys))  # no key saved
+    monkeypatch.setattr("builtins.input", lambda q: pytest.fail(f"asked {q!r}"))
+    assert terminal_setup.main(["--yes", "--no-open"]) == 0
+    out = capsys.readouterr().out
+    assert "Start with Free start? [Y/n] yes" in out and "Save the Gemini key: pointe key gemini" in out, out
+    assert json.loads((tmp_path / "config.json").read_text())["setup"] == "free"
+    assert terminal_setup.ask("Add it to ~/.zshrc?") is False, "a question whose default is no is answered no"
+
+
+def test_bin_pointe_setup_yes_runs_the_guided_setup_and_a_setup_id_takes_yes_too(tmp_path, monkeypatch, capsys):
+    import setups
+
+    bin_ = tmp_path / "plugin" / "bin"
+    bin_.mkdir(parents=True)
+    shutil.copy(ROOT / "bin" / "pointe", bin_ / "pointe")
+    calls, fake = tmp_path / "calls", tmp_path / "fake"
+    fake.mkdir()
+    recorder = f'#!/bin/bash\necho "$(basename "$0") $*" >> {calls}\nexit 0\n'
+    for name in ("uv-sync", "voice-first-run", "pointe-python"):
+        (bin_ / name).write_text(recorder)
+    (fake / "uv").write_text(recorder)
+    for f in (*bin_.iterdir(), *fake.iterdir()):
+        f.chmod(0o755)
+    got = subprocess.run([str(bin_ / "pointe"), "setup", "--yes"], env={"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path)},
+                         capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30)
+    assert got.returncode == 0 and "terminal_setup.py --yes" in calls.read_text(), (got.stderr, calls.read_text())
+
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path / "state"))
+    monkeypatch.setattr(setups, "_missing_keys", lambda s: [])
+    assert setups.main(["free", "--yes"]) == 0, capsys.readouterr().out

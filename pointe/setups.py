@@ -254,9 +254,9 @@ def main(argv: list[str]) -> int:
         return 0
     restart = "--restart" in argv
     during_call = "--during-call" in argv  # passed on to pointe restart: the person asked to end a live call
-    argv = [a for a in argv if a not in ("--restart", "--during-call")]
+    argv = [a for a in argv if a not in ("--restart", "--during-call", "--yes")]  # --yes: nothing here is asked
     if len(argv) != 1 or argv[0] not in BY_ID:
-        print(f"usage: pointe setup [{'|'.join(BY_ID)}] [--restart]")
+        print(f"usage: pointe setup [{'|'.join(BY_ID)}] [--restart] [--yes]")
         return 2
     s = BY_ID[argv[0]]
     before = _snapshot()
