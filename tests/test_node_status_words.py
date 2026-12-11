@@ -49,3 +49,23 @@ def test_a_revoked_machine_says_who_revoked_it_until_it_is_paired_again(tmp_path
     line = f"pointe://hub?v={node_cli.nodelink.INVITE_VERSION}&host=studio.example.internal&port=7443&fp={'ab' * 32}&code=K7PQ-2MXD"
     node_cli.join(line, None, state=tmp_path, port=1, start=False)
     assert node_cli.nodelink.revoked_line(tmp_path) is None
+
+
+def test_a_link_up_through_the_relay_names_the_relay_not_the_direct_address(tmp_path, monkeypatch, capsys):
+    """Multi-machine run: with the direct address refused and the link up through the relay, status said "paired with
+    studio at studio.example.internal:7443", the address it could not reach."""
+    hub = {"id": "h1", "name": "studio", "host": "studio.example.internal", "port": 7443, "fp": "ab" * 32}
+    relay = {"kind": "relay", "host": "relay.example.org", "port": 443, "fp": "cd" * 32}
+    config = {"name": "devbox", "hub": hub, "routes": [relay]}
+    monkeypatch.setattr(node_cli, "pairing", lambda state: (config, "ab" * 32))
+    monkeypatch.setattr(node_cli.nodelink, "fingerprint", lambda key: "fp")
+    live = {"node": True, "link": "up", "route": "relay", "rtt_ms": 40, "connected": True, "sessions": []}
+    monkeypatch.setattr(node_cli, "_local", lambda *a: live)
+    node_cli.status(tmp_path, 1)
+    out = capsys.readouterr().out
+    assert "relay.example.org:443" in out and "through its relay" in out, out
+    assert "studio.example.internal" not in out.splitlines()[0], out
+    live["route"] = "direct"
+    node_cli.status(tmp_path, 1)
+    out = capsys.readouterr().out
+    assert "at studio.example.internal:7443" in out.splitlines()[0] and "relay" not in out, out
