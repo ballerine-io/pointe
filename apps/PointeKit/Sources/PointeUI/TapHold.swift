@@ -1,0 +1,181 @@
+import SwiftUI
+
+/// When a request's Deny and Approve take a tap: a moment after they came on screen, live, where they now are. A tap
+/// under way was meant for what stood there before. Drawn again in the same place they neither wait anew nor wait less.
+/// The page's rule (holdTaps in ui.html).
+struct TapHold: Equatable {
+    static let wait: TimeInterval = 0.7
+    static let slack: CGFloat = 10
+    private var place: CGPoint?
+    /// When taps count again; nil while the buttons are not on screen.
+    private(set) var until: Date?
+
+    mutating func seen(at now: CGPoint, now time: Date) {
+        if until != nil, let place, abs(place.x - now.x) <= Self.slack, abs(place.y - now.y) <= Self.slack { return }
+        place = now
+        until = time.addingTimeInterval(Self.wait)
+    }
+
+    /// Off the screen: the app in the background, the card gone.
+    mutating func left() { until = nil }
+
+    mutating func back(now: Date) {
+        if until == nil { until = now.addingTimeInterval(Self.wait) }
+    }
+
+    /// Come back to: the app in front again, a phone unlocked. What came meanwhile was seen by nobody.
+    mutating func again(now: Date) { until = now.addingTimeInterval(Self.wait) }
+
+    func ready(_ now: Date) -> Bool { until.map { now >= $0 } ?? false }
+}
+
+/// The buttons it is on take no tap while they wait (TapHold).
+struct HeldTaps: ViewModifier {
+    var needed = true
+    @State private var hold = TapHold()
+    @State private var live = false
+
+    func body(content: Content) -> some View {
+        content
+            .disabled(needed && !live)
+            .background(HoldWatch(hold: $hold, live: $live))
+    }
+}
+
+/// Where the buttons it is behind are, and whether they can be seen: what their wait goes by.
+private struct HoldWatch: View {
+    @Binding var hold: TapHold
+    @Binding var live: Bool
+    @State private var probe = ShownProbe()
+    #if os(iOS)
+    @Environment(\.scenePhase) private var scene
+    #endif
+
+    var body: some View {
+        ShownProbeView(probe: probe)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place in
+                hold.seen(at: place, now: Date())
+                live = hold.ready(Date())
+            }
+            .onAppear { hold.back(now: Date()) }
+            #if os(iOS)
+            .onChange(of: scene) { _, now in
+                guard now == .active else { return }
+                hold.again(now: Date())
+                live = false
+            }
+            #else  // a window of AppKit's, whose scene phase says nothing sure: the app brought to the front
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                hold.again(now: Date())
+                live = false
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in  // another over it gone
+                guard probe.isIn(note.object) else { return }
+                hold.again(now: Date())
+                live = false
+            }
+            #endif
+            .task {  // under a sheet, or in a window nobody sees, they are not on screen
+                var was = false
+                while !Task.isCancelled {
+                    let shown = probe.shown
+                    if !shown { hold.left() } else if !was { hold.again(now: Date()); live = false }
+                    was = shown
+                    try? await Task.sleep(for: .milliseconds(150))
+                }
+            }
+            .task(id: hold.until) {
+                guard let until = hold.until else { return live = false }
+                live = hold.ready(Date())
+                try? await Task.sleep(for: .seconds(max(0, until.timeIntervalSinceNow)))
+                if !Task.isCancelled { live = true }
+            }
+    }
+}
+
+/// When the Call menu's Approve and Deny may answer: the same wait, for the request `answer` names. A view of its own,
+/// off CallView's chain of modifiers, which an iPhone's main thread must hold (ViewStackTests).
+struct KeysWatch: View {
+    let answer: String?
+    @Binding var hold: TapHold
+    let probe: ShownProbe
+
+    var body: some View {
+        ShownProbeView(probe: probe)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+            .onChange(of: answer, initial: true) { _, now in
+                hold.left()
+                if now != nil { hold.back(now: Date()) }
+            }
+            #if os(macOS)
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in again() }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+                if probe.isIn(note.object) { again() }  // reopened, or its sheet gone
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
+                if probe.isIn(note.object) { again() }
+            }
+            #endif
+    }
+
+    private func again() {
+        if answer != nil { hold.again(now: Date()) }
+    }
+}
+
+/// Whether a view can be seen: its window is, and no sheet is over it.
+@MainActor final class ShownProbe {
+    #if os(iOS)
+    weak var view: UIView?
+
+    var shown: Bool {
+        guard let view, view.window != nil else { return false }
+        var next = view.next
+        while let responder = next {
+            if let screen = responder as? UIViewController { return screen.presentedViewController == nil }
+            next = responder.next
+        }
+        return true
+    }
+    #else
+    weak var view: NSView?
+
+    /// Its own window's notice: a menu's window, as the menu opens, posts them too.
+    func isIn(_ window: Any?) -> Bool { view?.window.map { $0 === window as AnyObject? } ?? false }
+
+    var shown: Bool {
+        guard let window = view?.window else { return false }
+        return window.occlusionState.contains(.visible) && window.attachedSheet == nil
+    }
+    #endif
+}
+
+#if os(iOS)
+struct ShownProbeView: UIViewRepresentable {
+    let probe: ShownProbe
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        probe.view = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { probe.view = view }
+}
+#else
+struct ShownProbeView: NSViewRepresentable {
+    let probe: ShownProbe
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        probe.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) { probe.view = view }
+}
+#endif

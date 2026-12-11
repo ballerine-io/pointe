@@ -11,6 +11,8 @@ struct CallView: View {
     /// The Mac app's shell (its menu bar item, bubble and shortcut), which holds the call and hears each status. The
     /// iPhone has none: this screen is the whole app there.
     private let shell: CallShell?
+    @State private var keysHold = TapHold()  // the Call menu's Approve and Deny
+    @State private var keysProbe = ShownProbe()
     @State private var call: Call
     @State private var status: API.Status?
     @State private var linkDecided: Set<String> = []  // allowed or denied here: not asked again while the status catches up
@@ -192,7 +194,10 @@ struct CallView: View {
     /// each modifier of a chain holds a copy of everything under it on the stack. 0.12.0's chain of sixty, over a call
     /// screen of 20 KB, took more than an iPhone's whole 1 MB main thread and the app died at launch (ViewStackTests).
     var body: some View {
-        framed.background { callSheets }
+        framed.background {
+            callSheets
+            KeysWatch(answer: keysAnswer, hold: $keysHold, probe: keysProbe)
+        }
     }
 
     /// Settings, the Mac's menu sheets and the demo's growing conversation.
@@ -271,8 +276,9 @@ struct CallView: View {
         #endif
     }
 
-    private var screen: some View {
-        Group {
+    /// What the call shows now; erased, as `top` is: each modifier on `screen` would hold a copy of all of them.
+    private var stage: AnyView {
+        AnyView(Group {
             if let meeting, meeting.isOn {
                 meetingScreen(meeting)
             } else if let c = challengeShown, c.on || !driving {  // an ended one waits until you stop driving
@@ -298,7 +304,11 @@ struct CallView: View {
             } else {
                 chat
             }
-        }
+        })
+    }
+
+    private var screen: some View {
+        stage
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stageHeight = $0 }  // less the keyboard, when it is up
         .motion(.smooth(duration: 0.3), value: dumping)
         .motion(.smooth(duration: 0.3), value: driving)
@@ -790,7 +800,7 @@ struct CallView: View {
         case .phone: if demo == nil { showPhone = true }
         case .nightShift: showNightShift = true
         case .approve, .deny:  // the shown card's buttons, from the Call menu: Approve asks for the owner as its button does
-            guard let request = shownRequest, machines.mayAnswer(request), !driving else { return }
+            guard let request = shownRequest, machines.mayAnswer(request), !driving, keysProbe.shown, keysHold.ready(Date()) else { return }
             Task { if let why = await answer(request, status?.digest(for: request), command == .approve) { problem = why } }
         }
     }
@@ -1999,8 +2009,15 @@ struct CallView: View {
         return nil
     }
 
+    /// The request the Call menu's Approve and Deny would answer now, with its action; nil with none to answer.
+    private var keysAnswer: String? {
+        guard let request = shownRequest, machines.mayAnswer(request), !driving else { return nil }
+        return "\(request.request_id ?? "")|\(status?.digest(for: request) ?? "")"
+    }
+
     /// In a conversation the agent's own request comes first: it is the one being talked to.
     private var shownRequest: API.Session? {
+        if let meeting, meeting.isOn { return waiting.first }  // the meeting's own card
         guard let direct = status?.direct else { return waiting.first }
         return DirectRule.first(waiting, agent: direct.agent)
     }
@@ -2626,11 +2643,7 @@ struct RequestCard: View {
                     Text(DirectCopy.yesForSession).font(.brand(.caption)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("requestScoped")
                 }
-                ViewThatFits(in: .horizontal) {  // side by side while both words fit whole, else one over the other
-                    HStack(spacing: 10) { deny; approve }
-                    VStack(spacing: 10) { approve; deny }
-                }
-                .disabled(busy)
+                RequestAnswers(asked: asks != nil, act: act).disabled(busy)
                 if let refusal {
                     Text(refusal).font(.brand(.caption)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("requestRefusal")
@@ -2643,28 +2656,6 @@ struct RequestCard: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Brand.orangeLine))
         .sensoryFeedback(.warning, trigger: session.request_id)
         .sensoryFeedback(.success, trigger: answered)
-    }
-
-    private var deny: some View {
-        Group {
-            if asks != nil {  // in a conversation: No
-                Button { act(false) } label: { Text(DirectCopy.no).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
-            } else {
-                Button { act(false) } label: { Text("Deny").lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
-            }
-        }
-        .buttonStyle(.brandQuiet).controlSize(.large).accessibilityIdentifier("requestDeny")
-    }
-
-    private var approve: some View {
-        Group {
-            if asks != nil {  // in a conversation: Yes, once
-                Button { act(true) } label: { Label(DirectCopy.yesOnce, systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
-            } else {
-                Button { act(true) } label: { Label("Approve", systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
-            }
-        }
-        .buttonStyle(.brandPrimary).controlSize(.large).accessibilityIdentifier("requestApprove")
     }
 
     /// The command box's height: up to 150 points, less when the dock leaves the card less than its whole height (the
@@ -2686,6 +2677,43 @@ struct RequestCard: View {
             busy = false
             if refusal == nil { answered += 1 }
         }
+    }
+}
+
+/// A request's Deny and Approve: a view of its own, so the card's is the smaller (ViewStackTests).
+struct RequestAnswers: View {
+    /// In a direct conversation: No, and Yes, once.
+    let asked: Bool
+    let act: (Bool) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {  // side by side while both words fit whole, else one over the other
+            HStack(spacing: 10) { deny; approve }
+            VStack(spacing: 10) { approve; deny }
+        }
+        .modifier(HeldTaps())
+    }
+
+    private var deny: some View {
+        Group {
+            if asked {  // in a conversation: No
+                Button { act(false) } label: { Text(DirectCopy.no).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            } else {
+                Button { act(false) } label: { Text("Deny").lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            }
+        }
+        .buttonStyle(.brandQuiet).controlSize(.large).accessibilityIdentifier("requestDeny")
+    }
+
+    private var approve: some View {
+        Group {
+            if asked {  // in a conversation: Yes, once
+                Button { act(true) } label: { Label(DirectCopy.yesOnce, systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            } else {
+                Button { act(true) } label: { Label("Approve", systemImage: Surface.ownerSymbol).lineLimit(1).fixedSize().frame(maxWidth: .infinity) }
+            }
+        }
+        .buttonStyle(.brandPrimary).controlSize(.large).accessibilityIdentifier("requestApprove")
     }
 }
 

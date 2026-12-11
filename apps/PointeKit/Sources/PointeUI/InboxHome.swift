@@ -210,6 +210,7 @@ struct InboxHome: View {
                     HStack(spacing: 10) { buttons(item) }
                     VStack(alignment: .leading, spacing: 10) { buttons(item) }
                 }
+                .modifier(HeldTaps(needed: item.trust == .held))
             }
         }
         .padding(14)
@@ -235,7 +236,8 @@ struct InboxHome: View {
     private func act(_ item: InboxItem, _ action: InboxItem.Action) async {
         switch action {
         case .approve, .deny:
-            if action == .approve, let wait = arming.refusal(item, now: Date()) { problem = (wait, item.id); return }
+            arming.saw(inbox, now: Date())  // the list as it is now
+            if let wait = arming.refusal(item, now: Date()) { problem = (wait, item.id); return }
             if action == .approve, !InboxAnswer.stillShown(item, in: inbox) { problem = (InboxCopy.changed, nil); return }
             if let why = await answer(item, action == .approve) { problem = (why, item.id) } else { hidden.insert(item.id); problem = nil }
         case .dismiss:
