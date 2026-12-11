@@ -167,7 +167,7 @@ final class HandoffsTests: XCTestCase {
         let handoffs = try Repo.source("Handoffs.swift")
         let card = try XCTUnwrap(handoffs.range(of: "struct WatchProposalCard: View {"))
         let answers = try XCTUnwrap(handoffs[card.lowerBound...].range(of: "HStack(spacing: 10) {  // No, Watch it"))
-        XCTAssertTrue(handoffs[answers.lowerBound...].prefix(1000).contains(".disabled(busy)\n            .modifier(HeldTaps())"), "both, together")
+        XCTAssertTrue(handoffs[answers.lowerBound...].prefix(1000).contains(".disabled(busy == proposal.id)\n            .modifier(HeldTaps(key: proposal.id))"), "both, together")
         XCTAssertEqual(TapHold.wait, 0.7)
     }
 
