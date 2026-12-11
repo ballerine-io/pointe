@@ -28,6 +28,19 @@ put() {  # $1: the secret's name, $2: its value (a shell variable's, so never ar
   printf '%s' "$2" | gh secret set "$1" --env "$ENVIRONMENT" --repo "$REPO" >/dev/null
   printf 'set      %s\n' "$1"
 }
+identity_name() {  # $1: the certificate's kind, $2: the team id; stdin: the keychain's valid code-signing identities.
+  # The one named "<kind>: <name> (<team>)", so the script holds no person's name.
+  local line name found="" quoted='"(.*)"$'
+  while IFS= read -r line; do
+    [[ $line =~ $quoted ]] || continue
+    name="${BASH_REMATCH[1]}"
+    [[ $name == "$1: "*" ($2)" ]] || continue
+    [ -z "$found" ] || [ "$found" = "$name" ] || die "two $1 identities for team $2: \"$found\" and \"$name\""
+    found="$name"
+  done
+  [ -n "$found" ] || die "no $1 identity for team $2 in the keychain"
+  printf '%s\n' "$found"
+}
 identity() {  # $1: the certificate's common name, $2: the secret's name
   local pass p12
   pass="$(openssl rand -base64 33)"
@@ -50,14 +63,16 @@ gh api "repos/$REPO/environments/$ENVIRONMENT" >/dev/null 2>&1 || die "the envir
 want="${1:-all}"
 case "$want" in all|mac|ios|asc|profiles) ;; *) die "no group $want: mac, ios, asc or profiles" ;; esac
 if [ "$want" = all ] || [ "$want" = mac ]; then
-  identity "Developer ID Application: Alon Peretz ($TEAM)" MAC_DEVELOPER_ID_P12
+  name="$(security find-identity -v -p codesigning | identity_name "Developer ID Application" "$TEAM")"
+  identity "$name" MAC_DEVELOPER_ID_P12
 fi
 if [ "$want" = all ] || [ "$want" = ios ] || [ "$want" = profiles ]; then
   profile "Pointe App Store" IOS_APP_PROFILE
   profile "Pointe Widget App Store" IOS_WIDGET_PROFILE
 fi
 if [ "$want" = all ] || [ "$want" = ios ]; then
-  identity "Apple Distribution: Alon Peretz ($TEAM)" IOS_DISTRIBUTION_P12
+  name="$(security find-identity -v -p codesigning | identity_name "Apple Distribution" "$TEAM")"
+  identity "$name" IOS_DISTRIBUTION_P12
 fi
 if [ "$want" = all ] || [ "$want" = asc ]; then
   key="$(security find-generic-password -s "$ASC_SERVICE" -a "$ASC_KEY_ID" -w)" || die "no keychain item $ASC_SERVICE / $ASC_KEY_ID"
