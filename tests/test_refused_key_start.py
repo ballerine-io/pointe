@@ -27,8 +27,7 @@ def home(tmp_path, monkeypatch):
     """A state folder of its own, no Keychain, synthetic keys for the Soniox + OpenAI setup, and ElevenLabs."""
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     for env in [*vendors.KEY_ENVS, "CLAUDE_VOICE_BRAIN", "CLAUDE_VOICE_READER", "CLAUDE_VOICE_CHECKER", "CLAUDE_VOICE_EARS",
-                "CLAUDE_VOICE_MOUTH", "CLAUDE_VOICE_LOCAL_ONLY", "CLAUDE_VOICE_VOICE_LOCAL", "CLAUDE_VOICE_SKIP_KEY_CHECK",
-                "CLAUDE_VOICE_FRONT"]:
+                "CLAUDE_VOICE_MOUTH", "CLAUDE_VOICE_LOCAL_ONLY", "CLAUDE_VOICE_VOICE_LOCAL", "CLAUDE_VOICE_SKIP_KEY_CHECK"]:
         monkeypatch.delenv(env, raising=False)
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
     for env in ("SONIOX_API_KEY", "OPENAI_API_KEY", "ELEVENLABS_API_KEY"):
