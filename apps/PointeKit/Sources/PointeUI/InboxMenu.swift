@@ -73,6 +73,7 @@ extension MacSession {
     /// digest the menu showed; a request replaced since is refused by the Mac, and the menu says so.
     public func answer(_ item: InboxItem, allow: Bool) async {
         guard item.trust == .held, item.actions.contains(allow ? .approve : .deny) else { return }
+        inboxArming.saw(inbox, now: Date())  // the list as it is now: one that has just moved waits
         if let wait = inboxArming.refusal(item, now: Date()) { inboxProblem = InboxProblem(text: wait, item: item.id); return }
         if allow {
             let first = item.lines.first.map { $0.count > 60 ? String($0.prefix(60)) + "…" : $0 } ?? ""

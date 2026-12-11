@@ -299,6 +299,11 @@ struct CallView: View {
             keysHold.left()
             if now != nil { keysHold.back(now: Date()) }
         }
+        #if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if keysAnswer != nil { keysHold.again(now: Date()) }
+        }
+        #endif
         .motion(.smooth(duration: 0.3), value: dumping)
         .motion(.smooth(duration: 0.3), value: driving)
         .motion(.smooth(duration: 0.3), value: challengeShown?.id)
@@ -1941,6 +1946,7 @@ struct CallView: View {
     }
 
     private var shownRequest: API.Session? {
+        if let meeting, meeting.isOn { return waiting.first }  // the meeting's own card
         guard let direct = status?.direct else { return waiting.first }
         return DirectRule.first(waiting, agent: direct.agent)
     }

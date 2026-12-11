@@ -21,7 +21,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(deny.waitForExistence(timeout: 5), "a sample request waits for an answer")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "git push --force-with-lease")).firstMatch.exists,
                       "the exact command is on screen")
-        XCTAssertTrue(deny.wait(for: \.isEnabled, toEqual: true, timeout: 5), "it takes a tap a moment after it shows (TapHold)")
+        XCTAssertTrue(deny.waitToBeLive(), "it takes a tap a moment after it shows (TapHold)")
         deny.tap()
         XCTAssertTrue(deny.waitForNonExistence(timeout: 5), "the answer clears the card, as a Mac would")
 

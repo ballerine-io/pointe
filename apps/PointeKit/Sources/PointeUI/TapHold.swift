@@ -23,6 +23,9 @@ struct TapHold: Equatable {
         if until == nil { until = now.addingTimeInterval(Self.wait) }
     }
 
+    /// Come back to: the app in front again, a phone unlocked. What came meanwhile was seen by nobody.
+    mutating func again(now: Date) { until = now.addingTimeInterval(Self.wait) }
+
     func ready(_ now: Date) -> Bool { until.map { now >= $0 } ?? false }
 }
 
@@ -44,13 +47,13 @@ struct HeldTaps: ViewModifier {
             .onAppear { hold.back(now: Date()) }
             #if os(iOS)
             .onChange(of: scene) { _, now in
-                if now == .background { hold.left() } else { hold.back(now: Date()) }
-                live = hold.ready(Date())
+                guard now == .active else { return }
+                hold.again(now: Date())
+                live = false
             }
             #else  // a window of AppKit's, whose scene phase says nothing sure: the app brought to the front
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                hold.left()
-                hold.back(now: Date())
+                hold.again(now: Date())
                 live = false
             }
             #endif
